@@ -34,8 +34,20 @@
 //! second sits beside the first, and what repeats there is mostly one
 //! method of one trait implemented for several types.
 //!
+//! A constant of a module of the file, `const` or `static`, is written with
+//! the mark of its value wherever the file's functions read it by its name
+//! alone: two files that each read a table of their own the same way,
+//! `WORDS[reason]`, are not one body, and two that read copies of one table
+//! the same way are still copies.
+//!
 //! A body below [`FLOOR`] tokens is passed over: `self.0.len()` is the same
-//! everywhere it is written, and says nothing.
+//! everywhere it is written, and says nothing. A helper, a function of a
+//! module and not of an `impl` or a `trait`, in what a crate ships, is
+//! compared from [`HELPER_FLOOR`]: one line of it is what another crate
+//! would call, and a second copy of it is a second place to mend. What a
+//! crate ships is its `src/` but the modules and items under
+//! `#[cfg(test)]`, so a method, a test's fixture and a fuzz target keep the
+//! floor of twenty.
 //!
 //! The list of known copies, `twice.txt` beside this crate's manifest, is
 //! a text of groups, each opened by comment lines that say why its copies
@@ -46,13 +58,15 @@
 //! another of its group, so the list only shrinks: the change that takes a
 //! copy out takes its line out with it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 
 use proc_macro2::{Delimiter, Ident, Spacing, TokenStream, TokenTree};
 
-use crate::source::{group, is_ident, is_punct, line, read, trees};
+use crate::source::{
+    Attribute, group, is_cfg_test, is_ident, is_punct, item_end, line, read, shipped, trees,
+};
 use crate::workspace::{Package, ReadError, Workspace, entries};
 
 /// The fewest tokens of a body, in its normal form, that are compared. On
@@ -60,6 +74,13 @@ use crate::workspace::{Package, ReadError, Workspace, entries};
 /// builders of unrelated types, and from 20 every pair found is a copy. The
 /// PHP and the TypeScript checks hold the same floor.
 pub const FLOOR: usize = 20;
+
+/// The fewest tokens of a helper's body that are compared: a function of a
+/// module in what a crate ships. A one-line helper, as the host's source of
+/// random bytes is, says what it does where a one-line method of a type
+/// says only what its type holds. The PHP and the TypeScript checks hold
+/// the same floor for their helpers.
+pub const HELPER_FLOOR: usize = 8;
 
 /// One function of the workspace, as the rule compares it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,6 +95,10 @@ pub struct Function {
     pub line: usize,
     /// Its body in the normal form.
     pub body: Vec<String>,
+    /// Whether it is a helper, compared from [`HELPER_FLOOR`]: a function
+    /// of a module, not of an `impl` or a `trait`, in a file its crate
+    /// ships and under no `#[cfg(test)]`.
+    pub helper: bool,
 }
 
 impl Function {
@@ -99,39 +124,77 @@ const KEPT: &[&str] = &[
 struct Found {
     name: String,
     line: usize,
-    body: Vec<String>,
+    parameters: Vec<TokenTree>,
+    body: Vec<TokenTree>,
     /// Whether it is written in an `impl` or a `trait`, where `self.` and
     /// `Self::` reach it, and not as a function of a module.
     method: bool,
+    /// Whether it is under a `#[cfg(test)]`.
+    test: bool,
+}
+
+/// What [`walk`] finds in one file.
+#[derive(Default)]
+struct Reading {
+    found: Vec<Found>,
+    /// Each constant of a module, by its name, with its value's tokens as
+    /// text.
+    constants: Vec<(String, Vec<String>)>,
+}
+
+/// Where the level [`walk`] reads sits: in a module, in an `impl` or a
+/// `trait`, or in a function's body.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Level {
+    Module,
+    Owner,
+    Body,
 }
 
 /// Every function with a body that one file's text holds. A file that is
-/// not Rust holds none: the source rules name it.
+/// not Rust holds none: the source rules name it. `shipped` says whether
+/// the file is one its crate ships from its `src/`, but a module under
+/// `#[cfg(test)]`, where a function of a module is a helper.
 #[must_use]
-pub fn functions(file: &str, text: &str) -> Vec<Function> {
+pub fn functions(file: &str, text: &str, shipped: bool) -> Vec<Function> {
     let Ok(stream) = text.parse::<TokenStream>() else {
         return Vec::new();
     };
-    let mut found = Vec::new();
-    walk(
-        &trees(stream),
-        &[],
-        false,
-        &mut |name, line, parameters, body, method| {
-            found.push(Found {
-                name,
-                line,
-                body: normal(parameters, body),
-                method,
-            });
-        },
-    );
-    let free = marks(&found, false);
-    let methods = marks(&found, true);
-    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
-    found
+    let mut reading = Reading::default();
+    walk(&trees(stream), &[], Level::Module, false, &mut reading);
+    let kept: BTreeSet<&str> = reading
+        .found
         .iter()
-        .map(|each| {
+        .filter(|each| !each.method)
+        .map(|each| simple(&each.name))
+        .collect();
+    let bodies: Vec<Vec<String>> = reading
+        .found
+        .iter()
+        .map(|each| normal(&each.parameters, &each.body, &kept))
+        .collect();
+    let of_kind = |method: bool| {
+        reading
+            .found
+            .iter()
+            .zip(&bodies)
+            .filter(move |(each, _)| each.method == method)
+            .map(|(each, body)| (simple(&each.name), body.as_slice()))
+    };
+    let free = marks(of_kind(false));
+    let methods = marks(of_kind(true));
+    let values = marks(
+        reading
+            .constants
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.as_slice())),
+    );
+    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+    reading
+        .found
+        .iter()
+        .zip(&bodies)
+        .map(|(each, body)| {
             let count = seen.entry(each.name.clone()).or_default();
             *count += 1;
             Function {
@@ -142,19 +205,19 @@ pub fn functions(file: &str, text: &str) -> Vec<Function> {
                     each.name.clone()
                 },
                 line: each.line,
-                body: resolved(each.body.clone(), &free, &methods),
+                body: resolved(body.clone(), &free, &methods, &values),
+                helper: shipped && !each.method && !each.test,
             }
         })
         .collect()
 }
 
-/// The mark of the bodies of the functions of each name alone, of the
-/// methods or of the others.
-fn marks(found: &[Found], method: bool) -> BTreeMap<&str, u64> {
+/// The mark of the bodies each name is given in a file, all of them
+/// together.
+fn marks<'a>(named: impl Iterator<Item = (&'a str, &'a [String])>) -> BTreeMap<&'a str, u64> {
     let mut bodies: BTreeMap<&str, Vec<&[String]>> = BTreeMap::new();
-    for each in found.iter().filter(|each| each.method == method) {
-        let simple = each.name.rsplit("::").next().unwrap_or_default();
-        bodies.entry(simple).or_default().push(&each.body);
+    for (name, body) in named {
+        bodies.entry(name).or_default().push(body);
     }
     bodies
         .into_iter()
@@ -166,33 +229,47 @@ fn marks(found: &[Found], method: bool) -> BTreeMap<&str, u64> {
         .collect()
 }
 
+/// A function's name alone, as a call writes it.
+fn simple(name: &str) -> &str {
+    name.rsplit("::").next().unwrap_or_default()
+}
+
 /// A body with each call of a function of its own file written with the
 /// mark of the callee's body: by its name alone for a function of a
-/// module, through `self.` or `Self::` for a method.
+/// module, through `self.` or `Self::` for a method. A function of a
+/// module named alone where it is not called, as one handed to `map` is,
+/// is written with its mark too, and so is a constant of a module of the
+/// file, read by its name alone, with the mark of its value.
 fn resolved(
     mut body: Vec<String>,
     free: &BTreeMap<&str, u64>,
     methods: &BTreeMap<&str, u64>,
+    values: &BTreeMap<&str, u64>,
 ) -> Vec<String> {
     for at in 0..body.len() {
-        if body.get(at + 1).is_none_or(|next| next != "(") {
-            continue;
-        }
         let back = |by: usize| at.checked_sub(by).and_then(|before| body.get(before));
+        let next = body.get(at + 1).map(String::as_str);
         let reached = back(1).is_some_and(|before| before == "." || before == ":");
         let on_self = (back(1).is_some_and(|before| before == ".")
             && back(2).is_some_and(|owner| owner == "self"))
             || (back(1).is_some_and(|before| before == ":")
                 && back(3).is_some_and(|owner| owner == "Self"));
-        let callees = if on_self {
-            methods
-        } else if reached {
+        let Some(token) = body.get(at) else {
             continue;
-        } else {
-            free
         };
-        if let Some(token) = body.get_mut(at)
-            && let Some(mark) = callees.get(token.as_str())
+        let mark = match next {
+            Some("(") if on_self => methods.get(token.as_str()),
+            _ if reached => None,
+            Some("(") => free.get(token.as_str()),
+            // A path, a macro and a field of a struct's literal name no
+            // function of the file.
+            Some(":" | "!") => None,
+            _ => values
+                .get(token.as_str())
+                .or_else(|| free.get(token.as_str())),
+        };
+        if let Some(mark) = mark.copied()
+            && let Some(token) = body.get_mut(at)
         {
             *token = format!("{token}@{mark:016x}");
         }
@@ -200,16 +277,31 @@ fn resolved(
     body
 }
 
-/// What [`walk`] is handed for each function: its name, its line, its
-/// parameters, its body, and whether it is a method.
-type Visit<'a> = dyn FnMut(String, usize, &[TokenTree], &[TokenTree], bool) + 'a;
-
-/// Reads one nesting level, handing `found` each function. `within` names
-/// what encloses the level, and `method` says whether a function there is
-/// one of an `impl` or a `trait`.
-fn walk(tokens: &[TokenTree], within: &[String], method: bool, found: &mut Visit<'_>) {
+/// Reads one nesting level into `reading`. `within` names what encloses
+/// the level, `level` says where it sits, and `test` whether it is under a
+/// `#[cfg(test)]`.
+fn walk(tokens: &[TokenTree], within: &[String], level: Level, test: bool, reading: &mut Reading) {
     let mut at = 0;
     while let Some(tree) = tokens.get(at) {
+        if let Some(attribute) = Attribute::at(tokens, at) {
+            at = attribute.next;
+            if is_cfg_test(&attribute.body) {
+                let end = if attribute.inner {
+                    tokens.len()
+                } else {
+                    item_end(tokens, at).unwrap_or(at)
+                };
+                walk(
+                    tokens.get(at..end).unwrap_or_default(),
+                    within,
+                    level,
+                    true,
+                    reading,
+                );
+                at = end;
+            }
+            continue;
+        }
         let next = at + 1;
         if is_ident(Some(tree), "fn")
             && let Some(TokenTree::Ident(name)) = tokens.get(next)
@@ -217,8 +309,15 @@ fn walk(tokens: &[TokenTree], within: &[String], method: bool, found: &mut Visit
             let (parameters, body, end) = signature(tokens, next + 1);
             if let Some(body) = body {
                 let name = qualified(within, &name.to_string());
-                found(name.clone(), line(tree), &parameters, &body, method);
-                walk(&body, &[name], false, found);
+                reading.found.push(Found {
+                    name: name.clone(),
+                    line: line(tree),
+                    parameters,
+                    body: body.clone(),
+                    method: level == Level::Owner,
+                    test,
+                });
+                walk(&body, &[name], Level::Body, test, reading);
             }
             at = end;
             continue;
@@ -226,7 +325,13 @@ fn walk(tokens: &[TokenTree], within: &[String], method: bool, found: &mut Visit
         if (is_ident(Some(tree), "impl") || is_ident(Some(tree), "trait"))
             && let Some((owner, body, end)) = owner_of(tokens, at)
         {
-            walk(&body, &[qualified(within, &owner)], true, found);
+            walk(
+                &body,
+                &[qualified(within, &owner)],
+                Level::Owner,
+                test,
+                reading,
+            );
             at = end;
             continue;
         }
@@ -236,15 +341,61 @@ fn walk(tokens: &[TokenTree], within: &[String], method: bool, found: &mut Visit
                 group(tokens.get(next + 1), Delimiter::Brace),
             )
         {
-            walk(&body, &[qualified(within, &name.to_string())], false, found);
+            let within = [qualified(within, &name.to_string())];
+            walk(&body, &within, Level::Module, test, reading);
             at = next + 2;
             continue;
         }
+        if level == Level::Module
+            && (is_ident(Some(tree), "const") || is_ident(Some(tree), "static"))
+            && let Some((name, value, end)) = constant(tokens, next)
+        {
+            reading.constants.push((name, value));
+            at = end;
+            continue;
+        }
         if let TokenTree::Group(inner) = tree {
-            walk(&trees(inner.stream()), within, method, found);
+            walk(&trees(inner.stream()), within, level, test, reading);
         }
         at = next;
     }
+}
+
+/// The name of a constant whose `const` or `static` is just before `from`,
+/// its value's tokens as text, and the index after its `;`. `None` for a
+/// `const fn`, a `const _`, and what has no value.
+fn constant(tokens: &[TokenTree], from: usize) -> Option<(String, Vec<String>, usize)> {
+    let named = from + usize::from(is_ident(tokens.get(from), "mut"));
+    let TokenTree::Ident(name) = tokens.get(named)? else {
+        return None;
+    };
+    if !is_punct(tokens.get(named + 1), ':') {
+        return None;
+    }
+    let mut depth = 0_usize;
+    let mut value: Option<Vec<String>> = None;
+    for (offset, tree) in tokens.get(named + 2..)?.iter().enumerate() {
+        let at = named + 2 + offset;
+        match (&mut value, tree) {
+            (Some(written), TokenTree::Punct(punct)) if punct.as_char() == ';' => {
+                return Some((name.to_string(), written.clone(), at + 1));
+            }
+            (Some(written), _) => written.push(tree.to_string()),
+            (None, TokenTree::Punct(punct)) if punct.as_char() == ';' => return None,
+            (None, TokenTree::Punct(punct)) if punct.as_char() == '<' => depth += 1,
+            (None, TokenTree::Punct(punct))
+                if punct.as_char() == '>'
+                    && !is_punct(at.checked_sub(1).and_then(|before| tokens.get(before)), '-') =>
+            {
+                depth = depth.saturating_sub(1);
+            }
+            (None, TokenTree::Punct(punct)) if punct.as_char() == '=' && depth == 0 => {
+                value = Some(Vec::new());
+            }
+            (None, _) => {}
+        }
+    }
+    None
 }
 
 /// `name` after what encloses it.
@@ -330,48 +481,126 @@ fn owner_of(tokens: &[TokenTree], at: usize) -> Option<(String, Vec<TokenTree>, 
 
 /// A body in its normal form: its tokens as text, a group's delimiters
 /// among them, and each name it binds written as the place it was first
-/// seen, the parameters' names first, in their order.
+/// seen, the parameters' names first, in their order. A name of `kept`,
+/// the functions of its file, is written as itself where neither a
+/// parameter nor a pattern of the body binds it.
 #[must_use]
-pub fn normal(parameters: &[TokenTree], body: &[TokenTree]) -> Vec<String> {
-    let mut names = Names::default();
+pub fn normal(parameters: &[TokenTree], body: &[TokenTree], kept: &BTreeSet<&str>) -> Vec<String> {
+    let mut names = Names::new(kept);
+    patterns(body, &mut names.bound);
     for parameter in parameters.split(|tree| is_punct(Some(tree), ',')) {
         let colon = parameter
             .iter()
             .position(|tree| is_punct(Some(tree), ':'))
             .unwrap_or(parameter.len());
-        bound(parameter.get(..colon).unwrap_or_default(), &mut names);
+        bound(parameter.get(..colon).unwrap_or_default(), &mut |name| {
+            names.place(&name);
+        });
     }
     let mut written = Vec::new();
     write(body, &mut names, &mut written);
     written
 }
 
-/// The names a function binds, by the place each was first seen.
-#[derive(Default)]
-struct Names(BTreeMap<String, usize>);
+/// The names a function binds, by the place each was first seen, and the
+/// names of the functions of its file, which it reads as themselves.
+struct Names<'a> {
+    places: BTreeMap<String, usize>,
+    kept: &'a BTreeSet<&'a str>,
+    /// What the patterns of the body bind, which hides a function of one
+    /// name.
+    bound: BTreeSet<String>,
+}
 
-impl Names {
+impl<'a> Names<'a> {
+    fn new(kept: &'a BTreeSet<&'a str>) -> Self {
+        Self {
+            places: BTreeMap::new(),
+            kept,
+            bound: BTreeSet::new(),
+        }
+    }
+
     fn place(&mut self, name: &str) -> String {
-        let next = self.0.len();
-        format!("${}", self.0.entry(name.to_owned()).or_insert(next))
+        let next = self.places.len();
+        format!("${}", self.places.entry(name.to_owned()).or_insert(next))
+    }
+
+    /// Whether `name` is written as a place: it is bound, or names no
+    /// function of the file.
+    fn placed(&self, name: &str) -> bool {
+        self.places.contains_key(name) || self.bound.contains(name) || !self.kept.contains(name)
     }
 }
 
-/// Takes the names a parameter's pattern binds, in their order.
-fn bound(pattern: &[TokenTree], names: &mut Names) {
+/// Hands `take` the names a pattern binds, in their order.
+fn bound(pattern: &[TokenTree], take: &mut dyn FnMut(String)) {
     for (at, tree) in pattern.iter().enumerate() {
         match tree {
-            TokenTree::Ident(ident) if binds(ident, pattern, at) => {
-                names.place(&ident.to_string());
-            }
-            TokenTree::Group(inner) => bound(&trees(inner.stream()), names),
+            TokenTree::Ident(ident) if binds(ident, pattern, at) => take(ident.to_string()),
+            TokenTree::Group(inner) => bound(&trees(inner.stream()), take),
             _ => {}
         }
     }
 }
 
+/// Takes the names the patterns of a body bind, at every nesting level:
+/// after `let` and `for`, between the bars of a closure, and before the
+/// `=>` of a match's arm.
+fn patterns(tokens: &[TokenTree], names: &mut BTreeSet<String>) {
+    for (at, tree) in tokens.iter().enumerate() {
+        let before = at.checked_sub(1).and_then(|before| tokens.get(before));
+        let rest = tokens.get(at + 1..).unwrap_or_default();
+        let pattern = if is_ident(Some(tree), "let") {
+            // `let name: Type = value;`, `let name = value;` and `let name;`,
+            // where `Path::Variant(name)` is a pattern too.
+            let typed = |at: usize| {
+                let tree = rest.get(at);
+                is_punct(tree, ':')
+                    && !joint(tree, ':')
+                    && !joint(at.checked_sub(1).and_then(|before| rest.get(before)), ':')
+            };
+            (0..rest.len())
+                .find(|at| {
+                    is_punct(rest.get(*at), '=') || is_punct(rest.get(*at), ';') || typed(*at)
+                })
+                .and_then(|end| rest.get(..end))
+        } else if is_ident(Some(tree), "for") {
+            rest.iter()
+                .position(|tree| is_ident(Some(tree), "in"))
+                .and_then(|end| rest.get(..end))
+        } else if is_punct(Some(tree), '|')
+            && (before.is_none()
+                || is_punct(before, ',')
+                || is_punct(before, '=')
+                || is_ident(before, "move"))
+        {
+            rest.iter()
+                .position(|tree| is_punct(Some(tree), '|'))
+                .and_then(|end| rest.get(..end))
+        } else if joint(Some(tree), '=') && is_punct(tokens.get(at + 1), '>') {
+            let arm = tokens.get(..at).unwrap_or_default();
+            let start = arm
+                .iter()
+                .rposition(|tree| {
+                    is_punct(Some(tree), ',') || group(Some(tree), Delimiter::Brace).is_some()
+                })
+                .map_or(0, |end| end + 1);
+            arm.get(start..)
+        } else {
+            None
+        };
+        bound(pattern.unwrap_or_default(), &mut |name| {
+            names.insert(name);
+        });
+        if let TokenTree::Group(inner) = tree {
+            patterns(&trees(inner.stream()), names);
+        }
+    }
+}
+
 /// Writes one nesting level of a body.
-fn write(tokens: &[TokenTree], names: &mut Names, written: &mut Vec<String>) {
+fn write(tokens: &[TokenTree], names: &mut Names<'_>, written: &mut Vec<String>) {
     for (at, tree) in tokens.iter().enumerate() {
         match tree {
             TokenTree::Group(inner) => {
@@ -385,7 +614,9 @@ fn write(tokens: &[TokenTree], names: &mut Names, written: &mut Vec<String>) {
                 write(&trees(inner.stream()), names, written);
                 written.push(close.to_owned());
             }
-            TokenTree::Ident(ident) if binds(ident, tokens, at) => {
+            TokenTree::Ident(ident)
+                if binds(ident, tokens, at) && names.placed(&ident.to_string()) =>
+            {
                 written.push(names.place(&ident.to_string()));
             }
             _ => written.push(tree.to_string()),
@@ -436,15 +667,14 @@ fn joint(tree: Option<&TokenTree>, character: char) -> bool {
 }
 
 /// Every set of functions in more than one file with one body of at least
-/// [`FLOOR`] tokens, each set in the order of its labels, and the sets in
-/// the order of their first.
+/// [`FLOOR`] tokens, or [`HELPER_FLOOR`] of a helper, each set in the order
+/// of its labels, and the sets in the order of their first.
 #[must_use]
 pub fn copies(functions: &[Function]) -> Vec<Vec<&Function>> {
     let mut by_body: BTreeMap<&[String], Vec<&Function>> = BTreeMap::new();
-    for function in functions
-        .iter()
-        .filter(|function| function.body.len() >= FLOOR)
-    {
+    for function in functions.iter().filter(|function| {
+        function.body.len() >= if function.helper { HELPER_FLOOR } else { FLOOR }
+    }) {
         by_body.entry(&function.body).or_default().push(function);
     }
     let mut sets: Vec<Vec<&Function>> = by_body
@@ -587,7 +817,9 @@ pub fn compare(found: &[Vec<&Function>], known: &[Known]) -> Vec<String> {
 }
 
 /// Every function of the workspace that has a body, as [`functions`] reads
-/// each file.
+/// each file, a function of a module being a helper where its file is one
+/// its crate ships from its `src/`, which a fuzz target and an example are
+/// not.
 ///
 /// # Errors
 ///
@@ -595,8 +827,18 @@ pub fn compare(found: &[Vec<&Function>], known: &[Known]) -> Vec<String> {
 pub fn every(workspace: &Workspace) -> Result<Vec<Function>, ReadError> {
     let mut found = Vec::new();
     for package in &workspace.packages {
+        let source = package.directory.join("src");
+        let shipped: Vec<PathBuf> = shipped(package)?
+            .into_iter()
+            .map(|(path, _)| path)
+            .filter(|path| path.starts_with(&source))
+            .collect();
         for path in files(package)? {
-            found.extend(functions(&workspace.label(&path), &read(&path)?));
+            found.extend(functions(
+                &workspace.label(&path),
+                &read(&path)?,
+                shipped.contains(&path),
+            ));
         }
     }
     Ok(found)

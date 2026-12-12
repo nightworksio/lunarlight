@@ -3,8 +3,8 @@ use super::*;
 /// The pairs `copies` finds between one file and another, each written as
 /// its labels joined by `~`.
 fn pairs(one: &str, other: &str) -> Vec<String> {
-    let mut read = functions("one.rs", one);
-    read.extend(functions("other.rs", other));
+    let mut read = functions("one.rs", one, false);
+    read.extend(functions("other.rs", other, false));
     copies(&read)
         .iter()
         .map(|set| {
@@ -61,7 +61,7 @@ fn the_parameters_swapped_are_another_body() {
 fn a_one_liner_under_the_floor_is_passed_over() {
     let accessor = "struct A(Vec<u8>);\nimpl A { fn len(&self) -> usize { self.0.len() } }";
     assert_eq!(pairs(accessor, accessor), Vec::<String>::new());
-    assert!(functions("a.rs", accessor)[0].body.len() < FLOOR);
+    assert!(functions("a.rs", accessor, false)[0].body.len() < FLOOR);
 }
 
 #[test]
@@ -125,10 +125,122 @@ fn helpers_of_their_own_called_alike_are_no_copies() {
     );
 }
 
+/// How many sets of copies two files hold, each read as its crate ships it
+/// or not.
+fn sets(one: &str, one_shipped: bool, other: &str, other_shipped: bool) -> usize {
+    let mut read = functions("one.rs", one, one_shipped);
+    read.extend(functions("other.rs", other, other_shipped));
+    copies(&read).len()
+}
+
+const HOST: &str = "fn fill(bytes: &mut [u8]) { getrandom::fill(bytes).ok(); }";
+
+#[test]
+fn a_short_body_is_compared_where_it_is_a_helper() {
+    assert!(functions("a.rs", HOST, true)[0].body.len() < FLOOR);
+    assert_eq!(sets(HOST, true, HOST, true), 1, "a helper of two crates");
+    assert_eq!(sets(HOST, false, HOST, false), 0, "a fixture of two tests");
+    assert_eq!(sets(HOST, true, HOST, false), 0, "a helper and a fixture");
+    let method = format!("impl Host {{ {HOST} }}");
+    assert_eq!(
+        sets(&method, true, &method, true),
+        0,
+        "a method of two types"
+    );
+    let tested = format!("#[cfg(test)]\nmod tests {{ {HOST} }}");
+    assert_eq!(
+        sets(&tested, true, &tested, true),
+        0,
+        "a fixture of two shipped files' tests"
+    );
+    let item = format!("#[cfg(test)]\n{HOST}");
+    assert_eq!(
+        sets(&item, true, &item, true),
+        0,
+        "a function under a test's cfg"
+    );
+}
+
+#[test]
+fn a_constant_of_the_file_is_read_as_its_value() {
+    let says = |word: &str| {
+        format!(
+            "const WORDS: [&str; 1] = [\"{word}\"];\nfn says(at: usize) -> Option<&'static str> {{ WORDS.get(at).copied() }}"
+        )
+    };
+    assert_eq!(
+        sets(&says("x"), true, &says("y"), true),
+        0,
+        "each file's own table, read alike"
+    );
+    assert_eq!(
+        sets(&says("x"), true, &says("x"), true),
+        1,
+        "one table in two files, read alike"
+    );
+}
+
+#[test]
+fn a_function_of_the_file_handed_on_is_read_as_its_body() {
+    let named = |byte: &str| {
+        format!(
+            "fn byte(b: u8) -> bool {{ b.{byte}() }}\nfn is_name(name: &str) -> bool {{ !name.is_empty() && name.bytes().all(byte) }}"
+        )
+    };
+    assert_eq!(
+        sets(
+            &named("is_ascii_digit"),
+            true,
+            &named("is_ascii_alphabetic"),
+            true
+        ),
+        0,
+        "helpers of their own, handed on alike"
+    );
+    assert_eq!(
+        sets(
+            &named("is_ascii_digit"),
+            true,
+            &named("is_ascii_digit"),
+            true
+        ),
+        1,
+        "copies of one helper, handed on alike"
+    );
+    let filtered = |name: &str| {
+        format!(
+            "fn first(a: &[&[u8]]) -> usize {{ a.iter().filter(|{name}| {name}.len() > 1).count() }}"
+        )
+    };
+    let shadowed = format!(
+        "fn valid(b: &[u8]) -> bool {{ b.is_empty() }}\n{}",
+        filtered("valid")
+    );
+    assert_eq!(
+        pairs(&shadowed, &filtered("kept")),
+        ["one.rs:first ~ other.rs:first"],
+        "a closure's parameter hides a function of its name"
+    );
+    let bound = |name: &str| {
+        format!(
+            "fn first(a: &[u8]) -> usize {{ let {name} = a.len(); for b in a {{ if *b > 1 {{ return {name}; }} }} {name} + 1 }}"
+        )
+    };
+    let shadowed = format!(
+        "fn valid(b: &[u8]) -> bool {{ b.is_empty() }}\n{}",
+        bound("valid")
+    );
+    assert_eq!(
+        pairs(&shadowed, &bound("kept")),
+        ["one.rs:first ~ other.rs:first"],
+        "a local hides a function of its name"
+    );
+}
+
 #[test]
 fn two_functions_of_one_file_are_not_a_pair() {
     let text = format!("{SUM}\n{}", SUM.replace("first", "second"));
-    assert_eq!(copies(&functions("one.rs", &text)).len(), 0);
+    assert_eq!(copies(&functions("one.rs", &text, false)).len(), 0);
 }
 
 #[test]
@@ -144,7 +256,7 @@ mod inner { fn helper() { fn nested() {} } }
 type Pointer = fn(u8) -> u8;
 fn takes(f: impl Fn() -> u8) {}
 ";
-    let labels: Vec<String> = functions("f.rs", text)
+    let labels: Vec<String> = functions("f.rs", text, false)
         .iter()
         .map(Function::label)
         .collect();
@@ -162,9 +274,9 @@ fn takes(f: impl Fn() -> u8) {}
             "f.rs:takes",
         ]
     );
-    assert_eq!(functions("f.rs", "fn a( {"), [], "what is not Rust");
+    assert_eq!(functions("f.rs", "fn a( {", false), [], "what is not Rust");
     assert_eq!(
-        functions("f.rs", "fn a() {}\nimpl A")
+        functions("f.rs", "fn a() {}\nimpl A", false)
             .iter()
             .map(Function::label)
             .collect::<Vec<_>>(),
@@ -183,8 +295,9 @@ fn a_group_without_delimiters_is_written_as_its_tokens() {
         tokens.iter().cloned().collect(),
     ));
     let (mut plain, mut grouped) = (Vec::new(), Vec::new());
-    write(&tokens, &mut Names::default(), &mut plain);
-    write(&[invisible], &mut Names::default(), &mut grouped);
+    let kept = BTreeSet::new();
+    write(&tokens, &mut Names::new(&kept), &mut plain);
+    write(&[invisible], &mut Names::new(&kept), &mut grouped);
     assert_eq!(plain, ["$0", "+", "$1"]);
     assert_eq!(grouped, ["", "$0", "+", "$1", ""]);
 }
@@ -264,6 +377,7 @@ fn a_pair_the_list_does_not_hold_fails_and_so_does_a_line_that_is_no_copy_any_mo
         read.extend(functions(
             &format!("{name}.rs"),
             &format!("\n{}", SUM.replace("first", name)),
+            false,
         ));
     }
     let found = copies(&read);
