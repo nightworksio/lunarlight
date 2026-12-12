@@ -155,7 +155,12 @@ impl HostName {
 }
 
 /// `text` without the one dot after its last label that stands for the root.
-fn unrooted(text: &str) -> &str {
+///
+/// `example.com.` and `example.com` name one host, and a list of hosts
+/// writes the second: a check that compares a host with one reads it
+/// without its root first, or a trailing dot steps around the list.
+#[must_use]
+pub fn unrooted(text: &str) -> &str {
     text.strip_suffix('.').unwrap_or(text)
 }
 

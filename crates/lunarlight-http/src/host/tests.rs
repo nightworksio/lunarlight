@@ -332,3 +332,11 @@ fn every_set_of_the_list_is_read() {
     );
     assert!(SPECIAL_USE.lines().nth(1).unwrap().split(' ').count() > 40);
 }
+
+#[test]
+fn a_host_is_read_without_the_one_dot_of_its_root() {
+    assert_eq!(unrooted("example.com."), "example.com");
+    assert_eq!(unrooted("example.com"), "example.com");
+    assert_eq!(unrooted("example.com.."), "example.com.");
+    assert_eq!(unrooted("."), "");
+}
