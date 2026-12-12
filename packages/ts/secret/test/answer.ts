@@ -4,13 +4,18 @@
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import { Secret, SecretText, excerpt, isSecret } from '../src/index.ts';
 import { answered } from './lines.ts';
+import { takenOut } from './taken.ts';
 
 /**
  * What this package answers for `input`: what a secret shows, an excerpt of `vectors/secret/excerpt/`,
- * every answer to each line of a vector of `vectors/secret/withheld/`, or whether a setting's name
- * holds a credential.
+ * every answer to each line of a vector of `vectors/secret/withheld/`, a text with the secrets of a
+ * vector of `vectors/secret/without-secrets/` taken out, or whether a setting's name holds a
+ * credential.
  */
 export function answer(input: Fields): unknown {
+    if ('secrets' in input) {
+        return takenOut(fields(input, ['text', 'secrets', 'named']));
+    }
     if ('value' in input) {
         return shown(fields(input, ['value', 'name', 'around']));
     }

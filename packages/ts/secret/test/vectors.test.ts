@@ -6,6 +6,7 @@ import { vectorsOf } from '../../tools/files.ts';
 import { type Fields, failures, fields, kinded, list, text } from '../../tools/vectors.ts';
 import { excerpt, isSecret } from '../src/index.ts';
 import { answered } from './lines.ts';
+import { takenOut } from './taken.ts';
 
 /** What this package answers for `input`, by the kind its case's first directory names. */
 function answer(input: Fields): unknown {
@@ -23,6 +24,8 @@ function answer(input: Fields): unknown {
             const { said, most } = fields(rest, ['said', 'most']);
             return excerpt(text(said), Number(most));
         }
+        case 'without-secrets':
+            return takenOut(fields(rest, ['text', 'secrets', 'named']));
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }

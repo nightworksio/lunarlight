@@ -1,3 +1,5 @@
+import { byteLength } from '@nightworksio/lunarlight-bytes';
+
 import { Secret, inspectedAsRedacted } from './secret.ts';
 
 /** One piece of a {@link SecretText}: plain text, or a secret. */
@@ -67,6 +69,22 @@ export class SecretText {
             .join('');
     }
 
+    /** The secrets of the text, in their order. */
+    secrets(): Secret[] {
+        return this.segments.filter((segment) => segment instanceof Secret);
+    }
+
+    /**
+     * Whether any piece of the text is a secret, whatever its value.
+     *
+     * It is what a guard asks before a text leaves in clear, and what decides whether a text made
+     * from this one is held as a secret too. An empty secret is a secret all the same: what it is
+     * was the caller's to say.
+     */
+    holdsSecret(): boolean {
+        return this.segments.some((segment) => segment instanceof Secret);
+    }
+
     /** The redacted text. */
     toString(): string {
         return this.redacted();
@@ -79,3 +97,27 @@ export class SecretText {
 }
 
 inspectedAsRedacted(SecretText);
+
+/**
+ * `text` with the value of each of `secrets` replaced by what `standIn` answers for it, wherever it
+ * stands, as the Rust crate's `without_secrets` takes them out.
+ *
+ * It is for a text that was never held in pieces, such as a client's account of a failure that
+ * quotes the URL it failed on, or a recording of what was sent: the secrets known to be in it are
+ * found again by their values. The longest is taken out first, counted in bytes of UTF-8 as Rust
+ * counts it, so a secret that holds another is taken out whole, and not left in pieces around the
+ * shorter one; of two as long, the one handed over first. A secret whose value is empty stands
+ * everywhere and in nothing, and is passed over. What `standIn` answers is written as it is, with
+ * no `$` in it read as a pattern.
+ */
+export function withoutSecrets(
+    text: string,
+    secrets: Iterable<Secret>,
+    standIn: (secret: Secret) => string,
+): string {
+    return [...secrets]
+        .filter((secret) => secret.expose() !== '')
+        .map((secret) => ({ secret, bytes: byteLength(secret.expose()) }))
+        .sort((one, other) => other.bytes - one.bytes)
+        .reduce((said, { secret }) => said.split(secret.expose()).join(standIn(secret)), text);
+}

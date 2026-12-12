@@ -8,7 +8,8 @@
  * crate `lunarlight-secret` holds a secret the same way and shows it with the same marker.
  *
  * - {@link Secret}, one value, and {@link SecretText}, a text with secrets in it, such as a URL or
- *   a header value. {@link REDACTED} is what either shows in place of a value.
+ *   a header value. {@link REDACTED} is what either shows in place of a value, and
+ *   {@link withoutSecrets} takes known secrets out of a text that was never held in pieces.
  * - {@link SecretBytes}, a secret that is bytes, such as a key, as Rust's `Secret<Vec<u8>>` is, and
  *   {@link HoldsSecret}, which a value made from one, such as a key read from it, extends to be
  *   shown as that secret.
@@ -26,7 +27,7 @@ export { JWT } from './jwt.ts';
 export { login } from './login.ts';
 export { ACCOUNT_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS, isSecret, plainName } from './names.ts';
 export { REDACTED, Secret, inspectedAs, inspectedAsRedacted } from './secret.ts';
-export { type Segment, SecretText } from './text.ts';
+export { type Segment, SecretText, withoutSecrets } from './text.ts';
 export {
     Withholder,
     excerpt,

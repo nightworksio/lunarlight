@@ -21,7 +21,12 @@ await connect(url.expose()); // the one place the password is written out
   what is hidden do not reach it. `expose()` is the only way out.
 - A `SecretText` is a text that may carry secrets, such as a URL or a header
   value, kept as its pieces so that showing it never has to find the secret in
-  it again. `expose()` writes it with its values.
+  it again. `expose()` writes it with its values, `secrets()` hands over its
+  secrets and `holdsSecret()` says whether it has any.
+- `withoutSecrets` takes the values of known secrets out of a text that was
+  never held in pieces, such as a client's account of a failure that quotes
+  the URL it failed on, the longest first, with what its caller writes for
+  each in its place.
 - A `SecretBytes` is a secret that is bytes, such as a key, shown as a
   `Secret` is. Its bytes are copied in when it is made and out by `expose()`,
   so nothing outside it changes what it holds.

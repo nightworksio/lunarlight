@@ -12,6 +12,7 @@ import {
     SecretText,
     WHOLE_WORDS,
     inspectedAs,
+    withoutSecrets,
 } from '../src/index.ts';
 import { KEY_LENGTH, SECRET_HEADERS } from '../src/login.ts';
 import { answer, templated } from './answer.ts';
@@ -123,6 +124,48 @@ test('a text writes what its caller asks for in place of each secret', () => {
     expect(asked.length).toBe(2);
     expect([asked[0] === named, asked[1] === unnamed]).toEqual([true, true]);
     expect(SecretText.empty().redactedWith(() => 'x')).toBe('');
+});
+
+test('a text says whether it holds a secret, and which', () => {
+    const empty = Secret.of('');
+    const token = Secret.named('TOKEN', VALUE);
+    expect(SecretText.empty().holdsSecret()).toBe(false);
+    expect(SecretText.of('Bot ').then('!').holdsSecret()).toBe(false);
+    expect(SecretText.of('Bot ').thenSecret(token).holdsSecret()).toBe(true);
+    expect(SecretText.of(empty).holdsSecret()).toBe(true);
+    const text = SecretText.of(empty).then('/').thenSecret(token);
+    const secrets = text.secrets();
+    expect([secrets.length, secrets[0] === empty, secrets[1] === token]).toEqual([2, true, true]);
+    expect(SecretText.of('a').secrets()).toEqual([]);
+});
+
+test('secrets are taken out of a text the longest first, counted in bytes', () => {
+    const [short, long] = [Secret.of('abc'), Secret.named('LONG', 'abcdef')];
+    const said = 'abcdef and abc';
+    expect(withoutSecrets(said, [short, long], () => REDACTED)).toBe('[REDACTED] and [REDACTED]');
+    expect(withoutSecrets(said, [short, long], (secret) => secret.redacted())).toBe(
+        '[REDACTED:LONG] and [REDACTED]',
+    );
+    // `é` is one unit of UTF-16 and two bytes, so `é1` goes before `1x` as it does in Rust.
+    const [accented, plain] = [Secret.of('é1'), Secret.of('1x')];
+    expect(withoutSecrets('é1x', [plain, accented], () => '#')).toBe('#x');
+    const [one, other] = [Secret.of('ab'), Secret.of('bc')];
+    expect(withoutSecrets('abc', [one, other], () => '#')).toBe('#c');
+    expect(withoutSecrets('abc', [other, one], () => '#')).toBe('a#');
+});
+
+test('an empty secret is passed over, and what stands in is written as it is', () => {
+    let asked = 0;
+    const kept = withoutSecrets('abc', [Secret.of('')], () => {
+        asked += 1;
+        return '#';
+    });
+    expect([kept, asked]).toEqual(['abc', 0]);
+    expect(withoutSecrets('abc', [], () => '#')).toBe('abc');
+    expect(withoutSecrets('', [Secret.of(VALUE)], () => '#')).toBe('');
+    expect(withoutSecrets('a b a', [Secret.of('a')], () => '$&$1')).toBe('$&$1 b $&$1');
+    const text = SecretText.of('u:').thenSecret(Secret.of(VALUE));
+    expect(withoutSecrets(`${VALUE} ${VALUE}`, text.secrets(), () => '#')).toBe('# #');
 });
 
 test('adding to a text leaves the text it was made from', () => {
