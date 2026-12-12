@@ -6,7 +6,7 @@
 // says. The conversion is left to the zone's rules as the time zone database writes them, never to
 // arithmetic on an offset, which would be an hour wrong for half of every year.
 
-import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP } from '@nightworksio/lunarlight-bytes';
+import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, secondInDate } from '@nightworksio/lunarlight-bytes';
 
 import { FIRST_YEAR, LAST_YEAR, type Wall, fromSeconds, real, seconds } from './calendar.ts';
 
@@ -76,7 +76,7 @@ function offset(zone: string, instant: number): number {
 
 /** The second `at` falls in on `zone`'s wall clock, or nothing outside the years it is read in. */
 export function wallOf(zone: string, at: Date): Wall | undefined {
-    return fromSeconds(local(zone, Math.floor(at.getTime() / 1000)));
+    return fromSeconds(local(zone, secondInDate(at)));
 }
 
 /**
