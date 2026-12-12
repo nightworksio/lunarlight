@@ -62,7 +62,7 @@ whose work is another service's requests and answers; the others are in
   and answers Secrets Manager's and Lambda's documentation give, and cases
   written here for the rest. `store-dynamodb` signs with it.
 
-## L2 `lunarlight-oauth` (Rust + PHP + TS)
+## L2 `lunarlight-oauth` (Rust + TS)
 
 - OAuth 2.0 token requests as `http::Request` values, and their answers
   read: client credentials, a refresh token, a JWT presented as the grant
@@ -110,10 +110,10 @@ whose work is another service's requests and answers; the others are in
   for a tenant checked before it is written into a path, with the issuer a
   tenant named by its id is read for, under the cloud's own issuer host;
   and Google.
-- The PHP and TypeScript packages are pure, and write and read the same
-  requests and answers; `vendors` is an entry of its own in each. They read
-  JSON, URLs and keys with the `json`, `http` and `crypto` packages of
-  their language. Vectors under `vectors/oauth/`.
+- The TypeScript package is pure, and writes and reads the same requests
+  and answers; `vendors` is an entry of its own. It reads JSON, URLs and
+  keys with the `json`, `http` and `crypto` packages. Vectors under
+  `vectors/oauth/`.
 
 ## L2 `lunarlight-oci` (Rust only)
 

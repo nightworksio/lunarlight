@@ -316,8 +316,7 @@ answer is asked through its question loop.
 | `locale` | package | package | yes | no | The registry's and CLDR's data, read one way. In TypeScript it is small and fast on its own, and crossing into the module would cost more than the work. |
 | `secret`, `clock`, `shown`, `backoff`, `problem`, `json`, `http`, `schedule`, `crypto` (+ `crypto-rustcrypto`) | package | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
 | `codegen` | no | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
-| `oauth` | package | package | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
-| `activitypub`, `forge`, `gateway`, `mail` | no | package | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
+| `activitypub`, `forge`, `gateway`, `mail`, `oauth` | no | package | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
 | `cassette`, `doctor` | no | package | no | no | Formats a test or a tool in any language writes and reads. |
 | `yaml`, `sse` | package | package | no | no | Text read where the application is: a configuration a person wrote, read once or edited a value at a time, or an event stream, read a chunk at a time. Each package answers the vectors with its own code, and neither binding carries them. |
 | `config` | no | package | no | no | Text read where the application is: a configuration a person wrote, read once or edited a value at a time, or an event stream, read a chunk at a time. Each package answers the vectors with its own code, and neither binding carries them. |

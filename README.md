@@ -62,8 +62,8 @@ package: [vectors/README.md](vectors/README.md) is the contract.
 | `redact` · `webhook` · `statement` | package, extension | package, module |
 | `locale` | package, extension | package |
 | `messageformat` | extension | package |
-| `secret` · `clock` · `shown` · `backoff` · `problem` · `json` · `http` · `crypto` (+ its adapter) · `oauth` · `yaml` · `sse` | package | package |
-| `activitypub` · `cassette` · `codegen` · `config` · `doctor` · `forge` · `gateway` · `mail` | | package |
+| `secret` · `clock` · `shown` · `backoff` · `problem` · `json` · `http` · `crypto` (+ its adapter) · `yaml` · `sse` | package | package |
+| `activitypub` · `cassette` · `codegen` · `config` · `doctor` · `forge` · `gateway` · `mail` · `oauth` | | package |
 | `token` | package | package |
 | `ip` | | package |
 | `csv` | package | package |

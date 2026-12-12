@@ -7,7 +7,6 @@
 # Q13.5: strict base64url is written once, in bytes; crypto and the tests
 # call it.
 packages/php/crypto/src/Base64Url.php:Base64Url::encoded
-packages/php/oauth/tests/SignerTest.php:SignerTest::b64
 packages/php/webhook/tests/IdTokenTest.php:IdTokenTest::part
 packages/php/webhook/tests/OpenIdTest.php:OpenIdTest::part
 
@@ -26,31 +25,6 @@ packages/php/crypto/tests/KeyTest.php:KeyTest::refused
 # Q13.5: lines and places matching `Ends::All` are written once, in bytes.
 packages/php/json/src/JsonError.php:JsonError::__construct
 packages/php/yaml/src/YamlError.php:YamlError::__construct
-
-# Not in Q13: oauth catches a failure the same way in three classes and two
-# tests.
-packages/php/oauth/src/Authorization.php:Authorization::tried
-packages/php/oauth/src/Exchange.php:Exchange::tried
-packages/php/oauth/src/Grant.php:Grant::tried
-packages/php/oauth/tests/PkceTest.php:PkceTest::failed
-packages/php/oauth/tests/TokenTest.php:TokenTest::failed
-
-# Not in Q13: oauth's grant and authorization add a parameter the same way.
-packages/php/oauth/src/Authorization.php:Authorization::with
-packages/php/oauth/src/Grant.php:Grant::with
-packages/php/oauth/src/Grant.php:Grant::withSecret
-
-# Not in Q13: oauth's grant and authorization are cloned the same way.
-packages/php/oauth/src/Authorization.php:Authorization::__clone
-packages/php/oauth/src/Grant.php:Grant::__clone
-
-# Not in Q13: oauth's grant and authorization are changed the same way.
-packages/php/oauth/src/Authorization.php:Authorization::changed
-packages/php/oauth/src/Grant.php:Grant::changed
-
-# Not in Q13: oauth's tests catch a failure's kind the same way.
-packages/php/oauth/tests/DiscoveryTest.php:DiscoveryTest::kind
-packages/php/oauth/tests/RequestTest.php:RequestTest::kind
 
 # Not in Q13: redact's stream and redactor read their rules the same way.
 packages/php/redact/src/Redactor.php:Redactor::rules
