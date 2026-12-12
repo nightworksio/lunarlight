@@ -507,10 +507,19 @@ fn is_dot(segment: &str) -> bool {
 /// escaped or not, so a value is never read as anything but itself: a `/`
 /// is no separator, a `%` no escape, a `;` or a `=` no parameter a server
 /// splits on. A value of `.` or `..` stays as it is, and is for the caller
-/// to refuse where it is a whole segment, as [`PathTemplate::fill`] does.
+/// to refuse where it is a whole segment, as [`PathTemplate::fill`] does,
+/// and as [`is_segment_value`] tells.
 #[must_use]
 pub fn encode_segment(value: &str) -> String {
     percent::encode(value.as_bytes(), Kept::UNRESERVED)
+}
+
+/// Whether `value` can be a whole segment of a path, written by
+/// [`encode_segment`]: it is not empty, `.` or `..`, which a URL reads as
+/// no segment or as climbing out of one, however it is encoded.
+#[must_use]
+pub fn is_segment_value(value: &str) -> bool {
+    !matches!(value, "" | "." | "..")
 }
 
 /// Shows the template as it is written: it names parameters, and holds

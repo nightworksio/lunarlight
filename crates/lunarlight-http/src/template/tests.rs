@@ -320,6 +320,16 @@ fn a_value_is_encoded_as_text_within_its_segment() {
 }
 
 #[test]
+fn a_value_is_a_whole_segment_unless_a_url_reads_it_as_none_or_as_climbing() {
+    for value in ["a", "...", ".a", "a.", "%2e", " "] {
+        assert!(is_segment_value(value), "{value:?}");
+    }
+    for value in ["", ".", ".."] {
+        assert!(!is_segment_value(value), "{value:?}");
+    }
+}
+
+#[test]
 fn each_error_has_a_kind_and_says_what_is_wrong() {
     for (error, kind) in [
         (TemplateError::TooLong, "too_long"),

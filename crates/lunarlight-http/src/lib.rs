@@ -166,4 +166,4 @@ pub use port::{Boxed, DynHttp, Http};
 pub use request::{Request, WithBody};
 pub use response::Response;
 pub use target::{Target, TargetError, TargetKind};
-pub use template::{FillError, PathTemplate, TemplateError, encode_segment};
+pub use template::{FillError, PathTemplate, TemplateError, encode_segment, is_segment_value};
