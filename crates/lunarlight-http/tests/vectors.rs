@@ -177,9 +177,10 @@
 //! A case of `unanswered/` is a way to go unanswered, by its `kind`:
 //! `unsendable`, `refused`, `unconnected`, `broken` or `timed_out`.
 //!
-//! - `unanswered/kind/…`: `expect` is `{ "ok": { "unsent", "connected" } }`,
-//!   whether the request provably never left and whether a connection was
-//!   made.
+//! - `unanswered/kind/…`: `expect` is
+//!   `{ "ok": { "unsent", "refused_before_sending", "connected" } }`,
+//!   whether the request provably never left, whether it was refused before
+//!   it left, and whether a connection was made.
 //! - `unanswered/error/…`: `input` adds `url`, the URL as plain text,
 //!   `reason`, the client's words, and `attempts`. `expect` is
 //!   `{ "ok": { "kind", "url", "reason", "attempts", "connected" } }`: the
@@ -726,7 +727,11 @@ mod runner {
             other => panic!("no such way to go unanswered: {other:?}"),
         };
         if case.starts_with("unanswered/kind/") {
-            return json!({ "ok": { "unsent": kind.unsent(), "connected": kind.connected() } });
+            return json!({ "ok": {
+                "unsent": kind.unsent(),
+                "refused_before_sending": kind.refused_before_sending(),
+                "connected": kind.connected(),
+            } });
         }
         assert!(
             case.starts_with("unanswered/error/"),

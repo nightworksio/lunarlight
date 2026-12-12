@@ -7,6 +7,7 @@
   "expect": {
     "ok": {
       "unsent": true,
+      "refused_before_sending": false,
       "connected": false
     }
   }
