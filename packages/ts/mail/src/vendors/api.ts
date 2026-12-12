@@ -10,9 +10,9 @@ import {
     type HttpResponse,
     type IdempotencyKey,
     JSON_TYPE,
+    httpRequest,
     idempotent,
     percentEncode,
-    withHeader,
 } from '@nightworksio/lunarlight-http';
 import { NewValue } from '@nightworksio/lunarlight-json';
 import { inspectedAs, Secret, SecretText } from '@nightworksio/lunarlight-secret';
@@ -393,25 +393,23 @@ function bearer(token: Credential): readonly [string, SecretText] {
 
 /**
  * The `POST` of a body of the media type `kind` to `path` below the base, with the credential and
- * the agent every request carries. Each header is given through http's `withHeader`, so an agent
- * that cannot be written as one header, which would end the header and add another, is a
- * `HeaderError`.
+ * the agent every request carries. It is made through http's `httpRequest`, so an agent that
+ * cannot be written as one header, which would end the header and add another, is a `HeaderError`.
  */
 function post(settings: Settings, path: string, kind: string, body: string): HttpRequest {
     const { credential, agent } = settings;
-    let request: HttpRequest = {
+    return httpRequest({
         method: 'POST',
         url: SecretText.of(`${settings.base}${path}`),
-        headers: [],
+        headers: [
+            ['Content-Type', SecretText.of(kind)],
+            ['Accept', SecretText.of(JSON_TYPE)],
+            ...(credential === undefined ? [] : [credential]),
+            ...(agent === undefined ? [] : [['User-Agent', SecretText.of(agent)] as const]),
+        ],
         body,
         mostBytes: MOST_ANSWER_BYTES,
-    };
-    request = withHeader(request, 'Content-Type', SecretText.of(kind));
-    request = withHeader(request, 'Accept', SecretText.of(JSON_TYPE));
-    if (credential !== undefined) {
-        request = withHeader(request, ...credential);
-    }
-    return agent === undefined ? request : withHeader(request, 'User-Agent', SecretText.of(agent));
+    });
 }
 
 /**
