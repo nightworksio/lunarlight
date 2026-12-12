@@ -5,14 +5,14 @@
 // client that reaches only public addresses.
 
 import { lower } from '@nightworksio/lunarlight-bytes';
-import { type Headers, type HttpRequest, withHeader } from '@nightworksio/lunarlight-http';
+import { type Headers, type HttpRequest, httpRequest } from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 /**
  * A request of `method` to `url`, with no body yet, carrying the header `named` with `value` and
- * then saying it is sent by `agent`, and reading at most `mostBytes` of the answer. Each header is
- * given through http's `withHeader`, so an `agent` that cannot be written as one header, which
- * would end the header and add another, is a `HeaderError`, as it is in every language.
+ * then saying it is sent by `agent`, and reading at most `mostBytes` of the answer. It is made
+ * through http's `httpRequest`, so an `agent` that cannot be written as one header, which would end
+ * the header and add another, is a `HeaderError`, as it is in every language.
  */
 export function identified(
     method: 'GET' | 'POST',
@@ -21,18 +21,15 @@ export function identified(
     agent: string,
     mostBytes: number,
 ): HttpRequest {
-    const bare: HttpRequest = {
+    return httpRequest({
         method,
         url: SecretText.of(url),
-        headers: [],
-        body: undefined,
+        headers: [
+            [named, SecretText.of(value)],
+            ['User-Agent', SecretText.of(agent)],
+        ],
         mostBytes,
-    };
-    return withHeader(
-        withHeader(bare, named, SecretText.of(value)),
-        'User-Agent',
-        SecretText.of(agent),
-    );
+    });
 }
 
 /** Every value of the header `name`, in any case, in the order they were sent. */
