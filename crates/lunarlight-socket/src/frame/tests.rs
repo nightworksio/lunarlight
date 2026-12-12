@@ -1,24 +1,41 @@
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
+
 use super::*;
+
+/// How long reading a test's bytes may take. It takes milliseconds: frames
+/// that stop moving forward fail the test here rather than hold its thread.
+const IN_TIME: Duration = Duration::from_secs(10);
 
 /// What `bytes` read as, handed over `chunk` bytes at a time, until the
 /// frames answer nothing with every byte handed over.
 fn read_in(bytes: &[u8], most: usize, chunk: usize) -> Vec<Result<Arrived, Fault>> {
-    let mut frames = Frames::new(most);
-    let mut arrived = Vec::new();
-    let mut rest = bytes;
-    loop {
-        while let Some(next) = frames.arrived() {
-            arrived.push(next);
+    let bytes = bytes.to_vec();
+    let (answer, answered) = mpsc::channel();
+    let reading = move || {
+        let mut frames = Frames::new(most);
+        let mut arrived = Vec::new();
+        let mut rest = bytes.as_slice();
+        loop {
+            while let Some(next) = frames.arrived() {
+                arrived.push(next);
+            }
+            if rest.is_empty() {
+                return answer.send(arrived);
+            }
+            let space = frames.space();
+            let count = chunk.min(space.len()).min(rest.len());
+            assert_ne!(count, 0, "no space is left once all that arrived is taken");
+            space[..count].copy_from_slice(&rest[..count]);
+            frames.filled(count);
+            rest = &rest[count..];
         }
-        if rest.is_empty() {
-            return arrived;
-        }
-        let space = frames.space();
-        let count = chunk.min(space.len()).min(rest.len());
-        space[..count].copy_from_slice(&rest[..count]);
-        frames.filled(count);
-        rest = &rest[count..];
-    }
+    };
+    thread::Builder::new().spawn(reading).unwrap();
+    answered
+        .recv_timeout(IN_TIME)
+        .expect("the bytes are read to their end in time")
 }
 
 /// What `bytes` read as, whole and a byte at a time alike.
@@ -215,6 +232,54 @@ fn a_frame_a_client_may_not_take_is_a_fault_as_soon_as_it_is_seen() {
 }
 
 #[test]
+fn a_control_frame_of_125_bytes_and_a_message_of_126_are_taken() {
+    let ping = served(0x89, &[b'p'; CONTROL]);
+    assert_eq!(
+        read(&ping, MOST),
+        [Ok(Arrived::Ping(Zeroizing::new(vec![b'p'; CONTROL])))]
+    );
+    // The shortest length written in two bytes.
+    let medium = served(0x82, &[7; 126]);
+    assert_eq!(medium[1], 126);
+    assert_eq!(read(&medium, MOST), [Ok(Arrived::Binary(vec![7; 126]))]);
+}
+
+#[test]
+fn a_head_is_read_a_byte_a_turn_and_a_payload_waits_for_its_bytes() {
+    let mut frames = Frames::new(MOST);
+    let head = [0x81, 0x05];
+    frames.space()[..head.len()].copy_from_slice(&head);
+    frames.filled(head.len());
+    for heard in 1..=2 {
+        assert!(matches!(frames.step(), Ok(Step::Read)));
+        assert_eq!((frames.heard, frames.start), (heard, heard));
+    }
+    assert!(matches!(frames.step(), Ok(Step::Read)));
+    assert!(frames.frame.as_ref().is_some_and(|frame| frame.left == 5));
+    // None of the payload has come: one turn asks for more, and takes
+    // nothing.
+    assert!(matches!(frames.step(), Ok(Step::More)));
+    assert!(frames.frame.as_ref().is_some_and(|frame| frame.left == 5));
+}
+
+#[test]
+fn a_message_grows_its_buffer_by_doubling_and_only_when_it_is_full() {
+    let mut message = Zeroizing::new(Vec::new());
+    held(&mut message, b"0123456789", MOST);
+    assert_eq!(message.capacity(), 256);
+    let buffer = message.as_ptr();
+    held(&mut message, &[0; 246], MOST);
+    assert_eq!(message.len(), 256);
+    assert_eq!(message.as_ptr(), buffer, "a full buffer is kept");
+    held(&mut message, b"x", MOST);
+    assert_eq!(message.capacity(), 512);
+    // Never past what a message may hold, unless the bytes need it.
+    let mut short = Zeroizing::new(Vec::new());
+    held(&mut short, b"abc", 16);
+    assert_eq!(short.capacity(), 16);
+}
+
+#[test]
 fn a_length_is_written_in_as_few_bytes_as_hold_it_and_fits_63_bits() {
     let longer = "a frame's length is written longer than it needs";
     for (bytes, fault) in [
@@ -332,8 +397,10 @@ fn bytes_received_past_what_arrived_wait_for_the_next_and_none_are_lost() {
     frames.space()[..bytes.len()].copy_from_slice(&bytes);
     frames.filled(bytes.len());
     assert_eq!(frames.arrived(), Some(Ok(text("one"))));
-    // Space asked for between them keeps what waits.
+    // Space asked for between them keeps what waits, and is all the rest.
+    let waiting = bytes.len() - served(0x81, b"one").len();
     let room = frames.space().len();
+    assert_eq!(room, INBOX - waiting);
     assert_eq!(frames.arrived(), Some(Ok(text("two"))));
     assert_eq!(frames.arrived(), None);
     assert!(frames.space().len() >= room);
