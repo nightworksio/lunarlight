@@ -23,8 +23,8 @@ person exported. It logs in nowhere.
   what kind of payment an entry is, or tidying a narrative, is the
   application's work.
 
-The PHP and TypeScript implementations answer the same cases, in
-`vectors/statement/`.
+The PHP extension and the TypeScript package answer the same cases,
+in `vectors/statement/`.
 
 With the `problem` feature, which is off by default, an `Error` and an
 `Unbalanced` explain themselves as a `lunarlight_problem::Problem`.
