@@ -147,6 +147,15 @@ final class WebhookClassesTest extends TestCase
         $at = new DateTimeImmutable(self::AT);
         self::assertSame(Proof::Presented, $verifier->verify(['X-Token' => 42], '', null, $at)->proof);
         self::assertSame(Proof::Presented, $verifier->verify(['X-Token' => [42]], '', null, $at)->proof);
+        // A null is a header that is there with no value: not missing, and not the token.
+        foreach ([['X-Token' => null], ['X-Token' => [null]]] as $headers) {
+            try {
+                $verifier->verify($headers, '', null, $at);
+                self::fail('a null was taken as the token');
+            } catch (Refused $refused) {
+                self::assertSame('malformed', $refused->reason->value);
+            }
+        }
         try {
             $verifier->verify(['X-Token' => new stdClass()], '', null, $at);
             self::fail('an object with no text was read');
