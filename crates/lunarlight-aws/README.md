@@ -16,7 +16,10 @@ What is here:
   service in one region under the `Rules` that service reads, and
   hands over the `Signature` with each step it is made from. It
   presigns a URL too, as `Presign` says: the signature in its query,
-  for whoever sends it without the keys until it expires.
+  for whoever sends it without the keys until it expires. `Unkeyed`,
+  a signer with no keys, writes a `Preview` of either with every
+  credential left empty, for a caller that shows what it would send;
+  it is no request, so no client sends it.
 - `Credentials`, every part a secret, read by the names the AWS SDKs
   read them by.
 - `Endpoint`, a service's URL in its region's partition or at a URL

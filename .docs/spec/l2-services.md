@@ -21,6 +21,14 @@ whose work is another service's requests and answers; the others are in
   are the URL's secrets, and the request shows none of them. `X-Amz-`
   parameters a URL already holds are left as they are, so a URL is
   presigned once.
+- `Unkeyed`, a signer with no keys, made for a service in a region or
+  from a `Signer` (`Signer::unkeyed`), writes what `sign` and `presign`
+  write as a `Preview` of the method, the URL and the headers with every
+  credential left empty: the key's id, the session token where the
+  credentials are temporary, and the signature, and any secret the
+  request held. It is no `Request`, so no `Http` sends it, and is refused
+  what the signer is refused; `Signer::new` still refuses an empty key's
+  id.
 - `Credentials`, every part a `Secret`, read by the names the AWS SDKs read
   them by.
 - `Endpoint`: a service's URL in its region's partition, or at a URL the

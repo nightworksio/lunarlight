@@ -197,6 +197,17 @@ enum Carried {
     Query(Presign),
 }
 
+/// Whether a request is signed with the keys, or written with every
+/// credential left empty, for a preview that no client sends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Keys {
+    /// Signed with the keys, each credential written as it is.
+    Used,
+    /// Signed with none: the key's id, the token and the signature each
+    /// written empty.
+    Emptied,
+}
+
 /// What signs requests to one service in one region.
 ///
 /// It reads no clock: the time a request is signed at is handed to it, so a
@@ -289,14 +300,30 @@ impl Signer {
     /// [`Error::Url`] when the request's URL is not one of a host over HTTP
     /// or HTTPS.
     pub fn sign(&self, request: Request, now: Timestamp) -> Result<Request, Error> {
-        let signature = self.signature(&request, now)?;
+        self.signed(request, now, Keys::Used)
+    }
+
+    /// `request`, signed at `now` as [`sign`](Self::sign) signs it, with
+    /// the keys as `keys` says.
+    fn signed(&self, request: Request, now: Timestamp, keys: Keys) -> Result<Request, Error> {
+        let signature = self.made(&request, now, Carried::Headers, keys)?;
         let mut request = request.replacing("X-Amz-Date", SecretText::plain(&signature.date));
         if self.rules.payload == Payload::Sent {
             let hash = SecretText::plain(&signature.payload);
             request = request.replacing("X-Amz-Content-Sha256", hash);
         }
-        if let Some(token) = &self.token {
-            request = request.replacing("X-Amz-Security-Token", token.value());
+        let token = match keys {
+            Keys::Used => self.token.as_ref().map(Credential::value),
+            // Where the credentials are temporary, a preview writes the
+            // header with nothing in it.
+            Keys::Emptied => self
+                .keys
+                .session_token
+                .as_ref()
+                .map(|_| SecretText::default()),
+        };
+        if let Some(token) = token {
+            request = request.replacing("X-Amz-Security-Token", token);
         }
         Ok(request.replacing("Authorization", signature.authorization()))
     }
@@ -309,7 +336,7 @@ impl Signer {
     ///
     /// As [`sign`](Self::sign).
     pub fn signature(&self, request: &Request, now: Timestamp) -> Result<Signature, Error> {
-        self.made(request, now, Carried::Headers)
+        self.made(request, now, Carried::Headers, Keys::Used)
     }
 
     /// `request`'s URL, presigned at `now`: a URL anyone who holds it can
@@ -338,7 +365,19 @@ impl Signer {
         now: Timestamp,
         presign: Presign,
     ) -> Result<Request, Error> {
-        let signature = self.presigned_signature(&request, now, presign)?;
+        self.presigned(request, now, presign, Keys::Used)
+    }
+
+    /// `request`'s URL, presigned at `now` as [`presign`](Self::presign)
+    /// presigns it, with the keys as `keys` says.
+    fn presigned(
+        &self,
+        request: Request,
+        now: Timestamp,
+        presign: Presign,
+        keys: Keys,
+    ) -> Result<Request, Error> {
+        let signature = self.made(&request, now, Carried::Query(presign), keys)?;
         let url = request.url.expose();
         let separator = match url.find('?') {
             None => "?",
@@ -394,15 +433,17 @@ impl Signer {
         now: Timestamp,
         presign: Presign,
     ) -> Result<Signature, Error> {
-        self.made(request, now, Carried::Query(presign))
+        self.made(request, now, Carried::Query(presign), Keys::Used)
     }
 
-    /// The signature of `request` at `now`, carried as `carried` says.
+    /// The signature of `request` at `now`, carried as `carried` says, and
+    /// made with the keys or left empty as `keys` says.
     fn made(
         &self,
         request: &Request,
         now: Timestamp,
         carried: Carried,
+        keys: Keys,
     ) -> Result<Signature, Error> {
         let url = request.url.expose();
         let target = target(&url)?;
@@ -488,13 +529,15 @@ impl Signer {
 
         let hashed = Digest::of(&canonical).hex();
         let string_to_sign = format!("{ALGORITHM}\n{date}\n{scope}\n{hashed}");
-        let key = signing_key(
-            self.keys.secret_access_key.expose(),
-            day,
-            &self.region,
-            &self.service,
-        );
-        let signature = base16ct::lower::encode_string(&hmac(&key, &string_to_sign));
+        let signature = match keys {
+            Keys::Used => {
+                let secret = self.keys.secret_access_key.expose();
+                let key = signing_key(secret, day, &self.region, &self.service);
+                base16ct::lower::encode_string(&hmac(&key, &string_to_sign))
+            }
+            // A preview is signed with no key, and its signature is empty.
+            Keys::Emptied => String::new(),
+        };
         Ok(Signature {
             access_key_id: self.keys.access_key_id.clone(),
             date,
@@ -638,6 +681,10 @@ fn signing_key(secret: &str, day: &str, region: &str, service: &str) -> Zeroizin
     }
     key
 }
+
+mod preview;
+
+pub use preview::{Preview, Unkeyed};
 
 #[cfg(test)]
 mod tests;

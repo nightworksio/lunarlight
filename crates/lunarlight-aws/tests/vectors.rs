@@ -12,7 +12,7 @@ mod runner {
     use lunarlight_aws::secrets::{GetSecretValue, SecretValue};
     use lunarlight_aws::{
         Credentials, Endpoint, Error, Escaping, PathForm, Payload, Presign, Rules, Signer,
-        TokenPlace, configured,
+        TokenPlace, Unkeyed, configured,
     };
     use lunarlight_http::{Headers, Method, Request, Response};
     use lunarlight_secret::{Secret, SecretText};
@@ -20,12 +20,13 @@ mod runner {
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
-    /// What a vector asks: one of nine things.
+    /// What a vector asks: one of ten things.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields, rename_all = "snake_case")]
     enum Input {
         Sign(Box<Signing>),
         Presign(Box<Presigning>),
+        Preview(Box<Previewing>),
         Endpoint(Reached),
         Configured(Named),
         SecretRequest(Box<AskedSecret>),
@@ -104,6 +105,23 @@ mod runner {
         rules: Ruled,
         expires: u32,
         hash: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Previewing {
+        method: String,
+        url: String,
+        headers: Vec<(String, String)>,
+        body: String,
+        region: String,
+        service: String,
+        now: String,
+        rules: Ruled,
+        #[serde(default)]
+        temporary: bool,
+        expires: Option<u32>,
+        hash: Option<String>,
     }
 
     #[derive(Deserialize)]
@@ -232,6 +250,48 @@ mod runner {
             "canonical_request": signature.canonical_request().expose(),
             "string_to_sign": signature.string_to_sign(),
             "url": presigned.url.expose().as_str(),
+        }))
+    }
+
+    /// What a signer with no keys writes, a signer's own without its keys
+    /// writing the same. The request's headers are its own, plain.
+    fn previewed(asked: &Previewing) -> Result<Json, Error> {
+        let mut unkeyed =
+            Unkeyed::new(&asked.region, &asked.service)?.with_rules(asked.rules.rules());
+        let keys = Keys {
+            access_key_id: "AKIDEXAMPLE".to_owned(),
+            secret_access_key: "key".to_owned(),
+            session_token: asked.temporary.then(|| "token".to_owned()),
+        };
+        if asked.temporary {
+            unkeyed = unkeyed.with_session_token();
+        }
+        let signer = signer(&keys, &asked.region, &asked.service, &asked.rules)?;
+        assert_eq!(signer.unkeyed(), unkeyed);
+        let mut request = Request::new(method(&asked.method), SecretText::plain(&asked.url));
+        request = request.body(asked.body.as_str());
+        for (name, value) in &asked.headers {
+            request.headers.add(name.as_str(), SecretText::plain(value));
+        }
+        assert_eq!(request.headers.unsendable(), None);
+        let now = asked.now.parse().unwrap();
+        let preview = match (asked.expires, asked.hash.as_deref()) {
+            (None, None) => unkeyed.preview(&request, now)?,
+            (Some(expires), Some(hash)) => {
+                let presign = Presign::new(expires)?;
+                let presign = match hash {
+                    "hashed" => presign,
+                    "unsigned" => presign.unsigned_payload(),
+                    other => panic!("no hash of a body is {other}"),
+                };
+                unkeyed.presigned_preview(&request, now, presign)?
+            }
+            other => panic!("a presigned preview names both its expiry and its hash: {other:?}"),
+        };
+        Ok(json!({
+            "method": preview.method().as_str(),
+            "url": preview.url(),
+            "headers": preview.headers(),
         }))
     }
 
@@ -378,6 +438,7 @@ mod runner {
         let answered = match input {
             Input::Sign(signing) => signed(signing).map_err(Error::kind),
             Input::Presign(asked) => presigned(asked).map_err(Error::kind),
+            Input::Preview(asked) => previewed(asked).map_err(Error::kind),
             Input::Endpoint(reached) => {
                 let given = reached.given.as_deref();
                 Endpoint::resolved(&reached.prefix, &reached.region, given)
