@@ -26,14 +26,19 @@ fn credentials() -> Credentials {
     }
 }
 
-/// The store whose requests are answered with `answers`, in order.
-fn store(answers: &[(u16, Value)]) -> DynamoDb<ScriptedHttp, FakeClock, FakeRandom> {
-    let http = answers
+/// A client that answers `answers`, in order.
+fn scripted(answers: &[(u16, Value)]) -> ScriptedHttp {
+    answers
         .iter()
         .fold(ScriptedHttp::default(), |http, (status, body)| {
             let response = Response::new(*status, Headers::new(), body.to_string());
             http.answering(Method::Post, URL, response)
-        });
+        })
+}
+
+/// The store whose requests are answered with `answers`, in order.
+fn store(answers: &[(u16, Value)]) -> DynamoDb<ScriptedHttp, FakeClock, FakeRandom> {
+    let http = scripted(answers);
     let random = FakeRandom::of(vec![0xab; 64]);
     DynamoDb::new(
         table(None),
@@ -330,4 +335,67 @@ fn nothing_prints_the_credentials() {
     for secret in ["the id", "the secret", "the token"] {
         assert!(!shown.contains(secret), "{shown}");
     }
+}
+
+/// The store made with the nonce `nonce`, whose requests are answered with
+/// `answers`, in order.
+fn nonced(
+    nonce: &str,
+    answers: &[(u16, Value)],
+) -> Result<DynamoDb<ScriptedHttp, FakeClock, Undrawn>, StoreError> {
+    let (http, clock) = (scripted(answers), FakeClock::default());
+    DynamoDb::with_nonce(table(None), credentials(), http, clock, nonce)
+}
+
+#[tokio::test]
+async fn a_store_given_a_nonce_counts_its_versionstamps_from_it() {
+    let kv = nonced("run-7f", &[(200, json!({})), (200, json!({}))]).unwrap();
+    let a = key(&["a"]);
+    assert_eq!(
+        kv.set_if(&a, vec![1], None).await,
+        Ok(Some(stamp("run-7f-0")))
+    );
+    let replaced = kv.set_if(&a, vec![2], Some(stamp("run-7f-0"))).await;
+    assert_eq!(replaced, Ok(Some(stamp("run-7f-1"))));
+    let written: Vec<Value> = sent(&kv)
+        .into_iter()
+        .map(|(_, asked)| asked["Item"]["stamp"].clone())
+        .collect();
+    assert_eq!(
+        written,
+        [json!({"S": "run-7f-0"}), json!({"S": "run-7f-1"})]
+    );
+}
+
+#[tokio::test]
+async fn a_store_given_a_nonce_is_refused_an_empty_one_and_a_count_past_its_last() {
+    let empty = nonced("", &[]).err();
+    assert_eq!(empty, Some(StoreError::refused("the nonce is empty")));
+    let kv = nonced("run", &[]).unwrap();
+    if let Stamps::Counted { made, .. } = &kv.stamps {
+        made.store(u64::MAX, Ordering::Relaxed);
+    }
+    let spent = kv.set_if(&key(&["a"]), vec![], None).await.unwrap_err();
+    assert_eq!(spent.failed(), FailedKind::Refused);
+    assert_eq!(
+        spent.reason(),
+        "the store has made as many versionstamps as it can count"
+    );
+    assert_eq!(kv.http.sent().len(), 0);
+    // Its region and endpoint are held as any store's are.
+    let elsewhere = Table {
+        region: "x@evil.example/".to_owned(),
+        ..table(None)
+    };
+    let refused = DynamoDb::with_nonce(
+        elsewhere,
+        credentials(),
+        ScriptedHttp::default(),
+        FakeClock::default(),
+        "run",
+    );
+    assert_eq!(
+        refused.err().map(|error| error.failed()),
+        Some(FailedKind::Refused)
+    );
 }

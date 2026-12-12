@@ -1,13 +1,14 @@
 //! A table, as a key-value store.
 
 use std::fmt;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_aws::{Credentials, Endpoint, REGION, Signer, configured};
 use lunarlight_clock::Clock;
 use lunarlight_http::{Http, Method, Request, UnansweredKind};
-use lunarlight_rand::Random;
+use lunarlight_rand::{Random, Undrawn};
 use lunarlight_secret::SecretText;
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 use serde_json::{Map, Value, json};
@@ -78,6 +79,10 @@ impl Table {
 ///
 /// A key and its value are up to 400 KB together. A global table that takes writes
 /// in several regions checks a write in its own region alone, so write to one.
+///
+/// Each write's versionstamp is drawn from the store's generator, or, for a
+/// store made [`with_nonce`](DynamoDb::with_nonce), made from the nonce it was
+/// given, so that it needs none.
 pub struct DynamoDb<H, C, R> {
     table: String,
     url: String,
@@ -85,6 +90,20 @@ pub struct DynamoDb<H, C, R> {
     http: H,
     clock: C,
     random: R,
+    stamps: Stamps,
+}
+
+/// How a store makes the versionstamp of each write.
+enum Stamps {
+    /// Drawn from its generator.
+    Drawn,
+    /// Its nonce, and how many versionstamps it had made before.
+    Counted {
+        /// The nonce it was given.
+        nonce: String,
+        /// How many versionstamps it has made.
+        made: AtomicU64,
+    },
 }
 
 impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
@@ -102,6 +121,17 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
         clock: C,
         random: R,
     ) -> Result<Self, StoreError> {
+        Self::made(table, credentials, (http, clock, random), Stamps::Drawn)
+    }
+
+    /// The store in `table`, reached through `http`, signed at `clock`'s time,
+    /// with `random` and `stamps` making its versionstamps.
+    fn made(
+        table: Table,
+        credentials: Credentials,
+        (http, clock, random): (H, C, R),
+        stamps: Stamps,
+    ) -> Result<Self, StoreError> {
         let given = table.endpoint.as_deref();
         let endpoint = Endpoint::resolved(SERVICE, &table.region, given);
         let endpoint = endpoint.map_err(StoreError::refused)?;
@@ -113,7 +143,26 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
             http,
             clock,
             random,
+            stamps,
         })
+    }
+
+    /// The versionstamp of the next write. Each write has one of its own, so
+    /// a key that is deleted and made again has another.
+    fn stamp(&self) -> Result<String, StoreError> {
+        match &self.stamps {
+            Stamps::Drawn => {
+                let stamp = self.random.bytes(16).map_err(StoreError::unavailable)?;
+                Ok(base16ct::lower::encode_string(&stamp))
+            }
+            Stamps::Counted { nonce, made } => {
+                let counted = |made: u64| made.checked_add(1);
+                let made = made.try_update(Ordering::Relaxed, Ordering::Relaxed, counted);
+                let spent = "the store has made as many versionstamps as it can count";
+                let made = made.map_err(|_| StoreError::refused(spent))?;
+                Ok(format!("{nonce}-{made}"))
+            }
+        }
     }
 
     /// What DynamoDB answers to `action` on the table, with the members `asked` has.
@@ -141,6 +190,42 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
     }
 }
 
+impl<H: Http, C: Clock> DynamoDb<H, C, Undrawn> {
+    /// The store in `table`, reached through `http`, whose versionstamps are
+    /// made from `nonce`, so that it draws nothing and needs no generator.
+    /// `clock` tells the time a request is signed at.
+    ///
+    /// Each versionstamp is the nonce, a `-`, and in decimal how many this
+    /// store had made before it. The nonce is the run's: no other store that
+    /// writes the table, in this run or another, is ever given it. Two that
+    /// were could give one key the same versionstamp, and a write conditional
+    /// on what one of them read would land over what the other wrote. A
+    /// nonce drawn once as the run starts is one, and so is an id the
+    /// platform gives the run alone. A drawn versionstamp holds no `-`, so a
+    /// store made with a nonce and one that draws may write the same table.
+    ///
+    /// # Errors
+    ///
+    /// As [`new`](DynamoDb::new), and when `nonce` is empty.
+    pub fn with_nonce(
+        table: Table,
+        credentials: Credentials,
+        http: H,
+        clock: C,
+        nonce: impl Into<String>,
+    ) -> Result<Self, StoreError> {
+        let nonce = nonce.into();
+        if nonce.is_empty() {
+            return Err(StoreError::refused("the nonce is empty"));
+        }
+        let stamps = Stamps::Counted {
+            nonce,
+            made: AtomicU64::new(0),
+        };
+        Self::made(table, credentials, (http, clock, Undrawn), stamps)
+    }
+}
+
 impl<H, C, R> fmt::Debug for DynamoDb<H, C, R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("DynamoDb")
@@ -163,9 +248,7 @@ impl<H: Http, C: Clock, R: Random> Kv for DynamoDb<H, C, R> {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
-        // Drawn for each write, so a key that is deleted and made again has another.
-        let stamp = self.random.bytes(16).map_err(StoreError::unavailable)?;
-        let stamp = base16ct::lower::encode_string(&stamp);
+        let stamp = self.stamp()?;
         let mut item = item(key)?;
         item.insert("value".to_owned(), json!({"B": STANDARD.encode(value)}));
         item.insert("stamp".to_owned(), json!({"S": stamp}));

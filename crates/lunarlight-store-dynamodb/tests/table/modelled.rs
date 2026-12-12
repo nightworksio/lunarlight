@@ -1,6 +1,6 @@
 //! The store against the model of DynamoDB in `model.rs`.
 
-use lunarlight_rand::SystemRandom;
+use lunarlight_rand::{SystemRandom, Undrawn};
 use lunarlight_secret::Secret;
 use lunarlight_store::{FailedKind, Kv as _, StoreError};
 use lunarlight_store_dynamodb::{Credentials, DynamoDb, Table};
@@ -57,6 +57,50 @@ async fn a_table_passes_the_suite_with_every_request_signed() {
     let (requests, unsigned) = model.asked();
     assert!(requests > 50, "{requests}");
     assert_eq!(unsigned, 0);
+}
+
+/// The store of `notes` in `eu-west-1`, made with `nonce` and so drawing
+/// nothing.
+fn nonced<'m>(model: &'m Model, nonce: &str) -> DynamoDb<&'m Model, FakeClock, Undrawn> {
+    let table = Table {
+        name: "notes".to_owned(),
+        region: "eu-west-1".to_owned(),
+        endpoint: None,
+    };
+    let (credentials, clock) = (credentials("the secret"), FakeClock::default());
+    DynamoDb::with_nonce(table, credentials, model, clock, nonce).unwrap()
+}
+
+#[tokio::test]
+async fn a_table_passes_the_suite_from_a_store_given_a_nonce() {
+    let url = "https://dynamodb.eu-west-1.amazonaws.com/";
+    let model = model(url, "eu-west-1").paged(2);
+    let kv = nonced(&model, "run-1");
+    kv_conformance().run(&kv).await.unwrap();
+    lease_conformance().run(&kv).await.unwrap();
+    assert_eq!(model.asked().1, 0);
+}
+
+#[tokio::test]
+async fn stores_given_other_nonces_and_one_that_draws_write_one_table_alike() {
+    let url = "https://dynamodb.eu-west-1.amazonaws.com/";
+    let model = model(url, "eu-west-1");
+    let (first, second) = (nonced(&model, "first"), nonced(&model, "second"));
+    let drawing = store(&model, "eu-west-1", None, "the secret");
+    let a = key(&["a"]);
+    let made = first.set_if(&a, vec![1], None).await.unwrap().unwrap();
+    assert_eq!(made.0, "first-0");
+    let read = second.get(&a).await.unwrap().unwrap().versionstamp;
+    let changed = second.set_if(&a, vec![2], Some(read)).await.unwrap();
+    assert_eq!(changed.map(|stamp| stamp.0), Some("second-0".to_owned()));
+    // What the first read is gone, so its write lands nowhere.
+    assert_eq!(first.set_if(&a, vec![3], Some(made)).await, Ok(None));
+    let read = drawing.get(&a).await.unwrap().unwrap();
+    assert_eq!(read.value, [2]);
+    let drawn = drawing.set_if(&a, vec![4], Some(read.versionstamp)).await;
+    let drawn = drawn.unwrap().unwrap();
+    assert!(!drawn.0.contains('-'), "{drawn:?}");
+    assert_eq!(second.delete_if(&a, drawn).await, Ok(true));
 }
 
 #[tokio::test]

@@ -5,6 +5,11 @@
 //! AWS Signature Version 4 from `lunarlight-aws`. So it needs no SDK, and runs
 //! wherever something can send a request. A table is reached in its region's
 //! partition, or at the endpoint the caller or the platform names.
+//!
+//! Each write's versionstamp is drawn through `lunarlight-rand`'s port, or,
+//! for a store made with [`DynamoDb::with_nonce`], made from the run's nonce
+//! and a count of the store's writes, so that nothing is drawn and no
+//! generator is needed.
 
 #![forbid(unsafe_code)]
 
@@ -13,4 +18,5 @@ mod key;
 mod table;
 
 pub use lunarlight_aws::Credentials;
+pub use lunarlight_rand::Undrawn;
 pub use table::{DynamoDb, Table};
