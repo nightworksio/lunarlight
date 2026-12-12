@@ -695,8 +695,27 @@ the architecture table lands with the crate.
         `Http` can send it; the request itself still refuses an empty
         secret.
 
+- [ ] **P9.49 Three more a consumer's move needs.** (agent:
+      `lunarlight-extractor`, M) Asked 2026-12-12, each opt-in with the
+      defaults unchanged:
+      - aws: a preview of what `Signer` writes with every credential left
+        empty, as oauth's `Grant::preview` is: bytes of a type that is no
+        `Request`, so no `Http` can send it, while `Signer::new` still
+        refuses an empty key id.
+      - http: `Response::next_page_as_written(page)`, the next page read
+        through `links_as_written`, so a malformed link is passed over
+        rather than refusing the field, and a target it cannot take is
+        handed back for the caller to word.
+      - pace: `Retrying` takes a decision the caller supplies in place of
+        `Retry`'s, so a caller with a rule of its own runs one decision
+        over every sending.
+
 Not now, each with what would change that:
 
+- **An answer too large to read is not retried.** Asked 2026-12-12. A
+  503's body past the caller's bound says nothing of whether the service
+  recovers, so `Retry` keeps retrying it; a caller of that view says so
+  in the decision P9.49 lets it supply, where a body left unread is seen.
 - **Invoices, OData and uploads.** Domain pieces more than plumbing; each
   is taken when the owner asks for it.
 - **A private key armoured under another label.** `pem::armour_private`
