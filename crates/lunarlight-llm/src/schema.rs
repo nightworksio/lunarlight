@@ -742,13 +742,12 @@ impl<'r> Check<'r> {
 }
 
 /// Whether `number` is an integer as JSON Schema reads one: a number with
-/// no fraction, written `3` or `3.0`.
+/// no fraction, written `3` or `3.0`. Every integer JSON is read as is a
+/// whole `f64` too, so each number is judged as an `f64`.
 fn whole(number: &serde_json::Number) -> bool {
-    number.is_i64()
-        || number.is_u64()
-        || number
-            .as_f64()
-            .is_some_and(|float| float.is_finite() && float.fract() == 0.0)
+    number
+        .as_f64()
+        .is_some_and(|float| float.is_finite() && float.fract() == 0.0)
 }
 
 #[cfg(test)]
