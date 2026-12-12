@@ -119,11 +119,11 @@ export class Evidence {
      * and no plain text. The JSON report writes `null` for it.
      */
     get isWithheld(): boolean {
-        const segments = this.value?.segments ?? [];
+        const value = this.value;
         return (
-            this.value === undefined ||
-            (segments.some((segment) => segment instanceof Secret) &&
-                !segments.some((segment) => typeof segment === 'string' && segment !== ''))
+            value === undefined ||
+            (value.holdsSecret() &&
+                !value.segments.some((segment) => typeof segment === 'string' && segment !== ''))
         );
     }
 
