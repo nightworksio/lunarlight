@@ -18,11 +18,15 @@
  *   case is refused, since `M` is a month to some programs, and a {@link TimeError} says why.
  * - {@link readDecimalDuration}: a number of a unit, a fraction and an exponent among it, read
  *   exactly as it is written in decimal to a `bigint` of nanoseconds, a part of one a whole one: a
- *   wait a service names, `1.5` seconds or `2500.5` milliseconds.
+ *   wait a service names, `1.5` seconds or `2500.5` milliseconds; {@link wholeMilliseconds},
+ *   {@link wholeSeconds}, {@link floatSeconds} and {@link writeSeconds} turn such a `bigint` into
+ *   the unit a caller writes it in, as the Rust `Duration`'s methods do, and write it without an
+ *   exponent, as Rust writes a float.
  */
 
 export { readDecimalDuration } from './decimal.ts';
 export { KINDS, type Reason, UnitsError, meantSays } from './error.ts';
+export { floatSeconds, wholeMilliseconds, wholeSeconds, writeSeconds } from './nanoseconds.ts';
 export { type Bare, MOST_BYTES, MOST_FRACTION_DIGITS, MOST_TEXT_BYTES, read } from './read.ts';
 export { STEP, type System, type Unit, UNITS, UNITS_OF, bytesOf } from './unit.ts';
 export {

@@ -142,8 +142,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Sizes read and written in whole numbers as `bigint`, each unit and each refusal's words,
     // lengths of time and rates with theirs, near 800 of it, and a number of a unit read in decimal
     // to the nanosecond, its size told by where its first digit stands before it is multiplied a
-    // digit at a time.
-    units: 3_000,
+    // digit at a time, and nanoseconds turned into milliseconds and seconds and written without an
+    // exponent.
+    units: 3_200,
     // A bot's title read into its package and its two versions, and a bot's commit message into
     // every package it bumps and which of its text and its metadata block says so, each form as the
     // Rust crate reads it; a text's length in UTF-8 is `bytes`'.
