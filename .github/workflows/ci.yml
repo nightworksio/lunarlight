@@ -596,7 +596,9 @@ jobs:
   # once with all, on the host, and each core crate on both wasm32 targets
   # (SPEC 2.1: take what you need). Every other job builds the workspace at
   # once, where a crate can lean on a feature that a sibling turned on in a
-  # dependency they share. `just alone` runs the same.
+  # dependency they share, and where no feature is off to leave code unused.
+  # Each build is clippy's, with every warning an error. `just alone` runs
+  # the same.
   alone:
     name: alone on ${{ matrix.on }}
     runs-on: ubuntu-latest

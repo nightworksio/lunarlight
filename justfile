@@ -144,7 +144,7 @@ ext FEATURES='default':
 # lunarlight-http` takes one crate, and `--on host` one place; alone.sh
 # names them.
 
-# Each crate checked by itself, once for each of its features.
+# Each crate checked by itself with clippy, once for each of its features.
 alone *ARGS:
     .github/scripts/alone.sh {{ARGS}}
 

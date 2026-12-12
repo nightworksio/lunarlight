@@ -5,18 +5,24 @@
 # crate that leans on a feature a sibling turned on, `serde/derive` or
 # `jiff/serde`, passes them all and fails for whoever takes it alone.
 #
+# Each build is clippy's, with the workspace's lints and every warning an
+# error. What a feature leaves out can leave the rest unused or needlessly
+# general: a function whose only arm that reads `self` or fails is behind
+# a feature warns with that feature off, which no build of the whole
+# workspace, where every feature is on, ever sees.
+#
 # usage: alone.sh [--on <host|wasm32-unknown-unknown|wasm32-wasip2>]... [<crate>...]
 #   Without --on, the host and both wasm32 targets. Without a crate, every
 #   crate of the workspace. A wasm32 target takes the core crates among
 #   them, which lunarlight-arch names, as wasm.sh does.
 #
-# cargo hack checks a crate without its features, with each one alone, and
-# with all of them. `--no-dev-deps` leaves out what only the tests need, so
-# a test's dependency cannot turn a feature on either. For that it takes the
-# dev-dependencies out of every Cargo.toml while it runs and puts them back
-# when it ends, so nothing else may read or commit a manifest meanwhile. The
-# lockfile is not held to `--locked`: without the dev-dependencies it names
-# crates no manifest asks for.
+# cargo hack runs clippy on a crate without its features, with each one
+# alone, and with all of them. `--no-dev-deps` leaves out what only the
+# tests need, so a test's dependency cannot turn a feature on either. For
+# that it takes the dev-dependencies out of every Cargo.toml while it runs
+# and puts them back when it ends, so nothing else may read or commit a
+# manifest meanwhile. The lockfile is not held to `--locked`: without the
+# dev-dependencies it names crates no manifest asks for.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -82,7 +88,7 @@ for place in "${places[@]}"; do
     fi
     echo "alone: ${crate} on ${place}"
     checked=$((checked + 1))
-    cargo hack check --each-feature --no-dev-deps -p "$crate" ${target[@]+"${target[@]}"} ||
+    cargo hack clippy --each-feature --no-dev-deps -p "$crate" ${target[@]+"${target[@]}"} -- -D warnings ||
       failed+=("${crate} on ${place}")
   done
 done
@@ -92,7 +98,7 @@ if [[ "$checked" -eq 0 ]]; then
   exit 1
 fi
 if [[ "${#failed[@]}" -gt 0 ]]; then
-  echo "alone: these do not build by themselves:" >&2
+  echo "alone: these do not build by themselves without a warning:" >&2
   printf '  %s\n' "${failed[@]}" >&2
   exit 1
 fi
