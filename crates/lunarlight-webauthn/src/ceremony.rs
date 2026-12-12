@@ -11,10 +11,11 @@
 use std::fmt;
 
 use jiff::Timestamp;
+use lunarlight_crypto::decode_base64url;
 use lunarlight_rand::Random;
 use serde_json::{Value, json};
 
-use crate::encoding::{decoded, encoded};
+use crate::encoding::encoded;
 use crate::error::{Error, Kind};
 use crate::party::{MOST_NAME_BYTES, RelyingParty};
 use crate::record::{CredentialRecord, MOST_ID_BYTES, MOST_USER_BYTES};
@@ -194,12 +195,12 @@ impl Ceremony {
         }
         let value: Value = serde_json::from_slice(json).ok()?;
         let members = value.as_object()?;
-        let challenge = decoded(members.get("challenge")?.as_str()?)?;
+        let challenge = decode_base64url(members.get("challenge")?.as_str()?)?;
         let issued = members
             .get("issued")?
             .as_i64()
             .filter(|issued| Timestamp::from_second(*issued).is_ok())?;
-        let bytes = |value: &Value| value.as_str().and_then(decoded);
+        let bytes = |value: &Value| value.as_str().and_then(decode_base64url);
         let stage = match members.get("type")?.as_str()? {
             "registration" => Stage::Registration {
                 user: bytes(members.get("user")?)

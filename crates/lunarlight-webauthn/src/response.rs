@@ -1,9 +1,9 @@
 //! What a browser hands back: the JSON its `PublicKeyCredential.toJSON()`
 //! writes, or the same parts given one by one.
 
+use lunarlight_crypto::decode_base64url;
 use serde_json::{Map, Value};
 
-use crate::encoding::decoded;
 use crate::error::{Error, Kind};
 use crate::record::{MOST_TRANSPORTS, is_transport};
 
@@ -67,7 +67,7 @@ fn shared(value: &Value) -> Option<Shared<'_>> {
         Some(results) => Some(results.as_object()?),
     };
     Some(Shared {
-        id: decoded(id).filter(|id| !id.is_empty())?,
+        id: decode_base64url(id).filter(|id| !id.is_empty())?,
         response: members.get("response")?.as_object()?,
         extensions,
     })
@@ -75,7 +75,7 @@ fn shared(value: &Value) -> Option<Shared<'_>> {
 
 /// The bytes of the base64url member `name`.
 fn bytes(members: &Map<String, Value>, name: &str) -> Option<Vec<u8>> {
-    decoded(members.get(name)?.as_str()?)
+    decode_base64url(members.get(name)?.as_str()?)
 }
 
 impl RegistrationResponse {
@@ -175,7 +175,9 @@ impl AuthenticationResponse {
         let shared = shared(&value)?;
         let user_handle = match shared.response.get("userHandle") {
             None | Some(Value::Null) => None,
-            Some(handle) => Some(decoded(handle.as_str()?)?).filter(|handle| !handle.is_empty()),
+            Some(handle) => {
+                Some(decode_base64url(handle.as_str()?)?).filter(|handle| !handle.is_empty())
+            }
         };
         Some(Self {
             id: shared.id,

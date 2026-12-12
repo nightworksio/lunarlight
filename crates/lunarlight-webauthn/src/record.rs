@@ -1,10 +1,10 @@
 //! What a relying party keeps of a passkey once it is registered.
 
-use lunarlight_crypto::{CoseKey, PublicKey};
+use lunarlight_crypto::{CoseKey, PublicKey, decode_base64url};
 use lunarlight_http::idempotency::uuid_text;
 use serde_json::{Map, Value, json};
 
-use crate::encoding::{decoded, encoded, from_uuid};
+use crate::encoding::{encoded, from_uuid};
 use crate::error::{Error, Kind};
 use crate::party::Format;
 
@@ -323,7 +323,7 @@ fn word<'a>(members: &'a Map<String, Value>, name: &str) -> Option<&'a str> {
 
 /// The bytes the member `name` writes in base64url.
 fn bytes(members: &Map<String, Value>, name: &str) -> Option<Vec<u8>> {
-    word(members, name).and_then(decoded)
+    word(members, name).and_then(decode_base64url)
 }
 
 /// The truth value of the member `name`.
