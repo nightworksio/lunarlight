@@ -5,13 +5,13 @@
     "headers": [
       [
         "X-Note",
-        "café\u001f "
+        "cafe\u001f "
       ]
     ],
     "body": "[]"
   },
   "expect": {
     "error": "value",
-    "at": 5
+    "at": 4
   }
 }

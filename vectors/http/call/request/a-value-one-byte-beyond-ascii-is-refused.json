@@ -1,17 +1,17 @@
 {
   "component": "http",
-  "case": "call/request/a-value-beyond-ascii-is-counted-in-bytes",
+  "case": "call/request/a-value-one-byte-beyond-ascii-is-refused",
   "input": {
     "headers": [
       [
-        "X-Note",
-        "café\n"
+        "X-One",
+        "é"
       ]
     ],
     "body": "[]"
   },
   "expect": {
     "error": "value",
-    "at": 5
+    "at": 0
   }
 }

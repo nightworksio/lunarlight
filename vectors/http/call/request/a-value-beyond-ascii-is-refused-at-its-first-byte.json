@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "call/request/a-value-beyond-ascii-is-refused-at-its-first-byte",
+  "input": {
+    "headers": [
+      [
+        "X-Note",
+        "café\n"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "value",
+    "at": 3
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "call/request/a-control-byte-before-one-beyond-ascii",
+  "input": {
+    "headers": [
+      [
+        "X-Note",
+        "a\u0001é"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "value",
+    "at": 1
+  }
+}

@@ -199,10 +199,10 @@
 //!   order. Where a header given cannot be written as one header, `expect`
 //!   is `{ "error", "at" }` for the first: `name`, a name that is no token
 //!   of RFC 9110, at the byte of its name, or `value`, a value that is no
-//!   field-value of it (a control byte but a tab, or a space or a tab at
-//!   either end), at the byte of its value. The first refusal stays: the
-//!   request is not sent, even where sending JSON sets its `Accept` in
-//!   place of a refused one.
+//!   field-value of it in ASCII (a control byte but a tab, a space or a tab
+//!   at either end, or a byte past ASCII), at the byte of its value. The
+//!   first refusal stays: the request is not sent, even where sending JSON
+//!   sets its `Accept` in place of a refused one.
 //!
 //! A case of `authorization/read/` has `headers` in its `input`, and
 //! `expect` is `{ "ok": null }` where a service reads no credentials from

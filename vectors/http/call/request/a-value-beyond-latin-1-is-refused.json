@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "call/request/a-value-beyond-latin-1-is-refused",
+  "input": {
+    "headers": [
+      [
+        "User-Agent",
+        "bot/€"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "value",
+    "at": 4
+  }
+}

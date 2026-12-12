@@ -5,15 +5,11 @@
     "headers": [
       [
         "!#$%&'*+-.^_`|~0aZ",
-        "tab\tand space café~"
+        "tab\tand space cafe~"
       ],
       [
         "X-Empty",
         ""
-      ],
-      [
-        "X-One",
-        "é"
       ]
     ],
     "body": "[]"
@@ -23,15 +19,11 @@
       "headers": [
         [
           "!#$%&'*+-.^_`|~0aZ",
-          "tab\tand space café~"
+          "tab\tand space cafe~"
         ],
         [
           "X-Empty",
           ""
-        ],
-        [
-          "X-One",
-          "é"
         ],
         [
           "Content-Type",
