@@ -1,4 +1,7 @@
-//! The whole second an instant is in.
+//! The whole second an instant is in, and the whole seconds a duration
+//! lasts.
+
+use std::time::Duration;
 
 use jiff::Timestamp;
 
@@ -13,6 +16,15 @@ use jiff::Timestamp;
 pub fn whole_second(at: Timestamp) -> i64 {
     at.as_second()
         .saturating_sub(i64::from(at.subsec_nanosecond() < 0))
+}
+
+/// The whole seconds `duration` lasts, as the signed count a time written
+/// in whole seconds adds and takes away, and `i64::MAX` for a duration
+/// longer than that counts: a time that far off is past every time a
+/// timestamp holds, so a sum checked against those bounds refuses it.
+#[must_use]
+pub fn whole_seconds(duration: Duration) -> i64 {
+    i64::try_from(duration.as_secs()).unwrap_or(i64::MAX)
 }
 
 #[cfg(test)]
@@ -36,6 +48,19 @@ mod tests {
             (Timestamp::MAX, Timestamp::MAX.as_second()),
         ] {
             assert_eq!(whole_second(instant), second, "{instant}");
+        }
+    }
+
+    #[test]
+    fn a_duration_is_its_whole_seconds_and_the_most_an_i64_counts_past_them() {
+        for (duration, seconds) in [
+            (Duration::ZERO, 0),
+            (Duration::from_millis(1_999), 1),
+            (Duration::from_secs(300), 300),
+            (Duration::from_secs(i64::MAX.unsigned_abs()), i64::MAX),
+            (Duration::from_secs(u64::MAX), i64::MAX),
+        ] {
+            assert_eq!(whole_seconds(duration), seconds, "{duration:?}");
         }
     }
 }
