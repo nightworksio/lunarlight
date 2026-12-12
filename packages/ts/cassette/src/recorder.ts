@@ -1,7 +1,7 @@
 import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
 import { type Clock, systemClock } from '@nightworksio/lunarlight-clock';
 import { malformed } from '@nightworksio/lunarlight-http';
-import { inspectedAs, type Secret } from '@nightworksio/lunarlight-secret';
+import { type Secret, inspectedAs, withoutSecrets } from '@nightworksio/lunarlight-secret';
 
 import { Held } from './body.ts';
 import {
@@ -182,19 +182,9 @@ export class Recorder {
 
     /** `text` with a marker for each secret in it, by name where that was asked for. */
     #marked(text: string): string {
-        const longest = [...this.#secrets].sort(
-            (one, other) => other.expose().length - one.expose().length,
+        return withoutSecrets(text, this.#secrets, (secret) =>
+            this.#naming ? secret.redacted() : REDACTED,
         );
-        return longest
-            .filter((secret) => secret.expose() !== '')
-            .reduce(
-                (written, secret) =>
-                    written.replaceAll(
-                        secret.expose(),
-                        this.#naming ? secret.redacted() : REDACTED,
-                    ),
-                text,
-            );
     }
 }
 
