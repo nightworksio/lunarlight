@@ -12,7 +12,7 @@
 // and no event is missed.
 
 import { Backoff, share } from '@nightworksio/lunarlight-backoff';
-import { debugQuoted, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
+import { debugQuoted, longerThan, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
 import { quoted } from '@nightworksio/lunarlight-json';
 import {
     inspectedAs,
@@ -37,7 +37,7 @@ import {
     SHORTEST_BEAT,
     UNRESUMABLE,
 } from './discord/protocol.ts';
-import { type Random, draw } from './draw.ts';
+import { draw } from './draw.ts';
 import { hostNames, queryOf, under, withQuery, wss } from './address.ts';
 import { GatewayError } from './error.ts';
 import {

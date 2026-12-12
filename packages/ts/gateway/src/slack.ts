@@ -9,7 +9,7 @@
 // `tick` once the time `deadline` names has come.
 
 import { Backoff } from '@nightworksio/lunarlight-backoff';
-import { debugQuoted, utf8 } from '@nightworksio/lunarlight-bytes';
+import { debugQuoted, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     Credential,
     type HttpRequest,
@@ -26,7 +26,7 @@ import {
 } from '@nightworksio/lunarlight-secret';
 
 import { LINK_DISABLED, MOST_CODE, OPEN, REFUSED, SHORTEST_LIFETIME } from './slack/protocol.ts';
-import { type Random, draw } from './draw.ts';
+import { draw } from './draw.ts';
 import { hostNames, under, wss } from './address.ts';
 import { GatewayError } from './error.ts';
 import {
