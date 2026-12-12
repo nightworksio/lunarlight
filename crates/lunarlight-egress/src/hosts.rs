@@ -31,6 +31,8 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
+use lunarlight_http::host::unrooted;
+
 use crate::destination::Destination;
 use crate::list::{self, EntryFault, Refused};
 use crate::outward::Inward;
@@ -81,7 +83,7 @@ impl Hosts {
 
     /// Nothing where `destination` leads to a listed host.
     pub(crate) fn admit(&self, destination: &Destination) -> Result<(), Inward> {
-        let host = unqualified(destination.host());
+        let host = unrooted(destination.host());
         if self.0.contains(host) {
             Ok(())
         } else {
@@ -107,12 +109,7 @@ impl Hosts {
 /// `host` as a URL's host is read, in the form it is matched in.
 fn reached_form(host: &str) -> Option<String> {
     let host = list::url_host(host)?;
-    Some(unqualified(&host.to_string()).to_owned())
-}
-
-/// `host` without the one trailing dot that makes a name fully qualified.
-fn unqualified(host: &str) -> &str {
-    host.strip_suffix('.').unwrap_or(host)
+    Some(unrooted(&host.to_string()).to_owned())
 }
 
 /// An entry of a host list that is not a host.
