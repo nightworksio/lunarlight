@@ -207,6 +207,21 @@ disallowed-methods = [
 ]
 disallowed-types = [
   { path = \"std::fs::File\", reason = \"the filesystem belongs to the caller\" },
+  { path = \"std::process::Command\", reason = \"a component spawns no process\" },
+]
+";
+
+/// The workspace's file with the ban on starting a process left out, which
+/// the crate that may hold `unsafe` carries for the test that starts PHP.
+const STARTS: &str = "\
+allow-unwrap-in-tests = true
+doc-valid-idents = [\"NightWorks\", \"..\"]
+disallowed-methods = [
+  { path = \"std::env::var\", reason = \"the environment is read through Secrets\" },
+  { path = \"std::time::SystemTime::now\", reason = \"time is read through Clock\" },
+]
+disallowed-types = [
+  { path = \"std::fs::File\", reason = \"the filesystem belongs to the caller\" },
 ]
 ";
 
@@ -221,6 +236,7 @@ disallowed-methods = [
 ]
 disallowed-types = [
   { path=\"std::fs::File\", reason = \"the filesystem belongs to the caller\" },
+  { path = \"std::process::Command\", reason = \"a component spawns no process\" },
 ]
 ";
 
@@ -229,7 +245,15 @@ const NOW: &str = "std::time::SystemTime::now";
 #[test]
 fn the_bans_of_a_clippy_toml_are_its_paths_outside_comments() {
     let paths: Vec<&str> = banned(SHARED).into_iter().collect();
-    assert_eq!(paths, ["std::env::var", "std::fs::File", NOW]);
+    assert_eq!(
+        paths,
+        [
+            "std::env::var",
+            "std::fs::File",
+            "std::process::Command",
+            NOW
+        ]
+    );
     assert_eq!(banned("allow-unwrap-in-tests = true\n").len(), 0);
     assert_eq!(banned("{ path }\n{ path = 1 }\n{ path = \"open\n").len(), 0);
 }
@@ -462,7 +486,7 @@ fn a_crate_with_lifted_bans_carries_the_workspace_s_file_less_exactly_those() {
 
     let drifted = scratch.member("clock", "lunarlight-clock", MANIFEST, Some(""));
     let found = scratch.findings(vec![drifted]).expect("the files are read");
-    assert_eq!(found.len(), 4, "two bans and two settings are gone");
+    assert_eq!(found.len(), 5, "three bans and two settings are gone");
     assert_eq!(
         found.first().map(String::as_str),
         Some(
@@ -524,13 +548,13 @@ fn the_crate_that_may_hold_unsafe_sets_every_lint_of_the_root_as_strictly() {
     let scratch = Scratch::new("copied");
     std::fs::write(scratch.0.join("Cargo.toml"), LINTED).expect("the manifest is written");
     let copy = "[package]\nname = \"member\"\n\n[lints.rust]\nmissing_docs = \"forbid\"\n\n[lints.clippy]\ntodo = \"deny\"\nundocumented_unsafe_blocks = \"deny\"\n";
-    let kept = scratch.member("php", "lunarlight-php", copy, None);
+    let kept = scratch.member("php", "lunarlight-php", copy, Some(STARTS));
     assert_eq!(scratch.findings(vec![kept]), Ok(Vec::new()));
 
     let behind = copy
         .replace("todo = \"deny\"\n", "")
         .replace("missing_docs = \"forbid\"", "missing_docs = \"warn\"");
-    let behind = scratch.member("php", "lunarlight-php", &behind, None);
+    let behind = scratch.member("php", "lunarlight-php", &behind, Some(STARTS));
     assert_eq!(
         scratch.findings(vec![behind]),
         Ok(vec![
@@ -553,7 +577,7 @@ fn a_crate_that_inherits_or_may_stop_the_process_copies_no_lints() {
         scratch.member("fuzz", "lunarlight-fuzz", bare, None),
         // The crate that may hold `unsafe` would inherit the lint that
         // forbids it, which the compiler then holds it to.
-        scratch.member("php", "lunarlight-php", INHERITS, None),
+        scratch.member("php", "lunarlight-php", INHERITS, Some(STARTS)),
     ];
     assert_eq!(scratch.findings(packages), Ok(Vec::new()));
 }
@@ -567,6 +591,10 @@ fn a_crate_of_another_workspace_inherits_lints_as_strict_as_the_root_s() {
         workspace: apart.clone(),
         ..scratch.member(directory, name, manifest, None)
     };
+    let php = |manifest: &str| Package {
+        workspace: apart.clone(),
+        ..scratch.member("apart/more", "lunarlight-php", manifest, Some(STARTS))
+    };
     std::fs::create_dir_all(&apart).expect("the directory is made");
     std::fs::write(apart.join("Cargo.lock"), "").expect("the lockfile is written");
     let own = |lints: &str| format!("{INHERITS}\n[workspace]\nmembers = [\"more\"]\n\n{lints}");
@@ -576,7 +604,7 @@ fn a_crate_of_another_workspace_inherits_lints_as_strict_as_the_root_s() {
     );
     let packages = vec![
         beside(&same, "apart", "lunarlight-store-fastly-kv"),
-        beside(INHERITS, "apart/more", "lunarlight-php"),
+        php(INHERITS),
     ];
     assert_eq!(scratch.findings(packages), Ok(Vec::new()));
 
@@ -596,10 +624,7 @@ fn a_crate_of_another_workspace_inherits_lints_as_strict_as_the_root_s() {
         "the table two crates inherit is named once"
     );
 
-    let packages = vec![
-        beside(&weaker, "apart", "lunarlight-fuzz"),
-        beside(INHERITS, "apart/more", "lunarlight-php"),
-    ];
+    let packages = vec![beside(&weaker, "apart", "lunarlight-fuzz"), php(INHERITS)];
     assert_eq!(
         scratch.findings(packages),
         Ok(vec![
