@@ -1,3 +1,5 @@
+import { wholeSeconds } from '@nightworksio/lunarlight-units';
+
 /** What each reason means, as the end of a sentence, by the name it has in every language. */
 const SAYS = {
     bad_setting: 'a value given for it cannot be sent as it is',
@@ -102,6 +104,6 @@ function said(kind: Reason, { status, code, number, retryAfter }: Details): stri
         SAYS[kind],
         named === '' ? '' : `: ${named}`,
         status === undefined ? '' : `, status ${status}`,
-        retryAfter === undefined ? '' : `, for ${String(retryAfter / 1_000_000_000n)}s`,
+        retryAfter === undefined ? '' : `, for ${String(wholeSeconds(retryAfter))}s`,
     ].join('');
 }

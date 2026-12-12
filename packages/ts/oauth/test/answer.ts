@@ -6,6 +6,7 @@ import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { fromJws } from '@nightworksio/lunarlight-crypto';
 import { exposedBody } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
+import { wholeSeconds } from '@nightworksio/lunarlight-units';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import type { Vector } from '../../tools/vectors.ts';
@@ -241,7 +242,7 @@ function refusal(input: Fields): unknown {
             status: status ?? null,
             code: code ?? null,
             number: number ?? null,
-            retry_after: retryAfter === undefined ? null : Number(retryAfter / 1_000_000_000n),
+            retry_after: retryAfter === undefined ? null : Number(wholeSeconds(retryAfter)),
         };
     }
     throw new TypeError('a refusal was read as a token');
