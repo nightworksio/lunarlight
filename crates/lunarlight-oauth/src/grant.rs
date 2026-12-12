@@ -1,7 +1,7 @@
 //! A token request, as a value: the grant it presents, written for the
 //! token endpoint the caller names.
 
-use lunarlight_http::{Method, Plain, Request, media};
+use lunarlight_http::{Headers, Method, Plain, Request, media};
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::address::{Tail, secure};
@@ -285,12 +285,15 @@ impl Grant {
     /// refuse a request that does not say, and the rest can only complain
     /// to a sender they can name.
     ///
-    /// [`request`](Self::request) refuses an agent that is empty or holds a
-    /// control character, which would end the header or start another.
+    /// [`request`](Self::request) refuses an agent that `http`'s
+    /// [`Headers::unwritable`] refuses, one with a control character but a
+    /// tab, which would end the header or start another, or with white
+    /// space at an end; and one that is empty, though a header may be, since
+    /// a `User-Agent` names at least one product (RFC 9110, section
+    /// 10.1.5).
     #[must_use]
     pub fn identified(mut self, agent: &str) -> Self {
-        let control = agent.bytes().any(|byte| byte.is_ascii_control());
-        if agent.is_empty() || control {
+        if agent.is_empty() || Headers::unwritable("User-Agent", agent).is_some() {
             self.result = self.result.and(Err(Error::new(Reason::Setting)));
         }
         self.agent = Some(agent.to_owned());

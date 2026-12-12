@@ -438,10 +438,23 @@ fn a_caller_narrows_the_answer_s_bound_and_names_its_agent() {
 
 #[test]
 fn an_agent_that_cannot_be_sent_is_refused() {
-    for agent in ["", "app\r\nX-Other: 1", "app\0", "app\u{7f}"] {
+    for agent in [
+        "",
+        "app\r\nX-Other: 1",
+        "app\0",
+        "app\u{7f}",
+        "app ",
+        " app",
+        "app\t",
+    ] {
         let refused = Grant::client_credentials()
             .identified(agent)
             .request("https://server.example.com/token", &rfc_client());
         assert_eq!(refused.unwrap_err().reason(), Reason::Setting, "{agent:?}");
     }
+    // A tab inside is a field-value's, as http writes it.
+    let tabbed = Grant::client_credentials()
+        .identified("app/1.0\t(+https://app.example.com)")
+        .request("https://server.example.com/token", &rfc_client());
+    assert!(tabbed.is_ok());
 }

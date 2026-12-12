@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use lunarlight_http::Response;
+use lunarlight_http::{Credential, Response};
 use lunarlight_json::{Node, Value};
 use lunarlight_secret::Secret;
 use zeroize::Zeroize as _;
@@ -171,9 +171,13 @@ fn lasts(root: &Node<'_>) -> Result<Option<Duration>, Error> {
     )))
 }
 
-/// Whether `token` may go in a header as it is: printable ASCII, no space.
+/// Whether `token` may go in a header as it is: a [`Credential`], as every
+/// credential written into a header is, and without a space inside, which
+/// `Credential` takes, since an access token is sent as a bearer token,
+/// one word of a token68's characters (RFC 6750, section 2.1), and a
+/// server would read one with a space as a token and something after it.
 fn sendable(token: &str) -> bool {
-    !token.is_empty() && token.bytes().all(|byte| byte.is_ascii_graphic())
+    !token.contains(' ') && Credential::new(Secret::new(token.to_owned())).is_ok()
 }
 
 #[cfg(test)]
