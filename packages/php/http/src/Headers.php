@@ -128,6 +128,7 @@ final class Headers
         string $name,
         #[SensitiveParameter]
         string $value,
+        #[SensitiveParameter]
         string $refused,
     ): ?HeaderError {
         $named = 0;
