@@ -1,0 +1,11 @@
+{
+  "component": "json",
+  "case": "duration/weeks/whole",
+  "input": {
+    "text": "2",
+    "unit": "w"
+  },
+  "expect": {
+    "ok": "1209600000000000"
+  }
+}

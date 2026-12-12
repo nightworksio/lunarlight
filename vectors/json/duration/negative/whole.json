@@ -3,7 +3,7 @@
   "case": "duration/negative/whole",
   "input": {
     "text": "-1",
-    "unit": "seconds"
+    "unit": "s"
   },
   "expect": {
     "ok": null

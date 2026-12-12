@@ -3,7 +3,7 @@
   "case": "duration/seconds/a-tenth-is-read-as-written",
   "input": {
     "text": "0.1",
-    "unit": "seconds"
+    "unit": "s"
   },
   "expect": {
     "ok": "100000000"

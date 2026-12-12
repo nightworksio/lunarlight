@@ -3,7 +3,7 @@
   "case": "duration/seconds/past-the-longest",
   "input": {
     "text": "18446744073709551616",
-    "unit": "seconds"
+    "unit": "s"
   },
   "expect": {
     "ok": null

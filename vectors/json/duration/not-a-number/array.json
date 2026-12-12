@@ -3,7 +3,7 @@
   "case": "duration/not-a-number/array",
   "input": {
     "text": "[1]",
-    "unit": "millis"
+    "unit": "ms"
   },
   "expect": {
     "ok": null

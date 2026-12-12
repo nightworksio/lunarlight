@@ -3,7 +3,7 @@
   "case": "duration/seconds/whole",
   "input": {
     "text": "3",
-    "unit": "seconds"
+    "unit": "s"
   },
   "expect": {
     "ok": "3000000000"

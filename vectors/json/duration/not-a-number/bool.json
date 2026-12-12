@@ -3,7 +3,7 @@
   "case": "duration/not-a-number/bool",
   "input": {
     "text": "true",
-    "unit": "seconds"
+    "unit": "s"
   },
   "expect": {
     "ok": null

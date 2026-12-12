@@ -3,7 +3,7 @@
   "case": "duration/seconds/fraction-with-trailing-zeros",
   "input": {
     "text": "0.250",
-    "unit": "seconds"
+    "unit": "s"
   },
   "expect": {
     "ok": "250000000"

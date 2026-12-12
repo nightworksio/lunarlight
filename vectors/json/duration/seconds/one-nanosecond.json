@@ -3,7 +3,7 @@
   "case": "duration/seconds/one-nanosecond",
   "input": {
     "text": "0.000000001",
-    "unit": "seconds"
+    "unit": "s"
   },
   "expect": {
     "ok": "1"

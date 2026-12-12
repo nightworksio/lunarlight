@@ -1,0 +1,11 @@
+{
+  "component": "json",
+  "case": "duration/days/past-the-longest",
+  "input": {
+    "text": "213503982334602",
+    "unit": "d"
+  },
+  "expect": {
+    "ok": null
+  }
+}

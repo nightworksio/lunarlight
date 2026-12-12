@@ -3,7 +3,7 @@
   "case": "duration/seconds/part-of-a-nanosecond-is-a-whole-one",
   "input": {
     "text": "0.0000000015",
-    "unit": "seconds"
+    "unit": "s"
   },
   "expect": {
     "ok": "2"

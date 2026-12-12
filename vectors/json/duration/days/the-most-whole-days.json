@@ -1,0 +1,11 @@
+{
+  "component": "json",
+  "case": "duration/days/the-most-whole-days",
+  "input": {
+    "text": "213503982334601",
+    "unit": "d"
+  },
+  "expect": {
+    "ok": "18446744073709526400000000000"
+  }
+}

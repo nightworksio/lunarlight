@@ -3,7 +3,7 @@
   "case": "duration/negative/fraction",
   "input": {
     "text": "-0.5",
-    "unit": "millis"
+    "unit": "ms"
   },
   "expect": {
     "ok": null

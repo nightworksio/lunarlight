@@ -1,9 +1,9 @@
 {
   "component": "json",
-  "case": "duration/millis/whole",
+  "case": "duration/milliseconds/whole",
   "input": {
     "text": "2500",
-    "unit": "millis"
+    "unit": "ms"
   },
   "expect": {
     "ok": "2500000000"

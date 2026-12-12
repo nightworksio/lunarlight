@@ -3,7 +3,7 @@
   "case": "duration/seconds/past-a-double",
   "input": {
     "text": "1e400",
-    "unit": "seconds"
+    "unit": "s"
   },
   "expect": {
     "ok": null

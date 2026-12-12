@@ -1,0 +1,11 @@
+{
+  "component": "json",
+  "case": "duration/minutes/fraction",
+  "input": {
+    "text": "1.5",
+    "unit": "m"
+  },
+  "expect": {
+    "ok": "90000000000"
+  }
+}

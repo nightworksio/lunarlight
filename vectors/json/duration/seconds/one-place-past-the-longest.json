@@ -3,7 +3,7 @@
   "case": "duration/seconds/one-place-past-the-longest",
   "input": {
     "text": "1e20",
-    "unit": "seconds"
+    "unit": "s"
   },
   "expect": {
     "ok": null

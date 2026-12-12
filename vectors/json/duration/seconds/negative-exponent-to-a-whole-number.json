@@ -3,7 +3,7 @@
   "case": "duration/seconds/negative-exponent-to-a-whole-number",
   "input": {
     "text": "100e-2",
-    "unit": "seconds"
+    "unit": "s"
   },
   "expect": {
     "ok": "1000000000"

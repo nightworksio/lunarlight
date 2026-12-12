@@ -3,7 +3,7 @@
   "case": "duration/not-a-number/object",
   "input": {
     "text": "{\"retry_after\": 1}",
-    "unit": "seconds"
+    "unit": "s"
   },
   "expect": {
     "ok": null

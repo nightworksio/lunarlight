@@ -1,9 +1,9 @@
 {
   "component": "json",
-  "case": "duration/millis/part-of-a-nanosecond-is-a-whole-one",
+  "case": "duration/milliseconds/part-of-a-nanosecond-is-a-whole-one",
   "input": {
     "text": "1.0000001",
-    "unit": "millis"
+    "unit": "ms"
   },
   "expect": {
     "ok": "1000001"

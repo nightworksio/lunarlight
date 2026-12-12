@@ -3,7 +3,7 @@
   "case": "duration/seconds/fraction",
   "input": {
     "text": "1.5",
-    "unit": "seconds"
+    "unit": "s"
   },
   "expect": {
     "ok": "1500000000"

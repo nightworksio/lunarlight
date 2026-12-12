@@ -3,7 +3,7 @@
   "case": "duration/negative/below-a-nanosecond",
   "input": {
     "text": "-1e-30",
-    "unit": "seconds"
+    "unit": "s"
   },
   "expect": {
     "ok": null
