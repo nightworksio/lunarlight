@@ -2566,6 +2566,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-port",
  "lunarlight-problem",
+ "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-testkit",
 ]

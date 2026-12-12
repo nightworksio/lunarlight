@@ -49,6 +49,12 @@ a while at one key of a `Kv`: one runner holds it at a time, renews it
 while its work goes on, and releases it, and a lease its holder left past
 its time is taken over. Its time is read through `lunarlight-clock`.
 
+With the `pieces` feature, off by default as well, `Pieced` is a `Kv`
+over another whose values are small: each value is kept over numbered
+keys of that one, no more than a piece's bytes at each, behind a head that
+a write is conditional on, and read back whole. Each generation of pieces
+is drawn through `lunarlight-rand`.
+
 The backends are crates of their own, `lunarlight-store-<backend>`, so that
 a runtime stays out of this one, and each passes the suite `lunarlight-testkit`
 has for its port. Those behind a JavaScript binding share what they have in

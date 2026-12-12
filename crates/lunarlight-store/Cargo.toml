@@ -21,6 +21,11 @@ seal = ["dep:lunarlight-crypto"]
 # read through the `Clock` port. Off by default, so that a store that leases
 # nothing builds no clock.
 lease = ["dep:jiff", "dep:lunarlight-clock"]
+# `Pieced`, a key-value store whose values are kept over numbered keys of
+# another whose values are small, each generation of pieces drawn through
+# the `Random` port. Off by default, so that a store whose values fit draws
+# nothing.
+pieces = ["dep:lunarlight-rand"]
 
 [dependencies]
 # The instant a lease holds until.
@@ -29,6 +34,7 @@ lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+lunarlight-rand = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 
 [dev-dependencies]
@@ -37,7 +43,7 @@ lunarlight-secret.workspace = true
 # for the purpose and bound to the data it was sealed with, which is all the
 # sealed store asks of one. It names this crate in turn, so it is used from
 # `tests/`, which build against the crate as a caller does.
-lunarlight-testkit = { workspace = true, features = ["clock", "crypto"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "crypto", "rand"] }
 
 [[test]]
 name = "sealed"
@@ -46,6 +52,10 @@ required-features = ["seal"]
 [[test]]
 name = "lease"
 required-features = ["lease"]
+
+[[test]]
+name = "pieced"
+required-features = ["pieces"]
 
 [lints]
 workspace = true

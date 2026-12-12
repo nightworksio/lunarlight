@@ -47,6 +47,12 @@
 //! while its work goes on, and releases it, and a lease its holder left past
 //! its time is taken over. Its time is read through `lunarlight-clock`.
 //!
+//! With the `pieces` feature, off by default as well, [`Pieced`] is a [`Kv`]
+//! over another whose values are small: each value is kept over numbered
+//! keys of that one, no more than a piece's bytes at each, behind a head that
+//! a write is conditional on, and read back whole. Each generation of pieces
+//! is drawn through `lunarlight-rand`.
+//!
 //! The backends are crates of their own, `lunarlight-store-<backend>`, so that
 //! a runtime stays out of this one, and each passes the suite `lunarlight-testkit`
 //! has for its port. Those behind a JavaScript binding share what they have in
@@ -64,6 +70,8 @@ mod kv;
 mod lease;
 mod migrate;
 pub mod names;
+#[cfg(feature = "pieces")]
+mod pieced;
 #[cfg(feature = "problem")]
 mod problem;
 mod records;
@@ -82,6 +90,8 @@ pub use kv::{DynKv, Kv, Pair, Stamped, Versionstamp};
 pub use lease::{Held, Lease, NoLifetime, Taken};
 pub use lunarlight_port::Boxed;
 pub use migrate::{MigrateError, Migration, migrate};
+#[cfg(feature = "pieces")]
+pub use pieced::{NoRoom, Pieced};
 pub use records::{Attempts, Change, Listed, Record, RecordError, Records, Unfit};
 pub use said::{Column, Said, Unreadable};
 #[cfg(feature = "seal")]

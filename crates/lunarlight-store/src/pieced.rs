@@ -1,0 +1,406 @@
+//! A key-value store whose values are kept over numbered keys of another.
+//!
+//! Some stores hold only small values: an edge store may take a kilobyte at
+//! a key, where a private key in PEM or a token's claims are several. Such a
+//! value is cut into pieces of at most the store's size, each kept at a key
+//! of its own and numbered from 1, and joined in order when it is read.
+//!
+//! Pieces kept at their own keys are written one at a time, and a reader
+//! between two writes would join the start of one value with the end of
+//! another. So a value has a **head** as well, at its key with the part `0`
+//! after it, and the head is what a write is conditional on: a value small
+//! enough is the head itself, and a larger one's head names the generation
+//! its pieces were written under and how many there are. The pieces of a
+//! generation are at the value's key with the generation and the piece's
+//! number after it, as `["notes", "a", "0c1d…", "2"]`.
+//!
+//! - **A write writes its pieces first**, under a generation drawn for it,
+//!   which nothing reads yet, and then swaps the head at the versionstamp it
+//!   was given. Of several writers, the one whose swap is taken has its
+//!   value read, and the others delete their pieces. The pieces of the value
+//!   that was replaced are deleted after the swap.
+//! - **A read reads the head and then its pieces.** A piece that is gone was
+//!   deleted by a writer that replaced the head in between, so the head is
+//!   read again. A piece gone while its head is still there is refused:
+//!   nothing of this store deletes it.
+//! - **The versionstamp is the head's**, so one is never given out again
+//!   where the store beneath never gives one out again.
+//!
+//! Two keys never share a key beneath: a head's last part is `0` and a
+//! piece's is its number, which is never `0`, and a piece has a part more
+//! than the head of a key of the same length.
+
+use std::collections::BTreeMap;
+use std::fmt;
+
+use lunarlight_rand::Random;
+
+use crate::error::StoreError;
+use crate::kv::{Kv, Pair, Stamped, Versionstamp};
+
+/// The last part of the key a head is kept at.
+const HEAD: &str = "0";
+
+/// The first byte of a head that is the whole value, which follows it.
+const WHOLE: u8 = 0;
+
+/// The first byte of a head that names the pieces: the eight bytes of their
+/// generation and the four of their count follow, most significant first.
+const SPLIT: u8 = 1;
+
+/// How long the head of a value in pieces is: its first byte, the
+/// generation and the count.
+const SPLIT_HEAD: usize = 13;
+
+/// How often a value is read again because it was replaced between the read
+/// of its head and the read of its pieces.
+const READS: usize = 8;
+
+/// What a head says.
+enum Head<'a> {
+    /// The value is the head's own bytes.
+    Whole(&'a [u8]),
+    /// The value is `count` pieces, written under `generation`.
+    Split { generation: u64, count: u32 },
+}
+
+/// What the head `value` says, of a store that keeps a value in at most
+/// `most` pieces.
+fn read(value: &[u8], most: u32) -> Result<Head<'_>, StoreError> {
+    let unread = || StoreError::refused("a head is not one this store writes");
+    match value.split_first() {
+        Some((&WHOLE, value)) => Ok(Head::Whole(value)),
+        Some((&SPLIT, rest)) => {
+            let (generation, count) = rest.split_first_chunk::<8>().ok_or_else(unread)?;
+            let count: [u8; 4] = count.try_into().map_err(|_| unread())?;
+            let count = u32::from_be_bytes(count);
+            if count == 0 {
+                return Err(unread());
+            }
+            if count > most {
+                return Err(StoreError::refused(format!(
+                    "a value is kept in {count} pieces, and this store reads at most {most}"
+                )));
+            }
+            Ok(Head::Split {
+                generation: u64::from_be_bytes(*generation),
+                count,
+            })
+        }
+        _ => Err(unread()),
+    }
+}
+
+/// The key the head of the value at `key` is kept at.
+fn head(key: &[String]) -> Vec<String> {
+    let mut head = key.to_vec();
+    head.push(HEAD.to_owned());
+    head
+}
+
+/// The key piece `number` of the value at `key` is kept at, of those
+/// written under `generation`.
+fn piece(key: &[String], generation: u64, number: u32) -> Vec<String> {
+    let mut piece = key.to_vec();
+    piece.push(format!("{generation:016x}"));
+    piece.push(number.to_string());
+    piece
+}
+
+/// Why a store of pieces was not made: a piece too small to hold a head,
+/// or no piece at all.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NoRoom;
+
+impl NoRoom {
+    /// The word for this refusal, `no_room`, the one a caller matches.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "no_room"
+    }
+}
+
+impl fmt::Display for NoRoom {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "a piece holds at least the {SPLIT_HEAD} bytes of a head, and a value is kept in at least one piece"
+        )
+    }
+}
+
+impl std::error::Error for NoRoom {}
+
+/// A [`Kv`] that keeps each value over numbered keys of the store beneath
+/// it, none of them holding more than a piece's bytes.
+///
+/// It is a `Kv` itself, so whatever is written over a `Kv` is written over
+/// this one unchanged. The [module's documentation](self) says how.
+pub struct Pieced<K, R> {
+    kv: K,
+    random: R,
+    piece: usize,
+    most: u32,
+}
+
+impl<K, R> Pieced<K, R> {
+    /// The fewest bytes a piece may hold: the length of the head of a value
+    /// in pieces, which a store that holds less could not keep.
+    pub const LEAST: usize = SPLIT_HEAD;
+
+    /// `kv`, with no value of it longer than `piece` bytes, and a value kept
+    /// in at most `most` pieces. Each generation of pieces is drawn from
+    /// `random`.
+    ///
+    /// The largest value kept is `piece` bytes `most` times. A value shorter
+    /// than `piece` is kept in its head alone.
+    ///
+    /// # Errors
+    ///
+    /// [`NoRoom`] where `piece` is less than [`LEAST`](Self::LEAST), or
+    /// `most` is zero.
+    pub fn new(kv: K, random: R, piece: usize, most: u32) -> Result<Self, NoRoom> {
+        if piece < SPLIT_HEAD || most == 0 {
+            return Err(NoRoom);
+        }
+        Ok(Self {
+            kv,
+            random,
+            piece,
+            most,
+        })
+    }
+
+    /// How many bytes a piece holds at most.
+    #[must_use]
+    pub const fn piece(&self) -> usize {
+        self.piece
+    }
+
+    /// How many pieces a value is kept in at most.
+    #[must_use]
+    pub const fn most(&self) -> u32 {
+        self.most
+    }
+}
+
+/// Shows the sizes, never the store or the source: what is behind them is
+/// the application's.
+impl<K, R> fmt::Debug for Pieced<K, R> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Pieced")
+            .field("piece", &self.piece)
+            .field("most", &self.most)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<K: Kv, R: Random> Pieced<K, R> {
+    /// The value at `key`, joined from the head and the pieces it names.
+    async fn value(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        let at = head(key);
+        let mut missed = None;
+        for _ in 0..READS {
+            let Some(held) = self.kv.get(&at).await? else {
+                return Ok(None);
+            };
+            if let Some(value) = self.joined(key, &held.value).await? {
+                return Ok(Some(Stamped {
+                    value,
+                    versionstamp: held.versionstamp,
+                }));
+            }
+            if missed.as_ref() == Some(&held.versionstamp) {
+                return Err(StoreError::refused(
+                    "a piece of a value is gone, which nothing of this store deletes",
+                ));
+            }
+            missed = Some(held.versionstamp);
+        }
+        Err(StoreError::unavailable(
+            "a value was replaced each time it was read",
+        ))
+    }
+
+    /// The value the head `held` of `key` says, or `None` where one of its
+    /// pieces is gone.
+    async fn joined(&self, key: &[String], held: &[u8]) -> Result<Option<Vec<u8>>, StoreError> {
+        let (generation, count) = match read(held, self.most)? {
+            Head::Whole(value) => return Ok(Some(value.to_vec())),
+            Head::Split { generation, count } => (generation, count),
+        };
+        let mut value = Vec::new();
+        for number in 1..=count {
+            let Some(piece) = self.kv.get(&piece(key, generation, number)).await? else {
+                return Ok(None);
+            };
+            value.extend(piece.value);
+        }
+        Ok(Some(value))
+    }
+
+    /// The head that keeps `value` at `key`, and the pieces written for it
+    /// with their versionstamps, which nothing reads until the head is
+    /// swapped.
+    async fn written(&self, key: &[String], value: Vec<u8>) -> Result<Written, StoreError> {
+        if value.len() < self.piece {
+            let mut head = vec![WHOLE];
+            head.extend(value);
+            return Ok((head, Vec::new()));
+        }
+        let needed = value.len().div_ceil(self.piece);
+        let count = u32::try_from(needed)
+            .ok()
+            .filter(|count| *count <= self.most)
+            .ok_or_else(|| {
+                StoreError::refused(format!(
+                    "a value of {} bytes needs {needed} pieces, and this store keeps one in at most {} of {} bytes",
+                    value.len(),
+                    self.most,
+                    self.piece
+                ))
+            })?;
+        let mut drawn = [0; 8];
+        self.random
+            .fill(&mut drawn)
+            .map_err(StoreError::unavailable)?;
+        let generation = u64::from_be_bytes(drawn);
+        let mut pieces = Vec::new();
+        for (bytes, number) in value.chunks(self.piece).zip(1..=count) {
+            let at = piece(key, generation, number);
+            match self.kv.set_if(&at, bytes.to_vec(), None).await {
+                Ok(Some(versionstamp)) => pieces.push((at, versionstamp)),
+                Ok(None) => {
+                    self.dropped(pieces).await;
+                    return Err(StoreError::refused(
+                        "a piece was to be written at a key another piece holds",
+                    ));
+                }
+                Err(error) => {
+                    self.dropped(pieces).await;
+                    return Err(error);
+                }
+            }
+        }
+        let mut head = vec![SPLIT];
+        head.extend(generation.to_be_bytes());
+        head.extend(count.to_be_bytes());
+        Ok((head, pieces))
+    }
+
+    /// Deletes `pieces`, which this writer wrote and nothing reads. A piece
+    /// that is not deleted stays where nothing reads it.
+    async fn dropped(&self, pieces: Vec<(Vec<String>, Versionstamp)>) {
+        for (at, versionstamp) in pieces {
+            let _ = self.kv.delete_if(&at, versionstamp).await;
+        }
+    }
+
+    /// Deletes the pieces the head `replaced` of `key` named, once another
+    /// head or none has taken its place. A piece that is not deleted stays
+    /// where nothing reads it.
+    async fn cleared(&self, key: &[String], replaced: &[u8]) {
+        let Ok(Head::Split { generation, count }) = read(replaced, self.most) else {
+            return;
+        };
+        for number in 1..=count {
+            let at = piece(key, generation, number);
+            if let Ok(Some(held)) = self.kv.get(&at).await {
+                let _ = self.kv.delete_if(&at, held.versionstamp).await;
+            }
+        }
+    }
+}
+
+/// A head to swap in, and the pieces written for it.
+type Written = (Vec<u8>, Vec<(Vec<String>, Versionstamp)>);
+
+impl<K: Kv, R: Random> Kv for Pieced<K, R> {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        self.value(key).await
+    }
+
+    /// The head is read first, so a write that cannot be taken writes no
+    /// pieces, and the pieces of the value it replaces are known.
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        let at = head(key);
+        let held = self.kv.get(&at).await?;
+        if held.as_ref().map(|held| &held.versionstamp) != expected.as_ref() {
+            return Ok(None);
+        }
+        let (written, pieces) = self.written(key, value).await?;
+        // A swap the store did not answer may have been kept all the same,
+        // and its pieces with it, so they are left where they are.
+        let Some(versionstamp) = self.kv.set_if(&at, written, expected).await? else {
+            self.dropped(pieces).await;
+            return Ok(None);
+        };
+        if let Some(held) = held {
+            self.cleared(key, &held.value).await;
+        }
+        Ok(Some(versionstamp))
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        let at = head(key);
+        let Some(held) = self.kv.get(&at).await? else {
+            return Ok(false);
+        };
+        // A head read at another versionstamp names other pieces than the
+        // one deleted would, so the delete is not asked for.
+        if held.versionstamp != expected {
+            return Ok(false);
+        }
+        if !self.kv.delete_if(&at, expected).await? {
+            return Ok(false);
+        }
+        self.cleared(key, &held.value).await;
+        Ok(true)
+    }
+
+    /// Each head under `prefix` is joined from the pieces listed with it. A
+    /// value whose pieces were replaced while the store was listed is read
+    /// again by itself, and one deleted by then is left out.
+    async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+        let beneath: BTreeMap<Vec<String>, Vec<u8>> = self
+            .kv
+            .list(prefix)
+            .await?
+            .into_iter()
+            .map(|pair| (pair.key, pair.value))
+            .collect();
+        let mut pairs = Vec::new();
+        for (at, held) in &beneath {
+            let Some((last, key)) = at.split_last() else {
+                continue;
+            };
+            if last != HEAD || key.len() <= prefix.len() {
+                continue;
+            }
+            let listed = match read(held, self.most)? {
+                Head::Whole(value) => Some(value.to_vec()),
+                Head::Split { generation, count } => (1..=count)
+                    .map(|number| beneath.get(&piece(key, generation, number)))
+                    .map(|piece| piece.map(Vec::as_slice))
+                    .collect::<Option<Vec<&[u8]>>>()
+                    .map(|pieces| pieces.concat()),
+            };
+            let value = match listed {
+                Some(value) => Some(value),
+                None => self.value(key).await?.map(|stamped| stamped.value),
+            };
+            if let Some(value) = value {
+                pairs.push(Pair {
+                    key: key.to_vec(),
+                    value,
+                });
+            }
+        }
+        Ok(pairs)
+    }
+}

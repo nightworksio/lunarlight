@@ -1,0 +1,540 @@
+//! A store of pieces over the key-value store in memory, which holds no
+//! value longer than a piece: a value is written over numbered keys and read
+//! back whole, a write is taken or not as a whole, and nothing of a value
+//! that was replaced is left beneath.
+
+#[cfg(test)]
+mod pieced {
+    use std::future::Future;
+    use std::sync::Mutex;
+
+    use lunarlight_store::{
+        FailedKind, Kv, NoRoom, Pair, Pieced, Stamped, StoreError, Versionstamp,
+    };
+    use lunarlight_testkit::conformance::kv_conformance;
+    use lunarlight_testkit::{FakeKv, FakeRandom, answered};
+
+    /// The most bytes a value of the store beneath holds.
+    const PIECE: usize = 16;
+
+    /// The most pieces a value is kept in.
+    const MOST: u32 = 4;
+
+    /// The generation the chosen bytes of [`chosen`] draw, as a part.
+    const GENERATION: &str = "0102030405060708";
+
+    fn done<F: Future>(future: F) -> F::Output {
+        answered(future).unwrap()
+    }
+
+    fn parts(parts: &[&str]) -> Vec<String> {
+        parts.iter().map(|part| (*part).to_owned()).collect()
+    }
+
+    fn key() -> Vec<String> {
+        parts(&["notes", "a"])
+    }
+
+    /// A value of `pieces` pieces, the last of them one byte, each byte its
+    /// place.
+    fn long(pieces: usize) -> Vec<u8> {
+        (0..=PIECE * (pieces - 1))
+            .map(|at| u8::try_from(at % 251).unwrap())
+            .collect()
+    }
+
+    /// A source that draws [`GENERATION`] and then fails.
+    fn chosen() -> FakeRandom {
+        FakeRandom::of([1, 2, 3, 4, 5, 6, 7, 8])
+    }
+
+    /// What the store beneath is asked.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Call {
+        Get,
+        Set,
+        Delete,
+        List,
+    }
+
+    type Hook = Box<dyn FnMut(&FakeKv, Call, &[String]) + Send>;
+
+    /// The store in memory, refusing a value longer than [`PIECE`] as a store
+    /// of small values does, and running a hook before each call it is asked,
+    /// or, of a listing, after it is taken, so that what it changes is not in
+    /// the listing.
+    #[derive(Default)]
+    struct Small {
+        kv: FakeKv,
+        hook: Mutex<Option<Hook>>,
+    }
+
+    impl Small {
+        fn hooked(&self, hook: impl FnMut(&FakeKv, Call, &[String]) + Send + 'static) {
+            *self.hook.lock().unwrap() = Some(Box::new(hook));
+        }
+
+        fn called(&self, call: Call, key: &[String]) {
+            if let Some(hook) = self.hook.lock().unwrap().as_mut() {
+                hook(&self.kv, call, key);
+            }
+        }
+
+        /// Every key beneath, with its value, in the order of the keys.
+        fn beneath(&self) -> Vec<(Vec<String>, Vec<u8>)> {
+            let mut pairs: Vec<_> = done(self.kv.list(&[]))
+                .unwrap()
+                .into_iter()
+                .map(|pair| (pair.key, pair.value))
+                .collect();
+            pairs.sort();
+            pairs
+        }
+
+        /// Sets `key` beneath to `value`, whatever is there.
+        fn put(&self, key: &[String], value: &[u8]) {
+            let held = done(self.kv.get(key)).unwrap();
+            let expected = held.map(|held| held.versionstamp);
+            done(self.kv.set_if(key, value.to_vec(), expected))
+                .unwrap()
+                .unwrap();
+        }
+
+        /// Deletes `key` beneath.
+        fn drop_key(&self, key: &[String]) {
+            let held = done(self.kv.get(key)).unwrap().unwrap();
+            assert!(done(self.kv.delete_if(key, held.versionstamp)).unwrap());
+        }
+    }
+
+    impl Kv for Small {
+        async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+            self.called(Call::Get, key);
+            self.kv.get(key).await
+        }
+
+        async fn set_if(
+            &self,
+            key: &[String],
+            value: Vec<u8>,
+            expected: Option<Versionstamp>,
+        ) -> Result<Option<Versionstamp>, StoreError> {
+            self.called(Call::Set, key);
+            if value.len() > PIECE {
+                return Err(StoreError::refused("a value is longer than a piece"));
+            }
+            self.kv.set_if(key, value, expected).await
+        }
+
+        async fn delete_if(
+            &self,
+            key: &[String],
+            expected: Versionstamp,
+        ) -> Result<bool, StoreError> {
+            self.called(Call::Delete, key);
+            self.kv.delete_if(key, expected).await
+        }
+
+        async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+            let listed = self.kv.list(prefix).await;
+            self.called(Call::List, prefix);
+            listed
+        }
+    }
+
+    fn pieced<K: Kv, R>(kv: K, random: R) -> Pieced<K, R> {
+        Pieced::new(kv, random, PIECE, MOST).unwrap()
+    }
+
+    /// The head of [`key`] beneath.
+    fn head() -> Vec<String> {
+        parts(&["notes", "a", "0"])
+    }
+
+    /// Piece `number` of [`key`] beneath, of [`GENERATION`].
+    fn piece(number: &str) -> Vec<String> {
+        parts(&["notes", "a", GENERATION, number])
+    }
+
+    /// The head of a value of `count` pieces of [`GENERATION`].
+    fn split(count: u32) -> Vec<u8> {
+        let mut head = vec![1, 1, 2, 3, 4, 5, 6, 7, 8];
+        head.extend(count.to_be_bytes());
+        head
+    }
+
+    #[test]
+    fn a_store_of_pieces_is_a_store() {
+        for piece in [Pieced::<(), ()>::LEAST, PIECE, 1024] {
+            let kv = FakeKv::default();
+            let store = Pieced::new(&kv, FakeRandom::seeded(7), piece, 64).unwrap();
+            assert_eq!(done(kv_conformance().run(&store)), Ok(()), "{piece}");
+        }
+    }
+
+    #[test]
+    fn a_value_shorter_than_a_piece_is_its_head_alone() {
+        let small = Small::default();
+        let store = pieced(&small, chosen());
+        for value in [&b""[..], b"fifteen bytes.."] {
+            let written = done(store.set_if(&key(), value.to_vec(), None))
+                .unwrap()
+                .unwrap();
+            let mut head_bytes = vec![0];
+            head_bytes.extend(value);
+            assert_eq!(small.beneath(), [(head(), head_bytes)]);
+            assert_eq!(
+                done(store.get(&key())).unwrap(),
+                Some(Stamped {
+                    value: value.to_vec(),
+                    versionstamp: written.clone(),
+                })
+            );
+            assert!(done(store.delete_if(&key(), written)).unwrap());
+        }
+    }
+
+    #[test]
+    fn a_longer_value_is_kept_over_numbered_keys_and_read_back_whole() {
+        let small = Small::default();
+        let store = pieced(&small, chosen());
+        let value = long(3);
+        let written = done(store.set_if(&key(), value.clone(), None))
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            small.beneath(),
+            [
+                (head(), split(3)),
+                (piece("1"), value[..PIECE].to_vec()),
+                (piece("2"), value[PIECE..2 * PIECE].to_vec()),
+                (piece("3"), value[2 * PIECE..].to_vec()),
+            ]
+        );
+        assert_eq!(
+            done(small.kv.get(&head())).unwrap().unwrap().versionstamp,
+            written
+        );
+        assert_eq!(
+            done(store.get(&key())).unwrap(),
+            Some(Stamped {
+                value,
+                versionstamp: written,
+            })
+        );
+    }
+
+    #[test]
+    fn a_value_of_exactly_a_piece_is_kept_in_one() {
+        let small = Small::default();
+        let store = pieced(&small, chosen());
+        let value = vec![7; PIECE];
+        done(store.set_if(&key(), value.clone(), None)).unwrap();
+        assert_eq!(
+            small.beneath(),
+            [(head(), split(1)), (piece("1"), value.clone())]
+        );
+        assert_eq!(done(store.get(&key())).unwrap().unwrap().value, value);
+    }
+
+    #[test]
+    fn a_value_replaced_or_deleted_leaves_nothing_of_it_beneath() {
+        let small = Small::default();
+        let store = pieced(&small, FakeRandom::seeded(1));
+        let first = done(store.set_if(&key(), long(4), None)).unwrap().unwrap();
+        assert_eq!(small.beneath().len(), 5);
+        let second = done(store.set_if(&key(), long(2), Some(first)))
+            .unwrap()
+            .unwrap();
+        assert_eq!(small.beneath().len(), 3);
+        let third = done(store.set_if(&key(), b"short".to_vec(), Some(second)))
+            .unwrap()
+            .unwrap();
+        assert_eq!(small.beneath(), [(head(), b"\0short".to_vec())]);
+        assert!(done(store.delete_if(&key(), third)).unwrap());
+        assert_eq!(small.beneath(), []);
+    }
+
+    #[test]
+    fn a_value_longer_than_its_pieces_hold_is_refused_and_nothing_is_written() {
+        let small = Small::default();
+        let store = pieced(&small, chosen());
+        let error = done(store.set_if(&key(), vec![0; PIECE * 4 + 1], None)).unwrap_err();
+        assert_eq!(error.failed(), FailedKind::Refused);
+        assert_eq!(
+            error.reason(),
+            "a value of 65 bytes needs 5 pieces, and this store keeps one in at most 4 of 16 bytes"
+        );
+        assert_eq!(small.beneath(), []);
+        done(store.set_if(&key(), vec![0; PIECE * 4], None))
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            done(store.get(&key())).unwrap().unwrap().value,
+            vec![0; PIECE * 4]
+        );
+    }
+
+    #[test]
+    fn a_write_that_is_not_taken_writes_nothing() {
+        let small = Small::default();
+        let store = pieced(&small, chosen());
+        let first = done(store.set_if(&key(), b"first".to_vec(), None))
+            .unwrap()
+            .unwrap();
+        for expected in [None, Some(Versionstamp("another".to_owned()))] {
+            assert_eq!(done(store.set_if(&key(), long(2), expected)).unwrap(), None);
+        }
+        assert_eq!(small.beneath(), [(head(), b"\0first".to_vec())]);
+        assert!(!done(store.delete_if(&key(), Versionstamp("another".to_owned()))).unwrap());
+        assert!(!done(store.delete_if(&parts(&["nowhere"]), first)).unwrap());
+    }
+
+    #[test]
+    fn a_writer_whose_swap_another_came_before_deletes_its_pieces() {
+        let small = Small::default();
+        let store = pieced(&small, chosen());
+        small.hooked(|kv, call, at| {
+            if call == Call::Set && at.last().map(String::as_str) == Some("0") {
+                let other = pieced(kv, FakeRandom::seeded(3));
+                done(other.set_if(&key(), b"other".to_vec(), None))
+                    .unwrap()
+                    .unwrap();
+            }
+        });
+        assert_eq!(done(store.set_if(&key(), long(3), None)).unwrap(), None);
+        *small.hook.lock().unwrap() = None;
+        assert_eq!(small.beneath(), [(head(), b"\0other".to_vec())]);
+    }
+
+    #[test]
+    fn a_swap_the_store_did_not_answer_leaves_its_pieces() {
+        let small = Small::default();
+        let store = pieced(&small, chosen());
+        small.hooked(|kv, call, at| {
+            if call == Call::Set && at.last().map(String::as_str) == Some("0") {
+                kv.fail_next(StoreError::unavailable("the store went away"));
+            }
+        });
+        let error = done(store.set_if(&key(), long(2), None)).unwrap_err();
+        assert_eq!(error.failed(), FailedKind::Unavailable);
+        *small.hook.lock().unwrap() = None;
+        assert_eq!(
+            small
+                .beneath()
+                .into_iter()
+                .map(|(key, _)| key)
+                .collect::<Vec<_>>(),
+            [piece("1"), piece("2")]
+        );
+    }
+
+    #[test]
+    fn a_piece_that_is_not_written_takes_the_others_with_it() {
+        let small = Small::default();
+        let store = pieced(&small, chosen());
+        small.hooked(|kv, call, at| {
+            if call == Call::Set && at.last().map(String::as_str) == Some("3") {
+                kv.fail_next(StoreError::unavailable("the store went away"));
+            }
+        });
+        let error = done(store.set_if(&key(), long(3), None)).unwrap_err();
+        assert_eq!(error.reason(), "the store went away");
+        *small.hook.lock().unwrap() = None;
+        assert_eq!(small.beneath(), []);
+
+        let store = pieced(&small, chosen());
+        small.put(&piece("2"), b"held");
+        let error = done(store.set_if(&key(), long(3), None)).unwrap_err();
+        assert_eq!(error.failed(), FailedKind::Refused);
+        assert_eq!(
+            error.reason(),
+            "a piece was to be written at a key another piece holds"
+        );
+        assert_eq!(small.beneath(), [(piece("2"), b"held".to_vec())]);
+    }
+
+    #[test]
+    fn a_source_with_no_bytes_writes_nothing() {
+        let small = Small::default();
+        let store = pieced(&small, FakeRandom::of([]));
+        let error = done(store.set_if(&key(), long(2), None)).unwrap_err();
+        assert_eq!(error.failed(), FailedKind::Unavailable);
+        assert_eq!(small.beneath(), []);
+        done(store.set_if(&key(), b"small".to_vec(), None))
+            .unwrap()
+            .unwrap();
+    }
+
+    #[test]
+    fn a_piece_gone_while_its_head_stays_is_refused() {
+        let small = Small::default();
+        let store = pieced(&small, chosen());
+        done(store.set_if(&key(), long(3), None)).unwrap();
+        small.drop_key(&piece("2"));
+        let error = done(store.get(&key())).unwrap_err();
+        assert_eq!(error.failed(), FailedKind::Refused);
+        assert_eq!(
+            error.reason(),
+            "a piece of a value is gone, which nothing of this store deletes"
+        );
+        assert_eq!(
+            done(store.list(&parts(&["notes"]))).unwrap_err().reason(),
+            error.reason()
+        );
+    }
+
+    #[test]
+    fn a_value_replaced_while_it_is_read_is_read_again() {
+        let small = Small::default();
+        let store = pieced(&small, FakeRandom::seeded(1));
+        done(store.set_if(&key(), long(3), None)).unwrap();
+        let mut replaced = false;
+        small.hooked(move |kv, call, at| {
+            if !replaced && call == Call::Get && at.last().map(String::as_str) == Some("2") {
+                replaced = true;
+                let other = pieced(kv, FakeRandom::seeded(2));
+                let held = done(other.get(&key())).unwrap().unwrap();
+                done(other.set_if(&key(), long(2), Some(held.versionstamp)))
+                    .unwrap()
+                    .unwrap();
+            }
+        });
+        assert_eq!(done(store.get(&key())).unwrap().unwrap().value, long(2));
+    }
+
+    #[test]
+    fn a_value_replaced_each_time_it_is_read_is_not_read() {
+        let small = Small::default();
+        let store = pieced(&small, FakeRandom::seeded(1));
+        done(store.set_if(&key(), long(3), None)).unwrap();
+        let mut seed = 10;
+        small.hooked(move |kv, call, at| {
+            if call == Call::Get && at.last().map(String::as_str) == Some("2") {
+                seed += 1;
+                let other = pieced(kv, FakeRandom::seeded(seed));
+                let held = done(other.get(&key())).unwrap().unwrap();
+                done(other.set_if(&key(), long(3), Some(held.versionstamp)))
+                    .unwrap()
+                    .unwrap();
+            }
+        });
+        let error = done(store.get(&key())).unwrap_err();
+        assert_eq!(error.failed(), FailedKind::Unavailable);
+        assert_eq!(error.reason(), "a value was replaced each time it was read");
+    }
+
+    #[test]
+    fn a_head_this_store_does_not_write_is_refused() {
+        let unread = "a head is not one this store writes";
+        for (written, reason) in [
+            (vec![], unread),
+            (vec![2], unread),
+            (vec![1, 1, 2, 3], unread),
+            (split(1)[..12].to_vec(), unread),
+            ([split(1), vec![0]].concat(), unread),
+            (split(0), unread),
+            (
+                split(5),
+                "a value is kept in 5 pieces, and this store reads at most 4",
+            ),
+        ] {
+            let small = Small::default();
+            let store = pieced(&small, chosen());
+            small.put(&head(), &written);
+            for error in [
+                done(store.get(&key())).unwrap_err(),
+                done(store.list(&[])).unwrap_err(),
+            ] {
+                assert_eq!(error.failed(), FailedKind::Refused);
+                assert_eq!(error.reason(), reason, "{written:?}");
+            }
+            // A head it cannot read is replaced and deleted all the same,
+            // at its versionstamp, and nothing else is touched.
+            small.put(&piece("1"), b"left");
+            let held = done(small.kv.get(&head())).unwrap().unwrap();
+            let again = done(store.set_if(&key(), b"mine".to_vec(), Some(held.versionstamp)))
+                .unwrap()
+                .unwrap();
+            assert!(done(store.delete_if(&key(), again)).unwrap());
+            small.put(&head(), &written);
+            let held = done(small.kv.get(&head())).unwrap().unwrap();
+            assert!(done(store.delete_if(&key(), held.versionstamp)).unwrap());
+            assert_eq!(small.beneath(), [(piece("1"), b"left".to_vec())]);
+        }
+    }
+
+    #[test]
+    fn a_listing_joins_each_value_under_the_prefix_and_nothing_else() {
+        let small = Small::default();
+        let store = pieced(&small, FakeRandom::seeded(4));
+        let under = |rest: &[&'static str]| [&["notes"][..], rest].concat();
+        let made = [
+            (parts(&under(&["a"])), long(3)),
+            (parts(&under(&["a", "0"])), b"zero".to_vec()),
+            (parts(&under(&["b", "1"])), long(2)),
+        ];
+        for (key, value) in &made {
+            done(store.set_if(key, value.clone(), None))
+                .unwrap()
+                .unwrap();
+        }
+        done(store.set_if(&parts(&["notes"]), long(2), None)).unwrap();
+        done(store.set_if(&parts(&["other"]), long(2), None)).unwrap();
+        let mut listed = done(store.list(&parts(&["notes"]))).unwrap();
+        listed.sort_by(|one, other| one.key.cmp(&other.key));
+        let expected: Vec<Pair> = made
+            .into_iter()
+            .map(|(key, value)| Pair { key, value })
+            .collect();
+        assert_eq!(listed, expected);
+        assert_eq!(done(store.list(&parts(&["nowhere"]))).unwrap(), []);
+    }
+
+    #[test]
+    fn a_value_changed_while_it_is_listed_is_read_by_itself_or_left_out() {
+        let small = Small::default();
+        let store = pieced(&small, chosen());
+        let gone = parts(&["notes", "b"]);
+        // Two heads whose pieces are not written yet, as a store with no
+        // snapshot lists them between a writer's swap and its pieces' read.
+        small.put(&head(), &split(3));
+        small.put(&parts(&["notes", "b", "0"]), &split(1));
+        small.hooked(move |kv, call, _| {
+            if call == Call::List {
+                let other = pieced(kv, FakeRandom::seeded(6));
+                let held = done(kv.get(&head())).unwrap().unwrap();
+                done(other.set_if(&key(), long(2), Some(held.versionstamp)))
+                    .unwrap()
+                    .unwrap();
+                let gone = parts(&["notes", "b"]);
+                let held = done(kv.get(&parts(&["notes", "b", "0"]))).unwrap().unwrap();
+                assert!(done(other.delete_if(&gone, held.versionstamp)).unwrap());
+            }
+        });
+        assert_eq!(
+            done(store.list(&parts(&["notes"]))).unwrap(),
+            [Pair {
+                key: key(),
+                value: long(2),
+            }]
+        );
+        assert_eq!(done(store.get(&gone)).unwrap(), None);
+    }
+
+    #[test]
+    fn a_store_needs_room_for_a_head_and_a_piece() {
+        assert_eq!(Pieced::<(), ()>::LEAST, 13);
+        for (piece, most) in [(12, 4), (0, 4), (13, 0)] {
+            assert_eq!(Pieced::new((), (), piece, most).err(), Some(NoRoom));
+        }
+        let store = Pieced::new((), (), 13, 1).unwrap();
+        assert_eq!((store.piece(), store.most()), (13, 1));
+        assert_eq!(NoRoom.kind(), "no_room");
+        assert_eq!(
+            NoRoom.to_string(),
+            "a piece holds at least the 13 bytes of a head, and a value is kept in at least one piece"
+        );
+        assert_eq!(format!("{store:?}"), "Pieced { piece: 13, most: 1, .. }");
+    }
+}
