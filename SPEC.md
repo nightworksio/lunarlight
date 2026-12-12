@@ -371,6 +371,9 @@ Each feature of the module has a size budget, gzipped, and
   with its own code, and both are held to the same vectors.
 - A refusal a caller constructs in PHP says what the engine says of it:
   the extension asks the bridge for the words, and holds no copy of them.
+- A failure of the bridge's own, a request the extension wrote or a kind
+  no case of PHP's enum names, is an `Error` that names the failure, never
+  a `ValueError`.
 - The extension's `messageformat` classes include `PluralForms`, gettext's
   `Plural-Forms` header, beside the messages. Its counts are decimal
   strings in PHP, held in the 64 bits of a PHP int.
