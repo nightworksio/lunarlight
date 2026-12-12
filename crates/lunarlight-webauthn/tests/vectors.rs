@@ -132,10 +132,7 @@ mod runner {
     }
 
     fn base64url(text: &str) -> Vec<u8> {
-        use base64::Engine as _;
-        base64::engine::general_purpose::URL_SAFE_NO_PAD
-            .decode(text)
-            .unwrap_or_default()
+        lunarlight_crypto::decode_base64url(text).unwrap_or_default()
     }
 
     fn registration(input: &Json) -> Result<Json, Error> {

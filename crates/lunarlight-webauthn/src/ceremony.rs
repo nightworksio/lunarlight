@@ -10,10 +10,8 @@
 
 use std::fmt;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::Timestamp;
-use lunarlight_crypto::decode_base64url;
+use lunarlight_crypto::{decode_base64url, encode_base64url};
 use lunarlight_rand::Random;
 use serde_json::{Value, json};
 
@@ -158,16 +156,16 @@ impl Ceremony {
     /// order of their names, its bytes in base64url.
     #[must_use]
     pub fn to_json(&self) -> String {
-        let challenge = URL_SAFE_NO_PAD.encode(&self.challenge);
+        let challenge = encode_base64url(&self.challenge);
         match &self.stage {
             Stage::Registration { user } => json!({
                 "challenge": challenge,
                 "issued": self.issued,
                 "type": "registration",
-                "user": URL_SAFE_NO_PAD.encode(user),
+                "user": encode_base64url(user),
             }),
             Stage::Authentication { allowed } => json!({
-                "allowed": allowed.iter().map(|id| URL_SAFE_NO_PAD.encode(id)).collect::<Vec<_>>(),
+                "allowed": allowed.iter().map(|id| encode_base64url(id)).collect::<Vec<_>>(),
                 "challenge": challenge,
                 "issued": self.issued,
                 "type": "authentication",
@@ -314,7 +312,7 @@ impl RelyingParty {
                 "residentKey": self.discoverable.name(),
                 "userVerification": self.user_verification.name(),
             },
-            "challenge": URL_SAFE_NO_PAD.encode(&challenge),
+            "challenge": encode_base64url(&challenge),
             "excludeCredentials": descriptors(excluded),
             "extensions": { "credProps": true },
             "pubKeyCredParams": self
@@ -326,7 +324,7 @@ impl RelyingParty {
             "timeout": u64::from(self.lifetime).saturating_mul(1000),
             "user": {
                 "displayName": user.display_name,
-                "id": URL_SAFE_NO_PAD.encode(user.id),
+                "id": encode_base64url(user.id),
                 "name": user.name,
             },
         });
@@ -360,7 +358,7 @@ impl RelyingParty {
         let challenge = drawn(random, allowed.len())?;
         let options = json!({
             "allowCredentials": descriptors(allowed),
-            "challenge": URL_SAFE_NO_PAD.encode(&challenge),
+            "challenge": encode_base64url(&challenge),
             "rpId": self.id,
             "timeout": u64::from(self.lifetime).saturating_mul(1000),
             "userVerification": self.user_verification.name(),
@@ -398,7 +396,7 @@ fn descriptors(records: &[CredentialRecord]) -> Vec<Value> {
         .iter()
         .map(|record| {
             let mut descriptor =
-                json!({ "id": URL_SAFE_NO_PAD.encode(&record.id), "type": "public-key" });
+                json!({ "id": encode_base64url(&record.id), "type": "public-key" });
             if !record.transports.is_empty()
                 && let Some(members) = descriptor.as_object_mut()
             {

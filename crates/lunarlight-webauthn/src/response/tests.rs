@@ -1,5 +1,4 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use lunarlight_crypto::encode_base64url;
 use serde_json::json;
 
 use super::*;
@@ -15,8 +14,8 @@ fn registration(more: &Value, inner: &Value) -> Vec<u8> {
             "authenticatorAttachment": "platform",
             "clientExtensionResults": {},
             "response": {
-                "clientDataJSON": URL_SAFE_NO_PAD.encode(b"{}"),
-                "attestationObject": URL_SAFE_NO_PAD.encode([0xa0]),
+                "clientDataJSON": encode_base64url(b"{}"),
+                "attestationObject": encode_base64url(&[0xa0]),
                 "transports": ["internal", "hybrid"],
             },
         }),
@@ -34,9 +33,9 @@ fn authentication(more: &Value, inner: &Value) -> Vec<u8> {
             "rawId": "AQID",
             "type": "public-key",
             "response": {
-                "clientDataJSON": URL_SAFE_NO_PAD.encode(b"{}"),
-                "authenticatorData": URL_SAFE_NO_PAD.encode([1; 37]),
-                "signature": URL_SAFE_NO_PAD.encode([2; 70]),
+                "clientDataJSON": encode_base64url(b"{}"),
+                "authenticatorData": encode_base64url(&[1; 37]),
+                "signature": encode_base64url(&[2; 70]),
                 "userHandle": "dXNlcg",
             },
         }),

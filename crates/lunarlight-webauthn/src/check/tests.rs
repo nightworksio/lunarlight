@@ -1,7 +1,5 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::SignedDuration;
-use lunarlight_crypto::{Algorithm, CryptoError, PrivateKey, SigningKey};
+use lunarlight_crypto::{Algorithm, CryptoError, PrivateKey, SigningKey, encode_base64url};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeCrypto, FakeRandom};
@@ -249,7 +247,7 @@ fn a_registration_is_refused_where_its_ceremony_is_not_one_or_has_lapsed() {
 #[test]
 fn a_registration_is_refused_for_its_client_data() {
     let party = party("");
-    let challenge = URL_SAFE_NO_PAD.encode(hex(SELF.registration_challenge));
+    let challenge = encode_base64url(&hex(SELF.registration_challenge));
     let cases = [
         (
             format!(

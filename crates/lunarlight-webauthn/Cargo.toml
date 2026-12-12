@@ -15,8 +15,9 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# The bytes of the options, the responses, the ceremonies and the records,
-# in base64url as Web Authentication's JSON writes them.
+# The roots of a format's attestations, certificates in DER in base64 with
+# padding, as a relying party's configuration lists them. Its base64url is
+# `lunarlight-crypto`'s.
 base64.workspace = true
 # The moment a challenge was issued, and the one it is checked at.
 jiff.workspace = true

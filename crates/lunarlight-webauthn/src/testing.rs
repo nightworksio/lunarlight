@@ -7,9 +7,8 @@
 
 use std::future::Future;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::Timestamp;
+use lunarlight_crypto::encode_base64url;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_testkit::answered;
 
@@ -149,9 +148,9 @@ impl Example {
         Ceremony::from_json(
             format!(
                 r#"{{"challenge":"{}","issued":{},"type":"registration","user":"{}"}}"#,
-                URL_SAFE_NO_PAD.encode(hex(self.registration_challenge)),
+                encode_base64url(&hex(self.registration_challenge)),
                 now().as_second(),
-                URL_SAFE_NO_PAD.encode(USER)
+                encode_base64url(USER)
             )
             .as_bytes(),
         )
@@ -162,13 +161,13 @@ impl Example {
     pub(crate) fn authenticating(&self, allowed: &[&[u8]]) -> Ceremony {
         let allowed: Vec<String> = allowed
             .iter()
-            .map(|id| format!("\"{}\"", URL_SAFE_NO_PAD.encode(id)))
+            .map(|id| format!("\"{}\"", encode_base64url(id)))
             .collect();
         Ceremony::from_json(
             format!(
                 r#"{{"allowed":[{}],"challenge":"{}","issued":{},"type":"authentication"}}"#,
                 allowed.join(","),
-                URL_SAFE_NO_PAD.encode(hex(self.authentication_challenge)),
+                encode_base64url(&hex(self.authentication_challenge)),
                 now().as_second(),
             )
             .as_bytes(),

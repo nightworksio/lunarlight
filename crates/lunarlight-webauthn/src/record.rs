@@ -1,8 +1,6 @@
 //! What a relying party keeps of a passkey once it is registered.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use lunarlight_crypto::{CoseKey, PublicKey, decode_base64url};
+use lunarlight_crypto::{CoseKey, PublicKey, decode_base64url, encode_base64url};
 use lunarlight_http::idempotency::uuid_text;
 use serde_json::{Map, Value, json};
 
@@ -126,11 +124,11 @@ impl CredentialRecord {
             "backup_state": self.backup_state,
             "discoverable": self.discoverable,
             "format": self.format.name(),
-            "id": URL_SAFE_NO_PAD.encode(&self.id),
-            "key": URL_SAFE_NO_PAD.encode(&self.key),
+            "id": encode_base64url(&self.id),
+            "key": encode_base64url(&self.key),
             "sign_count": self.sign_count,
             "transports": self.transports,
-            "user": URL_SAFE_NO_PAD.encode(&self.user),
+            "user": encode_base64url(&self.user),
             "uv_initialized": self.uv_initialized,
         })
         .to_string()

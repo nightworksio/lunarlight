@@ -6,8 +6,7 @@
 //! writes, such as with the port 443 or a path, is one no ceremony ever
 //! matches, so it is refused when the relying party is built.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use lunarlight_crypto::decode_base64url;
 
 /// The most bytes of a domain name.
 const MOST_DOMAIN_BYTES: usize = 253;
@@ -46,10 +45,7 @@ pub(crate) fn is_domain(text: &str) -> bool {
 /// app's origin.
 pub(crate) fn is_origin(text: &str, apps: bool) -> bool {
     if let Some(hash) = text.strip_prefix(ANDROID) {
-        return apps
-            && URL_SAFE_NO_PAD
-                .decode(hash)
-                .is_ok_and(|digest| digest.len() == 32);
+        return apps && decode_base64url(hash).is_some_and(|digest| digest.len() == 32);
     }
     let (authority, default_port, local) = if let Some(rest) = text.strip_prefix("https://") {
         (rest, "443", false)
