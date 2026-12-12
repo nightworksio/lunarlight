@@ -7,7 +7,7 @@ use oxc_span::{GetSpan, Span};
 
 use super::Reader;
 use crate::place::{ANYWHERE, Place};
-use crate::{Argument, CallKind, Kind, Piece, Position, Quote, Text, Value};
+use crate::{Argument, CallKind, Kind, Position, Quote, Text, Value};
 
 impl<'arena> Reader<'_, '_> {
     /// Keeps an element as a call, and reads what is in it.
@@ -127,7 +127,11 @@ impl<'arena> Reader<'_, '_> {
                 .saturating_add(text.len())
                 .saturating_sub(text.trim_start().len());
             let at = self.lines.locate(start..start.saturating_add(shown.len()));
-            self.literal(bare(shown, Quote::Bare), Place::of(Position::Output), at);
+            self.literal(
+                Text::of(shown, Quote::Bare),
+                Place::of(Position::Output),
+                at,
+            );
         }
     }
 
@@ -142,16 +146,8 @@ pub(super) fn quoted(written: &str) -> Text {
     let quote = match written.as_bytes() {
         [b'"', ..] => Quote::Double,
         [b'\'', ..] => Quote::Single,
-        _ => return bare(written, Quote::Bare),
+        _ => return Text::of(written, Quote::Bare),
     };
     let last = written.len().saturating_sub(1);
-    bare(written.get(1..last).unwrap_or_default(), quote)
-}
-
-/// The text `written` is, as it stands.
-fn bare(written: &str, quote: Quote) -> Text {
-    Text {
-        quote,
-        pieces: Piece::some(written.as_bytes()),
-    }
+    Text::of(written.get(1..last).unwrap_or_default(), quote)
 }

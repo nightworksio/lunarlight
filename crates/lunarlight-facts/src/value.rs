@@ -121,6 +121,15 @@ pub struct Text {
 }
 
 impl Text {
+    /// The literal `written` is as it stands, between `quote`: one whose
+    /// source holds no escape and no expression, so its bytes are its text.
+    pub(crate) fn of(written: &str, quote: Quote) -> Self {
+        Self {
+            quote,
+            pieces: Piece::some(written.as_bytes()),
+        }
+    }
+
     /// The text, with every escape decoded, where it is known from the source
     /// alone. A literal with an expression in it has no such text, and neither
     /// has one whose bytes are not UTF-8.

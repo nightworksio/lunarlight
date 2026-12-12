@@ -45,10 +45,7 @@ impl Reader<'_, '_> {
             }
             key => match key.as_expression() {
                 Some(key) => return self.value(key),
-                None => Kind::Text(Text {
-                    quote: Quote::Bare,
-                    pieces: Piece::some(self.written(key.span()).as_bytes()),
-                }),
+                None => Kind::Text(Text::of(self.written(key.span()), Quote::Bare)),
             },
         };
         Value {

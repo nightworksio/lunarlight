@@ -19,7 +19,7 @@ use std::ops::Range;
 
 use super::{Reader, Target, closing};
 use crate::place::Place;
-use crate::{Argument, Call, CallKind, Kind, Piece, Position, Quote, Text, Value};
+use crate::{Argument, Call, CallKind, Kind, Position, Quote, Text, Value};
 
 impl Reader<'_> {
     /// Reads the opening tag of a component at `at`.
@@ -200,7 +200,7 @@ impl Reader<'_> {
                         Some(b'\'') => Quote::Single,
                         _ => Quote::Bare,
                     };
-                    let text = text(written, quote);
+                    let text = Text::of(written, quote);
                     let at = self.lines.locate(whole);
                     let index = self.next_index(call);
                     let place = Place::of(Position::Argument { call, index });
@@ -239,7 +239,7 @@ impl Reader<'_> {
             if !shown.is_empty() {
                 let written = self.source.get(shown.clone()).unwrap_or_default();
                 let at = self.lines.locate(shown);
-                let shown = text(written, Quote::Bare);
+                let shown = Text::of(written, Quote::Bare);
                 self.facts
                     .strings
                     .push(place.literal(shown.clone(), at, None));
@@ -293,12 +293,4 @@ impl Reader<'_> {
 /// Whether `byte` is blank space between attributes.
 fn blank(byte: u8) -> bool {
     byte.is_ascii_whitespace()
-}
-
-/// `written`, as a text that is written with `quote`.
-fn text(written: &str, quote: Quote) -> Text {
-    Text {
-        quote,
-        pieces: Piece::some(written.as_bytes()),
-    }
 }

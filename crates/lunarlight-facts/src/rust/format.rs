@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use syn::{Expr, Lit, LitStr, Macro};
 
 use super::Reader;
-use crate::{Kind, Piece, Quote, Text, Value};
+use crate::{Kind, Quote, Text, Value};
 
 impl Reader<'_> {
     /// What the macro `called` joins, where it is one that joins.
@@ -129,10 +129,7 @@ impl Reader<'_> {
     fn shown(&self, text: &str, bytes: std::ops::Range<usize>) -> Value {
         Value {
             at: self.lines.locate(bytes),
-            kind: Kind::Text(Text {
-                quote: Quote::Bare,
-                pieces: Piece::some(text.as_bytes()),
-            }),
+            kind: Kind::Text(Text::of(text, Quote::Bare)),
         }
     }
 }
