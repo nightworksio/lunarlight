@@ -518,10 +518,12 @@ fn blanks(text: &str, at: usize) -> usize {
         let rest = text.get(at..).unwrap_or_default();
         let past = rest.trim_start_matches([' ', '\t', '\n', '\r']);
         at = at.saturating_add(rest.len().saturating_sub(past.len()));
-        if !past.starts_with('#') {
+        let Some(comment) = past.strip_prefix('#') else {
             return at;
-        }
-        at = at.saturating_add(past.find(['\n', '\r']).unwrap_or(past.len()));
+        };
+        // Past the `#` and the comment, to the line end that closes it.
+        let length = comment.find(['\n', '\r']).unwrap_or(comment.len());
+        at = at.saturating_add(1).saturating_add(length);
     }
 }
 
