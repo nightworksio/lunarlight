@@ -98,3 +98,11 @@ test('an agreed secret is named after no secret, as Rust’s and PHP’s is not'
     const secret = await agreed(receiver(), await agreementPublic(receiver()));
     expect([secret.name(), String(secret)]).toEqual([undefined, '[REDACTED]']);
 });
+
+test('a body changed by its caller while it is opened opens as it was handed in', async () => {
+    const key = SharedKey.of(SecretBytes.of(utf8('keying material')));
+    const coded = await sealCoded(key, 25, utf8('a1'), utf8('x'.repeat(40)));
+    const opening = openCoded(key, coded);
+    coded.fill(0);
+    expect(await opening).toEqual(utf8('x'.repeat(40)));
+});
