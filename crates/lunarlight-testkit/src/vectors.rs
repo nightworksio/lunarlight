@@ -18,7 +18,10 @@
 //! does not answer; a vector's bounds of bytes and depth it reads as one
 //! `Bounds`. The architecture rules check that every runner does. A runner whose vectors describe a value rather
 //! than write it out reads its answers back with [`described`], behind the
-//! feature of that name.
+//! feature of that name. A runner of a crate that writes requests answers
+//! a case it refuses as a `Refused`, behind the features `http` and
+//! `vectors`: by the crate's error, or by a header of its request that no
+//! client sends.
 //!
 //! ```
 //! use lunarlight_testkit::vectors::answer_every;
@@ -34,9 +37,13 @@ use std::path::Path;
 
 #[cfg(feature = "described")]
 pub mod described;
+#[cfg(all(feature = "http", feature = "vectors"))]
+mod refused;
 #[cfg(feature = "vectors")]
 mod runner;
 
+#[cfg(all(feature = "http", feature = "vectors"))]
+pub use refused::Refused;
 #[cfg(feature = "vectors")]
 pub use runner::{Bounds, Vector, answer_vectors, answer_vectors_with};
 
