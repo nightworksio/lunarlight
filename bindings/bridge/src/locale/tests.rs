@@ -141,3 +141,31 @@ fn a_code_of_iso_639_1_is_one_of_its_183() {
     assert!(!is_iso_639_1(b"iw"));
     assert!(!is_iso_639_1(b"\xFF\xFE"));
 }
+
+#[test]
+fn a_refusal_a_host_makes_is_the_one_the_engine_tells() {
+    use lunarlight_locale::TagError;
+    let part = || "x".to_owned();
+    let every = [
+        ("too_long", TagError::TooLong),
+        ("not_utf8", TagError::NotUtf8),
+        ("malformed", TagError::Malformed { subtag: part() }),
+        ("repeated", TagError::Repeated { subtag: part() }),
+        ("unregistered", TagError::Unregistered { subtag: part() }),
+        ("unspellable", TagError::Unspellable { part: part() }),
+        (
+            "no_likely_subtags",
+            TagError::NoLikelySubtags { language: part() },
+        ),
+    ];
+    for (kind, engine) in every {
+        let made = refused(kind, r#"{ "subtag": "x" }"#).unwrap();
+        assert_eq!(made, crate::failure::tag(&engine), "{kind}");
+        assert_eq!(made.kind, kind);
+    }
+    let none = refused("malformed", "{}").unwrap();
+    assert_eq!(none.detail["subtag"], "");
+    for (kind, about) in [("acme", "{}"), ("malformed", r#"{ "part": "x" }"#)] {
+        assert_eq!(refused(kind, about).unwrap_err().kind, "request");
+    }
+}

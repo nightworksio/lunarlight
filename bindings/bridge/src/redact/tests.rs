@@ -548,3 +548,39 @@ fn a_number_is_read_and_written_to_its_last_bit() {
     let inside = alike.difference(documents.0, documents.1).unwrap();
     assert_eq!(inside, r#"["/doc","/0"]"#);
 }
+
+#[test]
+fn a_refusal_a_host_makes_is_the_one_the_engine_tells() {
+    let every = [
+        (
+            "marker",
+            failed(RuleError::Marker {
+                marker: "[".to_owned(),
+            }),
+        ),
+        (
+            "pattern",
+            failed(RuleError::Pattern {
+                name: "acme".to_owned(),
+                reason: "it is unclosed".to_owned(),
+            }),
+        ),
+        ("known", failed(RuleError::Known)),
+        (
+            "too_many",
+            Failure::new("too_many", lunarlight_redact::TooMany),
+        ),
+        ("leak", Failure::new("leak", lunarlight_redact::Leak)),
+    ];
+    let about = r#"{ "marker": "[", "name": "acme", "reason": "it is unclosed" }"#;
+    for (kind, engine) in every {
+        let made = refused(kind, about).unwrap();
+        assert_eq!(made, engine, "{kind}");
+        assert_eq!(made.kind, kind);
+    }
+    let blank = refused("marker", "{}").unwrap();
+    assert_eq!(blank.detail["marker"], "");
+    for (kind, about) in [("acme", "{}"), ("known", r#"{ "shape": "x" }"#)] {
+        assert_eq!(refused(kind, about).unwrap_err().kind, "request");
+    }
+}

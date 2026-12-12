@@ -55,6 +55,11 @@
 //! - `unanswered`: an engine waited for an answer no host is asked for,
 //!   which is a fault of the surface and never the caller's.
 //!
+//! A host whose package lets a caller make an engine's refusal itself, as
+//! PHP's constructors do, asks the component's `refused` for it by its kind
+//! and what it is about, and is answered the kind, the message and the
+//! detail the engine gives it: the words are the engine's alone.
+//!
 //! # Versions
 //!
 //! [`versions`] names the components a build carries, each with its

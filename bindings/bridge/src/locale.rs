@@ -345,5 +345,44 @@ pub fn write_spelled(spelling: &str, tag: &Tag) -> Result<String, Failure> {
         .map_err(|error| self::tag(&error))
 }
 
+/// What a refusal a host makes itself is about, as JSON describes it:
+/// `{ "subtag" }`, the part of the tag where the refusal names one.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct About {
+    #[serde(default)]
+    subtag: String,
+}
+
+/// The `TagError` of `kind` about what `about` describes, `{ "subtag" }` as
+/// JSON, as the engine tells it: the same kind, message and detail, for a
+/// host that makes one itself, as a PHP caller constructs one. One that
+/// names a part of the tag names an empty one where it is given none.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where the engine has no `TagError` of
+/// `kind`, or where `about` is not JSON of that shape.
+pub fn refused(kind: &str, about: &str) -> Result<Failure, Failure> {
+    use lunarlight_locale::TagError;
+    let About { subtag } = read(about)?;
+    let error = match kind {
+        "too_long" => TagError::TooLong,
+        "not_utf8" => TagError::NotUtf8,
+        "malformed" => TagError::Malformed { subtag },
+        "repeated" => TagError::Repeated { subtag },
+        "unregistered" => TagError::Unregistered { subtag },
+        "unspellable" => TagError::Unspellable { part: subtag },
+        "no_likely_subtags" => TagError::NoLikelySubtags { language: subtag },
+        _ => {
+            return Err(Failure::new(
+                Failure::REQUEST,
+                "the engine refuses a language tag for no reason of that name",
+            ));
+        }
+    };
+    Ok(tag(&error))
+}
+
 #[cfg(test)]
 mod tests;

@@ -59,7 +59,7 @@ mod sign;
 #[cfg(feature = "webhook-id-token")]
 pub use id_token::{IdToken, check_id_token, is_token_algorithm, screen_id_token};
 #[cfg(feature = "webhook-sign")]
-pub use sign::sign;
+pub use sign::{refused_to_sign, sign};
 
 use std::future::Future;
 use std::pin::pin;
@@ -72,7 +72,7 @@ use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 use lunarlight_webhook::{
-    Encoding, Hash, Key, Keys, Refused, Scheme, Seen, SeenError, Sent, openid,
+    Encoding, Hash, Key, Keys, Refused, Scheme, Seen, SeenError, Sent, Timing, openid,
     vendors as catalogue, verify_sent,
 };
 use serde::Deserialize;
@@ -408,6 +408,90 @@ fn refusal(refused: &Refused) -> Failure {
     }
 }
 
+/// What a refusal a host makes itself is about, as JSON describes it:
+/// `{ "what", "timing" }`, each where the refusal names it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct About {
+    #[serde(default)]
+    what: String,
+    timing: Option<String>,
+}
+
+/// The refusal of `kind` about what `about` describes, `{ "what", "timing" }`
+/// as JSON, as the engine tells it: the same kind, message and detail, for a
+/// host that makes a refusal itself, as a PHP caller constructs one.
+///
+/// A refusal that names what it is about names nothing where it is given
+/// nothing. One of a time that names none is of one that expired, as every
+/// package makes it. What a store said is withheld, as the engine withholds
+/// it.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where the engine has no refusal of
+/// `kind`, where `about` is not JSON of that shape, or where it names a
+/// time there is none of.
+pub fn refused(kind: &str, about: &str) -> Result<Failure, Failure> {
+    let About { what, timing } = read(about)?;
+    let refused = match kind {
+        "missing" => Refused::Missing { what },
+        "repeated" => Refused::Repeated { what },
+        "malformed" => Refused::Malformed { what },
+        "wrong_signature" => Refused::WrongSignature,
+        "outside_tolerance" => Refused::OutsideTolerance {
+            timing: timing.as_deref().map_or(Ok(Timing::Expired), timed)?,
+        },
+        "replayed" => Refused::Replayed,
+        "unidentified" => Refused::Unidentified,
+        "unkept" => Refused::Unkept {
+            reason: SeenError::new(what),
+        },
+        "no_key" => Refused::NoKey,
+        "unusable_key" => Refused::UnusableKey,
+        "unknown_key" => Refused::UnknownKey,
+        "unaddressed" => Refused::Unaddressed,
+        "algorithm" => Refused::Algorithm,
+        "critical" => Refused::Critical,
+        "unfit_key" => Refused::UnfitKey,
+        "wrong_issuer" => Refused::WrongIssuer,
+        "wrong_audience" => Refused::WrongAudience,
+        "wrong_account" => Refused::WrongAccount,
+        "wrong_nonce" => Refused::WrongNonce,
+        "stale_sign_in" => Refused::StaleSignIn,
+        "wrong_claim" => Refused::WrongClaim { what },
+        _ => {
+            return Err(Failure::new(
+                Failure::REQUEST,
+                "the engine refuses a delivery for no reason of that name",
+            ));
+        }
+    };
+    Ok(refusal(&refused))
+}
+
+/// What a refusal says of the time `name` names, where it is not accepted:
+/// `is not valid yet` of `not_yet`.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where no time has that name.
+pub fn timing(name: &str) -> Result<String, Failure> {
+    timed(name).map(|timing| timing.to_string())
+}
+
+/// The time `name` names.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where no time has that name.
+fn timed(name: &str) -> Result<Timing, Failure> {
+    Timing::ALL
+        .into_iter()
+        .find(|timing| timing.name() == name)
+        .ok_or_else(|| Failure::new(Failure::REQUEST, "no time of a delivery has that name"))
+}
+
 /// The instant `text` writes in RFC 3339.
 ///
 /// # Errors
@@ -663,5 +747,82 @@ mod tests {
         request["headers"] = json!([["x-token", "key"]]);
         let presented = verify(&request.to_string(), b"").unwrap();
         assert_eq!(done(presented.once(NOW)).unwrap_err().kind, "unidentified");
+    }
+
+    #[test]
+    fn a_refusal_a_host_makes_is_the_one_the_engine_tells() {
+        let what = || "x-signature".to_owned();
+        let every = [
+            ("missing", Refused::Missing { what: what() }),
+            ("repeated", Refused::Repeated { what: what() }),
+            ("malformed", Refused::Malformed { what: what() }),
+            ("wrong_signature", Refused::WrongSignature),
+            (
+                "outside_tolerance",
+                Refused::OutsideTolerance {
+                    timing: Timing::NotYet,
+                },
+            ),
+            ("replayed", Refused::Replayed),
+            ("unidentified", Refused::Unidentified),
+            (
+                "unkept",
+                Refused::Unkept {
+                    reason: SeenError::new(what()),
+                },
+            ),
+            ("no_key", Refused::NoKey),
+            ("unusable_key", Refused::UnusableKey),
+            ("unknown_key", Refused::UnknownKey),
+            ("unaddressed", Refused::Unaddressed),
+            ("algorithm", Refused::Algorithm),
+            ("critical", Refused::Critical),
+            ("unfit_key", Refused::UnfitKey),
+            ("wrong_issuer", Refused::WrongIssuer),
+            ("wrong_audience", Refused::WrongAudience),
+            ("wrong_account", Refused::WrongAccount),
+            ("wrong_nonce", Refused::WrongNonce),
+            ("stale_sign_in", Refused::StaleSignIn),
+            ("wrong_claim", Refused::WrongClaim { what: what() }),
+        ];
+        let about = json!({ "what": what(), "timing": "not_yet" }).to_string();
+        for (kind, engine) in every {
+            let made = refused(kind, &about).unwrap();
+            assert_eq!(made, refusal(&engine), "{kind}");
+            assert_eq!(made.kind, kind);
+        }
+    }
+
+    #[test]
+    fn a_refusal_a_host_makes_names_what_it_is_given_and_no_more() {
+        let missing = refused("missing", "{}").unwrap();
+        assert_eq!(missing.message, "the delivery carries no ");
+        assert_eq!(missing.detail["what"], "");
+        let expired = refused("outside_tolerance", "{}").unwrap();
+        assert_eq!(
+            expired,
+            refusal(&Refused::OutsideTolerance {
+                timing: Timing::Expired
+            })
+        );
+        let unkept = refused("unkept", r#"{ "what": "redis://:hunter2@cache" }"#).unwrap();
+        assert!(!unkept.message.contains("hunter2"), "{}", unkept.message);
+        assert!(!unkept.detail["what"].to_string().contains("hunter2"));
+        for (kind, about) in [
+            ("acme", "{}"),
+            ("missing", "[]"),
+            ("missing", r#"{ "who": "x" }"#),
+            ("outside_tolerance", r#"{ "timing": "soon" }"#),
+        ] {
+            assert_eq!(refused(kind, about).unwrap_err().kind, "request");
+        }
+    }
+
+    #[test]
+    fn a_time_says_what_the_engine_says_of_it() {
+        for timing in Timing::ALL {
+            assert_eq!(super::timing(timing.name()).unwrap(), timing.to_string());
+        }
+        assert_eq!(super::timing("soon").unwrap_err().kind, "request");
     }
 }

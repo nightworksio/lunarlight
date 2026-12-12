@@ -95,6 +95,35 @@ pub fn sign(request: &str, body: &[u8]) -> Result<String, Failure> {
     headers.map(|headers| written(&headers.headers()))
 }
 
+/// The refusal to sign of `kind`, as the engine tells it, for a host that
+/// makes one itself, as a PHP caller constructs one.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where the engine has no refusal to sign
+/// of `kind`.
+pub fn refused_to_sign(kind: &str) -> Result<Failure, Failure> {
+    let refused = match kind {
+        "presented" => Unsigned::Presented,
+        "wrong_key" => Unsigned::WrongKey,
+        "unusable_key" => Unsigned::UnusableKey,
+        "unaddressed" => Unsigned::Unaddressed,
+        "no_id" => Unsigned::NoId,
+        "no_key_id" => Unsigned::NoKeyId,
+        "time" => Unsigned::Time,
+        "encoding" => Unsigned::Encoding,
+        "label" => Unsigned::Label,
+        "unwritable" => Unsigned::Unwritable,
+        _ => {
+            return Err(Failure::new(
+                Failure::REQUEST,
+                "the engine refuses to sign for no reason of that name",
+            ));
+        }
+    };
+    Ok(unsigned(refused))
+}
+
 /// A refusal to sign, as the host is told it. Its message names no key.
 fn unsigned(unsigned: Unsigned) -> Failure {
     Failure::new(unsigned.kind(), unsigned)
