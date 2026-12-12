@@ -298,9 +298,9 @@ test('each status a push service answers is read, and a rate limit and a failure
     for (const status of [413, 403, 410]) {
         expect(answered(status, [['Retry-After', '9']]).retryAfter).toBeUndefined();
     }
-    expect(answered(429, [['retry-after', '30']]).retryAfter).toBe(30);
+    expect(answered(429, [['retry-after', '30']]).retryAfter).toBe(30_000_000_000n);
     expect(answered(429).retryAfter).toBeUndefined();
-    expect(answered(503, [['Retry-After', '120']]).retryAfter).toBe(120);
+    expect(answered(503, [['Retry-After', '120']]).retryAfter).toBe(120_000_000_000n);
     expect(answered(503, [['Retry-After', 'soon']]).retryAfter).toBeUndefined();
     expect(ANSWER_KINDS).toEqual([
         'created',

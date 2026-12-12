@@ -231,7 +231,7 @@ function refusal(input: Fields): unknown {
             status: status ?? null,
             code: code ?? null,
             number: number ?? null,
-            retry_after: retryAfter === undefined ? null : Math.floor(retryAfter),
+            retry_after: retryAfter === undefined ? null : Number(retryAfter / 1_000_000_000n),
         };
     }
     throw new TypeError('a refusal was read as a token');

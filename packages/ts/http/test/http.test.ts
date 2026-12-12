@@ -27,7 +27,10 @@ describe('a header', () => {
 describe('a response', () => {
     test('answers from its headers, and succeeded where its status is 2xx', () => {
         const response = { status: 429, headers: [['Retry-After', '7']] as const, body: null };
-        expect([headerOf(response, 'retry-after'), retryAfterOf(response)]).toEqual(['7', 7]);
+        expect([headerOf(response, 'retry-after'), retryAfterOf(response)]).toEqual([
+            '7',
+            7_000_000_000n,
+        ]);
         expect([199, 200, 299, 300].map((status) => succeeded({ ...response, status }))).toEqual([
             false,
             true,
@@ -115,24 +118,29 @@ describe('an announced length', () => {
 });
 
 describe('a wait', () => {
-    test('is the seconds a Retry-After names, up to the most Rust holds', () => {
-        expect(retryAfter([['Retry-After', '1.5']])).toBe(1.5);
+    test('is the seconds a Retry-After names in nanoseconds, up to the most Rust holds', () => {
+        expect(retryAfter([['Retry-After', '1.5']])).toBe(1_500_000_000n);
         expect(retryAfter([['Retry-After', '18446744073709550000']])).toBe(
-            18_446_744_073_709_550_000,
+            18_446_744_073_709_550_000_000_000_000n,
         );
-        expect(retryAfter([['Retry-After', '18446744073709551615.999999999']])).toBe(2 ** 64);
+        expect(retryAfter([['Retry-After', '18446744073709551615.999999999']])).toBe(
+            2n ** 64n * 1_000_000_000n - 1n,
+        );
         expect(retryAfter([['Retry-After', '18446744073709551616']])).toBeUndefined();
     });
 
     test('is read exactly as it is written, a part of a nanosecond a whole one', () => {
-        expect(retryAfter([['Retry-After', '0.0000000001']])).toBe(1e-9);
-        expect(retryAfter([['Retry-After', '1.0000000015']])).toBe(1.000000002);
-        expect(retryAfter([['Retry-After', '0.1']])).toBe(0.1);
+        expect(retryAfter([['Retry-After', '0.0000000001']])).toBe(1n);
+        expect(retryAfter([['Retry-After', '1.0000000015']])).toBe(1_000_000_002n);
+        expect(retryAfter([['Retry-After', '0.1']])).toBe(100_000_000n);
+        expect(retryAfter([['Retry-After', '8389202.894']])).toBe(8_389_202_894_000_000n);
     });
 
     test('is measured from the response date to the one it names', () => {
         const date = ['Date', 'Sun, 06 Nov 1994 08:49:37 GMT'] as const;
-        expect(retryAfter([date, ['Retry-After', 'Sun, 06 Nov 1994 08:51:37 GMT']])).toBe(120);
+        expect(retryAfter([date, ['Retry-After', 'Sun, 06 Nov 1994 08:51:37 GMT']])).toBe(
+            120_000_000_000n,
+        );
         expect(httpDate('Sun, 06 Nov 1994 08:49:37 GMT')).toBe(784_111_777);
     });
 });

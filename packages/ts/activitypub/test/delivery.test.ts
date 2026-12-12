@@ -225,7 +225,7 @@ test('an inbox’s answer says whether to deliver again, and after how long', ()
     });
     expect(answer(429, [['Retry-After', '1'.repeat(19)]])).toEqual({
         kind: 'later',
-        after: Number('1'.repeat(19)),
+        after: BigInt('1'.repeat(19)) * 1_000_000_000n,
     });
 });
 

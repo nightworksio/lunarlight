@@ -20,10 +20,12 @@ describe('an answer', () => {
         expect(retryAfter(response([['RETRY-after', ' 120 ']]))).toBe(120_000);
         expect(retryAfter(response([['Retry-After', '1.5']]))).toBe(1500);
         expect(retryAfter(response([['Retry-After', ' 30 ']]))).toBe(30_000);
-        expect(retryAfter(response([['Retry-After', '18446744073709551615']]))).toBeUndefined();
-        expect(retryAfter(response([['Retry-After', '18446744073709550000']]))).toBe(
-            18_446_744_073_709_550_000_000,
+        expect(retryAfter(response([['Retry-After', '1.005']]))).toBe(1005);
+        expect(retryAfter(response([['Retry-After', '1.0009999']]))).toBe(1000);
+        expect(retryAfter(response([['Retry-After', '18446744073709551615']]))).toBe(
+            18_446_744_073_709_551_615_000,
         );
+        expect(retryAfter(response([['Retry-After', '18446744073709551616']]))).toBeUndefined();
         expect(retryAfter(response([['Retry-After', '1'.repeat(65)]]))).toBeUndefined();
         expect(retryAfter(response([['Retry-After', '-1']]))).toBeUndefined();
         expect(retryAfter(response([['Retry-After', '1e3']]))).toBeUndefined();

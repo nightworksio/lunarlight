@@ -27,11 +27,11 @@ import {
 
 httpDate('Sun, 06 Nov 1994 08:49:37 GMT'); // 784111777, the seconds since 1970
 
-retryAfter([['Retry-After', '120']]); // 120
+retryAfter([['Retry-After', '1.5']]); // 1500000000n, in nanoseconds
 retryAfter([
     ['Date', 'Sun, 06 Nov 1994 08:49:37 GMT'],
     ['Retry-After', 'Sun, 06 Nov 1994 08:51:37 GMT'],
-]); // 120
+]); // 120000000000n
 
 const refused = {
     status: 403,
@@ -42,7 +42,7 @@ const refused = {
     body: '',
 } as const;
 rateLimited(refused); // true
-rateLimitWait(refused); // 30
+rateLimitWait(refused); // 30000000000n
 
 dictionary('sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:').get('sha-256');
 // { bare: { kind: 'bytes', value: Uint8Array(32) }, parameters: Map(0) }
@@ -66,11 +66,13 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   obsolete name, seconds left out, a comment after the zone. The two obsolete
   forms of HTTP are not read. The weekday has to be one, but is not held
   against the date: services copy examples that name the wrong one.
-- `retryAfter` is the wait in seconds: decimal digits, with a fraction where a
-  service writes one, or the time from the response's `Date` to the date it
-  names. No sign, exponent or word is read as a number, and the number is
-  read exactly as it is written, as `units`' `readDecimalDuration` reads it,
-  a part of a nanosecond a whole one. `header` is the first value of a
+- `retryAfter` is the wait in nanoseconds, a `bigint`, as the crate's
+  `Duration` holds it: the seconds it names, decimal digits with a fraction
+  where a service writes one, or the time from the response's `Date` to the
+  date it names. No sign, exponent or word is read as a number, and the
+  number is read exactly as it is written, as `units`' `readDecimalDuration`
+  reads it, a part of a nanosecond a whole one, so no wait comes out a
+  millisecond short as a number of seconds would. `header` is the first value of a
   header, its name in any case.
 - `HttpResponse` is what a request came to, as the caller's client received
   it: the status, the headers in order, and the body, or `null` where it was
@@ -84,7 +86,7 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   limit: a `429`, or a `403` that asks to be retried after a while or says no
   request is left, as several services answer a rate limit with the status
   they refuse a credential with. `rateLimitWait` is how long it asks to wait,
-  in seconds: its `Retry-After`, or else how long until the limit resets, as
+  in nanoseconds: its `Retry-After`, or else how long until the limit resets, as
   `RateLimit-Reset`, `X-RateLimit-Reset-After` or `X-RateLimit-Reset` names
   it, a wait or a moment measured from the response's `Date`.
 - `dictionary` reads a field as an RFC 9651 dictionary: each member an item

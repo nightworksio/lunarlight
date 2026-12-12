@@ -77,7 +77,7 @@ test('an error says its provider, its status, its code, its wait and its sizes, 
     const limited = new VendorError('rate_limited', 'ses', {
         status: 429,
         code: 'TooManyRequestsException',
-        retryAfter: 1.5,
+        retryAfter: 1_500_000_000n,
         said: 'Email address is not verified',
     });
     expect(limited.message).toBe(
@@ -333,7 +333,7 @@ test('a refusal is named by its status where its code names nothing', () => {
     const limited = answered('mailgun', 420, null, [['Retry-After', '60']]) as VendorError;
     expect([limited.kind, limited.answered.retryAfter, limited.answered.said]).toEqual([
         'rate_limited',
-        60,
+        60_000_000_000n,
         undefined,
     ]);
     const long = answered('resend', 422, `{"name":"${'c'.repeat(MOST_CODE + 1)}"}`) as VendorError;

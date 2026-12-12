@@ -55,7 +55,7 @@ if (answer.isGone()) {
 - `Answer.read` names the answer `created` (any `2xx`), `gone` (`404`,
   `410`), `too_large` (`413`), `rate_limited` (`429`), `unauthorized`
   (`401`, `403`) or `other`, with the `Retry-After` of a rate limit or
-  another status, in seconds.
+  another status, in nanoseconds, as http reads it.
 - Each refusal is a `WebPushError` whose `kind` is the same in every
   language: `endpoint`, `subscription`, `keys`, `topic`, `ttl`,
   `too_long`, `lifetime`, `sealing` or `signing`, and it explains itself

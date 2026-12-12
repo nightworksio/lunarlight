@@ -133,7 +133,7 @@ export function places(error: unknown): Readonly<Record<string, unknown>> {
     return {
         ...(status === undefined ? {} : { status }),
         ...(code === undefined ? {} : { code }),
-        ...(retryAfter === undefined ? {} : { wait_ms: retryAfter * 1000 }),
+        ...(retryAfter === undefined ? {} : { wait_ms: Number(retryAfter / 1_000_000n) }),
         ...(sizes === undefined ? {} : { count: sizes[0], most: sizes[1] }),
     };
 }

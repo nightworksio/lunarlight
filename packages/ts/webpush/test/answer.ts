@@ -170,7 +170,7 @@ function answered(input: Fields): unknown {
     const read = Answer.read({ status: Number(input['status']), headers, body: null });
     return {
         answer: read.kind,
-        retry_after_ms: read.retryAfter === undefined ? null : Math.round(read.retryAfter * 1000),
+        retry_after_ms: read.retryAfter === undefined ? null : Number(read.retryAfter / 1_000_000n),
     };
 }
 

@@ -34,6 +34,16 @@ export function places(error: unknown): Readonly<Record<string, unknown>> {
     return error instanceof HeaderError ? { at: error.at } : {};
 }
 
+/**
+ * A wait of `nanos` in seconds, as the Rust runner writes it with `Duration::as_secs_f64`: its whole
+ * seconds and its nanoseconds each made a float, and added.
+ */
+function secondsOf(nanos: bigint | undefined): number | null {
+    return nanos === undefined
+        ? null
+        : Number(nanos / 1_000_000_000n) + Number(nanos % 1_000_000_000n) / 1e9;
+}
+
 /** What this package answers for `input`, a case of the kind `kind`, and of `sort` within it. */
 export async function answer(input: Fields): Promise<unknown> {
     const { kind, sort, ...rest } = fields(input);
@@ -279,7 +289,7 @@ async function delivered(sort: string, input: Fields): Promise<unknown> {
         });
         return {
             outcome: answered.kind,
-            after: answered.kind === 'later' ? (answered.after ?? null) : null,
+            after: answered.kind === 'later' ? secondsOf(answered.after) : null,
             status: answered.kind === 'refused' ? answered.status : null,
         };
     }

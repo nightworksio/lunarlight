@@ -38,12 +38,12 @@ export class Answer {
     /** The status it was answered with. */
     readonly status: number;
     /**
-     * How long the push service asks to be left alone, in seconds, by its `Retry-After`, where it
-     * is rate limited or answered another status and says.
+     * How long the push service asks to be left alone, in nanoseconds, by its `Retry-After` as
+     * http's `retryAfterOf` reads it, where it is rate limited or answered another status and says.
      */
-    readonly retryAfter: number | undefined;
+    readonly retryAfter: bigint | undefined;
 
-    private constructor(kind: AnswerKind, status: number, retryAfter: number | undefined) {
+    private constructor(kind: AnswerKind, status: number, retryAfter: bigint | undefined) {
         this.kind = kind;
         this.status = status;
         this.retryAfter = retryAfter;

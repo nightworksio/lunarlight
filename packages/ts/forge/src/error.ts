@@ -64,8 +64,10 @@ export interface Context {
     readonly status?: number | undefined;
     /** The origin a listing's next page led to, where that is the reason. */
     readonly origin?: string | undefined;
-    /** How long the forge asked to be left alone, in seconds, where its rate limit was reached. */
-    readonly wait?: number | undefined;
+    /**
+     * How long the forge asked to be left alone, in nanoseconds, where its rate limit was reached.
+     */
+    readonly wait?: bigint | undefined;
     /** What the forge said of a refusal. */
     readonly said?: string | undefined;
     /** Why nothing answered, where nothing did. */
@@ -187,10 +189,11 @@ export class ForgeError extends Error implements Explain {
     /** The origin a listing's next page led to, where that is the reason. */
     readonly origin: string | undefined;
     /**
-     * How long the forge asked to be left alone, in seconds, by its `Retry-After` or the reset of
-     * its rate limit, where its rate limit was reached and it said.
+     * How long the forge asked to be left alone, in nanoseconds, by its `Retry-After` or the reset
+     * of its rate limit as http's `rateLimitWait` reads them, where its rate limit was reached and
+     * it said.
      */
-    readonly wait: number | undefined;
+    readonly wait: bigint | undefined;
     /**
      * What the forge said of a refusal, with anything that reads as a credential withheld: a reason
      * a person can act on, such as that a pull request for the branch is open already.
@@ -247,7 +250,7 @@ function sentence(kind: Kind, { status, origin, wait, said, unanswered, crypto }
         says += ` at ${origin}`;
     }
     if (wait !== undefined) {
-        says += `; it resets in ${Math.floor(wait)}s`;
+        says += `; it resets in ${String(wait / 1_000_000_000n)}s`;
     }
     if (said !== undefined) {
         says += `: ${said}`;

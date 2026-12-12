@@ -154,7 +154,7 @@ describe('a token', () => {
         } catch (thrown) {
             failed = thrown;
         }
-        expect(failed).toMatchObject({ kind: 'busy', status: 503, retryAfter: 7 });
+        expect(failed).toMatchObject({ kind: 'busy', status: 503, retryAfter: 7_000_000_000n });
         try {
             Token.read(answered('', 429));
         } catch (thrown) {

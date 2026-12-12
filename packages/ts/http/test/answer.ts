@@ -580,9 +580,9 @@ function headersOf(input: Fields): Headers {
     });
 }
 
-/** A wait in seconds as a vector holds it: its whole milliseconds, as Rust's `Duration` counts them. */
-function millis(wait: number | undefined): number | null {
-    return wait === undefined ? null : Math.trunc(Math.round(wait * 1e9) / 1e6);
+/** A wait in nanoseconds as a vector holds it: its whole milliseconds, as Rust's `as_millis` counts them. */
+function millis(wait: bigint | undefined): number | null {
+    return wait === undefined ? null : Number(wait / 1_000_000n);
 }
 
 function memberOf(member: Member): unknown {

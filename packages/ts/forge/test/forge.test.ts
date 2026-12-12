@@ -337,7 +337,7 @@ describe('an answer', () => {
             'gitlab',
             response(429, '{"message":"slow down"}', [['retry-after', '30']]),
         );
-        expect(limited.wait).toBe(30);
+        expect(limited.wait).toBe(30_000_000_000n);
         expect(limited.message).toBe(
             "the forge's rate limit was reached (429); it resets in 30s: slow down",
         );

@@ -95,8 +95,11 @@ export function mediaTypeOf(
     return type === undefined ? undefined : MediaType.read(type, reading);
 }
 
-/** How long the `Retry-After` of `response` asks to wait, in seconds, as {@link retryAfter} reads it. */
-export function retryAfterOf(response: HttpResponse): number | undefined {
+/**
+ * How long the `Retry-After` of `response` asks to wait, in nanoseconds, as {@link retryAfter}
+ * reads it.
+ */
+export function retryAfterOf(response: HttpResponse): bigint | undefined {
     return retryAfter(response.headers);
 }
 
@@ -123,7 +126,7 @@ export function rateLimited(response: HttpResponse): boolean {
 }
 
 /**
- * How long to wait before asking again, in seconds, where a rate limit refuses the request: the
+ * How long to wait before asking again, in nanoseconds, where a rate limit refuses the request: the
  * `Retry-After` of `response`, or else how long until the limit resets. Nothing where it says
  * neither.
  *
@@ -136,7 +139,7 @@ export function rateLimited(response: HttpResponse): boolean {
  * The wait is asked for whatever the status: a caller reads it where {@link rateLimited} says the
  * answer is a refusal for the limit, or where it knows another way that it is.
  */
-export function rateLimitWait(response: HttpResponse): number | undefined {
+export function rateLimitWait(response: HttpResponse): bigint | undefined {
     return retryAfterOf(response) ?? rateLimitReset(response.headers);
 }
 

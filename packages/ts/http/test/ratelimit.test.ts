@@ -10,9 +10,20 @@ function limited(status: number, headers: Headers): boolean {
     return rateLimited({ status, headers, body: '' });
 }
 
+/** The wait `headers` ask for, in seconds, which the Rust crate's tests write its answers in. */
 function wait(headers: Headers): number | undefined {
-    return rateLimitWait({ status: 429, headers, body: '' });
+    const nanos = rateLimitWait({ status: 429, headers, body: '' });
+    return nanos === undefined ? undefined : Number(nanos) / 1e9;
 }
+
+test('a wait is held to the nanosecond, where a number of seconds would come out short', () => {
+    const exactly = (headers: Headers): bigint | undefined =>
+        rateLimitWait({ status: 429, headers, body: '' });
+    expect(exactly([['RateLimit-Reset', '999999999.005']])).toBe(999_999_999_005_000_000n);
+    expect(exactly([['Retry-After', '8389202.894']])).toBe(8_389_202_894_000_000n);
+    expect(exactly([['X-RateLimit-Reset-After', '0.000000001']])).toBe(1n);
+    expect(exactly([SENT, ['RateLimit-Reset', '1794175500.000000001']])).toBe(300_000_000_001n);
+});
 
 test('a rate limit is told from a refused credential', () => {
     expect(limited(429, [])).toBe(true);

@@ -44,8 +44,11 @@ export interface Details {
     readonly code?: string;
     /** The first number of the `error_codes` some services add to a refusal, where there is one. */
     readonly number?: number;
-    /** How long a busy service asked to be left alone, in seconds, where it said. */
-    readonly retryAfter?: number;
+    /**
+     * How long a busy service asked to be left alone, in nanoseconds, as http's `retryAfterOf`
+     * reads it, where it said.
+     */
+    readonly retryAfter?: bigint;
     /**
      * Why the signer did not sign, where it did not: the kind of {@link Unsigned} it threw,
      * `wrong_key`, `refused` or `unsupported`.
@@ -68,7 +71,7 @@ export class Failure extends Error {
     readonly status: number | undefined;
     readonly code: string | undefined;
     readonly number: number | undefined;
-    readonly retryAfter: number | undefined;
+    readonly retryAfter: bigint | undefined;
     readonly crypto: string | undefined;
 
     constructor(kind: Reason, details: Details = {}) {
@@ -99,6 +102,6 @@ function said(kind: Reason, { status, code, number, retryAfter }: Details): stri
         SAYS[kind],
         named === '' ? '' : `: ${named}`,
         status === undefined ? '' : `, status ${status}`,
-        retryAfter === undefined ? '' : `, for ${Math.floor(retryAfter)}s`,
+        retryAfter === undefined ? '' : `, for ${String(retryAfter / 1_000_000_000n)}s`,
     ].join('');
 }

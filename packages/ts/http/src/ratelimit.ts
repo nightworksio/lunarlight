@@ -12,7 +12,7 @@ import { LATEST_TIMESTAMP, longerThan } from '@nightworksio/lunarlight-bytes';
 import { readDecimalDuration } from '@nightworksio/lunarlight-units';
 
 import { httpDate } from './date.ts';
-import { type Headers, NANOS, header, secondsOf } from './retry.ts';
+import { type Headers, NANOS, header } from './retry.ts';
 import { type Timestamp, timestamp } from './timestamp.ts';
 import { trimmed } from './trim.ts';
 
@@ -40,7 +40,7 @@ const MOST_COUNT = 18_446_744_073_709_551_615n;
 const SPACE = /[ \t]/;
 
 /**
- * How long until the service's rate limit lets another request through, in seconds, as the
+ * How long until the service's rate limit lets another request through, in nanoseconds, as the
  * rate-limit fields of `headers` say: the first of `RateLimit-Reset`, `X-RateLimit-Reset-After`,
  * which names the seconds to wait, and `X-RateLimit-Reset` that can be read.
  *
@@ -49,7 +49,7 @@ const SPACE = /[ \t]/;
  * `Date`. Nothing where none is sent or none can be read, and nothing for a moment where the
  * response has no `Date` or the moment is before it.
  */
-export function rateLimitReset(headers: Headers): number | undefined {
+export function rateLimitReset(headers: Headers): bigint | undefined {
     return (
         resetOf(headers, 'ratelimit-reset') ??
         seconds(header(headers, 'x-ratelimit-reset-after')) ??
@@ -71,8 +71,8 @@ export function noneLeft(headers: Headers): boolean {
     return false;
 }
 
-/** The reset the header `name` names, as a wait in seconds from when the response was sent. */
-function resetOf(headers: Headers, name: string): number | undefined {
+/** The reset the header `name` names, as a wait in nanoseconds from when the response was sent. */
+function resetOf(headers: Headers, name: string): bigint | undefined {
     const value = header(headers, name);
     if (value === undefined) {
         return undefined;
@@ -89,7 +89,7 @@ function resetOf(headers: Headers, name: string): number | undefined {
     }
     const length = readDecimalDuration(number, 's');
     if (length === undefined || length < MOMENT_FROM) {
-        return secondsOf(length);
+        return length;
     }
     if (length >= PAST_LATEST) {
         return undefined;
@@ -98,18 +98,18 @@ function resetOf(headers: Headers, name: string): number | undefined {
 }
 
 /**
- * How long from the response's `Date` until `moment`, in seconds: nothing where it has no `Date`
- * or the moment is before it.
+ * How long from the response's `Date` until `moment`, in nanoseconds: nothing where it has no
+ * `Date` or the moment is before it.
  */
-function until(headers: Headers, [at, nanos]: Timestamp): number | undefined {
+function until(headers: Headers, [at, nanos]: Timestamp): bigint | undefined {
     const date = httpDate(header(headers, 'date') ?? '');
-    return date === undefined || at < date ? undefined : at - date + nanos / 1e9;
+    return date === undefined || at < date ? undefined : BigInt(at - date) * NANOS + BigInt(nanos);
 }
 
-/** The wait `text` names in seconds, whole or with a fraction: `30`, `1.5`. */
-function seconds(text: string | undefined): number | undefined {
+/** The wait `text` names in seconds, whole or with a fraction, `30` or `1.5`, in nanoseconds. */
+function seconds(text: string | undefined): bigint | undefined {
     const number = text === undefined ? undefined : decimal(text);
-    return secondsOf(number === undefined ? undefined : readDecimalDuration(number, 's'));
+    return number === undefined ? undefined : readDecimalDuration(number, 's');
 }
 
 /**

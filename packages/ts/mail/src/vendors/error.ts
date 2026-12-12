@@ -69,8 +69,11 @@ export interface Answered {
     readonly status?: number;
     /** The provider's own code for the refusal, a word of ASCII letters, digits and `_`. */
     readonly code?: string;
-    /** How long its `Retry-After` asked to wait, in seconds, where the refusal is one to send again. */
-    readonly retryAfter?: number;
+    /**
+     * How long its `Retry-After` asked to wait, in nanoseconds, as http's `retryAfterOf` reads it,
+     * where the refusal is one to send again.
+     */
+    readonly retryAfter?: bigint;
     /** What its answer said, withheld and cut short; never part of the message. */
     readonly said?: string;
     /** How many recipients or bytes the message is, and how many it may be. */
@@ -122,7 +125,11 @@ function sentence(
         said += code === undefined ? ` (${status})` : ` (${status} ${code})`;
     }
     if (retryAfter !== undefined) {
-        said += `, and asked to wait ${retryAfter} s`;
+        // In seconds, its whole ones and its nanoseconds each made a number, as Rust's
+        // `as_secs_f64` makes them.
+        const seconds =
+            Number(retryAfter / 1_000_000_000n) + Number(retryAfter % 1_000_000_000n) / 1e9;
+        said += `, and asked to wait ${String(seconds)} s`;
     }
     if (sizes !== undefined) {
         const what = kind === 'too_many_recipients' ? 'recipients' : 'bytes';

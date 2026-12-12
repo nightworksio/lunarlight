@@ -18,10 +18,12 @@ export function bodyText(response: HttpResponse): string | undefined {
 }
 
 /**
- * How long the `Retry-After` of `response` asks to wait, in milliseconds, as `lunarlight-http`
- * reads it: the seconds it names, or the time from the response's `Date` to the date it names.
+ * How long the `Retry-After` of `response` asks to wait, in whole milliseconds, as `lunarlight-http`
+ * reads it to the nanosecond: the seconds it names, or the time from the response's `Date` to the
+ * date it names. A part of a millisecond is left out, as the crate's deadline, read in
+ * milliseconds, leaves it out.
  */
 export function retryAfter(response: HttpResponse): number | undefined {
-    const seconds = retryAfterOf(response);
-    return seconds === undefined ? undefined : seconds * 1000;
+    const nanos = retryAfterOf(response);
+    return nanos === undefined ? undefined : Number(nanos / 1_000_000n);
 }

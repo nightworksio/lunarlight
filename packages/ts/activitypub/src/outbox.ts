@@ -105,8 +105,11 @@ export type Outcome =
     | { readonly kind: 'delivered' }
     /** The inbox is gone for good: nothing will ever take an activity there, so its follower can be let go. */
     | { readonly kind: 'gone' }
-    /** It could not take the activity now: deliver it again later, after the wait in seconds it names where it names one. */
-    | { readonly kind: 'later'; readonly after: number | undefined }
+    /**
+     * It could not take the activity now: deliver it again later, after the wait it names where it
+     * names one, in nanoseconds, as http's `retryAfterOf` reads it.
+     */
+    | { readonly kind: 'later'; readonly after: bigint | undefined }
     /** It refused the activity, and delivering it again changes nothing. */
     | { readonly kind: 'refused'; readonly status: number };
 

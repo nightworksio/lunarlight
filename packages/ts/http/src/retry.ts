@@ -25,17 +25,20 @@ export function header(headers: Headers, name: string): string | undefined {
 }
 
 /**
- * How long the `Retry-After` of a response with `headers` asks to wait, in seconds: the seconds it
- * names, or the time from the response's `Date` to the date it names.
+ * How long the `Retry-After` of a response with `headers` asks to wait, in nanoseconds, as the
+ * Rust crate's `Duration` holds it: the seconds it names, or the time from the response's `Date` to
+ * the date it names.
  *
  * The seconds are decimal digits, with a fraction where a service writes one: `120`, `1.5`. No
  * sign, exponent or word is read as a number, and the number is read exactly as it is written, not
  * through a double, a part of a nanosecond taken as a whole one, so every language that reads the
- * field reads the same wait. The wait is the service's own word and has no ceiling: whoever waits decides how
- * long is too long. Nothing where it is not sent, names neither, or names a date before the
- * response's own or one where the response has no `Date`.
+ * field reads the same wait, to the nanosecond: a number of seconds would hold no more than its 53
+ * bits, and `8389202.894` would come out a millisecond short. The wait is the service's own word
+ * and has no ceiling: whoever waits decides how long is too long. Nothing where it is not sent,
+ * names neither, or names a date before the response's own or one where the response has no
+ * `Date`.
  */
-export function retryAfter(headers: Headers): number | undefined {
+export function retryAfter(headers: Headers): bigint | undefined {
     const value = header(headers, 'retry-after');
     if (value === undefined) {
         return undefined;
@@ -44,19 +47,13 @@ export function retryAfter(headers: Headers): number | undefined {
     // around a field's value.
     const after = trimmedWhite(value);
     if (utf8(after).length <= MOST && /^\d+(?:\.\d+)?$/.test(after)) {
-        return secondsOf(readDecimalDuration(after, 's'));
+        return readDecimalDuration(after, 's');
     }
     const at = httpDate(after);
     const date = httpDate(header(headers, 'date') ?? '');
-    return at === undefined || date === undefined || at < date ? undefined : at - date;
-}
-
-/**
- * The seconds `nanos` is, as the number a wait is answered in. A wait as long as a number holds to
- * the millisecond, past four thousand centuries, is past any a service names.
- */
-export function secondsOf(nanos: bigint | undefined): number | undefined {
-    return nanos === undefined ? undefined : Number(nanos / NANOS) + Number(nanos % NANOS) / 1e9;
+    return at === undefined || date === undefined || at < date
+        ? undefined
+        : BigInt(at - date) * NANOS;
 }
 
 /** `name` in the lower case of ASCII alone, as a header's name is compared. */

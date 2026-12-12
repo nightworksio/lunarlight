@@ -10,7 +10,7 @@ describe('a failure', () => {
             new Failure('refused', { status: 400, code: 'invalid_grant', number: 7 }).message,
         ).toBe('the service refused: invalid_grant (7), status 400');
         expect(new Failure('refused', { number: 7 }).message).toBe('the service refused: 7');
-        expect(new Failure('busy', { status: 429, retryAfter: 1.5 }).message).toBe(
+        expect(new Failure('busy', { status: 429, retryAfter: 1_500_000_000n }).message).toBe(
             'the service asked to be asked again later, status 429, for 1s',
         );
         const unsigned = new Failure('unsigned', { crypto: 'refused' });
