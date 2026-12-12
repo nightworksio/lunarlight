@@ -240,6 +240,12 @@ fn a_type_built_over_a_secret_holds_nothing_but_secrets() {
         [(1, Rule::Leak)],
         "no derive is needed: the name is the promise"
     );
+    let marked = "#[derive(Clone)]\n#[must_use]\npub struct Credential(String);\n";
+    assert_eq!(
+        rules(marked),
+        [(3, Rule::Leak)],
+        "its body is found past its attributes and its visibility"
+    );
     let beside = "#[derive(Debug)]\nstruct Credential<T> {\n    value: Secret<String>,\n    hint: Vec<T>,\n}\n";
     assert_eq!(
         rules(beside),
