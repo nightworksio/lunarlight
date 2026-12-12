@@ -207,8 +207,8 @@ impl Tag {
         bridge::Tag::named(name.into()).map(Self)
     }
 
-    /// Which way the language is written: the value of the package's
-    /// `Direction`, `ltr` or `rtl`.
+    /// Which way the language is written, `ltr` or `rtl`, as every language
+    /// spells it.
     pub fn direction(&self) -> &'static str {
         self.0.direction()
     }
@@ -323,9 +323,8 @@ impl Languages {
     }
 
     /// `text`, and what is left of it each time a subtag is dropped from its
-    /// end, longest first, as the package's `Languages::shortened` gives
-    /// them. The text is taken as it is given, and is UTF-8: the package
-    /// shortens any other itself.
+    /// end, longest first, as the engine gives them. The text is taken as it
+    /// is given, and is UTF-8.
     ///
     /// # Errors
     ///

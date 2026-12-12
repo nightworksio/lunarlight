@@ -1,12 +1,14 @@
-//! A PHP value without what the rules match, read as the package reads it.
+//! A PHP value without what the rules match, read through PHP's own
+//! functions.
 //!
 //! The engine reads JSON, and a PHP value is more than JSON: a list and a
 //! map, an array and an object, a date, a case of an enum, an exception. So
-//! the value is walked here as the package walks it, with PHP's own
-//! functions where the package uses them, and the engine is asked, through
-//! the bridge, what it answers for each string and for each field. A field is asked of the
-//! engine on its own, as an object of one field, so the engine decides
-//! whether its key is a rule, and how its value reads under that key.
+//! the value is walked here, with PHP's own functions where PHP has one for
+//! it, as for an object written as JSON, and the engine is asked, through
+//! the bridge, what it answers for each string and for each field. A field
+//! is asked of the engine on its own, as an object of one field, so the
+//! engine decides whether its key is a rule, and how its value reads under
+//! that key.
 
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::exception::PhpException;
@@ -41,15 +43,14 @@ fn too_many() -> PhpException {
     TooMany::thrown()
 }
 
-/// The flags the package writes an object as JSON with: errors thrown,
+/// The flags an object is written as JSON with: errors thrown,
 /// broken text substituted, and `1.0` kept as a float.
 const ENCODED: i64 = 4_194_304 | 2_097_152 | 1024;
 
-/// The flag the package reads JSON back with: errors thrown.
+/// The flag JSON is read back with: errors thrown.
 const DECODED: i64 = 4_194_304;
 
-/// The values the package keeps as they are, by the class or interface
-/// that says so.
+/// The values kept as they are, by the class or interface that says so.
 const KEPT: [&str; 2] = ["DateTimeInterface", "UnitEnum"];
 
 /// One walk over a value, with what it reports.
@@ -172,8 +173,7 @@ impl<'a> Walk<'a> {
     fn field(&mut self, name: &[u8], value: &Zval, depth: usize) -> Result<Zval, PhpException> {
         let name = String::from_utf8_lossy(name).into_owned();
         let scalar = scalar(value);
-        // A value that is no JSON scalar is judged by no text at all, as the
-        // package judges it.
+        // A value that is no JSON scalar is judged by no text at all.
         let asked = scalar
             .clone()
             .unwrap_or_else(|| Value::String(String::new()));

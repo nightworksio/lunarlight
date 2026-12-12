@@ -54,11 +54,14 @@ answers `null` for a function it does not have, the name of an error, or
 what the function resolved to; a number is a `Number`, so that `1.0` stays
 `1.0`.
 
-`lunarlight.stub.php` declares the extension's classes, for an analysis and
-for an editor, and `tests/StubTest.php` holds what it declares to what the
-extension registers: each class, what it extends and implements, an enum's
-cases, the names of the public properties, which the stub declares
-`readonly`, and each method with its parameters.
+The Composer package `nightworksio/lunarlight`
+([`packages/php/lunarlight`](../../packages/php/lunarlight)) declares the
+extension's classes, a stub for each component, for an analysis and for an
+editor, and `tests/StubTest.php` holds what they declare to what the
+extension registers: each class, in the stub of its own component, what it
+extends and implements, an enum's cases, the names of the public
+properties, which the stubs declare `readonly`, and each method with its
+parameters.
 
 ## Nothing can be printed
 
@@ -66,7 +69,7 @@ What an object of the extension holds that may be a credential is behind
 a method, never a property: a plain value is a read-only property, which
 every printer shows. No object can be serialised, and every parameter that
 may carry a credential is a `SensitiveParameter`, so no trace shows it;
-`tests/StubTest.php` holds each mark to the stub's.
+`tests/StubTest.php` holds each mark to the stubs'.
 `tests/NothingPrintsTest.php` has a row for every class the extension
 registers, but its enums and its interface: each made holding a credential
 wherever it can hold one, then printed by `var_dump`, `print_r`,
@@ -112,7 +115,7 @@ archives are for a PHP that is not thread-safe, and Windows is not built.
 
 `just php-ext` runs the workspace's gates through
 `.github/scripts/php-ext.sh`: formatting, clippy, `cargo deny` over bans,
-licences and sources, PHPStan over the tests and the stub, and the suite,
+licences and sources, PHPStan over the tests and the stubs, and the suite,
 `cargo test`; its advisories are
 `.github/scripts/advisories.sh`'s, which reads every lockfile. The suite is
 PHP's, and its Rust tests, `tests/suite.rs`, run it with the library cargo

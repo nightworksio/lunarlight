@@ -19,8 +19,8 @@
 //! question loop, and answered by the callable or the object PHP handed
 //! over.
 //!
-//! The classes take and give what the classes of the Composer packages under
-//! `Lunarlight\<Component>\` do, under names of their own. Each component
+//! The classes are under `Lunarlight\Native\<Component>\`, and take and
+//! give what the crate's API does, in PHP's values. Each component
 //! registers its version as `LUNARLIGHT_<COMPONENT>_VERSION`, and a part of
 //! one that a build may leave out its own beside it, as
 //! `LUNARLIGHT_WEBHOOK_SIGN_VERSION`.
@@ -32,7 +32,7 @@
 //! gives it. The extension declares them itself.
 //!
 //! Nothing the extension holds can be printed. Its objects have no
-//! properties but the ones the packages show too, none of them can be
+//! properties but plain values, read-only, none of them can be
 //! serialised, and every parameter that may carry a credential is a
 //! `SensitiveParameter`, so no trace shows it.
 //!

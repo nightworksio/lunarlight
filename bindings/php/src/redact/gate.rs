@@ -31,7 +31,7 @@ impl Gate {
     /// # Errors
     ///
     /// A `TypeError` where a secret is no text or not UTF-8, which the
-    /// package looks for with its own code, and an `InvalidRule`
+    /// engine's rules cannot look for, and an `InvalidRule`
     /// of kind `known` where they are too many, or too long, to be looked
     /// for at once.
     #[php(sensitive(secrets))]

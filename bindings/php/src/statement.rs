@@ -1,7 +1,8 @@
 //! `Lunarlight\Native\Statement\…`: reading the statement files a bank
 //! exports, over the bridge's `statement`.
 //!
-//! The classes are the Rust API in the style of the other packages:
+//! The classes are the Rust API in the style of the extension's other
+//! components:
 //!
 //! - `Format::detect($bytes)` names the format of a file,
 //!   `Format::names()` every format there is, and `Format::named($name)`

@@ -2,7 +2,7 @@
 //! over the bridge's `redact`.
 //!
 //! `Keys`, `Shape`, `Report`, `Redactor`, `Stream`, `Gate`, `Alike` and
-//! `Spelling` take and give what the package's classes of the same names do.
+//! `Spelling` take and give what the crate's types of the same names do.
 //! A rule that cannot be made is an `InvalidRule`, of the same kind in every
 //! language, a value of more values than are read a `TooMany`, and a text
 //! the gate finds a secret in a `Leak`; one it finds none in is `Checked`.

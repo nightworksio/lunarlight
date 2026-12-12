@@ -15,7 +15,7 @@ pub struct Spelling;
 
 #[php_impl]
 impl Spelling {
-    /// `value` in the spelling named `spelling`, as the package's
+    /// `value` in the spelling named `spelling`, as the crate's
     /// `Spelling::of` writes it.
     ///
     /// # Errors

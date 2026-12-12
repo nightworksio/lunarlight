@@ -49,7 +49,7 @@ impl Redactor {
     ///
     /// # Errors
     ///
-    /// The package's `InvalidRule` where a rule cannot be made, and a
+    /// An `InvalidRule` where a rule cannot be made, and a
     /// `TypeError` where a shape or a known value is not one, or where a
     /// known value or its name is not UTF-8.
     #[php(defaults(marker = MARKER), sensitive(known))]
@@ -126,12 +126,12 @@ impl Redactor {
 
     /// `value` without whatever is under one of the keys, at any depth, and
     /// without what the rules over text match in every other string, as the
-    /// package's `Redactor::value` answers it.
+    /// crate's `Redactor::value` answers it.
     ///
     /// # Errors
     ///
-    /// Whatever PHP throws while it is read: a value is read as the package
-    /// reads it, through PHP's own functions.
+    /// Whatever PHP throws while it is read: a value is read through PHP's
+    /// own functions.
     #[php(sensitive(value))]
     pub fn value(&self, value: &Zval, report: Option<&mut Report>) -> PhpResult<Zval> {
         let mut fired = Report::default();
@@ -149,8 +149,8 @@ impl Redactor {
     ///
     /// # Errors
     ///
-    /// A `ValueError` for a longest line below zero, as the package's
-    /// `Redactor::stream` throws it.
+    /// A `ValueError` for a longest line below zero, as PHP refuses an
+    /// argument out of its range.
     #[php(defaults(longest_line = 65536))]
     pub fn stream(&self, longest_line: i64) -> PhpResult<Stream> {
         let longest = usize::try_from(longest_line).map_err(|_| {
@@ -178,8 +178,7 @@ fn known_value(value: &Zval) -> PhpResult<Option<String>> {
     }
     // The engine looks for text. Read lossily, a value that is not UTF-8
     // would be looked for as another value and never found, and the
-    // credential would stay in every line: the package looks for such a
-    // value itself, and never hands it over.
+    // credential would stay in every line, so such a value is refused.
     String::from_utf8(value)
         .map(Some)
         .map_err(|_| not_text("a known value"))
@@ -207,7 +206,7 @@ pub(super) fn not_text(what: &str) -> PhpException {
     ))
 }
 
-/// `text` as the package's `Redactor::text` answers it.
+/// `text` as the crate's `Redactor::text` answers it.
 ///
 /// UTF-8 stays UTF-8: a caller's shape may match half a character, and what
 /// is left of it is written as U+FFFD. Bytes that are not UTF-8 come back as

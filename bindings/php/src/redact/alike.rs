@@ -12,8 +12,8 @@ use crate::{failure, json};
 
 /// How many lists and objects deep a value is read: as deep as the
 /// bridge's JSON reader reads a document, which refuses one more. A value
-/// is dropped by a call for each level, so a deeper one is left to the
-/// package, which reads it with a stack of its own.
+/// is dropped by a call for each level, so a deeper one is refused before
+/// it is read.
 const DEEPEST: usize = 127;
 
 /// Which values are held to their shape alone.
@@ -39,15 +39,13 @@ impl Alike {
     }
 
     /// The pointers of the first difference of `taken` from `held`, or
-    /// nothing where they are alike, as the package's `Alike::difference`
-    /// answers them.
+    /// nothing where they are alike, as the engine answers them.
     ///
     /// # Errors
     ///
     /// A `TypeError` where a value is no JSON the engine reads: a text that
     /// is not UTF-8, a number that is not finite, an object that is no
-    /// `stdClass`, or lists and objects deeper than the engine reads. The
-    /// package compares such a value with its own code.
+    /// `stdClass`, or lists and objects deeper than the engine reads.
     #[php(sensitive(held, taken))]
     pub fn difference(&self, held: &Zval, taken: &Zval) -> PhpResult<Option<Vec<String>>> {
         let held = self::json(held, 0)?.to_string();

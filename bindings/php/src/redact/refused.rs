@@ -203,8 +203,8 @@ extern "C" fn construct_leak(call: &mut ExecuteData, _: &mut Zval) {
 }
 
 /// Adds the constructor of a class only the extension makes: a private one,
-/// so PHP refuses `new` from outside it, as the package's private
-/// constructors are refused.
+/// so PHP refuses `new` from outside it, as it refuses any private
+/// constructor.
 pub(crate) fn made_by_factories(class: ClassBuilder) -> ClassBuilder {
     class.method(
         FunctionBuilder::new("__construct", unmade),

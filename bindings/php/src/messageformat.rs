@@ -1,8 +1,8 @@
 //! `Lunarlight\Native\MessageFormat\…`: reading, checking and writing
 //! translated messages, over the bridge's `messageformat`.
 //!
-//! The classes follow the engine's own API, in the shape the other packages
-//! give theirs: a `Message` is read once and then asked about, a `Formatter`
+//! The classes follow the engine's own API, in the shape the extension gives
+//! every component: a `Message` is read once and then asked about, a `Formatter`
 //! writes it for a locale, and what the engine answers in a struct is an
 //! array with the names of the struct's fields. A place is the first byte of the message in
 //! UTF-8, and the one after the last, as in the vectors.
@@ -377,8 +377,9 @@ fn resolved(resolved: &Map<String, Json>) -> PhpResult<Zval> {
 
 /// What a function resolved to, from what it answered, as the bridge reads
 /// it: `value` and `text` at least, and `text_error` in place of `text`
-/// where it cannot be written. It is read in the order the package reads
-/// it, so the first thing wrong with it is the one refused.
+/// where it cannot be written. It is read in one order, `value`, `options`,
+/// then `text` or `text_error`, so the first thing wrong with it is the one
+/// refused, whichever call it is.
 fn read(answer: &ZendHashTable) -> PhpResult<Json> {
     let field = |name: &str| answer.get(name).filter(|value| !value.is_null());
     let value =

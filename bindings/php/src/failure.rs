@@ -220,9 +220,9 @@ pub(crate) fn case<C>(failure: &Failure, why: &str, case: Option<C>) -> PhpResul
 fn registered(_: &'static mut ClassEntry, _: ext_php_rs::args::ArgInfoTables) {}
 
 #[cfg(any(feature = "messageformat", feature = "statement"))]
-/// An exception class of the extension's own, for a component without a
-/// Composer package: its name and the public properties it says what went
-/// wrong with.
+/// An exception class of the extension's own, for a component whose
+/// exceptions are under `Native\`: its name and the public properties it
+/// says what went wrong with.
 pub(crate) struct Exception {
     pub(crate) name: &'static str,
     pub(crate) fields: &'static [&'static str],
