@@ -120,3 +120,23 @@ test('a number of a unit is read in decimal exactly as it is written, to the nan
     expect(readDecimalDuration(String(2n ** 64n), 's')).toBeUndefined();
     expect(readDecimalDuration('1e99999999999999999999999999999999999999999', 's')).toBeUndefined();
 });
+
+test('a number of millions of digits is bounded by where its first digit stands, at once', () => {
+    const many = '0'.repeat(4_000_000);
+    const started = Date.now();
+    expect(readDecimalDuration(`1${many}`, 's')).toBeUndefined();
+    expect(readDecimalDuration(`0.${many}1`, 'w')).toBe(1n);
+    expect(readDecimalDuration(`1.${many}1`, 's')).toBe(1_000_000_001n);
+    expect(readDecimalDuration(`1${many}e-4000000`, 's')).toBe(1_000_000_000n);
+    expect(readDecimalDuration(`0.${many}1e4000001`, 'ms')).toBe(1_000_000n);
+    expect(readDecimalDuration(`1e-${'9'.repeat(40)}`, 's')).toBe(1n);
+    expect(readDecimalDuration(`1e+${'0'.repeat(50)}3`, 's')).toBe(1_000_000_000_000n);
+    expect(readDecimalDuration(`1e-${'0'.repeat(50)}3`, 'ms')).toBe(1_000n);
+    // A carry from the digits far below a nanosecond reaches the whole ones: a sixtieth of a
+    // nanosecond of a minute, written a little long, is one nanosecond and a part of the next.
+    const sixtieth = `0.00000000001${'6'.repeat(60)}`;
+    expect(readDecimalDuration(`${sixtieth}7`, 'm')).toBe(2n);
+    expect(readDecimalDuration(`${sixtieth}6`, 'm')).toBe(1n);
+    // Linear, as the crate is: what built the whole number first took seconds.
+    expect(Date.now() - started).toBeLessThan(5_000);
+});
