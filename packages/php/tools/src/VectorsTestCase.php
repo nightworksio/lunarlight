@@ -26,9 +26,8 @@ abstract class VectorsTestCase extends TestCase
     abstract protected function answer(Input $input): array;
 
     /**
-     * The cases the package passes over, by the start of their paths: the kinds its own code does
-     * not answer, which the extension answers where it carries the component, and no PHP engine
-     * answers where it does not. Each is named, so the list empties as the package goes.
+     * The cases the runner passes over, by the start of their paths: the kinds the code it runs
+     * does not answer. Each is named, so the list empties as that code goes.
      *
      * @var list<string>
      */

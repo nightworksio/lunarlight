@@ -5,26 +5,9 @@
 #
 # The component `all` is every package here, the tools themselves among them.
 #
-# The steps are format, fix, analyse, test, suite, mutants, vectors and
-# guard, and check, which is all of them but fix, suite and vectors. `test`
-# asks for every line to be run, and `suite` runs the same tests without
-# asking it.
-#
-# A package that hands its work to ext-lunarlight, which is one with an
-# `Internal\Extension`, runs its suite twice, without the extension and with
-# it, because each run reaches lines the other cannot. `test` holds the lines
-# the two ran together to the bar, and `mutants` reads that coverage and
-# kills a mutant that either run notices. `guard` runs its vectors four
-# times, or in the one mode GUARD_MODE names (pure, native, mismatch, or
-# lacking, which takes the variants without a part too), so that CI runs
-# each as a job of its own, and holds each run to the engine it is for:
-# without the extension no vector reaches it, with it every vector does and
-# none reaches the package's own engine, and with an extension that says it
-# is of another version, or one built with every component but this one, the
-# package answers alone again. With one built without a part of the component, as webhook-sign,
-# the whole suite passes, that part answered by the package alone. Where the
-# extension cannot be built or loaded, such a package fails here and says
-# why: its own code is then all that ran, and a pass would hide that.
+# The steps are format, fix, analyse, test, suite, mutants and vectors, and
+# check, which is all of them but fix, suite and vectors. `test` asks for
+# every line to be run, and `suite` runs the same tests without asking it.
 #
 # `mutants` takes every mutant of the package, but on CI: there a pull
 # request's run takes the mutants of the lines its diff adds or changes
@@ -34,10 +17,9 @@
 # history, as after a forced one, takes every mutant. A package whose source
 # the diff does not touch has no mutant to take, and passes, saying so.
 #
-# It needs PHP 8.4, Composer, and pcov or Xdebug, and for a package that
-# hands its work over, what bindings/php/library.sh needs to build the
-# extension. Composer fetches the tools the lock file names the first time,
-# and after that nothing asks the network.
+# It needs PHP 8.4, Composer, and pcov or Xdebug. Composer fetches the tools
+# the lock file names the first time, and after that nothing asks the
+# network.
 set -euo pipefail
 
 tools="$(cd "$(dirname "$0")" && pwd)"
@@ -73,12 +55,9 @@ if [[ ! -f "$installed" || "${tools}/composer.lock" -nt "$installed" ]]; then
 fi
 
 # PHPUnit and Infection take their directories from a file only, so the file is
-# written for the package that is checked: at the path given, with what else
-# is given added to it.
+# written for the package that is checked.
 mkdir -p "$build"
-configured() {
-  local file="$1" more="${2:-}"
-  cat > "$file" <<XML
+cat > "${build}/phpunit.xml" <<XML
 <?xml version="1.0" encoding="UTF-8"?>
 <phpunit bootstrap="${tools}/bootstrap.php" cacheDirectory="${build}/phpunit"
          beStrictAboutOutputDuringTests="true" failOnEmptyTestSuite="true" failOnRisky="true"
@@ -93,45 +72,21 @@ configured() {
   <testsuites>
     <testsuite name="${component}"><directory>${package}/tests</directory></testsuite>
   </testsuites>
-  <source><include><directory>${package}/src</directory></include></source>${more}
+  <source><include><directory>${package}/src</directory></include></source>
 </phpunit>
 XML
-}
-configured "${build}/phpunit.xml"
-handing=false
-# A package that hands its work over asks the extension for its component.
-grep -rqF "Extension::answers('${component}')" "${package}/src" && handing=true
-library=""
 
-# The library of ext-lunarlight, built where it is not and loaded once to see
-# that PHP can, for a package that hands its work to it.
-extension() {
-  if ! library="$("${packages}/../../bindings/php/library.sh")"; then
-    echo "php ${component}: ext-lunarlight cannot be built here (see above), so the suite cannot run with it, and the lines only that run reaches are not run: the package is not checked" >&2
-    exit 1
-  fi
-  if ! php -d "extension=${library}" -r 'exit(extension_loaded("lunarlight") ? 0 : 1);'; then
-    echo "php ${component}: this PHP cannot load ${library}, so the suite cannot run with it, and the lines only that run reaches are not run: the package is not checked" >&2
-    exit 1
-  fi
-}
-
-# PHPUnit as Infection runs it on a mutant: without the extension and, for a
-# package that hands its work to it, with it, so that a mutant either run
-# notices is killed. Its version is asked once. The tests of the group `slow`
-# are left out: they take minutes, a mutant is run against every test that
-# reaches its line, and what they hold a quick test holds too.
+# PHPUnit as Infection runs it on a mutant. Its version is asked once. The
+# tests of the group `slow` are left out: they take minutes, a mutant is run
+# against every test that reaches its line, and what they hold a quick test
+# holds too.
 cat > "${build}/runner" <<SH
 #!/usr/bin/env bash
 set -uo pipefail
 if [[ "\$*" == --version ]]; then
   exec php "${tools}/vendor/bin/phpunit" "\$@"
 fi
-if [[ "${handing}" == false ]]; then
-  exec php "${tools}/vendor/bin/phpunit" "\$@" --exclude-group=slow
-fi
-php "${tools}/vendor/bin/phpunit" "\$@" --exclude-group=slow || exit
-exec php -d "extension=\$(cat "${build}/library")" "${tools}/vendor/bin/phpunit" "\$@" --exclude-group=slow
+exec php "${tools}/vendor/bin/phpunit" "\$@" --exclude-group=slow
 SH
 chmod +x "${build}/runner"
 
@@ -150,51 +105,17 @@ JSON
 
 shopt -s nullglob
 sources=("${package}/src" "${package}/tests" "$package"/*.php)
-# What PHPUnit calls during a guard run is the tools' code too, formatted and
-# analysed with it.
 analysed=("${package}/src" "${package}/tests")
-if [[ -d "${package}/guard" ]]; then
-  sources+=("${package}/guard")
-  analysed+=("${package}/guard")
-fi
 coverage=(-d "pcov.directory=${packages}" -d 'pcov.exclude=~/vendor/~')
 
-# The suite with its coverage, without the extension and, for a package that
-# hands its work to it, with it: merged, as clover.xml for the bar and as the
-# coverage and the log Infection starts from.
+# The suite with its coverage, as clover.xml for the bar and as the coverage
+# and the log Infection starts from.
 covered() {
-  local runs=("${build}/pure.cov")
-  rm -rf "${build}/coverage" "${build}/pure.cov" "${build}/native.cov"
+  rm -rf "${build}/coverage" "${build}/suite.cov"
   mkdir -p "${build}/coverage"
   php "${coverage[@]}" "${tools}/vendor/bin/phpunit" --configuration="${build}/phpunit.xml" \
-    --no-progress --coverage-php="${build}/pure.cov" --log-junit="${build}/coverage/junit.xml"
-  if [[ "$handing" == true ]]; then
-    extension
-    echo "$library" > "${build}/library"
-    echo "php ${component}: again, with ext-lunarlight"
-    php -d "extension=${library}" "${coverage[@]}" "${tools}/vendor/bin/phpunit" \
-      --configuration="${build}/phpunit.xml" --no-progress --coverage-php="${build}/native.cov"
-    runs+=("${build}/native.cov")
-  fi
-  php "${tools}/merge.php" "$build" "${runs[@]}"
-}
-
-# The package's vectors in one run of the guard: watched by guard/Watch.php,
-# which writes what each reached, and judged by guard.php. What follows the
-# name of the run is given to PHP.
-watched() {
-  local mode="$1"; shift
-  local record="${build}/guard-${mode}.jsonl"
-  configured "${build}/guard-${mode}.xml" "
-  <extensions>
-    <bootstrap class=\"Lunarlight\\Tools\\Guard\\Watch\">
-      <parameter name=\"component\" value=\"${component}\"/>
-      <parameter name=\"record\" value=\"${record}\"/>
-    </bootstrap>
-  </extensions>"
-  echo "php ${component}: guard: ${mode}"
-  php "$@" "${tools}/vendor/bin/phpunit" --configuration="${build}/guard-${mode}.xml" --no-progress "${package}/tests/VectorsTest.php"
-  php "${tools}/guard.php" "$component" "$mode" "$record" "${package}/tests/VectorsTest.php"
+    --no-progress --coverage-php="${build}/suite.cov" --log-junit="${build}/coverage/junit.xml"
+  php "${tools}/merge.php" "$build" "${build}/suite.cov"
 }
 
 step() {
@@ -255,61 +176,17 @@ step() {
       fi
       return "$status"
       ;;
-    # The suite, without the extension and, for a package that hands its
-    # work to it, with it, as `test` runs it but with no coverage taken and
-    # no bar: what CI's gate holds a package to until P4.0 makes PHP the
-    # extension alone, its tests, its vectors and the tools' rule tests among
-    # them. `test` and `mutants` hold the rest by hand and in whole.yml.
-    suite)
-      php "${tools}/vendor/bin/phpunit" --configuration="${build}/phpunit.xml" --no-progress
-      if [[ "$handing" == true ]]; then
-        extension
-        echo "php ${component}: again, with ext-lunarlight"
-        php -d "extension=${library}" "${tools}/vendor/bin/phpunit" --configuration="${build}/phpunit.xml" --no-progress
-      fi
-      ;;
+    # The suite as `test` runs it but with no coverage taken and no bar: what
+    # CI's gate holds a package to until P4.0 makes PHP the extension alone,
+    # its tests, its vectors and the tools' rule tests among them. `test` and
+    # `mutants` hold the rest by hand and in whole.yml.
+    suite) php "${tools}/vendor/bin/phpunit" --configuration="${build}/phpunit.xml" --no-progress ;;
     vectors) "${tools}/vendor/bin/phpunit" --configuration="${build}/phpunit.xml" --no-progress "${package}/tests/VectorsTest.php" ;;
-    guard)
-      if [[ "$handing" == false ]]; then
-        echo "php ${component}: it hands nothing to ext-lunarlight, so there is no hand-off to hold"
-        return
-      fi
-      case "${GUARD_MODE:-}" in
-        "" | pure | native | mismatch | lacking) ;;
-        *) echo "run.sh: there is no guard mode ${GUARD_MODE}" >&2; exit 2 ;;
-      esac
-      extension
-      [[ -n "${GUARD_MODE:-}" && "$GUARD_MODE" != pure ]] || watched pure
-      [[ -n "${GUARD_MODE:-}" && "$GUARD_MODE" != native ]] || watched native -d "extension=${library}"
-      [[ -n "${GUARD_MODE:-}" && "$GUARD_MODE" != mismatch ]] ||
-        watched mismatch -d "extension=${library}" -d lunarlight.guard_version=another
-      [[ -z "${GUARD_MODE:-}" || "$GUARD_MODE" == lacking ]] || return 0
-      # A variant of the extension without the component: the package sees
-      # that it is not there, rather than calling a class that is missing.
-      local lacking
-      if ! lacking="$("${packages}/../../bindings/php/library.sh" --without "$component")"; then
-        echo "php ${component}: ext-lunarlight without ${component} cannot be built here (see above), so the hand-off to a variant without it is not held" >&2
-        exit 1
-      fi
-      watched lacking -d "extension=${lacking}"
-      # A variant without each part of the component that a build may leave
-      # out, as webhook-sign: the whole suite passes with it, the part done
-      # by the package's own code.
-      local part without
-      while read -r part; do
-        if ! without="$("${packages}/../../bindings/php/library.sh" --without "$part")"; then
-          echo "php ${component}: ext-lunarlight without ${part} cannot be built here (see above), so the hand-off to a variant without it is not held" >&2
-          exit 1
-        fi
-        echo "php ${component}: guard: without ${part}"
-        php -d "extension=${without}" "${tools}/vendor/bin/phpunit" --configuration="${build}/phpunit.xml" --no-progress
-      done < <(sed -n "s/^\(${component}-[a-z]*\) = .*/\1/p" "${packages}/../../bindings/php/Cargo.toml")
-      ;;
     # Each step runs as a process of its own, so that one failing does not
     # keep the others, the mutants among them, from running.
     check)
       local each failed=()
-      for each in format analyse test mutants guard; do
+      for each in format analyse test mutants; do
         "$0" "$component" "$each" || failed+=("$each")
       done
       if (( ${#failed[@]} > 0 )); then

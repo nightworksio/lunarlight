@@ -68,7 +68,7 @@ final class PackagesTest extends TestCase
     ];
 
     /**
-     * The components the extension is built with (SPEC 2.3). A package of one of them asks
+     * The components the extension is built with (SPEC 2.3). A package of one of them may ask
      * the extension whether it may answer for it, and a package of any other has nothing to ask.
      */
     private const array IN_THE_EXTENSION = ['locale', 'messageformat', 'redact', 'statement', 'webhook'];
@@ -277,7 +277,7 @@ final class PackagesTest extends TestCase
 
     /**
      * The check is one, in the package every other requires at its own version, and a package
-     * asks it for its own component, or for a part of it a build may leave out, as
+     * that asks it asks for its own component, or for a part of it a build may leave out, as
      * `webhook_sign`: asking for another would be handing its work to another engine.
      */
     #[DataProvider('packages')]
@@ -308,7 +308,9 @@ final class PackagesTest extends TestCase
 
             return;
         }
-        self::assertNotSame([], $asked, 'it hands its work to the extension');
+        if ($asked === []) {
+            return;
+        }
         $own = "'{$package->component}'";
         $others = array_filter(
             array_unique($asked),

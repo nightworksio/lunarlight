@@ -317,7 +317,7 @@ fastly-kv *STEPS:
 # php-ext.sh names the steps: `just php-ext vectors` runs one. CI runs it on
 # PHP 8.4 and 8.5.
 
-# The gates of ext-lunarlight's workspace, and the packages' hand-off to it.
+# The gates of ext-lunarlight's workspace.
 php-ext *STEPS:
     .github/scripts/php-ext.sh {{STEPS}}
 
@@ -326,10 +326,9 @@ vectors:
     vectors/run.sh
 
 # Not part of `ci`, and part of CI: it needs PHP 8.4, Composer, and pcov or
-# Xdebug, and for a package that hands its work to ext-lunarlight, what
-# `php-ext` needs to build it. The first run fetches the tools in
-# packages/php/tools/composer.lock. `just php redact test` takes one package
-# and one step, and run.sh names the steps. CI runs it on PHP 8.4 and 8.5.
+# Xdebug. The first run fetches the tools in packages/php/tools/composer.lock.
+# `just php redact test` takes one package and one step, and run.sh names the
+# steps. CI runs it on PHP 8.4 and 8.5.
 
 # The PHP packages: formatting, analysis, coverage and mutants.
 php PACKAGE='all' STEP='check':

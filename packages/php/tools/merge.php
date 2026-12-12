@@ -2,10 +2,9 @@
 
 declare(strict_types=1);
 
-// Merges the coverage of a package's runs of its suite, without the extension and with it,
-// into the one report every line is held to (clover.xml) and the one Infection reads
-// (coverage-xml/), both in the directory named first. A line either run ran is run: the
-// package answers through the one or the other, and its suite is the same in both.
+// Writes the coverage of a package's runs of its suite as the one report every line is held to
+// (clover.xml) and the one Infection reads (coverage-xml/), both in the directory named first.
+// A line any run ran is run.
 //
 //   php merge.php <build> <coverage.php>...
 
