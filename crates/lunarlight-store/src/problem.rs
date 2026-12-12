@@ -74,6 +74,22 @@ impl Explain for crate::lease::NoLifetime {
     }
 }
 
+/// The sizes of a store of pieces are the program's own choice, as the
+/// store beneath bounds them, so the fault is its to change; no store was
+/// made, so nothing was written.
+#[cfg(feature = "pieces")]
+impl Explain for crate::pieced::NoRoom {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A store of pieces could not be made for the sizes given.",
+            "No store was made, so nothing was written.",
+            "Give each piece room for a head, and keep a value in at least one piece.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -190,6 +206,31 @@ mod tests {
             problem.detail(),
             Some(
                 "a lease holds for more than no time, and for less than a lifetime a clock can count"
+            )
+        );
+    }
+
+    #[cfg(feature = "pieces")]
+    #[test]
+    fn a_store_of_pieces_with_no_room_says_what_room_it_needs() {
+        let problem = crate::NoRoom.explain(STORE);
+        assert_eq!(problem.code(), STORE);
+        assert_eq!(
+            problem.what(),
+            "A store of pieces could not be made for the sizes given."
+        );
+        assert_eq!(
+            problem.means(),
+            "No store was made, so nothing was written."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Give each piece room for a head, and keep a value in at least one piece."
+        );
+        assert_eq!(
+            problem.detail(),
+            Some(
+                "a piece holds at least the 13 bytes of a head, and a value is kept in at least one piece"
             )
         );
     }
