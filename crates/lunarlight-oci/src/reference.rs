@@ -4,6 +4,7 @@
 use std::fmt;
 use std::net::Ipv6Addr;
 
+use lunarlight_http::base::{bracketed, host_and_port};
 use lunarlight_version::{Limits as TagLimits, Tag};
 
 use crate::digest::Digest;
@@ -229,34 +230,18 @@ fn names_a_registry(first: &str) -> bool {
 /// Whether `registry` is a host with any port: a name of letters, digits and
 /// inner dashes joined by dots, or an IPv6 address in brackets, then any
 /// `:` and port.
+///
+/// The host and the port are read as `http`'s [`host_and_port`] reads every
+/// authority, so a registry is reached at the port a client reads in it:
+/// digits up to 65535, zeros before them among them.
 fn registry_written(registry: &str) -> bool {
-    let (host, port) = if let Some(bracketed) = registry.strip_prefix('[') {
-        let Some((address, rest)) = bracketed.split_once(']') else {
-            return false;
-        };
-        if address.parse::<Ipv6Addr>().is_err() {
-            return false;
-        }
-        match rest {
-            "" => return true,
-            rest => match rest.strip_prefix(':') {
-                Some(port) => ("", Some(port)),
-                None => return false,
-            },
-        }
-    } else {
-        match registry.split_once(':') {
-            Some((host, port)) => (host, Some(port)),
-            None => (registry, None),
-        }
+    let Ok((host, _)) = host_and_port(registry) else {
+        return false;
     };
-    let port_written = port.is_none_or(|port| {
-        (1..=5).contains(&port.len())
-            && port.bytes().all(|byte| byte.is_ascii_digit())
-            && port.parse::<u16>().is_ok()
-    });
-    let host_written = registry.starts_with('[') || host.split('.').all(label);
-    port_written && host_written
+    match bracketed(host) {
+        Some(address) => address.parse::<Ipv6Addr>().is_ok(),
+        None => host.split('.').all(label),
+    }
 }
 
 /// Whether `part` is one label of a host name: letters and digits, with
