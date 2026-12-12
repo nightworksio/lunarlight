@@ -500,6 +500,11 @@ holds what a fixer needs.
       written into Twilio's settings header as given, so the header
       reads as other settings. Change: such an id is refused as
       `unwritable` in every language, with vectors.
+- [ ] **Q17.18 Postgres says the database closed a connection it did
+      not.** (S) When the server answers the connection check with an
+      error that leaves the connection open, the store gives it up and
+      says "the database closed it". Change: the check's own error is
+      the reason given.
 
 Q17.3's stricter reading of a cassette's header values stays in format
 v1: no recorder writes such a value and no client could send one (the
