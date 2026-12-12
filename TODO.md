@@ -36,16 +36,16 @@ keep the doc-comment style (every item says *why*), and add tests.
 - [x] **P1.3 `http`.** The values and the `Http` port, with the `DynHttp` wrapper.
 - [x] **P1.4 `problem`.** `codes!`, RFC 9457, the index generator, and `http`'s `problem` feature.
 - [x] **P1.5 `locale`.** Language tags, RFC 4647 matching, fallback chains and `Accept-Language`.
-- [ ] **P1.6 `xml`** (agent: `lunarlight-extractor`). The reader with the bytes
-      of every part, the escape helpers and the `problem` conversion, as SPEC
-      §2.2 L1 says. Fuzz targets for `parse` and `Reader`. Then `statement`
-      reads CAMT through it.
-- [ ] **P1.7 `lines`** (agent: `lunarlight-extractor`). One line index for
+- [ ] **P1.6 `xml`** (agent: `lunarlight-extractor`, S). Fuzz targets of
+      its own for `parse` and `Reader`. The reader with the bytes of every
+      part, the escape helpers and the `problem` conversion are in the
+      tree, and `statement` reads CAMT through it.
+- [x] **P1.7 `lines`** (agent: `lunarlight-extractor`). One line index for
       every crate that says where a byte is: lines and columns in bytes,
       characters and UTF-16, and the way back, as SPEC §2.2 L0 says. Vectors.
       Then `facts`, `statement`, `markdown` and `doctor` take their lines
       from it.
-- [ ] **P1.8 `json`** (agent: `lunarlight-extractor`). JSON read with the
+- [x] **P1.8 `json`** (agent: `lunarlight-extractor`). JSON read with the
       bytes of every value, and edited by path as byte ranges in the
       file's own style, as SPEC §2.2 L1 says. Vectors, and fuzz targets for
       reading and for each edit.
@@ -63,7 +63,7 @@ keep the doc-comment style (every item says *why*), and add tests.
       How each writes tag 86 of an MT940 file, taken from the bank's own format
       description, with vectors. Waits for those descriptions; the release
       does not wait for it.
-- [ ] **P2.7 `markdown`** (agent: `lunarlight-extractor`). CommonMark, GFM
+- [x] **P2.7 `markdown`** (agent: `lunarlight-extractor`). CommonMark, GFM
       and MDX read into a tree with byte offsets, as SPEC §2.2 L2 says, never
       stopping the process: each document the parser panics on is refused
       first. Front matter in YAML and TOML read and written back byte for
@@ -125,15 +125,17 @@ keep the doc-comment style (every item says *why*), and add tests.
       problem, locale, messageformat under `packages/php/`, passing the vectors. The redact package
       ships a Monolog processor.
       The webhook package ships a PSR-15 middleware.
-- [ ] **P4.2 `ext-lunarlight`** with ext-php-rs, features per component,
-      delegation from the polyfills behind a version check, `// SAFETY:` on every
-      unsafe block, PIE metadata. CI builds it on PHP 8.4 and 8.5 (Linux + macOS)
-      and runs the vectors through it. Benchmark against the polyfill and put
-      the numbers in the README.
+- [ ] **P4.2 `ext-lunarlight`** (agent: `lunarlight-bindings`, S). CI
+      builds it on macOS as it does on Linux, on PHP 8.4 and 8.5, and runs
+      the vectors through it there. The extension itself is in the tree:
+      ext-php-rs, a feature per component, `// SAFETY:` on every unsafe
+      block, PIE metadata, and the Linux builds with their vectors. The
+      delegation from the polyfills and a benchmark against them retire
+      with the polyfills (P4.0).
 - [x] **P4.3 Check the NativePHP constraint.** Find out whether NativePHP
       desktop and mobile can load `ext-lunarlight`. Write the answer and its
       evidence in `.docs/nativephp.md`. If mobile cannot, mobile uses the polyfill only, and that is fine.
-- [ ] **P4.4 TS packages + wasm** for webhook, redact, cassette, doctor,
+- [x] **P4.4 TS packages + wasm** for webhook, redact, cassette, doctor,
       problem, locale, messageformat under `packages/ts/` and `bindings/wasm`. WebCrypto in the pure-TS
       webhook package. Size budget enforced in CI. A test that runs the packages
       inside `workerd` (Miniflare), because Workers are a target.
@@ -192,7 +194,7 @@ question loop), `statement`, `messageformat` and `locale`. `doctor`,
 `cassette`, `problem` and `egress`'s address check come in one later slice
 that serves every language at once.
 
-- [ ] **P6.1 `bridge`** (agent: `lunarlight-bindings`). `bindings/bridge`,
+- [x] **P6.1 `bridge`** (agent: `lunarlight-bindings`). `bindings/bridge`,
       `lunarlight-bridge`: the JSON-and-bytes surface lifted out of
       `bindings/wasm`, with `messageformat` and `locale` added, `versions()`,
       the error kinds, and the question loop for ports. A
@@ -261,7 +263,7 @@ Not now, each with what would change that:
 
 ## P7 — More components (agent: per item)
 
-- [ ] **P7.1 `signature`: the older schemes.** (agent: `lunarlight-extractor`,
+- [x] **P7.1 `signature`: the older schemes.** (agent: `lunarlight-extractor`,
       M) The Cavage draft as a module of its own (its `Signature` header read
       within bounds; the signing string from `(request-target)`, `(created)`,
       `(expires)` and the named headers; the legacy `Digest` header; the
@@ -269,20 +271,20 @@ Not now, each with what would change that:
       algorithm to the key), and Data Integrity `eddsa-jcs-2022` proofs over
       json's canonical form, held by the W3C vectors. Sign-and-verify vectors
       with JWK keys, and a fuzz target for the `Signature-Input` reader.
-- [ ] **P7.2 `markdown`: vectors and fuzz targets for `chat` and `html`.**
+- [x] **P7.2 `markdown`: vectors and fuzz targets for `chat` and `html`.**
       (agent: `lunarlight-extractor`, M) Case kinds for a profile and its
       Markdown, for chunks and for `html`'s three forms; fuzz targets
       `markdown_chat`, `markdown_chunk` and `markdown_html`.
-- [ ] **P7.3 Typed records and a seal over the store.** (agent:
+- [x] **P7.3 Typed records and a seal over the store.** (agent:
       `lunarlight-extractor`, M) Compare-and-set records with a type of their
       own over `Kv`, and values sealed through `lunarlight-crypto`'s `Sealer`
       in its one sealed form.
-- [ ] **P7.4 `store-spin`.** (agent: `lunarlight-extractor`, M) A `Kv`
+- [x] **P7.4 `store-spin`.** (agent: `lunarlight-extractor`, M) A `Kv`
       adapter over Spin's key-value store, run in Spin in CI.
-- [ ] **P7.5 `yaml`.** (agent: `lunarlight-extractor`, then
+- [x] **P7.5 `yaml`.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, L) A bounded YAML reader at L1, with vectors, and
       PHP and TS twins that hand off to Rust where it loads.
-- [ ] **P7.6 arch: what each layer may use from outside.** (agent:
+- [x] **P7.6 arch: what each layer may use from outside.** (agent:
       `lunarlight-architect`, M) A per-layer allow-list of outside crates and
       a list of the runtime crates no core crate may reach, checked over every
       workspace (Q1.1).
@@ -317,7 +319,7 @@ P8.1 is taken now, ahead of every new component, because two projects wait
 on it; the rest are taken as agents free up, in the order below, side by
 side where their files are disjoint.
 
-- [ ] **P8.1 Shared dependencies at the versions the users hold, and the
+- [x] **P8.1 Shared dependencies at the versions the users hold, and the
       licence by its id.** (agent: `lunarlight-architect`, M) `jiff` 1.0,
       `reqwest` 0.13 (in `egress-reqwest`, which lets a user drop its
       `hyper-util` pin), `base64` 0.23 and every other shared dependency
@@ -329,16 +331,16 @@ side where their files are disjoint.
       `cargo deny` takes a Lunarlight crate without a clarification of its
       own for each. The owner's choice: `oxc` moves to its latest release
       in the same package, with the MSRV raised to the one it needs.
-- [ ] **P8.2 Vectors an outside implementation can run.** (agent:
+- [x] **P8.2 Vectors an outside implementation can run.** (agent:
       `lunarlight-architect`, M) `vectors/README.md` states the format and a
       small runner contract precisely enough that a project's own code in
       any language can be held to the same answers without depending on a
       Lunarlight package.
-- [ ] **P8.3 `messageformat`: gettext `Plural-Forms`.** (agent:
+- [x] **P8.3 `messageformat`: gettext `Plural-Forms`.** (agent:
       `lunarlight-extractor`, M) Read and evaluate the C expression of a
       `Plural-Forms` header within bounds, and map `msgstr[n]` to CLDR
       categories, with vectors.
-- [ ] **P8.4 Paths and globs.** (agent: `lunarlight-extractor`, M) A public
+- [x] **P8.4 Paths and globs.** (agent: `lunarlight-extractor`, M) A public
       L0 glob component (`*`, `**`, `?`, a path kept below its root), with
       vectors, which webhook's claim patterns use (it is Q11's "one glob
       matcher"); and path templates in `http` (`/x/{id}`: check, match, name
@@ -347,19 +349,12 @@ side where their files are disjoint.
       escapes are options that are off by default, which P8.13 reads;
       a template's values are taken raw, and a helper that decodes them
       comes with P8.6.
-- [ ] **P8.5 `redact`: a public leak gate.** (agent: `lunarlight-extractor`,
-      M) Cassette's gate made public with a proof type for checked text; a
-      known value found in every encoding (as written, URL, form, JSON, the
-      base64 forms); values learned while the process runs, with an expiry
-      through `Clock` and a cap; matching of recorded bodies by shape, with
-      the first difference as a JSON Pointer; known values found without
-      regard to case. Cassette v1 stays as frozen. The owner's choices:
-      `Learned` is behind no feature, no value is let go before its time
-      however many are held, a difference inside JSON held in a string is
-      a list of pointers, and the `%20` form is one of redact's spellings.
-      The PHP and TS twins carry all of it, and the extension and the
-      module carry the gate, `Alike`, the spellings and `Learned`.
-- [ ] **P8.6 `http` and `json` values.** (agent: `lunarlight-extractor`, M)
+- [ ] **P8.5 `redact`: a public leak gate.** (agent: `lunarlight-bindings`,
+      S) `ext-lunarlight` carries `Learned`, as the module does. The gate
+      with its proof type, the spellings, `Learned` and `Alike` are in
+      Rust, PHP and TS, and the extension carries the gate, `Alike` and the
+      spellings.
+- [x] **P8.6 `http` and `json` values.** (agent: `lunarlight-extractor`, M)
       Cookies (RFC 6265); a JSON call helper whose failure quotes a withheld
       excerpt; `Idempotency-Key`; media types; path-segment encoding;
       `Unreachable { attempts, connected }`, retried only when no connection
@@ -378,7 +373,7 @@ side where their files are disjoint.
       A media type is read strictly by default, as RFC 9110 writes it,
       with a lenient reading a caller may choose for peers that send
       unquoted parameters; activitypub and oci offer the choice.
-- [ ] **P8.7 What other copies hold that ours lack.** (agent:
+- [x] **P8.7 What other copies hold that ours lack.** (agent:
       `lunarlight-extractor`, M) `problem`: severity, a cause chain,
       `retry_after`, the same problem folded with a count, an exit code per
       code, retired codes. `secret::withheld`: a `name: value` pair withheld
@@ -389,24 +384,25 @@ side where their files are disjoint.
       fakes that stay silent, hang, answer late, or never connect. The
       owner's choices: the exit codes may change, and the cause is written
       in the problem document.
-- [ ] **P8.8 `sse`.** (agent: `lunarlight-extractor`, then
+- [x] **P8.8 `sse`.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, M) Server-Sent Events as WHATWG defines them:
       a bounded parser (line ends, `id`, `retry`, the NUL rule), a writer,
       and the reconnect state, with vectors and PHP and TS twins.
-- [ ] **P8.9 `version`.** (agent: `lunarlight-extractor`, M) SemVer,
+- [x] **P8.9 `version`.** (agent: `lunarlight-extractor`, M) SemVer,
       Composer and PEP 440 versions read and ordered, image tags, an answer
       for "cannot tell", and the size of a step, with vectors.
-- [ ] **P8.10 Retrying in PHP and TS.** (agent: `lunarlight-bindings`, M)
+- [ ] **P8.10 Retrying in TS.** (agent: `lunarlight-bindings`, M)
       `Retry-After`, backoff and one deadline as `pace` and `http` answer
-      them, held by vectors. Waits for P8.20. The `http`, `backoff` and
-      `problem` packages read the waits and say how often to try; `pace`'s
-      `Retrying` has no twin.
-- [ ] **P8.11 `doctor` renderers.** (agent: `lunarlight-extractor`, S)
+      them, held by `vectors/pace/` (`again/`, `send/`, `outcome/`). The
+      `http`, `backoff` and `problem` packages read the waits and say how
+      often to try; `pace`'s `Retrying` has no twin. PHP's answer comes
+      through the extension (P4.0).
+- [x] **P8.11 `doctor` renderers.** (agent: `lunarlight-extractor`, S)
       Markdown for a CI step summary, SARIF and GitLab Code Quality, in
       every language, with vectors. The owner's choices: a finding's
       fingerprint includes what it says, and SARIF takes an optional
       `rooted_at`.
-- [ ] **P8.12 OAuth 2.0 token grants.** (agent: `lunarlight-extractor`, M)
+- [x] **P8.12 OAuth 2.0 token grants.** (agent: `lunarlight-extractor`, M)
       Requests as values and answers read: client credentials, refresh,
       JWT-bearer, a federated client assertion and token exchange, a token
       held until shortly before it expires; then the authorization code with
@@ -415,14 +411,14 @@ side where their files are disjoint.
       only behind an opt-in. The vendors module (the `vendors` feature,
       with the issuer of a tenant named by its id) and the PHP and TS
       twins are in the tree.
-- [ ] **P8.13 CODEOWNERS.** (agent: `lunarlight-extractor`, then
+- [x] **P8.13 CODEOWNERS.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, M) The file as GitHub, GitLab and Forgejo read
       it, the owners of a path, and each skipped line with its reason, on
       P8.4's globs, with vectors and a PHP twin. The owner's choices: it
       builds on `lunarlight-glob`; on GitHub a `]` without `[` is itself
       and a `\` skips its line; the default limits are 3 MiB, 4000 lines
       and 100 owners on a line; and it has a `problem` feature.
-- [ ] **P8.14 CI environments and webhook sending.** (agent:
+- [x] **P8.14 CI environments and webhook sending.** (agent:
       `lunarlight-extractor`, M) Which CI a map of variables describes
       (commit, ref, default branch, pull request, fork); workflow commands
       written safely (annotations, masks, outputs, step summary, a line that
@@ -431,7 +427,7 @@ side where their files are disjoint.
       Forgejo and Gitea are told by the variables their documentation
       names; `Shown` is a crate of its own; a stamped scheme's label is a
       parameter.
-- [ ] **P8.15 Editing files other programs own.** (agent:
+- [x] **P8.15 Editing files other programs own.** (agent:
       `lunarlight-extractor`, L) A value set in YAML keeping its comments (on
       P7.5), an INI reader and editor (Qt-style keys), `.env` files with
       Compose's quoting, a value at a dotted path in any of them, regions
@@ -445,20 +441,20 @@ side where their files are disjoint.
       step is an INI section and the rest a Qt key joined by `\`; and an
       INI value is read in Qt's whole syntax, its escapes, lists and `@`
       types among it. The PHP and TS packages are in the tree.
-- [ ] **P8.16 `files`.** (agent: `lunarlight-extractor`, M) Rust only,
+- [x] **P8.16 `files`.** (agent: `lunarlight-extractor`, M) Rust only,
       behind a port: a path joined below a directory, nothing followed
       through a link, an atomic owner-only write. The owner's choices:
       `Kept::OWNER` is skipped, not refused, on Windows and WASI; hard
       links are refused by default; `FakeFiles` in testkit holds the
       port's contract.
-- [ ] **P8.17 `codegen`.** (agent: `lunarlight-extractor`, M) Identifier
+- [x] **P8.17 `codegen`.** (agent: `lunarlight-extractor`, M) Identifier
       casing, reserved words and string literals per language, and an
       indenting writer with doc comments, with vectors. The owner's
       choices: a generated name is ASCII, any other character parting its
       words; one casing in every language (`HttpServer`); and Python is a
       language it writes for, beside Rust, TypeScript and PHP. The PHP and
       TS packages are in the tree.
-- [ ] **P8.18 OCI Distribution and forge clients.** (agent:
+- [x] **P8.18 OCI Distribution and forge clients.** (agent:
       `lunarlight-extractor`, L) Requests as values: an OCI registry (token
       challenge, tags, manifests, blobs, pushing an artifact), and GitHub,
       GitLab and Forgejo (issues, pull requests, commits, releases), each
@@ -470,7 +466,7 @@ side where their files are disjoint.
       only at the registry's origin or a trusted one, kept until shortly
       before its `expires_in` by the `Clock`, and a manifest is read by
       its body's media type first.
-- [ ] **P8.19 `schedule` and Web Push.** (agent: `lunarlight-extractor`, M)
+- [x] **P8.19 `schedule` and Web Push.** (agent: `lunarlight-extractor`, M)
       Cron and quiet hours with their fire times in a zone across daylight
       saving; Web Push sealing (RFC 8291 over RFC 8188) through a
       key-agreement port in `crypto`, held by the RFC's vectors. Taken
@@ -480,44 +476,42 @@ side where their files are disjoint.
       reads it; and push sealing is one port, `PushSealer`, beside
       `KeyAgreement`, as `Sealer` is. The PHP and TS packages are in the
       tree.
-- [ ] **P8.20 `vectors/pace/`.** (agent: `lunarlight-extractor`, S)
+- [x] **P8.20 `vectors/pace/`.** (agent: `lunarlight-extractor`, S)
       Rust's `pace` writes the answers of its retrying as vectors: when a
       request is sent again, how long it waits, the waits `Retry-After` and
       the rate-limit fields name, and the deadline. The jitter is
       deterministic in the vectors, so every language gives the same waits.
       P8.10 holds PHP and TS to them.
-- [ ] **P8.21 Host names.** (agent: `lunarlight-extractor`, S) One strict
+- [x] **P8.21 Host names.** (agent: `lunarlight-extractor`, S) One strict
       DNS host-name grammar in `http`: labels as RFC 1123 and RFC 952 write
       them, the length bounds of a label and a name, IDNA A-labels taken as
       written, and a trailing dot read one way. `egress::hosts` uses it.
       The owner's choices: a rooted name equals the same name unrooted, a
       last label of `0x` and hex digits is refused, and a label with `--`
       is taken. Three egress boxes follow from it in Q11.
-- [ ] **P8.22 HLS playlists.** (agent: `lunarlight-extractor`, then
-      `lunarlight-bindings`, M) A bounded reader of RFC 8216 media and
-      master playlists: attributes that are addresses, the case of tags,
-      comments and `EXT-X-DEFINE`, with vectors, and PHP and TS twins after
-      the Rust reader. The owner's choices: a byte order mark and a tab
-      are refused, `EXT-X-DATERANGE` addresses are chosen by `CLASS`,
-      lower-case hex is read, and `resolve` is `http`'s (Q11).
+- [ ] **P8.22 HLS playlists.** (agent: `lunarlight-bindings`, M) The
+      TypeScript twin of `hls`, held to `vectors/hls/`, with its row in
+      SPEC 2.3; PHP's comes through the extension (P4.0). The Rust reader
+      and its vectors are in the tree.
 - [ ] **P8.23 `egress`: a pin list.** (agent: `lunarlight-extractor`, S)
-      Pins read from a list, one per line, so that the old certificate and
-      the new one both pass while a certificate is rotated.
-- [ ] **P8.24 `mail`.** (agent: `lunarlight-extractor`, L) A message
+      Pins read from a list, one per line, into a `Policy`'s pins, so that
+      the old certificate and the new one both pass while a certificate is
+      rotated. A `Policy` holds several pins, any of which passes.
+- [x] **P8.24 `mail`.** (agent: `lunarlight-extractor`, L) A message
       written as RFC 5322 writes one, with its addresses, encoded words,
       folding and a plain-text body with an HTML alternative, and a
       sans-IO SMTP dialogue (RFC 5321) that hands out the bytes to send and
       reads the replies, so it runs over any stream and against a
       recording, with vectors. Attachments and inline parts, and PHP and
       TS packages, are in the tree.
-- [ ] **P8.25 Discord's Gateway and Slack's Socket Mode.** (agent:
+- [x] **P8.25 Discord's Gateway and Slack's Socket Mode.** (agent:
       `lunarlight-extractor`, M) Each as a state machine that does no I/O:
       the greeting, the heartbeat, acknowledgements, resuming and
       reconnecting, the close codes that end a session, and the rate
       limit, with the WebSocket, the timer and the HTTP client left to the
       caller, with vectors. Its waits are `backoff`'s, at L0, and it has
       PHP and TS packages.
-- [ ] **P8.26 ActivityPub.** (agent: `lunarlight-extractor`, M) The
+- [x] **P8.26 ActivityPub.** (agent: `lunarlight-extractor`, M) The
       documents a server is found and known by (WebFinger, NodeInfo,
       actors), read within bounds as plain JSON; what an inbox checks of a
       delivery before anything reads it; and a delivery, a fetch and a
@@ -525,7 +519,7 @@ side where their files are disjoint.
       It reads `Content-Digest` beside `Digest`, writes deliveries in
       `outbox`, and has PHP and TS packages that read keys through the
       `crypto` packages.
-- [ ] **P8.27 Everything by default, a variant on request.** (agent:
+- [x] **P8.27 Everything by default, a variant on request.** (agent:
       `lunarlight-architect`, M, ADR-0011) The `lunarlight` crate
       re-exports every component behind a feature of its short name, with
       one per layer and every adapter, all on by default; it builds for
@@ -538,7 +532,7 @@ side where their files are disjoint.
       workflow attaches the default of each. The PHP guard run loads a
       variant without the package's component, and each single-engine
       module is refused by the other engines' TypeScript packages.
-- [ ] **P8.28 A binding's twins land in its default.** (agent:
+- [x] **P8.28 A binding's twins land in its default.** (agent:
       `lunarlight-bindings`, S) Each component a binding gains, such as
       `locale` and `messageformat` in the module, is a feature in its
       default and in its layer's feature in the same commit, which the
