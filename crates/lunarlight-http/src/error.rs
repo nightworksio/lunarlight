@@ -158,13 +158,7 @@ impl HttpError {
 /// as `API_TOKEN` standing in a path would read as announcing the segment
 /// after it, and that would be withheld too.
 fn shown(url: &SecretText) -> String {
-    url.segments()
-        .iter()
-        .map(|segment| match segment {
-            Segment::Plain(text) => text.as_str(),
-            Segment::Secret(_) => REDACTED,
-        })
-        .collect()
+    url.redacted_with(|_| REDACTED)
 }
 
 /// `text` with every secret `url` holds redacted.
