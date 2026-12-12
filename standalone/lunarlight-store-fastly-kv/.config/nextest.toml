@@ -1,0 +1,7 @@
+# cargo-mutants runs the suite once for each mutant, and the first failing
+# test is its answer. Without this, nextest lets the tests already running
+# end by themselves, and a mutant that makes one of them loop is reported
+# as a timeout though another test had caught it. fastly-kv.sh asks for
+# this profile when it mutates.
+[profile.mutants]
+fail-fast = { max-fail = 1, terminate = "immediate" }

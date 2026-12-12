@@ -15,10 +15,13 @@
 # on the PATH, the version the crate's documentation describes: .cargo/config.toml makes it
 # the runner of that target, so the tests of src/fastly.rs run in it.
 #
-# The workspace has no nextest profile of its own, so the suite runs under
-# nextest's default one. mutants runs in place, because tests/rules.rs reads
-# files of the main workspace that a copy elsewhere lacks. It rewrites the
-# sources while it runs, so `check` leaves it out and CI runs it.
+# The suite runs under nextest's default profile, and mutants under the
+# workspace's `mutants` one (its .config/nextest.toml), which ends a run at
+# its first failing test, so a mutant that one test catches and that makes
+# another loop is caught and not timed out. mutants runs in place, because
+# tests/rules.rs reads files of the main workspace that a copy elsewhere
+# lacks. It rewrites the sources while it runs, so `check` leaves it out
+# and CI runs it.
 set -euo pipefail
 
 cd "$(dirname "$0")/../../standalone/lunarlight-store-fastly-kv"
@@ -47,7 +50,7 @@ step() {
       fi
       cargo test --locked --lib --target wasm32-wasip1
       ;;
-    mutants) cargo mutants --in-place --no-shuffle ;;
+    mutants) NEXTEST_PROFILE=mutants cargo mutants --in-place --no-shuffle ;;
     check) for each in fmt clippy deny test coverage viceroy; do step "$each"; done ;;
     *)
       echo "fastly-kv: there is no step ${name}" >&2
