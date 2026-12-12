@@ -196,16 +196,28 @@ class Plan(Scratch):
     def test_mutants_cap_none_takes_every_one(self):
         own = [f"src/a.rs:{line}:1: replace x with 0" for line in range(1, 4)]
         write(self.root / "own.txt", own)
-        with unittest.mock.patch.object(ledger, "CAP", 1), \
-                unittest.mock.patch.dict(os.environ, {"MUTANTS_CAP": "none"}):
+        one = {"MUTANTS_PER_SHARD": "1"}
+        with unittest.mock.patch.object(ledger.shards, "MOST", 1), \
+                unittest.mock.patch.dict(os.environ, {**one, "MUTANTS_CAP": "none"}):
             self.assertEqual(ledger.main(["plan", "nothing", "own.txt", "every.txt", "out"]), 0)
         self.assertEqual(self.selection(), (own, []))
-        with unittest.mock.patch.object(ledger, "CAP", 1):
+        with unittest.mock.patch.object(ledger.shards, "MOST", 1), unittest.mock.patch.dict(os.environ, one):
             self.assertEqual(ledger.main(["plan", "nothing", "own.txt", "every.txt", "out"]), 0)
         self.assertEqual(self.selection(), (own[:1], own[1:]))
 
     def test_the_cap_is_what_the_shards_test(self):
         self.assertEqual(ledger.CAP, 2400)
+        own = [f"src/a.rs:{line}:1: replace x with 0" for line in range(1, 41)]
+        write(self.root / "own.txt", own)
+        with unittest.mock.patch.dict(os.environ, {"MUTANTS_PER_SHARD": "2"}):
+            self.assertEqual(ledger.main(["plan", "nothing", "own.txt", "every.txt", "out"]), 0)
+        self.assertEqual(self.selection(), (own[:32], own[32:]))
+
+    def test_a_count_a_shard_cannot_take_is_refused(self):
+        write(self.root / "own.txt", ["src/a.rs:1:1: replace x with 0"])
+        for given in ["0", "many", "-3"]:
+            with self.subTest(given=given), unittest.mock.patch.dict(os.environ, {"MUTANTS_PER_SHARD": given}):
+                self.assertEqual(ledger.main(["plan", "nothing", "own.txt", "every.txt", "out"]), 2)
 
 
 class Settle(Scratch):

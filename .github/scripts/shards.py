@@ -8,8 +8,9 @@ matrix, to $GITHUB_OUTPUT, or prints it where there is none. A shard tests
 about PER_SHARD mutants, which with the baseline and a mutant that runs to
 its timeout ends well within the time a shard is given; past MOST shards,
 which leave the organisation's runners room for the other jobs, each shard
-takes more. A push with no mutant has one shard, with no name in it, which
-passes saying so.
+takes more. A project whose mutants each take longer to build and test
+sets fewer in MUTANTS_PER_SHARD (kit-rust.yml's mutants-per-shard). A push
+with no mutant has one shard, with no name in it, which passes saying so.
 
 The names are dealt round-robin, the first to shard 0, the next to shard
 1, as cargo-mutants' `--sharding round-robin` deals: neighbours in the
@@ -35,8 +36,19 @@ PER_SHARD = 150
 MOST = 16
 
 
+def per_shard() -> int:
+    """How many mutants a shard tests: MUTANTS_PER_SHARD where it is set,
+    else PER_SHARD."""
+    given = os.environ.get("MUTANTS_PER_SHARD", "").strip()
+    if not given:
+        return PER_SHARD
+    if not given.isdigit() or int(given) == 0:
+        raise ValueError(f"MUTANTS_PER_SHARD is {given!r}, and a shard tests a whole number of mutants above 0")
+    return int(given)
+
+
 def shards(mutants: int) -> list[int]:
-    count = min(MOST, max(1, -(-mutants // PER_SHARD)))
+    count = min(MOST, max(1, -(-mutants // per_shard())))
     return list(range(count))
 
 
@@ -57,7 +69,7 @@ def main(argv: list[str]) -> int:
         out.mkdir(parents=True, exist_ok=True)
         for index, own in enumerate(dealt):
             (out / f"shard-{index}.txt").write_text("".join(f"{name}\n" for name in own))
-    except OSError as error:
+    except (OSError, ValueError) as error:
         print(f"shards: {error}", file=sys.stderr)
         return 2
     line = f"shards={json.dumps(list(range(len(dealt))), separators=(',', ':'))}"

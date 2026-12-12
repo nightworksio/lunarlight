@@ -1,6 +1,7 @@
 # What a tier's job of the kit has before its checks: the kit's own
 # checkout kept out of what git and the tools that read `.gitignore` see,
-# PHP and Composer with the project's dependencies, Node and pnpm with the
+# PHP and Composer with the project's dependencies, or with what a PHP
+# extension builds with, Node and pnpm with the
 # project's dependencies, the tools install-tool.sh pins, and the project's
 # own commands. It is used from the
 # kit's checkout, at .lunarlight-kit, which every job of kit-*.yml makes
@@ -9,7 +10,7 @@ name: kit-setup
 description: What a tier's job of the kit has before its checks
 inputs:
   setup:
-    description: What is set up, space separated, of `php`, `composer` (PHP and the dependencies), `node` and `node-modules` (Node and the dependencies)
+    description: What is set up, space separated, of `php`, `php-ext` (PHP with what an extension builds with, php-config and libclang), `composer` (PHP and the dependencies), `node` and `node-modules` (Node and the dependencies)
     default: ""
   tools:
     description: The tools install-tool.sh installs, space separated
@@ -37,11 +38,12 @@ runs:
   steps:
     - shell: bash
       run: echo ".lunarlight-kit/" >> "$(git rev-parse --git-path info/exclude)"
-    - if: contains(format(' {0} ', inputs.setup), ' php ') || contains(format(' {0} ', inputs.setup), ' composer ')
+    - if: contains(format(' {0} ', inputs.setup), ' php ') || contains(format(' {0} ', inputs.setup), ' php-ext ') || contains(format(' {0} ', inputs.setup), ' composer ')
       uses: ./.lunarlight-kit/.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       with:
         php-version: ${{ inputs.php-version }}
         coverage: ${{ inputs.php-coverage }}
+        extension: ${{ contains(format(' {0} ', inputs.setup), ' php-ext ') }}
         tools: ${{ inputs.php-tools }}
     - if: contains(format(' {0} ', inputs.setup), ' node ') || contains(format(' {0} ', inputs.setup), ' node-modules ')
       uses: ./.lunarlight-kit/.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses

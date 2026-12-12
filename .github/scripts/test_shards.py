@@ -27,6 +27,20 @@ class Shards(unittest.TestCase):
         self.assertEqual(shards.shards(151), [0, 1])
         self.assertEqual(len(shards.shards(411 * 8)), shards.MOST)
 
+    def test_a_project_whose_mutants_take_longer_sets_fewer_to_a_shard(self):
+        with unittest.mock.patch.dict(os.environ, {"MUTANTS_PER_SHARD": "40"}):
+            self.assertEqual(shards.shards(40), [0])
+            self.assertEqual(shards.shards(41), [0, 1])
+            self.assertEqual(len(shards.shards(40 * shards.MOST + 1)), shards.MOST)
+            self.assertEqual([len(own) for own in shards.deal([f"a:{line}:1: x" for line in range(81)])],
+                             [27, 27, 27])
+        with unittest.mock.patch.dict(os.environ, {"MUTANTS_PER_SHARD": ""}):
+            self.assertEqual(shards.per_shard(), shards.PER_SHARD)
+        for given in ["0", "forty", "-1"]:
+            with self.subTest(given=given), unittest.mock.patch.dict(os.environ, {"MUTANTS_PER_SHARD": given}), \
+                    self.assertRaises(ValueError):
+                shards.shards(1)
+
     def test_the_names_are_dealt_round_robin_as_cargo_mutants_deals(self):
         listed = [f"a:{line}:1: x" for line in range(1, shards.PER_SHARD * 3 + 1)]
         dealt = shards.deal(listed)
@@ -91,6 +105,9 @@ class Main(unittest.TestCase):
     def test_what_it_cannot_read_or_a_wrong_call_exits_2(self):
         self.assertEqual(self.run_main(str(self.root / "missing.txt"), str(self.root / "out")), (2, ""))
         self.assertEqual(self.run_main(), (2, ""))
+        (self.root / "selected.txt").write_text("a:1:1: x\n")
+        with unittest.mock.patch.dict(os.environ, {"MUTANTS_PER_SHARD": "none"}):
+            self.assertEqual(self.run_main(str(self.root / "selected.txt"), str(self.root / "out")), (2, ""))
 
     def test_a_shard_s_command_is_handed_its_own_names_alone(self):
         count = shards.PER_SHARD + 1

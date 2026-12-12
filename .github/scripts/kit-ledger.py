@@ -28,9 +28,9 @@ from the diff since the backlog's commit, are made from those lines anew.
 It drops what was proven since and what is no mutant of HEAD (<every>, the
 whole list, read where the backlog is not empty), and writes
 <out>/selected.txt, the change's mutants first and then the backlog's
-oldest, up to what the shards test in their time, which shards.py deals
-over the shards, and <out>/carried.txt, the rest, which the next push
-takes. MUTANTS_CAP `none` takes every one, for a run that keeps no
+oldest, up to what the shards test in their time (MUTANTS_PER_SHARD, as
+shards.py reads it), which shards.py deals over the shards, and
+<out>/carried.txt, the rest, which the next push takes. MUTANTS_CAP `none` takes every one, for a run that keeps no
 ledger, such as a pull request's.
 
 `settle` reads the shards' mutants.out directories under <results> and
@@ -56,7 +56,8 @@ import sys
 
 import shards
 
-# What the shards test in their time, the most a push takes.
+# What the shards test in their time, the most a push takes, where a shard
+# tests PER_SHARD.
 CAP = shards.PER_SHARD * shards.MOST
 # What `settle` names in the log and the summary, the rest in the backlog
 # artifact.
@@ -276,7 +277,7 @@ def main(argv: list[str]) -> int:
     try:
         match argv:
             case ["plan", ledger, own, every, out]:
-                cap = sys.maxsize if os.environ.get("MUTANTS_CAP") == "none" else CAP
+                cap = sys.maxsize if os.environ.get("MUTANTS_CAP") == "none" else shards.per_shard() * shards.MOST
                 print(plan(pathlib.Path(ledger), names(pathlib.Path(own)), names(pathlib.Path(every)),
                            pathlib.Path(out), cap))
                 return 0
@@ -296,7 +297,7 @@ def main(argv: list[str]) -> int:
             case _:
                 print(__doc__.split("\n\n")[1], file=sys.stderr)
                 return 2
-    except (Unreadable, OSError) as error:
+    except (Unreadable, OSError, ValueError) as error:
         print(f"kit-ledger: {error}", file=sys.stderr)
         return 2
 

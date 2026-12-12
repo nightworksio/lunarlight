@@ -73,6 +73,10 @@ The inputs a project reaches for first:
 - `working-directory`, where the project is in the repository;
 - `before`, commands every tier's job runs before its checks;
 - `variables`, `NAME=value` lines set for every tier's commands;
+- `<tier>-setup`, what the supply-chain, vectors, coverage and mutants
+  tiers set up beside Rust: `php`, `php-ext` (PHP with `php-config` and
+  libclang, for a project that is a PHP extension), `node` and
+  `node-modules`;
 - `<tier>`, the tier's commands, one to a line, each run whatever the one
   before it said, the tier failing after all of them where one failed;
 - `vectors-runner`, `vectors-directory` and `vectors-components`, the
@@ -95,8 +99,9 @@ A pull request mutates the lines its diff adds, against its base.
 A push's mutants converge, however big the push is. Each push takes the
 mutants of its change since the last push that kept a ledger, and the
 mutants that push left unproven and no run has proven since, the change's
-first, up to what the shards test in their time (16 shards of about 150);
-the rest is carried to the next push. A mutant is proven when a test
+first, up to what the shards test in their time (16 shards of about 150,
+or of `mutants-per-shard` where a project's mutants each take longer to
+build and test); the rest is carried to the next push. A mutant is proven when a test
 caught it or it does not build. One that was missed, that timed out, that a
 cancelled shard never reported, or that was carried, stays in the ledger,
 which the push keeps as the artifact `<caller>-mutants-ledger`, and keeps
