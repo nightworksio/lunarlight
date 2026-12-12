@@ -3,7 +3,7 @@
 // what is not given is `null`.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
-import { HeaderError, type HttpRequest } from '@nightworksio/lunarlight-http';
+import type { HttpRequest } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { floatSeconds } from '@nightworksio/lunarlight-units';
 
@@ -27,13 +27,8 @@ import {
     type PublicKey,
 } from '../src/index.ts';
 
-/**
- * The places a refusal names beside its kind: the byte of a header that cannot be written as one,
- * as `http`'s vectors write one.
- */
-export function places(error: unknown): Readonly<Record<string, unknown>> {
-    return error instanceof HeaderError ? { at: error.at } : {};
-}
+/** The places a refusal names beside its kind: http's, of a header. */
+export { headerPlaces as places } from '../../tools/vectors.ts';
 
 /** A wait of `nanos` in seconds, as the Rust runner writes it with `Duration::as_secs_f64`. */
 function secondsOf(nanos: bigint | undefined): number | null {
