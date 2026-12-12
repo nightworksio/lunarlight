@@ -11,3 +11,10 @@
 # guard runs load and no release carries. A mutant of it is not in the
 # library the suite loads, so every one would pass unnoticed.
 exclude_globs = ["src/guard.rs"]
+
+# The PHP tests of the group `slow` are a test of their own in
+# tests/suite.rs, which takes minutes where the rest of the suite takes a
+# moment, and every mutant is run against the suite. What they hold a quick
+# test holds too (tests/FailuresTest.php), so a mutant is not run against
+# them.
+additional_cargo_test_args = ["--", "--skip", "slow"]

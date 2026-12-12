@@ -5,14 +5,23 @@
 # component it carries, and each part of one such as webhook-sign, has its
 # version, the main workspace's, which every component's manifest takes.
 # Then it runs the tests under `tests/` with the extension loaded: the
-# vectors of statement, messageformat and webhook, answered by their native
-# classes, and that nothing the extension holds can be printed.
+# vectors of every component it carries, answered by its native classes, and
+# that nothing the extension holds can be printed. The tests of the group
+# `slow`, which take minutes where the others take a moment, are left out,
+# and with `--slow` they are run alone, so that a run for each mutant can
+# leave them out: what they hold a quick test holds too.
 #
 # It needs what library.sh needs: PHP 8.4 or later with php-config, and
 # libclang.
 #
-# usage: vectors.sh
+# usage: vectors.sh [--slow]
 set -euo pipefail
+
+case "${1:-}" in
+  "") picked=(--exclude-group=slow) ;;
+  --slow) picked=(--group=slow) ;;
+  *) echo "usage: vectors.sh [--slow]" >&2; exit 2 ;;
+esac
 
 cd "$(dirname "$0")/../.."
 
@@ -67,4 +76,4 @@ cat > "${build}/phpunit.xml" <<XML
   </testsuites>
 </phpunit>
 XML
-php -d "extension=${library}" "${tools}/vendor/bin/phpunit" -c "${build}/phpunit.xml"
+php -d "extension=${library}" "${tools}/vendor/bin/phpunit" -c "${build}/phpunit.xml" "${picked[@]}"

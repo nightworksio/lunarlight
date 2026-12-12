@@ -8,32 +8,61 @@
 //! builds it differently reaches PHP: `cargo llvm-cov` builds it
 //! instrumented, and the PHP it starts writes its profile; `cargo mutants`
 //! builds each mutant of it, which the suite then has to catch.
+//!
+//! The PHP tests of the group `slow` take minutes where the others take a
+//! moment, so they are a test of their own here, which a run for each mutant
+//! leaves out (`.cargo/mutants.toml`).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::{Mutex, PoisonError};
 
 /// The library cargo wrote beside this test's binary, in the profile's
 /// `deps` directory, by the name each system gives a shared library.
 const BUILT: &[&str] = &["liblunarlight.so", "liblunarlight.dylib"];
 
-#[test]
-fn php_passes_the_suite_with_the_library_cargo_built() {
-    let test = std::env::current_exe().expect("the test knows where its binary is");
-    let deps = test.parent().expect("the test's binary is in a directory");
-    let library = BUILT
+/// One PHP run at a time: both write the same configuration, and the first
+/// may install the tools the other needs.
+static PHP: Mutex<()> = Mutex::new(());
+
+/// The library beside this test's binary, where cargo built one.
+fn library() -> Option<PathBuf> {
+    let test = std::env::current_exe().ok()?;
+    let deps = test.parent()?;
+    BUILT
         .iter()
         .map(|name| deps.join(name))
         .find(|path| path.is_file())
-        .unwrap_or_else(|| panic!("cargo built no liblunarlight in {}", deps.display()));
+}
+
+/// Runs `vectors.sh` with `arguments`, and says why where PHP failed.
+fn passes(arguments: &[&str]) -> Result<(), String> {
+    let _alone = PHP.lock().unwrap_or_else(PoisonError::into_inner);
+    let library =
+        library().ok_or_else(|| "cargo built no liblunarlight beside this test".to_owned())?;
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("vectors.sh");
     let status = Command::new("bash")
         .arg(&script)
+        .args(arguments)
         .env("LUNARLIGHT_PHP_EXTENSION", &library)
         .status()
-        .expect("bash runs vectors.sh");
-    assert!(
-        status.success(),
-        "the suite failed with {} loaded: {status}",
-        library.display()
-    );
+        .map_err(|error| format!("bash cannot run vectors.sh: {error}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "the suite failed with {} loaded: {status}",
+            library.display()
+        ))
+    }
+}
+
+#[test]
+fn php_passes_the_suite_with_the_library_cargo_built() {
+    assert_eq!(passes(&[]), Ok(()));
+}
+
+#[test]
+fn php_passes_the_slow_tests_with_the_library_cargo_built() {
+    assert_eq!(passes(&["--slow"]), Ok(()));
 }
