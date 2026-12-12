@@ -10,8 +10,9 @@
 //! [`checked`] holds each statement to being one, [`at`] says which statement
 //! an error is of, [`failed`] words what the database said without a value it
 //! said it about, and [`number`] and [`integer`] carry an integer exactly or
-//! not at all. On `wasm32-unknown-unknown`, `bound`, `read` and `message`
-//! convert values and what was thrown.
+//! not at all, the second naming the column it would not read. On
+//! `wasm32-unknown-unknown`, `bound`, `read` and `message` convert values and
+//! what was thrown.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
@@ -27,7 +28,7 @@ pub use error::failed;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use value::{bound, message, read};
 
-use lunarlight_store::{EXACT_INTEGER, Statement, StoreError};
+use lunarlight_store::{Column, EXACT_INTEGER, Said, Statement, StoreError, Unreadable};
 
 /// Whether each of `statements` is one statement, which a binding does not ask.
 ///
@@ -44,17 +45,16 @@ pub fn checked(statements: &[Statement]) -> Result<(), StoreError> {
         .try_for_each(|(place, statement)| at(place, text::one_statement(&statement.sql)))
 }
 
-/// `answered`, whose error says which statement it is of, counted from 1.
+/// `answered`, whose error says which statement it is of, counted from 1,
+/// and keeps all that was said of it.
 ///
 /// # Errors
 ///
 /// Where `answered` is one.
 pub fn at<T>(place: usize, answered: Result<T, StoreError>) -> Result<T, StoreError> {
     answered.map_err(|error| {
-        StoreError::new(
-            error.failed(),
-            format_args!("statement {place}: {}", error.reason()),
-        )
+        let reason = format!("statement {place}: {}", error.reason());
+        error.with_reason(reason)
     })
 }
 
@@ -69,23 +69,39 @@ pub fn number(integer: i64) -> Result<f64, StoreError> {
     number.flatten().ok_or_else(rounded)
 }
 
-/// The integer that `number` is.
+/// The integer that `number` is, which the column at `index` of a row,
+/// called `name`, holds.
 ///
 /// # Errors
 ///
 /// When it is a fraction, or past [`EXACT_INTEGER`], where it may have been
-/// another integer in the database.
-pub fn integer(number: f64) -> Result<i64, StoreError> {
-    if number.fract() != 0.0 {
-        return Err(StoreError::refused(
+/// another integer in the database. The reason names no column; the error's
+/// [`Said`] names it and what it held, for a caller that words it.
+pub fn integer(number: f64, index: usize, name: &str) -> Result<i64, StoreError> {
+    let (held, why) = if number.fract() == 0.0 {
+        // A whole number is written without a point, however large it is.
+        let integer = number.to_string().parse::<i64>().ok();
+        if let Some(exact) =
+            integer.filter(|integer| integer.unsigned_abs() <= EXACT_INTEGER.unsigned_abs())
+        {
+            return Ok(exact);
+        }
+        (
+            Unreadable::Rounded,
+            "a column holds an integer past 2^53 - 1, which JavaScript rounds; cast it to text in the statement",
+        )
+    } else {
+        (
+            Unreadable::Fraction,
             "a column holds a fraction; cast it to text in the statement",
-        ));
-    }
-    // A whole number is written without a point, however large it is.
-    let integer = number.to_string().parse::<i64>().ok();
-    integer
-        .filter(|integer| integer.unsigned_abs() <= EXACT_INTEGER.unsigned_abs())
-        .ok_or_else(rounded)
+        )
+    };
+    let column = Column {
+        index,
+        name: name.to_owned(),
+        held,
+    };
+    Err(StoreError::refused(why).with_said(Said::new(why).with_column(column)))
 }
 
 fn rounded() -> StoreError {
@@ -110,6 +126,15 @@ mod tests {
     }
 
     #[test]
+    fn what_was_said_of_an_error_is_kept_as_its_place_is_told() {
+        let said = Said::new("a column holds a fraction");
+        let refused = StoreError::refused("a fraction").with_said(said.clone());
+        let told = at::<()>(2, Err(refused)).unwrap_err();
+        assert_eq!(told.reason(), "statement 2: a fraction");
+        assert_eq!(told.said(), Some(&said));
+    }
+
+    #[test]
     fn an_integer_is_carried_exactly_or_not_at_all() {
         for (whole, float) in [
             (0, 0.0),
@@ -118,22 +143,52 @@ mod tests {
             (-EXACT_INTEGER, -9_007_199_254_740_991.0),
         ] {
             assert_eq!(number(whole), Ok(float));
-            assert_eq!(integer(float), Ok(whole));
+            assert_eq!(integer(float, 0, "n"), Ok(whole));
         }
-        assert_eq!(integer(-0.0), Ok(0));
+        assert_eq!(integer(-0.0, 0, "n"), Ok(0));
         for past in [EXACT_INTEGER + 1, -EXACT_INTEGER - 1, i64::MAX, i64::MIN] {
             assert_eq!(number(past), Err(rounded()));
         }
+    }
+
+    /// What the column at 2, called `n`, holding `number`, is refused with:
+    /// its reason, and the kind its Said names it by.
+    fn unread(number: f64) -> (String, Option<Column>) {
+        let error = integer(number, 2, "n").unwrap_err();
+        assert_eq!(error.failed(), lunarlight_store::FailedKind::Refused);
+        let said = error.said().unwrap();
+        assert_eq!(said.message().expose(), error.reason());
+        (error.reason().to_owned(), said.column().cloned())
+    }
+
+    #[test]
+    fn a_column_past_an_exact_integer_is_refused_and_named() {
         for past in [9_007_199_254_740_992.0, -9_007_199_254_740_992.0, 1e300] {
-            assert_eq!(integer(past), Err(rounded()));
+            let (reason, column) = unread(past);
+            assert!(reason.contains("past 2^53 - 1"), "{reason}");
+            let rounded = Column {
+                index: 2,
+                name: "n".to_owned(),
+                held: Unreadable::Rounded,
+            };
+            assert_eq!(column, Some(rounded));
         }
     }
 
     #[test]
-    fn a_fraction_is_refused() {
+    fn a_column_of_a_fraction_is_refused_and_named() {
         for fraction in [1.5, -0.1, f64::NAN, f64::INFINITY] {
-            let error = integer(fraction).unwrap_err();
-            assert!(error.reason().contains("a fraction"), "{error}");
+            let (reason, column) = unread(fraction);
+            assert_eq!(
+                reason,
+                "a column holds a fraction; cast it to text in the statement"
+            );
+            let fraction = Column {
+                index: 2,
+                name: "n".to_owned(),
+                held: Unreadable::Fraction,
+            };
+            assert_eq!(column, Some(fraction));
         }
     }
 }

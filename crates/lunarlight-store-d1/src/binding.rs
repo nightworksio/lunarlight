@@ -105,14 +105,18 @@ fn ran(result: &JsValue) -> Ran {
     }
 }
 
+/// The values of `row`, in the order of its columns, each named by its key
+/// where it cannot be read.
 fn row_of(row: &Object) -> Result<Vec<Value>, StoreError> {
-    let names = Object::keys(row)
-        .into_iter()
-        .filter_map(|name| name.as_string());
-    in_order(&names.collect::<Vec<_>>())?;
-    Object::values(row)
+    let names: Vec<String> = Object::keys(row)
         .iter()
-        .map(|value| read(&value))
+        .map(|name| name.as_string().unwrap_or_default())
+        .collect();
+    in_order(&names)?;
+    let values = Object::values(row);
+    let columns = names.iter().zip(values.iter()).enumerate();
+    columns
+        .map(|(index, (name, value))| read(&value, index, name))
         .collect()
 }
 

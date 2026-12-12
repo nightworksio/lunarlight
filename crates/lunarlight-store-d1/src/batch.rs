@@ -51,11 +51,15 @@ pub(crate) fn answers(statements: &[Statement], ran: Vec<Ran>) -> Result<Vec<Ans
         }
     });
     answers.collect::<Result<_, _>>().map_err(|error| {
-        if kept {
-            let reason = error.reason();
-            StoreError::unavailable(format_args!("the transaction was kept, and {reason}"))
-        } else {
-            error
+        if !kept {
+            return error;
+        }
+        let reason = error.reason();
+        let away = StoreError::unavailable(format_args!("the transaction was kept, and {reason}"));
+        // What was said of the value names the column it was in.
+        match error.said() {
+            Some(said) => away.with_said(said.clone()),
+            None => away,
         }
     })
 }
@@ -79,6 +83,8 @@ pub(crate) fn in_order(names: &[String]) -> Result<(), StoreError> {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_store::Said;
+
     use super::*;
 
     fn ran(rows: Vec<Vec<Value>>, changed: bool) -> Ran {
@@ -95,7 +101,7 @@ mod tests {
 
     fn unreadable(kept: bool) -> Ran {
         Ran {
-            rows: Err(StoreError::refused("a fraction")),
+            rows: Err(StoreError::refused("a fraction").with_said(Said::new("a fraction"))),
             changes: kept,
             kept,
         }
@@ -138,11 +144,22 @@ mod tests {
     #[test]
     fn a_value_that_cannot_be_read_says_whether_the_transaction_was_kept() {
         let query = &statements()[1..2];
-        let refused = StoreError::refused("statement 1: a fraction");
+        let said = || Said::new("a fraction");
+        let refused = StoreError::refused("statement 1: a fraction").with_said(said());
         assert_eq!(answers(query, vec![unreadable(false)]), Err(refused));
         let kept = "the transaction was kept, and statement 1: a fraction";
-        let kept = StoreError::unavailable(kept);
+        let kept = StoreError::unavailable(kept).with_said(said());
         assert_eq!(answers(query, vec![unreadable(true)]), Err(kept));
+        let unsaid = Ran {
+            rows: Err(StoreError::refused("a fraction")),
+            changes: true,
+            kept: true,
+        };
+        let kept = "the transaction was kept, and statement 1: a fraction";
+        assert_eq!(
+            answers(query, vec![unsaid]),
+            Err(StoreError::unavailable(kept))
+        );
     }
 
     #[test]

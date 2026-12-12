@@ -21,23 +21,24 @@ pub fn bound(values: &[Value]) -> Result<Array, StoreError> {
     bound.collect()
 }
 
-/// The value that a column holds.
+/// The value that the column at `index` of a row, called `name`, holds.
 ///
 /// Bytes are a list of numbers from one binding and a buffer from another, and
 /// either makes an array of bytes.
 ///
 /// # Errors
 ///
-/// When it is a number that is no integer, or one that JavaScript rounds.
-pub fn read(column: &JsValue) -> Result<Value, StoreError> {
-    if column.is_null() {
+/// When it is a number that is no integer, or one that JavaScript rounds;
+/// the error's [`Said`](lunarlight_store::Said) names the column.
+pub fn read(value: &JsValue, index: usize, name: &str) -> Result<Value, StoreError> {
+    if value.is_null() {
         Ok(Value::Null)
-    } else if let Some(text) = column.as_string() {
+    } else if let Some(text) = value.as_string() {
         Ok(Value::Text(text))
-    } else if let Some(column) = column.as_f64() {
-        integer(column).map(Value::Integer)
+    } else if let Some(number) = value.as_f64() {
+        integer(number, index, name).map(Value::Integer)
     } else {
-        Ok(Value::Bytes(Uint8Array::new(column).to_vec()))
+        Ok(Value::Bytes(Uint8Array::new(value).to_vec()))
     }
 }
 

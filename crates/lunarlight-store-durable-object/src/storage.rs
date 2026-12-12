@@ -35,6 +35,9 @@ extern "C" {
     #[wasm_bindgen(method, catch)]
     fn raw(this: &Cursor) -> Result<Raw, JsValue>;
 
+    #[wasm_bindgen(method, getter, catch, js_name = columnNames)]
+    fn column_names(this: &Cursor) -> Result<Array, JsValue>;
+
     type Raw;
 
     #[wasm_bindgen(method, catch, js_name = toArray)]
@@ -116,8 +119,20 @@ fn rows(database: &Database, statement: &Statement) -> Result<Rows, StoreError> 
     if statement.answers == Answers::Changes {
         return Ok(vec![]);
     }
-    let rows = rows
+    // Asked once, for the column a value that cannot be read is in.
+    let names: Vec<String> = cursor
+        .column_names()
+        .map_err(thrown)?
         .iter()
-        .map(|row| Array::from(&row).iter().map(|value| read(&value)).collect());
+        .map(|name| name.as_string().unwrap_or_default())
+        .collect();
+    let named = |index: usize| names.get(index).map_or("", String::as_str);
+    let rows = rows.iter().map(|row| {
+        let values = Array::from(&row);
+        let values = values.iter().enumerate();
+        values
+            .map(|(index, value)| read(&value, index, named(index)))
+            .collect()
+    });
     rows.collect()
 }
