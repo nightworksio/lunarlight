@@ -368,8 +368,15 @@ fn a_date_that_is_none_or_is_not_there_is_refused() {
         presented.meets(&demands, &request(&headers), &now),
         Err(Refused::Malformed { field: DATE })
     );
-    headers.set("Date", format!("  {DATE_SENT} ").as_str().into());
-    assert_eq!(presented.meets(&demands, &request(&headers), &now), Ok(()));
+    // A date received with white space about it is read without it.
+    let spaced = format!("  {DATE_SENT} ");
+    let padded = Headers::received([
+        ("Host", "inbox.example"),
+        ("Date", spaced.as_str()),
+        ("Digest", DIGEST_SENT),
+        ("Signature", SIGNED),
+    ]);
+    assert_eq!(presented.meets(&demands, &request(&padded), &now), Ok(()));
     let undated = Headers::received([("Signature", SIGNED)]);
     assert_eq!(
         presented.meets(&demands, &request(&undated), &now),
