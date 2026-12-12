@@ -620,3 +620,14 @@ taken until they do.
       `preview::emptied` each write a `SecretText` with every secret in it
       swapped for a stand-in. Change: one `SecretText` method that takes
       what to write for each secret, and the three call it.
+- [ ] **Q18.19 Copies the Q18.18 work saw.** (S) Whether a text holds a
+      secret (`segments().iter().any(…Segment::Secret…)`) is asked by hand
+      in doctor `evidence.rs`, egress `destination.rs`, socket `guard.rs`
+      and aws `lambda.rs`; each secret's value taken out of a text, longest
+      first, is written in Rust http `without_secrets`, TS http
+      `withoutSecrets` and TS cassette's `Recorder`; webauthn and
+      crypto-rustcrypto each keep a big-endian reader, and
+      crypto-rustcrypto's `sealed_box.rs` splits its key and tag by hand;
+      bytes' README names 6 of the packages that use it. Change: a
+      `SecretText` question and one taking-out in `secret`, one reader in
+      an L0 crate, and the README listing every user.
