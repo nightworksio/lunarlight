@@ -1,8 +1,6 @@
 // The characters of a message, and what each is to it. A message is read as its bytes of UTF-8,
 // as the Rust crate reads it, so that every place is the same byte in every language.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
-
 /** How many bytes the character that starts with `lead` has. */
 export function width(lead: number): number {
     if (lead < 0xc0) {
@@ -110,9 +108,4 @@ export function byBytes(one: string, other: string): number {
 /** `text` with half a character as U+FFFD, which is what a string of Rust holds. */
 export function whole(text: string): string {
     return text.replace(/\p{Cs}/gu, '�');
-}
-
-/** How many bytes `text` has in UTF-8. */
-export function byteLength(text: string): number {
-    return utf8(text).length;
 }

@@ -2,9 +2,9 @@
 //
 // What it asks for is written in the tree as the functions of MF2 that do it, so nothing after
 // this has to know which of the two it was.
-import { isWhite, lower, trimmedWhite } from '@nightworksio/lunarlight-bytes';
+import { byteLength, isWhite, lower, trimmedWhite } from '@nightworksio/lunarlight-bytes';
 
-import { byteLength, inName, isDigit, nfc } from './chars.ts';
+import { inName, isDigit, nfc } from './chars.ts';
 import { Decimal } from './decimal.ts';
 import { MessageError, Mistake } from './error.ts';
 import { mistaken } from './mf2.ts';
