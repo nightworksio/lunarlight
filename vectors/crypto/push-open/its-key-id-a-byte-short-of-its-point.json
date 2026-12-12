@@ -1,0 +1,12 @@
+{
+    "component": "crypto",
+    "case": "push-open/its-key-id-a-byte-short-of-its-point",
+    "input": {
+        "private": "q1dXpw3UpT5VOmu/cf/v6ih07Aems3njxI+JWgLcM94=",
+        "auth": "BTBZMqHH6r4Tts7J/aSIgg==",
+        "sealed": "DGv6ra1nlYgDCS1FRnbzlwAAEABABP4z9KsN6nGRTbVYI/c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7PKX3ltCm7pxU9OkrgyqCR/UJfO0tUFK3YqzehnBu7Bc9ctbKi4FYtVYY1ZB7FKBLGyP9C6VzLhr580="
+    },
+    "expect": {
+        "error": "unsealed"
+    }
+}

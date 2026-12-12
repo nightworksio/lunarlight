@@ -3,7 +3,7 @@
     "case": "coded-open/a-record-size-of-17",
     "input": {
         "under": "BO3ZVPxUlnLORbVGMpbT1Q==",
-        "sealed": "uNCkWiNYzKTnBN9ji3+qWAAAABEA5jl7IozjjfYGBPG3jcAfhTvs"
+        "sealed": "uNCkWiNYzKTnBN9ji3+qWAAAABEAhZc9QCVNUALyv3thtvkDqm8="
     },
     "expect": {
         "error": "unsealed"
