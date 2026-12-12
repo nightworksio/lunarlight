@@ -136,7 +136,7 @@
 //!
 //! A number, of a `call` or a `project`, is a whole number of none or more,
 //! as this crate takes one, and one past `MOST_NUMBER`, 2^53 − 1, is
-//! refused. The PHP and TypeScript packages also refuse a number less than
+//! refused. The TypeScript package also refuses a number less than
 //! none, or a fraction, as `bad_name` (`bad_repository` for a project), and
 //! no vector holds one: this crate cannot be asked for it.
 //!

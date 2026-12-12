@@ -64,8 +64,8 @@ pub(crate) fn written(forge: Forge, response: &Response) -> Result<&[u8], Error>
 }
 
 /// `body` read as `T`, each struct from an object alone: serde would read
-/// one from an array as well, item by item, where the PHP and TypeScript
-/// packages ask for an object.
+/// one from an array as well, item by item, where the TypeScript package
+/// asks for an object.
 ///
 /// # Errors
 ///

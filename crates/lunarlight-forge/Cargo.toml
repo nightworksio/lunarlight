@@ -28,7 +28,7 @@ lunarlight-named.workspace = true
 jiff.workspace = true
 lunarlight-http.workspace = true
 # Every answer read through serde, each struct from an object alone, as the
-# PHP and TypeScript packages read one.
+# TypeScript package reads one.
 lunarlight-json = { workspace = true, features = ["serde"] }
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
