@@ -1,0 +1,7 @@
+# The classes ext-lunarlight registers, read by PHPStan from the stubs, as an
+# editor reads them, where the analysis runs without the extension loaded.
+# phpstan/extension-installer includes this file; without it, a project
+# lists it under its own `includes`.
+parameters:
+    scanDirectories:
+        - stubs

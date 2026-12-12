@@ -1,0 +1,353 @@
+<?php
+
+// The classes ext-lunarlight registers for `webhook`, as PHP declares them, for an analysis and for
+// an editor: its enums, exceptions and interfaces under their final names, `Lunarlight\Webhook\`,
+// and the other classes under `Lunarlight\Native\Webhook\`. A plain value is a `readonly` property,
+// which the extension serves by a getter; what may hold a credential is behind a method. It is
+// never loaded: the extension defines these classes. The extension's `tests/StubTest.php` holds
+// each class, property and method here to the extension's own.
+
+declare(strict_types=1);
+
+namespace Lunarlight\Webhook {
+    /** The vendors of the catalogue, each by the name the engine gives it. */
+    enum Vendor: string
+    {
+        case Calendly = 'calendly';
+        case Discord = 'discord';
+        case ForgejoGitea = 'forgejo_gitea';
+        case GitHub = 'github';
+        case GitLab = 'gitlab';
+        case GitLabToken = 'gitlab_token';
+        case GoogleAds = 'google_ads';
+        case HubSpot = 'hubspot';
+        case Leat = 'leat';
+        case LinkedIn = 'linkedin';
+        case Mailchimp = 'mailchimp';
+        case MatrixAppservice = 'matrix_appservice';
+        case Meta = 'meta';
+        case Mollie = 'mollie';
+        case Pipedrive = 'pipedrive';
+        case Shopify = 'shopify';
+        case Slack = 'slack';
+        case StandardWebhooks = 'standard_webhooks';
+        case StandardWebhooksAsymmetric = 'standard_webhooks_asymmetric';
+        case Stripe = 'stripe';
+        case Tally = 'tally';
+        case Trengo = 'trengo';
+        case Twilio = 'twilio';
+        case Typeform = 'typeform';
+        case Weeztix = 'weeztix';
+        case WooCommerce = 'woocommerce';
+        case Zapier = 'zapier';
+
+        /** How the vendor proves that a delivery is its own. */
+        public function scheme(): \Lunarlight\Native\Webhook\Scheme {}
+    }
+
+    enum Hash: string
+    {
+        case Sha1 = 'sha1';
+        case Sha256 = 'sha256';
+    }
+
+    enum Encoding: string
+    {
+        case Text = 'text';
+        case Hex = 'hex';
+        case Base64 = 'base64';
+    }
+
+    enum Proof: string
+    {
+        case Signed = 'signed';
+        case Presented = 'presented';
+    }
+
+    /** Which time of a delivery or a token is not accepted. */
+    enum Timing: string
+    {
+        case Expired = 'expired';
+        case NotYet = 'not_yet';
+        case IssuedAhead = 'issued_ahead';
+        case Backward = 'backward';
+        case TooLong = 'too_long';
+        case NoExpiry = 'no_expiry';
+        case NoIssue = 'no_issue';
+        case NotWhole = 'not_whole';
+
+        /** What a refusal says of the time, in the engine's words. */
+        public function says(): string {}
+    }
+
+    /** Why a delivery or a token is refused. */
+    enum Reason: string
+    {
+        case Missing = 'missing';
+        case Repeated = 'repeated';
+        case Malformed = 'malformed';
+        case WrongSignature = 'wrong_signature';
+        case OutsideTolerance = 'outside_tolerance';
+        case Replayed = 'replayed';
+        case Unidentified = 'unidentified';
+        case Unkept = 'unkept';
+        case NoKey = 'no_key';
+        case UnusableKey = 'unusable_key';
+        case UnknownKey = 'unknown_key';
+        case Unaddressed = 'unaddressed';
+        case Algorithm = 'algorithm';
+        case Critical = 'critical';
+        case UnfitKey = 'unfit_key';
+        case WrongIssuer = 'wrong_issuer';
+        case WrongAudience = 'wrong_audience';
+        case WrongAccount = 'wrong_account';
+        case WrongNonce = 'wrong_nonce';
+        case StaleSignIn = 'stale_sign_in';
+        case WrongClaim = 'wrong_claim';
+
+        /** What a refusal of the reason says, about `$what`, in the engine's words. */
+        public function message(string $what, ?Timing $timing = null): string {}
+    }
+
+    /** Why a delivery cannot be signed. */
+    enum UnsignedReason: string
+    {
+        case Presented = 'presented';
+        case WrongKey = 'wrong_key';
+        case UnusableKey = 'unusable_key';
+        case Unaddressed = 'unaddressed';
+        case NoId = 'no_id';
+        case NoKeyId = 'no_key_id';
+        case Time = 'time';
+        case Encoding = 'encoding';
+        case Label = 'label';
+        case Unwritable = 'unwritable';
+
+        /** What a refusal to sign says, in the engine's words. */
+        public function message(): string {}
+    }
+
+    /** Why a delivery is refused. Answer every one the same way, and keep the reason for your own log. */
+    final class Refused extends \RuntimeException
+    {
+        public readonly Reason $reason;
+
+        /** The header or the claim, or what a store said, withheld. */
+        public readonly ?string $what;
+
+        public readonly ?Timing $timing;
+
+        public function __construct(
+            Reason $reason,
+            ?string $what = null,
+            ?Timing $timing = null,
+            #[\SensitiveParameter]
+            ?\Throwable $previous = null,
+        ) {}
+
+        /** The refusal of a delivery whose store threw `$failed`, which it keeps withheld. */
+        public static function unkept(#[\SensitiveParameter] \Throwable $failed): self {}
+    }
+
+    /** Why a delivery cannot be signed. */
+    final class Unsigned extends \RuntimeException
+    {
+        public readonly UnsignedReason $reason;
+
+        public function __construct(UnsignedReason $reason) {}
+    }
+
+    /** Where the deliveries that were accepted are remembered: only the application knows what its processes share. */
+    interface Seen
+    {
+        /** Remembers `$id` up to and including `$until`, and answers whether it was new, in one step. */
+        public function insert(#[\SensitiveParameter] string $id, \DateTimeImmutable $until): bool;
+    }
+}
+
+namespace Lunarlight\Native\Webhook {
+    final class Key
+    {
+        public readonly ?string $id;
+
+        public function __construct(#[\SensitiveParameter] string $secret, #[\SensitiveParameter] ?string $id = null) {}
+
+        public function expose(): string {}
+    }
+
+    final class Sent
+    {
+        public readonly string $method;
+
+        public function __construct(#[\SensitiveParameter] string $method, #[\SensitiveParameter] string $url) {}
+
+        public function expose(): string {}
+    }
+
+    final class Scheme
+    {
+        public readonly string $name;
+
+        public static function vendor(\Lunarlight\Webhook\Vendor|string $vendor): self {}
+
+        public static function body(
+            string $header,
+            string $prefix = '',
+            \Lunarlight\Webhook\Hash|string|null $hash = null,
+            \Lunarlight\Webhook\Encoding|string|null $encoding = null,
+        ): self {}
+
+        public static function stamped(string $header, string $label = 'v1'): self {}
+
+        public static function token(string $header): self {}
+    }
+
+    final class Verifier
+    {
+        public function __construct(
+            \Lunarlight\Webhook\Vendor|Scheme|string $vendor,
+            #[\SensitiveParameter]
+            Key|string ...$keys,
+        ) {}
+
+        /**
+         * @param array<array<?string>|string|null> $headers
+         *
+         * @throws \Lunarlight\Webhook\Refused
+         */
+        public function verify(
+            #[\SensitiveParameter]
+            array $headers,
+            #[\SensitiveParameter]
+            string $body,
+            ?Sent $sent = null,
+            ?\DateTimeInterface $now = null,
+        ): Verified {}
+    }
+
+    final class PrivateKey
+    {
+        public readonly ?string $id;
+
+        public function __construct(#[\SensitiveParameter] string $pem, #[\SensitiveParameter] ?string $id = null) {}
+    }
+
+    final class Signer
+    {
+        public function __construct(
+            \Lunarlight\Webhook\Vendor|Scheme|string $vendor,
+            #[\SensitiveParameter]
+            Key|PrivateKey|string $key,
+        ) {}
+
+        /**
+         * @return array<string, string>
+         *
+         * @throws \Lunarlight\Webhook\Unsigned
+         */
+        public function sign(
+            #[\SensitiveParameter]
+            string $body,
+            ?\DateTimeInterface $at = null,
+            #[\SensitiveParameter]
+            ?string $id = null,
+            ?Sent $sent = null,
+        ): array {}
+    }
+
+    final class Verified
+    {
+        public readonly \Lunarlight\Webhook\Proof $proof;
+
+        public readonly ?string $id;
+
+        public readonly ?\DateTimeImmutable $until;
+
+        /** @throws \Lunarlight\Webhook\Refused */
+        public function once(\Lunarlight\Webhook\Seen $seen, \DateTimeInterface $until): self {}
+    }
+
+    final class OpenId
+    {
+        /** @param list<string> $issuers */
+        public function __construct(array $issuers, string $audience, #[\SensitiveParameter] string $email) {}
+
+        public static function google(string $audience, #[\SensitiveParameter] string $email): self {}
+
+        /**
+         * @param array<array<?string>|string|null> $headers
+         *
+         * @throws \Lunarlight\Webhook\Refused
+         */
+        public function verify(
+            #[\SensitiveParameter]
+            array $headers,
+            Jwks $keys,
+            ?\DateTimeInterface $now = null,
+        ): Verified {}
+    }
+
+    final class Jwks
+    {
+        /** @throws \Lunarlight\Webhook\Refused */
+        public static function read(#[\SensitiveParameter] string $json): self {}
+
+        /** The text the keys were read from. */
+        public function exposeJson(): string {}
+    }
+
+    final class IdTokenRules
+    {
+        /**
+         * @param list<string> $issuers
+         * @param list<string> $audiences
+         * @param list<string> $algorithms
+         * @param array{leeway?: ?int, maxAge?: ?int, lifetime?: ?int, fewestRsaBits?: ?int, profile?: ?string} $within
+         * @param array<string> $claims
+         */
+        public function __construct(
+            array $issuers,
+            array $audiences,
+            ?string $party,
+            #[\SensitiveParameter]
+            ?string $nonce,
+            array $algorithms,
+            array $within,
+            #[\SensitiveParameter]
+            array $claims,
+        ) {}
+
+        /** @throws \Lunarlight\Webhook\Refused */
+        public function check(
+            #[\SensitiveParameter]
+            string $token,
+            Jwks $keys,
+            ?\DateTimeInterface $now = null,
+        ): IdToken {}
+
+        /** @throws \Lunarlight\Webhook\Refused */
+        public function screen(
+            #[\SensitiveParameter]
+            string $token,
+            ?\DateTimeInterface $now = null,
+        ): Screened {}
+    }
+
+    final class Screened
+    {
+        public readonly string $issuer;
+
+        public readonly ?string $keyId;
+    }
+
+    final class IdToken
+    {
+        public readonly string $issuer;
+
+        public readonly Verified $verified;
+
+        public function subject(): string {}
+
+        public function claim(string $name): ?string {}
+    }
+}

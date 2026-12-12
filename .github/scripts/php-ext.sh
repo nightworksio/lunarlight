@@ -12,10 +12,11 @@
 #   given. `check`, the default, is every step but features, coverage and
 #   mutants.
 #
-# fmt and analyse read the extension's PHP, its tests and its stub, with the
-# tools bindings/php/tests/tools.sh installs (Composer): php-cs-fixer by
-# tests/format.php, the width of a line, and PHPStan by tests/phpstan.neon,
-# which reads the classes the tests use from the stub.
+# fmt and analyse read the extension's PHP, its tests and its stubs in
+# packages/php/lunarlight, with the tools bindings/php/tests/tools.sh
+# installs (Composer): php-cs-fixer by tests/format.php, the width of a
+# line, and PHPStan by tests/phpstan.neon, which reads the classes the tests
+# use from the stubs.
 #
 # features is clippy once without the extension's features and once with
 # each alone, by cargo hack, so a component or a part a build takes alone
@@ -55,14 +56,14 @@ step() {
   local name="$1"
   echo "php-ext: ${name}"
   case "$name" in
-    # The extension's PHP, its stub and its tests, formatted, and held to
+    # The extension's PHP, its stubs and its tests, formatted, and held to
     # the length of a line SonarCloud holds PHP to (tests/width.php), which
     # php-cs-fixer leaves alone.
     fmt)
       cargo fmt --check "${manifest[@]}"
       tools="$(bindings/php/tests/tools.sh)"
       php "${tools}/php-cs-fixer" check --config=bindings/php/tests/format.php --diff
-      php bindings/php/tests/width.php bindings/php
+      php bindings/php/tests/width.php bindings/php packages/php/lunarlight
       ;;
     analyse)
       tools="$(bindings/php/tests/tools.sh)"

@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-// The formatting of the extension's PHP: its tests, their tools and its stub.
+// The formatting of the extension's PHP: its tests, their tools and its stubs in
+// nightworksio/lunarlight.
 
 return (new PhpCsFixer\Config())
     ->setCacheFile(__DIR__ . '/build/format.json')
     ->setRiskyAllowed(true)
     ->setFinder(
         PhpCsFixer\Finder::create()
-            ->in(__DIR__)
-            ->exclude(['vendor', 'build'])
-            ->append([\dirname(__DIR__) . '/lunarlight.stub.php']),
+            ->in([__DIR__, \dirname(__DIR__, 3) . '/packages/php/lunarlight'])
+            ->exclude(['vendor', 'build']),
     )
     ->setRules([
         '@PER-CS' => true,

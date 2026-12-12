@@ -1,5 +1,5 @@
-# The analysis of the extension's PHP tests and of its stub, which declares the classes the
-# tests use: the analysis reads them from it, as an editor does.
+# The analysis of the extension's PHP tests and of its stubs in nightworksio/lunarlight, which
+# declare the classes the tests use: the analysis reads them from there, as an editor does.
 includes:
     - vendor/phpstan/phpstan-strict-rules/rules.neon
     - vendor/phpstan/phpstan-phpunit/extension.neon
@@ -17,8 +17,8 @@ parameters:
         - build
         - format.php
         - width.php
-    scanFiles:
-        - ../lunarlight.stub.php
+    scanDirectories:
+        - ../../../packages/php/lunarlight/stubs
     bootstrapFiles:
         - bootstrap.php
     treatPhpDocTypesAsCertain: false

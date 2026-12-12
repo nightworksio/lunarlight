@@ -28,10 +28,10 @@ ci: smoke clippy test coverage msrv wasm docs unused deny advisories links secre
 # formatting, spelling, the Markdown, the line cap, gitleaks over the
 # commits after BASE, the workflows and the scripts, the scripts' tests, the
 # sign-offs, prettier and ESLint, php-cs-fixer and the width of a line over
-# the extension's PHP, and the vectors rule against BASE. It needs what `ts`
-# needs and PHP 8.4 with Composer, which installs the extension's PHP tools
-# (bindings/php/tests/tools.sh), and builds nothing: `vectors-touched` reads
-# the engines from vectors/ENGINES.
+# the extension's PHP and its stubs, and the vectors rule against BASE. It
+# needs what `ts` needs and PHP 8.4 with Composer, which installs the
+# extension's PHP tools (bindings/php/tests/tools.sh), and builds nothing:
+# `vectors-touched` reads the engines from vectors/ENGINES.
 
 # The checks that take seconds and no build.
 smoke BASE='origin/next':
@@ -47,7 +47,7 @@ smoke BASE='origin/next':
     pnpm --dir packages/ts run lint
     pnpm --dir packages/ts run format
     php "$(bindings/php/tests/tools.sh)/php-cs-fixer" check --config=bindings/php/tests/format.php --diff
-    php bindings/php/tests/width.php bindings/php
+    php bindings/php/tests/width.php bindings/php packages/php/lunarlight
     .github/scripts/vectors-touched.sh '{{BASE}}'
 
 # Formatting, checked and not rewritten.

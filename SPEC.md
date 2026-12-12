@@ -425,9 +425,11 @@ Each feature of the module has a size budget, gzipped, and
   or serialisation of it shows the credential; a class without its row
   fails that test. A plain value is a read-only property, served by a
   getter, and what may hold a credential is behind a method.
-- `bindings/php/lunarlight.stub.php` declares what the extension registers,
-  for an analysis and an editor, and a test holds it to the extension:
-  each class, what it extends and implements, an enum's cases, its public
+- `nightworksio/lunarlight` (`packages/php/lunarlight`) declares what the
+  extension registers, a stub for each component, for an analysis and an
+  editor, and requires `ext-lunarlight` at its own version. It holds no
+  code that runs. A test of the extension holds the stubs to it: each
+  class, what it extends and implements, an enum's cases, its public
   properties, and each method's parameters, which may be left out and
   which are a `SensitiveParameter`.
 - **NativePHP mobile cannot be assumed to load a custom extension.** The

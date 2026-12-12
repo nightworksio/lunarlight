@@ -5,34 +5,18 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Composer\Autoload\ClassLoader;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The tests of the extension load no Composer package of this repository, neither its classes
- * nor its tools: what they test is the extension, and nothing beside it answers in its stead.
+ * The tests of the extension load no file of a Composer package of this repository: what they
+ * test is the extension, and nothing beside it answers in its stead. The stubs of
+ * `nightworksio/lunarlight` declare the extension's classes again, which StubTest reads in a PHP
+ * of its own, and declared beside the extension one of them is an error.
  */
 final class NoPackageTest extends TestCase
 {
-    /** The packages, each of whose classes is one the extension's tests have no way to load. */
+    /** The packages, none of whose files the extension's tests load. */
     private const string PACKAGES = '/packages/php/';
-
-    /** @return array<string, array{string}> */
-    public static function packageClasses(): array
-    {
-        return [
-            'a tool of the packages' => ['Lunarlight\\Tools\\VectorsTestCase'],
-            "a package's test double" => ['Lunarlight\\Webhook\\Tests\\FakeSeen'],
-            "a class of a package's own" => ['Lunarlight\\Webhook\\OpenId'],
-            'a class of a package the extension has no class of' => ['Lunarlight\\Secret\\Secret'],
-        ];
-    }
-
-    #[DataProvider('packageClasses')]
-    public function testAClassOfAPackageCannotBeLoaded(string $class): void
-    {
-        self::assertFalse(class_exists($class), $class);
-    }
 
     public function testEveryDirectoryALoaderReadsIsTheTestsOwn(): void
     {

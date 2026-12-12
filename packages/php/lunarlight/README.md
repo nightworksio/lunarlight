@@ -1,0 +1,55 @@
+# nightworksio/lunarlight
+
+The classes of `ext-lunarlight`, the PHP extension that carries Lunarlight's
+engines, declared for an analysis and for an editor. PHP has Lunarlight
+through the extension alone: this package holds no code that runs, and
+requires the extension at its own version, so the classes it declares are
+the ones PHP loads.
+
+```sh
+pie install nightworksio/ext-lunarlight
+composer require nightworksio/lunarlight
+```
+
+## What it declares
+
+`stubs/` holds a file for each component the extension carries:
+`redact`, `webhook`, `statement`, `locale` and `messageformat`. Each declares
+the classes the extension registers for that component: the enums,
+exceptions and interfaces of `redact`, `webhook` and `locale` under their
+final names, `Lunarlight\<Component>\`, and the other classes under
+`Lunarlight\Native\<Component>\`. A plain value an object holds is a
+`readonly` property, which the extension serves by a getter; what may hold
+a credential is behind a method, and every parameter that may carry one is
+a `SensitiveParameter`. The extension's README lists each class.
+
+The stubs are never loaded, and nothing autoloads them: the extension
+defines these classes, and declaring one again is an error. A build of the
+extension that leaves a component out registers none of its classes, while
+its stub still declares them.
+
+The extension's suite holds every stub to what the extension registers:
+each class, what it extends and implements, an enum's cases, its public
+properties, and each method's parameters, which may be left out and which
+are a `SensitiveParameter`. A class the extension registers and no stub
+declares fails it, and so does a stub that declares a class of another
+component.
+
+## PHPStan
+
+`extension.neon` has PHPStan read the stubs, so an analysis that runs
+without the extension loaded knows its classes. With
+[phpstan/extension-installer](https://github.com/phpstan/extension-installer)
+it is included on its own; without it, a project includes it:
+
+```neon
+includes:
+    - vendor/nightworksio/lunarlight/extension.neon
+```
+
+## Versions
+
+The package's version is the extension's, and it requires
+`ext-lunarlight` at exactly that version: the stubs of one release describe
+that release's classes. `lunarlight-arch` holds the requirement to the
+version of the release, as it holds every version written by hand.
