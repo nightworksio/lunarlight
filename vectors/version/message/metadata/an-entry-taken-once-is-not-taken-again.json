@@ -1,0 +1,33 @@
+{
+  "component": "version",
+  "case": "message/metadata/an-entry-taken-once-is-not-taken-again",
+  "input": {
+    "message": "Bump the x group across 2 directories with 2 updates\n\nUpdates `a` from 1 to 2\nUpdates `a` from 5 to 6\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 2\n  dependency-type: direct:production\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 2,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1",
+          "to": "2",
+          "dependency_type": "direct:production",
+          "update_type": null,
+          "group": null,
+          "evidence": "both"
+        },
+        {
+          "package": "a",
+          "from": "5",
+          "to": "6",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text"
+        }
+      ]
+    }
+  }
+}

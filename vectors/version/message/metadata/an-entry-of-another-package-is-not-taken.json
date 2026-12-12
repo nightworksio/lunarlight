@@ -1,0 +1,33 @@
+{
+  "component": "version",
+  "case": "message/metadata/an-entry-of-another-package-is-not-taken",
+  "input": {
+    "message": "Bump the x group with 2 updates\n\nUpdates `a` from 1 to 2\n\n---\nupdated-dependencies:\n- dependency-name: b\n  dependency-version: 2\n  dependency-type: indirect\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 2,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text"
+        },
+        {
+          "package": "b",
+          "from": null,
+          "to": "2",
+          "dependency_type": "indirect",
+          "update_type": null,
+          "group": null,
+          "evidence": "metadata"
+        }
+      ]
+    }
+  }
+}
