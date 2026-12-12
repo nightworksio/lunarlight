@@ -237,3 +237,58 @@ fn the_second_before_an_instant_is_the_last_whole_one_short_of_it() {
     assert_eq!(second_before("1969-12-31T23:59:50Z"), -11);
     assert_eq!(second_before("1969-12-31T23:59:49.5Z"), -11);
 }
+
+#[test]
+fn as_many_occurrences_as_an_expansion_answers_are_not_cut_short() {
+    let half = MOST_OCCURRENCES / 2;
+    let rule = format!("RRULE:FREQ=MINUTELY;COUNT={half}");
+    let calendar = calendar(&[
+        "BEGIN:VEVENT",
+        "UID:a",
+        "DTSTART:20260101T000000Z",
+        &rule,
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:b",
+        "DTSTART:20260201T000000Z",
+        &rule,
+        "END:VEVENT",
+    ]);
+    let window = Window::new(at("2026-01-01T00:00:00Z"), at("2027-01-01T00:00:00Z"));
+    let expansion = calendar.occurrences(&window, database).unwrap();
+    assert_eq!(expansion.occurrences().len(), MOST_OCCURRENCES);
+    assert!(!expansion.cut_short());
+}
+
+#[test]
+fn a_day_long_event_lasts_to_the_next_day_on_the_clock_across_a_change() {
+    // The clocks in Amsterdam go forward on the 29th of March 2026, so the
+    // 28th lasts 24 hours and the 29th 23: each time lasts the days it
+    // spans, not the seconds the first one took.
+    let calendar = event(&[
+        "DTSTART;VALUE=DATE:20260328",
+        "DTEND;VALUE=DATE:20260329",
+        "RRULE:FREQ=DAILY;COUNT=2",
+    ]);
+    let window = Window::new(at("2026-03-27T00:00:00Z"), at("2026-03-31T00:00:00Z"))
+        .floating(TimeZone::get("Europe/Amsterdam").unwrap());
+    let expansion = calendar.occurrences(&window, database).unwrap();
+    let ends: Vec<String> = expansion
+        .occurrences()
+        .iter()
+        .map(|occurrence| occurrence.ends().to_string())
+        .collect();
+    assert_eq!(ends, ["2026-03-28T23:00:00Z", "2026-03-29T22:00:00Z"]);
+}
+
+#[test]
+fn a_rule_ends_at_an_until_of_a_time_with_no_zone_and_not_at_the_end_of_its_day() {
+    let calendar = event(&[
+        "DTSTART:20260101T120000",
+        "RRULE:FREQ=HOURLY;UNTIL=20260101T130000",
+    ]);
+    assert_eq!(
+        starts(&calendar, "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z"),
+        ["2026-01-01T12:00:00Z", "2026-01-01T13:00:00Z"]
+    );
+}

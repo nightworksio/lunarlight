@@ -43,6 +43,8 @@ fn an_offset_is_read_as_a_vtimezone_writes_it() {
         ("-0330", Some(-12_600)),
         ("+002032", Some(1232)),
         ("+0000", Some(0)),
+        ("+2359", Some(86_340)),
+        ("+235959", Some(86_399)),
         ("-0000", None),
         ("-000000", None),
         ("0100", None),
@@ -247,4 +249,36 @@ fn a_rule_of_a_zone_ends_at_an_until_written_as_a_wall_clock() {
         here.instant(date(2010, 6, 1).at(0, 0, 0, 0)),
         Some(at("2010-05-31T23:00:00Z"))
     );
+}
+
+#[test]
+fn a_rule_of_a_zone_ends_at_an_until_in_utc_and_makes_the_change_it_names() {
+    // The change of 2009 is on the 29th of March at two, an hour ahead of
+    // UTC: at the rule's UNTIL itself, so it is the rule's last.
+    let text = "BEGIN:VCALENDAR\r\nBEGIN:VTIMEZONE\r\nTZID:Here\r\nBEGIN:DAYLIGHT\r\n\
+                DTSTART:19700329T020000\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0200\r\n\
+                RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU;UNTIL=20090329T010000Z\r\nEND:DAYLIGHT\r\n\
+                BEGIN:STANDARD\r\nDTSTART:19701025T030000\r\nTZOFFSETFROM:+0200\r\n\
+                TZOFFSETTO:+0100\r\nRRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU\r\n\
+                END:STANDARD\r\nEND:VTIMEZONE\r\nEND:VCALENDAR\r\n";
+    let calendar = Calendar::read(text.as_bytes(), Limits::new()).unwrap();
+    let lookup = |_: &str| None;
+    let mut zones = Zones::new(
+        calendar.component(),
+        &lookup,
+        crate::days::from_civil(2004, 1, 1),
+        crate::days::from_civil(2016, 1, 1),
+    );
+    let here = zones.get("Here").unwrap().unwrap().clone();
+    for (year, utc) in [
+        (2008, "2008-05-31T22:00:00Z"),
+        (2009, "2009-05-31T22:00:00Z"),
+        (2010, "2010-05-31T23:00:00Z"),
+    ] {
+        assert_eq!(
+            here.instant(date(year, 6, 1).at(0, 0, 0, 0)),
+            Some(at(utc)),
+            "{year}"
+        );
+    }
 }
