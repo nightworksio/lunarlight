@@ -32,4 +32,4 @@ const token = found instanceof Asking ? await run(found, send) : found; // send:
 
 What a job's variables say of its run, what it writes to its log and
 summary, workflow files and GitHub Actions' cache and artifacts are the
-Rust crate's; the PHP package reads workflow files too.
+Rust crate's.
