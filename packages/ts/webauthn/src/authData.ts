@@ -90,7 +90,7 @@ export class AuthenticatorData {
 /** The passkey the attested data `reader` is at describes: its model, its id and its key. */
 function readAttested(reader: ByteReader): Attested {
     const aaguid = reader.take(16);
-    const id = reader.sized();
+    const id = reader.countedU16();
     // Where the key ends is found within the bounds the crypto package reads it within, so that a
     // key found here is one it reads whole.
     const length = readOr('authenticator_data', () =>

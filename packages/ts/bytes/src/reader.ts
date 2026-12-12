@@ -1,6 +1,6 @@
-// Bytes read from the front, big-endian, as the Rust crates read a binary structure with
-// `split_at_checked`: each read takes what it names or refuses, so that a structure cut short is
-// refused by the read that runs out, and by nothing else.
+// Bytes read from the front, big-endian, as the Rust crate `lunarlight-bytes` reads a binary
+// structure: each read takes what it names or refuses and takes nothing, so that a structure cut
+// short is refused by the read that runs out, and by nothing else.
 
 /**
  * The bytes of a structure, read from the front, big-endian, each read refused where too few are
@@ -42,11 +42,26 @@ export class ByteReader {
     }
 
     /**
-     * The bytes of a sized buffer, as a TPM writes one (`TPM2B_`) and the authenticator data a
-     * credential's id: two bytes of length, then that many.
+     * The bytes of a field one byte counts, as a coded body's key id is written: one byte of
+     * length, then that many. Where they are not all left, not even the length is taken.
      */
-    sized(): Uint8Array<ArrayBuffer> {
-        return this.take(this.u16());
+    countedU8(): Uint8Array<ArrayBuffer> {
+        return this.#counted(1, this.#rest[0] ?? this.refuse());
+    }
+
+    /**
+     * The bytes of a field two bytes count, as a TPM writes a sized buffer (`TPM2B_`) and the
+     * authenticator data a credential's id: two bytes of length, big-endian, then that many.
+     * Where they are not all left, not even the length is taken.
+     */
+    countedU16(): Uint8Array<ArrayBuffer> {
+        if (this.#rest.length < 2) {
+            return this.refuse();
+        }
+        return this.#counted(
+            2,
+            new DataView(this.#rest.buffer, this.#rest.byteOffset).getUint16(0),
+        );
     }
 
     /** The bytes not read yet, which are left where they are. */
@@ -64,6 +79,15 @@ export class ByteReader {
     /** Refuses the structure, for a check of what was read. */
     refuse(): never {
         return this.#refused();
+    }
+
+    /** The `length` bytes after a field's length of `counted` bytes: both are taken, or neither. */
+    #counted(counted: number, length: number): Uint8Array<ArrayBuffer> {
+        if (counted + length > this.#rest.length) {
+            return this.refuse();
+        }
+        this.#rest = this.#rest.subarray(counted);
+        return this.take(length);
     }
 
     /** The next `length` bytes, to read a number of them. */

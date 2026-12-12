@@ -18,8 +18,9 @@ import { components, tables } from './files.ts';
 const here = join(import.meta.dirname, '..');
 
 /**
- * The packages that are no component and have no crate: what the packages share among themselves
- * and promise nobody else. Each needs nothing, and any package may need it.
+ * The packages below every layer: what the packages share among themselves and promise nobody
+ * else, `bytes` beside the reader of a structure its crate holds. Each needs nothing, and any
+ * package may need it.
  */
 const BELOW_EVERY_LAYER = ['bytes', 'handoff'];
 

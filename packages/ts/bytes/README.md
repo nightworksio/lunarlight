@@ -36,7 +36,10 @@ the Rust crates do:
   down as `secondIn` rounds, and `NaN` for a date that holds no time.
 - `ByteReader`: the bytes of a binary structure read from the front,
   big-endian, each read refused through the caller's own refusal where too
-  few are left, as the Rust crates read one with `split_at_checked`.
+  few are left, and taking nothing then, as the Rust crate
+  `lunarlight-bytes` reads one, whose vectors it answers: a number of
+  bytes, a number in one, two or four bytes, a field one byte or two count
+  (`countedU8`, `countedU16`), what is left, and the end.
 - `Random`: a source of random bytes, which fills the bytes it is given or
   throws where it has none to give: what a package that draws bytes takes in
   place of the host's own.

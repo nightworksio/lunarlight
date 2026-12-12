@@ -31,7 +31,7 @@ test('reads no further than its bytes, and refuses each read that runs out', () 
     expect([read.byte(), read.u16(), read.u32()]).toEqual([9, 0x0102, 0x03040506]);
     expect([read.take(0), read.left()]).toEqual([new Uint8Array(), Uint8Array.of(7, 0, 1, 8, 7)]);
     expect(read.take(1)).toEqual(Uint8Array.of(7));
-    expect(read.sized()).toEqual(Uint8Array.of(8));
+    expect(read.countedU16()).toEqual(Uint8Array.of(8));
     expect(
         refused(() => {
             read.end();
@@ -53,11 +53,37 @@ test('a read past the end is refused, whatever the buffer holds beyond the bytes
         (from: ByteReader) => from.u32(),
         (from: ByteReader) => [from.u16(), from.u16()],
         (from: ByteReader) => [from.take(3), from.byte()],
-        (from: ByteReader) => from.sized(),
+        (from: ByteReader) => from.countedU16(),
+        (from: ByteReader) => [from.take(1), from.countedU8()],
     ]) {
         expect(refused(() => read(reader(within)))).toBe(true);
     }
     expect(reader(within).take(3)).toEqual(Uint8Array.of(1, 2, 3));
-    expect(reader(Uint8Array.of(0, 1, 2)).sized()).toEqual(Uint8Array.of(2));
-    expect(reader(Uint8Array.of(0, 0)).sized()).toEqual(new Uint8Array());
+    expect(reader(Uint8Array.of(0, 1, 2)).countedU16()).toEqual(Uint8Array.of(2));
+    expect(reader(Uint8Array.of(0, 0)).countedU16()).toEqual(new Uint8Array());
+});
+
+test('a field one byte counts is its length and that many', () => {
+    const read = reader(Uint8Array.of(2, 5, 6, 3));
+    expect(read.countedU8()).toEqual(Uint8Array.of(5, 6));
+    expect(read.left()).toEqual(Uint8Array.of(3));
+    expect(reader(Uint8Array.of(0, 4)).countedU8()).toEqual(new Uint8Array());
+    expect(refused(() => reader(new Uint8Array()).countedU8())).toBe(true);
+});
+
+test('a field cut short takes not even its length', () => {
+    const one = reader(Uint8Array.of(3, 1, 2));
+    expect(refused(() => one.countedU8())).toBe(true);
+    expect(one.left()).toEqual(Uint8Array.of(3, 1, 2));
+    const two = reader(Uint8Array.of(0, 3, 1, 2));
+    expect(refused(() => two.countedU16())).toBe(true);
+    expect(two.left()).toEqual(Uint8Array.of(0, 3, 1, 2));
+    expect(refused(() => reader(Uint8Array.of(0)).countedU16())).toBe(true);
+    expect(two.take(1)).toEqual(Uint8Array.of(0));
+});
+
+test('a field two bytes count reads its length big-endian, wherever its bytes start', () => {
+    const within = Uint8Array.of(0xff, 1, 0, ...new Uint8Array(256), 0xff).subarray(1, 259);
+    expect(reader(within).countedU16()).toEqual(new Uint8Array(256));
+    expect(refused(() => reader(within.subarray(0, 257)).countedU16())).toBe(true);
 });

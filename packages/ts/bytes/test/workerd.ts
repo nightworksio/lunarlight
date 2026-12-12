@@ -1,11 +1,14 @@
-// The cases `tools/workerd.ts` runs inside workerd, since `vectors/` holds none for these helpers:
-// a text and bytes that every reading agrees on, ones only the lenient readings take, and JSON
-// whose integers are told by the engine's own source of each number.
+// The cases `tools/workerd.ts` runs inside workerd: the vectors of `vectors/bytes/`, which are the
+// reader's, and beside them, since `vectors/` holds none for the other helpers, a text and bytes
+// that every reading agrees on, ones only the lenient readings take, and JSON whose integers are
+// told by the engine's own source of each number.
+import { vectorsOf } from '../../tools/files.ts';
 import type { Vector } from '../../tools/vectors.ts';
 
 /** Each case, and what it answers. */
 export function cases(): Vector[] {
     return [
+        ...vectorsOf('bytes'),
         {
             path: 'bytes/test/workerd.ts#plain',
             input: { text: 'Aé', bytes: [0xef, 0xbb, 0xbf, 0x66], base64: 'Zg==' },

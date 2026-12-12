@@ -260,7 +260,7 @@ export function readPublic(area: Uint8Array<ArrayBuffer>): Public {
     const name = numbered(nameAlg) ?? reader.refuse();
     // Its attributes and the policy it is used under are the TPM's.
     reader.u32();
-    reader.sized();
+    reader.countedU16();
     if (reader.u16() !== NULL) {
         reader.refuse();
     }
@@ -281,7 +281,7 @@ function rsa(reader: ByteReader): PublicKey {
     scheme(reader, RSASSA);
     const bits = reader.u16();
     const exponent = reader.take(4);
-    const modulus = reader.sized();
+    const modulus = reader.countedU16();
     if (modulus.length * 8 !== bits) {
         reader.refuse();
     }
@@ -296,8 +296,8 @@ function ecc(reader: ByteReader): PublicKey {
     if (reader.u16() !== NULL) {
         reader.refuse();
     }
-    const x = coordinate(reader.sized(), curve) ?? reader.refuse();
-    const y = coordinate(reader.sized(), curve) ?? reader.refuse();
+    const x = coordinate(reader.countedU16(), curve) ?? reader.refuse();
+    const y = coordinate(reader.countedU16(), curve) ?? reader.refuse();
     return readOr('pub_area', () => PublicKey.ec(curve, joined([Uint8Array.of(0x04), x, y])));
 }
 
@@ -331,12 +331,12 @@ export function readAttest(info: Uint8Array<ArrayBuffer>): Attest {
         reader.refuse();
     }
     // Who signed, its clock and its firmware are the TPM's, and may be hidden.
-    reader.sized();
-    const extraData = reader.sized();
+    reader.countedU16();
+    const extraData = reader.countedU16();
     reader.take(CLOCK_BYTES);
     reader.take(FIRMWARE_BYTES);
-    const name = reader.sized();
-    reader.sized();
+    const name = reader.countedU16();
+    reader.countedU16();
     reader.end();
     return { extraData, name };
 }
