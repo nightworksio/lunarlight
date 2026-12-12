@@ -76,8 +76,8 @@ async function insert(seen: Seen, id: string, until: Date): Promise<boolean> {
 /**
  * The refusal of a store that threw `error`. A store's error quotes what it connects with, a
  * database's address with its password among them, so what it said is kept as the Rust crate
- * keeps a store's words and the PHP package a store's exception: as it writes itself, an error its
- * name and its message, without the credentials in them. The error itself, with its stack and its
+ * keeps a store's words: as it writes itself, an error its name and its message, without the
+ * credentials in them. The error itself, with its stack and its
  * cause, is not kept.
  *
  * @internal
