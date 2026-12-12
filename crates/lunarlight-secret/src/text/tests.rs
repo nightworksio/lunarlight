@@ -32,6 +32,28 @@ fn a_secret_alone_is_a_text() {
 }
 
 #[test]
+fn a_text_writes_what_its_caller_asks_for_in_place_of_each_secret() {
+    let text = SecretText::plain("Bot ")
+        .then_secret(token())
+        .then("!")
+        .then_secret(Secret::new("x"));
+    assert_eq!(
+        text.redacted_with(|_| crate::REDACTED),
+        "Bot [REDACTED]![REDACTED]"
+    );
+    assert_eq!(text.redacted_with(|_| ""), "Bot !");
+    assert_eq!(text.redacted_with(Secret::redacted), text.redacted());
+    let mut asked = Vec::new();
+    let named = text.redacted_with(|secret| {
+        asked.push(secret.clone());
+        secret.name().unwrap_or("?").to_owned()
+    });
+    assert_eq!(named, "Bot DISCORD_TOKEN!?");
+    assert_eq!(asked, [token(), Secret::new("x")]);
+    assert_eq!(SecretText::default().redacted_with(|_| "x"), "");
+}
+
+#[test]
 fn a_plain_text_is_shown_as_it_is() {
     for text in [
         SecretText::plain("https://example.org/a"),

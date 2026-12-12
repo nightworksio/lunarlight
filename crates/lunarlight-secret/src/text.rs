@@ -80,6 +80,30 @@ impl SecretText {
         self.to_string()
     }
 
+    /// The text with what `stand_in` answers for each secret written in its
+    /// place, and every plain piece as it is.
+    ///
+    /// [`SecretText::redacted`] writes each secret as it redacts itself, by
+    /// its name where it has one. A text shown where a name would mislead,
+    /// or where nothing of a secret may stand, writes its own stand-in: the
+    /// bare marker, or nothing at all. Whatever `stand_in` answers is
+    /// written, so one that hands back a secret's value writes it, and says
+    /// so with the `expose` it calls.
+    #[must_use]
+    pub fn redacted_with<S: AsRef<str>>(
+        &self,
+        mut stand_in: impl FnMut(&Secret<String>) -> S,
+    ) -> String {
+        let mut text = String::new();
+        for segment in &self.0 {
+            match segment {
+                Segment::Plain(plain) => text.push_str(plain),
+                Segment::Secret(secret) => text.push_str(stand_in(secret).as_ref()),
+            }
+        }
+        text
+    }
+
     /// The pieces of the text.
     #[must_use]
     pub fn segments(&self) -> &[Segment] {
