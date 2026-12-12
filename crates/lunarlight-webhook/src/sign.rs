@@ -124,7 +124,9 @@ pub enum Unsigned {
     /// prefix and label, holds a line break or another control character
     /// but a tab, a space or a tab at either end of a value, or a byte past
     /// ASCII. A line break would write a header of its own, and a byte past
-    /// ASCII is sent otherwise by each client.
+    /// ASCII is sent otherwise by each client. So is a key's id that holds
+    /// a `,` or a `=`, which the header of settings it is written into
+    /// would read as a setting of its own.
     Unwritable,
 }
 
@@ -286,6 +288,12 @@ async fn signature<'s>(
             let secret =
                 key_bytes(&scheme.key, key.secret.expose()).ok_or(Unsigned::UnusableKey)?;
             let (hash, settings) = match (scheme.settings, key.id.as_deref()) {
+                // The id is one setting of `key=<id>,algorithm=…`, so a `,`
+                // in it would start another and a `=` name one, and the
+                // header would read as settings the key does not have.
+                (Some(_), Some(named)) if named.contains([',', '=']) => {
+                    return Err(Unsigned::Unwritable);
+                }
                 (Some(header), Some(named)) => (
                     Hash::Sha256,
                     Some((header, format!("key={named},algorithm=HMAC_SHA256"))),

@@ -296,6 +296,15 @@ fn a_key_s_id_or_a_scheme_a_header_cannot_hold_is_refused() {
         sign_with(&vendors::TWILIO, SendingKey::Shared(&key), &outgoing),
         Err(Unsigned::Unwritable)
     );
+    // An id that the header of settings would read as settings of its own.
+    for id in ["k1,algorithm=HMAC_SHA1", "k1=k2", ",", "="] {
+        let key = Key::new(Secret::new(SECRET)).with_id(id);
+        assert_eq!(
+            sign_with(&vendors::TWILIO, SendingKey::Shared(&key), &outgoing),
+            Err(Unsigned::Unwritable),
+            "{id:?}"
+        );
+    }
     let outgoing = Outgoing::new(b"a=1", at());
     for scheme in [
         Scheme::body("x-signature\r\nx-injected", "", Hash::Sha256, Encoding::Hex),
