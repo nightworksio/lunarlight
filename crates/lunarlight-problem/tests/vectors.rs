@@ -29,8 +29,8 @@
 //!   `null`. `expect` is `{ "ok": { "wait_ms", "said" } }`: the wait before
 //!   trying again, or `null` where there is none, and how the failure reads
 //!   after `attempt` attempts, or `null`. A draw outside 16 bits is refused,
-//!   `{ "error": "out_of_range" }`: Rust's type cannot hold it, and PHP and
-//!   TypeScript refuse it when it is handed over.
+//!   `{ "error": "out_of_range" }`: Rust's type cannot hold it, and
+//!   TypeScript refuses it when it is handed over.
 //!
 //! No other case is refused, so no other `expect` is an error.
 
