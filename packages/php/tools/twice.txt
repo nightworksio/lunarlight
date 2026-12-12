@@ -15,14 +15,6 @@ packages/php/webhook/tests/OpenIdTest.php:OpenIdTest::part
 packages/php/bytes/src/Text.php:Text::cut
 packages/php/statement/src/Internal/Amount.php:Amount::cut
 
-# Not in Q13: codeowners' Go and edge tests compile a pattern the same way.
-packages/php/codeowners/tests/EdgesTest.php:EdgesTest::anywhere
-packages/php/codeowners/tests/GoTest.php:GoTest::anywhere
-
-# Not in Q13: codeowners' Go and edge tests read a pattern the same way.
-packages/php/codeowners/tests/EdgesTest.php:EdgesTest::reads
-packages/php/codeowners/tests/GoTest.php:GoTest::reads
-
 # Not in Q13: crypto-rustcrypto's vector test is crypto's, written again.
 packages/php/crypto-rustcrypto/tests/VectorsTest.php:VectorsTest::testTheVectorIsAnswered
 packages/php/crypto/tests/VectorsTest.php:VectorsTest::testTheVectorIsAnswered
