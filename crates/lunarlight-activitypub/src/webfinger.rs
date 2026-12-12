@@ -8,6 +8,7 @@
 //! actor's document is fetched next, and its id must be the URL it is
 //! fetched from.
 
+use lunarlight_http::base::host_and_port;
 use lunarlight_http::{HostName, MediaReading, Method, Request};
 use lunarlight_json::{New, Node, Value};
 use lunarlight_secret::SecretText;
@@ -85,16 +86,13 @@ impl Account {
     }
 }
 
-/// Whether `host` is a host name, with any port of digits.
+/// Whether `host` is a host name, with any port.
+///
+/// The port is read as `http`'s [`host_and_port`] reads every authority, so
+/// an account names a host at the port its request is sent to: digits up to
+/// 65535, zeros before them among them.
 fn written_host(host: &str) -> bool {
-    let (name, port) = match host.rsplit_once(':') {
-        Some((name, port)) => (name, Some(port)),
-        None => (host, None),
-    };
-    let port = port.is_none_or(|port| {
-        !port.is_empty() && port.len() <= 5 && port.bytes().all(|byte| byte.is_ascii_digit())
-    });
-    port && HostName::new(name).is_ok()
+    host_and_port(host).is_ok_and(|(name, _)| HostName::new(name).is_ok())
 }
 
 /// What `WebFinger` is asked about: an account, or a URL such as an actor's
