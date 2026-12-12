@@ -7,6 +7,7 @@ import {
     SecretText,
     withheldText,
     withoutCredentials,
+    withoutSecrets,
 } from '@nightworksio/lunarlight-secret';
 
 /**
@@ -68,7 +69,7 @@ export class HttpError extends Error {
     constructor(unanswered: Unanswered, url: SecretText | string, reason: string, attempts = 1) {
         const held = typeof url === 'string' ? SecretText.of(url) : url;
         const shown = withoutCredentials(held.redactedWith(() => REDACTED));
-        const said = withheldText(withoutSecrets(held, reason));
+        const said = withheldText(withoutSecrets(reason, held.secrets(), () => REDACTED));
         super(`${shown} ${unansweredSays(unanswered)}: ${said}`);
         this.kind = unanswered;
         this.url = shown;
@@ -85,16 +86,4 @@ export class HttpError extends Error {
     connected(): boolean {
         return connected(this.kind);
     }
-}
-
-/**
- * `text` with every secret `url` holds redacted, the longest first: a secret that holds another is
- * taken out whole, and not left in pieces around the shorter one.
- */
-function withoutSecrets(url: SecretText, text: string): string {
-    return url.segments
-        .flatMap((segment) => (typeof segment === 'string' ? [] : [segment.expose()]))
-        .filter((value) => value !== '')
-        .sort((one, other) => other.length - one.length)
-        .reduce((said, value) => said.split(value).join(REDACTED), text);
 }
