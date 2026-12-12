@@ -1,0 +1,13 @@
+{
+  "component": "bytes",
+  "case": "short/a-byte-of-nothing",
+  "input": {
+    "hex": "",
+    "reads": [
+      "byte"
+    ]
+  },
+  "expect": {
+    "error": "short"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "bytes",
+  "case": "take/all-that-is-left",
+  "input": {
+    "hex": "010203",
+    "reads": [
+      {
+        "take": 3
+      },
+      "end"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "010203",
+      null
+    ]
+  }
+}

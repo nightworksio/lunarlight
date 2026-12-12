@@ -1,0 +1,21 @@
+{
+  "component": "bytes",
+  "case": "left/is-left-where-it-is",
+  "input": {
+    "hex": "0102",
+    "reads": [
+      "left",
+      "left",
+      "byte",
+      "left"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "0102",
+      "0102",
+      1,
+      "02"
+    ]
+  }
+}

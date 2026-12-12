@@ -1,0 +1,15 @@
+{
+  "component": "bytes",
+  "case": "numbers/u32-is-big-endian",
+  "input": {
+    "hex": "00000100",
+    "reads": [
+      "u32"
+    ]
+  },
+  "expect": {
+    "ok": [
+      256
+    ]
+  }
+}

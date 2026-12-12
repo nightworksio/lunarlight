@@ -1,0 +1,15 @@
+{
+  "component": "bytes",
+  "case": "structure/sized-buffers-and-a-byte-after",
+  "input": {
+    "hex": "801700040102030400",
+    "reads": [
+      "u16",
+      "counted_u16",
+      "end"
+    ]
+  },
+  "expect": {
+    "error": "trailing"
+  }
+}

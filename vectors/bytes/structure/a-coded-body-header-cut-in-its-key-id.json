@@ -1,0 +1,17 @@
+{
+  "component": "bytes",
+  "case": "structure/a-coded-body-header-cut-in-its-key-id",
+  "input": {
+    "hex": "00112233445566778899aabbccddeeff00001000036162",
+    "reads": [
+      {
+        "take": 16
+      },
+      "u32",
+      "counted_u8"
+    ]
+  },
+  "expect": {
+    "error": "short"
+  }
+}

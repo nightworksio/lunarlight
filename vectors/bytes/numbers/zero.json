@@ -1,0 +1,21 @@
+{
+  "component": "bytes",
+  "case": "numbers/zero",
+  "input": {
+    "hex": "00000000000000",
+    "reads": [
+      "byte",
+      "u16",
+      "u32",
+      "end"
+    ]
+  },
+  "expect": {
+    "ok": [
+      0,
+      0,
+      0,
+      null
+    ]
+  }
+}

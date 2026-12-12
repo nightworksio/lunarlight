@@ -1,0 +1,21 @@
+{
+  "component": "bytes",
+  "case": "numbers/each-at-its-largest",
+  "input": {
+    "hex": "ffffffffffffff",
+    "reads": [
+      "byte",
+      "u16",
+      "u32",
+      "end"
+    ]
+  },
+  "expect": {
+    "ok": [
+      255,
+      65535,
+      4294967295,
+      null
+    ]
+  }
+}

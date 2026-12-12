@@ -1,0 +1,17 @@
+{
+  "component": "bytes",
+  "case": "counted-u16/a-field-and-what-follows",
+  "input": {
+    "hex": "0002010203",
+    "reads": [
+      "counted_u16",
+      "left"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "0102",
+      "03"
+    ]
+  }
+}

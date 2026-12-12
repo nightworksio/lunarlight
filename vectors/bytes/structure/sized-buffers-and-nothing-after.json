@@ -1,0 +1,23 @@
+{
+  "component": "bytes",
+  "case": "structure/sized-buffers-and-nothing-after",
+  "input": {
+    "hex": "801700040102030400000002aabb",
+    "reads": [
+      "u16",
+      "counted_u16",
+      "counted_u16",
+      "counted_u16",
+      "end"
+    ]
+  },
+  "expect": {
+    "ok": [
+      32791,
+      "01020304",
+      "",
+      "aabb",
+      null
+    ]
+  }
+}

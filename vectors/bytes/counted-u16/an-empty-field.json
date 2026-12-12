@@ -1,0 +1,17 @@
+{
+  "component": "bytes",
+  "case": "counted-u16/an-empty-field",
+  "input": {
+    "hex": "0000",
+    "reads": [
+      "counted_u16",
+      "end"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "",
+      null
+    ]
+  }
+}

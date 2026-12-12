@@ -1,0 +1,17 @@
+{
+  "component": "bytes",
+  "case": "counted-u8/a-field-and-what-follows",
+  "input": {
+    "hex": "02aabbcc",
+    "reads": [
+      "counted_u8",
+      "left"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "aabb",
+      "cc"
+    ]
+  }
+}

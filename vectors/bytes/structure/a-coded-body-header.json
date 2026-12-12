@@ -1,0 +1,23 @@
+{
+  "component": "bytes",
+  "case": "structure/a-coded-body-header",
+  "input": {
+    "hex": "00112233445566778899aabbccddeeff0000100003616263deadbeef",
+    "reads": [
+      {
+        "take": 16
+      },
+      "u32",
+      "counted_u8",
+      "left"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "00112233445566778899aabbccddeeff",
+      4096,
+      "616263",
+      "deadbeef"
+    ]
+  }
+}

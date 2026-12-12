@@ -1,0 +1,15 @@
+{
+  "component": "bytes",
+  "case": "short/the-first-refusal-is-the-answer",
+  "input": {
+    "hex": "01",
+    "reads": [
+      "byte",
+      "u16",
+      "end"
+    ]
+  },
+  "expect": {
+    "error": "short"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "bytes",
+  "case": "end/after-a-field",
+  "input": {
+    "hex": "0001aabb",
+    "reads": [
+      "counted_u16",
+      "end"
+    ]
+  },
+  "expect": {
+    "error": "trailing"
+  }
+}

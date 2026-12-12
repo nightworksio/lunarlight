@@ -1,0 +1,17 @@
+{
+  "component": "bytes",
+  "case": "counted-u16/its-length-is-big-endian",
+  "input": {
+    "hex": "0001ff",
+    "reads": [
+      "counted_u16",
+      "end"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "ff",
+      null
+    ]
+  }
+}

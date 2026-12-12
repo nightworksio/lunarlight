@@ -1,0 +1,17 @@
+{
+  "component": "bytes",
+  "case": "left/of-nothing",
+  "input": {
+    "hex": "",
+    "reads": [
+      "left",
+      "end"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "",
+      null
+    ]
+  }
+}

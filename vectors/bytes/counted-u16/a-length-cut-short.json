@@ -1,0 +1,13 @@
+{
+  "component": "bytes",
+  "case": "counted-u16/a-length-cut-short",
+  "input": {
+    "hex": "00",
+    "reads": [
+      "counted_u16"
+    ]
+  },
+  "expect": {
+    "error": "short"
+  }
+}

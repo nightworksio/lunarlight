@@ -1,0 +1,21 @@
+{
+  "component": "bytes",
+  "case": "take/after-a-number",
+  "input": {
+    "hex": "0001020304",
+    "reads": [
+      "u16",
+      {
+        "take": 2
+      },
+      "left"
+    ]
+  },
+  "expect": {
+    "ok": [
+      1,
+      "0203",
+      "04"
+    ]
+  }
+}

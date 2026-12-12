@@ -1,0 +1,25 @@
+{
+  "component": "bytes",
+  "case": "take/nothing",
+  "input": {
+    "hex": "0a",
+    "reads": [
+      {
+        "take": 0
+      },
+      "left",
+      {
+        "take": 1
+      },
+      "end"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "",
+      "0a",
+      "0a",
+      null
+    ]
+  }
+}

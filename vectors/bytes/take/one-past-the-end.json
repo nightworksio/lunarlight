@@ -1,0 +1,15 @@
+{
+  "component": "bytes",
+  "case": "take/one-past-the-end",
+  "input": {
+    "hex": "010203",
+    "reads": [
+      {
+        "take": 4
+      }
+    ]
+  },
+  "expect": {
+    "error": "short"
+  }
+}

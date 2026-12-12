@@ -1,0 +1,14 @@
+{
+  "component": "bytes",
+  "case": "end/a-byte-left",
+  "input": {
+    "hex": "0102",
+    "reads": [
+      "byte",
+      "end"
+    ]
+  },
+  "expect": {
+    "error": "trailing"
+  }
+}
