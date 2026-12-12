@@ -10,7 +10,7 @@ use lunarlight_bridge::Step;
 use lunarlight_bridge::webhook as bridge;
 use serde_json::{Value, json};
 
-use super::{refusal, time};
+use super::{Proof, refusal, time};
 use crate::{failure, json};
 
 /// A delivery that is its vendor's.
@@ -35,15 +35,17 @@ impl Verified {
 
 #[php_impl]
 impl Verified {
-    /// What the vendor proved, as the package's `Proof`.
+    /// What the vendor proved.
     ///
     /// # Errors
     ///
-    /// An `Error` where the package's `Proof` is not loaded.
+    /// An `Error` where the bridge names a proof there is none of, which it
+    /// never does.
     #[php(getter)]
-    pub fn get_proof(&self) -> PhpResult<Zval> {
+    pub fn get_proof(&self) -> PhpResult<Proof> {
         let proof = self.proven("proof")?.unwrap_or_default();
-        failure::case("Lunarlight\\Webhook\\Proof", &proof)
+        Proof::try_from(proof.as_str())
+            .map_err(|_| failure::failed("the bridge's proof cannot be read", proof))
     }
 
     /// Which delivery it is, with its vendor's name in front. Nothing where

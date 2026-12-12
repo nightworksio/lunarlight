@@ -25,7 +25,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
 }
 
 /// What the extension does when PHP starts it: registers the exception
-/// classes of its own, then each component's version.
+/// classes of its own, the interfaces an application implements and the
+/// enums whose cases have methods, then each component's version.
 extern "C" fn startup(kind: i32, module_number: i32) -> i32 {
     #[cfg(any(feature = "messageformat", feature = "statement"))]
     let exceptions: &[crate::failure::Exception] = &[
@@ -41,6 +42,10 @@ extern "C" fn startup(kind: i32, module_number: i32) -> i32 {
         .iter()
         .any(|exception| exception.register().is_err())
     {
+        return crate::version::FAILURE;
+    }
+    #[cfg(feature = "webhook")]
+    if crate::webhook::startup().is_err() {
         return crate::version::FAILURE;
     }
     crate::version::startup(kind, module_number)

@@ -44,7 +44,7 @@ pub(super) fn instant(when: Option<&Zval>) -> Result<Timestamp, PhpException> {
         .map_err(|_| failure::type_error("the date is outside the years the engine reads"))
 }
 
-/// `instant` as a `DateTimeImmutable` in UTC, as the package's
+/// `instant` as a `DateTimeImmutable` in UTC, as
 /// `DateTimeImmutable::createFromTimestamp` makes one.
 ///
 /// # Errors

@@ -1,0 +1,106 @@
+//! Enums whose cases have methods, as `Lunarlight\Webhook\Timing::says()`.
+//!
+//! ext-php-rs registers a `#[php_enum]`'s cases and its static methods, but
+//! it reads `$this` in a method as an object of its own classes, which a case
+//! is not, so a method of a case cannot be written with `#[php_impl]`: every
+//! call would throw. Each such method is a handler of its own instead,
+//! registered with the enum's cases through ext-php-rs's `EnumBuilder` when
+//! PHP starts the extension. The handler reads the case from `$this` by its
+//! name, as `#[php_enum]` reads a case PHP hands over, and its arguments as
+//! ext-php-rs reads a function's.
+
+use ext_php_rs::args::Arg;
+use ext_php_rs::builders::{EnumBuilder, FunctionBuilder};
+use ext_php_rs::class::RegisteredClass;
+use ext_php_rs::convert::{FromZendObject, FromZval, IntoZval};
+use ext_php_rs::enum_::RegisteredEnum;
+use ext_php_rs::exception::{PhpException, PhpResult};
+use ext_php_rs::flags::MethodFlags;
+use ext_php_rs::types::Zval;
+use ext_php_rs::zend::ExecuteData;
+
+use crate::failure;
+
+/// Registers the enum `T`, with its cases and `methods`, each a method of
+/// its cases.
+///
+/// # Errors
+///
+/// Where PHP refuses the enum, which it does only for a name in use.
+pub(crate) fn register<T: RegisteredEnum + RegisteredClass>(
+    methods: Vec<FunctionBuilder<'static>>,
+) -> ext_php_rs::error::Result<()> {
+    let mut builder = EnumBuilder::new(T::CLASS_NAME).docs(T::DOC_COMMENTS);
+    for case in T::CASES {
+        builder = builder.case(case);
+    }
+    for method in methods {
+        builder = builder.method(method, MethodFlags::Public);
+    }
+    builder
+        .registration(|entry, arguments| {
+            T::get_metadata().set_ce(entry);
+            T::get_metadata().set_arg_info(arguments);
+        })
+        .register()
+}
+
+/// The case a method was called on.
+///
+/// # Errors
+///
+/// An `Error` where `$this` is no case of `T`, which PHP never calls a
+/// method of a case with.
+pub(crate) fn this<T: RegisteredEnum>(call: &mut ExecuteData) -> PhpResult<T> {
+    let case = call
+        .get_self()
+        .and_then(|case| T::from_zend_object(case).ok());
+    case.ok_or_else(|| failure::failed("a method of a case", "it was called on none"))
+}
+
+/// What `argument`, the parameter `name`, was given, as `T`.
+///
+/// # Errors
+///
+/// The `TypeError` ext-php-rs throws for a value of another type.
+pub(crate) fn given<T: for<'z> FromZval<'z>>(argument: &mut Arg<'_>, name: &str) -> PhpResult<T> {
+    argument
+        .zval()
+        .and_then(|value| T::from_zval(value.dereference()))
+        .ok_or_else(|| invalid(name))
+}
+
+/// What `argument`, the parameter `name`, was given, as `T`, or nothing
+/// where it was left out or given `null`.
+///
+/// # Errors
+///
+/// The `TypeError` ext-php-rs throws for a value of another type.
+pub(crate) fn maybe<T: for<'z> FromZval<'z>>(
+    argument: &mut Arg<'_>,
+    name: &str,
+) -> PhpResult<Option<T>> {
+    match argument.zval() {
+        Some(value) if !value.dereference().is_null() => T::from_zval(value.dereference())
+            .map(Some)
+            .ok_or_else(|| invalid(name)),
+        _ => Ok(None),
+    }
+}
+
+/// The `TypeError` ext-php-rs throws for an argument of another type.
+fn invalid(name: &str) -> PhpException {
+    PhpException::new(
+        format!("Invalid value given for argument `{name}`."),
+        0,
+        ext_php_rs::zend::ce::type_error(),
+    )
+}
+
+/// Hands PHP what a method answered: its value, or the exception it threw.
+pub(crate) fn answer<T: IntoZval>(answered: &mut Zval, answer: PhpResult<T>) {
+    let set = answer.and_then(|value| value.set_zval(answered, false).map_err(PhpException::from));
+    if let Err(thrown) = set {
+        thrown.throw();
+    }
+}

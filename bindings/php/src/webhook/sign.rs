@@ -3,6 +3,7 @@
 
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::boxed::ZBox;
+use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
@@ -11,7 +12,7 @@ use lunarlight_bridge::webhook as bridge;
 use lunarlight_secret::Secret;
 use serde_json::{Map, Value, json};
 
-use super::{Key, Made, Sent, scheme_of, time};
+use super::{Key, Made, Sent, UnsignedReason, scheme_of, time};
 use crate::{failure, json};
 
 /// A private key, as the PEM of its PKCS#8, with the id the signature
@@ -72,9 +73,8 @@ pub struct Signer {
 
 #[php_impl]
 impl Signer {
-    /// A signer under `vendor`, a case of the package's `Vendor`, its value
-    /// or a `Scheme`, with `key`: a `Key` or the text of one, or a
-    /// `PrivateKey`.
+    /// A signer under `vendor`, a case of `Vendor`, its value or a
+    /// `Scheme`, with `key`: a `Key` or the text of one, or a `PrivateKey`.
     ///
     /// # Errors
     ///
@@ -144,7 +144,7 @@ fn unsigned(failure: &Failure) -> PhpException {
     if [Failure::REQUEST, Failure::UNANSWERED].contains(&failure.kind) {
         return failure::failed("the engine did not answer", &failure.message);
     }
-    let made = failure::case("Lunarlight\\Webhook\\UnsignedReason", failure.kind)
+    let made = failure::case(UnsignedReason::CLASS_NAME, failure.kind)
         .and_then(|reason| failure::new("Lunarlight\\Webhook\\Unsigned", vec![&reason]));
     failure::thrown_or(made)
 }

@@ -387,6 +387,125 @@ namespace Lunarlight\Native\Statement {
     }
 }
 
+namespace Lunarlight\Webhook {
+    /** The vendors of the catalogue, each by the name the engine gives it. */
+    enum Vendor: string
+    {
+        case Calendly = 'calendly';
+        case Discord = 'discord';
+        case ForgejoGitea = 'forgejo_gitea';
+        case GitHub = 'github';
+        case GitLab = 'gitlab';
+        case GitLabToken = 'gitlab_token';
+        case GoogleAds = 'google_ads';
+        case HubSpot = 'hubspot';
+        case Leat = 'leat';
+        case LinkedIn = 'linkedin';
+        case Mailchimp = 'mailchimp';
+        case MatrixAppservice = 'matrix_appservice';
+        case Meta = 'meta';
+        case Mollie = 'mollie';
+        case Pipedrive = 'pipedrive';
+        case Shopify = 'shopify';
+        case Slack = 'slack';
+        case StandardWebhooks = 'standard_webhooks';
+        case StandardWebhooksAsymmetric = 'standard_webhooks_asymmetric';
+        case Stripe = 'stripe';
+        case Tally = 'tally';
+        case Trengo = 'trengo';
+        case Twilio = 'twilio';
+        case Typeform = 'typeform';
+        case Weeztix = 'weeztix';
+        case WooCommerce = 'woocommerce';
+        case Zapier = 'zapier';
+
+        /** How the vendor proves that a delivery is its own. */
+        public function scheme(): \Lunarlight\Native\Webhook\Scheme {}
+    }
+
+    enum Hash: string
+    {
+        case Sha1 = 'sha1';
+        case Sha256 = 'sha256';
+    }
+
+    enum Encoding: string
+    {
+        case Text = 'text';
+        case Hex = 'hex';
+        case Base64 = 'base64';
+    }
+
+    enum Proof: string
+    {
+        case Signed = 'signed';
+        case Presented = 'presented';
+    }
+
+    /** Which time of a delivery or a token is not accepted. */
+    enum Timing: string
+    {
+        case Expired = 'expired';
+        case NotYet = 'not_yet';
+        case IssuedAhead = 'issued_ahead';
+        case Backward = 'backward';
+        case TooLong = 'too_long';
+        case NoExpiry = 'no_expiry';
+        case NoIssue = 'no_issue';
+        case NotWhole = 'not_whole';
+
+        /** What a refusal says of the time, in the engine's words. */
+        public function says(): string {}
+    }
+
+    /** Why a delivery or a token is refused. */
+    enum Reason: string
+    {
+        case Missing = 'missing';
+        case Repeated = 'repeated';
+        case Malformed = 'malformed';
+        case WrongSignature = 'wrong_signature';
+        case OutsideTolerance = 'outside_tolerance';
+        case Replayed = 'replayed';
+        case Unidentified = 'unidentified';
+        case Unkept = 'unkept';
+        case NoKey = 'no_key';
+        case UnusableKey = 'unusable_key';
+        case UnknownKey = 'unknown_key';
+        case Unaddressed = 'unaddressed';
+        case Algorithm = 'algorithm';
+        case Critical = 'critical';
+        case UnfitKey = 'unfit_key';
+        case WrongIssuer = 'wrong_issuer';
+        case WrongAudience = 'wrong_audience';
+        case WrongAccount = 'wrong_account';
+        case WrongNonce = 'wrong_nonce';
+        case StaleSignIn = 'stale_sign_in';
+        case WrongClaim = 'wrong_claim';
+
+        /** What a refusal of the reason says, about `$what`, in the engine's words. */
+        public function message(string $what, ?Timing $timing = null): string {}
+    }
+
+    /** Why a delivery cannot be signed. */
+    enum UnsignedReason: string
+    {
+        case Presented = 'presented';
+        case WrongKey = 'wrong_key';
+        case UnusableKey = 'unusable_key';
+        case Unaddressed = 'unaddressed';
+        case NoId = 'no_id';
+        case NoKeyId = 'no_key_id';
+        case Time = 'time';
+        case Encoding = 'encoding';
+        case Label = 'label';
+        case Unwritable = 'unwritable';
+
+        /** What a refusal to sign says, in the engine's words. */
+        public function message(): string {}
+    }
+}
+
 namespace Lunarlight\Native\Webhook {
     final class Key
     {

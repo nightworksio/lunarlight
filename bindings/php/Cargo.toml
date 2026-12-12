@@ -24,9 +24,9 @@ lunarlight-bridge = { path = "../bridge", default-features = false }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 
 # Without default features: `runtime` loads libclang at build time through
-# `libloading`, which deny.toml refuses, so bindgen links it instead, and
-# `enum` is not used.
-ext-php-rs = { version = "0.17.1", default-features = false }
+# `libloading`, which deny.toml refuses, so bindgen links it instead. `enum`
+# declares the components' enums as PHP's own backed enums.
+ext-php-rs = { version = "0.17.1", default-features = false, features = ["enum"] }
 jiff = { version = "1", default-features = false, features = ["std"] }
 # An object keeps the order of its fields, as a PHP array does: what an
 # engine writes reaches PHP in the order every other language writes it.

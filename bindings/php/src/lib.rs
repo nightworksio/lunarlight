@@ -25,10 +25,13 @@
 //! one that a build may leave out its own beside it, as
 //! `LUNARLIGHT_WEBHOOK_SIGN_VERSION`.
 //!
-//! The enums and exceptions the extension takes and gives are the packages'
-//! own: a refusal is the same `Lunarlight\Webhook\Refused`, with the same
-//! reason and the same message, whichever code made it. So a package's
-//! classes are loaded where its native classes are used.
+//! The enums, the exceptions and the interfaces an application implements
+//! are named `Lunarlight\<Component>\…`, as an application catches and
+//! implements them whichever build it runs: a refusal is a
+//! `Lunarlight\Webhook\Refused`, of the reason and in the words the engine
+//! gives it. The extension declares the webhook component's enums itself;
+//! the other classes are their packages' own, which are loaded where their
+//! native classes are used.
 //!
 //! Nothing the extension holds can be printed. Its objects have no
 //! properties but the ones the packages show too, none of them can be
@@ -39,6 +42,8 @@
 //! principle 6). It holds it only where PHP's memory is read without a
 //! safe wrapper, and every block says why that is sound.
 
+#[cfg(feature = "webhook")]
+mod cases;
 #[cfg(any(
     feature = "locale",
     feature = "messageformat",

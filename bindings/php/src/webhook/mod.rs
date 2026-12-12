@@ -6,16 +6,20 @@
 //! `PrivateKey` and `Signer`, take and give what the package's classes of
 //! the same names do. `IdTokenRules` takes a token's profile and its floor
 //! of RSA bits beside, and screens a token with no key into a `Screened`.
-//! Where the package takes one of its enums, `Vendor`, `Hash` or
-//! `Encoding`, the native class takes the case or its value;
-//! `Verified::$proof` is the package's `Proof`. A refusal is the package's
-//! `Refused`, of the same reason, with its `Timing` where a time is not
-//! accepted, and a refusal to sign its `Unsigned`.
+//! Where a class takes one of the enums, `Vendor`, `Hash` or `Encoding`, it
+//! takes the case or its value; `Verified::$proof` is a `Proof`. A refusal
+//! is the package's `Refused`, of the same reason, with its `Timing` where a
+//! time is not accepted, and a refusal to sign its `Unsigned`.
+//!
+//! The enums are the extension's own, named `Lunarlight\Webhook\…` as an
+//! application names them whichever build it runs, and a case says what the
+//! engine says of it.
 //!
 //! The bridge hands the engine the pure implementation of the ports of
 //! `crypto`, and the package's store answers the bridge's questions when a
 //! delivery is accepted once.
 
+mod enums;
 mod id_token;
 #[cfg(feature = "webhook-sign")]
 mod sign;
@@ -25,6 +29,7 @@ mod verified;
 use ext_php_rs::binary::Binary;
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
+use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
@@ -35,12 +40,18 @@ use serde_json::{Map, Value, json};
 
 use crate::{failure, json, php};
 
+#[cfg(feature = "webhook-sign")]
+pub(crate) use enums::UnsignedReason;
+pub(crate) use enums::{Encoding, Hash, Proof, Reason, Timing, Vendor};
 pub(crate) use id_token::{IdToken, IdTokenRules, Screened};
 pub(crate) use verified::Verified;
 
 /// The classes of the component, and of signing where the build carries it.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     let module = module
+        .enumeration::<Hash>()
+        .enumeration::<Encoding>()
+        .enumeration::<Proof>()
         .class::<Key>()
         .class::<Sent>()
         .class::<Scheme>()
@@ -56,6 +67,16 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
 }
 
+/// What the component registers when PHP starts the extension: the enums
+/// whose cases have methods.
+///
+/// # Errors
+///
+/// Where PHP refuses one, which it does only for a name in use.
+pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
+    enums::startup()
+}
+
 /// The package's `Refused` for what the bridge refused, of its kind, with
 /// what it is about, and with which time is not accepted, as the package's
 /// `Timing`. A failure of the bridge's own, which no caller can have
@@ -67,12 +88,12 @@ fn refusal(failure: &Failure) -> PhpException {
     let said = |name: &str| failure.detail.get(name).and_then(Value::as_str);
     let what = said("what");
     let made = said("timing")
-        .map(|timing| failure::case("Lunarlight\\Webhook\\Timing", timing))
+        .map(|timing| failure::case(Timing::CLASS_NAME, timing))
         .transpose()
         .and_then(|timing| {
             // A refusal of no time names none, which PHP is handed as null.
             let timing = timing.unwrap_or_else(Zval::new);
-            let reason = failure::case("Lunarlight\\Webhook\\Reason", failure.kind)?;
+            let reason = failure::case(Reason::CLASS_NAME, failure.kind)?;
             failure::new(
                 "Lunarlight\\Webhook\\Refused",
                 vec![&reason, &what, &timing],
@@ -232,10 +253,10 @@ const NO_PREFIX: &str = "";
 /// asked.
 const STAMP_LABEL: &str = "v1";
 
-/// The scheme of the vendor `vendor` names, a case of the package's `Vendor`
-/// or the case's value.
+/// The scheme of the vendor `vendor` names, a case of `Vendor` or the
+/// case's value.
 fn vendor_of(vendor: &Zval) -> PhpResult<Made> {
-    let name = php::backed(vendor, "Lunarlight\\Webhook\\Vendor")?;
+    let name = php::backed(vendor, Vendor::CLASS_NAME)?;
     let vendors: Vec<String> =
         serde_json::from_str(&bridge::vendors()).map_err(json::unreadable)?;
     if vendors.contains(&name) {
@@ -258,8 +279,8 @@ fn scheme_of(vendor: &Zval) -> PhpResult<Made> {
 
 #[php_impl]
 impl Scheme {
-    /// The scheme of a vendor of the catalogue, by its case of the package's
-    /// `Vendor` or the case's value.
+    /// The scheme of a vendor of the catalogue, by its case of `Vendor` or
+    /// the case's value.
     ///
     /// # Errors
     ///
@@ -273,8 +294,8 @@ impl Scheme {
     ///
     /// # Errors
     ///
-    /// A `TypeError` where a hash or an encoding is not a case of the
-    /// package's enum, or its value, and a `ValueError` where it names none.
+    /// A `TypeError` where a hash or an encoding is not a case of its
+    /// enum, or its value, and a `ValueError` where it names none.
     #[php(defaults(prefix = NO_PREFIX))]
     pub fn body(
         header: String,
@@ -283,7 +304,7 @@ impl Scheme {
         encoding: Option<&Zval>,
     ) -> PhpResult<Self> {
         let hash = match hash
-            .map(|hash| php::backed(hash, "Lunarlight\\Webhook\\Hash"))
+            .map(|hash| php::backed(hash, Hash::CLASS_NAME))
             .transpose()?
             .as_deref()
         {
@@ -292,7 +313,7 @@ impl Scheme {
             Some(other) => return Err(unknown("hash", other)),
         };
         let encoding = match encoding
-            .map(|encoding| php::backed(encoding, "Lunarlight\\Webhook\\Encoding"))
+            .map(|encoding| php::backed(encoding, Encoding::CLASS_NAME))
             .transpose()?
             .as_deref()
         {
@@ -347,9 +368,8 @@ pub struct Verifier {
 
 #[php_impl]
 impl Verifier {
-    /// A verifier of `vendor`, a case of the package's `Vendor`, its value or
-    /// a `Scheme`, with the keys that are active now, each a `Key` or the
-    /// text of one.
+    /// A verifier of `vendor`, a case of `Vendor`, its value or a `Scheme`,
+    /// with the keys that are active now, each a `Key` or the text of one.
     ///
     /// # Errors
     ///
