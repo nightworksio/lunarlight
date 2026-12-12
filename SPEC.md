@@ -29,18 +29,19 @@ formatting) are written once in Rust and reach the other languages NightWorks wr
 
 - **PHP**: one extension, `ext-lunarlight`, built with every component it
   carries or with the ones you pick, and a Composer package per component with
-  the same API. The package hands
-  its work to the extension whenever it is loaded, and runs its own PHP only
-  where it cannot be, as on NativePHP mobile.
+  the same API. The package runs its own PHP, and hands nothing to the
+  extension.
 - **TypeScript / Workers**: one WebAssembly build, `@nightworksio/lunarlight-wasm`,
   with every engine it carries or the ones you pick, and an npm package per component with the same API, which hands its work to
   the module when it is given one, and runs its own TS only when it is not.
 
-Where the extension or the module carries a component, the Rust crate is its
-engine: the PHP or TS code is the fallback for a host that cannot load it, it
-gives the same answers, and a test proves that the package does hand its work
-to Rust where Rust is there. Which components each binding carries, and why the
-rest stay in PHP and TS alone, is in 2.3.
+Where the module carries a component, the Rust crate is its engine: the TS
+code is the fallback for a host that cannot load it, it gives the same
+answers, and a test proves that the package does hand its work to Rust where
+Rust is there. Where the extension carries one, its classes are the Rust
+crate's and answer the vectors themselves, beside the PHP package, which
+answers them with its own code. Which components each binding carries, and
+why the rest stay in PHP and TS alone, is in 2.3.
 
 All three implementations answer the same JSON test vectors, so "the same
 input gives the same answer in Rust, PHP and TS" is tested, not hoped for.
@@ -299,9 +300,11 @@ Each layer's components are described in a file of their own:
 ### 2.3 Bindings
 
 A binding carries a component where Rust is its engine in that language.
-Where it does, the component's package hands its work over whenever the
-binding loads at the package's own version, and answers with its own code
-otherwise. Every binding is glue over `bridge`; a port only the host can
+Where the module does, the component's TypeScript package hands its work
+over whenever the module loads at the package's own version, and answers
+with its own code otherwise. Where the extension does, its classes answer
+for the component, and the PHP package answers with its own code and hands
+nothing over. Every binding is glue over `bridge`; a port only the host can
 answer is asked through its question loop.
 
 | Component | PHP | TypeScript | `ext-lunarlight` | wasm module | Why |
@@ -330,8 +333,8 @@ answer is asked through its question loop.
 | `ci` | package | package | no | no | Its parts are carried apart. The run's ID token (`id_token`): a package in PHP and in TypeScript, as a job in any language asks for it in one request. A workflow or an action's `action.yml` read (`workflow`): the PHP package alone, for a PHP tool that checks a repository's workflows. What a job's variables say of its run, what it writes to its log and summary, and GitHub Actions' results service: Rust alone. Each is a few kilobytes read once, which crossing into a binding costs more than, and each package answers the vectors of the parts it carries (`id-token/`, and in PHP `uses/`, `workflow/` and `action/`) and passes over the rest. |
 | every other component | no | no | no | no | Rust only (ADR-0007). |
 
-A package with no binding to hand its work to is pure PHP or TypeScript,
-and answers the same vectors as the crate. A package that signs or checks
+A PHP package, and a TypeScript package with no module to hand its work
+to, is pure PHP or TypeScript, and answers the same vectors as the crate. A package that signs or checks
 with a key reads that key with the `crypto` twin of its language, so a key
 is refused for the same reason in every language. The `crypto` packages
 read keys and name algorithms and are pure code; Ed25519 is signed and
@@ -360,16 +363,11 @@ Each feature of the module has a size budget, gzipped, and
   no command of the main workspace needs PHP. `lunarlight-arch` reads it
   beside the main workspace and holds it to the same rules.
 - The extension's classes are under `Lunarlight\Native\…`, and take and give
-  what the polyfill classes under `Lunarlight\…` do. They do not share names:
-  where they did, a polyfill class would never be loaded beside the
-  extension, and a version mismatch could not fall back to it. Each polyfill
-  package checks `extension_loaded('lunarlight')` and the extension's
-  per-component version, and delegates only when that version matches its own.
-  It asks once, where an object is made: the package's object keeps the
-  native object it was made from, and each of its methods answers from it.
-  The check is one class, `Extension` in `nightworksio/lunarlight-bytes`,
-  and every package that hands its work to the extension requires that
-  package at its own version.
+  what the package classes under `Lunarlight\…` do. They do not share names,
+  so a package's classes load beside the extension's, which take and give
+  the package's enums and exceptions. A package hands nothing to the
+  extension: each answers with its own code, and both are held to the same
+  vectors.
 - The extension's `messageformat` classes include `PluralForms`, gettext's
   `Plural-Forms` header, beside the messages. Its counts are decimal
   strings in PHP, held in the 64 bits of a PHP int.
@@ -393,8 +391,7 @@ Each feature of the module has a size budget, gzipped, and
   `-mail`, `-gateway`, `-forge`, `-activitypub`, `-yaml`, `-sse`, `-glob`,
   `-codeowners`, `-codegen`, `-schedule`, `-config`, `-webpush`, `-ip`,
   `-ci`, `-csv`, `-named`, `-cbor` and `-units`.
-  `-bytes` holds what the packages share, the check of the extension's
-  version among it, and is no API of its own.
+  `-bytes` holds what the packages share, and is no API of its own.
 - `-secret` holds the `Secret` no printer, dump or serialiser shows, the
   withholder that takes credentials out of another service's words, and
   `HoldsSecret`, the trait every key uses to be shown as its secret.
@@ -402,16 +399,6 @@ Each feature of the module has a size budget, gzipped, and
   and `-problem` re-exports the withholder, as the crates do.
 - A statement that does not balance is a value, as Rust's `check()` answers
   it, and not an exception.
-- A package that hands its work over runs its suite twice, without the
-  extension and with it, because each run reaches lines the other cannot.
-  Coverage is held over the lines the two ran together, and a mutant lives
-  only where neither run notices it. Where the extension cannot be built
-  or loaded, such a package fails and says why.
-- The guard build of the extension, for tests alone, counts every call
-  into a native class and can claim another version.
-  `packages/php/tools/run.sh <package> guard` runs a package's vectors
-  without the extension, with it, and with one of another version, and
-  fails a vector answered by another engine than the run is for.
 - Install: `pie install nightworksio/ext-lunarlight`, from the archives a
   release builds for PHP 8.4 and 8.5 on Linux and macOS, and for a
   thread-safe (ZTS) PHP on Linux, each of the default build. A variant is
@@ -419,15 +406,14 @@ Each feature of the module has a size budget, gzipped, and
   where it wrote `lunarlight.so`. CI builds the extension and runs its
   vectors and tests through it on Linux and on macOS, and on a thread-safe
   PHP on Linux, for PHP 8.4 and 8.5.
-- The extension's suite is PHP's, and runs as a cargo test,
-  `tests/suite.rs`, with the default build cargo made for it. Its own code
-  is held to every line run and no surviving mutant, as a crate is (§4).
-- The guard run of each package that hands its work over also loads a
-  variant built with every other component, and fails a vector that reached
-  it: a package sees that its component is not built in.
+- The extension's suite is PHP's: the vectors of every component it
+  carries, answered by its own classes, and its tests. It runs as cargo
+  tests, `tests/suite.rs`, with the default build cargo made for it; the
+  vectors that take minutes are a test of their own, which a run for each
+  mutant leaves out. Its own code is held to every line run and no
+  surviving mutant, as a crate is (§4).
 - **NativePHP mobile cannot be assumed to load a custom extension.** The
-  polyfill alone has to be correct, because there it is the engine; wherever
-  the extension loads, the extension is.
+  polyfill alone has to be correct, because there it is the engine.
   A NativePHP application uses the polyfill everywhere. The extension is for
   servers, and for the macOS desktop build once an `ext-php-rs` extension is shown to load
   there: the PHP that NativePHP ships for Linux and Windows desktops loads no
@@ -571,9 +557,8 @@ lunarlight/
   its skips are in `bindings/php/.cargo/mutants.toml`. The PHP
   polyfills are mutation-tested too, and held to every line run, each night
   in `whole.yml`. Until P4.0 makes PHP the extension alone, neither holds a
-  promotion: the gate holds each PHP package to its format, its analysis,
-  its suite (its vectors and the tools' rule tests among them) and its
-  guard.
+  promotion: the gate holds each PHP package to its format, its analysis
+  and its suite (its vectors and the tools' rule tests among them).
 - Code behind an optional feature is held to every gate: the suite, clippy,
   coverage and the mutants run with all features.
 - The arch tests hold every workspace to 2.1, its manifests, the vector
