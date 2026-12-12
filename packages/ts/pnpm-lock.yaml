@@ -440,6 +440,9 @@ importers:
       '@nightworksio/lunarlight-secret':
         specifier: workspace:^
         version: link:../secret
+      '@nightworksio/lunarlight-units':
+        specifier: workspace:^
+        version: link:../units
 
   handoff: {}
 

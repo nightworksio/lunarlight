@@ -3,6 +3,7 @@
 
 import { textOf } from '@nightworksio/lunarlight-bytes';
 import { type HttpResponse, retryAfterOf } from '@nightworksio/lunarlight-http';
+import { wholeMilliseconds } from '@nightworksio/lunarlight-units';
 
 /**
  * What the request came to, as the caller's client received it: the `HttpResponse` of
@@ -25,5 +26,5 @@ export function bodyText(response: HttpResponse): string | undefined {
  */
 export function retryAfter(response: HttpResponse): number | undefined {
     const nanos = retryAfterOf(response);
-    return nanos === undefined ? undefined : Number(nanos / 1_000_000n);
+    return nanos === undefined ? undefined : wholeMilliseconds(nanos);
 }
