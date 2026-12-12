@@ -89,6 +89,10 @@ exclude_re = [
     # offset, is that instant: the offsets near it read it first, so the
     # search for the gap a wall clock is in is never asked of it.
     'lunarlight-ical/src/zone\.rs:\d+:38: replace < with <= in Zone::instant$',
+    # A `BYSETPOS` of 0 names no place, and is never read: `0 - 1` is
+    # before the first and `count + 0` past the last, so `>=` drops it as
+    # `>` does.
+    'lunarlight-ical/src/walk\.rs:\d+:\d+: replace > with >= in positioned$',
     # A frame's first byte is FIN with an opcode of four bits, and its second
     # the mask bit with a length code below 128: `^` gives the same bytes.
     'lunarlight-socket/src/frame\.rs:\d+:\d+: replace \| with \^ in frame$',
