@@ -11,15 +11,19 @@
 //!   `{ "ok": { "events", "last_event_id", "retry" } }`: each event the
 //!   stream dispatched, in order, as `{ "name", "data", "id" }`, with `id`
 //!   `null` where there was none; then, once the stream has ended, the last
-//!   event id, `null` where there is none, and the reconnection time the
-//!   stream asked for in milliseconds, `null` where it asked for none.
+//!   event id a `Last-Event-ID` header can carry, as http's rule of a
+//!   header's value says, `null` where there is none, and the reconnection
+//!   time the stream asked for in milliseconds, `null` where it asked for
+//!   none. A `last_event_id` to resume from that the header cannot carry is
+//!   refused before the stream is read.
 //! - `write/…`: `input` is a frame, with any of `comment`, `retry` (in
 //!   milliseconds), `id`, `name` and `data`. `expect` is `{ "ok": <text> }`,
 //!   the frame as the stream carries it.
 //!
 //! An error is its kind: `line_too_long`, `event_too_large` and
-//! `held_too_much` for a stream, `id_breaks_line`, `id_holds_null`,
-//! `name_breaks_line` and `retry_too_long` for a frame.
+//! `held_too_much` for a stream, `id_breaks_line`, `id_holds_null` and
+//! `id_unsendable` for an id to resume from, and `id_breaks_line`,
+//! `id_holds_null`, `name_breaks_line` and `retry_too_long` for a frame.
 //!
 //! The cases of `parse/standard/` are the examples of the HTML standard's
 //! section "Server-sent events", under "Parsing an event stream" and
@@ -137,8 +141,10 @@ mod runner {
                 .event(bounds.event)
                 .held(bounds.held)
         });
-        let mut resumed =
-            Reconnect::resuming(input.last_event_id.as_deref().unwrap_or("")).unwrap();
+        let mut resumed = match Reconnect::resuming(input.last_event_id.as_deref().unwrap_or("")) {
+            Ok(resumed) => resumed,
+            Err(error) => return json!({ "error": error.kind() }),
+        };
         if let Some(retry) = input.retry {
             resumed = resumed.with_retry(Duration::from_millis(retry)).unwrap();
         }
@@ -202,7 +208,12 @@ mod runner {
             }
             None => assert!(events.is_empty(), "{case}"),
         }
-        if let Some(id) = &input.id {
+        // An id the header cannot carry is not kept for the next connection.
+        if let Some(id) = input
+            .id
+            .as_deref()
+            .filter(|id| Reconnect::resuming(id).is_ok())
+        {
             assert_eq!(reconnect.last_event_id().unwrap_or(""), id, "{case}");
         }
         assert_eq!(
