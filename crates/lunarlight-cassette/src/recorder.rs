@@ -6,7 +6,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
-use lunarlight_secret::{Secret, SecretText, Segment};
+use lunarlight_secret::{Secret, SecretText};
 
 use crate::body::{Body, OmittedKind};
 use crate::cassette::{Answered, Asked, Cassette, Exchange, address};
@@ -172,13 +172,7 @@ impl<H: Http, C: Clock> Http for Recorder<H, C> {
 fn secrets(request: &Request) -> Vec<Secret<String>> {
     let headers = request.headers.iter().map(|(_, value)| value);
     let segments = [&request.url].into_iter().chain(headers);
-    segments
-        .flat_map(SecretText::segments)
-        .filter_map(|segment| match segment {
-            Segment::Secret(secret) => Some(secret.clone()),
-            Segment::Plain(_) => None,
-        })
-        .collect()
+    segments.flat_map(SecretText::secrets).cloned().collect()
 }
 
 fn answered(response: &Response) -> Answered {
