@@ -14,8 +14,8 @@ default:
 # The rest each need a tool or a backend that `ci` does not ask a machine to
 # have, and each has a recipe of its own: the adapters' suites against their
 # backends (`postgres`, `dynamodb`, `workerd`, `wasmtime`, `spin`,
-# `deno-kv`), the PHP and TypeScript packages (`php`, `ts`), the fastly-kv
-# and ext-lunarlight workspaces (`fastly-kv`, `php-ext`), each crate built
+# `deno-kv`), the TypeScript packages (`ts`), the fastly-kv and
+# ext-lunarlight workspaces (`fastly-kv`, `php-ext`), each crate built
 # by itself (`alone`), and what runs nightly: the benchmarks (`bench`) and
 # the fuzz targets (`fuzz-each`).
 
@@ -27,9 +27,10 @@ ci: smoke clippy test coverage msrv wasm docs unused deny advisories links secre
 # What can be checked in seconds and without a build, before every push:
 # formatting, spelling, the Markdown, the line cap, gitleaks over the
 # commits after BASE, the workflows and the scripts, the scripts' tests, the
-# sign-offs, prettier and ESLint, php-cs-fixer and the width of a PHP line,
-# and the vectors rule against BASE. It needs what `ts` needs and PHP with
-# Composer, which `php` names, and builds nothing: `vectors-touched` reads
+# sign-offs, prettier and ESLint, php-cs-fixer and the width of a line over
+# the extension's PHP, and the vectors rule against BASE. It needs what `ts`
+# needs and PHP 8.4 with Composer, which installs the extension's PHP tools
+# (bindings/php/tests/tools.sh), and builds nothing: `vectors-touched` reads
 # the engines from vectors/ENGINES.
 
 # The checks that take seconds and no build.
@@ -45,7 +46,8 @@ smoke BASE='origin/next':
     pnpm --dir packages/ts install --frozen-lockfile --prefer-offline
     pnpm --dir packages/ts run lint
     pnpm --dir packages/ts run format
-    packages/php/tools/run.sh all format
+    php "$(bindings/php/tests/tools.sh)/php-cs-fixer" check --config=bindings/php/tests/format.php --diff
+    php bindings/php/tests/width.php bindings/php
     .github/scripts/vectors-touched.sh '{{BASE}}'
 
 # Formatting, checked and not rewritten.
@@ -324,15 +326,6 @@ php-ext *STEPS:
 # The shared vectors through every implementation that exists.
 vectors:
     vectors/run.sh
-
-# Not part of `ci`, and part of CI: it needs PHP 8.4, Composer, and pcov or
-# Xdebug. The first run fetches the tools in packages/php/tools/composer.lock.
-# `just php redact test` takes one package and one step, and run.sh names the
-# steps. CI runs it on PHP 8.4 and 8.5.
-
-# The PHP packages: formatting, analysis, coverage and mutants.
-php PACKAGE='all' STEP='check':
-    packages/php/tools/run.sh {{PACKAGE}} {{STEP}}
 
 # Not part of `ci`, and part of CI: it needs Node and pnpm. `just ts workerd`
 # and `just ts mutants` take another script of packages/ts/package.json. CI
