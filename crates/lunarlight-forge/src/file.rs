@@ -13,7 +13,9 @@ use std::fmt;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use lunarlight_http::{Flow, Method, Request, Response, Step, encode_segment, status};
+use lunarlight_http::{
+    Flow, Method, Request, Response, Step, encode_segment, is_segment_value, status,
+};
 use lunarlight_secret::SecretText;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -277,7 +279,7 @@ impl Committed {
 pub(crate) fn checked_path(path: &str) -> Result<&str, Error> {
     let named = path
         .split('/')
-        .all(|name| !matches!(name, "" | "." | "..") && !name.contains('\0'));
+        .all(|name| is_segment_value(name) && !name.contains('\0'));
     if path.len() > MOST_FILE_PATH || !named {
         return Err(Error::new(Kind::BadPath));
     }

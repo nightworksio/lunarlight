@@ -1,6 +1,6 @@
 //! One repository on a forge, and the URLs below it.
 
-use lunarlight_http::{Method, Request, encode_segment, media};
+use lunarlight_http::{Method, Request, encode_segment, is_segment_value, media};
 use lunarlight_secret::SecretText;
 use serde_json::Value;
 
@@ -63,7 +63,7 @@ impl Api {
             Forge::GitLab => (2..=MOST_GITLAB_NAMES).contains(&names.len()),
             Forge::GitHub | Forge::Forgejo => names.len() == 2,
         };
-        if !counted || !names.iter().all(|name| named(name)) {
+        if !counted || !names.iter().all(|name| is_segment_value(name)) {
             return Err(Error::new(Kind::BadRepository));
         }
         let base = match self.forge() {
@@ -162,13 +162,6 @@ impl Repository {
     }
 }
 
-/// Whether `name` names something as one segment of a path: it is not
-/// empty, `.` or `..`, which a URL reads as no segment or as climbing out
-/// of one.
-fn named(name: &str) -> bool {
-    !matches!(name, "" | "." | "..")
-}
-
 /// `name`, a tag, a branch or a commit, as one segment of a path.
 ///
 /// # Errors
@@ -189,7 +182,7 @@ pub(crate) const fn numbered(number: u64) -> Result<u64, Error> {
 }
 
 pub(crate) fn segment(name: &str) -> Result<String, Error> {
-    if !named(name) || name.len() > MOST_NAME {
+    if !is_segment_value(name) || name.len() > MOST_NAME {
         return Err(Error::new(Kind::BadName));
     }
     Ok(encode_segment(name))
