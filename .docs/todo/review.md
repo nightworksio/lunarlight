@@ -604,3 +604,14 @@ taken until they do.
       `push.ts` and `push.rs` read their header big-endian by hand.
       Change: bytes' `secondIn` everywhere, webhook's helper renamed or
       gone, and both push readers on the crate's and bytes' readers.
+- [ ] **Q18.17 Two choices taken by default, open to the owner.** (S) Asked
+      2026-12-12 with no answer, so the recommended one stands until
+      changed:
+      - oauth keeps its own check of a refusal code's shape and no
+        dependency on slack, since OAuth's registry and Slack's API are
+        two vocabularies; the other ways were one L0 home for the check,
+        or oauth calling slack's.
+      - The pure-PHP webhook `Signer` refuses a key id holding `,` or `=`
+        (Q17.17) as a security fix, since such an id adds a parameter to
+        the signature header; the other way was to revert it and let the
+        package's runner pass over those two vectors.
