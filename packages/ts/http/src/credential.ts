@@ -35,6 +35,25 @@ export class CredentialError extends RefusedAt<CredentialKind> {
  * encoded before it is written, and `Authorization.basicHeader` checks it by a rule of its own.
  */
 export class Credential {
+    /**
+     * What a component's own error says where a credential it was given is no `Credential`. Each
+     * component names such a refusal by a kind of its own, and every one of them says it in this one
+     * sentence, which names nothing of the credential, as the Rust crate's `Credential::REFUSED`.
+     */
+    static readonly REFUSED =
+        'the credential is empty, or holds a character its header cannot carry as it is written';
+
+    /**
+     * What happened, what it means and what to do, where a credential is no `Credential`: the
+     * problem a component's own kind of that refusal explains itself with, so that each says it
+     * alike, as the Rust crate's `Credential::EXPLAINED`.
+     */
+    static readonly EXPLAINED: readonly [string, string, string] = [
+        'A credential could not be carried in a header as it is.',
+        'No request carries it, so it is sent nowhere.',
+        'Give it as it was issued, of printable ASCII and spaces with no space or line end at either end, as the detail says.',
+    ];
+
     readonly #secret: Secret;
 
     private constructor(secret: Secret) {

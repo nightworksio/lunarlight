@@ -56,6 +56,18 @@ test('a refusal says why and where and never what', () => {
     expect(refused('').message).toBe('a credential is not empty, at byte 0');
 });
 
+test("a component's refusal is said in one sentence naming nothing of it", () => {
+    expect(Credential.REFUSED).toBe(
+        'the credential is empty, or holds a character its header cannot carry as it is written',
+    );
+    const [what, means, todo] = Credential.EXPLAINED;
+    expect(what).toBe('A credential could not be carried in a header as it is.');
+    expect(means).toBe('No request carries it, so it is sent nowhere.');
+    expect(todo).toBe(
+        'Give it as it was issued, of printable ASCII and spaces with no space or line end at either end, as the detail says.',
+    );
+});
+
 test('a credential is written alone or under its scheme and shown redacted', () => {
     const credential = Credential.of(Secret.named('TOKEN', 'hunter2'));
     expect(credential.value().expose()).toBe('hunter2');
