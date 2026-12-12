@@ -87,5 +87,5 @@ clarification of its own for each crate.
   <https://github.com/yaml/yaml-test-suite>
 - **saphyr-parser** 0.4.1, Copyright (c) 2015 Chen Yuheng and Copyright
   (c) 2023 Ethiraric, under the MIT licence: the scanner and the parser of
-  `packages/php/yaml/` and `packages/ts/yaml/` are written after its own,
-  with the licence beside each. <https://github.com/saphyr-rs/saphyr>
+  `packages/ts/yaml/` are written after its own, with the licence beside
+  them. <https://github.com/saphyr-rs/saphyr>

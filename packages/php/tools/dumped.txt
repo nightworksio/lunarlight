@@ -9,4 +9,3 @@ packages/php/http/src/Reference.php:Reference::$scheme the scheme, which __debug
 packages/php/http/src/Request.php:Request::$headers each name with a SecretText value, which shows what __debugInfo shows
 packages/php/json/src/Document.php:Document::$duplicates the byte spans of each key written twice, numbers alone
 packages/php/secret/src/SecretText.php:SecretText::$segments its plain pieces, which __debugInfo shows, and secrets that hold their values out of reach
-packages/php/yaml/src/Node.php:Node::$tag the tag a value is written with, never the value itself

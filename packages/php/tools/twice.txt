@@ -12,10 +12,6 @@ packages/php/crypto/tests/VectorsTest.php:VectorsTest::testTheVectorIsAnswered
 packages/php/crypto/tests/EdgeTest.php:EdgeTest::refused
 packages/php/crypto/tests/KeyTest.php:KeyTest::refused
 
-# Q13.5: lines and places matching `Ends::All` are written once, in bytes.
-packages/php/json/src/JsonError.php:JsonError::__construct
-packages/php/yaml/src/YamlError.php:YamlError::__construct
-
 # Not in Q13: two tests of the tools list every package but the tools the
 # same way.
 packages/php/tools/tests/CredentialsTest.php:CredentialsTest::packages
