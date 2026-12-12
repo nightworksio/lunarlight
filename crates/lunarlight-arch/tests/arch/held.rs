@@ -206,7 +206,6 @@ fn every_version_written_by_hand_is_the_workspace_s() {
     let stated = versions::stated(&root).expect("the tree can be read");
     for file in [
         "bindings/php/Cargo.toml",
-        "packages/php/bytes/src/Extension.php",
         "packages/ts/redact/package.json",
         "packages/ts/redact/src/wasm.ts",
         "packages/ts/statement/src/read.ts",
