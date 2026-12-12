@@ -1,5 +1,5 @@
 import { counts, fromBase64, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
-import { UNANSWERED, type Unanswered } from '@nightworksio/lunarlight-http';
+import { UNANSWERED, type Unanswered, unwritable } from '@nightworksio/lunarlight-http';
 import { nearest } from '@nightworksio/lunarlight-named';
 
 import { type Body, Held, OMISSIONS } from './body.ts';
@@ -302,15 +302,16 @@ function message(at: At): [Header[], Body] {
     return [lines, body];
 }
 
-/** The characters a header's name is spelled in. */
-const TOKEN = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/u;
-
+/**
+ * A header, as `Name: value`, where it is one a request or a response can carry, as http's rule for
+ * every header says, and is not the `Transfer-Encoding` of a connection, which a cassette never
+ * keeps.
+ */
 function header(line: string): Header | undefined {
     const at = line.indexOf(': ');
     const [name, value] = [line.slice(0, at), line.slice(at + 2)];
     return at >= 0 &&
-        TOKEN.test(name) &&
-        !/[\r\n\0]/u.test(value) &&
+        unwritable(name, value) === undefined &&
         name.toLowerCase() !== 'transfer-encoding'
         ? [name, value]
         : undefined;
