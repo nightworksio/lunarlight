@@ -3,7 +3,7 @@ import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, days } from '@nightworksio/lunarl
 import { expect, test } from 'vitest';
 
 import { Calendar } from '../src/index.ts';
-import { Database, UTC, Zones, database, offsetOf } from '../src/zone.ts';
+import { Database, STEP, UTC, Zones, database, offsetOf } from '../src/zone.ts';
 
 /** The seconds from 1970 of the moment `text` writes in UTC. */
 const at = (text: string): number => Date.parse(text) / 1000;
@@ -474,3 +474,59 @@ test('a rule of a zone ends at an until in UTC, by the instant of its change', (
     expect(summer('20100328T020000').instant(wall(2010, 6, 1))).toBe(at('2010-05-31T22:00:00Z'));
     expect(summer('20100328T015959').instant(wall(2010, 6, 1))).toBe(at('2010-05-31T23:00:00Z'));
 });
+
+/** A time in a zone, as much of `Temporal`'s as reads the next change of the zone's offset. */
+interface Zoned {
+    readonly epochMilliseconds: number;
+    readonly offsetNanoseconds: number;
+    getTimeZoneTransition(direction: 'next'): Zoned | null;
+}
+
+/** `Temporal`, where the runtime has it: the one reader of the instants a zone changes at. */
+const temporal = (
+    globalThis as {
+        readonly Temporal?: {
+            readonly Instant: {
+                fromEpochMilliseconds(at: number): { toZonedDateTimeISO(zone: string): Zoned };
+            };
+        };
+    }
+).Temporal;
+
+/** The first instant of 2200, past the last year the database writes out changes for. */
+const WRITTEN_OUT = 7_258_118_400;
+
+// `Intl` answers a zone's offset at an instant and not the instants it changes at, so a zone is
+// read every `STEP` (zone.ts). `Temporal` reads the changes from the database `Intl` reads, and
+// each it finds before 2200 is checked with `Intl` too; past that, each zone repeats its last
+// rule. A runtime without `Temporal` has no way to list them.
+test.skipIf(temporal === undefined)(
+    "no zone Intl knows changes its offset twice within the step a zone's offsets are read at",
+    () => {
+        const [close, unseen]: [string[], string[]] = [[], []];
+        for (const name of Intl.supportedValuesOf('timeZone')) {
+            const zone = new Database(name);
+            const offset = (at: number): number => Number(zone.wall(at)) - at;
+            const start = temporal?.Instant.fromEpochMilliseconds(EARLIEST_TIMESTAMP * 1000);
+            let change = start?.toZonedDateTimeISO(name).getTimeZoneTransition('next') ?? null;
+            let before: number | undefined;
+            while (change !== null && change.epochMilliseconds <= LATEST_TIMESTAMP * 1000) {
+                const at = change.epochMilliseconds / 1000;
+                const read = at < WRITTEN_OUT ? offset(at) : undefined;
+                if (
+                    read !== undefined &&
+                    (read * 1e9 !== change.offsetNanoseconds || offset(at - 1) === read)
+                ) {
+                    unseen.push(`${name} at ${String(at)}`);
+                }
+                if (before !== undefined && at - before < STEP) {
+                    close.push(`${name} at ${String(before)} and ${String(at)}`);
+                }
+                before = at;
+                change = change.getTimeZoneTransition('next');
+            }
+        }
+        expect(unseen).toEqual([]);
+        expect(close).toEqual([]);
+    },
+);
