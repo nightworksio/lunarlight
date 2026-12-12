@@ -292,6 +292,27 @@ mod pieced {
     }
 
     #[test]
+    fn a_delete_another_writer_came_before_deletes_nothing_of_the_new_value() {
+        let small = Small::default();
+        let store = pieced(&small, chosen());
+        let written = done(store.set_if(&key(), long(2), None)).unwrap().unwrap();
+        let mut replaced = false;
+        small.hooked(move |kv, call, at| {
+            if !replaced && call == Call::Delete && at.last().map(String::as_str) == Some("0") {
+                replaced = true;
+                let other = pieced(kv, FakeRandom::seeded(3));
+                let held = done(kv.get(&head())).unwrap().unwrap();
+                done(other.set_if(&key(), b"other".to_vec(), Some(held.versionstamp)))
+                    .unwrap()
+                    .unwrap();
+            }
+        });
+        assert!(!done(store.delete_if(&key(), written)).unwrap());
+        *small.hook.lock().unwrap() = None;
+        assert_eq!(small.beneath(), [(head(), b"\0other".to_vec())]);
+    }
+
+    #[test]
     fn a_writer_whose_swap_another_came_before_deletes_its_pieces() {
         let small = Small::default();
         let store = pieced(&small, chosen());
@@ -530,6 +551,8 @@ mod pieced {
         }
         let store = Pieced::new((), (), 13, 1).unwrap();
         assert_eq!((store.piece(), store.most()), (13, 1));
+        let wider = Pieced::new((), (), 20, 3).unwrap();
+        assert_eq!((wider.piece(), wider.most()), (20, 3));
         assert_eq!(NoRoom.kind(), "no_room");
         assert_eq!(
             NoRoom.to_string(),
