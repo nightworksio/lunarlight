@@ -534,10 +534,12 @@ impl Writer {
     /// written that a reference is made of: anything else written between
     /// holds a character no reference does, and leaves the `&` as it is.
     fn finish_reference(&mut self, from: usize) {
-        let held = self
-            .unfinished
-            .take()
-            .filter(|at| *at < from && self.out.as_bytes().get(*at) == Some(&b'&'));
+        // What is held runs from the `&` up to the text just written.
+        let held = self.unfinished.take().filter(|at| {
+            self.out
+                .get(*at..from)
+                .is_some_and(|before| before.starts_with('&'))
+        });
         if let Some(at) = held {
             let after = self.out.get(at.saturating_add(1)..).unwrap_or_default();
             if reference(after) {

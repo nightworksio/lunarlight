@@ -80,6 +80,10 @@ fn an_ampersand_is_escaped_only_where_commonmark_reads_a_reference() {
         md("<blockquote>&amp;<span></span>lt;</blockquote>"),
         "> \\&lt;"
     );
+    assert_eq!(
+        md("<blockquote>a &amp;<span></span>lt;</blockquote>"),
+        "> a \\&lt;"
+    );
     // An `&` is held only while a reference could still end, so letters
     // written after it in many pieces are each looked at a bounded number
     // of times.
@@ -91,6 +95,49 @@ fn an_ampersand_is_escaped_only_where_commonmark_reads_a_reference() {
     let longest = "a".repeat(LONGEST);
     assert!(unfinished(&longest[1..]));
     assert!(!unfinished(&longest));
+}
+
+#[test]
+fn an_escape_moves_on_each_place_kept_after_it_and_no_other() {
+    let mut writer = Writer::new(Form::Markdown);
+    writer.out.push_str("[a &b");
+    let item = |start, body| Item {
+        start,
+        body,
+        alone: false,
+        before: None,
+    };
+    let link = |from| Link { target: None, from };
+    let quote = |start| Quote {
+        start,
+        indent: 0,
+        beside: false,
+    };
+    writer.links = vec![link(1), link(3), link(4)];
+    writer.open = vec![Open {
+        name: "li".to_owned(),
+        item: Some(item(3, 5)),
+    }];
+    writer.quotes = vec![Some(quote(2)), None, Some(quote(4))];
+    writer.span_end = Some(5);
+    writer.broken = Some(3);
+    writer.shift(3);
+    let links: Vec<usize> = writer.links.iter().map(|link| link.from).collect();
+    assert_eq!(links, [1, 3, 5]);
+    let items: Vec<(usize, usize)> = writer
+        .open
+        .iter()
+        .filter_map(|open| open.item.map(|item| (item.start, item.body)))
+        .collect();
+    assert_eq!(items, [(3, 6)]);
+    let quotes: Vec<usize> = writer
+        .quotes
+        .iter()
+        .flatten()
+        .map(|quote| quote.start)
+        .collect();
+    assert_eq!(quotes, [2, 5]);
+    assert_eq!((writer.span_end, writer.broken), (Some(6), Some(3)));
 }
 
 /// What a reader of the Markdown finds is the text, a list's marker aside.
