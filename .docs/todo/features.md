@@ -722,6 +722,14 @@ the architecture table lands with the crate.
         `UnansweredKind` of its own, not `Refused`, so it is not read as
         egress refusing a host; no `Retry` sends it again.
 
+- [ ] **P9.51 A silent close told by its kind.** (agent:
+      `lunarlight-extractor`, S) Asked 2026-12-12, opt-in with the
+      defaults unchanged: a postgres connection that closed with nothing
+      said (silent past the statement and connect timeouts, or an idle
+      health check unanswered) and could not be made again carries a
+      typed marker of that, so a caller words the closing itself rather
+      than reading the reason's text.
+
 Not now, each with what would change that:
 
 - **An answer too large to read is not retried.** Asked 2026-12-12. A
