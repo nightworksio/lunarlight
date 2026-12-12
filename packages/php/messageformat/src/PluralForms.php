@@ -4,17 +4,12 @@ declare(strict_types=1);
 
 namespace Lunarlight\MessageFormat;
 
-use LogicException;
-use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\MessageFormat\Internal\Forms;
 use Lunarlight\MessageFormat\Internal\FormsMistake;
 use Lunarlight\MessageFormat\Internal\U64;
-use Lunarlight\Native\MessageFormat\PluralForms as NativeForms;
-use Lunarlight\Native\MessageFormat\Unevaluable as NativeUnevaluable;
-use Lunarlight\Native\MessageFormat\Unreadable as NativeUnreadable;
 use SensitiveParameter;
 use Stringable;
 use ValueError;
@@ -49,7 +44,7 @@ final readonly class PluralForms implements Stringable
     /** How deep a node may be and still be evaluated, the root being 1 deep: gettext's own limit. */
     public const int EVALUATED_DEPTH = 100;
 
-    private function __construct(private ?Forms $forms, private ?NativeForms $native) {}
+    private function __construct(private Forms $forms) {}
 
     /**
      * The value of a `Plural-Forms` field, such as `nplurals=2; plural=(n != 1);`.
@@ -65,15 +60,8 @@ final readonly class PluralForms implements Stringable
     public static function parse(#[SensitiveParameter] string $value): self
     {
         self::utf8($value);
-        if (Extension::answers('messageformat')) {
-            try {
-                return new self(null, NativeForms::parse($value));
-            } catch (NativeUnreadable $unreadable) {
-                throw Message::unreadable($unreadable);
-            }
-        }
         try {
-            return new self(Forms::parse($value), null);
+            return new self(Forms::parse($value));
         } catch (FormsMistake $error) {
             throw self::unreadable($error);
         }
@@ -91,28 +79,19 @@ final readonly class PluralForms implements Stringable
     public static function fromHeader(#[SensitiveParameter] string $header): ?self
     {
         self::utf8($header);
-        if (Extension::answers('messageformat')) {
-            try {
-                $native = NativeForms::fromHeader($header);
-            } catch (NativeUnreadable $unreadable) {
-                throw Message::unreadable($unreadable);
-            }
-
-            return $native === null ? null : new self(null, $native);
-        }
         try {
             $forms = Forms::fromHeader($header);
         } catch (FormsMistake $error) {
             throw self::unreadable($error);
         }
 
-        return $forms === null ? null : new self($forms, null);
+        return $forms === null ? null : new self($forms);
     }
 
     /** How many forms a message has: its `msgstr[0]` to `msgstr[n - 1]`. */
     public function nplurals(): int
     {
-        return $this->native?->nplurals() ?? $this->own()->nplurals;
+        return $this->forms->nplurals;
     }
 
     /**
@@ -129,18 +108,7 @@ final readonly class PluralForms implements Stringable
      */
     public function evaluate(#[SensitiveParameter] string $count): string
     {
-        if ($this->native !== null) {
-            // The extension refuses digits past 64 bits with the ValueError noCount() makes.
-            try {
-                return $this->native->evaluate(self::digits($count));
-            } catch (NativeUnevaluable $unevaluable) {
-                throw new Unevaluable(
-                    $unevaluable->getMessage(),
-                    \is_string($unevaluable->kind) ? $unevaluable->kind : '',
-                );
-            }
-        }
-        $value = $this->own()->evaluate(self::count($count));
+        $value = $this->forms->evaluate(self::count($count));
         if (\is_string($value)) {
             throw new Unevaluable(
                 $value === 'too_deep'
@@ -163,12 +131,7 @@ final readonly class PluralForms implements Stringable
      */
     public function form(#[SensitiveParameter] string $count): int
     {
-        if ($this->native !== null) {
-            // The extension refuses digits past 64 bits with the ValueError noCount() makes.
-            return $this->native->form(self::digits($count));
-        }
-
-        return $this->own()->form(self::count($count));
+        return $this->forms->form(self::count($count));
     }
 
     /**
@@ -192,23 +155,7 @@ final readonly class PluralForms implements Stringable
      */
     public function categories(#[SensitiveParameter] string $locale): array
     {
-        if ($this->native !== null) {
-            Language::tag($locale);
-            $mapping = $this->native->categories($locale);
-            $mapping['findings'] = Message::sorted($mapping['findings']);
-            ksort($mapping, SORT_STRING);
-
-            /**
-             * @var array{
-             *     agrees: bool,
-             *     findings: list<array<string, mixed>>,
-             *     forms: list<list<string>>,
-             *     names: list<?string>,
-             * }
-             */
-            return $mapping;
-        }
-        $mapping = $this->own()->categories(Language::tag($locale));
+        $mapping = $this->forms->categories(Language::tag($locale));
         $mapping['findings'] = Lists::map(static function (
             #[SensitiveParameter]
             array $finding,
@@ -225,7 +172,7 @@ final readonly class PluralForms implements Stringable
     /** The field as it is written back: `nplurals=N; plural=EXPR;`, with the parentheses C needs and no others. */
     public function __toString(): string
     {
-        return $this->native !== null ? (string) $this->native : (string) $this->own();
+        return (string) $this->forms;
     }
 
     /** @throws ValueError */
@@ -270,10 +217,5 @@ final readonly class PluralForms implements Stringable
             $error->getMessage(),
             [['end' => $error->end, 'kind' => $error->kind, 'start' => $error->start]],
         );
-    }
-
-    private function own(): Forms
-    {
-        return $this->forms ?? throw new LogicException('forms of their own are the package\'s');
     }
 }

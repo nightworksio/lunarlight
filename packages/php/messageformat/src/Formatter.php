@@ -5,17 +5,12 @@ declare(strict_types=1);
 namespace Lunarlight\MessageFormat;
 
 use Closure;
-use LogicException;
-use Lunarlight\Bytes\Extension;
-use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Locale\Tag;
 use Lunarlight\MessageFormat\Internal\Bridge;
 use Lunarlight\MessageFormat\Internal\Given;
 use Lunarlight\MessageFormat\Internal\Nfc;
 use Lunarlight\MessageFormat\Internal\Writing;
-use Lunarlight\Native\MessageFormat\Formatter as NativeFormatter;
-use Lunarlight\Native\MessageFormat\Number as NativeNumber;
 use SensitiveParameter;
 use Throwable;
 use TypeError;
@@ -53,9 +48,7 @@ final readonly class Formatter
      */
     public const int MOST_CALLS = Writing::MOST_CALLS;
 
-    private ?Tag $tag;
-
-    private ?NativeFormatter $native;
+    private Tag $tag;
 
     /** @var ?Closure(string, array<string, mixed>): mixed */
     private ?Closure $functions;
@@ -76,31 +69,17 @@ final readonly class Formatter
         ?callable $functions = null,
     ) {
         $this->functions = $functions === null ? null : $functions(...);
-        if (Extension::answers('messageformat')) {
-            if (!Utf8::is($locale)) {
-                Language::tag($locale);
-            }
-            $this->tag = null;
-            $this->native = new NativeFormatter(
-                $locale,
-                $isolate,
-                $this->functions === null ? null : self::bridged($this->functions),
-            );
-
-            return;
-        }
         $this->tag = Language::tag($locale);
-        $this->native = null;
     }
 
     /**
      * Whether a number, a list and a date are written as the locale writes them, which needs
-     * the data of ICU and is done by the extension alone. Without it a number has plain digits,
-     * a list has commas, and a date cannot be written.
+     * the data of ICU: this package carries none, so a number has plain digits, a list has
+     * commas, and a date cannot be written.
      */
     public static function localizes(): bool
     {
-        return Extension::answers('messageformat');
+        return false;
     }
 
     /**
@@ -114,59 +93,16 @@ final readonly class Formatter
      */
     public function format(Message $message, #[SensitiveParameter] array $arguments = []): Formatted
     {
-        if ($this->native !== null) {
-            $given = Lists::map(
-                static fn(
-                    #[SensitiveParameter]
-                    mixed $value,
-                ): mixed => $value instanceof Number ? $value->native() : $value,
-                $arguments,
-            );
-
-            return Formatted::fromNative($this->native->format($message->native(), $given));
-        }
         $given = [];
         foreach ($arguments as $name => $value) {
             $given[Nfc::normal(Utf8::lossy((string) $name))] = Given::value($value);
         }
         $bridge = $this->functions === null ? null : new Bridge($this->functions);
-        $tag = $this->tag ?? throw new LogicException('a formatter of its own has its locale');
-        $writing = Writing::format($message->tree(), $tag, $given, $this->isolate, $bridge);
+        $writing = Writing::format($message->tree(), $this->tag, $given, $this->isolate, $bridge);
         if ($bridge?->thrown !== null) {
             throw $bridge->thrown;
         }
 
         return Formatted::written($writing->text, $writing->parts, $writing->errors);
-    }
-
-    /**
-     * The functions as the extension calls them: what it gives and takes as its own number is a
-     * {@see Number} to them.
-     *
-     * @param Closure(string, array<string, mixed>): mixed $functions
-     *
-     * @return Closure(string, array<array-key, mixed>): mixed
-     */
-    private static function bridged(Closure $functions): Closure
-    {
-        return static function (
-            string $name,
-            #[SensitiveParameter]
-            array $given,
-        ) use ($functions): mixed {
-            $asked = [];
-            foreach ($given as $field => $value) {
-                $asked[(string) $field] = $value;
-            }
-            if (\is_array($asked['operand'] ?? null) && ($asked['operand']['value'] ?? null) instanceof NativeNumber) {
-                $asked['operand']['value'] = Number::fromNative($asked['operand']['value']);
-            }
-            $answer = $functions($name, $asked);
-            if (\is_array($answer) && ($answer['value'] ?? null) instanceof Number) {
-                $answer['value'] = $answer['value']->native();
-            }
-
-            return $answer;
-        };
     }
 }

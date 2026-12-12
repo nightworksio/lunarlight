@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The digits a number is rounded to and written with, which are ICU4X's: the vectors ask few
- * of the modes and increments, and the hand-off test holds the rest to the extension.
+ * of the modes and increments, and the rest are here.
  */
 final class DecimalTest extends TestCase
 {

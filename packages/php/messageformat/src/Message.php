@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 namespace Lunarlight\MessageFormat;
 
-use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\MessageFormat\Internal\Checker;
 use Lunarlight\MessageFormat\Internal\Mistake;
 use Lunarlight\MessageFormat\Internal\Needs;
 use Lunarlight\MessageFormat\Internal\Tree;
-use Lunarlight\Native\MessageFormat\Message as NativeMessage;
-use Lunarlight\Native\MessageFormat\Unreadable as NativeUnreadable;
 use SensitiveParameter;
 use ValueError;
 
@@ -19,9 +16,7 @@ use ValueError;
  * A translated message that was read, in ICU's MessageFormat 1 (`mf1`) or Unicode's
  * MessageFormat 2 (`mf2`), and has nothing wrong with it.
  *
- * A place is the first byte of the message in UTF-8, and the one after the last. Where
- * ext-lunarlight of this version is loaded, the message is the extension's, which answers each
- * question.
+ * A place is the first byte of the message in UTF-8, and the one after the last.
  */
 final readonly class Message
 {
@@ -33,11 +28,8 @@ final readonly class Message
 
     private function __construct(
         #[SensitiveParameter]
-        private string $text,
-        #[SensitiveParameter]
         private string $syntax,
-        private ?Tree $tree,
-        private ?NativeMessage $native,
+        private Tree $tree,
     ) {}
 
     /**
@@ -54,13 +46,6 @@ final readonly class Message
         if (!Utf8::is($text)) {
             throw new ValueError('the message is not UTF-8');
         }
-        if (Extension::answers('messageformat')) {
-            try {
-                return new self($text, $syntax, null, NativeMessage::parse($text, $syntax));
-            } catch (NativeUnreadable $unreadable) {
-                throw self::unreadable($unreadable);
-            }
-        }
         $tree = Tree::parse($text, $syntax === 'mf2');
         if (\is_array($tree)) {
             throw new Unreadable(
@@ -69,20 +54,11 @@ final readonly class Message
             );
         }
 
-        return new self($text, $syntax, $tree, null);
-    }
-
-    /** @internal The `Unreadable` the extension threw, as this package throws it. */
-    public static function unreadable(NativeUnreadable $unreadable): Unreadable
-    {
-        /** @var list<array{end: int, kind: string, start: int}> */
-        $errors = self::sorted($unreadable->errors);
-
-        return new Unreadable($unreadable->getMessage(), $errors);
+        return new self($syntax, $tree);
     }
 
     /**
-     * Arrays by name the extension answers with, each by name in order.
+     * Arrays by name, each by name in order.
      *
      * @return list<array<array-key, mixed>>
      */
@@ -112,10 +88,6 @@ final readonly class Message
      */
     public function arguments(): array
     {
-        if ($this->native !== null) {
-            /** @var array<string, array{end: int, kinds: list<string>, start: int}> */
-            return array_combine(array_keys($this->native->arguments()), self::sorted($this->native->arguments()));
-        }
         $arguments = [];
         foreach (Needs::of($this->tree()) as $argument) {
             $arguments[$argument['name']] = [
@@ -142,13 +114,6 @@ final readonly class Message
      */
     public function check(#[SensitiveParameter] string $locale): array
     {
-        if ($this->native !== null) {
-            Language::tag($locale);
-
-            /** @var list<array{end: int, kind: string, meant: ?string, name: string, start: int}> */
-            return self::sorted($this->native->check($locale));
-        }
-
         return Checker::check($this->tree(), Language::tag($locale));
     }
 
@@ -163,30 +128,12 @@ final readonly class Message
      */
     public function compare(self $source): array
     {
-        if ($this->native !== null) {
-            $native = $source->native ?? NativeMessage::parse($source->text, $source->syntax);
-
-            /** @var list<array{end: int, kind: string, meant: ?string, name: string, start: int}> */
-            return self::sorted($this->native->compare($native));
-        }
-
         return Checker::compare($this->tree(), $source->tree());
     }
 
-    /** @internal The message as the package's own engine reads it. */
+    /** @internal The message as the package's engine reads it. */
     public function tree(): Tree
     {
-        if ($this->tree !== null) {
-            return $this->tree;
-        }
-        $tree = Tree::parse($this->text, $this->syntax === 'mf2');
-
-        return $tree instanceof Tree ? $tree : throw new Unreadable('the message cannot be read', []);
-    }
-
-    /** @internal The message as the extension reads it. */
-    public function native(): NativeMessage
-    {
-        return $this->native ?? NativeMessage::parse($this->text, $this->syntax);
+        return $this->tree;
     }
 }

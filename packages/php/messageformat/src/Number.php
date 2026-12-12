@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\MessageFormat;
 
-use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\MessageFormat\Internal\Decimal;
-use Lunarlight\Native\MessageFormat\Number as NativeNumber;
 use SensitiveParameter;
 use Stringable;
 use ValueError;
@@ -22,8 +20,6 @@ final class Number implements Stringable
 {
     private ?Decimal $decimal = null;
 
-    private ?NativeNumber $native = null;
-
     private function __construct(#[SensitiveParameter] private readonly string $text) {}
 
     /**
@@ -33,13 +29,6 @@ final class Number implements Stringable
      */
     public static function of(#[SensitiveParameter] string $text): self
     {
-        if (Extension::answers('messageformat') && Utf8::is($text)) {
-            $native = new NativeNumber($text);
-            $number = new self((string) $native);
-            $number->native = $native;
-
-            return $number;
-        }
         $decimal = Decimal::number($text) ?? throw new ValueError(Utf8::lossy($text) . ' is not a number');
 
         return self::decimal($decimal);
@@ -54,25 +43,10 @@ final class Number implements Stringable
         return $number;
     }
 
-    /** @internal A number the extension holds. */
-    public static function fromNative(NativeNumber $native): self
-    {
-        $number = new self((string) $native);
-        $number->native = $native;
-
-        return $number;
-    }
-
     /** @internal The number, as the package's own engine holds it. */
     public function own(): Decimal
     {
         return $this->decimal ??= Decimal::number($this->text) ?? new Decimal();
-    }
-
-    /** @internal The number, as the extension holds it. */
-    public function native(): NativeNumber
-    {
-        return $this->native ??= new NativeNumber($this->text);
     }
 
     /** The number, as it is written: `1e3` as `1000`. */

@@ -48,17 +48,12 @@ echo new Formatter('en')->format($message, ['name' => 'Ana', 'count' => 3]);
 A message, a locale and the values a message is written with may be what a
 user wrote: every parameter that carries one is a `SensitiveParameter`.
 
-## With `ext-lunarlight`
+## Locale data
 
-The extension is the Rust engine compiled. Where it is loaded and says it is
-of this package's version, every class hands its work to it, and answers as it
-does without it: nothing in the code that uses them changes, and the vectors
-are run both ways. Text that is not UTF-8 is refused by the code here first.
-
-The extension also writes a number, a list and a date as the locale does,
-which needs the data of ICU; `Formatter::localizes()` says whether it does.
-Without it a number has plain digits, a list has commas between its items,
-and a date cannot be written (`unsupported_operation`).
+A number, a list and a date are written as the locale writes them only with
+the data of ICU, which this package does not carry; `Formatter::localizes()`
+says so. A number has plain digits, a list has commas between its items, and
+a date cannot be written (`unsupported_operation`).
 
 ## Lunarlight
 

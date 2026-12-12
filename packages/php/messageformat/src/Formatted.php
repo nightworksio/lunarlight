@@ -6,7 +6,6 @@ namespace Lunarlight\MessageFormat;
 
 use Lunarlight\Bytes\Lists;
 use Lunarlight\MessageFormat\Internal\Mistake;
-use Lunarlight\Native\MessageFormat\Formatted as NativeFormatted;
 use SensitiveParameter;
 use Stringable;
 
@@ -24,14 +23,7 @@ final readonly class Formatted implements Stringable
         private array $parts,
         #[SensitiveParameter]
         private array $errors,
-        private ?NativeFormatted $native,
     ) {}
-
-    /** @internal */
-    public static function fromNative(NativeFormatted $native): self
-    {
-        return new self('', [], [], $native);
-    }
 
     /**
      * @internal
@@ -49,7 +41,7 @@ final readonly class Formatted implements Stringable
     ): self {
         $written = Lists::map(static fn(Mistake $error): array => $error->written(), $errors);
 
-        return new self($text, $parts, $written, null);
+        return new self($text, $parts, $written);
     }
 
     /**
@@ -61,21 +53,7 @@ final readonly class Formatted implements Stringable
      */
     public function parts(): array
     {
-        if ($this->native === null) {
-            return $this->parts;
-        }
-
-        return Lists::map(static function (
-            #[SensitiveParameter]
-            mixed $part,
-        ): string|array {
-            if (!\is_array($part)) {
-                return (string) $part;
-            }
-            ksort($part, SORT_STRING);
-
-            return $part;
-        }, array_values($this->native->parts()));
+        return $this->parts;
     }
 
     /**
@@ -85,17 +63,12 @@ final readonly class Formatted implements Stringable
      */
     public function errors(): array
     {
-        if ($this->native === null) {
-            return $this->errors;
-        }
-
-        /** @var list<array{end: int, kind: string, start: int}> */
-        return Message::sorted($this->native->errors());
+        return $this->errors;
     }
 
     /** Its text: all its parts together. A markup is no text, and a value there is none of is its source in braces. */
     public function __toString(): string
     {
-        return $this->native !== null ? (string) $this->native : $this->text;
+        return $this->text;
     }
 }
