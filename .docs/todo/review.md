@@ -576,3 +576,11 @@ taken until they do.
       CI tests. Change: the pnpm action takes a Node version, and one TS
       job on Node 26 (LTS) runs the tests that need it, failing where
       one skips.
+- [ ] **Q18.12 A shard compiles only the names it tests.** (agent:
+      `lunarlight-architect`, S) Every mutants shard is handed the `--re`
+      patterns of all a push takes and deals them round-robin, and
+      cargo-mutants compiles them as one: at 960 names they compile, and
+      at 2400 (150 a shard) "Failed to compile examine_re regex" stopped
+      every shard. Change: the bases job deals the names and each shard
+      is given its own, so a shard can test more than 60; then a shard
+      takes more, as its time allows.
