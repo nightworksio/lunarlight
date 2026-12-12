@@ -202,7 +202,7 @@ input is left out.
       reading.** (M) `egress-reqwest` `error.rs` and `http.rs:98-125`,
       `egress-tokio` `error.rs` and `proxy.rs:40-118`, into
       `lunarlight-native` behind `policy` (fixes Q15.26's `NO_PROXY`).
-- [ ] **Q15.33 Smaller copies.** (S each) In TS, the host's source of
+- [x] **Q15.33 Smaller copies.** (S each) In TS, the host's source of
       random bytes in gateway `draw.ts:4-9` and token `token.ts:12-14`,
       beside bytes' `HOST_RANDOM` and `Random`; webhook `clock.ts:8-15`
       beside bytes' `*_TIMESTAMP_MILLIS`, which hold the same instants;
@@ -331,7 +331,7 @@ Each item was run or read back against its code.
       csv, secret, messageformat and http/retry, PHP cassette, config and
       http copy `bytes`' list, which the twice lists cannot see. Change:
       each takes `bytes`'.
-- [ ] **Q16.20 Copies already known.** (S each) oauth's `is_code`
+- [x] **Q16.20 Copies already known.** (S each) oauth's `is_code`
       (`answer.rs:67`) beside `slack::is_code`; `crypto::vapid` writing a
       JWT's claims by hand (`vapid.rs:362`) beside `jws::Claims`, which
       writes them in the order given (its order is RFC 8292's).
@@ -341,16 +341,16 @@ Each item was run or read back against its code.
       oauth, http, cassette and others as U+10FFFD; webhook's two
       runners turn it back (91a51536). Change: `Input` turns it back
       for every runner, in one place.
-- [ ] **Q16.22 A token reaches a header only through `Credential`.**
+- [x] **Q16.22 A token reaches a header only through `Credential`.**
       (agent: `lunarlight-architect`, S) Q15.35 made `http::Credential`
       the one way a token or key is written into a header; nothing holds
       a crate to it. Change: an arch rule that refuses an `Authorization`
       or token header written from a raw secret outside `Credential`.
-- [ ] **Q16.23 Eight crates word a refused token alike.** (S) chat, ci,
+- [x] **Q16.23 Eight crates word a refused token alike.** (S) chat, ci,
       forge, gateway, llm, mail, registry and aws each map
       `CredentialError` to a kind of their own and write its sentence.
       Change: `http` gives the sentence (and its `problem` text) once.
-- [ ] **Q16.24 A big-endian reader that refuses at its end.** (S)
+- [x] **Q16.24 A big-endian reader that refuses at its end.** (S)
       `packages/ts/webauthn/src/reader.ts` beside the crate's TPM reader
       and its `split_at_checked` reading of authenticator data. Change:
       one reader in `bytes` (TS) and the crate's own, shared where the
@@ -366,11 +366,11 @@ Each item was run or read back against its code.
       of seconds, so one past 2⁵³ ms is not held to the millisecond, and
       a vector was taken out for it. Change: `bigint` nanoseconds across
       every caller, as `readDecimalDuration` answers, before 0.1.0.
-- [ ] **Q16.27 json names a unit of time as units does.** (S) json's
+- [x] **Q16.27 json names a unit of time as units does.** (S) json's
       `TimeUnit` (seconds, milliseconds) is a subset of units' `Unit`,
       which `Node::duration` reads through. Change: `Node::duration`
       takes `Unit`; json's vectors and twin follow.
-- [ ] **Q16.28 Every store names the column it would not read.** (S)
+- [x] **Q16.28 Every store names the column it would not read.** (S)
       sqlite fills `Said::column`; postgres (a column of another type),
       store-js, d1 and durable-object (a fraction) refuse columns too
       and fill none. Change: they fill it, with `Unreadable::Type` for a
@@ -382,7 +382,7 @@ Each item was run or read back against its code.
       depends on the runner's slots. Change: the driver's own tests, which
       ask one wait at a time and fail at once, run first under the
       mutants profile, and the run ends at their failure.
-- [ ] **Q16.30 workerd's TLS fails at the first read.** (S) workerd
+- [x] **Q16.30 workerd's TLS fails at the first read.** (S) workerd
       answers a TLS that fails to begin at the first read or write, not
       at the connect; the workers example excuses the testkit case.
       Change: the testkit suite takes a late failure as what an adapter
@@ -393,7 +393,7 @@ Each item was run or read back against its code.
       adapter refuses, so a consumer's test passes where production
       fails. Change: both ask `Headers::unsendable` first and refuse as
       the adapters do.
-- [ ] **Q16.32 One reader of a `Content-Length`.** (S) oci's `read.rs`
+- [x] **Q16.32 One reader of a `Content-Length`.** (S) oci's `read.rs`
       reads a blob's `Content-Length` with digits of its own, beside
       http's reader that `Response::announced_length` uses. Change: oci
       reads it through http's digits.
@@ -477,21 +477,21 @@ holds what a fixer needs.
       LF in it writes a second header, in Rust and TS. Change: the id is
       held to http's header rule (`Headers::unwritable`, Q17.3) when it
       is given, with vectors in every language.
-- [ ] **Q17.15 One instant to the nanosecond in TS.** (S) http's
+- [x] **Q17.15 One instant to the nanosecond in TS.** (S) http's
       `Timestamp` is a `[seconds, nanos]` pair and ical's instants are a
       `bigint` of nanoseconds since 1970. Change: one `bigint` form in
       `bytes`, as `Temporal.Instant` holds it, with http's moved onto it.
-- [ ] **Q17.16 Copies the Q17 work left.** (S)
+- [x] **Q17.16 Copies the Q17 work left.** (S)
       `Credential::new(..).is_ok()` used as a yes or no in oauth
       (`token.rs:180`), where TS asks `refusal()`: `Credential::holds`.
       The same `enum Refused { Crate, Header }` in three Rust vector
       runners (activitypub, forge, mail).
-- [ ] **Q17.17 A Twilio key id that makes its header two readings.**
+- [x] **Q17.17 A Twilio key id that makes its header two readings.**
       (agent: `lunarlight-webhook`, S) A key id holding `,` or `=` is
       written into Twilio's settings header as given, so the header
       reads as other settings. Change: such an id is refused as
       `unwritable` in every language, with vectors.
-- [ ] **Q17.18 Postgres says the database closed a connection it did
+- [x] **Q17.18 Postgres says the database closed a connection it did
       not.** (S) When the server answers the connection check with an
       error that leaves the connection open, the store gives it up and
       says "the database closed it". Change: the check's own error is
@@ -572,7 +572,7 @@ taken until they do.
       every shard. Change: the bases job deals the names and each shard
       is given its own, so a shard can test more than 60; then a shard
       takes more, as its time allows.
-- [ ] **Q18.13 No test names its scratch by a process's id.** (S) CI keeps
+- [x] **Q18.13 No test names its scratch by a process's id.** (S) CI keeps
       the target between runs and a fresh runner gives the same ids, so a
       test's directory named by one may hold what an earlier run wrote:
       testkit's golden refresh test failed so (4b5b7ddb and e91ce80e draw

@@ -695,7 +695,7 @@ the architecture table lands with the crate.
         `Http` can send it; the request itself still refuses an empty
         secret.
 
-- [ ] **P9.49 Three more a consumer's move needs.** (agent:
+- [x] **P9.49 Three more a consumer's move needs.** (agent:
       `lunarlight-extractor`, M) Asked 2026-12-12, each opt-in with the
       defaults unchanged:
       - aws: a preview of what `Signer` writes with every credential left
