@@ -28,7 +28,7 @@ failure. Run it before you push. Each step is a recipe of its own:
 
 | Recipe | What it holds |
 |--------|---------------|
-| `just smoke` | the checks that take seconds and no build, before every push: formatting, spelling, Markdown, the line cap, gitleaks over what is not pushed, the workflows and scripts, the sign-offs, prettier, ESLint, php-cs-fixer and the vectors rule |
+| `just smoke` | the checks that take seconds and no build, before every push: formatting, spelling, Markdown, the line cap, gitleaks over what is not pushed, the workflows and scripts, the sign-offs, prettier, ESLint, php-cs-fixer and the width of a line over the extension's PHP and its stubs, and the vectors rule |
 | `just fmt` | `cargo fmt --all --check` |
 | `just clippy` | clippy, pedantic, with every warning an error, without and with every feature |
 | `just test` | the suite under nextest with every feature on, the architecture tests among it, and the doctests |
@@ -127,8 +127,8 @@ Cargo workspace the table lists as well as the root's:
 | Only a crate the table allows carries a `clippy.toml` of its own, and a core crate's is the workspace's file less the bans the table lifts for it | `lunarlight-arch`, over every `clippy.toml` |
 | A core crate's `js` feature builds for `wasm32-unknown-unknown` without a warning | `just wasm`, which asks `lunarlight-arch` which crates declare one |
 | A component's Rust runner answers every vector in its directory, one that was just added among them | `lunarlight-arch`, over each `tests/vectors.rs` and the `build.rs` beside it |
-| Every version written by hand is the root manifest's | `lunarlight-arch`, over the other workspaces' manifests and every `package.json`, `composer.json` and engine-version constant |
-| A crate's README is its crate doc, unless its row says it is written by hand, and every PHP and TypeScript package has one | `lunarlight-arch`; `cargo run -p lunarlight-arch -- readme <crate directory>` prints the README |
+| Every version written by hand is the root manifest's | `lunarlight-arch`, over the other workspaces' manifests, every `package.json` and `composer.json`, a `composer.json`'s requirement of the extension, and every engine-version constant of a TypeScript package |
+| A crate's README is its crate doc, unless its row says it is written by hand, and every Composer and TypeScript package has one | `lunarlight-arch`; `cargo run -p lunarlight-arch -- readme <crate directory>` prints the README |
 | The `lunarlight` crate re-exports every component, each behind a feature of its short name, on by default and in its layer's feature, and names nothing else; a binding has every component it carries on by default and in its layer's feature | `lunarlight-arch`, over the manifests of the crates the table names as carriers and the `lunarlight` crate's root |
 | A TypeScript package keeps its own code where the module was built without its component | `bindings/wasm/vectors.sh`, which shows each single-engine module to the other engines' packages |
 

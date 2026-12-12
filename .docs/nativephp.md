@@ -1,6 +1,6 @@
 # NativePHP and `ext-lunarlight`
 
-**Status:** Findings for P4.3
+**Status:** Findings for P4.3. NativePHP is not served (SPEC 1.4).
 **Date:** 2026-12-04
 
 This note answers one question from SPEC 2.3: can a NativePHP application
@@ -17,15 +17,19 @@ NativePHP mobile, because the two ship PHP in different ways.
 | Desktop, Windows | No, with the binary NativePHP ships | Stated by the static-php-cli documentation. Not run. |
 | Mobile, iOS and Android | No supported way | Verified in source that there is no hook. Whether an unsupported way works is unknown. |
 
-So the rule in SPEC 2.3 holds: the
-polyfill is what an application runs on phones, on Linux desktops and on Windows
-desktops. The extension is for servers, and for the macOS desktop build once
-the experiment under [Open questions](#open-questions) has been run.
+PHP has Lunarlight through the extension alone (SPEC 1.1), so NativePHP is
+not served (SPEC 1.4). Linux and Windows desktops load no shared extension,
+and a phone has no supported way to load one. macOS could, and is not
+supported either: the extension would be built for each architecture
+against the shipped PHP, packed into the application, signed with it and
+named in `phpIni()`, with the questions under
+[Open questions](#open-questions) unanswered, for one desktop system of
+three.
 
 `pie install` is never part of this on a user's machine. A NativePHP
-application carries its own PHP, and the user has no compiler. Where the
-extension is used in a desktop application, it is a file built beforehand,
-once per operating system and architecture, and packed into the application.
+application carries its own PHP, and the user has no compiler. An extension
+in a desktop application would be a file built beforehand, once per
+operating system and architecture, and packed into the application.
 
 ## How to read the evidence
 
@@ -160,24 +164,20 @@ About the extension itself.
 
 ### What it means for an application
 
-- The polyfill runs on every desktop system. Nothing else is needed for
-  a desktop application to be correct.
-- The extension can be added on macOS alone, as an accelerator, without a
-  custom PHP binary: build it per architecture (`arm64`, `x64`), pack it
-  into the application, and return its path from `phpIni()`. Because each
-  polyfill checks `extension_loaded('lunarlight')` and the component
-  version, a Linux or Windows build that lacks the file behaves the same,
-  only slower.
-- One answer in every language (SPEC 2.1, principle 7) then covers two PHP
-  configurations inside one product: macOS with the extension, the rest
-  without. The shared vectors are what make that safe. The application's desktop
-  test run should exercise both.
+- A desktop application has no Lunarlight in PHP. On Linux and Windows
+  the shipped PHP cannot load the extension, and an application that
+  needs one engine on a desktop needs it on all three systems.
+- The extension on macOS alone would need no custom PHP binary: build it
+  per architecture (`arm64`, `x64`), pack it into the application, and
+  return its path from `phpIni()`. It would serve one system of three, so
+  it is not offered.
 - An extension on all three systems needs a custom binary through
-  `NATIVEPHP_PHP_BINARY_PATH`, rebuilt for every PHP release that
-  `php-bin` now rebuilds weekly. That is a standing cost, and it is not
-  worth paying until a measurement shows the polyfill is too slow.
+  `NATIVEPHP_PHP_BINARY_PATH`, rebuilt for every PHP release, which
+  `php-bin` rebuilds weekly. That standing cost is not paid.
 
 ### Open questions
+
+They matter only if a desktop is ever served.
 
 1. **Does an `ext-php-rs` extension load into the shipped macOS binary?**
    The smallest experiment: build `ext-lunarlight` (or the `ext-php-rs`
@@ -288,21 +288,17 @@ What an unsupported route would meet.
 
 ### What it means for an application
 
-- A mobile application uses the polyfill only, on iOS and on Android. TODO P4.3
-  already says that this is fine, and it is: the polyfill is held to the
-  same vectors as the extension.
-- No Lunarlight work should depend on the extension being present in a
-  NativePHP mobile application.
-- The mobile build pins `nativephp/mobile` and, through it, an exact PHP.
-  The polyfill packages have to run on that PHP (8.5.9 today, thread-safe)
-  with the extensions the bundle has. `sodium`, `mbstring`, `openssl` and
-  `intl` are in the bundle's configure line; `gd` is disabled there and
-  `pcntl` is absent from it. A polyfill that needs an extension the bundle
-  lacks does not run on a phone.
-- If one engine ever proves too slow on a phone, the supported way to reach
-  native code there is a NativePHP plugin whose Swift and Kotlin bridge
-  functions call the Rust engine. That would be a different surface from
-  `ext-lunarlight`, with its own vectors runner, and it is not planned.
+- A mobile application has no Lunarlight in PHP through the extension, on
+  iOS or on Android, and no Lunarlight work depends on the extension being
+  present there.
+- The mobile build pins `nativephp/mobile` and, through it, an exact PHP
+  (8.5.9, thread-safe), with the extensions the bundle has. `sodium`,
+  `mbstring`, `openssl` and `intl` are in the bundle's configure line; `gd`
+  is disabled there and `pcntl` is absent from it.
+- The supported way to reach native code on a phone is a NativePHP plugin
+  whose Swift and Kotlin bridge functions call the Rust engine. It is a
+  surface of its own, apart from `ext-lunarlight`, with its own vectors
+  runner. TODO P4.6 plans it; none of it is built.
 
 ### Open questions
 
@@ -316,14 +312,10 @@ What an unsupported route would meet.
    call `zend_startup_module` on its module entry after `php_embed_init`
    in `php_bridge.c`, and check `extension_loaded()`. A positive result
    would still be an unsupported patch to generated files.
-3. **Does every polyfill run on the mobile PHP?** This is the question that
-   matters for a mobile application, and P4.2 can answer it cheaply: run each
-   polyfill's vectors on a thread-safe PHP 8.5 with only the documented
-   extensions enabled.
 
 ## Related
 
-- SPEC 2.3, "PHP: `bindings/php`"
-- [ADR-0003](adr/0003-one-answer-in-three-languages.md): why the polyfill has
-  to be correct on its own
-- TODO P4.3
+- SPEC 1.4, and 2.3, "PHP: `bindings/php`"
+- [ADR-0003](adr/0003-one-answer-in-three-languages.md): why PHP has no
+  pure-PHP twin for a host that cannot load the extension
+- TODO P4.3 and P4.6
