@@ -526,6 +526,14 @@ namespace Lunarlight\Webhook {
         /** The refusal of a delivery whose store threw `$failed`, which it keeps withheld. */
         public static function unkept(#[\SensitiveParameter] \Throwable $failed): self {}
     }
+
+    /** Why a delivery cannot be signed. */
+    final class Unsigned extends \RuntimeException
+    {
+        public readonly UnsignedReason $reason;
+
+        public function __construct(UnsignedReason $reason) {}
+    }
 }
 
 namespace Lunarlight\Native\Webhook {

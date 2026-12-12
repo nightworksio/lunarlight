@@ -43,7 +43,7 @@ pub(crate) fn new(class: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval,
     object.into_zval(false).map_err(PhpException::from)
 }
 
-#[cfg(any(feature = "locale", feature = "webhook-sign"))]
+#[cfg(feature = "locale")]
 /// The case of the backed enum `class` whose value is `value`.
 ///
 /// # Errors
@@ -58,8 +58,7 @@ pub(crate) fn case(class: &str, value: &str) -> Result<Zval, PhpException> {
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
-    feature = "statement",
-    feature = "webhook-sign"
+    feature = "statement"
 ))]
 /// `object`, which is an exception, to be thrown as it is.
 fn throw(object: Zval) -> PhpException {
@@ -70,8 +69,7 @@ fn throw(object: Zval) -> PhpException {
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
-    feature = "statement",
-    feature = "webhook-sign"
+    feature = "statement"
 ))]
 /// The exception `made` holds, to be thrown as it is, or what failed as it
 /// was being made: a package's exception is made by the package's own code,

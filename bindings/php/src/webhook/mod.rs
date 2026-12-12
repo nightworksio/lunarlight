@@ -9,10 +9,9 @@
 //! Where a class takes one of the enums, `Vendor`, `Hash` or `Encoding`, it
 //! takes the case or its value; `Verified::$proof` is a `Proof`. A refusal
 //! is a `Refused`, of the same reason in every language, with its `Timing`
-//! where a time is not accepted, and a refusal to sign the package's
-//! `Unsigned`.
+//! where a time is not accepted, and a refusal to sign an `Unsigned`.
 //!
-//! The enums and `Refused` are the extension's own, named
+//! The enums, `Refused` and `Unsigned` are the extension's own, named
 //! `Lunarlight\Webhook\…` as an application names them whichever build it
 //! runs, and each says what the engine says of it.
 //!
@@ -26,6 +25,8 @@ mod refused;
 #[cfg(feature = "webhook-sign")]
 mod sign;
 mod time;
+#[cfg(feature = "webhook-sign")]
+mod unsigned;
 mod verified;
 
 use ext_php_rs::binary::Binary;
@@ -47,6 +48,8 @@ pub(crate) use enums::UnsignedReason;
 pub(crate) use enums::{Encoding, Hash, Proof, Reason, Timing, Vendor};
 pub(crate) use id_token::{IdToken, IdTokenRules, Screened};
 pub(crate) use refused::Refused;
+#[cfg(feature = "webhook-sign")]
+pub(crate) use unsigned::Unsigned;
 pub(crate) use verified::Verified;
 
 /// The classes of the component, and of signing where the build carries it.
@@ -67,7 +70,10 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Screened>()
         .class::<IdToken>();
     #[cfg(feature = "webhook-sign")]
-    let module = module.class::<sign::PrivateKey>().class::<sign::Signer>();
+    let module = module
+        .class::<Unsigned>()
+        .class::<sign::PrivateKey>()
+        .class::<sign::Signer>();
     module
 }
 

@@ -1,9 +1,8 @@
 //! `Lunarlight\Native\Webhook\PrivateKey` and `Signer`: the sending side of
-//! the package's `Signer`, over the bridge's `sign`.
+//! the component, over the bridge's `sign`.
 
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::boxed::ZBox;
-use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
@@ -12,7 +11,7 @@ use lunarlight_bridge::webhook as bridge;
 use lunarlight_secret::Secret;
 use serde_json::{Map, Value, json};
 
-use super::{Key, Made, Sent, UnsignedReason, scheme_of, time};
+use super::{Key, Made, Sent, Unsigned, UnsignedReason, scheme_of, time};
 use crate::{failure, json};
 
 /// A private key, as the PEM of its PKCS#8, with the id the signature
@@ -106,7 +105,7 @@ impl Signer {
     ///
     /// # Errors
     ///
-    /// The package's `Unsigned`, of why the delivery cannot be signed.
+    /// An `Unsigned`, of why the delivery cannot be signed.
     #[php(sensitive(body, id))]
     pub fn sign(
         &self,
@@ -138,13 +137,18 @@ impl Signer {
     }
 }
 
-/// The package's `Unsigned` for what the bridge would not sign. A failure
-/// of the bridge's own, which no caller can have caused, is an `Error`.
+/// The `Unsigned` for what the bridge would not sign, of its reason, in the
+/// engine's words. A failure of the bridge's own, which no caller can have
+/// caused, is an `Error`.
 fn unsigned(failure: &Failure) -> PhpException {
     if [Failure::REQUEST, Failure::UNANSWERED].contains(&failure.kind) {
         return failure::failed("the engine did not answer", &failure.message);
     }
-    let made = failure::case(UnsignedReason::CLASS_NAME, failure.kind)
-        .and_then(|reason| failure::new("Lunarlight\\Webhook\\Unsigned", vec![&reason]));
-    failure::thrown_or(made)
+    match UnsignedReason::try_from(failure.kind) {
+        Ok(reason) => Unsigned::thrown(reason, &failure.message),
+        Err(_) => failure::failed(
+            "the engine would not sign for no reason PHP knows",
+            failure.kind,
+        ),
+    }
 }
