@@ -4,6 +4,7 @@
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { wholeMilliseconds } from '@nightworksio/lunarlight-units';
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
 import {
@@ -582,7 +583,7 @@ function headersOf(input: Fields): Headers {
 
 /** A wait in nanoseconds as a vector holds it: its whole milliseconds, as Rust's `as_millis` counts them. */
 function millis(wait: bigint | undefined): number | null {
-    return wait === undefined ? null : Number(wait / 1_000_000n);
+    return wait === undefined ? null : wholeMilliseconds(wait);
 }
 
 function memberOf(member: Member): unknown {
