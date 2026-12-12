@@ -96,7 +96,5 @@ fn object(fields: &ZendHashTable, depth: usize) -> PhpResult<Value> {
 
 /// That a value is no JSON the engine reads.
 fn unread() -> PhpException {
-    failure::type_error(
-        "the value is no JSON the engine reads; the package compares it with its own code",
-    )
+    failure::type_error("the value is no JSON the engine reads")
 }

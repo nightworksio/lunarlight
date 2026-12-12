@@ -164,7 +164,7 @@ final class RedactClassesTest extends TestCase
                 self::fail("{$what} was compared");
             } catch (TypeError $refused) {
                 self::assertSame(
-                    'the value is no JSON the engine reads; the package compares it with its own code',
+                    'the value is no JSON the engine reads',
                     $refused->getMessage(),
                     $what,
                 );
@@ -176,7 +176,7 @@ final class RedactClassesTest extends TestCase
     {
         foreach ([
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-            'a secret is not UTF-8; the package looks for it with its own code' => static fn(): Gate => new Gate([1]),
+            "a secret is not UTF-8, which the engine's rules cannot look for" => static fn(): Gate => new Gate([1]),
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             'a shape was expected' => static fn(): Redactor => new Redactor(shapes: [Keys::none()]),
         ] as $message => $refused) {

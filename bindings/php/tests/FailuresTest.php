@@ -61,7 +61,7 @@ final class FailuresTest extends TestCase
                 self::fail("{$what} was taken");
             } catch (TypeError $refused) {
                 self::assertSame(
-                    "{$what} is not UTF-8; the package looks for it with its own code",
+                    "{$what} is not UTF-8, which the engine's rules cannot look for",
                     $refused->getMessage(),
                 );
             }

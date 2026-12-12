@@ -202,7 +202,7 @@ pub(super) fn text(engine: &bridge::Redactor, text: &str) -> PhpResult<(String, 
 /// That `what` is not UTF-8, which is all the engine's rules are made of.
 pub(super) fn not_text(what: &str) -> PhpException {
     crate::failure::type_error(format!(
-        "{what} is not UTF-8; the package looks for it with its own code"
+        "{what} is not UTF-8, which the engine's rules cannot look for"
     ))
 }
 
