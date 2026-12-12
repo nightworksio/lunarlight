@@ -155,10 +155,8 @@ export class Learned {
         this.#prune();
         const now = this.#now();
         const until = now === undefined ? EVER : after(now, this.#retained);
-        for (const segment of text.segments) {
-            if (segment instanceof Secret) {
-                this.#hold(segment, until);
-            }
+        for (const secret of text.secrets()) {
+            this.#hold(secret, until);
         }
     }
 
