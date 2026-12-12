@@ -47,7 +47,9 @@
 //!   relying party is built unless its roots are given or a chain that
 //!   reaches none is taken ([`Unrooted`]), and an Android key is taken only
 //!   where the phone's secure hardware keeps it ([`Keystore`]), each unless
-//!   the relying party says otherwise. `android-safetynet` is not read:
+//!   the relying party says otherwise. Given Google's [`StatusList`], as
+//!   its roots are given, the relying party refuses an Android key whose
+//!   chain holds a certificate the list names. `android-safetynet` is not read:
 //!   Google does not issue it, and it is refused as a format not read
 //!   here.
 //! - [`RelyingParty::register`], which checks a registration and answers
@@ -72,7 +74,9 @@
 //! within their bounds. A TPM made to sign with RSA over SHA-1 is checked
 //! only by a verifier that checks it, such as `lunarlight-crypto-rustcrypto`
 //! with its `sha1` feature. No certificate's revocation is looked up: the
-//! roots, and which of them the relying party still trusts, are its own.
+//! roots, and which of them the relying party still trusts, are its own,
+//! and so is fetching Google's status list, which is the one list of
+//! revoked certificates read here.
 //!
 //! A refusal's kind is for the caller's logs. A person is shown one
 //! refusal whatever the kind: one that tells a wrong origin from a wrong
@@ -97,6 +101,7 @@ mod party;
 mod problem;
 mod record;
 mod response;
+mod status;
 #[cfg(test)]
 mod tables;
 #[cfg(test)]
@@ -120,3 +125,4 @@ pub use record::{
     MOST_TRANSPORTS, MOST_USER_BYTES,
 };
 pub use response::{AuthenticationResponse, MOST_RESPONSE_BYTES, RegistrationResponse};
+pub use status::StatusList;

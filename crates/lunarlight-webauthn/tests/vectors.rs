@@ -58,6 +58,10 @@
 //!   are as `py_webauthn`'s `webauthn/helpers/known_root_certs.py` keeps
 //!   them; a sample whose root neither keeps is answered with a chain that
 //!   reaches none taken.
+//! - A configuration's `status_list` is written as Google serves it, at
+//!   `https://android.googleapis.com/attestation/status`; the entries a
+//!   case does not name for itself are three of that list's as it was
+//!   served on 2026-12-12.
 //! - Every other ceremony is one of those changed so that it fails one
 //!   check, or holds where a rule allows what it changed; one whose data
 //!   changed is signed again with the example's own private key. A

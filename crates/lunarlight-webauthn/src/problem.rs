@@ -67,6 +67,11 @@ fn setting(kind: Kind) -> Option<(&'static str, &'static str, &'static str)> {
             UNBUILT,
             "Give each format's roots once each, as certificates in DER in base64, only for the formats that are allowed and never for none or compound; and give roots for every format that vouches by a chain alone, or allow chains that reach none.",
         ),
+        Kind::StatusList => (
+            "Google's status list is not one an Android key is checked against.",
+            UNBUILT,
+            "Hand over the JSON Google serves at https://android.googleapis.com/attestation/status, whole, and only where android-key is allowed.",
+        ),
         Kind::Lifetime => (
             "The challenge's lifetime is out of bounds.",
             UNBUILT,
@@ -143,6 +148,8 @@ mod tests {
             (Kind::Algorithms, UNBUILT, "Ed448"),
             (Kind::Formats, UNBUILT, "none and packed"),
             (Kind::Roots, UNBUILT, "reach none"),
+            (Kind::StatusList, UNBUILT, "android.googleapis.com"),
+            (Kind::Revoked, REFUSED, PROBED),
             (Kind::Lifetime, UNBUILT, "10 minutes"),
             (Kind::User, UNBEGUN, "random bytes"),
             (Kind::Listed, UNBEGUN, "64"),

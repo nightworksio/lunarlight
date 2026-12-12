@@ -267,6 +267,49 @@ fn a_format_s_roots_are_its_own_and_are_given_once() {
 }
 
 #[test]
+fn a_status_list_is_given_where_android_keys_are_taken() {
+    let listed = r#"{"entries":{"ed7f905d8bd0b414d1784913170a90b6":{"status":"REVOKED"}}}"#;
+    let list = StatusList::read(listed.as_bytes()).unwrap();
+    let base = || {
+        RelyingParty::builder("example.org", "Example")
+            .origin("https://example.org")
+            .unrooted(Unrooted::Allowed)
+    };
+    let android = base()
+        .formats(&[Format::AndroidKey])
+        .status_list(list.clone())
+        .build()
+        .unwrap();
+    assert_eq!(android.status_list(), Some(&list));
+    assert_eq!(base().build().unwrap().status_list(), None);
+    assert_eq!(
+        base()
+            .status_list(list.clone())
+            .build()
+            .map_err(|error| error.kind()),
+        Err("status_list")
+    );
+    let read = party_of(&format!(
+        r#""formats":["android-key"],"unrooted":"allowed","status_list":{listed}"#
+    ));
+    assert_eq!(read.status_list(), Some(&list));
+    assert_eq!(
+        refused(&format!(r#""status_list":{listed}"#)),
+        "status_list"
+    );
+    assert_eq!(refused(r#""status_list":[]"#), "configuration");
+    assert_eq!(
+        refused(r#""formats":["android-key"],"unrooted":"allowed","status_list":{}"#),
+        "status_list"
+    );
+    // The roots are read before the status list.
+    assert_eq!(
+        refused(r#""roots":{"packed":["AA=="]},"status_list":{}"#),
+        "roots"
+    );
+}
+
+#[test]
 fn the_browser_is_asked_for_the_attestation_only_where_a_chain_is_checked() {
     let wants = |more: &str| party_of(more).wants_chains();
     assert!(!wants(""));

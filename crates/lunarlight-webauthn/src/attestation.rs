@@ -30,6 +30,7 @@ use lunarlight_crypto::{Algorithm, CoseKey, Digest, KeyKind, PublicKey, Verifier
 use crate::error::{Error, Kind};
 use crate::party::{Format, Keystore, RelyingParty, Unrooted};
 use crate::record::Attestation;
+use crate::status::StatusList;
 
 mod android;
 mod apple;
@@ -122,12 +123,13 @@ impl Signed<'_> {
 
 /// What a chain is checked to, and what is taken of an attestation: the
 /// roots the relying party gives for the format, whether a chain that
-/// reaches none is taken, where an Android key may be kept, and the moment
-/// of the ceremony.
+/// reaches none is taken, where an Android key may be kept and the status
+/// list its chain is checked against, and the moment of the ceremony.
 pub(crate) struct Trust<'a> {
     pub(crate) roots: &'a [Certificate],
     pub(crate) unrooted: Unrooted,
     pub(crate) keystore: Keystore,
+    pub(crate) status_list: Option<&'a StatusList>,
     pub(crate) now: Timestamp,
 }
 
@@ -197,6 +199,7 @@ impl RelyingParty {
             roots: self.roots(format),
             unrooted: self.unrooted,
             keystore: self.keystore,
+            status_list: self.status_list.as_ref(),
             now,
         }
     }

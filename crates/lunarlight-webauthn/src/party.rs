@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 
 use crate::error::{Error, Kind};
 use crate::origin::{is_domain, is_origin};
+use crate::status::StatusList;
 
 /// The fewest seconds a challenge stands for: a person needs that long to
 /// touch a key or look at a phone.
@@ -27,9 +28,10 @@ pub const LIFETIME: u32 = 300;
 /// keeps 64 and cuts the rest, so this bounds only what is written.
 pub const MOST_NAME_BYTES: usize = 1024;
 
-/// The most bytes a configuration's JSON is read from: room for the
-/// hundreds of roots a relying party that takes every certified model's
-/// attestation is given.
+/// The most bytes a configuration's JSON is read from, and Google's status
+/// list: room for the hundreds of roots a relying party that takes every
+/// certified model's attestation is given, beside a status list of some
+/// two hundred kilobytes.
 pub const MOST_CONFIGURATION_BYTES: usize = 1024 * 1024;
 
 /// The algorithms a relying party takes unless it says otherwise, in the
@@ -281,6 +283,7 @@ pub struct RelyingParty {
     pub(crate) algorithms: Vec<i64>,
     pub(crate) formats: Vec<Format>,
     pub(crate) roots: Vec<(Format, Vec<Certificate>)>,
+    pub(crate) status_list: Option<StatusList>,
     pub(crate) unrooted: Unrooted,
     pub(crate) keystore: Keystore,
     pub(crate) counter: Counter,
@@ -299,8 +302,9 @@ impl RelyingParty {
     /// A relying party whose id is `id`, the domain its passkeys are for,
     /// and whose name a browser shows is `name`, with the defaults: the
     /// user verified, a passkey kept where it can be found, the
-    /// [`ALGORITHMS`], `none` and `packed` self-attestation, no roots, an
-    /// attestation whose chain reaches none refused, an Android key only
+    /// [`ALGORITHMS`], `none` and `packed` self-attestation, no roots and no
+    /// status list, an attestation whose chain reaches none refused, an
+    /// Android key only
     /// where its secure hardware keeps it, a counter that must go up where
     /// one counts, synced passkeys taken, and a challenge that stands for
     /// [`LIFETIME`] seconds. It has no origin yet.
@@ -316,6 +320,7 @@ impl RelyingParty {
                 algorithms: ALGORITHMS.to_vec(),
                 formats: vec![Format::None, Format::Packed],
                 roots: Vec::new(),
+                status_list: None,
                 unrooted: Unrooted::default(),
                 keystore: Keystore::default(),
                 counter: Counter::default(),
@@ -330,8 +335,9 @@ impl RelyingParty {
     /// wanted, `top_origins`, `user_verification`, `discoverable`,
     /// `algorithms` (COSE numbers), `formats`, `roots` (an object of each
     /// format's roots, a list of certificates in DER, each in base64 with
-    /// its padding), `unrooted`, `keystore`, `counter`, `backup` and
-    /// `lifetime` (seconds).
+    /// its padding), `status_list` (Google's status list, the object it
+    /// serves), `unrooted`, `keystore`, `counter`, `backup` and `lifetime`
+    /// (seconds).
     ///
     /// # Errors
     ///
@@ -389,6 +395,13 @@ impl RelyingParty {
             .map_or(&[], |(_, roots)| roots)
     }
 
+    /// Google's status list, which an Android key's chain is checked
+    /// against, where it is given one.
+    #[must_use]
+    pub const fn status_list(&self) -> Option<&StatusList> {
+        self.status_list.as_ref()
+    }
+
     /// Whether a format it takes can vouch by a chain, so that the options
     /// ask the browser to hand the authenticator's attestation over as it
     /// was made.
@@ -409,7 +422,7 @@ impl RelyingParty {
 }
 
 /// The members of a configuration, in the order they are read in.
-const MEMBERS: [&str; 14] = [
+const MEMBERS: [&str; 15] = [
     "id",
     "name",
     "origins",
@@ -419,6 +432,7 @@ const MEMBERS: [&str; 14] = [
     "algorithms",
     "formats",
     "roots",
+    "status_list",
     "unrooted",
     "keystore",
     "counter",
@@ -456,6 +470,10 @@ fn configured(builder: Builder, name: &str, value: &Value) -> Result<Builder, Er
             builder.formats(&formats)
         }
         "roots" => roots(builder, value)?,
+        "status_list" => {
+            value.as_object().ok_or(Kind::Configuration)?;
+            builder.status_list(StatusList::of(value)?)
+        }
         "unrooted" => builder.unrooted(Unrooted::named(word()?).ok_or(Kind::Configuration)?),
         "keystore" => builder.keystore(Keystore::named(word()?).ok_or(Kind::Configuration)?),
         "counter" => builder.counter(Counter::named(word()?).ok_or(Kind::Configuration)?),
@@ -574,6 +592,14 @@ impl Builder {
         self
     }
 
+    /// The same relying party, checking an Android key's chain against
+    /// Google's status list `list`, in place of any it was given: a chain
+    /// one of whose certificates it names is refused.
+    pub fn status_list(mut self, list: StatusList) -> Self {
+        self.party.status_list = Some(list);
+        self
+    }
+
     /// The same relying party, treating an attestation whose chain reaches
     /// none of its roots as `unrooted` says.
     pub const fn unrooted(mut self, unrooted: Unrooted) -> Self {
@@ -615,8 +641,8 @@ impl Builder {
     /// The first of these that is wrong: [`Kind::RpId`], the id is not a
     /// domain in lower case; [`Kind::User`], the name is empty or longer
     /// than [`MOST_NAME_BYTES`]; [`Kind::Origins`], [`Kind::TopOrigins`],
-    /// [`Kind::Algorithms`], [`Kind::Formats`] and [`Kind::Roots`], as each
-    /// says; and [`Kind::Lifetime`].
+    /// [`Kind::Algorithms`], [`Kind::Formats`], [`Kind::Roots`] and
+    /// [`Kind::StatusList`], as each says; and [`Kind::Lifetime`].
     pub fn build(self) -> Result<RelyingParty, Error> {
         let party = self.party;
         if !is_domain(&party.id) {
@@ -663,6 +689,11 @@ impl Builder {
         });
         if misplaced || rootless {
             return Err(Kind::Roots.into());
+        }
+        // A status list is read for Android keys alone, so one given where
+        // none is taken is a mistake, as a misplaced root is.
+        if party.status_list.is_some() && !party.formats.contains(&Format::AndroidKey) {
+            return Err(Kind::StatusList.into());
         }
         if !(FEWEST_LIFETIME..=MOST_LIFETIME).contains(&party.lifetime) {
             return Err(Kind::Lifetime.into());

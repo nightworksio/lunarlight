@@ -11,6 +11,11 @@
 //! hardware keeps is taken unless the relying party also takes one kept in
 //! software, and its origin and purpose are then read from what the
 //! hardware enforces alone.
+//!
+//! Where the relying party is given Google's status list, a chain one of
+//! whose certificates the list names is refused, after the signature and
+//! before the chain is checked to the roots, so that a revoked key is
+//! refused as that whether its chain reaches a root or not.
 
 use lunarlight_crypto::Verifier;
 use lunarlight_crypto::der::{self, Class, Reader, Tag};
@@ -71,6 +76,14 @@ pub(super) async fn checked<V: Verifier + ?Sized>(
         return Err(Kind::Software.into());
     }
     signed_by(verifier, algorithm, own.key(), &signed.message(), signature).await?;
+    // Every certificate of the chain is held to the list, the key's own
+    // among them: Google revokes a batch's key as readily as an
+    // authority's.
+    if let Some(list) = trust.status_list
+        && chain.iter().any(|certificate| list.revokes(certificate))
+    {
+        return Err(Kind::Revoked.into());
+    }
     rooted(verifier, trust, &chain, false).await
 }
 

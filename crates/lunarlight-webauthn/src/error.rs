@@ -39,6 +39,10 @@ pub enum Kind {
     /// that has only chains is allowed with no roots while a chain that
     /// reaches none is refused.
     Roots,
+    /// Google's status list is not an object whose `entries` names each
+    /// certificate by its serial number, or is given where `android-key`
+    /// is not allowed.
+    StatusList,
     /// A challenge is asked to stand for less than
     /// [`FEWEST_LIFETIME`](crate::FEWEST_LIFETIME) seconds or more than
     /// [`MOST_LIFETIME`](crate::MOST_LIFETIME).
@@ -151,6 +155,9 @@ pub enum Kind {
     Software,
     /// The attestation's signature does not hold.
     AttestationSignature,
+    /// A certificate of the Android key's chain is one Google's status
+    /// list names, revoked or suspended.
+    Revoked,
     /// The attestation's certificates are not a chain, as
     /// [`Error::chain_error`] says.
     Chain,
@@ -179,6 +186,7 @@ impl Kind {
             Self::Algorithms => "algorithms",
             Self::Formats => "formats",
             Self::Roots => "roots",
+            Self::StatusList => "status_list",
             Self::Lifetime => "lifetime",
             Self::User => "user",
             Self::Listed => "listed",
@@ -219,6 +227,7 @@ impl Kind {
             Self::KeyDescription => "key_description",
             Self::Software => "software",
             Self::AttestationSignature => "attestation_signature",
+            Self::Revoked => "revoked",
             Self::Chain => "chain",
             Self::NoRoot => "no_root",
             Self::Signature => "signature",
@@ -248,6 +257,9 @@ impl Kind {
             }
             Self::Roots => {
                 "a root is not a certificate or is given twice, is given for a format not allowed or with no chain, or a format of chains alone has none"
+            }
+            Self::StatusList => {
+                "the status list is not an object of entries named by serial numbers, or is given where android-key is not allowed"
             }
             Self::Lifetime => {
                 "a challenge stands for 30 seconds at the least and 10 minutes at most"
@@ -315,6 +327,9 @@ impl Kind {
             }
             Self::Software => "the Android key is kept in software",
             Self::AttestationSignature => "the attestation's signature does not hold",
+            Self::Revoked => {
+                "a certificate of the Android key's chain is one Google's status list names"
+            }
             Self::Chain => "the attestation's certificates are not a chain",
             Self::NoRoot => "the attestation's chain reaches none of the relying party's roots",
             Self::Signature => "the signature does not hold",
