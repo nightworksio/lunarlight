@@ -50,6 +50,7 @@ impl PluralForms {
     ///
     /// An `Unreadable`, with the error and its place, where it cannot be
     /// read.
+    #[php(sensitive(value))]
     pub fn parse(value: &str) -> PhpResult<Self> {
         bridge::PluralForms::parse(value)
             .map(Self)
@@ -63,6 +64,7 @@ impl PluralForms {
     ///
     /// An `Unreadable`, with the error and its place in the header, where
     /// the field cannot be read or is there twice.
+    #[php(sensitive(header))]
     pub fn from_header(header: &str) -> PhpResult<Option<Self>> {
         bridge::PluralForms::from_header(header)
             .map(|found| found.map(Self))

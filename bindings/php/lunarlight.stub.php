@@ -48,7 +48,7 @@ namespace Lunarlight\Locale {
 namespace Lunarlight\Native\Locale {
     final class Tag
     {
-        public static function parse(string $text): self {}
+        public static function parse(#[\SensitiveParameter] string $text): self {}
 
         public function __toString(): string {}
 
@@ -87,7 +87,7 @@ namespace Lunarlight\Native\Locale {
 
     final class Range
     {
-        public static function parse(string $text): self {}
+        public static function parse(#[\SensitiveParameter] string $text): self {}
 
         public static function of(Tag $tag): self {}
 
@@ -109,20 +109,30 @@ namespace Lunarlight\Native\Locale {
          *
          * @return list<Tag> the very tags it was handed
          */
-        public static function filter(array $ranges, array $available): array {}
+        public static function filter(
+            #[\SensitiveParameter]
+            array $ranges,
+            #[\SensitiveParameter]
+            array $available,
+        ): array {}
 
         /**
          * @param list<Range> $ranges
          * @param list<Tag> $available
          */
-        public static function lookup(array $ranges, array $available): ?Tag {}
+        public static function lookup(
+            #[\SensitiveParameter]
+            array $ranges,
+            #[\SensitiveParameter]
+            array $available,
+        ): ?Tag {}
 
         /**
          * @param list<Tag> $tags
          *
          * @return list<Tag>
          */
-        public static function fallbacks(array $tags): array {}
+        public static function fallbacks(#[\SensitiveParameter] array $tags): array {}
     }
 
     final class AcceptLanguage
@@ -136,7 +146,7 @@ namespace Lunarlight\Native\Locale {
         public function refused(): array {}
 
         /** @param list<Tag> $available */
-        public function lookup(array $available): ?Tag {}
+        public function lookup(#[\SensitiveParameter] array $available): ?Tag {}
     }
 }
 

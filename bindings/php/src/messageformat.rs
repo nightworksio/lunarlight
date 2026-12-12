@@ -73,6 +73,7 @@ impl Number {
     /// # Errors
     ///
     /// A `ValueError` where `text` is no number, or not one this small.
+    #[php(sensitive(text))]
     pub fn __construct(text: &str) -> PhpResult<Self> {
         bridge::number(text)
             .map(Self)
@@ -166,6 +167,7 @@ impl Message {
     /// An `Unreadable`, with every error, where the message has one, and a
     /// `ValueError` for another syntax.
     #[php(defaults(syntax = MF2))]
+    #[php(sensitive(text))]
     pub fn parse(text: &str, syntax: &str) -> PhpResult<Self> {
         bridge::Message::parse(text, syntax)
             .map(Self)
@@ -266,6 +268,7 @@ impl Formatter {
     ///
     /// A `TypeError` or a `ValueError` where a value is none a message takes,
     /// and whatever the functions threw.
+    #[php(sensitive(arguments))]
     pub fn format(
         &self,
         message: &Message,
@@ -529,6 +532,7 @@ impl PluralRules {
     /// # Errors
     ///
     /// A `ValueError` where `number` is none.
+    #[php(sensitive(number))]
     pub fn category(&self, number: &Zval) -> PhpResult<&'static str> {
         let text = match Given::of(number)? {
             Given::Number(text) | Given::Text(text) => text,
