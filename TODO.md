@@ -89,13 +89,15 @@ keep the doc-comment style (every item says *why*), and add tests.
 ## P4 — Bindings (agent: `lunarlight-bindings`)
 
 - [ ] **P4.0 PHP is the extension alone.** (agent: `lunarlight-bindings`
-      and `lunarlight-architect`, XL, after the P9 boxes) The owner's
+      and `lunarlight-architect`, XL; its setup beside the P9 boxes, its
+      native components after them) The owner's
       decision (2026-12-10): shared hosting and other hosts an application
       cannot add an extension to are out of scope, so the pure-PHP
       packages under `packages/php/` are retired and PHP applications use
       `ext-lunarlight`. Confirmed choices: the extension registers every
-      `Lunarlight\…` class natively in Rust, so `use` lines do not change
-      and public properties become methods; only what two carriers carry
+      `Lunarlight\…` class natively in Rust, so `use` lines do not change;
+      a plain value stays a read-only property, served by a getter, and
+      only what holds a credential is a method; only what two carriers carry
       goes through `bindings/bridge`, the rest is wrapped over its crate;
       enums with methods get them through ext-php-rs, time-boxed, else a
       companion class; no pure-PHP fallback for anything, `Secret`
@@ -103,15 +105,21 @@ keep the doc-comment style (every item says *why*), and add tests.
       stubs and the framework adapters, requiring `ext-lunarlight` at the
       same version; thread-safe Linux builds beside the others, Windows
       unbuilt; NativePHP desktop is unsupported on every system; NativePHP
-      mobile reaches Rust through a plugin (P4.6). It starts once the P9
-      boxes are built; until then no new pure-PHP code is written, a part
+      mobile reaches Rust through a plugin (P4.6). Its setup (B1 to B5)
+      runs beside the P9 boxes: the packages stop handing work to the
+      extension, the extension carries their enums, exceptions and `Seen`,
+      and then all the packages are deleted at once, not each as its
+      component goes native; the extension's suite runs as a cargo test,
+      and its coverage and mutants hold it as every engine's do, blocking
+      promotion from the first run. Its native components (B6 on) start
+      once the P9 boxes are built; until then no new pure-PHP code is written, a part
       lands in Rust, its vectors and its TypeScript twin, and a PHP package
       whose crate gains a vector kind it does not answer passes over that
-      kind; and the PHP packages' mutation and coverage gates no longer
-      block promotion, so a PHP package need only pass its tests, its
+      kind; and the PHP packages' mutation and coverage gates do not block
+      promotion, so a PHP package need only pass its tests, its
       vectors and the packages' rule tests. The plan, with its order of
       work, is
-      `.planning/internal/scratch/php-extension-only/PLAN.md`.
+      `.planning/internal/scratch/orch/p4.0-plan.md`.
 - [ ] **P4.6 A NativePHP plugin for phones.** (agent:
       `lunarlight-bindings`, L, after P4.0) Swift and Kotlin bridge
       functions over a C ABI to the Rust engines, built for iOS and
