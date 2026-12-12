@@ -56,14 +56,16 @@ on this server and by the other on the next.
 6. **The format is held once, in Rust,** by `lunarlight-arch`, before any
    implementation reads a file.
 
-7. **Rust is the engine wherever a binding loads.** Where the extension or
-   the module carries a component (SPEC 2.3), the package hands its work to
-   it, and the package's own PHP or TypeScript is the fallback for a host
-   that cannot load it. The package asks which one answers: the extension
-   registers a version for each component it carries and the module answers
-   them from `versions()`, and a package hands its work only to a binding
-   that carries its component at the package's own version. A binding of
-   another version is not used, and the package answers itself.
+7. **Rust is the engine wherever a binding loads.** Where the module
+   carries a component (SPEC 2.3), the TypeScript package hands its work to
+   it, and the package's own TypeScript is the fallback for a host that
+   cannot load it. The package asks which one answers: the module answers
+   the versions of the components it carries from `versions()`, and a
+   package hands its work only to a module that carries its component at
+   the package's own version. A module of another version is not used, and
+   the package answers itself. Where the extension carries a component, its
+   classes are the engine, and the PHP package answers with its own PHP and
+   hands nothing to it: each is held to the same vectors.
 
 8. **A test proves the hand-off.** The two implementations give the same
    answers, so no answer shows which of them gave it, and a package whose
@@ -72,11 +74,9 @@ on this server and by the other on the next.
    TypeScript the module is handed over wrapped in that count and the
    package's own engine is replaced by one that throws: a case that leaves
    the count where it was fails, and in a third run, with a module that
-   says another version, a case that calls into it fails. In PHP the
-   extension's `guard` build keeps the count, by class and method, and lets
-   a setting stand in for a component's version. A package that hands its
-   work over runs its whole suite with the binding and without it, and
-   coverage and the mutants are judged over both runs together.
+   says another version, a case that calls into it fails. A PHP package
+   hands nothing over, so it has no hand-off to prove: the extension's own
+   suite answers the vectors with its classes.
 
 ## Alternatives
 
@@ -122,8 +122,8 @@ the binding the package's own code does not run, so only the suite keeps it
 right: the run without the binding is held to the same vectors, coverage
 and mutants as the run with it.
 
-**A binding and its packages are released together.** A package uses only a
-binding of its own version, so an extension left behind by a Composer
+**A binding and its packages are released together.** A TypeScript package
+uses only a module of its own version, so a module left behind by an npm
 update stops being used, silently and safely, until it is updated too.
 
 **The waiver in decision 5 is trust.** A commit can claim its change cannot

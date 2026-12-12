@@ -43,8 +43,9 @@ its facts by a tool, and the tools are Rust.
    answers; `clock` has twins only as the clock a package reads, and
    `http` only as the values a package reads and checks.
 
-3. **A twin that has an engine in Rust hands its work to it,** through the
-   extension or the module, where the binding carries the component. The
+3. **A TypeScript twin that has an engine in Rust hands its work to it,**
+   through the module, where the module carries the component; a PHP twin
+   answers with its own code, beside the extension's classes. The
    extension carries `redact`, `webhook`, `statement`, `messageformat` and
    `locale`, and the module `redact`, `webhook` and `statement`: in
    TypeScript `messageformat` and `locale` are small and fast on their own,

@@ -67,14 +67,15 @@ what it names and nothing else.
    `js` is not in the default, since it is a choice of host rather than a
    component.
 
-6. **What a variant leaves out, a package does itself.** A PHP or TypeScript
-   package hands its work to a binary only where the binary names its
+6. **What a variant leaves out, a package does itself.** A TypeScript
+   package hands its work to a module only where the module names its
    component at the package's own version, so a variant built without it
    leaves the package on its own code. A part is named beside its
    component, as `webhook-sign` beside `webhook`, and a variant without it
    leaves that part alone to the package's code: the verifier uses the
-   binary and the signer does not. A test builds such a variant and shows
-   the package refusing it.
+   module and the signer does not. A test builds such a variant and shows
+   the package refusing it. A PHP package hands nothing to the extension,
+   so no variant of it changes what a package does.
 
 7. **The architecture tests hold all of it.** `lunarlight-arch` fails a
    component that the `lunarlight` crate does not name, re-export and turn
