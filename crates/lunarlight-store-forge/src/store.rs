@@ -4,7 +4,7 @@ use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use lunarlight_forge::{Change, Committing, EntryKind, Error, Kind, Repository, Revision};
-use lunarlight_http::{Http, UnansweredKind, run};
+use lunarlight_http::{Http, run};
 use lunarlight_rand::Random;
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 
@@ -301,9 +301,7 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
 /// where a request was refused or no client sends it.
 fn failed(error: Error) -> StoreError {
     let later = match error.reason() {
-        Kind::Unanswered(kind) => {
-            !matches!(kind, UnansweredKind::Refused | UnansweredKind::Unsendable)
-        }
+        Kind::Unanswered(kind) => !kind.refused_before_sending(),
         Kind::RateLimited => true,
         _ => error.status().is_some_and(|status| status >= 500),
     };
