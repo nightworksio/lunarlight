@@ -147,7 +147,7 @@ class Callers(unittest.TestCase):
                 with self.subTest(workflow=workflow.name, line=number + 1):
                     self.assertIn(self.BRANCHES, [step.strip() for step in lines[start:number]])
                 found += 1
-        self.assertGreaterEqual(found, 6)
+        self.assertGreaterEqual(found, 5)
 
 
 if __name__ == "__main__":

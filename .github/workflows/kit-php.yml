@@ -5,8 +5,7 @@
 # kit-coverage.py), mutants (Infection over the lines a change adds, from
 # the last commit where they passed), supply-chain (the advisories of every
 # lockfile), secrets (gitleaks over the history) and vectors (a runner held
-# to the shared vectors). php.yml calls its test tier for Lunarlight's
-# packages, and kit.yml every tier over examples/ci/php;
+# to the shared vectors). kit.yml calls every tier over examples/ci/php;
 # .docs/guides/ci-baseline.md says how a project calls it.
 #
 # Each tier is a job, `<caller> / <tier>` in a run, made as kit-rust.yml

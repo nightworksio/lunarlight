@@ -1,22 +1,10 @@
-# The PHP packages on the oldest PHP they promise and the newest: format,
-# analysis and the suite (run.sh), and the ext-lunarlight workspace's own
-# gates, with its build and vectors on macOS and on a thread-safe PHP too,
-# its coverage and its mutants. Until P4.0 makes PHP the extension alone, every line run and no
-# mutant surviving are no part of this gate (php-shard.sh): whole.yml
-# checks each package whole each night, and reports what it finds. `just php` and `just php-ext` run the
-# same, but for the extension's clippy with each feature alone, which is a
-# job of its own.
-#
-# The packages' jobs are dealt over a matrix (php.py), so that no job holds
-# every package, and none loads the extension: each package answers with its
-# own code, and the extension's suite answers the vectors of each component
-# it carries (php-ext.sh). A pull request and a push check the packages they
-# reach (`lunarlight-arch affected`, affected.sh), every one where they
-# change what every check reads.
-#
-# A push checks the packages reached since the last commit where the PHP
-# jobs passed (green-base.sh), the packages' jobs of the kit's test tier
-# among them, and a pull request those its diff reaches.
+# The ext-lunarlight workspace's own gates on the oldest PHP it promises and
+# the newest: its formatting, clippy, bans and the analysis of its PHP
+# tests, and its suite, which answers the vectors of each component it
+# carries (php-ext.sh), built on Linux, on macOS and against a thread-safe
+# PHP, its clippy with each feature alone, its coverage and its mutants.
+# `just php-ext` runs the same, but for the clippy with each feature alone,
+# which is a job of its own.
 name: php
 
 on:
@@ -42,71 +30,6 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
-  # The commit a push's change starts from, what changed since it reaches,
-  # and the packages of each job.
-  plan:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      shards: ${{ steps.plan.outputs.shards }}
-      base: ${{ steps.base.outputs.base }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - id: base
-        env:
-          EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-          GH_TOKEN: ${{ github.token }}
-          BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
-          WORKFLOW: php.yml
-        run: |
-          set -euo pipefail
-          base="$BASE"
-          if [ "$EVENT" = push ]; then base="$(.github/scripts/green-base.sh "(packages / )?php .*" "$BEFORE")"; fi
-          echo "base=${base}" >> "$GITHUB_OUTPUT"
-      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-        with:
-          kind: test
-      - id: reach
-        env:
-          BASE: ${{ steps.base.outputs.base }}
-        run: .github/scripts/affected.sh php "$BASE"
-      - id: plan
-        env:
-          EVERYTHING: ${{ steps.reach.outputs.php-everything }}
-          ONLY: ${{ steps.reach.outputs.php-php }}
-        run: |
-          if [ "$EVERYTHING" = true ]; then python3 .github/scripts/php.py; else PHP_ONLY="$ONLY" python3 .github/scripts/php.py; fi
-
-  # The packages' jobs are the test tier of the kit (kit-php.yml), called as
-  # any project calls it: a job for each PHP and each of php.py's groups,
-  # `packages / php <version> shard <n>` in a run, which checks its packages
-  # (php-shard.sh).
-  packages:
-    needs: plan
-    if: ${{ needs.plan.outputs.shards != '[]' }}
-    permissions:
-      contents: read
-      actions: read
-    uses: ./.github/workflows/kit-php.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-    with:
-      caller: packages
-      tiers: test
-      php-versions: '["8.4", "8.5"]'
-      groups: ${{ needs.plan.outputs.shards }}
-      test-setup: php
-      test-minutes: 90
-      php-tools: packages/php/tools
-      test: PACKAGES="$(jq -r .packages <<<"$KIT_GROUP")" .github/scripts/php-shard.sh
-
   # ext-lunarlight is a workspace of its own, which builds against a PHP with
   # php-config and against libclang, so no workspace of the crates reaches
   # it. php-ext.sh runs each gate from inside it: formatting, clippy, bans,
