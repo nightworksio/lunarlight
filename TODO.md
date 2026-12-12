@@ -405,7 +405,9 @@ side where their files are disjoint.
       `Retry-After`, backoff and one deadline as `pace` and `http` answer
       them, held by `vectors/pace/` (`again/`, `send/`, `outcome/`). The
       `http`, `backoff` and `problem` packages read the waits and say how
-      often to try; `pace`'s `Retrying` has no twin. PHP's answer comes
+      often to try; `pace`'s `Retrying` has no twin. Its twin takes the
+      clock as Rust's does: one made without a clock, as
+      `Retrying::without_clock` is, offers no deadline. PHP's answer comes
       through the extension (P4.0).
 - [x] **P8.11 `doctor` renderers.** (agent: `lunarlight-extractor`, S)
       Markdown for a CI step summary, SARIF and GitLab Code Quality, in
