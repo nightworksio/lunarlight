@@ -263,14 +263,7 @@ impl<H: Http, C: Clock, K: Kept> Http for Breaking<H, C, K> {
 pub fn outcome(answer: &Result<Response, HttpError>, hints: &[Hint]) -> Outcome {
     let response = match answer {
         Ok(response) => response,
-        Err(error)
-            if matches!(
-                error.unanswered(),
-                UnansweredKind::Refused | UnansweredKind::Unsendable
-            ) =>
-        {
-            return Outcome::Untold;
-        }
+        Err(error) if error.unanswered().refused_before_sending() => return Outcome::Untold,
         Err(_) => return Outcome::Failed(None),
     };
     let hinted = || hints.iter().find_map(|hint| hint.read(response));
