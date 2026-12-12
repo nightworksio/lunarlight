@@ -28,6 +28,10 @@ use crate::hint::Hint;
 /// services that refuse that way name no reset, and backing off is how
 /// their limit is waited out.
 ///
+/// A request that was not sent, because a policy or a budget refused it or
+/// no client sends it as it is written, is not sent again: it is refused
+/// again however often it is asked.
+///
 /// The wait doubles each time, from [`wait`](Self::wait), so a service
 /// that is struggling is asked less and less often. One that says how long
 /// to wait is waited for as long as it says, where that is no longer than
@@ -178,8 +182,10 @@ impl Retry {
                 // and may have been acted on, so it is sent again only
                 // where the caller said so.
                 UnansweredKind::TimedOut if self.timed_out => Asked::Unsaid,
-                // A refusal is not sent again, nor a way to go unanswered
-                // this does not know: it may have been acted on.
+                // A refusal is not sent again, nor a request no client
+                // sends as it is written, which is refused again however
+                // often it is asked; nor a way to go unanswered this does
+                // not know: it may have been acted on.
                 _ => Asked::Not,
             },
         };

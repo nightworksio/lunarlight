@@ -25,7 +25,8 @@ const TRIES: usize = 8;
 /// server's own other than `501`, a `408`, a request that timed out, found
 /// no connection or broke off are failures; a refusal for the rate limit,
 /// as `http` or a [`Hint`] reads one, opens the breaker at once; a request
-/// that was not sent says nothing; and every other answer closes it. A
+/// that was not sent because it was refused or no client sends it says
+/// nothing; and every other answer closes it. A
 /// failure is counted against the [`Target`] the request is about, where
 /// [`targeted`](Self::targeted) says which.
 ///
@@ -249,14 +250,21 @@ impl<H: Http, C: Clock, K: Kept> Http for Breaking<H, C, K> {
 ///   as refused for it. It names the wait the first hint reads, or else
 ///   its `Retry-After` or when its limit resets, where it says.
 /// - A request that was not sent, which the egress policy or a budget
-///   refused, says nothing.
+///   refused, or which no client sends as it is written, says nothing.
 /// - Every other answer, a `404` or a `400` among them, says the service
 ///   answered.
 #[must_use]
 pub fn outcome(answer: &Result<Response, HttpError>, hints: &[Hint]) -> Outcome {
     let response = match answer {
         Ok(response) => response,
-        Err(error) if error.unanswered() == UnansweredKind::Refused => return Outcome::Untold,
+        Err(error)
+            if matches!(
+                error.unanswered(),
+                UnansweredKind::Refused | UnansweredKind::Unsendable
+            ) =>
+        {
+            return Outcome::Untold;
+        }
         Err(_) => return Outcome::Failed(None),
     };
     let hinted = || hints.iter().find_map(|hint| hint.read(response));

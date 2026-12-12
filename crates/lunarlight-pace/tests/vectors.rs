@@ -27,7 +27,8 @@
 //! An `answer` is what one sending came to: `{ "status", "headers",
 //! "body" }`, the headers a list of `[name, value]` pairs, none and no body
 //! where absent; or `{ "unanswered": <kind> }`, where nothing answered, the
-//! kind one of `refused`, `unconnected`, `broken` and `timed_out`.
+//! kind one of `unsendable`, `refused`, `unconnected`, `broken` and
+//! `timed_out`.
 //!
 //! - `again/…`: `input` is `{ "retry", "hints", "sent", "answer" }`: the
 //!   sending numbered `sent`, the first being 0, came to `answer`. `expect`
@@ -176,15 +177,7 @@ mod runner {
     }
 
     fn unanswered(kind: &str) -> UnansweredKind {
-        [
-            UnansweredKind::Refused,
-            UnansweredKind::Unconnected,
-            UnansweredKind::Broken,
-            UnansweredKind::TimedOut,
-        ]
-        .into_iter()
-        .find(|known| known.name() == kind)
-        .unwrap_or_else(|| panic!("no such kind of unanswered: {kind}"))
+        UnansweredKind::named(kind).unwrap_or_else(|| panic!("no such kind of unanswered: {kind}"))
     }
 
     /// The answer a vector describes, as a client would hand it back.
