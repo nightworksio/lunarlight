@@ -3,6 +3,12 @@
   // for a Node built-in does not compile.
   "extends": "./tsconfig.json",
   "compilerOptions": {
+    // Emitted as written, its types taken out and nothing else changed, so that what is published
+    // is the source the tests run. Below ESNext, tsc 6 writes a class that names itself in a
+    // `#private` member through an alias it sets only once the class's static fields are made, and
+    // a static field that makes one of the class then fails to load. `lib` still holds the source
+    // to ES2023.
+    "target": "ESNext",
     "types": [],
     "rootDir": "${configDir}/src",
     "outDir": "${configDir}/dist",
