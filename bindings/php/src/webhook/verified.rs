@@ -135,31 +135,33 @@ impl Store<'_> {
     /// A `Refused` of a store that threw, which says what of it to keep: an
     /// exception of a store may quote the address it connects with.
     fn answer(&self, question: &str) -> PhpResult<String> {
-        let failed = json!({ "error": "unkept" }).to_string();
         let question = json::read(question)?;
         let id = question
             .get("id")
             .and_then(Value::as_str)
             .unwrap_or_default();
+        // The date the caller gave where it is the instant asked, and one
+        // made for a later instant otherwise. A store is asked nothing of
+        // an instant it cannot be handed, and the bridge is told it failed.
         let until = question
             .get("until")
             .and_then(Value::as_str)
-            .and_then(|until| until.parse::<Timestamp>().ok());
-        let until = match until {
-            Some(until) if until == self.asked => self.given.shallow_clone(),
-            Some(until) => match time::date(until) {
-                Ok(until) => until,
-                Err(_) => return Ok(failed),
-            },
-            None => return Ok(failed),
-        };
-        let answered = self.seen.try_call_method("insert", vec![&id, &until]);
+            .and_then(|until| until.parse::<Timestamp>().ok())
+            .and_then(|until| {
+                if until == self.asked {
+                    Some(self.given.shallow_clone())
+                } else {
+                    time::date(until).ok()
+                }
+            });
+        let answered =
+            until.and_then(|until| self.seen.try_call_method("insert", vec![&id, &until]).ok());
         if let Some(thrown) = ExecutorGlobals::take_exception() {
             return Err(unkept(&thrown)?.thrown());
         }
-        Ok(match answered.ok().and_then(|answer| answer.bool()) {
-            Some(new) => json!({ "ok": new }).to_string(),
-            None => failed,
-        })
+        let new = answered.and_then(|answer| answer.bool());
+        Ok(new
+            .map_or(json!({ "error": "unkept" }), |new| json!({ "ok": new }))
+            .to_string())
     }
 }
