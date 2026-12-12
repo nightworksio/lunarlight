@@ -147,7 +147,7 @@ export class Sender {
             headers.push(['Content-Encoding', SecretText.of('aes128gcm')]);
             headers.push(['Content-Type', SecretText.of('application/octet-stream')]);
         }
-        headers.push(['Authorization', SecretText.of(vapidAuthorization(token, this.#key))]);
+        headers.push(['Authorization', vapidAuthorization(token, this.#key)]);
         return httpRequest({
             method: 'POST',
             url: to.endpoint.url(),
