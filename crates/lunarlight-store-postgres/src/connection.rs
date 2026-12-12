@@ -14,18 +14,16 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use lunarlight_store::{Said, StoreError};
-use tokio::task::JoinHandle;
+use tokio::task::AbortHandle;
 use tokio_postgres::error::{DbError, Severity};
 use tokio_postgres::{Client, Config, Error};
 
 use crate::error::{named, said, unconnected};
 use crate::tls::Tls;
 
-/// A client, with the task that reads its connection, and why the connection
-/// closed once it has.
+/// A client, and why its connection closed once it has.
 pub(crate) struct Connection {
     pub(crate) client: Client,
-    reading: JoinHandle<()>,
     pub(crate) closing: Closing,
 }
 
@@ -38,6 +36,12 @@ pub(crate) struct Connection {
 /// is answered with it, and the task then sees only the end of the stream. So
 /// the error is kept from whichever heard it, and the same reason is told
 /// however the closing arrived.
+///
+/// A database that says nothing at all is given up on. A statement whose
+/// answer is not heard within the statement timeout and the connect timeout
+/// together, the longest any answer is waited for, has a connection that is
+/// gone, or a network that lost what was said, so the connection is closed
+/// there, and why is that nothing was said for that long.
 pub(crate) struct Closing {
     /// The fatal error the database answered something with, the error it
     /// answered the check of the connection with, or why the connection was
@@ -45,6 +49,12 @@ pub(crate) struct Closing {
     said: Option<Why>,
     /// What ended the task that read the connection.
     ended: Arc<Mutex<Option<Why>>>,
+    /// The task that reads the connection, which is ended where the
+    /// connection is given up on: it would otherwise keep reading a socket
+    /// nobody is answered on until the operating system notices that it is
+    /// dead. The client left behind tells whoever asks it that its
+    /// connection closed.
+    reading: AbortHandle,
 }
 
 /// Why a connection closed: in words that quote nothing, for the reason of
@@ -75,6 +85,32 @@ impl Closing {
             self.first(Why::of(&error));
         }
         error
+    }
+
+    /// What `future`, a question to the database, comes to, or that nothing
+    /// was heard within `answer`, the statement timeout and the connect
+    /// timeout together. Then the connection is given up on, and why it
+    /// closed is that the database said nothing for that long, unless
+    /// something was heard before.
+    pub(crate) async fn answered<T>(
+        &mut self,
+        answer: Duration,
+        future: impl Future<Output = T>,
+    ) -> Result<T, StoreError> {
+        let unanswered = match within(answer, future).await {
+            Ok(answered) => return Ok(answered),
+            Err(unanswered) => unanswered,
+        };
+        self.reading.abort();
+        let waited = answer.as_millis();
+        self.first(Why {
+            named: format!(
+                "the database said nothing within {waited} ms, \
+                 the statement and connect timeouts together"
+            ),
+            said: None,
+        });
+        Err(unanswered)
     }
 
     /// Keeps `why` as why the connection closes, unless something said so
@@ -122,12 +158,12 @@ impl Connection {
             let why = connection.as_mut().await.err().map(|error| Why::of(&error));
             *said.lock().unwrap_or_else(PoisonError::into_inner) = why;
         });
-        let closing = Closing { said: None, ended };
-        Ok(Self {
-            client,
-            reading,
-            closing,
-        })
+        let closing = Closing {
+            said: None,
+            ended,
+            reading: reading.abort_handle(),
+        };
+        Ok(Self { client, closing })
     }
 
     /// A connection made again, within `limit`, in place of one that
@@ -164,10 +200,9 @@ impl Connection {
     ///
     /// Asked of the server, because the client only knows that a connection
     /// closed once its task has read so. A connection whose server does not
-    /// answer is given up on as well: a statement it never answered is still
-    /// ahead of the question, and would be ahead of the next one too. So is
-    /// one whose server answers the check with an error, fatal or not, and
-    /// that error is why.
+    /// answer the check is given up on as well, as one that did not answer a
+    /// statement was. So is one whose server answers the check with an
+    /// error, fatal or not, and that error is why.
     pub(crate) async fn gone(&mut self, limit: Duration) -> Option<Why> {
         let checked = match within(limit, self.client.check_connection()).await {
             Ok(Ok(())) => return None,
@@ -186,19 +221,13 @@ impl Connection {
                 said: None,
             },
         };
-        // The task would otherwise keep reading a socket nobody is answered on
-        // until the operating system notices that it is dead. The client left
-        // behind tells whoever asks it that its connection closed.
-        self.reading.abort();
+        self.closing.reading.abort();
         Some(self.closing.given_up(checked))
     }
 }
 
 /// What `future` comes to, or that the server did not answer within `limit`.
-pub(crate) async fn within<T>(
-    limit: Duration,
-    future: impl Future<Output = T>,
-) -> Result<T, StoreError> {
+async fn within<T>(limit: Duration, future: impl Future<Output = T>) -> Result<T, StoreError> {
     tokio::time::timeout(limit, future).await.map_err(|_| {
         StoreError::unavailable(format_args!(
             "the database did not answer within {} ms",

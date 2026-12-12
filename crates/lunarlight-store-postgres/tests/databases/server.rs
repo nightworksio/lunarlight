@@ -37,7 +37,8 @@ pub enum When {
     /// The connection closes as it runs.
     Closed,
     /// Nothing is answered from then on, and the connection stays open. As
-    /// the reply to `LOGIN`, the login itself is never answered.
+    /// the reply to `LOGIN`, the login itself is never answered, and as the
+    /// reply to `CHECK`, the first check of the connection is not.
     Silent,
     /// The database ends the connection as it runs: it is answered with a
     /// fatal error, and the connection closes.
@@ -299,13 +300,25 @@ fn readied(kind: u8, stated: &mut bool, replies: &[(&'static str, Reply)]) -> Ve
     if kind != b'S' || std::mem::replace(stated, false) {
         return ready;
     }
-    let check = replies
-        .iter()
-        .find_map(|(text, reply)| reply.fails.filter(|_| *text == "CHECK"));
-    match check {
+    match checked(replies) {
         Some((_, code, constraint)) => [error(code, constraint), ready].concat(),
         None => ready,
     }
+}
+
+/// Whether the reply to `CHECK` says a check of the connection goes
+/// unanswered.
+fn unchecked(replies: &[(&'static str, Reply)]) -> bool {
+    checked(replies).is_some_and(|(when, ..)| when == When::Silent)
+}
+
+/// How the reply to `CHECK` says a check of the connection fails.
+fn checked(
+    replies: &[(&'static str, Reply)],
+) -> Option<(When, &'static str, Option<&'static str>)> {
+    replies
+        .iter()
+        .find_map(|(text, reply)| reply.fails.filter(|_| *text == "CHECK"))
 }
 
 async fn served(
@@ -408,6 +421,7 @@ async fn served(
             // It is about to close the connection, and reads no answer.
             b'X' => continue,
             b'S' if closing => return Ok(()),
+            b'S' if !stated && unchecked(replies) => return unanswered(&mut stream).await,
             b'S' if terminating.is_some() => {
                 stream.write_all(&fatal(terminating.unwrap())).await?;
                 return stream.flush().await;

@@ -22,7 +22,7 @@ use tokio_postgres::config::SslMode;
 use tokio_postgres::types::ToSql;
 use tokio_postgres::{Config, Transaction};
 
-use crate::connection::{Closing, Connection, within};
+use crate::connection::{Closing, Connection};
 use crate::error::{unconnected, unread, unrun};
 use crate::tls::Tls;
 use crate::value::{Bound, values};
@@ -37,7 +37,9 @@ pub struct Options {
     ///
     /// Any answer of the database is waited for this long and `connect` more.
     /// A database that has not answered by then has gone, or the network
-    /// between lost what it said, and the connection is made again.
+    /// between lost what it said, so the connection is closed, and made
+    /// again before the next transaction. Where it cannot be made again, the
+    /// error says that the one before closed with nothing said for so long.
     pub statement: Duration,
     /// Certificate authorities in PEM that are trusted beside Mozilla's, for a
     /// database whose certificate its own company signed.
@@ -125,14 +127,16 @@ impl Sql for Postgres {
         // Its client and why it closes, borrowed apart.
         let connection = &mut *held;
         let closing = &mut connection.closing;
-        let begun = within(self.answer, connection.client.transaction()).await?;
+        let begun = closing
+            .answered(self.answer, connection.client.transaction())
+            .await?;
         let transaction = begun.map_err(|error| unconnected(closing.heard_from(error)))?;
         let mut answers = Vec::with_capacity(statements.len());
         for (place, statement) in (1..).zip(&statements) {
             let answer = answered(&transaction, statement, place, self.answer, closing).await?;
             answers.push(answer);
         }
-        let committed = within(self.answer, transaction.commit()).await?;
+        let committed = closing.answered(self.answer, transaction.commit()).await?;
         committed.map_err(|error| unconnected(closing.heard_from(error)))?;
         Ok(answers)
     }
@@ -147,7 +151,9 @@ async fn answered(
     limit: Duration,
     closing: &mut Closing,
 ) -> Result<Answer, StoreError> {
-    let prepared = within(limit, transaction.prepare(&statement.sql)).await?;
+    let prepared = closing
+        .answered(limit, transaction.prepare(&statement.sql))
+        .await?;
     let prepared = prepared.map_err(|error| unread(place, closing.heard_from(error)))?;
     let (expected, given) = (prepared.params().len(), statement.params.len());
     if expected != given {
@@ -157,15 +163,18 @@ async fn answered(
     }
     let bound: Vec<Bound<'_>> = statement.params.iter().map(Bound).collect();
     let bound: Vec<&(dyn ToSql + Sync)> = bound.iter().map(|value| value as _).collect();
-    let failed = |error| unrun(place, closing.heard_from(error));
     match statement.answers {
         Answers::Changes => {
-            let changed = within(limit, transaction.execute(&prepared, &bound)).await?;
-            changed.map(Answer::changed).map_err(failed)
+            let changed = closing.answered(limit, transaction.execute(&prepared, &bound));
+            let changed = changed.await?;
+            changed
+                .map(Answer::changed)
+                .map_err(|error| unrun(place, closing.heard_from(error)))
         }
         Answers::Rows => {
-            let rows = within(limit, transaction.query(&prepared, &bound)).await?;
-            let rows = rows.map_err(failed)?;
+            let rows = closing.answered(limit, transaction.query(&prepared, &bound));
+            let rows = rows.await?;
+            let rows = rows.map_err(|error| unrun(place, closing.heard_from(error)))?;
             let rows = rows.iter().map(|row| values(row, place));
             rows.collect::<Result<_, _>>().map(Answer::rows)
         }

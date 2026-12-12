@@ -282,12 +282,16 @@ async fn a_database_that_stops_answering_is_given_up_on_and_connected_to_again()
     assert_eq!(error.failed(), FailedKind::Unavailable);
     assert_eq!(error.reason(), "the database did not answer within 500 ms");
     assert_eq!(logins(&sent), 1);
-    // The connection is asked whether it answers, does not, and is made again.
+    // The connection was given up on as the statement went unanswered, and
+    // is made again without waiting for its check.
     let again = vec![Statement::change("FIRST", vec![])];
+    let asked = Instant::now();
     assert_eq!(
         sql.transaction(again.clone()).await.unwrap(),
         [Answer::changed(0)]
     );
+    let waited = asked.elapsed();
+    assert!(waited < Duration::from_millis(300), "{waited:?}");
     assert_eq!(logins(&sent), 2);
     // One that answers is kept.
     assert_eq!(sql.transaction(again).await.unwrap(), [Answer::changed(0)]);
@@ -560,9 +564,29 @@ async fn a_database_that_stopped_answering_says_so_when_none_can_be_made_again()
     let error = error.await.unwrap_err();
     assert_eq!(error.reason(), "the database did not answer within 500 ms");
     *refusing.lock().unwrap() = Some("28000");
+    // The connection closed with nothing said past both timeouts, and every
+    // attempt says so until one is made again.
+    for _ in 0..2 {
+        let error = sql.transaction(vec![]).await.unwrap_err();
+        let silent = "the database said nothing within 500 ms, \
+                      the statement and connect timeouts together";
+        assert_eq!(error.reason(), unmade(silent, "28000"));
+        // Nothing was said, so nothing is kept: the reason says it.
+        assert_eq!(error.closed(), None);
+    }
+}
+
+/// A connection that is idle when its server goes silent is given up on
+/// when it does not answer its check, within the connect timeout alone.
+#[tokio::test]
+async fn a_connection_whose_check_goes_unanswered_says_so_when_none_can_be_made_again() {
+    let silent = fails(When::Silent, "", None);
+    let (port, _, refusing) = serving(Door::Plain, vec![("CHECK", silent)]).await;
+    let at = format!("127.0.0.1:{port}/notes?sslmode=disable");
+    let sql = connected_with(&at, &brief()).await.unwrap();
+    *refusing.lock().unwrap() = Some("28000");
     let error = sql.transaction(vec![]).await.unwrap_err();
     let unanswered = "the database did not answer within 300 ms";
     assert_eq!(error.reason(), unmade(unanswered, "28000"));
-    // Nothing was said, so nothing is kept: the reason says it.
     assert_eq!(error.closed(), None);
 }
