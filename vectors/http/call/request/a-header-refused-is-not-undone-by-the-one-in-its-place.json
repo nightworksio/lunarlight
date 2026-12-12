@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "call/request/a-header-refused-is-not-undone-by-the-one-in-its-place",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "text/html\r\nX-Admin: 1"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "value",
+    "at": 9
+  }
+}
