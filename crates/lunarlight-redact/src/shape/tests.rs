@@ -484,7 +484,8 @@ fn back(
 }
 
 /// PCRE and JavaScript have neither the machine `regex` searches with nor a way
-/// to keep from going back, and the PHP and TypeScript twins search with them.
+/// to keep from going back, and the patterns are written for every engine to
+/// read: the TypeScript twin searches with JavaScript's.
 #[test]
 fn no_pattern_that_ships_goes_back_further_than_a_line_is_long() {
     let ascii = syntax::Config::new().unicode(false).utf8(false);

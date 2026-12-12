@@ -103,8 +103,8 @@ error, or a setting on a page. It withholds what nobody vouched for, goes by
 any name that has `key` or `user` in it, drops a whole query, and may reflow
 the line. That is right for a settings page and would take most of a log.
 
-The PHP and TypeScript implementations answer the same cases, in
-`vectors/redact/`.
+The PHP extension and the TypeScript package answer the same cases,
+in `vectors/redact/`.
 
 With the `problem` feature, which is off by default, a `RuleError`, a
 `TooMany` and a `Leak` each explain themselves as a
