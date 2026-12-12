@@ -662,6 +662,11 @@ describe('a listing', () => {
         expect(next.act === 'send' && next.request.url.expose()).toBe(
             'https://ghe.example/api/v3/repos/a/b/releases?per_page=1&page=2',
         );
+        // A page the forge led to is held as a secret but its origin, as it may be signed.
+        expect(next.act === 'send' && next.request.url.redacted()).toBe(
+            'https://ghe.example[REDACTED]',
+        );
+        expect(first.url.redacted()).toBe(first.url.expose());
         expect(kindOf(() => listing.answer(response(200, page, [['Link', 'next']])))).toBe(
             'bad_link',
         );

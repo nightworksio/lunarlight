@@ -13,6 +13,7 @@ import {
     originOf,
     run,
 } from '@nightworksio/lunarlight-http';
+import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import type { Repository } from './api.ts';
 import { checked } from './answer.ts';
@@ -75,7 +76,11 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     readonly #first: string;
     readonly #read: PageReader<T>;
     readonly #since: string | undefined;
-    #url: string;
+    /**
+     * The page last asked for: one the forge led to is held as `nextPageOf` gave it, its origin
+     * shown and the rest a secret, since a forge may sign the links it pages with.
+     */
+    #url: SecretText;
     #pages = 0;
     #found: T[] = [];
 
@@ -92,7 +97,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         this.#first = first;
         this.#read = read;
         this.#since = since;
-        this.#url = first;
+        this.#url = SecretText.of(first);
     }
 
     /**
@@ -121,9 +126,9 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
 
     start(): HttpRequest {
         this.#pages = 1;
-        this.#url = this.#first;
+        this.#url = SecretText.of(this.#first);
         this.#found = [];
-        return this.#page(this.#first);
+        return this.#page(this.#url);
     }
 
     /**
@@ -158,23 +163,24 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     }
 
     /** A request for the page at `url`. */
-    #page(url: string): HttpRequest {
+    #page(url: SecretText): HttpRequest {
         return this.#repository.api().request('GET', url);
     }
 
     /** The page after the one `response` answered, which listed `listed` items in all. */
-    #next(response: HttpResponse, listed: number): string | undefined {
-        let named: string | undefined;
+    #next(response: HttpResponse, listed: number): SecretText | undefined {
+        let named: SecretText | undefined;
         try {
-            named = nextPageOf(response, this.#url)?.expose();
+            named = nextPageOf(response, this.#url.expose());
         } catch (refused) {
             throw refused instanceof NextPageError
                 ? new ForgeError('elsewhere', { origin: refused.origin })
                 : new ForgeError('bad_link');
         }
         if (named !== undefined) {
-            if (!this.#below(named)) {
-                throw new ForgeError('elsewhere', { origin: originOf(named) });
+            const url = named.expose();
+            if (!this.#below(url)) {
+                throw new ForgeError('elsewhere', { origin: originOf(url) });
             }
             return named;
         }
@@ -183,7 +189,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         const full = forge === 'forgejo' || listed >= limits.pageOn(forge);
         // The links were read whole to find no next page among them.
         return linksOf(response).length === 0 && full
-            ? `${this.#first}&page=${String(this.#pages + 1)}`
+            ? SecretText.of(`${this.#first}&page=${String(this.#pages + 1)}`)
             : undefined;
     }
 

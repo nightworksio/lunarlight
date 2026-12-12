@@ -24,6 +24,7 @@ export type Kind =
     | 'conflict'
     | 'missing'
     | 'not_an_event'
+    | 'no_token'
     | 'unsigned'
     | 'answered'
     | 'unanswered';
@@ -50,6 +51,7 @@ const SAYS: Readonly<Record<Kind, string>> = {
     conflict: 'the branch holds other than the write expected',
     missing: 'the repository, the branch or the commit the write names is not there',
     not_an_event: "the delivery's headers name no forge's event",
+    no_token: 'the forge answered with no token a header can carry',
     unsigned: "the app's JWT could not be signed",
     answered: 'the forge answered with a status that is no answer to what was asked',
     unanswered: 'nothing answered',
@@ -150,6 +152,12 @@ function explained(kind: Kind): readonly [string, string, string] {
                 "The delivery's headers name no event of a forge this reads.",
                 'Nothing of the delivery was read.',
                 "Send the forge's webhook here with its own headers, and read it as the forge that sends it.",
+            ];
+        case 'no_token':
+            return [
+                'The forge answered with no token a header can carry.',
+                REFUSED,
+                'Ask for the token again later, and report the forge if it answers the same.',
             ];
         case 'unsigned':
             return [

@@ -306,7 +306,9 @@ export class Api {
 
     /**
      * A request with `method` to `url`, with the headers the forge reads and the token, and `body`
-     * where it has one: a `Secret` where it holds what a file holds, so that it is not shown. Each
+     * where it has one: a `Secret` where it holds what a file holds, so that it is not shown. A URL
+     * the forge led to is held as it was given, its signed query a secret; one written here is
+     * plain. Each
      * header is given through http's `withHeaders`, so an agent that cannot be written as one header,
      * which would end the header and add another, is a `HeaderError`.
      *
@@ -314,7 +316,7 @@ export class Api {
      */
     request(
         method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
-        url: string,
+        url: string | SecretText,
         body?: string | Secret,
     ): HttpRequest {
         const headers: (readonly [string, SecretText])[] =

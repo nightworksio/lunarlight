@@ -12,6 +12,7 @@ import {
     signingInput,
 } from '@nightworksio/lunarlight-crypto';
 import {
+    Credential,
     EARLIEST_TIMESTAMP,
     type Flow,
     type HttpRequest,
@@ -21,7 +22,7 @@ import {
     type Step,
     run,
 } from '@nightworksio/lunarlight-http';
-import { quoted } from '@nightworksio/lunarlight-json';
+import { type Node, quoted } from '@nightworksio/lunarlight-json';
 import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
 
 import { Account } from './account.ts';
@@ -247,13 +248,24 @@ export class Installation {
  * it is not written. Written as `null`, it is no object, as the crate reads it.
  */
 function permissions(found: Members): (readonly [string, string])[] {
+    const node = permissionsIn(found);
+    return node === undefined ? [] : permissionsOf(node);
+}
+
+/**
+ * The member `permissions` of `found`, where it is written, an object: the shape the crate reads
+ * before it reads anything of what an object holds.
+ */
+function permissionsIn(found: Members): Node | undefined {
     const node = found.get('permissions');
-    if (node === undefined) {
-        return [];
-    }
-    if (node.kind !== 'object') {
+    if (node !== undefined && node.kind !== 'object') {
         throw malformed();
     }
+    return node;
+}
+
+/** Each permission `node`, an object, names at its level, sorted by name. */
+function permissionsOf(node: Node): (readonly [string, string])[] {
     // A name written twice holds its later level, as serde_json's map keeps it.
     const read = new Map<string, string>();
     for (const member of node.children) {
@@ -469,15 +481,18 @@ export class InstallationToken {
     readonly #selection: string | undefined;
     readonly #repositories: readonly Reached[] | undefined;
 
-    /** @internal */
+    /**
+     * The token `found` holds, read in the order the Rust crate reads it: each member's type, then
+     * the token, held to the rule every token written into a header is, as http's `Credential`
+     * says, here where GitHub answered it, so that one that fails is no token, said of the forge,
+     * and not refused later as a token the caller gave; then its expiry and its levels.
+     *
+     * @internal
+     */
     constructor(found: Members) {
         const token = text(found, 'token');
-        if (token === '') {
-            throw malformed();
-        }
-        this.#token = Secret.of(token);
-        this.#expires = at(text(found, 'expires_at'));
-        this.#permissions = permissions(found);
+        const expires = text(found, 'expires_at');
+        const levels = permissionsIn(found);
         this.#selection = maybeText(found, 'repository_selection');
         const reached = maybe(found, 'repositories');
         this.#repositories =
@@ -486,6 +501,14 @@ export class InstallationToken {
                 : items(reached).map(
                       (node) => new Reached(members(node, ['id', 'name', 'full_name'])),
                   );
+        try {
+            Credential.of(Secret.of(token));
+        } catch {
+            throw new ForgeError('no_token');
+        }
+        this.#token = Secret.of(token);
+        this.#expires = at(expires);
+        this.#permissions = levels === undefined ? [] : permissionsOf(levels);
     }
 
     /** The token, which {@link Token.access} carries to GitHub until it expires. */
