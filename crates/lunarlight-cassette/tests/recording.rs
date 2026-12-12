@@ -177,6 +177,68 @@ mod tests {
         assert!(matches!(recorder.cassette(), Err(Refused::Format(_))));
     }
 
+    /// A server's header with a space at its end, or one the reader of a
+    /// recording refuses as it is, leaves the recording one it reads back.
+    #[test]
+    fn a_header_received_is_written_as_a_field_value_or_left_out() {
+        let padded = Response::new(
+            200,
+            Headers::received([
+                ("X-Note", "7 "),
+                ("X-Padded", "\t a b \t"),
+                ("X-Name", "Zo\u{eb}"),
+                ("X-Control", "a\u{1}b"),
+                ("X Spaced", "c"),
+                ("X-Blank", "  "),
+                ("Content-Type", "a/b"),
+            ]),
+            "",
+        );
+        let http = ScriptedHttp::default().answering(Method::Get, NOTES, padded);
+        let names = [
+            "X-Note",
+            "X-Padded",
+            "X-Name",
+            "X-Control",
+            "X Spaced",
+            "X-Blank",
+        ];
+        let scrub = names
+            .iter()
+            .fold(Scrub::default(), |scrub, name| scrub.keeping(name));
+        let recorder = Recorder::new(http, clock()).scrubbing(scrub);
+        let mut asked = Request::new(Method::Get, NOTES.into());
+        asked.headers = Headers::received([("Content-Type", "a/b "), ("Date", "\0")]);
+        // Refused as every client refuses it, and recorded as it was asked.
+        assert!(answered(recorder.send(asked)).unwrap().is_err());
+        answered(recorder.send(Request::new(Method::Get, NOTES.into())))
+            .unwrap()
+            .unwrap();
+        let made = recorder.cassette().unwrap();
+        let held = |headers: &[(String, String)]| {
+            headers
+                .iter()
+                .map(|(name, value)| format!("{name}: {value}"))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            held(&made.exchanges[0].request.headers),
+            ["Content-Type: a/b"]
+        );
+        assert_eq!(
+            held(&made.exchanges[1].answer.as_ref().unwrap().headers),
+            [
+                "X-Note: 7",
+                "X-Padded: a b",
+                "X-Name: Zo\u{eb}",
+                "X-Blank: ",
+                "Content-Type: a/b",
+            ]
+        );
+        let file = made.to_json().unwrap();
+        assert_eq!(Cassette::from_json(&file, Limits::new()), Ok(made));
+    }
+
     #[test]
     fn what_strayed_is_shown_without_its_credentials() {
         let file = include_str!("recording/notes.cassette");

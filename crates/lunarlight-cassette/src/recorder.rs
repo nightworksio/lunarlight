@@ -107,7 +107,7 @@ impl<H: Http, C: Clock> Recorder<H, C> {
             method: request.method.to_string(),
             url: address(&marked(&request.url, self.naming)),
             headers: headers
-                .map(|(name, value)| (name.clone(), marked(value, self.naming)))
+                .filter_map(|(name, value)| recorded(name, &marked(value, self.naming)))
                 .collect(),
             body: if request.sealed {
                 Body::Omitted(OmittedKind::Secret)
@@ -180,6 +180,22 @@ fn answered(response: &Response) -> Answered {
 fn received(headers: &Headers) -> Vec<(String, String)> {
     let headers = headers.iter();
     headers
-        .map(|(name, value)| (name.clone(), value.expose().as_str().to_owned()))
+        .filter_map(|(name, value)| recorded(name, value.expose().as_str()))
         .collect()
+}
+
+/// The header `name: value` as a recording holds it: its value without the
+/// spaces and tabs at its ends, which RFC 9110 says are no part of it and a
+/// client trims as it reads it, or nothing where it is still no header of
+/// RFC 9110, as one a host passed on with a control byte inside is not.
+///
+/// A header is held as it arrived, so the recorder takes what a client
+/// that trims nothing hands it, and the reader of a recording refuses
+/// such a header: written as it is, it would make the whole recording one
+/// that cannot be read back, by the recorder itself among the rest.
+fn recorded(name: &str, value: &str) -> Option<(String, String)> {
+    let value = value.trim_matches([' ', '\t']);
+    Headers::malformed(name, value)
+        .is_none()
+        .then(|| (name.to_owned(), value.to_owned()))
 }

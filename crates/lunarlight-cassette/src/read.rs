@@ -320,11 +320,13 @@ fn message(at: &At<'_>) -> Result<Message, ReadError> {
 }
 
 /// A header, as `Name: value`, where it is one a request or a response can
-/// carry, as http's rule for every header says, and is not the
-/// `Transfer-Encoding` of a connection, which a cassette never keeps.
+/// carry, as RFC 9110 says (`Headers::malformed`), and is not the
+/// `Transfer-Encoding` of a connection, which a cassette never keeps. A
+/// byte past ASCII is taken: a server may answer one, and a recording keep
+/// it.
 fn header(line: &str) -> Option<(String, String)> {
     let (name, value) = line.split_once(": ")?;
-    (Headers::unwritable(name, value).is_none() && !name.eq_ignore_ascii_case("transfer-encoding"))
+    (Headers::malformed(name, value).is_none() && !name.eq_ignore_ascii_case("transfer-encoding"))
         .then(|| (name.to_owned(), value.to_owned()))
 }
 
