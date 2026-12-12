@@ -191,11 +191,14 @@ final class MessageFormatVectorsTest extends VectorsTestCase
         $asked = $input->objects('format');
         self::assertCount(\count($expected), $asked);
 
-        return ['ok' => array_map(
-            static fn(Input $message, stdClass $expected): object => self::written($message, $syntax, $expected),
-            $asked,
-            $expected,
-        )];
+        $answers = [];
+        foreach ($asked as $at => $message) {
+            $answer = $expected[$at] ?? null;
+            self::assertInstanceOf(stdClass::class, $answer);
+            $answers[] = self::written($message, $syntax, $answer);
+        }
+
+        return ['ok' => $answers];
     }
 
     /** What is asked of a message that is written: all that `expected` has. */
@@ -218,6 +221,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
             [$written, $parts, $errors] = [(string) $formatted, $formatted->parts(), $formatted->errors()];
         } catch (Unreadable $error) {
             [$written, $parts, $errors] = ['', [], $error->errors];
+            self::assertIsArray($errors);
         }
         $kinds = array_column($errors, 'kind');
         $answers = [];
@@ -229,7 +233,10 @@ final class MessageFormatVectorsTest extends VectorsTestCase
                     $parts,
                 ),
                 'errors' => self::errors($errors),
-                'an_error' => array_intersect((array) $answer, $kinds) !== [] ? $answer : $kinds,
+                'an_error' => array_filter(
+                    $kinds,
+                    static fn(mixed $kind): bool => \in_array($kind, (array) $answer, true),
+                ) !== [] ? $answer : $kinds,
                 default => self::fail("{$question} is nothing to ask"),
             };
         }
@@ -241,7 +248,9 @@ final class MessageFormatVectorsTest extends VectorsTestCase
      * The functions of the conformance suite, which are in the README: `test:function`
      * writes and chooses, `test:format` only writes, and `test:select` only chooses.
      *
-     * @param array{operand: ?array<string, mixed>, options: array<string, string>} $call
+     * @param array{operand: ?array{value: mixed, options: array<string, string>}, options: array<string, string>} $call
+     *
+     * @return array<string, mixed>|string|null
      */
     private static function tested(string $name, array $call): array|string|null
     {
@@ -294,7 +303,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
             'options' => $options,
             'text' => $writes ? $text : null,
             'text_error' => $writes ? null : 'bad_option',
-            'chooses' => $chooses ? ($written === '1' ? $keys : []) : null,
+            'chooses' => $chooses === true ? ($written === '1' ? $keys : []) : null,
             'direction' => null,
             'errors' => $errors,
         ];
@@ -316,7 +325,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
     /**
      * What `answer` gives for each of the texts, under the text.
      *
-     * @param list<mixed> $texts
+     * @param array<mixed> $texts
      */
     private static function texts(array $texts, Closure $answer): object
     {
@@ -342,10 +351,20 @@ final class MessageFormatVectorsTest extends VectorsTestCase
         return (object) $samples;
     }
 
-    /** @param list<array{kind: string, start: int, end: int}> $errors */
-    private static function errors(array $errors): array
+    /**
+     * Each error as a vector writes it: its kind, where it starts and where it ends.
+     *
+     * @return list<list<mixed>>
+     */
+    private static function errors(mixed $errors): array
     {
-        return array_map(static fn(array $error): array => [$error['kind'], $error['start'], $error['end']], $errors);
+        self::assertIsList($errors);
+
+        return array_map(static function (mixed $error): array {
+            self::assertIsArray($error);
+
+            return [$error['kind'] ?? null, $error['start'] ?? null, $error['end'] ?? null];
+        }, $errors);
     }
 
     /**
@@ -367,7 +386,11 @@ final class MessageFormatVectorsTest extends VectorsTestCase
         };
     }
 
-    /** @param list<array{kind: string, name: string, start: int, end: int, meant: ?string}> $findings */
+    /**
+     * @param list<array{kind: string, name: string, start: int, end: int, meant: ?string}> $findings
+     *
+     * @return list<list<mixed>>
+     */
     private static function findings(array $findings): array
     {
         return array_map(

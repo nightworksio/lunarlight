@@ -99,8 +99,11 @@ final class WebhookClassesTest extends TestCase
             }
         }
         foreach ([
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             'Vendor' => static fn(): Scheme => Scheme::vendor(Hash::Sha1),
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             'Hash' => static fn(): Scheme => Scheme::body('X', '', new stdClass()),
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             'Encoding' => static fn(): Scheme => Scheme::body('X', '', null, 1),
         ] as $enum => $made) {
             $message = "a case of Lunarlight\\Webhook\\{$enum} or its value was expected";
@@ -134,6 +137,7 @@ final class WebhookClassesTest extends TestCase
         $verified = new Verifier('discord', self::PUBLIC)->verify($headers, 'a', null, $at);
         self::assertSame(Proof::Signed, $verified->proof);
         try {
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             new Signer('discord', 42);
             self::fail('a number was taken as a key');
         } catch (TypeError $refused) {
@@ -145,7 +149,9 @@ final class WebhookClassesTest extends TestCase
     {
         $verifier = new Verifier(Scheme::token('X-Token'), '42');
         $at = new DateTimeImmutable(self::AT);
+        // @phpstan-ignore argument.type (a header PHP writes as a text, on purpose)
         self::assertSame(Proof::Presented, $verifier->verify(['X-Token' => 42], '', null, $at)->proof);
+        // @phpstan-ignore argument.type (a header PHP writes as a text, on purpose)
         self::assertSame(Proof::Presented, $verifier->verify(['X-Token' => [42]], '', null, $at)->proof);
         // A null is a header that is there with no value: not missing, and not the token.
         foreach ([['X-Token' => null], ['X-Token' => [null]]] as $headers) {
@@ -157,8 +163,10 @@ final class WebhookClassesTest extends TestCase
             }
         }
         try {
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             $verifier->verify(['X-Token' => new stdClass()], '', null, $at);
             self::fail('an object with no text was read');
+            // @phpstan-ignore catch.neverThrown (an Error, which no @throws names)
         } catch (Error $refused) {
             self::assertSame('Object of class stdClass could not be converted to string', $refused->getMessage());
         }
@@ -172,6 +180,7 @@ final class WebhookClassesTest extends TestCase
             self::assertIsArray($header);
             [$name, $value] = $header;
             self::assertIsString($name);
+            self::assertIsString($value);
             $headers[$name] = $value;
         }
         $now = new DateTimeImmutable($input->text('now'));

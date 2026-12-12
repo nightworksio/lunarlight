@@ -52,6 +52,7 @@ final class WebhookRefusedTest extends TestCase
         $before = new Exception('before');
         $line = __LINE__ + 1;
         $refused = new Refused(Reason::Replayed, previous: $before);
+        // @phpstan-ignore staticMethod.alreadyNarrowedType (the extension is held to what the stub declares)
         self::assertInstanceOf(RuntimeException::class, $refused);
         self::assertSame($before, $refused->getPrevious());
         self::assertSame(__FILE__, $refused->getFile());
@@ -66,8 +67,10 @@ final class WebhookRefusedTest extends TestCase
         self::assertTrue(isset($refused->reason, $refused->what));
         self::assertFalse(isset($refused->timing));
         foreach ([
+            // @phpstan-ignore assign.propertyProtectedSet, assign.propertyType (a write that is refused)
             'a write' => static fn() => $refused->reason = null,
             'a property of its own' => static function () use ($refused): void {
+                // @phpstan-ignore property.notFound (a write that is refused)
                 $refused->more = 1;
             },
             'serialize' => static fn(): string => serialize($refused),
@@ -98,25 +101,32 @@ final class WebhookRefusedTest extends TestCase
     /** @return iterable<string, array{Closure(): mixed, class-string<Throwable>}> */
     public static function misused(): iterable
     {
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         yield 'a reason by its name' => [static fn(): Refused => new Refused('missing'), TypeError::class];
         yield 'a what that is no text' => [
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             static fn(): Refused => new Refused(Reason::Missing, 1),
             TypeError::class,
         ];
         yield 'a time by its name' => [
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             static fn(): Refused => new Refused(Reason::OutsideTolerance, timing: 'expired'),
             TypeError::class,
         ];
         yield 'a previous that is not thrown' => [
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             static fn(): Refused => new Refused(Reason::Missing, previous: new stdClass()),
             TypeError::class,
         ];
+        // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
         yield 'a refusal of no reason' => [static fn(): Refused => new Refused(), ArgumentCountError::class];
         yield 'a refusal of more' => [
+            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
             static fn(): Refused => new Refused(Reason::Missing, null, null, null, 1),
             ArgumentCountError::class,
         ];
         yield 'a store that threw nothing' => [
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             static fn(): Refused => Refused::unkept(new stdClass()),
             TypeError::class,
         ];

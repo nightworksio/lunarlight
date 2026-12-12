@@ -692,7 +692,7 @@ namespace Lunarlight\Native\Webhook {
         ) {}
 
         /**
-         * @param array<array<?string>|string> $headers
+         * @param array<array<?string>|string|null> $headers
          *
          * @throws \Lunarlight\Webhook\Refused
          */
@@ -756,7 +756,7 @@ namespace Lunarlight\Native\Webhook {
         public static function google(string $audience, #[\SensitiveParameter] string $email): self {}
 
         /**
-         * @param array<array<?string>|string> $headers
+         * @param array<array<?string>|string|null> $headers
          *
          * @throws \Lunarlight\Webhook\Refused
          */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use Closure;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionExtension;
@@ -43,7 +44,9 @@ final class StubTest extends TestCase
         self::assertSame($registered, $named, 'the stub declares each class the extension registers, and no other');
 
         $of = require $declaration;
+        self::assertInstanceOf(Closure::class, $of);
         foreach ($declared as $class => $declaration) {
+            self::assertTrue(class_exists($class) || interface_exists($class), (string) $class);
             self::assertSame($declaration, $of(new ReflectionClass($class)), $class);
         }
     }

@@ -101,25 +101,32 @@ final class WebhookEnumsTest extends TestCase
     /** @return iterable<string, array{Closure(): mixed, class-string<Throwable>}> */
     public static function misused(): iterable
     {
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         yield 'a message about no text' => [static fn(): string => Reason::Missing->message(1), TypeError::class];
         yield 'a message of a time by its name' => [
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             static fn(): string => Reason::OutsideTolerance->message('', 'expired'),
             TypeError::class,
         ];
         yield 'a message about nothing' => [
+            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
             static fn(): string => Reason::Missing->message(),
             ArgumentCountError::class,
         ];
         yield 'a message of more' => [
+            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
             static fn(): string => Reason::Missing->message('', null, 1),
             ArgumentCountError::class,
         ];
+        // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
         yield 'a time asked of more' => [static fn(): string => Timing::Expired->says(1), ArgumentCountError::class];
         yield 'a scheme asked of more' => [
+            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
             static fn(): Scheme => Vendor::Stripe->scheme(1),
             ArgumentCountError::class,
         ];
         yield 'a reason to sign asked of more' => [
+            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
             static fn(): string => UnsignedReason::Time->message(1),
             ArgumentCountError::class,
         ];

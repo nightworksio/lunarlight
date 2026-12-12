@@ -241,7 +241,9 @@ final class NothingPrintsTest extends TestCase
     public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
     {
         if ($made === null) {
-            $class = new ReflectionClass((string) $this->dataName());
+            $name = (string) $this->dataName();
+            self::assertTrue(class_exists($name), $name);
+            $class = new ReflectionClass($name);
             foreach ($class->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
                 self::assertTrue($method->isStatic() || $method->isConstructor(), "{$class->name}::{$method->name}");
             }
@@ -267,9 +269,11 @@ final class NothingPrintsTest extends TestCase
     {
         return [
             'a vendor there is not' => [static fn(): mixed => new Verifier('nobody', self::SECRET)],
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             'a key that is no key' => [static fn(): mixed => new Verifier('stripe', self::SECRET, [self::SECRET])],
             'a known value in a list that has no text' => [
                 static fn(): mixed => new Redactor(
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
                     known: ['token' => [self::SECRET, (object) ['token' => self::SECRET]]],
                 ),
             ],
@@ -279,6 +283,7 @@ final class NothingPrintsTest extends TestCase
             ],
             'a spelling there is not' => [static fn(): mixed => Spelling::of('nothing', self::SECRET)],
             'a known value that has no text' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
                 static fn(): mixed => new Redactor(known: [self::SECRET => (object) ['token' => self::SECRET]]),
             ],
             'a body without its headers' => [

@@ -8,9 +8,10 @@ use PHPUnit\Framework\Assert;
 
 /**
  * What the webhook crate says of each refusal and each time, read from its `tables.json`: the
- * words of the engine, which no test copies from its source.
+ * words of the engine, which no test copies from its source. Each is a name, and what the engine
+ * says of it.
  *
- * @phpstan-type Said array{string, string} a name, and what the engine says of it
+ * @phpstan-type Said array{non-empty-string, non-empty-string}
  */
 trait WebhookTables
 {
@@ -28,7 +29,11 @@ trait WebhookTables
         return $tables;
     }
 
-    /** What the engine says of the time `$timing`. */
+    /**
+     * What the engine says of the time `$timing`.
+     *
+     * @return non-empty-string
+     */
     private static function says(string $timing): string
     {
         return array_column(self::tables()['TIMINGS'], 1, 0)[$timing];

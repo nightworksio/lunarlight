@@ -83,6 +83,7 @@ final class MessageFormatClassesTest extends TestCase
         self::assertThrows(
             TypeError::class,
             'the functions are a callable',
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             static fn(): Formatter => new Formatter('en', null, 'no function is named so'),
         );
     }
@@ -139,6 +140,7 @@ final class MessageFormatClassesTest extends TestCase
         }
         self::assertSame('other', $rules->category(2.5));
         self::assertThrows(ValueError::class, 'one is not a number', static fn(): string => $rules->category('one'));
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         self::assertThrows(TypeError::class, 'a number was expected', static fn(): string => $rules->category(['1']));
     }
 

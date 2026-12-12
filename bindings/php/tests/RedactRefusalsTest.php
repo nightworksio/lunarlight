@@ -40,14 +40,18 @@ final class RedactRefusalsTest extends TestCase
     public function testARefusalOfTooManyOrOfALeakSaysWhatTheEngineSays(): void
     {
         $tooMany = new TooMany();
+        // @phpstan-ignore staticMethod.alreadyNarrowedType (the extension is held to what the stub declares)
         self::assertInstanceOf(OverflowException::class, $tooMany);
+        // @phpstan-ignore staticMethod.alreadyNarrowedType (the extension is held to what the stub declares)
         self::assertSame('too_many', TooMany::KIND);
         self::assertMatchesRegularExpression(
             '/^the value holds more than \d+ values, which is more than is read$/',
             $tooMany->getMessage(),
         );
         $leak = new Leak();
+        // @phpstan-ignore staticMethod.alreadyNarrowedType (the extension is held to what the stub declares)
         self::assertInstanceOf(RuntimeException::class, $leak);
+        // @phpstan-ignore staticMethod.alreadyNarrowedType (the extension is held to what the stub declares)
         self::assertSame('leak', Leak::KIND);
         self::assertSame('the text holds a known secret', $leak->getMessage());
         foreach ([TooMany::class, Leak::class, InvalidRule::class, Checked::class] as $class) {
@@ -65,6 +69,7 @@ final class RedactRefusalsTest extends TestCase
                 $refused();
                 self::fail("{$kind} was taken");
             } catch (InvalidRule $error) {
+                // @phpstan-ignore staticMethod.alreadyNarrowedType (the extension is held to what the stub declares)
                 self::assertInstanceOf(InvalidArgumentException::class, $error);
                 self::assertSame($kind, $error->kind);
                 if ($made !== null) {
@@ -90,8 +95,11 @@ final class RedactRefusalsTest extends TestCase
     {
         $gate = new Gate(['hunter2']);
         $checked = $gate->check('a text');
+        // @phpstan-ignore staticMethod.alreadyNarrowedType (the extension is held to what the stub declares)
         self::assertInstanceOf(Checked::class, $checked);
+        // @phpstan-ignore staticMethod.alreadyNarrowedType (the extension is held to what the stub declares)
         self::assertInstanceOf(Stringable::class, $checked);
+        // @phpstan-ignore staticMethod.alreadyNarrowedType (the extension is held to what the stub declares)
         self::assertInstanceOf(JsonSerializable::class, $checked);
         self::assertSame('a text', $checked->text);
         self::assertSame('a text', (string) $checked);
@@ -132,10 +140,15 @@ final class RedactRefusalsTest extends TestCase
     /** @return iterable<string, array{Closure(): mixed, class-string<Throwable>}> */
     public static function misused(): iterable
     {
+        // @phpstan-ignore new.privateConstructor (made by a caller on purpose, to be refused)
         yield 'a refusal of rules made by a caller' => [static fn(): InvalidRule => new InvalidRule(), Error::class];
+        // @phpstan-ignore new.privateConstructor (made by a caller on purpose, to be refused)
         yield 'a checked text made by a caller' => [static fn(): Checked => new Checked(), Error::class];
+        // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
         yield 'too many of something' => [static fn(): TooMany => new TooMany(1), ArgumentCountError::class];
+        // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
         yield 'a leak of something' => [static fn(): Leak => new Leak(1), ArgumentCountError::class];
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         yield 'a marker that is no text' => [static fn(): InvalidRule => InvalidRule::marker([]), TypeError::class];
         yield 'a checked text serialised' => [
             static fn(): string => serialize((new Gate([]))->check('x')),

@@ -73,6 +73,7 @@ final class WebhookSeenTest extends TestCase
     public function testWhatIsNoStoreIsRefusedAsPhpRefusesIt(): void
     {
         $this->expectException(TypeError::class);
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         self::delivery()->once(new stdClass(), new DateTimeImmutable());
     }
 

@@ -8,8 +8,14 @@
 # which reads every lockfile.
 #
 # usage: php-ext.sh [<step>...]
-#   fmt clippy deny vectors features coverage mutants, in the order given.
-#   `check`, the default, is every step but features, coverage and mutants.
+#   fmt clippy deny analyse vectors features coverage mutants, in the order
+#   given. `check`, the default, is every step but features, coverage and
+#   mutants.
+#
+# fmt and analyse read the extension's PHP, its tests and its stub, with the
+# tools bindings/php/tests/tools.sh installs (Composer): php-cs-fixer by
+# tests/format.php, the width of a line, and PHPStan by tests/phpstan.neon,
+# which reads the classes the tests use from the stub.
 #
 # features is clippy once without the extension's features and once with
 # each alone, by cargo hack, so a component or a part a build takes alone
@@ -49,11 +55,18 @@ step() {
   local name="$1"
   echo "php-ext: ${name}"
   case "$name" in
-    # The extension's PHP, its stub and its tests, held to the length of a
-    # line SonarCloud holds PHP to (bindings/php/tests/width.php).
+    # The extension's PHP, its stub and its tests, formatted, and held to
+    # the length of a line SonarCloud holds PHP to (tests/width.php), which
+    # php-cs-fixer leaves alone.
     fmt)
       cargo fmt --check "${manifest[@]}"
+      tools="$(bindings/php/tests/tools.sh)"
+      php "${tools}/php-cs-fixer" check --config=bindings/php/tests/format.php --diff
       php bindings/php/tests/width.php bindings/php
+      ;;
+    analyse)
+      tools="$(bindings/php/tests/tools.sh)"
+      php "${tools}/phpstan" analyse --configuration=bindings/php/tests/phpstan.neon --memory-limit=1G --no-progress
       ;;
     # The default features, which are every component, and all of them, so a
     # feature the default leaves out is read too.
@@ -69,7 +82,7 @@ step() {
         --ignore-filename-regex "^${PWD}/(crates|bindings/bridge)/"
       ;;
     mutants) (cd bindings/php && ../../.github/scripts/kit-mutants.sh cargo mutants --in-place --no-shuffle) ;;
-    check) for each in fmt clippy deny vectors; do step "$each"; done ;;
+    check) for each in fmt clippy deny analyse vectors; do step "$each"; done ;;
     *)
       echo "php-ext: there is no step ${name}" >&2
       exit 2

@@ -1,0 +1,24 @@
+# The analysis of the extension's PHP tests and of its stub, which declares the classes the
+# tests use: the analysis reads them from it, as an editor does.
+includes:
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
+    - vendor/phpstan/phpstan-phpunit/extension.neon
+    - vendor/phpstan/phpstan-phpunit/rules.neon
+parameters:
+    level: max
+    phpVersion: 80400
+    tmpDir: build/phpstan
+    paths:
+        - .
+    # The formatter's configuration and the check of widths are scripts the tools run, as their
+    # own tools' are not analysed.
+    excludePaths:
+        - vendor
+        - build
+        - format.php
+        - width.php
+    scanFiles:
+        - ../lunarlight.stub.php
+    bootstrapFiles:
+        - bootstrap.php
+    treatPhpDocTypesAsCertain: false

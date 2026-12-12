@@ -110,8 +110,9 @@ jobs:
   # ext-lunarlight is a workspace of its own, which builds against a PHP with
   # php-config and against libclang, so no workspace of the crates reaches
   # it. php-ext.sh runs each gate from inside it: formatting, clippy, bans,
-  # licences and sources, and its suite, which answers the vectors of each
-  # component it carries. `just php-ext` runs the same.
+  # licences and sources, the analysis of its PHP tests, and its suite,
+  # which answers the vectors of each component it carries. `just php-ext`
+  # runs the same.
   php-ext:
     name: php-ext ${{ matrix.php }}
     runs-on: ubuntu-latest

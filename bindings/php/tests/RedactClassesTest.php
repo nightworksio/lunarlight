@@ -57,8 +57,9 @@ final class RedactClassesTest extends TestCase
         $redactor->value(['said' => 'hunter2 hunter2', 'password' => 'x'], $report);
         $fired = $report->toArray();
         self::assertSame(['key:password' => 1, 'known:DB' => 2], $fired);
+        // @phpstan-ignore phpunit.assertCount (the method itself is what is held)
         self::assertSame(array_sum($fired), $report->count());
-        self::assertSame(array_sum($fired), \count($report));
+        self::assertCount(array_sum($fired), $report);
         self::assertSame(2, $report->count('known:DB'));
         self::assertSame(0, $report->count('nobody'));
     }
@@ -174,7 +175,9 @@ final class RedactClassesTest extends TestCase
     public function testASecretOrAShapeOfAnotherTypeIsRefusedByName(): void
     {
         foreach ([
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             'a secret is not UTF-8; the package looks for it with its own code' => static fn(): Gate => new Gate([1]),
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             'a shape was expected' => static fn(): Redactor => new Redactor(shapes: [Keys::none()]),
         ] as $message => $refused) {
             try {

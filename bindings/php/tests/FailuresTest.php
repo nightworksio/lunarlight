@@ -18,6 +18,7 @@ use Lunarlight\Redact\TooMany;
 use Lunarlight\Webhook\Refused;
 use Lunarlight\Webhook\Seen;
 use PHPUnit\Framework\TestCase;
+use ReturnTypeWillChange;
 use RuntimeException;
 use TypeError;
 use ValueError;
@@ -81,11 +82,13 @@ final class FailuresTest extends TestCase
             self::fail('the date was read');
         } catch (Refused $refused) {
             self::fail("the date was read, and the delivery refused as {$refused->reason->value}");
+            // @phpstan-ignore catch.neverThrown (an Error, which no @throws names)
         } catch (Error $failed) {
             self::assertSame("the date cannot be read: format('u') answered no microseconds", $failed->getMessage());
         }
+        // @phpstan-ignore deadCode.unreachable (reached by the Error above, which no @throws names)
         $timeless = new class ('2026-01-01T00:00:00Z') extends DateTimeImmutable {
-            #[\ReturnTypeWillChange]
+            #[ReturnTypeWillChange]
             public function getTimestamp(): mixed
             {
                 return 'soon';
@@ -114,8 +117,10 @@ final class FailuresTest extends TestCase
             [new DateTimeImmutable('@0')->setDate(-10_000, 1, 1), 'the date is outside the years the engine reads'],
         ] as [$now, $message]) {
             try {
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
                 $verifier->verify([], '', null, $now);
                 self::fail('the date was read');
+                // @phpstan-ignore catch.neverThrown (a TypeError, which no @throws names)
             } catch (TypeError $refused) {
                 self::assertSame($message, $refused->getMessage());
             }
@@ -132,6 +137,7 @@ final class FailuresTest extends TestCase
         $callable = [InvalidRule::class, 'known'];
         self::assertIsCallable($callable);
         $refused = $callable();
+        // @phpstan-ignore staticMethod.alreadyNarrowedType (the extension is held to what the stub declares)
         self::assertInstanceOf(InvalidRule::class, $refused);
         self::assertSame('known', $refused->kind);
         self::assertSame('the known values are too many or too long to be looked for at once', $refused->getMessage());
@@ -179,6 +185,7 @@ final class FailuresTest extends TestCase
 
     public function testTheRulesOfATokenAreNotMadeOfWhatIsNoRule(): void
     {
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         $rules = static fn(array $with = []): IdTokenRules => new IdTokenRules(...[
             'issuers' => ['https://issuer.example'],
             'audiences' => ['us'],
@@ -272,9 +279,9 @@ final class FailuresTest extends TestCase
         self::assertSame('0', $forms->evaluate('0'));
         self::assertSame(0, $forms->form('2'), 'gettext takes the first form where there is no value');
         foreach (['', '-1', '+1', ' 1', '1.5', '0x1', '18446744073709551616'] as $count) {
-            foreach (['evaluate', 'form'] as $asked) {
+            foreach ([$forms->evaluate(...), $forms->form(...)] as $asked) {
                 try {
-                    $forms->{$asked}($count);
+                    $asked($count);
                     self::fail("{$count} was read as a count");
                 } catch (ValueError $refused) {
                     self::assertStringContainsString('is no count', $refused->getMessage());

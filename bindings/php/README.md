@@ -112,7 +112,8 @@ archives are for a PHP that is not thread-safe, and Windows is not built.
 
 `just php-ext` runs the workspace's gates through
 `.github/scripts/php-ext.sh`: formatting, clippy, `cargo deny` over bans,
-licences and sources, and the suite, `cargo test`; its advisories are
+licences and sources, PHPStan over the tests and the stub, and the suite,
+`cargo test`; its advisories are
 `.github/scripts/advisories.sh`'s, which reads every lockfile. The suite is
 PHP's, and its Rust tests, `tests/suite.rs`, run it with the library cargo
 built for the test, the default build a release carries: so `cargo llvm-cov`

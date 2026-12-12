@@ -26,10 +26,13 @@ return static function (ReflectionClass $class): array {
     ksort($methods);
     $interfaces = $class->getInterfaceNames();
     sort($interfaces);
-    $cases = $class->isEnum()
+    $enum = $class->name;
+    $cases = is_a($enum, UnitEnum::class, true)
         ? array_map(
-            static fn(ReflectionEnumBackedCase $case): string => "{$case->name} = {$case->getBackingValue()}",
-            (new ReflectionEnum($class->name))->getCases(),
+            static fn(ReflectionEnumUnitCase $case): string => $case instanceof ReflectionEnumBackedCase
+                ? "{$case->name} = {$case->getBackingValue()}"
+                : $case->name,
+            (new ReflectionEnum($enum))->getCases(),
         )
         : null;
     $properties = array_map(

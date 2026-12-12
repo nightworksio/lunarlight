@@ -41,7 +41,9 @@ final class LocaleClassesTest extends TestCase
         yield 'too_long' => [static fn(): Tag => Tag::parse(str_repeat('a', 129))];
         yield 'malformed' => [static fn(): Tag => Tag::parse('en--US')];
         yield 'repeated' => [static fn(): Tag => Tag::parse('de-1996-1996')];
-        yield 'unregistered' => [static fn(): mixed => Tag::parse('zzz')->validate()];
+        yield 'unregistered' => [static function (): void {
+            Tag::parse('zzz')->validate();
+        }];
         yield 'unspellable' => [static fn(): string => Spelling::Posix->write(Tag::parse('zh-Hant-TW-x-a'))];
         yield 'no_likely_subtags' => [static fn(): Tag => Tag::parse('qaa')->maximize()];
         yield 'not_utf8' => [static fn(): Tag => Tag::parse("\xff")];
@@ -55,6 +57,7 @@ final class LocaleClassesTest extends TestCase
             $refused();
             self::fail('it was taken');
         } catch (TagError $error) {
+            // @phpstan-ignore staticMethod.alreadyNarrowedType (the extension is held to what the stub declares)
             self::assertInstanceOf(InvalidArgumentException::class, $error);
             $made = new TagError($error->fault, $error->subtag);
             self::assertSame($error->getMessage(), $made->getMessage());
@@ -79,8 +82,10 @@ final class LocaleClassesTest extends TestCase
         $error = new TagError(Fault::Repeated, 'x');
         self::assertTrue(isset($error->fault, $error->subtag));
         foreach ([
+            // @phpstan-ignore assign.propertyProtectedSet, assign.propertyType (a write that is refused)
             'a write' => static fn() => $error->fault = null,
             'a property of its own' => static function () use ($error): void {
+                // @phpstan-ignore property.notFound (a write that is refused)
                 $error->more = 1;
             },
             'serialize' => static fn(): string => serialize($error),
@@ -117,27 +122,38 @@ final class LocaleClassesTest extends TestCase
     /** @return iterable<string, array{Closure(): mixed, class-string<Throwable>}> */
     public static function misused(): iterable
     {
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         yield 'a fault by its name' => [static fn(): TagError => new TagError('malformed'), TypeError::class];
         yield 'a subtag that is no text' => [
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             static fn(): TagError => new TagError(Fault::Malformed, 1),
             TypeError::class,
         ];
+        // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
         yield 'no fault' => [static fn(): TagError => new TagError(), ArgumentCountError::class];
         yield 'more' => [
+            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
             static fn(): TagError => new TagError(Fault::Malformed, 'x', 1),
             ArgumentCountError::class,
         ];
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         yield 'a text that is none' => [static fn(): Tag => Spelling::Posix->read(1), TypeError::class];
+        // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
         yield 'nothing to read' => [static fn(): Tag => Spelling::Posix->read(), ArgumentCountError::class];
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         yield 'a tag that is none' => [static fn(): string => Spelling::Posix->write(new stdClass()), TypeError::class];
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         yield 'a tag by its text' => [static fn(): string => Spelling::Posix->write('pt-BR'), TypeError::class];
+        // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
         yield 'nothing to write' => [static fn(): string => Spelling::Posix->write(), ArgumentCountError::class];
     }
 
     public function testATagOrARangeByItsTextIsRefusedByName(): void
     {
         foreach ([
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             'a Tag was expected' => static fn(): array => Languages::filter([Range::parse('*')], ['en']),
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             'a Range was expected' => static fn(): array => Languages::filter(['*'], [Tag::parse('en')]),
         ] as $message => $refused) {
             try {
