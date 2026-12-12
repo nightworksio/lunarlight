@@ -145,10 +145,7 @@ impl<S: Signer, P: PushSealer, C: Clock> Sender<S, P, C> {
                 .body(body);
         }
         Ok(request
-            .header(
-                "Authorization",
-                SecretText::secret(vapid::authorization(&token, &self.key)),
-            )
+            .header("Authorization", vapid::authorization(&token, &self.key))
             .at_most(MOST_ANSWER_BYTES))
     }
 }

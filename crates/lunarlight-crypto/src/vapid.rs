@@ -37,7 +37,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::Timestamp;
 use lunarlight_clock::whole_second;
-use lunarlight_secret::Secret;
+use lunarlight_secret::{Secret, SecretText};
 use zeroize::Zeroizing;
 
 use crate::algorithm::{Algorithm, Curve, KeyKind};
@@ -406,15 +406,14 @@ async fn signed<S: Signer + ?Sized>(
 }
 
 /// The value of the `Authorization` header that carries `token` and names
-/// `key`'s public half: `vapid t=<token>, k=<key>`. It carries the token,
-/// so it is a secret too.
+/// `key`'s public half: `vapid t=<token>, k=<key>`. The token is its
+/// secret, so it shows as `vapid t=[REDACTED], k=<key>`: the key is the
+/// public half a browser subscribed with, and shows which server signed.
 #[must_use]
-pub fn authorization(token: &Secret<String>, key: &VapidKey) -> Secret<String> {
-    Secret::new(format!(
-        "vapid t={}, k={}",
-        token.expose(),
-        key.application_server_key()
-    ))
+pub fn authorization(token: &Secret<String>, key: &VapidKey) -> SecretText {
+    SecretText::plain("vapid t=")
+        .then_secret(token.clone())
+        .then(format!(", k={}", key.application_server_key()))
 }
 
 /// The host at the start of `rest`, the text after `https://`: up to the

@@ -271,7 +271,14 @@ fn a_signer_that_refuses_the_key_signs_no_token() {
 fn the_authorization_carries_the_token_and_the_public_half() {
     let key = key();
     let header = authorization(&Secret::new("a.b.c".to_owned()), &key);
-    assert_eq!(header.expose(), &format!("vapid t=a.b.c, k={}", point()));
+    assert_eq!(
+        header.expose().as_str(),
+        format!("vapid t=a.b.c, k={}", point())
+    );
+    assert_eq!(
+        header.redacted(),
+        format!("vapid t=[REDACTED], k={}", point())
+    );
     assert!(!format!("{header:?}").contains("a.b.c"));
 }
 

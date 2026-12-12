@@ -727,12 +727,16 @@ mod runner {
         assert_eq!(holds(b"another message"), Ok(false));
         let authorization = vapid::authorization(&token, &key);
         assert_eq!(
-            authorization.expose(),
-            &format!(
+            authorization.expose().as_str(),
+            format!(
                 "vapid t={}, k={}",
                 token.expose(),
                 key.application_server_key()
             )
+        );
+        assert_eq!(
+            authorization.redacted(),
+            format!("vapid t=[REDACTED], k={}", key.application_server_key())
         );
         let (header, claims) = read.signing_input().split_once('.').unwrap();
         let decoded =
