@@ -1,0 +1,31 @@
+{
+  "component": "oci",
+  "case": "referrers/api-not-served-nothing",
+  "input": {
+    "subject": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "answers": [
+      {
+        "status": 404,
+        "body": ""
+      },
+      {
+        "status": 404,
+        "body": ""
+      },
+      {
+        "status": 404,
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "referrers": [],
+      "asked": [
+        "https://registry.example/v2/acme/app/referrers/sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "https://registry.example/v2/acme/app/manifests/sha256-44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "https://registry.example/v2/acme/app/manifests/sha256-44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a.sig"
+      ]
+    }
+  }
+}

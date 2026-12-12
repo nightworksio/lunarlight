@@ -1,0 +1,26 @@
+{
+  "component": "oci",
+  "case": "referrers/sha512-subject",
+  "input": {
+    "subject": "sha512:a4abd4448c49562d828115d13a1fccea927f52b4d5459297f8b43e42da89238bc13626e43dcb38ddb082488927ec904fb42057443983e88585179d50551afe62",
+    "answers": [
+      {
+        "status": 404,
+        "body": ""
+      },
+      {
+        "status": 404,
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "referrers": [],
+      "asked": [
+        "https://registry.example/v2/acme/app/referrers/sha512:a4abd4448c49562d828115d13a1fccea927f52b4d5459297f8b43e42da89238bc13626e43dcb38ddb082488927ec904fb42057443983e88585179d50551afe62",
+        "https://registry.example/v2/acme/app/manifests/sha512-a4abd4448c49562d828115d13a1fccea927f52b4d5459297f8b43e42da89238b"
+      ]
+    }
+  }
+}

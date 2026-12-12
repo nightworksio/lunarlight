@@ -1,0 +1,35 @@
+{
+  "component": "oci",
+  "case": "referrers/of-cosign-s-type",
+  "input": {
+    "subject": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "artifact_type": "application/vnd.dev.cosign.artifact.sig.v1+json",
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.index.v1+json\",\"manifests\":[{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc\",\"size\":6,\"artifactType\":\"application/vnd.dev.sigstore.bundle.v0.3+json\"}]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910\",\"size\":6},\"layers\":[{\"mediaType\":\"application/vnd.dev.cosign.simplesigning.v1+json\",\"digest\":\"sha256:239f59ed55e737c77147cf55ad0c1b030b6d7ee748a7426952f9b852d5a935e5\",\"size\":7,\"annotations\":{\"dev.cosignproject.cosign/signature\":\"c2lnbmVk\"}}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "referrers": [
+        {
+          "media_type": "application/vnd.oci.image.manifest.v1+json",
+          "digest": "sha256:80f389e4f7c98634fe37d4b0d8780be55ff7feb3739724718f39ab0de84eb2e7",
+          "size": 466,
+          "artifact_type": "application/vnd.dev.cosign.artifact.sig.v1+json",
+          "annotations": {}
+        }
+      ],
+      "asked": [
+        "https://registry.example/v2/acme/app/referrers/sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a?artifactType=application%2Fvnd.dev.cosign.artifact.sig.v1%2Bjson",
+        "https://registry.example/v2/acme/app/manifests/sha256-44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a.sig"
+      ]
+    }
+  }
+}

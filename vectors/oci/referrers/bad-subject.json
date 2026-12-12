@@ -1,0 +1,11 @@
+{
+  "component": "oci",
+  "case": "referrers/bad-subject",
+  "input": {
+    "subject": "sha256:abc",
+    "answers": []
+  },
+  "expect": {
+    "error": "bad_digest"
+  }
+}

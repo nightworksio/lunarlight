@@ -1,0 +1,30 @@
+{
+  "component": "oci",
+  "case": "referrers/of-a-type",
+  "input": {
+    "subject": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "artifact_type": "application/vnd.dev.sigstore.bundle.v0.3+json",
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.index.v1+json\",\"manifests\":[{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc\",\"size\":6,\"artifactType\":\"application/vnd.dev.sigstore.bundle.v0.3+json\"},{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:98f3ae1ef67113d8140d4f6cb8d2830070e21ea48f091be519659846c771a374\",\"size\":4,\"artifactType\":\"application/spdx+json\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "referrers": [
+        {
+          "media_type": "application/vnd.oci.image.manifest.v1+json",
+          "digest": "sha256:1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc",
+          "size": 6,
+          "artifact_type": "application/vnd.dev.sigstore.bundle.v0.3+json",
+          "annotations": {}
+        }
+      ],
+      "asked": [
+        "https://registry.example/v2/acme/app/referrers/sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a?artifactType=application%2Fvnd.dev.sigstore.bundle.v0.3%2Bjson"
+      ]
+    }
+  }
+}
