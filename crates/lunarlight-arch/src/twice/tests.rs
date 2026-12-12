@@ -159,6 +159,12 @@ fn a_short_body_is_compared_where_it_is_a_helper() {
         0,
         "a function under a test's cfg"
     );
+    let inner = format!("mod helpers {{ #![cfg(test)]\n{HOST} }}");
+    assert_eq!(
+        sets(&inner, true, &inner, true),
+        0,
+        "a function of a module whose own attribute is a test's cfg"
+    );
 }
 
 #[test]
@@ -403,4 +409,240 @@ fn a_pair_the_list_does_not_hold_fails_and_so_does_a_line_that_is_no_copy_any_mo
         4,
         "copies in two groups are a pair no group holds"
     );
+}
+
+/// How many sets of copies two shipped files hold where each declares
+/// `constant` and reads `N` the same way.
+fn read_alike(one: &str, other: &str) -> usize {
+    let reads = |constant: &str| {
+        format!("{constant}\nfn says(at: u32) -> u32 {{ u32::from(N).saturating_add(at).min(9) }}")
+    };
+    sets(&reads(one), true, &reads(other), true)
+}
+
+#[test]
+fn a_constant_is_read_from_its_value_alone() {
+    assert_eq!(
+        read_alike("const N: u8 = 1 + 2;", "const N: u8 = 1 + 3;"),
+        0,
+        "two values"
+    );
+    assert_eq!(
+        read_alike("const N: u8 = 1 + 2;", "const N: u16 = 1 + 2;"),
+        1,
+        "one value of two types"
+    );
+    assert_eq!(
+        read_alike(
+            "const N: Option<u8> = Some(1);",
+            "const N: Option<u8> = Some(2);"
+        ),
+        0,
+        "a value after a type's angle brackets"
+    );
+    assert_eq!(
+        read_alike(
+            "const N: PhantomData<dyn Iterator<Item = u8>> = PhantomData;",
+            "const N: PhantomData<dyn Iterator<Item = u16>> = PhantomData;"
+        ),
+        1,
+        "an `=` in a type's angle brackets"
+    );
+    assert_eq!(
+        read_alike(
+            "const N: &dyn Tr<fn() -> u8, Out = u16> = &X;",
+            "const N: &dyn Tr<fn() -> u8, Out = u32> = &X;"
+        ),
+        1,
+        "an `=` in a type's angle brackets after the arrow of a function's type"
+    );
+    assert_eq!(
+        read_alike("static mut N: u8 = 1;", "static mut N: u8 = 2;"),
+        0,
+        "a static that can be changed"
+    );
+    assert_eq!(
+        read_alike(
+            "const M: u8;\nconst N: u8 = 1;",
+            "const M: u8;\nconst N: u8 = 2;"
+        ),
+        0,
+        "a constant after one with no value"
+    );
+    let written = "macro_rules! table { ($name:ident) => { const $name: u8 = 0; }; }";
+    assert_eq!(
+        read_alike(
+            &format!("{written}\nconst N: u8 = 1;"),
+            &format!("{written}\nconst N: u8 = 2;")
+        ),
+        0,
+        "a constant after one a macro writes"
+    );
+}
+
+#[test]
+fn an_unnamed_constant_marks_no_name() {
+    let file = |checked: &str| {
+        format!(
+            "const _: () = assert!({checked});\nfn first(at: u32) -> u32 {{ let _ = at.min(1); at.saturating_add(2) }}"
+        )
+    };
+    assert_eq!(sets(&file("true"), true, &file("false"), true), 1);
+}
+
+#[test]
+fn a_function_of_a_constant_s_block_is_one_of_the_file() {
+    let file = |name: &str| {
+        format!(
+            "const N: u8 = {{ fn {name}(b: &[u8]) -> usize {{ b.iter().filter(|c| **c > 1).count() }} 1 }};"
+        )
+    };
+    assert_eq!(
+        pairs(&file("first"), &file("second")),
+        ["one.rs:first ~ other.rs:second"]
+    );
+    let labels: Vec<String> = functions("f.rs", &file("first"), true)
+        .iter()
+        .map(Function::label)
+        .collect();
+    assert_eq!(labels, ["f.rs:first"]);
+}
+
+#[test]
+fn a_function_s_name_as_a_field_a_path_or_a_macro_is_kept_as_written() {
+    let file = |byte: &str| {
+        format!(
+            "fn byte(b: u8) -> bool {{ b.{byte}() }}\nfn first(a: &[u8]) -> Out {{ Out {{ byte: a.len(), most: byte::MOST, all: byte!(a) }} }}"
+        )
+    };
+    assert_eq!(
+        sets(
+            &file("is_ascii_digit"),
+            true,
+            &file("is_ascii_alphabetic"),
+            true
+        ),
+        1
+    );
+}
+
+#[test]
+fn a_pattern_of_the_parameters_binds_its_names_in_their_order() {
+    let body = |one: &str, other: &str| {
+        format!("{{ {other}.pow(2) + {one}.pow(3) + {other}.pow(4) + {one}.pow(5) }}")
+    };
+    assert_eq!(
+        pairs(
+            &format!("fn first((a, b): (u32, u32)) -> u32 {}", body("a", "b")),
+            &format!("fn second((a, b): (u32, u32)) -> u32 {}", body("b", "a")),
+        ),
+        Vec::<String>::new(),
+        "the names of a tuple swapped"
+    );
+    assert_eq!(
+        pairs(
+            &format!("fn first(mut a: u32, b: u32) -> u32 {}", body("a", "b")),
+            &format!("fn second(a: u32, mut b: u32) -> u32 {}", body("a", "b")),
+        ),
+        ["one.rs:first ~ other.rs:second"],
+        "`mut` binds no name"
+    );
+}
+
+#[test]
+fn each_pattern_hides_a_function_of_its_name() {
+    let forms: [fn(&str) -> String; 6] = [
+        |name| {
+            format!(
+                "fn first(a: Wrapper) -> usize {{ let Wrapper::Of({name}) = a; {name}.saturating_add(1) }}"
+            )
+        },
+        |name| {
+            format!(
+                "fn first(a: &[u8]) -> usize {{ let {name}; if a.is_empty() {{ {name} = 1 }} else {{ {name} = a.len() }} {name} + 2 }}"
+            )
+        },
+        |name| {
+            format!(
+                "fn first(a: &[u8]) -> usize {{ let check = |{name}| *{name} > 1; a.iter().filter(|b| check(b)).count() }}"
+            )
+        },
+        |name| {
+            format!(
+                "fn first(a: &[u8]) -> usize {{ a.iter().fold(0, |{name}, b| {name} + usize::from(*b)) }}"
+            )
+        },
+        |name| {
+            format!(
+                "fn first(a: &[u8]) -> usize {{ let count = move |{name}| {name} + a.len(); count(1) }}"
+            )
+        },
+        |name| {
+            format!(
+                "fn first(a: &[u8]) -> usize {{ match a.first() {{ Some({name}) => usize::from(*{name}), None => 0 }} }}"
+            )
+        },
+    ];
+    for form in forms {
+        let shadowed = format!(
+            "fn valid(b: &[u8]) -> bool {{ b.is_empty() }}\n{}",
+            form("valid")
+        );
+        assert_eq!(
+            sets(&shadowed, true, &form("kept"), true),
+            1,
+            "{}",
+            form("valid")
+        );
+    }
+}
+
+#[test]
+fn a_match_arm_s_pattern_starts_after_the_arm_before_it() {
+    let arms = [
+        "None => a.iter().filter(valid).count(), Some(b) => usize::from(*b)",
+        "None => { a.iter().filter(valid).count() } Some(b) => usize::from(*b)",
+    ];
+    for arms in arms {
+        let file = |byte: &str| {
+            format!(
+                "fn valid(b: &u8) -> bool {{ b.{byte}() }}\nfn first(a: &[u8]) -> usize {{ match a.first() {{ {arms} }} }}"
+            )
+        };
+        assert_eq!(
+            sets(
+                &file("is_ascii_digit"),
+                true,
+                &file("is_ascii_alphabetic"),
+                true
+            ),
+            0,
+            "{arms}"
+        );
+    }
+}
+
+#[test]
+fn a_comparison_and_a_bitwise_or_bind_no_name() {
+    let bodies = [
+        "a.iter().filter(valid).count() > 1",
+        "let n = a.iter().filter(valid).count() | 1; n > 2",
+    ];
+    for body in bodies {
+        let file = |byte: &str| {
+            format!(
+                "fn valid(b: &u8) -> bool {{ b.{byte}() }}\nfn first(a: &[u8]) -> bool {{ {body} }}"
+            )
+        };
+        assert_eq!(
+            sets(
+                &file("is_ascii_digit"),
+                true,
+                &file("is_ascii_alphabetic"),
+                true
+            ),
+            0,
+            "{body}"
+        );
+    }
 }

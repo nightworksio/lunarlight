@@ -205,7 +205,7 @@ pub fn functions(file: &str, text: &str, shipped: bool) -> Vec<Function> {
                     each.name.clone()
                 },
                 line: each.line,
-                body: resolved(body.clone(), &free, &methods, &values),
+                body: resolved(body, &free, &methods, &values),
                 helper: shipped && !each.method && !each.test,
             }
         })
@@ -241,40 +241,37 @@ fn simple(name: &str) -> &str {
 /// is written with its mark too, and so is a constant of a module of the
 /// file, read by its name alone, with the mark of its value.
 fn resolved(
-    mut body: Vec<String>,
+    body: &[String],
     free: &BTreeMap<&str, u64>,
     methods: &BTreeMap<&str, u64>,
     values: &BTreeMap<&str, u64>,
 ) -> Vec<String> {
-    for at in 0..body.len() {
-        let back = |by: usize| at.checked_sub(by).and_then(|before| body.get(before));
-        let next = body.get(at + 1).map(String::as_str);
-        let reached = back(1).is_some_and(|before| before == "." || before == ":");
-        let on_self = (back(1).is_some_and(|before| before == ".")
-            && back(2).is_some_and(|owner| owner == "self"))
-            || (back(1).is_some_and(|before| before == ":")
-                && back(3).is_some_and(|owner| owner == "Self"));
-        let Some(token) = body.get(at) else {
-            continue;
-        };
-        let mark = match next {
-            Some("(") if on_self => methods.get(token.as_str()),
-            _ if reached => None,
-            Some("(") => free.get(token.as_str()),
-            // A path, a macro and a field of a struct's literal name no
-            // function of the file.
-            Some(":" | "!") => None,
-            _ => values
-                .get(token.as_str())
-                .or_else(|| free.get(token.as_str())),
-        };
-        if let Some(mark) = mark.copied()
-            && let Some(token) = body.get_mut(at)
-        {
-            *token = format!("{token}@{mark:016x}");
-        }
-    }
-    body
+    body.iter()
+        .enumerate()
+        .map(|(at, token)| {
+            let back = |by: usize| {
+                at.checked_sub(by)
+                    .and_then(|before| body.get(before))
+                    .map(String::as_str)
+            };
+            let reached = matches!(back(1), Some("." | ":"));
+            let on_self = (back(1) == Some(".") && back(2) == Some("self"))
+                || (back(1) == Some(":") && back(3) == Some("Self"));
+            let mark = match body.get(at + 1).map(String::as_str) {
+                Some("(") if on_self => methods.get(token.as_str()),
+                _ if reached => None,
+                // A path, a macro and a field of a struct's literal name no
+                // function of the file.
+                Some(":" | "!") => None,
+                // A name called, handed on or read: a constant called is a
+                // function's pointer, so a constant's mark comes first.
+                _ => values
+                    .get(token.as_str())
+                    .or_else(|| free.get(token.as_str())),
+            };
+            mark.map_or_else(|| token.clone(), |mark| format!("{token}@{mark:016x}"))
+        })
+        .collect()
 }
 
 /// Reads one nesting level into `reading`. `within` names what encloses
@@ -346,13 +343,13 @@ fn walk(tokens: &[TokenTree], within: &[String], level: Level, test: bool, readi
             at = next + 2;
             continue;
         }
+        // What a constant's value holds is read on as the module's: a
+        // function written in its block is a function of the file.
         if level == Level::Module
             && (is_ident(Some(tree), "const") || is_ident(Some(tree), "static"))
-            && let Some((name, value, end)) = constant(tokens, next)
+            && let Some(found) = constant(tokens, next)
         {
-            reading.constants.push((name, value));
-            at = end;
-            continue;
+            reading.constants.push(found);
         }
         if let TokenTree::Group(inner) = tree {
             walk(&trees(inner.stream()), within, level, test, reading);
@@ -362,38 +359,35 @@ fn walk(tokens: &[TokenTree], within: &[String], level: Level, test: bool, readi
 }
 
 /// The name of a constant whose `const` or `static` is just before `from`,
-/// its value's tokens as text, and the index after its `;`. `None` for a
-/// `const fn`, a `const _`, and what has no value.
-fn constant(tokens: &[TokenTree], from: usize) -> Option<(String, Vec<String>, usize)> {
+/// and its value's tokens as text. `None` for a `const fn`, a `const _`,
+/// and what has no value.
+///
+/// The value starts after the first `=` outside the type's angle brackets,
+/// where `Iterator<Item = u8>` writes one of its own, and ends at the
+/// item's `;`: a `;` of the value is in a block or a bracket, and so is one
+/// of the type.
+fn constant(tokens: &[TokenTree], from: usize) -> Option<(String, Vec<String>)> {
     let named = from + usize::from(is_ident(tokens.get(from), "mut"));
-    let TokenTree::Ident(name) = tokens.get(named)? else {
+    let [TokenTree::Ident(name), colon, rest @ ..] = tokens.get(named..)? else {
         return None;
     };
-    if !is_punct(tokens.get(named + 1), ':') {
+    if name == "_" || !is_punct(Some(colon), ':') {
         return None;
     }
+    let end = rest.iter().position(|tree| is_punct(Some(tree), ';'))?;
+    let mut item = rest.get(..end)?.iter();
     let mut depth = 0_usize;
-    let mut value: Option<Vec<String>> = None;
-    for (offset, tree) in tokens.get(named + 2..)?.iter().enumerate() {
-        let at = named + 2 + offset;
-        match (&mut value, tree) {
-            (Some(written), TokenTree::Punct(punct)) if punct.as_char() == ';' => {
-                return Some((name.to_string(), written.clone(), at + 1));
-            }
-            (Some(written), _) => written.push(tree.to_string()),
-            (None, TokenTree::Punct(punct)) if punct.as_char() == ';' => return None,
-            (None, TokenTree::Punct(punct)) if punct.as_char() == '<' => depth += 1,
-            (None, TokenTree::Punct(punct))
-                if punct.as_char() == '>'
-                    && !is_punct(at.checked_sub(1).and_then(|before| tokens.get(before)), '-') =>
-            {
-                depth = depth.saturating_sub(1);
-            }
-            (None, TokenTree::Punct(punct)) if punct.as_char() == '=' && depth == 0 => {
-                value = Some(Vec::new());
-            }
-            (None, _) => {}
+    let mut previous = None;
+    while let Some(tree) = item.next() {
+        if depth == 0 && is_punct(Some(tree), '=') {
+            return Some((name.to_string(), item.map(ToString::to_string).collect()));
         }
+        if is_punct(Some(tree), '<') {
+            depth += 1;
+        } else if is_punct(Some(tree), '>') && !is_punct(previous, '-') {
+            depth = depth.saturating_sub(1);
+        }
+        previous = Some(tree);
     }
     None
 }
