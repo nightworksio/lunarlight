@@ -1,6 +1,7 @@
 //! A request that cannot be written, or a registry's answer that cannot be
 //! read, explained.
 
+use lunarlight_http::Credential;
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::{Error, Kind};
@@ -20,11 +21,8 @@ impl Explain for Error {
                 UNASKED,
                 "Name the API by its HTTPS URL, and the package or the namespace as the registry writes it, such as `vendor/name` on Packagist or `@scope` on npm.",
             ),
-            Kind::BadToken => (
-                "The token cannot be sent as the registry takes it.",
-                UNASKED,
-                "Give the token as the registry issued it, with no control character such as a line break, and for a bearer token no space at either end and nothing beyond ASCII.",
-            ),
+            // A token is refused as every component refuses a credential.
+            Kind::BadToken => Credential::EXPLAINED,
             Kind::Unsupported => (
                 "The registry cannot do what was asked of it.",
                 UNASKED,
@@ -85,7 +83,7 @@ mod tests {
     fn each_kind_says_what_it_means_and_what_to_do() {
         for (kind, what) in [
             (Kind::BadName, "The registry, the package or the namespace"),
-            (Kind::BadToken, "The token cannot be sent"),
+            (Kind::BadToken, "A credential could not be carried"),
             (Kind::Unsupported, "The registry cannot do"),
             (Kind::NoAgent, "crates.io refuses"),
             (Kind::NoToken, "The registry refuses the credential"),

@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::{Credential, HttpError, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
 /// What went wrong.
@@ -103,9 +103,7 @@ impl fmt::Display for Kind {
             Self::BadUrl => "the API is not the URL of a host over HTTPS, on its own",
             Self::BadName => "the package's name is not written as its registry names one",
             Self::BadNamespace => "the namespace is not written as its registry names one",
-            Self::BadToken => {
-                "the token holds a character its header cannot carry as it is written"
-            }
+            Self::BadToken => Credential::REFUSED,
             Self::Unsupported => "the registry cannot do what was asked of it",
             Self::NoAgent => "crates.io refuses a request that does not say who sends it",
             Self::Malformed => "the registry's answer is not what it should be",
