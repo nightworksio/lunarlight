@@ -12,5 +12,4 @@ packages/php/redact/src/Learned.php:Learned::$crowded a word for whether many va
 packages/php/redact/src/Learned.php:Learned::$marker the marker a removed value is written as
 packages/php/redact/src/Learned.php:Learned::$values each a Secret, which holds its value out of reach, with until when
 packages/php/secret/src/SecretText.php:SecretText::$segments its plain pieces, which __debugInfo shows, and secrets that hold their values out of reach
-packages/php/token/src/Keys.php:Keys::$keys each key's id, with a key that holds its secret half out of reach
 packages/php/yaml/src/Node.php:Node::$tag the tag a value is written with, never the value itself
