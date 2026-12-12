@@ -515,7 +515,7 @@ lunarlight/
                           messageformat, locale, glob, http, sse, version,
                           oauth, codeowners, oci, mail, gateway, activitypub,
                           forge, schedule, config, llm, token, ip, ci,
-                          lines, csv, units, registry, socket, aws
+                          lines, csv, units, registry, socket, aws, xml
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
@@ -597,6 +597,11 @@ lunarlight/
   read and one field written back, `chat` over every kind of profile, a
   text cut into parts that each fit, and HTML read into its three forms),
   two of `json` (`parse` against `serde_json`, and every edit read again),
+  two of `xml` (`xml_parse`, any text read with each of its options as XML
+  and as HTML, every part where it says, a text and a value written again
+  through `Escape` reading as they said, and any text escaped reading back
+  as itself, and `xml_read`, the events end to end within the depth, an
+  error given again, `parse` of the same mind, and any element read whole),
   three of `messageformat` (`messageformat_parse`, both syntaxes read,
   checked and written, `messageformat_plural_forms`, the `Plural-Forms`
   reader alone and in a PO header, and `messageformat_placeholders`, every

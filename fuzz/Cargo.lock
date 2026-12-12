@@ -902,6 +902,7 @@ dependencies = [
  "lunarlight-webauthn",
  "lunarlight-webhook",
  "lunarlight-webpush",
+ "lunarlight-xml",
  "lunarlight-yaml",
  "serde",
  "serde_json",

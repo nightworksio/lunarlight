@@ -81,6 +81,9 @@ lunarlight-version = { path = "../crates/lunarlight-version" }
 lunarlight-webhook = { path = "../crates/lunarlight-webhook", features = ["id-token"] }
 lunarlight-webauthn = { path = "../crates/lunarlight-webauthn" }
 lunarlight-webpush = { path = "../crates/lunarlight-webpush" }
+# With `html`, which is off by default: the xml targets read every text as
+# HTML too.
+lunarlight-xml = { path = "../crates/lunarlight-xml", features = ["html"] }
 lunarlight-yaml = { path = "../crates/lunarlight-yaml" }
 # The time a delivery is received, which `webhook::verify` is handed.
 jiff = { version = "1", default-features = false, features = ["std"] }
@@ -606,6 +609,26 @@ bench = false
 [[bin]]
 name = "aws_read"
 path = "fuzz_targets/aws_read.rs"
+test = false
+doc = false
+bench = false
+
+# `xml::parse` with any of its options, in XML and in HTML: every part where
+# it says, a text and a value written again through `Escape` read back, and
+# any text escaped read back as itself.
+[[bin]]
+name = "xml_parse"
+path = "fuzz_targets/xml_parse.rs"
+test = false
+doc = false
+bench = false
+
+# `xml::Reader` with any of its options, in XML and in HTML: events end to
+# end, elements in pairs within the depth, an error given again, `parse` of
+# the same mind, and any element read whole with `complete`.
+[[bin]]
+name = "xml_read"
+path = "fuzz_targets/xml_read.rs"
 test = false
 doc = false
 bench = false
