@@ -109,6 +109,22 @@ test('a text keeps its secrets apart from its plain pieces and redacts only thos
     ).toBe('Bot [REDACTED:A][REDACTED]');
 });
 
+test('a text writes what its caller asks for in place of each secret', () => {
+    const [named, unnamed] = [Secret.named('A', VALUE), Secret.of('x')];
+    const text = SecretText.of('Bot ').thenSecret(named).then('!').thenSecret(unnamed);
+    expect(text.redactedWith(() => REDACTED)).toBe('Bot [REDACTED]![REDACTED]');
+    expect(text.redactedWith(() => '')).toBe('Bot !');
+    const asked: Secret[] = [];
+    const written = text.redactedWith((secret) => {
+        asked.push(secret);
+        return secret.name ?? '?';
+    });
+    expect(written).toBe('Bot A!?');
+    expect(asked.length).toBe(2);
+    expect([asked[0] === named, asked[1] === unnamed]).toEqual([true, true]);
+    expect(SecretText.empty().redactedWith(() => 'x')).toBe('');
+});
+
 test('adding to a text leaves the text it was made from', () => {
     const pieces = ['a'];
     const text = new SecretText(pieces);

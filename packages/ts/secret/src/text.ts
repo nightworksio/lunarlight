@@ -49,7 +49,22 @@ export class SecretText {
 
     /** The text with every secret redacted. */
     redacted(): string {
-        return this.segments.map(String).join('');
+        return this.redactedWith((secret) => secret.redacted());
+    }
+
+    /**
+     * The text with what `standIn` answers for each secret written in its place, and every plain
+     * piece as it is.
+     *
+     * {@link SecretText.redacted} writes each secret as it redacts itself, by its name where it has
+     * one. A text shown where a name would mislead, or where nothing of a secret may stand, writes
+     * its own stand-in: the bare marker, or nothing at all. Whatever `standIn` answers is written,
+     * so one that hands back a secret's value writes it, and says so with the `expose` it calls.
+     */
+    redactedWith(standIn: (secret: Secret) => string): string {
+        return this.segments
+            .map((segment) => (segment instanceof Secret ? standIn(segment) : segment))
+            .join('');
     }
 
     /** The redacted text. */
