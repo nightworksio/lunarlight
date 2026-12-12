@@ -177,7 +177,7 @@ fn lasts(root: &Node<'_>) -> Result<Option<Duration>, Error> {
 /// one word of a token68's characters (RFC 6750, section 2.1), and a
 /// server would read one with a space as a token and something after it.
 fn sendable(token: &str) -> bool {
-    !token.contains(' ') && Credential::new(Secret::new(token.to_owned())).is_ok()
+    !token.contains(' ') && Credential::refusal(token).is_none()
 }
 
 #[cfg(test)]
