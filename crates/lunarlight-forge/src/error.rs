@@ -4,7 +4,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_crypto::CryptoError;
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::{Credential, HttpError, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
 /// What went wrong.
@@ -129,7 +129,7 @@ impl fmt::Display for Kind {
             Self::BadUrl => {
                 "the API is not the URL of a host over HTTPS, or over HTTP to this machine, on its own"
             }
-            Self::BadToken => "the token holds a character its header cannot carry as it is written",
+            Self::BadToken => Credential::REFUSED,
             Self::BadRepository => {
                 "the repository's path is not the names its forge takes, joined by `/`"
             }
