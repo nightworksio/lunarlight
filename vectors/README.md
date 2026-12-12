@@ -392,6 +392,11 @@ workspace of its own, which builds against a PHP with `php-config` and
 against libclang, so `just php-ext` runs `bindings/php/vectors.sh`, and a CI
 job of its own does.
 
+A PHP package below every layer, `bytes`, is no implementation: it is what
+the packages share among themselves, no twin of the crate of its name, so it
+defines no `vectors` script and `run.sh` passes over it. `run.sh` names it,
+and the packages' rule test holds that list to its own.
+
 The run passes while an implementation does not exist yet, and it fails
 when:
 

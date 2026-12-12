@@ -19,6 +19,11 @@ cd "$(dirname "$0")/.." || exit 1
 ran=0
 failed=0
 
+# The PHP packages below every layer: what the packages share among
+# themselves, which is no twin of the crate of its name, so none runs
+# vectors. The packages' rule test holds this list to its own.
+php_below_every_layer="bytes"
+
 refuse() {
   echo "vectors: $1" >&2
   failed=$((failed + 1))
@@ -83,6 +88,7 @@ for manifest in packages/php/*/composer.json; do
   package="$(dirname "$manifest")"
   component="$(basename "$package")"
   [[ "$(count "$component")" -gt 0 ]] || continue
+  [[ " ${php_below_every_layer} " != *" ${component} "* ]] || continue
   if ! grep -q '"vectors"' "$manifest"; then
     refuse "vectors/${component} holds vectors, and ${manifest} defines no \`vectors\` script"
     continue
