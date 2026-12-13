@@ -2,13 +2,10 @@
 
 use std::fmt;
 
-use lunarlight_lines::Place;
+use lunarlight_lines::{Ends, Place, Reason, Refusal};
 
-/// What is wrong.
-///
-/// None of them holds a part of the document. A document may hold anything
-/// its author wrote, a credential included, and an error is the thing most
-/// often printed. [`Error::at`] says where to look instead.
+/// What is wrong. None of them holds a part of the document, as no
+/// [`Reason`] does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Kind {
@@ -138,11 +135,20 @@ impl fmt::Display for Kind {
     }
 }
 
-/// Why a text was refused, and where.
+/// A line ends at `\n`, `\r\n` or `\r`, as Markdown's lines do.
+impl Reason for Kind {
+    const ENDS: Ends = Ends::All;
+
+    fn name(self) -> &'static str {
+        Self::name(self)
+    }
+}
+
+/// Why a text was refused, and where: a reader's [`Refusal`], and the
+/// parser's rule where the parser refused it.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Error {
-    kind: Kind,
-    place: Place,
+    refusal: Refusal<Kind>,
     rule: Option<Box<str>>,
 }
 
@@ -151,8 +157,7 @@ impl Error {
     #[cfg(any(feature = "parse", feature = "html"))]
     pub(crate) fn new(kind: Kind, text: &str, at: usize) -> Self {
         Self {
-            kind,
-            place: Place::new(text, lunarlight_lines::Ends::All, at),
+            refusal: Refusal::new(kind, text, at),
             rule: None,
         }
     }
@@ -176,28 +181,34 @@ impl Error {
     /// What is wrong.
     #[must_use]
     pub const fn reason(&self) -> Kind {
-        self.kind
+        self.refusal.reason()
     }
 
     /// What is wrong, in `snake_case`: the [`name`](Kind::name) of the
     /// [`reason`](Self::reason), the same in every language.
     #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        self.kind.name()
+    pub fn kind(&self) -> &'static str {
+        self.refusal.kind()
     }
 
     /// Where it is, in bytes from the start of the text: the start of the
     /// part that is wrong, or where the text passes a limit.
     #[must_use]
     pub const fn at(&self) -> usize {
-        self.place.offset()
+        self.refusal.at()
     }
 
     /// The line [`at`](Self::at) is on, counted from one. A line ends at
     /// `\n`, `\r\n` or `\r`, as Markdown's lines do.
     #[must_use]
     pub const fn line(&self) -> usize {
-        self.place.line()
+        self.refusal.line()
+    }
+
+    /// The byte and its line, as one [`Place`].
+    #[must_use]
+    pub const fn place(&self) -> Place {
+        self.refusal.place()
     }
 
     /// The name of the parser's rule a [`Kind::Syntax`] error breaks, such
@@ -212,7 +223,7 @@ impl Error {
 /// `line 4: the MDX is not whole (end-tag-mismatch)`.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.place, self.kind)?;
+        write!(f, "{}", self.refusal)?;
         match &self.rule {
             Some(rule) => write!(f, " ({rule})"),
             None => Ok(()),
@@ -225,9 +236,9 @@ impl fmt::Display for Error {
 impl fmt::Debug for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Error")
-            .field("kind", &self.kind)
-            .field("at", &self.place.offset())
-            .field("line", &self.place.line())
+            .field("kind", &self.refusal.reason())
+            .field("at", &self.refusal.at())
+            .field("line", &self.refusal.line())
             .field("rule", &self.rule)
             .finish()
     }

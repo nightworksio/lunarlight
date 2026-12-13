@@ -75,6 +75,8 @@ fn an_error_says_its_line_and_where_it_is() {
     assert_eq!(error.reason(), Kind::Crossing);
     assert_eq!(error.at(), 7);
     assert_eq!(error.line(), 4);
+    assert_eq!(error.place(), Place::new(text, Ends::All, 7));
+    assert_eq!(error.kind(), "crossing");
     assert_eq!(error.rule(), None);
     assert_eq!(
         error.to_string(),
