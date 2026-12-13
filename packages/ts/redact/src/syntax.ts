@@ -8,15 +8,35 @@ import { utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { type Like, anyOf, members, noneOf } from './bytes.ts';
 
-/** A step of a pattern. */
-export interface Step {
-    readonly is: 'byte' | 'either' | 'open' | 'close' | 'start' | 'end' | 'match';
-    /** The bytes it reads. None, where it reads no byte. */
-    readonly like: Like;
+/**
+ * A step of a pattern: one that reads a byte, the one where the pattern has matched, or one that
+ * reads none and leads on. Only a step that reads a byte has bytes to be asked about.
+ */
+export type Step = Reads | Matches | Passes;
+
+/** What every step has. */
+interface Linked {
     /** The steps after it, the preferred one first. */
     next: readonly Step[];
-    /** The last place it was followed at. */
-    followed: number;
+    /** The last place it was followed at, once it has been. */
+    followed?: number;
+}
+
+/** A step that reads one byte. */
+export interface Reads extends Linked {
+    readonly is: 'byte';
+    /** The bytes it reads. */
+    readonly like: Like;
+}
+
+/** The step where the pattern has matched. */
+export interface Matches extends Linked {
+    readonly is: 'match';
+}
+
+/** A step that reads no byte: a choice, a group's edge or an anchor. */
+export interface Passes extends Linked {
+    readonly is: 'either' | 'open' | 'close' | 'start' | 'end';
 }
 
 /** A part of a pattern: the first of its steps, where `next` is the one after them. */
@@ -30,8 +50,6 @@ const MOST = 1_800;
 /** The deepest that groups go. */
 const DEEPEST = 100;
 
-// Stryker disable next-line StringLiteral: a step that reads no byte is never asked about one.
-const NONE = anyOf('');
 const CLASSES: Readonly<Record<string, Like>> = {
     d: anyOf('0123456789'),
     w: members((byte) => /\w/.test(String.fromCodePoint(byte))),
@@ -54,10 +72,9 @@ export function read(source: string): Step {
             refuse('it is too long');
         }
     };
-    const step = (is: Step['is'], next: readonly Step[], like = NONE): Step => {
+    const step = (is: (Matches | Passes)['is'], next: readonly Step[]): Matches | Passes => {
         count();
-        // Stryker disable next-line UnaryOperator: every step a search reaches before its first byte is followed once when the pattern is read.
-        return { is, like, next, followed: -1 };
+        return { is, next };
     };
     /** What `pattern`, which is sticky, finds here, and then is past. */
     const eat = (pattern: RegExp): RegExpExecArray | null => {
@@ -119,7 +136,10 @@ export function read(source: string): Step {
     };
 
     const one = (like: Like): Part => {
-        return (next) => step('byte', [next], like);
+        return (next) => {
+            count();
+            return { is: 'byte', like, next: [next] };
+        };
     };
 
     const group = (): Part => {
@@ -201,9 +221,12 @@ export function read(source: string): Step {
 
     /** The byte that is written here, or the class of bytes. */
     const character = (): number | Like => {
-        const [, hex, letter, sign, plain] =
-            // Stryker disable next-line ArrayDeclaration: the first element is the whole match, which is not read.
-            eat(/\\x([0-9A-Fa-f]{2})|\\([dswtnvfr])|\\([!-/:-@[-`{-~])|([\0-\x7f])/y) ?? [];
+        const found = eat(/\\x([0-9A-Fa-f]{2})|\\([dswtnvfr])|\\([!-/:-@[-`{-~])|([\0-\x7f])/y);
+        if (found === null) {
+            return refuse('a character that is not ASCII');
+        }
+        // Each way it is written is one group, and the one that is there holds it.
+        const [, hex, letter, sign, plain] = found;
         if (hex !== undefined) {
             return Number.parseInt(hex, 16);
         }
@@ -213,7 +236,7 @@ export function read(source: string): Step {
         if (plain === '\\') {
             refuse('an escape that is not known');
         }
-        return Number((sign ?? plain ?? refuse('a character that is not ASCII')).codePointAt(0));
+        return Number((sign ?? plain)?.codePointAt(0));
     };
 
     const first = alternatives()(step('match', []));

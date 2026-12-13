@@ -6,7 +6,7 @@
 // byte twice.
 
 import { type Like, members } from './bytes.ts';
-import { type Step, read } from './syntax.ts';
+import { type Matches, type Reads, type Step, read } from './syntax.ts';
 
 /** Where a pattern was found, and its first group, where that took part. */
 export interface Found {
@@ -20,12 +20,16 @@ export function taken(found: Found): readonly [number, number] {
     return found.group ?? [found.start, found.end];
 }
 
-/** One way in which a pattern can still match. */
-interface Way {
-    readonly step: Step;
+/** Where a way began, and where its first group opened and what it took. */
+interface Place {
     readonly start: number;
     readonly opened: number;
     readonly group: readonly [number, number] | undefined;
+}
+
+/** One way in which a pattern can still match: the step that reads its next byte, or its match. */
+interface Way extends Place {
+    readonly step: Reads | Matches;
 }
 
 export class Pattern {
@@ -41,7 +45,6 @@ export class Pattern {
         const ways: Way[] = [];
         this.#begin(ways, 0, 0);
         this.#places = 1;
-        // Stryker disable next-line ConditionalExpression,EqualityOperator: a search begun where no match can begin finds nothing there, so beginning at more bytes only costs time.
         this.#begins = members((byte) =>
             ways.some(({ step }) => step.is === 'match' || step.like(byte)),
         );
@@ -76,7 +79,6 @@ export class Pattern {
     /** Where a match may begin from `at` on, with the ways that begin there added to `ways`. */
     #start(ways: Way[], text: Uint8Array, at: number): number {
         let start = at;
-        // Stryker disable next-line ConditionalExpression: a search begun where no match can begin finds nothing there, so skipping none of them only costs time.
         while (ways.length === 0 && start < text.length && !this.#begins(text[start])) {
             start++;
         }
@@ -105,12 +107,11 @@ export class Pattern {
     }
 
     #begin(ways: Way[], at: number, end: number): void {
-        const way = { step: this.first, start: at, opened: at, group: undefined };
-        this.#follow(ways, [this.first], way, at, end);
+        this.#follow(ways, [this.first], { start: at, opened: at, group: undefined }, at, end);
     }
 
     /** Adds to `ways` each of `steps` that reads a byte, and those that follow the others. */
-    #follow(ways: Way[], steps: readonly Step[], way: Way, at: number, end: number): void {
+    #follow(ways: Way[], steps: readonly Step[], way: Place, at: number, end: number): void {
         for (const step of steps) {
             if (step.followed === this.#places + at) {
                 continue;
@@ -129,16 +130,10 @@ export class Pattern {
                     }
                     break;
                 case 'open':
-                    this.#follow(ways, step.next, { step, start, opened: at, group }, at, end);
+                    this.#follow(ways, step.next, { start, opened: at, group }, at, end);
                     break;
                 case 'close':
-                    this.#follow(
-                        ways,
-                        step.next,
-                        { step, start, opened, group: [opened, at] },
-                        at,
-                        end,
-                    );
+                    this.#follow(ways, step.next, { start, opened, group: [opened, at] }, at, end);
                     break;
                 case 'either':
                     this.#follow(ways, step.next, way, at, end);

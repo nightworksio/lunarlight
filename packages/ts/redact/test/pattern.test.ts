@@ -240,3 +240,31 @@ test('a count of what may be nothing ends, and each way is followed once at each
         end: 32,
     });
 });
+
+test('a search begins only where a match can, and asks no byte before it', () => {
+    for (const source of ['ab', '(?:ab|ac)']) {
+        const pattern = new Pattern(source);
+        // The steps that read the first byte of a match: those the steps that read none lead to.
+        const reached = new Set([pattern.first]);
+        for (const step of reached) {
+            if (step.is !== 'byte') {
+                step.next.forEach((next) => reached.add(next));
+            }
+        }
+        const reads = Array.from(reached).filter((step) => step.is === 'byte');
+        let asked = 0;
+        for (const step of reads) {
+            const { like } = step;
+            Object.assign(step, {
+                like: (byte: number | undefined) => {
+                    asked++;
+                    return like(byte);
+                },
+            });
+        }
+        expect(pattern.search(utf8('xyzxyzab')), source).toMatchObject({ start: 6, end: 8 });
+        // Each way that begins with an `a` asks of the `a` that begins the match, and of the `b`
+        // after it, where another match could begin while none is found; of no byte before them.
+        expect(asked, source).toBe(2 * reads.length);
+    }
+});

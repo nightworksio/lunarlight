@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { Exact } from '../src/exact.ts';
-import { Filter } from '../src/filter.ts';
+import { Filter, MOST_STATES } from '../src/filter.ts';
 import { Pattern } from '../src/pattern.ts';
 import { numbers } from './numbers.ts';
 import { utf8 } from './texts.ts';
@@ -32,6 +32,7 @@ test('a filter misses nothing that one of its patterns finds', () => {
     const filter = new Filter(patterns);
     let missed = 0;
     let left = 0;
+    let most = 0;
     for (let turn = 0; turn < 3_000; turn++) {
         const letters = turn % 2 === 0 ? 'ab' : 'aaabbbc';
         const text = utf8(
@@ -40,7 +41,26 @@ test('a filter misses nothing that one of its patterns finds', () => {
         const passes = filter.test(text);
         missed += !passes && patterns.some((pattern) => pattern.test(text)) ? 1 : 0;
         left += passes ? 0 : 1;
+        most = Math.max(most, filter.size);
     }
     expect(missed).toBe(0);
     expect(left).toBeGreaterThan(0);
+    // It came near as many states as it keeps, and held no more.
+    expect(most).toBeGreaterThan(MOST_STATES - 10);
+    expect(most).toBeLessThanOrEqual(MOST_STATES);
+});
+
+test('a filter says no where no pattern can be', () => {
+    const filter = new Filter([new Pattern('ab')]);
+    expect(filter.test(utf8('xxxxxxxx'))).toBe(false);
+    expect(filter.test(utf8('xxab'))).toBe(true);
+});
+
+test('a filter keeps each state it has been in, once', () => {
+    const filter = new Filter([new Pattern('abc')]);
+    // Before an `a`, after it, and after `ab`: an `x` goes back to the first.
+    filter.test(utf8('xabx'));
+    expect(filter.size).toBe(3);
+    filter.test(utf8('xabx'));
+    expect(filter.size).toBe(3);
 });
