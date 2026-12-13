@@ -20,30 +20,17 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod error;
-mod text;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod value;
 
 pub use error::failed;
+/// Every binding runs each statement of a text it is given, so each holds
+/// its statements to being one as `store` says a backend over SQLite does.
+pub use lunarlight_store::sqlite::checked;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use value::{bound, member, message, read};
 
-use lunarlight_store::{Column, EXACT_INTEGER, Said, Statement, StoreError, Unreadable};
-
-/// Whether each of `statements` is one statement, which a binding does not ask.
-///
-/// It runs every statement of a text it was given, and binds the values to the
-/// last of them. A second one is how a value that was spliced into the first does
-/// its harm.
-///
-/// # Errors
-///
-/// When a text holds no statement, or more than one.
-pub fn checked(statements: &[Statement]) -> Result<(), StoreError> {
-    (1..)
-        .zip(statements)
-        .try_for_each(|(place, statement)| at(place, text::one_statement(&statement.sql)))
-}
+use lunarlight_store::{Column, EXACT_INTEGER, Said, StoreError, Unreadable};
 
 /// `answered`, whose error says which statement it is of, counted from 1,
 /// and keeps all that was said of it.
@@ -115,14 +102,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_text_of_two_statements_is_told_by_its_place() {
-        let one = Statement::query("SELECT 1", vec![]);
-        let two = Statement::query("SELECT 1; SELECT 2", vec![]);
-        assert_eq!(checked(&[one.clone(), one.clone()]), Ok(()));
-        let reason = "statement 2: the text holds more than one statement";
-        assert_eq!(checked(&[one, two]), Err(StoreError::refused(reason)));
+    fn an_error_is_told_by_the_place_of_its_statement() {
         let busy = at::<()>(3, Err(StoreError::unavailable("busy")));
         assert_eq!(busy, Err(StoreError::unavailable("statement 3: busy")));
+        assert_eq!(at(1, Ok::<_, StoreError>(7)), Ok(7));
     }
 
     #[test]

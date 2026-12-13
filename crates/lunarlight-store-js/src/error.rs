@@ -1,18 +1,9 @@
 //! What a SQLite behind a binding says went wrong, without a value it says it
-//! about. Which failures may work the next time, and which constraints say
-//! what they say about the table alone, are store's, read here by name.
+//! about. Which failures may work the next time, which constraints say what
+//! they say about the table alone, and which messages quote a statement's
+//! own text, are store's, read here by name.
 
 use lunarlight_store::{Statement, StoreError, sqlite};
-
-/// What SQLite writes before and after the part of a statement it cannot read.
-const OF_THE_TEXT: [(&str, &str); 6] = [
-    ("near \"", "\": syntax error"),
-    ("no such table: ", ""),
-    ("no such column: ", ""),
-    ("no such function: ", ""),
-    ("table ", " already exists"),
-    ("index ", " already exists"),
-];
 
 /// What the binding itself refuses, before SQLite is asked.
 const OF_THE_BINDING: [&str; 2] = [
@@ -42,26 +33,13 @@ pub fn failed(message: &str, statements: &[Statement]) -> StoreError {
         };
     };
     let code = extended.map_or_else(|| format!("SQLITE_{code}"), str::to_owned);
-    let told = sqlite::of_the_table_named(&code) || of_the_text(said, statements);
+    let told = sqlite::of_the_table_named(&code) || sqlite::quotes_the_text(said, statements);
     let reason = if told { said } else { &code };
     if sqlite::may_work_later_named(&code) {
         StoreError::unavailable(reason)
     } else {
         StoreError::refused(reason)
     }
-}
-
-/// Whether `said` quotes the text of `statements` and nothing else.
-fn of_the_text(said: &str, statements: &[Statement]) -> bool {
-    let said = said
-        .rsplit_once(" at offset ")
-        .map_or(said, |(said, _)| said);
-    OF_THE_TEXT.iter().any(|(before, after)| {
-        let quoted = said.strip_prefix(before);
-        quoted
-            .and_then(|quoted| quoted.strip_suffix(after))
-            .is_some_and(|quoted| statements.iter().any(|one| one.sql.contains(quoted)))
-    })
 }
 
 #[cfg(test)]
