@@ -21,6 +21,11 @@
 //!   `{ "ok": <offset> }`.
 //! - `line/…`: `input` adds `offset`, which may be past the end. `expect`
 //!   is `{ "ok": <line> }`, found with and without an index.
+//! - `measure/…`: `input` is `text` alone. `expect` is `{ "ok": { "bytes",
+//!   "utf16", "chars", "graphemes" } }`: how long the whole text is in
+//!   each measure, a grapheme being Unicode's extended grapheme cluster.
+//!   An implementation also holds the text to each length, which it fits,
+//!   and to one less, which it does not.
 //! - `decode/…`: `input` is `hex`, the bytes, and `most`, the most bytes
 //!   read, with `ends`, and what the bytes may be besides UTF-8: `utf16`,
 //!   `true` for UTF-16 told by its byte order mark; `first`, the one ASCII
@@ -42,7 +47,7 @@
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_lines::{Decoding, Ends, Error, Lines, Position, Unit, line_of, split};
+    use lunarlight_lines::{Decoding, Ends, Error, Lines, Measure, Position, Unit, line_of, split};
     use lunarlight_testkit::vectors::{Vector, unhex};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -133,6 +138,8 @@ mod runner {
             input.lines().offset(position, input.unit()).map(Json::from)
         } else if case.starts_with("line/") {
             Ok(Json::from(line(input)))
+        } else if case.starts_with("measure/") {
+            Ok(measured(&input.text))
         } else if case.starts_with("decode/") {
             return decoded(input);
         } else {
@@ -181,6 +188,20 @@ mod runner {
                 _ => json!({ "error": error.kind() }),
             },
         }
+    }
+
+    /// How long `text` is in each measure, which it fits and is one too
+    /// long for.
+    fn measured(text: &str) -> Json {
+        let lengths = Measure::ALL.map(|measure| {
+            let length = measure.count(text);
+            assert!(measure.fits(text, length), "{}", measure.name());
+            if let Some(less) = length.checked_sub(1) {
+                assert!(!measure.fits(text, less), "{}", measure.name());
+            }
+            (measure.name().to_owned(), Json::from(length))
+        });
+        Json::Object(lengths.into_iter().collect())
     }
 
     /// The line of the vector's offset, which the index and the walk agree

@@ -1,0 +1,15 @@
+{
+  "component": "lines",
+  "case": "measure/beyond-the-basic-plane",
+  "input": {
+    "text": "😀"
+  },
+  "expect": {
+    "ok": {
+      "bytes": 4,
+      "utf16": 2,
+      "chars": 1,
+      "graphemes": 1
+    }
+  }
+}

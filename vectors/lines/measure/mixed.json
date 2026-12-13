@@ -1,0 +1,15 @@
+{
+  "component": "lines",
+  "case": "measure/mixed",
+  "input": {
+    "text": "Hi 👩‍💻, café 中"
+  },
+  "expect": {
+    "ok": {
+      "bytes": 25,
+      "utf16": 16,
+      "chars": 14,
+      "graphemes": 12
+    }
+  }
+}

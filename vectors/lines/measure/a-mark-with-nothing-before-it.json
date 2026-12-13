@@ -1,0 +1,15 @@
+{
+  "component": "lines",
+  "case": "measure/a-mark-with-nothing-before-it",
+  "input": {
+    "text": "́a"
+  },
+  "expect": {
+    "ok": {
+      "bytes": 3,
+      "utf16": 2,
+      "chars": 2,
+      "graphemes": 2
+    }
+  }
+}

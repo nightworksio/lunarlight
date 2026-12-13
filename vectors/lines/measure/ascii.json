@@ -1,0 +1,15 @@
+{
+  "component": "lines",
+  "case": "measure/ascii",
+  "input": {
+    "text": "Release notes"
+  },
+  "expect": {
+    "ok": {
+      "bytes": 13,
+      "utf16": 13,
+      "chars": 13,
+      "graphemes": 13
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "lines",
+  "case": "measure/a-letter-and-its-accent",
+  "input": {
+    "text": "Café"
+  },
+  "expect": {
+    "ok": {
+      "bytes": 6,
+      "utf16": 5,
+      "chars": 5,
+      "graphemes": 4
+    }
+  }
+}

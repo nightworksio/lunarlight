@@ -1,0 +1,15 @@
+{
+  "component": "lines",
+  "case": "measure/a-family-joined-into-one-picture",
+  "input": {
+    "text": "👩‍👩‍👧"
+  },
+  "expect": {
+    "ok": {
+      "bytes": 18,
+      "utf16": 8,
+      "chars": 5,
+      "graphemes": 1
+    }
+  }
+}

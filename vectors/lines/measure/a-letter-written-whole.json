@@ -1,0 +1,15 @@
+{
+  "component": "lines",
+  "case": "measure/a-letter-written-whole",
+  "input": {
+    "text": "Café"
+  },
+  "expect": {
+    "ok": {
+      "bytes": 5,
+      "utf16": 4,
+      "chars": 4,
+      "graphemes": 4
+    }
+  }
+}

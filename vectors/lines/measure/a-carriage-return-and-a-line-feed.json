@@ -1,0 +1,15 @@
+{
+  "component": "lines",
+  "case": "measure/a-carriage-return-and-a-line-feed",
+  "input": {
+    "text": "a\r\nb"
+  },
+  "expect": {
+    "ok": {
+      "bytes": 4,
+      "utf16": 4,
+      "chars": 4,
+      "graphemes": 3
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "lines",
+  "case": "measure/a-hangul-syllable-of-three-jamo",
+  "input": {
+    "text": "각"
+  },
+  "expect": {
+    "ok": {
+      "bytes": 9,
+      "utf16": 3,
+      "chars": 3,
+      "graphemes": 1
+    }
+  }
+}

@@ -209,7 +209,7 @@ validator, and is written from the row.
 | `ident` | the head of `crates/lunarlight-ident/tests/vectors.rs`, and where each case's number comes from in [`ident/README.md`](ident/README.md) | the directory: `gtin/`, `iban/`, `vat/`, `kvk/`, `postcode/`, `phone/`, `dialling/`, `eleven/`, `mod97/` or `date/` |
 | `ip` | the head of `crates/lunarlight-ip/tests/vectors.rs` | the directories: `address/`, `carried/`, `range/read/`, `range/around/`, `range/contains/`, `key/`, `special/` or `public/` |
 | `json` | the head of `crates/lunarlight-json/tests/vectors.rs` | the directory: `parse/`, `edit/`, `canonical/`, `quoted/`, `compact/`, `indented/`, `pointer/read/`, `pointer/resolve/`, `where/` or `duration/` |
-| `lines` | the head of `crates/lunarlight-lines/tests/vectors.rs` | the directory: `map/`, `position/`, `offset/`, `line/` or `decode/` |
+| `lines` | the head of `crates/lunarlight-lines/tests/vectors.rs` | the directory: `map/`, `position/`, `offset/`, `line/`, `measure/` or `decode/` |
 | `llm` | [`llm/README.md`](llm/README.md) | the directory: `request/`, `answer/`, `schema/` or `check/` |
 | `locale` | [`locale/README.md`](locale/README.md) | the key of `input`: `parse`, `canonical`, `validate`, `spelling`, `spelled`, `likely`, `shortened`, `fallbacks`, `accept`, `filter`, `lookup`, `names`, `named`, `direction` or `iso_639_1` |
 | `mail` | the head of `crates/lunarlight-mail/tests/vectors.rs` | the directories: `address/`, `mailbox/`, `message-id/`, `header/`, `body/`, `date/`, `message/`, `attachment/`, `stuffing/`, `reply/`, `dialogue/`, `conversation/`, `vendors/request/` or `vendors/answer/` |

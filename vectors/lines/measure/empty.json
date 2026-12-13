@@ -1,0 +1,15 @@
+{
+  "component": "lines",
+  "case": "measure/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": {
+      "bytes": 0,
+      "utf16": 0,
+      "chars": 0,
+      "graphemes": 0
+    }
+  }
+}
