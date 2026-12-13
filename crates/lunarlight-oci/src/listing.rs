@@ -10,7 +10,7 @@ use lunarlight_http::{Method, NextPageError, Request, Response, Step, encode_seg
 use lunarlight_secret::SecretText;
 
 use crate::error::{Error, Kind};
-use crate::flow::Asking;
+use crate::flow::{Asking, named};
 use crate::read::read_body;
 use crate::registry::MOST_PAGE_BYTES;
 use crate::session::{Answer, Session};
@@ -174,15 +174,17 @@ fn page(session: &Session, url: SecretText, accept: &str) -> Request {
 /// The next page `response`'s `Link` names, resolved against `url`, the page
 /// it answered, as [`Response::next_page`] resolves it, where it names one
 /// at the page's origin: the first page is at the registry's, and so is
-/// every page after it.
+/// every page after it. Its secret is named as every URL a registry led to
+/// is.
 ///
 /// # Errors
 ///
 /// [`Kind::BadLink`] where its links are not written as RFC 8288 says, and
 /// [`Kind::Elsewhere`] where the next page is at another origin.
 fn linked(url: &str, response: &Response) -> Result<Option<SecretText>, Error> {
-    response.next_page(url).map_err(|refused| match refused {
+    let next = response.next_page(url).map_err(|refused| match refused {
         NextPageError::Elsewhere(origin) => Error::at(Kind::Elsewhere, origin),
         _ => Error::new(Kind::BadLink),
-    })
+    })?;
+    Ok(next.as_ref().map(named))
 }

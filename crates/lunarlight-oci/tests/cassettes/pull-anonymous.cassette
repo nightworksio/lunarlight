@@ -28,9 +28,7 @@
       "request": {
         "method": "GET",
         "url": "https://auth.docker.io/token?service=registry.docker.io&scope=repository%3Alibrary%2Falpine%3Apull",
-        "headers": [
-          "Accept: application/json"
-        ],
+        "headers": [],
         "body": {
           "text": []
         }

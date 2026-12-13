@@ -38,6 +38,11 @@ impl Explain for Error {
                 REFUSED,
                 "Give a username and token that may read or push the repository, and name the registry's token service where it is at another origin.",
             ),
+            Kind::NoCredentials => (
+                "The registry asks for a username and a password, and none were given.",
+                REFUSED,
+                "Give the registry credentials that may read or push the repository.",
+            ),
             Kind::Redirected | Kind::Elsewhere => (
                 "The registry leads to an origin it was not given.",
                 REFUSED,
@@ -89,6 +94,7 @@ mod tests {
             (Kind::BadTag, "The image, the registry"),
             (Kind::Unauthorized, "The registry asks for a credential"),
             (Kind::BadCredentials, "The credential cannot be sent"),
+            (Kind::NoCredentials, "The registry asks for a username"),
             (Kind::Redirected, "The registry leads to an origin"),
             (Kind::WrongDigest, "The registry answered content other"),
             (Kind::NoPlatform, "The image is not built"),

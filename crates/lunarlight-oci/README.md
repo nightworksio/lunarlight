@@ -35,7 +35,9 @@ What is here:
   with the credentials. A token is asked for again where the registry
   refuses it, and, with a `Clock` given to
   the registry, `TOKEN_MARGIN` before the end its token service gave
-  it.
+  it. `Answering` chooses a token of the challenge's scope alone, and
+  a `401` without a challenge this answers or a `403` handed back as the
+  registry's answer.
 - The flows a session starts: `Tags`, every tag of the repository,
   page by page by its `Link` or its last tag; `Fetch`, a manifest, as
   `Fetched`; `Resolve`, the image of a `Platform`, chosen from an
@@ -71,8 +73,13 @@ redirect only there and sends no credential along, and a blob
 redirected anywhere else is refused as `Kind::Redirected`.
 
 A token, a password and a URL a registry signs are held as secrets, so
-no `Debug` or error shows one. An error says what went wrong by its
-`Kind`, with the status or the origin where that is part of it.
+no `Debug` or error shows one, and each is named, so a caller that
+refuses a secret with no name can send it: a token after the password
+it was issued for, or as the registry's token, and a URL the registry
+led to as one. An error says what went wrong by its `Kind`, with the
+status or the origin where that is part of it, and what a token service
+answered carries the service's origin, so it is told from what the
+registry answered.
 
 With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`.

@@ -26,9 +26,7 @@
       "request": {
         "method": "GET",
         "url": "https://registry.example/token?service=registry.example&scope=repository%3Aacme%2Fapp%3Apull",
-        "headers": [
-          "Accept: application/json"
-        ],
+        "headers": [],
         "body": {
           "text": []
         }
@@ -71,9 +69,7 @@
       "request": {
         "method": "GET",
         "url": "https://registry.example/token?service=registry.example&scope=repository%3Aacme%2Fapp%3Apull",
-        "headers": [
-          "Accept: application/json"
-        ],
+        "headers": [],
         "body": {
           "text": []
         }

@@ -2,7 +2,7 @@ use lunarlight_testkit::FakeClock;
 use lunarlight_testkit::exchange::{header, response};
 
 use super::*;
-use crate::registry::Credentials;
+use crate::registry::{Answering, Credentials};
 use crate::testing::sent;
 use crate::{Flow, Step};
 
@@ -73,6 +73,8 @@ fn a_bearer_challenge_is_answered_with_an_anonymous_token() {
     );
     assert_eq!(header(&token, "authorization"), None);
     assert_eq!(header(&token, "user-agent").as_deref(), Some("agent/1"));
+    // A token is read as JSON whatever its answer says, so none is asked for.
+    assert_eq!(header(&token, "accept"), None);
     assert_eq!(token.most, MOST_TOKEN);
 
     let again = sent(
@@ -86,9 +88,48 @@ fn a_bearer_challenge_is_answered_with_an_anonymous_token() {
     );
     assert_eq!(
         again.headers.get("authorization").unwrap().redacted(),
-        "Bearer [REDACTED]"
+        "Bearer [REDACTED:the registry's token]"
     );
     assert!(!format!("{session:?}").contains("t0k"));
+}
+
+#[test]
+fn a_token_is_named_after_the_password_it_was_issued_for() {
+    let password = Secret::named("REGISTRY_PASSWORD", "pw".to_owned());
+    let named = registry().credentials(Credentials::new("robot", &password).unwrap());
+    let mut session = Session::pull(&named, "acme/app").unwrap();
+    let mut flow = session.manifest("v1").unwrap();
+    flow.start();
+    let token = sent(flow.answer(challenged(CHALLENGE)).unwrap());
+    assert_eq!(
+        token.headers.get("authorization").unwrap().redacted(),
+        "Basic [REDACTED:REGISTRY_PASSWORD]"
+    );
+    let again = sent(
+        flow.answer(response(200, &[], r#"{"token":"t0k"}"#))
+            .unwrap(),
+    );
+    let authorization = again.headers.get("authorization").unwrap();
+    assert_eq!(
+        authorization.redacted(),
+        "Bearer [REDACTED:REGISTRY_PASSWORD]"
+    );
+    assert_eq!(authorization.expose().as_str(), "Bearer t0k");
+    // A password with no name leaves the token the registry's.
+    let unnamed =
+        registry().credentials(Credentials::new("robot", &Secret::new("pw".to_owned())).unwrap());
+    let mut session = Session::pull(&unnamed, "acme/app").unwrap();
+    let mut flow = session.manifest("v1").unwrap();
+    flow.start();
+    sent(flow.answer(challenged(CHALLENGE)).unwrap());
+    let again = sent(
+        flow.answer(response(200, &[], r#"{"token":"t0k"}"#))
+            .unwrap(),
+    );
+    assert_eq!(
+        again.headers.get("authorization").unwrap().redacted(),
+        "Bearer [REDACTED:the registry's token]"
+    );
 }
 
 #[test]
@@ -151,6 +192,36 @@ fn the_challenge_s_own_scope_is_asked_for_beside_the_session_s() {
 }
 
 #[test]
+fn the_challenge_s_scope_alone_is_asked_for_where_the_registry_says() {
+    let registry = registry().answering(Answering::new().challenge_scope());
+    let mut session = Session::push(&registry, "acme/app").unwrap();
+    session.widen("repository:acme/base:pull".to_owned());
+    let mut flow = session.manifest("v1").unwrap();
+    flow.start();
+    let token = sent(
+        flow.answer(challenged(r#"Bearer realm="https://registry.example/token",service="registry.example",scope="repository:acme/app:pull""#))
+            .unwrap(),
+    );
+    assert_eq!(
+        token.url.expose().as_str(),
+        "https://registry.example/token?service=registry.example&scope=repository%3Aacme%2Fapp%3Apull"
+    );
+    // A challenge that names no scope is answered with the session's.
+    let mut flow = session.manifest("v1").unwrap();
+    flow.start();
+    let token = sent(
+        flow.answer(challenged(
+            r#"Bearer realm="https://registry.example/token""#,
+        ))
+        .unwrap(),
+    );
+    assert_eq!(
+        token.url.expose().as_str(),
+        "https://registry.example/token?scope=repository%3Aacme%2Fapp%3Apull%2Cpush&scope=repository%3Aacme%2Fbase%3Apull"
+    );
+}
+
+#[test]
 fn a_token_is_asked_only_where_the_registry_was_told_it_may_be() {
     let mut session = Session::pull(&registry(), "acme/app").unwrap();
     for (challenge, origin) in [
@@ -163,6 +234,16 @@ fn a_token_is_asked_only_where_the_registry_was_told_it_may_be() {
             Some("http://registry.example"),
         ),
         (r#"Bearer realm="ftp://registry.example/token""#, None),
+        // A realm with a login is at no origin, as a page's link with one is.
+        (
+            r#"Bearer realm="https://user@registry.example/token""#,
+            None,
+        ),
+        (r#"Bearer realm="https://:pw@registry.example/token""#, None),
+        (
+            r#"Bearer realm="https://user:pw@registry.example/token""#,
+            None,
+        ),
     ] {
         assert_eq!(
             failed(&mut session, vec![challenged(challenge)]),
@@ -193,8 +274,12 @@ fn a_challenge_that_cannot_be_read_or_answered_is_refused() {
         (r#"Bearer service="registry.example""#, Kind::BadChallenge),
         (r#"Bearer realm="not a url""#, Kind::BadChallenge),
         (r#"Bearer realm="a", realm="b""#, Kind::BadChallenge),
-        (r#"Basic realm="registry""#, Kind::Unauthorized),
+        (r#"Basic realm="registry""#, Kind::NoCredentials),
         (r#"Digest realm="registry""#, Kind::Unauthorized),
+        (
+            r#"Bearer service="registry.example", Basic realm="registry""#,
+            Kind::BadChallenge,
+        ),
     ] {
         assert_eq!(
             failed(&mut session, vec![challenged(challenge)]).0,
@@ -206,6 +291,59 @@ fn a_challenge_that_cannot_be_read_or_answered_is_refused() {
         failed(&mut session, vec![response(401, &[], "")]),
         (Kind::Unauthorized, Some(401), None)
     );
+    assert_eq!(
+        failed(&mut session, vec![challenged(r#"Basic realm="registry""#)]),
+        (Kind::NoCredentials, Some(401), None)
+    );
+}
+
+#[test]
+fn a_401_without_a_challenge_this_answers_is_handed_back_where_the_registry_says() {
+    let registry = registry().answering(Answering::new().hand_back_unchallenged());
+    let mut session = Session::pull(&registry, "acme/app").unwrap();
+    for unchallenged in [
+        response(401, &[], ""),
+        challenged(r#"Bearer realm="a", realm="b""#),
+        challenged(r#"Bearer service="registry.example""#),
+        challenged(r#"Digest realm="registry""#),
+    ] {
+        assert_eq!(
+            failed(&mut session, vec![unchallenged]),
+            (Kind::Answered, Some(401), None)
+        );
+    }
+    // A challenge this answers is answered all the same.
+    assert_eq!(
+        failed(&mut session, vec![challenged(r#"Basic realm="registry""#)]),
+        (Kind::NoCredentials, Some(401), None)
+    );
+    let mut flow = session.manifest("v1").unwrap();
+    flow.start();
+    assert!(
+        url_of(flow.answer(challenged(CHALLENGE))).starts_with("https://registry.example/token?")
+    );
+    // Past a `Bearer` challenge without a realm, a `Basic` one is answered.
+    let basic =
+        registry.credentials(Credentials::new("robot", &Secret::new("pw".to_owned())).unwrap());
+    let mut session = Session::pull(&basic, "acme/app").unwrap();
+    let mut flow = session.manifest("v1").unwrap();
+    flow.start();
+    let again = sent(
+        flow.answer(challenged(
+            r#"Bearer service="registry.example", Basic realm="registry""#,
+        ))
+        .unwrap(),
+    );
+    assert_eq!(again.url.expose().as_str(), MANIFEST);
+    assert_eq!(
+        header(&again, "authorization").as_deref(),
+        Some("Basic cm9ib3Q6cHc=")
+    );
+}
+
+/// The URL of the request `step` asks for.
+fn url_of<T>(step: Result<Step<T>, Error>) -> String {
+    sent(step.unwrap()).url.expose().to_string()
 }
 
 #[test]
@@ -276,9 +414,27 @@ fn a_token_service_that_issues_no_token_is_refused() {
             (Kind::NoToken, None),
         ),
     ] {
-        let (kind, status, _) = failed(&mut session, vec![challenged(CHALLENGE), token]);
+        // Each says the token service answered it, by the service's origin.
+        let (kind, status, origin) = failed(&mut session, vec![challenged(CHALLENGE), token]);
         assert_eq!((kind, status), expected);
+        assert_eq!(origin.as_deref(), Some(REGISTRY));
     }
+    let trusting = registry().trusting(["https://auth.example"]).unwrap();
+    let mut session = Session::pull(&trusting, "acme/app").unwrap();
+    assert_eq!(
+        failed(
+            &mut session,
+            vec![
+                challenged(r#"Bearer realm="https://auth.example/token""#),
+                response(401, &[], "")
+            ]
+        ),
+        (
+            Kind::Unauthorized,
+            Some(401),
+            Some("https://auth.example".to_owned())
+        )
+    );
 }
 
 #[test]
@@ -293,6 +449,7 @@ fn a_credential_refused_after_the_challenge_is_refused() {
                 response(status, &[], ""),
             ],
         );
+        // The registry refused it, so the error carries no origin.
         assert_eq!(refused, (Kind::Unauthorized, Some(status), None));
     }
 }
@@ -412,6 +569,21 @@ fn a_token_refused_with_403_is_asked_for_once_again() {
         (answered.reason(), answered.status()),
         (Kind::Answered, Some(403))
     );
+}
+
+#[test]
+fn a_403_is_handed_back_where_the_registry_says() {
+    let registry = registry().answering(Answering::new().hand_back_forbidden());
+    let mut session = Session::pull(&registry, "acme/app").unwrap();
+    holding(&mut session, r#"{"token":"old"}"#);
+    assert_eq!(
+        failed(&mut session, vec![response(403, &[], "")]),
+        (Kind::Answered, Some(403), None)
+    );
+    // A 401 with a challenge still asks for a new token.
+    let mut flow = session.manifest("v2").unwrap();
+    flow.start();
+    assert_eq!(url_of(flow.answer(challenged(CHALLENGE))), TOKEN);
 }
 
 #[test]

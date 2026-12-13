@@ -148,10 +148,19 @@ whose work is another service's requests and answers; the others are in
   manifest's own `mediaType` is always read strictly.
 - A registry's `Bearer` or `Basic` challenge is answered once per
   session, as `http` reads it. A token is asked for only at the
-  registry's own origin or at one it was given, again where the registry
-  refuses it, and, where the registry has a `Clock`, `TOKEN_MARGIN` (10 s)
-  before the end its token service gave it, a minute (`TOKEN_LASTS`) where
-  the service names none.
+  registry's own origin or at one it was given, never at a realm with a
+  login in it, with no `Accept`; again where the registry refuses it, and,
+  where the registry has a `Clock`, `TOKEN_MARGIN` (10 s) before the end
+  its token service gave it, a minute (`TOKEN_LASTS`) where the service
+  names none. `Answering` chooses a token of the challenge's scope alone,
+  and a `401` without a challenge this answers, or a `403` to a token,
+  handed back as the registry's answer.
+- A token is a secret named after the password it was issued for, or
+  "the registry's token", and a URL the registry led to is named too, so
+  a caller that refuses a secret with no name can send them. What a token
+  service answered carries its origin, so an error says which party
+  refused, and a `Basic` challenge where no credentials were given is
+  `NoCredentials`, told apart from a refusal.
 - A digest is computed over the bytes that arrived, never taken from the
   registry's word, and content asked for by its digest is refused where
   its bytes have another. A blob is followed only to the origins the

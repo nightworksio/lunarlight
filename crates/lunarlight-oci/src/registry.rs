@@ -186,6 +186,96 @@ impl Limits {
     }
 }
 
+/// How a session answers what a registry asks of it before it answers: the
+/// scope a token is asked for, a `401` without a challenge it answers, and
+/// a `403` to a request sent with a token.
+///
+/// By default a token is asked for the session's scopes, with the
+/// challenge's beside them where it names another; a `401` with no
+/// challenge this answers is refused; and a `403` to a request sent with a
+/// token is answered with a token asked for again, as a registry refuses a
+/// token that has ended. Each can be chosen otherwise, for a registry or a
+/// caller that needs it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Answering {
+    challenge_scope: bool,
+    unchallenged: bool,
+    forbidden: bool,
+}
+
+impl Answering {
+    /// The default answers: a token of the session's scopes and the
+    /// challenge's, a `401` without a challenge this answers refused, and a
+    /// new token asked for on a `403`.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            challenge_scope: false,
+            unchallenged: false,
+            forbidden: false,
+        }
+    }
+
+    /// The same answers, asking a token for the scope the challenge names
+    /// alone, where it names one, and for the session's where it names
+    /// none: for a token service that issues a token for what the registry
+    /// asked and refuses anything beside it.
+    #[must_use]
+    pub const fn challenge_scope(self) -> Self {
+        Self {
+            challenge_scope: true,
+            ..self
+        }
+    }
+
+    /// The same answers, handing a `401` that carries no challenge this
+    /// answers back as the registry's answer, where it would be refused:
+    /// one with no challenge, one that cannot be read, a `Bearer` one
+    /// without a realm, or only those of other schemes. The flow then reads
+    /// it as it reads any status it did not ask for, as
+    /// [`Kind::Answered`] with `401`, so a caller tells a registry that
+    /// says nothing of how to authenticate from one whose challenge was
+    /// refused.
+    #[must_use]
+    pub const fn hand_back_unchallenged(self) -> Self {
+        Self {
+            unchallenged: true,
+            ..self
+        }
+    }
+
+    /// The same answers, handing a `403` to a request sent with a token
+    /// back as the registry's answer, where a new token would be asked for:
+    /// for a registry that answers `403` for what no token can give, so
+    /// asking again costs a request and changes nothing.
+    #[must_use]
+    pub const fn hand_back_forbidden(self) -> Self {
+        Self {
+            forbidden: true,
+            ..self
+        }
+    }
+
+    /// Whether a token is asked for the challenge's scope alone, where it
+    /// names one.
+    #[must_use]
+    pub const fn asks_challenge_scope(self) -> bool {
+        self.challenge_scope
+    }
+
+    /// Whether a `401` without a challenge this answers is handed back.
+    #[must_use]
+    pub const fn hands_back_unchallenged(self) -> bool {
+        self.unchallenged
+    }
+
+    /// Whether a `403` to a request sent with a token is handed back.
+    #[must_use]
+    pub const fn hands_back_forbidden(self) -> bool {
+        self.forbidden
+    }
+}
+
 /// A username and its password or token, which a registry or its token
 /// service takes as HTTP Basic.
 ///
@@ -227,6 +317,12 @@ impl Credentials {
     pub(crate) fn basic(&self) -> SecretText {
         self.basic.clone()
     }
+
+    /// The name the password was given, which the encoded pair keeps, and
+    /// a token issued for the credentials is named by.
+    pub(crate) fn name(&self) -> Option<&str> {
+        self.basic.secrets().find_map(Secret::name)
+    }
 }
 
 /// A registry: where its client asks, which other origins it may follow
@@ -251,6 +347,7 @@ pub struct Registry {
     agent: Option<String>,
     limits: Limits,
     media: MediaReading,
+    answering: Answering,
     clock: Option<Timed>,
 }
 
@@ -295,6 +392,7 @@ impl Registry {
             agent: None,
             limits: Limits::new(),
             media: MediaReading::Strict,
+            answering: Answering::new(),
             clock: None,
         }
     }
@@ -316,6 +414,7 @@ impl Registry {
             agent: None,
             limits: Limits::new(),
             media: MediaReading::Strict,
+            answering: Answering::new(),
             clock: None,
         })
     }
@@ -386,6 +485,14 @@ impl Registry {
         self
     }
 
+    /// The same registry, whose sessions answer its challenges and its
+    /// refusals as `answering` says.
+    #[must_use]
+    pub const fn answering(mut self, answering: Answering) -> Self {
+        self.answering = answering;
+        self
+    }
+
     /// The same registry, whose sessions read the time from `clock`: each
     /// asks for a token again [`TOKEN_MARGIN`](crate::TOKEN_MARGIN) before
     /// the token service said it ends, rather than once the registry
@@ -428,6 +535,12 @@ impl Registry {
     #[must_use]
     pub const fn media_reading(&self) -> MediaReading {
         self.media
+    }
+
+    /// How its sessions answer its challenges and its refusals.
+    #[must_use]
+    pub const fn answering_with(&self) -> Answering {
+        self.answering
     }
 
     pub(crate) const fn credentials_given(&self) -> Option<&Credentials> {
@@ -537,6 +650,9 @@ mod tests {
             "Basic cm9ib3Q6aHVudGVyMg=="
         );
         assert_eq!(credentials.basic().redacted(), "Basic [REDACTED]");
+        assert_eq!(credentials.name(), None);
+        let named = Credentials::new("robot", &Secret::named("REGISTRY_TOKEN", "hunter2")).unwrap();
+        assert_eq!(named.name(), Some("REGISTRY_TOKEN"));
         for (username, password) in [
             ("ro:bot", "hunter2"),
             ("ro\nbot", "pw"),
@@ -583,5 +699,26 @@ mod tests {
         assert_eq!(Limits::default().most_referrers(), MOST_REFERRERS);
         assert_eq!(Limits::default().referrers(3).most_referrers(), 3);
         assert_eq!(Limits::new(), Limits::default());
+    }
+
+    #[test]
+    fn each_answer_is_chosen_on_its_own() {
+        let default = Answering::default();
+        assert_eq!(default, Answering::new());
+        assert!(!default.asks_challenge_scope());
+        assert!(!default.hands_back_unchallenged());
+        assert!(!default.hands_back_forbidden());
+        let scoped = Answering::new().challenge_scope();
+        assert!(scoped.asks_challenge_scope());
+        assert!(!scoped.hands_back_unchallenged() && !scoped.hands_back_forbidden());
+        let unchallenged = Answering::new().hand_back_unchallenged();
+        assert!(unchallenged.hands_back_unchallenged());
+        assert!(!unchallenged.asks_challenge_scope() && !unchallenged.hands_back_forbidden());
+        let forbidden = Answering::new().hand_back_forbidden();
+        assert!(forbidden.hands_back_forbidden());
+        assert!(!forbidden.asks_challenge_scope() && !forbidden.hands_back_unchallenged());
+        let registry = Registry::at("https://registry.example").unwrap();
+        assert_eq!(registry.answering_with(), Answering::new());
+        assert_eq!(registry.answering(forbidden).answering_with(), forbidden);
     }
 }

@@ -25,7 +25,6 @@
         "method": "GET",
         "url": "https://registry.example/token?service=registry.example&scope=repository%3Aacme%2Fnotes%3Apull%2Cpush&scope=repository%3Aacme%2Fbase%3Apull",
         "headers": [
-          "Accept: application/json",
           "Authorization: Basic [REDACTED]"
         ],
         "body": {
@@ -69,7 +68,6 @@
         "method": "GET",
         "url": "https://registry.example/token?service=registry.example&scope=repository%3Aacme%2Fnotes%3Apull%2Cpush&scope=repository%3Aacme%2Fbase%3Apull&scope=repository%3Aacme%2Fsnapshots%3Apull",
         "headers": [
-          "Accept: application/json",
           "Authorization: Basic [REDACTED]"
         ],
         "body": {

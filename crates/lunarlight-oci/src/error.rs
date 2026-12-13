@@ -74,9 +74,12 @@ pub enum Kind {
     Redirected,
     /// A `Link` of a listing is not written as RFC 8288 says.
     BadLink,
-    /// The registry asks for a credential this cannot give: none was given,
-    /// or the one given or issued was refused.
+    /// The registry or its token service refused the credential given or
+    /// issued, or the registry asks for one in a way this does not answer.
     Unauthorized,
+    /// The registry asks for credentials by a `Basic` challenge, and none
+    /// were given: told apart from a refusal, as nothing was refused.
+    NoCredentials,
     /// The registry's challenge names a token service at an origin that is
     /// neither its own nor one it was given, or reached over HTTP from a
     /// registry reached over HTTPS.
@@ -122,6 +125,7 @@ impl Kind {
             Self::Redirected => "redirected",
             Self::BadLink => "bad_link",
             Self::Unauthorized => "unauthorized",
+            Self::NoCredentials => "no_credentials",
             Self::UntrustedRealm => "untrusted_realm",
             Self::BadChallenge => "bad_challenge",
             Self::NoToken => "no_token",
@@ -162,7 +166,10 @@ impl fmt::Display for Kind {
             Self::NoLocation => "the registry began an upload without saying where to send it",
             Self::Redirected => "the blob was redirected to an origin the registry was not given",
             Self::BadLink => "the listing's links are not written as RFC 8288 says",
-            Self::Unauthorized => "the registry asks for a credential that was not given or was refused",
+            Self::Unauthorized => {
+                "the credential was refused, or is asked for in a way this does not answer"
+            }
+            Self::NoCredentials => "the registry asks for credentials by HTTP Basic, and none were given",
             Self::UntrustedRealm => {
                 "the registry sends its tokens from an origin that is neither its own nor one it was given"
             }
@@ -176,6 +183,10 @@ impl fmt::Display for Kind {
 
 /// Why something was refused, with the status the registry answered and
 /// the origin it led to, where either is part of the reason.
+///
+/// What a token service answered carries the service's origin, and what
+/// the registry answered carries none, so an error says which party
+/// refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     kind: Kind,
@@ -212,6 +223,11 @@ impl Error {
         }
     }
 
+    /// The same error, at `origin`: the token service that answered it.
+    pub(crate) fn of_service(self, origin: Option<String>) -> Self {
+        Self { origin, ..self }
+    }
+
     /// The client's `error`: nothing answered.
     #[must_use]
     pub fn unanswered(error: HttpError) -> Self {
@@ -243,8 +259,9 @@ impl Error {
     }
 
     /// The origin a redirect, a page, an upload or a token service led to,
-    /// where that is the reason: its scheme, host and port, and never the
-    /// rest of the URL, which may be signed.
+    /// where that is the reason, or that of the token service that
+    /// answered: its scheme, host and port, and never the rest of the URL,
+    /// which may be signed.
     #[must_use]
     pub fn origin(&self) -> Option<&str> {
         self.origin.as_deref()
@@ -315,6 +332,7 @@ mod tests {
             (Kind::Redirected, "redirected"),
             (Kind::BadLink, "bad_link"),
             (Kind::Unauthorized, "unauthorized"),
+            (Kind::NoCredentials, "no_credentials"),
             (Kind::UntrustedRealm, "untrusted_realm"),
             (Kind::BadChallenge, "bad_challenge"),
             (Kind::NoToken, "no_token"),
@@ -343,6 +361,17 @@ mod tests {
         assert_eq!(error.origin(), Some("https://cdn.example"));
         assert_eq!(error.status(), None);
         assert!(error.to_string().ends_with(" at https://cdn.example"));
+        let error = Error::answered(Kind::Unauthorized, 401)
+            .of_service(Some("https://auth.example".to_owned()));
+        assert_eq!(
+            (error.status(), error.origin()),
+            (Some(401), Some("https://auth.example"))
+        );
+        assert!(
+            error
+                .to_string()
+                .ends_with(" (401) at https://auth.example")
+        );
         assert_eq!(Error::new(Kind::Empty).to_string(), "it is empty");
     }
 

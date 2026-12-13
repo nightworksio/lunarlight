@@ -25,7 +25,6 @@
         "method": "GET",
         "url": "https://registry.example/token?service=registry.example&scope=repository%3Aacme%2Fnotes%3Apull%2Cpush",
         "headers": [
-          "Accept: application/json",
           "Authorization: Basic [REDACTED]"
         ],
         "body": {

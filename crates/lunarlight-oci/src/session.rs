@@ -24,6 +24,11 @@ pub const TOKEN_MARGIN: Duration = Duration::from_secs(10);
 /// as the distribution specification's token protocol has it.
 pub const TOKEN_LASTS: Duration = Duration::from_secs(60);
 
+/// What a token is named where the registry was given no credentials, or
+/// none whose password has a name: a caller that refuses a secret with no
+/// name can still send it.
+const TOKEN: &str = "the registry's token";
+
 /// One repository's requests to a registry, and the credential it was
 /// handed for them.
 ///
@@ -31,12 +36,16 @@ pub const TOKEN_LASTS: Duration = Duration::from_secs(60);
 /// challenge. A `Bearer` challenge names a token service, which is asked
 /// for a token for the repository, with the registry's credentials where
 /// it was given some and with none otherwise: an anonymous pull. The token
-/// is kept and sent with every later request. It is asked for again where
-/// the registry refuses it, with `401` and a challenge or with `403`, as a
-/// registry does once a token ends; and, where the registry has a
-/// [`clock`](Registry::clock), [`TOKEN_MARGIN`] before the end its token
-/// service gave it, so no request is sent with a token that has ended. A
-/// `Basic` challenge is answered with the credentials themselves.
+/// is kept and sent with every later request, named after the password of
+/// the credentials it was issued for, or [`TOKEN`] where that has no name.
+/// It is asked for again where the registry refuses it, with `401` and a
+/// challenge or with `403`, as a registry does once a token ends; and,
+/// where the registry has a [`clock`](Registry::clock), [`TOKEN_MARGIN`]
+/// before the end its token service gave it, so no request is sent with a
+/// token that has ended. A `Basic` challenge is answered with the
+/// credentials themselves. What the registry's
+/// [`Answering`](crate::Answering) chooses otherwise is answered as it
+/// says.
 ///
 /// The session holds the token and the token service's address as secrets,
 /// so its `Debug` shows neither.
@@ -66,6 +75,8 @@ struct Service {
     /// Where it is asked. A realm is a URL, and may carry what a service
     /// signs, so it is held as a secret.
     realm: SecretText,
+    /// Its origin, which an error it answered carries.
+    origin: Option<String>,
     /// What the registry calls itself to it.
     name: Option<String>,
     /// The scope the challenge named, where it is not the session's.
@@ -201,27 +212,39 @@ impl Session {
 
     /// The request for a token that `response`'s challenges ask for, or
     /// `request` again with the credentials a `Basic` challenge asks for.
+    ///
+    /// A `401` with no challenge this answers is refused, or handed back as
+    /// the answer where the registry's [`Answering`](crate::Answering) says
+    /// so: one that carries none, one that cannot be read, a `Bearer` one
+    /// without a realm, or only those of other schemes.
     fn challenged(&mut self, request: &Request, response: &Response) -> Result<Challenged, Error> {
-        let challenges = response
-            .challenges()
-            .map_err(|_| Error::new(Kind::BadChallenge))?;
+        let hand_back = self.registry.answering_with().hands_back_unchallenged();
+        let challenges = match response.challenges() {
+            Ok(challenges) => challenges,
+            Err(_) if hand_back => return Ok(Challenged::Answer),
+            Err(_) => return Err(Error::new(Kind::BadChallenge)),
+        };
         if let Some(bearer) = challenges.iter().find(|challenge| challenge.is("Bearer")) {
-            let realm = bearer
-                .parameter("realm")
-                .ok_or_else(|| Error::new(Kind::BadChallenge))?
-                .expose();
-            let text = |name| {
-                let value = bearer.parameter(name)?.expose();
-                Some(value.as_str().to_owned())
-            };
-            let service = Service {
-                realm: SecretText::secret(Secret::new(realm.as_str().to_owned())),
-                name: text("service"),
-                scope: text("scope"),
-            };
-            let request = self.token_request(&service)?;
-            self.service = Some(service);
-            return Ok(Challenged::Token(request));
+            match bearer.parameter("realm") {
+                Some(realm) => {
+                    let text = |name| {
+                        let value = bearer.parameter(name)?.expose();
+                        Some(value.as_str().to_owned())
+                    };
+                    let realm = realm.expose();
+                    let service = Service {
+                        realm: SecretText::secret(Secret::new(realm.as_str().to_owned())),
+                        origin: origin_of(&realm),
+                        name: text("service"),
+                        scope: text("scope"),
+                    };
+                    let request = self.token_request(&service)?;
+                    self.service = Some(service);
+                    return Ok(Challenged::Token(request));
+                }
+                None if !hand_back => return Err(Error::new(Kind::BadChallenge)),
+                None => {}
+            }
         }
         let basic = challenges.iter().any(|challenge| challenge.is("Basic"));
         match self.registry.credentials_given().map(Credentials::basic) {
@@ -229,15 +252,28 @@ impl Session {
                 self.authorization = Some(authorization);
                 Ok(Challenged::Again(self.authorize(request.clone())))
             }
+            None if basic => Err(Error::answered(Kind::NoCredentials, response.status)),
+            _ if hand_back => Ok(Challenged::Answer),
             _ => Err(Error::answered(Kind::Unauthorized, response.status)),
         }
     }
 
     /// The request to `service` for a token of the session's scopes, and
-    /// of the challenge's too where it names another.
+    /// of the challenge's too where it names another; or of the
+    /// challenge's alone, where it names one and the registry's
+    /// [`Answering`](crate::Answering) asks for it.
+    ///
+    /// A realm with a login in it is refused, as a page's link with one
+    /// is: a client sends a login on as a credential of its own, beside
+    /// the registry's. A token is read as JSON whatever its answer says it
+    /// is, so it is asked for with no `Accept`, as the clients every token
+    /// service is written for ask.
     fn token_request(&self, service: &Service) -> Result<Request, Error> {
         let realm = service.realm.expose();
         let mut url = Url::parse(&realm).map_err(|_| Error::new(Kind::BadChallenge))?;
+        if !url.username().is_empty() || url.password().is_some() {
+            return Err(Error::new(Kind::UntrustedRealm));
+        }
         let origin = origin_of(url.as_str());
         if !origin
             .as_deref()
@@ -250,20 +286,12 @@ impl Session {
             if let Some(name) = &service.name {
                 query.append_pair("service", name);
             }
-            query.append_pair("scope", &self.scope);
-            for scope in &self.also {
-                query.append_pair("scope", scope);
-            }
-            let named = service.scope.as_ref();
-            if let Some(scope) =
-                named.filter(|scope| **scope != self.scope && !self.also.contains(scope))
-            {
+            for scope in self.scopes(service) {
                 query.append_pair("scope", scope);
             }
         }
         let request = self
             .request(Method::Get, SecretText::plain(url.as_str()))
-            .accepting(lunarlight_http::media::JSON)
             .at_most(MOST_TOKEN);
         Ok(
             match self.registry.credentials_given().map(Credentials::basic) {
@@ -273,11 +301,47 @@ impl Session {
         )
     }
 
+    /// The scopes a token is asked of `service` for: the challenge's alone,
+    /// where it names one and the registry's
+    /// [`Answering`](crate::Answering) asks for it; and otherwise the
+    /// session's, with the challenge's after them where it names another.
+    fn scopes<'a>(&'a self, service: &'a Service) -> Vec<&'a str> {
+        let named = service.scope.as_deref();
+        if let Some(scope) = named.filter(|_| self.registry.answering_with().asks_challenge_scope())
+        {
+            return vec![scope];
+        }
+        let mut scopes: Vec<&str> = std::iter::once(self.scope.as_str())
+            .chain(self.also.iter().map(String::as_str))
+            .collect();
+        if let Some(scope) = named.filter(|scope| !scopes.contains(scope)) {
+            scopes.push(scope);
+        }
+        scopes
+    }
+
     /// The token a token service's `response` issues, kept for every later
-    /// request. One a header cannot carry as it is, as `http`'s
-    /// [`Credential`] checks one, is no token to send: a line end in it
-    /// would end the header and write another.
+    /// request, and named after the password of the credentials it was
+    /// issued for, or [`TOKEN`]. One a header cannot carry as it is, as
+    /// `http`'s [`Credential`] checks one, is no token to send: a line end
+    /// in it would end the header and write another.
+    ///
+    /// # Errors
+    ///
+    /// Each carries the token service's origin, so that it is told from
+    /// what the registry answered.
     fn issued(&mut self, response: &Response) -> Result<(), Error> {
+        let origin = self
+            .service
+            .as_ref()
+            .and_then(|service| service.origin.clone());
+        self.token(response)
+            .map_err(|error| error.of_service(origin))
+    }
+
+    /// The token `response` issues, kept, as [`issued`](Self::issued)
+    /// reads it, its errors without the origin.
+    fn token(&mut self, response: &Response) -> Result<(), Error> {
         if status::refuses_credential(response.status) {
             return Err(Error::answered(Kind::Unauthorized, response.status));
         }
@@ -290,11 +354,16 @@ impl Session {
             .ok_or_else(|| Error::new(Kind::TooLong))?;
         let issued: Issued =
             lunarlight_json::strict::from_slice(body).map_err(|_| Error::new(Kind::Malformed))?;
+        let name = self
+            .registry
+            .credentials_given()
+            .and_then(Credentials::name)
+            .unwrap_or(TOKEN);
         let token = [issued.token, issued.access_token]
             .into_iter()
             .flatten()
             .find(|token| !token.is_empty())
-            .and_then(|token| Credential::new(Secret::new(token)).ok())
+            .and_then(|token| Credential::new(Secret::named(name, token)).ok())
             .ok_or_else(|| Error::new(Kind::NoToken))?;
         self.authorization = Some(token.under("Bearer"));
         self.narrow = false;
@@ -333,11 +402,12 @@ struct Issued {
     expires_in: Option<serde_json::Value>,
 }
 
-/// What a challenge leads to: a request for a token, or the request again
-/// with credentials.
+/// What a challenge leads to: a request for a token, the request again
+/// with credentials, or the `401` handed back as the answer.
 enum Challenged {
     Token(Request),
     Again(Request),
+    Answer,
 }
 
 /// Where one request stands in answering the registry's challenge.
@@ -399,7 +469,8 @@ impl Exchange {
     /// refuses or issues no token, or the registry refuses the credential
     /// its challenge asked for. A `403` to a request sent with a token is
     /// answered with a token asked for again, and refused where it is
-    /// refused again.
+    /// refused again, unless the registry's
+    /// [`Answering`](crate::Answering) hands it back.
     pub(crate) fn answer(
         &mut self,
         session: &mut Session,
@@ -416,10 +487,15 @@ impl Exchange {
                         self.stage = Stage::Again;
                         Ok(Answer::Send(again))
                     }
+                    Challenged::Answer => Ok(Answer::Final(response)),
                 }
             }
             Stage::Sent if response.status == status::FORBIDDEN => {
-                let Some(service) = &session.service else {
+                let renewed = session
+                    .service
+                    .as_ref()
+                    .filter(|_| !session.registry.answering_with().hands_back_forbidden());
+                let Some(service) = renewed else {
                     return Ok(Answer::Final(response));
                 };
                 self.stage = Stage::Token;
