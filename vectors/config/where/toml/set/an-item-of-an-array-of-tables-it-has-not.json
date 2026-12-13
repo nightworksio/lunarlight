@@ -1,0 +1,28 @@
+{
+  "component": "config",
+  "case": "where/toml/set/an-item-of-an-array-of-tables-it-has-not",
+  "input": {
+    "text": "[[p]]\n",
+    "path": [
+      "p",
+      "1",
+      "k"
+    ],
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "path",
+      "at": 2,
+      "line": 1,
+      "column": 3,
+      "path": [
+        "p",
+        "1",
+        "k"
+      ]
+    }
+  }
+}

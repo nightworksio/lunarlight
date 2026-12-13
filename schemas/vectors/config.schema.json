@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:dotenv/read/|dotenv/set/|dotenv/remove/|ini/read/|ini/set/|ini/remove/|path/dotted/|path/get/|path/set/|region/put/|region/within/|region/without/|region/carried/|region/owners/|ours/mark/|ours/check/|toml/refused/|toml/setting/|where/)"
+      "pattern": "^(?:dotenv/read/|dotenv/set/|dotenv/remove/|ini/read/|ini/set/|ini/remove/|path/dotted/|path/get/|path/set/|region/put/|region/within/|region/without/|region/carried/|region/owners/|ours/mark/|ours/check/|toml/read/|toml/get/|toml/set/|toml/remove/|toml/refused/|toml/setting/|where/)"
     },
     "component": {
       "const": "config"

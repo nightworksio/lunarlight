@@ -1,0 +1,25 @@
+{
+  "component": "config",
+  "case": "where/path/set/toml-a-step-into-a-value",
+  "input": {
+    "format": "toml",
+    "text": "a = 1\n",
+    "path": [
+      "a",
+      "b"
+    ],
+    "value": "x"
+  },
+  "expect": {
+    "ok": {
+      "error": "path",
+      "at": 0,
+      "line": 1,
+      "column": 1,
+      "path": [
+        "a",
+        "b"
+      ]
+    }
+  }
+}

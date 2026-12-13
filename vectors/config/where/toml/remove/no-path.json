@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "where/toml/remove/no-path",
+  "input": {
+    "text": "a = 1\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "error": "path",
+      "at": null,
+      "line": null,
+      "column": null,
+      "path": null
+    }
+  }
+}

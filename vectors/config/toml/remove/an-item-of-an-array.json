@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "toml/remove/an-item-of-an-array",
+  "input": {
+    "text": "a = [1, 2, 3]\n",
+    "path": [
+      "a",
+      "1"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "removed": true,
+      "text": "a = [1, 3]\n"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "path/set/toml-text-given-a-number-stays-text",
+  "input": {
+    "format": "toml",
+    "text": "name = 'x'\n",
+    "path": [
+      "name"
+    ],
+    "value": "8080"
+  },
+  "expect": {
+    "ok": "name = '8080'\n"
+  }
+}

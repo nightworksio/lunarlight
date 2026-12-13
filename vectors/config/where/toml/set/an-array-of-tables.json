@@ -1,0 +1,24 @@
+{
+  "component": "config",
+  "case": "where/toml/set/an-array-of-tables",
+  "input": {
+    "text": "[[p]]\n",
+    "path": [
+      "p"
+    ],
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "path",
+      "at": 2,
+      "line": 1,
+      "column": 3,
+      "path": [
+        "p"
+      ]
+    }
+  }
+}

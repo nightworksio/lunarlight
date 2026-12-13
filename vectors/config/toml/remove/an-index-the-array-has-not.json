@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "toml/remove/an-index-the-array-has-not",
+  "input": {
+    "text": "a = [1]\n",
+    "path": [
+      "a",
+      "1"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "removed": false,
+      "text": "a = [1]\n"
+    }
+  }
+}

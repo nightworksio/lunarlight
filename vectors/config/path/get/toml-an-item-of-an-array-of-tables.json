@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "path/get/toml-an-item-of-an-array-of-tables",
+  "input": {
+    "format": "toml",
+    "text": "[server]\nport = 0x50\nname = 'a'\non = true\nratio = 0.5\nlist = [1]\n\n[[vendor]]\nid = \"v\"\n",
+    "path": [
+      "vendor",
+      "0",
+      "id"
+    ]
+  },
+  "expect": {
+    "ok": "v"
+  }
+}

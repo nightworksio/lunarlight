@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/toml-a-table-is-none",
+  "input": {
+    "format": "toml",
+    "text": "[server]\nport = 0x50\nname = 'a'\non = true\nratio = 0.5\nlist = [1]\n\n[[vendor]]\nid = \"v\"\n",
+    "path": [
+      "server"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

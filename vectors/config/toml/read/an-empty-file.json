@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "toml/read/an-empty-file",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": {
+      "settings": []
+    }
+  }
+}

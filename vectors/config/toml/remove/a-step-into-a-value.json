@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "toml/remove/a-step-into-a-value",
+  "input": {
+    "text": "a = 1\n",
+    "path": [
+      "a",
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "removed": false,
+      "text": "a = 1\n"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "toml/remove/a-table-only-named-on-the-way",
+  "input": {
+    "text": "[a.b]\nc = 1\n[d]\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "removed": true,
+      "text": "[d]\n"
+    }
+  }
+}
