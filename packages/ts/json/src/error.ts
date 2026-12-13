@@ -1,5 +1,7 @@
 // Why a text is not read, where, and on which line.
 
+import { RefusedOnLine } from '@nightworksio/lunarlight-bytes';
+
 /**
  * Why a text is not read, by the name it has in every language: `end`, `unexpected`, `number`,
  * `escape`, `surrogate`, `control`, `trailing`, `too_large`, `too_deep`, and `repeated` where
@@ -32,37 +34,15 @@ const SAYS: Readonly<Record<Reason, (limit: number) => string>> = {
 };
 
 /**
- * Why a text is not read, at which byte of its UTF-8 and on which line. It never quotes the text:
- * a document may hold a credential.
+ * Why a text is not read, at which byte of its UTF-8 and on which line, which counts `\n`, `\r\n`
+ * and `\r` as a line's end: its `kind` is its reason's name, the word a vector expects, the same in
+ * every language. It never quotes the text: a document may hold a credential.
  */
-export class JsonError extends Error {
+export class JsonError extends RefusedOnLine<Reason> {
     override readonly name = 'JsonError';
-    /** Its reason's name, the word a vector expects, the same in every language. */
-    readonly kind: Reason;
-    /** The byte it is at, from the start of the text. */
-    readonly at: number;
-    /** The line the byte is on, from 1. A line ends at `\n`, `\r\n` or `\r`. */
-    readonly line: number;
 
     /** @internal */
     constructor(kind: Reason, bytes: Uint8Array, at: number, limit = 0) {
-        const line = lineOf(bytes, at);
-        super(`line ${line}: ${SAYS[kind](limit)}`);
-        this.kind = kind;
-        this.at = at;
-        this.line = line;
+        super(kind, SAYS[kind](limit), bytes, at);
     }
-}
-
-/** The line of `bytes` the byte `at` is on. */
-function lineOf(bytes: Uint8Array, at: number): number {
-    let line = 1;
-    const end = Math.min(at, bytes.length);
-    for (let index = 0; index < end; index++) {
-        const byte = bytes[index];
-        if (byte === 0x0a || (byte === 0x0d && bytes[index + 1] !== 0x0a)) {
-            line++;
-        }
-    }
-    return line;
 }
