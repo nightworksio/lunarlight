@@ -9,9 +9,9 @@ and answered with the same types. Nothing here sends a request:
 each call is a flow that hands over the requests and reads the answers, so
 any HTTP client sends them. It reads every answer as the Rust crate
 `lunarlight-forge` does, and the shared vectors in `vectors/forge` hold both
-to that. It needs `@nightworksio/lunarlight-bytes`, `-crypto`, `-http`,
-`-json`, `-problem` and `-secret`, and nothing of Node's: it runs in a
-Worker as it does in Node.
+to that. It needs `@nightworksio/lunarlight-bytes`, `-calendar`, `-crypto`,
+`-http`, `-json`, `-problem`, `-secret` and `-units`, and nothing of Node's:
+it runs in a Worker as it does in Node.
 
 ```ts
 import { Api, NewIssue, type Send, Token } from '@nightworksio/lunarlight-forge';

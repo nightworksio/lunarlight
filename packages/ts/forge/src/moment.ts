@@ -1,13 +1,13 @@
 // A moment to the nanosecond, read from RFC 3339 and written back in UTC as the Rust crate writes it.
 
 import {
-    civil,
     dateAt,
     epochNanos,
     nanosPast,
     secondIn,
     trimmedEnd,
 } from '@nightworksio/lunarlight-bytes';
+import { civil } from '@nightworksio/lunarlight-calendar';
 import { timestamp } from '@nightworksio/lunarlight-http';
 
 /**
