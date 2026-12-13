@@ -79,6 +79,10 @@ fn turned(
     }
 }
 
+fn perhaps(outcome: &Outcome) -> Vec<Provider> {
+    outcome.perhaps_sent().collect()
+}
+
 fn kinds(outcome: &Outcome) -> Vec<(Provider, Kind)> {
     outcome
         .refusals()
@@ -101,7 +105,7 @@ fn the_first_provider_that_takes_the_message_ends_the_turn() {
         (Provider::Postmark, Some("p-1"))
     );
     assert_eq!(outcome.refusals(), []);
-    assert!(!outcome.perhaps_sent());
+    assert_eq!(perhaps(&outcome), []);
 }
 
 #[test]
@@ -149,7 +153,7 @@ fn a_refused_recipient_ends_the_turn_and_no_other_provider_is_asked() {
         kinds(&outcome),
         [(Provider::Postmark, Kind::RejectedRecipient)]
     );
-    assert!(!outcome.perhaps_sent());
+    assert_eq!(perhaps(&outcome), []);
 }
 
 #[test]
@@ -223,25 +227,44 @@ fn a_request_that_never_left_asks_the_next() {
 }
 
 #[test]
-fn a_request_that_may_have_been_taken_ends_the_turn_unless_twice_is_risked() {
+fn a_request_that_may_have_been_taken_asks_the_next_and_is_named() {
     for how in [UnansweredKind::Broken, UnansweredKind::TimedOut] {
         let (apis, message, extras) = (apis(), message(), Extras::new());
-        let (asked, outcome) = turned(InTurn::new(&apis, &message, &extras), vec![Err(how)]);
-        assert_eq!(asked, [Provider::Postmark]);
-        assert_eq!(outcome.sent(), None);
-        assert!(outcome.perhaps_sent());
-        assert_eq!(outcome.refusals()[0].unanswered(), Some(how));
-        let risked = InTurn::new(&apis, &message, &extras).risking_twice();
-        let (asked, outcome) = turned(risked, vec![Err(how), Ok(taken("r-1"))]);
+        let (asked, outcome) = turned(
+            InTurn::new(&apis, &message, &extras),
+            vec![Err(how), Ok(taken("r-1"))],
+        );
         assert_eq!(asked, [Provider::Postmark, Provider::Resend]);
         assert_eq!(outcome.sent().map(Sent::provider), Some(Provider::Resend));
-        assert!(!outcome.perhaps_sent());
-        let (_, outcome) = turned(
-            InTurn::new(&apis, &message, &extras).risking_twice(),
-            vec![Err(how), Ok(response(503, "{}")), Ok(response(503, "{}"))],
+        assert_eq!(outcome.refusals()[0].unanswered(), Some(how));
+        assert_eq!(perhaps(&outcome), [Provider::Postmark]);
+        let (asked, outcome) = turned(
+            InTurn::new(&apis, &message, &extras),
+            vec![Err(how), Ok(response(503, "{}")), Err(how)],
         );
-        assert!(outcome.perhaps_sent());
-        assert_eq!(outcome.refusals().len(), 3);
+        assert_eq!(asked.len(), 3);
+        assert_eq!(outcome.sent(), None);
+        assert_eq!(perhaps(&outcome), [Provider::Postmark, Provider::Mailgun]);
+    }
+}
+
+#[test]
+fn at_most_once_a_request_that_may_have_been_taken_ends_the_turn() {
+    for how in [UnansweredKind::Broken, UnansweredKind::TimedOut] {
+        let (apis, message, extras) = (apis(), message(), Extras::new());
+        let once = InTurn::new(&apis, &message, &extras).at_most_once();
+        let (asked, outcome) = turned(once, vec![Err(how)]);
+        assert_eq!(asked, [Provider::Postmark]);
+        assert_eq!(outcome.sent(), None);
+        assert_eq!(outcome.refusals()[0].unanswered(), Some(how));
+        assert_eq!(perhaps(&outcome), [Provider::Postmark]);
+    }
+    for how in [UnansweredKind::Refused, UnansweredKind::Unconnected] {
+        let (apis, message, extras) = (apis(), message(), Extras::new());
+        let once = InTurn::new(&apis, &message, &extras).at_most_once();
+        let (asked, outcome) = turned(once, vec![Err(how), Ok(taken("r-1"))]);
+        assert_eq!(asked, [Provider::Postmark, Provider::Resend]);
+        assert_eq!(perhaps(&outcome), []);
     }
 }
 
@@ -269,7 +292,7 @@ fn where_every_provider_refuses_each_refusal_is_kept_in_turn() {
             (Provider::Mailgun, Kind::Unanswered),
         ]
     );
-    assert!(!outcome.perhaps_sent());
+    assert_eq!(perhaps(&outcome), []);
 }
 
 #[test]
@@ -278,7 +301,7 @@ fn with_no_provider_the_turn_is_over_before_it_starts() {
     let (asked, outcome) = turned(InTurn::new(&[], &message, &extras), vec![]);
     assert_eq!(asked, []);
     assert_eq!((outcome.sent(), outcome.refusals().len()), (None, 0));
-    assert!(!outcome.perhaps_sent());
+    assert_eq!(perhaps(&outcome), []);
 }
 
 #[test]

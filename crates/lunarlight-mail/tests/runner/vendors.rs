@@ -3,7 +3,7 @@
 
 use lunarlight_http::{Headers, IdempotencyKey, Response, UnansweredKind};
 use lunarlight_mail::Message;
-use lunarlight_mail::vendors::{Api, Error, Extras, InTurn, Next, Outcome};
+use lunarlight_mail::vendors::{Api, Error, Extras, InTurn, Next, Outcome, Provider};
 use lunarlight_secret::Secret;
 use serde::Deserialize;
 use serde_json::{Map, Value as Json, json};
@@ -64,7 +64,7 @@ struct Turn {
     apis: Vec<Setting>,
     answers: Vec<Came>,
     #[serde(default)]
-    risking_twice: bool,
+    at_most_once: bool,
 }
 
 /// Why a request case is refused: by the crate, or for a header of the
@@ -223,8 +223,8 @@ fn turned(turn: Turn, message: &Message, extras: &Extras) -> Json {
     let mut answers = turn.answers.into_iter();
     let mut asked = Vec::new();
     let mut started = InTurn::new(&apis, message, extras);
-    if turn.risking_twice {
-        started = started.risking_twice();
+    if turn.at_most_once {
+        started = started.at_most_once();
     }
     let mut next = started.first();
     let outcome: Outcome = loop {
@@ -265,7 +265,7 @@ fn turned(turn: Turn, message: &Message, extras: &Extras) -> Json {
             "id": sent.id(),
         })),
         "refusals": refusals,
-        "perhaps_sent": outcome.perhaps_sent(),
+        "perhaps_sent": outcome.perhaps_sent().map(Provider::name).collect::<Vec<_>>(),
     })
 }
 

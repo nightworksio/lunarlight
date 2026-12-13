@@ -106,7 +106,7 @@
 //! - `vendors/turn/…`: `input` is `{ "apis", "message", "answers" }`, each
 //!   API as a `vendors/request/` case sets one, `provider` among them, and
 //!   the message as a `message/` case's input; it may have the extras a
-//!   `vendors/request/` case has, and `risking_twice`. `answers` is what
+//!   `vendors/request/` case has, and `at_most_once`. `answers` is what
 //!   came of each request handed out, in order: an answer as a
 //!   `vendors/answer/` case's input without `provider`, or `{ "unanswered"
 //!   }`, how far it got as `http`'s `unanswered/` vectors name it. `expect`
@@ -114,7 +114,9 @@
 //!   of each request, in order; `{ "provider", "id" }` where one took the
 //!   message, `null` where none did; each refusal in turn as a refusal of
 //!   `vendors/` is written, with its `provider`, and `unanswered` where it
-//!   got no answer; and whether the message may have arrived all the same.
+//!   got no answer; and the provider of each request that went unanswered
+//!   after its connection was made, which may have sent the message all
+//!   the same.
 //!
 //! An error is its kind, as `Kind::name` writes it, and for `vendors/` as
 //! `vendors::Kind::name` does. `vendors/` is answered where the `vendors`

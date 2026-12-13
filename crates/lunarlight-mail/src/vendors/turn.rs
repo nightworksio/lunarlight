@@ -1,9 +1,11 @@
 //! A message sent through a list of providers in turn: the next asked
-//! where one refuses it for a reason another may not share.
+//! where one refuses it for a reason another may not share, or leaves it
+//! unanswered.
 //!
 //! A host with an account at two providers sends through the second when
-//! the first is down, limits its rate, refuses its key or cannot carry the
-//! message, so that one provider's trouble is not the message's. Nothing
+//! the first is down, limits its rate, refuses its key, cannot carry the
+//! message or cannot be reached, so that one provider's trouble is not the
+//! message's. Nothing
 //! here sends: each step hands out the request to send and is handed what
 //! came of it, as [`Dialogue`](crate::Dialogue) is for SMTP, so the same
 //! turn runs over any client.
@@ -32,7 +34,7 @@
 
 use lunarlight_http::{Request, Response, UnansweredKind};
 
-use super::{Api, Error, Extras, Sent};
+use super::{Api, Error, Extras, Provider, Sent};
 use crate::message::Message;
 
 /// A message, the extras sent beside it, and the providers it is sent
@@ -41,18 +43,23 @@ use crate::message::Message;
 /// A provider is passed over where it refuses the message for a reason
 /// [`Error::elsewhere`] says another may not share: where the request it
 /// would be sent cannot be written, such as one over its bounds or with
-/// extras it does not take, and where its answer refuses it. A refusal of
-/// a recipient, and an inline part with no HTML, end the turn, since every
-/// provider refuses them alike. A request that goes unanswered after its
-/// connection was made may have been taken, so it ends the turn too, unless
-/// the caller would rather the message arrive twice than not at all
-/// ([`risking_twice`](Self::risking_twice)).
+/// extras it does not take, where its answer refuses it, and where the
+/// request goes unanswered, its connection refused, broken off or fallen
+/// silent. A refusal of a recipient, and an inline part with no HTML, end
+/// the turn, since every provider refuses them alike.
+///
+/// A request that went unanswered after its connection was made may have
+/// been taken all the same, so the next provider may send the message a
+/// second time: a message that arrives twice is the lesser harm for most
+/// mail, and [`Outcome::perhaps_sent`] names each provider that may have
+/// sent it. A caller for whom a second copy is the greater harm ends the
+/// turn there instead ([`at_most_once`](Self::at_most_once)).
 #[derive(Debug, Clone, Copy)]
 pub struct InTurn<'a> {
     apis: &'a [Api],
     message: &'a Message,
     extras: &'a Extras,
-    twice: bool,
+    once: bool,
 }
 
 impl<'a> InTurn<'a> {
@@ -64,16 +71,17 @@ impl<'a> InTurn<'a> {
             apis,
             message,
             extras,
-            twice: false,
+            once: false,
         }
     }
 
-    /// The same, asking the next provider after a request that went
-    /// unanswered once its connection was made: the message may then
-    /// arrive twice, where otherwise it may not arrive at all.
+    /// The same, ending the turn where a request went unanswered after its
+    /// connection was made, rather than asking the next provider: the
+    /// message then arrives at most once, where otherwise it may arrive
+    /// twice, and it may not arrive at all.
     #[must_use]
-    pub const fn risking_twice(mut self) -> Self {
-        self.twice = true;
+    pub const fn at_most_once(mut self) -> Self {
+        self.once = true;
         self
     }
 
@@ -185,12 +193,12 @@ impl<'a> Waiting<'a> {
 
     /// The next step, the request having gone unanswered as `how` says: the
     /// request for the next provider that can carry the message, unless the
-    /// request may have been taken and the turn does not risk the message
-    /// twice.
+    /// request may have been taken and the turn sends it
+    /// [`at_most_once`](InTurn::at_most_once).
     #[must_use]
     pub fn unanswered(self, how: UnansweredKind) -> Next<'a> {
         let refused = Error::unanswered_as(self.api.provider(), how);
-        if refused.perhaps_taken() && !self.progress.turn.twice {
+        if refused.perhaps_taken() && self.progress.turn.once {
             return self.progress.unsent(refused);
         }
         self.refused(refused)
@@ -232,11 +240,16 @@ impl Outcome {
         &self.refusals
     }
 
-    /// Whether the message may have arrived though no provider said it took
-    /// it: a request went unanswered after its connection was made.
-    #[must_use]
-    pub fn perhaps_sent(&self) -> bool {
-        self.sent.is_none() && self.refusals.iter().any(Error::perhaps_taken)
+    /// The provider of each request that went unanswered after its
+    /// connection was made, in the order they were asked: each may have sent
+    /// the message though it never said so, beside the one that took it,
+    /// where one did. Where none is named, the message arrived once or not
+    /// at all, as [`sent`](Self::sent) says.
+    pub fn perhaps_sent(&self) -> impl Iterator<Item = Provider> + '_ {
+        self.refusals
+            .iter()
+            .filter(|refused| refused.perhaps_taken())
+            .map(Error::provider)
     }
 }
 

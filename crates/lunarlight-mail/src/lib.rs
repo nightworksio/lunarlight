@@ -95,8 +95,10 @@
 //! recipient, a rate limit with the wait asked for, a message too large, a
 //! credential refused, a provider that is down. A list of providers is
 //! asked in turn, the next where one refuses the message for a reason
-//! another may not share, each step handing out the request to send. It is
-//! apart from the rest, which names no provider.
+//! another may not share or leaves it unanswered, each step handing out
+//! the request to send, and the outcome naming each provider that may have
+//! sent it without saying so. It is apart from the rest, which names no
+//! provider.
 //!
 //! With the `problem` feature, which is off by default, an [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`, and so does a
