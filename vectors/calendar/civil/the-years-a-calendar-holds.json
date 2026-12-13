@@ -1,0 +1,18 @@
+{
+  "component": "calendar",
+  "case": "civil/the-years-a-calendar-holds",
+  "input": {
+    "days": [
+      -4371587,
+      -719162,
+      2932896
+    ]
+  },
+  "expect": {
+    "ok": [
+      [-9999, 1, 1],
+      [1, 1, 1],
+      [9999, 12, 31]
+    ]
+  }
+}

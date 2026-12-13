@@ -1,0 +1,18 @@
+{
+  "component": "calendar",
+  "case": "days/the-years-a-calendar-holds",
+  "input": {
+    "dates": [
+      [-9999, 1, 1],
+      [1, 1, 1],
+      [9999, 12, 31]
+    ]
+  },
+  "expect": {
+    "ok": [
+      -4371587,
+      -719162,
+      2932896
+    ]
+  }
+}
