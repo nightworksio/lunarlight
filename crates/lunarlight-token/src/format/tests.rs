@@ -71,10 +71,7 @@ fn a_subject_is_its_utf8_in_base64url() {
         Some(MOST_SUBJECT_BYTES)
     );
     assert_eq!(
-        kind(&with(
-            6,
-            &encode_base64url(&[b'a'; MOST_SUBJECT_BYTES + 1])
-        )),
+        kind(&with(6, &encode_base64url(&[b'a'; MOST_SUBJECT_BYTES + 1]))),
         Kind::Malformed
     );
     assert_eq!(
