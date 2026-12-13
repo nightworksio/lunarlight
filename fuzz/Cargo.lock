@@ -878,6 +878,7 @@ dependencies = [
  "lunarlight-feed",
  "lunarlight-forge",
  "lunarlight-gateway",
+ "lunarlight-gitconfig",
  "lunarlight-glob",
  "lunarlight-hls",
  "lunarlight-http",
@@ -933,6 +934,10 @@ dependencies = [
  "url",
  "zeroize",
 ]
+
+[[package]]
+name = "lunarlight-gitconfig"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-glob"

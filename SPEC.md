@@ -600,6 +600,9 @@ lunarlight/
   the text the bytes in the encoding it names and each refusal at a byte
   within them), `csv_read` (any bytes read with each of `csv`'s choices,
   every table written back and read as itself, its guards taken off),
+  `gitconfig_read` (any text read as a git config within its limits and a
+  small one, every setting reached again by its name, every include put
+  in its place and a remote's URL read for where it points),
   `ical_read` (any bytes read as calendars within their limits, every
   calendar, event and free/busy answer written back and read as itself, a
   refusal on a line the bytes have, and a year's occurrences, alarms and
