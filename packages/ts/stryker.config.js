@@ -7,8 +7,8 @@ export default {
     checkers: ['typescript'],
     tsconfigFile: 'tsconfig.json',
     mutate: ['*/src/**/*.ts', 'tools/vectors.ts'],
-    // No mutant may survive. One that cannot change an answer is named beside it, with the
-    // reason, by a `Stryker disable next-line` comment.
+    // No mutant may survive, and none is passed over, by a comment or here: one no test can kill
+    // is written out of the code (tools/mutants.test.ts).
     thresholds: { high: 100, low: 100, break: 100 },
     // Each of them runs a type checker and a test runner, which is most of a machine.
     concurrency: 2,

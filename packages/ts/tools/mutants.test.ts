@@ -1,6 +1,7 @@
-// Every mutant that is passed over says why. Stryker takes `// Stryker disable` with nothing after
-// it, and a reader then cannot tell a mutant that changes no answer from a test nobody wrote: so a
-// comment that disables one names the mutators, and gives its reason after a colon.
+// No mutant of the packages is passed over. One that no test kills is a test nobody wrote, or code
+// that can be written so that the mutant cannot arise, and a reader cannot tell which from a comment
+// that says it changes no answer. Stryker takes a `Stryker disable` comment, or a pattern of its
+// configuration, as leave to pass one over, so neither is anywhere it mutates.
 import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -9,69 +10,72 @@ import { expect, test } from 'vitest';
 
 const here = join(import.meta.dirname, '..');
 
-/** What a reason is at the least: a few words, and not a mark standing in for them. */
-const REASON = /^: \S+( \S+){2,}/;
-
-/**
- * Each comment of `source` that disables mutants without saying why, by its line: `Stryker disable`
- * with `next-line` or without, then the mutators or `all`, then a colon and the reason. A comment
- * that restores them needs none.
- */
-export function unexplained(source: string): string[] {
-    return source.split('\n').flatMap((line, at) => {
-        const comment = /Stryker disable\b(.*)$/.exec(line)?.[1];
-        if (comment === undefined) {
-            return [];
-        }
-        const said = /^(?: next-line)? [A-Za-z]+(?:,[A-Za-z]+)*(.*)$/.exec(comment)?.[1];
-        return said !== undefined && REASON.test(said) ? [] : [`${at + 1}: ${line.trim()}`];
-    });
+/** Each line of `source` that tells Stryker to pass over a mutant, by its number. */
+export function disabling(source: string): string[] {
+    return source
+        .split('\n')
+        .flatMap((line, at) =>
+            /Stryker\s+disable\b/i.test(line) ? [`${at + 1}: ${line.trim()}`] : [],
+        );
 }
 
-test('a comment that disables mutants names them and says why after a colon', () => {
+test.each([
+    '// Stryker disable next-line StringLiteral: the message is caught below and never read.',
+    '    // Stryker disable next-line ConditionalExpression,EqualityOperator: the check saves the work.',
+    '// Stryker disable all: this file is generated from the data.',
+    '// Stryker disable StringLiteral',
+    '// Stryker disable',
+    '/* Stryker disable all */',
+    '//Stryker disable next-line all',
+    '// stryker  disable next-line all',
+    'const a = 1; // Stryker disable next-line StringLiteral',
+])('%s passes over a mutant, and is found', (line) => {
+    expect(disabling(`const a = 1;\n${line}\nconst b = 2;`)).toEqual([`2: ${line.trim()}`]);
+});
+
+test('a comment that restores the mutants, and words that only start like one, are not found', () => {
     const fine = [
         'const a = 1;',
-        '// Stryker disable next-line StringLiteral: the message is caught below and never read.',
-        '    // Stryker disable next-line ConditionalExpression,EqualityOperator: the check saves the work alone.',
-        '// Stryker disable all: this file is generated from the data.',
-        '// Stryker disable StringLiteral: every message here is for a person.',
         '// Stryker restore all',
         '// Stryker restore StringLiteral',
         'const stryker = "Stryker disables nothing here";',
     ];
-    expect(unexplained(fine.join('\n'))).toEqual([]);
+    expect(disabling(fine.join('\n'))).toEqual([]);
 });
 
-test.each([
-    '// Stryker disable next-line StringLiteral',
-    '// Stryker disable next-line all',
-    '// Stryker disable all',
-    '// Stryker disable',
-    '// Stryker disable next-line',
-    '// Stryker disable next-line StringLiteral:',
-    '// Stryker disable next-line StringLiteral: ',
-    '// Stryker disable next-line StringLiteral: equivalent',
-    '// Stryker disable next-line StringLiteral: not needed',
-    '// Stryker disable next-line StringLiteral:the message is never read',
-    '// Stryker disable next-line StringLiteral - the message is never read',
-    '// Stryker disable next-line StringLiteral the message is never read',
-    '// Stryker disable next-line: the message is never read',
-    '// Stryker disable next-line StringLiteral, EqualityOperator: the two are never read',
-    '/* Stryker disable all */',
-    'const a = 1; // Stryker disable next-line StringLiteral',
-])('%s is refused', (line) => {
-    expect(unexplained(`const a = 1;\n${line}\nconst b = 2;`)).toEqual([`2: ${line.trim()}`]);
-});
-
-test('every disabled mutant of the packages says why', () => {
-    const files = globSync(['*/src/**/*.ts', 'tools/*.ts'], { cwd: here }).filter(
+test('no mutant of the packages is passed over', () => {
+    const files = globSync(['*/src/**/*.ts', 'tools/*.ts', '*.js'], { cwd: here }).filter(
         (path) => path !== 'tools/mutants.test.ts',
     );
     expect(files.length).toBeGreaterThan(50);
-    const bare = files.flatMap((path) =>
-        unexplained(readFileSync(join(here, path), 'utf8')).map((found) => `${path}:${found}`),
+    const found = files.flatMap((path) =>
+        disabling(readFileSync(join(here, path), 'utf8')).map((line) => `${path}:${line}`),
     );
-    expect(bare).toEqual([]);
+    expect(found).toEqual([]);
+});
+
+/** What the configuration of Stryker holds that the test below reads. */
+interface Stryker {
+    default: {
+        mutate?: string[];
+        mutator?: unknown;
+        ignorers?: unknown;
+        ignoreStatic?: unknown;
+        thresholds?: { high?: number; low?: number; break?: number };
+    };
+}
+
+test('Stryker mutates all the source and passes over none of it', async () => {
+    const configuration = (
+        (await import(pathToFileURL(join(here, 'stryker.config.js')).href)) as Stryker
+    ).default;
+    expect(configuration.mutate).toEqual(['*/src/**/*.ts', 'tools/vectors.ts']);
+    expect([configuration.mutator, configuration.ignorers, configuration.ignoreStatic]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+    ]);
+    expect(configuration.thresholds).toEqual({ high: 100, low: 100, break: 100 });
 });
 
 /** What a configuration of vitest holds that the test below reads. */
