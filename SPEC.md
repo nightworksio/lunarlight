@@ -639,8 +639,9 @@ lunarlight/
   where they say, and every rewrite read back), every key reader of
   `crypto` with its keys written back and read again, two of `signature`
   (the `Signature-Input` reader of RFC 9421, and the Cavage draft's
-  `Signature` header), `oauth_read` (a token endpoint's answer and a
-  server's metadata from any status and body), `codeowners_read` (a file
+  `Signature` header), `oauth_read` (a token endpoint's answer, a
+  device's codes, a polling's wait, a revocation and a server's metadata
+  from any status and body), `codeowners_read` (a file
   as each forge reads it, and the owners of any path), `oci_reference`
   (an image reference, a digest and a platform read and written back), three
   of `mail` (`mail_reply`, a server's replies however the bytes are cut,
