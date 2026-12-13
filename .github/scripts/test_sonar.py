@@ -12,12 +12,13 @@ import sonar
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PATH = ".github/sonar-baseline.json"
-BASELINE = {"approved": {"php:S1808": "the layout is php-cs-fixer's"},
+BASELINE = {"approved": {"php:S1808": "the layout is php-cs-fixer's",
+                         "rust:S4790": {"reason": "a format names SHA-1", "at": ["crates/a/src/hash.rs"]}},
             "counts": {"typescript:S3776": 2, "typescript:S7780": 1}}
 
 
-def issue(rule: str, created: str, line: int = 3) -> dict:
-    return {"rule": rule, "component": "nightworksio_lunarlight:packages/ts/a.ts", "line": line,
+def issue(rule: str, created: str, line: int = 3, at: str = "packages/ts/a.ts") -> dict:
+    return {"rule": rule, "component": f"nightworksio_lunarlight:{at}", "line": line,
             "message": "a finding", "creationDate": created}
 
 
@@ -55,6 +56,22 @@ class Judge(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertIn("php:S1808: 3 open, approved by the owner (the layout is php-cs-fixer's)", notes)
         self.assertEqual(sonar.judge([issue("php:S1808", NEW)], BASELINE, None)[0], [])
+
+    def test_an_approval_of_named_files_passes_over_the_rule_in_them_alone(self):
+        there = issue("rust:S4790", NEW, at="crates/a/src/hash.rs")
+        elsewhere = issue("rust:S4790", NEW, at="crates/b/src/key.rs")
+        for since in [SINCE, None]:
+            with self.subTest(since=since):
+                errors, notes = sonar.judge([there, elsewhere], BASELINE, since)
+                self.assertEqual(errors[0], "::error file=crates/b/src/key.rs,line=3::rust:S4790: a finding")
+                self.assertNotIn("crates/a/src/hash.rs", "".join(errors))
+                self.assertIn("rust:S4790: 1 open, approved by the owner (a format names SHA-1)", notes)
+        errors, notes = sonar.judge([there], BASELINE, None)
+        self.assertEqual((errors, notes), ([], ["rust:S4790: 1 open, approved by the owner (a format names SHA-1)"]))
+
+    def test_a_rule_approved_in_named_files_is_counted_elsewhere(self):
+        errors, _ = sonar.judge([issue("rust:S4790", OLD, at="crates/b/src/key.rs")], BASELINE, SINCE)
+        self.assertEqual(errors, ["::error::rust:S4790 has 1 open issues, and .github/sonar-baseline.json allows 0"])
 
     def test_without_a_start_every_issue_fails(self):
         errors, _ = sonar.judge([issue("typescript:S3776", OLD)], BASELINE, None)
@@ -123,6 +140,19 @@ class Baseline(unittest.TestCase):
         baseline = json.loads((ROOT / PATH).read_text())
         self.assertEqual(set(baseline["approved"]) & set(baseline["counts"]), set())
         self.assertTrue(all(isinstance(count, int) and count > 0 for count in baseline["counts"].values()))
+
+    def test_an_approval_is_a_reason_or_a_reason_and_the_files_it_holds_for(self):
+        baseline = json.loads((ROOT / PATH).read_text())
+        for rule, approval in baseline["approved"].items():
+            with self.subTest(rule=rule):
+                if isinstance(approval, str):
+                    self.assertTrue(approval)
+                    continue
+                self.assertEqual(set(approval), {"reason", "at"})
+                self.assertTrue(approval["reason"])
+                self.assertTrue(approval["at"])
+                for place in approval["at"]:
+                    self.assertTrue((ROOT / place).is_file(), f"{place} is no file")
 
     def test_the_baseline_never_rises(self):
         found = versions()

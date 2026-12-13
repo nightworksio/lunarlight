@@ -12,10 +12,14 @@ issues it brings, every issue fails the run.
 
 The issues of a rule the baseline names as approved, which the owner
 judged the code right to break, are counted and printed, and fail nothing.
-The list stands in for a quality profile: the organization's plan cannot
-give one project a profile of its own, and a change to the default would
-change every project of the organization. A rule below its baseline is named,
-so the baseline is lowered with the fix that lowered the count."""
+An approval is the reason alone, for the rule wherever it is found, or
+`{"reason": ..., "at": [<path>, ...]}`, for its issues in those files
+alone: the rule's issues anywhere else are held as any other rule's, so an
+approval of SHA-1 where a format names it waives no SHA-1 elsewhere. The
+list stands in for a quality profile: the organization's plan cannot give
+one project a profile of its own, and a change to the default would change
+every project of the organization. A rule below its baseline is named, so
+the baseline is lowered with the fix that lowered the count."""
 import collections
 import datetime
 import json
@@ -30,25 +34,41 @@ def when(text: str) -> datetime.datetime:
     return datetime.datetime.strptime(text.replace("Z", "+0000"), "%Y-%m-%dT%H:%M:%S%z")
 
 
+def path(issue: dict) -> str:
+    """The file of `issue`, from the repository's root."""
+    return issue["component"].split(":", 1)[-1]
+
+
+def reason(approval: str | dict) -> str:
+    return approval if isinstance(approval, str) else approval["reason"]
+
+
+def passed(issue: dict, approved: dict) -> bool:
+    """Whether an approval covers `issue`: one of its rule, wherever it is
+    found or in the files the approval names."""
+    approval = approved.get(issue["rule"])
+    if approval is None:
+        return False
+    return isinstance(approval, str) or path(issue) in approval["at"]
+
+
 def annotation(issue: dict) -> str:
-    path = issue["component"].split(":", 1)[-1]
-    return f"::error file={path},line={issue.get('line', 1)}::{issue['rule']}: {issue['message']}"
+    return f"::error file={path(issue)},line={issue.get('line', 1)}::{issue['rule']}: {issue['message']}"
 
 
 def judge(issues: list[dict], baseline: dict, since: str | None) -> tuple[list[str], list[str]]:
     """The errors that fail the run, and the notes that do not."""
     approved = baseline["approved"]
-    counts = collections.Counter(issue["rule"] for issue in issues)
+    held = [issue for issue in issues if not passed(issue, approved)]
+    counts = collections.Counter(issue["rule"] for issue in held)
+    waived = collections.Counter(issue["rule"] for issue in issues if passed(issue, approved))
     errors, notes = [], []
-    held = [issue for issue in issues if issue["rule"] not in approved]
     if since is None:
         errors += [annotation(issue) for issue in held]
     else:
         start = when(since)
         errors += [annotation(issue) for issue in held if when(issue["creationDate"]) > start]
         for rule in sorted(set(counts) | set(baseline["counts"])):
-            if rule in approved:
-                continue
             found, allowed = counts.get(rule, 0), baseline["counts"].get(rule, 0)
             if found > allowed:
                 errors.append(f"::error::{rule} has {found} open issues, and .github/sonar-baseline.json "
@@ -56,8 +76,8 @@ def judge(issues: list[dict], baseline: dict, since: str | None) -> tuple[list[s
             elif found < allowed:
                 notes.append(f"{rule} has {found} open issues, fewer than the {allowed} "
                              f".github/sonar-baseline.json allows: lower it to {found}")
-    for rule in sorted(rule for rule in counts if rule in approved):
-        notes.append(f"{rule}: {counts[rule]} open, approved by the owner ({approved[rule]})")
+    for rule in sorted(waived):
+        notes.append(f"{rule}: {waived[rule]} open, approved by the owner ({reason(approved[rule])})")
     return errors, notes
 
 
