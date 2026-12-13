@@ -179,13 +179,16 @@ export class Flags {
     }
 }
 
+/** The words of `line` between the bytes no command has, the last one too, which may be nothing. */
 function commandsIn(line: Uint8Array): Set<string> {
     const commands = new Set<string>();
-    // Stryker disable next-line EqualityOperator: the empty word past the end is no command, and two separators side by side add it anyway.
-    for (let start = 0; start < line.length;) {
-        const end = run(line, isCommand, start);
-        commands.add(word(line, [start, end]));
-        start = end + 1;
+    let start = 0;
+    for (const [at, byte] of line.entries()) {
+        if (!isCommand(byte)) {
+            commands.add(word(line, [start, at]));
+            start = at + 1;
+        }
     }
+    commands.add(word(line, [start, line.length]));
     return commands;
 }
