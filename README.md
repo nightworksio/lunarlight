@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img alt="Lunarlight: a pixel-art moon divided into blocks, beside the word Lunarlight" src=".docs/brand/lunarlight.svg" width="600">
+  <img alt="Lunarlight: a pixel-art crescent moon whose dark side is a frame of tiles, one of them lit, beside the word Lunarlight" src=".docs/brand/lunarlight.svg" width="600">
 </h1>
 
 <p align="center">
@@ -25,7 +25,7 @@ is set up at startup, and none decides how your application is shaped. Every
 core crate builds for `wasm32`, so the same code runs natively, in Workers and
 in Spin.
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/moth-dark.svg"><img alt="" src=".docs/brand/moth-light.svg" width="27" height="18"></picture> The components
+## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/heading-dark.svg"><img alt="" src=".docs/brand/heading-light.svg" width="18" height="18"></picture> The components
 
 | Layer | Components |
 |---|---|
@@ -38,7 +38,7 @@ in Spin.
 A component depends only on components in a lower layer, and a test fails
 the build when one does not.
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/moth-dark.svg"><img alt="" src=".docs/brand/moth-light.svg" width="27" height="18"></picture> In PHP and TypeScript
+## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/heading-dark.svg"><img alt="" src=".docs/brand/heading-light.svg" width="18" height="18"></picture> In PHP and TypeScript
 
 The Rust crate is the engine. PHP gets one extension, `ext-lunarlight`,
 whose classes are the API, and TypeScript and Workers get one WebAssembly
@@ -69,7 +69,7 @@ package: [vectors/README.md](vectors/README.md) is the contract.
 Every other component is Rust only. [SPEC.md](SPEC.md) 2.3 says why each
 row is as it is.
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/moth-dark.svg"><img alt="" src=".docs/brand/moth-light.svg" width="27" height="18"></picture> Everything, or only what you need
+## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/heading-dark.svg"><img alt="" src=".docs/brand/heading-light.svg" width="18" height="18"></picture> Everything, or only what you need
 
 Each component is a crate of its own and can be taken alone. For all of them
 at once, depend on `lunarlight`: it re-exports every component under its
@@ -99,7 +99,7 @@ none of its classes.
 > **Status: before 0.1.** Nothing is published. [SPEC.md](SPEC.md) is the
 > design, and [TODO.md](TODO.md) says what is built and what is being built.
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/moth-dark.svg"><img alt="" src=".docs/brand/moth-light.svg" width="27" height="18"></picture> Licence
+## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/heading-dark.svg"><img alt="" src=".docs/brand/heading-light.svg" width="18" height="18"></picture> Licence
 
 Lunarlight is **source-available** under the
 [Hippocratic License 3.0](LICENSE.md). You may read, run and modify it, and the
@@ -107,7 +107,7 @@ licence adds ethical-use clauses on top. It is not open source in the OSI
 sense; [NOTICE.md](NOTICE.md) explains why.
 
 <p align="center">
-  <a href="https://lunarlight.build"><img alt="Lunarlight's mark, a moon divided into blocks" src=".docs/brand/lunarlight-mark.svg" width="32"></a>
+  <a href="https://lunarlight.build"><img alt="Lunarlight's mark, a crescent moon whose dark side is a frame of tiles, one of them lit" src=".docs/brand/lunarlight-mark.svg" width="32"></a>
   <br>
   <sub><a href="https://lunarlight.build">lunarlight.build</a> · a NightWorks.io project</sub>
 </p>

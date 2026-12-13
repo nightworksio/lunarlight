@@ -1,5 +1,9 @@
 # Lunarlight — specification, Moth
 
+<p align="center">
+  <img alt="Moth: a pixel-art luna moth flying to the lit tile of Lunarlight's moon, beside the word Moth and the line A Lunarlight framework" src="../brand/moth.svg" width="600">
+</p>
+
 Part of [SPEC.md](../../SPEC.md), whose section 2.4 places Moth above the
 kit. [ADR-0012](../adr/0012-moth-a-framework-above-the-kit.md) says why it
 is shaped this way.
