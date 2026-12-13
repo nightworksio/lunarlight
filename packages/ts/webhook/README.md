@@ -160,11 +160,15 @@ refuses is refused here too, where `JSON.parse` would take it: lists and
 objects more than 127 deep, half of a surrogate pair, and a number past the
 largest there is.
 
-## A known difference
+## Ed25519
 
-An Ed25519 signature is checked by WebCrypto, which asks the equation of the
-signature exactly. The Rust crate asks it up to a point of small order, as
-the specification allows. The two answer differently only for a signature
-whose `R`, or a key, has a part of small order added to it, which no honest
-signer makes; the key is the vendor's, so only a vendor could. No vector holds
-such a signature, since the two answers cannot be made the same.
+An Ed25519 signature is checked by `ed25519Verifies` of
+`@nightworksio/lunarlight-crypto-rustcrypto`, as strictly as the Rust crate
+checks it: a key or a signature's `R` of small order, or one written with a
+coordinate that is not reduced, is refused before the runtime's WebCrypto is
+asked the equation. The Rust crate asks the equation without the cofactor,
+and RFC 8032 lets a verifier ask it with the cofactor or without. A runtime
+that asked it with would answer differently only for a signature whose `R`,
+or a key, has a part of small order added to it, which no honest signer
+makes; the key is the vendor's, so only a vendor could. No vector holds such
+a signature.
