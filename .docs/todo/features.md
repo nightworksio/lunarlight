@@ -760,6 +760,17 @@ the architecture table lands with the crate.
       `lunarlight_http::poll::ReadBack`, and answer the next cursor and
       whether the read was cut, so every listing a service polls is read
       back by one rule. A `Cursor` is stored by its parts, with no serde.
+- [ ] **P9.55 A listing read whole, in whatever order it is listed.**
+      (agent: `lunarlight-extractor`, S) Asked 2026-12-13. GitHub lists a
+      repository's tags by name, so a tag made today can sit past the
+      first page, behind tags the poll before had seen, and a first page
+      that answers nothing changed proves nothing of it. `ReadBack::whole`
+      reads up to the most pages whatever a page holds, asking with no
+      validators, and finds by the ids seen what is fresh; the module doc
+      says that a read stopped by a known id holds a listing ordered by
+      time. `Cursor::knows` says that an item changed after the mark is
+      new whatever its id, so a caller that announces an item once for
+      each of its states keeps its own record of what it announced.
 
 Not now, each with what would change that:
 
@@ -768,6 +779,13 @@ Not now, each with what would change that:
   recovers, so `Retry` keeps retrying it; a caller of that view says so
   in a `Decision` of its own, run by `Retrying::deciding`, which sees a
   body left unread as `None`.
+- **A poll that knows an item changed after the mark by its id.** Asked
+  2026-12-13. An item keeps its id when it changes, so a cursor that
+  knew one after the mark by its id would hold every id ever announced,
+  without a bound, and a poll answers what changed. A caller that
+  announces an item once for each of its states sorts what changed by
+  the record it keeps of what it announced. Taken if a poll's answer
+  must be told apart from a change by something a cursor can bound.
 - **A secret that carries when it stops being valid.** Asked 2026-12-12;
   the owner chose to keep it out. A `Secret` is a value with no time in
   it in every language: a caller whose tokens expire holds the time
