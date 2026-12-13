@@ -348,6 +348,9 @@ export class Api {
             ...(parts.replyTo === undefined ? [] : [parts.replyTo.address]),
             ...parts.recipients.envelope(),
         ];
+        // Mailgun alone says it takes an address beyond ASCII. Gmail's mail takes one and its SMTP
+        // server offers SMTPUTF8, but its API asks for a message compliant with RFC 2822 and says
+        // nothing of RFC 6532, so it is refused here, where the caller hears why.
         if (settings.provider !== 'mailgun' && addresses.some((address) => !address.isAscii)) {
             throw new VendorError('ascii_only', settings.provider);
         }
