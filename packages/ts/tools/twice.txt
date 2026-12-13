@@ -22,10 +22,6 @@ packages/ts/webhook/test/signed.ts:bytesOf
 packages/ts/http/src/percent.ts:hex
 packages/ts/mail/src/head.ts:hex
 
-# Q13.5: lines and places matching `Ends::All` are written once, in bytes.
-packages/ts/json/src/error.ts:lineOf
-packages/ts/yaml/src/error.ts:lineOf
-
 # Not in Q13: three packages' tests catch what was thrown the same way.
 packages/ts/messageformat/test/plural.test.ts:thrown
 packages/ts/redact/test/same.wasm.ts:caught
