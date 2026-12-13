@@ -21,13 +21,19 @@
 //!
 //! An IPv6 address that carries an IPv4 one is judged by the IPv4 address
 //! it carries, because that is where a connection to it ends up: mapped,
-//! compatible, translated, NAT64 and 6to4 alike. Teredo is the exception:
-//! its block, `2001::/32`, lies in `2001::/23`, so no Teredo address is
-//! public, whatever server and client it carries. An ISATAP identifier may
-//! sit under any prefix, so both its prefix and the IPv4 address it
-//! carries are judged. A network may translate under a prefix of its own
-//! choosing, and no address says that it does, so on such a network a
-//! caller has to judge the addresses it translates to itself.
+//! translated, NAT64 and 6to4 alike. Two forms are judged as the IPv6
+//! addresses they are instead. Teredo's block, `2001::/32`, lies in
+//! `2001::/23`, so no Teredo address is public, whatever server and client
+//! it carries. An IPv4-compatible address, in `::/96`, lies outside
+//! `2000::/3`: RFC 4291 deprecates the form and nothing routes it, so no
+//! host on the internet holds one, while a stack that still reads one may
+//! connect to whatever IPv4 address it carries. None is public, whatever it
+//! carries, and `::` and `::1` among them are refused as the unspecified
+//! address and loopback they are. An ISATAP identifier may sit under any prefix, so
+//! both its prefix and the IPv4 address it carries are judged. A network
+//! may translate under a prefix of its own choosing, and no address says
+//! that it does, so on such a network a caller has to judge the addresses
+//! it translates to itself.
 
 use core::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
@@ -52,7 +58,7 @@ const RETIRED_V6: &str = "3ff0::/12";
 
 /// Whether `address` is public: no registry of IANA's says it is not out on
 /// the internet, and, where it carries an IPv4 address, that address is
-/// public too.
+/// public too. No IPv4-compatible address is public.
 ///
 /// It is not loopback, unspecified, a private network's, shared, link-local,
 /// unique-local, documentation, benchmarking, a protocol's own, reserved,
@@ -75,13 +81,14 @@ fn public_v6(address: Ipv6Addr) -> bool {
     match Carried::of(address) {
         // ISATAP, under whatever prefix a site has: the prefix is judged too.
         Some(Carried::Isatap(carried)) if !public_v4(carried) => false,
-        // Teredo is judged as the IPv6 address it is, which the registry
-        // refuses with the rest of `2001::/23`.
-        Some(Carried::Teredo { .. } | Carried::Isatap(_)) | None => {
+        // Teredo and IPv4-compatible are judged as the IPv6 addresses they
+        // are: the registry refuses Teredo with the rest of `2001::/23`, and
+        // `::/96` lies outside `2000::/3`.
+        Some(Carried::Teredo { .. } | Carried::Compatible(_) | Carried::Isatap(_)) | None => {
             let address = IpAddr::V6(address);
             listed(GLOBAL_V6, address) && !listed(RETIRED_V6, address) && reachable(address)
         }
-        // Mapped, compatible, translated, NAT64 and 6to4.
+        // Mapped, translated, NAT64 and 6to4.
         Some(carried) => public_v4(carried.ipv4()),
     }
 }
