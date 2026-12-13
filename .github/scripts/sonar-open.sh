@@ -3,7 +3,7 @@
 # judged by sonar.py: on main, an issue created since the last green run of
 # this workflow on main, or a rule whose count rises past
 # .github/sonar-baseline.json; on a pull request, any issue; and on either,
-# not the rules the baseline names as waiting on the owner. It waits until
+# not the rules the baseline names as approved by the owner. It waits until
 # SonarCloud's latest analysis of that pull request or branch is of COMMIT
 # itself, so what it reads is about that commit and not one pushed before
 # it. An analysis that never reports fails too: a check that read nothing

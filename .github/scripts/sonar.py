@@ -10,9 +10,11 @@ it starts to apply, is not new by its date and is caught by its count.
 Without `--since`, as on a pull request, whose analysis holds only the
 issues it brings, every issue fails the run.
 
-The issues of a rule the baseline names as pending, which the code is right
-to break and the owner is asked to turn off in the quality profile, are
-counted and printed, and fail nothing. A rule below its baseline is named,
+The issues of a rule the baseline names as approved, which the owner
+judged the code right to break, are counted and printed, and fail nothing.
+The list stands in for a quality profile: the organization's plan cannot
+give one project a profile of its own, and a change to the default would
+change every project of the organization. A rule below its baseline is named,
 so the baseline is lowered with the fix that lowered the count."""
 import collections
 import datetime
@@ -35,17 +37,17 @@ def annotation(issue: dict) -> str:
 
 def judge(issues: list[dict], baseline: dict, since: str | None) -> tuple[list[str], list[str]]:
     """The errors that fail the run, and the notes that do not."""
-    pending = baseline["pending"]
+    approved = baseline["approved"]
     counts = collections.Counter(issue["rule"] for issue in issues)
     errors, notes = [], []
-    held = [issue for issue in issues if issue["rule"] not in pending]
+    held = [issue for issue in issues if issue["rule"] not in approved]
     if since is None:
         errors += [annotation(issue) for issue in held]
     else:
         start = when(since)
         errors += [annotation(issue) for issue in held if when(issue["creationDate"]) > start]
         for rule in sorted(set(counts) | set(baseline["counts"])):
-            if rule in pending:
+            if rule in approved:
                 continue
             found, allowed = counts.get(rule, 0), baseline["counts"].get(rule, 0)
             if found > allowed:
@@ -54,8 +56,8 @@ def judge(issues: list[dict], baseline: dict, since: str | None) -> tuple[list[s
             elif found < allowed:
                 notes.append(f"{rule} has {found} open issues, fewer than the {allowed} "
                              f".github/sonar-baseline.json allows: lower it to {found}")
-    for rule in sorted(rule for rule in counts if rule in pending):
-        notes.append(f"{rule}: {counts[rule]} open, waiting on the owner ({pending[rule]})")
+    for rule in sorted(rule for rule in counts if rule in approved):
+        notes.append(f"{rule}: {counts[rule]} open, approved by the owner ({approved[rule]})")
     return errors, notes
 
 

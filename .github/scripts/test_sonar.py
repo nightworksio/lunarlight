@@ -12,7 +12,7 @@ import sonar
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PATH = ".github/sonar-baseline.json"
-BASELINE = {"pending": {"php:S1808": "the layout is php-cs-fixer's"},
+BASELINE = {"approved": {"php:S1808": "the layout is php-cs-fixer's"},
             "counts": {"typescript:S3776": 2, "typescript:S7780": 1}}
 
 
@@ -50,10 +50,10 @@ class Judge(unittest.TestCase):
         self.assertIn("typescript:S3776 has 0 open issues, fewer than the 2 .github/sonar-baseline.json "
                       "allows: lower it to 0", notes)
 
-    def test_a_pending_rule_is_counted_and_fails_nothing(self):
+    def test_an_approved_rule_is_counted_and_fails_nothing(self):
         errors, notes = sonar.judge([issue("php:S1808", NEW)] * 3, BASELINE, SINCE)
         self.assertEqual(errors, [])
-        self.assertIn("php:S1808: 3 open, waiting on the owner (the layout is php-cs-fixer's)", notes)
+        self.assertIn("php:S1808: 3 open, approved by the owner (the layout is php-cs-fixer's)", notes)
         self.assertEqual(sonar.judge([issue("php:S1808", NEW)], BASELINE, None)[0], [])
 
     def test_without_a_start_every_issue_fails(self):
@@ -97,21 +97,31 @@ def versions() -> list[tuple[str, dict]]:
     found = [("the working tree", json.loads((ROOT / PATH).read_text()))]
     for commit in commits:
         text = subprocess.run([*git, "show", f"{commit}:{PATH}"], capture_output=True, text=True, check=True)
-        found.append((commit, json.loads(text.stdout)))
+        found.append((commit, approved(json.loads(text.stdout))))
     return found
+
+
+def approved(baseline: dict) -> dict:
+    """A baseline with its approved rules under `approved`. The commits that
+    wrote the baseline before the owner approved its rules hold them under
+    `pending`, and git keeps those commits as they are."""
+    if "pending" in baseline:
+        baseline = {**baseline, "approved": baseline["pending"]}
+        del baseline["pending"]
+    return baseline
 
 
 def rises(newer: dict, older: dict) -> list[str]:
     """Each rule whose count `newer` allows above what `older` did. A rule
-    `older` held as pending is counted for the first time, from any count."""
+    `older` held as approved is counted for the first time, from any count."""
     return [f"{rule}: {count} > {older['counts'].get(rule, 0)}" for rule, count in sorted(newer["counts"].items())
-            if rule not in older["pending"] and count > older["counts"].get(rule, 0)]
+            if rule not in older["approved"] and count > older["counts"].get(rule, 0)]
 
 
 class Baseline(unittest.TestCase):
-    def test_a_rule_is_pending_or_counted_never_both(self):
+    def test_a_rule_is_approved_or_counted_never_both(self):
         baseline = json.loads((ROOT / PATH).read_text())
-        self.assertEqual(set(baseline["pending"]) & set(baseline["counts"]), set())
+        self.assertEqual(set(baseline["approved"]) & set(baseline["counts"]), set())
         self.assertTrue(all(isinstance(count, int) and count > 0 for count in baseline["counts"].values()))
 
     def test_the_baseline_never_rises(self):
@@ -120,11 +130,11 @@ class Baseline(unittest.TestCase):
             with self.subTest(newer=newer_name, older=older_name):
                 self.assertEqual(rises(newer, older), [])
 
-    def test_a_rise_is_found_and_a_rule_leaving_pending_is_not_one(self):
-        older = {"pending": {"php:S101": "x"}, "counts": {"typescript:S1": 2}}
-        self.assertEqual(rises({"pending": {}, "counts": {"typescript:S1": 3}}, older), ["typescript:S1: 3 > 2"])
-        self.assertEqual(rises({"pending": {}, "counts": {"typescript:S2": 1}}, older), ["typescript:S2: 1 > 0"])
-        self.assertEqual(rises({"pending": {}, "counts": {"typescript:S1": 1, "php:S101": 11}}, older), [])
+    def test_a_rise_is_found_and_a_rule_leaving_approved_is_not_one(self):
+        older = {"approved": {"php:S101": "x"}, "counts": {"typescript:S1": 2}}
+        self.assertEqual(rises({"approved": {}, "counts": {"typescript:S1": 3}}, older), ["typescript:S1: 3 > 2"])
+        self.assertEqual(rises({"approved": {}, "counts": {"typescript:S2": 1}}, older), ["typescript:S2: 1 > 0"])
+        self.assertEqual(rises({"approved": {}, "counts": {"typescript:S1": 1, "php:S101": 11}}, older), [])
 
 
 if __name__ == "__main__":

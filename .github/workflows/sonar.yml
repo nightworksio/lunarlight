@@ -2,7 +2,7 @@
 # issues on it; a push to main answers for the issues opened since the last
 # green run on main, and for a rule whose count rises past
 # .github/sonar-baseline.json, which is what notices a rule that changed.
-# The rules waiting on the owner are reported and block nothing
+# The rules the owner approved are reported and block nothing
 # (sonar-open.sh). SonarCloud analyses the repository itself (automatic
 # analysis, .sonarcloud.properties), so this workflow holds no Sonar token
 # and uploads nothing: it reads the public answer, and asks GitHub for this

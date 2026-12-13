@@ -1,5 +1,5 @@
 {
-  "pending": {
+  "approved": {
     "php:S1808": "the layout is @PER-CS's, as php-cs-fixer writes it",
     "php:S101": "a class is named as its standard spells it, as in Rust and TypeScript",
     "typescript:S9382": "an await in a loop where the order is the point",
