@@ -965,7 +965,7 @@ name = "lunarlight-ical"
 version = "0.0.0"
 dependencies = [
  "jiff",
- "lunarlight-bytes",
+ "lunarlight-calendar",
  "lunarlight-schedule",
 ]
 

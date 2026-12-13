@@ -1,5 +1,5 @@
 use jiff::civil::{DateTime, date};
-use lunarlight_bytes::calendar;
+use lunarlight_calendar as calendar;
 
 use super::{Ends, MOST_TIMES, walk};
 use crate::days::{CYCLE, DAY, of_wall};

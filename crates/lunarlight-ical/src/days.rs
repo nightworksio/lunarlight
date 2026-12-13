@@ -1,6 +1,6 @@
 //! The proleptic Gregorian calendar as numbers: a day as the days from 1
-//! January 1970, counted by `lunarlight-bytes`' calendar, and a wall clock
-//! as the seconds from then as if it were UTC's.
+//! January 1970, counted by `lunarlight-calendar`, and a wall clock as the
+//! seconds from then as if it were UTC's.
 //!
 //! A recurrence is worked out on the wall clock, day by day and second by
 //! second, and numbers make each step an addition. Every number here is a
@@ -8,7 +8,7 @@
 //! bounds of an `i64`; each sum saturates rather than wraps all the same.
 
 use jiff::civil::{Date, DateTime};
-use lunarlight_bytes::calendar;
+use lunarlight_calendar as calendar;
 
 /// The seconds of a day.
 pub(crate) const DAY: i64 = 86_400;

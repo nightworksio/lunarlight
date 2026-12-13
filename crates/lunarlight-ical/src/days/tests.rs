@@ -1,5 +1,5 @@
 use jiff::civil::date;
-use lunarlight_bytes::calendar;
+use lunarlight_calendar as calendar;
 
 use super::{of_date, of_wall, to_wall, weekday, year_length};
 

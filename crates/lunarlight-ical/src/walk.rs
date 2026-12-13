@@ -38,7 +38,7 @@
 //! of, as the 30th of February, is walked to that bound and no further.
 
 use jiff::civil::DateTime;
-use lunarlight_bytes::calendar;
+use lunarlight_calendar as calendar;
 
 use crate::days::{CYCLE, DAY, of_wall, to_wall, weekday, year_length};
 use crate::rule::{Frequency, Rule};
