@@ -146,7 +146,8 @@ test('a response a replay answers with is shown by its status and the names of i
             answer: new Answered(201, HEADERS, new Held(utf8('x'))),
         },
     ]);
-    const played = await new Replay(cassette).fetch('https://api.example/');
+    const replay = new Replay(cassette);
+    const played = await replay.fetch('https://api.example/');
     expect(played).toBeInstanceOf(Response);
     expect(inspect(played)).toBe(
         "Response { status: 201, headers: [ 'authorization', 'set-cookie' ] }",
@@ -155,6 +156,7 @@ test('a response a replay answers with is shown by its status and the names of i
         'Bearer ' + KEY,
         'x',
     ]);
+    replay.finish();
 });
 
 test('what is held out of sight is read through its accessors', () => {
