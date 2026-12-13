@@ -18,6 +18,9 @@ problem = ["dep:lunarlight-problem"]
 # The instant an entry was published or updated, as `lunarlight-clock` gives
 # the time.
 jiff.workspace = true
+# A feed polled: each page asked for and read back, as every listing a
+# service polls is, through `poll::ReadBack`, sending nothing itself.
+lunarlight-http.workspace = true
 # The JSON a JSON Feed is written in, read within the caller's limits.
 lunarlight-json.workspace = true
 # The line an error is on, and the limits a reader is held to.
@@ -33,7 +36,7 @@ url.workspace = true
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once.
-lunarlight-testkit = { workspace = true, features = ["vectors"] }
+lunarlight-testkit = { workspace = true, features = ["http", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 

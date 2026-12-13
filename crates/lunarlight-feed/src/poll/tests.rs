@@ -1,0 +1,278 @@
+use lunarlight_http::{Headers, Validators};
+use lunarlight_testkit::exchange::response;
+
+use super::*;
+use crate::Limits;
+
+const ADDRESS: &str = "https://notes.example/feed";
+
+/// An Atom feed of entries with the ids `ids`, naming `next` as its next
+/// page where there is one.
+fn atom(ids: &[&str], next: Option<&str>) -> String {
+    let next = next.map_or(String::new(), |next| {
+        format!("<link rel=\"next\" href=\"{next}\"/>")
+    });
+    let entries: Vec<String> = ids
+        .iter()
+        .map(|id| format!("<entry><id>{id}</id><link href=\"{id}.html\"/></entry>"))
+        .collect();
+    let entries = entries.concat();
+    format!("<feed xmlns=\"http://www.w3.org/2005/Atom\">{next}{entries}</feed>")
+}
+
+fn ok(body: &str) -> Response {
+    response(200, &[], body)
+}
+
+/// A cursor that has seen `seen`.
+fn seen(seen: &[&str]) -> Cursor {
+    let seen = seen.iter().map(|id| (*id).to_owned()).collect();
+    Cursor::new(Validators::given(Some("\"1\""), None), None, seen)
+}
+
+fn url(request: &Request) -> String {
+    request.url.expose().to_string()
+}
+
+/// What `poll` finds in `answers`, and the URL of each page it asks for.
+fn polled(mut poll: Poll, answers: Vec<Response>) -> (Result<Polled, PollError>, Vec<String>) {
+    let mut asked = vec![url(&poll.start())];
+    for answer in answers {
+        match poll.answer(answer) {
+            Err(error) => return (Err(error), asked),
+            Ok(Step::Send(next)) => asked.push(url(&next)),
+            Ok(Step::Done(found)) => return (Ok(found), asked),
+        }
+    }
+    panic!("the poll asked for more pages than were given: {asked:?}");
+}
+
+fn ids(found: &Polled) -> Vec<&str> {
+    found.entries().iter().filter_map(Entry::id).collect()
+}
+
+#[test]
+fn a_first_poll_asks_for_the_feed_and_finds_every_entry() {
+    let mut poll = Poll::new(ADDRESS, Cursor::default(), 4);
+    let first = poll.start();
+    assert_eq!(url(&first), ADDRESS);
+    let header = |name| {
+        first
+            .headers
+            .get(name)
+            .map(|value| value.expose().to_string())
+    };
+    assert_eq!(header("Accept").as_deref(), Some(ACCEPT));
+    assert_eq!(header("If-None-Match"), None);
+    assert_eq!(first.most, Limits::default().most_bytes());
+    // An entry known by nothing is found, and weighs nothing.
+    let text = "<rss><channel><item><guid>a</guid></item><item><link>/b</link></item>\
+         <item><title>Untold</title></item></channel></rss>";
+    let answer = response(200, &[("ETag", "\"2\"")], text);
+    let Step::Done(found) = poll.answer(answer).unwrap() else {
+        panic!("a first poll reads one page");
+    };
+    assert_eq!(found.entries().len(), 3);
+    assert!(found.changed());
+    assert!(!found.cut());
+    let cursor = found.cursor();
+    assert_eq!(cursor.validators().etag(), Some("\"2\""));
+    assert_eq!(cursor.mark(), None);
+    // The link is kept as the feed writes it.
+    assert_eq!(cursor.seen(), ["a", "/b"]);
+    assert_eq!(found.into_entries().len(), 3);
+}
+
+#[test]
+fn a_poll_finds_what_the_poll_before_had_not_read_and_stops_there() {
+    let poll = Poll::new(ADDRESS, seen(&["a"]), 4);
+    let mut asking = Poll::new(ADDRESS, seen(&["a"]), 4);
+    let etag = asking.start();
+    let etag = etag
+        .headers
+        .get("If-None-Match")
+        .map(|value| value.expose().to_string());
+    assert_eq!(etag.as_deref(), Some("\"1\""));
+    let (found, asked) = polled(poll, vec![ok(&atom(&["c", "a"], Some("?page=2")))]);
+    let found = found.unwrap();
+    assert_eq!(ids(&found), ["c"]);
+    assert!(!found.cut());
+    assert_eq!(asked, [ADDRESS]);
+}
+
+#[test]
+fn a_paged_feed_is_read_back_page_by_page_each_read_against_its_own_address() {
+    let poll = Poll::new(ADDRESS, seen(&["x"]), 4);
+    let first = ok(&atom(&["c", "b"], Some("/feed?page=2")));
+    // The entry that moved to the second page while they were read is
+    // found once.
+    let second = ok(&atom(&["b", "x"], Some("/feed?page=3")));
+    let (found, asked) = polled(poll, vec![first, second]);
+    let found = found.unwrap();
+    assert_eq!(ids(&found), ["c", "b"]);
+    assert!(!found.cut());
+    assert_eq!(found.cursor().seen(), ["c", "b", "x"]);
+    assert_eq!(asked, [ADDRESS, "https://notes.example/feed?page=2"]);
+    // Its links are read against the page they are on.
+    let poll = Poll::new("https://notes.example/a/feed", seen(&["x"]), 4);
+    let first = ok(&atom(&["c"], Some("/b/feed")));
+    let second = ok(&atom(&["d", "x"], None));
+    let (found, _) = polled(poll, vec![first, second]);
+    let links: Vec<_> = found
+        .unwrap()
+        .entries()
+        .iter()
+        .map(|e| e.link().map(str::to_owned))
+        .collect();
+    assert_eq!(
+        links,
+        [
+            Some("https://notes.example/a/c.html".to_owned()),
+            Some("https://notes.example/b/d.html".to_owned())
+        ]
+    );
+}
+
+#[test]
+fn a_next_page_elsewhere_is_not_followed_and_cuts_the_read() {
+    for next in [
+        "https://other.example/feed?page=2",
+        "http://notes.example/feed?page=2",
+        "https://user@notes.example/feed?page=2",
+    ] {
+        let poll = Poll::new(ADDRESS, seen(&["x"]), 4);
+        let (found, asked) = polled(poll, vec![ok(&atom(&["c"], Some(next)))]);
+        let found = found.unwrap();
+        assert!(found.cut(), "{next}");
+        assert_eq!(ids(&found), ["c"]);
+        assert_eq!(asked.len(), 1);
+    }
+    // An address that is no URL follows no page.
+    let poll = Poll::new("not an address", seen(&["x"]), 4);
+    let (found, _) = polled(
+        poll,
+        vec![ok(&atom(&["c"], Some("https://notes.example/2")))],
+    );
+    assert!(found.unwrap().cut());
+    // A feed that names no next page ends.
+    let poll = Poll::new(ADDRESS, seen(&["x"]), 4);
+    let (found, _) = polled(poll, vec![ok(&atom(&["c"], None))]);
+    assert!(!found.unwrap().cut());
+}
+
+#[test]
+fn a_poll_stops_at_its_most_pages_and_is_cut() {
+    let poll = Poll::new(ADDRESS, seen(&["x"]), 2);
+    let pages = vec![
+        ok(&atom(&["e"], Some("?page=2"))),
+        ok(&atom(&["d"], Some("?page=3"))),
+    ];
+    let (found, asked) = polled(poll, pages);
+    let found = found.unwrap();
+    assert!(found.cut());
+    assert_eq!(ids(&found), ["e", "d"]);
+    assert_eq!(asked.len(), 2);
+}
+
+#[test]
+fn an_answer_that_nothing_changed_finds_nothing_and_keeps_the_cursor() {
+    let before = seen(&["a"]);
+    let poll = Poll::new(ADDRESS, before.clone(), 4);
+    let (found, _) = polled(poll, vec![response(304, &[], "")]);
+    let found = found.unwrap();
+    assert_eq!(found.entries().len(), 0);
+    assert!(!found.changed());
+    assert!(!found.cut());
+    assert_eq!(found.cursor(), &before);
+    // A later page that says so is refused.
+    let poll = Poll::new(ADDRESS, seen(&["x"]), 4);
+    let first = ok(&atom(&["c"], Some("?page=2")));
+    let (found, _) = polled(poll, vec![first, response(304, &[], "")]);
+    assert_eq!(found.unwrap_err(), PollError::Refused(304));
+}
+
+#[test]
+fn a_page_refused_too_long_or_no_feed_is_refused() {
+    let poll = Poll::new(ADDRESS, Cursor::default(), 4);
+    let (found, _) = polled(poll, vec![response(410, &[], "gone")]);
+    let refused = found.unwrap_err();
+    assert_eq!(refused, PollError::Refused(410));
+    assert_eq!(refused.name(), "refused");
+    assert_eq!(
+        refused.to_string(),
+        "a page of the feed was refused with 410"
+    );
+    let tight = Limits::default().bytes(64).depth(8);
+    let poll = Poll::new(ADDRESS, Cursor::default(), 4).options(Options::new().limits(tight));
+    let long = Response::new(200, Headers::new(), " ").within(0);
+    let mut asking = Poll::new(ADDRESS, Cursor::default(), 4).options(Options::new().limits(tight));
+    assert_eq!(asking.start().most, 64);
+    let (found, _) = polled(poll, vec![long]);
+    let refused = found.unwrap_err();
+    assert_eq!(refused.name(), "too_large");
+    assert!(
+        matches!(refused, PollError::Unread(error) if error.reason() == Kind::TooLarge { limit: 64 })
+    );
+    let poll = Poll::new(ADDRESS, Cursor::default(), 4);
+    let (found, _) = polled(poll, vec![ok("<html/>")]);
+    let refused = found.unwrap_err();
+    assert_eq!(refused.name(), "not_a_feed");
+    assert!(
+        refused
+            .to_string()
+            .starts_with("a page of the feed is unread: "),
+        "{refused}"
+    );
+}
+
+#[test]
+fn nothing_answering_is_the_client_s_kind() {
+    let http = HttpError::new(
+        UnansweredKind::TimedOut,
+        &SecretText::plain(ADDRESS),
+        "slow",
+    );
+    let error = PollError::from(http);
+    assert_eq!(error, PollError::Unanswered(UnansweredKind::TimedOut));
+    assert_eq!(error.name(), "unanswered");
+    assert_eq!(
+        error.to_string(),
+        "a page of the feed was not answered: TimedOut"
+    );
+}
+
+#[test]
+fn the_next_cursor_remembers_twice_the_ids_the_read_listed() {
+    let poll = Poll::new(ADDRESS, seen(&["k", "o1", "o2", "o3"]), 4);
+    let (found, _) = polled(poll, vec![ok(&atom(&["n", "k"], None))]);
+    assert_eq!(found.unwrap().cursor().seen(), ["n", "k", "o1", "o2"]);
+}
+
+#[test]
+fn starting_again_reads_from_the_address_afresh() {
+    let mut poll = Poll::new(ADDRESS, seen(&["x"]), 4);
+    poll.start();
+    let next = poll.answer(ok(&atom(&["c"], Some("?page=2")))).unwrap();
+    assert!(matches!(next, Step::Send(_)));
+    assert_eq!(url(&poll.start()), ADDRESS);
+    let Step::Done(found) = poll.answer(ok(&atom(&["d", "x"], None))).unwrap() else {
+        panic!("the page holds what was read");
+    };
+    assert_eq!(ids(&found), ["d"]);
+    assert_eq!(found.cursor().seen(), ["d", "x"]);
+}
+
+#[test]
+fn neither_a_poll_nor_what_it_found_shows_an_address_or_an_id() {
+    let address = "https://notes.example/feed?token=hunter1";
+    let mut poll = Poll::new(address, seen(&["https://notes.example/p?token=hunter2"]), 4);
+    poll.start();
+    let shown = format!("{poll:?}");
+    assert_eq!(shown, "Poll { most: 4, pages: 0, found: 0, .. }");
+    let Step::Done(found) = poll.answer(ok(&atom(&["hunter3"], None))).unwrap() else {
+        panic!("a page without a next one ends the read");
+    };
+    let shown = format!("{found:?}");
+    assert!(!shown.contains("hunter"), "{shown}");
+    assert!(shown.contains("seen: 2"), "{shown}");
+}

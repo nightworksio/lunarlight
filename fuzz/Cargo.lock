@@ -825,6 +825,7 @@ name = "lunarlight-feed"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-http",
  "lunarlight-json",
  "lunarlight-lines",
  "lunarlight-secret",

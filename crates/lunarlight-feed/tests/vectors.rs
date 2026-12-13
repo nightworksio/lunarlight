@@ -16,6 +16,28 @@
 //! "markup", "value" }`, a time is RFC 3339 in UTC with a `Z` and with as
 //! many digits of a second as it has, and a field that is missing is
 //! `null`. An error is its kind.
+//!
+//! A case whose `input` holds `answers` in place of `text`, each below
+//! `poll/`, is a feed read back by a poll. `input` is `{
+//! "address", "cursor", "most_pages", "limits", "entries", "answers" }`:
+//! the feed's address, what the poll before left, `{ "etag",
+//! "last_modified", "mark", "seen" }`, each validator `null` where there
+//! is none, the mark an RFC 3339 time or `null`, and the ids seen, newest
+//! first; the most pages the poll reads, the limits and the most entries
+//! of each page as above, which may be left out; and each page the server
+//! answers in turn, `{ "status", "headers", "body" }`, `headers` `[name,
+//! value]` pairs, which may be left out, and `body` `null` where it is
+//! longer than the request reads. `expect` is `{ "ok": { "found", "cut",
+//! "changed", "cursor", "asked", "conditional" } }`: each entry found as
+//! `[id, written_link]`, whether the read was cut, whether the feed
+//! changed, the cursor the next poll reads with, its mark in nanoseconds
+//! since 1970 in decimal, the URL of every page asked for, and the headers
+//! the address is asked only for a change with, `[name, value]` pairs. An
+//! error is the kind of a page that is no feed, or `refused`.
+
+#[cfg(test)]
+#[path = "vectors/poll.rs"]
+mod poll;
 
 #[cfg(test)]
 mod runner {
@@ -94,13 +116,23 @@ mod runner {
         time.to_string()
     }
 
+    /// The input of a case that reads a feed, one that holds `text`, or
+    /// nothing for one that polls it.
+    fn reading(vector: &Vector) -> Option<Input> {
+        let read = vector.input.get("text").is_some();
+        read.then(|| serde_json::from_value(vector.input.clone()).unwrap())
+    }
+
     /// A feed cut short on its way, at any character, is read or refused
     /// at a place within what arrived, and never stops the process.
     #[test]
     fn every_start_of_every_vector_is_read_or_refused_within_it() {
-        lunarlight_testkit::vectors::answer_vectors(VECTORS, "feed", |vector: Vector<Input>| {
-            let options = vector.input.options();
-            let whole = vector.input.text.as_str();
+        lunarlight_testkit::vectors::answer_vectors(VECTORS, "feed", |vector: Vector| {
+            let Some(input) = reading(&vector) else {
+                return (json!([]), json!([]));
+            };
+            let options = input.options();
+            let whole = input.text.as_str();
             let mut past = Vec::new();
             for (at, _) in whole.char_indices() {
                 let start = whole.get(..at).unwrap();
@@ -117,8 +149,12 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {
-        lunarlight_testkit::vectors::answer_vectors(VECTORS, "feed", |vector: Vector<Input>| {
-            (vector.expect, answer(&vector.input))
+        lunarlight_testkit::vectors::answer_vectors(VECTORS, "feed", |vector: Vector| {
+            let answer = match reading(&vector) {
+                Some(input) => answer(&input),
+                None => crate::poll::answer(vector.input),
+            };
+            (vector.expect, answer)
         })
         .unwrap();
     }

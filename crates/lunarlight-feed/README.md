@@ -22,7 +22,17 @@ it is.
   `Entry::time` fall back from one field to the next as readers do.
 
 Nothing is fetched: the caller fetches the feed and hands over its
-bytes. A feed is a stranger's text, so `Limits` bound its size and its
+bytes. A feed a reader follows is polled: `Poll` is a
+`Flow` that asks for each page and sends
+nothing itself, reading the feed back to where the poll that left a
+`Cursor` stopped, through `lunarlight_http`'s
+`ReadBack`: its address asked only for what
+changed, then, where it is paged, each next page while the
+last held no entry read before, up to the most pages the caller reads.
+It finds the entries the poll before had not read, `Polled` with the
+next cursor and whether the read was cut, each entry told by its
+identifier or its link as written, never by its times, which its author
+writes. A feed is a stranger's text, so `Limits` bound its size and its
 depth, `Options::entries` how many entries it holds, and no entity a
 document declares is ever expanded. HTML's named references, which feeds
 write as if XML had them, read as HTML reads them.
