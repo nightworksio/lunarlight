@@ -52,6 +52,12 @@ pub const MOST_PAGES: usize = 100;
 pub const MOST_ANSWER_BYTES: usize = 8 << 20;
 
 /// A forge whose API is asked.
+///
+/// `lunarlight-codeowners` has a `Forge` of its own, for the dialects of
+/// CODEOWNERS it reads. Both crates are in L2, where neither may use the
+/// other, so each keeps its own; they name a forge alike, and
+/// `lunarlight_codeowners::Forge::named(forge.name())` converts this one to
+/// that, `None` for a forge whose CODEOWNERS it does not read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Forge {
