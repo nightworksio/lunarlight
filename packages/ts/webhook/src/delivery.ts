@@ -346,10 +346,10 @@ function decodedUrl(url: string): string {
 
 /** The names and values of a form, sorted by their bytes, each pair once. */
 function fields(body: Uint8Array): Bytes | undefined {
-    // A string sorts by its UTF-16 units, which is another order. Hex sorts as bytes do, and
-    // a space before all of it.
+    // A string sorts by its UTF-16 units, which is another order than its bytes'. Written in
+    // hex, with a space between name and value, a pair is ASCII, whose units sort as its bytes
+    // do, and the space before every digit puts a name before the names it begins.
     const pairs = formFields(body).map(([name, value]) => `${hex(utf8(name))} ${hex(utf8(value))}`);
-    // Stryker disable next-line EqualityOperator: no two pairs are equal, so `<=` orders them as `<` does.
-    const sorted = Array.from(new Set(pairs)).sort((one, other) => (one < other ? -1 : 1));
+    const sorted = Array.from(new Set(pairs)).sort();
     return unhex(sorted.join('').replaceAll(' ', ''));
 }
