@@ -4,8 +4,12 @@ use super::*;
 
 const NOW: &str = "2026-01-01T00:00:00Z";
 
-/// The PEM of RFC 8032's first key, as PKCS#8.
-const PEM: &str = "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g\n-----END PRIVATE KEY-----\n";
+/// The PEM of RFC 8032's first key, as PKCS#8, from crypto's fixtures.
+const PEM: &str = concat!(
+    "-----BEGIN PRIVATE KEY-----\n",
+    include_str!("../../../../../crates/lunarlight-crypto/fixtures/rfc8037-a-pkcs8.b64"),
+    "-----END PRIVATE KEY-----\n",
+);
 
 fn signing(fields: &Value) -> String {
     let mut request = json!({ "key": { "secret": "key" }, "at": NOW });
