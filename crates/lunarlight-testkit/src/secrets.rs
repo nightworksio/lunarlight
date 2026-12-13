@@ -51,6 +51,13 @@ pub fn kept_secrets() -> [Secret<String>; 2] {
     [Secret::new(escaping_secret()), Secret::new(long_secret())]
 }
 
+/// The value of each of `secrets`, in order, for a test to compare: what a
+/// list of secrets a component made holds.
+#[must_use]
+pub fn exposed(secrets: &[Secret<String>]) -> Vec<String> {
+    secrets.iter().map(|secret| secret.expose().clone()).collect()
+}
+
 impl Secrets for FakeSecrets {
     fn get(&self, name: &str) -> impl Future<Output = Result<Secret<String>, SecretError>> + Send {
         let missing = || SecretError::Missing {
@@ -94,5 +101,7 @@ mod tests {
         assert_eq!(first.expose(), &escaping);
         assert_eq!(second.expose(), &long_secret());
         assert_eq!((first.name(), second.name()), (None, None));
+        assert_eq!(exposed(&kept_secrets()), [escaping, long_secret()]);
+        assert_eq!(exposed(&[]), [] as [String; 0]);
     }
 }

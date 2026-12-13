@@ -180,7 +180,7 @@ pub use scratch::Scratch;
 #[cfg(any(feature = "http", feature = "store"))]
 pub use script::Strayed;
 #[cfg(feature = "secret")]
-pub use secrets::{FakeSecrets, escaping_secret, kept_secrets, long_secret};
+pub use secrets::{FakeSecrets, escaping_secret, exposed, kept_secrets, long_secret};
 #[cfg(feature = "webhook")]
 pub use seen::FakeSeen;
 pub use sendable::sendable;
