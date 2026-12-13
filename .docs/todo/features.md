@@ -814,6 +814,12 @@ the architecture table lands with the crate.
       every item the pages it read listed, each with whether it is fresh,
       for a caller that sorts them by its own record. A poll of GitLab's
       issues can ask for those that are not confidential alone.
+- [ ] **P9.61 `config`: a key path's place in its file.** (agent:
+      `lunarlight-extractor`, S) A program that refuses a setting after
+      the reader took it, by a check of its own, names the setting by its
+      key path, and the place it is written is found from that path, as
+      a reader's refusal is found from its span, in the crate and its TS
+      twin, with vectors.
 
 Not now, each with what would change that:
 
