@@ -64,7 +64,7 @@ interface Context {
 }
 
 /** A number written as an integer, as serde_json reads one: `-0` is a float there. */
-const INTEGER = /^(?:0|-?[1-9][0-9]*)$/u;
+const INTEGER = /^(?:0|-?[1-9]\d*)$/u;
 
 /**
  * The object `json` holds, read as {@link jsonTree} reads it, `exact` or not, or nothing where it
@@ -94,7 +94,7 @@ function tooDeep(text: string): boolean {
     let within = false;
     let escaped = false;
     for (let at = 0; at < text.length; at++) {
-        const unit = text.charCodeAt(at);
+        const unit = text.codePointAt(at);
         if (within) {
             // An escaped character is passed over, so an escaped quote ends nothing.
             within = escaped || unit !== 0x22;
