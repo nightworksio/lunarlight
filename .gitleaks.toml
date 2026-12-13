@@ -58,12 +58,13 @@ paths = ['''^packages/php/(problem|secret)/tests/WithholderTest\.php$''']
 regexes = ['''^0123456789abcdef0123456789abcdef$''']
 
 # The webhook signer's tests in the bindings: the first key of RFC 8032
-# (section 7.1), published as a test vector, as the PEM of its PKCS#8. The
-# tests are the bridge's vectors test and the extension's webhook classes
-# test, which writes the PEM as two strings joined; gitleaks reads every
-# commit, and in others they are in the wasm binding's sign/tests.rs,
-# sign.rs or webhook.rs. The armour's dashes are counted, so that this file
-# holds no PEM block for another scanner to find.
+# (section 7.1), published as a test vector, as the PEM of its PKCS#8.
+# Each test reads it from crypto's fixtures, but gitleaks reads every
+# commit, and some of them hold it in the bridge's vectors test, in the
+# extension's webhook classes test, which writes the PEM as two strings
+# joined, or in the wasm binding's sign/tests.rs, sign.rs or webhook.rs.
+# The armour's dashes are counted, so that this file holds no PEM block for
+# another scanner to find.
 [[allowlists]]
 description = "RFC 8032's first test key in the bindings' webhook tests"
 condition = "AND"
@@ -90,6 +91,20 @@ paths = [
     '''^fuzz/redact\.dict$''',
 ]
 regexes = ['''^-----BEGIN PRIVATE KEY-----[`'\\]''']
+
+# A PEM block written around a published key that crypto's fixtures keep,
+# read by `include_str!`: what gitleaks reads as the key is the fixture's
+# path, and the key is in the fixture, which every tool leaves out.
+[[allowlists]]
+description = "a PEM block around a key read from crypto's fixtures"
+condition = "AND"
+targetRules = ["private-key"]
+paths = [
+    '''^bindings/bridge/src/webhook/sign/tests\.rs$''',
+    '''^bindings/bridge/tests/vectors/webhook\.rs$''',
+    '''^fuzz/fuzz_targets/token_read\.rs$''',
+]
+regexes = ['''^-{5}BEGIN PRIVATE KEY-{5}\\n",\s*include_str!\("(\.\./)+crates/lunarlight-crypto/fixtures/[a-z0-9-]+\.b64"\),\s*"-{5}END PRIVATE KEY-{5}$''']
 
 # The webhook fuzzer's dictionary, one token to a line: the header name on
 # the line after the token `key=` reads to gitleaks as that key's value.
