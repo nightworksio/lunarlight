@@ -1,0 +1,100 @@
+import { lossy } from '@nightworksio/lunarlight-bytes';
+import { expect, test } from 'vitest';
+
+import { Redactor, shapes } from '../src/index.ts';
+import { listed } from '../src/keys.ts';
+import { Rules } from '../src/rules.ts';
+import { Compiled } from '../src/shape.ts';
+import { type Mark, Places } from '../src/taken.ts';
+import { parts } from './rust.ts';
+import { joined, known, utf8 } from './texts.ts';
+
+const mark = (start: number, end: number, taken: boolean): Mark => ({
+    start,
+    end,
+    order: 2,
+    taken,
+});
+
+const taken = (redactor: Redactor, text: string): string[] =>
+    redactor.taken(text).map((secret) => secret.expose());
+
+test('a marker stands for what it took through every reading', () => {
+    // `ab secret cd` read as `ab [X] cd`, then `ab [X] cd` read as `[X]`, the whole of it, where a
+    // marker of three bytes stands.
+    const places = new Places(12);
+    places.read([mark(3, 9, true)], 12, 3);
+    expect(places.taken()).toEqual([[3, 9]]);
+    places.read([mark(0, 9, true)], 9, 3);
+    expect(places.taken()).toEqual([[0, 12]]);
+});
+
+test('a marker that was there is no place of its own', () => {
+    // `[X] a secret` read as `[X] a [X]`, the first written back.
+    const places = new Places(12);
+    places.read([mark(0, 3, false), mark(6, 12, true)], 12, 3);
+    expect(places.taken()).toEqual([[6, 12]]);
+    // And then `[X] a [X]` as `[X][X]`, its middle taken.
+    places.read([mark(0, 3, false), mark(3, 6, true), mark(6, 9, false)], 9, 3);
+    expect(places.taken()).toEqual([
+        [3, 6],
+        [6, 12],
+    ]);
+});
+
+test('markers side by side are two places', () => {
+    const places = new Places(4);
+    places.read([mark(0, 2, true), mark(2, 4, true)], 4, 5);
+    expect(places.taken()).toEqual([
+        [0, 2],
+        [2, 4],
+    ]);
+});
+
+test('what is taken is what each marker stands for', () => {
+    const standard = new Redactor({ known: known('hunter2') });
+    const text = joined(
+        'GET /token/Zq3vR8kT2pW<>5nY7mB4x?token=s3cr3t&x=1 [REDACTED] password: hunter2',
+    );
+    expect(taken(standard, text)).toEqual(['Zq3vR8kT2pW5nY7mB4x', 's3cr3t', 'hunter2']);
+    expect(taken(standard, 'an ordinary line [REDACTED]')).toEqual([]);
+    expect(String(standard.taken(text)[0])).not.toContain('Zq3v');
+});
+
+test('what a later reading takes with a marker is taken whole', () => {
+    const redactor = new Redactor({ keys: {}, shapes: [{ name: 'end', pattern: 'x$' }] });
+    expect(taken(redactor, 'ok\naxx\nok')).toEqual(['x', 'x']);
+    expect(taken(redactor, `ok\na${'x'.repeat(9)}\nok`)).toEqual([`a${'x'.repeat(9)}`]);
+});
+
+test('a known value that overlaps another is taken with it', () => {
+    const redactor = new Redactor({ known: known('abcd', 'cdef') });
+    expect(taken(redactor, 'x abcdef y abcd')).toEqual(['abcdef', 'abcd']);
+});
+
+// Writing the marker in place of each range taken, in the text as it was given, writes what the
+// rules do, whatever is in the text.
+test('the text with a marker for each range taken is the redacted text', () => {
+    const rules = new Rules(
+        '[X]',
+        known('hunter2', '[X]a'),
+        listed({ sets: ['credentials'] }),
+        shapes.map((shape) => new Compiled(shape)),
+    );
+    const firsts = ['', ...parts()];
+    for (const first of firsts) {
+        for (const second of parts()) {
+            const part = first + second;
+            const text = utf8(`${part} hunter2 [X]\n${part}`);
+            let written = '';
+            let at = 0;
+            for (const [start, end] of rules.taken(text)) {
+                written += `${lossy(text.subarray(at, start))}[X]`;
+                at = end;
+            }
+            written += lossy(text.subarray(at));
+            const redacted = rules.redacted(text, 0, new Map());
+            expect(written, part).toBe(redacted ? lossy(redacted) : lossy(text));
+        }
+    }
+});

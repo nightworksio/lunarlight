@@ -25,6 +25,7 @@ import { type Entry, isSetting, position } from './keys.ts';
 import { type Report, count } from './report.ts';
 import { type Range, back, run } from './scan.ts';
 import type { Compiled } from './shape.ts';
+import { type Mark, Places } from './taken.ts';
 
 /**
  * The order of the rule for a line too long to be read whole. Before every other, so that where
@@ -407,19 +408,29 @@ export class Rules {
         out: Uint8Array[],
         report: Report,
     ): number {
-        const sorted = spans.toSorted(
-            (one, other) => one.start - other.start || one.order - other.order,
-        );
-        let written = from;
-        for (const { start, end, order, joins } of sorted) {
-            if (start > written || (start === written && !joins)) {
-                out.push(text.subarray(written, start));
-                this.mark(order, out, report);
-            }
-            written = Math.max(written, end);
+        const found = marked(spans, from);
+        this.#writeMarks(text, to, found, out, report);
+        return Math.max(found.covered - to, 0);
+    }
+
+    /**
+     * Writes `text` up to `to` to `out`, from where what is `found` starts to be written, with a
+     * marker in place of each of its marks.
+     */
+    #writeMarks(
+        text: Uint8Array,
+        to: number,
+        found: Marked,
+        out: Uint8Array[],
+        report: Report,
+    ): void {
+        let written = found.from;
+        for (const mark of found.marks) {
+            out.push(text.subarray(written, mark.start));
+            this.mark(mark.order, out, report);
+            written = mark.end;
         }
         out.push(text.subarray(written, Math.max(written, to)));
-        return Math.max(written - to, 0);
     }
 
     /** Writes one marker, for the rule of `order`. */
@@ -440,10 +451,15 @@ export class Rules {
      * stands. What still has something in it after {@link READINGS} goes as a whole line, which
      * leaves nothing.
      */
-    redacted(text: Uint8Array, before: number, report: Report): Uint8Array | undefined {
+    redacted(
+        text: Uint8Array,
+        before: number,
+        report: Report,
+        places?: Places,
+    ): Uint8Array | undefined {
         let redacted: Uint8Array | undefined;
         for (let reading = before; reading <= READINGS; reading++) {
-            const again = this.#reading(redacted ?? text, reading, report);
+            const again = this.#reading(redacted ?? text, reading, report, places);
             if (!again) {
                 break;
             }
@@ -453,11 +469,30 @@ export class Rules {
     }
 
     /**
+     * The ranges of `text` that each marker {@link redacted} writes in it stands for, in order, where
+     * a rule took them. A marker that was there already is none of them.
+     */
+    taken(text: Uint8Array): Range[] {
+        const places = new Places(text.length);
+        this.redacted(text, 0, new Map(), places);
+        return places.taken();
+    }
+
+    /**
      * `text` with each match replaced once, or the line it is in where it was read
      * {@link READINGS} times `before`, or nothing where there is none.
      */
-    #reading(text: Uint8Array, before: number, report: Report): Uint8Array | undefined {
-        return this.reading(text, before, { again: before > 0 }, report);
+    #reading(
+        text: Uint8Array,
+        before: number,
+        report: Report,
+        places: Places | undefined,
+    ): Uint8Array | undefined {
+        const read = this.#readingMarked(text, before, { again: before > 0 }, report);
+        if (read !== undefined) {
+            places?.read(read.marks, text.length, this.#marker.length);
+        }
+        return read?.out;
     }
 
     /**
@@ -470,15 +505,68 @@ export class Rules {
         carried: Carried,
         report: Report,
     ): Uint8Array | undefined {
+        return this.#readingMarked(text, before, carried, report)?.out;
+    }
+
+    /** As {@link reading}, with where each marker it wrote stands in `text`. */
+    #readingMarked(
+        text: Uint8Array,
+        before: number,
+        carried: Carried,
+        report: Report,
+    ): { readonly out: Uint8Array; readonly marks: readonly Mark[] } | undefined {
         const spans = this.spans(text, text.length, carried);
         if (spans.every((span) => span.order === MARKER)) {
             return undefined;
         }
         const out: Uint8Array[] = [];
         const replaced = before === READINGS ? wholeLines(text, spans) : spans;
-        this.write(text, [0, text.length], replaced, out, report);
-        return joined(out);
+        const found = marked(replaced, 0);
+        this.#writeMarks(text, text.length, found, out, report);
+        return { out: joined(out), marks: found.marks };
     }
+}
+
+/** The markers that spans are written as. */
+interface Marked {
+    /**
+     * Where the text starts to be written: past what a span that began before the part covers, as a
+     * marker written earlier answers for it.
+     */
+    from: number;
+    readonly marks: Mark[];
+    /** How far the last mark, or a span before the part, stands for. */
+    covered: number;
+}
+
+/**
+ * The markers `spans` are written as, in a part that starts at `from`. Spans that overlap, or that
+ * join the one before, are one marker.
+ */
+function marked(spans: readonly Span[], from: number): Marked {
+    const sorted = spans.toSorted(
+        (one, other) => one.start - other.start || one.order - other.order,
+    );
+    const found: Marked = { from, marks: [], covered: from };
+    for (const { start, end, order, joins } of sorted) {
+        const taken = order !== MARKER;
+        const starts = start > found.covered || (start === found.covered && joins !== true);
+        if (found.marks.length === 0 && starts) {
+            found.from = found.covered;
+        }
+        found.covered = Math.max(found.covered, end);
+        const last = found.marks.at(-1);
+        if (starts) {
+            found.marks.push({ start, end: found.covered, order, taken });
+        } else if (last !== undefined) {
+            last.end = found.covered;
+            last.taken ||= taken;
+        }
+    }
+    if (found.marks.length === 0) {
+        found.from = found.covered;
+    }
+    return found;
 }
 
 /** Adds what of a line belongs to the private key that is open, and answers whether any of it does. */

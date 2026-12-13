@@ -35,6 +35,11 @@ export class Own implements Engine {
         return redacted ? lossy(redacted) : given;
     }
 
+    taken(given: string): string[] {
+        const text = utf8(given);
+        return this.#rules.taken(text).map(([start, end]) => lossy(text.subarray(start, end)));
+    }
+
     value(value: unknown, report: Report): unknown {
         return this.#read(value, 0, report, { read: 1, texts: new Map() });
     }

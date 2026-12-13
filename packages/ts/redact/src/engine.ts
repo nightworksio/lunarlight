@@ -64,6 +64,8 @@ export interface Engine {
     /** What it writes in place of what it removes. */
     readonly marker: string;
     text(given: string, report: Report): string;
+    /** What each marker that {@link text} writes stands for, in their order. */
+    taken(given: string): string[];
     /**
      * `value`, which is JSON, redacted.
      *

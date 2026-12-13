@@ -47,6 +47,7 @@ export function answer(input: Fields): unknown {
     fields(input, [
         'rules',
         'text',
+        'taken',
         'value',
         'nested',
         'repeated',
@@ -69,6 +70,11 @@ export function answer(input: Fields): unknown {
     }
     if ('text' in input) {
         return texted(redactor, text(input['text']));
+    }
+    if ('taken' in input) {
+        const given = text(input['taken']);
+        const taken = redactor.taken(given).map((secret) => secret.expose());
+        return { text: redactor.text(given), taken };
     }
     if ('pieces' in input) {
         const longestLine = input['longest_line'] as number | undefined;

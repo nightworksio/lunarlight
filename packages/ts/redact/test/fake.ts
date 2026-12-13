@@ -40,6 +40,10 @@ class Redactor {
         return answered('text', this.#own.text(text, report), report);
     }
 
+    taken(text: string): string {
+        return JSON.stringify(this.#own.taken(text));
+    }
+
     value(value: string): string {
         const report: Report = new Map();
         return answered('value', this.#own.value(JSON.parse(value), report), report);

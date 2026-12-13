@@ -1,3 +1,5 @@
+import { Secret } from '@nightworksio/lunarlight-secret';
+
 import type { Engine, Options, Stream } from './engine.ts';
 import { held, restored } from './json.ts';
 import { type Report, inOrder } from './report.ts';
@@ -29,6 +31,19 @@ export class Redactor {
         const text = this.#engine.text(given, report);
         inOrder(report);
         return text;
+    }
+
+    /**
+     * What {@link text} takes out of `given`: the text each marker it writes stands for, in the order
+     * of the markers. A marker that was in `given` already stands for nothing taken, and is not among
+     * them.
+     *
+     * A caller that finds a secret where it is written plainly, as a path or a query does, can then
+     * look for the same value where it is not: echoed in a page, or in a header. The rules find it in
+     * one place, and the value, made a known one, finds it in the others.
+     */
+    taken(given: string): Secret[] {
+        return this.#engine.taken(given).map((value) => new Secret(value));
     }
 
     /**

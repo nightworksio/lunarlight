@@ -43,6 +43,18 @@ const redactor = new Redactor({
 redactor.text('GET /password/reset/3f9ac2e1?email=a'); // 'GET /password/reset/[REDACTED]?email=a'
 ```
 
+## What was taken
+
+`taken()` answers what `text()` takes out: a `Secret` for the text each marker
+stands for, in the order of the markers. A marker that was in the text already
+is none of them. A secret found where it is written plainly, as in a URL's
+path, is then known by its value where it is written otherwise.
+
+```ts
+const found = redactor.taken('GET /password/reset/3f9ac2e1?email=a'); // [Secret]
+const everywhere = new Redactor({ known: found.map((secret) => ({ value: secret.expose() })) });
+```
+
 ## Values
 
 `value()` takes what is JSON or becomes it, and gives back a new value. What

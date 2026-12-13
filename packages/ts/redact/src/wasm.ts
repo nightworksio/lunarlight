@@ -33,6 +33,7 @@ export interface Compares {
 /** A redactor of the module, whose answers are JSON. */
 interface Made {
     text(text: string): string;
+    taken(text: string): string;
     value(value: string): string;
     stream(longestLine?: number): Running;
 }
@@ -141,6 +142,10 @@ class Wasm implements Engine {
         // Where nothing fired, nothing changed: what was given is answered, halves of characters and
         // all, which the module reads as UTF-8 and so as U+FFFD.
         return added(report, fired) ? text : given;
+    }
+
+    taken(given: string): string[] {
+        return JSON.parse(this.#made.taken(given)) as string[];
     }
 
     value(value: unknown, report: Report): unknown {
