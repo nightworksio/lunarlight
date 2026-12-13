@@ -87,16 +87,14 @@ impl Clock for FakeClock {
 /// use lunarlight_clock::{Clock, Timer};
 /// use lunarlight_testkit::{FakeClock, FakeTimer};
 ///
-/// # let mut test = std::pin::pin!(async {
+/// # lunarlight_testkit::FakeTimer::default().ran(async {
 /// let clock = FakeClock::default();
 /// let timer = FakeTimer::new(&clock);
 /// // A test that only wants the waits to be over lets them be.
 /// timer.run(timer.sleep(Duration::from_secs(60))).await;
 /// assert_eq!(clock.now().as_second(), 60);
 /// assert_eq!(timer.waits(), [Duration::from_secs(60)]);
-/// # });
-/// # let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-/// # while test.as_mut().poll(&mut context).is_pending() {}
+/// # }).unwrap();
 /// ```
 #[derive(Debug, Clone, Default)]
 pub struct FakeTimer(FakeClock);

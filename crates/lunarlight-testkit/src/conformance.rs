@@ -33,15 +33,13 @@
 //!     }
 //! }
 //!
-//! # let mut run = std::pin::pin!(async {
+//! # lunarlight_testkit::answered(async {
 //! let failures = counter().run(&Stuck).await.unwrap_err();
 //! assert_eq!(
 //!     failures.to_string(),
 //!     "counter: 1 of 1 cases failed\n- a number is given out once: the same number came twice"
 //! );
-//! # });
-//! # let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-//! # assert!(run.as_mut().poll(&mut context).is_ready());
+//! # }).unwrap();
 //! ```
 
 use std::fmt;

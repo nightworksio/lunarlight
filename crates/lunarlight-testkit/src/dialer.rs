@@ -74,16 +74,14 @@ impl Shown for Step {
 ///         .answers("220 mail.example\r\n")
 ///         .expects("EHLO me\r\n"),
 /// );
-/// # let mut run = std::pin::pin!(async {
+/// # lunarlight_testkit::answered(async {
 /// let mut stream = dialer.dial(dial).await.unwrap();
 /// let mut buffer = [0; 64];
 /// let read = stream.read(&mut buffer).await.unwrap();
 /// assert_eq!(&buffer[..read], b"220 mail.example\r\n");
 /// stream.write("EHLO me\r\n".into()).await.unwrap();
 /// assert_eq!(dialer.finish(), Ok(()));
-/// # });
-/// # let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-/// # assert!(run.as_mut().poll(&mut context).is_ready());
+/// # }).unwrap();
 /// ```
 pub struct ScriptedStream {
     steps: Arc<Held<Steps<Step>>>,
