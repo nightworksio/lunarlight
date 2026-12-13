@@ -591,8 +591,11 @@ Every **(owner)** item below is decided; take it as written here.
       is wrong for code that is deliberate, the owner deactivates that
       rule in the profile, from a list with the reason for each. No
       `NOSONAR`, for the reason there is no `#[allow]` in `src/`. The owner approved
-      (2026-12-13) these rules the code is right to break, and deactivates
-      them in the profile:
+      (2026-12-13) these rules the code is right to break. A profile cannot
+      be given to one project on the organization's plan, and a default
+      would change every project of the organization, so the `sonar`
+      check passes over them by the list in `.github/sonar-baseline.json`,
+      which names them as approved and not as waiting:
       - php:S1808: the layout is `@PER-CS`'s, `for (;;)` among it.
       - php:S101: a class is named as its standard spells it (`Base64`,
         `Ed25519`, `Mt940`, `Utf8`, `Mf1`, `U64`), several of them public
