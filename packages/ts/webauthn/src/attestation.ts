@@ -10,7 +10,7 @@
 // whole, each statement's format read and allowed in turn, before any is checked, and the record
 // says what the most of them vouched for.
 
-import { joined, same, sha256 } from '@nightworksio/lunarlight-bytes';
+import { joined, same } from '@nightworksio/lunarlight-bytes';
 import { Document, type Item } from '@nightworksio/lunarlight-cbor';
 import {
     type Algorithm,
@@ -393,11 +393,6 @@ export async function rooted(
         }
         return trust.unrooted === 'allowed' ? 'uncertified' : refuse('no_root');
     }
-}
-
-/** The SHA-256 of `bytes`. */
-export function hashed(bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> {
-    return sha256(bytes) as Uint8Array<ArrayBuffer>;
 }
 
 /**

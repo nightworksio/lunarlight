@@ -3,7 +3,7 @@
 // authenticator data and of the client data's hash. Nothing is signed beside the certificate: the
 // nonce is what binds it to this ceremony.
 
-import { same } from '@nightworksio/lunarlight-bytes';
+import { same, sha256 } from '@nightworksio/lunarlight-bytes';
 import { type Verify, der } from '@nightworksio/lunarlight-crypto';
 
 import {
@@ -11,7 +11,6 @@ import {
     type Statement,
     type Trust,
     certificates,
-    hashed,
     message,
     rooted,
 } from './attestation.ts';
@@ -38,7 +37,7 @@ export async function checkedApple(
     }
     const extension = own.extension(NONCE);
     const named = extension === undefined ? undefined : nonce(extension.value());
-    if (named === undefined || !same(named, hashed(message(signed)))) {
+    if (named === undefined || !same(named, sha256(message(signed)))) {
         return refuse('nonce');
     }
     return rooted(verify, trust, chain);
