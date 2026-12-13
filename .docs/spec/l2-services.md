@@ -344,7 +344,11 @@ whose work is another service's requests and answers; the others are in
   commit by its sha alone, its dates being its author's to write; a pull
   request GitHub lists among issues is weighed but not found. A later
   page refused is an error, and the cursor is the caller's as it was.
-  `vectors/forge/poll/`.
+  `Poll::every` reads the same pages and leaves the same cursor, and
+  hands back each item the pages listed, as often as they listed it,
+  `Judged` fresh or not by the cursor alone, for a caller that sorts them
+  by a record of its own; a read of commits is cut by the parents of the
+  fresh ones alone. `vectors/forge/poll/`.
 - A listing follows each page's `Link` only below the API it was asked of,
   where its token may go; a link anywhere else is refused as `Elsewhere`.
   A rate limit reached is told from a token refused, as `http`'s

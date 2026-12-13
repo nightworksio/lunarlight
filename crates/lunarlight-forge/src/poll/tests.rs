@@ -491,3 +491,154 @@ fn pull_requests_are_read_back_by_when_they_last_changed() {
     let numbers: Vec<u64> = found.items().iter().map(PullRequest::number).collect();
     assert_eq!(numbers, [2]);
 }
+
+/// What `poll` finds in `answers` where it hands back every item, and the
+/// URL of each page it asks for.
+fn every<T: Pollable>(
+    poll: Poll<T>,
+    answers: Vec<Response>,
+) -> (Option<Polled<Judged<T>>>, Vec<String>) {
+    let mut poll = poll.every();
+    let mut asked = vec![url(&poll.start())];
+    for answer in answers {
+        match poll.answer(answer).unwrap() {
+            Step::Send(next) => asked.push(url(&next)),
+            Step::Done(found) => return (found, asked),
+        }
+    }
+    panic!("the poll asked for more pages than were given: {asked:?}");
+}
+
+#[test]
+fn a_poll_of_every_item_hands_each_back_judged_and_reads_as_the_poll_of_the_fresh() {
+    let poll = || {
+        github(Limits::default())
+            .issues(Which::All)
+            .read_back(read_to("2026-01-02T00:00:00Z", &["2"]), 4)
+    };
+    let pages = || {
+        let first = [
+            issue(5, "2026-01-05T00:00:00Z", false),
+            issue(6, "2026-01-04T00:00:00Z", true),
+            issue(4, "2026-01-04T00:00:00Z", false),
+        ];
+        let second = [
+            issue(4, "2026-01-04T00:00:00Z", false),
+            issue(2, "2026-01-02T00:00:00Z", false),
+        ];
+        let third = [issue(3, "2026-01-03T00:00:00Z", false)];
+        vec![
+            page(&first, Some(2)),
+            page(&second, Some(3)),
+            page(&third, None),
+        ]
+    };
+    let (judged, asked) = every(poll(), pages());
+    let judged = judged.unwrap();
+    // Each as often as it was listed, the one moved between pages twice and
+    // fresh both times; the one read before is not fresh, and the pull
+    // request is weighed and not handed back.
+    let told: Vec<(u64, bool)> = judged
+        .items()
+        .iter()
+        .map(|judged| (judged.item().number(), judged.fresh()))
+        .collect();
+    assert_eq!(
+        told,
+        [(5, true), (4, true), (4, true), (2, false), (3, true)]
+    );
+    let (fresh, asked_fresh) = polled(poll(), pages());
+    let fresh = fresh.unwrap();
+    assert_eq!(asked, asked_fresh);
+    assert_eq!(judged.cursor(), fresh.cursor());
+    assert_eq!((judged.cut(), judged.changed()), (false, true));
+    let kept: Vec<Issue> = judged
+        .into_items()
+        .into_iter()
+        .map(Judged::into_item)
+        .collect();
+    assert_eq!(
+        kept.iter().map(Issue::number).collect::<Vec<_>>(),
+        [5, 4, 4, 2, 3]
+    );
+    assert_eq!(numbers(&fresh), [5, 4, 3]);
+}
+
+#[test]
+fn a_poll_of_every_item_finds_nothing_where_nothing_is_there_and_keeps_the_cursor_unchanged() {
+    let before = read_to("2026-01-02T00:00:00Z", &["2"]);
+    let poll = || {
+        github(Limits::default())
+            .issues(Which::All)
+            .read_back(before.clone(), 4)
+    };
+    let (found, _) = every(poll(), vec![response(404, &[], "{}")]);
+    assert_eq!(found, None);
+    let (found, asked) = every(poll(), vec![response(304, &[], "")]);
+    let found = found.unwrap();
+    assert_eq!(found.items(), []);
+    assert!(!found.changed());
+    assert_eq!(found.cursor(), &before);
+    assert!(
+        asked[0].ends_with("&since=2026-01-02T00:00:00Z"),
+        "{asked:?}"
+    );
+    // Started again, it reads afresh.
+    let mut again = poll().every();
+    again.start();
+    let first = [issue(5, "2026-01-05T00:00:00Z", false)];
+    assert!(matches!(
+        again.answer(page(&first, Some(2))),
+        Ok(Step::Send(_))
+    ));
+    let first = again.start();
+    assert_eq!(
+        first
+            .headers
+            .get("If-None-Match")
+            .unwrap()
+            .expose()
+            .as_str(),
+        "\"1\""
+    );
+    let Ok(Step::Done(Some(found))) = again.answer(page(&first_page(), None)) else {
+        panic!("a page with no next one ends the read");
+    };
+    assert_eq!(found.items().len(), 1);
+    assert!(!found.items()[0].fresh());
+}
+
+/// A first page that lists the issue read before alone.
+fn first_page() -> [String; 1] {
+    [issue(2, "2026-01-02T00:00:00Z", false)]
+}
+
+#[test]
+fn a_poll_of_every_commit_is_cut_by_the_parents_of_the_fresh_alone() {
+    let link = r#"<https://api.github.com/repos/a/b/commits?page=2>; rel="next""#;
+    let poll = |seen: &[&str]| {
+        let seen = seen.iter().map(|sha| (*sha).to_owned()).collect();
+        github(Limits::default())
+            .commits(None)
+            .unwrap()
+            .read_back(Cursor::new(Validators::none(), None, seen), 4)
+    };
+    let answer =
+        |listed: &[String]| response(200, &[("Link", link)], format!("[{}]", listed.join(",")));
+    // The head read before names a parent the read did not reach; it was
+    // read, so nothing it follows says the read fell short.
+    let listed = [commit("n", &["h"]), commit("h", &["g"])];
+    let (found, _) = every(poll(&["h"]), vec![answer(&listed)]);
+    let found = found.unwrap();
+    let told: Vec<(&str, bool)> = found
+        .items()
+        .iter()
+        .map(|judged| (judged.item().sha(), judged.fresh()))
+        .collect();
+    assert_eq!(told, [("n", true), ("h", false)]);
+    assert!(!found.cut());
+    // A fresh merge that names a parent the read did not reach cuts it.
+    let listed = [commit("m", &["h", "f"]), commit("h", &["g"])];
+    let (found, _) = every(poll(&["h"]), vec![answer(&listed)]);
+    assert!(found.unwrap().cut());
+}

@@ -30,6 +30,13 @@
 //! an issue made long ago and changed since sits past a first page that
 //! did not change.
 //!
+//! A caller that keeps a record of its own of what it has announced, by an
+//! identity of its own, reads a poll [`every`](Poll::every) way: it hands
+//! back each item the pages it read listed, [`Judged`] fresh or not by the
+//! cursor, as often as they listed it, and the caller sorts them by its
+//! record. It reads the same pages, and leaves the same cursor, as the
+//! poll that hands back the fresh ones alone.
+//!
 //! A listing of commits is by their dates, which their authors' clocks
 //! wrote: a merge of commits dated before the head the poll before read
 //! lists them past that head, on a page the read may stop before. So a
@@ -37,6 +44,8 @@
 //! neither listed nor had read before, as nothing then proves it reached
 //! what the poll before had read. A parent older than the ids a cursor
 //! remembers cuts it too, though nothing may be missing.
+
+use std::convert::identity;
 
 use lunarlight_http::{
     After, Cursor, Flow, Polled, ReadBack, Request, Response, Stamped, Step, status,
@@ -143,6 +152,36 @@ impl<T: Pollable> List<T> {
     }
 }
 
+/// An item a page of a poll's listing listed, and whether it is fresh: one
+/// the poll before had not read, as the cursor it read with knows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Judged<T> {
+    item: T,
+    fresh: bool,
+}
+
+impl<T> Judged<T> {
+    /// The item.
+    #[must_use]
+    pub const fn item(&self) -> &T {
+        &self.item
+    }
+
+    /// The item, taken.
+    #[must_use]
+    pub fn into_item(self) -> T {
+        self.item
+    }
+
+    /// Whether the poll before had not read it, as its cursor knows: made
+    /// or changed past the cursor's mark, or at it with an id the cursor
+    /// had not seen.
+    #[must_use]
+    pub const fn fresh(&self) -> bool {
+        self.fresh
+    }
+}
+
 /// The read of a listing after the poll that left `before`, reading at
 /// most `most` pages, and every page where it is read `whole`.
 fn reading(before: &Cursor, most: usize, whole: bool) -> ReadBack {
@@ -186,34 +225,56 @@ pub struct Poll<T> {
     /// where the listing is by when each was made, as Forgejo lists issues.
     conditional: bool,
     read: ReadBack,
-    found: Vec<T>,
+    found: Vec<Judged<T>>,
 }
 
+/// The flow of a listing read back by a poll that hands back every item
+/// the pages it read listed, each [`Judged`] fresh or not, as
+/// [`Poll::every`] makes it.
+///
+/// It reads the pages the [`Poll`] it was made from reads, and leaves the
+/// same cursor, cut where that is. What it finds is http's [`Polled`] of
+/// those items: in the order the forge listed them, an item the forge
+/// listed on two pages, as it moved while they were read, as often as it
+/// listed it, each judged by the cursor alone, so a caller that tells them
+/// apart by an identity of its own keeps whichever it likes. An item the
+/// listing leaves out, as GitHub's issues leave out its pull requests, is
+/// weighed and not handed back. Nothing where the forge has no such
+/// repository, or shows none to the token.
+#[derive(Debug)]
+pub struct Every<T>(Poll<T>);
+
 impl<T: Pollable> Poll<T> {
-    /// What was found: cut where an item found follows one the read
-    /// neither listed nor had read before, as nothing proves it reached
-    /// what the poll before had read. A first poll has nothing to reach.
-    fn done(&mut self) -> Step<Option<Polled<T>>> {
+    /// The same poll, handing back every item the pages it read listed,
+    /// each judged fresh or not by the cursor, for a caller that sorts
+    /// them by a record of its own, as [`Every`] says.
+    #[must_use]
+    pub fn every(self) -> Every<T> {
+        Every(self)
+    }
+
+    /// What was found, each item as `hand` makes it: cut where a fresh item
+    /// follows one the read neither listed nor had read before, as nothing
+    /// proves it reached what the poll before had read. A first poll has
+    /// nothing to reach.
+    fn done<U>(&mut self, hand: fn(Judged<T>) -> U) -> Step<Option<Polled<U>>> {
         let unread = |id: &String| {
             !self.read.listed(id) && !self.before.knows(&Stamped::new(id.as_str(), None))
         };
         let mut follows = Vec::new();
-        for item in &self.found {
-            item.follows(&mut follows);
+        for judged in self.found.iter().filter(|judged| judged.fresh) {
+            judged.item.follows(&mut follows);
         }
         if self.before.reads_back() && follows.iter().any(unread) {
             self.read.cut_short();
         }
-        let found = std::mem::take(&mut self.found);
+        let found = std::mem::take(&mut self.found).into_iter().map(hand);
+        let found = found.collect();
         Step::Done(Some(self.read.polled(found, self.list.page_size())))
     }
-}
 
-impl<T: Pollable> Flow for Poll<T> {
-    type Output = Option<Polled<T>>;
-    type Error = Error;
-
-    fn start(&mut self) -> Request {
+    /// The request for the first page, the read begun again.
+    fn begin(&mut self) -> Request {
         self.read = reading(&self.before, self.most, self.whole);
         self.found.clear();
         // A read whole asks with no validators of its own, and a listing
@@ -227,44 +288,92 @@ impl<T: Pollable> Flow for Poll<T> {
         }
     }
 
+    /// What `response` comes to: each item it lists kept where it is
+    /// fresh, or kept judged where `every` item is, and then the next page
+    /// asked for, or what was found, each item as `hand` makes it.
+    ///
+    /// # Errors
+    ///
+    /// Where the forge refuses a page, answers one that is too long or not
+    /// a listing, or names a next page that cannot be read or is outside
+    /// its API.
+    fn step<U>(
+        &mut self,
+        response: &Response,
+        every: bool,
+        hand: fn(Judged<T>) -> U,
+    ) -> Result<Step<Option<Polled<U>>>, Error> {
+        if self.list.on_first() {
+            if response.status == status::NOT_FOUND {
+                return Ok(Step::Done(None));
+            }
+            if response.status == status::NOT_MODIFIED {
+                self.read.page(response, &[]);
+                return Ok(self.done(hand));
+            }
+        }
+        let (page, weighed) = self.list.read(response)?;
+        let stamps: Vec<_> = weighed.iter().map(|(stamp, _)| stamp.clone()).collect();
+        let onward = self.read.page(response, &stamps);
+        for (stamp, item) in weighed {
+            let Some(item) = item else {
+                continue;
+            };
+            if every {
+                // Judged by the cursor alone, each time it is listed.
+                let fresh = !self.before.knows(&stamp);
+                self.found.push(Judged { item, fresh });
+            } else if self.read.fresh(&stamp) {
+                // An item the forge listed on two pages, as it moved while
+                // they were read, is found once.
+                self.found.push(Judged { item, fresh: true });
+            }
+        }
+        if !onward {
+            return Ok(self.done(hand));
+        }
+        let after = self
+            .list
+            .next(response, page.listed)?
+            .map_or(After::End, After::Page);
+        Ok(match self.read.onward(after) {
+            Some(next) => Step::Send(self.list.follow(next)),
+            None => self.done(hand),
+        })
+    }
+}
+
+impl<T: Pollable> Flow for Poll<T> {
+    type Output = Option<Polled<T>>;
+    type Error = Error;
+
+    fn start(&mut self) -> Request {
+        self.begin()
+    }
+
     /// # Errors
     ///
     /// Where the forge refuses a page, answers one that is too long or not
     /// a listing, or names a next page that cannot be read or is outside
     /// its API.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
-        if self.list.on_first() {
-            if response.status == status::NOT_FOUND {
-                return Ok(Step::Done(None));
-            }
-            if response.status == status::NOT_MODIFIED {
-                self.read.page(&response, &[]);
-                return Ok(self.done());
-            }
-        }
-        let (page, weighed) = self.list.read(&response)?;
-        let stamps: Vec<_> = weighed.iter().map(|(stamp, _)| stamp.clone()).collect();
-        let onward = self.read.page(&response, &stamps);
-        for (stamp, item) in weighed {
-            // An item the forge listed on two pages, as it moved while they
-            // were read, is found once.
-            if let Some(item) = item
-                && self.read.fresh(&stamp)
-            {
-                self.found.push(item);
-            }
-        }
-        if !onward {
-            return Ok(self.done());
-        }
-        let after = self
-            .list
-            .next(&response, page.listed)?
-            .map_or(After::End, After::Page);
-        Ok(match self.read.onward(after) {
-            Some(next) => Step::Send(self.list.follow(next)),
-            None => self.done(),
-        })
+        self.step(&response, false, Judged::into_item)
+    }
+}
+
+impl<T: Pollable> Flow for Every<T> {
+    type Output = Option<Polled<Judged<T>>>;
+    type Error = Error;
+
+    fn start(&mut self) -> Request {
+        self.0.begin()
+    }
+
+    /// # Errors
+    ///
+    /// As [`Poll`]'s.
+    fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
+        self.0.step(&response, true, identity)
     }
 }
 

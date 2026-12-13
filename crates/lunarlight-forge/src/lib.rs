@@ -43,7 +43,9 @@
 //!   left a [`Cursor`] stopped, through `lunarlight_http`'s
 //!   [`ReadBack`](lunarlight_http::ReadBack), up to the most pages the
 //!   caller reads, and finds them [`Polled`]: the items made or changed
-//!   since, the next cursor, and whether the read was cut. A cursor is kept
+//!   since, the next cursor, and whether the read was cut, or with
+//!   [`Poll::every`] each item the pages listed, [`Judged`] fresh or not,
+//!   for a caller that sorts them by a record of its own. A cursor is kept
 //!   by its parts, its [`Validators`], its mark and the ids it has seen.
 //! - Files on a branch: [`ReadFile`] reads a [`File`] with the
 //!   [`Revision`] a write names to replace it, and [`Committing`] writes a
@@ -193,7 +195,7 @@ pub use issue::{Issue, NewIssue};
 pub use keep::{Keeping, Kept, On};
 pub use list::{List, Listed};
 pub use lunarlight_http::{Cursor, Flow, Polled, Step, Validators, run};
-pub use poll::{Poll, Pollable};
+pub use poll::{Every, Judged, Poll, Pollable};
 pub use pull::{NewPull, PullRequest};
 pub use release::{NewRelease, Release};
 pub use repository::{MOST_GITLAB_NAMES, MOST_NAME, MOST_NUMBER, MOST_PATH, Repository};
