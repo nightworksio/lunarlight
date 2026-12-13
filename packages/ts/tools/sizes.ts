@@ -67,9 +67,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // installation looked up and its token asked for, held to what was asked and revoked, and a
     // listing of issues, pull requests, commits or releases read back by a poll, each item weighed,
     // issues asked for since the mark, with no validators on Forgejo, and commits cut where a parent
-    // was not reached; its links, its flows, its timestamps and the poll's reading are `http`'s,
-    // base64 `bytes`', a JWS `crypto`'s.
-    forge: 20_200,
+    // was not reached, or every item listed handed back judged fresh or not, and GitLab's issues
+    // asked without the confidential; its links, its flows, its timestamps and the poll's reading
+    // are `http`'s, base64 `bytes`', a JWS `crypto`'s.
+    forge: 20_400,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 9_500,
     handoff: 600,
@@ -93,9 +94,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // its headers held so, its target held to its normal form, and the special-use names, IANA's
     // registry among them, the length a response announces for its body, and a listing read back
     // by a poll with the cursor it keeps, the ids at its newest time among them, the items fresh to
-    // it, a listing read whole, and what it found; its counts are checked by `bytes`, and its
+    // it, a listing read whole, and what it found, its validators held to what a header carries, a
+    // URL a service led to held as a named secret; its counts are checked by `bytes`, and its
     // errors are `bytes`' `RefusedAt` each with a name of its own.
-    http: 17_550,
+    http: 17_650,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the
