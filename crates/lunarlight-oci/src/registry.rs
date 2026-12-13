@@ -183,11 +183,11 @@ impl Limits {
     /// The most bytes of a manifest read: the bound set, within
     /// [`MOST_MANIFEST`] unless the cap is lifted.
     #[must_use]
-    pub const fn most_manifest(self) -> usize {
-        if self.lifted || self.manifest < MOST_MANIFEST {
+    pub fn most_manifest(self) -> usize {
+        if self.lifted {
             self.manifest
         } else {
-            MOST_MANIFEST
+            self.manifest.min(MOST_MANIFEST)
         }
     }
 
