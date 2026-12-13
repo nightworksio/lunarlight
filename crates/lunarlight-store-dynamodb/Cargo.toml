@@ -25,7 +25,7 @@ serde_json.workspace = true
 # The host's generator, which the tests draw versionstamps from, as an
 # application would.
 lunarlight-rand = { workspace = true, features = ["system"] }
-lunarlight-testkit = { workspace = true, features = ["clock", "http", "lease", "rand"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "lease", "limit", "rand"] }
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt"] }
 
 [lints]

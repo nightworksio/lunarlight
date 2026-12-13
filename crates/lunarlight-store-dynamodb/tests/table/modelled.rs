@@ -4,8 +4,8 @@ use lunarlight_rand::{SystemRandom, Undrawn};
 use lunarlight_secret::Secret;
 use lunarlight_store::{FailedKind, Kv as _, StoreError};
 use lunarlight_store_dynamodb::{Credentials, DynamoDb, Table};
+use lunarlight_testkit::conformance::{kv_conformance, lease_conformance, limit_conformance};
 use lunarlight_testkit::{FakeClock, key};
-use lunarlight_testkit::conformance::{kv_conformance, lease_conformance};
 
 use crate::model::Model;
 
@@ -50,6 +50,7 @@ async fn a_table_passes_the_suite_with_every_request_signed() {
     let kv = store(&model, "eu-west-1", None, "the secret");
     kv_conformance().run(&kv).await.unwrap();
     lease_conformance().run(&kv).await.unwrap();
+    limit_conformance().run(&kv).await.unwrap();
     let (requests, unsigned) = model.asked();
     assert!(requests > 50, "{requests}");
     assert_eq!(unsigned, 0);
@@ -74,6 +75,7 @@ async fn a_table_passes_the_suite_from_a_store_given_a_nonce() {
     let kv = nonced(&model, "run-1");
     kv_conformance().run(&kv).await.unwrap();
     lease_conformance().run(&kv).await.unwrap();
+    limit_conformance().run(&kv).await.unwrap();
     assert_eq!(model.asked().1, 0);
 }
 
