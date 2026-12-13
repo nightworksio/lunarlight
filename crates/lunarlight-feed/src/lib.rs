@@ -76,6 +76,8 @@ mod poll;
 #[cfg(feature = "problem")]
 mod problem;
 mod read;
+#[cfg(test)]
+mod testing;
 mod when;
 mod xml;
 

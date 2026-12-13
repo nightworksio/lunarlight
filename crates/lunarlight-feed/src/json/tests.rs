@@ -1,12 +1,9 @@
 use super::*;
+use crate::testing::shown;
 use crate::{Limits, read as feed_of};
 
 fn read(text: &str, options: &Options) -> Result<Feed, Error> {
     feed_of(text.as_bytes(), options)
-}
-
-fn shown(found: Option<&Text>) -> Option<(Markup, &str)> {
-    found.map(|text| (text.markup(), text.as_str()))
 }
 
 #[test]

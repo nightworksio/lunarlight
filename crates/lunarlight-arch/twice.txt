@@ -18,10 +18,6 @@ crates/lunarlight-store-durable-object/tests/workerd.rs:a_durable_object_passes_
 crates/lunarlight-egress-spin/examples/spin_component.rs:component::answer
 crates/lunarlight-store-spin/examples/spin_component.rs:component::answer
 
-# Q13.9: feed's JSON and XML tests show an entry the same way.
-crates/lunarlight-feed/src/json/tests.rs:shown
-crates/lunarlight-feed/src/xml/tests.rs:shown
-
 # Q13.9: an in-memory files fake is written in files' tests beside testkit's.
 crates/lunarlight-files/src/port/tests.rs:<Memory as Files>::remove
 crates/lunarlight-testkit/src/conformance/files/tests.rs:<Flat as Files>::remove

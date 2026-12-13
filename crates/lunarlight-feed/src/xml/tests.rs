@@ -1,4 +1,5 @@
 use super::*;
+use crate::testing::shown;
 use crate::{Limits, Options, read as feed_of};
 
 fn read(text: &str) -> Feed {
@@ -24,10 +25,6 @@ fn atom(entries: &str) -> String {
     format!(
         "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title type=\"html\">A &amp;amp; B</title>{entries}</feed>"
     )
-}
-
-fn shown(found: Option<&Text>) -> Option<(Markup, &str)> {
-    found.map(|text| (text.markup(), text.as_str()))
 }
 
 #[test]
