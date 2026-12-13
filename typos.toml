@@ -89,14 +89,17 @@ MIGHAgEA = "MIGHAgEA"
 2Etxt = "2Etxt"
 GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS = "GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS"
 vFgrIy29clF9CC_oPPsw3c5D0bs = "vFgrIy29clF9CC_oPPsw3c5D0bs"
+# The plural of GTIN, GS1's Global Trade Item Number, which is cut at its
+# small letter into `GTI` and `Ns`.
+GTINs = "GTINs"
 
 # The countries of SWIFT's IBAN Registry by their codes of ISO 3166-1, which
-# redact's crate, its tables.json and its twins list with each IBAN's length:
-# Bosnia and Herzegovina and the Faroe Islands read as misspelled words. A
-# type matches a file's name and not its path, so these are the names of
-# those files.
+# ident's crate, its tables.json and its TypeScript twin list with each
+# IBAN's length: Bosnia and Herzegovina and the Faroe Islands read as
+# misspelled words. A type matches a file's name and not its path, so these
+# are the names of those files.
 [type.iban]
-extend-glob = ["checksum.rs", "checksum.ts", "Checksum.php", "tables.json"]
+extend-glob = ["iban.rs", "iban.ts", "tables.json"]
 
 [type.iban.extend-identifiers]
 BA = "BA"
