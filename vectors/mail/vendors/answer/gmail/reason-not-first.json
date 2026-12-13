@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/gmail/reason-not-first",
+  "input": {
+    "provider": "gmail",
+    "status": 403,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json; charset=UTF-8"
+      ]
+    ],
+    "body": "{\"error\": {\"errors\": [{\"domain\": \"global\", \"reason\": \"domainPolicy\", \"message\": \"m\"}, {\"domain\": \"usageLimits\", \"reason\": \"rateLimitExceeded\", \"message\": \"m\"}], \"code\": 403, \"message\": \"m\"}}"
+  },
+  "expect": {
+    "error": "auth_failed",
+    "status": 403,
+    "code": "domainPolicy"
+  }
+}

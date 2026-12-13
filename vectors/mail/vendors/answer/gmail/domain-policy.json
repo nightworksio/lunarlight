@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/gmail/domain-policy",
+  "input": {
+    "provider": "gmail",
+    "status": 403,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json; charset=UTF-8"
+      ]
+    ],
+    "body": "{\"error\": {\"errors\": [{\"domain\": \"global\", \"reason\": \"domainPolicy\", \"message\": \"The domain administrators have disabled Gmail apps.\"}], \"code\": 403, \"message\": \"The domain administrators have disabled Gmail apps.\"}}"
+  },
+  "expect": {
+    "error": "auth_failed",
+    "status": 403,
+    "code": "domainPolicy"
+  }
+}

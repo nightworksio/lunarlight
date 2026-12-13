@@ -1,0 +1,25 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/gmail/user-rate-limit-exceeded",
+  "input": {
+    "provider": "gmail",
+    "status": 403,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json; charset=UTF-8"
+      ],
+      [
+        "Retry-After",
+        "60"
+      ]
+    ],
+    "body": "{\"error\": {\"errors\": [{\"domain\": \"usageLimits\", \"reason\": \"userRateLimitExceeded\", \"message\": \"User Rate Limit Exceeded\"}], \"code\": 403, \"message\": \"User Rate Limit Exceeded\"}}"
+  },
+  "expect": {
+    "error": "rate_limited",
+    "status": 403,
+    "code": "userRateLimitExceeded",
+    "wait_ms": 60000
+  }
+}

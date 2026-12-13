@@ -1,0 +1,32 @@
+{
+  "component": "mail",
+  "case": "vendors/request/gmail/a-user-by-address",
+  "input": {
+    "provider": "gmail",
+    "user": "releases@example.org",
+    "credential": "gmail-token",
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "ops@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z"
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "Date: Wed, 09 Dec 2026 10:00:00 +0000\r\nFrom: \"Releases\" <releases@example.org>\r\nTo: <ops@example.org>\r\nSubject: Version 2.0 is out\r\nMessage-ID: <1a2b3c@example.org>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nRead all about it.\r\n",
+      "headers": [
+        "Content-Type: message/rfc822",
+        "Accept: application/json",
+        "Authorization: Bearer gmail-token"
+      ],
+      "method": "POST",
+      "repeatable": false,
+      "url": "https://gmail.googleapis.com/upload/gmail/v1/users/releases%40example.org/messages/send?uploadType=media"
+    }
+  }
+}

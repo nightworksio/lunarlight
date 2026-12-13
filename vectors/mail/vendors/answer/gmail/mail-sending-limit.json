@@ -1,0 +1,24 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/gmail/mail-sending-limit",
+  "input": {
+    "provider": "gmail",
+    "status": 429,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json; charset=UTF-8"
+      ],
+      [
+        "Retry-After",
+        "3600"
+      ]
+    ],
+    "body": "{\"error\": {\"code\": 429, \"message\": \"Too many requests: User-rate limit exceeded (Mail sending)\"}}"
+  },
+  "expect": {
+    "error": "rate_limited",
+    "status": 429,
+    "wait_ms": 3600000
+  }
+}

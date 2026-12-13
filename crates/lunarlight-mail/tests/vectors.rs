@@ -79,11 +79,12 @@
 //!   cleartext; and whether the script was kept to.
 //!
 //! - `vendors/request/<provider>/…`: `input` is `{ "provider", "message"
-//!   }`, the provider `postmark`, `resend`, `mailgun`, `graph` or `ses` and
-//!   the message as a `message/` case's input. It may have `credential`,
-//!   which every provider but `ses` is given, `test-key` where it is left
-//!   out; `base`; `domain`, Mailgun's, `mg.example.org` where it is left
-//!   out; `user`, Microsoft Graph's, `/me` where it is left out; `agent`,
+//!   }`, the provider `postmark`, `resend`, `mailgun`, `graph`, `gmail` or
+//!   `ses` and the message as a `message/` case's input. It may have
+//!   `credential`, which every provider but `ses` is given, `test-key`
+//!   where it is left out; `base`; `domain`, Mailgun's, `mg.example.org`
+//!   where it is left out; `user`, Microsoft Graph's or Gmail's, the user
+//!   the token is for (`/me` or `me`) where it is left out; `agent`,
 //!   the `User-Agent`; `most`; `stream`; `configuration_set`;
 //!   `require_tls`; `tracking`; `tags`; `metadata`, pairs of a key and a
 //!   value; and `idempotency_key`. `expect` is `{ "ok": { "method", "url",
@@ -744,6 +745,10 @@ mod runner {
                 "graph" => match user {
                     Some(user) => Api::graph(user, key()),
                     None => Api::graph_me(key()),
+                },
+                "gmail" => match user {
+                    Some(user) => Api::gmail(user, key()),
+                    None => Api::gmail_me(key()),
                 },
                 "ses" => Api::ses("https://email.us-east-1.amazonaws.com"),
                 other => panic!("no provider {other}"),

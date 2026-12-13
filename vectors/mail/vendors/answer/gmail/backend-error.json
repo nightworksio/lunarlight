@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/gmail/backend-error",
+  "input": {
+    "provider": "gmail",
+    "status": 500,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json; charset=UTF-8"
+      ]
+    ],
+    "body": "{\"error\": {\"errors\": [{\"domain\": \"global\", \"reason\": \"backendError\", \"message\": \"Backend Error\"}], \"code\": 500, \"message\": \"Backend Error\"}}"
+  },
+  "expect": {
+    "error": "provider_down",
+    "status": 500,
+    "code": "backendError"
+  }
+}

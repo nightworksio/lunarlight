@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/gmail/daily-limit-exceeded",
+  "input": {
+    "provider": "gmail",
+    "status": 403,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json; charset=UTF-8"
+      ]
+    ],
+    "body": "{\"error\": {\"errors\": [{\"domain\": \"usageLimits\", \"reason\": \"dailyLimitExceeded\", \"message\": \"Daily Limit Exceeded\"}], \"code\": 403, \"message\": \"Daily Limit Exceeded\"}}"
+  },
+  "expect": {
+    "error": "rate_limited",
+    "status": 403,
+    "code": "dailyLimitExceeded"
+  }
+}
