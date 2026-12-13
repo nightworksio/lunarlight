@@ -135,9 +135,9 @@ export function mlDsaHoldsIn(
     }
     const zBits = set.gamma1Bits + 1;
     const zBytes = set.columns * 32 * zBits;
+    const encoded = SEED + set.rows * T1_BYTES;
     if (
-        // Stryker disable next-line ConditionalExpression: a key of another length is hashed whole into `tr`, so no signature of its set's key holds for it; FIPS 204 asks the length first, which saves the work.
-        key.length !== SEED + set.rows * T1_BYTES ||
+        key.length !== encoded ||
         signature.length !== set.commitment + zBytes + set.hints + set.rows
     ) {
         return false;
@@ -156,7 +156,9 @@ export function mlDsaHoldsIn(
     if (hints === undefined) {
         return false;
     }
-    const tr = shake256(64, key);
+    // Only the bytes of a key of the set's length are hashed, all of a key once its length holds:
+    // the length alone refuses a key with more after them.
+    const tr = shake256(64, key.subarray(0, encoded));
     const prefix = Uint8Array.of(0, context.length);
     const mu = shake256(64, tr, prefix, context, message);
     const challenge = ntt(ball(commitment, set.ones));
