@@ -12,6 +12,7 @@ import {
     type HttpRequest,
     type MediaReading,
     formFields,
+    hasLogin,
     hostAndPort,
     percentForm,
 } from '@nightworksio/lunarlight-http';
@@ -116,9 +117,9 @@ export class Resource {
     }
 
     /**
-     * The resource `text` names: a URL where it is an `https:` or `http:` one on a host name, and
-     * an account otherwise, as {@link Account.parse} reads it. Anything else is refused as
-     * `bad_resource`.
+     * The resource `text` names: a URL where it is an `https:` or `http:` one on a host name with
+     * no login, not even an empty one, and an account otherwise, as {@link Account.parse} reads
+     * it. Anything else is refused as `bad_resource`.
      */
     static parse(text: string): Resource {
         if (longerThan(text, MOST_RESOURCE)) {
@@ -130,7 +131,7 @@ export class Resource {
             // is written where a host goes.
             const rest = text.slice(scheme.length);
             const url = rest.startsWith('/') || rest.startsWith('\\') ? undefined : parsed(text);
-            if (url === undefined || !named(url) || url.username !== '' || url.password !== '') {
+            if (url === undefined || !named(url) || hasLogin(text)) {
                 throw refused('bad_resource');
             }
             return new Resource(undefined, text, url.host, text);

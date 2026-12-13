@@ -5,7 +5,8 @@
 // origin could pass for one spelling while the fetch reached another. So an id is taken only where
 // it is written exactly as the WHATWG URL parser writes it back: its scheme and host in lower
 // case, no dot segment and no default port. Its host is a name, never an
-// address, and it carries no user or password, which would be sent to whoever serves the id.
+// address, and it carries no login, not even an empty one, as the http package finds a login in
+// either reading of a URL: a login would be sent to whoever serves the id.
 //
 // The host is held to the host-name grammar `HostName` reads, as a WebFinger account's is, and
 // not to the URL parser's wider one: a label is letters, digits and hyphens, at most 63 bytes,
@@ -14,7 +15,7 @@
 // document no one can fetch alike. The root's dot is no part of an id either: `social.example.`
 // is a second spelling of `social.example`.
 
-import { HostName, numeric, originOf } from '@nightworksio/lunarlight-http';
+import { HostName, hasLogin, numeric, originOf } from '@nightworksio/lunarlight-http';
 
 /** An id, split: its scheme, its host and its port where it names one. */
 export interface Split {
@@ -82,8 +83,7 @@ export class Ids {
             named(url) &&
             url.href === id &&
             (this.#ports || url.port === '') &&
-            url.username === '' &&
-            url.password === '' &&
+            !hasLogin(id) &&
             HostName.is(url.hostname) &&
             !url.hostname.endsWith('.');
         return sound
