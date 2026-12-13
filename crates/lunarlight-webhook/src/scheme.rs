@@ -186,10 +186,11 @@ pub(crate) enum Carried<'a> {
     Stamped { header: &'a str, label: &'a str },
     /// `<time>;<signature>`.
     Paired { header: &'a str },
-    /// The token68 of credentials of `scheme` in the one `Authorization`,
-    /// read as `http` reads credentials: the scheme in any case (RFC 9110,
-    /// section 11.1), and space around the whole passed over.
-    Credentials { scheme: &'a str },
+    /// The token68 of the credentials of the auth-scheme `name` in the one
+    /// `Authorization`, read as `http` reads credentials: the scheme in any
+    /// case (RFC 9110, section 11.1), and space around the whole passed
+    /// over. What it holds is the scheme's name, and never a credential.
+    AuthScheme { name: &'a str },
     /// A field of the body, which is JSON.
     Field(&'a str),
 }

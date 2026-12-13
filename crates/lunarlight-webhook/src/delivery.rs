@@ -167,10 +167,10 @@ impl Delivery<'_> {
                 }
                 Ok((header, copies.join(",")))
             }
-            Carried::Credentials { scheme } => {
+            Carried::AuthScheme { name } => {
                 let written = one(self.headers, AUTHORIZATION)?;
                 let token = Authorization::parse(&written)
-                    .filter(|credentials| credentials.is(scheme))
+                    .filter(|credentials| credentials.is(name))
                     .and_then(|credentials| {
                         credentials.token68().map(|token| token.expose().clone())
                     })
@@ -288,7 +288,7 @@ fn split<'t, 'c>(carried: &Carried<'c>, text: &'t str) -> Option<(&'t str, Vec<&
             Some(("", vec![text.strip_prefix(prefix)?]))
         }
         // The credentials were read where they were found.
-        Carried::Field(_) | Carried::Credentials { .. } => Some(("", vec![text])),
+        Carried::Field(_) | Carried::AuthScheme { .. } => Some(("", vec![text])),
         Carried::Several { prefix, .. } => Some((
             "",
             text.split(',')

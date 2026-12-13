@@ -137,7 +137,7 @@ fn a_label_no_delivery_can_carry_is_not_signed_under() {
 fn a_signature_carried_in_the_body_or_as_credentials_is_not_signed() {
     for carried in [
         Carried::Field("signature"),
-        Carried::Credentials { scheme: "Bearer" },
+        Carried::AuthScheme { name: "Bearer" },
     ] {
         let scheme = Scheme {
             carried,

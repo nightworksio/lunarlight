@@ -217,7 +217,7 @@ pub const CALENDLY: Scheme<'static> = Scheme {
 /// answered, and nothing signs that id, so it is the service's to remember.
 pub const MATRIX_APPSERVICE: Scheme<'static> = Scheme {
     name: "matrix_appservice",
-    carried: Carried::Credentials { scheme: "Bearer" },
+    carried: Carried::AuthScheme { name: "Bearer" },
     ..Scheme::token("")
 };
 
@@ -329,7 +329,7 @@ pub const WEEZTIX: Scheme<'static> = Scheme {
 /// `<user name>:<password>`.
 pub const PIPEDRIVE: Scheme<'static> = Scheme {
     name: "pipedrive",
-    carried: Carried::Credentials { scheme: "Basic" },
+    carried: Carried::AuthScheme { name: "Basic" },
     encoding: Encoding::Base64,
     ..Scheme::token("")
 };

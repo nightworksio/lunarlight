@@ -353,7 +353,7 @@ fn carrying<'s>(
             vec![(header, format!("t={time},{label}={signature}"))]
         }
         Carried::Paired { header } => vec![(header, format!("{time};{signature}"))],
-        Carried::Field(_) | Carried::Credentials { .. } => return Err(Unsigned::Presented),
+        Carried::Field(_) | Carried::AuthScheme { .. } => return Err(Unsigned::Presented),
     })
 }
 
