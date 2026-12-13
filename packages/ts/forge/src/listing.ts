@@ -182,6 +182,22 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     }
 
     /**
+     * The same listing, without the issues GitLab keeps confidential: its `confidential=false`, so
+     * the forge leaves them out and they never reach the caller, rather than the caller dropping
+     * them by `Issue.confidential` once they have. On GitHub and Forgejo the listing is as it was:
+     * neither keeps an issue confidential, so it already holds none, and a caller that polls several
+     * forges asks the same of each.
+     *
+     * @throws {ForgeError} `unsupported` where it is not a listing of issues
+     */
+    withoutConfidential(): Listing<T> {
+        if (this.#since === undefined) {
+            throw new ForgeError('unsupported');
+        }
+        return this.forge() === 'gitlab' ? this.asking('confidential', 'false') : this;
+    }
+
+    /**
      * The same listing, its first page asking for `name=value` too.
      *
      * @internal

@@ -581,8 +581,13 @@ function flow(asked: Repository, call: unknown): Flow<unknown> {
     const value = (call as Fields)[name];
     switch (name) {
         case 'issues': {
-            const { which, since } = fields(value, ['which', 'since']);
-            const issues = asked.issues(whichOf(which));
+            const { which, since, without_confidential } = fields(value, [
+                'which',
+                'since',
+                'without_confidential',
+            ]);
+            const listed = asked.issues(whichOf(which));
+            const issues = without_confidential === true ? listed.withoutConfidential() : listed;
             const at = optional(since);
             if (at === undefined) {
                 return issues;

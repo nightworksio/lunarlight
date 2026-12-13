@@ -256,6 +256,20 @@ describe('a listing read back by a poll', () => {
     });
 });
 
+test('a listing without confidential issues asks GitLab, and is as it was elsewhere', () => {
+    const gitlab = Api.gitlab().repository('acme/app');
+    const asked = gitlab.issues('open').withoutConfidential().since(new Date(0)).start();
+    expect(asked.url.expose()).toBe(
+        'https://gitlab.com/api/v4/projects/acme%2Fapp/issues?state=opened&order_by=updated_at' +
+            '&sort=desc&per_page=100&confidential=false&updated_after=1970-01-01T00:00:00Z',
+    );
+    for (const api of [Api.github(), Api.codeberg()]) {
+        const issues = api.repository('acme/app').issues('all');
+        expect(issues.withoutConfidential().start().url.expose()).toBe(issues.start().url.expose());
+    }
+    expect(kindOf(() => repository.pulls('all').withoutConfidential())).toBe('unsupported');
+});
+
 describe('a poll of every item listed', () => {
     const before = (): Cursor =>
         new Cursor(new Validators('"1"'), Moment.parse('2026-01-02T00:00:00Z')?.epochNanoseconds, [

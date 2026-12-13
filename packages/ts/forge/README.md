@@ -52,7 +52,8 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   `Listed.whole()` says whether it read every item. A next page outside the
   API it was asked of, where the token would go along, is refused as
   `elsewhere`. GitHub's and Forgejo's pull requests are left out of their
-  issues. A single item the forge has not, or does not show the token, is
+  issues, and `withoutConfidential()` asks GitLab to leave out the issues it
+  keeps confidential; GitHub and Forgejo keep none, and are asked as ever. A single item the forge has not, or does not show the token, is
   `undefined`.
 - A listing of issues, pull requests, commits or releases a service polls is
   read back with `readBack(cursor, mostPages)`, a `Poll` through the http
