@@ -271,6 +271,7 @@ fn an_acknowledgement_needs_a_connection_and_one_that_fails_loses_it() {
         sockets.transcript(),
         [OPENED, r#"T: {"envelope_id":"e-1"}"#, "CLOSE 1000", OPENED]
     );
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
@@ -283,6 +284,7 @@ fn a_stopped_session_closes_every_connection() {
     assert_eq!(hello(held.ran(driven.next())), Some(1));
     held.ran(driven.stop());
     assert_eq!(sockets.transcript(), [OPENED, "CLOSE 1000"]);
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
@@ -302,6 +304,7 @@ fn a_session_that_waits_for_nothing_says_so() {
         held.ran(driven.next()).unwrap_err().reason(),
         Reason::NotReady
     );
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
@@ -315,6 +318,7 @@ fn a_driven_session_shows_no_token_and_can_be_handed_to_another_thread() {
     assert!(shown.contains("connections: 0"), "{shown}");
     drop(sendable(driven.next()));
     drop(sendable(driven.acknowledge("e-1", None)));
+    assert_eq!(http.finish(), Ok(()));
 }
 
 // The loop reads the session through these alone, and one that answered
@@ -353,4 +357,5 @@ fn a_frame_heard_puts_off_the_ping_of_a_silent_connection() {
     assert_eq!(sockets.transcript(), [OPENED]);
     assert_eq!(held.within(driven.next(), SECOND * 2), None);
     assert_eq!(sockets.transcript(), [OPENED, "PING"]);
+    assert_eq!(http.finish(), Ok(()));
 }
