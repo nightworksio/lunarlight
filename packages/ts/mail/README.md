@@ -79,7 +79,7 @@ const sent = api.read(await send(request));
   `Api.mailgun` sends it whole as a file of a form; `Api.graph` and
   `Api.graphMe` send it whole in base64 with the caller's OAuth token;
   `Api.gmail` and `Api.gmailMe` send it whole as Gmail's upload, with the
-  user's OAuth token; and `Api.ses` writes Amazon SES's `SendEmail` with
+  user's OAuth token, into a thread where `thread` names one; and `Api.ses` writes Amazon SES's `SendEmail` with
   the message whole, for the caller to sign with SigV4. Each credential is a `Secret`, and no request
   or API shows one.
 - What a provider cannot carry is refused before anything is sent: an
@@ -87,7 +87,8 @@ const sent = api.read(await send(request));
   or bytes than it takes, blind copies that a provider reading the
   message's fields alone would never see, a tag or an option it does not
   take.
-- `read` gives the provider's id for the message, where it gives one, or
+- `read` gives the provider's id for the message, where it gives one, and
+  the thread Gmail filed it in, or
   throws a `VendorError` whose `kind` tells a rejected recipient, a rate
   limit with the wait asked for, a message too large, a credential
   refused, a provider that is down and any other refusal apart, with the

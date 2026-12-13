@@ -22,7 +22,7 @@ import type { Attachment } from '../attachment.ts';
 import { control, hostName } from '../characters.ts';
 import type { MailError } from '../error.ts';
 import { type Message, type Parts, type Written, partsOf } from '../message.ts';
-import { MOST_ANSWER_BYTES, type Sent, read } from './answer.ts';
+import { MOST_ANSWER_BYTES, type Sent, keptId, read } from './answer.ts';
 import { type Provider, VendorError } from './error.ts';
 
 /** Postmark's API. */
@@ -82,14 +82,15 @@ export const MOST_SES_BYTES = 30_000_000;
 export const MOST_SES_RECIPIENTS = 50;
 
 /**
- * The delimiter of the form a message is sent to Mailgun in. Every field of the form starts a
- * line, and no line may be read as the delimiter. It holds `=_`, which no quoted-printable body
- * and no base64 holds, and no boundary of a message's own starts with this one. It holds `:`,
- * which no address holds: a local part is a dot-atom of RFC 5322's `atext`, never the quoted form,
- * so no recipient's line starts with `--` and this either. A tag or a metadata value may hold
- * anything printable, so one that starts with `--` or holds this is refused; and so is a message
- * that holds it, which a field of the caller's own, its name or its value, may: a field named
- * `--=_form` with nothing in it is a line that is the delimiter.
+ * The delimiter of the form a message is sent to Mailgun in, and of the upload it is sent to Gmail
+ * in with a thread. Every part of the form starts a line, and no line may be read as the delimiter.
+ * It holds `=_`, which no quoted-printable body and no base64 holds, and no boundary of a message's
+ * own starts with this one. It holds `:`, which no address holds: a local part is a dot-atom of
+ * RFC 5322's `atext`, never the quoted form, so no recipient's line starts with `--` and this
+ * either. A tag or a metadata value may hold anything printable, so one that starts with `--` or
+ * holds this is refused, and so is a thread that holds it; and so is a message that holds it, which
+ * a field of the caller's own, its name or its value, may: a field named `--=_form` with nothing in
+ * it is a line that is the delimiter.
  */
 export const FORM_BOUNDARY = '=_form:';
 
@@ -113,6 +114,14 @@ export interface Extras {
     readonly metadata?: readonly (readonly [string, string])[];
     /** The key Resend sends a message it receives twice under once. */
     readonly idempotencyKey?: IdempotencyKey;
+    /**
+     * The thread of the sender's mailbox the message goes into, the {@link Sent.thread} of a message
+     * sent before: Gmail's `threadId`, which adds the message to the thread only where it also
+     * answers one of the thread's, in its `In-Reply-To` and `References` fields, and has the same
+     * subject. A thread that is not at most `MOST_ID` bytes of printable ASCII, or that holds
+     * {@link FORM_BOUNDARY}, is refused as `bad_thread`.
+     */
+    readonly thread?: string;
 }
 
 /** What the caller sets of an API, beside its provider. */
@@ -336,9 +345,9 @@ export class Api {
     /**
      * The request sending `message` with `extras`. It throws a {@link VendorError} before anything
      * is written in base64: `ascii_only`, `too_many_recipients`, `blind_unwritten`,
-     * `inline_without_html`, `too_large`, `bad_tag`, `holds_boundary` or `unsupported`; and http's
-     * `HeaderError` where the agent it was {@link Api.identified} by cannot be written as one
-     * header.
+     * `inline_without_html`, `too_large`, `bad_tag`, `bad_thread`, `holds_boundary` or
+     * `unsupported`; and http's `HeaderError` where the agent it was {@link Api.identified} by
+     * cannot be written as one header.
      */
     request(message: Message, extras: Extras = {}): HttpRequest {
         const settings = this.#settings;
@@ -365,7 +374,7 @@ export class Api {
             case 'graph':
                 return graph(settings, message, parts);
             case 'gmail':
-                return gmail(settings, message, parts);
+                return gmail(settings, message, parts, extras);
             case 'ses':
                 return ses(settings, message, parts, extras);
         }
@@ -395,6 +404,7 @@ function unsupported(settings: Settings, extras: Extras): void {
         [(extras.tags ?? []).length > 0, provider === 'postmark' || provider === 'mailgun'],
         [(extras.metadata ?? []).length > 0, provider !== 'graph' && provider !== 'gmail'],
         [extras.idempotencyKey !== undefined, provider === 'resend'],
+        [extras.thread !== undefined, provider === 'gmail'],
         [settings.stream !== undefined, provider === 'postmark'],
         [settings.configurationSet !== undefined, provider === 'ses'],
         [settings.requireTls, provider === 'mailgun'],
@@ -792,16 +802,37 @@ function graph(settings: Settings, message: Message, parts: Parts): HttpRequest 
 }
 
 /**
- * The request sending a message through Gmail's `users.messages.send`, of its user or of `me`, as a
- * simple upload: the message whole, sent as `message/rfc822`, with no base64. Gmail sends to the
- * recipients the message's `To`, `Cc` and `Bcc` fields name, so blind copies are sent only where
- * the message writes them in its `Bcc` field.
+ * The request sending a message through Gmail's `users.messages.send`, of its user or of `me`: the
+ * message whole, sent as `message/rfc822`, with no base64. Without a thread it is a simple upload,
+ * the message alone; with one it is a multipart upload, a `multipart/related` body of the message's
+ * metadata, `{"threadId": …}` as JSON, and then the message, each part started by
+ * {@link FORM_BOUNDARY}. Gmail sends to the recipients the message's `To`, `Cc` and `Bcc` fields
+ * name, so blind copies are sent only where the message writes them in its `Bcc` field.
  */
-function gmail(settings: Settings, message: Message, parts: Parts): HttpRequest {
+function gmail(settings: Settings, message: Message, parts: Parts, extras: Extras): HttpRequest {
+    const { thread } = extras;
+    if (thread !== undefined && !(keptId(thread) && !thread.includes(FORM_BOUNDARY))) {
+        throw new VendorError('bad_thread', 'gmail');
+    }
     const sent = blind(settings, message, parts);
     const user = settings.user === undefined ? 'me' : percentEncode(settings.user);
-    const path = `/upload/gmail/v1/users/${user}/messages/send?uploadType=media`;
-    return post(settings, path, 'message/rfc822', sent.text);
+    const path = `/upload/gmail/v1/users/${user}/messages/send`;
+    if (thread === undefined) {
+        return post(settings, `${path}?uploadType=media`, 'message/rfc822', sent.text);
+    }
+    if (sent.text.includes(FORM_BOUNDARY)) {
+        throw new VendorError('holds_boundary', 'gmail');
+    }
+    const metadata = NewValue.object([['threadId', NewValue.string(thread)]]).compact();
+    const upload =
+        `--${FORM_BOUNDARY}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n` +
+        `--${FORM_BOUNDARY}\r\nContent-Type: message/rfc822\r\n\r\n${sent.text}\r\n--${FORM_BOUNDARY}--\r\n`;
+    return post(
+        settings,
+        `${path}?uploadType=multipart`,
+        `multipart/related; boundary="${FORM_BOUNDARY}"`,
+        upload,
+    );
 }
 
 /**

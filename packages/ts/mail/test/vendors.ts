@@ -57,7 +57,7 @@ const SETTINGS = [
 ] as const;
 
 /** The members of a case that write the message and what is sent beside it. */
-const LETTER = ['message', 'tags', 'metadata', 'idempotency_key'] as const;
+const LETTER = ['message', 'tags', 'metadata', 'idempotency_key', 'thread'] as const;
 
 /** The API `given` sets, with every option it names. */
 function configured(given: Fields): Api {
@@ -98,6 +98,7 @@ function configured(given: Fields): Api {
 /** What `given` sends beside its message. */
 function extrasOf(given: Fields): Extras {
     const key = optional(given['idempotency_key']);
+    const thread = optional(given['thread']);
     return {
         tags: list(given['tags']).map(text),
         metadata: list(given['metadata']).map((pair): [string, string] => {
@@ -105,6 +106,7 @@ function extrasOf(given: Fields): Extras {
             return [text(name), text(value)];
         }),
         ...(key === undefined ? {} : { idempotencyKey: IdempotencyKey.new(key) }),
+        ...(thread === undefined ? {} : { thread }),
     };
 }
 
@@ -188,7 +190,7 @@ export function vendorAnswer(input: Fields): unknown {
         'body',
     ]);
     const sent = api(provider).read(responseOf({ status, headers, body }));
-    return { id: sent.id ?? null };
+    return { id: sent.id ?? null, ...(sent.thread === undefined ? {} : { thread: sent.thread }) };
 }
 
 /**

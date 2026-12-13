@@ -34,6 +34,7 @@ export type VendorKind =
     | 'too_large'
     | 'inline_without_html'
     | 'bad_tag'
+    | 'bad_thread'
     | 'holds_boundary'
     | 'unsupported'
     | 'rejected_recipient'
@@ -62,6 +63,7 @@ const SENTENCES: Readonly<Record<VendorKind, string>> = {
     inline_without_html: 'the message carries an inline part and no HTML to show it',
     bad_tag:
         'a tag or a metadata entry holds characters the provider does not take, is longer than it takes or names a key twice, or there are more of them than it takes',
+    bad_thread: 'the thread is not an id the provider gives',
     holds_boundary: 'the message holds the boundary of the form it is sent in',
     unsupported: 'the provider takes nothing of what is asked',
     rejected_recipient: 'the provider refused a recipient',

@@ -39,6 +39,12 @@ export interface Sent {
      * gave one: Microsoft Graph gives none, and an id that is not such text is dropped.
      */
     readonly id: string | undefined;
+    /**
+     * The thread of the sender's mailbox the provider filed the message in, kept as `id` is, where
+     * it gave one: Gmail's `threadId`, which a reply is sent into with `Extras.thread`. No other
+     * provider gives one.
+     */
+    readonly thread?: string;
 }
 
 /**
@@ -49,7 +55,13 @@ export function read(provider: Provider, response: HttpResponse): Sent {
     const body = typeof response.body === 'string' ? utf8(response.body) : response.body;
     const document = body !== null && body.length <= MOST_ANSWER_BYTES ? objectOf(body) : undefined;
     if (succeeded(response)) {
-        return { provider, id: provider === 'graph' ? undefined : identified(provider, document) };
+        const id = provider === 'graph' ? undefined : identified(provider, document);
+        const thread = provider === 'gmail' ? member(document, ['threadId']) : undefined;
+        return {
+            provider,
+            id,
+            ...(thread !== undefined && keptId(thread) ? { thread } : {}),
+        };
     }
     const code = coded(provider, document, response);
     const kind = classified(provider, response.status, code);
@@ -118,7 +130,15 @@ const ID_NAMES: Partial<Readonly<Record<Provider, string>>> = {
 function identified(provider: Provider, document: JsonObject | undefined): string | undefined {
     const name = ID_NAMES[provider] ?? 'id';
     const id = member(document, [name]);
-    return id !== undefined && id.length <= MOST_ID && /^[!-~]+$/u.test(id) ? id : undefined;
+    return id !== undefined && keptId(id) ? id : undefined;
+}
+
+/**
+ * Whether `id` is a provider's id that is kept: at most {@link MOST_ID} bytes of printable ASCII,
+ * none of them a space, which a log line and a header carry as it is.
+ */
+export function keptId(id: string): boolean {
+    return id.length <= MOST_ID && /^[!-~]+$/u.test(id);
 }
 
 /**
