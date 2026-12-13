@@ -68,6 +68,9 @@ webhook = [
 # and carries no rules, no claim patterns and no reader of them.
 webhook-id-token = [
   "webhook",
+  # A token may be signed with ECDSA, which no vendor of the catalogue
+  # signs with, so only the check of a token carries its arithmetic.
+  "lunarlight-crypto-rustcrypto/ecdsa",
   "lunarlight-webhook/id-token",
 ]
 # The sending side of webhook, so a sender signs with the engine as a
@@ -87,9 +90,9 @@ webhook-sign = [
 jiff = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
-# The Ed25519 and RSA of the catalogue and of a token alone: nothing here is
-# signed with ECDSA or sealed, and a binding would carry the arithmetic of
-# both.
+# The Ed25519 and RSA of the catalogue and of a token: nothing the catalogue
+# carries is signed with ECDSA or sealed, and a binding would carry the
+# arithmetic of both. The check of a token adds ECDSA.
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = ["ed25519", "rsa"] }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-locale = { workspace = true, optional = true }

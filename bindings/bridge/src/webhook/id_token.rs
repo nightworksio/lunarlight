@@ -4,7 +4,8 @@
 //! { "token": "eyJ…", "jwks": { "keys": […] },
 //!   "issuers": ["https://token.actions.example"], "audiences": ["https://hooks.example"],
 //!   "profile": "id_token", "party": "client", "nonce": "…",
-//!   "algorithms": ["RS256", "EdDSA"], "leeway": 60, "max_age": 600, "lifetime": 3600,
+//!   "access_token": "…", "code": "…",
+//!   "algorithms": ["RS256", "ES256", "EdDSA"], "leeway": 60, "max_age": 600, "lifetime": 3600,
 //!   "fewest_rsa_bits": 3072, "claims": { "repository": "org/*" },
 //!   "now": "2026-01-01T00:00:00Z" }
 //! ```
@@ -46,6 +47,8 @@ struct Presented {
     profile: Option<Profile>,
     party: Option<String>,
     nonce: Option<String>,
+    access_token: Option<String>,
+    code: Option<String>,
     algorithms: Option<Vec<String>>,
     leeway: Option<u64>,
     max_age: Option<u64>,
@@ -110,6 +113,12 @@ fn stated(request: &str) -> Result<Stated, Failure> {
     }
     if let Some(nonce) = presented.nonce {
         rules = rules.nonce(Secret::new(nonce));
+    }
+    if let Some(access_token) = presented.access_token {
+        rules = rules.access_token(Secret::new(access_token));
+    }
+    if let Some(code) = presented.code {
+        rules = rules.code(Secret::new(code));
     }
     if let Some(names) = presented.algorithms {
         let algorithms = names
@@ -401,10 +410,15 @@ mod tests {
 
     #[test]
     fn the_algorithms_a_token_is_checked_with_are_told() {
-        assert!(is_token_algorithm("EdDSA"));
-        assert!(is_token_algorithm("RS256"));
-        assert!(!is_token_algorithm("HS256"));
-        assert!(!is_token_algorithm("none"));
+        for name in [
+            "RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "EdDSA",
+            "Ed25519",
+        ] {
+            assert!(is_token_algorithm(name), "{name}");
+        }
+        for name in ["HS256", "ES512", "RS1", "none"] {
+            assert!(!is_token_algorithm(name), "{name}");
+        }
     }
 
     /// A token of the vectors signed by a key that is not the issuer's.
