@@ -46,6 +46,31 @@ const SAYS: Readonly<Record<JarKind, string>> = {
     prefix: 'a `__Secure-` cookie is secure, and a `__Host-` one secure, with no domain and the path `/`',
 };
 
+/**
+ * Refuses a cookie whose `name`, `value` or the `rest` it was set with holds a control character, or
+ * whose name and value are longer than {@link MOST_COOKIE_BYTES}.
+ */
+function checkedText(name: string, value: string, rest: string): void {
+    // Anything but a tab, printable ASCII and what is past ASCII is a control character.
+    if (/[^\t -~\u0080-\uffff]/.test(name + value + rest)) {
+        throw new JarError('character');
+    }
+    if (utf8(name).length + utf8(value).length > MOST_COOKIE_BYTES) {
+        throw new JarError('too_long');
+    }
+}
+
+/**
+ * Whether a cookie's `lowered` name holds to its prefix: `__Secure-` asks it to be `secure`, and
+ * `__Host-` that it is set `asHost`, secure, for no domain and for `/`.
+ */
+function prefixHolds(lowered: string, secure: boolean, asHost: boolean): boolean {
+    if (lowered.startsWith('__secure-')) {
+        return secure;
+    }
+    return asHost || !lowered.startsWith('__host-');
+}
+
 /** Why a jar did not keep a cookie. It holds the kind alone: a cookie's value is a session. */
 export class JarError extends Error {
     override readonly name = 'JarError';
@@ -171,35 +196,16 @@ export class Jar {
         const name = cookie.name();
         const value = cookie.value().expose();
         const path = cookie.pathNamed() ?? defaultPath(place.path);
-        // Anything but a tab, printable ASCII and what is past ASCII is a control character.
-        if (/[^\t -~\u0080-\uffff]/.test(name + value + path + (cookie.domainNamed() ?? ''))) {
-            throw new JarError('character');
-        }
-        if (utf8(name).length + utf8(value).length > MOST_COOKIE_BYTES) {
-            throw new JarError('too_long');
-        }
+        checkedText(name, value, path + (cookie.domainNamed() ?? ''));
         const written = cookie.domainNamed();
         const named = written === '' ? undefined : written;
-        let domain = place.host;
-        let hostOnly = true;
-        if (named !== undefined && this.#public(named)) {
-            if (named !== place.host) {
-                throw new JarError('public_suffix');
-            }
-        } else if (named !== undefined) {
-            if (!domainsMatch(place.host, named)) {
-                throw new JarError('domain');
-            }
-            domain = named;
-            hostOnly = false;
-        }
+        const widened = this.#widened(place.host, named);
         // In origin scope a cookie is held to the origin that set it.
         const byHost = this.#scope === 'host';
+        const wide = byHost ? widened : undefined;
+        const domain = wide ?? place.host;
+        const hostOnly = wide === undefined;
         const key = byHost ? domain : place.origin;
-        if (!byHost) {
-            domain = place.host;
-            hostOnly = true;
-        }
         const secure = cookie.isSecure();
         if (secure && !place.secure) {
             throw new JarError('secure');
@@ -222,12 +228,8 @@ export class Jar {
         if (cookie.sameSiteNamed() === 'None' && !secure) {
             throw new JarError('same_site');
         }
-        const lowered = lower(name);
-        if (
-            (lowered.startsWith('__secure-') && !secure) ||
-            (lowered.startsWith('__host-') &&
-                !(secure && named === undefined && cookie.pathNamed() === '/'))
-        ) {
+        const asHost = secure && named === undefined && cookie.pathNamed() === '/';
+        if (!prefixHolds(lower(name), secure, asHost)) {
             throw new JarError('prefix');
         }
         const expires = expiry(cookie, now);
@@ -257,6 +259,31 @@ export class Jar {
             created,
             used: tick,
         });
+        this.#bounded(key);
+    }
+
+    /**
+     * The domain `named` widens a cookie set by `host` to, past the host alone: nothing for a cookie
+     * that names none, or names a public suffix that is the host itself.
+     */
+    #widened(host: string, named: string | undefined): string | undefined {
+        if (named === undefined) {
+            return undefined;
+        }
+        if (this.#public(named)) {
+            if (named !== host) {
+                throw new JarError('public_suffix');
+            }
+            return undefined;
+        }
+        if (!domainsMatch(host, named)) {
+            throw new JarError('domain');
+        }
+        return named;
+    }
+
+    /** Drops the cookies set or sent longest ago past what `key` and the jar may hold. */
+    #bounded(key: string): void {
         while (this.#cookies.filter((kept) => kept.key === key).length > this.#perKey) {
             this.#dropOldest((kept) => kept.key === key);
         }
