@@ -1,0 +1,49 @@
+{
+  "component": "locale",
+  "case": "spelling/any-bytes",
+  "input": {
+    "base64": true,
+    "spelled": [
+      "cHRfQlI=",
+      "cHQtckJS",
+      "emhfSGFudF9UVw==",
+      "cHQtQlI=",
+      "cHRf/0JS",
+      "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=",
+      "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "cHRfQlI=": {
+        "tag": "pt-BR",
+        "spelling": "posix",
+        "written": "pt_BR"
+      },
+      "cHQtckJS": {
+        "tag": "pt-BR",
+        "spelling": "android",
+        "written": "pt-rBR"
+      },
+      "emhfSGFudF9UVw==": {
+        "tag": "zh-Hant-TW",
+        "spelling": "underscored",
+        "written": "zh_Hant_TW"
+      },
+      "cHQtQlI=": {
+        "tag": "pt-BR",
+        "spelling": "bcp47",
+        "written": "pt-BR"
+      },
+      "cHRf/0JS": {
+        "error": "not_utf8"
+      },
+      "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=": {
+        "error": "malformed"
+      },
+      "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////": {
+        "error": "too_long"
+      }
+    }
+  }
+}

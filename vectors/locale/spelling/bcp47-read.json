@@ -1,0 +1,73 @@
+{
+  "component": "locale",
+  "case": "spelling/bcp47-read",
+  "input": {
+    "spelling": "bcp47",
+    "read": [
+      "pt-BR",
+      "PT-br",
+      "zh-hant-tw",
+      "sgn-rsl",
+      "de-1996-u-co-phonebk",
+      "x-ours",
+      "i-klingon",
+      "pt_BR",
+      "pt-rBR",
+      "b+pt+BR",
+      "",
+      "pt--BR",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "pt-BR": {
+        "tag": "pt-BR",
+        "written": "pt-BR"
+      },
+      "PT-br": {
+        "tag": "pt-BR",
+        "written": "pt-BR"
+      },
+      "zh-hant-tw": {
+        "tag": "zh-Hant-TW",
+        "written": "zh-Hant-TW"
+      },
+      "sgn-rsl": {
+        "tag": "sgn-rsl",
+        "written": "sgn-rsl"
+      },
+      "de-1996-u-co-phonebk": {
+        "tag": "de-1996-u-co-phonebk",
+        "written": "de-1996-u-co-phonebk"
+      },
+      "x-ours": {
+        "tag": "x-ours",
+        "written": "x-ours"
+      },
+      "i-klingon": {
+        "tag": "i-klingon",
+        "written": "i-klingon"
+      },
+      "pt_BR": {
+        "error": "malformed"
+      },
+      "pt-rBR": {
+        "tag": "pt-rbr",
+        "written": "pt-rbr"
+      },
+      "b+pt+BR": {
+        "error": "malformed"
+      },
+      "": {
+        "error": "malformed"
+      },
+      "pt--BR": {
+        "error": "malformed"
+      },
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+        "error": "too_long"
+      }
+    }
+  }
+}

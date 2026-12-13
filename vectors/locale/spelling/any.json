@@ -1,0 +1,236 @@
+{
+  "component": "locale",
+  "case": "spelling/any",
+  "input": {
+    "spelled": [
+      "pt_BR",
+      "PT_br",
+      "es_419",
+      "sr@latin",
+      "sr_RS@latin",
+      "ca_ES@valencia",
+      "pt_BR.UTF-8",
+      "nl.utf8",
+      "pt-rBR",
+      "pt-RBR",
+      "fil-rPH",
+      "b+pt+BR",
+      "B+sr+Latn",
+      "b+es+419",
+      "sgn-rSL",
+      "zh_Hant_TW",
+      "x_klingon",
+      "de_1996_fonipa",
+      "pt-BR",
+      "pt",
+      "zh-Hant-TW",
+      "sgn-rsl",
+      "pt-Rbr",
+      "rBR",
+      "posix",
+      "vendor",
+      "C",
+      "POSIX",
+      "C.UTF-8",
+      "de_DE@euro",
+      "pt_BR.ISO-8859-1",
+      "auth.php",
+      "zh_Hant@latin",
+      "pt-rB1",
+      "pt-rBR-night",
+      "car-rGB",
+      "b+pt_BR",
+      "pt_BR-x",
+      "pt__BR",
+      "pt-BR-rBR",
+      "c",
+      "",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "pt_BR": {
+        "tag": "pt-BR",
+        "spelling": "posix",
+        "written": "pt_BR"
+      },
+      "PT_br": {
+        "tag": "pt-BR",
+        "spelling": "posix",
+        "written": "pt_BR"
+      },
+      "es_419": {
+        "tag": "es-419",
+        "spelling": "posix",
+        "written": "es_419"
+      },
+      "sr@latin": {
+        "tag": "sr-Latn",
+        "spelling": "posix",
+        "written": "sr@latin"
+      },
+      "sr_RS@latin": {
+        "tag": "sr-Latn-RS",
+        "spelling": "posix",
+        "written": "sr_RS@latin"
+      },
+      "ca_ES@valencia": {
+        "tag": "ca-ES-valencia",
+        "spelling": "posix",
+        "written": "ca_ES@valencia"
+      },
+      "pt_BR.UTF-8": {
+        "tag": "pt-BR",
+        "spelling": "posix",
+        "written": "pt_BR"
+      },
+      "nl.utf8": {
+        "tag": "nl",
+        "spelling": "posix",
+        "written": "nl"
+      },
+      "pt-rBR": {
+        "tag": "pt-BR",
+        "spelling": "android",
+        "written": "pt-rBR"
+      },
+      "pt-RBR": {
+        "tag": "pt-BR",
+        "spelling": "android",
+        "written": "pt-rBR"
+      },
+      "fil-rPH": {
+        "tag": "fil-PH",
+        "spelling": "android",
+        "written": "fil-rPH"
+      },
+      "b+pt+BR": {
+        "tag": "pt-BR",
+        "spelling": "android",
+        "written": "pt-rBR"
+      },
+      "B+sr+Latn": {
+        "tag": "sr-Latn",
+        "spelling": "android",
+        "written": "b+sr+Latn"
+      },
+      "b+es+419": {
+        "tag": "es-419",
+        "spelling": "android",
+        "written": "b+es+419"
+      },
+      "sgn-rSL": {
+        "tag": "sgn-SL",
+        "spelling": "android",
+        "written": "sgn-rSL"
+      },
+      "zh_Hant_TW": {
+        "tag": "zh-Hant-TW",
+        "spelling": "underscored",
+        "written": "zh_Hant_TW"
+      },
+      "x_klingon": {
+        "tag": "x-klingon",
+        "spelling": "underscored",
+        "written": "x_klingon"
+      },
+      "de_1996_fonipa": {
+        "tag": "de-1996-fonipa",
+        "spelling": "underscored",
+        "written": "de_1996_fonipa"
+      },
+      "pt-BR": {
+        "tag": "pt-BR",
+        "spelling": "bcp47",
+        "written": "pt-BR"
+      },
+      "pt": {
+        "tag": "pt",
+        "spelling": "bcp47",
+        "written": "pt"
+      },
+      "zh-Hant-TW": {
+        "tag": "zh-Hant-TW",
+        "spelling": "bcp47",
+        "written": "zh-Hant-TW"
+      },
+      "sgn-rsl": {
+        "tag": "sgn-rsl",
+        "spelling": "bcp47",
+        "written": "sgn-rsl"
+      },
+      "pt-Rbr": {
+        "tag": "pt-rbr",
+        "spelling": "bcp47",
+        "written": "pt-rbr"
+      },
+      "rBR": {
+        "tag": "rbr",
+        "spelling": "bcp47",
+        "written": "rbr"
+      },
+      "posix": {
+        "tag": "posix",
+        "spelling": "bcp47",
+        "written": "posix"
+      },
+      "vendor": {
+        "tag": "vendor",
+        "spelling": "bcp47",
+        "written": "vendor"
+      },
+      "C": {
+        "error": "unspellable"
+      },
+      "POSIX": {
+        "error": "unspellable"
+      },
+      "C.UTF-8": {
+        "error": "unspellable"
+      },
+      "de_DE@euro": {
+        "error": "unspellable"
+      },
+      "pt_BR.ISO-8859-1": {
+        "error": "unspellable"
+      },
+      "auth.php": {
+        "error": "malformed"
+      },
+      "zh_Hant@latin": {
+        "error": "malformed"
+      },
+      "pt-rB1": {
+        "error": "malformed"
+      },
+      "pt-rBR-night": {
+        "error": "malformed"
+      },
+      "car-rGB": {
+        "error": "malformed"
+      },
+      "b+pt_BR": {
+        "error": "malformed"
+      },
+      "pt_BR-x": {
+        "error": "malformed"
+      },
+      "pt__BR": {
+        "error": "malformed"
+      },
+      "pt-BR-rBR": {
+        "error": "malformed"
+      },
+      "c": {
+        "error": "malformed"
+      },
+      "": {
+        "error": "malformed"
+      },
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+        "error": "too_long"
+      }
+    }
+  }
+}

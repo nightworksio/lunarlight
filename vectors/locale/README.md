@@ -28,12 +28,14 @@ answer for a text that is refused is `{ "error": "<kind>" }`.
 | `likely` | A tag. | `maximize` and `minimize`, the tag with the subtags CLDR finds likely added and taken away, each the tag or `{ "error": "<kind>" }`. Where both are tags, maximizing the one and minimizing the other gives them back. |
 | `read` | A language as a system spells it. | `tag`, the tag it reads as, and `written`, that tag in the same spelling. |
 | `write` | A tag. | The tag in that spelling. Reading it gives the same tag. |
+| `spelled` | A language as any of the systems spells it. | `tag`, the tag it reads as, `spelling`, the system it is told to be written in, and `written`, that tag in that system. |
 
 `available` stands beside `filter`, `lookup` and `accept`: a list of tags.
-`base64: true` stands beside `parse`, `accept` or `read` where each text is
-the base64 of the bytes asked of, and the answer is under that base64 text:
-an implementation reads them with its reader of bytes (in Rust
-`Tag::from_bytes`, `AcceptLanguage::read_bytes` and `Spelling::read_bytes`).
+`base64: true` stands beside `parse`, `accept`, `read` or `spelled` where
+each text is the base64 of the bytes asked of, and the answer is under that
+base64 text: an implementation reads them with its reader of bytes (in Rust
+`Tag::from_bytes`, `AcceptLanguage::read_bytes`, `Spelling::read_bytes` and
+`Spelling::read_any_bytes`).
 A reader of bytes checks the length first, so more than 128 bytes is
 `too_long` whatever they hold, and then that they are UTF-8. A header is
 not refused for its bytes: an entry that is not UTF-8 is passed over, and
@@ -45,11 +47,19 @@ counts towards the first 32.
 | `posix` | A POSIX locale name: `pt_BR`, `sr_RS@latin`. |
 | `android` | An Android resource qualifier: `pt-rBR`, `b+sr+Latn`. |
 | `underscored` | The tag with `_` between its subtags: `zh_Hant_TW`. |
+| `bcp47` | The tag itself, with `-` between its subtags: `zh-Hant-TW`. |
 
 What each reads and refuses is in the documentation of `Spelling`, in
-`crates/lunarlight-locale/src/spelling.rs`. `written` differs from the text
-read where the case differs, where a POSIX name has a UTF-8 codeset, and where
-an Android qualifier in the `b+` form has a shorter form.
+`crates/lunarlight-locale/src/spelling.rs`, and so is how `spelled` tells
+the system from the marks only it makes: a `@` or a `.`, and `C` and
+`POSIX`, are `posix`'s; a `b+` that opens the text, or an `r` before a
+letter in upper case and one more character as its second subtag, is
+`android`'s; a `_` is `posix`'s where `posix` reads the text, and
+`underscored`'s otherwise, whose refusal is the answer where neither reads
+it; anything else is `bcp47`'s. A text is read by the system told alone.
+`written` differs from the text read where the case differs, where a POSIX
+name has a UTF-8 codeset, and where an Android qualifier in the `b+` form
+has a shorter form.
 
 The kinds are `too_long` (over 128 bytes), `not_utf8` (bytes that are not
 UTF-8, which only a reader of bytes gives), `malformed`, `repeated`,

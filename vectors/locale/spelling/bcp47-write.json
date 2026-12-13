@@ -1,0 +1,27 @@
+{
+  "component": "locale",
+  "case": "spelling/bcp47-write",
+  "input": {
+    "spelling": "bcp47",
+    "write": [
+      "nl",
+      "pt-br",
+      "zh-hant-tw",
+      "de-1996-u-co-phonebk",
+      "en-GB-oed",
+      "x-klingon",
+      "es-419"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nl": "nl",
+      "pt-br": "pt-BR",
+      "zh-hant-tw": "zh-Hant-TW",
+      "de-1996-u-co-phonebk": "de-1996-u-co-phonebk",
+      "en-GB-oed": "en-GB-oed",
+      "x-klingon": "x-klingon",
+      "es-419": "es-419"
+    }
+  }
+}
