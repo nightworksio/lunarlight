@@ -47,7 +47,10 @@ impl<E, A: Clone> Script<E, A> {
         Some(told.left.remove(at).1)
     }
 
-    /// Lets what strays be refused without `finish` failing on it.
+    /// Lets what strays be refused without `finish` failing on it. Only
+    /// the HTTP fake offers it: a statement no test scripted is never what
+    /// a test of a store means to send.
+    #[cfg(feature = "http")]
     pub(crate) fn answer_strays(&self) {
         self.0.lock().strays_answered = true;
     }
