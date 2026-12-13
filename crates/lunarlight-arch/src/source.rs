@@ -107,6 +107,12 @@ pub struct Scan {
 /// credential is called or of what kind. The file is read by the test over
 /// the TypeScript packages too, so a word added to it holds in both
 /// languages alike.
+///
+/// It follows AGENTS.md's rule 3, read over the names in source code. The
+/// words of `lunarlight-redact`'s `Keys::credentials` and of
+/// `lunarlight-secret`'s `CREDENTIAL_WORDS` look alike and follow the keys
+/// of data and of settings that a running program reads, so the three are
+/// kept apart.
 const CREDENTIALS: &str = include_str!("../credentials.txt");
 
 /// The types whose `Debug` and `Display` redact, and that serialise only
