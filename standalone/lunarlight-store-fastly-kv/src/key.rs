@@ -111,11 +111,9 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use lunarlight_testkit::key;
 
-    fn key(parts: &[&str]) -> Vec<String> {
-        parts.iter().map(|&part| part.to_owned()).collect()
-    }
+    use super::*;
 
     const ESCAPED: Names = Names::Escaped;
     const JOINED: Names = Names::Joined('/');
