@@ -104,6 +104,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // a date's days from 1970 are `bytes`', the rest of the calendar's counts and the database's
     // zones `schedule`'s.
     ical: 15_900,
+    // Each identifier read past its spaces and separators, with GS1's check and restricted
+    // prefixes, the IBAN Registry's length of each of 89 countries and MOD 97-10, the check of each
+    // member state's VAT numbers, birth dates among them, and a phone number read under a plan of
+    // dialling; the bytes of UTF-8 a text is and ASCII's capitals are `bytes`'.
+    ident: 5_700,
     // The whole reader, each value with its span and each key written twice, the limits it reads
     // within, JSON Pointer read, written and resolved, the compact writer, which keeps a stack of
     // its own, and a number read as a span of time in decimal; its bytes are read as text by

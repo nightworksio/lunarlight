@@ -329,6 +329,7 @@ answer is asked through its question loop.
 | `bytes` | package | no | no | A structure's bytes read big-endian are a few bytes read once for each structure, which crossing into a binding costs more than. The package of that name is what the other packages share, internal to them, and reads a structure with `ByteReader`, which refuses through the caller's own refusal. |
 | `units` | package | no | no | A size, a length of time or a rate is a number and a unit, a few bytes read or written for each limit or each figure shown, which crossing into a binding costs more than. |
 | `csv` | package | no | no | A file a person uploads or downloads, read once or written a row at a time, which crossing into a binding costs more than. |
+| `ident` | package | no | no | An identifier is a few dozen characters a form or a file hands over, read once for each field, which crossing into a binding costs more than. |
 | `token` | package | no | no | A token is a few hundred bytes, made or read once for each request, which crossing into a binding costs more than; the package signs and checks with its `crypto`, as the crate does. |
 | `webpush` | package | no | no | A push is one request, written once for each message, which crossing into a binding costs more than; the package signs and seals with its `crypto-rustcrypto`, as the crate does through its ports. |
 | `ical` | package | no | no | A calendar file is read once or written once for each feed or invitation, from a few hundred bytes to a few megabytes, which crossing into a binding costs more than. |

@@ -64,7 +64,7 @@ package: [vectors/README.md](vectors/README.md) is the contract.
 |---|---|---|
 | `redact` · `webhook` · `statement` | extension | package, module |
 | `locale` · `messageformat` | extension | package |
-| `activitypub` · `cassette` · `codegen` · `config` · `doctor` · `forge` · `gateway` · `mail` · `oauth` · `schedule` · `sse` · `problem` · `shown` · `yaml` · `backoff` · `crypto` (+ its adapter) · `http` · `json` · `clock` · `secret` · `ip` · `token` · `csv` · `units` · `named` · `webauthn` · `ical` · `webpush` · `cbor` · `version` · `ci` | | package |
+| `activitypub` · `cassette` · `codegen` · `config` · `doctor` · `forge` · `gateway` · `mail` · `oauth` · `schedule` · `sse` · `problem` · `shown` · `yaml` · `backoff` · `crypto` (+ its adapter) · `http` · `json` · `clock` · `secret` · `ip` · `token` · `csv` · `ident` · `units` · `named` · `webauthn` · `ical` · `webpush` · `cbor` · `version` · `ci` | | package |
 
 Every other component is Rust only. [SPEC.md](SPEC.md) 2.3 says why each
 row is as it is.
