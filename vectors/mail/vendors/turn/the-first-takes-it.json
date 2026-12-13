@@ -38,7 +38,7 @@
       "asked": [
         "https://api.postmarkapp.com/email"
       ],
-      "perhaps_sent": false,
+      "perhaps_sent": [],
       "refusals": [],
       "sent": {
         "id": "0a129aee-e1cd-480d-b08d-4f48548ff48d",

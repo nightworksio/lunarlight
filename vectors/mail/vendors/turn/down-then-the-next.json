@@ -49,7 +49,7 @@
         "https://api.postmarkapp.com/email",
         "https://api.resend.com/emails"
       ],
-      "perhaps_sent": false,
+      "perhaps_sent": [],
       "refusals": [
         {
           "code": "0",

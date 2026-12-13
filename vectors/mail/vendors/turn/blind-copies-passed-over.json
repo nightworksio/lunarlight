@@ -44,7 +44,7 @@
       "asked": [
         "https://email.us-east-1.amazonaws.com/v2/email/outbound-emails"
       ],
-      "perhaps_sent": false,
+      "perhaps_sent": [],
       "refusals": [
         {
           "error": "blind_unwritten",

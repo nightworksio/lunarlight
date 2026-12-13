@@ -41,7 +41,7 @@
       "asked": [
         "https://api.mailgun.net/v3/mg.example.org/messages.mime"
       ],
-      "perhaps_sent": false,
+      "perhaps_sent": [],
       "refusals": [
         {
           "error": "ascii_only",

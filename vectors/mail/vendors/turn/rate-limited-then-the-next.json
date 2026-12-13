@@ -53,7 +53,7 @@
         "https://api.resend.com/emails",
         "https://api.mailgun.net/v3/mg.example.org/messages.mime"
       ],
-      "perhaps_sent": false,
+      "perhaps_sent": [],
       "refusals": [
         {
           "code": "rate_limit_exceeded",

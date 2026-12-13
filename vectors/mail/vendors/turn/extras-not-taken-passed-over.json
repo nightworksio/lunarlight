@@ -41,7 +41,7 @@
       "asked": [
         "https://api.postmarkapp.com/email"
       ],
-      "perhaps_sent": false,
+      "perhaps_sent": [],
       "refusals": [
         {
           "error": "unsupported",

@@ -33,7 +33,7 @@
   "expect": {
     "ok": {
       "asked": [],
-      "perhaps_sent": false,
+      "perhaps_sent": [],
       "refusals": [
         {
           "error": "inline_without_html",

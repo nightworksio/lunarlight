@@ -44,7 +44,7 @@
         "https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media",
         "https://graph.microsoft.com/v1.0/me/sendMail"
       ],
-      "perhaps_sent": false,
+      "perhaps_sent": [],
       "refusals": [
         {
           "code": "userRateLimitExceeded",

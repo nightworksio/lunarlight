@@ -18,7 +18,7 @@
   "expect": {
     "ok": {
       "asked": [],
-      "perhaps_sent": false,
+      "perhaps_sent": [],
       "refusals": [],
       "sent": null
     }

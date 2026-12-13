@@ -1,6 +1,6 @@
 {
   "component": "mail",
-  "case": "vendors/turn/broken-ends-it",
+  "case": "vendors/turn/timed-out-and-none-takes-it",
   "input": {
     "apis": [
       {
@@ -22,21 +22,39 @@
     },
     "answers": [
       {
-        "unanswered": "broken"
+        "unanswered": "timed_out"
+      },
+      {
+        "status": 500,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{}"
       }
     ]
   },
   "expect": {
     "ok": {
       "asked": [
-        "https://api.postmarkapp.com/email"
+        "https://api.postmarkapp.com/email",
+        "https://api.resend.com/emails"
       ],
-      "perhaps_sent": true,
+      "perhaps_sent": [
+        "postmark"
+      ],
       "refusals": [
         {
           "error": "unanswered",
           "provider": "postmark",
-          "unanswered": "broken"
+          "unanswered": "timed_out"
+        },
+        {
+          "error": "provider_down",
+          "provider": "resend",
+          "status": 500
         }
       ],
       "sent": null

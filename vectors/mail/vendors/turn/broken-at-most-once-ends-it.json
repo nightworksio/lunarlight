@@ -1,6 +1,6 @@
 {
   "component": "mail",
-  "case": "vendors/turn/timed-out-risking-twice-and-none-takes-it",
+  "case": "vendors/turn/broken-at-most-once-ends-it",
   "input": {
     "apis": [
       {
@@ -20,40 +20,26 @@
       "id": "<1a2b3c@example.org>",
       "date": "2026-12-09T10:00:00Z"
     },
-    "risking_twice": true,
+    "at_most_once": true,
     "answers": [
       {
-        "unanswered": "timed_out"
-      },
-      {
-        "status": 500,
-        "headers": [
-          [
-            "Content-Type",
-            "application/json"
-          ]
-        ],
-        "body": "{}"
+        "unanswered": "broken"
       }
     ]
   },
   "expect": {
     "ok": {
       "asked": [
-        "https://api.postmarkapp.com/email",
-        "https://api.resend.com/emails"
+        "https://api.postmarkapp.com/email"
       ],
-      "perhaps_sent": true,
+      "perhaps_sent": [
+        "postmark"
+      ],
       "refusals": [
         {
           "error": "unanswered",
           "provider": "postmark",
-          "unanswered": "timed_out"
-        },
-        {
-          "error": "provider_down",
-          "provider": "resend",
-          "status": 500
+          "unanswered": "broken"
         }
       ],
       "sent": null

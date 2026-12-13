@@ -1,6 +1,6 @@
 {
   "component": "mail",
-  "case": "vendors/turn/timed-out-ends-it",
+  "case": "vendors/turn/broken-then-the-next",
   "input": {
     "apis": [
       {
@@ -22,24 +22,40 @@
     },
     "answers": [
       {
-        "unanswered": "timed_out"
+        "unanswered": "broken"
+      },
+      {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"id\": \"49a3999c-0ce1-4ea6-ab68-afcd6dc2e794\"}"
       }
     ]
   },
   "expect": {
     "ok": {
       "asked": [
-        "https://api.postmarkapp.com/email"
+        "https://api.postmarkapp.com/email",
+        "https://api.resend.com/emails"
       ],
-      "perhaps_sent": true,
+      "perhaps_sent": [
+        "postmark"
+      ],
       "refusals": [
         {
           "error": "unanswered",
           "provider": "postmark",
-          "unanswered": "timed_out"
+          "unanswered": "broken"
         }
       ],
-      "sent": null
+      "sent": {
+        "id": "49a3999c-0ce1-4ea6-ab68-afcd6dc2e794",
+        "provider": "resend"
+      }
     }
   }
 }

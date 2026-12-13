@@ -49,7 +49,7 @@
         "https://api.resend.com/emails",
         "https://api.postmarkapp.com/email"
       ],
-      "perhaps_sent": false,
+      "perhaps_sent": [],
       "refusals": [
         {
           "code": "missing_api_key",

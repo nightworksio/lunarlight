@@ -39,7 +39,7 @@
       "asked": [
         "https://api.resend.com/emails"
       ],
-      "perhaps_sent": false,
+      "perhaps_sent": [],
       "refusals": [
         {
           "count": 132,
