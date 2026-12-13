@@ -30,7 +30,7 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_bytes::{Error, Reader};
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::vectors::{self, Vector};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -55,7 +55,7 @@ mod runner {
     }
 
     fn hex(bytes: &[u8]) -> Json {
-        json!(base16ct::lower::encode_string(bytes))
+        json!(vectors::hex(bytes))
     }
 
     fn one(reader: &mut Reader<'_>, read: &Read) -> Result<Json, Error> {
@@ -80,7 +80,7 @@ mod runner {
 
     fn answer(input: Json) -> Json {
         let input: Input = serde_json::from_value(input).unwrap();
-        let bytes = base16ct::lower::decode_vec(&input.hex).unwrap();
+        let bytes = vectors::unhex(&input.hex).unwrap();
         let mut reader = Reader::new(&bytes);
         let read: Result<Vec<Json>, Error> = input
             .reads
@@ -95,7 +95,7 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {
-        lunarlight_testkit::vectors::answer_vectors(
+        vectors::answer_vectors(
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/bytes"),
             "bytes",
             |vector: Vector| (vector.expect, answer(vector.input)),

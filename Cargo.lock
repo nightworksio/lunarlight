@@ -1728,7 +1728,6 @@ dependencies = [
 name = "lunarlight-bytes"
 version = "0.0.0"
 dependencies = [
- "base16ct",
  "lunarlight-testkit",
  "serde",
  "serde_json",
