@@ -470,33 +470,7 @@ fn bindings(known: &Known, file: &str, lines: &[(usize, &str)], heading: &str) -
             continue;
         }
         let names = spans(row.first().copied().unwrap_or_default());
-        for column in &columns {
-            let cell = row.get(column.index).copied().unwrap_or_default();
-            if names.is_empty() && cell != "no" {
-                found.push(format!(
-                    "{file}:{number}: the row of no component says `{cell}` under {}",
-                    column.header
-                ));
-            }
-            for placed in names.iter().filter_map(|name| {
-                known
-                    .crates
-                    .iter()
-                    .find(|placed| placed.component() && placed.short == *name)
-            }) {
-                if !column.says(cell, placed) {
-                    let should = if column.holds(placed) {
-                        column.yes()
-                    } else {
-                        "no"
-                    };
-                    found.push(format!(
-                        "{file}:{number}: the table says `{cell}` under {} for `{}`, which is `{should}`",
-                        column.header, placed.short
-                    ));
-                }
-            }
-        }
+        found.extend(row_says(known, &columns, (file, number), &row, &names));
         for name in names {
             if seen.contains(&name) {
                 found.push(format!("{file}:{number}: the table names `{name}` twice"));
@@ -526,6 +500,96 @@ fn bindings(known: &Known, file: &str, lines: &[(usize, &str)], heading: &str) -
     found
 }
 
+/// Every way `row`, the table's row at line `number` of `file`, which
+/// names the components `names`, says under `columns` otherwise than the
+/// tree. A row that names no component says `no` in every column.
+fn row_says(
+    known: &Known,
+    columns: &[Column],
+    (file, number): (&str, usize),
+    row: &[&str],
+    names: &[&str],
+) -> Vec<String> {
+    let mut found = Vec::new();
+    let placed: Vec<&Crate> = names
+        .iter()
+        .filter_map(|name| {
+            known
+                .crates
+                .iter()
+                .find(|placed| placed.component() && placed.short == *name)
+        })
+        .collect();
+    for column in columns {
+        let cell = row.get(column.index).copied().unwrap_or_default();
+        if names.is_empty() && cell != "no" {
+            found.push(format!(
+                "{file}:{number}: the row of no component says `{cell}` under {}",
+                column.header
+            ));
+        }
+        for placed in placed.iter().filter(|placed| !column.says(cell, placed)) {
+            let should = if column.holds(placed) {
+                column.yes()
+            } else {
+                "no"
+            };
+            found.push(format!(
+                "{file}:{number}: the table says `{cell}` under {} for `{}`, which is `{should}`",
+                column.header, placed.short
+            ));
+        }
+    }
+    found
+}
+
+/// The names a heading's `rest`, after its part's word, gives, and what it
+/// says of their languages where it ends in `(Rust…)`.
+fn heading_said(rest: &str) -> (&str, Option<String>) {
+    rest.trim_end()
+        .strip_suffix(')')
+        .and_then(|open| open.rsplit_once("(Rust"))
+        .map_or((rest, None), |(names, said)| {
+            (names, Some(format!("Rust{said}")))
+        })
+}
+
+/// Every way the heading at line `number` of `file` says otherwise than
+/// the tree of `crates`, the crates it names: an adapter named without
+/// what it adapts, and languages, `said`, that are not a crate's.
+fn heading_crates(
+    (file, number): (&str, usize),
+    crates: &[&Crate],
+    said: Option<&str>,
+) -> Vec<String> {
+    let mut found = Vec::new();
+    for placed in crates {
+        if let Role::Adapter { of } = placed.role
+            && !crates.iter().any(|other| other.name == of)
+        {
+            found.push(format!(
+                "{file}:{number}: the heading names `{}` without `{of}`, which it adapts",
+                placed.name
+            ));
+        }
+        match said {
+            Some(said) if said != placed.said() => found.push(format!(
+                "{file}:{number}: the heading says ({said}) of `{}`, which is ({})",
+                placed.name,
+                placed.said()
+            )),
+            None if crates.iter().all(|placed| placed.said() == "Rust only") => {
+                found.push(format!(
+                    "{file}:{number}: the heading says nothing of `{}`, which is (Rust only)",
+                    placed.name
+                ));
+            }
+            Some(_) | None => {}
+        }
+    }
+    found
+}
+
 /// Every way the headings of the files of `part`, each `sources` as its
 /// name and its text, differ from the crates the table places on it, or say
 /// otherwise than the tree which languages and bindings have each.
@@ -548,13 +612,7 @@ fn headings(known: &Known, part: usize, sources: &[(&str, &str)]) -> Vec<String>
             found.push(format!("{file}:{number}: the heading is not of {label}"));
             continue;
         };
-        let (names, said) = match rest.trim_end().strip_suffix(')') {
-            Some(open) => match open.rsplit_once("(Rust") {
-                Some((names, said)) => (names, Some(format!("Rust{said}"))),
-                None => (rest, None),
-            },
-            None => (rest, None),
-        };
+        let (names, said) = heading_said(rest);
         let crates: Vec<&Crate> = spans(names)
             .into_iter()
             .filter_map(|name| {
@@ -588,30 +646,7 @@ fn headings(known: &Known, part: usize, sources: &[(&str, &str)]) -> Vec<String>
                 "{file}:{number}: the heading names no crate of {label}"
             ));
         }
-        for placed in &crates {
-            if let Role::Adapter { of } = placed.role
-                && !crates.iter().any(|other| other.name == of)
-            {
-                found.push(format!(
-                    "{file}:{number}: the heading names `{}` without `{of}`, which it adapts",
-                    placed.name
-                ));
-            }
-            match &said {
-                Some(said) if *said != placed.said() => found.push(format!(
-                    "{file}:{number}: the heading says ({said}) of `{}`, which is ({})",
-                    placed.name,
-                    placed.said()
-                )),
-                None if crates.iter().all(|placed| placed.said() == "Rust only") => {
-                    found.push(format!(
-                        "{file}:{number}: the heading says nothing of `{}`, which is (Rust only)",
-                        placed.name
-                    ));
-                }
-                Some(_) | None => {}
-            }
-        }
+        found.extend(heading_crates((file, number), &crates, said.as_deref()));
     }
     for placed in known
         .crates
