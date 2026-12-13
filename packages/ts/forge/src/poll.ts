@@ -1,10 +1,12 @@
-// A listing read back by a poll to where the poll before stopped.
+// A listing read back by a poll to where the poll before stopped, as http's `Polled` holds what it
+// found.
 
 import {
     type Cursor,
     type Flow,
     type HttpRequest,
     type HttpResponse,
+    Polled,
     ReadBack,
     type Send,
     type Step,
@@ -16,49 +18,10 @@ import type { Weighed } from './account.ts';
 import type { Forge } from './forge.ts';
 import type { Listing } from './listing.ts';
 
-/** What a poll of a listing found: the items the poll before had not read, the cursor the next poll reads with, and how the read went. */
-export class Polled<T> {
-    readonly #items: readonly T[];
-    readonly #cursor: Cursor;
-    readonly #cut: boolean;
-    readonly #changed: boolean;
-
-    /** @internal */
-    constructor(items: readonly T[], cursor: Cursor, cut: boolean, changed: boolean) {
-        this.#items = items;
-        this.#cursor = cursor;
-        this.#cut = cut;
-        this.#changed = changed;
-    }
-
-    /** The items made or changed since the poll before, in the order the forge listed them, each once. */
-    items(): readonly T[] {
-        return this.#items;
-    }
-
-    /** The cursor the next poll reads with, which the caller keeps by its parts. */
-    cursor(): Cursor {
-        return this.#cursor;
-    }
-
-    /**
-     * Whether the read stopped before it reached what the poll before had read, at the most pages
-     * it reads: items made or changed between the two were not read, and the next poll does not
-     * read them either.
-     */
-    cut(): boolean {
-        return this.#cut;
-    }
-
-    /** Whether the listing changed since the poll before: not where its first page answered that nothing did. */
-    changed(): boolean {
-        return this.#changed;
-    }
-}
-
 /**
  * The flow of a listing read back by a poll: the items made or changed since the poll that left
- * its cursor, or nothing where the forge has no such repository, or shows none to the token.
+ * its cursor, in the order the forge listed them, or nothing where the forge has no such
+ * repository, or shows none to the token.
  *
  * Its first page asks only for what changed since the cursor's validators, and a `304` to it finds
  * nothing, the cursor kept. Each page after is the one the listing names next, as {@link Listing}
@@ -77,8 +40,6 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
     #read: ReadBack;
     #url: SecretText;
     #found: T[] = [];
-    /** The ids of the items found, so that one the forge listed on two pages, as it moved while they were read, is found once. */
-    readonly #kept = new Set<string>();
 
     /**
      * @internal
@@ -102,7 +63,6 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
         this.#read = new ReadBack(this.#before, this.#most);
         this.#url = this.#listing.first();
         this.#found = [];
-        this.#kept.clear();
         return this.#read.asked(this.#listing.request(this.#url));
     }
 
@@ -127,8 +87,8 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
             weighed.map(([stamp]) => stamp),
         );
         for (const [stamp, item] of weighed) {
-            if (item !== undefined && !this.#before.knows(stamp) && !this.#kept.has(stamp.id)) {
-                this.#kept.add(stamp.id);
+            // An item the forge listed on two pages, as it moved while they were read, is found once.
+            if (item !== undefined && this.#read.fresh(stamp)) {
                 this.#found.push(item);
             }
         }
@@ -150,13 +110,7 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
 
     /** What was found. */
     #done(): Step<Polled<T> | undefined> {
-        const read = this.#read;
-        const found = new Polled(
-            this.#found,
-            read.cursor(this.#listing.pageSize()),
-            read.cut,
-            read.changed,
-        );
+        const found = this.#read.polled(this.#found, this.#listing.pageSize());
         this.#found = [];
         return { act: 'done', found };
     }

@@ -159,6 +159,7 @@ export {
     type Step,
     type Unanswered,
     Cursor,
+    Polled,
     Validators,
     headerIn,
     repeats,
@@ -169,5 +170,5 @@ export { Account, Person } from './account.ts';
 export { Comment, Commit, Issue, Release } from './items.ts';
 export { PullRequest } from './pull.ts';
 export { Listed, Listing } from './listing.ts';
-export { Poll, Polled } from './poll.ts';
+export { Poll } from './poll.ts';
 export { Moment } from './moment.ts';
