@@ -2,11 +2,14 @@
 //! reads them.
 
 use lunarlight_http::HostName;
+use lunarlight_http::base::has_login;
 use url::{Host, Url};
 
 use crate::error::{Error, Reason};
 
-/// `text`, where it is a `wss` URL with a host and no login before it.
+/// `text`, where it is a `wss` URL with a host and no login before it, not
+/// even an empty one, as `lunarlight-http` finds a login in either reading
+/// of a URL: a WebSocket client sends a login it finds as a credential.
 ///
 /// # Errors
 ///
@@ -14,12 +17,7 @@ use crate::error::{Error, Reason};
 pub(crate) fn wss(text: &str) -> Result<Url, Error> {
     Url::parse(text)
         .ok()
-        .filter(|url| {
-            url.scheme() == "wss"
-                && url.host().is_some()
-                && url.username().is_empty()
-                && url.password().is_none()
-        })
+        .filter(|url| url.scheme() == "wss" && url.host().is_some() && !has_login(text))
         .ok_or_else(|| Error::new(Reason::Url))
 }
 
@@ -64,6 +62,7 @@ mod tests {
             "wss://user:pass@gateway.discord.gg/",
             "wss://user@gateway.discord.gg/",
             "wss://:pass@gateway.discord.gg/",
+            "wss://@gateway.discord.gg/",
             "not a url",
         ] {
             assert_eq!(
