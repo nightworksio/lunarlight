@@ -33,15 +33,15 @@ crates/lunarlight-hls/src/variables.rs:is_name_byte
 crates/lunarlight-secret/src/withheld/jwt.rs:is_base64url
 
 # Q13.9: the fuzz harness copies glob's reference matcher.
-crates/lunarlight-glob/src/glob/tests.rs:reference
+crates/lunarlight-glob/src/glob/reference.rs:reference
 fuzz/fuzz_targets/glob_match.rs:reference
 
 # Q13.9: the fuzz harness copies glob's reference matcher.
-crates/lunarlight-glob/src/glob/tests.rs:reference::segment
+crates/lunarlight-glob/src/glob/reference.rs:reference::segment
 fuzz/fuzz_targets/glob_match.rs:reference::segment
 
 # Q13.9: the fuzz harness copies glob's reference matcher.
-crates/lunarlight-glob/src/glob/tests.rs:reference::walk
+crates/lunarlight-glob/src/glob/reference.rs:reference::walk
 fuzz/fuzz_targets/glob_match.rs:reference::walk
 
 

@@ -800,4 +800,6 @@ pub fn stays_below(path: &str) -> Result<(), Error> {
 
 mod overlap;
 #[cfg(test)]
+mod reference;
+#[cfg(test)]
 mod tests;
