@@ -47,26 +47,39 @@ def expected(text: str) -> dict[tuple[str, str], tuple[str, str]]:
 def problems(needs: dict[str, dict], wanted: dict[tuple[str, str], tuple[str, str]]) -> list[str]:
     """Each way the calls in `needs` did not end as `wanted` says."""
     found = []
-    for call in sorted({call for call, _ in wanted} - set(needs)):
+    for call in sorted({call for call, _ in wanted.keys()} - set(needs)):
         found.append(f"{call} is expected but kit.yml's outcomes job does not need it")
     for call, job in sorted(needs.items()):
-        if job.get("result") != "success":
-            found.append(f"{call} ended {job.get('result')}, and a call of the kit under continue-on-error passes")
-        outputs = job.get("outputs") or {}
-        for tier, outcome in sorted(outputs.items()):
-            if outcome and not tier.endswith("-failed") and (call, tier) not in wanted:
-                found.append(f"{call}'s tier {tier} ended {outcome} with no line in EXPECTED")
+        found += unexpected(call, job, wanted)
     for (call, tier), (outcome, steps) in sorted(wanted.items()):
-        if call not in needs:
-            continue
-        outputs = needs[call].get("outputs") or {}
-        answered = outputs.get(tier) or "nothing"
-        if answered != outcome:
-            found.append(f"{call}'s tier {tier} ended {answered}, and {outcome} is expected")
-        elif steps and " ".join(sorted((outputs.get(f"{tier}-failed") or "").split())) != steps:
-            found.append(f"{call}'s tier {tier} failed at {outputs.get(f'{tier}-failed') or 'no step'}, "
-                         f"and {steps} is the step that checks what it breaks")
+        if call in needs:
+            found += missed(call, tier, needs[call].get("outputs") or {}, outcome, steps)
     return found
+
+
+def unexpected(call: str, job: dict, wanted: dict[tuple[str, str], tuple[str, str]]) -> list[str]:
+    """How the job of `call` failed, or ended a tier that `wanted` has no
+    line for."""
+    found = []
+    if job.get("result") != "success":
+        found.append(f"{call} ended {job.get('result')}, and a call of the kit under continue-on-error passes")
+    for tier, outcome in sorted((job.get("outputs") or {}).items()):
+        if outcome and not tier.endswith("-failed") and (call, tier) not in wanted:
+            found.append(f"{call}'s tier {tier} ended {outcome} with no line in EXPECTED")
+    return found
+
+
+def missed(call: str, tier: str, outputs: dict, outcome: str, steps: str) -> list[str]:
+    """How `call`'s `tier`, by its job's `outputs`, did not end in `outcome`,
+    or failed at other than `steps`, the steps that check what it breaks."""
+    answered = outputs.get(tier) or "nothing"
+    if answered != outcome:
+        return [f"{call}'s tier {tier} ended {answered}, and {outcome} is expected"]
+    failed = outputs.get(f"{tier}-failed") or ""
+    if steps and " ".join(sorted(failed.split())) != steps:
+        return [f"{call}'s tier {tier} failed at {failed or 'no step'}, and {steps} is the step that checks what it "
+                f"breaks"]
+    return []
 
 
 def main() -> int:
