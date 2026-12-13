@@ -1,7 +1,7 @@
 // An INI file, read and written as Qt's settings read and write it, without disturbing it, as the
 // Rust crate's `Ini` does after Qt 6's `qsettings.cpp`.
 
-import { trimmed, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmed, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { ConfigError, placed } from './error.ts';
 import { Limits } from './limits.ts';
@@ -213,7 +213,7 @@ export class Ini {
             // A section named `General`, in any case, is written after a `%`, so that it is not read
             // as the keys in no section; Qt writes `%General`, which reads back in that case alone,
             // so the name keeps the case it was given.
-            const header = name.toLowerCase() === 'general' ? `%${name}` : name;
+            const header = lower(name) === 'general' ? `%${name}` : name;
             at = text.length;
             line = `${gap}[${header}]${end}${line}`;
         } else {
@@ -258,11 +258,11 @@ export class Ini {
 
 /** The section a header names, as Qt reads it: `undefined` for `General`, `General` for `%General`. */
 function section(name: string): string | undefined {
-    const lower = name.toLowerCase();
-    if (lower === 'general') {
+    const folded = lower(name);
+    if (folded === 'general') {
         return undefined;
     }
-    return lower === '%general' ? name.slice(1) : unescapedKey(name);
+    return folded === '%general' ? name.slice(1) : unescapedKey(name);
 }
 
 /** A line as Qt reads one: where it starts, where it ends, and its first `=` outside quotes. */
