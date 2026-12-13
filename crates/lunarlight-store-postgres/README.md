@@ -7,6 +7,12 @@ allowed: the connection is read on a task of tokio's. TLS is rustls, never
 OpenSSL, so a static musl build keeps working, and which certificates it
 accepts is `lunarlight-native`'s, which every native adapter shares.
 
+Every wait of the database is a `Timeout`: `lunarlight_clock`'s, held
+to the longest statement timeout Postgres holds by a type of its own, so
+`Options` cannot be given one the server refuses at every login. One
+of no time, or past that, is refused as `lunarlight_clock`'s
+`NoTimeout`, which with the `problem` feature explains itself.
+
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,

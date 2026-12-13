@@ -1,10 +1,12 @@
 //! How long the database is waited for, wherever the caller says so.
 
-use std::fmt;
 use std::time::Duration;
 
+use lunarlight_clock::NoTimeout;
+
 /// How long something of the database may take: making a connection,
-/// running a statement, or giving any answer. More than no time, and at
+/// running a statement, or giving any answer. `lunarlight_clock`'s
+/// [`Timeout`](lunarlight_clock::Timeout), more than no time, held to at
 /// most [`MOST`](Self::MOST).
 ///
 /// None is refused where it is made rather than met where it is used, as it
@@ -19,14 +21,18 @@ use std::time::Duration;
 /// the login of a connection whose statement timeout is past it, so it
 /// would be taken here and fail at every connection. The three are held to
 /// the one bound, so a timeout made for one of them can be given to any.
+/// It is a type of its own over clock's so that the bound is held by the
+/// type of each of them: a timeout of clock's past it cannot be given.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Timeout(Duration);
+pub struct Timeout(lunarlight_clock::Timeout);
 
-/// How long making a connection may take unless the caller sets it.
-pub(crate) const CONNECT: Timeout = Timeout(Duration::from_secs(10));
+/// How long making a connection may take unless the caller sets it, well
+/// within [`Timeout::MOST`].
+pub(crate) const CONNECT: Timeout = Timeout(lunarlight_clock::Timeout::seconds::<10>());
 
-/// How long one statement may run unless the caller sets it.
-pub(crate) const STATEMENT: Timeout = Timeout(Duration::from_secs(30));
+/// How long one statement may run unless the caller sets it, well within
+/// [`Timeout::MOST`].
+pub(crate) const STATEMENT: Timeout = Timeout(lunarlight_clock::Timeout::seconds::<30>());
 
 impl Timeout {
     /// The longest timeout: 2³¹ − 1 milliseconds, about 24.8 days, the
@@ -39,67 +45,48 @@ impl Timeout {
     /// # Errors
     ///
     /// [`NoTimeout`] where `timeout` is zero, or longer than
-    /// [`MOST`](Self::MOST).
+    /// [`MOST`](Self::MOST), which it names.
     pub const fn new(timeout: Duration) -> Result<Self, NoTimeout> {
-        if timeout.is_zero() || timeout.as_nanos() > Self::MOST.as_nanos() {
-            Err(NoTimeout)
-        } else {
-            Ok(Self(timeout))
+        match lunarlight_clock::Timeout::within(timeout, Self::MOST) {
+            Ok(timeout) => Ok(Self(timeout)),
+            Err(refused) => Err(refused),
         }
     }
 
     /// How long it is.
     #[must_use]
     pub const fn get(self) -> Duration {
-        self.0
+        self.0.get()
     }
 
     /// How long it is in whole milliseconds, as Postgres is told a statement
     /// timeout, rounded up: one shorter than a millisecond would otherwise
     /// be told as zero, which Postgres reads as none. [`MOST`](Self::MOST)
     /// is a whole number of them, so no timeout is rounded up past it.
-    pub(crate) fn millis(self) -> u128 {
-        self.0.as_nanos().div_ceil(1_000_000)
+    pub(crate) const fn millis(self) -> u128 {
+        self.0.ceil_millis()
     }
 }
-
-/// Why a timeout cannot be made: it is zero, and nothing of the database
-/// is done in no time, or it is longer than Postgres holds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct NoTimeout;
-
-impl NoTimeout {
-    /// The word for this refusal, `no_timeout`, the one a caller matches.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        "no_timeout"
-    }
-}
-
-impl fmt::Display for NoTimeout {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(
-            "a timeout is more than no time and at most 2147483647 ms, the longest Postgres holds",
-        )
-    }
-}
-
-impl std::error::Error for NoTimeout {}
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn a_timeout_of_no_time_or_past_the_most_is_refused() {
-        assert_eq!(Timeout::new(Duration::ZERO), Err(NoTimeout));
+    fn a_timeout_of_no_time_or_past_the_most_is_refused_naming_the_most() {
+        let refused = |timeout| Timeout::new(timeout).map_err(|refused| refused.most());
+        assert_eq!(refused(Duration::ZERO), Err(Some(Timeout::MOST)));
         let least = Duration::from_nanos(1);
         assert_eq!(Timeout::new(least).map(Timeout::get), Ok(least));
         let most = Timeout::MOST;
         assert_eq!(Timeout::new(most).map(Timeout::get), Ok(most));
         let past = most.saturating_add(Duration::from_nanos(1));
-        assert_eq!(Timeout::new(past), Err(NoTimeout));
-        assert_eq!(Timeout::new(Duration::MAX), Err(NoTimeout));
+        assert_eq!(refused(past), Err(Some(most)));
+        assert_eq!(refused(Duration::MAX), Err(Some(most)));
+        assert_eq!(
+            Timeout::new(Duration::MAX).map_err(|refused| refused.to_string()),
+            Err("a timeout is more than no time and at most 2147483647 ms".to_owned())
+        );
     }
 
     #[test]
@@ -119,21 +106,20 @@ mod tests {
 
     #[test]
     fn a_timeout_in_milliseconds_is_never_told_as_none() {
-        let millis = |nanos| Timeout(Duration::from_nanos(nanos)).millis();
+        let millis = |nanos| {
+            Timeout::new(Duration::from_nanos(nanos))
+                .map(Timeout::millis)
+                .unwrap()
+        };
         assert_eq!(millis(1), 1);
+        assert_eq!(millis(500_000), 1);
         assert_eq!(millis(999_999), 1);
         assert_eq!(millis(1_000_000), 1);
         assert_eq!(millis(1_000_001), 2);
         assert_eq!(millis(200_000_000), 200);
-        assert_eq!(Timeout(Timeout::MOST).millis(), 2_147_483_647);
-    }
-
-    #[test]
-    fn no_timeout_says_what_a_timeout_is() {
-        assert_eq!(NoTimeout.kind(), "no_timeout");
         assert_eq!(
-            NoTimeout.to_string(),
-            "a timeout is more than no time and at most 2147483647 ms, the longest Postgres holds"
+            Timeout::new(Timeout::MOST).map(Timeout::millis),
+            Ok(2_147_483_647)
         );
     }
 }

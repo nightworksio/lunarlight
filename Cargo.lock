@@ -2663,6 +2663,7 @@ name = "lunarlight-store-postgres"
 version = "0.0.0"
 dependencies = [
  "bytes",
+ "lunarlight-clock",
  "lunarlight-native",
  "lunarlight-problem",
  "lunarlight-secret",

@@ -4,13 +4,17 @@
 //! allowed: the connection is read on a task of tokio's. TLS is rustls, never
 //! OpenSSL, so a static musl build keeps working, and which certificates it
 //! accepts is `lunarlight-native`'s, which every native adapter shares.
+//!
+//! Every wait of the database is a [`Timeout`]: `lunarlight_clock`'s, held
+//! to the longest statement timeout Postgres holds by a type of its own, so
+//! [`Options`] cannot be given one the server refuses at every login. One
+//! of no time, or past that, is refused as `lunarlight_clock`'s
+//! [`NoTimeout`], which with the `problem` feature explains itself.
 
 #![forbid(unsafe_code)]
 
 mod connection;
 mod error;
-#[cfg(feature = "problem")]
-mod problem;
 mod timeout;
 mod tls;
 mod value;
@@ -30,8 +34,9 @@ use crate::error::{unconnected, unread, unrun};
 use crate::tls::Tls;
 use crate::value::{Bound, values};
 
-pub use crate::timeout::{NoTimeout, Timeout};
+pub use crate::timeout::Timeout;
 pub use crate::value::Columns;
+pub use lunarlight_clock::NoTimeout;
 
 /// How a database is reached.
 ///
