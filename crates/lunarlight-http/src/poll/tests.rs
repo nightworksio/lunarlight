@@ -386,3 +386,27 @@ fn a_mark_follows_the_newest_item_read_even_where_it_is_older_than_the_last() {
     assert!(!read.page(&ok(), &listing(&["2026-01-03T00:00:00Z"])));
     assert_eq!(read.cursor(500).mark(), Some(at("2026-01-03T00:00:00Z")));
 }
+
+#[test]
+fn a_cursor_and_a_read_show_how_many_ids_they_hold_and_not_the_ids() {
+    let link = "https://notes.example/post?token=hush";
+    let before = Cursor::new(
+        Validators::given(Some("\"v1\""), None),
+        Some(at("2026-01-01T00:00:00Z")),
+        vec![link.to_owned(), "b".to_owned()],
+    );
+    let shown = format!("{before:?}");
+    assert_eq!(
+        shown,
+        "Cursor { validators: Validators { etag: Some(\"\\\"v1\\\"\"), last_modified: None }, \
+         mark: Some(2026-01-01T00:00:00Z), seen: 2 }"
+    );
+    let mut read = ReadBack::new(before, 4);
+    read.page(&ok(), &[Stamped::written(link, "2026-01-02T00:00:00Z")]);
+    let shown = format!("{read:?}");
+    assert!(!shown.contains("hush"), "{shown}");
+    assert!(shown.contains("seen: 2"), "{shown}");
+    assert!(shown.contains("at_newest: 1"), "{shown}");
+    assert!(shown.contains("listed: 1"), "{shown}");
+    assert!(shown.contains("pages: 1"), "{shown}");
+}

@@ -61,6 +61,7 @@
 
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
+use std::fmt;
 
 use jiff::Timestamp;
 
@@ -176,7 +177,12 @@ impl Stamped {
 /// The default has read nothing. A caller keeps one for each listing it
 /// polls, by the parts it is made of, and makes it again with
 /// [`new`](Self::new).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+///
+/// Its `Debug` shows how many ids it has seen, and not the ids: an id is
+/// whatever tells an item apart, which a feed's entry with no identifier
+/// is told apart by its link, and a private feed's link carries its
+/// credential.
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct Cursor {
     validators: Validators,
     mark: Option<Timestamp>,
@@ -247,6 +253,18 @@ impl Cursor {
     }
 }
 
+impl fmt::Debug for Cursor {
+    /// Its validators and its mark, and how many ids it has seen in place
+    /// of the ids.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Cursor")
+            .field("validators", &self.validators)
+            .field("mark", &self.mark)
+            .field("seen", &self.seen.len())
+            .finish()
+    }
+}
+
 /// The page after one a listing read, as that page names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum After<T> {
@@ -280,7 +298,10 @@ enum First {
 /// [`onward`](Self::onward), which hands back what to ask for next or
 /// nothing where the read stops. Once it stops, [`cursor`](Self::cursor)
 /// is the cursor the next poll reads with.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Its `Debug` shows how many ids it holds, and not the ids, as a
+/// [`Cursor`]'s does.
+#[derive(Clone, PartialEq, Eq)]
 pub struct ReadBack {
     before: Cursor,
     most: usize,
@@ -473,6 +494,25 @@ impl ReadBack {
             mark: self.newest.or(self.before.mark),
             seen,
         }
+    }
+}
+
+impl fmt::Debug for ReadBack {
+    /// How far it read, and how many ids it holds in place of the ids.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ReadBack")
+            .field("before", &self.before)
+            .field("most", &self.most)
+            .field("pages", &self.pages)
+            .field("first", &self.first)
+            .field("validators", &self.validators)
+            .field("newest", &self.newest)
+            .field("at_newest", &self.at_newest.len())
+            .field("listed", &self.ids.len())
+            .field("onward", &self.onward)
+            .field("cut", &self.cut)
+            .field("failed", &self.failed)
+            .finish_non_exhaustive()
     }
 }
 
