@@ -70,10 +70,12 @@ pub(crate) fn line_of(text: &str, offset: usize) -> usize {
 const NO_REFERENCE: [&str; 2] = ["NOTPROVIDED", "NONREF"];
 
 /// `candidate` when it is a reference, and `None` when it is blank or one
-/// of the placeholders for "none given".
+/// of the placeholders for "none given", in any case of ASCII: the
+/// placeholders are a format's words, and Unicode's capitals would make a
+/// dotless `ı` an `I`.
 pub(crate) fn reference(candidate: Option<&str>) -> Option<String> {
     let given = stated(candidate?)?;
-    (!NO_REFERENCE.contains(&given.to_uppercase().as_str())).then_some(given)
+    (!NO_REFERENCE.contains(&given.to_ascii_uppercase().as_str())).then_some(given)
 }
 
 #[cfg(test)]
@@ -151,6 +153,10 @@ mod tests {
         assert_eq!(reference(Some("NOTPROVIDED")), None);
         assert_eq!(reference(Some("notprovided")), None);
         assert_eq!(reference(Some(" NonRef ")), None);
+        assert_eq!(
+            reference(Some("notprov\u{131}ded")).as_deref(),
+            Some("notprov\u{131}ded")
+        );
         assert_eq!(reference(Some("NONREF-1")).as_deref(), Some("NONREF-1"));
         assert_eq!(reference(Some("  ")), None);
         assert_eq!(reference(None), None);
