@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { inspect } from 'node:util';
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
@@ -12,7 +13,7 @@ import {
     once,
     screenIdToken,
 } from '../src/index.ts';
-import { matches, rulesOf } from '../src/id-token.ts';
+import { TOKEN_ALGORITHMS, matches, rulesOf } from '../src/id-token.ts';
 
 const RSA = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
 const ISSUER = 'https://token.actions.example';
@@ -238,6 +239,8 @@ test('a key is of the type the algorithm is checked with', async () => {
         'unusable_key',
     );
     expect(await kind(signed({}, { alg: 'RS256', kid: 'ed' }, 'rsa'))).toBe('unfit_key');
+    expect(await kind(signed({}, { alg: 'ES256', kid: 'ed' }))).toBe('unfit_key');
+    expect(await kind(signed({}, { alg: 'PS256', kid: 'rsa' }, 'rsa'))).toBe('wrong_signature');
 });
 
 test('the rules may take RSA keys from more bits, and never from fewer', async () => {
@@ -511,6 +514,48 @@ test('a nonce that is asked for has to be the one', async () => {
     expect(await kind(signed({ nonce: 'any' }))).toBe('ok');
 });
 
+/** The left half of the hash of `issued` by `hash`, in base64url, as `at_hash` and `c_hash` are. */
+function halfHash(hash: 'sha256' | 'sha512', issued: string): string {
+    const digest = createHash(hash).update(issued).digest();
+    return digest.subarray(0, digest.length / 2).toString('base64url');
+}
+
+test('an access token and a code are held to the hashes a token carries', async () => {
+    const accessToken = Secret.of('an access token');
+    const code = Secret.of('a code');
+    const issued = { accessToken, code };
+    // Ed25519 hashes with SHA-512, and RS256 with SHA-256.
+    const ed = {
+        at_hash: halfHash('sha512', 'an access token'),
+        c_hash: halfHash('sha512', 'a code'),
+    };
+    const rsHead = { alg: 'RS256', kid: 'rsa' };
+    const rs = {
+        at_hash: halfHash('sha256', 'an access token'),
+        c_hash: halfHash('sha256', 'a code'),
+    };
+    expect(await kind(signed(ed), issued)).toBe('ok');
+    expect(await kind(signed(rs, rsHead, 'rsa'), issued)).toBe('ok');
+    expect(await kind(signed(rs), issued)).toBe('wrong_claim');
+    for (const [claims, named] of [
+        [{ ...ed, at_hash: halfHash('sha512', 'another') }, 'at_hash'],
+        [{ ...ed, c_hash: halfHash('sha512', 'another') }, 'c_hash'],
+        [{ ...ed, at_hash: `${ed.at_hash}=` }, 'at_hash'],
+        [{ ...ed, at_hash: 1 }, 'at_hash'],
+        [{ ...ed, c_hash: null }, 'c_hash'],
+    ] as const) {
+        const refused = await check(await signed(claims), issued).catch((error: unknown) => error);
+        expect(refused, JSON.stringify(claims)).toMatchObject({
+            kind: 'wrong_claim',
+            message: `the token carries no accepted value of the claim ${named}`,
+        });
+    }
+    // What a token does not carry, or the rules do not name, is not asked.
+    expect(await kind(signed(), issued)).toBe('ok');
+    expect(await kind(signed({ at_hash: 'x', c_hash: 'y' }))).toBe('ok');
+    expect(await kind(signed({ at_hash: ed.at_hash, c_hash: 'y' }), { accessToken })).toBe('ok');
+});
+
 test('a claim has to match its pattern, and the first by name that does not is named', async () => {
     const token = await signed();
     const wrong = async (claims: Record<string, string>) => {
@@ -584,6 +629,9 @@ test('rules that cannot be read are a TypeError', () => {
         { issuers: [1] },
         { audiences: 'one' },
         { algorithms: ['none'] },
+        { algorithms: ['EcdsaP256Sha384'] },
+        { accessToken: 'printable' },
+        { code: 'printable' },
         { leeway: -1 },
         { leeway: 1.5 },
         { maxAge: Number.NaN },
@@ -604,7 +652,9 @@ test('rules that cannot be read are a TypeError', () => {
         audiences: [AUDIENCE],
         party: undefined,
         nonce: undefined,
-        algorithms: ['RsaPkcs1Sha256', 'Ed25519'],
+        accessToken: undefined,
+        code: undefined,
+        algorithms: TOKEN_ALGORITHMS,
         leeway: 60,
         maxAge: undefined,
         lifetime: undefined,

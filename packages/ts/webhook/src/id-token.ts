@@ -8,7 +8,14 @@
 
 import { bytewise, jsonTree, LATEST_TIMESTAMP_MILLIS, utf8 } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
-import { type Algorithm, type Compact } from '@nightworksio/lunarlight-crypto';
+import {
+    type Algorithm,
+    type Compact,
+    type DigestHash,
+    base64url,
+    digestBy,
+    hashOf,
+} from '@nightworksio/lunarlight-crypto';
 import { REDACTED, type Secret } from '@nightworksio/lunarlight-secret';
 
 import { hex } from './bytes.ts';
@@ -20,11 +27,23 @@ import { sha256 } from './signature.ts';
 import type { Verified } from './verified.ts';
 
 /**
- * Every algorithm an ID token is checked with, as the crypto package names it: RS256, the one every
- * issuer signs with, and Ed25519. Each is asymmetric: a token signed with a shared secret could
- * have been made by anyone the secret was shared with.
+ * Every algorithm an ID token is checked with, as the crypto package names it: each signature JWS
+ * names that the crypto package checks. RSASSA-PKCS1-v1_5 with SHA-256, the one every issuer signs
+ * with, and with SHA-384 and SHA-512; RSASSA-PSS with each of the three; ECDSA on P-256 with
+ * SHA-256 and on P-384 with SHA-384; and Ed25519. Each is asymmetric: a token signed with a shared
+ * secret could have been made by anyone the secret was shared with.
  */
-export const TOKEN_ALGORITHMS: readonly Algorithm[] = ['RsaPkcs1Sha256', 'Ed25519'];
+export const TOKEN_ALGORITHMS: readonly Algorithm[] = [
+    'RsaPkcs1Sha256',
+    'RsaPkcs1Sha384',
+    'RsaPkcs1Sha512',
+    'RsaPssSha256',
+    'RsaPssSha384',
+    'RsaPssSha512',
+    'EcdsaP256Sha256',
+    'EcdsaP384Sha384',
+    'Ed25519',
+];
 
 /** An ID token, and the rules it is held to. */
 export interface IdTokenCheck {
@@ -64,8 +83,16 @@ export interface IdTokenCheck {
     /** The nonce the sign-in was started with, which the token has to carry. */
     readonly nonce?: string | undefined;
     /**
+     * The access token issued with the token, which its `at_hash` has to name where it carries one:
+     * the left half of its hash by the hash of the token's algorithm, SHA-512 for Ed25519, in
+     * base64url. A token that carries none is accepted, as one from the token endpoint may.
+     */
+    readonly accessToken?: Secret | undefined;
+    /** The authorization code issued with the token, which its `c_hash` has to name, likewise. */
+    readonly code?: Secret | undefined;
+    /**
      * The algorithms a token may be signed with, of {@link TOKEN_ALGORITHMS}, as the crypto package
-     * names them: both, unless fewer are named.
+     * names them: every one, unless fewer are named.
      */
     readonly algorithms?: readonly Algorithm[] | undefined;
     /** How far the issuer's clock and this one may differ, in whole seconds: 60 unless given. */
@@ -107,6 +134,8 @@ export interface Rules {
     readonly audiences: readonly string[];
     readonly party: string | undefined;
     readonly nonce: string | undefined;
+    readonly accessToken: Secret | undefined;
+    readonly code: Secret | undefined;
     readonly algorithms: readonly Algorithm[];
     readonly leeway: number;
     readonly maxAge: number | undefined;
@@ -225,6 +254,8 @@ export function rulesOf(check: IdTokenScreen): Rules {
         audiences: named(check.audiences, 'audience'),
         party: check.party,
         nonce: check.nonce,
+        accessToken: secretOf(check.accessToken, 'an access token'),
+        code: secretOf(check.code, 'an authorization code'),
         algorithms,
         leeway: seconds(check.leeway) ?? LEEWAY,
         maxAge: seconds(check.maxAge),
@@ -250,7 +281,7 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
     const { token, claims, algorithm } = readToken(check, rules);
     await signed(token, keys, algorithm, WHAT, rules.fewestRsaBits);
     const input = utf8(token.signingInput());
-    const until = await believed(claims, rules, secondAt(check.clock.now()));
+    const until = await believed(claims, rules, algorithm, secondAt(check.clock.now()));
     // Past the last instant there is, it is accepted for as long as there is time.
     const at = Math.min(until * 1000, LATEST_TIMESTAMP_MILLIS);
     return new IdToken(
@@ -328,6 +359,7 @@ function issuedBy(claims: Readonly<Record<string, unknown>>, rules: Rules): void
 async function believed(
     claims: Readonly<Record<string, unknown>>,
     rules: Rules,
+    algorithm: Algorithm,
     now: number,
 ): Promise<number> {
     issuedBy(claims, rules);
@@ -352,6 +384,21 @@ async function believed(
         const presented = field(claims, 'nonce');
         if (presented === undefined || !(await same(rules.nonce, presented))) {
             throw new Refused('wrong_nonce');
+        }
+    }
+    for (const [name, issued] of [
+        ['at_hash', rules.accessToken],
+        ['c_hash', rules.code],
+    ] as const) {
+        const carried = held(claims, name);
+        if (issued === undefined || carried === undefined) {
+            continue;
+        }
+        if (
+            typeof carried !== 'string' ||
+            !(await same(await halfHash(algorithm, issued.expose()), carried))
+        ) {
+            throw new Refused('wrong_claim', name);
         }
     }
     const wrong = rules.claims.find(([name, pattern]) => {
@@ -486,6 +533,29 @@ function wildcards(pattern: string, text: string): boolean {
 }
 
 /** Whether two texts are the same, in time that says nothing of where they differ. */
+/**
+ * The left half of the hash of `issued`, in base64url without padding, as a token signed under
+ * `algorithm` names it in `at_hash` or `c_hash`: by the hash of the algorithm, which is SHA-512 for
+ * Ed25519 (the OpenID Connect Token Hash Algorithm Implementer's Guide).
+ */
+async function halfHash(algorithm: Algorithm, issued: string): Promise<string> {
+    // Every algorithm a token is checked with signs over a hash of SHA-2.
+    const hash = await digestBy(hashOf(algorithm) as DigestHash, utf8(issued));
+    return base64url(hash.subarray(0, hash.length / 2));
+}
+
+/**
+ * `given`, where it is a `Secret` or nothing. A caller without types may hand over anything, and a
+ * credential that can be printed is not taken as one.
+ */
+function secretOf(given: Secret | undefined, what: string): Secret | undefined {
+    const held = given as { readonly expose?: unknown } | null | undefined;
+    if (given !== undefined && typeof held?.expose !== 'function') {
+        throw new TypeError(`${what} is held as a Secret`);
+    }
+    return given;
+}
+
 async function same(one: string, other: string): Promise<boolean> {
     const [left, right] = await Promise.all([sha256(utf8(one)), sha256(utf8(other))]);
     let differs = 0;

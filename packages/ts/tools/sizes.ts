@@ -166,9 +166,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // every package it bumps and which of its text and its metadata block says so, each form as the
     // Rust crate reads it; a text's length in UTF-8 is `bytes`'.
     version: 2_700,
-    // With what it hands the wasm module, the check of an ID token, and the signer; a token and
-    // its keys are read by `crypto`, and signatures made and checked by `crypto-rustcrypto`.
-    webhook: 9_100,
+    // With what it hands the wasm module, the check of an ID token with its nine algorithms and
+    // the hashes of what was issued with it, and the signer; a token and its keys are read by
+    // `crypto`, and signatures made and checked by `crypto-rustcrypto`.
+    webhook: 9_400,
     // A relying party's configuration, each setting read as what it is, its options and
     // ceremonies, the client data, the authenticator data and the attestation object checked in
     // the crate's order, each attestation format with a TPM's structures and an Android key's

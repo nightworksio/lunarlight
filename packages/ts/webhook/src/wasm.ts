@@ -311,6 +311,10 @@ function stated(given: IdTokenScreen): object {
         profile: rules.profile,
         party: rules.party,
         nonce: rules.nonce,
+        // The one request that carries what was issued with the token, which goes to the module
+        // and nowhere else.
+        access_token: rules.accessToken?.expose(),
+        code: rules.code?.expose(),
         algorithms: rules.algorithms.map(nameOf),
         leeway: rules.leeway,
         max_age: rules.maxAge,

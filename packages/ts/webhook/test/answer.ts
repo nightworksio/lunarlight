@@ -87,6 +87,8 @@ async function presented(input: Fields): Promise<Verified> {
         'profile',
         'party',
         'nonce',
+        'access_token',
+        'code',
         'algorithms',
         'leeway',
         'max_age',
@@ -106,6 +108,8 @@ async function presented(input: Fields): Promise<Verified> {
         audiences: list(given['audiences']).map(text),
         party: optional(given['party']),
         nonce: optional(given['nonce']),
+        accessToken: secretOf(given['access_token']),
+        code: secretOf(given['code']),
         algorithms:
             given['algorithms'] === undefined
                 ? undefined
@@ -212,4 +216,10 @@ export function scheme(input: Fields): (typeof vendors)[number] | Scheme {
         return { kind, header, prefix: text(given['prefix']), hash, encoding };
     }
     throw new TypeError(`${JSON.stringify(given)} is no scheme`);
+}
+
+/** The text `value` is, held as a secret, or nothing where it is absent. */
+function secretOf(value: unknown): Secret | undefined {
+    const given = optional(value);
+    return given === undefined ? undefined : Secret.of(given);
 }

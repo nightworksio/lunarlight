@@ -84,14 +84,17 @@ const token = await checkIdToken({
 await once(token.verified, store, new Date(Date.now() + 3_600_000));
 ```
 
-Its signature is checked first, with `algorithms` of `TOKEN_ALGORITHMS`
-(`'RsaPkcs1Sha256'` and `'Ed25519'`, as the crypto package names them) and a
-key of the type its algorithm names, one the token names that the set passed
-over being `unusable_key`; then its issuer, its audiences (each one has to be
-accepted, and a token for several names its party, `azp`), its times give or
-take `leeway` (60 seconds unless given), `maxAge` against `auth_time`, the
-`nonce`, and last each claim's pattern, cut at each `/`, where `*` stands for
-any run of characters and `?` for any one. The refusals `wrong_nonce`,
+Its signature is checked first, with `algorithms` of `TOKEN_ALGORITHMS` (RS256,
+RS384, RS512, PS256, PS384, PS512, ES256, ES384 and Ed25519, as the crypto
+package names them: `'RsaPkcs1Sha256'` and so on) and a key of the type its
+algorithm names, one the token names that the set passed over being
+`unusable_key`; then its issuer, its audiences (each one has to be accepted,
+and a token for several names its party, `azp`), its times give or take
+`leeway` (60 seconds unless given), `maxAge` against `auth_time`, the `nonce`,
+the `accessToken` and the `code` issued with it, where it names them by
+`at_hash` and `c_hash` (the left half of their hash by its algorithm's,
+SHA-512 for Ed25519), and last each claim's pattern, cut at each `/`, where
+`*` stands for any run of characters and `?` for any one. The refusals `wrong_nonce`,
 `stale_sign_in` and `wrong_claim` are its own; `wrong_claim` names the claim,
 never its value. The `IdToken` it answers shows its issuer, and nothing it
 says of whom: ask `subject()` and `claim(name)`.
