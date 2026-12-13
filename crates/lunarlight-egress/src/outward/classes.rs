@@ -5,9 +5,10 @@
 //! IANA's registries: its special-purpose blocks, IPv4's multicast and IPv6
 //! outside `2000::/3`, each refused, an IPv6 address that carries an IPv4
 //! one judged by the IPv4 address it carries, since that is where a
-//! connection to it ends up, and every Teredo address refused with the rest
-//! of `2001::/23`. A block the registry adds is refused once the registry
-//! is taken there. A network may translate under a prefix of its own
+//! connection to it ends up, every Teredo address refused with the rest of
+//! `2001::/23`, and every IPv4-compatible one with the rest of `::/96`,
+//! which lies outside `2000::/3`, whatever IPv4 address it carries. A block
+//! the registry adds is refused once the registry is taken there. A network may translate under a prefix of its own
 //! choosing, and no address says that it does, so on such a network the
 //! gateway has to refuse internal addresses.
 //!

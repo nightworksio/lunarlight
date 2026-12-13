@@ -146,13 +146,12 @@ fn an_ipv6_address_is_internal_unless_it_was_handed_out_for_the_internet() {
 }
 
 /// An IPv6 address carrying an IPv4 one is classed by the IPv4 address,
-/// whichever way it carries it.
+/// whichever way it carries it, but for the forms judged as themselves.
 #[test]
 fn an_ipv4_address_carried_inside_an_ipv6_one_is_classed_as_itself() {
     for (how, here, there) in [
         ("mapped", "::ffff:127.0.0.1", "::ffff:192.88.99.10"),
         ("mapped", "::ffff:169.254.169.254", "::ffff:192.31.196.1"),
-        ("compatible", "::10.0.0.1", "::192.88.99.10"),
         ("translated", "::ffff:0:10.0.0.1", "::ffff:0:192.88.99.10"),
         ("NAT64", "64:ff9b::169.254.169.254", "64:ff9b::192.88.99.10"),
         ("6to4", "2002:a00:1::1", "2002:c058:630a::1"),
@@ -195,13 +194,36 @@ fn a_teredo_address_is_refused_whatever_it_carries() {
     }
 }
 
+/// An IPv4-compatible address lies outside `2000::/3`, so it is internal
+/// whatever it carries, public and internal IPv4 addresses alike, the
+/// cloud's machine service and its neighbour among them, while the
+/// IPv4-mapped form of a public address is still let through.
+#[test]
+fn an_ipv4_compatible_address_is_refused_whatever_it_carries() {
+    for compatible in [
+        "::8.8.8.8",
+        "::1.2.3.4",
+        "::192.88.99.10",
+        "::127.0.0.1",
+        "::10.0.0.1",
+        "::168.63.129.16",
+        "::168.63.129.17",
+        "::0.0.0.2",
+        "::255.255.255.255",
+    ] {
+        assert!(internal(ip(compatible)), "{compatible} was let through");
+    }
+    for mapped in ["::ffff:8.8.8.8", "::ffff:1.2.3.4"] {
+        assert!(!internal(ip(mapped)), "{mapped} was refused");
+    }
+}
+
 /// Each half of a carried IPv4 address decides, so each form is judged at an
 /// address in a /32 and at its neighbour, whose high half is the same.
 #[test]
 fn both_halves_of_a_carried_ipv4_address_are_read() {
     for (how, here, there) in [
         ("mapped", "::ffff:168.63.129.16", "::ffff:168.63.129.17"),
-        ("compatible", "::168.63.129.16", "::168.63.129.17"),
         (
             "translated",
             "::ffff:0:168.63.129.16",
