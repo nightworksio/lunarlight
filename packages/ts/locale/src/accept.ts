@@ -1,4 +1,4 @@
-import { textOf } from '@nightworksio/lunarlight-bytes';
+import { textOf, trimmed } from '@nightworksio/lunarlight-bytes';
 
 import { Range, lookup } from './range.ts';
 import type { Tag } from './tag.ts';
@@ -86,12 +86,15 @@ function longest(ranges: readonly Range[], tag: Tag): number {
 /** A range and its weight, in thousandths. */
 function entry(text: string): [Range, number] | undefined {
     const semicolon = text.indexOf(';');
-    const weight = semicolon < 0 ? 1000 : weighed(trimmed(text.slice(semicolon + 1)));
+    const weight = semicolon < 0 ? 1000 : weighed(trimmed(text.slice(semicolon + 1), ' \t'));
     if (weight === undefined) {
         return undefined;
     }
     try {
-        return [Range.parse(trimmed(semicolon < 0 ? text : text.slice(0, semicolon))), weight];
+        return [
+            Range.parse(trimmed(semicolon < 0 ? text : text.slice(0, semicolon), ' \t')),
+            weight,
+        ];
     } catch {
         return undefined;
     }
@@ -108,21 +111,4 @@ function weighed(parameter: string): number | undefined {
         return thousandths;
     }
     return thousandths === 0 ? 1000 : undefined;
-}
-
-/**
- * Without the spaces and tabs a header may have around an entry. Each end is read a character at
- * a time, where a pattern anchored at the end would be tried again from every character of a long
- * run.
- */
-function trimmed(text: string): string {
-    let start = 0;
-    while (/[ \t]/.test(text.charAt(start))) {
-        start += 1;
-    }
-    let end = text.length;
-    while (/[ \t]/.test(text.charAt(end - 1))) {
-        end -= 1;
-    }
-    return text.slice(start, end);
 }
