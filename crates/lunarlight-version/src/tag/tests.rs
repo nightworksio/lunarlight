@@ -113,6 +113,8 @@ fn only_what_a_registry_takes_is_a_tag() {
     assert_eq!(refused("é"), Err(Error::Syntax { at: 0 }));
     let longest = "a".repeat(128);
     assert!(refused(&longest).is_ok());
+    // The bound is public, as the grammar writes it.
+    assert_eq!(crate::LONGEST_TAG, longest.len());
     let longer = "a".repeat(129);
     assert_eq!(refused(&longer), Err(Error::Syntax { at: 128 }));
     assert_eq!(
