@@ -90,11 +90,21 @@ export interface IdTokenCheck {
     /**
      * The access token issued with the token, which its `at_hash` has to name where it carries one:
      * the left half of its hash by the hash of the token's algorithm, SHA-512 for Ed25519, in
-     * base64url. A token that carries none is accepted, as one from the token endpoint may.
+     * base64url. A token that carries none is accepted, as one from the token endpoint may, unless
+     * {@link IdTokenCheck.requireHashes} is `true`.
      */
     readonly accessToken?: Secret | undefined;
     /** The authorization code issued with the token, which its `c_hash` has to name, likewise. */
     readonly code?: Secret | undefined;
+    /**
+     * `true` where a token has to carry the hash of what is named as issued with it: its `at_hash`
+     * where an access token is given, and its `c_hash` where a code is. Core asks for each of a
+     * token from the authorization endpoint (3.2.2.10 and 3.3.2.11), and a caller that knows its
+     * tokens come from there takes none that lacks one. A token without the hash of what is named
+     * is `wrong_claim` of that hash; a hash of what is not named is still not asked. `false`
+     * unless given.
+     */
+    readonly requireHashes?: boolean | undefined;
     /**
      * The algorithms a token may be signed with, of {@link TOKEN_ALGORITHMS}, as the crypto package
      * names them: every one, unless fewer are named.
@@ -141,6 +151,7 @@ export interface Rules {
     readonly nonce: string | undefined;
     readonly accessToken: Secret | undefined;
     readonly code: Secret | undefined;
+    readonly requireHashes: boolean;
     readonly algorithms: readonly Algorithm[];
     readonly leeway: number;
     readonly maxAge: number | undefined;
@@ -253,6 +264,10 @@ export function rulesOf(check: IdTokenScreen): Rules {
     if (profile !== 'id_token' && profile !== 'jwt') {
         throw new TypeError('a token is held to the profile id_token or jwt');
     }
+    const requireHashes: unknown = check.requireHashes ?? false;
+    if (typeof requireHashes !== 'boolean') {
+        throw new TypeError('whether a token carries its hashes is true or false');
+    }
     return {
         profile,
         issuers: named(check.issuers, 'issuer'),
@@ -261,6 +276,7 @@ export function rulesOf(check: IdTokenScreen): Rules {
         nonce: check.nonce,
         accessToken: secretOf(check.accessToken, 'an access token'),
         code: secretOf(check.code, 'an authorization code'),
+        requireHashes,
         algorithms,
         leeway: seconds(check.leeway) ?? LEEWAY,
         maxAge: seconds(check.maxAge),
@@ -396,7 +412,7 @@ async function believed(
         ['c_hash', rules.code],
     ] as const) {
         const carried = held(claims, name);
-        if (issued === undefined || carried === undefined) {
+        if (issued === undefined || (carried === undefined && !rules.requireHashes)) {
             continue;
         }
         if (
@@ -537,7 +553,6 @@ function wildcards(pattern: string, text: string): boolean {
     return matched.at(-1) === true;
 }
 
-/** Whether two texts are the same, in time that says nothing of where they differ. */
 /**
  * The left half of the hash of `issued`, in base64url without padding, as a token signed under
  * `algorithm` names it in `at_hash` or `c_hash`: by the hash of the algorithm, which is SHA-512 for
@@ -561,6 +576,7 @@ function secretOf(given: Secret | undefined, what: string): Secret | undefined {
     return given;
 }
 
+/** Whether two texts are the same, in time that says nothing of where they differ. */
 function same(one: string, other: string): boolean {
     const [left, right] = [sha256(utf8(one)), sha256(utf8(other))];
     let differs = 0;

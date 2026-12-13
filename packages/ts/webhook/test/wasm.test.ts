@@ -262,6 +262,7 @@ test('an ID token is handed over with its keys and its rules, and read back', as
         nonce: 'n',
         accessToken: Secret.of('an access token'),
         code: Secret.of('a code'),
+        requireHashes: true,
         algorithms: ['Ed25519'],
         leeway: 0,
         maxAge: 600,
@@ -292,6 +293,7 @@ test('an ID token is handed over with its keys and its rules, and read back', as
             nonce: 'n',
             access_token: 'an access token',
             code: 'a code',
+            require_hashes: true,
             algorithms: ['EdDSA'],
             leeway: 0,
             max_age: 600,
@@ -306,6 +308,7 @@ test('an ID token is handed over with its keys and its rules, and read back', as
             issuers: ['i'],
             audiences: ['a'],
             profile: 'id_token',
+            require_hashes: false,
             algorithms: [
                 'RS256',
                 'RS384',
@@ -379,6 +382,7 @@ test('an ID token is screened by the module with its rules and no keys', async (
             issuers: ['i'],
             audiences: ['a'],
             profile: 'id_token',
+            require_hashes: false,
             algorithms: [
                 'RS256',
                 'RS384',

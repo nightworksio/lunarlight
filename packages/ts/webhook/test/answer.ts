@@ -89,6 +89,7 @@ async function presented(input: Fields): Promise<Verified> {
         'nonce',
         'access_token',
         'code',
+        'require_hashes',
         'algorithms',
         'leeway',
         'max_age',
@@ -110,6 +111,7 @@ async function presented(input: Fields): Promise<Verified> {
         nonce: optional(given['nonce']),
         accessToken: secretOf(given['access_token']),
         code: secretOf(given['code']),
+        requireHashes: given['require_hashes'] as boolean | undefined,
         algorithms:
             given['algorithms'] === undefined
                 ? undefined

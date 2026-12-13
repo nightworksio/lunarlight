@@ -556,6 +556,42 @@ test('an access token and a code are held to the hashes a token carries', async 
     expect(await kind(signed({ at_hash: ed.at_hash, c_hash: 'y' }), { accessToken })).toBe('ok');
 });
 
+test('a token held to its hashes carries the hash of what is named', async () => {
+    const accessToken = Secret.of('an access token');
+    const code = Secret.of('a code');
+    const at = { at_hash: halfHash('sha512', 'an access token') };
+    const c = { c_hash: halfHash('sha512', 'a code') };
+    const required = { requireHashes: true };
+    for (const [claims, rules, expected] of [
+        [at, { accessToken }, 'ok'],
+        [c, { code }, 'ok'],
+        [{ ...at, ...c }, { accessToken, code }, 'ok'],
+        [{}, {}, 'ok'],
+        [{ at_hash: 'x', c_hash: 'y' }, {}, 'ok'],
+        [{}, { accessToken }, 'at_hash'],
+        [c, { accessToken }, 'at_hash'],
+        [c, { accessToken, code }, 'at_hash'],
+        [{}, { code }, 'c_hash'],
+        [at, { code }, 'c_hash'],
+        [at, { accessToken, code }, 'c_hash'],
+    ] as const) {
+        const refused = await check(await signed(claims), { ...rules, ...required }).catch(
+            (error: unknown) => error,
+        );
+        const said = JSON.stringify([claims, Object.keys(rules)]);
+        if (expected === 'ok') {
+            expect(refused, said).toBeInstanceOf(IdToken);
+        } else {
+            expect(refused, said).toMatchObject({
+                kind: 'wrong_claim',
+                message: `the token carries no accepted value of the claim ${expected}`,
+            });
+        }
+    }
+    // Without the rule, a token need carry neither.
+    expect(await kind(signed(), { accessToken, code, requireHashes: false })).toBe('ok');
+});
+
 test('a claim has to match its pattern, and the first by name that does not is named', async () => {
     const token = await signed();
     const wrong = async (claims: Record<string, string>) => {
@@ -632,6 +668,8 @@ test('rules that cannot be read are a TypeError', () => {
         { algorithms: ['EcdsaP256Sha384'] },
         { accessToken: 'printable' },
         { code: 'printable' },
+        { requireHashes: 'yes' },
+        { requireHashes: 1 },
         { leeway: -1 },
         { leeway: 1.5 },
         { maxAge: Number.NaN },
@@ -654,6 +692,7 @@ test('rules that cannot be read are a TypeError', () => {
         nonce: undefined,
         accessToken: undefined,
         code: undefined,
+        requireHashes: false,
         algorithms: TOKEN_ALGORITHMS,
         leeway: 60,
         maxAge: undefined,
@@ -669,6 +708,10 @@ test('rules that cannot be read are a TypeError', () => {
     expect(() => rulesOf({ ...rules, profile: 'saml' } as unknown as IdTokenCheck)).toThrow(
         'a token is held to the profile id_token or jwt',
     );
+    expect(() => rulesOf({ ...rules, requireHashes: 'yes' } as unknown as IdTokenCheck)).toThrow(
+        'whether a token carries its hashes is true or false',
+    );
+    expect(rulesOf({ ...rules, requireHashes: true }).requireHashes).toBe(true);
     expect(rulesOf({ ...rules, fewestRsaBits: 3072 }).fewestRsaBits).toBe(3072);
     expect(rulesOf({ ...rules, leeway: 0, maxAge: 0, lifetime: 0 })).toMatchObject({
         leeway: 0,

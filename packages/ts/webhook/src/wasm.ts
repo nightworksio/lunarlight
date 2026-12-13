@@ -315,6 +315,7 @@ function stated(given: IdTokenScreen): object {
         // and nowhere else.
         access_token: rules.accessToken?.expose(),
         code: rules.code?.expose(),
+        require_hashes: rules.requireHashes,
         algorithms: rules.algorithms.map(nameOf),
         leeway: rules.leeway,
         max_age: rules.maxAge,
