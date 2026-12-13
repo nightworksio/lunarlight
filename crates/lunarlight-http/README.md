@@ -96,8 +96,9 @@ What is here:
   server last answered with, when the newest item it listed was made
   or last changed and the ids it has seen, and a `ReadBack` weighs
   each page by the `Stamped` items it lists, stops at the most pages
-  a poll reads, says whether it was cut short there, and makes what the
-  poll found `Polled`.
+  a poll reads, or reads a listing not ordered by time whole, says
+  whether it was cut short there, and makes what the poll found
+  `Polled`.
 - A `Flow`, a conversation with a service of several requests held as
   values, which `run` sends through any client and a caller may
   drive by hand.

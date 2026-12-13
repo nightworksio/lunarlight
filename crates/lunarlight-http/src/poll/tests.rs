@@ -451,6 +451,45 @@ fn a_read_to_the_end_reads_past_a_page_that_holds_what_was_read() {
 }
 
 #[test]
+fn a_whole_read_reads_past_an_id_seen_and_asks_with_no_validators() {
+    let before = Cursor::new(
+        Validators::given(Some("\"1\""), Some("then")),
+        None,
+        vec!["v1".to_owned()],
+    );
+    let mut read = ReadBack::whole(before.clone(), 2);
+    assert_eq!(read.asked(request()).headers.iter().count(), 0);
+    // Tags listed by name: the one made since sorts behind one seen.
+    let first = [Stamped::new("v1", None)];
+    let second = [Stamped::new("v2", None)];
+    assert!(read.page(&validated("\"2\"", "now"), &first));
+    assert!(!read.fresh(&first[0]));
+    assert_eq!(read.onward(After::Page(())), Some(()));
+    assert!(read.page(&ok(), &second));
+    assert!(read.fresh(&second[0]));
+    // The listing goes on past the most pages, so the read is cut.
+    assert_eq!(read.onward(After::Page(())), None);
+    assert!(read.cut());
+    let next = read.cursor(500);
+    assert_eq!(
+        next.validators(),
+        &Validators::given(Some("\"2\""), Some("now"))
+    );
+    assert_eq!(next.seen(), ["v1", "v2"]);
+    // A first poll reads on all the same, and is not cut at the end.
+    let mut first_poll = ReadBack::whole(Cursor::default(), 4);
+    assert!(first_poll.page(&ok(), &first));
+    assert_eq!(first_poll.onward(After::<()>::End), None);
+    assert!(!first_poll.cut());
+    // Where the caller asks with the cursor's validators, nothing changed
+    // ends the read.
+    let mut unchanged = ReadBack::whole(before.clone(), 4);
+    assert!(!unchanged.page(&answer(304, None), &[]));
+    assert!(!unchanged.changed());
+    assert_eq!(unchanged.cursor(500), before);
+}
+
+#[test]
 fn what_a_poll_found_is_its_items_its_next_cursor_and_how_the_read_went() {
     let mut read = ReadBack::new(marked("2026-01-02T00:00:00Z"), 4);
     read.page(
