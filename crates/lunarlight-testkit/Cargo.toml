@@ -95,5 +95,24 @@ lunarlight-rand = { workspace = true, features = ["system"] }
 lunarlight-store-sqlite.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 
+# Each test that reads what a feature brings is built where it is on, so a
+# test build with fewer features builds the rest.
+
+[[test]]
+name = "answered"
+required-features = ["vectors"]
+
+[[test]]
+name = "databases"
+required-features = ["store"]
+
+[[test]]
+name = "races"
+required-features = ["store", "webhook"]
+
+[[test]]
+name = "tables"
+required-features = ["tables"]
+
 [lints]
 workspace = true

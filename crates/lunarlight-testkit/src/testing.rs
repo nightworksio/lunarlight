@@ -32,7 +32,9 @@ pub(crate) async fn a_turn() {
 }
 
 /// What `answer` says, or nothing where `deadline` passes first: a caller's
-/// deadline, as a test writes one without a runtime.
+/// deadline, as a test writes one without a runtime. Only the fakes that
+/// answer late, of a request and of a connection, are raced against one.
+#[cfg(any(feature = "http", feature = "socket"))]
 pub(crate) async fn first<T>(answer: impl Future<Output = T>, deadline: impl Future) -> Option<T> {
     let (mut answer, mut deadline) = (pin!(answer), pin!(deadline));
     poll_fn(|context| {

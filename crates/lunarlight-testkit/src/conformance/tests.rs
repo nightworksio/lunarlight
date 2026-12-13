@@ -1,13 +1,25 @@
 use std::cell::{Cell, RefCell};
-
-use lunarlight_store::StoreError;
+use std::fmt;
 
 use super::*;
 use crate::testing::{a_turn, finished};
 
+/// The error of the port below: a case's `?` turns any error into its
+/// failure, so it is one of the test's own, and no component's.
+#[derive(Debug)]
+struct NoAnswer;
+
+impl fmt::Display for NoAnswer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("no answer")
+    }
+}
+
+impl std::error::Error for NoAnswer {}
+
 /// A port of one method, as a suite is declared over any trait.
 trait Doubles {
-    async fn double(&self, number: i32) -> Result<i32, StoreError>;
+    async fn double(&self, number: i32) -> Result<i32, NoAnswer>;
 }
 
 crate::suite! {
@@ -29,10 +41,10 @@ async fn one_becomes_two<D: Doubles>(doubles: &D) -> Result<(), Failure> {
 struct Adds(Option<i32>);
 
 impl Doubles for Adds {
-    async fn double(&self, number: i32) -> Result<i32, StoreError> {
+    async fn double(&self, number: i32) -> Result<i32, NoAnswer> {
         a_turn().await;
         let Some(added) = self.0 else {
-            return Err(StoreError::refused("no answer"));
+            return Err(NoAnswer);
         };
         Ok(number
             .saturating_add(added.saturating_mul(number.min(1)))
@@ -68,8 +80,8 @@ fn a_port_that_fails_has_failed_the_case() {
     assert_eq!(
         failures.to_string(),
         "doubles: 2 of 2 cases failed\n\
-         - zero stays zero: the store refused: no answer\n\
-         - one becomes two: the store refused: no answer"
+         - zero stays zero: no answer\n\
+         - one becomes two: no answer"
     );
 }
 
