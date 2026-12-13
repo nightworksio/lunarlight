@@ -143,6 +143,11 @@ impl Closing {
     /// was heard within `answer`. Then the connection is given up on, and
     /// why it closed is that the database said nothing for that long, unless
     /// something was heard before.
+    ///
+    /// The error says why it closed as the connection made again after it
+    /// does, so a caller that words a silent closing by its variant has it
+    /// from the first question that went unanswered, and not only from a
+    /// reconnect that failed after it.
     pub(crate) async fn answered<T>(
         &mut self,
         answer: Answering,
@@ -159,16 +164,14 @@ impl Closing {
             limit.as_millis(),
             answer.named()
         );
-        self.first(Why::silent(named, limit));
-        Err(unanswered)
+        let closing = self.first(Why::silent(named, limit)).closing.clone();
+        Err(unanswered.with_closing(closing))
     }
 
     /// Keeps `why` as why the connection closes, unless something said so
-    /// before.
-    fn first(&mut self, why: Why) {
-        if self.said.is_none() {
-            self.said = Some(why);
-        }
+    /// before, and answers which is kept.
+    fn first(&mut self, why: Why) -> &Why {
+        self.said.get_or_insert(why)
     }
 
     /// Why the connection closed, now that it is given up on: what the

@@ -57,11 +57,13 @@ pub struct Options {
     /// unless `answer` says otherwise. A database that has not answered by
     /// then has gone, or the network between lost what it said, so the
     /// connection is closed, and made again before the next transaction.
-    /// Where it cannot be made again, the error says that the one before
-    /// closed with nothing said for so long, and its
-    /// [`closing`](StoreError::closing) is
-    /// [`Silent`](lunarlight_store::Closing::Silent) with that time: as it is
-    /// for an idle connection whose check goes unanswered within `connect`.
+    /// The error of the question that went unanswered has a
+    /// [`closing`](StoreError::closing) that is
+    /// [`Silent`](lunarlight_store::Closing::Silent) with that time. Where
+    /// the connection cannot be made again, the error says that the one
+    /// before closed with nothing said for so long, and its closing is the
+    /// same: as it is for an idle connection whose check goes unanswered
+    /// within `connect`.
     pub statement: Timeout,
     /// The answer bound: how long any answer of the database is waited for,
     /// where it is not `statement` and `connect` together. As long as the

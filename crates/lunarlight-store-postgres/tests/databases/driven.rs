@@ -303,6 +303,13 @@ async fn a_database_that_stops_answering_is_given_up_on_and_connected_to_again()
     assert!(waited < Duration::from_secs(5), "{waited:?}");
     assert_eq!(error.failed(), FailedKind::Unavailable);
     assert_eq!(error.reason(), "the database did not answer within 500 ms");
+    // The question that went unanswered says the connection closed silent,
+    // and for how long, as a reconnect after it would.
+    let silent = Closing::Silent {
+        waited: Duration::from_millis(500),
+    };
+    assert_eq!(error.closing(), Some(&silent));
+    assert_eq!(error.closed(), None);
     assert_eq!(logins(&sent), 1);
     // The connection was given up on as the statement went unanswered, and
     // is made again without waiting for its check.
@@ -594,6 +601,7 @@ async fn a_database_that_stopped_answering_says_so_when_none_can_be_made_again()
     let error = sql.transaction(vec![Statement::change("SILENT", vec![])]);
     let error = error.await.unwrap_err();
     assert_eq!(error.reason(), "the database did not answer within 500 ms");
+    let first = error.closing().cloned();
     *refusing.lock().unwrap() = Some("28000");
     // The connection closed with nothing said past both timeouts, and every
     // attempt says so until one is made again.
@@ -607,6 +615,7 @@ async fn a_database_that_stopped_answering_says_so_when_none_can_be_made_again()
         assert_eq!(error.closed(), None);
         let waited = Duration::from_millis(500);
         assert_eq!(error.closing(), Some(&Closing::Silent { waited }));
+        assert_eq!(error.closing(), first.as_ref());
         assert_eq!(error.failed(), FailedKind::Refused);
     }
 }
@@ -751,6 +760,8 @@ async fn an_answer_is_waited_for_as_long_as_the_bound_the_caller_set() {
         assert!(waited < Duration::from_secs(5), "{waited:?}");
         let unanswered = format!("the database did not answer within {bound} ms");
         assert_eq!(error.reason(), unanswered);
+        let waited = Duration::from_millis(bound);
+        assert_eq!(error.closing(), Some(&Closing::Silent { waited }));
         // The database still cancels a statement at the statement timeout.
         let login = sent.lock().unwrap()[0].clone();
         assert!(login.contains(" statement_timeout=200 "), "{login}");
@@ -759,7 +770,6 @@ async fn an_answer_is_waited_for_as_long_as_the_bound_the_caller_set() {
         let silent =
             format!("the database said nothing within {bound} ms, the answer bound it was given");
         assert_eq!(error.reason(), unmade(&silent, "28000"));
-        let waited = Duration::from_millis(bound);
         assert_eq!(error.closing(), Some(&Closing::Silent { waited }));
         assert_eq!(error.closed(), None);
     }
