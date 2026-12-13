@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 
 use crate::entries;
 use crate::failure;
-use crate::thrown::{self, Made};
+use crate::thrown::{self, Made, made_by_factories};
 
 /// What the engine says of a refusal of `kind` about `about`.
 ///
@@ -201,19 +201,4 @@ extern "C" fn construct_leak(call: &mut ExecuteData, _: &mut Zval) {
         return;
     }
     thrown::construct(call, said(Leak, Leak::KIND));
-}
-
-/// Adds the constructor of a class only the extension makes: a private one,
-/// so PHP refuses `new` from outside it, as it refuses any private
-/// constructor.
-pub(crate) fn made_by_factories(class: ClassBuilder) -> ClassBuilder {
-    class.method(
-        FunctionBuilder::new("__construct", unmade),
-        MethodFlags::Private,
-    )
-}
-
-/// The private constructor, which only reflection reaches.
-extern "C" fn unmade(_: &mut ExecuteData, _: &mut Zval) {
-    failure::failed("the object is not made", "only the extension makes one").throw();
 }
