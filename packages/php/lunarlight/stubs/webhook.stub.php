@@ -29,6 +29,7 @@ namespace Lunarlight\Webhook {
         case Meta = 'meta';
         case Mollie = 'mollie';
         case Pipedrive = 'pipedrive';
+        case PlugAndPay = 'plug_and_pay';
         case Shopify = 'shopify';
         case Slack = 'slack';
         case StandardWebhooks = 'standard_webhooks';
