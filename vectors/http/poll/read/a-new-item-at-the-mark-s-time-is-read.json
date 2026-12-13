@@ -1,0 +1,74 @@
+{
+  "component": "http",
+  "case": "poll/read/a-new-item-at-the-mark-s-time-is-read",
+  "input": {
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": "2026-01-03T00:00:00Z",
+      "seen": [
+        "a"
+      ]
+    },
+    "most_pages": 4,
+    "remembered": 500,
+    "pages": [
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "b",
+            "2026-01-03T00:00:00Z"
+          ]
+        ],
+        "after": "page"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "z",
+            "2026-01-02T00:00:00Z"
+          ],
+          [
+            "a",
+            "2026-01-03T00:00:00Z"
+          ]
+        ],
+        "after": "page"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "y",
+            "2026-01-01T00:00:00Z"
+          ]
+        ],
+        "after": "end"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [],
+      "pages": 2,
+      "changed": true,
+      "cut": false,
+      "newest": "1767398400000000000",
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": "1767398400000000000",
+        "seen": [
+          "b",
+          "a",
+          "z"
+        ]
+      }
+    }
+  }
+}

@@ -6,7 +6,9 @@
       "etag": null,
       "last_modified": null,
       "mark": "2026-01-03T00:00:00Z",
-      "seen": []
+      "seen": [
+        "01-03"
+      ]
     },
     "most_pages": 2,
     "remembered": 500,

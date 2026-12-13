@@ -1,34 +1,31 @@
 {
   "component": "http",
-  "case": "poll/read/a-time-equal-to-the-mark-was-read",
+  "case": "poll/read/the-ids-at-the-newest-time-are-kept-first-past-the-bound",
   "input": {
     "cursor": {
       "etag": null,
       "last_modified": null,
-      "mark": "2026-01-03T00:00:00Z",
+      "mark": null,
       "seen": []
     },
     "most_pages": 4,
-    "remembered": 500,
+    "remembered": 1,
     "pages": [
       {
         "status": 200,
         "headers": [],
         "items": [
           [
-            "01-03",
-            "2026-01-03T00:00:00Z"
-          ]
-        ],
-        "after": "page"
-      },
-      {
-        "status": 200,
-        "headers": [],
-        "items": [
-          [
-            "01-02",
+            "x",
             "2026-01-02T00:00:00Z"
+          ],
+          [
+            "y",
+            "2026-01-03T00:00:00Z"
+          ],
+          [
+            "w",
+            "2026-01-03T00:00:00Z"
           ]
         ],
         "after": "end"
@@ -47,7 +44,8 @@
         "last_modified": null,
         "mark": "1767398400000000000",
         "seen": [
-          "01-03"
+          "y",
+          "w"
         ]
       }
     }
