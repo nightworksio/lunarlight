@@ -79,7 +79,6 @@ export function isRandom(line: Uint8Array, [start, end]: Range, shortest = 0): b
 
 /** The word that is there, in lower case. Nothing where it is longer than any word. */
 export function word(line: Uint8Array, [start, end]: Range): string {
-    // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: a word that long is in no list, so reading it only costs time.
     return end - start > LOOK ? '' : lower(lossy(line.subarray(start, end)));
 }
 
