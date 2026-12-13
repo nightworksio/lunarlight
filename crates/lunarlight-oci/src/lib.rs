@@ -27,9 +27,10 @@
 //! - [`Reference`], an image reference read as Docker reads one, Docker
 //!   Hub's defaults filled in, and [`Digest`], the digest of content.
 //! - [`Registry`], where a registry is asked, with [`Credentials`],
-//!   [`Limits`] and the [`MediaReading`] a manifest's `Content-Type` is read
-//!   by, strict by default, and [`Session`], one repository's requests to
-//!   it. A session answers the registry's `WWW-Authenticate` challenge, as
+//!   [`Limits`], the [`MediaReading`] a manifest's `Content-Type` is read
+//!   by and the [`EntryReading`] an index's entries are, each strict by
+//!   default, and how its listings are paged, by [`PageBy`]; and
+//!   [`Session`], one repository's requests to it. A session answers the registry's `WWW-Authenticate` challenge, as
 //!   `http` reads it: a `Bearer` challenge with a token from its token
 //!   service, anonymous where no credentials were given, and a `Basic` one
 //!   with the credentials. A token is asked for again where the registry
@@ -39,10 +40,12 @@
 //!   a `401` without a challenge this answers or a `403` handed back as the
 //!   registry's answer.
 //! - The flows a session starts: [`Tags`], every tag of the repository,
-//!   page by page by its `Link` or its last tag; [`Fetch`], a manifest, as
-//!   [`Fetched`]; [`Resolve`], the image of a [`Platform`], chosen from an
-//!   index; [`Blob`], a blob; [`Exists`], whether the repository holds a
-//!   blob, asked with a `HEAD`; [`Upload`], a blob pushed; [`Mount`], a
+//!   page by page by its `Link` or its last tag, or its first page alone,
+//!   as a [`Listing`] with the `Date` of its first page; [`Fetch`], a
+//!   manifest, as [`Fetched`], with the `Date` it was answered with;
+//!   [`Resolve`], the image of a [`Platform`], chosen from an index;
+//!   [`Blob`], a blob; [`Exists`], whether the repository holds a blob,
+//!   asked with a `HEAD`; [`Upload`], a blob pushed; [`Mount`], a
 //!   blob mounted from another repository of the registry, so it is not
 //!   pushed again, and [`MountOrUpload`], a blob mounted or, where the
 //!   registry begins an upload instead, uploaded to it, as [`Pushed`]
@@ -55,8 +58,8 @@
 //!   one. Each is a [`Descriptor`], and checking a signature stays with the
 //!   caller.
 //! - [`Catalog`], which [`Registry::catalog`] starts: every repository the
-//!   registry's catalog names, page by page as [`Tags`] reads them, with a
-//!   token of the scope `registry:catalog:*`.
+//!   registry's catalog names, page by page as [`Tags`] reads them, or its
+//!   first page alone, with a token of the scope `registry:catalog:*`.
 //! - [`Manifest`], an [`Index`] or an [`Image`] of OCI or of Docker's
 //!   second schema, told apart by [`Form`], and [`Artifact`], the manifest
 //!   of an artifact to push. [`media`] names the media types.
@@ -66,11 +69,14 @@
 //! and content asked for by its digest is refused where its bytes have
 //! another. A token service is asked only at the registry's own origin or
 //! at one it was given, as the registry's credentials go with the request.
-//! A blob is followed only to the origins the registry was given, by the
-//! client: send a registry's requests through `egress`'s
-//! `Egress::following` with its [`Registry::redirects`], which follows a
-//! redirect only there and sends no credential along, and a blob
-//! redirected anywhere else is refused as [`Kind::Redirected`].
+//! A blob is followed only to the registry's own origin, with its
+//! credential, and to the origins the registry was given, without it: by
+//! the client, such as `egress`'s `Egress::following` with its
+//! [`Registry::redirects`], which follows a redirect only there and sends
+//! no credential along, or by the flow, where the client hands the redirect
+//! back. A blob redirected anywhere else is refused as
+//! [`Kind::Redirected`]. Every read is bounded by [`Limits`], and a bound
+//! is raised to a number, never removed.
 //!
 //! A token, a password and a URL a registry signs are held as secrets, so
 //! no `Debug` or error shows one, and each is named, so a caller that
@@ -111,6 +117,7 @@ mod testing;
 pub use catalog::Catalog;
 pub use digest::{Algorithm, Digest, MOST_DIGEST};
 pub use error::{Error, Kind};
+pub use listing::Listing;
 pub use lunarlight_http::{Flow, MediaReading, Step, run};
 pub use lunarlight_version::Tag;
 pub use manifest::{Artifact, Descriptor, Image, Index, MOST_MANIFEST, Manifest};
@@ -121,8 +128,8 @@ pub use read::{Blob, Exists, Fetch, Fetched, Resolve, Resolved, Tags};
 pub use reference::{DOCKER_HUB, LATEST, MOST_NAME, MOST_REFERENCE, Reference};
 pub use referrers::Referrers;
 pub use registry::{
-    Answering, Credentials, DOCKER_HUB_API, DOCKER_HUB_AUTH, DOCKER_HUB_BLOBS, GHCR, GHCR_BLOBS,
-    Limits, MOST_BLOB, MOST_PAGE_BYTES, MOST_REFERRERS, MOST_REPOSITORIES, MOST_TAGS, MOST_TOKEN,
-    PAGE_TAGS, Registry,
+    Answering, Credentials, DOCKER_HUB_API, DOCKER_HUB_AUTH, DOCKER_HUB_BLOBS, EntryReading, GHCR,
+    GHCR_BLOBS, Limits, MOST_BLOB, MOST_PAGE_BYTES, MOST_REFERRERS, MOST_REPOSITORIES, MOST_TAGS,
+    MOST_TOKEN, PAGE_TAGS, PageBy, Registry,
 };
 pub use session::{Session, TOKEN_LASTS, TOKEN_MARGIN};

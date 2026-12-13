@@ -6,7 +6,7 @@ use lunarlight_http::{Flow, Request, Response, Step};
 use serde::Deserialize;
 
 use crate::error::{Error, Kind};
-use crate::listing::{Listed, Paging};
+use crate::listing::{Listed, Listing, Paging};
 use crate::reference::repository_written;
 use crate::registry::Registry;
 use crate::session::Session;
@@ -15,24 +15,48 @@ impl Registry {
     /// The flow that lists every repository the registry's catalog names,
     /// page by page: by each page's `Link` to the next where it gives one,
     /// and else by the last repository of a full page, as the distribution
-    /// specification pages it. Its token is asked for the scope
-    /// `registry:catalog:*`. It finds nothing where the registry serves no
-    /// catalog, as many public ones do not.
+    /// specification pages it, or as the registry's [`PageBy`](crate::PageBy)
+    /// says. Its token is asked for the scope `registry:catalog:*`. It finds
+    /// nothing where the registry serves no catalog, as many public ones do
+    /// not.
     #[must_use]
     pub fn catalog(&self) -> Catalog {
         let session = Session::of_catalog(self);
-        let limits = self.read_within();
-        let start = format!("{}/v2/_catalog?n={}", self.base(), limits.most_page());
-        let paging = Paging::new(&session, start, limits.most_repositories());
+        let page = self.read_within().most_page();
+        let paging = Self::catalog_paging(&session, page);
         Catalog { session, paging }
+    }
+
+    /// The paging of the catalog, `page` repositories a page.
+    fn catalog_paging(session: &Session, page: usize) -> Paging<String> {
+        let registry = session.registry();
+        let at = format!("{}/v2/_catalog", registry.base());
+        Paging::new(
+            session,
+            &at,
+            page,
+            registry.read_within().most_repositories(),
+        )
     }
 }
 
 /// The flow of [`Registry::catalog`]: every repository, in the order the
-/// registry lists them.
+/// registry lists them, with the `Date` of its first page.
 pub struct Catalog {
     session: Session,
     paging: Paging<String>,
+}
+
+impl Catalog {
+    /// The same flow, reading the first page of the catalog alone, asked
+    /// for `n` repositories, and at least one: what a probe of whether a
+    /// registry serves a catalog asks, and no more. Its
+    /// [`Listing::more`] says whether the registry lists more.
+    #[must_use]
+    pub fn first_page(self, n: usize) -> Self {
+        let paging = Registry::catalog_paging(&self.session, n).alone();
+        Self { paging, ..self }
+    }
 }
 
 impl fmt::Debug for Catalog {
@@ -52,7 +76,7 @@ struct Page {
 
 /// A repository the catalog names.
 impl Listed for String {
-    fn page(body: &[u8]) -> Result<Vec<Self>, Error> {
+    fn page(body: &[u8], _: &Registry) -> Result<Vec<Self>, Error> {
         let page: Page =
             lunarlight_json::strict::from_slice(body).map_err(|_| Error::new(Kind::Malformed))?;
         let repositories = page.repositories.unwrap_or_default();
@@ -68,7 +92,7 @@ impl Listed for String {
 }
 
 impl Flow for Catalog {
-    type Output = Option<Vec<String>>;
+    type Output = Option<Listing<String>>;
     type Error = Error;
 
     fn start(&mut self) -> Request {

@@ -1,10 +1,31 @@
+use lunarlight_http::MediaReading;
+
 use super::*;
+use crate::registry::Limits;
 
 const DIGEST: &str = "sha256:6ddf74dfb6187e856dab57d2bf87ab6ae10f093dd7ced7ec1f6d485eff7e7649";
 const OTHER: &str = "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a";
 
+fn strict() -> Registry {
+    Registry::at("https://registry.example").unwrap()
+}
+
+fn lenient() -> Registry {
+    strict().entries(EntryReading::Lenient)
+}
+
 fn read(body: &str, content_type: Option<&str>) -> Result<Manifest, Kind> {
-    Manifest::read(body.as_bytes(), content_type, MediaReading::Strict)
+    Manifest::read(body.as_bytes(), content_type, &strict()).map_err(|error| error.reason())
+}
+
+fn read_leniently(body: &str) -> Result<Manifest, Kind> {
+    Manifest::read(body.as_bytes(), None, &lenient()).map_err(|error| error.reason())
+}
+
+fn chosen(index: &Index, platform: &str) -> Result<Option<String>, Kind> {
+    index
+        .choose(&Platform::parse(platform).unwrap())
+        .map(|entry| entry.map(|entry| entry.digest().to_string()))
         .map_err(|error| error.reason())
 }
 
@@ -54,22 +75,26 @@ fn an_index_lists_its_images_and_leaves_out_their_attestations() {
     assert_eq!(platforms, ["linux/amd64", "linux/arm64"]);
     let arm = index
         .choose(&Platform::parse("linux/aarch64").unwrap())
+        .unwrap()
         .unwrap();
     assert_eq!(arm.digest().to_string(), OTHER);
     assert_eq!(arm.size(), 7);
     assert_eq!(arm.media_type(), media::OCI_MANIFEST);
     let amd = index
         .choose(&Platform::parse("linux/amd64").unwrap())
+        .unwrap()
         .unwrap();
     assert_eq!(amd.digest().to_string(), DIGEST);
     assert!(
         index
             .choose(&Platform::parse("linux/arm/v7").unwrap())
+            .unwrap()
             .is_none()
     );
     assert!(
         index
             .choose(&Platform::parse("unknown/unknown").unwrap())
+            .unwrap()
             .is_none()
     );
     assert!(index.annotations().is_empty());
@@ -175,7 +200,12 @@ fn the_answer_s_media_type_is_read_as_the_caller_says_strictly_by_default() {
     // A parameter with no value is no media type strictly, so the shape says.
     assert_eq!(read(&both, Some(bare)).unwrap().form(), Form::Image);
     // Read leniently it is the answer's media type, which says otherwise.
-    let lenient = Manifest::read(both.as_bytes(), Some(bare), MediaReading::Lenient).unwrap();
+    let lenient = Manifest::read(
+        both.as_bytes(),
+        Some(bare),
+        &strict().media(MediaReading::Lenient),
+    )
+    .unwrap();
     assert_eq!(lenient.form(), Form::Index);
     assert_eq!(lenient.media_type(), media::DOCKER_LIST);
 }
@@ -240,8 +270,107 @@ fn refuses_what_is_not_a_manifest_this_reads() {
     }
     let long = vec![b' '; MOST_MANIFEST.saturating_add(1)];
     assert_eq!(
-        Manifest::read(&long, None, MediaReading::Strict).map_err(|error| error.reason()),
+        Manifest::read(&long, None, &strict()).map_err(|error| error.reason()),
         Err(Kind::TooLong)
+    );
+    // A bound lifted past the specification's is the bound read within.
+    let lifted = strict().limits(
+        Limits::default()
+            .manifest(MOST_MANIFEST.saturating_add(1))
+            .manifest_cap_lifted(),
+    );
+    assert_eq!(
+        Manifest::read(&long, None, &lifted).map_err(|error| error.reason()),
+        Err(Kind::Malformed)
+    );
+    let lowered = strict().limits(Limits::default().manifest(3));
+    assert_eq!(
+        Manifest::read(b"{ } ", None, &lowered).map_err(|error| error.reason()),
+        Err(Kind::TooLong)
+    );
+}
+
+#[test]
+fn a_lenient_reading_passes_over_an_entry_that_is_no_descriptor() {
+    let amd64 = r#"{"os":"linux","architecture":"amd64"}"#;
+    let arm64 = r#"{"os":"linux","architecture":"arm64"}"#;
+    let untyped = format!(r#"{{"digest":"{OTHER}","size":7,"platform":{arm64}}}"#);
+    let sizeless = format!(
+        r#"{{"mediaType":"{}","digest":"{OTHER}","platform":{arm64}}}"#,
+        media::OCI_MANIFEST
+    );
+    let md5 = entry("md5:d41d8cd98f00b204e9800998ecf8427e", arm64, "");
+    let body = format!(
+        r#"{{"manifests":[{untyped},{sizeless},{md5},{}]}}"#,
+        entry(DIGEST, amd64, "")
+    );
+    // Read strictly, the manifest without its schemaVersion is refused, and
+    // so is each entry that is no descriptor.
+    assert_eq!(read(&body, None).map(|_| ()), Err(Kind::Malformed));
+    for refused in [&untyped, &sizeless] {
+        assert_eq!(
+            read(&listing(std::slice::from_ref(refused)), None).map(|_| ()),
+            Err(Kind::Malformed)
+        );
+    }
+    assert_eq!(
+        read(&listing(std::slice::from_ref(&md5)), None).map(|_| ()),
+        Err(Kind::UnsupportedAlgorithm)
+    );
+    let Manifest::Index(index) = read_leniently(&body).unwrap() else {
+        panic!("an image");
+    };
+    assert_eq!(index.media_type(), media::OCI_INDEX);
+    assert_eq!(index.manifests().len(), 1);
+    assert_eq!(chosen(&index, "linux/amd64"), Ok(Some(DIGEST.to_owned())));
+    // The entry an index is resolved to is read strictly: the first for the
+    // platform is one passed over, so it is refused as it would be.
+    assert_eq!(chosen(&index, "linux/arm64"), Err(Kind::Malformed));
+    assert_eq!(chosen(&index, "linux/arm/v7"), Ok(None));
+    let md5_first = format!(r#"{{"manifests":[{md5},{}]}}"#, entry(DIGEST, arm64, ""));
+    let Manifest::Index(index) = read_leniently(&md5_first).unwrap() else {
+        panic!("an image");
+    };
+    assert_eq!(
+        chosen(&index, "linux/arm64"),
+        Err(Kind::UnsupportedAlgorithm)
+    );
+    // One passed over after the entry chosen is never reached.
+    let md5_after = format!(r#"{{"manifests":[{},{md5}]}}"#, entry(DIGEST, arm64, ""));
+    let Manifest::Index(index) = read_leniently(&md5_after).unwrap() else {
+        panic!("an image");
+    };
+    assert_eq!(chosen(&index, "linux/arm64"), Ok(Some(DIGEST.to_owned())));
+    // An attestation passed over is never chosen.
+    let attestation = format!(
+        r#"{{"digest":"{OTHER}","size":1,"platform":{arm64},"annotations":{{"vnd.docker.reference.type":"attestation-manifest"}}}}"#
+    );
+    let attested = format!(
+        r#"{{"manifests":[{attestation},{}]}}"#,
+        entry(DIGEST, arm64, "")
+    );
+    let Manifest::Index(index) = read_leniently(&attested).unwrap() else {
+        panic!("an image");
+    };
+    assert_eq!(chosen(&index, "linux/arm64"), Ok(Some(DIGEST.to_owned())));
+    // A digest not written as one, a schema of another version and an
+    // image's own descriptors are refused however entries are read.
+    let bad = format!(r#"{{"manifests":[{}]}}"#, entry("sha256:x", arm64, ""));
+    assert_eq!(read_leniently(&bad).map(|_| ()), Err(Kind::BadDigest));
+    let schema1 = r#"{"schemaVersion":1,"manifests":[]}"#;
+    assert_eq!(
+        read_leniently(schema1).map(|_| ()),
+        Err(Kind::UnknownMediaType)
+    );
+    let sizeless_config = format!(r#"{{"config":{{"mediaType":"c","digest":"{DIGEST}"}}}}"#);
+    assert_eq!(
+        read_leniently(&sizeless_config).map(|_| ()),
+        Err(Kind::Malformed)
+    );
+    let image = format!(r#"{{"config":{{"mediaType":"c","digest":"{DIGEST}","size":1}}}}"#);
+    assert_eq!(
+        read_leniently(&image).map(|manifest| manifest.form()),
+        Ok(Form::Image)
     );
 }
 
@@ -268,9 +397,7 @@ fn an_artifact_is_written_as_an_oci_manifest_over_the_empty_config() {
             layer = layer.digest(),
         )
     );
-    let Manifest::Image(read) =
-        Manifest::read(written.as_bytes(), None, MediaReading::Strict).unwrap()
-    else {
+    let Manifest::Image(read) = Manifest::read(written.as_bytes(), None, &strict()).unwrap() else {
         panic!("an index");
     };
     assert_eq!(read.layers(), [layer]);
@@ -281,9 +408,7 @@ fn an_artifact_is_written_as_an_oci_manifest_over_the_empty_config() {
     );
 
     let about = Artifact::new("t").subject(Descriptor::of(media::OCI_MANIFEST, b"x"));
-    let Manifest::Image(read) =
-        Manifest::read(&about.manifest(), None, MediaReading::Strict).unwrap()
-    else {
+    let Manifest::Image(read) = Manifest::read(&about.manifest(), None, &strict()).unwrap() else {
         panic!("an index");
     };
     assert_eq!(read.subject().map(Descriptor::size), Some(1));

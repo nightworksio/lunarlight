@@ -3,6 +3,7 @@
 
 use std::fmt;
 
+use jiff::Timestamp;
 use lunarlight_http::base::origin_of;
 use lunarlight_http::{Flow, Method, Request, Response, Step, status};
 use lunarlight_secret::SecretText;
@@ -11,31 +12,43 @@ use serde::Deserialize;
 
 use crate::digest::{Algorithm, Digest};
 use crate::error::{Error, Kind};
-use crate::flow::{Asking, joined};
-use crate::listing::{Listed, Paging};
+use crate::flow::{Asking, joined, led_to};
+use crate::listing::{Listed, Listing, Paging};
 use crate::manifest::{Image, Index, Manifest};
 use crate::media;
 use crate::platform::Platform;
 use crate::reference::{tag_of, target_of};
+use crate::registry::Registry;
 use crate::session::{Answer, Session};
 
 /// The statuses a registry redirects a blob with.
 const REDIRECTS: [u16; 5] = [301, 302, 303, 307, 308];
 
+/// The most redirects a blob's request follows: a registry sends a blob to
+/// its storage once, and storage may send it on, so a few are room for both
+/// and a loop ends.
+const MOST_REDIRECTS: usize = 5;
+
 impl Session {
     /// The flow that lists every tag of the repository, page by page: by
     /// each page's `Link` to the next where it gives one, and else by the
-    /// last tag of a full page, as the distribution specification pages.
-    /// It finds nothing where the registry has no such repository.
+    /// last tag of a full page, as the distribution specification pages,
+    /// or as the registry's [`PageBy`](crate::PageBy) says. It finds
+    /// nothing where the registry has no such repository.
     #[must_use]
     pub fn tags(&mut self) -> Tags<'_> {
-        let limits = self.registry().read_within();
-        let start = self.url(&format!("/tags/list?n={}", limits.most_page()));
-        let paging = Paging::new(self, start, limits.most_tags());
+        let page = self.registry().read_within().most_page();
+        let paging = self.tags_paging(page);
         Tags {
             session: self,
             paging,
         }
+    }
+
+    /// The paging of the repository's tags, `page` tags a page.
+    fn tags_paging(&self, page: usize) -> Paging<Tag> {
+        let most = self.registry().read_within().most_tags();
+        Paging::new(self, &self.url("/tags/list"), page, most)
     }
 
     /// The flow that reads the manifest `target`, a tag or a digest, as
@@ -87,14 +100,10 @@ impl Session {
             None => most,
         };
         let url = self.url(&format!("/blobs/{digest}"));
-        let request = self
-            .request(Method::Get, SecretText::plain(url.clone()))
-            .at_most(bound);
-        let asking = Asking::new(self, request);
+        let following = Following::new(self, Method::Get, url, Some(bound));
         Ok(Blob {
             session: self,
-            asking,
-            url,
+            following,
             digest: digest.clone(),
             size,
         })
@@ -110,22 +119,32 @@ impl Session {
     #[must_use]
     pub fn exists(&mut self, digest: &Digest) -> Exists<'_> {
         let url = self.url(&format!("/blobs/{digest}"));
-        let request = self.request(Method::Head, SecretText::plain(url.clone()));
-        let asking = Asking::new(self, request);
+        let following = Following::new(self, Method::Head, url, None);
         Exists {
             session: self,
-            asking,
-            url,
+            following,
             digest: digest.clone(),
         }
     }
 }
 
 /// The flow of [`Session::tags`]: every tag, in the order the registry
-/// lists them.
+/// lists them, with the `Date` of its first page.
 pub struct Tags<'s> {
     session: &'s mut Session,
     paging: Paging<Tag>,
+}
+
+impl Tags<'_> {
+    /// The same flow, reading the first page of the listing alone, asked
+    /// for `n` tags, and at least one: what a probe of a repository asks,
+    /// and no more. Its [`Listing::more`] says whether the registry lists
+    /// more.
+    #[must_use]
+    pub fn first_page(self, n: usize) -> Self {
+        let paging = self.session.tags_paging(n).alone();
+        Self { paging, ..self }
+    }
 }
 
 impl fmt::Debug for Tags<'_> {
@@ -145,7 +164,7 @@ struct Page {
 
 /// A tag a repository lists.
 impl Listed for Tag {
-    fn page(body: &[u8]) -> Result<Vec<Self>, Error> {
+    fn page(body: &[u8], _: &Registry) -> Result<Vec<Self>, Error> {
         let page: Page =
             lunarlight_json::strict::from_slice(body).map_err(|_| Error::new(Kind::Malformed))?;
         page.tags
@@ -161,7 +180,7 @@ impl Listed for Tag {
 }
 
 impl Flow for Tags<'_> {
-    type Output = Option<Vec<Tag>>;
+    type Output = Option<Listing<Tag>>;
     type Error = Error;
 
     fn start(&mut self) -> Request {
@@ -192,12 +211,13 @@ pub(crate) fn read_body(response: &Response) -> Result<&[u8], Error> {
 }
 
 /// A manifest, as a registry answered it: its digest, computed over its
-/// bytes, what it says, and the bytes.
+/// bytes, what it says, the bytes, and when the registry answered it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fetched {
     digest: Digest,
     manifest: Manifest,
     bytes: Vec<u8>,
+    date: Option<Timestamp>,
 }
 
 impl Fetched {
@@ -219,6 +239,13 @@ impl Fetched {
     #[must_use]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
+    }
+
+    /// The `Date` the registry answered it with, where it gave one that can
+    /// be read: when the tag named it, by the registry's own clock.
+    #[must_use]
+    pub const fn date(&self) -> Option<Timestamp> {
+        self.date
     }
 }
 
@@ -285,15 +312,16 @@ impl Reading {
             None => Digest::of(Algorithm::Sha256, body),
         };
         let content_type = response.headers.get("content-type").map(SecretText::expose);
-        let manifest = Manifest::read(
+        let manifest = Manifest::of(
             body,
             content_type.as_deref().map(String::as_str),
-            session.registry().media_reading(),
+            session.registry(),
         )?;
         Ok(Step::Done(Some(Fetched {
             digest,
             manifest,
             bytes: body.to_vec(),
+            date: response.date(),
         })))
     }
 }
@@ -405,7 +433,7 @@ impl Flow for Resolve<'_> {
             }))),
             (Manifest::Index(index), None) => {
                 let entry = index
-                    .choose(&self.platform)
+                    .choose(&self.platform)?
                     .ok_or_else(|| Error::new(Kind::NoPlatform))?;
                 self.reading =
                     Reading::new(self.session, Ok(entry.digest().clone()), Some(entry.size()));
@@ -417,12 +445,114 @@ impl Flow for Resolve<'_> {
     }
 }
 
+/// A blob's request, as it follows the redirects the client hands back.
+///
+/// A redirect to the registry's own origin is followed with its credential,
+/// through the registry's challenge again where it asks; one to an origin
+/// the registry may redirect a blob to is followed without it, its answer
+/// the blob's, as storage holds no credential of the registry's; and one
+/// anywhere else, or with a login in it, is refused as
+/// [`Kind::Redirected`], at the origin it led to.
+#[derive(Debug)]
+struct Following {
+    asking: Asking,
+    method: Method,
+    /// The URL last asked, which a `Location` is read against: one a
+    /// redirect led to is signed, so it is held as a secret.
+    url: SecretText,
+    /// The most bytes of the blob read.
+    bound: Option<usize>,
+    /// Whether the last request went to the blob's storage, with no
+    /// credential and no challenge to answer.
+    stored: bool,
+    hops: usize,
+}
+
+impl Following {
+    /// The request of `method` for the blob at `url`, `bound` bytes read.
+    fn new(session: &Session, method: Method, url: String, bound: Option<usize>) -> Self {
+        let url = SecretText::plain(url);
+        let asking = Asking::new(session, Self::request(session, method, url.clone(), bound));
+        Self {
+            asking,
+            method,
+            url,
+            bound,
+            stored: false,
+            hops: 0,
+        }
+    }
+
+    /// A request of `method` for `url`, saying who asks, and reading
+    /// `bound` bytes where it is given one.
+    fn request(
+        session: &Session,
+        method: Method,
+        url: SecretText,
+        bound: Option<usize>,
+    ) -> Request {
+        let request = session.request(method, url);
+        match bound {
+            Some(bound) => request.at_most(bound),
+            None => request,
+        }
+    }
+
+    /// The request to send first.
+    fn first(&self) -> Request {
+        self.asking.first()
+    }
+
+    /// The answer to the blob's request, or the request that comes before
+    /// it: one for a token, or one a redirect leads to.
+    fn answer(&mut self, session: &mut Session, response: Response) -> Result<Answer, Error> {
+        let response = if self.stored {
+            response
+        } else {
+            match self.asking.answer(session, response)? {
+                Answer::Send(request) => return Ok(Answer::Send(request)),
+                Answer::Final(response) => response,
+            }
+        };
+        if !REDIRECTS.contains(&response.status) {
+            return Ok(Answer::Final(response));
+        }
+        let led = response
+            .headers
+            .get("location")
+            .and_then(|location| joined(&self.url.expose(), &location.expose()));
+        // A login is sent on as a credential of its own, so a URL with one
+        // is at no origin, as a page's link with one is.
+        let unlogged = led
+            .as_ref()
+            .filter(|led| led.username().is_empty() && led.password().is_none());
+        let origin = unlogged.and_then(|led| origin_of(led.as_str()));
+        let registry = session.registry();
+        let own = origin.as_deref() == Some(registry.base());
+        let stored = origin
+            .as_ref()
+            .is_some_and(|origin| registry.redirects().contains(origin));
+        let (Some(led), true) = (unlogged, (own || stored) && self.hops < MOST_REDIRECTS) else {
+            return Err(Error::at(Kind::Redirected, origin));
+        };
+        // Below MOST_REDIRECTS, so no sum here passes it.
+        self.hops = self.hops.saturating_add(1);
+        self.url = led_to(led.as_str());
+        let request = Self::request(session, self.method, self.url.clone(), self.bound);
+        self.stored = stored && !own;
+        if self.stored {
+            return Ok(Answer::Send(request));
+        }
+        self.asking = Asking::new(session, request);
+        Ok(Answer::Send(self.asking.first()))
+    }
+}
+
 /// The flow of [`Session::blob`].
 #[derive(Debug)]
 pub struct Blob<'s> {
     session: &'s mut Session,
-    asking: Asking,
-    url: String,
+    following: Following,
     digest: Digest,
     size: Option<u64>,
 }
@@ -432,31 +562,24 @@ impl Flow for Blob<'_> {
     type Error = Error;
 
     fn start(&mut self) -> Request {
-        self.asking.first()
+        self.following.first()
     }
 
     /// # Errors
     ///
-    /// [`Kind::Redirected`] where the client handed back a redirect, with
-    /// the origin it led to, as one does to an origin the registry was not
-    /// given; and where the registry answers a status that is no blob, or
-    /// content that is not as long as its descriptor says or whose digest
-    /// is not the one asked for.
+    /// [`Kind::Redirected`] where the client handed back a redirect this
+    /// does not follow, with the origin it led to: to an origin that is
+    /// neither the registry's nor one it may redirect a blob to, or past
+    /// the most followed; and where the registry answers a status that is
+    /// no blob, or content that is not as long as its descriptor says or
+    /// whose digest is not the one asked for.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
-        let response = match self.asking.answer(self.session, response)? {
+        let response = match self.following.answer(self.session, response)? {
             Answer::Send(request) => return Ok(Step::Send(request)),
             Answer::Final(response) => response,
         };
         if response.status == status::NOT_FOUND {
             return Ok(Step::Done(None));
-        }
-        if REDIRECTS.contains(&response.status) {
-            let origin = response
-                .headers
-                .get("location")
-                .and_then(|location| joined(&self.url, &location.expose()))
-                .and_then(|led| origin_of(led.as_str()));
-            return Err(Error::at(Kind::Redirected, origin));
         }
         let body = read_body(&response)?;
         checked(body, self.size)?;
@@ -469,8 +592,7 @@ impl Flow for Blob<'_> {
 #[derive(Debug)]
 pub struct Exists<'s> {
     session: &'s mut Session,
-    asking: Asking,
-    url: String,
+    following: Following,
     digest: Digest,
 }
 
@@ -479,32 +601,25 @@ impl Flow for Exists<'_> {
     type Error = Error;
 
     fn start(&mut self) -> Request {
-        self.asking.first()
+        self.following.first()
     }
 
     /// # Errors
     ///
-    /// [`Kind::Redirected`] where the client handed back a redirect, as
-    /// [`Blob`] is refused; [`Kind::WrongDigest`] where the registry names
+    /// [`Kind::Redirected`] where the client handed back a redirect this
+    /// does not follow, as [`Blob`] follows one; [`Kind::WrongDigest`]
+    /// where the registry names
     /// the blob by another digest; [`Kind::Malformed`] where it holds the
     /// blob and announces no one length of it, as
     /// [`Response::announced_length`] reads one; and [`Kind::Answered`]
     /// where it answers a status that says neither.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
-        let response = match self.asking.answer(self.session, response)? {
+        let response = match self.following.answer(self.session, response)? {
             Answer::Send(request) => return Ok(Step::Send(request)),
             Answer::Final(response) => response,
         };
         if response.status == status::NOT_FOUND {
             return Ok(Step::Done(None));
-        }
-        if REDIRECTS.contains(&response.status) {
-            let origin = response
-                .headers
-                .get("location")
-                .and_then(|location| joined(&self.url, &location.expose()))
-                .and_then(|led| origin_of(led.as_str()));
-            return Err(Error::at(Kind::Redirected, origin));
         }
         if !response.succeeded() {
             return Err(Error::answered(Kind::Answered, response.status));

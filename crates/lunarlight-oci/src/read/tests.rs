@@ -3,8 +3,8 @@ use lunarlight_testkit::exchange::{header, response};
 
 use super::*;
 use crate::manifest::Artifact;
-use crate::registry::{Limits, Registry};
-use crate::testing::{driven, url};
+use crate::registry::{EntryReading, Limits, PageBy, Registry};
+use crate::testing::{driven, sent, url};
 
 const BASE: &str = "https://registry.example/v2/acme/app";
 
@@ -24,8 +24,8 @@ fn listing(tags: &[&str]) -> Vec<u8> {
         .into_bytes()
 }
 
-fn tag_names(tags: Option<Vec<Tag>>) -> Option<Vec<String>> {
-    tags.map(|tags| tags.iter().map(ToString::to_string).collect())
+fn tag_names(tags: Option<Listing<Tag>>) -> Option<Vec<String>> {
+    tags.map(|tags| tags.entries().iter().map(ToString::to_string).collect())
 }
 
 #[test]
@@ -64,7 +64,7 @@ fn a_listing_ends_at_an_empty_or_short_page_and_a_missing_repository_is_none() {
         session.tags(),
         vec![response(200, &[], br#"{"tags":null}"#)],
     );
-    assert_eq!(found, Ok(Some(Vec::new())));
+    assert_eq!(tag_names(found.unwrap()), Some(Vec::new()));
     let (found, asked) = driven(
         session.tags(),
         vec![
@@ -79,7 +79,7 @@ fn a_listing_ends_at_an_empty_or_short_page_and_a_missing_repository_is_none() {
     assert_eq!(tag_names(found.unwrap()).unwrap(), ["a", "b"]);
     assert_eq!(asked.len(), 2);
     let (found, _) = driven(session.tags(), vec![response(404, &[], b"")]);
-    assert_eq!(found, Ok(None));
+    assert_eq!(found.map(tag_names), Ok(None));
     // A repository that is gone after its first page is no answer.
     let (found, _) = driven(
         session.tags(),
@@ -88,7 +88,7 @@ fn a_listing_ends_at_an_empty_or_short_page_and_a_missing_repository_is_none() {
             response(404, &[], b""),
         ],
     );
-    assert_eq!(found, Err(Kind::Answered));
+    assert_eq!(found.map(|_| ()), Err(Kind::Answered));
     let link = format!(r#"<{BASE}/tags/list?n=2&last=a&sig=s>; rel="next""#);
     let (found, asked) = driven(
         session.tags(),
@@ -102,6 +102,114 @@ fn a_listing_ends_at_an_empty_or_short_page_and_a_missing_repository_is_none() {
         asked.last().unwrap(),
         &format!("{BASE}/tags/list?n=2&last=a&sig=s")
     );
+}
+
+#[test]
+fn a_listing_keeps_its_first_page_s_date_and_names_where_its_link_led() {
+    let mut session = session(Limits::default().page(1));
+    let mut tags = session.tags();
+    tags.start();
+    let link = format!(r#"<{BASE}/tags/list?n=1&last=a&sig=hunter2>; rel="next""#);
+    let first = response(
+        200,
+        &[("Link", &link), ("Date", "Sun, 06 Nov 1994 08:49:37 GMT")],
+        listing(&["a"]),
+    );
+    let next = sent(tags.answer(first).unwrap());
+    assert_eq!(
+        next.url.redacted(),
+        "https://registry.example[REDACTED:a URL the registry led to]"
+    );
+    let last = response(200, &[("Date", "Mon, 07 Nov 1994 08:49:37 GMT")], b"{}");
+    let Ok(Step::Done(Some(read))) = tags.answer(last) else {
+        panic!("the listing is read");
+    };
+    assert_eq!(read.date(), Some("1994-11-06T08:49:37Z".parse().unwrap()));
+    assert!(!read.more());
+    assert_eq!(read.clone().into_entries().len(), 1);
+    let (found, _) = driven(session.tags(), vec![response(200, &[], listing(&[]))]);
+    assert_eq!(found.unwrap().unwrap().date(), None);
+}
+
+#[test]
+fn a_listing_paged_by_last_alone_reads_a_link_as_saying_there_is_more() {
+    let registry = registry(Limits::default().page(2)).page_by(PageBy::Last);
+    let mut session = Session::pull(&registry, "acme/app").unwrap();
+    let elsewhere = r#"<https://elsewhere.example/v2/acme/app/tags/list?last=b>; rel="next""#;
+    let (found, asked) = driven(
+        session.tags(),
+        vec![
+            // A Link names a next page, wherever, so the page after is asked
+            // for by its last tag, at the registry.
+            response(200, &[("Link", elsewhere)], listing(&["a"])),
+            // A Link that cannot be read is passed over, and a full page
+            // pages on.
+            response(200, &[("Link", "nonsense")], listing(&["b", "c"])),
+            response(
+                200,
+                &[("Link", r#"</v2/acme/app/tags/list?n=2&last=x>; rel="next""#)],
+                listing(&["d"]),
+            ),
+            // A short page with a Link that cannot be read ends it.
+            response(200, &[("Link", "nonsense")], listing(&["e"])),
+        ],
+    );
+    assert_eq!(
+        tag_names(found.unwrap()).unwrap(),
+        ["a", "b", "c", "d", "e"]
+    );
+    assert_eq!(
+        asked,
+        [
+            format!("{BASE}/tags/list?n=2"),
+            format!("{BASE}/tags/list?n=2&last=a"),
+            format!("{BASE}/tags/list?n=2&last=c"),
+            format!("{BASE}/tags/list?n=2&last=d"),
+        ]
+    );
+    // A short page with no Link ends it, and so does an empty one.
+    let (found, asked) = driven(session.tags(), vec![response(200, &[], listing(&["a"]))]);
+    assert_eq!(tag_names(found.unwrap()).unwrap(), ["a"]);
+    assert_eq!(asked.len(), 1);
+    let (found, asked) = driven(
+        session.tags(),
+        vec![
+            response(200, &[], listing(&["a", "b"])),
+            response(200, &[("Link", elsewhere)], listing(&[])),
+        ],
+    );
+    assert_eq!(tag_names(found.unwrap()).unwrap(), ["a", "b"]);
+    assert_eq!(asked.len(), 2);
+}
+
+#[test]
+fn a_listing_s_first_page_is_read_alone_with_the_number_asked() {
+    let mut session = session(Limits::default().page(2));
+    let link = r#"</v2/acme/app/tags/list?n=3&last=c>; rel="next""#;
+    for (page, more) in [
+        (response(200, &[], listing(&["a", "b", "c"])), true),
+        (response(200, &[("Link", link)], listing(&["a"])), true),
+        (response(200, &[], listing(&["a", "b"])), false),
+        (response(200, &[], listing(&[])), false),
+    ] {
+        let (found, asked) = driven(session.tags().first_page(3), vec![page]);
+        assert_eq!(found.unwrap().unwrap().more(), more);
+        assert_eq!(asked, [format!("{BASE}/tags/list?n=3")]);
+    }
+    let (found, asked) = driven(
+        session.tags().first_page(0),
+        vec![response(200, &[], listing(&["a"]))],
+    );
+    assert!(found.unwrap().unwrap().more());
+    assert_eq!(asked, [format!("{BASE}/tags/list?n=1")]);
+    let (found, _) = driven(session.tags().first_page(3), vec![response(404, &[], b"")]);
+    assert_eq!(found.map(tag_names), Ok(None));
+    // Read alone, a Link is still read as the registry pages it.
+    let (found, _) = driven(
+        session.tags().first_page(3),
+        vec![response(200, &[("Link", "nonsense")], listing(&["a"]))],
+    );
+    assert_eq!(found.map(|_| ()), Err(Kind::BadLink));
 }
 
 #[test]
@@ -205,6 +313,7 @@ fn a_manifest_s_digest_is_computed_over_its_bytes() {
     let fetched = found.unwrap().unwrap();
     assert_eq!(fetched.digest(), &computed);
     assert_eq!(fetched.bytes(), ALPINE_AMD64.as_bytes());
+    assert_eq!(fetched.date(), None);
     assert_eq!(fetched.manifest().form(), crate::Form::Image);
     assert_eq!(asked, [format!("{BASE}/manifests/3.20")]);
 
@@ -214,6 +323,15 @@ fn a_manifest_s_digest_is_computed_over_its_bytes() {
     );
     assert_eq!(found.unwrap().unwrap().digest(), &computed);
     assert_eq!(asked, [format!("{BASE}/manifests/{computed}")]);
+    let dated = [("Date", "Sun, 06 Nov 1994 08:49:37 GMT")];
+    let (found, _) = driven(
+        session.manifest("3.20").unwrap(),
+        vec![response(200, &dated, ALPINE_AMD64.as_bytes())],
+    );
+    assert_eq!(
+        found.unwrap().unwrap().date(),
+        Some("1994-11-06T08:49:37Z".parse().unwrap())
+    );
 
     let (found, _) = driven(
         session.manifest(&computed.to_string()).unwrap(),
@@ -235,6 +353,33 @@ fn a_manifest_s_digest_is_computed_over_its_bytes() {
     let first = request.start();
     assert_eq!(header(&first, "accept").as_deref(), Some(media::ACCEPT));
     assert_eq!(first.most, crate::MOST_MANIFEST);
+    // A bound lifted past the specification's is the one asked.
+    let lifted = registry(Limits::default().manifest(16 << 20).manifest_cap_lifted());
+    let mut lifted = Session::pull(&lifted, "acme/app").unwrap();
+    assert_eq!(lifted.manifest("3.20").unwrap().start().most, 16 << 20);
+}
+
+#[test]
+fn a_page_of_a_listing_is_read_within_its_bound() {
+    let mut session = session(Limits::default().page_bytes(64));
+    assert_eq!(session.tags().start().most, 64);
+    assert_eq!(
+        registry(Limits::default().page_bytes(65))
+            .catalog()
+            .start()
+            .most,
+        65
+    );
+    let subject = Artifact::config().digest().clone();
+    assert_eq!(session.referrers(&subject, None).start().most, 64);
+    assert_eq!(
+        Session::pull(&registry(Limits::default()), "acme/app")
+            .unwrap()
+            .tags()
+            .start()
+            .most,
+        crate::MOST_PAGE_BYTES
+    );
 }
 
 #[test]
@@ -388,6 +533,44 @@ fn an_image_of_a_platform_is_chosen_from_its_index_and_checked() {
 }
 
 #[test]
+fn an_index_read_leniently_resolves_past_an_entry_that_is_no_descriptor() {
+    let lenient = registry(Limits::default()).entries(EntryReading::Lenient);
+    let mut session = Session::pull(&lenient, "acme/app").unwrap();
+    let image = Digest::sha256(ALPINE_AMD64.as_bytes()).to_string();
+    let size = ALPINE_AMD64.len();
+    let index = format!(
+        r#"{{"manifests":[{{"digest":"md5:d41d8cd98f00b204e9800998ecf8427e","platform":{{"os":"linux","architecture":"arm64"}}}},{{"mediaType":"application/vnd.oci.image.manifest.v1+json","digest":"{image}","size":{size},"platform":{{"os":"linux","architecture":"amd64"}}}}]}}"#
+    );
+    let (found, _) = driven(
+        session
+            .image("3.20", Platform::parse("linux/amd64").unwrap())
+            .unwrap(),
+        vec![
+            response(200, &[], index.as_bytes()),
+            response(200, &[], ALPINE_AMD64.as_bytes()),
+        ],
+    );
+    let resolved = found.unwrap().unwrap();
+    assert_eq!(resolved.digest().to_string(), image);
+    assert_eq!(resolved.index().unwrap().manifests().len(), 1);
+    // The entry chosen is read strictly.
+    let (found, _) = driven(
+        session
+            .image("3.20", Platform::parse("linux/arm64").unwrap())
+            .unwrap(),
+        vec![response(200, &[], index.as_bytes())],
+    );
+    assert_eq!(found.map(|_| ()), Err(Kind::Malformed));
+    // Read strictly, the index is refused.
+    let mut strict = Session::pull(&registry(Limits::default()), "acme/app").unwrap();
+    let (found, _) = driven(
+        strict.manifest("3.20").unwrap(),
+        vec![response(200, &[], index.as_bytes())],
+    );
+    assert_eq!(found, Err(Kind::Malformed));
+}
+
+#[test]
 fn a_blob_is_checked_by_its_digest_and_its_size() {
     let mut session = session(Limits::default().blob(16));
     let bytes = b"{}".to_vec();
@@ -452,15 +635,28 @@ fn a_blob_is_checked_by_its_digest_and_its_size() {
 
 #[test]
 fn a_blob_redirected_where_the_client_would_not_follow_names_where() {
-    let mut session = session(Limits::default());
+    let mut session = Session::pull(
+        &registry(Limits::default())
+            .redirecting(["https://blobs.example"])
+            .unwrap(),
+        "acme/app",
+    )
+    .unwrap();
     let digest = Artifact::config().digest().clone();
     for (location, origin) in [
         (
             "https://cdn.example/blob?sig=secret",
             Some("https://cdn.example"),
         ),
-        ("/v2/elsewhere", Some("https://registry.example")),
+        (
+            "http://registry.example/v2/acme",
+            Some("http://registry.example"),
+        ),
+        ("http://blobs.example/x", Some("http://blobs.example")),
         ("ftp://files.example/x", None),
+        // A login is sent on as a credential, so a URL with one is at none.
+        ("https://user@blobs.example/x", None),
+        ("https://:pw@registry.example/v2/acme", None),
     ] {
         for status in REDIRECTS {
             let mut flow = session.blob(&digest, None).unwrap();
@@ -473,6 +669,157 @@ fn a_blob_redirected_where_the_client_would_not_follow_names_where() {
             assert!(!error.to_string().contains("secret"));
         }
     }
+}
+
+#[test]
+fn a_blob_redirected_is_followed_to_the_registry_with_its_credential_and_to_storage_without() {
+    let mut session = stored();
+    let digest = Artifact::config().digest().clone();
+    let challenge = r#"Bearer realm="https://registry.example/token",service="registry.example""#;
+    let mut flow = session.blob(&digest, Some(2)).unwrap();
+    flow.start();
+    sent(
+        flow.answer(response(401, &[("WWW-Authenticate", challenge)], b""))
+            .unwrap(),
+    );
+    let again = sent(
+        flow.answer(response(200, &[], br#"{"token":"t0k"}"#))
+            .unwrap(),
+    );
+    assert_eq!(
+        header(&again, "authorization").as_deref(),
+        Some("Bearer t0k")
+    );
+    // To the registry's own origin, with its credential, read within the
+    // blob's bound.
+    let own = sent(
+        flow.answer(response(
+            307,
+            &[("Location", "/v2/acme/app/blobs/moved")],
+            b"",
+        ))
+        .unwrap(),
+    );
+    assert_eq!(
+        url(&own),
+        "https://registry.example/v2/acme/app/blobs/moved"
+    );
+    assert_eq!(header(&own, "authorization").as_deref(), Some("Bearer t0k"));
+    assert_eq!(own.method, Method::Get);
+    assert_eq!(own.most, 2);
+    assert_eq!(
+        own.url.redacted(),
+        "https://registry.example[REDACTED:a URL the registry led to]"
+    );
+    // To storage it may redirect a blob to, without it.
+    let stored = sent(
+        flow.answer(response(
+            302,
+            &[("Location", "https://blobs.example/b?sig=s3cr3t")],
+            b"",
+        ))
+        .unwrap(),
+    );
+    assert_eq!(url(&stored), "https://blobs.example/b?sig=s3cr3t");
+    assert_eq!(header(&stored, "authorization"), None);
+    assert_eq!(stored.most, 2);
+    assert!(!format!("{flow:?}").contains("s3cr3t"));
+}
+
+/// A session of `acme/app`, which may redirect a blob to
+/// `https://blobs.example`.
+fn stored() -> Session {
+    let registry = registry(Limits::default().blob(16))
+        .redirecting(["https://blobs.example"])
+        .unwrap();
+    Session::pull(&registry, "acme/app").unwrap()
+}
+
+#[test]
+fn a_blob_s_storage_answers_for_itself_and_is_followed_on_a_few_times() {
+    let mut session = stored();
+    let digest = Artifact::config().digest().clone();
+    let challenge = r#"Bearer realm="https://registry.example/token",service="registry.example""#;
+    // Storage's answer is the blob's own: a 401 there is no challenge.
+    let mut refused = session.blob(&digest, Some(2)).unwrap();
+    refused.start();
+    sent(
+        refused
+            .answer(response(
+                307,
+                &[("Location", "https://blobs.example/b")],
+                b"",
+            ))
+            .unwrap(),
+    );
+    let error = refused
+        .answer(response(401, &[("WWW-Authenticate", challenge)], b""))
+        .unwrap_err();
+    assert_eq!(
+        (error.reason(), error.status()),
+        (Kind::Answered, Some(401))
+    );
+    // A redirect from storage is read against storage's URL.
+    let mut onward = session.blob(&digest, Some(2)).unwrap();
+    onward.start();
+    sent(
+        onward
+            .answer(response(
+                307,
+                &[("Location", "https://blobs.example/a/b")],
+                b"",
+            ))
+            .unwrap(),
+    );
+    let next = sent(
+        onward
+            .answer(response(307, &[("Location", "c")], b""))
+            .unwrap(),
+    );
+    assert_eq!(url(&next), "https://blobs.example/a/c");
+    let (found, _) = driven(onward, vec![response(200, &[], b"{}")]);
+    assert_eq!(found, Ok(Some(b"{}".to_vec())));
+    // Past the most redirects, a loop ends where it is.
+    let mut looping = session.blob(&digest, Some(2)).unwrap();
+    looping.start();
+    for _ in 0..MOST_REDIRECTS {
+        sent(
+            looping
+                .answer(response(
+                    307,
+                    &[("Location", "https://blobs.example/b")],
+                    b"",
+                ))
+                .unwrap(),
+        );
+    }
+    let error = looping
+        .answer(response(
+            307,
+            &[("Location", "https://blobs.example/b")],
+            b"",
+        ))
+        .unwrap_err();
+    assert_eq!(
+        (error.reason(), error.origin()),
+        (Kind::Redirected, Some("https://blobs.example"))
+    );
+    // A HEAD stays a HEAD, and reads no body.
+    let mut exists = session.exists(&digest);
+    exists.start();
+    let head = sent(
+        exists
+            .answer(response(
+                307,
+                &[("Location", "https://blobs.example/b")],
+                b"",
+            ))
+            .unwrap(),
+    );
+    assert_eq!(head.method, Method::Head);
+    assert_eq!(header(&head, "authorization"), None);
+    let found = exists.answer(response(200, &[("Content-Length", "2")], b""));
+    assert!(matches!(found, Ok(Step::Done(Some(2)))));
 }
 
 #[test]

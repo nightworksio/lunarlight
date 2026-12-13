@@ -17,8 +17,9 @@
 //!   are matched in, `variant` `null` where it is the architecture's own.
 //! - `manifest/…`: `input` is `{ "body" }`, a manifest's text, and may have
 //!   `content_type`, what the registry answered it as, `reading`, how that
-//!   is read, `strict` (the default) or `lenient`, and `platform`, one to
-//!   choose from an index. `expect` is `{ "ok": { "form", "media_type",
+//!   is read, `strict` (the default) or `lenient`, `entries`, how an
+//!   index's entries are read, `strict` (the default) or `lenient`, and
+//!   `platform`, one to choose from an index. `expect` is `{ "ok": { "form", "media_type",
 //!   "digest", … } }`, the digest the SHA-256 of the body's UTF-8 bytes;
 //!   an index adds `platforms`, its images' platforms in its order, and
 //!   `chosen`, the digest of the image of the platform or `null`; an image
@@ -36,15 +37,20 @@
 //!   where no `token` is given.
 //! - `tags/…`: the tags of `acme/app` at `https://registry.example` are
 //!   listed `page` to a page. `input` is `{ "page", "pages" }`, each page
-//!   `{ "status", "body" }`, with any `link`, its `Link`. `expect` is
-//!   `{ "ok": { "tags", "asked" } }`: the tags, or `null` where there is no
-//!   such repository, and the URL of every page asked for.
+//!   `{ "status", "body" }`, with any `link`, its `Link`, and may have
+//!   `page_by`, how the listing is paged, `link` (the default) or `last`,
+//!   and `first_page`, the number of tags its first page alone is read
+//!   with. `expect` is `{ "ok": { "tags", "asked" } }`: the tags, or `null`
+//!   where there is no such repository, and the URL of every page asked
+//!   for; with `first_page`, and a listing, it adds `more`, whether the
+//!   registry lists more.
 //! - `catalog/…`: the catalog of `https://registry.example` is listed
 //!   `page` to a page. `input` is `{ "page", "pages" }`, each page as in
-//!   `tags/…`, and may have `repositories`, the most read. `expect` is `{
-//!   "ok": { "repositories", "asked" } }`: the repositories, or `null`
-//!   where the registry serves no catalog, and the URL of every page asked
-//!   for.
+//!   `tags/…`, and may have `repositories`, the most read, and `page_by`
+//!   and `first_page` as in `tags/…`. `expect` is `{ "ok": {
+//!   "repositories", "asked" } }`: the repositories, or `null` where the
+//!   registry serves no catalog, and the URL of every page asked for, and
+//!   `more` as in `tags/…`.
 //! - `referrers/…`: what refers to `subject`, a manifest of `acme/app` at
 //!   `https://registry.example`, is listed, of `artifact_type` alone where
 //!   one is given. `input` is `{ "subject", "answers" }`, each answer
@@ -78,6 +84,15 @@
 //!   "digest", "size" } }`: the URL the mount is asked at, `mounted` or
 //!   `uploaded`, the URL the content is put to or `null`, and the
 //!   descriptor's digest and size.
+//! - `blob/…`: the blob `sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a`,
+//!   the bytes `{}`, of `acme/app` at `https://registry.example`, which may
+//!   redirect a blob to `https://blobs.example`, is read, and each request
+//!   is handed the next of `answers`, each `{ "status", "headers" }`, the
+//!   headers a list of `[name, value]`, with any `body`, a text. `input` is
+//!   `{ "answers" }`. `expect` is `{ "ok": { "blob", "asked" } }`: the
+//!   blob's bytes as text, or `null` where there is no such blob, and each
+//!   request asked for as `{ "url", "authorization" }`, its
+//!   `Authorization` or `null`.
 //! - `renewal/…`: a manifest of `acme/app` at `https://registry.example`,
 //!   whose registry has a clock, is asked for and challenged with
 //!   `Bearer realm="https://registry.example/token",service="registry.example"`;
@@ -96,8 +111,8 @@ mod runner {
     use std::time::Duration;
 
     use lunarlight_oci::{
-        Artifact, Credentials, Digest, Flow, Limits, Manifest, MediaReading, Platform, Reference,
-        Registry, Session, Step, media,
+        Artifact, Credentials, Digest, EntryReading, Flow, Limits, Manifest, MediaReading, PageBy,
+        Platform, Reference, Registry, Session, Step, media,
     };
     use lunarlight_secret::Secret;
     use lunarlight_testkit::FakeClock;
@@ -124,6 +139,7 @@ mod runner {
         body: String,
         content_type: Option<String>,
         reading: Option<String>,
+        entries: Option<String>,
         platform: Option<String>,
     }
 
@@ -153,6 +169,8 @@ mod runner {
     #[serde(deny_unknown_fields)]
     struct Paged {
         page: usize,
+        page_by: Option<String>,
+        first_page: Option<usize>,
         pages: Vec<Page>,
     }
 
@@ -161,6 +179,8 @@ mod runner {
     struct Catalogued {
         page: usize,
         repositories: Option<usize>,
+        page_by: Option<String>,
+        first_page: Option<usize>,
         pages: Vec<Page>,
     }
 
@@ -196,6 +216,20 @@ mod runner {
         content: Option<String>,
         location: Option<String>,
         stored: Option<u16>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Blobbed {
+        answers: Vec<Answered>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Answered {
+        status: u16,
+        headers: Vec<(String, String)>,
+        body: Option<String>,
     }
 
     #[derive(Deserialize)]
@@ -249,7 +283,15 @@ mod runner {
             Some("lenient") => MediaReading::Lenient,
             Some(other) => panic!("no such reading: {other}"),
         };
-        let manifest = Manifest::read(body, input.content_type.as_deref(), reading)?;
+        let entries = match input.entries.as_deref() {
+            None | Some("strict") => EntryReading::Strict,
+            Some("lenient") => EntryReading::Lenient,
+            Some(other) => panic!("no such reading of entries: {other}"),
+        };
+        let registry = Registry::at("https://registry.example")?
+            .media(reading)
+            .entries(entries);
+        let manifest = Manifest::read(body, input.content_type.as_deref(), &registry)?;
         let mut answer = json!({
             "form": manifest.form().as_str(),
             "media_type": manifest.media_type(),
@@ -257,14 +299,15 @@ mod runner {
         });
         let more = match &manifest {
             Manifest::Index(index) => {
-                let chosen = input
-                    .platform
-                    .map(|text| Platform::parse(&text))
-                    .transpose()?;
+                let chosen = match input.platform {
+                    Some(text) => index
+                        .choose(&Platform::parse(&text)?)?
+                        .map(|entry| entry.digest().to_string()),
+                    None => None,
+                };
                 json!({
                     "platforms": index.platforms().map(ToString::to_string).collect::<Vec<_>>(),
-                    "chosen": chosen
-                        .and_then(|platform| index.choose(&platform).map(|entry| entry.digest().to_string())),
+                    "chosen": chosen,
                 })
             }
             Manifest::Image(image) => json!({
@@ -340,28 +383,66 @@ mod runner {
         Ok(json!(authorization(&sent(flow.answer(challenged)?))))
     }
 
-    fn tags(input: Json) -> Answer {
-        let input: Paged = serde_json::from_value(input).unwrap();
-        let registry =
-            Registry::at("https://registry.example")?.limits(Limits::default().page(input.page));
-        let mut session = Session::pull(&registry, "acme/app")?;
-        let mut flow = session.tags();
+    fn paging(page_by: Option<&str>) -> PageBy {
+        match page_by {
+            None | Some("link") => PageBy::Link,
+            Some("last") => PageBy::Last,
+            Some(other) => panic!("no such paging: {other}"),
+        }
+    }
+
+    /// The URL of every page `flow` asks for as it is handed `pages`, and
+    /// what it found: the names of its entries, and whether it lists more,
+    /// where `alone` it read its first page alone.
+    fn listed<
+        T: ToString,
+        F: Flow<Output = Option<lunarlight_oci::Listing<T>>, Error = lunarlight_oci::Error>,
+    >(
+        mut flow: F,
+        pages: Vec<Page>,
+        key: &str,
+        alone: bool,
+    ) -> Answer {
         let mut asked = vec![flow.start().url.expose().to_string()];
-        for page in input.pages {
+        for page in pages {
             let headers = page
                 .link
                 .map(|link| vec![("Link", link)])
                 .unwrap_or_default();
             match flow.answer(response(page.status, headers, &page.body))? {
                 Step::Send(request) => asked.push(request.url.expose().to_string()),
-                Step::Done(tags) => {
-                    let tags =
-                        tags.map(|tags| tags.iter().map(ToString::to_string).collect::<Vec<_>>());
-                    return Ok(json!({ "tags": tags, "asked": asked }));
+                Step::Done(listing) => {
+                    let names = listing.as_ref().map(|listing| {
+                        listing
+                            .entries()
+                            .iter()
+                            .map(ToString::to_string)
+                            .collect::<Vec<_>>()
+                    });
+                    let mut answer = json!({ key: names, "asked": asked });
+                    if let (true, Some(listing), Some(answer)) =
+                        (alone, listing, answer.as_object_mut())
+                    {
+                        answer.insert("more".to_owned(), json!(listing.more()));
+                    }
+                    return Ok(answer);
                 }
             }
         }
         panic!("the listing asked for more pages than the case gives: {asked:?}");
+    }
+
+    fn tags(input: Json) -> Answer {
+        let input: Paged = serde_json::from_value(input).unwrap();
+        let registry = Registry::at("https://registry.example")?
+            .limits(Limits::default().page(input.page))
+            .page_by(paging(input.page_by.as_deref()));
+        let mut session = Session::pull(&registry, "acme/app")?;
+        let flow = session.tags();
+        match input.first_page {
+            Some(n) => listed(flow.first_page(n), input.pages, "tags", true),
+            None => listed(flow, input.pages, "tags", false),
+        }
     }
 
     fn catalog(input: Json) -> Answer {
@@ -370,22 +451,14 @@ mod runner {
         if let Some(most) = input.repositories {
             limits = limits.repositories(most);
         }
-        let registry = Registry::at("https://registry.example")?.limits(limits);
-        let mut flow = registry.catalog();
-        let mut asked = vec![flow.start().url.expose().to_string()];
-        for page in input.pages {
-            let headers = page
-                .link
-                .map(|link| vec![("Link", link)])
-                .unwrap_or_default();
-            match flow.answer(response(page.status, headers, &page.body))? {
-                Step::Send(request) => asked.push(request.url.expose().to_string()),
-                Step::Done(repositories) => {
-                    return Ok(json!({ "repositories": repositories, "asked": asked }));
-                }
-            }
+        let registry = Registry::at("https://registry.example")?
+            .limits(limits)
+            .page_by(paging(input.page_by.as_deref()));
+        let flow = registry.catalog();
+        match input.first_page {
+            Some(n) => listed(flow.first_page(n), input.pages, "repositories", true),
+            None => listed(flow, input.pages, "repositories", false),
         }
-        panic!("the catalog asked for more pages than the case gives: {asked:?}");
     }
 
     fn referrers(input: Json) -> Answer {
@@ -486,6 +559,32 @@ mod runner {
         }))
     }
 
+    fn blob(input: Json) -> Answer {
+        let input: Blobbed = serde_json::from_value(input).unwrap();
+        let registry =
+            Registry::at("https://registry.example")?.redirecting(["https://blobs.example"])?;
+        let mut session = Session::pull(&registry, "acme/app")?;
+        let mut flow = session.blob(Artifact::config().digest(), None)?;
+        let shown = |request: &Request| json!({ "url": request.url.expose().as_str(), "authorization": authorization(request) });
+        let mut asked = vec![shown(&flow.start())];
+        for answer in input.answers {
+            let headers = answer
+                .headers
+                .iter()
+                .map(|(name, value)| (name.as_str(), value.clone()))
+                .collect();
+            let body = answer.body.unwrap_or_default();
+            match flow.answer(response(answer.status, headers, &body))? {
+                Step::Send(request) => asked.push(shown(&request)),
+                Step::Done(blob) => {
+                    let blob = blob.map(|bytes| String::from_utf8(bytes).unwrap());
+                    return Ok(json!({ "blob": blob, "asked": asked }));
+                }
+            }
+        }
+        panic!("the blob asked for more than the case answers: {asked:?}");
+    }
+
     fn renewal(input: Json) -> Answer {
         let input: Renewing = serde_json::from_value(input).unwrap();
         let clock = FakeClock::default();
@@ -528,6 +627,7 @@ mod runner {
             Some("catalog") => catalog(input),
             Some("referrers") => referrers(input),
             Some("exists") => exists(input),
+            Some("blob") => blob(input),
             Some("mount") => mount(input),
             Some("renewal") => renewal(input),
             _ => panic!("{case}: no such kind of case"),

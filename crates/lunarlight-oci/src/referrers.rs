@@ -28,6 +28,7 @@ use crate::manifest::{Descriptor, Manifest};
 use crate::media::{self, COSIGN_SIGNATURE};
 use crate::read::{Fetched, Reading};
 use crate::reference::tag_of;
+use crate::registry::Registry;
 use crate::session::Session;
 
 /// The longest a digest's encoded part is written in the tag the
@@ -100,13 +101,11 @@ enum Stage {
 
 /// A referrer an index lists.
 impl Listed for Descriptor {
-    /// A page is an index, which may name its media type or not.
-    fn page(body: &[u8]) -> Result<Vec<Self>, Error> {
-        indexed(Manifest::read(
-            body,
-            None,
-            lunarlight_http::MediaReading::Strict,
-        )?)
+    /// A page is an index, which may name its media type or not, its
+    /// entries read as the registry reads an index's, and bounded as a
+    /// page is.
+    fn page(body: &[u8], registry: &Registry) -> Result<Vec<Self>, Error> {
+        indexed(Manifest::of(body, None, registry)?)
     }
 
     fn name(&self) -> String {
@@ -212,7 +211,7 @@ impl Flow for Referrers<'_> {
             Stage::Listed(paging) => match paging.answer(self.session, response)? {
                 Step::Send(request) => Ok(Step::Send(request)),
                 Step::Done(Some(listed)) => {
-                    self.keep(listed)?;
+                    self.keep(listed.into_entries())?;
                     Ok(self.signed())
                 }
                 Step::Done(None) => {

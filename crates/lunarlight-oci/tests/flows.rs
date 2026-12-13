@@ -9,7 +9,9 @@
 //! sees them, and a replay ends with every exchange asked for. A redirect to
 //! an origin the registry lists is followed through the file, as a client
 //! that follows redirects to those alone would, and sends no credential
-//! along; any other redirect is the answer.
+//! along; any other redirect is the answer. A conversation replayed for a
+//! client that follows none hands every redirect back, for the flow to
+//! follow.
 
 #[cfg(test)]
 mod replay {
@@ -31,6 +33,16 @@ mod replay {
         name: String,
         replay: Replay,
         redirects: Vec<String>,
+    }
+
+    impl Conversation {
+        /// The same conversation, of a client that follows no redirect.
+        fn unfollowed(self) -> Self {
+            Self {
+                redirects: Vec::new(),
+                ..self
+            }
+        }
     }
 
     impl Conversation {
@@ -150,7 +162,7 @@ mod replay {
         let replay = Conversation::of("tags-paged.cassette", &registry);
         let mut session = Session::pull(&registry, reference.repository()).unwrap();
         let tags = replay.run(session.tags()).unwrap().unwrap();
-        let tags: Vec<String> = tags.iter().map(ToString::to_string).collect();
+        let tags: Vec<String> = tags.entries().iter().map(ToString::to_string).collect();
         assert_eq!(tags, ["1.0", "1.1", "2.0"]);
         replay.finish();
     }
@@ -209,6 +221,26 @@ mod replay {
             panic!("an index");
         };
         assert_eq!(image.media_type(), media::DOCKER_MANIFEST);
+        replay.finish();
+    }
+
+    #[test]
+    fn a_redirect_a_client_hands_back_is_followed_by_the_flow_without_the_credential() {
+        let reference = Reference::parse("alpine:3.20").unwrap();
+        let registry = Registry::of(&reference);
+        let replay = Conversation::of("pull-anonymous.cassette", &registry).unfollowed();
+        let mut session = Session::pull(&registry, reference.repository()).unwrap();
+        let platform = Platform::parse("linux/aarch64").unwrap();
+        let resolved = replay
+            .run(session.image(&reference.target(), platform).unwrap())
+            .unwrap()
+            .unwrap();
+        let config = resolved.image().config().clone();
+        let bytes = replay
+            .run(session.blob(config.digest(), Some(config.size())).unwrap())
+            .unwrap()
+            .unwrap();
+        assert!(String::from_utf8(bytes).unwrap().contains("arm64"));
         replay.finish();
     }
 

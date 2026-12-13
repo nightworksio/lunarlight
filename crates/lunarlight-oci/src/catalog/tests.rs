@@ -1,8 +1,13 @@
 use lunarlight_testkit::exchange::{header, response};
 
 use super::*;
-use crate::registry::Limits;
+use crate::registry::{Limits, PageBy};
 use crate::testing::driven;
+
+/// The repositories `found` lists, where the registry serves a catalog.
+fn names(found: Result<Option<Listing<String>>, Kind>) -> Result<Option<Vec<String>>, Kind> {
+    found.map(|listing| listing.map(Listing::into_entries))
+}
 
 fn registry(limits: Limits) -> Registry {
     Registry::at("https://registry.example")
@@ -31,7 +36,7 @@ fn the_catalog_is_paged_by_link_and_by_the_last_of_a_full_page() {
         ],
     );
     assert_eq!(
-        found,
+        names(found),
         Ok(Some(vec![
             "acme/a".to_owned(),
             "acme/b".to_owned(),
@@ -111,7 +116,59 @@ fn a_catalog_of_as_many_repositories_as_are_read_is_read_whole() {
         ],
     );
     let read = ["a", "b", "c"].map(str::to_owned).to_vec();
-    assert_eq!(found, Ok(Some(read)));
+    assert_eq!(names(found), Ok(Some(read)));
+}
+
+#[test]
+fn a_catalog_keeps_its_first_page_s_date() {
+    let (found, _) = driven(
+        registry(Limits::default().page(1)).catalog(),
+        vec![
+            response(
+                200,
+                &[("Date", "Sun, 06 Nov 1994 08:49:37 GMT")],
+                catalog(&["a"]),
+            ),
+            response(
+                200,
+                &[("Date", "Mon, 07 Nov 1994 08:49:37 GMT")],
+                catalog(&[]),
+            ),
+        ],
+    );
+    let listing = found.unwrap().unwrap();
+    assert_eq!(
+        listing.date(),
+        Some("1994-11-06T08:49:37Z".parse().unwrap())
+    );
+    assert!(!listing.more());
+    assert_eq!(listing.entries(), ["a"]);
+}
+
+#[test]
+fn a_catalog_s_first_page_is_read_alone_with_the_number_asked() {
+    let registry = registry(Limits::default());
+    let (found, asked) = driven(
+        registry.catalog().first_page(2),
+        vec![response(200, &[], catalog(&["a", "b"]))],
+    );
+    let listing = found.unwrap().unwrap();
+    assert_eq!(listing.entries(), ["a", "b"]);
+    assert!(listing.more(), "a full page says there may be more");
+    assert_eq!(asked, ["https://registry.example/v2/_catalog?n=2"]);
+    let (found, _) = driven(
+        registry.catalog().first_page(0),
+        vec![response(200, &[], catalog(&[]))],
+    );
+    assert!(!found.unwrap().unwrap().more());
+    // Paged by `last` alone, a Link that cannot be read says nothing.
+    let by_last = registry.page_by(PageBy::Last);
+    let (found, asked) = driven(
+        by_last.catalog().first_page(5),
+        vec![response(200, &[("Link", "next")], catalog(&["a"]))],
+    );
+    assert!(!found.unwrap().unwrap().more());
+    assert_eq!(asked, ["https://registry.example/v2/_catalog?n=5"]);
 }
 
 #[test]

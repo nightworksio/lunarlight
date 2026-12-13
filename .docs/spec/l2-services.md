@@ -122,9 +122,13 @@ whose work is another service's requests and answers; the others are in
   `Http` (`run`), in any runtime and against a recording.
 - An image reference read as Docker reads one, Docker Hub's defaults
   filled in; tags, and the repositories of the registry's catalog, each
-  listed page by page; manifests and indexes of OCI and of Docker's
-  second schema read by their body's media type first and
-  resolved to a `Platform` by containerd's names; blobs fetched, asked
+  listed page by page, by `Link` or, where the registry is paged by
+  `PageBy::Last`, by the last entry alone, a `Link` saying only that
+  there is more, or the first page alone with a given `n` (`first_page`),
+  as a `Listing` with its first page's `Date`; manifests, as `Fetched`
+  with the answer's `Date`, and indexes of OCI and of Docker's second
+  schema read by their body's media type first and resolved to a
+  `Platform` by containerd's names; blobs fetched, asked
   after with a `HEAD` (`exists`), pushed, and mounted from another
   repository of the registry, or uploaded where the registry begins an
   upload instead, as `Pushed` says; an artifact's manifest pushed under a
@@ -145,7 +149,13 @@ whose work is another service's requests and answers; the others are in
 - The `Content-Type` a manifest is answered with is read strictly by
   default, and leniently where the caller chooses that reading
   (`Registry::media`) for registries that write it otherwise. A
-  manifest's own `mediaType` is always read strictly.
+  manifest's own `mediaType` is always read strictly. An index's entries
+  are read strictly by default, and leniently where the caller chooses
+  (`Registry::entries`): a manifest without `schemaVersion` is read, and
+  an entry without its media type or length, or with a digest of an
+  algorithm that cannot be checked, is passed over, unless it is the
+  entry the index is resolved to, which is refused as a strict reading
+  refuses it.
 - A registry's `Bearer` or `Basic` challenge is answered once per
   session, as `http` reads it. A token is asked for only at the
   registry's own origin or at one it was given, never at a realm with a
@@ -163,13 +173,18 @@ whose work is another service's requests and answers; the others are in
   `NoCredentials`, told apart from a refusal.
 - A digest is computed over the bytes that arrived, never taken from the
   registry's word, and content asked for by its digest is refused where
-  its bytes have another. A blob is followed only to the origins the
-  registry was given, through `egress`'s `Egress::following`.
+  its bytes have another. A blob is followed to the registry's own
+  origin with its credential and to the origins it was given without one
+  (Docker Hub's are Cloudflare's and CloudFront's), by `egress`'s
+  `Egress::following` or by the flow where the client hands the redirect
+  back, at most five times, and is refused as `Redirected` anywhere else.
 - Credentials HTTP Basic cannot carry (a username with a `:`, a control
   character in either) are refused when they are given, so no request of
   a registry given credentials goes out without them.
 - A token, a password and a URL a registry signs are secrets. Reads are
-  bounded by `Limits`. Vectors under `vectors/oci/`, and its flows are
+  bounded by `Limits`, a page by `Limits::page_bytes`, and a manifest's
+  4 MiB bound is raised past the specification's only where the caller
+  lifts the cap (`Limits::manifest_cap_lifted`), to the number it sets. Vectors under `vectors/oci/`, and its flows are
   replayed from cassettes in the order they were recorded.
 
 ## L2 `lunarlight-mail` (Rust + TS)

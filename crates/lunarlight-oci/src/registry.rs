@@ -22,21 +22,26 @@ pub const DOCKER_HUB_API: &str = "https://registry-1.docker.io";
 /// Where Docker Hub's registry sends its client for a token.
 pub const DOCKER_HUB_AUTH: &str = "https://auth.docker.io";
 
-/// Where Docker Hub's registry redirects a blob to.
-pub const DOCKER_HUB_BLOBS: &str = "https://production.cloudflare.docker.com";
+/// Where Docker Hub's registry redirects a blob to: the storage it serves
+/// blobs from through Cloudflare, and through Amazon's network.
+pub const DOCKER_HUB_BLOBS: &[&str] = &[
+    "https://production.cloudflare.docker.com",
+    "https://production.cloudfront.docker.com",
+];
 
 /// GitHub's container registry, as a reference names it.
 pub const GHCR: &str = "ghcr.io";
 
 /// Where GitHub's container registry redirects a blob to.
-pub const GHCR_BLOBS: &str = "https://pkg-containers.githubusercontent.com";
+pub const GHCR_BLOBS: &[&str] = &["https://pkg-containers.githubusercontent.com"];
 
 /// The most bytes of a token service's answer read: a token and little
 /// else.
 pub const MOST_TOKEN: usize = 64 << 10;
 
-/// The most bytes of one page of a tag listing read. A busy repository's
-/// page of a thousand tags runs to tens of kilobytes.
+/// The most bytes of one page of a listing read, where the caller sets no
+/// other. A busy repository's page of a thousand tags runs to tens of
+/// kilobytes.
 pub const MOST_PAGE_BYTES: usize = 4 << 20;
 
 /// The most tags a repository's listing reads, where the caller sets no
@@ -61,18 +66,24 @@ pub const MOST_BLOB: usize = 32 << 20;
 pub const MOST_REFERRERS: usize = 1_000;
 
 /// How much of what a registry answers is read.
+///
+/// Every bound is a number: one can be raised, and never removed, so no
+/// answer is read without an end.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
     manifest: usize,
     tags: usize,
     repositories: usize,
     page: usize,
+    page_bytes: usize,
     blob: usize,
     referrers: usize,
+    /// Whether a manifest is read past [`MOST_MANIFEST`], to the bound set.
+    lifted: bool,
 }
 
 /// [`MOST_MANIFEST`], [`MOST_TAGS`], [`MOST_REPOSITORIES`], [`PAGE_TAGS`],
-/// [`MOST_BLOB`] and [`MOST_REFERRERS`].
+/// [`MOST_PAGE_BYTES`], [`MOST_BLOB`] and [`MOST_REFERRERS`].
 impl Default for Limits {
     fn default() -> Self {
         Self::new()
@@ -82,9 +93,9 @@ impl Default for Limits {
 impl Limits {
     /// The reader's own limits: [`MOST_MANIFEST`] of a manifest,
     /// [`MOST_TAGS`] of a repository's listing and [`MOST_REPOSITORIES`] of
-    /// the catalog, each asked for [`PAGE_TAGS`] at a time,
-    /// [`MOST_BLOB`] of a blob and [`MOST_REFERRERS`] of a manifest's
-    /// referrers.
+    /// the catalog, each asked for [`PAGE_TAGS`] at a time and read
+    /// [`MOST_PAGE_BYTES`] a page, [`MOST_BLOB`] of a blob and
+    /// [`MOST_REFERRERS`] of a manifest's referrers.
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -92,17 +103,34 @@ impl Limits {
             tags: MOST_TAGS,
             repositories: MOST_REPOSITORIES,
             page: PAGE_TAGS,
+            page_bytes: MOST_PAGE_BYTES,
             blob: MOST_BLOB,
             referrers: MOST_REFERRERS,
+            lifted: false,
         }
     }
 
     /// The same limits, reading at most `bytes` of a manifest, and never
-    /// more than [`MOST_MANIFEST`], which no registry holds a manifest past.
+    /// more than [`MOST_MANIFEST`], which the distribution specification
+    /// asks every registry to take, unless the cap is
+    /// [lifted](Self::manifest_cap_lifted).
     #[must_use]
-    pub fn manifest(self, bytes: usize) -> Self {
+    pub const fn manifest(self, bytes: usize) -> Self {
         Self {
-            manifest: bytes.min(MOST_MANIFEST),
+            manifest: bytes,
+            ..self
+        }
+    }
+
+    /// The same limits, reading a manifest to the bound
+    /// [`manifest`](Self::manifest) sets even past [`MOST_MANIFEST`]: for a
+    /// registry that holds manifests longer than the distribution
+    /// specification asks every registry to take. The bound stays the
+    /// number set, so a manifest is never read without an end.
+    #[must_use]
+    pub const fn manifest_cap_lifted(self) -> Self {
+        Self {
+            lifted: true,
             ..self
         }
     }
@@ -133,6 +161,16 @@ impl Limits {
         }
     }
 
+    /// The same limits, reading at most `bytes` of each page of a listing,
+    /// of tags, of repositories or of referrers.
+    #[must_use]
+    pub const fn page_bytes(self, bytes: usize) -> Self {
+        Self {
+            page_bytes: bytes,
+            ..self
+        }
+    }
+
     /// The same limits, reading at most `bytes` of a blob.
     #[must_use]
     pub const fn blob(self, bytes: usize) -> Self {
@@ -142,10 +180,22 @@ impl Limits {
         }
     }
 
-    /// The most bytes of a manifest read.
+    /// The most bytes of a manifest read: the bound set, within
+    /// [`MOST_MANIFEST`] unless the cap is lifted.
     #[must_use]
     pub const fn most_manifest(self) -> usize {
-        self.manifest
+        if self.lifted || self.manifest < MOST_MANIFEST {
+            self.manifest
+        } else {
+            MOST_MANIFEST
+        }
+    }
+
+    /// Whether a manifest is read past [`MOST_MANIFEST`], to the bound
+    /// set.
+    #[must_use]
+    pub const fn lifts_manifest_cap(self) -> bool {
+        self.lifted
     }
 
     /// The most tags of a listing read.
@@ -166,6 +216,12 @@ impl Limits {
         self.page
     }
 
+    /// The most bytes of a page of a listing read.
+    #[must_use]
+    pub const fn most_page_bytes(self) -> usize {
+        self.page_bytes
+    }
+
     /// The same limits, reading at most `referrers` of a manifest's
     /// referrers.
     #[must_use]
@@ -184,6 +240,50 @@ impl Limits {
     pub const fn most_referrers(self) -> usize {
         self.referrers
     }
+}
+
+/// How strictly the entries of an index are read: those of an image
+/// index, and of the referrers API's listing, which is one.
+///
+/// The image specification gives each entry a media type, a digest and a
+/// length, and each manifest its `schemaVersion`, and a strict reading
+/// refuses a manifest that leaves any out, or names a digest of an
+/// algorithm that cannot be checked. A lenient one reads what some
+/// registries write: a manifest without `schemaVersion`, and an index
+/// whose entries are not all read as descriptors. An entry without its
+/// media type or its length, or with a digest of another algorithm, is
+/// passed over, as nothing that is not followed needs them; and where the
+/// entry an index is resolved to is one, it is refused as a strict reading
+/// refuses it, so the content followed is held to all of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum EntryReading {
+    /// Every entry read as the image specification writes one.
+    #[default]
+    Strict,
+    /// An entry that is no descriptor passed over, and a manifest without
+    /// `schemaVersion` read.
+    Lenient,
+}
+
+/// How a listing of tags or of repositories is paged.
+///
+/// The distribution specification pages by a page's `Link` to the next,
+/// and a registry that gives none is asked for the page after the last
+/// entry of a full page, by `last`. Some write a `Link` that cannot be
+/// followed: malformed, or to another origin, where the registry's
+/// credential would follow it. Those are paged by `last` alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum PageBy {
+    /// By each page's `Link`, and by the last entry of a full page where it
+    /// gives none.
+    #[default]
+    Link,
+    /// By the last entry of a page alone, after a full page or one whose
+    /// `Link` names a next page, wherever it names it. A `Link` that cannot
+    /// be read is passed over.
+    Last,
 }
 
 /// How a session answers what a registry asks of it before it answers: the
@@ -333,11 +433,12 @@ impl Credentials {
 /// was not given: a token service is asked only at the registry's own
 /// origin or at one [`trusting`](Self::trusting) names, as a credential
 /// goes with the request, and a blob is redirected only to one
-/// [`redirecting`](Self::redirecting) names. The client follows that
-/// redirect, not this crate: send every request of the registry through a
-/// client that follows redirects to [`redirects`](Self::redirects) alone,
-/// such as `egress`'s `Egress::following` with those origins, which also
-/// keeps the registry's credential from going along.
+/// [`redirecting`](Self::redirecting) names. A client may follow that
+/// redirect, such as `egress`'s `Egress::following` with
+/// [`redirects`](Self::redirects), which keeps the registry's credential
+/// from going along; and a redirect the client hands back is followed by
+/// the blob's flow, to the registry's own origin with its credential and
+/// to one of its redirects without it.
 #[derive(Debug, Clone)]
 pub struct Registry {
     base: String,
@@ -347,6 +448,8 @@ pub struct Registry {
     agent: Option<String>,
     limits: Limits,
     media: MediaReading,
+    entries: EntryReading,
+    paging: PageBy,
     answering: Answering,
     clock: Option<Timed>,
 }
@@ -375,12 +478,16 @@ impl Registry {
             DOCKER_HUB => (
                 DOCKER_HUB_API.to_owned(),
                 vec![DOCKER_HUB_AUTH.to_owned()],
-                vec![DOCKER_HUB_BLOBS.to_owned()],
+                DOCKER_HUB_BLOBS
+                    .iter()
+                    .copied()
+                    .map(str::to_owned)
+                    .collect(),
             ),
             GHCR => (
                 format!("https://{GHCR}"),
                 Vec::new(),
-                vec![GHCR_BLOBS.to_owned()],
+                GHCR_BLOBS.iter().copied().map(str::to_owned).collect(),
             ),
             registry => (format!("https://{registry}"), Vec::new(), Vec::new()),
         };
@@ -392,6 +499,8 @@ impl Registry {
             agent: None,
             limits: Limits::new(),
             media: MediaReading::Strict,
+            entries: EntryReading::Strict,
+            paging: PageBy::Link,
             answering: Answering::new(),
             clock: None,
         }
@@ -414,6 +523,8 @@ impl Registry {
             agent: None,
             limits: Limits::new(),
             media: MediaReading::Strict,
+            entries: EntryReading::Strict,
+            paging: PageBy::Link,
             answering: Answering::new(),
             clock: None,
         })
@@ -485,6 +596,24 @@ impl Registry {
         self
     }
 
+    /// The same registry, whose sessions read the entries of an index as
+    /// `reading` says: strictly, as the image specification writes them,
+    /// unless a caller that has to take what some registries write asks
+    /// for a lenient reading.
+    #[must_use]
+    pub const fn entries(mut self, reading: EntryReading) -> Self {
+        self.entries = reading;
+        self
+    }
+
+    /// The same registry, whose listings of tags and of repositories are
+    /// paged as `paging` says.
+    #[must_use]
+    pub const fn page_by(mut self, paging: PageBy) -> Self {
+        self.paging = paging;
+        self
+    }
+
     /// The same registry, whose sessions answer its challenges and its
     /// refusals as `answering` says.
     #[must_use]
@@ -537,6 +666,18 @@ impl Registry {
         self.media
     }
 
+    /// How the entries of an index are read.
+    #[must_use]
+    pub const fn entry_reading(&self) -> EntryReading {
+        self.entries
+    }
+
+    /// How its listings of tags and of repositories are paged.
+    #[must_use]
+    pub const fn paged_by(&self) -> PageBy {
+        self.paging
+    }
+
     /// How its sessions answer its challenges and its refusals.
     #[must_use]
     pub const fn answering_with(&self) -> Answering {
@@ -583,7 +724,14 @@ mod tests {
         let hub = Registry::of(&Reference::parse("alpine").unwrap());
         assert_eq!(hub.base(), DOCKER_HUB_API);
         assert_eq!(hub.issuers(), [DOCKER_HUB_AUTH]);
-        assert_eq!(hub.redirects(), [DOCKER_HUB_BLOBS]);
+        assert_eq!(hub.redirects(), DOCKER_HUB_BLOBS);
+        assert_eq!(
+            hub.redirects(),
+            [
+                "https://production.cloudflare.docker.com",
+                "https://production.cloudfront.docker.com"
+            ]
+        );
         assert!(hub.hands_out_tokens(DOCKER_HUB_AUTH));
         assert!(hub.hands_out_tokens(DOCKER_HUB_API));
         assert!(!hub.hands_out_tokens("https://auth.example"));
@@ -591,10 +739,10 @@ mod tests {
         let github = Registry::of(&Reference::parse("ghcr.io/owner/app").unwrap());
         assert_eq!(github.base(), "https://ghcr.io");
         assert_eq!(github.issuers(), [] as [String; 0]);
-        assert_eq!(github.redirects(), [GHCR_BLOBS]);
+        assert_eq!(github.redirects(), GHCR_BLOBS);
         let capitals = Registry::of(&Reference::parse("GHCR.IO/owner/app").unwrap());
         assert_eq!(capitals.base(), "https://ghcr.io");
-        assert_eq!(capitals.redirects(), [GHCR_BLOBS]);
+        assert_eq!(capitals.redirects(), GHCR_BLOBS);
 
         let other = Registry::of(&Reference::parse("Registry.Example:443/app").unwrap());
         assert_eq!(other.base(), "https://registry.example");
@@ -699,6 +847,48 @@ mod tests {
         assert_eq!(Limits::default().most_referrers(), MOST_REFERRERS);
         assert_eq!(Limits::default().referrers(3).most_referrers(), 3);
         assert_eq!(Limits::new(), Limits::default());
+        assert_eq!(Limits::default().most_page_bytes(), MOST_PAGE_BYTES);
+        assert_eq!(Limits::default().page_bytes(5).most_page_bytes(), 5);
+        // A manifest's bound is raised past the specification's only where
+        // the caller lifts it, and to the number it names.
+        assert!(!Limits::default().lifts_manifest_cap());
+        let raised = Limits::default().manifest(16 << 20);
+        assert_eq!(raised.most_manifest(), MOST_MANIFEST);
+        let lifted = raised.manifest_cap_lifted();
+        assert!(lifted.lifts_manifest_cap());
+        assert_eq!(lifted.most_manifest(), 16 << 20);
+        assert_eq!(
+            Limits::default()
+                .manifest_cap_lifted()
+                .manifest(16 << 20)
+                .most_manifest(),
+            16 << 20
+        );
+        assert_eq!(lifted.manifest(9).most_manifest(), 9);
+        assert_eq!(
+            Limits::default().manifest(MOST_MANIFEST).most_manifest(),
+            MOST_MANIFEST
+        );
+        assert_eq!(
+            Limits::default()
+                .manifest(MOST_MANIFEST.saturating_sub(1))
+                .most_manifest(),
+            MOST_MANIFEST.saturating_sub(1)
+        );
+    }
+
+    #[test]
+    fn entries_and_pages_are_read_as_the_registry_is_told() {
+        let registry = Registry::at("https://registry.example").unwrap();
+        assert_eq!(registry.entry_reading(), EntryReading::Strict);
+        assert_eq!(EntryReading::default(), EntryReading::Strict);
+        assert_eq!(registry.paged_by(), PageBy::Link);
+        assert_eq!(PageBy::default(), PageBy::Link);
+        let told = registry
+            .entries(EntryReading::Lenient)
+            .page_by(PageBy::Last);
+        assert_eq!(told.entry_reading(), EntryReading::Lenient);
+        assert_eq!(told.paged_by(), PageBy::Last);
     }
 
     #[test]
