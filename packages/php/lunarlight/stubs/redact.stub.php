@@ -92,6 +92,8 @@ namespace Lunarlight\Native\Redact {
             ?string $checksum = null,
         ) {}
 
+        public static function segmentAfter(string $name, string $prefix): self {}
+
         /** @return list<self> */
         public static function standard(): array {}
     }

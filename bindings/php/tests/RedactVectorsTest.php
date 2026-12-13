@@ -319,12 +319,14 @@ final class RedactVectorsTest extends VectorsTestCase
             }
         }
         $shapes = array_map(
-            static fn(Input $shape): Shape => new Shape(
-                $shape->text('name'),
-                $shape->text('pattern'),
-                $shape->maybe('proof'),
-                $shape->maybe('checksum'),
-            ),
+            static fn(Input $shape): Shape => $shape->has('after')
+                ? Shape::segmentAfter($shape->text('name'), $shape->text('after'))
+                : new Shape(
+                    $shape->text('name'),
+                    $shape->text('pattern'),
+                    $shape->maybe('proof'),
+                    $shape->maybe('checksum'),
+                ),
             $rules->objects('shapes'),
         );
 

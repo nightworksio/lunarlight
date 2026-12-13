@@ -178,6 +178,23 @@ impl Shape {
         })
     }
 
+    /// The shape `name`: the segment of a URL's path that follows `prefix`,
+    /// for a secret whose place is known and not its value, as the engine's
+    /// `Shape::segment_after` says.
+    ///
+    /// # Errors
+    ///
+    /// An `InvalidRule` where `prefix` is empty, holds a space, a control or
+    /// a character past ASCII, or is too long to read as a pattern is.
+    pub fn segment_after(name: &str, prefix: &str) -> PhpResult<Self> {
+        let rule = json!({ "name": name, "after": prefix });
+        bridge::check_shape(&rule.to_string()).map_err(invalid)?;
+        Ok(Self {
+            rule,
+            name: name.to_owned(),
+        })
+    }
+
     /// The shapes that ship, for a list that adds to them or leaves some out.
     ///
     /// # Errors
