@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "eleven/nine-zeros-pass-the-sum",
+  "input": {
+    "text": "000000000"
+  },
+  "expect": {
+    "ok": true
+  }
+}

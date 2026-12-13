@@ -3,7 +3,8 @@
 Standard identifiers read and written in their normal form: GTINs, IBANs,
 the VAT numbers of the EU's member states and of Northern Ireland, Dutch
 Chamber of Commerce (KvK) numbers, Dutch postcodes and phone numbers in
-E.164's international form. The shape of each case's `input` and `expect`
+E.164's international form, and two of the sums they are checked by, the
+11-test and ISO 7064's MOD 97-10. The shape of each case's `input` and `expect`
 is written at the head of `crates/lunarlight-ident/tests/vectors.rs`.
 
 ## Where the numbers come from
@@ -21,6 +22,8 @@ of its own, a case uses it.
 | `kvk/` | none: a KvK number has no check | made up |
 | `postcode/` | `2601 DC`, and `SA`, `SD` and `SS`, the letters never given out | the rest |
 | `phone/` | Ofcom's `020 7946 0000` to `0999`, kept for drama, and North America's `555-0100` to `555-0199`, kept for fiction | the Dutch `06 1234 5678` and the rest, each in each way it is written |
+| `eleven/` | none: the 11-test is a sum, which no issuer gives examples of | each, by the weights 9 down to 2 and -1, and a run of digits one off, two swapped or of another length |
+| `mod97/` | `GB82WEST12345698765432`, the example of ISO 13616, and `RF18539007547034`, the example of a creditor's reference in ISO 11649, each with its first four characters moved to its end | the rest |
 
 ## Where a verdict differs from python-stdnum's
 

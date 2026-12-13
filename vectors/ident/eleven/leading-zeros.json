@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "eleven/leading-zeros",
+  "input": {
+    "text": "000000012"
+  },
+  "expect": {
+    "ok": true
+  }
+}

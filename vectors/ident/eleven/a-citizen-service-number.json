@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "eleven/a-citizen-service-number",
+  "input": {
+    "text": "111222333"
+  },
+  "expect": {
+    "ok": true
+  }
+}

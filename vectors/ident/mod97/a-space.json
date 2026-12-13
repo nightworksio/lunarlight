@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "mod97/a-space",
+  "input": {
+    "text": "WEST 1234"
+  },
+  "expect": {
+    "ok": null
+  }
+}

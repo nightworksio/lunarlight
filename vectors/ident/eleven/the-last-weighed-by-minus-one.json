@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "eleven/the-last-weighed-by-minus-one",
+  "input": {
+    "text": "999999990"
+  },
+  "expect": {
+    "ok": true
+  }
+}

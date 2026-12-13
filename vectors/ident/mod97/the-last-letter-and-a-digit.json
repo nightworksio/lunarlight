@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "mod97/the-last-letter-and-a-digit",
+  "input": {
+    "text": "Z9"
+  },
+  "expect": {
+    "ok": 68
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "mod97/small-letters",
+  "input": {
+    "text": "west12345698765432gb82"
+  },
+  "expect": {
+    "ok": null
+  }
+}

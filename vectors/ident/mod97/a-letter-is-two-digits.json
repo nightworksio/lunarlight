@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "mod97/a-letter-is-two-digits",
+  "input": {
+    "text": "A"
+  },
+  "expect": {
+    "ok": 10
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "mod97/a-hyphen",
+  "input": {
+    "text": "12-34"
+  },
+  "expect": {
+    "ok": null
+  }
+}

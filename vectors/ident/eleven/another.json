@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "eleven/another",
+  "input": {
+    "text": "123456782"
+  },
+  "expect": {
+    "ok": true
+  }
+}

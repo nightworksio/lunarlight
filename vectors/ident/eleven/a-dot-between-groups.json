@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "eleven/a-dot-between-groups",
+  "input": {
+    "text": "1234.5678"
+  },
+  "expect": {
+    "ok": false
+  }
+}

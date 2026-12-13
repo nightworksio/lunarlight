@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "eleven/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": false
+  }
+}
