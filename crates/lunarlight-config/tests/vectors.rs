@@ -38,21 +38,29 @@
 //! - `ours/mark/…`: `{ "prefix", "text" }`, and the marked text.
 //! - `ours/check/…`: `{ "prefix", "text" }`, and `{ "standing" }`, one of
 //!   `ours`, `changed` and `unmarked`, with `rest` for `ours`.
+//! - `toml/refused/…`: `{ "text", "span", "message" }`, what a TOML reader
+//!   refused `text` for: `span` is `{ "start", "end" }`, the bytes it
+//!   names, or `null` where it names none, and `message` its words. It is
+//!   always answered with a refusal, its kind the reason the message says.
 //!
 //! A refusal is answered as `{ "ok": { "error", "at", "line" } }`: its
 //! kind, the byte from 0 and the line from 1 it is at, in the text that was
 //! read or, for a change past the bounds, in the text it would make, and
-//! `null` for both where what was asked is the reason. The kinds are
-//! `too_large`, `too_many_lines`, `line_break`, `key`, `path`, `marks`,
-//! `body`, `unclosed`, `nested`, and those `lunarlight-yaml` names.
+//! `null` for both where what was asked is the reason or a TOML reader
+//! named no place. The kinds are `too_large`, `too_many_lines`,
+//! `line_break`, `key`, `path`, `marks`, `body`, `unclosed`, `nested`,
+//! those `lunarlight-yaml` names, and for a TOML reader's refusal `toml`,
+//! `duplicate_key`, `unknown_field`, `missing_field`, `duplicate_field`,
+//! `invalid_type`, `invalid_value`, `invalid_length` and `unknown_variant`.
 //!
 //! - `where/…`: a refusal, asked as the case named by the directories
 //!   after `where/` asks, `where/dotenv/set/…` as `dotenv/set/…`, and
 //!   answered with where it is in full: `{ "ok": { "error", "at", "line",
 //!   "column", "path" } }`, the column from 1 in characters on its line,
 //!   and `path` the key path of the setting it is about, as `path/get/…`
-//!   names one, or `null` where it is about none. A YAML file's lines end
-//!   at `\n`, `\r\n` and a lone `\r`; the other formats' at `\n`, a `\r`
+//!   names one, or `null` where it is about none; a TOML file's holds an
+//!   item of an array as its index from `0`. A YAML file's lines end at
+//!   `\n`, `\r\n` and a lone `\r`; the other formats' at `\n`, a `\r`
 //!   before it part of the end.
 
 #[cfg(test)]
@@ -64,6 +72,7 @@ mod runner {
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
+    use std::ops::Range;
 
     /// Everything a vector of any kind hands over; each kind reads its own.
     #[derive(Deserialize, Default)]
@@ -87,6 +96,24 @@ mod runner {
         prefix: Option<String>,
         /// A value of a type for an INI file, in place of `value`'s text.
         typed: Option<Json>,
+        /// The bytes a TOML reader's refusal names, `null` for none.
+        span: Option<Span>,
+        /// What a TOML reader said.
+        message: Option<String>,
+    }
+
+    /// The bytes a TOML reader's refusal names.
+    #[derive(Deserialize, Clone, Copy)]
+    #[serde(deny_unknown_fields)]
+    struct Span {
+        start: usize,
+        end: usize,
+    }
+
+    impl Span {
+        const fn range(self) -> Range<usize> {
+            self.start..self.end
+        }
     }
 
     /// The bounds a vector reads within.
@@ -346,6 +373,14 @@ mod runner {
                     },
                     other => panic!("no kind of marker case {other}"),
                 })
+            }
+            ["toml", "refused"] => {
+                let message = Input::given(input.message.as_ref(), "message");
+                Err(Error::toml(
+                    input.text(),
+                    input.span.map(Span::range),
+                    &message,
+                ))
             }
             _ => panic!("{case} is no kind of case this runner knows"),
         }
