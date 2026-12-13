@@ -122,14 +122,14 @@ impl Request {
     }
 
     /// The request, asking only for what changed since `etag` and
-    /// `last_modified`, each where an earlier response gave it.
+    /// `last_modified`, each where an earlier response gave it and a header
+    /// can carry it back. One that none can, as an `ETag` past ASCII that a
+    /// server answered and a caller stored, is left out: the request then
+    /// asks for its answer whatever it is, where sending it would make one
+    /// that no client sends, every time it is asked.
     #[must_use]
     pub fn conditional(mut self, etag: Option<&str>, last_modified: Option<&str>) -> Self {
-        let validators = [
-            ("If-None-Match", etag),
-            ("If-Modified-Since", last_modified),
-        ];
-        for (name, validator) in validators {
+        for (name, validator) in conditions(etag, last_modified) {
             if let Some(validator) = validator {
                 self = self.header(name, SecretText::plain(validator));
             }
@@ -287,6 +287,24 @@ impl fmt::Display for WithBody<'_> {
         request.head(f)?;
         write!(f, "\n\n{}", String::from_utf8_lossy(&request.body))
     }
+}
+
+/// The headers that carry `etag` and `last_modified` back, each with its
+/// validator where the header can carry it: the one rule a conditional
+/// request and the validators a poll keeps are held to, so a validator
+/// kept is one a request sends.
+pub(crate) fn conditions<'a>(
+    etag: Option<&'a str>,
+    last_modified: Option<&'a str>,
+) -> [(&'static str, Option<&'a str>); 2] {
+    [
+        ("If-None-Match", etag),
+        ("If-Modified-Since", last_modified),
+    ]
+    .map(|(name, validator)| {
+        let carried = validator.filter(|validator| Headers::unwritable(name, validator).is_none());
+        (name, carried)
+    })
 }
 
 #[cfg(test)]

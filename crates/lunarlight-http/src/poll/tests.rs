@@ -1,6 +1,7 @@
 use lunarlight_secret::SecretText;
 
 use super::*;
+use crate::headers::Headers;
 use crate::method::Method;
 
 fn at(text: &str) -> Timestamp {
@@ -96,6 +97,18 @@ fn a_validator_a_request_cannot_carry_back_is_not_kept() {
     let read = Validators::of(&unsent);
     assert_eq!(read, Validators::none());
     assert_eq!(read.asked(request()).unsendable(), None);
+    // Given again from what a caller stored, each is held to the same rule,
+    // and the one a header can carry is kept beside it.
+    let modified = "Tue, 30 Jun 2026 10:52:46 GMT";
+    let stored = Validators::given(Some("\"caf\u{e9}\""), Some(modified));
+    assert_eq!(stored, Validators::given(None, Some(modified)));
+    assert_eq!(stored.etag(), None);
+    let stored = Validators::given(Some("\"1\""), Some("Tue \u{1}"));
+    assert_eq!(stored, Validators::given(Some("\"1\""), None));
+    assert_eq!(stored.last_modified(), None);
+    let asked = stored.asked(request());
+    assert_eq!(asked.unsendable(), None);
+    assert_eq!(asked.headers.to_string(), "If-None-Match: \"1\"");
 }
 
 #[test]

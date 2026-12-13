@@ -98,6 +98,23 @@ fn a_conditional_request_names_each_validator_it_was_given() {
 }
 
 #[test]
+fn a_conditional_request_leaves_out_a_validator_no_header_can_carry() {
+    let modified = "Sun, 08 Nov 2026 22:00:00 GMT";
+    for etag in ["\"a\"\r", "\"caf\u{e9}\"", "\"a\"\nX-Admin: 1"] {
+        let request = get().conditional(Some(etag), Some(modified));
+        assert_eq!(request.unsendable(), None, "{request}");
+        let sent = format!("If-Modified-Since: {modified}");
+        assert_eq!(request.headers.to_string(), sent);
+    }
+    let request = get().conditional(Some("\"a\""), Some("Sun \u{1}"));
+    assert_eq!(request.unsendable(), None, "{request}");
+    assert_eq!(request.headers.to_string(), "If-None-Match: \"a\"");
+    let request = get().conditional(Some(" "), Some("\u{7f}"));
+    assert_eq!(request.unsendable(), None, "{request}");
+    assert_eq!(request.headers.iter().count(), 0);
+}
+
+#[test]
 fn a_request_displays_with_its_secrets_redacted_and_its_body_where_asked() {
     let url = SecretText::plain("https://example.org/hook/").then_secret(token().secret().clone());
     let request = Request::new(Method::Post, url)
@@ -170,7 +187,6 @@ fn a_header_given_that_cannot_be_written_is_not_held_and_the_request_is_not_sent
         get()
             .header("Accept", SecretText::plain("a"))
             .replacing("accept", SecretText::plain("\0")),
-        get().conditional(Some("\"a\"\r"), None),
     ] {
         assert_eq!(request.headers.iter().count(), 0, "{request}");
         assert!(request.headers.unsendable().is_some(), "{request}");

@@ -79,8 +79,7 @@ use std::fmt;
 
 use jiff::Timestamp;
 
-use crate::headers::Headers;
-use crate::request::Request;
+use crate::request::{Request, conditions};
 use crate::response::Response;
 use crate::status;
 
@@ -103,9 +102,12 @@ impl Validators {
     }
 
     /// `etag` and `last_modified`, each where an earlier answer gave it, as
-    /// the caller kept them.
+    /// the caller kept them, and where a request can carry it back, as
+    /// [`of`](Self::of) keeps them: a cursor made again from what a caller
+    /// stored asks as the one it was stored from did.
     #[must_use]
     pub fn given(etag: Option<&str>, last_modified: Option<&str>) -> Self {
+        let [(_, etag), (_, last_modified)] = conditions(etag, last_modified);
         Self {
             etag: etag.map(ToOwned::to_owned),
             last_modified: last_modified.map(ToOwned::to_owned),
@@ -119,14 +121,9 @@ impl Validators {
     /// for the answer whatever it is.
     #[must_use]
     pub fn of(response: &Response) -> Self {
-        let header = |name| {
-            let value = response.headers.get(name)?.expose().to_string();
-            Headers::unwritable(name, &value).is_none().then_some(value)
-        };
-        Self {
-            etag: header("etag"),
-            last_modified: header("last-modified"),
-        }
+        let header = |name| Some(response.headers.get(name)?.expose().to_string());
+        let (etag, last_modified) = (header("etag"), header("last-modified"));
+        Self::given(etag.as_deref(), last_modified.as_deref())
     }
 
     /// The `ETag`, where there is one.
