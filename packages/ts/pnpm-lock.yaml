@@ -492,6 +492,9 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
+      '@nightworksio/lunarlight-calendar':
+        specifier: workspace:^
+        version: link:../calendar
 
   ip:
     dependencies:

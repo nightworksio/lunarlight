@@ -1,7 +1,8 @@
 // What every identifier is read through: its spaces and separators left out, its letters made
 // capitals, and the sums its check digits are worked with.
 
-import { daysIn, longerThan, upper } from '@nightworksio/lunarlight-bytes';
+import { longerThan, upper } from '@nightworksio/lunarlight-bytes';
+import { daysIn } from '@nightworksio/lunarlight-calendar';
 
 import { IdentError, type Scheme } from './error.ts';
 
