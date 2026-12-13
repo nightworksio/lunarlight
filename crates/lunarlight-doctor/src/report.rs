@@ -239,7 +239,7 @@ mod tests {
     use std::sync::Arc;
     use std::task::Poll;
 
-    use lunarlight_testkit::{answered, poll_once};
+    use lunarlight_testkit::{answered, poll_once, sendable};
 
     use super::*;
     use crate::check::DynCheck;
@@ -331,9 +331,6 @@ mod tests {
 
     #[test]
     fn a_report_is_run_in_a_future_another_thread_may_take() {
-        fn sendable<T: Send>(value: T) -> T {
-            value
-        }
         let checks: Vec<Box<dyn DynCheck + Send>> = vec![Box::new(held())];
         let report = poll_once(sendable(Report::run(String::from("doctor"), &checks)));
         assert_eq!(

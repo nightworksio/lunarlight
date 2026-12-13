@@ -133,7 +133,7 @@ mod tests {
     use std::sync::Arc;
     use std::task::Poll;
 
-    use lunarlight_testkit::poll_once;
+    use lunarlight_testkit::{poll_once, sendable};
 
     use super::testing::{Fixed, Never};
     use super::*;
@@ -142,10 +142,6 @@ mod tests {
     async fn asked(check: &(impl Check + ?Sized)) -> (String, String, Finding) {
         let finding = check.run().await;
         (check.id().to_owned(), check.title().to_owned(), finding)
-    }
-
-    fn sendable<T: Send>(value: T) -> T {
-        value
     }
 
     fn cache() -> Fixed {
