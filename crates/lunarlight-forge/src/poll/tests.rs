@@ -167,6 +167,24 @@ fn forgejo_s_issues_made_long_ago_and_changed_since_are_found_past_what_was_read
 }
 
 #[test]
+fn a_forgejo_issue_poll_since_the_mark_asks_with_no_validators() {
+    let repository = Api::codeberg().repository("a/b").unwrap();
+    let mut since = repository
+        .issues(Which::All)
+        .read_back(read_to("2026-01-02T00:00:00Z", &["9"]), 4);
+    assert_eq!(since.start().headers.get("If-None-Match"), None);
+    // A first poll has no mark to ask since, and asks with what it has.
+    let unmarked = Cursor::new(Validators::given(Some("\"1\""), None), None, Vec::new());
+    let mut first = repository.issues(Which::All).read_back(unmarked, 4);
+    assert!(first.start().headers.get("If-None-Match").is_some());
+    // A listing not held to what changed since the mark is asked with them.
+    let mut pulls = repository
+        .pulls(Which::All)
+        .read_back(read_to("2026-01-02T00:00:00Z", &["9"]), 4);
+    assert!(pulls.start().headers.get("If-None-Match").is_some());
+}
+
+#[test]
 fn a_listing_with_no_way_to_ask_since_the_mark_is_asked_as_it_is() {
     let poll = github(Limits::default())
         .pulls(Which::All)

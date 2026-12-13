@@ -14,9 +14,15 @@
 //! Forgejo lists issues by when each was made, not by when it last
 //! changed, so an issue made long ago and changed since is listed past
 //! ones the poll before had read. GitHub and GitLab list them by when each
-//! last changed, where the read whole costs at most a page more. Its first
-//! page is asked with the cursor's validators all the same, as every
-//! listing's is.
+//! last changed, where the read whole costs at most a page more.
+//!
+//! A first page that did not change says nothing past it did only where
+//! the listing is by when each item last changed, newest first. So a
+//! listing of issues held to what changed since the mark is asked for with
+//! the cursor's validators on GitHub and GitLab, whose answer that nothing
+//! changed ends the poll, and with none on Forgejo: where more than a page
+//! changed at the mark or since, an issue made long ago and changed since
+//! sits past a first page that did not change.
 //!
 //! A listing of commits is by their dates, which their authors' clocks
 //! wrote: a merge of commits dated before the head the poll before read
@@ -30,6 +36,7 @@ use lunarlight_http::{
     After, Cursor, Flow, Polled, ReadBack, Request, Response, Stamped, Step, status,
 };
 
+use crate::api::Forge;
 use crate::commit::Commit;
 use crate::error::Error;
 use crate::issue::Issue;
@@ -100,12 +107,14 @@ impl<T: Pollable> List<T> {
             None => (self, false),
         };
         let read = reading(&cursor, most_pages, since);
+        let conditional = !since || list.forge() != Forge::Forgejo;
         Poll {
             list,
             read,
             before: cursor,
             most: most_pages,
             since,
+            conditional,
             found: Vec::new(),
         }
     }
@@ -128,7 +137,9 @@ fn reading(before: &Cursor, most: usize, since: bool) -> ReadBack {
 /// to the token.
 ///
 /// Its first page asks only for what changed since the cursor's
-/// validators, and a `304` to it finds nothing, the cursor kept. Each page
+/// validators, and a `304` to it finds nothing, the cursor kept; a
+/// Forgejo listing of issues held to what changed since the mark is asked
+/// with none, as the module doc says. Each page
 /// after is the one the listing names next, as [`List`] finds it, read
 /// while the last held nothing the poll before had read, or, for issues,
 /// to the listing's end, as a read whole goes. An item the listing leaves
@@ -149,6 +160,10 @@ pub struct Poll<T> {
     /// Whether the listing is held to what changed since the cursor's
     /// mark, and read whole.
     since: bool,
+    /// Whether the first page is asked with the cursor's validators: not
+    /// where Forgejo lists issues held to what changed since the mark, by
+    /// when each was made.
+    conditional: bool,
     read: ReadBack,
     found: Vec<T>,
 }
@@ -181,8 +196,14 @@ impl<T: Pollable> Flow for Poll<T> {
         self.read = reading(&self.before, self.most, self.since);
         self.found.clear();
         // A read whole asks with no validators of its own, and a listing
-        // of issues is asked with them all the same.
-        self.before.asked(self.list.start())
+        // of issues by when each last changed is asked with them all the
+        // same.
+        let first = self.list.start();
+        if self.conditional {
+            self.before.asked(first)
+        } else {
+            first
+        }
     }
 
     /// # Errors
