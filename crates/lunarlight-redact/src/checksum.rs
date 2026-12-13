@@ -1,108 +1,11 @@
 //! The sums a value's characters hold to, which a number in prose rarely does.
+//!
+//! Each sum, and the length of each country's IBAN, is `lunarlight-ident`'s,
+//! which reads these identifiers. What is here is how much of a run of text
+//! one of them is: an IBAN in capitals, electronically or in groups of four,
+//! and a BSN of nine digits on its own.
 
-/// The length of an IBAN in each country that has one, by the country's code
-/// of ISO 3166-1: SWIFT's IBAN Registry, release 101. SWIFT keeps the registry
-/// for ISO 13616, and a code it does not list has no IBAN.
-///
-/// The length is what keeps an IBAN from being read out of a longer run: a run
-/// whose first characters are an IBAN of its country and which goes on is no
-/// IBAN, and one of a country without IBANs is none at all.
-pub(crate) const IBAN_LENGTHS: [(&str, usize); 89] = [
-    ("AD", 24),
-    ("AE", 23),
-    ("AL", 28),
-    ("AT", 20),
-    ("AZ", 28),
-    ("BA", 20),
-    ("BE", 16),
-    ("BG", 22),
-    ("BH", 22),
-    ("BI", 27),
-    ("BR", 29),
-    ("BY", 28),
-    ("CH", 21),
-    ("CR", 22),
-    ("CY", 28),
-    ("CZ", 24),
-    ("DE", 22),
-    ("DJ", 27),
-    ("DK", 18),
-    ("DO", 28),
-    ("EE", 20),
-    ("EG", 29),
-    ("ES", 24),
-    ("FI", 18),
-    ("FK", 18),
-    ("FO", 18),
-    ("FR", 27),
-    ("GB", 22),
-    ("GE", 22),
-    ("GI", 23),
-    ("GL", 18),
-    ("GR", 27),
-    ("GT", 28),
-    ("HN", 28),
-    ("HR", 21),
-    ("HU", 28),
-    ("IE", 22),
-    ("IL", 23),
-    ("IQ", 23),
-    ("IS", 26),
-    ("IT", 27),
-    ("JO", 30),
-    ("KW", 30),
-    ("KZ", 20),
-    ("LB", 28),
-    ("LC", 32),
-    ("LI", 21),
-    ("LT", 20),
-    ("LU", 20),
-    ("LV", 21),
-    ("LY", 25),
-    ("MC", 27),
-    ("MD", 24),
-    ("ME", 22),
-    ("MK", 19),
-    ("MN", 20),
-    ("MR", 27),
-    ("MT", 31),
-    ("MU", 30),
-    ("NI", 28),
-    ("NL", 18),
-    ("NO", 15),
-    ("OM", 23),
-    ("PK", 24),
-    ("PL", 28),
-    ("PS", 29),
-    ("PT", 25),
-    ("QA", 29),
-    ("RO", 24),
-    ("RS", 22),
-    ("RU", 33),
-    ("SA", 24),
-    ("SC", 31),
-    ("SD", 18),
-    ("SE", 24),
-    ("SI", 19),
-    ("SK", 24),
-    ("SM", 27),
-    ("SO", 23),
-    ("ST", 25),
-    ("SV", 28),
-    ("TL", 23),
-    ("TN", 24),
-    ("TR", 26),
-    ("UA", 29),
-    ("VA", 22),
-    ("VG", 24),
-    ("XK", 20),
-    ("YE", 30),
-];
-
-/// The weights of the 11-test, from the first digit of a BSN to its last.
-/// The last digit's weight is -1, written as 10, which is the same modulo 11
-/// and keeps the sum from going below nothing.
-const BSN_WEIGHTS: [u32; 9] = [9, 8, 7, 6, 5, 4, 3, 2, 10];
+use lunarlight_ident::{IBAN_LENGTHS, eleven_test, mod_97_10};
 
 /// A sum the characters of a value hold to, asked of what a [`Shape`]'s
 /// pattern finds before it is removed.
@@ -191,38 +94,28 @@ fn iban(found: &[u8]) -> Option<usize> {
     }
     let digits = value.get(2..4).unwrap_or_default();
     let ends = found.get(end).is_none_or(|byte| *byte == b' ');
-    (value.len() == *length && ends && digits.iter().all(u8::is_ascii_digit) && mod_97(&value) == 1)
-        .then_some(end)
+    // The country and the check digits moved to the end, as MOD 97-10 reads
+    // an IBAN. Check digits that are never given out, `00`, `01` and `99`,
+    // pass where `97`, `98` and `02` do, and a value with them is removed as
+    // one with those is: what holds to the sum is removed, whether a bank
+    // gave it out or not.
+    let moved: Vec<u8> = value
+        .iter()
+        .skip(4)
+        .chain(value.iter().take(4))
+        .copied()
+        .collect();
+    (value.len() == *length
+        && ends
+        && digits.iter().all(u8::is_ascii_digit)
+        && mod_97_10(&moved) == Some(1))
+    .then_some(end)
 }
 
-/// What is left of `value` modulo 97, with its first four characters moved
-/// to its end and each letter read as the two digits of its place after the
-/// digits: `A` is 10.
-fn mod_97(value: &[u8]) -> u32 {
-    let (front, rest) = value.split_at(value.len().min(4));
-    rest.iter().chain(front).fold(0, |left, byte| {
-        // Every character here is a digit or a capital, so each is one of 36.
-        let digit = char::from(*byte).to_digit(36).unwrap_or_default();
-        // What is left is below 97, so neither step comes near the bound.
-        let shift = if digit < 10 { 10 } else { 100 };
-        left.saturating_mul(shift).saturating_add(digit) % 97
-    })
-}
-
-/// Nine, where `found` is nine digits that pass the 11-test.
+/// Nine, where `found` is nine digits that pass the 11-test and are not all
+/// zeros, which pass the sum and are no one's number.
 fn bsn(found: &[u8]) -> Option<usize> {
-    let digits: Vec<u32> = found
-        .iter()
-        .map(|byte| char::from(*byte).to_digit(10))
-        .collect::<Option<_>>()?;
-    let sum = digits
-        .iter()
-        .zip(BSN_WEIGHTS)
-        .fold(0_u32, |sum, (digit, weight)| {
-            sum.saturating_add(digit.saturating_mul(weight))
-        });
-    (digits.len() == BSN_WEIGHTS.len() && sum % 11 == 0 && digits.iter().any(|digit| *digit != 0))
-        .then_some(found.len())
+    (eleven_test(found) && found.iter().any(|digit| *digit != b'0')).then_some(found.len())
 }
 
 #[cfg(test)]

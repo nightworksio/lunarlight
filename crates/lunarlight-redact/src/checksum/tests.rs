@@ -143,6 +143,21 @@ fn an_iban_with_a_character_changed_or_two_swapped_is_none() {
 }
 
 #[test]
+fn check_digits_that_are_never_given_out_are_removed_where_the_sum_holds() {
+    // Each passes MOD 97-10 where `02`, `98` and `97` do, which ident reads
+    // as no IBAN, and is still a value that holds to the sum.
+    for (given, never) in [
+        ("NL02ABNA0417164350", "NL99ABNA0417164350"),
+        ("NL98ABNA0417164368", "NL01ABNA0417164368"),
+        ("NL97ABNA0417164386", "NL00ABNA0417164386"),
+    ] {
+        assert_eq!(kept(Checksum::Iban, given), Some(given));
+        assert_eq!(kept(Checksum::Iban, never), Some(never));
+        assert!(lunarlight_ident::Iban::read(never).is_err(), "{never}");
+    }
+}
+
+#[test]
 fn what_follows_an_iban_in_groups_is_left() {
     let belgian = "BE68 5390 0754 7034";
     assert_eq!(

@@ -17,6 +17,9 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 # A spelling found by the name every language writes it as.
 lunarlight-named.workspace = true
+# The length of each country's IBAN, MOD 97-10 and the 11-test, which a
+# found number is held to before it is removed.
+lunarlight-ident.workspace = true
 aho-corasick.workspace = true
 # The spellings of a known value, and the gate's reading of a text.
 base64.workspace = true

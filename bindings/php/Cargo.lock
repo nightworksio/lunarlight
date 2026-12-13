@@ -1193,6 +1193,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-ident"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-json"
 version = "0.0.0"
 dependencies = [
@@ -1260,6 +1264,7 @@ dependencies = [
  "jiff",
  "lunarlight-clock",
  "lunarlight-http",
+ "lunarlight-ident",
  "lunarlight-json",
  "lunarlight-named",
  "lunarlight-secret",
