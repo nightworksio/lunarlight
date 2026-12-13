@@ -1,12 +1,25 @@
 // What this package's `vendors` entry answers for a case of `vectors/mail/vendors/`, whose shapes are
 // written at the head of `crates/lunarlight-mail/tests/vectors.rs`.
 
-import { IdempotencyKey, headerIn } from '@nightworksio/lunarlight-http';
+import {
+    type HttpResponse,
+    IdempotencyKey,
+    type Unanswered,
+    headerIn,
+} from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { wholeMilliseconds } from '@nightworksio/lunarlight-units';
 
 import { type Fields, fields, headerPlaces, list, optional, text } from '../../tools/vectors.ts';
-import { Api, type Extras, type Provider, VendorError } from '../src/vendors.ts';
+import {
+    Api,
+    type Extras,
+    type Next,
+    type Provider,
+    VendorError,
+    Waiting,
+    inTurn,
+} from '../src/vendors.ts';
 import { letter } from './answer.ts';
 
 /** The API of `provider`, with the credential, domain and user a case may name. */
@@ -28,26 +41,26 @@ function api(provider: unknown, credential?: string, domain?: string, user?: str
     }
 }
 
-/** The request a `vendors/request/` case asks for. */
-export function vendorRequest(input: Fields): unknown {
-    const given = fields(input, [
-        'provider',
-        'credential',
-        'base',
-        'domain',
-        'user',
-        'agent',
-        'most',
-        'stream',
-        'configuration_set',
-        'require_tls',
-        'tracking',
-        'message',
-        'tags',
-        'metadata',
-        'idempotency_key',
-    ]);
-    const message = letter(fields(given['message']));
+/** The members of a case that set an API. */
+const SETTINGS = [
+    'provider',
+    'credential',
+    'base',
+    'domain',
+    'user',
+    'agent',
+    'most',
+    'stream',
+    'configuration_set',
+    'require_tls',
+    'tracking',
+] as const;
+
+/** The members of a case that write the message and what is sent beside it. */
+const LETTER = ['message', 'tags', 'metadata', 'idempotency_key'] as const;
+
+/** The API `given` sets, with every option it names. */
+function configured(given: Fields): Api {
     let asked = api(
         given['provider'],
         optional(given['credential']),
@@ -79,8 +92,13 @@ export function vendorRequest(input: Fields): unknown {
     if (typeof given['tracking'] === 'boolean') {
         asked = asked.tracking(given['tracking']);
     }
+    return asked;
+}
+
+/** What `given` sends beside its message. */
+function extrasOf(given: Fields): Extras {
     const key = optional(given['idempotency_key']);
-    const extras: Extras = {
+    return {
         tags: list(given['tags']).map(text),
         metadata: list(given['metadata']).map((pair): [string, string] => {
             const [name, value] = list(pair);
@@ -88,7 +106,13 @@ export function vendorRequest(input: Fields): unknown {
         }),
         ...(key === undefined ? {} : { idempotencyKey: IdempotencyKey.new(key) }),
     };
-    const request = asked.request(message, extras);
+}
+
+/** The request a `vendors/request/` case asks for. */
+export function vendorRequest(input: Fields): unknown {
+    const given = fields(input, [...SETTINGS, ...LETTER]);
+    const message = letter(fields(given['message']));
+    const request = configured(given).request(message, extrasOf(given));
     const body = typeof request.body === 'string' ? request.body : '';
     return {
         method: request.method,
@@ -102,6 +126,59 @@ export function vendorRequest(input: Fields): unknown {
     };
 }
 
+/** A provider's answer as a case writes it. */
+function responseOf(given: Fields): HttpResponse {
+    const { status, headers, body } = fields(given, ['status', 'headers', 'body']);
+    return {
+        status: Number(status),
+        headers: list(headers).map((pair): [string, string] => {
+            const [name, value] = list(pair);
+            return [text(name), text(value)];
+        }),
+        body: body === null ? null : text(body),
+    };
+}
+
+/** What came of a `vendors/turn/` case's turn, carried out with its answers in order. */
+export function vendorTurn(input: Fields): unknown {
+    const given = fields(input, [...LETTER, 'apis', 'answers', 'risking_twice']);
+    const apis = list(given['apis']).map((setting) => configured(fields(setting, SETTINGS)));
+    const answers = [...list(given['answers'])].map((came) => fields(came));
+    const asked: string[] = [];
+    let next: Next = inTurn(apis, letter(fields(given['message'])), extrasOf(given), {
+        riskingTwice: given['risking_twice'] === true,
+    });
+    while (next instanceof Waiting) {
+        asked.push(next.request.url.expose());
+        const came = answers.shift();
+        if (came === undefined) {
+            throw new TypeError('no answer for a request');
+        }
+        const unanswered = optional(came['unanswered']);
+        next =
+            unanswered === undefined
+                ? next.answered(responseOf(came))
+                : next.unanswered(unanswered as Unanswered);
+    }
+    if (answers.length > 0) {
+        throw new TypeError('an answer is left over');
+    }
+    const { sent } = next;
+    return {
+        asked,
+        sent: sent === undefined ? null : { provider: sent.provider, id: sent.id ?? null },
+        refusals: next.refusals.map((refused) => ({
+            error: refused.kind,
+            provider: refused.provider,
+            ...places(refused),
+            ...(refused.answered.unanswered === undefined
+                ? {}
+                : { unanswered: refused.answered.unanswered }),
+        })),
+        perhaps_sent: next.perhapsSent,
+    };
+}
+
 /** What a `vendors/answer/` case's answer reads as. */
 export function vendorAnswer(input: Fields): unknown {
     const { provider, status, headers, body } = fields(input, [
@@ -110,14 +187,7 @@ export function vendorAnswer(input: Fields): unknown {
         'headers',
         'body',
     ]);
-    const sent = api(provider).read({
-        status: Number(status),
-        headers: list(headers).map((pair): [string, string] => {
-            const [name, value] = list(pair);
-            return [text(name), text(value)];
-        }),
-        body: body === null ? null : text(body),
-    });
+    const sent = api(provider).read(responseOf({ status, headers, body }));
     return { id: sent.id ?? null };
 }
 

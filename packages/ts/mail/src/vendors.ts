@@ -15,6 +15,8 @@
  * - {@link Api.read} reads the answer as {@link Sent}, or throws a {@link VendorError} whose kind
  *   tells a rejected recipient, a rate limit with the wait asked for, a message too large, a
  *   credential refused, a provider that is down and any other refusal apart.
+ * - {@link inTurn} sends a message through a list of APIs in turn, the next asked where one refuses
+ *   it for a reason another may not share, each step handing out the request to send.
  *
  * Nothing here sends a request: an Amazon SES request is signed by its caller, for the service
  * {@link SES_SERVICE}, and a Microsoft Graph or a Gmail token is the caller's.
@@ -53,6 +55,7 @@ export {
     SES_ENDPOINT,
     SES_SERVICE,
 } from './vendors/api.ts';
+export { type Next, Outcome, type TurnOptions, Waiting, inTurn } from './vendors/turn.ts';
 export {
     type Answered,
     PROVIDERS,

@@ -6,7 +6,7 @@ import { fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
-import { vendorAnswer, vendorRequest } from './vendors.ts';
+import { vendorAnswer, vendorRequest, vendorTurn } from './vendors.ts';
 
 // What a provider's refusal names beside its kind, which `tools/workerd.ts` reads from here too.
 export { places } from './vendors.ts';
@@ -72,6 +72,8 @@ export function answer(input: Fields): unknown {
             return vendorRequest(rest);
         case 'vendors/answer':
             return vendorAnswer(rest);
+        case 'vendors/turn':
+            return vendorTurn(rest);
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }

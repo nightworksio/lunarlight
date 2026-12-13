@@ -1,7 +1,12 @@
 // Why a provider's request was not written, or its answer says the message was not taken, the same
 // kinds in every language.
 
-import { Credential } from '@nightworksio/lunarlight-http';
+import {
+    Credential,
+    type Unanswered,
+    connected,
+    refusedBeforeSending,
+} from '@nightworksio/lunarlight-http';
 import { writeSeconds } from '@nightworksio/lunarlight-units';
 
 /** A mail provider whose HTTP API a message is sent through, by the name a vector writes it with. */
@@ -36,7 +41,8 @@ export type VendorKind =
     | 'auth_failed'
     | 'provider_down'
     | 'transient'
-    | 'refused';
+    | 'refused'
+    | 'unanswered';
 
 /**
  * What each kind says, by the name it has in every language. None of them holds what was refused:
@@ -64,6 +70,7 @@ const SENTENCES: Readonly<Record<VendorKind, string>> = {
     provider_down: 'the provider failed on its side',
     transient: 'the provider asked to be asked again later',
     refused: 'the provider refused the request',
+    unanswered: 'the request got no answer',
 };
 
 /** Every kind of a provider's error. */
@@ -84,6 +91,8 @@ export interface Answered {
     readonly said?: string;
     /** How many recipients or bytes the message is, and how many it may be. */
     readonly sizes?: readonly [number, number] | undefined;
+    /** How far the request got where it went unanswered, as the caller's client said. */
+    readonly unanswered?: Unanswered;
 }
 
 /**
@@ -109,14 +118,37 @@ export class VendorError extends Error {
 
     /**
      * Whether the same request may pass if it is sent again later: the provider refused for its
-     * rate limit, failed on its side, or asked to be asked again.
+     * rate limit, failed on its side, or asked to be asked again, or the request went unanswered
+     * for a reason other than one that refuses it again.
      */
     get transient(): boolean {
+        const { unanswered } = this.answered;
+        if (unanswered !== undefined) {
+            return !refusedBeforeSending(unanswered);
+        }
         return (
             this.kind === 'rate_limited' ||
             this.kind === 'provider_down' ||
             this.kind === 'transient'
         );
+    }
+
+    /**
+     * Whether another provider may take the message this one did not: every reason is this
+     * provider's own but two. A recipient it refused is refused for the recipient, which no other
+     * provider is to be made to reach, and an inline part with no HTML is refused by every provider.
+     */
+    get elsewhere(): boolean {
+        return this.kind !== 'rejected_recipient' && this.kind !== 'inline_without_html';
+    }
+
+    /**
+     * Whether the message may have reached the provider all the same: the request went unanswered
+     * after its connection was made, so sending it elsewhere may send it twice.
+     */
+    get perhapsTaken(): boolean {
+        const { unanswered } = this.answered;
+        return unanswered !== undefined && connected(unanswered);
     }
 }
 
@@ -124,11 +156,13 @@ export class VendorError extends Error {
 function sentence(
     kind: VendorKind,
     provider: Provider,
-    { status, code, retryAfter, sizes }: Answered,
+    { status, code, retryAfter, sizes, unanswered }: Answered,
 ): string {
     let said = `${PROVIDERS[provider]}: ${SENTENCES[kind]}`;
     if (status !== undefined) {
         said += code === undefined ? ` (${status})` : ` (${status} ${code})`;
+    } else if (unanswered !== undefined) {
+        said += ` (${unanswered})`;
     }
     if (retryAfter !== undefined) {
         // In seconds, as Rust's `as_secs_f64` makes them and Rust writes them.

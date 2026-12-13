@@ -5,7 +5,7 @@ import { type Vector, kinded } from '../../tools/vectors.ts';
 
 /** Every vector, its input holding its kind. */
 export function cases(): Vector[] {
-    // A provider's case is told by its first two directories, `vendors/request` or
-    // `vendors/answer`.
+    // A provider's case is told by its first two directories, `vendors/request`,
+    // `vendors/answer` or `vendors/turn`.
     return kinded(vectorsOf('mail'), (path) => (path.startsWith('vendors/') ? 2 : 1));
 }
