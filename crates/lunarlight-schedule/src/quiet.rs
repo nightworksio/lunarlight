@@ -22,7 +22,7 @@ use crate::error::Error;
 use crate::zone::{Gap, instant};
 
 /// The minutes in a day.
-const DAY: u16 = 1440;
+pub(crate) const DAY: u16 = 1440;
 
 /// How many days on from the day an instant falls on a stretch is looked
 /// for. A day whose stretch falls wholly in a gap the clocks skip has none,
@@ -58,6 +58,11 @@ pub struct Stretch {
 }
 
 impl Stretch {
+    /// The stretch from `start` to `end`.
+    pub(crate) const fn new(start: Timestamp, end: Timestamp) -> Self {
+        Self { start, end }
+    }
+
     /// The first instant inside it.
     #[must_use]
     pub const fn start(&self) -> Timestamp {
@@ -94,11 +99,7 @@ impl Quiet {
         if text.len() > MOST_BYTES {
             return Err(Error::TooLong { limit: MOST_BYTES });
         }
-        let (from, to) = text.split_once('-').ok_or(Error::Window)?;
-        let (from, to) = (minute_of_day(from)?, minute_of_day(to)?);
-        if from == to {
-            return Err(Error::NoWidth);
-        }
+        let (from, to) = hours(text)?;
         Ok(Self { from, to, zone })
     }
 
@@ -191,17 +192,36 @@ impl Quiet {
 /// Writes the window as it is read, `HH:MM-HH:MM`.
 impl fmt::Display for Quiet {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let written = |minute: u16| {
-            let hour = minute.checked_div(60).unwrap_or(0);
-            let minute = minute.checked_rem(60).unwrap_or(0);
-            format!("{hour:02}:{minute:02}")
-        };
-        write!(f, "{}-{}", written(self.from), written(self.to))
+        write!(f, "{}-{}", clock(self.from), clock(self.to))
     }
 }
 
+/// `minute` minutes past midnight as a clock shows it, `HH:MM`.
+pub(crate) fn clock(minute: u16) -> String {
+    let hour = minute.checked_div(60).unwrap_or(0);
+    let minute = minute.checked_rem(60).unwrap_or(0);
+    format!("{hour:02}:{minute:02}")
+}
+
+/// The two times of day `text` writes as `HH:MM-HH:MM`, in minutes from
+/// midnight, each with spaces and tabs around it.
+///
+/// # Errors
+///
+/// [`Error::Window`] where it is not two times joined by `-`, [`Error::Time`]
+/// where a time has an hour past 23 or a minute past 59, and
+/// [`Error::NoWidth`] where they are the same minute.
+pub(crate) fn hours(text: &str) -> Result<(u16, u16), Error> {
+    let (from, to) = text.split_once('-').ok_or(Error::Window)?;
+    let (from, to) = (minute_of_day(from)?, minute_of_day(to)?);
+    if from == to {
+        return Err(Error::NoWidth);
+    }
+    Ok((from, to))
+}
+
 /// `minute` minutes past midnight on `day`.
-fn at(day: Date, minute: u16) -> Option<DateTime> {
+pub(crate) fn at(day: Date, minute: u16) -> Option<DateTime> {
     let hour = i8::try_from(minute.checked_div(60)?).ok()?;
     let minute = i8::try_from(minute.checked_rem(60)?).ok()?;
     DateTime::new(day.year(), day.month(), day.day(), hour, minute, 0, 0).ok()

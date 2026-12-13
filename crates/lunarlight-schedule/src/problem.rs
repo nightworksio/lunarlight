@@ -18,6 +18,17 @@ impl Explain for Error {
                 UNQUIETED,
                 "Write the window as two times of day joined by -, such as 22:00-07:00.",
             ),
+            Self::Days => (
+                "The days of the quiet hours cannot be read.",
+                UNQUIETED,
+                "Name the days Mon to Sun, alone or as ranges joined by , such as Mon-Fri or \
+                 Sat,Sun, before the window.",
+            ),
+            Self::Always => (
+                "The quiet hours never end.",
+                UNQUIETED,
+                "Leave some of the week outside them, or hold everything back without a window.",
+            ),
             Self::TooLong { .. } => (
                 "The schedule is longer than any schedule needs.",
                 UNSCHEDULED,
@@ -61,6 +72,8 @@ mod tests {
                 "Write five fields, or",
             ),
             (Error::Never, UNSCHEDULED, "Name a day"),
+            (Error::Days, UNQUIETED, "Name the days Mon to Sun"),
+            (Error::Always, UNQUIETED, "Leave some of the week"),
             (
                 Error::Name { field: Field::Day },
                 UNSCHEDULED,
@@ -86,6 +99,14 @@ mod tests {
         assert_eq!(
             Error::Never.explain(NO_SCHEDULE).what(),
             "The schedule never fires."
+        );
+        assert_eq!(
+            Error::Days.explain(NO_SCHEDULE).what(),
+            "The days of the quiet hours cannot be read."
+        );
+        assert_eq!(
+            Error::Always.explain(NO_SCHEDULE).what(),
+            "The quiet hours never end."
         );
         assert_eq!(
             Error::TooLong { limit: 1 }.explain(NO_SCHEDULE).what(),

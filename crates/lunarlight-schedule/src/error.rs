@@ -122,6 +122,13 @@ pub enum Error {
     /// A quiet window starts and ends at the same minute. It would read as a
     /// window while muting nothing, so it is none.
     NoWidth,
+    /// A weekly window's days are not names of days, `Mon` to `Sun`, alone
+    /// or as ranges, joined by `,`; or a part of one is kept on no day.
+    Days,
+    /// A weekly window holds every minute of the week. It has no stretch
+    /// that ends, so something held back for it would never go: a window
+    /// always in force is no window.
+    Always,
 }
 
 impl Error {
@@ -143,6 +150,8 @@ impl Error {
             Self::Window => "window",
             Self::Time => "time",
             Self::NoWidth => "no_width",
+            Self::Days => "days",
+            Self::Always => "always",
         }
     }
 
@@ -215,6 +224,8 @@ impl fmt::Display for Error {
             Self::Window => f.write_str("the window is not two times of day joined by -"),
             Self::Time => f.write_str("the window holds an hour past 23 or a minute past 59"),
             Self::NoWidth => f.write_str("the window starts and ends at the same minute"),
+            Self::Days => f.write_str("the days are not names of days joined by , and -"),
+            Self::Always => f.write_str("the window holds every minute of the week"),
         }
     }
 }
@@ -301,6 +312,16 @@ mod tests {
                 "no_width",
                 "the window starts and ends at the same minute",
             ),
+            (
+                Error::Days,
+                "days",
+                "the days are not names of days joined by , and -",
+            ),
+            (
+                Error::Always,
+                "always",
+                "the window holds every minute of the week",
+            ),
         ];
         for (error, kind, message) in errors {
             assert_eq!(error.kind(), kind);
@@ -331,6 +352,8 @@ mod tests {
             Error::Window,
             Error::Time,
             Error::NoWidth,
+            Error::Days,
+            Error::Always,
         ];
         for error in about_none {
             assert_eq!(error.field(), None, "{error:?}");

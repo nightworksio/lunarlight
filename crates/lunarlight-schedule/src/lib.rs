@@ -1,5 +1,6 @@
 //! Layer 1, values: when a cron expression fires and whether a quiet window
-//! holds, read on the wall clock of a time zone, daylight saving included.
+//! holds, on every day or on chosen days of the week, read on the wall clock
+//! of a time zone, daylight saving included.
 //!
 //! A schedule worked out from an offset is in the wrong hour for half of
 //! every year, and one worked out from a wall clock alone does not know what
@@ -37,6 +38,12 @@
 //! - [`Quiet`]: a window of `HH:MM-HH:MM` in a zone, crossing midnight where
 //!   its end is before its start, with whether an instant is inside it and
 //!   the [`Stretch`] of it an instant is in or comes before.
+//! - [`Weekly`]: quiet hours on chosen [`Days`] of the week, each [`Part`]
+//!   the hours of a day or the whole of it, joined into one window:
+//!   `Mon-Fri 22:00-07:00; Sat-Sun` is one stretch from Friday at 22:00 to
+//!   Monday's midnight. The parts are joined on the wall clock and placed in
+//!   the zone as a `Quiet` is, so a stretch runs on across the nights the
+//!   clocks change, and a window that holds the whole week is refused.
 //!
 //! The zone is a `jiff` [`TimeZone`](jiff::tz::TimeZone), which the caller
 //! makes from the database it has: `TimeZone::get` with a build of `jiff`
@@ -57,10 +64,12 @@ mod error;
 mod problem;
 mod quiet;
 mod schedule;
+mod weekly;
 mod zone;
 
 pub use cron::{Cron, MOST_BYTES, SHORTCUTS};
 pub use error::{Error, Field};
 pub use quiet::{Quiet, Stretch};
 pub use schedule::{Fires, Schedule};
+pub use weekly::{Days, Part, Weekly};
 pub use zone::{Gap, instant};
