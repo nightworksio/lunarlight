@@ -3,7 +3,14 @@
 // alike, and a form's value written as a form writes it. Neither decoder reads `+` as a space: that
 // is a form's rule, not a URL's.
 
-import { type Bytes, lossy, RefusedAt, utf8, validUpTo } from '@nightworksio/lunarlight-bytes';
+import {
+    type Bytes,
+    lossy,
+    RefusedAt,
+    upper,
+    utf8,
+    validUpTo,
+} from '@nightworksio/lunarlight-bytes';
 
 /** The unreserved characters (RFC 3986, section 2.3), which mean the same escaped or not. */
 export const UNRESERVED = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
@@ -198,5 +205,5 @@ function digit(byte: number | undefined): number | undefined {
 
 /** `byte` as two upper-case hexadecimal digits. */
 function hex(byte: number): string {
-    return byte.toString(16).toUpperCase().padStart(2, '0');
+    return upper(byte.toString(16)).padStart(2, '0');
 }

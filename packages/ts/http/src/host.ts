@@ -11,7 +11,7 @@
 // nothing is mapped, decoded or normalised. One dot after the last label is the root; it is kept,
 // does not count towards the length, and is no part of comparing.
 
-import { longerThan } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower } from '@nightworksio/lunarlight-bytes';
 
 import { customary, specialUse } from './special.ts';
 
@@ -120,7 +120,7 @@ export class HostName {
 
     /** The form the name is compared in: in lower case, without the root's dot. */
     folded(): string {
-        return unrooted(this.#written).toLowerCase();
+        return lower(unrooted(this.#written));
     }
 
     /** Whether `other` names the same host: their folded forms are the same. */

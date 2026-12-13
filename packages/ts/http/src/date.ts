@@ -7,7 +7,7 @@
 // to be one, but it is not held against the date: it says nothing the date does not, and services
 // copy examples that name the wrong one.
 
-import { LATEST_TIMESTAMP, longerThan, trimmed } from '@nightworksio/lunarlight-bytes';
+import { LATEST_TIMESTAMP, longerThan, lower, trimmed } from '@nightworksio/lunarlight-bytes';
 import { days, daysIn } from '@nightworksio/lunarlight-calendar';
 
 /** The longest date read: the form a sender writes is 29 bytes, and anything far longer is not a date. */
@@ -17,9 +17,7 @@ const MOST = 64;
 const WEEKDAYS: ReadonlySet<string> = new Set(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
 
 /** The names a date of mail may open with, in lower case, as they are read in any case. */
-const MAIL_WEEKDAYS: ReadonlySet<string> = new Set(
-    [...WEEKDAYS].map((weekday) => weekday.toLowerCase()),
-);
+const MAIL_WEEKDAYS: ReadonlySet<string> = new Set([...WEEKDAYS].map((weekday) => lower(weekday)));
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
@@ -76,7 +74,7 @@ export function mailDate(text: string): number | undefined {
     if (date === '' || /^\d/.test(date)) {
         return read(date);
     }
-    const weekday = date.slice(0, 3).replace(/[A-Z]/g, (capital) => capital.toLowerCase());
+    const weekday = lower(date.slice(0, 3));
     const rest = /^[ \t\n\f\r]*,([^]*)$/.exec(date.slice(3));
     return MAIL_WEEKDAYS.has(weekday) && rest !== null ? read(rest[1] ?? '') : undefined;
 }
@@ -92,7 +90,7 @@ function read(text: string): number | undefined {
     if (!commentAlone(rest)) {
         return undefined;
     }
-    const months = MONTHS.indexOf(month.toLowerCase());
+    const months = MONTHS.indexOf(lower(month));
     const offset = offsetOf(zone);
     const year = yearOf(written);
     const [d, h, m, s] = [day, hour, minute, second].map(Number) as [
@@ -137,7 +135,7 @@ function offsetOf(zone: string): number | undefined {
         }
         return (numeric[1] === '-' ? -1 : 1) * (hours * 3600 + minutes * 60);
     }
-    const name = zone.replace(/[A-Z]/g, (capital) => capital.toLowerCase());
+    const name = lower(zone);
     const known = ZONES[name];
     if (known !== undefined) {
         return known * 3600;
