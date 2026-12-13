@@ -60,6 +60,7 @@ values = [
   "codegen",
   "crypto",
   "csv",
+  "gitconfig",
   "http",
   "ident",
   "json",
@@ -163,6 +164,7 @@ forge = ["dep:lunarlight-forge"]
 files = ["dep:lunarlight-files"]
 files-std = ["dep:lunarlight-files-std"]
 gateway = ["dep:lunarlight-gateway"]
+gitconfig = ["dep:lunarlight-gitconfig"]
 glob = ["dep:lunarlight-glob"]
 hls = ["dep:lunarlight-hls"]
 http = ["dep:lunarlight-http"]
@@ -225,6 +227,7 @@ problem = [
   "lunarlight-forge?/problem",
   "lunarlight-files?/problem",
   "lunarlight-gateway?/problem",
+  "lunarlight-gitconfig?/problem",
   "lunarlight-hls?/problem",
   "lunarlight-http?/problem",
   "lunarlight-ident?/problem",
@@ -322,6 +325,7 @@ lunarlight-forge = { workspace = true, optional = true }
 lunarlight-files = { workspace = true, optional = true }
 lunarlight-files-std = { workspace = true, optional = true }
 lunarlight-gateway = { workspace = true, optional = true }
+lunarlight-gitconfig = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
 lunarlight-hls = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }

@@ -41,6 +41,7 @@
     "files": "Edges",
     "forge": "Engines",
     "gateway": "Engines",
+    "gitconfig": "Values",
     "glob": "Base",
     "hls": "Engines",
     "http": "Values",
@@ -102,6 +103,9 @@
       "problem"
     ],
     "csv": [
+      "problem"
+    ],
+    "gitconfig": [
       "problem"
     ],
     "http": [

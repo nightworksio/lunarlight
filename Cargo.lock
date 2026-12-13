@@ -1589,6 +1589,7 @@ dependencies = [
  "lunarlight-files-std",
  "lunarlight-forge",
  "lunarlight-gateway",
+ "lunarlight-gitconfig",
  "lunarlight-glob",
  "lunarlight-hls",
  "lunarlight-http",
@@ -2151,6 +2152,16 @@ dependencies = [
  "serde_json",
  "url",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-gitconfig"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-problem",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
