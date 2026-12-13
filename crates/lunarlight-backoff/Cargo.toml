@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-backoff"
-description = "How long to wait before trying again: a doubling wait, the share of it a random draw moves it by, and a circuit breaker a store can hold"
+description = "How long to wait before trying again: a doubling wait, the share of it a random draw moves it by, and a circuit breaker and a token bucket a store can hold"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

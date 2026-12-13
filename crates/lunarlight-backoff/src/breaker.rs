@@ -255,15 +255,15 @@ impl Breaker {
 }
 
 /// `now` in whole milliseconds since 1970, held to the instants a breaker
-/// holds: one before 1970 is 1970. The latest timestamp, at the end of the
+/// and a bucket hold: one before 1970 is 1970. The latest timestamp, at the end of the
 /// year 9999, is long before the latest instant.
-fn instant(now: Timestamp) -> u64 {
+pub(crate) fn instant(now: Timestamp) -> u64 {
     u64::try_from(now.as_millisecond()).unwrap_or(0)
 }
 
 /// The instant `ms` milliseconds after 1970, or the latest a timestamp
 /// holds where it is later.
-fn timestamp(ms: u64) -> Timestamp {
+pub(crate) fn timestamp(ms: u64) -> Timestamp {
     i64::try_from(ms)
         .ok()
         .and_then(|ms| Timestamp::from_millisecond(ms).ok())

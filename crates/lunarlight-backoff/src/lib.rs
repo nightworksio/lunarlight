@@ -1,5 +1,6 @@
 //! Layer 0, base: how long to wait before trying again, how a wait is
-//! spread at random, and when to stop asking a service that keeps failing.
+//! spread at random, when to stop asking a service that keeps failing, and
+//! how fast requests may come.
 //!
 //! A client that failed tries again, and each that tries again at once
 //! makes the failure worse: a service that is struggling is asked as often
@@ -21,6 +22,12 @@
 //!   is over, each answered with its [`Outcome`]. A failure about the
 //!   [`Target`] counted last is not counted again, and a refusal for a rate
 //!   limit opens it at once.
+//! - [`Bucket`], a token bucket of a [`Rate`]: a plain value a store can
+//!   hold, which lets a burst of requests through at once and one more
+//!   each interval, and says of a request it refuses how long until it
+//!   would be let through, as [`Taken`]. It is kept as one instant, when
+//!   it is full again, so processes that share no memory share one bucket
+//!   through a store.
 //!
 //! Every wait is worked out in whole milliseconds from a draw of 16 bits,
 //! so the same draw gives the same wait in every language. The draw is the
@@ -30,9 +37,9 @@
 //! a wait as it was: a spread only keeps clients apart, and a client is
 //! not stopped for want of randomness.
 //!
-//! A breaker reads no clock: each call is handed the time, in every
-//! language, and it is kept as the same JSON in each, so processes in
-//! different languages can keep one breaker in one store.
+//! A breaker and a bucket read no clock: each call is handed the time, in
+//! every language, and each is kept as the same JSON in each, so processes
+//! in different languages can keep one in one store.
 //!
 //! ```
 //! use std::time::Duration;
@@ -52,6 +59,7 @@
 
 mod backoff;
 mod breaker;
+mod bucket;
 mod draw;
 mod jitter;
 #[cfg(test)]
@@ -61,6 +69,7 @@ mod trip;
 
 pub use backoff::Backoff;
 pub use breaker::{Admission, AdmissionKind, Breaker, MOST_INSTANT_MS, Outcome};
+pub use bucket::{Bucket, Rate, Taken};
 pub use draw::share;
 pub use jitter::Jitter;
 pub use target::Target;
