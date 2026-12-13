@@ -244,7 +244,7 @@ function refuseWords(part: string, field: Field): void {
 
 /** The number `digits` writes, ASCII digits alone; one too large for any field reads as past all. */
 function number(digits: string, field: Field): number {
-    if (!/^[0-9]+$/.test(digits)) {
+    if (!/^\d+$/.test(digits)) {
         throw new ScheduleError('value', field);
     }
     const significant = digits.replace(/^0+/, '');

@@ -131,7 +131,7 @@ export class Quiet {
 
 /** The minute of the day `text` names, as `H:MM` or `HH:MM` with spaces and tabs around it. */
 function minuteOfDay(text: string): number {
-    const time = /^[ \t]*([0-9]{1,2}):([0-9]{2})[ \t]*$/.exec(text);
+    const time = /^[ \t]*(\d{1,2}):(\d{2})[ \t]*$/.exec(text);
     if (time === null) {
         throw new ScheduleError('window');
     }
