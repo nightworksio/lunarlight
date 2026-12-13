@@ -30,13 +30,14 @@ use crate::error::{unconnected, unread, unrun};
 use crate::tls::Tls;
 use crate::value::{Bound, values};
 
-pub use crate::timeout::{NoTime, Timeout};
+pub use crate::timeout::{NoTimeout, Timeout};
 pub use crate::value::Columns;
 
 /// How a database is reached.
 ///
-/// Every wait is a [`Timeout`], which is more than no time, so none of them
-/// can be set to wait without end or to give up at once.
+/// Every wait is a [`Timeout`], which is more than no time and no longer
+/// than Postgres holds, so none of them can be set to wait without end, to
+/// give up at once, or to fail at every login.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Options {
     /// How long making a connection may take. Ten seconds unless it is set.

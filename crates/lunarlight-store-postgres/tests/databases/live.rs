@@ -225,6 +225,21 @@ async fn a_statement_runs_no_longer_than_it_was_given() {
     assert_eq!(error.reason(), "statement 1: error 57014");
 }
 
+/// The longest timeout made is one the server takes, so none is refused
+/// only at the login.
+#[tokio::test]
+#[ignore = "needs a Postgres server"]
+async fn the_longest_statement_timeout_is_one_the_server_holds() {
+    let options = Options {
+        statement: Timeout::new(Timeout::MOST).unwrap(),
+        ..Options::default()
+    };
+    let sql = connected("public", &options).await;
+    let shown = sql.transaction(vec![query("SHOW statement_timeout")]);
+    let held = Answer::rows(vec![vec!["2147483647ms".into()]]);
+    assert_eq!(shown.await.unwrap(), [held]);
+}
+
 #[tokio::test]
 #[ignore = "needs a Postgres server"]
 async fn an_answer_is_waited_for_no_longer_than_the_bound_the_caller_set() {
