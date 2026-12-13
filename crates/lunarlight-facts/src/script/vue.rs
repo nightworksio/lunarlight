@@ -284,7 +284,7 @@ impl<'source> Reader<'source, '_> {
 
     /// Where `text` is next, from `at`.
     fn next(&self, at: usize, text: &str) -> Option<usize> {
-        Some(at.saturating_add(self.source.get(at..)?.find(text)?))
+        crate::location::next(self.source, at, text)
     }
 
     /// Where a tag or an expression may start next, from `at`.

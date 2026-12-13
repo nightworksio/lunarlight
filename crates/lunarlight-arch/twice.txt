@@ -47,10 +47,6 @@ crates/lunarlight-egress/tests/ports/following.rs:answering
 crates/lunarlight-egress/tests/ports/egress.rs:moved
 crates/lunarlight-egress/tests/ports/following.rs:moved
 
-# Not in Q13: facts' Blade and Vue readers find a text the same way.
-crates/lunarlight-facts/src/blade.rs:Reader::find
-crates/lunarlight-facts/src/script/vue.rs:Reader::next
-
 # Q13.9: feed's JSON and XML tests show an entry the same way.
 crates/lunarlight-feed/src/json/tests.rs:shown
 crates/lunarlight-feed/src/xml/tests.rs:shown

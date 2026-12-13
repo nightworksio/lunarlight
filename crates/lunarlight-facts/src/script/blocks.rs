@@ -7,6 +7,7 @@
 
 use super::element::quoted;
 use super::vue::opening;
+use crate::location::next;
 use crate::{Lines, Location, Text};
 
 /// One block at the top of a component of Vue: `<template>`, `<script>`,
@@ -131,11 +132,6 @@ fn template_end(source: &str, start: usize) -> usize {
         };
     }
     source.len()
-}
-
-/// Where `text` is next, from `at`.
-fn next(source: &str, at: usize, text: &str) -> Option<usize> {
-    Some(at.saturating_add(source.get(at..)?.find(text)?))
 }
 
 /// Whether `text` is at `at`.

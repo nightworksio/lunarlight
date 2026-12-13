@@ -215,7 +215,7 @@ impl Reader<'_> {
 
     /// Where `text` is next, from `at`.
     fn find(&self, at: usize, text: &str) -> Option<usize> {
-        Some(at.saturating_add(self.source.get(at..)?.find(text)?))
+        crate::location::next(self.source, at, text)
     }
 
     /// Whether the byte at `at` is one of a word.
