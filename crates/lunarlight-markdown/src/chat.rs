@@ -34,7 +34,10 @@ mod html;
 pub(crate) mod inert;
 mod profile;
 
-pub use profile::{Escape, Fences, Heading, Links, Measure, Message, Part, Profile};
+/// How a target counts the length of a message, as `lunarlight-lines`
+/// counts a text's, so a caller names it from the crate it configures.
+pub use lunarlight_lines::Measure;
+pub use profile::{Escape, Fences, Heading, Links, Message, Part, Profile};
 
 use escape::{backslashed, entities, neutralised};
 use events::Event;

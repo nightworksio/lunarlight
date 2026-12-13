@@ -1,7 +1,7 @@
 //! What a target's markup is, as the caller describes it, and a message
 //! written in it.
 
-use unicode_segmentation::UnicodeSegmentation;
+use lunarlight_lines::Measure;
 
 use crate::{Error, Limits};
 
@@ -69,32 +69,6 @@ pub enum Fences {
     /// In three backticks, naming its language after the first three where
     /// the Markdown names one that is a language's name.
     Labelled,
-}
-
-/// How a target counts the length of a message.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Measure {
-    /// In Unicode scalar values, as Rust's `chars` counts them.
-    Chars,
-    /// In bytes of UTF-8.
-    Bytes,
-    /// In UTF-16 code units, as JavaScript's `length` counts them.
-    Utf16,
-    /// In grapheme clusters, as a reader sees characters.
-    Graphemes,
-}
-
-impl Measure {
-    /// The length of `text` as this counts it.
-    #[must_use]
-    pub fn count(self, text: &str) -> usize {
-        match self {
-            Self::Chars => text.chars().count(),
-            Self::Bytes => text.len(),
-            Self::Utf16 => text.encode_utf16().count(),
-            Self::Graphemes => text.graphemes(true).count(),
-        }
-    }
 }
 
 /// A message in a target's markup: its body, and, for a target that reads

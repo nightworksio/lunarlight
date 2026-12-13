@@ -70,17 +70,6 @@ fn each_setting_changes_its_own_and_keeps_the_rest() {
 }
 
 #[test]
-fn each_measure_counts_as_its_target_does() {
-    let family = "👨\u{200D}👩\u{200D}👧";
-    let text = format!("é{family}");
-    assert_eq!(Measure::Chars.count(&text), 6);
-    assert_eq!(Measure::Bytes.count(&text), 20);
-    assert_eq!(Measure::Utf16.count(&text), 9);
-    assert_eq!(Measure::Graphemes.count(&text), 2);
-    assert_eq!(Measure::Graphemes.count(""), 0);
-}
-
-#[test]
 fn a_message_is_measured_with_its_html() {
     let message = Message {
         body: "é".to_owned(),
