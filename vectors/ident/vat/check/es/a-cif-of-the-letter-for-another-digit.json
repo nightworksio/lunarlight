@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/check/es/a-cif-of-the-letter-for-another-digit",
+  "input": {
+    "text": "ESQ2826000J"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

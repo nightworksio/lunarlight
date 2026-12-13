@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "iban/form/a-letter-in-the-check",
+  "input": {
+    "text": "NLA1ABNA0417164300"
+  },
+  "expect": {
+    "error": "form"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "phone/refused/longer-than-is-read",
+  "input": {
+    "text": "11111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

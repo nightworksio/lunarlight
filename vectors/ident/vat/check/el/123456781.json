@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/check/el/123456781",
+  "input": {
+    "text": "EL123456781"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

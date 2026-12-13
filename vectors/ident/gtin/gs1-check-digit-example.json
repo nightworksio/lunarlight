@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "gtin/gs1-check-digit-example",
+  "input": {
+    "text": "6291041500213"
+  },
+  "expect": {
+    "ok": {
+      "written": "6291041500213",
+      "fourteen": "06291041500213",
+      "restricted": null
+    }
+  }
+}

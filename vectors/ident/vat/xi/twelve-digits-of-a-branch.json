@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/xi/twelve-digits-of-a-branch",
+  "input": {
+    "text": "XI980780684001"
+  },
+  "expect": {
+    "ok": {
+      "written": "XI980780684001",
+      "country": "XI",
+      "iso": "GB",
+      "number": "980780684001"
+    }
+  }
+}

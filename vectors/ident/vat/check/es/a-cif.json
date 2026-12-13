@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/check/es/a-cif",
+  "input": {
+    "text": "ESB64717839"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

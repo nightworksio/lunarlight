@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "iban/refused/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

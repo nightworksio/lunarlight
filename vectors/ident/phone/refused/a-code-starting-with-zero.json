@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "phone/refused/a-code-starting-with-zero",
+  "input": {
+    "text": "+031 6 12345678"
+  },
+  "expect": {
+    "error": "form"
+  }
+}

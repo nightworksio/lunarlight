@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/fr/a-key-of-a-letter-first",
+  "input": {
+    "text": "FRK7399859412"
+  },
+  "expect": {
+    "ok": {
+      "written": "FRK7399859412",
+      "country": "FR",
+      "iso": "FR",
+      "number": "K7399859412"
+    }
+  }
+}

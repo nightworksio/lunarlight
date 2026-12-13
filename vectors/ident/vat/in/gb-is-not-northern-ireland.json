@@ -1,0 +1,11 @@
+{
+  "component": "ident",
+  "case": "vat/in/gb-is-not-northern-ireland",
+  "input": {
+    "text": "XI980780684",
+    "country": "GB"
+  },
+  "expect": {
+    "error": "country"
+  }
+}

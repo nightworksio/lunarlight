@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "postcode/ss",
+  "input": {
+    "text": "2611 SS"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

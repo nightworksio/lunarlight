@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/bg/a-foreigners-pnf",
+  "input": {
+    "text": "BG7111042925"
+  },
+  "expect": {
+    "ok": {
+      "written": "BG7111042925",
+      "country": "BG",
+      "iso": "BG",
+      "number": "7111042925"
+    }
+  }
+}

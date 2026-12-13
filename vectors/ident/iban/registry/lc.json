@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "iban/registry/lc",
+  "input": {
+    "text": "LC55HEMM000100010012001200023015"
+  },
+  "expect": {
+    "ok": {
+      "written": "LC55HEMM000100010012001200023015",
+      "printed": "LC55 HEMM 0001 0001 0012 0012 0002 3015",
+      "country": "LC",
+      "bban": "HEMM000100010012001200023015"
+    }
+  }
+}

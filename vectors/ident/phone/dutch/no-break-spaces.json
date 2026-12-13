@@ -1,0 +1,16 @@
+{
+  "component": "ident",
+  "case": "phone/dutch/no-break-spaces",
+  "input": {
+    "text": " +31 6 12345678 ",
+    "plan": {
+      "code": 31
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": "+31612345678",
+      "digits": "31612345678"
+    }
+  }
+}

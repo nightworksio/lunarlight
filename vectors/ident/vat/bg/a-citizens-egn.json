@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/bg/a-citizens-egn",
+  "input": {
+    "text": "BG7523169263"
+  },
+  "expect": {
+    "ok": {
+      "written": "BG7523169263",
+      "country": "BG",
+      "iso": "BG",
+      "number": "7523169263"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/hr/33392005961",
+  "input": {
+    "text": "HR33392005961"
+  },
+  "expect": {
+    "ok": {
+      "written": "HR33392005961",
+      "country": "HR",
+      "iso": "HR",
+      "number": "33392005961"
+    }
+  }
+}

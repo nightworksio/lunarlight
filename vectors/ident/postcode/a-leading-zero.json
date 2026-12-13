@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "postcode/a-leading-zero",
+  "input": {
+    "text": "0601 DC"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

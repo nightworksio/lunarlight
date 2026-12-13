@@ -1,0 +1,11 @@
+{
+  "component": "ident",
+  "case": "dialling/five-digits-of-trunk",
+  "input": {
+    "code": 31,
+    "trunk": "00000"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/check/es/a-nie",
+  "input": {
+    "text": "ESX5253868S"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

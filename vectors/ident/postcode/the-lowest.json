@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "postcode/the-lowest",
+  "input": {
+    "text": "1000 AA"
+  },
+  "expect": {
+    "ok": {
+      "written": "1000 AA",
+      "digits": "1000",
+      "letters": "AA"
+    }
+  }
+}

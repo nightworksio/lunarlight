@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "gtin/gs1-example-prefix-952-at-14",
+  "input": {
+    "text": "19521234543210"
+  },
+  "expect": {
+    "ok": {
+      "written": "19521234543210",
+      "fourteen": "19521234543210",
+      "restricted": null
+    }
+  }
+}

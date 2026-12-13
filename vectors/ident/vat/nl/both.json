@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/nl/both",
+  "input": {
+    "text": "NL000000590B01"
+  },
+  "expect": {
+    "ok": {
+      "written": "NL000000590B01",
+      "country": "NL",
+      "iso": "NL",
+      "number": "000000590B01"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "dialling/code-zero",
+  "input": {
+    "code": 0
+  },
+  "expect": {
+    "ok": null
+  }
+}

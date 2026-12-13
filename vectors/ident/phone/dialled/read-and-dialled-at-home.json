@@ -1,0 +1,20 @@
+{
+  "component": "ident",
+  "case": "phone/dialled/read-and-dialled-at-home",
+  "input": {
+    "text": "06 1234 5678",
+    "plan": {
+      "code": 31
+    },
+    "from": {
+      "code": 31
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": "+31612345678",
+      "digits": "31612345678",
+      "dialled": "0612345678"
+    }
+  }
+}

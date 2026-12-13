@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "kvk/with-its-name",
+  "input": {
+    "text": "KvK 12345678"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "ident",
+  "case": "phone/dutch/international-without-a-plus",
+  "input": {
+    "text": "31612345678",
+    "plan": {
+      "code": 31
+    }
+  },
+  "expect": {
+    "error": "national"
+  }
+}

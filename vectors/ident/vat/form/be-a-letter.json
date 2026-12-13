@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/form/be-a-letter",
+  "input": {
+    "text": "BE040301926A"
+  },
+  "expect": {
+    "error": "form"
+  }
+}

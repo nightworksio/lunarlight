@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/check/fr/monaco",
+  "input": {
+    "text": "FR35000123456"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

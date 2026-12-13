@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/refused/a-question-mark",
+  "input": {
+    "text": "IE8?79739I"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

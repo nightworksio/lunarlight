@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "postcode/a-letter-o-for-a-zero",
+  "input": {
+    "text": "26O1 DC"
+  },
+  "expect": {
+    "error": "form"
+  }
+}

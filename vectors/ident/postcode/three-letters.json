@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "postcode/three-letters",
+  "input": {
+    "text": "2601 DCX"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

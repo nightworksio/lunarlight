@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "iban/iso-13616-example",
+  "input": {
+    "text": "GB82WEST12345698765432"
+  },
+  "expect": {
+    "ok": {
+      "written": "GB82WEST12345698765432",
+      "printed": "GB82 WEST 1234 5698 7654 32",
+      "country": "GB",
+      "bban": "WEST12345698765432"
+    }
+  }
+}

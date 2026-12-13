@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "iban/check-digits/02",
+  "input": {
+    "text": "NL02ABNA0000000039"
+  },
+  "expect": {
+    "ok": {
+      "written": "NL02ABNA0000000039",
+      "printed": "NL02 ABNA 0000 0000 39",
+      "country": "NL",
+      "bban": "ABNA0000000039"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/lt-twelve-without-its-1",
+  "input": {
+    "text": "LT100001919027"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

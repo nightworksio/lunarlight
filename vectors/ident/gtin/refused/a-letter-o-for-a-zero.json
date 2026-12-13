@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "gtin/refused/a-letter-o-for-a-zero",
+  "input": {
+    "text": "5000169OO5224"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

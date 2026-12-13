@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "postcode/a-letter-not-ascii",
+  "input": {
+    "text": "2601 DÇ"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

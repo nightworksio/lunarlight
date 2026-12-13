@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/refused/longer-than-is-read",
+  "input": {
+    "text": "NL NL NL NL NL NL NL NL NL NL NL NL NL NL NL NL NL NL NL NL NL NL "
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

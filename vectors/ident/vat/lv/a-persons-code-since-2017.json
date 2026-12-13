@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/lv/a-persons-code-since-2017",
+  "input": {
+    "text": "LV32867300679"
+  },
+  "expect": {
+    "ok": {
+      "written": "LV32867300679",
+      "country": "LV",
+      "iso": "LV",
+      "number": "32867300679"
+    }
+  }
+}

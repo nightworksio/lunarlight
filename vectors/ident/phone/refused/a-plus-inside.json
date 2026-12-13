@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "phone/refused/a-plus-inside",
+  "input": {
+    "text": "+31 6 +12345678"
+  },
+  "expect": {
+    "error": "form"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "gtin/length/eleven",
+  "input": {
+    "text": "12345678901"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

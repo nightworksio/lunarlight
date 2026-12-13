@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "postcode/a-hyphen",
+  "input": {
+    "text": "2601-DC"
+  },
+  "expect": {
+    "ok": {
+      "written": "2601 DC",
+      "digits": "2601",
+      "letters": "DC"
+    }
+  }
+}

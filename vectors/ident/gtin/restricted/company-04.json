@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "gtin/restricted/company-04",
+  "input": {
+    "text": "0412345678903"
+  },
+  "expect": {
+    "ok": {
+      "written": "0412345678903",
+      "fourteen": "00412345678903",
+      "restricted": "company"
+    }
+  }
+}

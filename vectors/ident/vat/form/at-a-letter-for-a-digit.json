@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/form/at-a-letter-for-a-digit",
+  "input": {
+    "text": "ATU1358562A"
+  },
+  "expect": {
+    "error": "form"
+  }
+}

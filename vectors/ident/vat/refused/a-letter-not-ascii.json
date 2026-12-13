@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/refused/a-letter-not-ascii",
+  "input": {
+    "text": "NLÖ04495445B01"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

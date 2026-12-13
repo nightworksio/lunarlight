@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "iban/registry/gb",
+  "input": {
+    "text": "GB29NWBK60161331926819"
+  },
+  "expect": {
+    "ok": {
+      "written": "GB29NWBK60161331926819",
+      "printed": "GB29 NWBK 6016 1331 9268 19",
+      "country": "GB",
+      "bban": "NWBK60161331926819"
+    }
+  }
+}

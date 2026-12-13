@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "phone/refused/the-exit-prefix-without-a-plan",
+  "input": {
+    "text": "0031 6 12345678"
+  },
+  "expect": {
+    "error": "national"
+  }
+}

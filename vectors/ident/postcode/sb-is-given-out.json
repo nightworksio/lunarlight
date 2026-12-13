@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "postcode/sb-is-given-out",
+  "input": {
+    "text": "2611 SB"
+  },
+  "expect": {
+    "ok": {
+      "written": "2611 SB",
+      "digits": "2611",
+      "letters": "SB"
+    }
+  }
+}

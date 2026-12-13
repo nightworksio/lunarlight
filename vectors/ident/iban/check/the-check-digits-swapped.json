@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "iban/check/the-check-digits-swapped",
+  "input": {
+    "text": "NL19ABNA0417164300"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

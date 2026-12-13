@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "iban/refused/a-slash",
+  "input": {
+    "text": "NL91 ABNA 0417 1643 0/"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

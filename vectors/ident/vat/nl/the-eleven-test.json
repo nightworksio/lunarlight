@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/nl/the-eleven-test",
+  "input": {
+    "text": "NL004495445B01"
+  },
+  "expect": {
+    "ok": {
+      "written": "NL004495445B01",
+      "country": "NL",
+      "iso": "NL",
+      "number": "004495445B01"
+    }
+  }
+}

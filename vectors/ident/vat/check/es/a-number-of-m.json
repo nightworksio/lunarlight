@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/check/es/a-number-of-m",
+  "input": {
+    "text": "ESM1234567K"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

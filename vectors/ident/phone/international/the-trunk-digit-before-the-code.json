@@ -1,0 +1,13 @@
+{
+  "component": "ident",
+  "case": "phone/international/the-trunk-digit-before-the-code",
+  "input": {
+    "text": "+(0)31 6 12345678"
+  },
+  "expect": {
+    "ok": {
+      "written": "+31612345678",
+      "digits": "31612345678"
+    }
+  }
+}

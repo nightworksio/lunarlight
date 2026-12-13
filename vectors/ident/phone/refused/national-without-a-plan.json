@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "phone/refused/national-without-a-plan",
+  "input": {
+    "text": "06 12345678"
+  },
+  "expect": {
+    "error": "national"
+  }
+}

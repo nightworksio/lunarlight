@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/cz-a-company-starting-with-9",
+  "input": {
+    "text": "CZ91234567"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

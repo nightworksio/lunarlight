@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/it/an-office-of-120",
+  "input": {
+    "text": "IT12345671205"
+  },
+  "expect": {
+    "ok": {
+      "written": "IT12345671205",
+      "country": "IT",
+      "iso": "IT",
+      "number": "12345671205"
+    }
+  }
+}

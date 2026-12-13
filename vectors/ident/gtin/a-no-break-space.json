@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "gtin/a-no-break-space",
+  "input": {
+    "text": "5000169005224 "
+  },
+  "expect": {
+    "ok": {
+      "written": "5000169005224",
+      "fourteen": "05000169005224",
+      "restricted": null
+    }
+  }
+}

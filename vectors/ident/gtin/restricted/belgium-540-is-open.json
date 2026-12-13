@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "gtin/restricted/belgium-540-is-open",
+  "input": {
+    "text": "5401234567898"
+  },
+  "expect": {
+    "ok": {
+      "written": "5401234567898",
+      "fourteen": "05401234567898",
+      "restricted": null
+    }
+  }
+}

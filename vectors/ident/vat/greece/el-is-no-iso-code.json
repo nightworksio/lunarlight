@@ -1,0 +1,11 @@
+{
+  "component": "ident",
+  "case": "vat/greece/el-is-no-iso-code",
+  "input": {
+    "text": "094259216",
+    "country": "EL"
+  },
+  "expect": {
+    "error": "country"
+  }
+}

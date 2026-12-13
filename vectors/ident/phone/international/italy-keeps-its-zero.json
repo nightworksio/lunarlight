@@ -1,0 +1,13 @@
+{
+  "component": "ident",
+  "case": "phone/international/italy-keeps-its-zero",
+  "input": {
+    "text": "+39 06 1234 5678"
+  },
+  "expect": {
+    "ok": {
+      "written": "+390612345678",
+      "digits": "390612345678"
+    }
+  }
+}

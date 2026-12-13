@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/nl/mod-97-holds-the-branch",
+  "input": {
+    "text": "NL000099998B56"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

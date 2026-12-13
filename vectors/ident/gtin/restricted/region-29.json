@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "gtin/restricted/region-29",
+  "input": {
+    "text": "2912345678906"
+  },
+  "expect": {
+    "ok": {
+      "written": "2912345678906",
+      "fourteen": "02912345678906",
+      "restricted": "region"
+    }
+  }
+}

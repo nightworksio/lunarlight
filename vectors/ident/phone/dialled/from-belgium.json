@@ -1,0 +1,17 @@
+{
+  "component": "ident",
+  "case": "phone/dialled/from-belgium",
+  "input": {
+    "text": "+31 6 12345678",
+    "from": {
+      "code": 32
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": "+31612345678",
+      "digits": "31612345678",
+      "dialled": "0031612345678"
+    }
+  }
+}

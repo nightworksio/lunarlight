@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "gtin/restricted/upc-a-2-is-region",
+  "input": {
+    "text": "201234567899"
+  },
+  "expect": {
+    "ok": {
+      "written": "201234567899",
+      "fourteen": "00201234567899",
+      "restricted": "region"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/form/fr-i-and-o-are-no-key",
+  "input": {
+    "text": "FRIO334175221"
+  },
+  "expect": {
+    "error": "form"
+  }
+}

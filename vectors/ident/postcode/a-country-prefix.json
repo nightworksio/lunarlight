@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "postcode/a-country-prefix",
+  "input": {
+    "text": "NL-2601 DC"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "ident",
+  "case": "phone/dutch/the-trunk-digit-without-spaces",
+  "input": {
+    "text": "+31(0)612345678",
+    "plan": {
+      "code": 31
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": "+31612345678",
+      "digits": "31612345678"
+    }
+  }
+}

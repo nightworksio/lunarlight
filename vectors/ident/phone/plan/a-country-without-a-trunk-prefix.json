@@ -1,0 +1,17 @@
+{
+  "component": "ident",
+  "case": "phone/plan/a-country-without-a-trunk-prefix",
+  "input": {
+    "text": "06 1234 5678",
+    "plan": {
+      "code": 39,
+      "trunk": ""
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": "+390612345678",
+      "digits": "390612345678"
+    }
+  }
+}

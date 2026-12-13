@@ -1,0 +1,12 @@
+{
+  "component": "ident",
+  "case": "kvk/no-eleven-test",
+  "input": {
+    "text": "12345678"
+  },
+  "expect": {
+    "ok": {
+      "written": "12345678"
+    }
+  }
+}

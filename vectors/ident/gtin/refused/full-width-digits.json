@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "gtin/refused/full-width-digits",
+  "input": {
+    "text": "５０００１６９００５２２４"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

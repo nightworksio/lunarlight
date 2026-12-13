@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/check/ie/the-old-form",
+  "input": {
+    "text": "IE8D79739J"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

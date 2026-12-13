@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "postcode/as-is-given-out",
+  "input": {
+    "text": "2611 AS"
+  },
+  "expect": {
+    "ok": {
+      "written": "2611 AS",
+      "digits": "2611",
+      "letters": "AS"
+    }
+  }
+}

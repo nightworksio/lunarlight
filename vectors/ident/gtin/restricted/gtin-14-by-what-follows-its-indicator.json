@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "gtin/restricted/gtin-14-by-what-follows-its-indicator",
+  "input": {
+    "text": "12012345678900"
+  },
+  "expect": {
+    "ok": {
+      "written": "12012345678900",
+      "fourteen": "12012345678900",
+      "restricted": "region"
+    }
+  }
+}

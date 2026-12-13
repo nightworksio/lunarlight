@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "kvk/seven-as-a-spreadsheet-writes-a-leading-zero-away",
+  "input": {
+    "text": "1234567"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

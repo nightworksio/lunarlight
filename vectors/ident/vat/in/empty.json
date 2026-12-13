@@ -1,0 +1,11 @@
+{
+  "component": "ident",
+  "case": "vat/in/empty",
+  "input": {
+    "text": "",
+    "country": "DE"
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

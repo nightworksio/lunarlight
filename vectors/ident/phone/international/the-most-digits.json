@@ -1,0 +1,13 @@
+{
+  "component": "ident",
+  "case": "phone/international/the-most-digits",
+  "input": {
+    "text": "+999 9999 9999 9999"
+  },
+  "expect": {
+    "ok": {
+      "written": "+999999999999999",
+      "digits": "999999999999999"
+    }
+  }
+}

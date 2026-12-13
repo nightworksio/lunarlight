@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/sk/a-birth-number",
+  "input": {
+    "text": "SK7103192745"
+  },
+  "expect": {
+    "ok": {
+      "written": "SK7103192745",
+      "country": "SK",
+      "iso": "SK",
+      "number": "7103192745"
+    }
+  }
+}

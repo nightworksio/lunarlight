@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/form/xi-letters-of-neither",
+  "input": {
+    "text": "XIAB123"
+  },
+  "expect": {
+    "error": "form"
+  }
+}

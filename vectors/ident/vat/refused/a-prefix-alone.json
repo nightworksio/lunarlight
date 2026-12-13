@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/refused/a-prefix-alone",
+  "input": {
+    "text": "NL"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

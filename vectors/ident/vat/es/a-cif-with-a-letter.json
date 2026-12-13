@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/es/a-cif-with-a-letter",
+  "input": {
+    "text": "ESQ2826000H"
+  },
+  "expect": {
+    "ok": {
+      "written": "ESQ2826000H",
+      "country": "ES",
+      "iso": "ES",
+      "number": "Q2826000H"
+    }
+  }
+}

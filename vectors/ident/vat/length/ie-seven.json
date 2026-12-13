@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/length/ie-seven",
+  "input": {
+    "text": "IE6433435"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

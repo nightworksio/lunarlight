@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/refused/a-letter",
+  "input": {
+    "text": "N"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

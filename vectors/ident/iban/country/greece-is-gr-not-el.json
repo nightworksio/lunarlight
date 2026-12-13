@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "iban/country/greece-is-gr-not-el",
+  "input": {
+    "text": "EL1601101250000000012300695"
+  },
+  "expect": {
+    "error": "country"
+  }
+}

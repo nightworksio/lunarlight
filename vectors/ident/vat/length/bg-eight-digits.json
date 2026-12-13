@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/length/bg-eight-digits",
+  "input": {
+    "text": "BG17507475"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

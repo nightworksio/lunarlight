@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/pt-a-leading-zero",
+  "input": {
+    "text": "PT001964843"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

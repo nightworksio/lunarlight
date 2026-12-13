@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "postcode/spaces-around-and-between",
+  "input": {
+    "text": " 2601  dc "
+  },
+  "expect": {
+    "ok": {
+      "written": "2601 DC",
+      "digits": "2601",
+      "letters": "DC"
+    }
+  }
+}

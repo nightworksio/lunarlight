@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/lt/registered-for-a-time",
+  "input": {
+    "text": "LT100001919017"
+  },
+  "expect": {
+    "ok": {
+      "written": "LT100001919017",
+      "country": "LT",
+      "iso": "LT",
+      "number": "100001919017"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/form/cy-a-digit-for-its-letter",
+  "input": {
+    "text": "CY102590331"
+  },
+  "expect": {
+    "error": "form"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "iban/registry/fr",
+  "input": {
+    "text": "FR1420041010050500013M02606"
+  },
+  "expect": {
+    "ok": {
+      "written": "FR1420041010050500013M02606",
+      "printed": "FR14 2004 1010 0505 0001 3M02 606",
+      "country": "FR",
+      "bban": "20041010050500013M02606"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/fr/23334175221",
+  "input": {
+    "text": "FR23334175221"
+  },
+  "expect": {
+    "ok": {
+      "written": "FR23334175221",
+      "country": "FR",
+      "iso": "FR",
+      "number": "23334175221"
+    }
+  }
+}

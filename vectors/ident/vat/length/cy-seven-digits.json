@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/length/cy-seven-digits",
+  "input": {
+    "text": "CY1025903P"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

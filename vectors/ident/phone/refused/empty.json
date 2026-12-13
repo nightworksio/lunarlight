@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "phone/refused/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

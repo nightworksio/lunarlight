@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/length/es-eight",
+  "input": {
+    "text": "ESB6471783"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

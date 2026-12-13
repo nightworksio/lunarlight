@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "gtin/ean-8",
+  "input": {
+    "text": "96385074"
+  },
+  "expect": {
+    "ok": {
+      "written": "96385074",
+      "fourteen": "00000096385074",
+      "restricted": null
+    }
+  }
+}

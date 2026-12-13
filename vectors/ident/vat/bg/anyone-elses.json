@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/bg/anyone-elses",
+  "input": {
+    "text": "BG1000000007"
+  },
+  "expect": {
+    "ok": {
+      "written": "BG1000000007",
+      "country": "BG",
+      "iso": "BG",
+      "number": "1000000007"
+    }
+  }
+}

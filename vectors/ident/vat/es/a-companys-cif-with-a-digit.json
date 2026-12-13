@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/es/a-companys-cif-with-a-digit",
+  "input": {
+    "text": "ESB64717838"
+  },
+  "expect": {
+    "ok": {
+      "written": "ESB64717838",
+      "country": "ES",
+      "iso": "ES",
+      "number": "B64717838"
+    }
+  }
+}

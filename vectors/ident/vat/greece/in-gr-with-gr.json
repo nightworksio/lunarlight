@@ -1,0 +1,16 @@
+{
+  "component": "ident",
+  "case": "vat/greece/in-gr-with-gr",
+  "input": {
+    "text": "GR 094 259 216",
+    "country": "GR"
+  },
+  "expect": {
+    "ok": {
+      "written": "EL094259216",
+      "country": "EL",
+      "iso": "GR",
+      "number": "094259216"
+    }
+  }
+}

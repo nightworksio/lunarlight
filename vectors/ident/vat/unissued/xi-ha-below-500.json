@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/xi-ha-below-500",
+  "input": {
+    "text": "XIHA499"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

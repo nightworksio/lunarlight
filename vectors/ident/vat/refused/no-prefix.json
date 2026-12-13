@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/refused/no-prefix",
+  "input": {
+    "text": "123456789"
+  },
+  "expect": {
+    "error": "country"
+  }
+}

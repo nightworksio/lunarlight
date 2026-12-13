@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/at/u13585627",
+  "input": {
+    "text": "ATU13585627"
+  },
+  "expect": {
+    "ok": {
+      "written": "ATU13585627",
+      "country": "AT",
+      "iso": "AT",
+      "number": "U13585627"
+    }
+  }
+}

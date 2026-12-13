@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "gtin/refused/separators-alone",
+  "input": {
+    "text": " - . "
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

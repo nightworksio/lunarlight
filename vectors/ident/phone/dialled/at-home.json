@@ -1,0 +1,17 @@
+{
+  "component": "ident",
+  "case": "phone/dialled/at-home",
+  "input": {
+    "text": "+31 6 12345678",
+    "from": {
+      "code": 31
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": "+31612345678",
+      "digits": "31612345678",
+      "dialled": "0612345678"
+    }
+  }
+}

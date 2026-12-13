@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/length/xi-seven",
+  "input": {
+    "text": "XI1234567"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

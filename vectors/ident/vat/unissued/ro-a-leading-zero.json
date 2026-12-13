@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/ro-a-leading-zero",
+  "input": {
+    "text": "RO018547290"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

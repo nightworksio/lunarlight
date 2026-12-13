@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "gtin/restricted/gtin-8-0-is-company",
+  "input": {
+    "text": "01234565"
+  },
+  "expect": {
+    "ok": {
+      "written": "01234565",
+      "fourteen": "00000001234565",
+      "restricted": "company"
+    }
+  }
+}

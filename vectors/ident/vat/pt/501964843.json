@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/pt/501964843",
+  "input": {
+    "text": "PT501964843"
+  },
+  "expect": {
+    "ok": {
+      "written": "PT501964843",
+      "country": "PT",
+      "iso": "PT",
+      "number": "501964843"
+    }
+  }
+}

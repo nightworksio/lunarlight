@@ -1,0 +1,16 @@
+{
+  "component": "ident",
+  "case": "vat/greece/in-gr-with-el",
+  "input": {
+    "text": "EL094259216",
+    "country": "GR"
+  },
+  "expect": {
+    "ok": {
+      "written": "EL094259216",
+      "country": "EL",
+      "iso": "GR",
+      "number": "094259216"
+    }
+  }
+}

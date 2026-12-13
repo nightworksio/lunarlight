@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "dialling/the-highest-code",
+  "input": {
+    "code": 999
+  },
+  "expect": {
+    "ok": {
+      "code": 999,
+      "trunk": "0",
+      "exit": "00"
+    }
+  }
+}

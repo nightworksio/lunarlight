@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/es/a-residents-dni",
+  "input": {
+    "text": "ES54362315K"
+  },
+  "expect": {
+    "ok": {
+      "written": "ES54362315K",
+      "country": "ES",
+      "iso": "ES",
+      "number": "54362315K"
+    }
+  }
+}

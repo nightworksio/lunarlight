@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/cy/10259033p",
+  "input": {
+    "text": "CY10259033P"
+  },
+  "expect": {
+    "ok": {
+      "written": "CY10259033P",
+      "country": "CY",
+      "iso": "CY",
+      "number": "10259033P"
+    }
+  }
+}

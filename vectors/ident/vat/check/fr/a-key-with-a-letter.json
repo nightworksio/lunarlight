@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/check/fr/a-key-with-a-letter",
+  "input": {
+    "text": "FRK7399859413"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

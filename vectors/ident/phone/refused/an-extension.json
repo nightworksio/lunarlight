@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "phone/refused/an-extension",
+  "input": {
+    "text": "+31 6 12345678 ext. 12"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

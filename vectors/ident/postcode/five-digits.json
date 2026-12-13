@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "postcode/five-digits",
+  "input": {
+    "text": "26012 DC"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "gtin/restricted/gtin-8-1-is-open",
+  "input": {
+    "text": "12345670"
+  },
+  "expect": {
+    "ok": {
+      "written": "12345670",
+      "fourteen": "00000012345670",
+      "restricted": null
+    }
+  }
+}

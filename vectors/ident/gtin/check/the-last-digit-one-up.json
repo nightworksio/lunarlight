@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "gtin/check/the-last-digit-one-up",
+  "input": {
+    "text": "6291041500214"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

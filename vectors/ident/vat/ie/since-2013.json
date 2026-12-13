@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/ie/since-2013",
+  "input": {
+    "text": "IE6433435OA"
+  },
+  "expect": {
+    "ok": {
+      "written": "IE6433435OA",
+      "country": "IE",
+      "iso": "IE",
+      "number": "6433435OA"
+    }
+  }
+}

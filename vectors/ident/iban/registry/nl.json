@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "iban/registry/nl",
+  "input": {
+    "text": "NL91ABNA0417164300"
+  },
+  "expect": {
+    "ok": {
+      "written": "NL91ABNA0417164300",
+      "printed": "NL91 ABNA 0417 1643 00",
+      "country": "NL",
+      "bban": "ABNA0417164300"
+    }
+  }
+}

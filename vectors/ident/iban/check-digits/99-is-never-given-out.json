@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "iban/check-digits/99-is-never-given-out",
+  "input": {
+    "text": "NL99ABNA0000000039"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

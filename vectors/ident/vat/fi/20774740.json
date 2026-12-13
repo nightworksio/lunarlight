@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/fi/20774740",
+  "input": {
+    "text": "FI20774740"
+  },
+  "expect": {
+    "ok": {
+      "written": "FI20774740",
+      "country": "FI",
+      "iso": "FI",
+      "number": "20774740"
+    }
+  }
+}

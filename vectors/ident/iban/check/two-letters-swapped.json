@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "iban/check/two-letters-swapped",
+  "input": {
+    "text": "NL91BANA0417164300"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

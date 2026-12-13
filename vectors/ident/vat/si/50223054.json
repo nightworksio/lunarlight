@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/si/50223054",
+  "input": {
+    "text": "SI50223054"
+  },
+  "expect": {
+    "ok": {
+      "written": "SI50223054",
+      "country": "SI",
+      "iso": "SI",
+      "number": "50223054"
+    }
+  }
+}

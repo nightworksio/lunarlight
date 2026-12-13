@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/bg/company",
+  "input": {
+    "text": "BG175074752"
+  },
+  "expect": {
+    "ok": {
+      "written": "BG175074752",
+      "country": "BG",
+      "iso": "BG",
+      "number": "175074752"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/fr/a-key-of-a-digit-and-a-letter",
+  "input": {
+    "text": "FR4Z123456782"
+  },
+  "expect": {
+    "ok": {
+      "written": "FR4Z123456782",
+      "country": "FR",
+      "iso": "FR",
+      "number": "4Z123456782"
+    }
+  }
+}

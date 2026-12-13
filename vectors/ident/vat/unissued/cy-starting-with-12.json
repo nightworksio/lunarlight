@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/cy-starting-with-12",
+  "input": {
+    "text": "CY12000000X"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

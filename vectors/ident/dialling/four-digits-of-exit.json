@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "dialling/four-digits-of-exit",
+  "input": {
+    "code": 61,
+    "exit": "0011"
+  },
+  "expect": {
+    "ok": {
+      "code": 61,
+      "trunk": "0",
+      "exit": "0011"
+    }
+  }
+}

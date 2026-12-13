@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "gtin/upc-a",
+  "input": {
+    "text": "036000291452"
+  },
+  "expect": {
+    "ok": {
+      "written": "036000291452",
+      "fourteen": "00036000291452",
+      "restricted": null
+    }
+  }
+}

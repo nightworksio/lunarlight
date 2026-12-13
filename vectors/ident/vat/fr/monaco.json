@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/fr/monaco",
+  "input": {
+    "text": "FR34000123456"
+  },
+  "expect": {
+    "ok": {
+      "written": "FR34000123456",
+      "country": "FR",
+      "iso": "FR",
+      "number": "34000123456"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/differs/nl-fewer-than-nine-digits",
+  "input": {
+    "text": "NL4495445B01"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

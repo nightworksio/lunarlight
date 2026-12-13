@@ -1,0 +1,11 @@
+{
+  "component": "ident",
+  "case": "dialling/five-digits-of-exit",
+  "input": {
+    "code": 31,
+    "exit": "00000"
+  },
+  "expect": {
+    "ok": null
+  }
+}

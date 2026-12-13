@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "iban/registry/gr",
+  "input": {
+    "text": "GR1601101250000000012300695"
+  },
+  "expect": {
+    "ok": {
+      "written": "GR1601101250000000012300695",
+      "printed": "GR16 0110 1250 0000 0001 2300 695",
+      "country": "GR",
+      "bban": "01101250000000012300695"
+    }
+  }
+}

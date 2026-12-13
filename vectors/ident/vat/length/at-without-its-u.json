@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/length/at-without-its-u",
+  "input": {
+    "text": "AT13585627"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

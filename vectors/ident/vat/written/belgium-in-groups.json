@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/written/belgium-in-groups",
+  "input": {
+    "text": "BE 403.019.261"
+  },
+  "expect": {
+    "ok": {
+      "written": "BE0403019261",
+      "country": "BE",
+      "iso": "BE",
+      "number": "0403019261"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/nl/the-branch-is-no-part-of-the-eleven-test",
+  "input": {
+    "text": "NL123456782B02"
+  },
+  "expect": {
+    "ok": {
+      "written": "NL123456782B02",
+      "country": "NL",
+      "iso": "NL",
+      "number": "123456782B02"
+    }
+  }
+}

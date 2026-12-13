@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "gtin/spaces-hyphens-and-dots",
+  "input": {
+    "text": " 5 000169-005224."
+  },
+  "expect": {
+    "ok": {
+      "written": "5000169005224",
+      "fourteen": "05000169005224",
+      "restricted": null
+    }
+  }
+}

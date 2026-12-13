@@ -1,0 +1,11 @@
+{
+  "component": "ident",
+  "case": "vat/in/another-countrys-number",
+  "input": {
+    "text": "NL004495445B01",
+    "country": "BE"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

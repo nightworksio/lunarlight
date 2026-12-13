@@ -1,0 +1,12 @@
+{
+  "component": "ident",
+  "case": "kvk/with-dots",
+  "input": {
+    "text": "69.59.90.84"
+  },
+  "expect": {
+    "ok": {
+      "written": "69599084"
+    }
+  }
+}

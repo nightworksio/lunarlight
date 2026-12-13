@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "iban/lower-case-in-groups-of-four",
+  "input": {
+    "text": "nl91 abna 0417 1643 00"
+  },
+  "expect": {
+    "ok": {
+      "written": "NL91ABNA0417164300",
+      "printed": "NL91 ABNA 0417 1643 00",
+      "country": "NL",
+      "bban": "ABNA0417164300"
+    }
+  }
+}

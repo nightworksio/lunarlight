@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "iban/length/a-character-short",
+  "input": {
+    "text": "NL91ABNA041716430"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

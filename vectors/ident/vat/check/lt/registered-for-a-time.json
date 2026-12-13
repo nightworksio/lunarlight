@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/check/lt/registered-for-a-time",
+  "input": {
+    "text": "LT100001919018"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

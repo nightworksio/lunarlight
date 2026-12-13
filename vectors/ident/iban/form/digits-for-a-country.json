@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "iban/form/digits-for-a-country",
+  "input": {
+    "text": "1291ABNA0417164300"
+  },
+  "expect": {
+    "error": "form"
+  }
+}

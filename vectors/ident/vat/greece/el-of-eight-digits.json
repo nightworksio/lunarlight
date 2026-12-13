@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/greece/el-of-eight-digits",
+  "input": {
+    "text": "EL94259216"
+  },
+  "expect": {
+    "ok": {
+      "written": "EL094259216",
+      "country": "EL",
+      "iso": "GR",
+      "number": "094259216"
+    }
+  }
+}

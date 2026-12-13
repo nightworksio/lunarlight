@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "gtin/check/a-digit-changed",
+  "input": {
+    "text": "8710398123451"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

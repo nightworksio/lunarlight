@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/lv/a-persons-old-code",
+  "input": {
+    "text": "LV16117519997"
+  },
+  "expect": {
+    "ok": {
+      "written": "LV16117519997",
+      "country": "LV",
+      "iso": "LV",
+      "number": "16117519997"
+    }
+  }
+}

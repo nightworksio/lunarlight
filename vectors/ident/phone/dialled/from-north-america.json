@@ -1,0 +1,19 @@
+{
+  "component": "ident",
+  "case": "phone/dialled/from-north-america",
+  "input": {
+    "text": "+31 6 12345678",
+    "from": {
+      "code": 1,
+      "trunk": "",
+      "exit": "011"
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": "+31612345678",
+      "digits": "31612345678",
+      "dialled": "01131612345678"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/nl/neither",
+  "input": {
+    "text": "NL123456789B01"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "ident",
+  "case": "phone/dutch/no-trunk-prefix",
+  "input": {
+    "text": "612345678",
+    "plan": {
+      "code": 31
+    }
+  },
+  "expect": {
+    "error": "national"
+  }
+}

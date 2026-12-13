@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/refused/a-bang",
+  "input": {
+    "text": "NL004495445B01!"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

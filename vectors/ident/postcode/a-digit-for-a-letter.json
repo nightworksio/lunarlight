@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "postcode/a-digit-for-a-letter",
+  "input": {
+    "text": "2601 D1"
+  },
+  "expect": {
+    "error": "form"
+  }
+}

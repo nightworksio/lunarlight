@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/check/xi/the-newer-remainder-of-an-older-number",
+  "input": {
+    "text": "XI010000035"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

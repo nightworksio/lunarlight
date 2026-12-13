@@ -1,0 +1,16 @@
+{
+  "component": "ident",
+  "case": "dialling/a-trunk-prefix-of-8",
+  "input": {
+    "code": 7,
+    "trunk": "8",
+    "exit": "810"
+  },
+  "expect": {
+    "ok": {
+      "code": 7,
+      "trunk": "8",
+      "exit": "810"
+    }
+  }
+}

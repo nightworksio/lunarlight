@@ -1,0 +1,16 @@
+{
+  "component": "ident",
+  "case": "phone/dutch/national-in-groups",
+  "input": {
+    "text": "06 1234 5678",
+    "plan": {
+      "code": 31
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": "+31612345678",
+      "digits": "31612345678"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "ident",
+  "case": "vat/in/nl-without-a-prefix",
+  "input": {
+    "text": "000099998B57",
+    "country": "NL"
+  },
+  "expect": {
+    "ok": {
+      "written": "NL000099998B57",
+      "country": "NL",
+      "iso": "NL",
+      "number": "000099998B57"
+    }
+  }
+}

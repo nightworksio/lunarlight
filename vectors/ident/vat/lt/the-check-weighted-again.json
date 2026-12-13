@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/lt/the-check-weighted-again",
+  "input": {
+    "text": "LT100004801610"
+  },
+  "expect": {
+    "ok": {
+      "written": "LT100004801610",
+      "country": "LT",
+      "iso": "LT",
+      "number": "100004801610"
+    }
+  }
+}

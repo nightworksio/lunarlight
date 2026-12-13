@@ -1,0 +1,13 @@
+{
+  "component": "ident",
+  "case": "phone/international/ofcom-drama",
+  "input": {
+    "text": "+44 20 7946 0958"
+  },
+  "expect": {
+    "ok": {
+      "written": "+442079460958",
+      "digits": "442079460958"
+    }
+  }
+}

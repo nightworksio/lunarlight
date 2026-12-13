@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/be-starting-with-2",
+  "input": {
+    "text": "BE2403019261"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

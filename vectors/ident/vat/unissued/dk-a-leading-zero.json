@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/dk-a-leading-zero",
+  "input": {
+    "text": "DK03585628"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

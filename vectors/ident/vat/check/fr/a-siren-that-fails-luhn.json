@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/check/fr/a-siren-that-fails-luhn",
+  "input": {
+    "text": "FR40303265046"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

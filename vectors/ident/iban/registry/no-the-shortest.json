@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "iban/registry/no-the-shortest",
+  "input": {
+    "text": "NO9386011117947"
+  },
+  "expect": {
+    "ok": {
+      "written": "NO9386011117947",
+      "printed": "NO93 8601 1117 947",
+      "country": "NO",
+      "bban": "86011117947"
+    }
+  }
+}

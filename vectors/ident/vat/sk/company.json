@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/sk/company",
+  "input": {
+    "text": "SK2022749619"
+  },
+  "expect": {
+    "ok": {
+      "written": "SK2022749619",
+      "country": "SK",
+      "iso": "SK",
+      "number": "2022749619"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/length/nl-without-b",
+  "input": {
+    "text": "NL123456782"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/es/a-number-of-m",
+  "input": {
+    "text": "ESM1234567L"
+  },
+  "expect": {
+    "ok": {
+      "written": "ESM1234567L",
+      "country": "ES",
+      "iso": "ES",
+      "number": "M1234567L"
+    }
+  }
+}

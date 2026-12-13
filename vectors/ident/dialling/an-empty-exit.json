@@ -1,0 +1,11 @@
+{
+  "component": "ident",
+  "case": "dialling/an-empty-exit",
+  "input": {
+    "code": 31,
+    "exit": ""
+  },
+  "expect": {
+    "ok": null
+  }
+}

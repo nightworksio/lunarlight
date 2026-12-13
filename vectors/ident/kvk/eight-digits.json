@@ -1,0 +1,12 @@
+{
+  "component": "ident",
+  "case": "kvk/eight-digits",
+  "input": {
+    "text": "69599084"
+  },
+  "expect": {
+    "ok": {
+      "written": "69599084"
+    }
+  }
+}

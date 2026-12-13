@@ -1,0 +1,13 @@
+{
+  "component": "ident",
+  "case": "phone/international/the-fewest-digits",
+  "input": {
+    "text": "+683 4002"
+  },
+  "expect": {
+    "ok": {
+      "written": "+6834002",
+      "digits": "6834002"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/mt-a-leading-zero",
+  "input": {
+    "text": "MT01679112"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

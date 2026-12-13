@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/refused/the-united-kingdom",
+  "input": {
+    "text": "GB980780684"
+  },
+  "expect": {
+    "error": "country"
+  }
+}

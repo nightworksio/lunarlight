@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/differs/ro-a-persons-cnp",
+  "input": {
+    "text": "RO1630615123457"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

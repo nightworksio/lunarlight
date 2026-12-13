@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "kvk/nine",
+  "input": {
+    "text": "123456789"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

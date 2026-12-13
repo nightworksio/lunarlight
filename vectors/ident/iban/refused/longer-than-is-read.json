@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "iban/refused/longer-than-is-read",
+  "input": {
+    "text": "NLNLNLNLNLNLNLNLNLNLNLNLNLNLNLNLNLNLNLNLNLNLNLNLNLNLNLNLNLNLNLNLNL"
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/be-all-zeros",
+  "input": {
+    "text": "BE0000000000"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

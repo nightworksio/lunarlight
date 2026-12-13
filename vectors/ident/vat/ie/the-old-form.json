@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/ie/the-old-form",
+  "input": {
+    "text": "IE8D79739I"
+  },
+  "expect": {
+    "ok": {
+      "written": "IE8D79739I",
+      "country": "IE",
+      "iso": "IE",
+      "number": "8D79739I"
+    }
+  }
+}

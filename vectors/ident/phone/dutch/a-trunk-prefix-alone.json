@@ -1,0 +1,13 @@
+{
+  "component": "ident",
+  "case": "phone/dutch/a-trunk-prefix-alone",
+  "input": {
+    "text": "0",
+    "plan": {
+      "code": 31
+    }
+  },
+  "expect": {
+    "error": "length"
+  }
+}

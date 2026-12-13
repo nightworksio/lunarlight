@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/written/belgium-of-nine-digits",
+  "input": {
+    "text": "BE403019261"
+  },
+  "expect": {
+    "ok": {
+      "written": "BE0403019261",
+      "country": "BE",
+      "iso": "BE",
+      "number": "0403019261"
+    }
+  }
+}

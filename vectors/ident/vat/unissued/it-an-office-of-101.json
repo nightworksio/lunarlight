@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/it-an-office-of-101",
+  "input": {
+    "text": "IT12345671015"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

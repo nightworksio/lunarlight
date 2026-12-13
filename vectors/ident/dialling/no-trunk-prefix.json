@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "dialling/no-trunk-prefix",
+  "input": {
+    "code": 39,
+    "trunk": ""
+  },
+  "expect": {
+    "ok": {
+      "code": 39,
+      "trunk": "",
+      "exit": "00"
+    }
+  }
+}

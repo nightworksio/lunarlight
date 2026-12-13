@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/written/spaces-dots-hyphens-and-lower-case",
+  "input": {
+    "text": " nl 0044.95445-b01 "
+  },
+  "expect": {
+    "ok": {
+      "written": "NL004495445B01",
+      "country": "NL",
+      "iso": "NL",
+      "number": "004495445B01"
+    }
+  }
+}

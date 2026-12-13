@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "postcode/the-highest",
+  "input": {
+    "text": "9999 ZZ"
+  },
+  "expect": {
+    "ok": {
+      "written": "9999 ZZ",
+      "digits": "9999",
+      "letters": "ZZ"
+    }
+  }
+}

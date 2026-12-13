@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/xi/a-government-department",
+  "input": {
+    "text": "XIGD123"
+  },
+  "expect": {
+    "ok": {
+      "written": "XIGD123",
+      "country": "XI",
+      "iso": "GB",
+      "number": "GD123"
+    }
+  }
+}

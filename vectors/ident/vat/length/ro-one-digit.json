@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/length/ro-one-digit",
+  "input": {
+    "text": "RO1"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

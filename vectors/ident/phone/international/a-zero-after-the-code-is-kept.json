@@ -1,0 +1,13 @@
+{
+  "component": "ident",
+  "case": "phone/international/a-zero-after-the-code-is-kept",
+  "input": {
+    "text": "+31 06 12345678"
+  },
+  "expect": {
+    "ok": {
+      "written": "+310612345678",
+      "digits": "310612345678"
+    }
+  }
+}

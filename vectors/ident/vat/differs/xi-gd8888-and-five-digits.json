@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/differs/xi-gd8888-and-five-digits",
+  "input": {
+    "text": "XIGD888812326"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

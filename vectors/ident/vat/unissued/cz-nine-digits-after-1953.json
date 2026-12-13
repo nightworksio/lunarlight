@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/cz-nine-digits-after-1953",
+  "input": {
+    "text": "CZ541231123"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

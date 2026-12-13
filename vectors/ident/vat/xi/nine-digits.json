@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/xi/nine-digits",
+  "input": {
+    "text": "XI980780684"
+  },
+  "expect": {
+    "ok": {
+      "written": "XI980780684",
+      "country": "XI",
+      "iso": "GB",
+      "number": "980780684"
+    }
+  }
+}

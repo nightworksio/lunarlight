@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/xi-gd-from-500",
+  "input": {
+    "text": "XIGD500"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

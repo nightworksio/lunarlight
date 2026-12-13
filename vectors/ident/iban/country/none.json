@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "iban/country/none",
+  "input": {
+    "text": "XX91ABNA0417164300"
+  },
+  "expect": {
+    "error": "country"
+  }
+}

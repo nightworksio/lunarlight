@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "phone/refused/a-word",
+  "input": {
+    "text": "anonymous"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

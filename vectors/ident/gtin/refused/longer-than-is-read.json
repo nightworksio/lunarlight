@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "gtin/refused/longer-than-is-read",
+  "input": {
+    "text": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

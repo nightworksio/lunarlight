@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/written/spain-with-hyphens",
+  "input": {
+    "text": "es x-5253868-r"
+  },
+  "expect": {
+    "ok": {
+      "written": "ESX5253868R",
+      "country": "ES",
+      "iso": "ES",
+      "number": "X5253868R"
+    }
+  }
+}

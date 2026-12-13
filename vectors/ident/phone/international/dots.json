@@ -1,0 +1,13 @@
+{
+  "component": "ident",
+  "case": "phone/international/dots",
+  "input": {
+    "text": "+1 212.555.0123"
+  },
+  "expect": {
+    "ok": {
+      "written": "+12125550123",
+      "digits": "12125550123"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/nl-branch-00",
+  "input": {
+    "text": "NL123456782B00"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

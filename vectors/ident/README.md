@@ -1,0 +1,41 @@
+# ident
+
+Standard identifiers read and written in their normal form: GTINs, IBANs,
+the VAT numbers of the EU's member states and of Northern Ireland, Dutch
+Chamber of Commerce (KvK) numbers, Dutch postcodes and phone numbers in
+E.164's international form. The shape of each case's `input` and `expect`
+is written at the head of `crates/lunarlight-ident/tests/vectors.rs`.
+
+## Where the numbers come from
+
+Every check digit a case expects was worked out by hand from the rule its
+issuer publishes, and every verdict was held against python-stdnum's, but
+where a case says otherwise. Where a standard or an issuer gives an example
+of its own, a case uses it.
+
+| Directory | Examples of the standards and issuers | Worked out |
+|-----------|---------------------------------------|------------|
+| `gtin/` | `6291041500213`, the example of GS1's *How to calculate a check digit manually*; `9521234543213`, under prefix 952, which GS1 keeps for demonstrations and examples; `978-0-471-11709-4`, a book's ISBN | the rest, by GS1's modulo 10. The restricted prefixes are the GS1 General Specifications': `02` and `20` to `29` within a region, `04` within a company, and a GTIN-8's `0` and `2` within a company |
+| `iban/` | one of each country from SWIFT's IBAN Registry, from Norway's 15 characters to Russia's 33, and `GB82WEST12345698765432`, the example of ISO 13616 | the check digits `97`, `98` and `02`, and the `00`, `01` and `99` that pass MOD 97-10 with them and are never given out |
+| `vat/` | the examples the tax administrations give, as python-stdnum collects them, and `NL000099998B57`, the Belastingdienst's own example of a sole trader's number since 2020 | a number for each branch of a check: each kind of Spanish number, each person's number of Bulgaria, Czechia, Latvia and Slovakia, a Monaco number of France, Ireland's old form with `+` and `*`, the remainders of Northern Ireland's newer numbers, and a Dutch number that holds to both checks |
+| `kvk/` | none: a KvK number has no check | made up |
+| `postcode/` | `2601 DC`, and `SA`, `SD` and `SS`, the letters never given out | the rest |
+| `phone/` | Ofcom's `020 7946 0000` to `0999`, kept for drama, and North America's `555-0100` to `555-0199`, kept for fiction | the Dutch `06 1234 5678` and the rest, each in each way it is written |
+
+## Where a verdict differs from python-stdnum's
+
+python-stdnum takes each of these, and these vectors do not:
+
+- a GTIN written in full-width digits, which are no ASCII digits;
+- an IBAN whose check digits are `00`, `01` or `99`: MOD 97-10 gives `02`
+  to `98`, and the other three pass only where `97`, `98` or `02` do;
+- a postcode written after `NL-`, the country's old prefix in an address;
+- a Dutch VAT number of fewer than nine digits before its `B`, which it
+  fills with zeros, where the Belastingdienst writes nine;
+- a Romanian VAT number of thirteen digits, a person's CNP, where VIES
+  takes two to ten;
+- a Northern Irish number of eleven characters, `GD8888` or `HA8888` and
+  five digits, which VIES does not list.
+
+And a GTIN with a dot between its groups is read here, as every
+identifier's dots are, where python-stdnum refuses it.

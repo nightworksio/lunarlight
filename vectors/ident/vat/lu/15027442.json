@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/lu/15027442",
+  "input": {
+    "text": "LU15027442"
+  },
+  "expect": {
+    "ok": {
+      "written": "LU15027442",
+      "country": "LU",
+      "iso": "LU",
+      "number": "15027442"
+    }
+  }
+}

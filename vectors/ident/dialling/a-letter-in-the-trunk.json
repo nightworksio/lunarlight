@@ -1,0 +1,11 @@
+{
+  "component": "ident",
+  "case": "dialling/a-letter-in-the-trunk",
+  "input": {
+    "code": 31,
+    "trunk": "0a"
+  },
+  "expect": {
+    "ok": null
+  }
+}

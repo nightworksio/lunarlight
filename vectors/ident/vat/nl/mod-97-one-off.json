@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/nl/mod-97-one-off",
+  "input": {
+    "text": "NL000099998B58"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

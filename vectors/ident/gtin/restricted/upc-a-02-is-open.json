@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "gtin/restricted/upc-a-02-is-open",
+  "input": {
+    "text": "021234567893"
+  },
+  "expect": {
+    "ok": {
+      "written": "021234567893",
+      "fourteen": "00021234567893",
+      "restricted": null
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "ident",
+  "case": "phone/dutch/a-landline",
+  "input": {
+    "text": "010-1234567",
+    "plan": {
+      "code": 31
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": "+31101234567",
+      "digits": "31101234567"
+    }
+  }
+}

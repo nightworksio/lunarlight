@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "gtin/isbn-with-hyphens",
+  "input": {
+    "text": "978-0-471-11709-4"
+  },
+  "expect": {
+    "ok": {
+      "written": "9780471117094",
+      "fourteen": "09780471117094",
+      "restricted": null
+    }
+  }
+}

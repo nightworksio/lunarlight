@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/xi/a-health-authority",
+  "input": {
+    "text": "XIHA500"
+  },
+  "expect": {
+    "ok": {
+      "written": "XIHA500",
+      "country": "XI",
+      "iso": "GB",
+      "number": "HA500"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/xi/the-newer-remainder-of-55",
+  "input": {
+    "text": "XI100000047"
+  },
+  "expect": {
+    "ok": {
+      "written": "XI100000047",
+      "country": "XI",
+      "iso": "GB",
+      "number": "100000047"
+    }
+  }
+}

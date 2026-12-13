@@ -1,0 +1,18 @@
+{
+  "component": "ident",
+  "case": "phone/plan/north-america-by-its-exit-prefix",
+  "input": {
+    "text": "011 1 212 555 0123",
+    "plan": {
+      "code": 1,
+      "trunk": "",
+      "exit": "011"
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": "+12125550123",
+      "digits": "12125550123"
+    }
+  }
+}

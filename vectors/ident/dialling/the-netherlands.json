@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "dialling/the-netherlands",
+  "input": {
+    "code": 31
+  },
+  "expect": {
+    "ok": {
+      "code": 31,
+      "trunk": "0",
+      "exit": "00"
+    }
+  }
+}

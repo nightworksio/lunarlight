@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/xi/an-older-number",
+  "input": {
+    "text": "XI010000090"
+  },
+  "expect": {
+    "ok": {
+      "written": "XI010000090",
+      "country": "XI",
+      "iso": "GB",
+      "number": "010000090"
+    }
+  }
+}

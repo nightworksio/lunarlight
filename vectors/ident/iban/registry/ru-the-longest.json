@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "iban/registry/ru-the-longest",
+  "input": {
+    "text": "RU0304452522540817810538091310419"
+  },
+  "expect": {
+    "ok": {
+      "written": "RU0304452522540817810538091310419",
+      "printed": "RU03 0445 2522 5408 1781 0538 0913 1041 9",
+      "country": "RU",
+      "bban": "04452522540817810538091310419"
+    }
+  }
+}

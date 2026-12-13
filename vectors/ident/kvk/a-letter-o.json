@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "kvk/a-letter-o",
+  "input": {
+    "text": "1234567O"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

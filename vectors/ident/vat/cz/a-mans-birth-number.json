@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/cz/a-mans-birth-number",
+  "input": {
+    "text": "CZ7103192745"
+  },
+  "expect": {
+    "ok": {
+      "written": "CZ7103192745",
+      "country": "CZ",
+      "iso": "CZ",
+      "number": "7103192745"
+    }
+  }
+}

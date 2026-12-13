@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "gtin/refused/a-plus",
+  "input": {
+    "text": "+5000169005224"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

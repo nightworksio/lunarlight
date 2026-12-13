@@ -1,0 +1,14 @@
+{
+  "component": "ident",
+  "case": "gtin/gtin-12-written-at-13",
+  "input": {
+    "text": "0036000291452"
+  },
+  "expect": {
+    "ok": {
+      "written": "0036000291452",
+      "fourteen": "00036000291452",
+      "restricted": null
+    }
+  }
+}

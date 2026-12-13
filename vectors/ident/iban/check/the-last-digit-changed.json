@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "iban/check/the-last-digit-changed",
+  "input": {
+    "text": "NL91ABNA0417164301"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "iban/registry/be",
+  "input": {
+    "text": "BE68539007547034"
+  },
+  "expect": {
+    "ok": {
+      "written": "BE68539007547034",
+      "printed": "BE68 5390 0754 7034",
+      "country": "BE",
+      "bban": "539007547034"
+    }
+  }
+}

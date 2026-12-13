@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/nl/neither-with-branch-90",
+  "input": {
+    "text": "NL123456789B90"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

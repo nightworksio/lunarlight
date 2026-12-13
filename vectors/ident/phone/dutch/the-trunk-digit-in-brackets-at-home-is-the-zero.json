@@ -1,0 +1,16 @@
+{
+  "component": "ident",
+  "case": "phone/dutch/the-trunk-digit-in-brackets-at-home-is-the-zero",
+  "input": {
+    "text": "(0)10 123 45 67",
+    "plan": {
+      "code": 31
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": "+31101234567",
+      "digits": "31101234567"
+    }
+  }
+}

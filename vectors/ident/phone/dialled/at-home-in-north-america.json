@@ -1,0 +1,19 @@
+{
+  "component": "ident",
+  "case": "phone/dialled/at-home-in-north-america",
+  "input": {
+    "text": "+1 212 555 0123",
+    "from": {
+      "code": 1,
+      "trunk": "",
+      "exit": "011"
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": "+12125550123",
+      "digits": "12125550123",
+      "dialled": "2125550123"
+    }
+  }
+}

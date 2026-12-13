@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "phone/refused/sixteen-digits",
+  "input": {
+    "text": "+1234567890123456"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

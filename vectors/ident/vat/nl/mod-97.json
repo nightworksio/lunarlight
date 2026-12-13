@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/nl/mod-97",
+  "input": {
+    "text": "NL002455799B11"
+  },
+  "expect": {
+    "ok": {
+      "written": "NL002455799B11",
+      "country": "NL",
+      "iso": "NL",
+      "number": "002455799B11"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/nl/the-eleven-test-of-the-governments-example",
+  "input": {
+    "text": "NL123456782B01"
+  },
+  "expect": {
+    "ok": {
+      "written": "NL123456782B01",
+      "country": "NL",
+      "iso": "NL",
+      "number": "123456782B01"
+    }
+  }
+}

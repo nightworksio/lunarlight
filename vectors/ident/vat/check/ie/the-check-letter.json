@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/check/ie/the-check-letter",
+  "input": {
+    "text": "IE6433435E"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

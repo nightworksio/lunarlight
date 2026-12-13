@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "gtin/check/two-digits-swapped",
+  "input": {
+    "text": "6291041500231"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "iban/registry/mt",
+  "input": {
+    "text": "MT84MALT011000012345MTLCAST001S"
+  },
+  "expect": {
+    "ok": {
+      "written": "MT84MALT011000012345MTLCAST001S",
+      "printed": "MT84 MALT 0110 0001 2345 MTLC AST0 01S",
+      "country": "MT",
+      "bban": "MALT011000012345MTLCAST001S"
+    }
+  }
+}

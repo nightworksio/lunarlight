@@ -1,0 +1,16 @@
+{
+  "component": "ident",
+  "case": "phone/dutch/a-belgian-number-by-the-exit-prefix",
+  "input": {
+    "text": "0032 470 12 34 56",
+    "plan": {
+      "code": 31
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": "+32470123456",
+      "digits": "32470123456"
+    }
+  }
+}

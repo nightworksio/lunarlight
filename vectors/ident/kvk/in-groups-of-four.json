@@ -1,0 +1,12 @@
+{
+  "component": "ident",
+  "case": "kvk/in-groups-of-four",
+  "input": {
+    "text": "6959 9084"
+  },
+  "expect": {
+    "ok": {
+      "written": "69599084"
+    }
+  }
+}

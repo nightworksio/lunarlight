@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/sk-a-third-digit-of-1",
+  "input": {
+    "text": "SK2012749619"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

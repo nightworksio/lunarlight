@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "phone/refused/a-full-width-digit",
+  "input": {
+    "text": "+31 6 1234567８"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

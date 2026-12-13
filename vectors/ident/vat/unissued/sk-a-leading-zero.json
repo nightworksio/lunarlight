@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/sk-a-leading-zero",
+  "input": {
+    "text": "SK0012749619"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

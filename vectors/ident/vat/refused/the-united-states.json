@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/refused/the-united-states",
+  "input": {
+    "text": "US123456789"
+  },
+  "expect": {
+    "error": "country"
+  }
+}
