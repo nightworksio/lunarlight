@@ -610,11 +610,11 @@ function decimal(at: bigint | undefined): string | null {
 
 /**
  * What a read of a listing below `poll/read/` came to: the headers its first page is asked with, how
- * many pages it weighed, whether the listing changed and the read was cut, the newest time read, and
- * the cursor it leaves.
+ * many pages it weighed, whether the listing changed and the read was cut, the newest time read,
+ * the ids of the items fresh to the poll, and the cursor it leaves.
  */
 function poll(input: Fields): unknown {
-    fields(input, ['case', 'cursor', 'most_pages', 'remembered', 'pages']);
+    fields(input, ['case', 'cursor', 'most_pages', 'remembered', 'to_the_end', 'pages']);
     const kept = fields(input['cursor'], ['etag', 'last_modified', 'mark', 'seen']);
     const mark = nullable(kept['mark']);
     const cursor = new Cursor(
@@ -623,6 +623,10 @@ function poll(input: Fields): unknown {
         list(kept['seen']).map(text),
     );
     const read = new ReadBack(cursor, number(input['most_pages']));
+    if (input['to_the_end'] === true) {
+        read.toTheEnd();
+    }
+    const found: string[] = [];
     const asked = read.asked(
         httpRequest({ method: 'GET', url: SecretText.of('https://api.example/items') }),
     );
@@ -643,7 +647,12 @@ function poll(input: Fields): unknown {
                 : Stamped.written(text(id), written);
         });
         const response = { status: number(page['status']), headers: headersOf(page), body: '' };
-        if (!read.page(response, items)) {
+        const onward = read.page(response, items);
+        // A success, `2xx`, lists items; no other answer does.
+        if (response.status >= 200 && response.status < 300) {
+            found.push(...items.filter((item) => read.fresh(item)).map((item) => item.id));
+        }
+        if (!onward) {
             break;
         }
         const named = text(page['after']);
@@ -658,6 +667,7 @@ function poll(input: Fields): unknown {
         changed: read.changed,
         cut: read.cut,
         newest: decimal(read.newest),
+        found,
         cursor: {
             etag: next.validators.etag ?? null,
             last_modified: next.validators.lastModified ?? null,

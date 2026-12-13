@@ -98,7 +98,7 @@ export {
     percentEncode,
     percentForm,
 } from './percent.ts';
-export { type After, Cursor, ReadBack, Stamped, Validators } from './poll.ts';
+export { type After, Cursor, Polled, ReadBack, Stamped, Validators } from './poll.ts';
 export { type Parts, resolve, split } from './reference.ts';
 export { Target, TargetError, type TargetKind } from './target.ts';
 export {

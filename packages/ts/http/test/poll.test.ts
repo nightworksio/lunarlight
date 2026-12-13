@@ -323,3 +323,45 @@ test('what the inspector prints of a cursor is how many ids it has seen, and not
     read.page(ok(), [Stamped.written(link, '2026-01-02T00:00:00Z')]);
     expect(inspect(read, { depth: 9 })).not.toContain('hush');
 });
+
+test('an item is fresh where the poll before had not read it, and once', () => {
+    const read = new ReadBack(marked('2026-01-02T00:00:00Z'), 4);
+    const fresh = Stamped.written('n', '2026-01-03T00:00:00Z');
+    const old = Stamped.written('o', '2026-01-01T00:00:00Z');
+    read.page(ok(), [fresh, old]);
+    expect([read.fresh(fresh), read.fresh(fresh), read.fresh(old)]).toEqual([true, false, false]);
+    expect([read.listed('n'), read.listed('o'), read.listed('x')]).toEqual([true, true, false]);
+});
+
+test('a read to the end reads past a page that holds what was read, and is cut at the most pages', () => {
+    const first = listing('2026-01-02T00:00:00Z');
+    const second = listing('2026-01-03T00:00:00Z');
+    const stops = new ReadBack(marked('2026-01-02T00:00:00Z'), 4);
+    expect(stops.page(ok(), first)).toBe(false);
+    const read = new ReadBack(marked('2026-01-02T00:00:00Z'), 4).toTheEnd();
+    expect(read.page(ok(), first)).toBe(true);
+    expect(read.onward({ page: 1 })).toBe(1);
+    expect(read.page(ok(), second)).toBe(true);
+    expect(read.onward('end')).toBeUndefined();
+    expect(read.cut).toBe(false);
+    const most = new ReadBack(marked('2026-01-02T00:00:00Z'), 1).toTheEnd();
+    expect(most.page(ok(), first)).toBe(true);
+    expect(most.onward({ page: 1 })).toBeUndefined();
+    expect(most.cut).toBe(true);
+    expect(new ReadBack(new Cursor(), 4).toTheEnd().page(ok(), first)).toBe(false);
+});
+
+test('what a poll found is its items, its next cursor and how the read went', () => {
+    const read = new ReadBack(marked('2026-01-02T00:00:00Z'), 4);
+    read.page(answer(200, [['ETag', '"2"']]), listing('2026-01-03T00:00:00Z'));
+    const polled = read.polled([3], 500);
+    expect(polled.items()).toEqual([3]);
+    expect(polled.cursor()).toEqual(read.cursor(500));
+    expect([polled.changed(), polled.cut()]).toEqual([true, false]);
+    read.cutShort();
+    expect(read.cut).toBe(true);
+    expect(read.polled([], 500).cut()).toBe(true);
+    const unchanged = new ReadBack(marked('2026-01-02T00:00:00Z'), 4);
+    unchanged.page(answer(304), []);
+    expect(unchanged.polled([], 500).changed()).toBe(false);
+});

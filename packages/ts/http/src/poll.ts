@@ -20,6 +20,12 @@
 // moves all the same, as one kept as it was would read the same pages at every poll. A later page
 // that is no success cuts the read too, and there the cursor stays as it was, since the next poll
 // may read what that page held. A cursor that has read nothing yet reads the first page alone.
+//
+// A listing the server holds to what changed since the mark, as a request asks with a `since` at
+// it, holds nothing older, so a page that holds an item the poll before had read says nothing of the
+// items listed after it where the server lists them in an order other than by time. Such a read goes
+// on to the listing's end, and is cut where it stops before it. A read tells the caller which items
+// are fresh to the poll, and makes what the poll found `Polled`.
 
 import { counted } from '@nightworksio/lunarlight-bytes';
 import { SecretText, inspectedAs } from '@nightworksio/lunarlight-secret';
@@ -173,6 +179,55 @@ export type After<T> = { readonly page: T } | 'unfollowed' | 'end';
 type First = 'unread' | 'unchanged' | 'refused' | 'listed';
 
 /**
+ * Where a read stops reading on, short of the most pages: at a page that holds an item the poll
+ * before had read, or at the listing's end.
+ */
+type Until = 'reached' | 'end';
+
+/**
+ * What a poll of a listing found: the items the poll before had not read, the cursor the next poll
+ * reads with, and how the read went, as a {@link ReadBack} makes it.
+ */
+export class Polled<T> {
+    readonly #items: readonly T[];
+    readonly #cursor: Cursor;
+    readonly #cut: boolean;
+    readonly #changed: boolean;
+
+    /** @internal */
+    constructor(items: readonly T[], cursor: Cursor, cut: boolean, changed: boolean) {
+        this.#items = items;
+        this.#cursor = cursor;
+        this.#cut = cut;
+        this.#changed = changed;
+    }
+
+    /** The items the poll before had not read, in the order the pages listed them, each once. */
+    items(): readonly T[] {
+        return this.#items;
+    }
+
+    /** The cursor the next poll reads with, which the caller keeps by its parts. */
+    cursor(): Cursor {
+        return this.#cursor;
+    }
+
+    /**
+     * Whether the read stopped before it reached what the poll before had read, as
+     * {@link ReadBack.cut} says: items made or changed between the two were not read, and the next
+     * poll does not read them either, unless a later page was no success, which keeps the cursor.
+     */
+    cut(): boolean {
+        return this.#cut;
+    }
+
+    /** Whether the listing changed since the poll before: not where its first page answered that nothing did. */
+    changed(): boolean {
+        return this.#changed;
+    }
+}
+
+/**
  * The read of a listing by one poll, a page at a time, held as values. The caller asks for the first
  * page as {@link asked} writes it, and hands each answer to {@link page} with every item it lists.
  * Where that says to read on, the caller names the page after it to {@link onward}, which hands back
@@ -190,7 +245,11 @@ export class ReadBack {
     #atNewest: string[] = [];
     /** The ids listed, in the order the pages listed them, each once. */
     readonly #ids = new Set<string>();
+    /** The ids of the items found fresh to this poll. */
+    readonly #found = new Set<string>();
     #onward = false;
+    /** Where it stops reading on. */
+    #until: Until = 'reached';
     #cut = false;
     /** Whether a later page was no success, which leaves what lies past it unread. */
     #failed = false;
@@ -206,6 +265,20 @@ export class ReadBack {
         this.#most = Math.max(counted(mostPages, 'the most pages'), 1);
     }
 
+    /**
+     * The same read, of a listing the server holds to what changed since the cursor's mark, as a
+     * request asks with a `since` at it: it reads on to the listing's end, up to the most pages,
+     * whatever a page holds. A server that lists such a listing in an order other than by the time
+     * an item last changed, as Forgejo lists its issues by when each was made, lists an item the
+     * poll before had read ahead of one it had not, so an item read says nothing of those after it.
+     * Where the order is by time the read costs at most a page more, and finds an item at the mark's
+     * time listed past one at it that was read. Asked of a read before its first page.
+     */
+    toTheEnd(): this {
+        this.#until = 'end';
+        return this;
+    }
+
     /** `request` for the first page, asking only for what changed since the poll before. */
     asked(request: HttpRequest): HttpRequest {
         return this.#before.asked(request);
@@ -214,7 +287,7 @@ export class ReadBack {
     /**
      * Weighs the page `response` answered, which lists `items`, and says whether to read the page
      * after it: where the poll before read something, while no item the page lists is one it had
-     * read. A first page that answers that nothing changed ends the read, the cursor kept as it was.
+     * read, or whatever the page lists where the read goes on to the listing's end. A first page that answers that nothing changed ends the read, the cursor kept as it was.
      * A page that is no success ends it too, its items passed over; a later one cuts it, as what lies
      * past it is left unread.
      */
@@ -245,9 +318,37 @@ export class ReadBack {
             // and kept once.
             this.#ids.add(id);
         }
-        const reached = items.some((item) => this.#before.knows(item));
-        this.#onward = this.#before.readsBack() && !reached;
+        const on = this.#until === 'end' || !items.some((item) => this.#before.knows(item));
+        this.#onward = this.#before.readsBack() && on;
         return this.#onward;
+    }
+
+    /**
+     * Whether `item`, which a page this read weighed lists, is fresh to this poll: one the poll
+     * before had not read, and the first time this read is asked of it. An item that moved from one
+     * page to the next while they were read is listed twice, and is fresh once.
+     */
+    fresh(item: Stamped): boolean {
+        if (this.#before.knows(item) || this.#found.has(item.id)) {
+            return false;
+        }
+        this.#found.add(item.id);
+        return true;
+    }
+
+    /** Whether a page this read weighed listed an item of the id `id`. */
+    listed(id: string): boolean {
+        return this.#ids.has(id);
+    }
+
+    /**
+     * Cuts the read, where the caller finds that nothing proves it reached what the poll before had
+     * read, though a page held an item it had: a commit found that names a parent the read neither
+     * listed nor had read before, as a merge of commits dated before the head read names one, where a
+     * forge lists commits by their dates.
+     */
+    cutShort(): void {
+        this.#cut = true;
     }
 
     /** Keeps `at` where it is the newest time read, and `id` where it is stamped with the newest time. */
@@ -298,7 +399,8 @@ export class ReadBack {
     /**
      * Whether it stopped before it reached what the poll before had read: at the most pages it
      * reads, or at a next page the caller does not follow, while the last page it read held nothing
-     * the poll before had read; or at a later page that was no success.
+     * the poll before had read, or before the listing's end where it reads to it; at a later page
+     * that was no success; or where the caller cut it short.
      */
     get cut(): boolean {
         return this.#cut;
@@ -338,5 +440,15 @@ export class ReadBack {
             this.#newest ?? this.#before.mark,
             [...seen].slice(0, Math.max(remembered, atNewest.size)),
         );
+    }
+
+    /**
+     * What the poll found: `items`, the next cursor, remembering the newest `remembered` ids as
+     * {@link cursor} does, and how the read went.
+     *
+     * @throws {RangeError} where `remembered` is no count
+     */
+    polled<T>(items: readonly T[], remembered: number): Polled<T> {
+        return new Polled(items, this.cursor(remembered), this.#cut, this.changed);
     }
 }
