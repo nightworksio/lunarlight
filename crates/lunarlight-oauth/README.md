@@ -46,6 +46,8 @@ What is here:
   the codes it is answered (RFC 8628). `Polling` reads each answer of
   the token endpoint until the user has answered, and how long the
   device waits before it asks again, longer where the service asks.
+- `Revocation`, a token revoked at the service that issued it once
+  the client has no more use for it, and the answer read (RFC 7009).
 - `WellKnown` and `Metadata`: where a service publishes what it
   is, and that read for the issuer that was asked (`OpenID` Connect
   Discovery 1.0, RFC 8414).
@@ -56,7 +58,8 @@ What is here:
 Every URL a credential is sent to is `https`, or `http` to this machine
 alone, unless the caller allows plain `http` to any host:
 `Grant::allowing_http`, `DeviceAuthorization::allowing_http`,
-`Device::read_allowing_http`, `Authorization::allowing_http`,
+`Device::read_allowing_http`, `Revocation::allowing_http`,
+`Authorization::allowing_http`,
 `WellKnown::url_allowing_http` and `Metadata::read_allowing_http`,
 for a service on a network the caller trusts that serves no TLS. With the `problem` feature, which is off by default, an
 `Error` explains itself as a `lunarlight_problem::Problem`.

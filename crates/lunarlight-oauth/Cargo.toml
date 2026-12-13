@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-oauth"
-description = "OAuth 2.0 token requests as values and their answers read: client credentials, refresh, JWT-bearer, token exchange, the authorization code with PKCE, a device's grant, and discovery"
+description = "OAuth 2.0 token requests as values and their answers read: client credentials, refresh, JWT-bearer, token exchange, the authorization code with PKCE, a device's grant, revocation, and discovery"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

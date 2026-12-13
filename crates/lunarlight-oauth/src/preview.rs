@@ -3,16 +3,17 @@
 
 use lunarlight_http::{Method, Request};
 
-/// A request as [`Grant::request`](crate::Grant::request) or
+/// A request as [`Grant::request`](crate::Grant::request),
 /// [`DeviceAuthorization::request`](crate::DeviceAuthorization::request)
-/// writes it, with every credential it carries left empty: for a caller
-/// that shows what it would send, as a dry run does, holding no credential
-/// or not showing one.
+/// or [`Revocation::request`](crate::Revocation::request) writes it, with
+/// every credential it carries left empty: for a caller that shows what it
+/// would send, as a dry run does, holding no credential or not showing
+/// one.
 ///
 /// Each credential is written as an empty value in its place: a refresh
 /// token, an assertion, a code and its verifier, a device code, a token
-/// exchanged, a client's secret or assertion in the body, and its secret
-/// in HTTP Basic,
+/// exchanged or revoked, a client's secret or assertion in the body, and
+/// its secret in HTTP Basic,
 /// which carries the client's id and an empty password. Everything else is
 /// as the request writes it, header by header and the body byte for byte.
 ///

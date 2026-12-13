@@ -92,9 +92,14 @@ whose work is another service's requests and answers; the others are in
   seconds, or to the interval the answer states where that is longer, a
   request with no answer doubles it, and every other refusal ends the
   polling, named by its code. It reads no clock: the caller waits.
-- `DeviceAuthorization` is written as a `Grant` is, and takes the same
-  settings: an order, an encoding, a bound, an agent, plain `http`
-  allowed, and a `preview`.
+- A token revoked (RFC 7009): `Revocation` writes the `token`, its
+  `token_type_hint` and the client's proof, and reads any success as
+  revoked without reading its body, `429` and `503` as busy, and any
+  other status as a refusal named by its code. Neither the revocation by
+  `GET` nor its callback is written: it sends the token in a URL.
+- `DeviceAuthorization` and `Revocation` are written as a `Grant` is, and
+  take the same settings: an order, an encoding, a bound, an agent, plain
+  `http` allowed, and a `preview`.
 - `Grant::preview` writes a grant's request with every credential it
   carries left empty, whatever each holds: the refreshing request, the
   asserting one and every other, as a `Preview` of its method, URL,
@@ -116,9 +121,9 @@ whose work is another service's requests and answers; the others are in
   or `http` to this machine alone, unless the caller allows plain
   `http` to any host (`Grant::allowing_http`,
   `DeviceAuthorization::allowing_http`, `Device::read_allowing_http`,
-  `Authorization::allowing_http`, `WellKnown::url_allowing_http`,
-  `Metadata::read_allowing_http`), for a service on a network it trusts
-  that serves no TLS.
+  `Revocation::allowing_http`, `Authorization::allowing_http`,
+  `WellKnown::url_allowing_http`, `Metadata::read_allowing_http`), for a
+  service on a network it trusts that serves no TLS.
 - It sends nothing, reads no clock of its own and names no service's
   address: the caller hands over the endpoint, the clock and the client.
 - `vendors`, a feature that is off by default, names the addresses of the
