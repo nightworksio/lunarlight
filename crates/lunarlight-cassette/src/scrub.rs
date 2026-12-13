@@ -13,7 +13,7 @@ use crate::credentials;
 use crate::ids::{Given, Ids};
 use crate::json::{self, Rewrite};
 use crate::leak::{self, Leaks};
-use crate::marker::{alone, outside};
+use crate::marker::{Marked, alone, outside};
 use crate::read::ReadError;
 
 /// The response headers that are kept: those that say something about the
@@ -36,6 +36,18 @@ pub(crate) const KEPT: &[&str] = &[
 
 /// The longest body that is kept, unless a [`Scrub`] says otherwise.
 pub(crate) const MOST_BODY_BYTES: usize = 1 << 20;
+
+/// The fewest characters a value the rules take out of a request's URL has
+/// for it to be looked for in the rest of its exchange.
+///
+/// Every value the rules take out of a URL is a credential to them, but a
+/// short one is also a word, a number or an id that a body holds for other
+/// reasons: `?code=12` would take every `12` out of the answer, and the gate
+/// would refuse a recording for each `12` it still holds in any spelling. A
+/// password is told by how it reads from 8 characters on, and a token is
+/// longer than that, so 8 is where a value is worth looking for elsewhere.
+/// Shorter ones are still taken out of the URL itself.
+pub const SHORTEST_FROM_URL: usize = 8;
 
 /// What a recording keeps, and what it replaces, before it is written.
 ///
@@ -165,25 +177,31 @@ impl Scrub {
         // A blank one is in every text.
         secrets.retain(|secret| !secret.expose().trim().is_empty());
         let gate = Gate::new(&secrets).map_err(Refused::Rules)?;
-        // A secret as it may be written in a text, in each of redact's
-        // spellings. What is written in another way is for the gate to find.
-        let spelled = secrets.iter().flat_map(spellings).collect();
-        let redactor = self
-            .redact
-            .clone()
-            .marker(REDACTED)
-            .known(spelled)
-            .build()
-            .map_err(Refused::Rules)?;
-        let mut redact = Redact {
-            redactor,
-            texts: BTreeMap::new(),
-            names: BTreeMap::new(),
+        let rules = self.redact.clone().marker(REDACTED);
+        let mut redact = Redact::new(knowing(&rules, &secrets)?);
+        // An exchange whose URL a secret is taken out of looks for it in the
+        // rest of the exchange too, by a redactor and a gate of its own.
+        let mut own = Vec::with_capacity(cassette.exchanges.len());
+        let mut exchanges = Vec::with_capacity(cassette.exchanges.len());
+        for exchange in &cassette.exchanges {
+            let found = from_url(&redact.redactor, &exchange.request.url);
+            if found.is_empty() {
+                exchanges.push(self.redacted(exchange, &mut redact, &gate));
+                own.push(None);
+            } else {
+                let all = [secrets.as_slice(), found.as_slice()].concat();
+                let gate = Gate::new(&all).map_err(Refused::Rules)?;
+                let mut by = Redact::new(knowing(&rules, &all)?);
+                exchanges.push(self.redacted(exchange, &mut by, &gate));
+                own.push(Some(gate));
+            }
+        }
+        let gates = |index: usize| own.get(index).and_then(Option::as_ref).unwrap_or(&gate);
+        let redacted = Cassette {
+            recorded_at: cassette.recorded_at,
+            exchanges,
         };
-        let redacted = each(cassette, |exchange| {
-            self.redacted(exchange, &mut redact, &gate)
-        });
-        leak::check(&gate, &redacted).map_err(Refused::Leak)?;
+        leak::check(gates, &redacted).map_err(Refused::Leak)?;
         let mut replace = Replace {
             pairs: &self.replace,
             ids: self.ids.as_ref().map(|ids| {
@@ -195,7 +213,7 @@ impl Scrub {
         };
         let replaced = each(&redacted, |exchange| rewritten(exchange, &mut replace));
         if replaced != redacted {
-            leak::check(&gate, &replaced).map_err(Refused::Leak)?;
+            leak::check(gates, &replaced).map_err(Refused::Leak)?;
         }
         Ok(replaced)
     }
@@ -241,6 +259,28 @@ fn of_the_wire(name: &str, value: &str) -> bool {
     is("content-length")
         || is("transfer-encoding")
         || (is("content-encoding") && value.eq_ignore_ascii_case("identity"))
+}
+
+/// A redactor of `rules` that also removes `secrets`, each as it may be
+/// written in a text, in each of redact's spellings. What is written in
+/// another way is for the gate to find.
+fn knowing(rules: &Builder, secrets: &[Secret<String>]) -> Result<Redactor, Refused> {
+    let spelled = secrets.iter().flat_map(spellings).collect();
+    rules.clone().known(spelled).build().map_err(Refused::Rules)
+}
+
+/// What `redactor` takes out of `url`, around the markers in it, of
+/// [`SHORTEST_FROM_URL`] characters or more, each once.
+fn from_url(redactor: &Redactor, url: &str) -> Vec<Secret<String>> {
+    let mut found: Vec<Secret<String>> = Vec::new();
+    let pieces = Marked::new(url).around.into_iter();
+    for value in pieces.flat_map(|piece| redactor.taken(piece)) {
+        let long = value.expose().chars().count() >= SHORTEST_FROM_URL;
+        if long && !found.iter().any(|held| held.expose() == value.expose()) {
+            found.push(value);
+        }
+    }
+    found
 }
 
 /// The credentials the headers of `cassette` carry, which may be in a body as
@@ -326,6 +366,14 @@ struct Redact {
 }
 
 impl Redact {
+    fn new(redactor: Redactor) -> Self {
+        Self {
+            redactor,
+            texts: BTreeMap::new(),
+            names: BTreeMap::new(),
+        }
+    }
+
     /// Whether `value` goes whole, for being under `name`, or for holding
     /// more values than a redactor reads: what was not read is not written.
     fn under(&self, name: &str, value: Value) -> bool {

@@ -12,7 +12,7 @@ use crate::cassette::FAILURES;
 use crate::credentials::{HEADERS, TELLING};
 use crate::json::{NAMED, NAMING};
 use crate::marker::MOST_MARKER_CHARS;
-use crate::scrub::{KEPT, MOST_BODY_BYTES};
+use crate::scrub::{KEPT, MOST_BODY_BYTES, SHORTEST_FROM_URL};
 use crate::{Limits, VERSION};
 
 #[test]
@@ -27,6 +27,7 @@ fn the_tables_are_the_constants() {
             "MOST_MARKER_CHARS": MOST_MARKER_CHARS,
             "NAMED": NAMED,
             "NAMING": NAMING,
+            "SHORTEST_FROM_URL": SHORTEST_FROM_URL,
             "TELLING": TELLING,
             "VERSION": VERSION,
         }))

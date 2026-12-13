@@ -48,6 +48,7 @@
     "key",
     "header"
   ],
+  "SHORTEST_FROM_URL": 8,
   "TELLING": 16,
   "VERSION": 1
 }

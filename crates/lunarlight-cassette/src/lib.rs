@@ -54,6 +54,15 @@
 //! `[REDACTED]`, which a replay takes for any text, so the request with the
 //! secret in it still finds its exchange.
 //!
+//! What is taken out of a request's URL is a known secret of its exchange:
+//! the answer may echo it, as a reset token in a hidden field, or a header
+//! may carry it where no rule looks. It is taken out of the exchange's
+//! headers and bodies, in each of redact's spellings, and the gate refuses
+//! the recording while it still holds it in another. A value shorter than
+//! [`SHORTEST_FROM_URL`] characters is taken out of the URL alone, as one
+//! that short is a word or a number of the answer as often as it is the
+//! secret.
+//!
 //! # The leak gate
 //!
 //! Scrubbing looks for what it knows, and what it does not know stays. So a
@@ -103,7 +112,7 @@ pub use matching::Matching;
 pub use read::ReadError;
 pub use recorder::Recorder;
 pub use replay::{Replay, Strayed};
-pub use scrub::{Refused, Scrub};
+pub use scrub::{Refused, SHORTEST_FROM_URL, Scrub};
 
 /// The version of the format this writes, and the only one it reads.
 pub const VERSION: u32 = 1;

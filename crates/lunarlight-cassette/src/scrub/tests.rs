@@ -1,4 +1,6 @@
-use lunarlight_redact::Keys;
+use std::fmt::Write as _;
+
+use lunarlight_redact::{Keys, Shape};
 
 use super::*;
 use crate::testing::{answered, asked, cassette, exchange, headers};
@@ -250,4 +252,101 @@ fn a_value_too_large_to_read_goes_whole() {
     let most = lunarlight_redact::MOST_VALUES;
     assert!(!redact.under("authorization", numbers(most - 2)));
     assert!(redact.under("authorization", numbers(most - 1)));
+}
+
+/// A scrub that takes the segment after `/password/reset/` out of a path.
+fn resetting() -> Scrub {
+    let mut shapes = Shape::standard().unwrap();
+    shapes.push(Shape::segment_after("reset", "/password/reset/").unwrap());
+    Scrub::default().redacting(Redactor::builder().shapes(shapes))
+}
+
+fn body_of(answer: &Result<Answered, lunarlight_http::UnansweredKind>) -> &str {
+    let bytes = answer.as_ref().unwrap().body.bytes().unwrap();
+    std::str::from_utf8(bytes).unwrap()
+}
+
+#[test]
+fn what_is_taken_from_a_url_is_taken_from_its_exchange() {
+    let token = "f3a9c2e17b4d8a06";
+    let mut request = asked(&format!("{URL}password/reset/{token}?email=a"));
+    request.headers = headers(&[&format!("X-Reset: {token}")]);
+    let mut response = answered(
+        200,
+        &format!(r#"<input type="hidden" name="t" value="{token}"> {token:?}"#),
+    );
+    response.headers = headers(&[&format!("Location: /done?from={token}")]);
+    // Another exchange is not this one's: what it holds is its own.
+    let other = exchange(asked(URL), answered(200, token));
+    let made = resetting()
+        .scrubbed(&cassette(vec![exchange(request, response), other]))
+        .unwrap();
+    let [first, second] = &made.exchanges[..] else {
+        panic!("two exchanges");
+    };
+    assert_eq!(
+        first.request.url,
+        format!("{URL}password/reset/[REDACTED]?email=a")
+    );
+    assert_eq!(first.request.headers, headers(&["X-Reset: [REDACTED]"]));
+    assert_eq!(
+        body_of(&first.answer),
+        r#"<input type="hidden" name="t" value="[REDACTED]"> "[REDACTED]""#
+    );
+    assert_eq!(
+        first.answer.as_ref().unwrap().headers,
+        headers(&["Location: /done?from=[REDACTED]"])
+    );
+    assert_eq!(body_of(&second.answer), token);
+}
+
+#[test]
+fn a_short_value_is_taken_from_the_url_alone() {
+    let short = "a".repeat(SHORTEST_FROM_URL - 1);
+    let long = "a".repeat(SHORTEST_FROM_URL);
+    for (value, body) in [(&short, short.as_str()), (&long, "[REDACTED]")] {
+        let request = asked(&format!("{URL}?access_token={value}"));
+        let recorded = cassette(vec![exchange(request, answered(200, value))]);
+        let made = Scrub::default().scrubbed(&recorded).unwrap();
+        assert_eq!(
+            made.exchanges[0].request.url,
+            format!("{URL}?access_token=[REDACTED]")
+        );
+        assert_eq!(body_of(&made.exchanges[0].answer), body);
+    }
+}
+
+#[test]
+fn what_is_taken_from_a_url_and_written_otherwise_is_refused() {
+    let token = "f3a9c2e17b4d8a06";
+    let request = asked(&format!("{URL}password/reset/{token}"));
+    let hex = token.bytes().fold(String::new(), |mut hex, byte| {
+        write!(hex, "{byte:02x}").unwrap();
+        hex
+    });
+    let recorded = cassette(vec![exchange(request, answered(200, &hex))]);
+    let refused = resetting().scrubbed(&recorded).unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "the cassette would hold a credential:\n- exchange 0, in the body of the response"
+    );
+}
+
+/// The markers a request was recorded with stay, and what is around them is
+/// read on its own.
+#[test]
+fn what_is_taken_from_a_url_is_taken_around_its_markers() {
+    let request = asked(&format!("{URL}[REDACTED:KEY]/token/Zq3vR8kT2pW5nY7mB4x"));
+    let response = answered(200, "Zq3vR8kT2pW5nY7mB4x [REDACTED:KEY]");
+    let made = Scrub::default()
+        .scrubbed(&cassette(vec![exchange(request, response)]))
+        .unwrap();
+    assert_eq!(
+        made.exchanges[0].request.url,
+        format!("{URL}[REDACTED:KEY]/token/[REDACTED]")
+    );
+    assert_eq!(
+        body_of(&made.exchanges[0].answer),
+        "[REDACTED] [REDACTED:KEY]"
+    );
 }
