@@ -810,3 +810,61 @@ reader it matches does (P9.52).
       could not fail and `Api::mailgun` without its secret, so it does not
       compile, and nothing in a push's checks builds it. Change:
       it calls them as they are, and a push builds every fuzz target.
+
+## Q22 The review of 2026-12-13, of `81d4e10a..ea46a80e`
+
+- [ ] **Q22.1 An upload's location may carry a login.** (S) `oci`'s
+      `put_to` checks the origin of the `Location` an upload answers
+      with, and the origin leaves a login out, so
+      `https://u:p@registry.example/v2/a/blobs/uploads/x` is followed and
+      the PUT carries the session's credential beside the login the
+      server wrote. A redirect, a realm and `next_page` each refuse a
+      login. Change: one public check in `http` for a URL that carries a
+      login, which `read.rs`, `session.rs` and `push.rs` call, and a
+      `Location` with a login is refused as `Elsewhere`, with a vector.
+- [ ] **Q22.2 Belgium takes a check of 00.** (S) `ident`'s `belgium`
+      tests `mod 97 of the first eight + check ≡ 0`, so where the first
+      eight are a multiple of 97 the check `00` passes, and
+      `BE0000009700` is taken; the check is 97 there. Change: the check
+      is `97 − (first eight mod 97)`, in Rust and TS, with a vector.
+- [ ] **Q22.3 A Czech birth number's remainder of 10 after 1985.** (S)
+      `birth_number` takes a whole that leaves 10 with a last digit of 0
+      in every year, and only numbers given out before 1985 may.
+      `CZ8501011300` is taken. Change: the exception holds where the
+      birth date is before 1985, in Rust and TS, with a vector.
+- [ ] **Q22.4 A country's letters fold as Unicode in TS.** (S) TS
+      `countryOfPrefix` and `countryOfIso` fold with `toUpperCase`, so
+      `ıt` is `IT` and `ſe` is `SE`, where Rust's `eq_ignore_ascii_case`
+      refuses both. Change: `bytes`' `upper`, and a vector with a
+      non-ASCII country.
+- [ ] **Q22.5 A lenient index passes over an entry whose digest is
+      nonsense.** (S) `Descriptor::entry` refuses a missing media type
+      or size before it reads the digest, so `Lenient` passes over
+      `{"digest":"nonsense"}`, where its doc says a digest that is not
+      one is refused all the same. Change: the digest is read first,
+      with a vector.
+- [ ] **Q22.6 A French number whose key is `FR`.** (S) `ident`'s
+      `read_in` strips the prefix before it checks, so a number written
+      without one whose old key is the letters `FR` loses its key and is
+      refused for its length. Change: where the stripped reading fails,
+      the whole is read, with a vector.
+- [ ] **Q22.7 `Polled::items` says what `Every` does not.** (S) Its doc
+      says the items are those the poll before had not read, each once;
+      forge's `Every` hands back known items and keeps repeats. Change:
+      the doc defers to the flow that made it.
+- [ ] **Q22.8 `every()` in TS shares the poll it came from.** (S) Rust's
+      `every(self)` takes the poll over and `step` is private; TS wraps
+      the same `Poll`, and `step` is public, marked `@internal`, so a
+      caller using both reads a mix of each other's items. Change: the
+      TS poll is taken over, and `step` is private to the module.
+- [ ] **Q22.9 Copies of this batch.** (S each) Gregorian days in a month
+      in `redact`'s `alike.rs` and `ident`'s `text.rs` (redact depends on
+      ident: one public check there); oci's `named` folds over `led()`'s
+      answer only to rename its secret (`led` takes a name).
+- [ ] **Q22.10 Small things.** (S) TS redact's `elevenTest` decodes the
+      whole match before its length check (1 MB to answer no); ident's TS
+      runner takes `country`, `plan` and `from` on every kind and its
+      `kinded(…, () => 1)` is the default; doc lines left unwrapped in
+      `feed/src/lib.rs`, `oci/src/lib.rs`, TS forge's README and
+      `index.ts`, with "asked as ever" and "as it was" said as what is;
+      `kvk.rs` says what the Chamber's numbers are, in the present.
