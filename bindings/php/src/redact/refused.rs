@@ -55,7 +55,7 @@ pub struct TooMany;
 impl TooMany {
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language.
-    const KIND: &'static str = "too_many";
+    const KIND: &str = "too_many";
 }
 
 impl TooMany {
@@ -135,7 +135,7 @@ impl InvalidRule {
 impl InvalidRule {
     /// The kinds of the error, which the engine names its refusals of rules
     /// by.
-    const KINDS: [&'static str; 3] = ["marker", "pattern", "known"];
+    const KINDS: [&str; 3] = ["marker", "pattern", "known"];
 
     /// The refusal of `kind` about `about`, in the engine's words.
     fn made(kind: &str, about: &Value) -> PhpResult<ZBox<ZendClassObject<Self>>> {
@@ -176,7 +176,7 @@ pub struct Leak;
 impl Leak {
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language.
-    const KIND: &'static str = "leak";
+    const KIND: &str = "leak";
 }
 
 impl Leak {
