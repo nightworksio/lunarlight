@@ -74,8 +74,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // issues asked for since the mark, with no validators on Forgejo, and commits cut where a parent
     // was not reached, or every item listed handed back judged fresh or not, and GitLab's issues
     // asked without the confidential; its links, its flows, its timestamps and the poll's reading
-    // are `http`'s, base64 `bytes`', a JWS `crypto`'s.
-    forge: 20_400,
+    // are `http`'s, base64 `bytes`', a JWS `crypto`'s, and a moment's date `calendar`'s.
+    forge: 20_450,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 9_500,
     handoff: 600,
