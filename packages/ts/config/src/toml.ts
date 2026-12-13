@@ -305,13 +305,14 @@ class Scan {
             if (this.byte() === EQUALS) {
                 this.advance(1);
                 this.spaces();
-                if (startsValue(this.byte()) && this.value()) {
-                    return;
+                if (startsValue(this.byte())) {
+                    this.value();
                 }
             }
             // What is left of the line, a comment or what no reader takes, is the setting's, its
             // line end with it, and so is the end of a text whose last line has none: a value that
-            // ends leaves the trail its setting's path.
+            // ends leaves the trail its setting's path. Where the value held the byte asked about,
+            // that byte is behind the cursor, and reading stops here.
             if (!this.line() || this.#at < this.i) {
                 return;
             }
@@ -496,12 +497,12 @@ class Scan {
     }
 
     /**
-     * Whether the value at the cursor, whose path the trail holds, holds the byte asked about, the
-     * trail left its path; false where the value ends before it, the trail left the value's own. The
-     * arrays and inline tables within are read on a stack of their own, so a file nested deep is
-     * read in as much memory as its text and no more of the call stack.
+     * Past the value at the cursor, whose path the trail holds: up to the byte asked about where the
+     * value holds it, the trail left its path, or to the value's end, the trail left the value's
+     * own. The arrays and inline tables within are read on a stack of their own, so a file nested
+     * deep is read in as much memory as its text and no more of the call stack.
      */
-    value(): boolean {
+    value(): void {
         const frames: Frame[] = [];
         let from: number | undefined;
         while (from !== this.i) {
@@ -523,13 +524,12 @@ class Scan {
             // Once what was read holds the byte asked about, the path is the value's, or that of
             // the frame a bracket opened: this is the one place reading stops at it.
             if (this.passed()) {
-                break;
+                return;
             }
             if (!this.next(frames)) {
-                return false;
+                return;
             }
         }
-        return true;
     }
 
     /**
