@@ -1,16 +1,14 @@
 // The sending side: a delivery signed under a vendor's scheme, as that vendor would sign it.
 
-import { type Bytes, base64 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, base64, hex, sha256 } from '@nightworksio/lunarlight-bytes';
 import { PrivateKey as Read } from '@nightworksio/lunarlight-crypto';
 import { ed25519Signed, mac } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import { unwritable } from '@nightworksio/lunarlight-http';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
-import { hex } from './bytes.ts';
 import { type Carried, type Row, type Scheme, type Vendor, row } from './catalogue.ts';
 import { instant } from './clock.ts';
 import { type Key, type Sent, content, exposed, keyBytes, namesASignature } from './delivery.ts';
-import { sha256 } from './signature.ts';
 
 /** What a delivery sends that its signature may cover. */
 export interface Outgoing {
@@ -228,7 +226,7 @@ async function signed(
         throw new Unsigned('no_key_id');
     }
     if (key instanceof PrivateKey) {
-        const message = vendor.algorithm === 'Ed25519' ? covered : await sha256(covered);
+        const message = vendor.algorithm === 'Ed25519' ? covered : sha256(covered);
         return [await ed25519(key.read(), message), undefined];
     }
     const secret = keyBytes(vendor.key, exposed(key));

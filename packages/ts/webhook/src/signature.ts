@@ -1,15 +1,11 @@
 // Whether a signature is a key's, by the crypto-rustcrypto package, in time that says nothing of
 // where the two differ.
 
-import { type Bytes } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, sha256 } from '@nightworksio/lunarlight-bytes';
 import { PublicKey } from '@nightworksio/lunarlight-crypto';
 import { ed25519Verifies, mac, macHolds } from '@nightworksio/lunarlight-crypto-rustcrypto';
 
 import type { Algorithm } from './catalogue.ts';
-
-export async function sha256(content: Bytes): Promise<Bytes> {
-    return new Uint8Array(await crypto.subtle.digest('SHA-256', content));
-}
 
 /** Whether `signature` is what `key` makes of `content`. */
 export async function holds(
@@ -25,7 +21,7 @@ export async function holds(
         case 'Ed25519':
             return ed25519(key, content, signature);
         case 'Ed25519 of SHA-256':
-            return ed25519(key, await sha256(content), signature);
+            return ed25519(key, sha256(content), signature);
         case 'token':
             // WebCrypto compares nothing but signatures. Two texts that the key signs the same
             // are the same, and not even the length of the key shows.

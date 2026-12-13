@@ -2,10 +2,6 @@
 
 import type { Bytes } from '@nightworksio/lunarlight-bytes';
 
-export function hex(bytes: Uint8Array): string {
-    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
 export function unhex(written: string): Bytes | undefined {
     if (written.length % 2 !== 0 || /[^0-9a-fA-F]/.test(written)) {
         return undefined;

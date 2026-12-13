@@ -6,7 +6,14 @@
 // and times with no key, for a caller that fetches keys for each token, and tells whoever presents
 // a forged token which of those it passes, so it is asked for and never done by `checkIdToken`.
 
-import { bytewise, jsonTree, LATEST_TIMESTAMP_MILLIS, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    bytewise,
+    hex,
+    jsonTree,
+    LATEST_TIMESTAMP_MILLIS,
+    sha256,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import {
     type Algorithm,
@@ -18,12 +25,10 @@ import {
 } from '@nightworksio/lunarlight-crypto';
 import { REDACTED, type Secret } from '@nightworksio/lunarlight-secret';
 
-import { hex } from './bytes.ts';
 import { secondAt } from './clock.ts';
 import { field, held } from './delivery.ts';
 import { FEWEST_RSA_BITS, asked, instant, read, setOf, signed, time } from './openid.ts';
 import { Refused, outside } from './refused.ts';
-import { sha256 } from './signature.ts';
 import type { Verified } from './verified.ts';
 
 /**
@@ -290,7 +295,7 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
         (name) => claimed(claims, name),
         {
             proof: 'presented',
-            id: `openid:${hex(await sha256(input))}`,
+            id: `openid:${hex(sha256(input))}`,
             until: new Date(at),
         },
     );
@@ -382,7 +387,7 @@ async function believed(
     }
     if (rules.nonce !== undefined) {
         const presented = field(claims, 'nonce');
-        if (presented === undefined || !(await same(rules.nonce, presented))) {
+        if (presented === undefined || !same(rules.nonce, presented)) {
             throw new Refused('wrong_nonce');
         }
     }
@@ -396,7 +401,7 @@ async function believed(
         }
         if (
             typeof carried !== 'string' ||
-            !(await same(await halfHash(algorithm, issued.expose()), carried))
+            !same(await halfHash(algorithm, issued.expose()), carried)
         ) {
             throw new Refused('wrong_claim', name);
         }
@@ -556,8 +561,8 @@ function secretOf(given: Secret | undefined, what: string): Secret | undefined {
     return given;
 }
 
-async function same(one: string, other: string): Promise<boolean> {
-    const [left, right] = await Promise.all([sha256(utf8(one)), sha256(utf8(other))]);
+function same(one: string, other: string): boolean {
+    const [left, right] = [sha256(utf8(one)), sha256(utf8(other))];
     let differs = 0;
     for (const [at, byte] of left.entries()) {
         // Both are digests of one length.

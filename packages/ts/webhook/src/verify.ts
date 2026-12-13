@@ -1,6 +1,7 @@
+import { hex, sha256 } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 
-import { cut, hex } from './bytes.ts';
+import { cut } from './bytes.ts';
 import { instant } from './clock.ts';
 import { type Algorithm, type Row, type Scheme, type Vendor, row } from './catalogue.ts';
 import {
@@ -17,7 +18,7 @@ import {
     trimmed,
 } from './delivery.ts';
 import { Refused, outside } from './refused.ts';
-import { holds, sha256 } from './signature.ts';
+import { holds } from './signature.ts';
 import type { Verified } from './verified.ts';
 
 /**
@@ -41,7 +42,7 @@ export async function verify(scheme: Vendor | Scheme, delivery: Delivery): Promi
     }
     const claim = claimed(vendor, received);
     const digest = vendor.content.includes('fields') ? bodyHash(delivery.sent) : undefined;
-    if (digest !== undefined && digest.toLowerCase() !== hex(await sha256(received.body))) {
+    if (digest !== undefined && digest.toLowerCase() !== hex(sha256(received.body))) {
         throw new Refused('wrong_signature');
     }
     const [algorithm, keys] = chosen(vendor, received);
@@ -116,7 +117,7 @@ async function proven(
             // Without an id, a delivery is known by what was signed and not by its signature:
             // one signed with two keys has two signatures, and sending the other would make
             // it a new delivery.
-            const id = claim.id ?? (proof === 'signed' ? hex(await sha256(signed)) : undefined);
+            const id = claim.id ?? (proof === 'signed' ? hex(sha256(signed)) : undefined);
             return { proof, id: id === undefined ? null : `${name}:${id}`, until };
         }
     }

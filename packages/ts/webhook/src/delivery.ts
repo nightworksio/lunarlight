@@ -3,6 +3,7 @@
 import {
     type Bytes,
     fromBase64,
+    hex,
     joined,
     jsonTree,
     LATEST_TIMESTAMP_MILLIS,
@@ -13,7 +14,7 @@ import type { Clock } from '@nightworksio/lunarlight-clock';
 import { Authorization, formFields } from '@nightworksio/lunarlight-http';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
-import { cut, hex, unhex } from './bytes.ts';
+import { cut, unhex } from './bytes.ts';
 import type { Carried, KeyForm, Row } from './catalogue.ts';
 import { Refused } from './refused.ts';
 
