@@ -852,6 +852,62 @@ the architecture table lands with the crate.
       `lunarlight-extractor`, S) `ident`'s `Phone::read_in` walks a
       number's characters by hand. A fuzz target reads any bytes as one,
       and finds no panic and no answer past its bound.
+- [ ] **P9.64 `forge`: the rest of a forge's REST.** (agent:
+      `lunarlight-extractor`, L) Tags, milestones, deployments, packages,
+      a workflow's runs started again, merge queues, Actions variables,
+      security alerts, an owner's events and the issue events of a
+      webhook, for GitHub, GitLab and Forgejo where each has them,
+      sans-IO, in the crate and its TS twin, with vectors.
+- [ ] **P9.65 `chat`: what a bot does besides posting.** (agent:
+      `lunarlight-extractor`, M–L) A post edited, deleted, pinned and
+      unpinned; a channel's history read back to find a marker; the
+      commands and button presses a chat service sends in, each checked
+      as `webhook` checks a delivery; and the Bot Framework's bot, in the
+      crate and its TS twin, with vectors.
+- [ ] **P9.66 `mail`: Gmail's API.** (agent: `lunarlight-extractor`, S)
+      A message sent through Gmail's API beside the other vendors, in
+      the crate and its TS twin, with vectors.
+- [ ] **P9.67 `llm`: three more vendors.** (agent:
+      `lunarlight-extractor`, M) TypeSafe, Workers AI and Spin's model
+      calls beside Anthropic, OpenAI, Gemini and Bedrock, with vectors.
+- [ ] **P9.68 `schedule`: weekly windows.** (agent:
+      `lunarlight-extractor`, M) Quiet hours on chosen weekdays, a whole
+      day at a weekend, and windows joined into one, across a change of
+      offset, in the crate and its TS twin, with vectors.
+- [ ] **P9.69 `oauth`: a device's grant and a token revoked.** (agent:
+      `lunarlight-extractor`, S–M) RFC 8628's device authorization and
+      RFC 7009's revocation, as requests and answers, in the crate and
+      its TS twin, with vectors.
+- [ ] **P9.70 `version`: the bump a pattern names.** (agent:
+      `lunarlight-extractor`, S) A pattern a configuration writes for a
+      bot's title, with `{package}`, `{from}` and `{to}` taken out of it,
+      and the size of the bump, in the crate and its TS twin, with
+      vectors.
+- [ ] **P9.71 `crypto`: codecs, a key set written, and two backends.**
+      (agent: `lunarlight-extractor`, M) Standard base64 and hex beside
+      base64url; a `JwkSet` written as well as read; and backends on
+      ring and on WebCrypto beside `crypto-rustcrypto`, each passing the
+      same suite and vectors.
+- [ ] **P9.72 `store-spin`: SQL.** (agent: `lunarlight-extractor`, S–M)
+      Spin's SQLite reached through the `Sql` port beside its key-value
+      store, with the conformance suite.
+- [ ] **P9.73 Fastly's HTTP and Lambda's runtime.** (agent:
+      `lunarlight-extractor`, M each) An `egress-fastly` adapter over
+      dynamic backends, and an adapter that runs a handler under AWS
+      Lambda's runtime API over P9.38's payload; each an adapter crate,
+      never a dependency of a core crate.
+- [ ] **P9.74 `schema`: JSON Schema.** (agent: `lunarlight-extractor`, L)
+      A document checked against a JSON Schema (2020-12), with the
+      keyword set it takes stated and the rest refused, in the crate and
+      its TS twin, with the official test suite as vectors.
+- [ ] **P9.75 `config`: TOML edited in place.** (agent:
+      `lunarlight-extractor`, M) A key set, added or removed in a TOML
+      file with every other byte kept, as `config` edits .env and INI
+      files, in the crate and its TS twin, with vectors.
+- [ ] **P9.76 git's config.** (agent: `lunarlight-extractor`, S) git's
+      config format read: sections, subsections, includes left to the
+      caller, a remote's URL and the user's identity, in a crate or
+      `config`'s module, with vectors.
 
 Not now, each with what would change that:
 
