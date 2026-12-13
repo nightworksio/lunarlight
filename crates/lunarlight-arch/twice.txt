@@ -82,13 +82,6 @@ crates/lunarlight-egress/tests/ports/following.rs:moved
 crates/lunarlight-facts/src/blade.rs:Reader::find
 crates/lunarlight-facts/src/script/vue.rs:Reader::next
 
-# Not in Q13: the error of each reader with a place prints it the same way;
-# one `Debug` for an error with a `Place`, beside `Place`.
-crates/lunarlight-feed/src/error.rs:<Error as Debug>::fmt
-
-# Not in Q13: the same error with a place whose lines end at `\n` alone.
-crates/lunarlight-feed/src/error.rs:Error::new
-
 # Q13.9: feed's JSON and XML tests show an entry the same way.
 crates/lunarlight-feed/src/json/tests.rs:shown
 crates/lunarlight-feed/src/xml/tests.rs:shown

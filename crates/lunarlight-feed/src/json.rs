@@ -8,7 +8,7 @@
 
 use lunarlight_json::{Object, Value};
 
-use crate::error::{Error, Kind};
+use crate::error::{Error, Kind, from_json};
 use crate::feed::{Draft, Entry, Feed, Format, Markup, Text};
 use crate::link::{self, Bases, Written};
 use crate::options::Options;
@@ -23,8 +23,7 @@ pub(crate) fn read(text: &str, options: &Options) -> Result<Feed, Error> {
         .bytes(options.limits.most_bytes())
         .depth(options.limits.most_depth());
     let json = lunarlight_json::Options::new().limits(limits);
-    let document =
-        lunarlight_json::parse(text, &json).map_err(|error| Error::json(&error, text))?;
+    let document = lunarlight_json::parse(text, &json).map_err(|error| from_json(error, text))?;
     let root = document.root();
     let feed = match root.value() {
         Value::Object(feed) if string(&feed, "version").is_some_and(|v| v.starts_with(VERSION)) => {

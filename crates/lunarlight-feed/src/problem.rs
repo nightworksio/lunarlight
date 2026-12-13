@@ -3,7 +3,7 @@
 use lunarlight_problem::file::{self, Held, REPAIR, UNREAD};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind, PollError};
+use crate::{Kind, PollError};
 
 /// What it means that a poll found nothing: the cursor it began with is
 /// the one to poll with again.
@@ -12,9 +12,12 @@ const UNPOLLED: &str = "Nothing of the feed was taken, and its cursor is as it w
 /// What it means that a feed passes a limit.
 const LARGER: &str = file::larger(Held::Read);
 
-impl Explain for Error {
+/// A text refused for this reason, explained without the place: an
+/// [`Error`](crate::Error) is explained so, with the line it names as the
+/// detail.
+impl Explain for Kind {
     fn explain(&self, code: Code) -> Problem {
-        let (what, means, todo) = match self.reason() {
+        let (what, means, todo) = match self {
             Kind::NotAFeed => (
                 "The address does not answer with a feed.",
                 UNREAD,
@@ -56,7 +59,7 @@ impl Explain for PollError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Limits, Options, read};
+    use crate::{Error, Limits, Options, read};
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",

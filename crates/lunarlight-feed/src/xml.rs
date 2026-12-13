@@ -17,7 +17,7 @@ mod space;
 use jiff::Timestamp;
 use lunarlight_xml::{Doctype, Element, Entities, Event, Node, Reader};
 
-use crate::error::{Error, Kind};
+use crate::error::{Error, Kind, from_xml};
 use crate::feed::{Draft, Entry, Feed, Format, Markup, Text, first};
 use crate::link::{self, Bases, Written};
 use crate::options::Options;
@@ -55,7 +55,7 @@ pub(crate) fn read(text: &str, options: &Options) -> Result<Feed, Error> {
     };
     reading.scopes.enter(&root, &mut reading.bases);
     loop {
-        match reader.read().map_err(|error| Error::xml(error, text))? {
+        match reader.read().map_err(|error| from_xml(error, text))? {
             Event::Start(element) => reading.start(&mut reader, element)?,
             Event::End(_) => reading.end(),
             Event::Eof => break,
@@ -92,7 +92,7 @@ pub(crate) fn read(text: &str, options: &Options) -> Result<Feed, Error> {
 /// element there. A text with no element is no feed.
 fn unrooted(error: Option<lunarlight_xml::Error>, text: &str) -> Error {
     match error {
-        Some(error) if error.reason() != lunarlight_xml::Kind::NoRoot => Error::xml(error, text),
+        Some(error) if error.reason() != lunarlight_xml::Kind::NoRoot => from_xml(error, text),
         _ => Error::new(Kind::NotAFeed, text, text.len()),
     }
 }
@@ -336,7 +336,7 @@ impl<'t> Reading<'t> {
         }
         let element = reader
             .complete(element)
-            .map_err(|error| Error::xml(error, self.text))?;
+            .map_err(|error| from_xml(error, self.text))?;
         let field = Field::of(vocabulary, element.local());
         match (self.open.last_mut(), field) {
             (Some(Part::Entry(draft)), Some(field)) => {
