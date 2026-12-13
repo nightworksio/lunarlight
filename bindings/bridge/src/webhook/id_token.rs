@@ -4,7 +4,7 @@
 //! { "token": "eyJ…", "jwks": { "keys": […] },
 //!   "issuers": ["https://token.actions.example"], "audiences": ["https://hooks.example"],
 //!   "profile": "id_token", "party": "client", "nonce": "…",
-//!   "access_token": "…", "code": "…",
+//!   "access_token": "…", "code": "…", "require_hashes": true,
 //!   "algorithms": ["RS256", "ES256", "EdDSA"], "leeway": 60, "max_age": 600, "lifetime": 3600,
 //!   "fewest_rsa_bits": 3072, "claims": { "repository": "org/*" },
 //!   "now": "2026-01-01T00:00:00Z" }
@@ -12,11 +12,13 @@
 //!
 //! `issuers` and `audiences` name one or more each, and everything after them
 //! may be left out. `profile` is `id_token`, or `jwt` for a bearer token that
-//! need not name `sub` or `iat`. The durations are whole seconds, and
-//! `fewest_rsa_bits` only raises the floor: a number past what this machine
-//! counts in is past every key, and refuses every RSA key as one. The
-//! issuer's keys are as it publishes them, and keys left out, or `null`, are
-//! none.
+//! need not name `sub` or `iat`. `require_hashes` refuses a token that
+//! lacks the `at_hash` of the access token or the `c_hash` of the code
+//! named, and is `false` where it is left out. The durations are whole
+//! seconds, and `fewest_rsa_bits` only raises the floor: a number past what
+//! this machine counts in is past every key, and refuses every RSA key as
+//! one. The issuer's keys are as it publishes them, and keys left out, or
+//! `null`, are none.
 //!
 //! [`screen_id_token`] holds a token to its rules with no key, for a host
 //! that fetches the issuer's keys for each token: the same request, with no
@@ -49,6 +51,8 @@ struct Presented {
     nonce: Option<String>,
     access_token: Option<String>,
     code: Option<String>,
+    #[serde(default)]
+    require_hashes: bool,
     algorithms: Option<Vec<String>>,
     leeway: Option<u64>,
     max_age: Option<u64>,
@@ -119,6 +123,9 @@ fn stated(request: &str) -> Result<Stated, Failure> {
     }
     if let Some(code) = presented.code {
         rules = rules.code(Secret::new(code));
+    }
+    if presented.require_hashes {
+        rules = rules.require_hashes();
     }
     if let Some(names) = presented.algorithms {
         let algorithms = names
@@ -317,6 +324,14 @@ mod tests {
             ),
             (json!({ "party": "client" }), "wrong_audience"),
             (json!({ "nonce": "n" }), "wrong_nonce"),
+            (
+                json!({ "access_token": "a", "require_hashes": true }),
+                "wrong_claim",
+            ),
+            (
+                json!({ "code": "c", "require_hashes": true }),
+                "wrong_claim",
+            ),
             (json!({ "algorithms": ["RS256"] }), "algorithm"),
             (json!({ "lifetime": 309 }), "outside_tolerance"),
             (json!({ "max_age": 600 }), "stale_sign_in"),
@@ -340,6 +355,9 @@ mod tests {
         }
         let early = json!({ "now": "2027-01-15T08:05:59Z" });
         assert!(check_id_token(&request(&early)).is_ok());
+        // Without the rule, a token need carry neither hash.
+        let issued = json!({ "access_token": "a", "code": "c", "require_hashes": false });
+        assert!(check_id_token(&request(&issued)).is_ok());
     }
 
     #[test]
@@ -352,6 +370,7 @@ mod tests {
             json!({ "more": 1 }),
             json!({ "profile": "saml" }),
             json!({ "fewest_rsa_bits": -1 }),
+            json!({ "require_hashes": "yes" }),
         ] {
             assert_eq!(kind(&changes), "request", "{changes}");
         }
