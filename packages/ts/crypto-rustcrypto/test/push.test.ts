@@ -35,7 +35,7 @@ async function failure(sealing: () => Promise<unknown>): Promise<CryptoError> {
 test('a message sealed with the host’s bytes opens for its browser alone', async () => {
     const to = new Subscription(await agreementPublic(receiver()), auth());
     const sealed = await sealPush(to, utf8('wake'), 20);
-    expect(sealed.length).toBe(86 + 4 + 1 + 20 + 16);
+    expect(sealed).toHaveLength(86 + 4 + 1 + 20 + 16);
     expect(await sealPush(to, utf8('wake'), 20)).not.toEqual(sealed);
     expect(await openPush(receiver(), auth(), sealed)).toEqual(utf8('wake'));
     const key = SharedKey.of(SecretBytes.of(utf8('keying material')));
@@ -79,7 +79,7 @@ test('what the coding cannot write is refused', async () => {
     }
     const unsealable = await failure(() => sealCoded(key, 18, new Uint8Array(), utf8('x'), none));
     expect([unsealable.kind, unsealable.secretName]).toEqual(['unsealable', 'IKM']);
-    expect((await sealCoded(key, 0xffff_ffff, new Uint8Array(255), new Uint8Array())).length).toBe(
+    expect(await sealCoded(key, 0xffff_ffff, new Uint8Array(255), new Uint8Array())).toHaveLength(
         21 + 255 + 17,
     );
 });

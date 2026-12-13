@@ -122,24 +122,23 @@ async function coded(
     }
     const size = new Uint8Array(4);
     new DataView(size.buffer).setUint32(0, recordSize);
-    const out: Uint8Array[] = [salt, size, Uint8Array.of(keyId.length), keyId];
-    for (const [number, part] of parts.entries()) {
-        const end =
-            number === parts.length - 1
-                ? joined([Uint8Array.of(2), new Uint8Array(padding)])
-                : Uint8Array.of(1);
-        const record = joined([part, end]);
-        out.push(
-            new Uint8Array(
+    // Each record is sealed by its own nonce, so all of them are sealed at once.
+    const records = await Promise.all(
+        parts.map(async (part, number) => {
+            const end =
+                number === parts.length - 1
+                    ? joined([Uint8Array.of(2), new Uint8Array(padding)])
+                    : Uint8Array.of(1);
+            return new Uint8Array(
                 await crypto.subtle.encrypt(
                     { name: 'AES-GCM', iv: nonce(first, number), tagLength: 128 },
                     key,
-                    record,
+                    joined([part, end]),
                 ),
-            ),
-        );
-    }
-    return joined(out);
+            );
+        }),
+    );
+    return joined([salt, size, Uint8Array.of(keyId.length), keyId, ...records]);
 }
 
 /**
@@ -276,7 +275,7 @@ export async function sealCoded(
     if (
         !Number.isInteger(recordSize) ||
         recordSize < FEWEST_RECORD_BYTES ||
-        recordSize > 0xffff_ffff ||
+        recordSize > 0xff_ff_ff_ff ||
         keyId.length > 255
     ) {
         throw new CryptoError('uncodable');

@@ -74,61 +74,78 @@ function permute(state: Uint32Array): void {
     const columns = new Uint32Array(10);
     const turned = new Uint32Array(50);
     for (let round = 0; round < ROUNDS; round++) {
-        // θ: each column's parity, and each lane given that of the column before it and of the
-        // column after it turned by one bit.
-        for (const at of columns.keys()) {
-            columns[at] =
-                word32(state, at) ^
-                word32(state, at + 10) ^
-                word32(state, at + 20) ^
-                word32(state, at + 30) ^
-                word32(state, at + 40);
-        }
-        for (let x = 0; x < 5; x++) {
-            const [before, after] = [2 * ((x + 4) % 5), 2 * ((x + 1) % 5)];
-            const [low, high] = [word32(columns, after), word32(columns, after + 1)];
-            const addedLow = word32(columns, before) ^ ((low << 1) | (high >>> 31));
-            const addedHigh = word32(columns, before + 1) ^ ((high << 1) | (low >>> 31));
-            for (const row of ROWS) {
-                const lane = row + x;
-                state[2 * lane] = word32(state, 2 * lane) ^ addedLow;
-                state[2 * lane + 1] = word32(state, 2 * lane + 1) ^ addedHigh;
-            }
-        }
-        // ρ and π: the lane at (x, y) turned by its offset and moved to (y, 2x + 3y).
-        for (let lane = 0; lane < 25; lane++) {
-            const [x, y] = [lane % 5, Math.floor(lane / 5)];
-            const offset = Number(OFFSETS[lane]);
-            let [low, high] = [word32(state, 2 * lane), word32(state, 2 * lane + 1)];
-            // A turn by 32 bits or more, up to 63, swaps the words.
-            if ((offset & 32) !== 0) {
-                [low, high] = [high, low];
-            }
-            const by = offset & 31;
-            if (by !== 0) {
-                [low, high] = [
-                    (low << by) | (high >>> (32 - by)),
-                    (high << by) | (low >>> (32 - by)),
-                ];
-            }
-            const to = y + 5 * ((2 * x + 3 * y) % 5);
-            turned[2 * to] = low;
-            turned[2 * to + 1] = high;
-        }
-        // χ: each lane given the lane after the next where the next is clear, along its row.
-        for (const lane of OFFSETS.keys()) {
-            const row = lane - (lane % 5);
-            const next = 2 * (row + ((lane + 1) % 5));
-            const nextButOne = 2 * (row + ((lane + 2) % 5));
-            state[2 * lane] =
-                word32(turned, 2 * lane) ^ (~word32(turned, next) & word32(turned, nextButOne));
-            state[2 * lane + 1] =
-                word32(turned, 2 * lane + 1) ^
-                (~word32(turned, next + 1) & word32(turned, nextButOne + 1));
-        }
+        theta(state, columns);
+        rhoPi(state, turned);
+        chi(state, turned);
         // ι
         state[0] = word32(state, 0) ^ word32(CONSTANTS, 2 * round);
         state[1] = word32(state, 1) ^ word32(CONSTANTS, 2 * round + 1);
+    }
+}
+
+/**
+ * θ: each column's parity, kept in `columns`, and each lane of `state` given that of the column
+ * before it and of the column after it turned by one bit.
+ */
+function theta(state: Uint32Array, columns: Uint32Array): void {
+    for (const at of columns.keys()) {
+        columns[at] =
+            word32(state, at) ^
+            word32(state, at + 10) ^
+            word32(state, at + 20) ^
+            word32(state, at + 30) ^
+            word32(state, at + 40);
+    }
+    for (let x = 0; x < 5; x++) {
+        const [before, after] = [2 * ((x + 4) % 5), 2 * ((x + 1) % 5)];
+        const [low, high] = [word32(columns, after), word32(columns, after + 1)];
+        const addedLow = word32(columns, before) ^ ((low << 1) | (high >>> 31));
+        const addedHigh = word32(columns, before + 1) ^ ((high << 1) | (low >>> 31));
+        for (const row of ROWS) {
+            const lane = row + x;
+            state[2 * lane] = word32(state, 2 * lane) ^ addedLow;
+            state[2 * lane + 1] = word32(state, 2 * lane + 1) ^ addedHigh;
+        }
+    }
+}
+
+/**
+ * ρ and π: the lane of `state` at (x, y) turned by its offset and moved to (y, 2x + 3y) of
+ * `turned`.
+ */
+function rhoPi(state: Uint32Array, turned: Uint32Array): void {
+    for (let lane = 0; lane < 25; lane++) {
+        const [x, y] = [lane % 5, Math.floor(lane / 5)];
+        const offset = Number(OFFSETS[lane]);
+        let [low, high] = [word32(state, 2 * lane), word32(state, 2 * lane + 1)];
+        // A turn by 32 bits or more, up to 63, swaps the words.
+        if ((offset & 32) !== 0) {
+            [low, high] = [high, low];
+        }
+        const by = offset & 31;
+        if (by !== 0) {
+            [low, high] = [(low << by) | (high >>> (32 - by)), (high << by) | (low >>> (32 - by))];
+        }
+        const to = y + 5 * ((2 * x + 3 * y) % 5);
+        turned[2 * to] = low;
+        turned[2 * to + 1] = high;
+    }
+}
+
+/**
+ * χ: each lane of `state`, from `turned`, given the lane after the next where the next is clear,
+ * along its row.
+ */
+function chi(state: Uint32Array, turned: Uint32Array): void {
+    for (const lane of OFFSETS.keys()) {
+        const row = lane - (lane % 5);
+        const next = 2 * (row + ((lane + 1) % 5));
+        const nextButOne = 2 * (row + ((lane + 2) % 5));
+        state[2 * lane] =
+            word32(turned, 2 * lane) ^ (~word32(turned, next) & word32(turned, nextButOne));
+        state[2 * lane + 1] =
+            word32(turned, 2 * lane + 1) ^
+            (~word32(turned, next + 1) & word32(turned, nextButOne + 1));
     }
 }
 
