@@ -173,7 +173,9 @@ mod tests {
     use lunarlight_secret::Secret;
 
     use crate::location::Location;
-    use crate::render::testing::{SPECIMEN_KEY, fits, specimen};
+    use lunarlight_testkit::fits;
+
+    use crate::render::testing::{SPECIMEN_KEY, specimen};
 
     /// The summary of the specimen, whole.
     const SPECIMEN: &str = "\

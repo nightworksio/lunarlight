@@ -159,7 +159,9 @@ mod tests {
     use super::*;
     use crate::finding::Finding;
     use crate::location::Location;
-    use crate::render::testing::{SPECIMEN_KEY, fits, specimen};
+    use lunarlight_testkit::fits;
+
+    use crate::render::testing::{SPECIMEN_KEY, specimen};
     use lunarlight_secret::Secret;
 
     fn read(report: CodeQuality<'_>) -> Value {

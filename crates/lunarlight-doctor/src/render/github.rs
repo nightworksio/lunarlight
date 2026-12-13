@@ -109,7 +109,9 @@ mod tests {
     use lunarlight_secret::Secret;
 
     use crate::location::Location;
-    use crate::render::testing::{SPECIMEN_KEY, fits, specimen};
+    use lunarlight_testkit::fits;
+
+    use crate::render::testing::{SPECIMEN_KEY, specimen};
 
     #[test]
     fn each_check_that_did_not_simply_hold_is_one_annotation() {

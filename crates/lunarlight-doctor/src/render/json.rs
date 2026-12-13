@@ -108,7 +108,9 @@ mod tests {
     use lunarlight_secret::{Secret, SecretText};
 
     use crate::location::Location;
-    use crate::render::testing::{SPECIMEN_KEY, fits, specimen};
+    use lunarlight_testkit::fits;
+
+    use crate::render::testing::{SPECIMEN_KEY, specimen};
 
     #[test]
     fn a_report_is_one_line_of_json_with_its_keys_in_one_order() {

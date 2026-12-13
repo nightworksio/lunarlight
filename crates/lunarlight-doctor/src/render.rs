@@ -48,8 +48,6 @@ pub(crate) use json::Document;
 pub(crate) mod testing {
     //! The reports the renderers' tests and the schema's share.
 
-    use std::fmt::{self, Display, Write};
-
     use lunarlight_secret::{Secret, SecretText};
 
     use crate::finding::Finding;
@@ -58,24 +56,6 @@ pub(crate) mod testing {
 
     /// The credential in the specimen, which no rendering of it may hold.
     pub(crate) const SPECIMEN_KEY: &str = "hunter2-hunter2";
-
-    /// A writer with room for `left` more bytes, which fails past them.
-    struct Room {
-        left: usize,
-    }
-
-    impl Write for Room {
-        fn write_str(&mut self, text: &str) -> fmt::Result {
-            self.left = self.left.checked_sub(text.len()).ok_or(fmt::Error)?;
-            Ok(())
-        }
-    }
-
-    /// Whether `rendered` fits a writer with room for `room` bytes: a
-    /// renderer hands on the error of the writer it was given.
-    pub(crate) fn fits(rendered: &impl Display, room: usize) -> bool {
-        write!(Room { left: room }, "{rendered}").is_ok()
-    }
 
     /// A report with a check of every status, as a doctor would word them.
     pub(crate) fn specimen() -> Report {

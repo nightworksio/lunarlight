@@ -116,7 +116,9 @@ mod tests {
     use lunarlight_secret::Secret;
 
     use crate::location::Location;
-    use crate::render::testing::{SPECIMEN_KEY, fits, specimen};
+    use lunarlight_testkit::fits;
+
+    use crate::render::testing::{SPECIMEN_KEY, specimen};
     use crate::report::Report;
 
     #[test]
