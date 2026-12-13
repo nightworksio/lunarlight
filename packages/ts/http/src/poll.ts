@@ -41,6 +41,27 @@ import { type HttpResponse, headerOf, succeeded } from './response.ts';
 import { timestamp } from './timestamp.ts';
 
 /**
+ * The headers that carry `etag` and `lastModified` back, each with its validator where the header
+ * can carry it, as the Rust crate's `conditions` pairs them: the one rule a conditional request and
+ * the validators a poll keeps are held to, so a validator kept is one a request sends.
+ */
+function conditions(
+    etag: string | undefined,
+    lastModified: string | undefined,
+): readonly [Condition, Condition] {
+    const carried = (name: string, validator: string | undefined): Condition => [
+        name,
+        validator === undefined || unwritable(name, validator) !== undefined
+            ? undefined
+            : validator,
+    ];
+    return [carried('If-None-Match', etag), carried('If-Modified-Since', lastModified)];
+}
+
+/** A header that carries a validator back, and the validator where the header can carry it. */
+type Condition = readonly [name: string, validator: string | undefined];
+
+/**
  * What a request asks only for a change since, and what an answer gives to ask that with: its
  * `ETag` and its `Last-Modified`.
  */
@@ -50,10 +71,15 @@ export class Validators {
     /** The `Last-Modified`, where there is one. */
     readonly lastModified: string | undefined;
 
-    /** `etag` and `lastModified`, each where an earlier answer gave it, as the caller kept them. */
+    /**
+     * `etag` and `lastModified`, each where an earlier answer gave it, as the caller kept them, and
+     * where a request can carry it back, as {@link Validators.of} keeps them: a cursor made again
+     * from what a caller stored asks as the one it was stored from did.
+     */
     constructor(etag?: string, lastModified?: string) {
-        this.etag = etag;
-        this.lastModified = lastModified;
+        const [[, kept], [, modified]] = conditions(etag, lastModified);
+        this.etag = kept;
+        this.lastModified = modified;
     }
 
     /**
@@ -63,20 +89,16 @@ export class Validators {
      * answer whatever it is.
      */
     static of(response: HttpResponse): Validators {
-        const kept = (name: string): string | undefined => {
-            const value = headerOf(response, name);
-            return value === undefined || unwritable(name, value) !== undefined ? undefined : value;
-        };
-        return new Validators(kept('etag'), kept('last-modified'));
+        return new Validators(headerOf(response, 'etag'), headerOf(response, 'last-modified'));
     }
 
-    /** `request`, asking only for what changed since these, as the Rust crate's `conditional` asks. */
+    /**
+     * `request`, asking only for what changed since these, as the Rust crate's `conditional` asks:
+     * each a header can carry, and nothing else.
+     */
     asked(request: HttpRequest): HttpRequest {
         let asked = request;
-        for (const [name, value] of [
-            ['If-None-Match', this.etag],
-            ['If-Modified-Since', this.lastModified],
-        ] as const) {
+        for (const [name, value] of conditions(this.etag, this.lastModified)) {
             if (value !== undefined) {
                 asked = withHeader(asked, name, SecretText.of(value));
             }

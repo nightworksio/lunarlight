@@ -93,6 +93,17 @@ test('a validator a request cannot carry back is not kept', () => {
         ]),
     );
     expect(read).toEqual(new Validators());
+    // Given again from what a caller stored, each is held to the same rule, and the one a header
+    // can carry is kept beside it.
+    const modified = 'Tue, 30 Jun 2026 10:52:46 GMT';
+    const stored = new Validators('"café"', modified);
+    expect(stored).toEqual(new Validators(undefined, modified));
+    expect(stored.etag).toBeUndefined();
+    expect(sent(stored.asked(request()))).toEqual([['If-Modified-Since', modified]]);
+    const unmodified = new Validators('"1"', 'Tue \u0001');
+    expect(unmodified.lastModified).toBeUndefined();
+    expect(sent(unmodified.asked(request()))).toEqual([['If-None-Match', '"1"']]);
+    expect(sent(new Validators('"a"\r', '\u007f').asked(request()))).toEqual([]);
 });
 
 test('an item is dated where its time reads and weighed by its id where it does not', () => {
