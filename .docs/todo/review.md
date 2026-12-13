@@ -868,3 +868,9 @@ reader it matches does (P9.52).
       `feed/src/lib.rs`, `oci/src/lib.rs`, TS forge's README and
       `index.ts`, with "asked as ever" and "as it was" said as what is;
       `kvk.rs` says what the Chamber's numbers are, in the present.
+- [ ] **Q22.11 An IPv4-compatible address is refused.** (S) `ip`'s
+      `public` judges an address in `::/96` by the IPv4 address it
+      carries, so `::8.8.8.8` is public. RFC 4291 deprecates the form and
+      no stack routes it. Change (the owner, 2026-12-13): every address
+      in `::/96` is refused, in `ip` and `egress`, in every language,
+      with vectors.
