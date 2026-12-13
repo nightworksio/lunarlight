@@ -168,7 +168,7 @@ test('a name that is no vendor verifies nothing', async () => {
             `${name} is no vendor of the catalogue`,
         );
     }
-    expect(vendors).toHaveLength(28);
+    expect(vendors).toHaveLength(29);
 });
 
 test('the catalogue and the refusals are the Rust crate’s, and say what it says', () => {

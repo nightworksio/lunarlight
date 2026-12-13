@@ -177,6 +177,7 @@ export type Vendor =
     | 'meta'
     | 'mollie'
     | 'pipedrive'
+    | 'plug_and_pay'
     | 'shopify'
     | 'slack'
     | 'standard_webhooks'
@@ -261,6 +262,8 @@ const CATALOGUE: Readonly<Record<Vendor, Row>> = {
         carried: whole('authorization', 'Basic '),
         encoding: 'base64',
     },
+    /** For a rule that was given a webhook key. A rule without one signs nothing. */
+    plug_and_pay: signed('x-signature'),
     /** The key is the app's client secret. */
     shopify: inBase64('x-shopify-hmac-sha256'),
     slack: {
