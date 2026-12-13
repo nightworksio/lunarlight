@@ -994,6 +994,9 @@ dependencies = [
 [[package]]
 name = "lunarlight-lines"
 version = "0.0.0"
+dependencies = [
+ "unicode-segmentation",
+]
 
 [[package]]
 name = "lunarlight-llm"

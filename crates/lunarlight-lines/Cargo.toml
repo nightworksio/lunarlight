@@ -9,6 +9,10 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[dependencies]
+# Where a grapheme ends, for a length counted as a reader sees characters.
+unicode-segmentation.workspace = true
+
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once.
 lunarlight-testkit = { workspace = true, features = ["vectors"] }

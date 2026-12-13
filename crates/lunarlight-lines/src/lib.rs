@@ -21,6 +21,8 @@
 //! - [`Decoding`] reads bytes as text: UTF-8, UTF-16 in either byte order,
 //!   or Windows-1252 for old exports, within a bound of bytes, into a
 //!   [`Decoded`] text that knows the bytes each part was read from.
+//! - [`Measure`] is how long a whole text is, as a limit counts it: in
+//!   bytes, UTF-16 code units, code points or graphemes.
 //!
 //! # Line ends
 //!
@@ -37,6 +39,16 @@
 //! A column is counted from 1 in the [`Unit`] the caller asks for: bytes,
 //! characters, or UTF-16 code units, which the Language Server Protocol and
 //! JavaScript count in.
+//!
+//! # Lengths
+//!
+//! A limit on a text's length counts in one of four units, and each
+//! system that sets one picks its own: a store's field counts bytes,
+//! JavaScript UTF-16 code units, a database code points, and a reader the
+//! graphemes it sees. [`Measure`] counts each, so a text is held to a
+//! limit in the unit the limit is set in. A grapheme is Unicode's extended
+//! grapheme cluster, which a column cannot be counted in: it is known only
+//! from the characters around it.
 //!
 //! # Text from bytes
 //!
@@ -93,6 +105,7 @@
 mod decode;
 mod error;
 mod lines;
+mod measure;
 mod place;
 mod position;
 mod refusal;
@@ -101,6 +114,7 @@ mod split;
 pub use decode::{DecodeError, DecodeKind, Decoded, Decoding, Encoding, windows_1252};
 pub use error::Error;
 pub use lines::Lines;
+pub use measure::Measure;
 pub use place::{Limits, Place};
 pub use position::{Position, Unit};
 pub use refusal::{Reason, Refusal};

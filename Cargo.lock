@@ -2246,6 +2246,7 @@ dependencies = [
  "lunarlight-testkit",
  "serde",
  "serde_json",
+ "unicode-segmentation",
 ]
 
 [[package]]

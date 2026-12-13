@@ -263,8 +263,16 @@ pub const ALLOWS: &[Allows<Layer>] = &[
     Allows {
         layer: Layer::Base,
         // The host's random bytes and its time, a secret wiped when it is
-        // dropped, and a value that serialises.
-        outside: &["getrandom", "jiff", "js-sys", "serde", "zeroize"],
+        // dropped, a value that serialises, and where a grapheme ends, for
+        // `lines` to count a text's length as a reader sees characters.
+        outside: &[
+            "getrandom",
+            "jiff",
+            "js-sys",
+            "serde",
+            "unicode-segmentation",
+            "zeroize",
+        ],
     },
     Allows {
         layer: Layer::Values,
