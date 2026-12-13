@@ -181,19 +181,25 @@ test('a page that holds what was read names no next page, and a page asked for i
     expect(read.onward({ page: 2 })).toBeUndefined();
 });
 
-test('a later page that is no success ends the read as it was answered', () => {
-    const read = new ReadBack(marked('2026-01-01T00:00:00Z'), 4);
-    expect(read.page(ok(), listing('2026-01-05T00:00:00Z'))).toBe(true);
+test('a later page that is no success cuts the read and keeps the cursor', () => {
+    const before = marked('2026-01-01T00:00:00Z');
+    const read = new ReadBack(before, 4);
+    expect(read.page(answer(200, [['ETag', '"2"']]), listing('2026-01-05T00:00:00Z'))).toBe(true);
     expect(read.page(answer(502), listing('2026-01-09T00:00:00Z'))).toBe(false);
     expect(read.onward({ page: 2 })).toBeUndefined();
     expect(read.pages).toBe(2);
-    expect(read.cut).toBe(false);
+    expect(read.cut).toBe(true);
     expect(read.changed).toBe(true);
     expect(read.newest).toBe(at('2026-01-05T00:00:00Z'));
-    const later = new ReadBack(marked('2026-01-01T00:00:00Z'), 4);
+    // The first page's validators would answer the next poll that nothing changed, and its time
+    // would pass for what the failed page held.
+    expect(read.cursor(500)).toBe(before);
+    const later = new ReadBack(before, 4);
     expect(later.page(ok(), listing('2026-01-05T00:00:00Z'))).toBe(true);
     expect(later.page(answer(304), [])).toBe(false);
     expect(later.changed).toBe(true);
+    expect(later.cut).toBe(true);
+    expect(later.cursor(500)).toBe(before);
 });
 
 test('a first page that answers that nothing changed, or is no listing, keeps the cursor', () => {

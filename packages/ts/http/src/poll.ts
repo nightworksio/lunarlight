@@ -14,7 +14,10 @@
 // those the caller keeps: an item the caller filters out is never seen, and a page of them would
 // read as one the poll before had not reached. The read stops at the most pages it reads, and is cut
 // where it stops there, or at a next page the caller does not follow, before it reached what the
-// poll before had read. A cursor that has read nothing yet reads the first page alone.
+// poll before had read; the cursor moves all the same, as one kept as it was would read the same
+// pages at every poll. A later page that is no success cuts the read too, and there the cursor
+// stays as it was, since the next poll may read what that page held. A cursor that has read
+// nothing yet reads the first page alone.
 
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
@@ -177,6 +180,8 @@ export class ReadBack {
     readonly #held = new Set<string>();
     #onward = false;
     #cut = false;
+    /** Whether a later page was no success, which leaves what lies past it unread. */
+    #failed = false;
 
     /** The read of a listing after the poll that left `before`, reading at most `mostPages`: one where it is none. */
     constructor(before: Cursor, mostPages: number) {
@@ -193,7 +198,8 @@ export class ReadBack {
      * Weighs the page `response` answered, which lists `items`, and says whether to read the page
      * after it: where the poll before read something, while no item the page lists is one it had
      * read. A first page that answers that nothing changed ends the read, the cursor kept as it was.
-     * A page that is no success ends it too, its items passed over.
+     * A page that is no success ends it too, its items passed over; a later one cuts it, as what lies
+     * past it is left unread.
      */
     page(response: HttpResponse, items: readonly Stamped[]): boolean {
         const first = this.#first === 'unread';
@@ -206,6 +212,9 @@ export class ReadBack {
         if (!succeeded(response)) {
             if (first) {
                 this.#first = 'refused';
+            } else {
+                this.#failed = true;
+                this.#cut = true;
             }
             return false;
         }
@@ -261,8 +270,9 @@ export class ReadBack {
     }
 
     /**
-     * Whether it stopped at the most pages it reads, or at a next page the caller does not follow,
-     * while the last page it read held nothing the poll before had read.
+     * Whether it stopped before it reached what the poll before had read: at the most pages it
+     * reads, or at a next page the caller does not follow, while the last page it read held nothing
+     * the poll before had read; or at a later page that was no success.
      */
     get cut(): boolean {
         return this.#cut;
@@ -277,11 +287,17 @@ export class ReadBack {
      * The cursor the next poll reads with, remembering the newest `remembered` ids, enough to cover
      * any one poll: the validators of the first page, the newest item's time, or the mark before
      * where no item said one, and each id listed, in the order the pages listed them, before those
-     * seen before. Where the listing did not change, or its first page was no listing, the cursor as
-     * it was.
+     * seen before.
+     *
+     * Where the listing did not change, or its first page was no listing, the cursor as it was. So
+     * too where a later page was no success: the items on it and past it are unread, and the next
+     * poll reaches them only by a cursor that does not pass them. The first page's validators would
+     * answer that nothing changed, the newest time would say they were read, and the ids read would
+     * stop the next read at the pages this one read, before the one that failed. The next poll reads
+     * those pages again, and gets on as far as the service lets it.
      */
     cursor(remembered: number): Cursor {
-        if (this.#first !== 'listed') {
+        if (this.#first !== 'listed' || this.#failed) {
             return this.#before;
         }
         const earlier = this.#before.seen.filter((id) => !this.#held.has(id));
