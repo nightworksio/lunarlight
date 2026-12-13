@@ -118,7 +118,9 @@ class Api:
         request.add_unredirected_header("Authorization", f"Bearer {self.token}")
         with urllib.request.urlopen(request, timeout=60) as answer:
             text = answer.read().decode("utf-8", "replace")
-        return text if raw else (json.loads(text) if text else None)
+        if raw:
+            return text
+        return json.loads(text) if text else None
 
     def get(self, path: str):
         return self.call("GET", path)
@@ -173,31 +175,43 @@ def failed(api, run: dict) -> list[str]:
 def entries(api, now: datetime.datetime) -> list[Entry]:
     found = []
     for workflow in WATCHED:
-        latest: dict[str, dict] = {}
         every = runs(api, workflow)
-        for run in every:
-            latest.setdefault(part(workflow, run), run)
-        for name, run in sorted(latest.items()):
-            key = f"{workflow} {name}"
-            title = f"[run {run['run_number']}]({run['html_url']}) of `{run['head_sha'][:8]}`"
-            if run["conclusion"] in RED:
-                lines = [f"- [ ] **{key}**: {run['conclusion']} in {title}", *failed(api, run)]
-                found.append(Entry(key, True, "\n".join(lines)))
-            else:
-                found.append(Entry(key, False, f"- [x] **{key}**: {run['conclusion']} in {title}"))
+        found += latest(api, workflow, every)
         if workflow in WINDOWS:
-            window = WINDOWS[workflow]
-            scheduled = [run for run in every if run["event"] == "schedule"]
-            key = f"{workflow} on time"
-            hours = int(window.total_seconds() // 3600)
-            if scheduled and now - when(scheduled[0]["created_at"]) <= window:
-                found.append(Entry(key, False, f"- [x] **{key}**: a scheduled run within {hours} h"))
-            else:
-                last = f"since {scheduled[0]['created_at']}" if scheduled else "at all"
-                found.append(Entry(key, True, f"- [ ] **{key}**: no scheduled run {last}, "
-                                              f"and its window is {hours} h"))
+            found.append(on_time(workflow, every, now))
     found.append(standing(api))
     return found
+
+
+def latest(api, workflow: str, every: list[dict]) -> list[Entry]:
+    """An entry for each part of `workflow` (part()), by its newest of
+    `every`, its runs newest first: red with its failed jobs, or green."""
+    newest: dict[str, dict] = {}
+    for run in every:
+        newest.setdefault(part(workflow, run), run)
+    found = []
+    for name, run in sorted(newest.items()):
+        key = f"{workflow} {name}"
+        title = f"[run {run['run_number']}]({run['html_url']}) of `{run['head_sha'][:8]}`"
+        if run["conclusion"] in RED:
+            lines = [f"- [ ] **{key}**: {run['conclusion']} in {title}", *failed(api, run)]
+            found.append(Entry(key, True, "\n".join(lines)))
+        else:
+            found.append(Entry(key, False, f"- [x] **{key}**: {run['conclusion']} in {title}"))
+    return found
+
+
+def on_time(workflow: str, every: list[dict], now: datetime.datetime) -> Entry:
+    """Whether `workflow`, whose runs newest first are `every`, ran on its
+    schedule within its window (WINDOWS) before `now`."""
+    window = WINDOWS[workflow]
+    scheduled = [run for run in every if run["event"] == "schedule"]
+    key = f"{workflow} on time"
+    hours = int(window.total_seconds() // 3600)
+    if scheduled and now - when(scheduled[0]["created_at"]) <= window:
+        return Entry(key, False, f"- [x] **{key}**: a scheduled run within {hours} h")
+    last = f"since {scheduled[0]['created_at']}" if scheduled else "at all"
+    return Entry(key, True, f"- [ ] **{key}**: no scheduled run {last}, and its window is {hours} h")
 
 
 def standing(api) -> Entry:
@@ -221,9 +235,9 @@ def standing(api) -> Entry:
 
 def body(found: list[Entry]) -> str:
     return "\n".join([
-        f"Written by `.github/scripts/red.py` each time a watched workflow ends on next or main, and "
-        f"hourly. A box is ticked when that workflow is green again, and the issue is closed "
-        f"when all are.",
+        "Written by `.github/scripts/red.py` each time a watched workflow ends on next or main, and "
+        "hourly. A box is ticked when that workflow is green again, and the issue is closed "
+        "when all are.",
         "",
         *[entry.line for entry in found],
         "",
