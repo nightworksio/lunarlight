@@ -17,7 +17,8 @@
       "path": [
         "a",
         "01"
-      ]
+      ],
+      "fix": "Change the setting at that place to one this application takes."
     }
   }
 }

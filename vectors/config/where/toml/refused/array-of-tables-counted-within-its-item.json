@@ -21,7 +21,8 @@
         "surface",
         "1",
         "extra"
-      ]
+      ],
+      "fix": "Take the setting out, or correct its name."
     }
   }
 }

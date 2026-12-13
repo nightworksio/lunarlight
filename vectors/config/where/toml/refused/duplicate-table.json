@@ -17,7 +17,8 @@
       "column": 2,
       "path": [
         "server"
-      ]
+      ],
+      "fix": "Keep one of the two, or move one into the table it belongs in."
     }
   }
 }

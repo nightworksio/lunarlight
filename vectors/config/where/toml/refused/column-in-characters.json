@@ -18,7 +18,8 @@
       "path": [
         "limits",
         "é"
-      ]
+      ],
+      "fix": "Write a value the setting takes."
     }
   }
 }

@@ -15,7 +15,8 @@
       "at": 0,
       "line": 1,
       "column": 1,
-      "path": null
+      "path": null,
+      "fix": "Correct the file at that place, as TOML writes it."
     }
   }
 }

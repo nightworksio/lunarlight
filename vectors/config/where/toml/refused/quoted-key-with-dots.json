@@ -18,7 +18,8 @@
       "path": [
         "limits",
         "b.c"
-      ]
+      ],
+      "fix": "Write the value as the type the setting takes, such as text in quotes."
     }
   }
 }

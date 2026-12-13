@@ -18,7 +18,8 @@
       "path": [
         "server",
         "port"
-      ]
+      ],
+      "fix": "Write a value the setting takes."
     }
   }
 }

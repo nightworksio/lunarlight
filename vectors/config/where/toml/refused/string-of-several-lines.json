@@ -18,7 +18,8 @@
       "path": [
         "server",
         "mode"
-      ]
+      ],
+      "fix": "Take the setting out, or correct its name."
     }
   }
 }

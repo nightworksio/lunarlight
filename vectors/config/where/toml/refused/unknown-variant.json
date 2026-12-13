@@ -17,7 +17,8 @@
       "column": 8,
       "path": [
         "mode"
-      ]
+      ],
+      "fix": "Write one of the names the setting takes."
     }
   }
 }

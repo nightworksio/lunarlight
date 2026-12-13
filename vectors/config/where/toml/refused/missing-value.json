@@ -18,7 +18,8 @@
       "path": [
         "server",
         "port"
-      ]
+      ],
+      "fix": "Correct the file at that place, as TOML writes it."
     }
   }
 }

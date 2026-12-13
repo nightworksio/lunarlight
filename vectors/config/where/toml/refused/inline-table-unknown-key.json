@@ -18,7 +18,8 @@
       "path": [
         "server",
         "x"
-      ]
+      ],
+      "fix": "Take the setting out, or correct its name."
     }
   }
 }

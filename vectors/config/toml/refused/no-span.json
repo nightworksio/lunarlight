@@ -10,7 +10,8 @@
     "ok": {
       "error": "invalid_value",
       "at": null,
-      "line": null
+      "line": null,
+      "fix": "Write a value the setting takes."
     }
   }
 }

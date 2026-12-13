@@ -17,7 +17,8 @@
       "column": 6,
       "path": [
         "\u1effa"
-      ]
+      ],
+      "fix": "Write the value as the type the setting takes, such as text in quotes."
     }
   }
 }

@@ -12,7 +12,8 @@
     "ok": {
       "error": "refused_setting",
       "at": 1,
-      "line": 1
+      "line": 1,
+      "fix": "Change the setting at that place to one this application takes."
     }
   }
 }

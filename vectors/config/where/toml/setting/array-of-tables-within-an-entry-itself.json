@@ -21,7 +21,8 @@
         "1",
         "s",
         "1"
-      ]
+      ],
+      "fix": "Change the setting at that place to one this application takes."
     }
   }
 }

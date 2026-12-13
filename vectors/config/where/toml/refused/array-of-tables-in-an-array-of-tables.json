@@ -21,7 +21,8 @@
         "surface",
         "0",
         "base"
-      ]
+      ],
+      "fix": "Add the setting to the table it belongs in."
     }
   }
 }

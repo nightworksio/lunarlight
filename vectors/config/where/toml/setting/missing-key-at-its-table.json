@@ -17,7 +17,8 @@
       "path": [
         "server",
         "host"
-      ]
+      ],
+      "fix": "Change the setting at that place to one this application takes."
     }
   }
 }

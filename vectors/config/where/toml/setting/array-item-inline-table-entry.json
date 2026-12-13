@@ -19,7 +19,8 @@
         "v",
         "1",
         "id"
-      ]
+      ],
+      "fix": "Change the setting at that place to one this application takes."
     }
   }
 }

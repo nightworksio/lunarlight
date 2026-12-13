@@ -17,7 +17,8 @@
       "column": 8,
       "path": [
         "server"
-      ]
+      ],
+      "fix": "Correct the file at that place, as TOML writes it."
     }
   }
 }

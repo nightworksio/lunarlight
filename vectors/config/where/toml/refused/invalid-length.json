@@ -17,7 +17,8 @@
       "column": 8,
       "path": [
         "pair"
-      ]
+      ],
+      "fix": "Give the setting as many items as it takes."
     }
   }
 }

@@ -17,7 +17,8 @@
       "column": 1,
       "path": [
         "name"
-      ]
+      ],
+      "fix": "Add the setting to the table it belongs in."
     }
   }
 }
