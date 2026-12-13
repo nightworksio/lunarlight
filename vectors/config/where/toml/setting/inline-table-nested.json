@@ -1,0 +1,25 @@
+{
+  "component": "config",
+  "case": "where/toml/setting/inline-table-nested",
+  "input": {
+    "text": "a = { b = { c = 1 }, c = 2 }\n",
+    "path": [
+      "a",
+      "b",
+      "c"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 12,
+      "line": 1,
+      "column": 13,
+      "path": [
+        "a",
+        "b",
+        "c"
+      ]
+    }
+  }
+}
