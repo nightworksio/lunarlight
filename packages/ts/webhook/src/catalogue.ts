@@ -187,6 +187,7 @@ export type Vendor =
     | 'trengo'
     | 'twilio'
     | 'typeform'
+    | 'webinargeek'
     | 'weeztix'
     | 'woocommerce'
     | 'zapier';
@@ -295,6 +296,8 @@ const CATALOGUE: Readonly<Record<Vendor, Row>> = {
         settings: 'x-twilio-webhooks-signature-settings',
     },
     typeform: inBase64('typeform-signature', 'sha256='),
+    /** For a webhook that was given a secret. Its `ID` header is not signed, so it is no id. */
+    webinargeek: signed('signature', 'sha256='),
     /** It sends the webhook's nonce and signs nothing. */
     weeztix: token('openticket-identifier'),
     woocommerce: inBase64('x-wc-webhook-signature'),
