@@ -94,8 +94,9 @@ impl Evidence {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct Update {
-    /// The package and its versions, as [`Bump`] holds them: `from` is
-    /// `None` where only the metadata block names the package.
+    /// The package and its versions, as [`Bump`] holds them: `to` is
+    /// always there, and `from` is `None` where only the metadata block
+    /// names the package.
     pub bump: Bump,
     /// The block's `dependency-type`: `direct:production`, `indirect`, …
     pub dependency_type: Option<String>,
@@ -194,7 +195,7 @@ impl Bumps {
                     bump: Bump {
                         package: entry.name.clone(),
                         from: None,
-                        to,
+                        to: Some(to),
                     },
                     dependency_type: entry.dependency_type.take(),
                     update_type: entry.update_type.take(),
@@ -218,7 +219,7 @@ fn merged(bump: Bump, entries: &mut [Entry]) -> Update {
     let said = |entry: &Entry| {
         let written = entry.version.as_deref();
         match written.and_then(|written| version(written, false)) {
-            Some(written) if written == bump.to => Evidence::Both,
+            Some(written) if bump.to.as_ref() == Some(&written) => Evidence::Both,
             Some(_) => Evidence::TextOverMetadata,
             None => Evidence::Text,
         }
@@ -339,7 +340,7 @@ fn sentence(line: &str) -> Option<Bump> {
     Some(Bump {
         package: named.to_owned(),
         from,
-        to: version(to, false)?,
+        to: Some(version(to, false)?),
     })
 }
 

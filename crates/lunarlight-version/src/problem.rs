@@ -1,8 +1,9 @@
-//! A text that is not a version, explained.
+//! A text that is not a version, and one that is not a bump pattern,
+//! explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::Error;
+use crate::{Error, PatternError};
 
 /// What it means that a version was not read: nothing was ordered by it.
 const UNORDERED: &str = "Nothing was compared with it.";
@@ -20,6 +21,25 @@ impl Explain for Error {
         };
         Problem::new(code, "The version cannot be read.", UNORDERED, todo)
             .with_detail(&self.to_string())
+    }
+}
+
+impl Explain for PatternError {
+    fn explain(&self, code: Code) -> Problem {
+        let todo = match self {
+            Self::TooLong { .. } => "Write a pattern no longer than a title.",
+            Self::Unclosed => "Close the placeholder with }.",
+            Self::Unknown { .. } => "Name {package}, {from} or {to} between the braces.",
+            Self::Repeated { .. } => "Name each placeholder once, and match the other runs with *.",
+            Self::NoPackage => "Name the package in the pattern as {package}.",
+        };
+        Problem::new(
+            code,
+            "The bump pattern cannot be read.",
+            "No title was read by it.",
+            todo,
+        )
+        .with_detail(&self.to_string())
     }
 }
 
@@ -46,6 +66,33 @@ mod tests {
             assert_eq!(problem.code(), NO_VERSION);
             assert_eq!(problem.what(), "The version cannot be read.");
             assert_eq!(problem.means(), UNORDERED);
+            assert!(problem.todo().starts_with(todo), "{error}");
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        }
+    }
+
+    #[test]
+    fn each_pattern_error_says_what_to_do() {
+        let cases = [
+            (PatternError::TooLong { limit: 1 }, "Write a pattern"),
+            (PatternError::Unclosed, "Close the placeholder"),
+            (
+                PatternError::Unknown {
+                    placeholder: "by".to_owned(),
+                },
+                "Name {package}, {from} or {to}",
+            ),
+            (
+                PatternError::Repeated { placeholder: "to" },
+                "Name each placeholder once",
+            ),
+            (PatternError::NoPackage, "Name the package"),
+        ];
+        for (error, todo) in cases {
+            let problem = error.explain(NO_VERSION);
+            assert_eq!(problem.code(), NO_VERSION);
+            assert_eq!(problem.what(), "The bump pattern cannot be read.");
+            assert_eq!(problem.means(), "No title was read by it.");
             assert!(problem.todo().starts_with(todo), "{error}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
         }

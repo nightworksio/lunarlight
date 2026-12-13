@@ -4,7 +4,7 @@ fn bump(package: &str, from: Option<&str>, to: &str) -> Bump {
     Bump {
         package: package.to_owned(),
         from: from.map(str::to_owned),
-        to: to.to_owned(),
+        to: Some(to.to_owned()),
     }
 }
 

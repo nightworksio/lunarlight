@@ -40,7 +40,8 @@
 //! so `v2.0.1` and `2.0.1` are one. A title is read only up to
 //! [`MOST_TITLE_BYTES`].
 
-use crate::{Limits, Scheme, Step, Version};
+use crate::tag::{numbers, padded};
+use crate::{BumpPattern, Limits, Scheme, Step, Version};
 
 /// The most bytes of a title that is read: GitHub holds a pull request's
 /// title to 256 characters, which UTF-8 writes in at most 1024 bytes. A
@@ -99,6 +100,11 @@ const VERSION_BEFORE: [&str; 2] = ["latest version ", "version "];
 /// Where a bot's suffix starts after the version a title goes to.
 const SUFFIXES: [&str; 4] = [" in ", " (", " [", " - "];
 
+/// The most numbers a version has whose step [`Bump::size`] tells: the
+/// first, the second and the third are what most projects name the major,
+/// the minor and the patch, and what a fourth means is each project's own.
+const SIZED_NUMBERS: usize = 3;
+
 /// The change a dependency bot's pull request proposes.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -109,8 +115,9 @@ pub struct Bump {
     /// The version it goes from, where the title says: Dependabot, Snyk and
     /// pyup say, Renovate does not.
     pub from: Option<String>,
-    /// The version it goes to, a requirement, or a digest.
-    pub to: String,
+    /// The version it goes to, a requirement, or a digest: every bot's
+    /// title says, and a [`BumpPattern`] that names no `{to}` does not.
+    pub to: Option<String>,
 }
 
 impl Bump {
@@ -163,8 +170,20 @@ impl Bump {
         Some(Self {
             package: package.to_owned(),
             from,
-            to: version(to, requirement)?,
+            to: Some(version(to, requirement)?),
         })
+    }
+
+    /// The change `title` proposes, read by the first of `patterns` that
+    /// reads it, and by [`Bump::read`] where none does: a configuration's
+    /// own patterns come first, so that one can read a title the bots'
+    /// forms would read another way.
+    #[must_use]
+    pub fn read_with(title: &str, patterns: &[BumpPattern]) -> Option<Self> {
+        patterns
+            .iter()
+            .find_map(|pattern| pattern.read(title))
+            .or_else(|| Self::read(title))
     }
 
     /// How far it moves its package, read in `scheme`: the first part of
@@ -173,8 +192,29 @@ impl Bump {
     #[must_use]
     pub fn step(&self, scheme: Scheme, limits: &Limits) -> Option<Step> {
         let from = Version::read(scheme, self.from.as_deref()?, limits).ok()?;
-        let to = Version::read(scheme, &self.to, limits).ok()?;
+        let to = Version::read(scheme, self.to.as_deref()?, limits).ok()?;
         Some(from.step(&to))
+    }
+
+    /// How far it moves its package where the scheme of its versions is
+    /// not known, as a bot's title across every registry leaves it: the
+    /// first of the major, the minor and the patch number that moved, a
+    /// number a version does not have read as zero, or [`Step::Same`]
+    /// where none did. `None` where the title says no version it goes from
+    /// or to, or either is not one to three numbers joined by dots and
+    /// nothing else: a pre-release, a requirement or a fourth number is
+    /// read in its scheme by [`Bump::step`], never guessed at here.
+    #[must_use]
+    pub fn size(&self) -> Option<Step> {
+        let sized = |version: Option<&str>| {
+            numbers(version?).filter(|numbers| numbers.len() <= SIZED_NUMBERS)
+        };
+        let (from, to) = (sized(self.from.as_deref())?, sized(self.to.as_deref())?);
+        Some(
+            padded(&from, &to)
+                .position(|(from, to)| from != to)
+                .map_or(Step::Same, Step::of_number),
+        )
     }
 }
 
@@ -267,11 +307,17 @@ pub(crate) fn version(written: &str, requirement: bool) -> Option<String> {
     {
         return None;
     }
-    let bare = written
+    Some(bare(written).to_owned())
+}
+
+/// `written` without a `v` or `V` before a digit, which Renovate writes
+/// before every version and Dependabot before none, so that `v2.0.1` and
+/// `2.0.1` are one version.
+pub(crate) fn bare(written: &str) -> &str {
+    written
         .strip_prefix(['v', 'V'])
         .filter(|rest| rest.starts_with(|character: char| character.is_ascii_digit()))
-        .unwrap_or(written);
-    Some(bare.to_owned())
+        .unwrap_or(written)
 }
 
 /// Whether `text` starts with the ASCII `words`, in either case.

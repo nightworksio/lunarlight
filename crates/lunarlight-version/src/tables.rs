@@ -4,7 +4,9 @@
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
-use crate::{MOST_FIELD_BYTES, MOST_MESSAGE_BYTES, MOST_TITLE_BYTES, MOST_UPDATES};
+use crate::{
+    MOST_FIELD_BYTES, MOST_MESSAGE_BYTES, MOST_PATTERN_BYTES, MOST_TITLE_BYTES, MOST_UPDATES,
+};
 
 #[test]
 fn the_tables_are_the_constants() {
@@ -12,6 +14,7 @@ fn the_tables_are_the_constants() {
         .check(&json!({
             "MOST_FIELD_BYTES": MOST_FIELD_BYTES,
             "MOST_MESSAGE_BYTES": MOST_MESSAGE_BYTES,
+            "MOST_PATTERN_BYTES": MOST_PATTERN_BYTES,
             "MOST_TITLE_BYTES": MOST_TITLE_BYTES,
             "MOST_UPDATES": MOST_UPDATES,
         }))

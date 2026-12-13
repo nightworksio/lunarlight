@@ -53,9 +53,16 @@ and the one it goes to, from Dependabot's `Bump serde from 1.0.1 to
 1.0.2`, Renovate's `Update dependency left-pad to v2.0.1` and the forms
 of the bots beside them. A title that is no bot's is `None`, never an
 error, and `Bump::step` reads the two versions in a scheme the caller
-names, for the size of the step. `Bumps::read` reads every package a
+names, for the size of the step, or `Bump::size` as plain numbers
+where the scheme is not known. `Bumps::read` reads every package a
 bot's commit message bumps, from its text and from the metadata block
 Dependabot appends, and says where the two disagree.
+
+A bot the crate does not know is read by a `BumpPattern` a program's
+configuration writes, `deps: {package} {from} -> {to}`, into the same
+`Bump`; `Bump::read_with` reads a title by a configuration's
+patterns first and by the bots' forms after them. A pattern that is not
+one is refused with a `PatternError`, which names what is wrong.
 
 ## Bounds
 
@@ -63,8 +70,8 @@ A version is read only within `Limits`: no more than 256 bytes by
 default, as npm reads one. A number past what the scheme's own readers
 hold is refused rather than rounded.
 
-With the `problem` feature, which is off by default, `Error` explains
-itself as a `lunarlight_problem::Problem`.
+With the `problem` feature, which is off by default, `Error` and
+`PatternError` explain themselves as a `lunarlight_problem::Problem`.
 
 ```rust
 use lunarlight_version::{Limits, Scheme, Standing, Step, Version};

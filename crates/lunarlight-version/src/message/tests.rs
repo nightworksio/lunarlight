@@ -18,7 +18,7 @@ fn packages(bumps: &Bumps) -> Vec<(&str, Option<&str>, &str, &str)> {
             (
                 update.bump.package.as_str(),
                 update.bump.from.as_deref(),
-                update.bump.to.as_str(),
+                update.bump.to.as_deref().unwrap(),
                 update.evidence.name(),
             )
         })

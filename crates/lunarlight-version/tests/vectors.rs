@@ -31,6 +31,17 @@
 //!   bytes. A version is as the title writes it, but for a `v` before a
 //!   digit, which is left off.
 //!
+//! - `pattern/…`: `input` is `{ "pattern", "title" }`, a pattern a
+//!   configuration writes and a pull request's title. `expect` is
+//!   `{ "ok": { "package", "from", "to", "size" } }`, what the pattern takes
+//!   out of the whole title, `from` and `to` `null` where the pattern names
+//!   none, and `size` the step of `Bump::size`: `same`, `patch`, `minor`
+//!   or `major`, or `null` where either version is not one to three numbers
+//!   joined by dots. It is `{ "ok": null }` for a title the pattern does
+//!   not match, or one longer than 1024 bytes, and `{ "error": kind }` for
+//!   a pattern that is not one: `too_long`, `unclosed`, `unknown`,
+//!   `repeated` or `no_package`.
+//!
 //! - `message/…`: `input` is `{ "message" }`, a commit message. `expect` is
 //!   `{ "ok": { "group", "declared", "updates" } }`, or `{ "ok": null }` for
 //!   a message that is no bot's: `group` and `declared` are what a group's
@@ -70,7 +81,7 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_version::{Bump, Bumps, Error, Limits, Scheme, Version};
+    use lunarlight_version::{Bump, BumpPattern, Bumps, Error, Limits, Scheme, Step, Version};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -217,6 +228,26 @@ mod runner {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
+    struct Patterned {
+        pattern: String,
+        title: String,
+    }
+
+    fn patterned(input: Json) -> Json {
+        let Patterned { pattern, title } = serde_json::from_value(input).unwrap();
+        match BumpPattern::new(&pattern) {
+            Ok(pattern) => json!({ "ok": pattern.read(&title).map(|bump| json!({
+                "package": bump.package,
+                "from": bump.from,
+                "to": bump.to,
+                "size": bump.size().map(Step::name),
+            })) }),
+            Err(error) => json!({ "error": error.kind() }),
+        }
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
     struct Message {
         message: String,
     }
@@ -242,6 +273,7 @@ mod runner {
         match case.split('/').next() {
             Some("bump") => bumped(input),
             Some("message") => messaged(input),
+            Some("pattern") => patterned(input),
             Some("read") => read(input),
             Some("compare") => compare(input, case),
             Some("mixed") => mixed(input),

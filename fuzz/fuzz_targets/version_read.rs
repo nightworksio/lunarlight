@@ -11,6 +11,11 @@
 //! read again from the title written back in Dependabot's form, and its step
 //! in each scheme is the step between its versions read in that scheme.
 //!
+//! Each text read as a pattern is one or is refused with a kind; a title it
+//! reads is within the most bytes, its package a run of the title and each
+//! version a run with no white space, and its size told only where both
+//! versions are.
+//!
 //! Each text read as a bot's commit message, alone and as a group's lines,
 //! is none past the most bytes; the updates it reads are no more than the
 //! most, each of a package of one word within its bound and versions with a
@@ -22,11 +27,16 @@
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_version::{
-    Bump, Bumps, Evidence, Limits, MOST_FIELD_BYTES, MOST_MESSAGE_BYTES, MOST_TITLE_BYTES,
-    MOST_UPDATES, Scheme, Standing, Step, Version,
+    Bump, BumpPattern, Bumps, Evidence, Limits, MOST_FIELD_BYTES, MOST_MESSAGE_BYTES,
+    MOST_PATTERN_BYTES, MOST_TITLE_BYTES, MOST_UPDATES, Scheme, Standing, Step, Version,
 };
 
-const SCHEMES: [Scheme; 4] = [Scheme::SemVer, Scheme::Composer, Scheme::Pep440, Scheme::Tag];
+const SCHEMES: [Scheme; 4] = [
+    Scheme::SemVer,
+    Scheme::Composer,
+    Scheme::Pep440,
+    Scheme::Tag,
+];
 
 #[derive(Debug, Arbitrary)]
 struct Input {
@@ -72,7 +82,10 @@ fuzz_target!(|input: Input| {
             assert_eq!(two.against(one), standing.reversed(), "{one} {two}");
             assert_eq!(two.step(one), one.step(two), "{one} {two}");
             if standing == Standing::Same {
-                assert!(matches!(one.step(two), Step::Same | Step::Build), "{one} {two}");
+                assert!(
+                    matches!(one.step(two), Step::Same | Step::Build),
+                    "{one} {two}"
+                );
             }
             for three in read.iter().copied() {
                 let below = |a: &Version, b: &Version| {
@@ -96,6 +109,8 @@ fuzz_target!(|input: Input| {
         messaged(text);
     }
     let [package, from, to] = &input.texts;
+    patterned(package, from);
+    patterned(&format!("{package}{{package}}{from}"), to);
     messaged(&format!(
         "Bump the x group with 1 update\n\nUpdates `{package}` from {from} to {to}\n\n---\nupdated-dependencies:\n- dependency-name: {package}\n  dependency-version: {to}\n..."
     ));
@@ -118,22 +133,67 @@ fn bumped(title: &str, limits: &Limits) {
     };
     assert!(title.len() <= MOST_TITLE_BYTES);
     assert!(!bump.package.is_empty() && !bump.package.contains([' ', ',']));
+    assert_eq!(Bump::read_with(title, &[]).as_ref(), Some(&bump));
     let digit = |version: &str| version.bytes().any(|byte| byte.is_ascii_digit());
-    assert!(digit(&bump.to) && bump.from.as_deref().is_none_or(digit), "{title:?}");
+    let to = bump
+        .to
+        .as_deref()
+        .expect("a bot's title says where it goes");
+    assert!(
+        digit(to) && bump.from.as_deref().is_none_or(digit),
+        "{title:?}"
+    );
     if let Some(from) = &bump.from
         && !from.contains(' ')
-        && !bump.to.contains(' ')
+        && !to.contains(' ')
     {
-        let again = format!("Bump {} from {from} to {}", bump.package, bump.to);
+        let again = format!("Bump {} from {from} to {to}", bump.package);
         let read = Bump::read(&again).expect("a bump written back reads again");
-        assert_eq!((&read.package, &read.to), (&bump.package, &bump.to), "{title:?}");
+        assert_eq!(
+            (&read.package, &read.to),
+            (&bump.package, &bump.to),
+            "{title:?}"
+        );
     }
     for scheme in SCHEMES {
         let step = bump.step(scheme, limits);
         let read = |text: &str| Version::read(scheme, text, limits).ok();
-        let both = bump.from.as_deref().and_then(read).zip(read(&bump.to));
+        let both = bump.from.as_deref().and_then(read).zip(read(to));
         assert_eq!(step, both.map(|(from, to)| from.step(&to)), "{title:?}");
     }
+}
+
+/// Every promise a pattern written as `written` keeps, and the bump it
+/// reads from `title`.
+fn patterned(written: &str, title: &str) {
+    let pattern = match BumpPattern::new(written) {
+        Ok(pattern) => pattern,
+        Err(error) => {
+            assert!(!error.kind().is_empty() && !error.to_string().is_empty());
+            return;
+        }
+    };
+    assert!(written.len() <= MOST_PATTERN_BYTES);
+    assert_eq!(pattern.as_str(), written);
+    let Some(bump) = pattern.read(title) else {
+        return;
+    };
+    assert!(title.len() <= MOST_TITLE_BYTES);
+    assert!(
+        !bump.package.is_empty() && title.contains(&bump.package),
+        "{written:?} {title:?}"
+    );
+    for version in [&bump.from, &bump.to].into_iter().flatten() {
+        assert!(!version.is_empty() && !version.contains(char::is_whitespace));
+        assert!(title.contains(version.as_str()), "{written:?} {title:?}");
+    }
+    if bump.size().is_some() {
+        assert!(
+            bump.from.is_some() && bump.to.is_some(),
+            "{written:?} {title:?}"
+        );
+    }
+    assert_eq!(Bump::read_with(title, &[pattern]), Some(bump));
 }
 
 /// Every promise the packages read from `message` keep.
@@ -159,7 +219,7 @@ fn messaged(message: &str) {
         assert!(bump.package.len() <= MOST_TITLE_BYTES, "{message:?}");
         assert!(update.evidence != Evidence::Metadata || bump.package.len() <= MOST_FIELD_BYTES);
         assert!(
-            digit(&bump.to) && bump.from.as_deref().is_none_or(digit),
+            bump.to.as_deref().is_some_and(digit) && bump.from.as_deref().is_none_or(digit),
             "{message:?}"
         );
         if update.evidence == Evidence::Metadata {

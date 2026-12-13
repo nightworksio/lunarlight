@@ -136,7 +136,7 @@ impl fmt::Display for Tag {
 /// The numbers a release is written as, or `None` where it is not numbers
 /// joined by dots, or one is too large to hold: a release that cannot be
 /// read whole is one whose order is not asserted.
-fn numbers(release: &str) -> Option<Vec<u64>> {
+pub(crate) fn numbers(release: &str) -> Option<Vec<u64>> {
     release
         .split('.')
         .map(|part| {
@@ -148,7 +148,7 @@ fn numbers(release: &str) -> Option<Vec<u64>> {
 
 /// The numbers of two releases side by side, the shorter's missing ones as
 /// zero.
-fn padded<'a>(one: &'a [u64], two: &'a [u64]) -> impl Iterator<Item = (u64, u64)> + 'a {
+pub(crate) fn padded<'a>(one: &'a [u64], two: &'a [u64]) -> impl Iterator<Item = (u64, u64)> + 'a {
     let longest = one.len().max(two.len());
     (0..longest).map(|index| {
         let at = |numbers: &[u64]| numbers.get(index).copied().unwrap_or(0);
