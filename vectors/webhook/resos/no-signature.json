@@ -1,0 +1,23 @@
+{
+  "component": "webhook",
+  "case": "resos/no-signature",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "resos",
+    "headers": [
+      [
+        "Resos-Event-Id",
+        "3f9c2a1e-7b4d-4c58-9a1e-0d2b6f8e5c11"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

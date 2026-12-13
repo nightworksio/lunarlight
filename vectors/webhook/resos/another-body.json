@@ -1,0 +1,23 @@
+{
+  "component": "webhook",
+  "case": "resos/another-body",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "resos",
+    "headers": [
+      [
+        "Resos-Signature",
+        "t=1800000000,v1=daed846c445d065d076e818339568befb38ec9c30cba420af4a2ccef5850942c"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "wrong_signature"
+  }
+}
