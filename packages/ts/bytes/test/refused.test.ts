@@ -23,6 +23,10 @@ test('a refusal on a line counts the line ends wholly before its byte', () => {
     expect(on('a\r\nb', 2)).toBe(1);
     // A byte past the end is on the last line.
     expect([on('a\nb', 10), on('a\n', 10)]).toEqual([2, 2]);
+    // A byte that is no text ends no line and hides none, as the Rust crates count it: `d` is on
+    // the fourth line.
+    const broken = Uint8Array.of(0x61, 0x0a, 0x62, 0xff, 0x0a, 0x63, 0x0a, 0x64);
+    expect(new RefusedOnLine('wrong', 'no', broken, 7).line).toBe(4);
 });
 
 test('a refusal on a line says its kind, the byte and the line, and never the text', () => {
