@@ -1,0 +1,17 @@
+{
+  "component": "bytes",
+  "case": "numbers/u64-is-big-endian",
+  "input": {
+    "hex": "0102030405060708",
+    "reads": [
+      "u64",
+      "end"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "72623859790382856",
+      null
+    ]
+  }
+}

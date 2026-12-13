@@ -1,0 +1,13 @@
+{
+  "component": "bytes",
+  "case": "short/a-u64-of-seven-bytes",
+  "input": {
+    "hex": "01020304050607",
+    "reads": [
+      "u64"
+    ]
+  },
+  "expect": {
+    "error": "short"
+  }
+}

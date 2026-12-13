@@ -1,0 +1,19 @@
+{
+  "component": "bytes",
+  "case": "numbers/u64-past-what-a-double-holds",
+  "input": {
+    "hex": "ffffffffffffffff0020000000000001",
+    "reads": [
+      "u64",
+      "u64",
+      "end"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "18446744073709551615",
+      "9007199254740993",
+      null
+    ]
+  }
+}

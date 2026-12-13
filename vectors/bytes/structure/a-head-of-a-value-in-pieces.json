@@ -1,0 +1,21 @@
+{
+  "component": "bytes",
+  "case": "structure/a-head-of-a-value-in-pieces",
+  "input": {
+    "hex": "010000019a2b3c4d5e00000003",
+    "reads": [
+      "byte",
+      "u64",
+      "u32",
+      "end"
+    ]
+  },
+  "expect": {
+    "ok": [
+      1,
+      "1761661963614",
+      3,
+      null
+    ]
+  }
+}
