@@ -1,8 +1,7 @@
 //! The secrets a client keeps while a browser is away: the PKCE verifier
 //! and the state.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use lunarlight_crypto::encode_base64url;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use sha2::{Digest as _, Sha256};
@@ -51,7 +50,7 @@ impl Verifier {
     /// section 4.1.
     #[must_use]
     pub fn from_bytes(bytes: &[u8; DRAWN_BYTES]) -> Self {
-        Self(Secret::new(URL_SAFE_NO_PAD.encode(bytes)))
+        Self(Secret::new(encode_base64url(bytes)))
     }
 
     /// `text`, as a verifier.
@@ -79,7 +78,7 @@ impl Verifier {
     /// does not.
     #[must_use]
     pub fn challenge(&self) -> String {
-        URL_SAFE_NO_PAD.encode(Sha256::digest(self.0.expose().as_bytes()))
+        encode_base64url(&Sha256::digest(self.0.expose().as_bytes()))
     }
 
     /// The verifier, for the token request that exchanges the code.
@@ -112,7 +111,7 @@ impl State {
     /// The state that writes `bytes` in base64url.
     #[must_use]
     pub fn from_bytes(bytes: &[u8; DRAWN_BYTES]) -> Self {
-        Self(Secret::new(URL_SAFE_NO_PAD.encode(bytes)))
+        Self(Secret::new(encode_base64url(bytes)))
     }
 
     /// `text`, as a state: one the client keeps for itself.

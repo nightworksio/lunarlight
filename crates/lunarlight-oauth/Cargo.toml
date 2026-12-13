@@ -18,17 +18,15 @@ problem = ["dep:lunarlight-problem"]
 vendors = []
 
 [dependencies]
-# A JWT's parts, the client's Basic credentials and a PKCE verifier are
-# written in base64.
-base64.workspace = true
 # A token request's body and an authorization URL's query.
 form_urlencoded.workspace = true
 # The instant an assertion is issued at and a held token is let go at.
 jiff.workspace = true
 # The time a held token is measured against.
 lunarlight-clock.workspace = true
-# The port an assertion is signed through, the keys handed to it, and the
-# writer of its header and its claims, in the order they are given.
+# The port an assertion is signed through, the keys handed to it, the
+# writer of its header and its claims, in the order they are given, and the
+# base64url a PKCE verifier, its challenge and a state are written in.
 lunarlight-crypto.workspace = true
 # The requests this crate writes and the responses it reads.
 lunarlight-http.workspace = true
@@ -45,6 +43,8 @@ sha2.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
+# A JWT's parts and the client's Basic credentials read back.
+base64.workspace = true
 # The published keys an assertion is signed with in the tests.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ed25519", "rsa"] }
 # Every vector answered, and every wrong answer named at once, a clock that
