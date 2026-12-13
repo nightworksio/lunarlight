@@ -38,11 +38,20 @@ def fetched(url):
         return answer.read().decode("utf-8")
 
 
+def unmarked(text):
+    """`text` without the mark of a footnote at its end, such as ` [1]`, which is the registry's
+    reference to its note."""
+    head, bracket, mark = text.rpartition("[")
+    if bracket and mark.endswith("]") and mark[:-1].isdigit():
+        return head.rstrip()
+    return text
+
+
 def flag(cell):
     """`t` or `f`, or `-` where the registry says `N/A` or nothing, as it does for a block it
     deprecated. A footnote's mark after the word, such as `False [1]`, is the registry's reference
     to its note, and is left out."""
-    word = re.sub(r"\s*\[\d+\]$", "", cell.strip())
+    word = unmarked(cell.strip())
     return {"True": "t", "False": "f", "N/A": "-", "": "-"}[word]
 
 
@@ -53,7 +62,7 @@ def blocks(text):
         flags = "".join(flag(row[name]) for name in FLAGS)
         name = row["Name"].strip()
         for written in row["Address Block"].split(","):
-            network = re.sub(r"\s*\[\d+\]$", "", written.strip())
+            network = unmarked(written.strip())
             yield ipaddress.ip_network(network, strict=True), flags, name
 
 
