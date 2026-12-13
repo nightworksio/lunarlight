@@ -36,10 +36,6 @@ packages/ts/webhook/src/id-token.ts:isObject
 packages/ts/crypto/test/answer.ts:unhex
 packages/ts/webhook/test/signed.ts:bytesOf
 
-# Not in Q13: gateway's Discord and Slack sessions hold a count the same way.
-packages/ts/gateway/src/discord.ts:counted
-packages/ts/gateway/src/slack.ts:counted
-
 # Q13.14: TS case folding beside `bytes.lower`.
 packages/ts/http/src/base.ts:lowered
 packages/ts/http/src/flow.ts:lowered
