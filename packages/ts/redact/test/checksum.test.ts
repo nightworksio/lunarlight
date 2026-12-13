@@ -164,6 +164,8 @@ test.each([
     // Longer than its country's IBAN, and shorter.
     'NL91ABNA04171643001',
     'NL91ABNA041716430',
+    // Shorter, with a sum that holds as it stands.
+    'NL58ABNA041716430',
     'NL91 ABNA 0417 1643 0012',
     // Glued to what follows it.
     'BE68539007547034x',
