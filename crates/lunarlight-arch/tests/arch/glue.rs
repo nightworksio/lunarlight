@@ -1,0 +1,169 @@
+//! The glue of the bindings kept thin. The wasm module's `js.rs` and every
+//! file of the PHP extension's `src` turn a host's values into what
+//! `lunarlight-bridge` takes and back, and the bridge holds every branch,
+//! under the workspace's suite, coverage floor and mutants. `js.rs` compiles
+//! for wasm32 alone, so the host's suite never runs it and
+//! `.cargo/mutants.toml` leaves it out by name; what holds it is that it
+//! stays too short to hide a branch of its own. The extension's glue is a
+//! workspace of its own, whose suite, floor and mutants
+//! (`.github/scripts/php-ext.sh`) hold it besides. A cap per file says how
+//! short, so a decision that grows in the glue shows as a file past its cap,
+//! and moves into the bridge.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use crate::held::held;
+
+/// Each glue file and the most lines it may have. A cap is the file's
+/// length when it was set, rounded up to the next fifty, and fifty more:
+/// room for a method that turns one more value, or a doc that says more,
+/// and none for a parser or a rule. A new glue file takes a row of its own,
+/// and a file past its cap is split, or gives its decisions to the bridge,
+/// before its cap is raised.
+const CAPS: &[(&str, usize)] = &[
+    ("bindings/php/src/cases.rs", 200),
+    ("bindings/php/src/failure.rs", 350),
+    ("bindings/php/src/json.rs", 200),
+    ("bindings/php/src/lib.rs", 150),
+    ("bindings/php/src/locale.rs", 500),
+    ("bindings/php/src/locale/fault.rs", 100),
+    ("bindings/php/src/locale/spelling.rs", 150),
+    ("bindings/php/src/locale/tag_error.rs", 200),
+    ("bindings/php/src/messageformat.rs", 650),
+    ("bindings/php/src/messageformat/gettext.rs", 200),
+    ("bindings/php/src/module.rs", 150),
+    ("bindings/php/src/php.rs", 150),
+    ("bindings/php/src/redact/alike.rs", 150),
+    ("bindings/php/src/redact/checked.rs", 100),
+    ("bindings/php/src/redact/checksum.rs", 100),
+    ("bindings/php/src/redact/gate.rs", 150),
+    ("bindings/php/src/redact/mod.rs", 350),
+    ("bindings/php/src/redact/redactor.rs", 350),
+    ("bindings/php/src/redact/refused.rs", 300),
+    ("bindings/php/src/redact/spelling.rs", 100),
+    ("bindings/php/src/redact/value.rs", 450),
+    ("bindings/php/src/statement.rs", 300),
+    ("bindings/php/src/thrown.rs", 250),
+    ("bindings/php/src/version.rs", 100),
+    ("bindings/php/src/webhook/enums.rs", 450),
+    ("bindings/php/src/webhook/id_token.rs", 400),
+    ("bindings/php/src/webhook/mod.rs", 650),
+    ("bindings/php/src/webhook/refused.rs", 250),
+    ("bindings/php/src/webhook/seen.rs", 150),
+    ("bindings/php/src/webhook/sign.rs", 250),
+    ("bindings/php/src/webhook/time.rs", 150),
+    ("bindings/php/src/webhook/unsigned.rs", 150),
+    ("bindings/php/src/webhook/verified.rs", 250),
+    ("bindings/wasm/src/js.rs", 600),
+];
+
+/// The wasm module's glue, which the host's suite does not compile.
+const WASM_GLUE: &str = "bindings/wasm/src/js.rs";
+
+/// The directory every file of which is the PHP extension's glue.
+const PHP_GLUE: &str = "bindings/php/src";
+
+/// Every Rust file under `directory`, by its path from `root`.
+fn rust_files(root: &Path, directory: &Path, into: &mut Vec<String>) {
+    let entries = fs::read_dir(directory).expect("the glue's directory can be read");
+    for entry in entries {
+        let path: PathBuf = entry.expect("an entry can be read").path();
+        if path.is_dir() {
+            rust_files(root, &path, into);
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            let label = path.strip_prefix(root).expect("below the root");
+            into.push(label.to_string_lossy().replace('\\', "/"));
+        }
+    }
+}
+
+/// What breaks the caps: a glue file past its cap, a glue file with none,
+/// and a cap for a file that is gone, which would pass over the file that
+/// comes back by its name.
+fn broken(found: &[(String, usize)], caps: &[(&str, usize)]) -> Vec<String> {
+    let mut broken = Vec::new();
+    for (file, lines) in found {
+        match caps.iter().find(|(capped, _)| capped == file) {
+            Some((_, cap)) if lines > cap => broken.push(format!(
+                "{file} has {lines} lines; its cap is {cap}: move what it decides into bindings/bridge"
+            )),
+            Some(_) => {}
+            None => broken.push(format!(
+                "{file} is glue with no cap; give it a row in {}",
+                file!()
+            )),
+        }
+    }
+    for (capped, _) in caps {
+        if !found.iter().any(|(file, _)| file == capped) {
+            broken.push(format!(
+                "{capped} has a cap and is gone; take its row out of {}",
+                file!()
+            ));
+        }
+    }
+    broken
+}
+
+/// Q6.1: every glue file is within its cap, and has one.
+#[test]
+fn every_glue_file_is_within_its_cap() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .expect("the workspace's root exists");
+    let mut files = vec![WASM_GLUE.to_owned()];
+    rust_files(&root, &root.join(PHP_GLUE), &mut files);
+    let found: Vec<(String, usize)> = files
+        .into_iter()
+        .map(|file| {
+            let text = fs::read_to_string(root.join(&file)).expect("a glue file can be read");
+            (file, text.lines().count())
+        })
+        .collect();
+    assert!(found.len() > 2, "the PHP extension's glue is found");
+    held("the glue is not kept thin", &broken(&found, CAPS));
+}
+
+#[test]
+fn a_file_past_its_cap_a_file_with_none_and_a_cap_with_no_file_are_named() {
+    let found = vec![
+        ("bindings/php/src/thin.rs".to_owned(), 100),
+        ("bindings/php/src/grown.rs".to_owned(), 101),
+        ("bindings/php/src/new.rs".to_owned(), 1),
+    ];
+    let caps = [
+        ("bindings/php/src/thin.rs", 100),
+        ("bindings/php/src/grown.rs", 100),
+        ("bindings/php/src/gone.rs", 100),
+    ];
+    assert_eq!(
+        broken(&found, &caps),
+        [
+            "bindings/php/src/grown.rs has 101 lines; its cap is 100: move what it decides into bindings/bridge".to_owned(),
+            format!("bindings/php/src/new.rs is glue with no cap; give it a row in {}", file!()),
+            format!("bindings/php/src/gone.rs has a cap and is gone; take its row out of {}", file!()),
+        ]
+    );
+}
+
+/// cargo-mutants builds a mutant for the host, where the wasm glue is not
+/// compiled, so a mutant of it would pass unnoticed: it is left out by name,
+/// with its reason, rather than counted as caught.
+#[test]
+fn the_mutants_leave_the_wasm_glue_out_by_name() {
+    let mutants =
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.cargo/mutants.toml"))
+            .expect("the mutants' configuration can be read");
+    let globs = mutants
+        .split_once("exclude_globs = [")
+        .and_then(|(_, rest)| rest.split_once(']'))
+        .map(|(globs, _)| globs)
+        .expect("the mutants leave files out by name");
+    assert!(globs.contains(&format!("\"{WASM_GLUE}\",")), "{globs}");
+    assert!(
+        mutants.contains("`lunarlight-wasm` is the wasm-bindgen glue"),
+        "the reason is written beside the glob"
+    );
+}

@@ -23,7 +23,10 @@ all_features = true
 # one of `lunarlight-store-deno-kv` is the glue to Deno, and the deno-kv job
 # runs it there. The one of
 # `lunarlight-wasm` is the wasm-bindgen glue of the engines' module, and
-# `bindings/wasm/vectors.sh` runs every engine's vectors through it.
+# `bindings/wasm/vectors.sh` runs every engine's vectors through it; its
+# branches are in `lunarlight-bridge`, which is mutated, and the arch suite
+# holds it to a cap of lines (`crates/lunarlight-arch/tests/arch/glue.rs`)
+# so that none grows there.
 exclude_globs = [
     "bindings/wasm/src/js.rs",
     "crates/lunarlight-egress-fetch/src/fetch.rs",
