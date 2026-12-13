@@ -208,9 +208,9 @@ fn spain(number: &[u8]) -> Checked {
     so(number.len() == 9, Kind::Length)?;
     let seven = number.get(1..8).unwrap_or_default();
     so(digits(seven), Kind::Form)?;
-    let (Some(first), Some(last)) = (number.first(), number.get(8)) else {
-        return Err(Kind::Length);
-    };
+    // The number is nine long, so both are there.
+    let first = number.first().copied().unwrap_or_default();
+    let last = number.get(8).copied().unwrap_or_default();
     let letter = |value: u32| of(DNI, value % 23);
     let expected = match first {
         b'K' | b'L' | b'M' => letter(decimal(seven)),
@@ -228,13 +228,13 @@ fn spain(number: &[u8]) -> Checked {
             let digit = 10_u32.saturating_sub(luhn(&appended)) % 10;
             let as_letter = of(CIF, digit);
             return so(
-                char::from(*last).to_digit(10) == Some(digit) || Some(*last) == as_letter,
+                char::from(last).to_digit(10) == Some(digit) || Some(last) == as_letter,
                 Kind::Check,
             );
         }
         _ => return Err(Kind::Form),
     };
-    so(Some(*last) == expected, Kind::Check)
+    so(Some(last) == expected, Kind::Check)
 }
 
 /// Eight digits weighted 7, 9, 10, 5, 8, 4, 2 and 1 to a multiple of
