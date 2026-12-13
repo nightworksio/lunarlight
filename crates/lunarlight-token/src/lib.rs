@@ -17,7 +17,7 @@
 //! use lunarlight_testkit::{FakeClock, FakeRandom};
 //! use lunarlight_token::{Expect, Keys, Mint, Signing};
 //!
-//! # let mut test = std::pin::pin!(async {
+//! # lunarlight_testkit::answered(async {
 //! // The host's signer and verifier, its random bytes and its clock.
 //! let crypto = RustCrypto::new(FakeRandom::seeded(1));
 //! let random = FakeRandom::seeded(2);
@@ -39,12 +39,7 @@
 //! assert_eq!(claims.subject(), Some("project-7"));
 //! assert_eq!(claims.hash().to_string(), kept);
 //! # Ok::<(), Box<dyn std::error::Error>>(())
-//! # });
-//! # let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-//! # let std::task::Poll::Ready(done) = test.as_mut().poll(&mut context) else {
-//! #     panic!("a fake waits for nothing");
-//! # };
-//! # done.unwrap();
+//! # }).unwrap().unwrap();
 //! ```
 //!
 //! What is here:
