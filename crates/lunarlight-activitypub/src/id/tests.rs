@@ -35,6 +35,7 @@ fn an_id_has_an_origin_only_where_it_is_the_url_the_parser_reads() {
         "https://social.example:8443/users/ana",
         "https://ana@social.example/users/ana",
         "https://:pw@social.example/users/ana",
+        "https://@social.example/users/ana",
         "https://social.example\\evil/users/ana",
         "https://soc\tial.example/users/ana",
         "https://social.example/users/../admin",

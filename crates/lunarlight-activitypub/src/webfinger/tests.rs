@@ -59,6 +59,7 @@ fn a_resource_is_a_url_or_an_account_and_is_asked_of_its_host() {
     );
     for refused in [
         "https://ana:pw@social.example/",
+        "https://@social.example/users/ana",
         "https://",
         "https:///x",
         "HTTP://\\x/",

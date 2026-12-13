@@ -7,8 +7,9 @@
 //! it is written exactly as the WHATWG URL parser, which browsers and most
 //! servers read URLs with, writes it back: its scheme and host in lower
 //! case, no dot segment, no default port, and a host in ASCII. Its host is
-//! a name, never an address, and it carries no user or password, which
-//! would be sent to whoever serves the id.
+//! a name, never an address, and it carries no login, not even an empty
+//! one, as `lunarlight-http` finds a login in either reading of a URL: a
+//! login would be sent to whoever serves the id.
 //!
 //! The host is held to the host-name grammar
 //! [`HostName`](lunarlight_http::HostName) reads, as a `WebFinger` account's
@@ -21,7 +22,7 @@
 //! `social.example`.
 
 use lunarlight_http::HostName;
-use lunarlight_http::base::origin_of;
+use lunarlight_http::base::{has_login, origin_of};
 use url::{Host, Url};
 
 /// What an id may be: an HTTPS URL with no port by default, and a plain
@@ -80,8 +81,7 @@ impl Ids {
         let sound = scheme
             && url.as_str() == id
             && (self.ports || url.port().is_none())
-            && url.username().is_empty()
-            && url.password().is_none()
+            && !has_login(id)
             && HostName::new(host).is_ok_and(|name| !name.is_rooted());
         sound.then_some(url)
     }

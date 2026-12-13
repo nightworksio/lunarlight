@@ -8,7 +8,7 @@
 //! actor's document is fetched next, and its id must be the URL it is
 //! fetched from.
 
-use lunarlight_http::base::host_and_port;
+use lunarlight_http::base::{has_login, host_and_port};
 use lunarlight_http::{HostName, MediaReading, Method, Request};
 use lunarlight_json::{New, Node, Value};
 use lunarlight_secret::SecretText;
@@ -112,8 +112,8 @@ pub enum Resource {
 
 impl Resource {
     /// The resource `text` names: a URL where it is an `https:` or `http:`
-    /// one on a host name, and an account otherwise, as [`Account::parse`]
-    /// reads it.
+    /// one on a host name with no login, not even an empty one, and an
+    /// account otherwise, as [`Account::parse`] reads it.
     ///
     /// # Errors
     ///
@@ -134,11 +134,7 @@ impl Resource {
             }
             let url = url::Url::parse(text).map_err(|_| Kind::BadResource)?;
             let host = match url.host() {
-                Some(url::Host::Domain(host))
-                    if url.username().is_empty() && url.password().is_none() =>
-                {
-                    host
-                }
+                Some(url::Host::Domain(host)) if !has_login(text) => host,
                 _ => return Err(Kind::BadResource.into()),
             };
             let host = match url.port() {
