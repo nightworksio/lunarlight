@@ -13,7 +13,7 @@
 //!     Forge::GitLab => &vendors::GITLAB,
 //!     _ => &vendors::FORGEJO_GITEA,
 //! };
-//! verify(&verifier, scheme, &headers, &body, &keys, now).await?;
+//! verify(&verifier, scheme, &headers, &body, &keys, &clock).await?;
 //! let event = delivery.read(&body)?;
 //! ```
 //!

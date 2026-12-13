@@ -119,7 +119,7 @@
 //! let headers = Headers::received([("X-Gitlab-Event", "Tag Push Hook")]);
 //! let delivery = Delivery::from_headers(&headers)?;
 //! assert_eq!(delivery.forge(), Forge::GitLab);
-//! // `webhook::verify(&verifier, &vendors::GITLAB, &headers, body, &keys, now)` first.
+//! // `webhook::verify(&verifier, &vendors::GITLAB, &headers, body, &keys, &clock)` first.
 //! let body = br#"{"ref": "refs/tags/v1.0.0", "before": "0000000000000000000000000000000000000000",
 //!     "after": "82b3d5ae55f7080f1e6022629cdb57bfae7cccc7", "total_commits_count": 0,
 //!     "project": {"path_with_namespace": "group/app"}}"#;
