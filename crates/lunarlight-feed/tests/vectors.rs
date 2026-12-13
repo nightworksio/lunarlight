@@ -117,9 +117,9 @@ mod runner {
     }
 
     /// The input of a case that reads a feed, one that holds `text`, or
-    /// nothing for one that polls it.
+    /// nothing for one that polls it, which holds `answers` in its place.
     fn reading(vector: &Vector) -> Option<Input> {
-        let read = vector.input.get("text").is_some();
+        let read = vector.input.get("text").is_some() && vector.input.get("answers").is_none();
         read.then(|| serde_json::from_value(vector.input.clone()).unwrap())
     }
 
