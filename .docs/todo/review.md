@@ -951,3 +951,21 @@ reader it matches does (P9.52).
       `?ClockInterface $clock` the same way. `Signer::sign`'s instant and
       `Verified::once`'s and `Seen::insert`'s deadlines stay values, as
       in Rust.
+- [ ] **Q23.11 A calendar of its own.** (M) The one leap-year rule sits
+      in `lunarlight-bytes`' `calendar` and TS bytes' `calendar.ts`, so a
+      binary-structure reader holds a calendar too. Change (the owner,
+      2026-12-13): a new L0 component, `lunarlight-calendar`, and its twin
+      `@nightworksio/lunarlight-calendar`, hold the proleptic Gregorian
+      calendar (a date as days from 1970 and back, the days of a month),
+      with vectors in `vectors/calendar/`, its layer row, README, size
+      budget and SPEC section; ident, ical and the TS packages that ask
+      bytes for a date take it from there, and bytes keeps none of it.
+- [ ] **Q23.12 A refusal on a line is counted alike.** (S) Rust's `lines`
+      counts a refusal's line only in the start of the bytes that is text;
+      TS's `RefusedOnLine` counts over all the bytes. Change: one way, held
+      by a vector each reader's twins run.
+- [ ] **Q23.13 The rest of TS's case folding.** (S) About 40
+      `toLowerCase`/`toUpperCase` calls remain in TS sources beside bytes'
+      `lower` and `upper`. Change: each that folds a protocol's ASCII
+      text folds it with bytes', as Rust does; each that folds a
+      language's text says why it is Unicode's.
