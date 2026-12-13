@@ -106,6 +106,11 @@ fn single(text: &str) -> String {
 /// `text` between double quotes, with `"` and `\` escaped, and every
 /// character that does not stand as itself, the tab among them, written as
 /// YAML's escape for it.
+///
+/// It follows YAML 1.2's escapes of a double-quoted scalar (section 5.7).
+/// The escapes of ci, markdown, xml, TOML, codegen and shown look alike and
+/// each follows the definition of its own reader, so none is shared with
+/// another.
 fn double(text: &str) -> String {
     let mut written = String::with_capacity(text.len().saturating_add(2));
     written.push('"');
