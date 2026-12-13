@@ -8,8 +8,8 @@ import { REDACTED } from '@nightworksio/lunarlight-secret';
  */
 export { REDACTED };
 
-/** The front of every marker, named or not. */
-const OPENED = '[REDACTED';
+/** The front of every marker, named or not: the marker without its closing bracket. */
+const OPENED = REDACTED.slice(0, -1);
 
 /**
  * The longest name a marker has, in characters. A text full of markers that do not end is not read
