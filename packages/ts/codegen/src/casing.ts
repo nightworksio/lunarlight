@@ -1,5 +1,7 @@
 // Names split into words and joined again in a case.
 
+import { lower, upper } from '@nightworksio/lunarlight-bytes';
+
 /**
  * How the words of a name are joined: `snake` (`user_id`), `screaming_snake` (`USER_ID`), `kebab`
  * (`user-id`, which no language here takes as a name; it is for files, packages and addresses),
@@ -13,8 +15,8 @@ export const CASINGS: readonly Casing[] = ['camel', 'kebab', 'pascal', 'screamin
 
 /** Whether the code unit `code` is an ASCII digit, an upper-case letter or a lower-case one. */
 const digit = (code: number): boolean => code >= 0x30 && code <= 0x39;
-const upper = (code: number): boolean => code >= 0x41 && code <= 0x5a;
-const lower = (code: number): boolean => code >= 0x61 && code <= 0x7a;
+const capital = (code: number): boolean => code >= 0x41 && code <= 0x5a;
+const small = (code: number): boolean => code >= 0x61 && code <= 0x7a;
 
 /**
  * Whether the code unit `code`, which follows `before` in a run of letters and digits and comes
@@ -22,7 +24,7 @@ const lower = (code: number): boolean => code >= 0x61 && code <= 0x7a;
  * letter.
  */
 function startsWord(before: number, code: number, next: number): boolean {
-    return upper(code) && (lower(before) || ((upper(before) || digit(before)) && lower(next)));
+    return capital(code) && (small(before) || ((capital(before) || digit(before)) && small(next)));
 }
 
 /**
@@ -49,7 +51,7 @@ export function words(text: string): string[] {
     let previous = 0;
     for (let at = 0; at < text.length; at++) {
         const code = text.charCodeAt(at);
-        if (!(digit(code) || upper(code) || lower(code))) {
+        if (!(digit(code) || capital(code) || small(code))) {
             if (start !== undefined) {
                 found.push(text.slice(start, at));
                 start = undefined;
@@ -88,11 +90,11 @@ export function cased(text: string, casing: Casing): string {
         if (before !== undefined) {
             written += between(casing, before, word);
         }
-        const lowered = word.toLowerCase();
+        const lowered = lower(word);
         if (casing === 'screaming_snake') {
-            written += word.toUpperCase();
+            written += upper(word);
         } else if (casing === 'pascal' || (casing === 'camel' && before !== undefined)) {
-            written += lowered.charAt(0).toUpperCase() + lowered.slice(1);
+            written += upper(lowered.charAt(0)) + lowered.slice(1);
         } else {
             written += lowered;
         }

@@ -1,6 +1,8 @@
 // The words each language keeps for itself, each list written out from the source it cites, as the
 // Rust crate writes them. `vectors/codegen/reserved/` holds each whole.
 
+import { lower } from '@nightworksio/lunarlight-bytes';
+
 import { type Casing, cased } from './casing.ts';
 import type { Language } from './escape.ts';
 
@@ -359,13 +361,14 @@ export function reserved(language: Language, place: Place): string[] {
 }
 
 /**
- * Whether `word` cannot be a name in `place`. PHP's keywords are read in any case, so `Class` is
- * one; the other languages' only as they are written.
+ * Whether `word` cannot be a name in `place`. PHP's keywords are read in any case of ASCII, so
+ * `Class` is one and `brea\u212a`, with a Kelvin sign, is not; the other languages' only as they
+ * are written.
  */
 export function isReserved(language: Language, word: string, place: Place): boolean {
     const folded = language === 'php' && place !== 'variable';
-    const asked = folded ? word.toLowerCase() : word;
-    return kept(language, place).some((one) => (folded ? one.toLowerCase() : one) === asked);
+    const asked = folded ? lower(word) : word;
+    return kept(language, place).some((one) => (folded ? lower(one) : one) === asked);
 }
 
 /**

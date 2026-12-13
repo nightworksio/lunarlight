@@ -7,6 +7,7 @@ import {
     HalfCharacter,
     identifier,
     indentOf,
+    isReserved,
     LANGUAGES,
     literal,
     PLACES,
@@ -144,6 +145,13 @@ test('each reserved list is in the order of its bytes and names a word once', ()
             expect(listed.length, `${language} ${place}`).toBe(counts[language]?.[at]);
         }
     }
+});
+
+test("PHP's keywords are read in any case of ASCII alone", () => {
+    expect(isReserved('php', 'BREAK', 'type')).toBe(true);
+    // A Kelvin sign is a `k` to JavaScript's lower case, and no letter of ASCII.
+    expect(isReserved('php', 'brea\u212a', 'type')).toBe(false);
+    expect(isReserved('rust', 'Type', 'type')).toBe(false);
 });
 
 test('a snake-cased name splits back into its words', () => {
