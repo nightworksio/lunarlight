@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "weekly/refused/the-whole-week-in-halves",
+  "input": {
+    "window": "Mon-Sun 00:00-12:00; Mon-Sun 12:00-00:00",
+    "zone": "UTC",
+    "at": []
+  },
+  "expect": {
+    "error": "always"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "component": "schedule",
+  "case": "weekly/utc/touching-at-the-end-of-the-week",
+  "input": {
+    "window": "Sun 22:00-00:00; Mon 00:00-01:00",
+    "zone": "UTC",
+    "at": [
+      "2026-01-18T23:30:00Z",
+      "2026-01-19T00:30:00Z"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "written": "Sun 22:00-00:00; Mon 00:00-01:00",
+      "stretches": [
+        {
+          "holds": true,
+          "start": "2026-01-18T22:00:00Z",
+          "end": "2026-01-19T01:00:00Z"
+        },
+        {
+          "holds": true,
+          "start": "2026-01-18T22:00:00Z",
+          "end": "2026-01-19T01:00:00Z"
+        }
+      ]
+    }
+  }
+}

@@ -212,7 +212,7 @@ validator, and is written from the row.
 | `lines` | the head of `crates/lunarlight-lines/tests/vectors.rs` | the directory: `map/`, `position/`, `offset/`, `line/`, `measure/` or `decode/` |
 | `llm` | [`llm/README.md`](llm/README.md) | the directory: `request/`, `answer/`, `schema/` or `check/` |
 | `locale` | [`locale/README.md`](locale/README.md) | the key of `input`: `parse`, `canonical`, `validate`, `spelling`, `spelled`, `likely`, `shortened`, `fallbacks`, `accept`, `filter`, `lookup`, `names`, `named`, `direction` or `iso_639_1` |
-| `mail` | the head of `crates/lunarlight-mail/tests/vectors.rs` | the directories: `address/`, `mailbox/`, `message-id/`, `header/`, `body/`, `date/`, `message/`, `attachment/`, `stuffing/`, `reply/`, `dialogue/`, `conversation/`, `vendors/request/`, `vendors/answer/` or `vendors/turn/` |
+| `mail` | the head of `crates/lunarlight-mail/tests/vectors.rs` | the directories: `address/`, `mailbox/`, `message-id/`, `header/`, `body/`, `date/`, `message/`, `attachment/`, `stuffing/`, `reply/`, `dialogue/`, `conversation/`, `vendors/request/` or `vendors/answer/` |
 | `markdown` | the head of `crates/lunarlight-markdown/tests/vectors.rs` | the directories: `parse/`, `front/read/`, `front/write/`, `chat/convert/`, `chat/literal/`, `chat/chunk/`, `html/markdown/`, `html/text/` or `html/line/` |
 | `messageformat` | [`messageformat/README.md`](messageformat/README.md) | the key of `input`: `format`, `parse`, `check`, `compare`, `arguments`, `cardinal`, `ordinal`, `plural_samples`, `plural_categories`, `plural_evaluate`, `plural_header`, `plural_forms`, `placeholders` or `placeholder_compare` |
 | `named` | the head of `crates/lunarlight-named/tests/vectors.rs` | the directory: `edits/`, `budget/` or `nearest/` |
@@ -222,7 +222,7 @@ validator, and is written from the row.
 | `problem` | the head of `crates/lunarlight-problem/tests/vectors.rs` | the directory: `document/`, `folded/`, `declared/` or `retry/` |
 | `redact` | [`redact/README.md`](redact/README.md) | the key beside `rules`: `text`, `value`, `nested`, `repeated`, `pieces`, `lines`, `spell`, `gate`, `alike` or `learned` |
 | `registry` | the head of `crates/lunarlight-registry/tests/vectors.rs` | the directory: `normalized/`, `package/`, `request/`, `versions/` or `namespace/` |
-| `schedule` | the head of `crates/lunarlight-schedule/tests/vectors.rs` | the directory: `cron/`, `fires/`, `quiet/` or `instant/` |
+| `schedule` | the head of `crates/lunarlight-schedule/tests/vectors.rs` | the directory: `cron/`, `fires/`, `quiet/`, `weekly/` or `instant/` |
 | `secret` | the head of `crates/lunarlight-secret/tests/vectors.rs` | the directory: `setting/`, `withheld/`, `excerpt/` or `without-secrets/` |
 | `shown` | the head of `crates/lunarlight-shown/tests/vectors.rs` | the directory: `value/` or `lines/` |
 | `signature` | the head of `crates/lunarlight-signature/tests/vectors.rs` | the directories: `message/base/`, `message/presented/`, `message/sign/`, `message/verify/`, `cavage/header/`, `cavage/presented/`, `cavage/sign/`, `cavage/verify/`, `cavage/digest/`, `digest/check/`, `digest/write/`, `multibase/decode/`, `multibase/encode/`, `proof/shown/`, `proof/unproved/`, `proof/sign/` or `proof/verify/` |

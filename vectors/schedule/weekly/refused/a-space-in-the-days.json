@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "weekly/refused/a-space-in-the-days",
+  "input": {
+    "window": "Mon, Tue 22:00-07:00",
+    "zone": "UTC",
+    "at": []
+  },
+  "expect": {
+    "error": "days"
+  }
+}

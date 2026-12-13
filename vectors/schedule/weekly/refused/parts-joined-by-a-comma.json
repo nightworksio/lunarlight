@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "weekly/refused/parts-joined-by-a-comma",
+  "input": {
+    "window": "Mon-Fri 22:00-07:00, Sat-Sun",
+    "zone": "UTC",
+    "at": []
+  },
+  "expect": {
+    "error": "window"
+  }
+}

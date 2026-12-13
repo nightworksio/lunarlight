@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "weekly/refused/a-window-alone",
+  "input": {
+    "window": "22:00-07:00",
+    "zone": "UTC",
+    "at": []
+  },
+  "expect": {
+    "error": "days"
+  }
+}

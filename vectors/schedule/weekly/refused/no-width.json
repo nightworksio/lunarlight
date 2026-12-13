@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "weekly/refused/no-width",
+  "input": {
+    "window": "Sat 07:00-07:00",
+    "zone": "UTC",
+    "at": []
+  },
+  "expect": {
+    "error": "no_width"
+  }
+}

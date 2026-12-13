@@ -1,0 +1,29 @@
+{
+  "component": "schedule",
+  "case": "weekly/apia/a-friday-never-lived",
+  "input": {
+    "window": "Fri",
+    "zone": "Pacific/Apia",
+    "at": [
+      "2011-12-29T12:00:00Z",
+      "2011-12-30T12:00:00Z"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "written": "Fri",
+      "stretches": [
+        {
+          "holds": false,
+          "start": "2012-01-05T10:00:00Z",
+          "end": "2012-01-06T10:00:00Z"
+        },
+        {
+          "holds": false,
+          "start": "2012-01-05T10:00:00Z",
+          "end": "2012-01-06T10:00:00Z"
+        }
+      ]
+    }
+  }
+}

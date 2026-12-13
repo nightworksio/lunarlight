@@ -17,6 +17,11 @@
 //!   of instants. `expect` is `{ "ok": [ { "holds", "start", "end" }, … ] }`:
 //!   for each instant, whether the window holds it, and the stretch of the
 //!   window it is inside or comes before.
+//! - `weekly/…`: `input` is `{ "window", "zone", "at" }`, a weekly window
+//!   (parts joined by `;`, each days and a window or days alone) and a list
+//!   of instants. `expect` is `{ "ok": { "written", "stretches" } }`: the
+//!   window as it is written back, and for each instant the same answer as
+//!   a `quiet/` case gives.
 //! - `instant/…`: `input` is `{ "zone", "wall", "gap" }`, a wall-clock time
 //!   written `YYYY-MM-DDTHH:MM:SS` and `jump` or `shift`, the directory
 //!   below `instant/` named for it. `expect` is `{ "ok": … }`, the instant
@@ -25,7 +30,8 @@
 //!
 //! An error is its kind: `too_long`, `fields`, `shortcut`, `name`,
 //! `special`, `value`, `out_of_bounds`, `backwards`, `step` and `never` for
-//! an expression; `window`, `time`, `no_width` and `too_long` for a window.
+//! an expression; `window`, `time`, `no_width` and `too_long` for a window;
+//! and those and `days` and `always` for a weekly window.
 //! `name`, `special`, `value`, `out_of_bounds`, `backwards` and `step` are
 //! about a field, which the vector names beside the kind:
 //! `{ "error": "out_of_bounds", "field": "hour" }`, the field one of
@@ -42,14 +48,20 @@
 //! the whole of 30 December 2011. An `instant/` case was answered by
 //! reading the time with `zoneinfo`'s two folds: the first of a time the
 //! clocks repeat, the offset from before a gap for `shift`, and for `jump`
-//! the first second whose offset is the one after.
+//! the first second whose offset is the one after. A `weekly/` case was
+//! answered by placing each part on each day as instants so, and joining
+//! every stretch of every part on instants, apart from the crate's joining
+//! on the wall clock; whether a window holds the whole week was counted
+//! minute by minute. `Pacific/Apia` has a Friday no one lived.
 
 #[cfg(test)]
 mod runner {
     use jiff::Timestamp;
     use jiff::civil::DateTime;
     use jiff::tz::TimeZone;
-    use lunarlight_schedule::{Cron, Error, Field, Gap, Quiet, Schedule, instant as placed};
+    use lunarlight_schedule::{
+        Cron, Error, Field, Gap, Quiet, Schedule, Stretch, Weekly, instant as placed,
+    };
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -133,25 +145,44 @@ mod runner {
         }
     }
 
+    /// For each instant of `at`, whether a window holds it, and the stretch
+    /// it is in or comes before, as `stretch` and `holds` answer them.
+    fn stretches(
+        at: &[String],
+        stretch: impl Fn(Timestamp) -> Option<Stretch>,
+        holds: impl Fn(Timestamp) -> bool,
+    ) -> Vec<Json> {
+        at.iter()
+            .map(|at| {
+                let at = instant(at);
+                let stretch = stretch(at).unwrap();
+                assert_eq!(holds(at), stretch.holds(at));
+                json!({
+                    "holds": stretch.holds(at),
+                    "start": stretch.start().to_string(),
+                    "end": stretch.end().to_string(),
+                })
+            })
+            .collect()
+    }
+
     fn quiet(input: Json) -> Json {
         let input: Asked = serde_json::from_value(input).unwrap();
         match Quiet::parse(&input.window, zone(&input.zone)) {
             Ok(window) => {
-                let answers: Vec<Json> = input
-                    .at
-                    .iter()
-                    .map(|at| {
-                        let at = instant(at);
-                        let stretch = window.stretch(at).unwrap();
-                        assert_eq!(window.holds(at), stretch.holds(at));
-                        json!({
-                            "holds": stretch.holds(at),
-                            "start": stretch.start().to_string(),
-                            "end": stretch.end().to_string(),
-                        })
-                    })
-                    .collect();
+                let answers = stretches(&input.at, |at| window.stretch(at), |at| window.holds(at));
                 json!({ "ok": answers })
+            }
+            Err(error) => refused(error),
+        }
+    }
+
+    fn weekly(input: Json) -> Json {
+        let input: Asked = serde_json::from_value(input).unwrap();
+        match Weekly::parse(&input.window, zone(&input.zone)) {
+            Ok(window) => {
+                let answers = stretches(&input.at, |at| window.stretch(at), |at| window.holds(at));
+                json!({ "ok": { "written": window.to_string(), "stretches": answers } })
             }
             Err(error) => refused(error),
         }
@@ -174,6 +205,7 @@ mod runner {
             Some("cron") => cron(input),
             Some("fires") => fires(input),
             Some("quiet") => quiet(input),
+            Some("weekly") => weekly(input),
             Some("instant") => wall(input),
             _ => panic!("{case}: no such kind of case"),
         }

@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "weekly/refused/a-byte-too-long",
+  "input": {
+    "window": "Sat                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              ",
+    "zone": "UTC",
+    "at": []
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

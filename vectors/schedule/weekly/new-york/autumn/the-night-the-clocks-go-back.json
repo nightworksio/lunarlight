@@ -1,0 +1,41 @@
+{
+  "component": "schedule",
+  "case": "weekly/new-york/autumn/the-night-the-clocks-go-back",
+  "input": {
+    "window": "Sat 23:00-01:30; Sun 01:30-07:00",
+    "zone": "America/New_York",
+    "at": [
+      "2026-10-31T12:00:00Z",
+      "2026-11-01T05:00:00Z",
+      "2026-11-01T06:15:00Z",
+      "2026-11-01T11:59:59Z"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "written": "Sat 23:00-01:30; Sun 01:30-07:00",
+      "stretches": [
+        {
+          "holds": false,
+          "start": "2026-11-01T03:00:00Z",
+          "end": "2026-11-01T12:00:00Z"
+        },
+        {
+          "holds": true,
+          "start": "2026-11-01T03:00:00Z",
+          "end": "2026-11-01T12:00:00Z"
+        },
+        {
+          "holds": true,
+          "start": "2026-11-01T03:00:00Z",
+          "end": "2026-11-01T12:00:00Z"
+        },
+        {
+          "holds": true,
+          "start": "2026-11-01T03:00:00Z",
+          "end": "2026-11-01T12:00:00Z"
+        }
+      ]
+    }
+  }
+}

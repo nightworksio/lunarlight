@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "weekly/refused/a-day-unknown",
+  "input": {
+    "window": "Mon-Fri 22:00-07:00; Moon",
+    "zone": "UTC",
+    "at": []
+  },
+  "expect": {
+    "error": "days"
+  }
+}

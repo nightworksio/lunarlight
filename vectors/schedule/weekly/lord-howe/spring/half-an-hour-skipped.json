@@ -1,0 +1,35 @@
+{
+  "component": "schedule",
+  "case": "weekly/lord-howe/spring/half-an-hour-skipped",
+  "input": {
+    "window": "Sun 02:00-02:30; Sat 22:00-02:00",
+    "zone": "Australia/Lord_Howe",
+    "at": [
+      "2026-10-03T11:00:00Z",
+      "2026-10-03T15:00:00Z",
+      "2026-10-04T12:00:00Z"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "written": "Sun 02:00-02:30; Sat 22:00-02:00",
+      "stretches": [
+        {
+          "holds": false,
+          "start": "2026-10-03T11:30:00Z",
+          "end": "2026-10-03T15:30:00Z"
+        },
+        {
+          "holds": true,
+          "start": "2026-10-03T11:30:00Z",
+          "end": "2026-10-03T15:30:00Z"
+        },
+        {
+          "holds": false,
+          "start": "2026-10-10T11:00:00Z",
+          "end": "2026-10-10T15:30:00Z"
+        }
+      ]
+    }
+  }
+}

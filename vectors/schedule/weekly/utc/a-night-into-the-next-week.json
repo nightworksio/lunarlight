@@ -1,0 +1,47 @@
+{
+  "component": "schedule",
+  "case": "weekly/utc/a-night-into-the-next-week",
+  "input": {
+    "window": "Mon; Sun 22:00-07:00",
+    "zone": "UTC",
+    "at": [
+      "2026-01-17T12:00:00Z",
+      "2026-01-18T21:59:59Z",
+      "2026-01-18T22:00:00Z",
+      "2026-01-19T23:59:59Z",
+      "2026-01-20T00:00:00Z"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "written": "Mon; Sun 22:00-07:00",
+      "stretches": [
+        {
+          "holds": false,
+          "start": "2026-01-18T22:00:00Z",
+          "end": "2026-01-20T00:00:00Z"
+        },
+        {
+          "holds": false,
+          "start": "2026-01-18T22:00:00Z",
+          "end": "2026-01-20T00:00:00Z"
+        },
+        {
+          "holds": true,
+          "start": "2026-01-18T22:00:00Z",
+          "end": "2026-01-20T00:00:00Z"
+        },
+        {
+          "holds": true,
+          "start": "2026-01-18T22:00:00Z",
+          "end": "2026-01-20T00:00:00Z"
+        },
+        {
+          "holds": false,
+          "start": "2026-01-25T22:00:00Z",
+          "end": "2026-01-27T00:00:00Z"
+        }
+      ]
+    }
+  }
+}

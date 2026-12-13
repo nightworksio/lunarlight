@@ -1,0 +1,35 @@
+{
+  "component": "schedule",
+  "case": "weekly/utc/days-written-from-monday",
+  "input": {
+    "window": "wed,MON,thu 09:00-17:00",
+    "zone": "UTC",
+    "at": [
+      "2026-01-12T12:00:00Z",
+      "2026-01-13T12:00:00Z",
+      "2026-01-15T16:59:00Z"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "written": "Mon,Wed-Thu 09:00-17:00",
+      "stretches": [
+        {
+          "holds": true,
+          "start": "2026-01-12T09:00:00Z",
+          "end": "2026-01-12T17:00:00Z"
+        },
+        {
+          "holds": false,
+          "start": "2026-01-14T09:00:00Z",
+          "end": "2026-01-14T17:00:00Z"
+        },
+        {
+          "holds": true,
+          "start": "2026-01-15T09:00:00Z",
+          "end": "2026-01-15T17:00:00Z"
+        }
+      ]
+    }
+  }
+}

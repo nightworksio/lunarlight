@@ -1,0 +1,35 @@
+{
+  "component": "schedule",
+  "case": "weekly/utc/all-but-a-minute",
+  "input": {
+    "window": "Mon 06:00-23:00; Tue-Sun; Sun 23:00-06:00; Mon 22:00-23:59",
+    "zone": "UTC",
+    "at": [
+      "2026-01-19T12:00:00Z",
+      "2026-01-19T23:59:00Z",
+      "2026-01-20T00:00:00Z"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "written": "Mon 06:00-23:00; Tue-Sun; Sun 23:00-06:00; Mon 22:00-23:59",
+      "stretches": [
+        {
+          "holds": true,
+          "start": "2026-01-13T00:00:00Z",
+          "end": "2026-01-19T23:59:00Z"
+        },
+        {
+          "holds": false,
+          "start": "2026-01-20T00:00:00Z",
+          "end": "2026-01-26T23:59:00Z"
+        },
+        {
+          "holds": true,
+          "start": "2026-01-20T00:00:00Z",
+          "end": "2026-01-26T23:59:00Z"
+        }
+      ]
+    }
+  }
+}

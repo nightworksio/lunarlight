@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "weekly/refused/every-day",
+  "input": {
+    "window": "Mon-Sun",
+    "zone": "UTC",
+    "at": []
+  },
+  "expect": {
+    "error": "always"
+  }
+}

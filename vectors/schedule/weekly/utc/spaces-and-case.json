@@ -1,0 +1,35 @@
+{
+  "component": "schedule",
+  "case": "weekly/utc/spaces-and-case",
+  "input": {
+    "window": " \tsat\t7:05 - 9:30 ;SUN ",
+    "zone": "UTC",
+    "at": [
+      "2026-01-17T08:00:00Z",
+      "2026-01-17T10:00:00Z",
+      "2026-01-18T10:00:00Z"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "written": "Sat 07:05-09:30; Sun",
+      "stretches": [
+        {
+          "holds": true,
+          "start": "2026-01-17T07:05:00Z",
+          "end": "2026-01-17T09:30:00Z"
+        },
+        {
+          "holds": false,
+          "start": "2026-01-18T00:00:00Z",
+          "end": "2026-01-19T00:00:00Z"
+        },
+        {
+          "holds": true,
+          "start": "2026-01-18T00:00:00Z",
+          "end": "2026-01-19T00:00:00Z"
+        }
+      ]
+    }
+  }
+}

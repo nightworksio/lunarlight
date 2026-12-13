@@ -1,0 +1,35 @@
+{
+  "component": "schedule",
+  "case": "weekly/apia/thursday-night-into-saturday",
+  "input": {
+    "window": "Thu 22:00-02:00; Sat",
+    "zone": "Pacific/Apia",
+    "at": [
+      "2011-12-29T12:00:00Z",
+      "2011-12-30T09:00:00Z",
+      "2011-12-31T09:00:00Z"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "written": "Thu 22:00-02:00; Sat",
+      "stretches": [
+        {
+          "holds": false,
+          "start": "2011-12-30T08:00:00Z",
+          "end": "2011-12-31T10:00:00Z"
+        },
+        {
+          "holds": true,
+          "start": "2011-12-30T08:00:00Z",
+          "end": "2011-12-31T10:00:00Z"
+        },
+        {
+          "holds": true,
+          "start": "2011-12-30T08:00:00Z",
+          "end": "2011-12-31T10:00:00Z"
+        }
+      ]
+    }
+  }
+}

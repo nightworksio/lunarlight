@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "weekly/refused/numbers",
+  "input": {
+    "window": "1-5 22:00-07:00",
+    "zone": "UTC",
+    "at": []
+  },
+  "expect": {
+    "error": "days"
+  }
+}

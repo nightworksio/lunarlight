@@ -1,0 +1,41 @@
+{
+  "component": "schedule",
+  "case": "weekly/new-york/spring/a-whole-weekend",
+  "input": {
+    "window": "Sat,Sun",
+    "zone": "America/New_York",
+    "at": [
+      "2026-03-07T12:00:00Z",
+      "2026-03-08T12:00:00Z",
+      "2026-03-09T03:59:59Z",
+      "2026-03-09T04:00:00Z"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "written": "Sat-Sun",
+      "stretches": [
+        {
+          "holds": true,
+          "start": "2026-03-07T05:00:00Z",
+          "end": "2026-03-09T04:00:00Z"
+        },
+        {
+          "holds": true,
+          "start": "2026-03-07T05:00:00Z",
+          "end": "2026-03-09T04:00:00Z"
+        },
+        {
+          "holds": true,
+          "start": "2026-03-07T05:00:00Z",
+          "end": "2026-03-09T04:00:00Z"
+        },
+        {
+          "holds": false,
+          "start": "2026-03-14T04:00:00Z",
+          "end": "2026-03-16T04:00:00Z"
+        }
+      ]
+    }
+  }
+}
