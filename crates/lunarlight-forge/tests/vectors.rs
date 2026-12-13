@@ -209,7 +209,7 @@ mod runner {
         pub(crate) headers: Vec<(String, String)>,
         pub(crate) body: Option<String>,
         answers: Option<Vec<Page>>,
-        cursor: Option<crate::poll::Before>,
+        cursor: Option<lunarlight_testkit::vectors::PollCursor>,
         most_pages: Option<usize>,
         pub(crate) bytes: Option<usize>,
         pub(crate) commits: Option<usize>,
