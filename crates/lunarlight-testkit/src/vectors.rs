@@ -155,6 +155,34 @@ pub fn hex(bytes: &[u8]) -> String {
     written
 }
 
+/// `text` as the JSON string a vector holds it as, in printable ASCII as
+/// the files are written: each other character escaped as `\u` and its
+/// UTF-16 code units. A runner compares the texts it answers in this form,
+/// so that where two answers differ by a character nobody sees, the
+/// difference is seen.
+///
+/// ```
+/// use lunarlight_testkit::vectors::quoted;
+///
+/// assert_eq!(quoted("caf\u{e9}\n"), r#""caf\u00e9\n""#);
+/// ```
+#[must_use]
+pub fn quoted(text: &str) -> String {
+    use std::fmt::Write as _;
+    let mut held = String::new();
+    for character in serde_json::Value::from(text).to_string().chars() {
+        if character.is_ascii() && !character.is_ascii_control() {
+            held.push(character);
+        } else {
+            for unit in character.encode_utf16(&mut [0; 2]) {
+                // Writing into a `String` does not fail.
+                let _ = write!(held, "\\u{unit:04x}");
+            }
+        }
+    }
+    held
+}
+
 /// The file that marks a directory of vectors the crate alone answers, and
 /// says why: a binding or a twin passes over every vector below it.
 pub const CRATE_ONLY: &str = "CRATE-ONLY.md";
@@ -312,6 +340,16 @@ impl fmt::Debug for Failures {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_character_outside_printable_ascii_is_quoted_as_a_vector_writes_it() {
+        assert_eq!(quoted("a\"b\n"), r#""a\"b\n""#);
+        assert_eq!(
+            quoted("\u{e9} \u{202e} \u{1f469} \u{7f}"),
+            r#""\u00e9 \u202e \ud83d\udc69 \u007f""#
+        );
+        assert_eq!(quoted(""), r#""""#);
+    }
+
     #[test]
     fn hex_of_whole_bytes_is_its_bytes_and_any_other_text_none() {
         assert_eq!(unhex(""), Some(Vec::new()));
