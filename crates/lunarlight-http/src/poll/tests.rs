@@ -33,9 +33,10 @@ fn ok() -> Response {
     answer(200, None)
 }
 
-/// A cursor whose poll read up to `mark`.
+/// A cursor whose poll read up to `mark`, the item at it named by it, as
+/// [`listing`] names one.
 fn marked(mark: &str) -> Cursor {
-    Cursor::new(Validators::none(), Some(at(mark)), Vec::new())
+    Cursor::new(Validators::none(), Some(at(mark)), vec![mark.to_owned()])
 }
 
 /// The cursor a poll leaves where its pages answered `pages`, each the
@@ -107,13 +108,16 @@ fn an_item_is_dated_where_its_time_reads_and_weighed_by_its_id_where_it_does_not
 }
 
 #[test]
-fn a_cursor_knows_an_item_no_newer_than_its_mark_and_else_one_whose_id_it_has_seen() {
+fn a_cursor_knows_an_item_before_its_mark_one_at_it_by_its_id_and_else_by_its_id() {
     let cursor = Cursor::new(
         Validators::none(),
         Some(at("2026-01-02T00:00:00Z")),
         vec!["seen".to_owned()],
     );
-    assert!(cursor.knows(&Stamped::written("new", "2026-01-02T00:00:00Z")));
+    // An item made in the second of the last one read is told from it by
+    // its id.
+    assert!(!cursor.knows(&Stamped::written("new", "2026-01-02T00:00:00Z")));
+    assert!(cursor.knows(&Stamped::written("seen", "2026-01-02T00:00:00Z")));
     assert!(cursor.knows(&Stamped::written("new", "2026-01-01T00:00:00Z")));
     // A changed item keeps its id: its time says it is new.
     assert!(!cursor.knows(&Stamped::written("seen", "2026-01-03T00:00:00Z")));
@@ -211,7 +215,7 @@ fn a_next_page_the_caller_does_not_follow_cuts_the_read_and_a_listing_that_ends_
 #[test]
 fn a_page_that_holds_what_was_read_names_no_next_page_however_it_is_asked() {
     let mut read = ReadBack::new(marked("2026-01-02T00:00:00Z"), 4);
-    assert!(!read.page(&ok(), &listing(&["2026-01-02T00:00:00Z"])));
+    assert!(!read.page(&ok(), &listing(&["2026-01-01T00:00:00Z"])));
     assert_eq!(read.onward(After::Page(1)), None);
     assert!(!read.cut());
     // A page asked for is asked once.
@@ -247,6 +251,43 @@ fn a_later_page_that_is_no_success_cuts_the_read_and_keeps_the_cursor() {
     assert!(read.changed());
     assert!(read.cut());
     assert_eq!(read.cursor(500), before);
+}
+
+#[test]
+fn a_new_item_at_the_mark_s_time_is_read_and_the_ids_at_the_newest_time_are_kept_first() {
+    let before = Cursor::new(
+        Validators::none(),
+        Some(at("2026-01-03T00:00:00Z")),
+        vec!["a".to_owned()],
+    );
+    let mut read = ReadBack::new(before, 4);
+    // Made in the second of `a`, after it was read.
+    assert!(read.page(&ok(), &[Stamped::written("b", "2026-01-03T00:00:00Z")]));
+    assert_eq!(read.onward(After::Page(())), Some(()));
+    let items = [
+        Stamped::written("z", "2026-01-02T00:00:00Z"),
+        Stamped::written("a", "2026-01-03T00:00:00Z"),
+        Stamped::new("u", None),
+    ];
+    assert!(!read.page(&ok(), &items));
+    assert!(!read.cut());
+    let cursor = read.cursor(500);
+    assert_eq!(cursor.mark(), Some(at("2026-01-03T00:00:00Z")));
+    assert_eq!(cursor.seen(), ["b", "a", "z", "u"]);
+    // Those at the newest time are kept whatever is remembered.
+    assert_eq!(read.cursor(1).seen(), ["b", "a"]);
+    assert_eq!(read.cursor(3).seen(), ["b", "a", "z"]);
+    // A newer item starts them over, and an older one after it is not
+    // among them.
+    let mut read = ReadBack::new(Cursor::default(), 4);
+    let items = [
+        Stamped::written("x", "2026-01-03T00:00:00Z"),
+        Stamped::written("y", "2026-01-04T00:00:00Z"),
+        Stamped::written("w", "2026-01-02T00:00:00Z"),
+        Stamped::written("x", "2026-01-04T00:00:00Z"),
+    ];
+    assert!(!read.page(&ok(), &items));
+    assert_eq!(read.cursor(0).seen(), ["y", "x"]);
 }
 
 #[test]

@@ -13,13 +13,16 @@
 //! the poll before had read, up to the most pages it reads.
 //!
 //! An item is one the poll before had read where it was made or last
-//! changed no later than the mark. Its id alone does not say so, since an
-//! item keeps its id when it changes, so the id decides only where the
-//! item or the cursor has no time to compare: a listing that writes no
-//! time, as a forge's tags have none. Every item a page lists is weighed,
-//! not only those the caller keeps: an item the caller filters out is
-//! never seen, and a page of them would read as one the poll before had
-//! not reached.
+//! changed before the mark, or at the mark itself with an id seen: a
+//! service that writes whole seconds stamps two items made in one second
+//! alike, and the one made after the read would otherwise pass for read.
+//! So the cursor keeps the id of every item at its mark. An id alone does
+//! not say an item was read, since an item keeps its id when it changes,
+//! so the id decides otherwise only where the item or the cursor has no
+//! time to compare: a listing that writes no time, as a forge's tags have
+//! none. Every item a page lists is weighed, not only those the caller
+//! keeps: an item the caller filters out is never seen, and a page of them
+//! would read as one the poll before had not reached.
 //!
 //! The read stops at the most pages it reads, so a cursor left untouched
 //! for weeks does not page through a whole history in one poll; a read
@@ -56,6 +59,7 @@
 //! assert_eq!(next.mark(), "2026-01-04T00:00:00Z".parse().ok());
 //! ```
 
+use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
 use jiff::Timestamp;
@@ -218,13 +222,20 @@ impl Cursor {
     }
 
     /// Whether the poll before had read `item`: it was made or last changed
-    /// no later than the mark, or, where the item or the cursor has no time
+    /// before the mark, or at the mark with an id seen, as an item made in
+    /// the second of the last one read is stamped alike where a service
+    /// writes whole seconds; or, where the item or the cursor has no time
     /// to compare, its id is one seen.
     #[must_use]
     pub fn knows(&self, item: &Stamped) -> bool {
+        let seen = || self.seen.contains(&item.id);
         match (item.at, self.mark) {
-            (Some(at), Some(mark)) => at <= mark,
-            _ => self.seen.contains(&item.id),
+            (Some(at), Some(mark)) => match at.cmp(&mark) {
+                Ordering::Less => true,
+                Ordering::Equal => seen(),
+                Ordering::Greater => false,
+            },
+            _ => seen(),
         }
     }
 
@@ -277,6 +288,9 @@ pub struct ReadBack {
     first: First,
     validators: Validators,
     newest: Option<Timestamp>,
+    /// The ids of the items stamped with the newest time, which the next
+    /// cursor keeps whatever it remembers.
+    at_newest: Vec<String>,
     ids: Vec<String>,
     held: BTreeSet<String>,
     onward: bool,
@@ -298,6 +312,7 @@ impl ReadBack {
             first: First::Unread,
             validators: Validators::none(),
             newest: None,
+            at_newest: Vec::new(),
             ids: Vec::new(),
             held: BTreeSet::new(),
             onward: false,
@@ -343,7 +358,7 @@ impl ReadBack {
             self.validators = Validators::of(response);
         }
         for item in items {
-            self.newest = self.newest.max(item.at);
+            self.date(item);
             // An item that moved from one page to the next while they were
             // read is listed twice, and kept once.
             if self.held.insert(item.id.clone()) {
@@ -353,6 +368,24 @@ impl ReadBack {
         let reached = items.iter().any(|item| self.before.knows(item));
         self.onward = self.before.reads_back() && !reached;
         self.onward
+    }
+
+    /// Keeps `item`'s time where it is the newest read, and its id where it
+    /// is stamped with the newest time.
+    fn date(&mut self, item: &Stamped) {
+        let Some(at) = item.at else {
+            return;
+        };
+        let later = self
+            .newest
+            .map_or(Ordering::Greater, |newest| at.cmp(&newest));
+        if later == Ordering::Greater {
+            self.newest = Some(at);
+            self.at_newest.clear();
+        }
+        if later != Ordering::Less {
+            self.at_newest.push(item.id.clone());
+        }
     }
 
     /// What to ask for after the page last weighed, where the read goes on:
@@ -406,8 +439,11 @@ impl ReadBack {
     /// The cursor the next poll reads with, remembering the newest
     /// `remembered` ids, enough to cover any one poll: the validators of
     /// the first page, the newest item's time, or the mark before where no
-    /// item said one, and each id listed, in the order the pages listed
-    /// them, before those seen before.
+    /// item said one, and the ids of the items at that time, then each id
+    /// listed, in the order the pages listed them, then those seen before,
+    /// each once. The ids at the newest time are kept even past
+    /// `remembered`, since an item made later in that time is told from
+    /// them by its id alone.
     ///
     /// Where the listing did not change, or its first page was no listing,
     /// the cursor as it was. So too where a later page was no success: the
@@ -422,14 +458,33 @@ impl ReadBack {
         if self.first != First::Listed || self.failed {
             return self.before.clone();
         }
-        let earlier = self.before.seen.iter();
-        let mut seen: Vec<String> = self.ids.clone();
-        seen.extend(earlier.filter(|id| !self.held.contains(*id)).cloned());
-        seen.truncate(remembered);
+        let mut kept = BTreeSet::new();
+        let mut seen = Vec::new();
+        once_each(&mut kept, &mut seen, &self.at_newest);
+        let bound = remembered.max(seen.len());
+        once_each(
+            &mut kept,
+            &mut seen,
+            self.ids.iter().chain(&self.before.seen),
+        );
+        seen.truncate(bound);
         Cursor {
             validators: self.validators.clone(),
             mark: self.newest.or(self.before.mark),
             seen,
+        }
+    }
+}
+
+/// Each of `ids` not `kept` yet, added to `seen` in turn and kept.
+fn once_each<'a>(
+    kept: &mut BTreeSet<&'a str>,
+    seen: &mut Vec<String>,
+    ids: impl IntoIterator<Item = &'a String>,
+) {
+    for id in ids {
+        if kept.insert(id) {
+            seen.push(id.clone());
         }
     }
 }
