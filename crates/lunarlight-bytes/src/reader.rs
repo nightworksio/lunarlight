@@ -1,5 +1,6 @@
 //! Bytes read from the front, big-endian, as an authenticator's data, a
-//! TPM's structures, a coded body's header and a sealed box are written:
+//! TPM's structures, a coded body's header, a sealed box and the head of a
+//! value kept in pieces are written:
 //! each read takes what it names or reads nothing, so that a structure cut
 //! short is refused by the read that runs out, and by nothing else.
 
@@ -70,6 +71,15 @@ impl<'a> Reader<'a> {
     /// [`Error::Short`] where fewer are left.
     pub fn u32(&mut self) -> Result<u32, Error> {
         self.array().map(u32::from_be_bytes)
+    }
+
+    /// The next eight bytes, as a number.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Short`] where fewer are left.
+    pub fn u64(&mut self) -> Result<u64, Error> {
+        self.array().map(u64::from_be_bytes)
     }
 
     /// The bytes of a field one byte counts, as a coded body's key id is

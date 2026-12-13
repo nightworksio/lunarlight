@@ -13,6 +13,17 @@ fn a_read_takes_what_it_names_big_endian() {
 }
 
 #[test]
+fn eight_bytes_are_a_u64_most_significant_first() {
+    let mut reader = Reader::new(&[1, 2, 3, 4, 5, 6, 7, 8, 0xff]);
+    assert_eq!(reader.u64(), Ok(0x0102_0304_0506_0708));
+    assert_eq!(reader.u64(), Err(Error::Short));
+    assert_eq!(reader.left(), &[0xff]);
+    let mut reader = Reader::new(&[0xff; 8]);
+    assert_eq!(reader.u64(), Ok(u64::MAX));
+    assert_eq!(reader.end(), Ok(()));
+}
+
+#[test]
 fn a_reader_refuses_to_read_past_the_end() {
     let mut reader = Reader::new(&[1]);
     assert_eq!(reader.u16(), Err(Error::Short));

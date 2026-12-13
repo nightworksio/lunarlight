@@ -22,8 +22,9 @@
 //! ```
 //!
 //! - [`Reader::take`] and [`Reader::array`], a number of bytes as a slice
-//!   and as an array; [`Reader::byte`], [`Reader::u16`] and [`Reader::u32`],
-//!   a number written big-endian in one, two and four bytes.
+//!   and as an array; [`Reader::byte`], [`Reader::u16`], [`Reader::u32`]
+//!   and [`Reader::u64`], a number written big-endian in one, two, four and
+//!   eight bytes.
 //! - [`Reader::counted_u8`] and [`Reader::counted_u16`], a field one byte
 //!   or two count: its length, big-endian, then that many bytes, as TLS, a
 //!   coded body's key id and a TPM's sized buffers write one.

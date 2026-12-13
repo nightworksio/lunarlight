@@ -11,6 +11,9 @@
 //!
 //! - `"byte"`, `"u16"` or `"u32"`: a number written big-endian in one, two
 //!   or four bytes, answered as the number;
+//! - `"u64"`: a number written big-endian in eight bytes, answered as its
+//!   decimal digits in a string, as an answer holds no integer a double
+//!   does not hold exactly;
 //! - `{ "take": <count> }`: that many bytes, answered as hex;
 //! - `"counted_u8"` or `"counted_u16"`: a field one byte or two count, its
 //!   length big-endian and then that many bytes, answered as the bytes
@@ -62,6 +65,7 @@ mod runner {
                 "byte" => json!(reader.byte()?),
                 "u16" => json!(reader.u16()?),
                 "u32" => json!(reader.u32()?),
+                "u64" => json!(reader.u64()?.to_string()),
                 "counted_u8" => hex(reader.counted_u8()?),
                 "counted_u16" => hex(reader.counted_u16()?),
                 "left" => hex(reader.left()),
