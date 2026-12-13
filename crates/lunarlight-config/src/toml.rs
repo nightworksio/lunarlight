@@ -542,14 +542,15 @@ impl<'t> Scan<'t> {
             if self.byte() == Some(b'=') {
                 self.advance(1);
                 self.spaces();
-                if self.byte().is_some_and(starts_value) && self.value() {
-                    return;
+                if self.byte().is_some_and(starts_value) {
+                    self.value();
                 }
             }
             // What is left of the line, a comment or what no reader takes, is
             // the setting's, its line end with it, and so is the end of a text
             // whose last line has none: a value that ends leaves the trail
-            // its setting's path.
+            // its setting's path. Where the value held the byte asked about,
+            // that byte is behind the cursor, and reading stops here.
             if !self.line() || self.at < self.i {
                 return;
             }
@@ -738,13 +739,13 @@ impl<'t> Scan<'t> {
         }
     }
 
-    /// Whether the value at the cursor, whose path the trail holds, holds
-    /// the byte asked about, the trail left its path; false where the value
-    /// ends before it, the trail left the value's own. The arrays and
+    /// Past the value at the cursor, whose path the trail holds: up to the
+    /// byte asked about where the value holds it, the trail left its path,
+    /// or to the value's end, the trail left the value's own. The arrays and
     /// inline tables within are read on a stack of their own, so a file
     /// nested deep is read in as much memory as its text and no more of the
     /// call stack.
-    fn value(&mut self) -> bool {
+    fn value(&mut self) {
         let mut frames: Vec<Frame> = Vec::new();
         let mut from = None;
         while from != Some(self.i) {
@@ -768,13 +769,12 @@ impl<'t> Scan<'t> {
             // value's, or that of the frame a bracket opened: this is the
             // one place reading stops at it.
             if self.passed() {
-                break;
+                return;
             }
             if !self.next(&mut frames) {
-                return false;
+                return;
             }
         }
-        true
     }
 
     /// Past what comes after a value in the innermost of `frames`, the
