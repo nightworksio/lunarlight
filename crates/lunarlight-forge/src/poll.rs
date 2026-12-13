@@ -6,11 +6,10 @@
 //! since the cursor's validators, then page after page while the last held
 //! nothing the poll before had read, up to the most pages the caller
 //! reads. What it finds is what the poll before had not read, the cursor
-//! the next poll reads with, and whether the read was cut.
+//! the next poll reads with, and whether the read was cut, as http's
+//! [`Polled`] holds it.
 
-use std::collections::BTreeSet;
-
-use lunarlight_http::{After, Cursor, Flow, ReadBack, Request, Response, Stamped, Step, status};
+use lunarlight_http::{After, Cursor, Flow, Polled, ReadBack, Request, Response, Step, status};
 
 use crate::commit::Commit;
 use crate::error::Error;
@@ -54,61 +53,14 @@ impl<T: Pollable> List<T> {
             before: cursor,
             most: most_pages,
             found: Vec::new(),
-            kept: BTreeSet::new(),
         }
     }
 }
 
-/// What a poll of a listing found: the items the poll before had not read,
-/// the cursor the next poll reads with, and how the read went.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Polled<T> {
-    items: Vec<T>,
-    cursor: Cursor,
-    cut: bool,
-    changed: bool,
-}
-
-impl<T> Polled<T> {
-    /// The items made or changed since the poll before, in the order the
-    /// forge listed them, each once.
-    #[must_use]
-    pub fn items(&self) -> &[T] {
-        &self.items
-    }
-
-    /// The items, taken.
-    #[must_use]
-    pub fn into_items(self) -> Vec<T> {
-        self.items
-    }
-
-    /// The cursor the next poll reads with, which the caller keeps by its
-    /// parts.
-    #[must_use]
-    pub const fn cursor(&self) -> &Cursor {
-        &self.cursor
-    }
-
-    /// Whether the read stopped before it reached what the poll before had
-    /// read, at the most pages it reads: items made or changed between the
-    /// two were not read, and the next poll does not read them either.
-    #[must_use]
-    pub const fn cut(&self) -> bool {
-        self.cut
-    }
-
-    /// Whether the listing changed since the poll before: not where its
-    /// first page answered that nothing did.
-    #[must_use]
-    pub const fn changed(&self) -> bool {
-        self.changed
-    }
-}
-
 /// The flow of a listing read back by a poll: the items made or changed
-/// since the poll that left its cursor, or nothing where the forge has no
-/// such repository, or shows none to the token.
+/// since the poll that left its cursor, in the order the forge listed
+/// them, or nothing where the forge has no such repository, or shows none
+/// to the token.
 ///
 /// Its first page asks only for what changed since the cursor's
 /// validators, and a `304` to it finds nothing, the cursor kept. Each page
@@ -128,20 +80,13 @@ pub struct Poll<T> {
     most: usize,
     read: ReadBack,
     found: Vec<T>,
-    /// The ids of the items found, so that one the forge listed on two
-    /// pages, as it moved while they were read, is found once.
-    kept: BTreeSet<String>,
 }
 
 impl<T> Poll<T> {
     /// What was found.
     fn done(&mut self) -> Step<Option<Polled<T>>> {
-        Step::Done(Some(Polled {
-            items: std::mem::take(&mut self.found),
-            cursor: self.read.cursor(self.list.page_size()),
-            cut: self.read.cut(),
-            changed: self.read.changed(),
-        }))
+        let found = std::mem::take(&mut self.found);
+        Step::Done(Some(self.read.polled(found, self.list.page_size())))
     }
 }
 
@@ -152,7 +97,6 @@ impl<T> Flow for Poll<T> {
     fn start(&mut self) -> Request {
         self.read = ReadBack::new(self.before.clone(), self.most);
         self.found.clear();
-        self.kept.clear();
         self.read.asked(self.list.start())
     }
 
@@ -172,12 +116,13 @@ impl<T> Flow for Poll<T> {
             }
         }
         let (page, weighed) = self.list.read(&response)?;
-        let stamps: Vec<Stamped> = weighed.iter().map(|(stamp, _)| stamp.clone()).collect();
+        let stamps: Vec<_> = weighed.iter().map(|(stamp, _)| stamp.clone()).collect();
         let onward = self.read.page(&response, &stamps);
         for (stamp, item) in weighed {
+            // An item the forge listed on two pages, as it moved while they
+            // were read, is found once.
             if let Some(item) = item
-                && !self.before.knows(&stamp)
-                && self.kept.insert(stamp.id().to_owned())
+                && self.read.fresh(&stamp)
             {
                 self.found.push(item);
             }
