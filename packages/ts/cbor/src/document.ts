@@ -3,7 +3,7 @@
 
 import { bytewise, textOf } from '@nightworksio/lunarlight-bytes';
 
-import { CborError, type Reason } from './error.ts';
+import { CborError } from './error.ts';
 import { Limits } from './limits.ts';
 
 /** What an item is. */
@@ -254,7 +254,7 @@ export class Document {
             const index = nodes.length;
             node.next = index + 1;
             nodes.push(node);
-            let start = at;
+            const start = at;
             at = node.end;
             if (node.count > 0) {
                 open.push({
@@ -264,32 +264,8 @@ export class Document {
                     keyNext: true,
                     lastKey: undefined,
                 });
-                continue;
-            }
-            // The item from `start` to `at` is whole: so is each map and array it was the last item
-            // of.
-            for (;;) {
-                const container = open.at(-1);
-                if (container === undefined) {
-                    return new Document(bytes, nodes, at);
-                }
-                if (container.map) {
-                    if (container.keyNext) {
-                        const key = bytes.subarray(start, at);
-                        keyed(container.lastKey, key, start);
-                        container.lastKey = key;
-                    }
-                    container.keyNext = !container.keyNext;
-                }
-                container.left--;
-                if (container.left > 0) {
-                    break;
-                }
-                open.pop();
-                const finished = container.node;
-                finished.end = at;
-                finished.next = nodes.length;
-                start = finished.start;
+            } else if (closed(bytes, open, nodes.length, start, at)) {
+                return new Document(bytes, nodes, at);
             }
         }
     }
@@ -303,6 +279,40 @@ export class Document {
     length(): number {
         return this.#length;
     }
+}
+
+/**
+ * Closes each map and array that the whole item from `start` to `at` was the last item of, the
+ * item after them the `next`-th: true where that closed the outermost, so the document is whole.
+ */
+function closed(
+    bytes: Uint8Array<ArrayBuffer>,
+    open: Open[],
+    next: number,
+    start: number,
+    at: number,
+): boolean {
+    let from = start;
+    for (let container = open.at(-1); container !== undefined; container = open.at(-1)) {
+        if (container.map) {
+            if (container.keyNext) {
+                const key = bytes.subarray(from, at);
+                keyed(container.lastKey, key, from);
+                container.lastKey = key;
+            }
+            container.keyNext = !container.keyNext;
+        }
+        container.left--;
+        if (container.left > 0) {
+            return false;
+        }
+        open.pop();
+        const finished = container.node;
+        finished.end = at;
+        finished.next = next;
+        from = finished.start;
+    }
+    return true;
 }
 
 /** The bytes each additional information from 24 to 27 writes its number in. */
@@ -337,8 +347,8 @@ function readHead(bytes: Uint8Array<ArrayBuffer>, at: number): Head {
 const FEWEST: Readonly<Record<number, bigint>> = {
     24: 24n,
     25: 0x100n,
-    26: 0x1_0000n,
-    27: 0x1_0000_0000n,
+    26: 0x1_00_00n,
+    27: 0x1_00_00_00_00n,
 };
 
 /** Whether the head at the byte `at` is one this reader reads. */
@@ -371,7 +381,7 @@ function shape(
     const { major, info, argument, end } = head;
     // Every item takes a byte at least, so no item holds more than the bytes after its head.
     const left = BigInt(bytes.length - end);
-    const made = (shaped: Shape, value: Node['value'], count: number, after: number): Node => ({
+    const made = (shaped: Shape, value: Node['value'], count: number, after = end): Node => ({
         shape: shaped,
         value,
         count,
@@ -379,41 +389,45 @@ function shape(
         end: after,
         next: 0,
     });
-    const refused = (reason: Reason): CborError => new CborError(reason, at);
     switch (major) {
         case 0:
         case 1:
-            return made('integer', new Integer(major === 1, argument), 0, end);
+            return made('integer', new Integer(major === 1, argument), 0);
         case 2:
         case 3: {
             if (argument > left) {
-                throw refused('truncated');
+                throw new CborError('truncated', at);
             }
             const content = bytes.slice(end, end + Number(argument));
-            if (major === 2) {
-                return made('bytes', content, 0, end + content.length);
-            }
-            const text = textOf(content);
-            if (text === undefined) {
-                throw refused('utf8');
-            }
-            return made('text', text, 0, end + content.length);
+            const after = end + content.length;
+            return major === 2
+                ? made('bytes', content, 0, after)
+                : made('text', textAt(content, at), 0, after);
         }
         case 4:
         case 5: {
             if (depth >= limits.mostDepth()) {
-                throw refused('depth');
+                throw new CborError('depth', at);
             }
             const count = major === 5 ? 2n * argument : argument;
             if (count > left) {
-                throw refused('truncated');
+                throw new CborError('truncated', at);
             }
-            return made(major === 5 ? 'map' : 'array', null, Number(count), end);
+            return made(major === 5 ? 'map' : 'array', null, Number(count));
         }
         default:
             // `check` lets through only false, true and null of major type 7, and refuses every tag.
-            return info === 22 ? made('null', null, 0, end) : made('bool', info === 21, 0, end);
+            return info === 22 ? made('null', null, 0) : made('bool', info === 21, 0);
     }
+}
+
+/** `content`, the bytes of the text string whose head is at the byte `at`, as text. */
+function textAt(content: Uint8Array, at: number): string {
+    const text = textOf(content);
+    if (text === undefined) {
+        throw new CborError('utf8', at);
+    }
+    return text;
 }
 
 /** Whether `key`, written at the byte `at`, may follow `last`: only where its bytes come after. */
