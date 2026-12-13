@@ -49,10 +49,10 @@ pub enum PollError {
 }
 
 impl PollError {
-    /// The error's name, in `snake_case`: the [`Kind`] of a page that is no
+    /// The error's kind, in `snake_case`: the [`Kind`] of a page that is no
     /// feed, or `refused` or `unanswered`, as a vector expects it.
     #[must_use]
-    pub const fn name(&self) -> &'static str {
+    pub const fn kind(&self) -> &'static str {
         match self {
             Self::Unread(error) => error.reason().name(),
             Self::Refused(_) => "refused",

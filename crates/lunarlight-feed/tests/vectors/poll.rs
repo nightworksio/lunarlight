@@ -113,5 +113,5 @@ pub(crate) fn answer(input: Json) -> Json {
 }
 
 fn name(error: &PollError) -> &'static str {
-    error.name()
+    error.kind()
 }

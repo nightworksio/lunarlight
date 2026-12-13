@@ -197,7 +197,7 @@ fn a_page_refused_too_long_or_no_feed_is_refused() {
     let (found, _) = polled(poll, vec![response(410, &[], "gone")]);
     let refused = found.unwrap_err();
     assert_eq!(refused, PollError::Refused(410));
-    assert_eq!(refused.name(), "refused");
+    assert_eq!(refused.kind(), "refused");
     assert_eq!(
         refused.to_string(),
         "a page of the feed was refused with 410"
@@ -209,14 +209,14 @@ fn a_page_refused_too_long_or_no_feed_is_refused() {
     assert_eq!(asking.start().most, 64);
     let (found, _) = polled(poll, vec![long]);
     let refused = found.unwrap_err();
-    assert_eq!(refused.name(), "too_large");
+    assert_eq!(refused.kind(), "too_large");
     assert!(
         matches!(refused, PollError::Unread(error) if error.reason() == Kind::TooLarge { limit: 64 })
     );
     let poll = Poll::new(ADDRESS, Cursor::default(), 4);
     let (found, _) = polled(poll, vec![ok("<html/>")]);
     let refused = found.unwrap_err();
-    assert_eq!(refused.name(), "not_a_feed");
+    assert_eq!(refused.kind(), "not_a_feed");
     assert!(
         refused
             .to_string()
@@ -234,7 +234,7 @@ fn nothing_answering_is_the_client_s_kind() {
     );
     let error = PollError::from(http);
     assert_eq!(error, PollError::Unanswered(UnansweredKind::TimedOut));
-    assert_eq!(error.name(), "unanswered");
+    assert_eq!(error.kind(), "unanswered");
     assert_eq!(
         error.to_string(),
         "a page of the feed was not answered: TimedOut"
