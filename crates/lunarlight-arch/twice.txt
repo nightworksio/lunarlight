@@ -23,7 +23,6 @@ crates/lunarlight-slack/src/lib.rs:is_code
 crates/lunarlight-hls/src/variables.rs:is_name_byte
 crates/lunarlight-secret/src/withheld/jwt.rs:is_base64url
 
-
 # Kept apart: http's challenge and link errors refuse two fields for the
 # same three reasons, named with the same three words in every language.
 # Each says in its own sentences, and explains as a problem, which field
