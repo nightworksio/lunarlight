@@ -1,9 +1,9 @@
-use std::future::Future;
-
 use lunarlight_http::UnansweredKind;
 use lunarlight_secret::Secret;
 use lunarlight_socket::Received;
-use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedWebSocket, ScriptedWebSockets};
+use lunarlight_testkit::{
+    FakeClock, FakeRandom, FakeTimer, ScriptedWebSocket, ScriptedWebSockets, sendable,
+};
 
 use super::*;
 use crate::discord::{ENDING_CLOSE, GATEWAY, Identify, Settings};
@@ -317,14 +317,13 @@ fn a_session_that_waits_for_nothing_says_so() {
 
 #[test]
 fn a_driven_session_shows_no_token_and_can_be_handed_to_another_thread() {
-    fn sendable(_: impl Future + Send) {}
     let held = Held::new();
     let sockets = ScriptedWebSockets::default();
     let mut driven = carried(&held, &sockets);
     let shown = format!("{driven:?}");
     assert!(!shown.contains("bot-token"), "{shown}");
     assert!(shown.contains("connections: 0"), "{shown}");
-    sendable(driven.next());
-    sendable(driven.send(3, "{}"));
+    drop(sendable(driven.next()));
+    drop(sendable(driven.send(3, "{}")));
     assert_eq!(held.clock.now(), Timestamp::UNIX_EPOCH, "nothing ran");
 }

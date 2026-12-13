@@ -1,10 +1,8 @@
-use std::future::Future;
-
 use lunarlight_http::{Headers, Method, Response, UnansweredKind};
 use lunarlight_secret::Secret;
 use lunarlight_socket::Received;
 use lunarlight_testkit::{
-    FakeClock, FakeRandom, FakeTimer, ScriptedHttp, ScriptedWebSocket, ScriptedWebSockets,
+    FakeClock, FakeRandom, FakeTimer, ScriptedHttp, ScriptedWebSocket, ScriptedWebSockets, sendable,
 };
 
 use super::*;
@@ -308,7 +306,6 @@ fn a_session_that_waits_for_nothing_says_so() {
 
 #[test]
 fn a_driven_session_shows_no_token_and_can_be_handed_to_another_thread() {
-    fn sendable(_: impl Future + Send) {}
     let held = Held::new();
     let http = ScriptedHttp::default();
     let sockets = ScriptedWebSockets::default();
@@ -316,8 +313,8 @@ fn a_driven_session_shows_no_token_and_can_be_handed_to_another_thread() {
     let shown = format!("{driven:?}");
     assert!(!shown.contains("app-level-token"), "{shown}");
     assert!(shown.contains("connections: 0"), "{shown}");
-    sendable(driven.next());
-    sendable(driven.acknowledge("e-1", None));
+    drop(sendable(driven.next()));
+    drop(sendable(driven.acknowledge("e-1", None)));
 }
 
 // The loop reads the session through these alone, and one that answered
