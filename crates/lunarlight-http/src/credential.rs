@@ -37,14 +37,14 @@ impl Credential {
     /// is no `Credential`. Each component names such a refusal by a kind of
     /// its own, and every one of them says it in this one sentence, which
     /// names nothing of the credential.
-    pub const REFUSED: &'static str =
+    pub const REFUSED: &str =
         "the credential is empty, or holds a character its header cannot carry as it is written";
 
     /// What happened, what it means and what to do, where a credential is
     /// no `Credential`: the problem [`CredentialError`] explains itself
     /// with, and the one a component's own kind of that refusal explains
     /// itself with, so that each says it alike.
-    pub const EXPLAINED: (&'static str, &'static str, &'static str) = (
+    pub const EXPLAINED: (&str, &str, &str) = (
         "A credential could not be carried in a header as it is.",
         "No request carries it, so it is sent nowhere.",
         "Give it as it was issued, of printable ASCII and spaces with no space or line end at \
