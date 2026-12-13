@@ -126,7 +126,10 @@ export class Writer {
         const mark = this.#language === 'python' ? '#' : '//';
         for (const line of lines(text)) {
             const said = this.#shown(line);
-            this.#commented(mark, this.#language === 'php' ? said.replaceAll('?>', '?\\>') : said);
+            this.#commented(
+                mark,
+                this.#language === 'php' ? said.replaceAll('?>', String.raw`?\>`) : said,
+            );
         }
         return this;
     }
@@ -140,35 +143,43 @@ export class Writer {
                 }
                 break;
             case 'typescript':
-            case 'php': {
-                const block = said.map((line) => this.#shown(line).replaceAll('*/', '*\\/'));
-                const [first] = block;
-                if (block.length === 1 && first !== undefined) {
-                    this.#push(first === '' ? '/** */' : `/** ${first} */`);
-                } else {
-                    this.#push('/**');
-                    for (const line of block) {
-                        this.#commented(' *', line);
-                    }
-                    this.#push(' */');
-                }
+            case 'php':
+                this.#block(said);
                 break;
-            }
-            case 'python': {
-                const [first] = said;
-                if (said.length === 1 && first !== undefined) {
-                    this.#said(`"""${docstring(first, true)}"""`);
-                } else {
-                    for (const [at, line] of said.entries()) {
-                        const written = docstring(line, false);
-                        this.#said(at === 0 ? `"""${written}` : written);
-                    }
-                    this.#push('"""');
-                }
+            case 'python':
+                this.#docstring(said);
                 break;
-            }
         }
         return this;
+    }
+
+    /** Writes the lines `said` as a doc block of TypeScript or PHP, on one line where it is one. */
+    #block(said: readonly string[]): void {
+        const block = said.map((line) => this.#shown(line).replaceAll('*/', String.raw`*\/`));
+        const [first] = block;
+        if (block.length === 1 && first !== undefined) {
+            this.#push(first === '' ? '/** */' : `/** ${first} */`);
+            return;
+        }
+        this.#push('/**');
+        for (const line of block) {
+            this.#commented(' *', line);
+        }
+        this.#push(' */');
+    }
+
+    /** Writes the lines `said` as Python's docstring, on one line where it is one. */
+    #docstring(said: readonly string[]): void {
+        const [first] = said;
+        if (said.length === 1 && first !== undefined) {
+            this.#said(`"""${docstring(first, true)}"""`);
+            return;
+        }
+        for (const [at, line] of said.entries()) {
+            const written = docstring(line, false);
+            this.#said(at === 0 ? `"""${written}` : written);
+        }
+        this.#push('"""');
     }
 
     /** `line` of a comment, its white space at the end dropped and each character shown. */
@@ -231,7 +242,7 @@ function docstring(line: string, last: boolean): string {
         if (character === '\\') {
             written += '\\\\';
         } else if (character === '"' && (before === '"' || (last && at === read.length - 1))) {
-            written += '\\"';
+            written += String.raw`\"`;
         } else if (character !== '\t' && hidden(character, point, false)) {
             written += spell('python', character, point);
         } else {

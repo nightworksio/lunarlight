@@ -51,7 +51,7 @@ export function literal(language: Language, text: string, style: Style = {}): st
         } else if (character === mark) {
             written += '\\' + mark;
         } else if (character === '$' && language === 'php' && quote === 'double') {
-            written += '\\$';
+            written += String.raw`\$`;
         } else if (hidden(character, point, ascii)) {
             written += spell(language, character, point);
         } else {

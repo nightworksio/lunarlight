@@ -78,7 +78,7 @@ export function spell(language: Language, character: string, point: number): str
         case point <= 0xff:
             return String.raw`\x` + hex.padStart(2, '0');
         case point <= 0xffff:
-            return '\\u' + hex.padStart(4, '0');
+            return String.raw`\u` + hex.padStart(4, '0');
         case language === 'python':
             return String.raw`\U` + hex.padStart(8, '0');
         default:

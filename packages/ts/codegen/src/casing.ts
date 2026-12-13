@@ -50,7 +50,7 @@ export function words(text: string): string[] {
     let start: number | undefined;
     let previous = 0;
     for (let at = 0; at < text.length; at++) {
-        const code = text.charCodeAt(at);
+        const code = Number(text.codePointAt(at));
         if (!(digit(code) || capital(code) || small(code))) {
             if (start !== undefined) {
                 found.push(text.slice(start, at));
@@ -58,7 +58,7 @@ export function words(text: string): string[] {
             }
         } else if (start === undefined) {
             start = at;
-        } else if (startsWord(previous, code, text.charCodeAt(at + 1))) {
+        } else if (startsWord(previous, code, Number(text.codePointAt(at + 1)))) {
             found.push(text.slice(start, at));
             start = at;
         }
@@ -112,7 +112,8 @@ function between(casing: Casing, before: string, after: string): string {
         case 'kebab':
             return '-';
         default:
-            return digit(before.charCodeAt(before.length - 1)) && digit(after.charCodeAt(0))
+            return digit(Number(before.codePointAt(before.length - 1))) &&
+                digit(Number(after.codePointAt(0)))
                 ? '_'
                 : '';
     }
