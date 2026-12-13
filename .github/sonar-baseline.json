@@ -18,6 +18,14 @@
     "githubactions:S7631": {
       "reason": "red checks out ref main, never the run's head, with no credentials kept, and leaves forks out",
       "at": [".github/workflows/red.yml"]
+    },
+    "typescript:S1313": {
+      "reason": "IANA's special-purpose blocks are ip's subject, and 1.3.101.112 is Ed25519's OID, no address",
+      "at": ["packages/ts/ip/src/address.ts", "packages/ts/crypto/src/x509.ts"]
+    },
+    "typescript:S7766": {
+      "reason": "a busy period's bounds are bigints, which Math.max and Math.min do not take",
+      "at": ["packages/ts/ical/src/busy.ts"]
     }
   },
   "counts": {
