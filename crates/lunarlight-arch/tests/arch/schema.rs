@@ -12,6 +12,7 @@
 //! The validator below knows only the keywords the schema uses and panics
 //! on any other, so a keyword that is added is never silently unchecked.
 
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -346,7 +347,7 @@ fn component_schemas() -> Vec<(String, Value)> {
             let path = entry.expect("the entry can be read").path();
             let name = path
                 .file_name()
-                .and_then(|name| name.to_str())
+                .and_then(OsStr::to_str)
                 .and_then(|name| name.strip_suffix(".schema.json"))
                 .expect("a schema is named for its component")
                 .to_owned();
