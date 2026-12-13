@@ -366,99 +366,91 @@ class Scan {
         for (;;) {
             const byte = this.byte();
             if (byte === OPEN_ARRAY || byte === OPEN_TABLE) {
-                // Where the bracket holds the byte asked about, the next of the frame it opens
-                // finds it, at the frame's path.
                 this.advance(1);
                 frames.push(
                     byte === OPEN_ARRAY
                         ? { array: true, depth: here.length, items: 0 }
                         : { array: false, depth: here.length },
                 );
+            } else if (byte === QUOTE || byte === APOSTROPHE) {
+                this.string(byte);
             } else {
-                if (byte === QUOTE || byte === APOSTROPHE) {
-                    this.string(byte);
-                } else {
-                    this.scalar();
-                }
-                if (this.passed()) {
-                    return here;
-                }
+                this.scalar();
             }
-            const next = this.next(frames, here);
-            // Stryker disable next-line ConditionalExpression,BlockStatement: what was read holds the byte asked about from here on, so a value read on is passed at once and leaves the path as it is; this returns it where it is found.
-            if (next === 'found') {
+            // Once what was read holds the byte asked about, the path is the value's, or that of
+            // the frame a bracket opened: this is the one place reading stops at it.
+            if (this.passed()) {
                 return here;
             }
-            if (next === 'closed') {
+            if (!this.next(frames, here)) {
                 return undefined;
             }
         }
     }
 
     /**
-     * What comes after a value in the innermost of `frames`: the next value, past the brackets that
-     * close frames on the way; the byte asked about, where it is passed first; or the end of the
-     * last frame. `here` is left the path of the value or of the byte.
+     * Past what comes after a value in the innermost of `frames`, the brackets that close frames on
+     * the way among it, up to the next value, `here` left its path; or up to the byte asked about,
+     * where it is passed first, `here` left the path of what holds it. Either way the reader reads
+     * on, and `value` stops at that byte. False where the last frame closes first.
      */
-    next(frames: Frame[], here: string[]): 'found' | 'value' | 'closed' {
+    next(frames: Frame[], here: string[]): boolean {
         for (let frame = frames.at(-1); frame !== undefined; frame = frames.at(-1)) {
             here.length = frame.depth;
             this.blank();
             if (this.passed()) {
-                return 'found';
+                return true;
             }
             const byte = this.byte();
-            const closes = frame.array ? CLOSE_ARRAY : CLOSE_TABLE;
-            if (byte === closes || byte === COMMA) {
+            if (byte === (frame.array ? CLOSE_ARRAY : CLOSE_TABLE)) {
                 this.advance(1);
+                // The bracket that closes a frame is the frame's own.
                 if (this.passed()) {
-                    return 'found';
+                    return true;
                 }
-                if (byte === closes) {
-                    frames.pop();
-                }
+                frames.pop();
+            } else if (byte === COMMA) {
+                this.advance(1);
             } else if (frame.array) {
                 // Each value is the array's next item, with a comma before it or none, as the
                 // author counts them.
                 here.push(String(frame.items));
                 frame.items += 1;
-                return 'value';
-            } else {
-                const entry = this.entry(here);
-                if (entry !== undefined) {
-                    return entry;
-                }
+                return true;
+            } else if (this.entry(here)) {
+                return true;
             }
         }
-        return 'closed';
+        return false;
     }
 
     /**
-     * An entry of an inline table at the cursor, its keys added to `here`: the byte asked about, the
-     * entry's value, or nothing where what follows is the table's.
+     * Past the keys of an entry of an inline table at the cursor, added to `here`, and its `=`:
+     * whether the reader reads on, to the entry's value or to the byte asked about where it is
+     * among them. False where what follows is the table's.
      */
-    entry(here: string[]): 'found' | 'value' | undefined {
+    entry(here: string[]): boolean {
         const steps = this.keys();
         if (this.passed()) {
             here.push(...steps.slice(0, through(steps, this.at)).map((step) => step.key));
-            return 'found';
+            return true;
         }
         if (steps.length === 0 && this.byte() !== EQUALS) {
             // What no reader takes as a key is the table's: an ASCII byte, as a key starts at any
             // other.
             this.advance(1);
-            return this.passed() ? 'found' : undefined;
+            return false;
         }
         here.push(...steps.map((step) => step.key));
         if (this.byte() === EQUALS) {
             this.advance(1);
             this.spaces();
             if (this.passed()) {
-                return 'found';
+                return true;
             }
         }
         const byte = this.byte();
-        return byte !== undefined && startsValue(byte) ? 'value' : undefined;
+        return byte !== undefined && startsValue(byte);
     }
 }
 
