@@ -21,10 +21,11 @@ mod syntax;
 /// prefix: what is found is a code or a number of the right length, and the
 /// checksum is what tells one from an order number.
 ///
-/// The patterns are written so that Rust, PCRE and JavaScript read them alike:
-/// no flags, no look-around, no `\w`, `\s` or `\b`, whose members differ, and
-/// no bounded count over a class that holds more than ASCII. That is why a
-/// word in any case is spelled out.
+/// The patterns are published in `tables.json`, as data that a program in any
+/// language reads and hands to its own engine, so they are written so that
+/// Rust, PCRE and JavaScript read them alike: no flags, no look-around, no
+/// `\w`, `\s` or `\b`, whose members differ, and no bounded count over a class
+/// that holds more than ASCII. That is why a word in any case is spelled out.
 ///
 /// They read in linear time in all three, also where PCRE and JavaScript go
 /// back to try another way and Rust does not. A place where a search may start
