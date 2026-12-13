@@ -47,7 +47,7 @@ export function kept(checksum: Checksum, found: Uint8Array): number | undefined 
 
 /** How long the IBAN at the start of `found` is, written with its spaces, if one is there. */
 function iban(found: Uint8Array): number | undefined {
-    const country = String.fromCharCode(...found.subarray(0, 2));
+    const country = String.fromCodePoint(...found.subarray(0, 2));
     const length = IBAN_LENGTHS.find(([code]) => code === country)?.[1];
     if (length === undefined) {
         return undefined;
@@ -77,7 +77,7 @@ function iban(found: Uint8Array): number | undefined {
     // that are never given out, `00`, `01` and `99`, pass where `97`, `98` and `02` do, and a value
     // with them is removed as one with those is: what holds to the sum is removed, whether a bank
     // gave it out or not.
-    const moved = String.fromCharCode(...value.slice(4), ...value.slice(0, 4));
+    const moved = String.fromCodePoint(...value.slice(4), ...value.slice(0, 4));
     return value.length === length && ends && digits && mod97And10(moved) === 1 ? end : undefined;
 }
 

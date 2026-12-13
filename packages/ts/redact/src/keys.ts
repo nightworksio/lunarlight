@@ -197,8 +197,14 @@ const SETS: Readonly<Record<KeySet, readonly Entry[]>> = {
     ],
     private_content: entries('named', PRIVATE_CONTENT),
     settings: [
-        ...entries('setting', [...CREDENTIAL_WORDS, ...ACCOUNT_WORDS].map(lower)),
-        ...entries('setting word', WHOLE_WORDS.map(lower)),
+        ...entries(
+            'setting',
+            [...CREDENTIAL_WORDS, ...ACCOUNT_WORDS].map((word) => lower(word)),
+        ),
+        ...entries(
+            'setting word',
+            WHOLE_WORDS.map((word) => lower(word)),
+        ),
     ],
 };
 
