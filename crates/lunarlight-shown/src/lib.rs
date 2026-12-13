@@ -281,27 +281,9 @@ mod tables;
 
 #[cfg(test)]
 mod tests {
-    use std::fmt::{self, Display, Write};
+    use lunarlight_testkit::fits;
 
     use super::{Shown, ShownLines, escaped, is_format, is_invisible, lines};
-
-    /// A writer with room for `left` more bytes, which fails past them.
-    struct Room {
-        left: usize,
-    }
-
-    impl Write for Room {
-        fn write_str(&mut self, text: &str) -> fmt::Result {
-            self.left = self.left.checked_sub(text.len()).ok_or(fmt::Error)?;
-            Ok(())
-        }
-    }
-
-    /// Whether `written` fits a writer with room for `room` bytes: a
-    /// writer here hands on the error of the writer it was given.
-    fn fits(written: &impl Display, room: usize) -> bool {
-        write!(Room { left: room }, "{written}").is_ok()
-    }
 
     #[test]
     fn a_value_is_written_as_itself_where_nothing_in_it_is_escaped() {
