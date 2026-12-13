@@ -203,7 +203,6 @@ problem = [
   "lunarlight-problem/clock",
   "lunarlight-problem/glob",
   "lunarlight-problem/ip",
-  "lunarlight-problem/lines",
   "lunarlight-problem/rand",
   "lunarlight-problem/units",
   "lunarlight-activitypub?/problem",

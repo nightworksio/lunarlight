@@ -22,11 +22,11 @@
 //! - [`Explain`], which a component's typed error implements to become a
 //!   problem under the code the caller gives it. The errors of the base
 //!   layer implement it here, because that layer is below this crate and
-//!   cannot name it: `SecretError` always, `lunarlight_glob::Error` with
-//!   the `glob` feature, `lunarlight_lines::Error`, `DecodeError` and a
-//!   reader's `Refusal` with the `lines` feature, the last as its kind
-//!   explains itself, `lunarlight_rand::RandomError` with the `rand`
-//!   feature, `lunarlight_ip::Error` with the `ip` feature,
+//!   cannot name it: `SecretError`, `lunarlight_lines::Error`,
+//!   `DecodeError` and a reader's `Refusal`, the last as its kind explains
+//!   itself, always, `lunarlight_glob::Error` with the `glob` feature,
+//!   `lunarlight_rand::RandomError` with the `rand` feature,
+//!   `lunarlight_ip::Error` with the `ip` feature,
 //!   `lunarlight_cbor::Error` with the `cbor` feature,
 //!   `lunarlight_units::Error` and `lunarlight_units::time::Error` with the
 //!   `units` feature, `lunarlight_bytes::Error` with the `bytes` feature
@@ -62,7 +62,6 @@ mod glob;
 pub mod index;
 #[cfg(feature = "ip")]
 mod ip;
-#[cfg(feature = "lines")]
 mod lines;
 pub mod plural;
 mod problem;

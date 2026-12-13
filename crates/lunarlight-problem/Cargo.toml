@@ -19,9 +19,6 @@ index = ["dep:serde_json", "serde/derive", "serde/std"]
 # layer names nothing above itself, and off by default, so that explaining a
 # problem never brings in a component its caller does not use.
 glob = ["dep:lunarlight-glob"]
-# `lunarlight_lines::Error`, `DecodeError` and `Refusal` convert into a
-# `Problem`, for the same reason and off by default the same way.
-lines = ["dep:lunarlight-lines"]
 # `lunarlight_rand::RandomError` converts into a `Problem`, for the same
 # reason and off by default the same way.
 rand = ["dep:lunarlight-rand"]
@@ -54,7 +51,11 @@ lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
-lunarlight-lines = { workspace = true, optional = true }
+# `lunarlight_lines::Error`, `DecodeError` and `Refusal` convert into a
+# `Problem`, always: every reader's error is a `Refusal`, so each reader's
+# `problem` feature would turn on the conversion, and `lines` brings in
+# nothing of its own.
+lunarlight-lines.workspace = true
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 lunarlight-units = { workspace = true, optional = true }

@@ -13,7 +13,7 @@ publish.workspace = true
 # `Error` converts into a `lunarlight_problem::Problem`, as its `Kind`
 # explains itself and `lunarlight-problem` explains every reader's refusal.
 # Off by default, so that taking this crate never brings in the error model.
-problem = ["dep:lunarlight-problem", "lunarlight-problem/lines"]
+problem = ["dep:lunarlight-problem"]
 # HTML read as WHATWG's tokenizer reads it, through `Options::html`, and
 # HTML's named references, through `Entities::Html`. Off by default: the
 # tokenizer and the table of names are most of what the crate weighs, and a
