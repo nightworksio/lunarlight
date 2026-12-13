@@ -23,7 +23,6 @@
 
 use std::future::Future;
 use std::sync::LazyLock;
-use std::task::Poll;
 use std::time::Duration;
 
 use base64::Engine as _;
@@ -33,9 +32,8 @@ use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_crypto::{Algorithm, Hash, JwkSet, Material, PrivateKey, SigningKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
-use lunarlight_port::poll_once;
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeRandom};
+use lunarlight_testkit::{FakeClock, FakeRandom, answered};
 use lunarlight_webhook::ProofKind;
 use lunarlight_webhook::openid::{ALGORITHMS, Rules};
 use serde_json::{Map, Value, json};
@@ -95,10 +93,7 @@ fn signer() -> RustCrypto<FakeRandom> {
 /// What `future` answers when it is polled once. One that waits is a
 /// finding: nothing here waits for anything.
 fn at_once<T>(future: impl Future<Output = T>) -> T {
-    match poll_once(future) {
-        Poll::Ready(answer) => answer,
-        Poll::Pending => panic!("the verifier waited, and the pure one never does"),
-    }
+    answered(future).expect("the verifier waited, and the pure one never does")
 }
 
 #[derive(Debug, Arbitrary)]
