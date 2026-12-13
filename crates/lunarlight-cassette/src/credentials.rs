@@ -9,6 +9,13 @@ use lunarlight_secret::REDACTED;
 use crate::marker::alone;
 
 /// Headers whose value is a credential.
+///
+/// It follows the headers an API is sent a credential in: HTTP's
+/// `Authorization` and `Proxy-Authorization`, the cookies of RFC 6265, and
+/// each vendor's own header for a key or a token. `lunarlight-redact`'s
+/// `Keys::credentials` looks alike and follows the keys of any data, so the
+/// two are kept apart, and the gate does not miss what the scrubbing
+/// misses.
 pub(crate) const HEADERS: &[&str] = &[
     "api-key",
     "apikey",
