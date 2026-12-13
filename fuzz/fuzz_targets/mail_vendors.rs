@@ -26,10 +26,10 @@ const STATUSES: [u16; 12] = [200, 202, 301, 400, 401, 403, 408, 413, 420, 422, 4
 fn apis() -> [Api; 5] {
     let key = || Secret::new("key".to_owned());
     [
-        Api::postmark(key()),
-        Api::resend(key()),
-        Api::mailgun("mg.example.org", key()).expect("a host name"),
-        Api::graph_me(key()),
+        Api::postmark(key()).expect("a token a header carries"),
+        Api::resend(key()).expect("a key a header carries"),
+        Api::mailgun("mg.example.org", &key()).expect("a host name and a key Basic carries"),
+        Api::graph_me(key()).expect("a token a header carries"),
         Api::ses("https://email.us-east-1.amazonaws.com").expect("an https base"),
     ]
 }
