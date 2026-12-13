@@ -1,4 +1,5 @@
-// Builds the suite into a Worker, runs it inside workerd, and prints what it says.
+// Builds the suite into a Worker, runs it inside workerd, and prints what it says:
+// in the object, or with `reached` from the Worker through a stub of the object.
 //
 // Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, which is where
 // `npm install miniflare` ran. The wasm-bindgen on the PATH must be the version in
@@ -13,16 +14,20 @@ const { Miniflare } = createRequire(join(process.env.LUNARLIGHT_MINIFLARE, "from
 
 const WORKER = `
 import { DurableObject } from "cloudflare:workers";
-import { conformance, initSync } from "./suite.js";
+import { answer, conformance, initSync, reached } from "./suite.js";
 import module from "./suite_bg.wasm";
 initSync({ module });
 export class Kept extends DurableObject {
   conformance() {
     return conformance(this.ctx.storage);
   }
+  transaction(asked) {
+    return answer(this.ctx.storage, asked);
+  }
 }
 export default {
   async fetch(request, env) {
+    if (new URL(request.url).pathname === "/reached") return new Response(await reached(env.KEPT));
     return new Response(await env.KEPT.get(env.KEPT.idFromName("suite")).conformance());
   },
 };`;
@@ -48,7 +53,8 @@ try {
     cf: false,
   });
   try {
-    console.log(await (await worker.dispatchFetch("http://localhost/")).text());
+    const path = process.argv[2] === "reached" ? "reached" : "";
+    console.log(await (await worker.dispatchFetch(`http://localhost/${path}`)).text());
   } finally {
     await worker.dispose();
   }

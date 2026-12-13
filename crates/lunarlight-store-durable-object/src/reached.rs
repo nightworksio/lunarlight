@@ -1,0 +1,128 @@
+//! An object's database, from a Worker, through a stub of the object.
+
+use std::fmt;
+use std::future::Future;
+
+use js_sys::{Function, Promise, Reflect};
+use lunarlight_store::{Answer, Dialect, Sql, Statement, StoreError};
+use lunarlight_store_js::{checked, failed, message};
+use send_wrapper::SendWrapper;
+use wasm_bindgen::prelude::*;
+use wasm_bindgen_futures::JsFuture;
+
+use crate::crossing::{asked, replied};
+
+#[wasm_bindgen]
+extern "C" {
+    #[derive(Clone)]
+    type Namespace;
+
+    type Id;
+
+    #[wasm_bindgen(method, catch, js_name = idFromName)]
+    fn id_from_name(this: &Namespace, name: &str) -> Result<Id, JsValue>;
+
+    #[wasm_bindgen(method, catch)]
+    fn get(this: &Namespace, id: &Id) -> Result<JsValue, JsValue>;
+}
+
+/// The method of the object's class that a [`Reached`] calls, unless it is
+/// told another by [`Reached::calling`].
+pub const METHOD: &str = "transaction";
+
+/// The SQLite database of a Cloudflare Durable Object, from a Worker.
+///
+/// Each transaction makes a stub of the object and calls a method of its
+/// class with the statements, and the object runs them in its storage with
+/// [`DurableObject::answer`](crate::DurableObject::answer), all or none, one
+/// transaction at a time. A stub is made in each transaction, because a stub
+/// made in one request of a Worker cannot be used in another. So one
+/// `Reached`, which holds the binding alone, serves every request.
+///
+/// The object's class calls `answer` from the method:
+///
+/// ```js
+/// export class Kept extends DurableObject {
+///   transaction(asked) {
+///     return answer(this.ctx.storage, asked);
+///   }
+/// }
+/// ```
+///
+/// where `answer` is the module's own export that calls
+/// `DurableObject::new(storage).answer(&asked)`.
+///
+/// What differs from the database in the object is the call between them: a
+/// call that is not answered, or is answered with what is no answer, is a
+/// store that could not be reached, and the object may have kept the
+/// transaction all the same.
+pub struct Reached {
+    namespace: SendWrapper<Namespace>,
+    name: String,
+    method: String,
+}
+
+impl Reached {
+    /// The object named `name` of `namespace`, the binding the Worker's `env`
+    /// holds to its class.
+    ///
+    /// It is used on the thread it was made on, which in a Worker is the only
+    /// one.
+    #[must_use]
+    pub fn new(namespace: JsValue, name: impl Into<String>) -> Self {
+        Self {
+            namespace: SendWrapper::new(namespace.unchecked_into()),
+            name: name.into(),
+            method: METHOD.to_owned(),
+        }
+    }
+
+    /// The same, calling the method named `method` of the object's class in
+    /// place of [`METHOD`].
+    #[must_use]
+    pub fn calling(self, method: impl Into<String>) -> Self {
+        Self {
+            method: method.into(),
+            ..self
+        }
+    }
+}
+
+/// An object's name may name a user of the application, so it is not
+/// shown.
+impl fmt::Debug for Reached {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Reached").finish_non_exhaustive()
+    }
+}
+
+impl Sql for Reached {
+    fn dialect(&self) -> Dialect {
+        Dialect::Sqlite
+    }
+
+    fn transaction(
+        &self,
+        statements: Vec<Statement>,
+    ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
+        let namespace = self.namespace.clone();
+        let (name, method) = (self.name.clone(), self.method.clone());
+        SendWrapper::new(async move {
+            // What the object would refuse is refused before it is called.
+            checked(&statements)?;
+            let asked = asked(&statements)?;
+            let thrown = |thrown: JsValue| failed(&message(&thrown), &statements);
+            let id = namespace.id_from_name(&name).map_err(thrown)?;
+            let stub = namespace.get(&id).map_err(thrown)?;
+            let called = Reflect::get(&stub, &method.as_str().into()).map_err(thrown)?;
+            let called: Function = called.dyn_into().map_err(|_| {
+                StoreError::refused(format_args!(
+                    "the object's class has no method `{method}` to call"
+                ))
+            })?;
+            let answered = called.call1(&stub, &asked).map_err(thrown)?;
+            let reply = JsFuture::from(Promise::resolve(&answered)).await;
+            replied(&reply.map_err(thrown)?, &statements)
+        })
+    }
+}

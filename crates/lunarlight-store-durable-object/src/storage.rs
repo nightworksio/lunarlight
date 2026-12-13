@@ -10,6 +10,7 @@ use lunarlight_store_js::{bound, checked, failed, message, read};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
+use crate::crossing::{reply, statements};
 use crate::transaction::{Rows, transacted};
 
 #[wasm_bindgen]
@@ -67,6 +68,18 @@ impl DurableObject {
         Self {
             storage: SendWrapper::new(storage.unchecked_into()),
         }
+    }
+
+    /// Runs the statements a Worker sent through [`Reached`](crate::Reached) in
+    /// one transaction, as [`transaction`](Sql::transaction) runs them, and
+    /// answers what is sent back: the answers, or the error in its parts.
+    ///
+    /// The object's class calls this from the method the Worker calls,
+    /// [`METHOD`](crate::METHOD) unless it names another, with what that
+    /// method was given.
+    #[must_use]
+    pub fn answer(&self, asked: &JsValue) -> JsValue {
+        reply(statements(asked).and_then(|statements| self.run(&statements)))
     }
 
     /// The storage of an object answers at once, so there is nothing to wait for.

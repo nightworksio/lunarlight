@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-store-durable-object"
-description = "The SQL port over a Cloudflare Durable Object's own storage"
+description = "The SQL port over a Cloudflare Durable Object's own storage, in the object and from a Worker"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -22,23 +22,16 @@ lunarlight-store-js.workspace = true
 js-sys.workspace = true
 send_wrapper.workspace = true
 wasm-bindgen.workspace = true
+# What a Worker waits on as the object answers its call.
+wasm-bindgen-futures.workspace = true
 
 # The suite, inside workerd, and the test that runs it there.
 [dev-dependencies]
 lunarlight-testkit.workspace = true
 
-[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dev-dependencies]
-wasm-bindgen-futures.workspace = true
-
 # Not where the worker is built, which has no C compiler.
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 rusqlite.workspace = true
-
-# wasm-bindgen writes each `async fn` of an imported JavaScript API as a
-# call through `wasm_bindgen_futures::JsFuture`, so the crate needs it
-# though its source never names it.
-[package.metadata.cargo-machete]
-ignored = ["wasm-bindgen-futures"]
 
 [lints]
 workspace = true
