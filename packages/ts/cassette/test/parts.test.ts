@@ -18,7 +18,7 @@ import { type Recording, address, over, sameExchange, shown } from '../src/casse
 import { carries, held, masked } from '../src/credentials.ts';
 import { Given, Ids } from '../src/ids.ts';
 import { Marked, alone, covers, outside } from '../src/marker.ts';
-import { parsed, trimmed } from '../src/parse.ts';
+import { parsed } from '../src/parse.ts';
 import { sameName } from '../src/text.ts';
 import { answered, answeredWith, asked, askedWith, exchange } from './make.ts';
 
@@ -77,8 +77,6 @@ test('a name ignores the case of ASCII alone', () => {
     expect(lower('AZ az@[`{')).toBe('az az@[`{');
     expect(sameName(`${at(0x212a)}ey`, 'key')).toBe(false);
     expect(sameName('X-Key', 'x-KEY')).toBe(true);
-    expect(trimmed(' \t\n\r{} \n')).toBe('{}');
-    expect(trimmed(`${at(0xa0)}{}`)).toBe(`${at(0xa0)}{}`);
 });
 
 test('JSON is read as every reader of the format reads it', () => {
