@@ -163,3 +163,7 @@ which is taken when; each box earns its place by P8's rule.
       process: an atomic lease, its renewal and expiry, and the rules for
       taking up work whose lease ran out, with a conformance suite every
       backend that offers it passes; no engine.
+- [ ] **P9.98 `store-spin`: Postgres.** (agent: `lunarlight-extractor`,
+      M) Postgres reached through Spin's `spin:postgres` behind the same
+      `Sql` port as P9.72's SQLite, a failure told by its SQLSTATE, with
+      the conformance suite run inside Spin in CI.

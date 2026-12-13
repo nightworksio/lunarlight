@@ -981,3 +981,13 @@ reader it matches does (P9.52).
       took from the URL, of a length worth hunting, as a known secret of
       that exchange: taken out of its headers and bodies, and refused by
       the leak gate; the format unchanged.
+- [ ] **Q23.15 A statement's count has one home.** (S) "A statement's
+      count is its own only where `total_changes()` moved" is written in
+      store-d1's batch, store-durable-object's transaction and
+      store-spin's SQL. Change (the owner, 2026-12-14):
+      `lunarlight_store::sqlite::changed`, and every caller takes it.
+- [ ] **Q23.16 A fraction is refused in one place.** (S) The refusal of
+      a fraction where an integer was asked (its words, `Column` and
+      `Said`) is written in store-sqlite, store-js's `integer()` and
+      store-spin's `rows()`. Change (the owner, 2026-12-14): one
+      constructor in `lunarlight_store::sqlite`, and every caller takes it.
