@@ -1,0 +1,136 @@
+{
+  "component": "cassette",
+  "case": "scrub/an-ordinary-path-is-kept",
+  "input": {
+    "cassette": {
+      "version": 1,
+      "exchanges": [
+        {
+          "request": {
+            "method": "POST",
+            "url": "https://api.example/oauth/token/revoke",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "ok"
+              ]
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "url": "https://chat.example/hooks/abc123",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "ok"
+              ]
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/v1/keys/production-signing-keys",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "[]"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "scrub": {}
+  },
+  "expect": {
+    "ok": {
+      "recorded_at": null,
+      "exchanges": [
+        {
+          "request": {
+            "method": "POST",
+            "url": "https://api.example/oauth/token/revoke",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": "ok",
+              "scrubbed": false
+            }
+          },
+          "latency_ms": null
+        },
+        {
+          "request": {
+            "method": "POST",
+            "url": "https://chat.example/hooks/abc123",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": "ok",
+              "scrubbed": false
+            }
+          },
+          "latency_ms": null
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/v1/keys/production-signing-keys",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": "[]",
+              "scrubbed": false
+            }
+          },
+          "latency_ms": null
+        }
+      ]
+    }
+  }
+}

@@ -186,7 +186,7 @@ validator, and is written from the row.
 | `backoff` | the head of `crates/lunarlight-backoff/tests/vectors.rs` | the directory: `wait/`, `jitter/`, `share/`, `breaker/`, `kept/` or `target/` |
 | `bytes` | the head of `crates/lunarlight-bytes/tests/vectors.rs` | one kind: reads made in turn of a structure's bytes |
 | `calendar` | the head of `crates/lunarlight-calendar/tests/vectors.rs` | the directory: `days/`, `civil/` or `days_in/` |
-| `cassette` | [`cassette/README.md`](cassette/README.md) | the directory: `read/` or `replay/` |
+| `cassette` | [`cassette/README.md`](cassette/README.md) | the directory: `read/`, `replay/` or `scrub/` |
 | `cbor` | the head of `crates/lunarlight-cbor/tests/vectors.rs` | the directory: `read/` or `prefix/` |
 | `chat` | the head of `crates/lunarlight-chat/tests/vectors.rs` | the directory: `post/` or `answer/` |
 | `ci` | the head of `crates/lunarlight-ci/tests/vectors.rs` | the directories: `job/`, `annotation/`, `mask/`, `output/`, `inert/`, `continuing/`, `log/`, `inline/`, `summary/`, `id-token/`, `uses/`, `workflow/`, `action/`, `results/request/` or `results/answer/` |

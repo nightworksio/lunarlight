@@ -1,0 +1,118 @@
+{
+  "component": "cassette",
+  "case": "scrub/a-segment-the-caller-names",
+  "input": {
+    "cassette": {
+      "version": 1,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://app.example/password/reset/3f9ac2e1b7d04a68?email=a%40x.example",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [
+              "Content-Type: text/html"
+            ],
+            "body": {
+              "text": [
+                "<form>"
+              ]
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://app.example/password/reset",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [
+              "Content-Type: text/html"
+            ],
+            "body": {
+              "text": [
+                "<form>"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "scrub": {
+      "shapes": [
+        {
+          "name": "reset",
+          "after": "/password/reset/"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "recorded_at": null,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://app.example/password/reset/[REDACTED]?email=a%40x.example",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "text/html"
+              ]
+            ],
+            "body": {
+              "text": "<form>",
+              "scrubbed": false
+            }
+          },
+          "latency_ms": null
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://app.example/password/reset",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "text/html"
+              ]
+            ],
+            "body": {
+              "text": "<form>",
+              "scrubbed": false
+            }
+          },
+          "latency_ms": null
+        }
+      ]
+    }
+  }
+}

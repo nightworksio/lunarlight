@@ -44,3 +44,20 @@ of the format is misspelt, a kind of failure or a reason a body is left out,
 cassette does not hold it, or a `failure`, or `null` where nothing matched.
 `unmatched` is how many requests that were, and `unused` has the place of each
 exchange that had to be asked for and was not.
+
+## `scrub/`
+
+What a scrub makes of the cassette before it is handed over: the redactor's
+rules that ship, the headers it keeps and the longest body it keeps, and
+`scrub`:
+
+| Key | What it holds |
+|-----|---------------|
+| `knowing` | There where the test names secrets the scrub is told of, beside those the cassette's headers carry. |
+| `shapes` | There where the test adds shapes to those the redactor ships, each as a `redact` vector writes one: `name` and `pattern`, or `name` and `after`, the prefix of a segment of a URL's path. |
+
+`expect.ok` is the scrubbed cassette as `read/` writes one, or the error
+`leak` where a secret is still in it. A URL is scrubbed as a header's value
+is, so a secret in its path goes by the shapes that ship, by a segment a
+shape of `after` names, and by a secret it knows. A string of a body that
+held a secret is written again as JSON writes it, so a `\/` in it is a `/`.
