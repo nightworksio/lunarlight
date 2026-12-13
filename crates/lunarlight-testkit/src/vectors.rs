@@ -21,7 +21,11 @@
 //! feature of that name. A runner of a crate that writes requests answers
 //! a case it refuses as a `Refused`, behind the features `http` and
 //! `vectors`: by the crate's error, or by a header of its request that no
-//! client sends.
+//! client sends. A runner of a crate that reads a listing back by a poll
+//! reads the cursor a case hands it as a `PollCursor`, and writes the one
+//! the poll left with `PollCursor::written` and the conditional headers of
+//! its first request with `conditional_headers`, behind the same two
+//! features.
 //!
 //! ```
 //! use lunarlight_testkit::vectors::answer_every;
@@ -38,10 +42,14 @@ use std::path::Path;
 #[cfg(feature = "described")]
 pub mod described;
 #[cfg(all(feature = "http", feature = "vectors"))]
+mod poll;
+#[cfg(all(feature = "http", feature = "vectors"))]
 mod refused;
 #[cfg(feature = "vectors")]
 mod runner;
 
+#[cfg(all(feature = "http", feature = "vectors"))]
+pub use poll::{PollCursor, conditional_headers};
 #[cfg(all(feature = "http", feature = "vectors"))]
 pub use refused::Refused;
 #[cfg(feature = "vectors")]
