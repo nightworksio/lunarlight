@@ -310,9 +310,9 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         let named: SecretText | undefined;
         try {
             named = nextPageOf(response, url.expose());
-        } catch (refused) {
-            throw refused instanceof NextPageError
-                ? new ForgeError('elsewhere', { origin: refused.origin })
+        } catch (error) {
+            throw error instanceof NextPageError
+                ? new ForgeError('elsewhere', { origin: error.origin })
                 : new ForgeError('bad_link');
         }
         if (named !== undefined) {

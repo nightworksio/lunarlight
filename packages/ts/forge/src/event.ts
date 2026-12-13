@@ -564,7 +564,8 @@ function releaseAction(forge: Forge, said: string): ReleaseAction {
     if (said === edited) {
         return 'edited';
     }
-    return said === (gitlab ? 'delete' : 'deleted') ? 'deleted' : 'other';
+    const deleted = gitlab ? 'delete' : 'deleted';
+    return said === deleted ? 'deleted' : 'other';
 }
 
 /** A release event, as any of the forges describes it. */
@@ -676,10 +677,10 @@ function hubAction(forge: Forge, said: string, pull: PullRequest): PullAction {
             return said;
         case 'closed':
             return pull.state() === 'merged' ? 'merged' : 'closed';
-        default:
-            return said === (forge === 'github' ? 'synchronize' : 'synchronized')
-                ? 'pushed'
-                : 'other';
+        default: {
+            const pushed = forge === 'github' ? 'synchronize' : 'synchronized';
+            return said === pushed ? 'pushed' : 'other';
+        }
     }
 }
 

@@ -51,7 +51,7 @@ export type CheckKind = 'run' | 'status';
 export const CHECK_KINDS: readonly CheckKind[] = ['run', 'status'];
 
 /** The conclusions of a GitHub check run that do not stand in the way. */
-const PASSING_RUN = ['success', 'neutral', 'skipped'];
+const PASSING_RUN: ReadonlySet<string> = new Set(['success', 'neutral', 'skipped']);
 
 /** One check of a commit. */
 export class Check {
@@ -203,7 +203,7 @@ export function runState(status: string, conclusion: string | undefined): CheckS
     if (status !== 'completed') {
         return 'pending';
     }
-    return conclusion !== undefined && PASSING_RUN.includes(conclusion) ? 'passed' : 'failed';
+    return conclusion !== undefined && PASSING_RUN.has(conclusion) ? 'passed' : 'failed';
 }
 
 /**
