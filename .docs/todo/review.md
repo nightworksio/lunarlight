@@ -553,9 +553,6 @@ taken until they do.
 - [x] **Q18.8 Small answers that differ.** (S) TS mail writes a wait of
       `0.0000001` s as `1e-7 s`; PHP ical passes over two escape vectors
       it answers wrongly and should name them as such.
-- [ ] **Q18.9 Copies the twins hold.** (S, with P4.0) The PHP runners
-      of activitypub and forge write a `HeaderError`'s places as http's
-      does, where the TS runners share `headerPlaces`.
 - [x] **Q18.10 Two pure-PHP commits that are not security fixes.**
       8fbb0e27 (activitypub's account port) and c4d586ec (cassette) keep
       the PHP twins agreeing but are not holes, which P4.0 forbids. The

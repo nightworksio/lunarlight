@@ -9,6 +9,10 @@ run in parallel, each on its own files in the one checkout. Work lands as
 signed, atomic commits on `main`, each of which builds, and is checked in
 batches before a push. A package's box is ticked once its batch passes.
 
+Quality comes first (the owner, 2026-12-13). An open Q box, a review finding
+and a failing check are worked before any feature box starts, and a feature
+box waits while one is open that its files touch.
+
 Where a package's code is lifted from is an internal note, not part of this
 repository (AGENTS.md).
 
@@ -59,15 +63,18 @@ keep the doc-comment style (every item says *why*), and add tests.
 - [x] **P2.3 `statement`** (agent: `lunarlight-statement`). CAMT.05x, MT940, CODA, PayPal CSV and bank CSV, with the self-check, ceilings and `detect`.
 - [x] **P2.4 `messageformat`** (agent: `lunarlight-extractor`). MF1 and MF2 through one tree and one validator, and the plural rules of every locale.
 - [x] **P2.5 `facts`** (agent: `lunarlight-extractor`). The model and its three languages, with vectors and a benchmark.
-- [ ] **P2.6 `statement`: ABN AMRO and Rabobank** (agent: `lunarlight-statement`).
-      How each writes tag 86 of an MT940 file, taken from the bank's own format
-      description, with vectors. Waits for those descriptions; the release
-      does not wait for it.
 - [x] **P2.7 `markdown`** (agent: `lunarlight-extractor`). CommonMark, GFM
       and MDX read into a tree with byte offsets, as SPEC §2.2 L2 says, never
       stopping the process: each document the parser panics on is refused
       first. Front matter in YAML and TOML read and written back byte for
       byte. Limits, vectors, and a fuzz target over every option.
+
+Not now, with what would change that:
+
+- **`statement`: ABN AMRO and Rabobank.** How each writes tag 86 of an MT940
+  file, taken from the bank's own format description, with vectors. Worth
+  doing once those descriptions are in hand and a project reads those
+  banks' files.
 
 ---
 
@@ -112,7 +119,8 @@ keep the doc-comment style (every item says *why*), and add tests.
       component goes native; `Learned` (P8.5) is declared once `Secret`
       and `Clock` are native, and `Difference` with `Alike`, so each API
       is built once in its final shape; the extension's suite runs as a
-      cargo test,
+      cargo test, and its runners write a `HeaderError`'s places through
+      one helper, as the TS runners share `headerPlaces`,
       and its coverage and mutants hold it as every engine's do, blocking
       promotion from the first run. Its native components (B6 on) start
       once the P9 boxes are built; until then no new pure-PHP code is written, a part
@@ -160,9 +168,9 @@ keep the doc-comment style (every item says *why*), and add tests.
 
 ## P5 — Adoption spikes (agent: `lunarlight-adopter`; draft PRs in the target repositories)
 
-- [ ] **P5.1** to **P5.4**: one component adopted in each of four projects,
-      whose existing tests pass unchanged. Which, and what each replaces, is
-      in the internal note.
+- [ ] **P5.1**: one component adopted in a project that builds on
+      Lunarlight, whose existing tests pass unchanged. Which, and what it
+      replaces, is in the internal note.
 
 ---
 
@@ -591,7 +599,7 @@ the owner's choices, is in a file of its own part:
 
 ## Release 0.1.0 (agent: `lunarlight-architect`)
 
-- [ ] All P0–P4 boxes ticked except P2.6, vectors green in every
+- [ ] All P0–P4 boxes ticked, vectors green in every
       implementation (Rust, the PHP extension, the TS packages and the wasm
       build), fuzzers run 1h each without a finding.
 - [ ] Flip `publish = true`, publish crates, Packagist and npm, tag `v0.1.0`,
