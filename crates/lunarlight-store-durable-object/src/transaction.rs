@@ -1,6 +1,6 @@
 //! The statements of one transaction, one after the other.
 
-use lunarlight_store::{Answer, Answers, Statement, StoreError, Value};
+use lunarlight_store::{Answer, Answers, Statement, StoreError, Value, sqlite};
 use lunarlight_store_js::at;
 
 /// What a statement returned.
@@ -35,7 +35,7 @@ pub(crate) fn transacted(
         let after = asked(COUNTS)?;
         answers.push(match statement.answers {
             Answers::Rows => Answer::rows(rows),
-            Answers::Changes => Answer::changed(changed(&before, &after)),
+            Answers::Changes => Answer::changed(at(place, changed(&before, &after))?),
         });
         before = after;
     }
@@ -47,19 +47,20 @@ pub(crate) fn transacted(
     Ok(answers)
 }
 
-/// How many rows a statement changed itself, of the counts before and after it.
-/// SQLite keeps the count of the last statement that had one, so it is this one's
-/// only where the total moved.
-fn changed(before: &[Vec<Value>], after: &[Vec<Value>]) -> u64 {
-    match (
-        before.first().map(Vec::as_slice),
-        after.first().map(Vec::as_slice),
-    ) {
-        (Some([was, _]), Some([total, Value::Integer(changed)])) if was != total => {
-            changed.unsigned_abs()
-        }
-        _ => 0,
-    }
+/// How many rows a statement changed itself, of the counts `before` and `after`
+/// it, as SQLite's rule for them says.
+///
+/// # Errors
+///
+/// Where the counts are other than integers, so no count can be told: the
+/// statement ran, and is rolled back with the rest.
+fn changed(before: &Rows, after: &Rows) -> Result<u64, StoreError> {
+    let count = |rows: &Rows, index: usize| {
+        let count = rows.first().and_then(|row| row.get(index));
+        count.cloned().unwrap_or(Value::Null)
+    };
+    let moved = sqlite::moved(&count(before, 0), &count(after, 0))?;
+    sqlite::changed(moved, &count(after, 1))
 }
 
 #[cfg(test)]
@@ -160,6 +161,27 @@ mod tests {
         ];
         let others = format!("{NOTES} INSERT INTO late VALUES (1, 2);");
         assert_eq!(transact(&others, &dropped), wrong);
+    }
+
+    #[test]
+    fn a_count_that_is_not_an_integer_is_no_count() {
+        let connection = database(NOTES);
+        let delete = change("DELETE FROM notes WHERE id = 3");
+        let asked = transacted(std::slice::from_ref(&delete), &|one| {
+            if one.sql == COUNTS {
+                return Ok(vec![vec![Value::Null, Value::Integer(1)]]);
+            }
+            run(&connection, one)
+        });
+        let uncounted = "statement 1: the database did not answer how many rows were changed";
+        assert_eq!(asked, Err(StoreError::unavailable(uncounted)));
+        let unanswered = transacted(&[delete], &|one| {
+            if one.sql == COUNTS {
+                return Ok(vec![]);
+            }
+            run(&connection, one)
+        });
+        assert_eq!(unanswered, Err(StoreError::unavailable(uncounted)));
     }
 
     /// Reading asks no key: the tables that have one to be looked at may be large.
