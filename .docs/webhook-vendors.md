@@ -2,10 +2,10 @@
 
 How each vendor proves that a delivery is its own, as
 `crates/lunarlight-webhook/src/vendors.rs` has it. Every row follows the
-vendor's documentation, read on 2026-12-04 and 2026-12-06. A vector is
-**published** where the vendor prints the key, the body and the signature,
-and **made here** where the key and the body are invented and signed by
-another implementation than the one under test.
+vendor's documentation, read on 2026-12-04, 2026-12-06 and 2026-12-13. A
+vector is **published** where the vendor prints the key, the body and the
+signature, and **made here** where the key and the body are invented and
+signed by another implementation than the one under test.
 
 ## Vendors that sign the body
 
@@ -32,6 +32,7 @@ another implementation than the one under test.
 | [Tally](https://tally.so/help/webhooks) | `tally` | `Tally-Signature`: base64 HMAC-SHA256 of the body | made here |
 | [Leat](https://docs.leat.com/v3/oauth/webhooks.md) | `leat` | `Signature`: hex HMAC-SHA256 of the body | made here |
 | [Trengo](https://developers.trengo.com/docs/verifiying-request) | `trengo` | `Trengo-Signature`: the time, `;`, and hex HMAC-SHA256 of `time.body`. Trengo names no tolerance; five minutes is ours | made here |
+| [Booking Experts](https://developers.bookingexperts.com/docs/security-and-data-protection) | `booking_experts` | `X-BE-Signature`: as GitHub, with the app's client secret, on webhooks and commands alike | made here |
 | [Zapier, connection webhooks](https://docs.zapier.com/white-label/connection-webhooks/verify-signatures) | `zapier` | Standard Webhooks | made here |
 
 ## Ed25519 in each language

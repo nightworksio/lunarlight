@@ -338,6 +338,14 @@ pub const PIPEDRIVE: Scheme<'static> = Scheme {
     ..Scheme::token("")
 };
 
+/// Booking Experts, which signs its webhooks and its commands alike: as
+/// GitHub does, in a header of its own name. The key is the app's client
+/// secret.
+pub const BOOKING_EXPERTS: Scheme<'static> = Scheme {
+    name: "booking_experts",
+    ..Scheme::body("x-be-signature", "sha256=", Hash::Sha256, Encoding::Hex)
+};
+
 /// Zapier's connection webhooks.
 pub const ZAPIER: Scheme<'static> = Scheme {
     name: "zapier",
@@ -346,6 +354,7 @@ pub const ZAPIER: Scheme<'static> = Scheme {
 
 /// Every vendor of the catalogue.
 pub const ALL: &[Scheme<'static>] = &[
+    BOOKING_EXPERTS,
     CALENDLY,
     DISCORD,
     FORGEJO_GITEA,

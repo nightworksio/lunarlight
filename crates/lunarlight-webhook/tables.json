@@ -120,6 +120,7 @@
     ]
   ],
   "VENDORS": [
+    "booking_experts",
     "calendly",
     "discord",
     "forgejo_gitea",
