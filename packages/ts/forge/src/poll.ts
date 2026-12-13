@@ -4,6 +4,12 @@
 // changed, so an issue made long ago and changed since is listed past ones the poll before had
 // read. GitHub and GitLab list them by when each last changed, where the read to the end costs at
 // most a page more.
+//
+// A listing of commits is by their dates, which their authors' clocks wrote: a merge of commits
+// dated before the head the poll before read lists them past that head, on a page the read may stop
+// before. So a read of commits is cut where a commit it found names a parent it neither listed nor
+// had read before, as nothing then proves it reached what the poll before had read. A parent older
+// than the ids a cursor remembers cuts it too, though nothing may be missing.
 
 import {
     type Cursor,
@@ -13,6 +19,7 @@ import {
     Polled,
     ReadBack,
     type Send,
+    Stamped,
     type Step,
     run,
 } from '@nightworksio/lunarlight-http';
@@ -20,6 +27,7 @@ import type { SecretText } from '@nightworksio/lunarlight-secret';
 
 import type { Weighed } from './account.ts';
 import type { Forge } from './forge.ts';
+import { Commit } from './items.ts';
 import type { Listing } from './listing.ts';
 
 /**
@@ -30,9 +38,10 @@ import type { Listing } from './listing.ts';
  * Its first page asks only for what changed since the cursor's validators, and a `304` to it finds
  * nothing, the cursor kept. Each page after is the one the listing names next, as {@link Listing}
  * finds it, read while the last held nothing the poll before had read, or, for issues, to the
- * listing's end. An item the listing leaves
- * out, as GitHub's issues leave out its pull requests, is weighed all the same. A page the forge
- * refuses is refused as the listing refuses it, and the caller polls again with the cursor it had.
+ * listing's end. An item the listing leaves out, as GitHub's issues leave out its pull requests, is
+ * weighed all the same. A read of commits is cut where a commit found names a parent the read
+ * neither listed nor had read before. A page the forge refuses is refused as the listing refuses
+ * it, and the caller polls again with the cursor it had.
  *
  * The next cursor remembers as many ids as a page lists: every item but a commit is weighed by its
  * time, and a commit read back by its sha is found among the first page's of the poll before.
@@ -123,10 +132,26 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
         return this.#since ? read.toTheEnd() : read;
     }
 
-    /** What was found. */
+    /**
+     * What was found: cut where an item found follows one the read neither listed nor had read
+     * before, as nothing proves it reached what the poll before had read. A first poll has nothing
+     * to reach.
+     */
     #done(): Step<Polled<T> | undefined> {
+        const read = this.#read;
+        const before = this.#before;
+        const unread = (id: string): boolean =>
+            !read.listed(id) && !before.knows(new Stamped(id, undefined));
+        if (before.readsBack() && this.#found.flatMap(followed).some(unread)) {
+            read.cutShort();
+        }
         const found = this.#read.polled(this.#found, this.#listing.pageSize());
         this.#found = [];
         return { act: 'done', found };
     }
+}
+
+/** The ids of the items `item` follows: a commit's parents, and none of any other item. */
+function followed(item: unknown): readonly string[] {
+    return item instanceof Commit ? item.parents() : [];
 }

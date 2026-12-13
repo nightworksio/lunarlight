@@ -143,6 +143,45 @@ describe('a listing read back by a poll', () => {
         expect(unmarked.start().url.expose()).not.toContain('since');
     });
 
+    test('a read of commits is cut where a commit found names a parent it did not reach', () => {
+        const commit = (sha: string, parents: readonly string[]): string =>
+            JSON.stringify({
+                sha,
+                html_url: `https://github.com/acme/app/commit/${sha}`,
+                commit: { message: 'm' },
+                parents: parents.map((parent) => ({ sha: parent })),
+            });
+        const polled = (seen: readonly string[], listed: readonly string[]) => {
+            const poll = repository
+                .commits()
+                .readBack(new Cursor(new Validators(), undefined, seen), 4);
+            poll.start();
+            const done = poll.answer(
+                page(listed, 'https://api.github.com/repos/acme/app/commits?page=2'),
+            );
+            if (done.act !== 'done' || done.found === undefined) {
+                throw new Error('the page holds what was read');
+            }
+            return done.found;
+        };
+        // A merge of a branch dated before the head read: its commits are listed past the head.
+        const merged = polled(['h'], [commit('m', ['h', 'f']), commit('h', ['g'])]);
+        expect(merged.items().map((found) => found.sha())).toEqual(['m']);
+        expect(merged.cut()).toBe(true);
+        // A parent the read listed, or had read before, is reached.
+        const reached = polled(
+            ['h', 'g'],
+            [commit('m', ['h', 'f']), commit('f', ['g']), commit('h', ['g'])],
+        );
+        expect(reached.cut()).toBe(false);
+        expect(polled(['h'], [commit('n', ['h']), commit('h', ['g'])]).cut()).toBe(false);
+        // A first read has nothing to reach.
+        const first = repository.commits().readBack(new Cursor(), 4);
+        first.start();
+        const done = first.answer(page([commit('h', ['g'])]));
+        expect(done.act === 'done' && done.found?.cut()).toBe(false);
+    });
+
     test('a poll runs through any client', async () => {
         const poll = repository.commits().readBack(new Cursor(), 1);
         const found = await poll.run(() =>
