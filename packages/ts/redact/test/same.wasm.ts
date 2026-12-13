@@ -9,6 +9,7 @@ import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { built, counted } from '../../tools/module.ts';
 import { deep } from '../../tools/nesting.ts';
+import { thrown } from '../../tools/thrown.ts';
 import {
     Alike,
     Gate,
@@ -85,16 +86,16 @@ test('a rule that cannot be made is refused by the same kind', async () => {
     ];
     for (const options of refused) {
         await useWasm(undefined);
-        const ours = caught(() => new Redactor(options));
+        const ours = thrown(() => new Redactor(options));
         await useWasm(count.module);
-        const theirs = caught(() => new Redactor(options));
+        const theirs = thrown(() => new Redactor(options));
         expect(theirs).toBeInstanceOf(RuleError);
         expect((theirs as RuleError).kind).toBe((ours as RuleError).kind);
         // The words are the same. Where in a pattern its fault is, the engines count each their own way.
         const said = (error: unknown) => (error as RuleError).message.replace(/ at \d+$/, '');
         expect(said(theirs)).toBe(said(ours));
     }
-    expect(caught(() => new Redactor({ marker: 1 as unknown as string }))).toBeInstanceOf(
+    expect(thrown(() => new Redactor({ marker: 1 as unknown as string }))).toBeInstanceOf(
         TypeError,
     );
 });
@@ -110,18 +111,9 @@ test('nothing of a redactor the module holds shows a known value', async () => {
         expect(JSON.stringify(shown)).not.toContain(secret);
     }
     expect(redactor.text(`a ${secret} b`)).toBe('a [REDACTED] b');
-    const thrown = caught(() => new Redactor({ marker: '', known: [{ value: secret }] }));
-    expect(inspect(thrown, { showHidden: true })).not.toContain(secret);
+    const refused = thrown(() => new Redactor({ marker: '', known: [{ value: secret }] }));
+    expect(inspect(refused, { showHidden: true })).not.toContain(secret);
 });
-
-function caught(call: () => unknown): unknown {
-    try {
-        call();
-    } catch (error) {
-        return error;
-    }
-    throw new Error('nothing was thrown');
-}
 
 /** What `work` answers without the module, and then through it, and whether it reached it. */
 async function twice<T>(work: () => T): Promise<[T, T, boolean]> {

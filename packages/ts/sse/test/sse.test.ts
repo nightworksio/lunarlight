@@ -3,6 +3,8 @@ import { inspect } from 'node:util';
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { expect, test } from 'vitest';
 
+import { thrown } from '../../tools/thrown.ts';
+
 import {
     Event,
     Frame,
@@ -13,16 +15,6 @@ import {
     SIXTEEN_MIB,
     SseError,
 } from '../src/index.ts';
-
-/** What `made` throws. */
-function thrown(made: () => unknown): unknown {
-    try {
-        made();
-    } catch (error) {
-        return error;
-    }
-    throw new Error('nothing was thrown');
-}
 
 test('a frame is written and read back in any chunks', () => {
     const frame = Frame.message('first line\nsecond').id('7').name('note');

@@ -22,11 +22,6 @@ packages/ts/webhook/test/signed.ts:bytesOf
 packages/ts/http/src/percent.ts:hex
 packages/ts/mail/src/head.ts:hex
 
-# Not in Q13: three packages' tests catch what was thrown the same way.
-packages/ts/messageformat/test/plural.test.ts:thrown
-packages/ts/redact/test/same.wasm.ts:caught
-packages/ts/sse/test/sse.test.ts:thrown
-
 # Not in Q13: oauth's tests catch a failure's kind the same way.
 packages/ts/oauth/test/discovery.test.ts:kind
 packages/ts/oauth/test/pkce.test.ts:kind

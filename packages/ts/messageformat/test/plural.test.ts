@@ -4,21 +4,13 @@ import { Tag, TagError } from '@nightworksio/lunarlight-locale';
 import { codes } from '@nightworksio/lunarlight-problem';
 import { expect, test } from 'vitest';
 
+import { thrown } from '../../tools/thrown.ts';
 import { MessageNumber, PluralForms, PluralRules, Unevaluable, Unreadable } from '../src/index.ts';
 import { find } from '../src/plural.ts';
 
 const { CATALOG } = codes('https://acme.example/errors', {
     CATALOG: { code: 'ACME-2', status: 422, title: 'A catalog is wrong', docs: 'Correct it.' },
 });
-
-function thrown(call: () => unknown): unknown {
-    try {
-        call();
-    } catch (error) {
-        return error;
-    }
-    throw new Error('nothing was thrown');
-}
 
 test('a number is what JavaScript gives', () => {
     const rules = PluralRules.cardinal('en');
