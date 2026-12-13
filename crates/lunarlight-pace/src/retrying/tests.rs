@@ -158,6 +158,7 @@ fn a_request_said_to_be_repeatable_is_sent_again_whatever_its_method() {
     assert_eq!(timer.waits(), [SECOND]);
     let bodies: Vec<Vec<u8>> = http.sent().into_iter().map(|sent| sent.body).collect();
     assert_eq!(bodies, [b"{}".to_vec(), b"{}".to_vec()]);
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
@@ -229,8 +230,9 @@ fn no_wait_is_taken_that_ends_at_or_past_the_deadline() {
             .checked_add(SignedDuration::from_secs(seconds))
             .unwrap()
     };
-    let run = |deadline: Option<Timestamp>| {
-        let http = answering(&[503, 503, 503]);
+    // Each run is answered `sends` times, and is to ask no more and no less.
+    let run = |deadline: Option<Timestamp>, sends: usize| {
+        let http = answering(&[503; 3][..sends]);
         let clock = FakeClock::at(start);
         let timer = FakeTimer::new(&clock);
         let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD);
@@ -239,15 +241,16 @@ fn no_wait_is_taken_that_ends_at_or_past_the_deadline() {
             None => retrying,
         };
         assert_eq!(sent(&retrying, &timer, get()), Ok(503));
-        (http.sent().len(), timer.waits())
+        assert_eq!(http.finish(), Ok(()), "{deadline:?}");
+        timer.waits()
     };
-    assert_eq!(run(None), (3, vec![SECOND, SECOND * 2]));
-    assert_eq!(run(Some(at(4))), (3, vec![SECOND, SECOND * 2]));
+    assert_eq!(run(None, 3), [SECOND, SECOND * 2]);
+    assert_eq!(run(Some(at(4)), 3), [SECOND, SECOND * 2]);
     // The second wait would end as the run is to stop.
-    assert_eq!(run(Some(at(3))), (2, vec![SECOND]));
-    assert_eq!(run(Some(at(2))), (2, vec![SECOND]));
-    assert_eq!(run(Some(at(1))), (1, vec![]));
-    assert_eq!(run(Some(start)), (1, vec![]));
+    assert_eq!(run(Some(at(3)), 2), [SECOND]);
+    assert_eq!(run(Some(at(2)), 2), [SECOND]);
+    assert_eq!(run(Some(at(1)), 1), []);
+    assert_eq!(run(Some(start), 1), []);
 }
 
 #[test]
@@ -260,9 +263,11 @@ fn a_deadline_read_from_a_source_is_read_again_before_each_wait() {
             .checked_add(SignedDuration::from_secs(seconds))
             .unwrap()
     };
-    // What the source answers from each moment on, as runs come and go.
-    let run = |from: Vec<(i64, Option<Timestamp>)>| {
-        let http = answering(&[503, 503, 503]);
+    // What the source answers from each moment on, as runs come and go,
+    // and how many times the run is answered, which it asks no more and no
+    // less.
+    let run = |from: Vec<(i64, Option<Timestamp>)>, sends: usize| {
+        let http = answering(&[503; 3][..sends]);
         let clock = FakeClock::at(start);
         let timer = FakeTimer::new(&clock);
         let reads = Arc::new(Mutex::new(0_u32));
@@ -277,23 +282,24 @@ fn a_deadline_read_from_a_source_is_read_again_before_each_wait() {
                     .and_then(|(_, deadline)| *deadline)
             });
         assert_eq!(sent(&retrying, &timer, get()), Ok(503));
+        assert_eq!(http.finish(), Ok(()));
         let reads = *reads.lock().unwrap();
-        (http.sent().len(), timer.waits(), reads)
+        (timer.waits(), reads)
     };
-    assert_eq!(run(vec![]), (3, vec![SECOND, SECOND * 2], 2));
+    assert_eq!(run(vec![], 3), (vec![SECOND, SECOND * 2], 2));
     // A run that must end soon starts after the first wait.
-    assert_eq!(run(vec![(0, None), (1, Some(at(2)))]), (2, vec![SECOND], 2));
+    assert_eq!(run(vec![(0, None), (1, Some(at(2)))], 2), (vec![SECOND], 2));
     // The run that bound the first wait ends after it.
     assert_eq!(
-        run(vec![(0, Some(at(2))), (1, None)]),
-        (3, vec![SECOND, SECOND * 2], 2)
+        run(vec![(0, Some(at(2))), (1, None)], 3),
+        (vec![SECOND, SECOND * 2], 2)
     );
     // An earlier one comes to bound the second.
     assert_eq!(
-        run(vec![(0, Some(at(10))), (1, Some(at(3)))]),
-        (2, vec![SECOND], 2)
+        run(vec![(0, Some(at(10))), (1, Some(at(3)))], 2),
+        (vec![SECOND], 2)
     );
-    assert_eq!(run(vec![(0, Some(start))]), (1, vec![], 1));
+    assert_eq!(run(vec![(0, Some(start))], 1), (vec![], 1));
 }
 
 #[test]
@@ -329,12 +335,14 @@ fn a_wait_too_long_to_reach_the_deadline_by_is_not_taken() {
     };
     let retrying = Retrying::new(&http, &clock, &timer, endless).until(Timestamp::MAX);
     assert_eq!(sent(&retrying, &timer, get()), Ok(503));
+    assert_eq!(http.finish(), Ok(()));
     // A wait that fits, from a moment so late no wait can be added to it.
     let late = FakeClock::at(Timestamp::MAX);
     let http = answering(&[503]);
     let retrying = Retrying::new(&http, &late, &timer, Retry::STANDARD).until(Timestamp::MAX);
     assert_eq!(sent(&retrying, &timer, get()), Ok(503));
     assert_eq!(timer.waits(), []);
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
@@ -388,6 +396,7 @@ fn a_retrying_client_is_a_client_a_trait_object_and_a_future_another_thread_may_
     let shown = format!("{retrying:?}");
     assert!(shown.starts_with("Retrying { client: "), "{shown}");
     assert!(shown.contains("hints: [], deadline: None"), "{shown}");
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
@@ -426,6 +435,7 @@ fn a_wait_the_answer_named_is_not_moved_and_no_draw_is_made_for_it() {
     assert_eq!(sent(&retrying, &timer, get()), Ok(200));
     // The named three seconds, then two less a tenth, by the one draw.
     assert_eq!(timer.waits(), [SECOND * 3, Duration::from_millis(1_800)]);
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
@@ -441,27 +451,30 @@ fn a_draw_that_cannot_be_made_leaves_the_wait_as_it_was() {
         shown.contains("jitter: Some(Jittering { jitter: Jitter(10), .. })"),
         "{shown}"
     );
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
 fn a_moved_wait_is_held_to_the_deadline() {
     let start = Timestamp::from_second(1_700_000_000).unwrap();
     let deadline = start.checked_add(SignedDuration::from_secs(1)).unwrap();
-    let run = |draw: [u8; 2]| {
-        let http = answering(&[503, 200]);
+    // Each run is answered with `statuses`, which it asks for each of.
+    let run = |draw: [u8; 2], statuses: &[u16]| {
+        let http = answering(statuses);
         let clock = FakeClock::at(start);
         let timer = FakeTimer::new(&clock);
         let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD)
             .until(deadline)
             .jittered(Jitter::TENTH, FakeRandom::of(draw));
         let answer = sent(&retrying, &timer, get());
+        assert_eq!(http.finish(), Ok(()));
         (answer, timer.waits())
     };
     assert_eq!(
-        run([0x00, 0x00]),
+        run([0x00, 0x00], &[503, 200]),
         (Ok(200), vec![Duration::from_millis(900)])
     );
-    assert_eq!(run([0x80, 0x00]), (Ok(503), vec![]));
+    assert_eq!(run([0x80, 0x00], &[503]), (Ok(503), vec![]));
 }
 
 /// `Retry::STANDARD`'s rule, but for an answer whose body was too long to

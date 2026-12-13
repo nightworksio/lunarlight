@@ -97,6 +97,7 @@ fn requests_that_arrive_together_take_their_turns_in_the_order_they_came() {
         ["/a", "/b", "/c"].map(|path| format!("{NOTES}{path}"))
     );
     assert_eq!(clock.now().as_second(), 2);
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
@@ -119,6 +120,7 @@ fn a_quiet_spell_fills_the_bucket_up_to_its_burst_and_no_further() {
         assert!(timer.ran(pace.send(get(NOTES))).unwrap().is_ok());
     }
     assert_eq!(timer.waits(), [SECOND]);
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
@@ -144,6 +146,7 @@ fn a_clock_set_back_counts_as_no_time_and_holds_no_request_up_for_the_step() {
     assert_eq!(timer.waits(), [every]);
     assert!(timer.ran(pace.send(get(NOTES))).unwrap().is_ok());
     assert_eq!(timer.waits(), [every, every]);
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
@@ -156,6 +159,7 @@ fn an_unpaced_pace_never_asks_the_timer_to_wait() {
     assert!(answers.iter().all(Result::is_ok));
     assert_eq!(timer.waits(), []);
     assert_eq!(clock.now().as_second(), 0);
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
@@ -233,6 +237,7 @@ fn an_answer_without_a_body_reads_nothing_and_a_request_nothing_answered_still_c
     assert_eq!(unanswered.unanswered(), UnansweredKind::TimedOut);
     assert_eq!((pace.sent(), pace.read()), (2, 0));
     assert_eq!(pace.spent(), Some(Spent::Requests(2)));
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
@@ -252,6 +257,7 @@ fn a_request_given_up_while_it_waits_keeps_its_turn_and_its_count() {
     assert_eq!(timer.waits(), [SECOND, SECOND * 2]);
     assert_eq!(pace.sent(), 3);
     assert_eq!(http.sent().len(), 2);
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
@@ -279,6 +285,7 @@ fn a_refusal_prints_no_secret_of_the_request() {
         assert!(!shown.contains("hunter2"), "{shown}");
     }
     assert_eq!(http.sent().len(), 0);
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]

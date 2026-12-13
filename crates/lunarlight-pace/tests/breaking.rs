@@ -95,6 +95,8 @@ mod breaking {
         assert_eq!(admitted.kind(), AdmissionKind::Closed);
         assert_eq!(kept.writes(), 1);
         assert_eq!(kept.breaker(), Breaker::CLOSED);
+        // Nothing was sent.
+        http.finish().unwrap();
     }
 
     #[test]
