@@ -1,14 +1,22 @@
-//! How the backends over SQLite tell its failures apart, written once for
-//! all of them: those that call the C library, which answers with a code's
-//! number, and those behind a JavaScript binding, whose message ends in the
-//! code's name.
+//! What the backends over SQLite read alike, written once for all of them:
+//! those that call the C library, which answers with a code's number; those
+//! behind a JavaScript binding, whose message ends in the code's name; and
+//! those behind a host that hands over SQLite's message alone.
 //!
-//! A [`StoreError`](crate::StoreError) says whether the same call may work
-//! the next time. Of SQLite's failures, those another process or the disk
-//! was in the way of may, and the rest will not. And once a statement runs,
-//! what SQLite says may quote a value, such as a path that is not a JSON
-//! path, so a backend tells the code's name in its place, but for the
-//! constraints whose message is about the table alone.
+//! A [`StoreError`] says whether the same call may work the next time. Of
+//! SQLite's failures, those another process or the disk was in the way of
+//! may, and the rest will not. And once a statement runs, what SQLite says
+//! may quote a value, such as a path that is not a JSON path, so a backend
+//! tells the code's name in its place, but for the constraints whose message
+//! is about the table alone and for what quotes the statement's own text.
+//!
+//! A binding that is handed a text runs every statement in it, and binds the
+//! values to the last. [`checked`] holds each statement to being one, before
+//! any is run.
+
+mod text;
+
+use crate::{Statement, StoreError};
 
 /// A result code of SQLite: its number, as the C library returns it, and
 /// its name, as SQLite's documentation and every binding write it.
@@ -19,6 +27,11 @@ pub struct Code {
     pub number: i32,
     /// The name, such as `SQLITE_BUSY` or `SQLITE_CONSTRAINT_UNIQUE`.
     pub name: &'static str,
+    /// The words SQLite's message begins with, such as `database is locked`
+    /// or `UNIQUE constraint failed`, which a host that hands over the
+    /// message without the code is read by. What follows them is a colon
+    /// and more, or nothing.
+    pub said: &'static str,
 }
 
 /// What SQLite could not do this time, because of the disk or of another
@@ -28,52 +41,63 @@ pub const MAY_WORK_LATER: [Code; 6] = [
     Code {
         number: 5,
         name: "SQLITE_BUSY",
+        said: "database is locked",
     },
     Code {
         number: 6,
         name: "SQLITE_LOCKED",
+        said: "database table is locked",
     },
     Code {
         number: 10,
         name: "SQLITE_IOERR",
+        said: "disk I/O error",
     },
     Code {
         number: 13,
         name: "SQLITE_FULL",
+        said: "database or disk is full",
     },
     Code {
         number: 14,
         name: "SQLITE_CANTOPEN",
+        said: "unable to open database file",
     },
     Code {
         number: 15,
         name: "SQLITE_PROTOCOL",
+        said: "locking protocol",
     },
 ];
 
 /// The constraints whose message is about the table alone: which
 /// constraint, and of which columns. A trigger says what it likes, and is
-/// not among them.
+/// not among them. SQLite words a primary key's failure as a unique key's.
 pub const OF_THE_TABLE: [Code; 5] = [
     Code {
         number: 275,
         name: "SQLITE_CONSTRAINT_CHECK",
+        said: "CHECK constraint failed",
     },
     Code {
         number: 787,
         name: "SQLITE_CONSTRAINT_FOREIGNKEY",
+        said: "FOREIGN KEY constraint failed",
     },
     Code {
         number: 2067,
         name: "SQLITE_CONSTRAINT_UNIQUE",
+        said: "UNIQUE constraint failed",
     },
     Code {
         number: 1555,
         name: "SQLITE_CONSTRAINT_PRIMARYKEY",
+        said: "UNIQUE constraint failed",
     },
     Code {
         number: 1299,
         name: "SQLITE_CONSTRAINT_NOTNULL",
+        said: "NOT NULL constraint failed",
     },
 ];
 
@@ -107,6 +131,83 @@ pub fn of_the_table(number: i32) -> bool {
 #[must_use]
 pub fn of_the_table_named(name: &str) -> bool {
     OF_THE_TABLE.iter().any(|code| code.name == name)
+}
+
+/// The failure that may work the next time whose words begin `message`,
+/// for a host that hands over SQLite's message without its code.
+///
+/// What SQLite says of these is its own words, so they are told whole.
+#[must_use]
+pub fn may_work_later_said(message: &str) -> Option<&'static Code> {
+    MAY_WORK_LATER
+        .iter()
+        .find(|code| begins(message, code.said))
+}
+
+/// The constraint of the table whose words begin `message`, for a host that
+/// hands over SQLite's message without its code.
+///
+/// Without the code, a trigger's message cannot be told from SQLite's own,
+/// and since SQLite 3.48 a trigger may write a value into it. So only the
+/// code's words are to be told, and never what follows them.
+#[must_use]
+pub fn of_the_table_said(message: &str) -> Option<&'static Code> {
+    OF_THE_TABLE.iter().find(|code| begins(message, code.said))
+}
+
+/// Whether `message` is `words`, or `words` and a colon and more.
+fn begins(message: &str, words: &str) -> bool {
+    message
+        .strip_prefix(words)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(": "))
+}
+
+/// What SQLite writes before and after the part of a statement it cannot read.
+const OF_THE_TEXT: [(&str, &str); 6] = [
+    ("near \"", "\": syntax error"),
+    ("no such table: ", ""),
+    ("no such column: ", ""),
+    ("no such function: ", ""),
+    ("table ", " already exists"),
+    ("index ", " already exists"),
+];
+
+/// Whether `said` quotes the text of `statements` and nothing else, and so
+/// may be told: SQLite says so of a name it cannot find, and of the word a
+/// statement could not be read at. A name a value holds is not in the text
+/// of any statement, so where SQLite quotes it, nothing is told.
+///
+/// What a binding writes after it, ` at offset ` and a number, is passed
+/// over.
+#[must_use]
+pub fn quotes_the_text(said: &str, statements: &[Statement]) -> bool {
+    let said = said
+        .rsplit_once(" at offset ")
+        .map_or(said, |(said, _)| said);
+    OF_THE_TEXT.iter().any(|(before, after)| {
+        let quoted = said.strip_prefix(before);
+        quoted
+            .and_then(|quoted| quoted.strip_suffix(after))
+            .is_some_and(|quoted| statements.iter().any(|one| one.sql.contains(quoted)))
+    })
+}
+
+/// Whether each of `statements` is one statement, which a binding does not
+/// ask.
+///
+/// It runs every statement of a text it was given, and binds the values to
+/// the last of them. A second one is how a value that was spliced into the
+/// first does its harm.
+///
+/// # Errors
+///
+/// When a text holds no statement, or more than one; the reason says which
+/// statement it is, counted from 1.
+pub fn checked(statements: &[Statement]) -> Result<(), StoreError> {
+    (1..).zip(statements).try_for_each(|(place, statement)| {
+        text::one_statement(&statement.sql)
+            .map_err(|why| StoreError::refused(format_args!("statement {place}: {why}")))
+    })
 }
 
 #[cfg(test)]

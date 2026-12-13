@@ -44,3 +44,105 @@ fn only_the_constraints_of_the_table_are_about_the_table() {
         assert!(!of_the_table_named(name), "{name}");
     }
 }
+
+#[test]
+fn a_message_of_the_disk_or_a_lock_is_read_by_its_words() {
+    for code in MAY_WORK_LATER {
+        assert_eq!(may_work_later_said(code.said), Some(&code), "{}", code.name);
+        let longer = format!("{}: main", code.said);
+        assert_eq!(may_work_later_said(&longer), Some(&code), "{}", code.name);
+        assert_eq!(of_the_table_said(code.said), None, "{}", code.name);
+    }
+    for message in [
+        "",
+        "database is locked!",
+        "database is lockedx",
+        "the database is locked",
+        "database is locked:main",
+        "Database is locked",
+        "SQL logic error",
+    ] {
+        assert_eq!(may_work_later_said(message), None, "{message}");
+    }
+}
+
+#[test]
+fn a_constraint_of_the_table_is_read_by_its_words() {
+    let named = |message: &str| of_the_table_said(message).map(|code| code.name);
+    assert_eq!(
+        named("UNIQUE constraint failed: notes.id"),
+        Some("SQLITE_CONSTRAINT_UNIQUE")
+    );
+    assert_eq!(
+        named("NOT NULL constraint failed: notes.id"),
+        Some("SQLITE_CONSTRAINT_NOTNULL")
+    );
+    assert_eq!(
+        named("CHECK constraint failed: n > 0"),
+        Some("SQLITE_CONSTRAINT_CHECK")
+    );
+    assert_eq!(
+        named("FOREIGN KEY constraint failed"),
+        Some("SQLITE_CONSTRAINT_FOREIGNKEY")
+    );
+    for message in [
+        "constraint failed",
+        "UNIQUE constraint failed in notes",
+        "a value: UNIQUE constraint failed",
+        "database is locked",
+    ] {
+        assert_eq!(named(message), None, "{message}");
+    }
+    for code in OF_THE_TABLE {
+        assert!(of_the_table_said(code.said).is_some(), "{}", code.name);
+    }
+}
+
+#[test]
+fn what_quotes_the_text_of_a_statement_is_told_from_what_quotes_a_value() {
+    let statements = [
+        Statement::change("DELETE FROM notes", vec![]),
+        Statement::query("SELECT shout(id) FROM old", vec!["a value".into()]),
+    ];
+    for said in [
+        "near \"FROM\": syntax error at offset 7",
+        "near \"FROM\": syntax error",
+        "no such table: notes",
+        "no such column: id at offset 13",
+        "no such function: shout",
+        "table old already exists at offset 13",
+        "index old already exists",
+    ] {
+        assert!(quotes_the_text(said, &statements), "{said}");
+    }
+    for said in [
+        "bad JSON path: 'a value'",
+        "no such column: value",
+        "no such table: elsewhere",
+        "near \"value\": syntax error",
+        "fts5: syntax error near \"value\"",
+        "table old already exists, as a value",
+    ] {
+        assert!(!quotes_the_text(said, &statements), "{said}");
+    }
+    assert!(!quotes_the_text("no such table: notes", &[]));
+}
+
+#[test]
+fn a_text_of_none_or_two_statements_is_told_by_its_place() {
+    let one = Statement::query("SELECT 1", vec![]);
+    let two = Statement::query("SELECT 1; SELECT 2", vec![]);
+    let none = Statement::change("-- nothing", vec![]);
+    assert_eq!(checked(&[]), Ok(()));
+    assert_eq!(checked(&[one.clone(), one.clone()]), Ok(()));
+    let reason = "statement 2: the text holds more than one statement";
+    assert_eq!(
+        checked(&[one.clone(), two, none.clone()]),
+        Err(StoreError::refused(reason))
+    );
+    let reason = "statement 3: the text holds no statement";
+    assert_eq!(
+        checked(&[one.clone(), one, none]),
+        Err(StoreError::refused(reason))
+    );
+}

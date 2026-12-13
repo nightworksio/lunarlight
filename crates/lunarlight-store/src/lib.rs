@@ -25,8 +25,10 @@
 //!   whether something was said or nothing was; and [`RecordError`], why a
 //!   record was not read or changed.
 //! - [`sqlite`], which of SQLite's failures may work the next time, and
-//!   which say what they say about the table alone, by a code's number and
-//!   by its name, for every backend over SQLite to read alike.
+//!   which say what they say about the table alone, by a code's number, by
+//!   its name and by the words of its message; which of SQLite's messages
+//!   quote a statement's own text; and a statement held to being one, for
+//!   every backend over SQLite to read alike.
 //! - [`names`], the name of the item at a key, for every backend whose
 //!   store names an item by one text, so that each reads and writes its
 //!   names alike, and a name another program wrote otherwise is no key.
