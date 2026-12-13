@@ -1,0 +1,23 @@
+{
+  "component": "glob",
+  "case": "captures/confined",
+  "input": {
+    "glob": "*/x",
+    "confined": true,
+    "paths": [
+      "../x",
+      "a/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "../x": null,
+      "a/x": [
+        {
+          "wildcard": "star",
+          "text": "a"
+        }
+      ]
+    }
+  }
+}

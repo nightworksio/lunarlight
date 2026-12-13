@@ -1,0 +1,24 @@
+{
+  "component": "glob",
+  "case": "captures/unicode",
+  "input": {
+    "glob": "é/*.?",
+    "paths": [
+      "é/ça.ü"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "é/ça.ü": [
+        {
+          "wildcard": "star",
+          "text": "ça"
+        },
+        {
+          "wildcard": "one",
+          "text": "ü"
+        }
+      ]
+    }
+  }
+}

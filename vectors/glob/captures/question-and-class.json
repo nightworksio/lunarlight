@@ -1,0 +1,29 @@
+{
+  "component": "glob",
+  "case": "captures/question-and-class",
+  "input": {
+    "glob": "[a-c]?",
+    "classes": true,
+    "paths": [
+      "bz",
+      "dz",
+      "b/"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "bz": [
+        {
+          "wildcard": "class",
+          "text": "b"
+        },
+        {
+          "wildcard": "one",
+          "text": "z"
+        }
+      ],
+      "dz": null,
+      "b/": null
+    }
+  }
+}

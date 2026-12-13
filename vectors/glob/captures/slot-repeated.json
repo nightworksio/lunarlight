@@ -1,0 +1,35 @@
+{
+  "component": "glob",
+  "case": "captures/slot-repeated",
+  "input": {
+    "glob": "{locale}/{locale}.po",
+    "slots": true,
+    "accepts": {
+      "locale": [
+        "nl",
+        "pt"
+      ]
+    },
+    "paths": [
+      "nl/pt.po",
+      "nl/de.po"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nl/pt.po": [
+        {
+          "wildcard": "slot",
+          "name": "locale",
+          "text": "nl"
+        },
+        {
+          "wildcard": "slot",
+          "name": "locale",
+          "text": "pt"
+        }
+      ],
+      "nl/de.po": null
+    }
+  }
+}

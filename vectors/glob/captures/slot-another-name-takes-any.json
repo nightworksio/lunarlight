@@ -1,0 +1,34 @@
+{
+  "component": "glob",
+  "case": "captures/slot-another-name-takes-any",
+  "input": {
+    "glob": "{module}/{locale}.php",
+    "slots": true,
+    "accepts": {
+      "locale": [
+        "nl"
+      ]
+    },
+    "paths": [
+      "tax/nl.php",
+      "tax/de.php"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "tax/nl.php": [
+        {
+          "wildcard": "slot",
+          "name": "module",
+          "text": "tax"
+        },
+        {
+          "wildcard": "slot",
+          "name": "locale",
+          "text": "nl"
+        }
+      ],
+      "tax/de.php": null
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "glob",
+  "case": "match/slot-is-a-star",
+  "input": {
+    "glob": "lang/{locale}/*.php",
+    "slots": true,
+    "paths": [
+      "lang/nl/auth.php",
+      "lang/pt-BR/auth.php",
+      "lang/a/b/auth.php",
+      "lang/{locale}/auth.php"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "lang",
+      "depth": 3,
+      "literal": false,
+      "matched": [
+        "lang/nl/auth.php",
+        "lang/pt-BR/auth.php",
+        "lang/{locale}/auth.php"
+      ]
+    }
+  }
+}

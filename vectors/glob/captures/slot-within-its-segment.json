@@ -1,0 +1,24 @@
+{
+  "component": "glob",
+  "case": "captures/slot-within-its-segment",
+  "input": {
+    "glob": "{locale}",
+    "slots": true,
+    "paths": [
+      "pt/BR",
+      "pt"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "pt/BR": null,
+      "pt": [
+        {
+          "wildcard": "slot",
+          "name": "locale",
+          "text": "pt"
+        }
+      ]
+    }
+  }
+}

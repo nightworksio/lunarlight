@@ -1,0 +1,25 @@
+{
+  "component": "glob",
+  "case": "match/slot-bound",
+  "input": {
+    "glob": "{s}.txt",
+    "slots": true,
+    "most_slot": 2,
+    "paths": [
+      "ab.txt",
+      "abc.txt",
+      ".txt"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": false,
+      "matched": [
+        "ab.txt",
+        ".txt"
+      ]
+    }
+  }
+}

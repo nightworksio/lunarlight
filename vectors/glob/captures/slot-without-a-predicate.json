@@ -1,0 +1,26 @@
+{
+  "component": "glob",
+  "case": "captures/slot-without-a-predicate",
+  "input": {
+    "glob": "lang/{locale}/*.php",
+    "slots": true,
+    "paths": [
+      "lang/vendor/x.php"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "lang/vendor/x.php": [
+        {
+          "wildcard": "slot",
+          "name": "locale",
+          "text": "vendor"
+        },
+        {
+          "wildcard": "star",
+          "text": "x"
+        }
+      ]
+    }
+  }
+}

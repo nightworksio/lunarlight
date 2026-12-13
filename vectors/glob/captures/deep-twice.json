@@ -1,0 +1,35 @@
+{
+  "component": "glob",
+  "case": "captures/deep-twice",
+  "input": {
+    "glob": "**/**",
+    "paths": [
+      "a/b",
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "a/b": [
+        {
+          "wildcard": "deep",
+          "text": ""
+        },
+        {
+          "wildcard": "deep",
+          "text": "a/b"
+        }
+      ],
+      "a": [
+        {
+          "wildcard": "deep",
+          "text": ""
+        },
+        {
+          "wildcard": "deep",
+          "text": "a"
+        }
+      ]
+    }
+  }
+}

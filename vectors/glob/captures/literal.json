@@ -1,0 +1,17 @@
+{
+  "component": "glob",
+  "case": "captures/literal",
+  "input": {
+    "glob": "a/b",
+    "paths": [
+      "a/b",
+      "a/c"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "a/b": [],
+      "a/c": null
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "glob",
+  "case": "captures/over-a-name",
+  "input": {
+    "glob": "v*/**",
+    "segments": false,
+    "paths": [
+      "v1/a/b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "v1/a/b": [
+        {
+          "wildcard": "star",
+          "text": "1"
+        },
+        {
+          "wildcard": "star",
+          "text": "a/b"
+        }
+      ]
+    }
+  }
+}

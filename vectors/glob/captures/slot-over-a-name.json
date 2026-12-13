@@ -1,0 +1,23 @@
+{
+  "component": "glob",
+  "case": "captures/slot-over-a-name",
+  "input": {
+    "glob": "{branch}",
+    "slots": true,
+    "segments": false,
+    "paths": [
+      "review/1"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "review/1": [
+        {
+          "wildcard": "slot",
+          "name": "branch",
+          "text": "review/1"
+        }
+      ]
+    }
+  }
+}

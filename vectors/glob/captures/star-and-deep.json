@@ -1,0 +1,37 @@
+{
+  "component": "glob",
+  "case": "captures/star-and-deep",
+  "input": {
+    "glob": "src/**/*.rs",
+    "paths": [
+      "src/a/b/c.rs",
+      "src/c.rs",
+      "tests/c.rs"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "src/a/b/c.rs": [
+        {
+          "wildcard": "deep",
+          "text": "a/b/"
+        },
+        {
+          "wildcard": "star",
+          "text": "c"
+        }
+      ],
+      "src/c.rs": [
+        {
+          "wildcard": "deep",
+          "text": ""
+        },
+        {
+          "wildcard": "star",
+          "text": "c"
+        }
+      ],
+      "tests/c.rs": null
+    }
+  }
+}

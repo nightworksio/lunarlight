@@ -1,0 +1,11 @@
+{
+  "component": "glob",
+  "case": "characters/slot",
+  "input": {
+    "glob": "lang/{locale}.json",
+    "slots": true
+  },
+  "expect": {
+    "ok": 10
+  }
+}

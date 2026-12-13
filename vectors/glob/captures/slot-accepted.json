@@ -1,0 +1,46 @@
+{
+  "component": "glob",
+  "case": "captures/slot-accepted",
+  "input": {
+    "glob": "lang/{locale}/*.php",
+    "slots": true,
+    "accepts": {
+      "locale": [
+        "nl",
+        "pt-BR"
+      ]
+    },
+    "paths": [
+      "lang/nl/auth.php",
+      "lang/pt-BR/auth.php",
+      "lang/vendor/x.php"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "lang/nl/auth.php": [
+        {
+          "wildcard": "slot",
+          "name": "locale",
+          "text": "nl"
+        },
+        {
+          "wildcard": "star",
+          "text": "auth"
+        }
+      ],
+      "lang/pt-BR/auth.php": [
+        {
+          "wildcard": "slot",
+          "name": "locale",
+          "text": "pt-BR"
+        },
+        {
+          "wildcard": "star",
+          "text": "auth"
+        }
+      ],
+      "lang/vendor/x.php": null
+    }
+  }
+}

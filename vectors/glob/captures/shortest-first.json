@@ -1,0 +1,48 @@
+{
+  "component": "glob",
+  "case": "captures/shortest-first",
+  "input": {
+    "glob": "*.*",
+    "paths": [
+      "a.b.c",
+      "a.",
+      ".",
+      "abc"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "a.b.c": [
+        {
+          "wildcard": "star",
+          "text": "a"
+        },
+        {
+          "wildcard": "star",
+          "text": "b.c"
+        }
+      ],
+      "a.": [
+        {
+          "wildcard": "star",
+          "text": "a"
+        },
+        {
+          "wildcard": "star",
+          "text": ""
+        }
+      ],
+      ".": [
+        {
+          "wildcard": "star",
+          "text": ""
+        },
+        {
+          "wildcard": "star",
+          "text": ""
+        }
+      ],
+      "abc": null
+    }
+  }
+}

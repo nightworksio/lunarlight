@@ -1,0 +1,33 @@
+{
+  "component": "glob",
+  "case": "captures/slot-taken-longer",
+  "input": {
+    "glob": "{locale}.*",
+    "slots": true,
+    "accepts": {
+      "locale": [
+        "pt.BR"
+      ]
+    },
+    "paths": [
+      "pt.BR.json",
+      "pt.json"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "pt.BR.json": [
+        {
+          "wildcard": "slot",
+          "name": "locale",
+          "text": "pt.BR"
+        },
+        {
+          "wildcard": "star",
+          "text": "json"
+        }
+      ],
+      "pt.json": null
+    }
+  }
+}

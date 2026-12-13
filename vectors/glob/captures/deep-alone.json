@@ -1,0 +1,27 @@
+{
+  "component": "glob",
+  "case": "captures/deep-alone",
+  "input": {
+    "glob": "**",
+    "paths": [
+      "a/b/c",
+      ""
+    ]
+  },
+  "expect": {
+    "ok": {
+      "a/b/c": [
+        {
+          "wildcard": "deep",
+          "text": "a/b/c"
+        }
+      ],
+      "": [
+        {
+          "wildcard": "deep",
+          "text": ""
+        }
+      ]
+    }
+  }
+}

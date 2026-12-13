@@ -1,0 +1,37 @@
+{
+  "component": "glob",
+  "case": "captures/runs-around-a-character",
+  "input": {
+    "glob": "*a*",
+    "paths": [
+      "bab",
+      "aaa",
+      "bbb"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "bab": [
+        {
+          "wildcard": "star",
+          "text": "b"
+        },
+        {
+          "wildcard": "star",
+          "text": "b"
+        }
+      ],
+      "aaa": [
+        {
+          "wildcard": "star",
+          "text": ""
+        },
+        {
+          "wildcard": "star",
+          "text": "aa"
+        }
+      ],
+      "bbb": null
+    }
+  }
+}

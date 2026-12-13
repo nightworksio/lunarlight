@@ -1,0 +1,17 @@
+{
+  "component": "glob",
+  "case": "captures/slot-escaped",
+  "input": {
+    "glob": "\\{a}",
+    "slots": true,
+    "escapes": true,
+    "paths": [
+      "{a}"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "{a}": []
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "glob",
+  "case": "captures/deep-last-and-alone",
+  "input": {
+    "glob": "a/**",
+    "paths": [
+      "a/x/y",
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "a/x/y": [
+        {
+          "wildcard": "deep",
+          "text": "x/y"
+        }
+      ],
+      "a": null
+    }
+  }
+}

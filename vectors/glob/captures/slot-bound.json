@@ -1,0 +1,35 @@
+{
+  "component": "glob",
+  "case": "captures/slot-bound",
+  "input": {
+    "glob": "{s}",
+    "slots": true,
+    "most_slot": 3,
+    "paths": [
+      "abc",
+      "abcd",
+      "aé",
+      "aéb"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "abc": [
+        {
+          "wildcard": "slot",
+          "name": "s",
+          "text": "abc"
+        }
+      ],
+      "abcd": null,
+      "aé": [
+        {
+          "wildcard": "slot",
+          "name": "s",
+          "text": "aé"
+        }
+      ],
+      "aéb": null
+    }
+  }
+}

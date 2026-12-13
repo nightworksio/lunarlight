@@ -1,0 +1,23 @@
+{
+  "component": "glob",
+  "case": "captures/not-deep",
+  "input": {
+    "glob": "org/**",
+    "deep": false,
+    "paths": [
+      "org/repo",
+      "org/a/b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "org/repo": [
+        {
+          "wildcard": "star",
+          "text": "repo"
+        }
+      ],
+      "org/a/b": null
+    }
+  }
+}

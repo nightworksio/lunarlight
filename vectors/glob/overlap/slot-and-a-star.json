@@ -1,0 +1,14 @@
+{
+  "component": "glob",
+  "case": "overlap/slot-and-a-star",
+  "input": {
+    "globs": [
+      "lang/{locale}/a.po",
+      "lang/*/a.po"
+    ],
+    "slots": true
+  },
+  "expect": {
+    "ok": true
+  }
+}

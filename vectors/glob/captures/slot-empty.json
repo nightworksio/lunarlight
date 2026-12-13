@@ -1,0 +1,29 @@
+{
+  "component": "glob",
+  "case": "captures/slot-empty",
+  "input": {
+    "glob": "a{s}b",
+    "slots": true,
+    "accepts": {
+      "s": [
+        ""
+      ]
+    },
+    "paths": [
+      "ab",
+      "axb"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "ab": [
+        {
+          "wildcard": "slot",
+          "name": "s",
+          "text": ""
+        }
+      ],
+      "axb": null
+    }
+  }
+}

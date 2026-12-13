@@ -1,0 +1,32 @@
+{
+  "component": "glob",
+  "case": "captures/slot-shortest-accepted",
+  "input": {
+    "glob": "{locale}.*",
+    "slots": true,
+    "accepts": {
+      "locale": [
+        "pt",
+        "pt.BR"
+      ]
+    },
+    "paths": [
+      "pt.BR.json"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "pt.BR.json": [
+        {
+          "wildcard": "slot",
+          "name": "locale",
+          "text": "pt"
+        },
+        {
+          "wildcard": "star",
+          "text": "BR.json"
+        }
+      ]
+    }
+  }
+}

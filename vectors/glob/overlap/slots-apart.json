@@ -1,0 +1,14 @@
+{
+  "component": "glob",
+  "case": "overlap/slots-apart",
+  "input": {
+    "globs": [
+      "{a}.po",
+      "{a}.mo"
+    ],
+    "slots": true
+  },
+  "expect": {
+    "ok": false
+  }
+}

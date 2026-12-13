@@ -1,0 +1,21 @@
+{
+  "component": "glob",
+  "case": "match/slots-off-are-literal",
+  "input": {
+    "glob": "lang/{locale}",
+    "paths": [
+      "lang/{locale}",
+      "lang/nl"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "lang/{locale}",
+      "depth": 2,
+      "literal": true,
+      "matched": [
+        "lang/{locale}"
+      ]
+    }
+  }
+}

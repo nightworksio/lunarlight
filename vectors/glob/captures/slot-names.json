@@ -1,0 +1,22 @@
+{
+  "component": "glob",
+  "case": "captures/slot-names",
+  "input": {
+    "glob": "{}{a,b}{a-b}{é}{Locale_2}",
+    "slots": true,
+    "paths": [
+      "{}{a,b}{a-b}{é}x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "{}{a,b}{a-b}{é}x": [
+        {
+          "wildcard": "slot",
+          "name": "Locale_2",
+          "text": "x"
+        }
+      ]
+    }
+  }
+}
