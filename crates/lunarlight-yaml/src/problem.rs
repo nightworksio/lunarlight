@@ -3,7 +3,7 @@
 use lunarlight_problem::file::{self, Held, REPAIR, SPLIT, UNCHANGED, UNREAD};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
+use crate::Kind;
 
 /// What it means that a text passes a limit: as it is read, and as an edit
 /// would write it.
@@ -13,7 +13,9 @@ const LARGER: &str = file::larger(Held::ReadAndWritten);
 const BEYOND: &str = "The YAML says more than this application reads.";
 
 /// A text refused for this reason, explained without the place: what a
-/// component that reads YAML through this crate hands its refusal to.
+/// component that reads YAML through this crate hands its refusal to, and
+/// what an [`Error`](crate::Error) is explained as, with the line it names
+/// as the detail.
 impl Explain for Kind {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self {
@@ -82,16 +84,10 @@ impl Explain for Kind {
     }
 }
 
-impl Explain for Error {
-    fn explain(&self, code: Code) -> Problem {
-        self.reason().explain(code).with_detail(&self.to_string())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Limits, Options, read};
+    use crate::{Error, Limits, Options, read};
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",

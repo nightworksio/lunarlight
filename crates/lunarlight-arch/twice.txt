@@ -87,7 +87,6 @@ crates/lunarlight-facts/src/script/vue.rs:Reader::next
 crates/lunarlight-feed/src/error.rs:<Error as Debug>::fmt
 crates/lunarlight-hls/src/error.rs:<Error as Debug>::fmt
 crates/lunarlight-xml/src/error.rs:<Error as Debug>::fmt
-crates/lunarlight-yaml/src/error.rs:<Error as Debug>::fmt
 
 # Not in Q13: the same error with a place whose lines end at `\n` alone.
 crates/lunarlight-feed/src/error.rs:Error::new
