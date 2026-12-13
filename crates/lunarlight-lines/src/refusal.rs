@@ -3,6 +3,7 @@
 
 use std::fmt;
 
+use crate::decode::utf8_start;
 use crate::place::Place;
 use crate::split::Ends;
 
@@ -49,6 +50,15 @@ impl<K: Reason> Refusal<K> {
             kind,
             place: Place::new(text, K::ENDS, at),
         }
+    }
+
+    /// The refusal for `kind` at byte `at` of `bytes`, which need not all
+    /// be UTF-8: a reader that takes bytes refuses them before it has a
+    /// text, for their size or their encoding, and the line is counted in
+    /// the longest start of them that is UTF-8.
+    #[must_use]
+    pub fn in_bytes(kind: K, bytes: &[u8], at: usize) -> Self {
+        Self::new(kind, utf8_start(bytes), at)
     }
 
     /// What is wrong.

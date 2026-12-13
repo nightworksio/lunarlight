@@ -71,6 +71,19 @@ fn the_line_is_counted_by_the_reader_s_line_ends() {
 }
 
 #[test]
+fn bytes_are_counted_in_the_longest_start_of_them_that_is_text() {
+    let whole = Refusal::in_bytes(Kind::Trailing, b"a\nb\nc", 4);
+    assert_eq!(whole, Refusal::new(Kind::Trailing, "a\nb\nc", 4));
+    let broken = Refusal::in_bytes(Kind::Trailing, b"a\nb\xff\nc\nd", 7);
+    assert_eq!(broken, Refusal::new(Kind::Trailing, "a\nb", 7));
+    assert_eq!((broken.at(), broken.line()), (7, 2));
+    let first = Refusal::in_bytes(Kind::Trailing, b"\xff\n\n", 0);
+    assert_eq!((first.at(), first.line()), (0, 1));
+    let cut = Refusal::in_bytes(Kind::Trailing, "a\n\u{e9}".as_bytes().get(..3).unwrap(), 3);
+    assert_eq!(cut, Refusal::new(Kind::Trailing, "a\n", 3));
+}
+
+#[test]
 fn a_byte_past_the_end_is_kept_on_the_last_line() {
     let refusal = Refusal::new(Kind::Trailing, "a\nb", 99);
     assert_eq!((refusal.at(), refusal.line()), (99, 2));
