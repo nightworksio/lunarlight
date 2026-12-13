@@ -178,6 +178,7 @@ export type Vendor =
     | 'mollie'
     | 'pipedrive'
     | 'plug_and_pay'
+    | 'resos'
     | 'shopify'
     | 'slack'
     | 'standard_webhooks'
@@ -265,6 +266,11 @@ const CATALOGUE: Readonly<Record<Vendor, Row>> = {
     },
     /** For a rule that was given a webhook key. A rule without one signs nothing. */
     plug_and_pay: signed('x-signature'),
+    /**
+     * As Stripe signs, with five minutes. Resos asks that a header with any entry beside `t` and
+     * `v1` be refused; such an entry is passed over, as Stripe asks, since nobody signs it.
+     */
+    resos: stamped('resos-signature'),
     /** The key is the app's client secret. */
     shopify: inBase64('x-shopify-hmac-sha256'),
     slack: {
