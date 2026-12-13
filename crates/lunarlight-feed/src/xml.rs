@@ -79,6 +79,7 @@ pub(crate) fn read(text: &str, options: &Options) -> Result<Feed, Error> {
         format,
         title: head.title,
         link: head.link.and_then(|link| resolved.link(&link)),
+        next: head.next.and_then(|next| resolved.link(&next)),
         entries: drafts
             .into_iter()
             .map(|draft| draft.finish(&resolved))
@@ -114,6 +115,8 @@ struct Head {
     link: Option<Written>,
     /// Its own word for where it is: the link that is `self`.
     own: Option<String>,
+    /// Its next page: the link that is `next`.
+    next: Option<Written>,
 }
 
 /// A feed, part-way through being read.
@@ -211,6 +214,8 @@ enum Value {
     Link(Option<Written>),
     /// A link to the feed itself.
     Own(Option<String>),
+    /// A link to the feed's next page.
+    Next(Option<Written>),
     Published(Option<Timestamp>),
     Updated(Option<Timestamp>),
     /// A link that leads anywhere else.
@@ -234,6 +239,9 @@ impl Value {
                         Self::Link(href.and_then(|href| Written::new(href, scopes.base())))
                     }
                     Rel::Own => Self::Own(href.and_then(id)),
+                    Rel::Next => {
+                        Self::Next(href.and_then(|href| Written::new(href, scopes.base())))
+                    }
                     Rel::Other => Self::Elsewhere,
                 }
             }
@@ -253,7 +261,7 @@ impl Value {
             Self::Link(link) => first(&mut draft.link, link),
             Self::Published(time) => first(&mut entry.published, time),
             Self::Updated(time) => first(&mut entry.updated, time),
-            Self::Own(_) | Self::Elsewhere => {}
+            Self::Own(_) | Self::Next(_) | Self::Elsewhere => {}
         }
     }
 
@@ -264,6 +272,7 @@ impl Value {
             Self::Title(title) => first(&mut head.title, title),
             Self::Link(link) => first(&mut head.link, link),
             Self::Own(own) => first(&mut head.own, own),
+            Self::Next(next) => first(&mut head.next, next),
             Self::Id(_)
             | Self::Summary(_)
             | Self::Content(_)
@@ -282,7 +291,9 @@ enum Rel {
     Alternate,
     /// To the feed itself: `self`.
     Own,
-    /// Anywhere else: comments, an enclosure, the next page.
+    /// To the feed's next page: `next`, as RFC 5005 pages a feed.
+    Next,
+    /// Anywhere else: comments, an enclosure, the page before.
     Other,
 }
 
@@ -296,6 +307,7 @@ fn rel(written: Option<&str>) -> Rel {
     match named {
         None | Some("alternate") => Rel::Alternate,
         Some("self") => Rel::Own,
+        Some("next") => Rel::Next,
         Some(_) => Rel::Other,
     }
 }

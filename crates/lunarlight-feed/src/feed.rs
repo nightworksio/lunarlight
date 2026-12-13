@@ -246,6 +246,7 @@ pub struct Feed {
     pub(crate) format: Format,
     pub(crate) title: Option<Text>,
     pub(crate) link: Option<String>,
+    pub(crate) next: Option<String>,
     pub(crate) entries: Vec<Entry>,
 }
 
@@ -268,6 +269,16 @@ impl Feed {
     #[must_use]
     pub fn link(&self) -> Option<&str> {
         self.link.as_deref()
+    }
+
+    /// The address of its next page, where it is a page of a feed paged as
+    /// RFC 5005 pages one, which holds the entries before its own: the link
+    /// of an Atom feed, or of an RSS feed in Atom's words, that is `next`,
+    /// and JSON Feed's `next_url`. It is read as an entry's
+    /// [link](Entry::link) is.
+    #[must_use]
+    pub fn next(&self) -> Option<&str> {
+        self.next.as_deref()
     }
 
     /// Its entries, in the order it writes them, which is the newest first

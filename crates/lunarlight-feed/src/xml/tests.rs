@@ -460,3 +460,26 @@ fn a_character_xml_does_not_allow_is_refused_however_it_is_written() {
         );
     }
 }
+
+#[test]
+fn a_paged_feed_s_next_page_is_its_link_that_is_next_made_whole() {
+    let paged = read(&atom(
+        "<link rel=\"next\" href=\"?page=2\"/><link rel=\"next\" href=\"/third\"/>\
+         <entry><id>a</id><link rel=\"next\" href=\"/entry-next\"/></entry>",
+    ));
+    assert_eq!(paged.next(), Some("https://notes.example/feed?page=2"));
+    assert_eq!(paged.entries()[0].link(), None);
+    // An RSS feed names it in Atom's words, and by the address of the relation.
+    let rss_paged = read(&rss(
+        "<atom:link xmlns:atom=\"http://www.w3.org/2005/Atom\" \
+         rel=\"http://www.iana.org/assignments/relation/next\" href=\"https://notes.example/2\"/>",
+    ));
+    assert_eq!(rss_paged.next(), Some("https://notes.example/2"));
+    // One that is no web address, or written empty, is none.
+    assert_eq!(
+        read(&atom("<link rel=\"next\" href=\"javascript:x\"/>")).next(),
+        None
+    );
+    assert_eq!(read(&atom("<link rel=\"next\"/>")).next(), None);
+    assert_eq!(read(&atom("")).next(), None);
+}

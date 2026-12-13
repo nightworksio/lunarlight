@@ -56,6 +56,9 @@ pub(crate) fn read(text: &str, options: &Options) -> Result<Feed, Error> {
         link: string(&feed, "home_page_url")
             .and_then(|link| Written::new(link, None))
             .and_then(|link| resolved.link(&link)),
+        next: string(&feed, "next_url")
+            .and_then(|next| Written::new(next, None))
+            .and_then(|next| resolved.link(&next)),
         entries: drafts
             .into_iter()
             .map(|draft| draft.finish(&resolved))

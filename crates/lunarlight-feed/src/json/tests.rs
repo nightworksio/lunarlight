@@ -150,3 +150,15 @@ fn a_json_feed_is_held_to_its_depth_and_its_count_of_entries() {
         Ok(2)
     );
 }
+
+#[test]
+fn a_json_feed_s_next_page_is_its_next_url_made_whole() {
+    let paged = r#"{"version": "https://jsonfeed.org/version/1.1", "next_url": "/feed.json?page=2", "items": []}"#;
+    let options = Options::new().address("https://notes.example/feed.json");
+    assert_eq!(
+        read(paged, &options).unwrap().next(),
+        Some("https://notes.example/feed.json?page=2")
+    );
+    let unpaged = r#"{"version": "https://jsonfeed.org/version/1.1", "next_url": 2, "items": []}"#;
+    assert_eq!(read(unpaged, &options).unwrap().next(), None);
+}

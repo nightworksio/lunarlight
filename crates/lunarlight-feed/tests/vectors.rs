@@ -8,12 +8,14 @@
 //! it may hold. Without them, there is no address and the default limits
 //! hold.
 //!
-//! `expect` is `{ "ok": { "format", "title", "link", "entries" } }`, with
-//! each entry as `{ "id", "link", "written_link", "title", "summary",
-//! "content", "published", "updated" }`, `written_link` the link as the feed
-//! writes it, trimmed, read against no base and whatever its scheme. A text is `{ "markup", "value" }`, a time is
-//! RFC 3339 in UTC with a `Z` and with as many digits of a second as it
-//! has, and a field that is missing is `null`. An error is its kind.
+//! `expect` is `{ "ok": { "format", "title", "link", "next", "entries" }
+//! }`, `next` the address of the feed's next page, with each entry as `{
+//! "id", "link", "written_link", "title", "summary", "content",
+//! "published", "updated" }`, `written_link` the link as the feed writes
+//! it, trimmed, read against no base and whatever its scheme. A text is `{
+//! "markup", "value" }`, a time is RFC 3339 in UTC with a `Z` and with as
+//! many digits of a second as it has, and a field that is missing is
+//! `null`. An error is its kind.
 
 #[cfg(test)]
 mod runner {
@@ -63,6 +65,7 @@ mod runner {
             "format": feed.format().name(),
             "title": text(feed.title()),
             "link": feed.link(),
+            "next": feed.next(),
             "entries": feed.entries().iter().map(entry).collect::<Vec<_>>(),
         })
     }

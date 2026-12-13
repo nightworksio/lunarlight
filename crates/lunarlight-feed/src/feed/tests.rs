@@ -84,11 +84,13 @@ fn a_feed_gives_its_parts() {
         format: Format::Atom,
         title: Text::of(Markup::Plain, "Notes", true),
         link: Some("https://example.org/".to_owned()),
+        next: Some("https://example.org/?page=2".to_owned()),
         entries: vec![entry.clone()],
     };
     assert_eq!(feed.format(), Format::Atom);
     assert_eq!(feed.title().map(Text::as_str), Some("Notes"));
     assert_eq!(feed.link(), Some("https://example.org/"));
+    assert_eq!(feed.next(), Some("https://example.org/?page=2"));
     assert_eq!(feed.entries(), std::slice::from_ref(&entry));
     assert_eq!(feed.into_entries(), [entry]);
 }
@@ -110,6 +112,7 @@ fn nothing_a_feed_says_is_printed() {
         format: Format::Rss,
         title: Text::of(Markup::Plain, "hunter4", true),
         link: Some(link.to_owned()),
+        next: Some(link.to_owned()),
         entries: vec![entry.clone(), Entry::default()],
     };
     let printers: [&dyn fmt::Debug; 3] = [&feed, &entry, &entry.summary];
