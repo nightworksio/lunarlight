@@ -143,11 +143,11 @@ function carried(carried: Carried, headers: Received, body: Uint8Array): [string
             ? [header, one([], `${header} or ${carried.or}`)]
             : [name, one(headers, name)];
     }
-    if (as === 'credentials') {
+    if (as === 'auth_scheme') {
         const token = Authorization.parse(one(headers, header));
         return [
             header,
-            (token?.is(carried.scheme) === true ? token.token68()?.expose() : undefined) ??
+            (token?.is(carried.name) === true ? token.token68()?.expose() : undefined) ??
                 malformed(header),
         ];
     }
@@ -177,7 +177,7 @@ function split(carried: Carried, text: string): { time?: string; written: string
     switch (carried.as) {
         // The credentials were read where they were found.
         case 'field':
-        case 'credentials':
+        case 'auth_scheme':
             return { written: [text] };
         case 'whole':
         case 'either':

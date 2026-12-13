@@ -145,7 +145,7 @@ export async function sign(
     if (
         vendor.algorithm === 'token' ||
         vendor.carried.as === 'field' ||
-        vendor.carried.as === 'credentials'
+        vendor.carried.as === 'auth_scheme'
     ) {
         throw new Unsigned('presented');
     }
@@ -280,7 +280,7 @@ function encoded(encoding: Row['encoding'], signature: Bytes): string {
 
 /** The headers `carried` writes `signature`, made at `time`, in. */
 function carrying(
-    carried: Exclude<Carried, { readonly as: 'field' | 'credentials' }>,
+    carried: Exclude<Carried, { readonly as: 'field' | 'auth_scheme' }>,
     time: string,
     signature: string,
 ): [string, string][] {
