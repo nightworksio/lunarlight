@@ -19,9 +19,11 @@
 //! own, each piece `{ "set": "credentials" }`, `{ "named": […] }`,
 //! `{ "holding": […] }` or `{ "ending": […] }`: where several keys hold one,
 //! the first names it in the report. A shape may also be
-//! `{ "standard": <n> }`, the shape that ships at that place of
-//! [`standard`], for a list that adds to them or leaves some out, and a host
-//! that makes a shape before its redactor checks it with [`check_shape`]. A
+//! `{ "name", "after" }`, the segment of a URL's path after the prefix
+//! `after`, as `Shape::segment_after` takes one, or `{ "standard": <n> }`,
+//! the shape that ships at that place of [`standard`], for a list that adds
+//! to them or leaves some out, and a host that makes a shape before its
+//! redactor checks it with [`check_shape`]. A
 //! rule that cannot be made says what it is about in its detail: `marker`,
 //! or the shape's `name` and the `reason`.
 //!
@@ -109,12 +111,23 @@ enum Set {
     Settings,
 }
 
-/// A shape of one's own, or one that ships by its place.
+/// A shape of one's own, the segment of a path after a prefix, or one that
+/// ships by its place.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Given {
     Own(GivenShape),
+    After(After),
     Standard(Standard),
+}
+
+/// The segment of a URL's path that follows a prefix, as
+/// `Shape::segment_after` takes one.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct After {
+    name: String,
+    after: String,
 }
 
 /// A shape that ships, by its place among them.
@@ -254,6 +267,7 @@ fn unknown_checksum(name: &str) -> Failure {
 fn made(given: Given) -> Result<Shape, Failure> {
     match given {
         Given::Own(own) => shape(own),
+        Given::After(After { name, after }) => Shape::segment_after(&name, &after).map_err(failed),
         Given::Standard(Standard { standard }) => {
             let shapes = Shape::standard().map_err(failed)?;
             shapes.into_iter().nth(standard).ok_or_else(|| {
@@ -279,17 +293,17 @@ pub fn standard() -> Result<String, Failure> {
     Ok(written(&names))
 }
 
-/// Checks the shape `shape`, `{ "name", "pattern", "proof", "checksum" }` as
-/// a shape of one's own is written in rules, as a redactor made with it
-/// checks it.
+/// Checks the shape `shape`, written as a shape is in rules, as a redactor
+/// made with it checks it.
 ///
 /// # Errors
 ///
-/// A [`Failure`] of kind `pattern` where its pattern or its proof cannot be
-/// read, and of kind `request` where `shape` is not of that shape or names a
-/// checksum there is none of.
+/// A [`Failure`] of kind `pattern` where its pattern, its proof or its
+/// prefix cannot be read, and of kind `request` where `shape` is not of a
+/// shape's form, names a checksum there is none of, or a place no shape
+/// ships at.
 pub fn check_shape(shape: &str) -> Result<(), Failure> {
-    self::shape(read(shape)?).map(drop)
+    made(read(shape)?).map(drop)
 }
 
 /// `error` as the host is told it, by its kind, with what it is about: the

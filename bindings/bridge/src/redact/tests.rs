@@ -119,6 +119,32 @@ fn a_shape_that_ships_is_named_by_its_place_and_one_of_ones_own_is_checked() {
 }
 
 #[test]
+fn a_segment_after_a_prefix_is_a_shape_too() {
+    let rules = r#"{ "shapes": [{ "name": "reset", "after": "/password/reset/" }] }"#;
+    let said: Value =
+        serde_json::from_str(&made(rules).text("GET /password/reset/a1b2c3?x=1")).unwrap();
+    assert_eq!(said["text"], "GET /password/reset/[REDACTED]?x=1");
+    assert_eq!(said["report"]["shape:reset"], 1);
+    assert_eq!(
+        check_shape(r#"{ "name": "reset", "after": "/password/reset/" }"#),
+        Ok(())
+    );
+    let refused = check_shape(r#"{ "name": "reset", "after": "" }"#).unwrap_err();
+    assert_eq!(refused.kind, "pattern");
+    assert_eq!(refused.detail["name"], "reset");
+    assert_eq!(
+        check_shape(r#"{ "name": "reset", "after": "/a/", "proof": "x" }"#)
+            .unwrap_err()
+            .kind,
+        "request"
+    );
+    assert_eq!(
+        check_shape(r#"{ "standard": 9999 }"#).unwrap_err().kind,
+        "request"
+    );
+}
+
+#[test]
 fn a_shape_of_ones_own_holds_to_the_checksum_it_names() {
     let rules = r#"{ "shapes": [{ "name": "account", "pattern": "account ([A-Z0-9 ]+)", "checksum": "iban" }] }"#;
     let said: Value = serde_json::from_str(
