@@ -188,9 +188,9 @@ type First = 'unread' | 'unchanged' | 'refused' | 'listed';
 
 /**
  * Where a read stops reading on, short of the most pages: at a page that holds an item the poll
- * before had read, at the listing's end, or there whatever the cursor read, as the read is whole.
+ * before had read, or at the listing's end whatever the cursor read, as the read is whole.
  */
-type Until = 'reached' | 'end' | 'whole';
+type Until = 'reached' | 'end';
 
 /**
  * What a poll of a listing found: the items the poll before had not read, the cursor the next poll
@@ -296,22 +296,8 @@ export class ReadBack {
      */
     static whole(before: Cursor, mostPages: number): ReadBack {
         const read = new ReadBack(before, mostPages);
-        read.#until = 'whole';
+        read.#until = 'end';
         return read;
-    }
-
-    /**
-     * The same read, of a listing the server holds to what changed since the cursor's mark, as a
-     * request asks with a `since` at it: it reads on to the listing's end, up to the most pages,
-     * whatever a page holds. A server that lists such a listing in an order other than by the time
-     * an item last changed, as Forgejo lists its issues by when each was made, lists an item the
-     * poll before had read ahead of one it had not, so an item read says nothing of those after it.
-     * Where the order is by time the read costs at most a page more, and finds an item at the mark's
-     * time listed past one at it that was read. Asked of a read before its first page.
-     */
-    toTheEnd(): this {
-        this.#until = 'end';
-        return this;
     }
 
     /**
@@ -319,17 +305,15 @@ export class ReadBack {
      * where the read is whole.
      */
     asked(request: HttpRequest): HttpRequest {
-        return this.#until === 'whole' ? request : this.#before.asked(request);
+        return this.#until === 'end' ? request : this.#before.asked(request);
     }
 
     /**
      * Weighs the page `response` answered, which lists `items`, and says whether to read the page
      * after it: where the poll before read something, while no item the page lists is one it had
-     * read, or whatever the page lists where the read goes on to the listing's end; always where the
-     * read is whole. A first page that answers that nothing changed ends the read, the cursor kept as
-     * it was.
-     * A page that is no success ends it too, its items passed over; a later one cuts it, as what lies
-     * past it is left unread.
+     * read, or, where the read is whole, whatever the page lists. A first page that answers that
+     * nothing changed ends the read, the cursor kept as it was. A page that is no success ends it
+     * too, its items passed over; a later one cuts it, as what lies past it is left unread.
      */
     page(response: HttpResponse, items: readonly Stamped[]): boolean {
         const first = this.#first === 'unread';
@@ -358,8 +342,9 @@ export class ReadBack {
             // and kept once.
             this.#ids.add(id);
         }
-        const on = this.#until !== 'reached' || !items.some((item) => this.#before.knows(item));
-        this.#onward = this.#until === 'whole' || (this.#before.readsBack() && on);
+        this.#onward =
+            this.#until === 'end' ||
+            (this.#before.readsBack() && !items.some((item) => this.#before.knows(item)));
         return this.#onward;
     }
 
@@ -439,8 +424,8 @@ export class ReadBack {
     /**
      * Whether it stopped before it reached what the poll before had read: at the most pages it
      * reads, or at a next page the caller does not follow, while the last page it read held nothing
-     * the poll before had read, or before the listing's end where it reads to it or is whole; at a
-     * later page that was no success; or where the caller cut it short.
+     * the poll before had read, or before the listing's end where it is whole; at a later page that
+     * was no success; or where the caller cut it short.
      */
     get cut(): boolean {
         return this.#cut;

@@ -333,22 +333,21 @@ test('an item is fresh where the poll before had not read it, and once', () => {
     expect([read.listed('n'), read.listed('o'), read.listed('x')]).toEqual([true, true, false]);
 });
 
-test('a read to the end reads past a page that holds what was read, and is cut at the most pages', () => {
+test('a whole read of dated items reads past a page that holds what was read, and is cut at the most pages', () => {
     const first = listing('2026-01-02T00:00:00Z');
     const second = listing('2026-01-03T00:00:00Z');
     const stops = new ReadBack(marked('2026-01-02T00:00:00Z'), 4);
     expect(stops.page(ok(), first)).toBe(false);
-    const read = new ReadBack(marked('2026-01-02T00:00:00Z'), 4).toTheEnd();
+    const read = ReadBack.whole(marked('2026-01-02T00:00:00Z'), 4);
     expect(read.page(ok(), first)).toBe(true);
     expect(read.onward({ page: 1 })).toBe(1);
     expect(read.page(ok(), second)).toBe(true);
     expect(read.onward('end')).toBeUndefined();
     expect(read.cut).toBe(false);
-    const most = new ReadBack(marked('2026-01-02T00:00:00Z'), 1).toTheEnd();
+    const most = ReadBack.whole(marked('2026-01-02T00:00:00Z'), 1);
     expect(most.page(ok(), first)).toBe(true);
     expect(most.onward({ page: 1 })).toBeUndefined();
     expect(most.cut).toBe(true);
-    expect(new ReadBack(new Cursor(), 4).toTheEnd().page(ok(), first)).toBe(false);
 });
 
 test('a whole read reads past an id seen and asks with no validators', () => {
