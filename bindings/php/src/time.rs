@@ -1,4 +1,4 @@
-//! Instants, between PHP's dates and the engine's.
+//! Instants, between PHP's dates and the engines'.
 
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::types::Zval;
@@ -17,7 +17,7 @@ const CLOCK: &str = "Psr\\Clock\\ClockInterface";
 ///
 /// A `TypeError` where `clock` is no `ClockInterface`, what its `now()`
 /// throws, as it is, and what [`instant`] refuses of what it answers.
-pub(super) fn told(clock: Option<&Zval>) -> Result<Timestamp, PhpException> {
+pub(crate) fn told(clock: Option<&Zval>) -> Result<Timestamp, PhpException> {
     let Some(clock) = clock.filter(|clock| !clock.is_null()) else {
         return instant(None);
     };
@@ -39,7 +39,7 @@ pub(super) fn told(clock: Option<&Zval>) -> Result<Timestamp, PhpException> {
 /// A `TypeError` where `when` is no date or its instant is outside what the
 /// engine reads, and an `Error` where the date does not say its instant: a
 /// date that cannot be read is never read as the first second of 1970.
-pub(super) fn instant(when: Option<&Zval>) -> Result<Timestamp, PhpException> {
+pub(crate) fn instant(when: Option<&Zval>) -> Result<Timestamp, PhpException> {
     let now;
     let when = if let Some(when) = when.filter(|when| !when.is_null()) {
         when
@@ -74,7 +74,7 @@ pub(super) fn instant(when: Option<&Zval>) -> Result<Timestamp, PhpException> {
 /// # Errors
 ///
 /// Whatever PHP throws for it.
-pub(super) fn date(instant: Timestamp) -> Result<Zval, PhpException> {
+pub(crate) fn date(instant: Timestamp) -> Result<Zval, PhpException> {
     let seconds = instant.as_second();
     let micros = instant.subsec_microsecond();
     if micros == 0 {

@@ -25,7 +25,6 @@ mod refused;
 mod seen;
 #[cfg(feature = "webhook-sign")]
 mod sign;
-mod time;
 #[cfg(feature = "webhook-sign")]
 mod unsigned;
 mod verified;
@@ -44,7 +43,7 @@ use lunarlight_bridge::webhook as bridge;
 use lunarlight_secret::Secret;
 use serde_json::{Map, Value, json};
 
-use crate::{failure, json, php};
+use crate::{failure, json, php, time};
 
 #[cfg(feature = "webhook-sign")]
 pub(crate) use enums::UnsignedReason;

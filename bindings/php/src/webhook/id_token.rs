@@ -10,8 +10,8 @@ use lunarlight_bridge::webhook as bridge;
 use lunarlight_secret::Secret;
 use serde_json::{Map, Value, json};
 
-use super::{Jwks, Verified, refusal, time};
-use crate::{failure, json};
+use super::{Jwks, Verified, refusal};
+use crate::{failure, json, time};
 
 /// What a token is called where it is refused as malformed.
 const WHAT: &str = "id_token";
