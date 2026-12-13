@@ -109,7 +109,7 @@ impl Explain for crate::vendors::Error {
             (Vendor::BadUrl | Vendor::BadDomain | Vendor::BadUser, _) => (
                 "The provider's address, its sending domain or its sending user is not one a request is sent to.",
                 UNASKED,
-                "Name the provider by its HTTPS URL, Mailgun's domain by its host name, and Graph's user by its id or its user principal name.",
+                "Name the provider by its HTTPS URL, Mailgun's domain by its host name, Graph's user by its id or its user principal name, and Gmail's by its address.",
             ),
             (
                 Vendor::AsciiOnly

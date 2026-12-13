@@ -29,7 +29,8 @@ impl Api {
     /// sent, with the provider's id for it where it gave one, or why not.
     ///
     /// A success is any `2xx`, as each provider documents it: Microsoft
-    /// Graph's `202` with no body, the others' JSON with an id, which is
+    /// Graph's `202` with no body, the others' JSON with an id, Gmail's the
+    /// `id` of the message it sent, which is
     /// kept where it is at most [`MOST_ID`] bytes of printable ASCII. The
     /// message was taken whatever the id is, so an id that cannot be kept
     /// is dropped, and nothing else of a success is read.
@@ -44,9 +45,12 @@ impl Api {
     ///   as the reason: Postmark's `406`, an inactive recipient
     ///   (<https://postmarkapp.com/developer/api/overview>, "API error
     ///   codes"), and Microsoft Graph's `ErrorInvalidRecipients`.
-    /// - [`Kind::RateLimited`] for `429`, Mailgun's `420`, and Amazon SES's
+    /// - [`Kind::RateLimited`] for `429`, Mailgun's `420`, Amazon SES's
     ///   `ThrottlingException`, which it answers with `400`
-    ///   (<https://docs.aws.amazon.com/ses/latest/APIReference-V2/CommonErrors.html>).
+    ///   (<https://docs.aws.amazon.com/ses/latest/APIReference-V2/CommonErrors.html>),
+    ///   and Gmail's `dailyLimitExceeded`, `rateLimitExceeded` and
+    ///   `userRateLimitExceeded`, which it answers with `403`
+    ///   (<https://developers.google.com/workspace/gmail/api/guides/handle-errors>).
     /// - [`Kind::TooLarge`] for `413`, and Microsoft Graph's
     ///   `ErrorMessageSizeExceeded`.
     /// - [`Kind::AuthFailed`] for `401` and `403`, Postmark's `10` and
@@ -137,6 +141,9 @@ fn identified(provider: Provider, read: &Document<'_>) -> Option<String> {
 ///
 /// Postmark's is its numeric `ErrorCode`; Resend's its `name`; Microsoft
 /// Graph's its error's `code` (<https://learn.microsoft.com/en-us/graph/errors>);
+/// Gmail's the `reason` of the first of its error's `errors`, which its
+/// guide to its errors says to tell them by
+/// (<https://developers.google.com/workspace/gmail/api/guides/handle-errors>);
 /// and Amazon SES's its `X-Amzn-ErrorType`, else its body's `__type` or
 /// `code`, cut before a `:` and after a `#`, as AWS's REST JSON protocol
 /// names an error
@@ -158,6 +165,15 @@ fn coded(provider: Provider, read: Option<&Document<'_>>, response: &Response) -
         },
         Provider::Resend => member(read, &["name"]).map(str::to_owned),
         Provider::Graph => member(read, &["error", "code"]).map(str::to_owned),
+        Provider::Gmail => {
+            let reason = [
+                Step::Key("error"),
+                Step::Key("errors"),
+                Step::Index(0),
+                Step::Key("reason"),
+            ];
+            read.find(&reason)?.as_str().map(str::to_owned)
+        }
         _ => None,
     }?;
     kept(named)
@@ -211,9 +227,11 @@ fn classified(provider: Provider, status: u16, code: Option<&str>) -> Kind {
                 | "UnrecognizedClientException",
             ),
         ) => Some(Kind::AuthFailed),
-        (Provider::Ses, Some("ThrottlingException" | "TooManyRequestsException")) => {
-            Some(Kind::RateLimited)
-        }
+        (Provider::Ses, Some("ThrottlingException" | "TooManyRequestsException"))
+        | (
+            Provider::Gmail,
+            Some("dailyLimitExceeded" | "rateLimitExceeded" | "userRateLimitExceeded"),
+        ) => Some(Kind::RateLimited),
         (Provider::Graph, Some("ErrorMessageSizeExceeded")) => Some(Kind::TooLarge),
         (Provider::Resend, Some("concurrent_idempotent_requests")) => Some(Kind::Transient),
         (Provider::Resend, Some("validation_error")) if status == 403 => Some(Kind::Refused),

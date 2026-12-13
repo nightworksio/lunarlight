@@ -78,6 +78,11 @@ fn each_provider_is_reached_at_its_own_base_and_another_only_where_it_is_https()
         GRAPH_API
     );
     assert_eq!(Api::graph_me(key()).unwrap().provider(), Provider::Graph);
+    assert_eq!(
+        Api::gmail("u@example.org", key()).unwrap().base(),
+        GMAIL_API
+    );
+    assert_eq!(Api::gmail_me(key()).unwrap().provider(), Provider::Gmail);
     let ses = Api::ses("https://email.eu-west-1.amazonaws.com/").unwrap();
     assert_eq!(ses.base(), "https://email.eu-west-1.amazonaws.com");
     assert_eq!(ses.provider(), Provider::Ses);
@@ -124,6 +129,11 @@ fn a_domain_or_a_user_that_no_path_holds_is_refused() {
             (error.reason(), error.provider()),
             (Kind::BadUser, Provider::Graph)
         );
+        let error = Api::gmail(user, key()).unwrap_err();
+        assert_eq!(
+            (error.reason(), error.provider()),
+            (Kind::BadUser, Provider::Gmail)
+        );
     }
 }
 
@@ -134,6 +144,7 @@ fn no_credential_is_shown_by_an_api_or_its_request() {
         Api::resend(key()).unwrap(),
         Api::mailgun("mg.example.org", &key()).unwrap(),
         Api::graph_me(key()).unwrap(),
+        Api::gmail_me(key()).unwrap(),
     ];
     for api in apis {
         let request = sent(&api, &message().bcc_written());
@@ -589,6 +600,11 @@ fn a_token_a_header_cannot_carry_as_it_is_is_refused_when_it_is_given() {
                 Api::graph("u@example.org", secret()).unwrap_err(),
                 Provider::Graph,
             ),
+            (Api::gmail_me(secret()).unwrap_err(), Provider::Gmail),
+            (
+                Api::gmail("u@example.org", secret()).unwrap_err(),
+                Provider::Gmail,
+            ),
         ] {
             assert_eq!(
                 (refused.reason(), refused.provider()),
@@ -600,6 +616,8 @@ fn a_token_a_header_cannot_carry_as_it_is_is_refused_when_it_is_given() {
     // A user that names no mailbox is refused first, as it is the caller's
     // own text and no secret.
     let both = Api::graph("..", Secret::new("t\n".to_owned())).unwrap_err();
+    assert_eq!(both.reason(), Kind::BadUser);
+    let both = Api::gmail("..", Secret::new("t\n".to_owned())).unwrap_err();
     assert_eq!(both.reason(), Kind::BadUser);
 }
 
@@ -745,15 +763,63 @@ fn graph_is_sent_the_message_whole_in_base64_from_its_user_or_from_me() {
 }
 
 #[test]
-fn graph_sends_no_blind_copy_its_message_does_not_write() {
-    let error = Api::graph_me(key())
-        .unwrap()
-        .request(&message(), &Extras::new())
-        .unwrap_err();
-    assert_eq!(
-        (error.reason(), error.provider()),
-        (Kind::BlindUnwritten, Provider::Graph)
+fn gmail_is_sent_the_message_whole_as_an_upload_from_its_user_or_from_me() {
+    let written = message().bcc_written();
+    let request = sent(
+        &Api::gmail("releases@example.org", key()).unwrap(),
+        &written,
     );
+    assert_eq!(request.method, Method::Post);
+    assert_eq!(
+        request.url.expose().as_str(),
+        "https://gmail.googleapis.com/upload/gmail/v1/users/releases%40example.org/messages/send?uploadType=media"
+    );
+    assert_eq!(
+        header(&request, "Content-Type").as_deref(),
+        Some("message/rfc822")
+    );
+    assert_eq!(
+        header(&request, "Authorization").as_deref(),
+        Some("Bearer k3y-value")
+    );
+    let mime = written.written(MOST_GMAIL_BYTES).unwrap();
+    assert_eq!(text(&request), mime.text());
+    assert!(mime.text().contains("\r\nBcc: <hidden@example.org>\r\n"));
+    assert!(!request.repeatable);
+    let me = sent(
+        &Api::gmail_me(key())
+            .unwrap()
+            .tracking(false)
+            .identified("acme/1"),
+        &letter(&["ops@example.org"], &[], &[]),
+    );
+    assert_eq!(
+        me.url.expose().as_str(),
+        "https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media"
+    );
+    assert_eq!(header(&me, "User-Agent").as_deref(), Some("acme/1"));
+    let local = Api::gmail_me(key())
+        .unwrap()
+        .at("http://127.0.0.1:8025/")
+        .unwrap();
+    assert_eq!(
+        sent(&local, &letter(&["ops@example.org"], &[], &[]))
+            .url
+            .expose()
+            .as_str(),
+        "http://127.0.0.1:8025/upload/gmail/v1/users/me/messages/send?uploadType=media"
+    );
+}
+
+#[test]
+fn graph_and_gmail_send_no_blind_copy_their_message_does_not_write() {
+    for api in [Api::graph_me(key()).unwrap(), Api::gmail_me(key()).unwrap()] {
+        let error = api.request(&message(), &Extras::new()).unwrap_err();
+        assert_eq!(
+            (error.reason(), error.provider()),
+            (Kind::BlindUnwritten, api.provider())
+        );
+    }
 }
 
 #[test]
@@ -834,6 +900,7 @@ fn an_address_beyond_ascii_goes_through_mailgun_alone() {
         Api::postmark(key()).unwrap(),
         Api::resend(key()).unwrap(),
         Api::graph_me(key()).unwrap(),
+        Api::gmail_me(key()).unwrap(),
         Api::ses("https://email.eu-west-1.amazonaws.com").unwrap(),
     ];
     let from = Message::new(
@@ -897,6 +964,31 @@ fn what_a_provider_does_not_take_is_refused_rather_than_left_out() {
             Api::graph_me(self::key()).unwrap().tracking(true),
             Extras::new(),
         ),
+        (Api::gmail_me(self::key()).unwrap(), Extras::new().tag("t")),
+        (
+            Api::gmail_me(self::key()).unwrap(),
+            Extras::new().metadata("k", "v"),
+        ),
+        (
+            Api::gmail_me(self::key()).unwrap(),
+            Extras::new().idempotent(&key),
+        ),
+        (
+            Api::gmail_me(self::key()).unwrap().tracking(true),
+            Extras::new(),
+        ),
+        (
+            Api::gmail_me(self::key()).unwrap().stream("s"),
+            Extras::new(),
+        ),
+        (
+            Api::gmail_me(self::key()).unwrap().configuration_set("c"),
+            Extras::new(),
+        ),
+        (
+            Api::gmail_me(self::key()).unwrap().requiring_tls(),
+            Extras::new(),
+        ),
     ];
     for (api, extras) in cases {
         let error = api
@@ -918,6 +1010,7 @@ fn an_inline_part_needs_html_through_every_provider() {
         Api::resend(key()).unwrap(),
         Api::mailgun("mg.example.org", &key()).unwrap(),
         Api::graph_me(key()).unwrap(),
+        Api::gmail_me(key()).unwrap(),
         Api::ses("https://email.eu-west-1.amazonaws.com").unwrap(),
     ] {
         assert_eq!(
@@ -956,6 +1049,7 @@ fn a_request_over_its_bound_is_refused_by_its_length_before_anything_is_encoded(
     for api in [
         Api::mailgun("mg.example.org", &key()).unwrap(),
         Api::graph_me(key()).unwrap(),
+        Api::gmail_me(key()).unwrap(),
         Api::ses("https://email.eu-west-1.amazonaws.com").unwrap(),
     ] {
         assert!(
@@ -978,6 +1072,7 @@ fn each_provider_is_named_as_a_vector_and_as_its_documentation_names_it() {
         (Provider::Resend, "resend", "Resend"),
         (Provider::Mailgun, "mailgun", "Mailgun"),
         (Provider::Graph, "graph", "Microsoft Graph"),
+        (Provider::Gmail, "gmail", "Gmail"),
         (Provider::Ses, "ses", "Amazon SES"),
     ] {
         assert_eq!(

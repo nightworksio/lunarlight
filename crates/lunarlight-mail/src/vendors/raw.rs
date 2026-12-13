@@ -1,4 +1,4 @@
-//! Mailgun, Microsoft Graph and Amazon SES, which take the message whole,
+//! Mailgun, Microsoft Graph, Gmail and Amazon SES, which take the message whole,
 //! as [`Message::written`] writes it, so that what is delivered is the
 //! message the caller wrote, with its own date, id and structure.
 
@@ -147,10 +147,7 @@ fn bounding(value: &str) -> bool {
 /// blind copies is sent only where it writes them in its `Bcc` field,
 /// which Exchange takes out before it delivers.
 pub(super) fn graph(api: &Api, message: &Message) -> Result<Request, Error> {
-    if !message.recipients.bcc().is_empty() && !message.blind {
-        return Err(Error::new(Kind::BlindUnwritten, Provider::Graph));
-    }
-    let written = whole(api, message)?;
+    let written = blind(api, message)?;
     let path = match &api.user {
         Some(user) => format!("/v1.0/users/{}/sendMail", encode_segment(user)),
         None => "/v1.0/me/sendMail".to_owned(),
@@ -158,6 +155,34 @@ pub(super) fn graph(api: &Api, message: &Message) -> Result<Request, Error> {
     Ok(api
         .post(&path, "text/plain")
         .body(STANDARD.encode(written.text())))
+}
+
+/// The request sending `message` through Gmail's `users.messages.send`, of
+/// its user or of `me`, as a simple upload: the message whole, sent as
+/// `message/rfc822`, the media type the upload takes, with no base64
+/// (<https://developers.google.com/workspace/gmail/api/guides/uploads>,
+/// "Simple upload").
+///
+/// Gmail sends to the recipients the message's `To`, `Cc` and `Bcc`
+/// fields name, so a message with blind copies is sent only where it
+/// writes them in its `Bcc` field.
+pub(super) fn gmail(api: &Api, message: &Message) -> Result<Request, Error> {
+    let written = blind(api, message)?;
+    let user = api.user.as_deref().map_or("me".into(), encode_segment);
+    let path = format!("/upload/gmail/v1/users/{user}/messages/send?uploadType=media");
+    Ok(api
+        .post(&path, "message/rfc822")
+        .body(written.into_parts().0))
+}
+
+/// `message` written whole for a provider that reads its recipients from
+/// its fields alone, where its blind copies are among them: where it has
+/// any, its `Bcc` field writes them.
+fn blind(api: &Api, message: &Message) -> Result<Written, Error> {
+    if !message.recipients.bcc().is_empty() && !message.blind {
+        return Err(Error::new(Kind::BlindUnwritten, api.provider));
+    }
+    whole(api, message)
 }
 
 /// The request sending `message` through Amazon SES's `SendEmail`,

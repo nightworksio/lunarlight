@@ -13,8 +13,8 @@ publish.workspace = true
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
-# A message handed to Postmark, Resend, Mailgun, Microsoft Graph or Amazon
-# SES through its HTTP API, in `vendors`. Off by default, so that the rest
+# A message handed to Postmark, Resend, Mailgun, Microsoft Graph, Gmail or
+# Amazon SES through its HTTP API, in `vendors`. Off by default, so that the rest
 # names no provider unless its caller asks for these.
 vendors = ["dep:lunarlight-json"]
 

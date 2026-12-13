@@ -6,8 +6,8 @@
 //! server. Each provider takes the message its own way: Postmark and Resend
 //! take its parts as JSON and write the message themselves, Mailgun takes
 //! the message whole as a file of a form, Microsoft Graph takes it whole in
-//! base64, and Amazon SES takes it whole inside a JSON request that the
-//! caller signs. Each caps its recipients and its size its own way, names
+//! base64, Gmail takes it whole as an upload, and Amazon SES takes it whole
+//! inside a JSON request that the caller signs. Each caps its recipients and its size its own way, names
 //! its refusals its own way, and answers with an id of its own or none.
 //! That is written here once, from each provider's own documentation, which
 //! each item cites, so the message a caller writes once with
@@ -34,8 +34,8 @@
 //! Nothing here sends a request, reads a clock or holds an AWS key: an
 //! Amazon SES request is signed by its caller, with `lunarlight_aws`'s
 //! `Signer` for the service [`SES_SERVICE`] in the region of the base, and
-//! a Microsoft Graph token is the caller's, asked for as `lunarlight_oauth`
-//! asks for one.
+//! a Microsoft Graph or a Gmail token is the caller's, asked for as
+//! `lunarlight_oauth` asks for one.
 
 mod answer;
 pub(crate) mod error;
@@ -71,6 +71,9 @@ pub const MAILGUN_AU_API: &str = "https://api.au.mailgun.net";
 /// (<https://learn.microsoft.com/en-us/graph/deployments>, which names the
 /// host of each national cloud).
 pub const GRAPH_API: &str = "https://graph.microsoft.com";
+/// Gmail's API: the `rootUrl` of Gmail's discovery document
+/// (<https://gmail.googleapis.com/$discovery/rest?version=v1>).
+pub const GMAIL_API: &str = "https://gmail.googleapis.com";
 /// What Amazon SES's endpoint in a region starts with, as
 /// `lunarlight_aws::Endpoint::regional(SES_ENDPOINT, region)` writes it,
 /// such as `https://email.eu-west-1.amazonaws.com`
@@ -105,6 +108,10 @@ pub const MOST_MAILGUN_BYTES: usize = 25_000_000;
 /// read as 3,000,000 bytes, whose base64 is within the 4 MB a request
 /// carries.
 pub const MOST_GRAPH_BYTES: usize = 3_000_000;
+/// The most bytes of a message Gmail takes as an upload, 35 MiB: the
+/// `maxSize` of `users.messages.send`'s upload in Gmail's discovery
+/// document (<https://gmail.googleapis.com/$discovery/rest?version=v1>).
+pub const MOST_GMAIL_BYTES: usize = 36_700_160;
 /// The most bytes of a message Amazon SES takes through its API version 2:
 /// 40 MB once in base64, read as 40,000,000 bytes, which is 30,000,000
 /// bytes of the message (<https://docs.aws.amazon.com/ses/latest/dg/quotas.html>,
@@ -165,6 +172,9 @@ pub enum Provider {
     /// Microsoft Graph's `sendMail`, which takes the message whole in
     /// base64.
     Graph,
+    /// Gmail's `users.messages.send`, which takes the message whole as an
+    /// upload.
+    Gmail,
     /// Amazon SES's API version 2, which takes the message whole in a JSON
     /// request the caller signs.
     Ses,
@@ -179,6 +189,7 @@ impl Provider {
             Self::Resend => "resend",
             Self::Mailgun => "mailgun",
             Self::Graph => "graph",
+            Self::Gmail => "gmail",
             Self::Ses => "ses",
         }
     }
@@ -187,7 +198,8 @@ impl Provider {
     /// does (<https://documentation.mailgun.com/docs/mailgun/user-manual/sending-messages/send-http>,
     /// RFC 6531 among the syntaxes it checks), Amazon SES says it does not
     /// (<https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_Destination.html>),
-    /// and the others say nothing, so none is sent through them.
+    /// and the others' references say nothing of one, Gmail's among them,
+    /// so none is sent through them.
     const fn takes_utf8(self) -> bool {
         matches!(self, Self::Mailgun)
     }
@@ -201,6 +213,7 @@ impl std::fmt::Display for Provider {
             Self::Resend => "Resend",
             Self::Mailgun => "Mailgun",
             Self::Graph => "Microsoft Graph",
+            Self::Gmail => "Gmail",
             Self::Ses => "Amazon SES",
         })
     }
@@ -218,6 +231,7 @@ impl std::fmt::Display for Provider {
 /// | Resend | no | `tags`, name and value | `Idempotency-Key` |
 /// | Mailgun | `o:tag`, 3 at most | `v:` variables | no |
 /// | Microsoft Graph | no | no | no |
+/// | Gmail | no | no | no |
 /// | Amazon SES | no | `EmailTags`, name and value | no |
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Extras {
@@ -438,6 +452,48 @@ impl Api {
         ))
     }
 
+    /// Gmail at [`GMAIL_API`], sending from the mailbox of `user`, its
+    /// address, with an access token `token` for that user granted one of
+    /// the scopes `users.messages.send` takes, such as
+    /// `https://www.googleapis.com/auth/gmail.send`
+    /// (<https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send>).
+    /// A service account acting for the user by domain-wide delegation
+    /// asks for that user's token with an assertion, which
+    /// `lunarlight_oauth` writes.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUser`] where `user` is empty, `.` or `..`, which no path
+    /// segment names; any other user is written into the path
+    /// percent-encoded. [`Kind::BadCredentials`] where `token` is no
+    /// [`Credential`] a header carries as it is written.
+    pub fn gmail(user: &str, token: Secret<String>) -> Result<Self, Error> {
+        if !is_segment_value(user) {
+            return Err(Error::new(Kind::BadUser, Provider::Gmail));
+        }
+        Ok(Self {
+            user: Some(user.to_owned()),
+            ..Self::gmail_me(token)?
+        })
+    }
+
+    /// Gmail at [`GMAIL_API`], sending from the mailbox of the user the
+    /// access token `token` is for, which Gmail names `me`.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadCredentials`] where `token` is no [`Credential`] a header
+    /// carries as it is written.
+    pub fn gmail_me(token: Secret<String>) -> Result<Self, Error> {
+        let token = carried(token, Provider::Gmail)?;
+        Ok(Self::named(
+            Provider::Gmail,
+            GMAIL_API,
+            Some(bearer(&token)),
+            MOST_GMAIL_BYTES,
+        ))
+    }
+
     /// Amazon SES's API version 2 at `base`, the endpoint of a region, such
     /// as `https://email.eu-west-1.amazonaws.com`, which
     /// `lunarlight_aws::Endpoint::regional(SES_ENDPOINT, region)` writes for
@@ -563,6 +619,7 @@ impl Api {
             Provider::Resend => json::resend(self, message, extras),
             Provider::Mailgun => raw::mailgun(self, message, extras),
             Provider::Graph => raw::graph(self, message),
+            Provider::Gmail => raw::gmail(self, message),
             Provider::Ses => raw::ses(self, message, extras),
         }
     }
@@ -578,7 +635,7 @@ impl Api {
             ),
             (
                 !extras.metadata.is_empty(),
-                !matches!(provider, Provider::Graph),
+                !matches!(provider, Provider::Graph | Provider::Gmail),
             ),
             (extras.key.is_some(), matches!(provider, Provider::Resend)),
             (
@@ -590,14 +647,14 @@ impl Api {
                 matches!(provider, Provider::Ses),
             ),
             (self.require_tls, matches!(provider, Provider::Mailgun)),
-            // Microsoft Graph tracks nothing, so tracking off is what it
-            // does already; Resend tracks as its sending domain says, which
-            // no message changes.
+            // Microsoft Graph and Gmail track nothing, so tracking off is
+            // what they do already; Resend tracks as its sending domain
+            // says, which no message changes.
             (
                 self.tracking.is_some(),
                 match provider {
                     Provider::Resend => false,
-                    Provider::Graph => self.tracking == Some(false),
+                    Provider::Graph | Provider::Gmail => self.tracking == Some(false),
                     _ => true,
                 },
             ),

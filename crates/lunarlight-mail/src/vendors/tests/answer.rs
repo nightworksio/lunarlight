@@ -10,6 +10,7 @@ fn api(provider: Provider) -> Api {
         Provider::Resend => Api::resend(key()).unwrap(),
         Provider::Mailgun => Api::mailgun("mg.example.org", &key()).unwrap(),
         Provider::Graph => Api::graph_me(key()).unwrap(),
+        Provider::Gmail => Api::gmail_me(key()).unwrap(),
         Provider::Ses => Api::ses("https://email.us-east-1.amazonaws.com").unwrap(),
     }
 }
@@ -84,6 +85,14 @@ fn each_provider_s_success_names_its_id_as_its_documentation_shows_it() {
     assert_eq!(
         read(Provider::Ses, &ses),
         Ok(Some("0100018c-example-000000".to_owned()))
+    );
+    let gmail = json(
+        200,
+        r#"{"id":"18c2f1e0a1b2c3d4","threadId":"18c2f1e0a1b2c3d4","labelIds":["SENT"]}"#,
+    );
+    assert_eq!(
+        read(Provider::Gmail, &gmail),
+        Ok(Some("18c2f1e0a1b2c3d4".to_owned()))
     );
     assert_eq!(read(Provider::Graph, &answer(202, &[], "")), Ok(None));
     assert_eq!(read(Provider::Graph, &json(202, r#"{"id":"x"}"#)), Ok(None));
@@ -204,6 +213,66 @@ fn graph_names_its_refusal_by_its_error_s_code() {
             refusal(kind, Some(code))
         );
     }
+}
+
+/// Gmail's refusals as its guide to its errors writes each
+/// (<https://developers.google.com/workspace/gmail/api/guides/handle-errors>).
+#[test]
+fn gmail_names_its_refusal_by_the_reason_of_its_first_error() {
+    let reasoned = |status, reason: &str| {
+        json(
+            status,
+            &format!(
+                r#"{{"error":{{"errors":[{{"domain":"global","reason":"{reason}","message":"It says why."}},{{"reason":"other"}}],"code":{status},"message":"It says why."}}}}"#
+            ),
+        )
+    };
+    for (status, reason, kind) in [
+        (400, "badRequest", Kind::Refused),
+        (401, "authError", Kind::AuthFailed),
+        (403, "dailyLimitExceeded", Kind::RateLimited),
+        (403, "domainPolicy", Kind::AuthFailed),
+        (403, "rateLimitExceeded", Kind::RateLimited),
+        (403, "userRateLimitExceeded", Kind::RateLimited),
+        (429, "rateLimitExceeded", Kind::RateLimited),
+        (500, "backendError", Kind::ProviderDown),
+    ] {
+        assert_eq!(
+            read(Provider::Gmail, &reasoned(status, reason)),
+            refusal(kind, Some(reason))
+        );
+    }
+    // Another provider's code is no reason of Gmail's, and Gmail's is no
+    // code of another's.
+    assert_eq!(
+        read(Provider::Graph, &reasoned(403, "rateLimitExceeded")),
+        refusal(Kind::AuthFailed, None)
+    );
+    assert_eq!(
+        read(
+            Provider::Gmail,
+            &json(403, r#"{"error":{"code":"rateLimitExceeded"}}"#)
+        ),
+        refusal(Kind::AuthFailed, None)
+    );
+    for body in [
+        r#"{"error":{"errors":[]}}"#,
+        r#"{"error":{"errors":{"reason":"rateLimitExceeded"}}}"#,
+        r#"{"error":{"errors":[{"reason":7}]}}"#,
+        r#"{"error":{"errors":["rateLimitExceeded"]}}"#,
+        r#"{"errors":[{"reason":"rateLimitExceeded"}]}"#,
+    ] {
+        assert_eq!(
+            read(Provider::Gmail, &json(403, body)),
+            refusal(Kind::AuthFailed, None),
+            "{body}"
+        );
+    }
+    let limited = answer(429, &[("Retry-After", "9")], "");
+    assert_eq!(
+        read(Provider::Gmail, &limited),
+        Err((Kind::RateLimited, None, Some(Duration::from_secs(9))))
+    );
 }
 
 #[test]
@@ -343,6 +412,7 @@ fn a_status_alone_names_the_kind_where_no_code_does() {
             Provider::Resend,
             Provider::Mailgun,
             Provider::Graph,
+            Provider::Gmail,
             Provider::Ses,
         ] {
             assert_eq!(
