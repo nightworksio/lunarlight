@@ -2,7 +2,8 @@
   "component": "json",
   "case": "indented/scalar-alone",
   "input": {
-    "value": "a\"b"
+    "value": "a\"b",
+    "indent": 2
   },
   "expect": {
     "ok": "\"a\\\"b\""

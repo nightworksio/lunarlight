@@ -2,7 +2,8 @@
   "component": "json",
   "case": "indented/empty-array-alone",
   "input": {
-    "value": []
+    "value": [],
+    "indent": 2
   },
   "expect": {
     "ok": "[]"

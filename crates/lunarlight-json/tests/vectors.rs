@@ -31,8 +31,9 @@
 //!   `{ "ok": "<the value written as compact JSON>" }`, as `New::compact`
 //!   writes it.
 //! - `indented/…`: `input` is `{ "value", "indent", "line_end" }`, a new
-//!   value and the layout it is written in, as for `edit/…`; `indent` and
-//!   `line_end` may be left out, for two spaces and `\n`. `expect` is
+//!   value and the layout it is written in, as for `edit/…`. `line_end`
+//!   may be left out, for `\n`; `indent` is always there, which tells the
+//!   case from a `compact/` one by its keys. `expect` is
 //!   `{ "ok": "<the value laid out over lines>" }`, as `New::indented`
 //!   writes it.
 //! - `pointer/read/…`: `input` is `{ "pointer", "limits" }`, and `limits`
