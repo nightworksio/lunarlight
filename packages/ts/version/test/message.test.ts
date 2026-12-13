@@ -5,6 +5,7 @@ import { tables } from '../../tools/files.ts';
 import {
     MOST_FIELD_BYTES,
     MOST_MESSAGE_BYTES,
+    MOST_PATTERN_BYTES,
     MOST_TITLE_BYTES,
     MOST_UPDATES,
     readBumps,
@@ -16,6 +17,7 @@ test("the bounds are the crate's own", () => {
     expect(tables('version')).toEqual({
         MOST_FIELD_BYTES,
         MOST_MESSAGE_BYTES,
+        MOST_PATTERN_BYTES,
         MOST_TITLE_BYTES,
         MOST_UPDATES,
     });

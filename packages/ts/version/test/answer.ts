@@ -1,9 +1,9 @@
-// What this package answers for a vector of `vectors/version/bump/` or `message/`, whose shape is written at the
-// head of `crates/lunarlight-version/tests/vectors.rs`. The kind of a case is its directory, which
-// `cases.ts` hands over as `kind`.
+// What this package answers for a vector of `vectors/version/bump/`, `pattern/` or `message/`,
+// whose shape is written at the head of `crates/lunarlight-version/tests/vectors.rs`. The kind of a
+// case is its directory, which `cases.ts` hands over as `kind`.
 
 import { type Fields, fields, text } from '../../tools/vectors.ts';
-import { readBump, readBumps } from '../src/index.ts';
+import { BumpPattern, bumpSize, readBump, readBumps } from '../src/index.ts';
 
 /** What this package answers for `input`, by its kind. */
 export function answer(input: Fields): unknown {
@@ -11,7 +11,21 @@ export function answer(input: Fields): unknown {
     switch (text(kind)) {
         case 'bump': {
             const bump = readBump(text(fields(rest, ['title'])['title']));
-            return bump === undefined ? null : { ...bump, from: bump.from ?? null };
+            return bump === undefined
+                ? null
+                : { ...bump, from: bump.from ?? null, to: bump.to ?? null };
+        }
+        case 'pattern': {
+            const input = fields(rest, ['pattern', 'title']);
+            const bump = new BumpPattern(text(input['pattern'])).read(text(input['title']));
+            return bump === undefined
+                ? null
+                : {
+                      package: bump.package,
+                      from: bump.from ?? null,
+                      to: bump.to ?? null,
+                      size: bumpSize(bump) ?? null,
+                  };
         }
         case 'message': {
             const bumps = readBumps(text(fields(rest, ['message'])['message']));

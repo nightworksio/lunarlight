@@ -2,10 +2,13 @@
 
 What a dependency bot's pull request proposes, read from its title: the
 package, the version it goes from where the title says, and the version it
-goes to, and every package its commit message bumps, as the Rust crate `lunarlight-version` reads them, which the
-shared vectors in `vectors/version/bump` and `vectors/version/message` hold. It needs nothing of Node's:
-it runs in a Worker as it does in Node. The crate's readers and order of
-versions are Rust's alone.
+goes to, by the bots' forms or by a pattern a configuration writes, the
+size of the bump, and every package its commit message bumps, as the Rust
+crate `lunarlight-version` reads them, which the shared vectors in
+`vectors/version/bump`, `vectors/version/pattern` and
+`vectors/version/message` hold. It needs nothing of Node's: it runs in a
+Worker as it does in Node. The crate's readers and order of versions in a
+scheme are Rust's alone.
 
 ```ts
 import { readBump } from '@nightworksio/lunarlight-version';
@@ -35,6 +38,39 @@ readBump('Update README to v2 format'); // undefined
   a version with no digit, a version with a space outside a requirement,
   or a title longer than `MOST_TITLE_BYTES`, 1024 bytes of UTF-8. A `v`
   before a digit is left off a version, so `v2.0.1` and `2.0.1` are one.
+
+## A pattern a configuration writes
+
+```ts
+import { BumpPattern, bumpSize, readBump } from '@nightworksio/lunarlight-version';
+
+const own = [new BumpPattern('deps: {package} {from} -> {to}')];
+const bump = readBump('deps: serde 1.0.1 -> v1.1.0', own);
+// { package: 'serde', from: '1.0.1', to: '1.1.0' }
+bumpSize(bump); // 'minor'
+new BumpPattern('Bump {to}'); // throws PatternError, kind 'no_package'
+```
+
+A bot `readBump` does not know is read by a `BumpPattern`: `{package}`,
+`{from}` and `{to}` stand for what they name, `*` for any run of
+characters, and every other character for itself, ASCII letters in either
+case. A pattern matches only a whole title, each part from the first
+taking the shortest run that lets the rest match, and a version the whole
+run up to white space, a `v` before a digit left off. `to` is `undefined`
+where the pattern names no `{to}`. `readBump(title, patterns)` reads a
+title by the patterns first and by the bots' forms after them.
+
+A pattern longer than `MOST_PATTERN_BYTES`, 1024 bytes of UTF-8, is
+refused as `too_long`; then one that leaves a `{` open as `unclosed`,
+names another placeholder as `unknown`, names one twice as `repeated`, or
+names no `{package}` as `no_package`, each a `PatternError` whose
+`placeholder` names the one it is about.
+
+`bumpSize` reads a bump's two versions as one to three numbers joined by
+dots, for a caller that does not know their scheme: `major`, `minor` or
+`patch`, the first that moved, a missing number read as zero, or `same`;
+`undefined` for a pre-release, a requirement, a fourth number, or a bump
+that says no version it goes from.
 
 ## A commit message
 

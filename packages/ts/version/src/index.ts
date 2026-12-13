@@ -9,7 +9,12 @@
  *   metadata block Dependabot appends, each update saying which of the two says it.
  * - {@link readBump}: Dependabot's, Renovate's, Snyk's and the other bots' title forms, a
  *   Renovate manager's topic words left out of the package, and `undefined` for a title that is no
- *   bot's, never an error.
+ *   bot's, never an error; a configuration's own patterns read before them.
+ * - {@link BumpPattern}: a pattern a configuration writes for a bot's title, `{package}`, `{from}`
+ *   and `{to}` taken out of a whole title, refused with a {@link PatternError} that names what is
+ *   wrong.
+ * - {@link bumpSize}: how far a bump moves its package, read as plain numbers where the scheme of
+ *   its versions is not known.
  */
 
 export { type Bump, MOST_TITLE_BYTES, readBump } from './bump.ts';
@@ -22,3 +27,11 @@ export {
     readBumps,
     type Update,
 } from './message.ts';
+export {
+    BumpPattern,
+    bumpSize,
+    MOST_PATTERN_BYTES,
+    PatternError,
+    type PatternKind,
+    type Size,
+} from './pattern.ts';

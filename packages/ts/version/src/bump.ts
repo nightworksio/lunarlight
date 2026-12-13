@@ -3,6 +3,8 @@
 
 import { longerThan, lower } from '@nightworksio/lunarlight-bytes';
 
+import type { BumpPattern } from './pattern.ts';
+
 /**
  * The most bytes of a title that is read, in UTF-8: GitHub holds a pull request's title to 256
  * characters, which UTF-8 writes in at most 1024 bytes. A longer text is no bot's title.
@@ -42,8 +44,11 @@ export interface Bump {
     readonly package: string;
     /** The version it goes from, where the title says. */
     readonly from: string | undefined;
-    /** The version it goes to, a requirement, or a digest. */
-    readonly to: string;
+    /**
+     * The version it goes to, a requirement, or a digest: every bot's title says, and a
+     * {@link BumpPattern} that names no `{to}` does not.
+     */
+    readonly to: string | undefined;
 }
 
 /**
@@ -53,8 +58,17 @@ export interface Bump {
  * forms of pyup, Scala Steward and Depfu, after any tags, conventional commit type and gitmoji, and
  * before a bot's suffix. `undefined` for any other title, and for one longer than
  * {@link MOST_TITLE_BYTES}; never an error.
+ *
+ * A configuration's own `patterns` read the title first, the first that reads it naming the bump,
+ * so that one can read a title the bots' forms would read another way.
  */
-export function readBump(title: string): Bump | undefined {
+export function readBump(title: string, patterns: readonly BumpPattern[] = []): Bump | undefined {
+    for (const pattern of patterns) {
+        const read = pattern.read(title);
+        if (read !== undefined) {
+            return read;
+        }
+    }
     if (longerThan(title, MOST_TITLE_BYTES)) {
         return undefined;
     }
@@ -183,7 +197,15 @@ export function version(written: string, requirement: boolean): string | undefin
     if (!/\d/.test(trimmed) || (!requirement && trimmed.includes(' '))) {
         return undefined;
     }
-    return /^[vV]\d/.test(trimmed) ? trimmed.slice(1) : trimmed;
+    return bare(trimmed);
+}
+
+/**
+ * `written` without a `v` or `V` before a digit, which Renovate writes before every version and
+ * Dependabot before none, so that `v2.0.1` and `2.0.1` are one version.
+ */
+export function bare(written: string): string {
+    return /^[vV]\d/.test(written) ? written.slice(1) : written;
 }
 
 /** Whether `text` starts with the ASCII `words`, in either case. */
