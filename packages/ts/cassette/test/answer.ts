@@ -1,4 +1,5 @@
 import { base64, textOf } from '@nightworksio/lunarlight-bytes';
+import { type Shape, segmentAfter, shapes } from '@nightworksio/lunarlight-redact';
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
 import {
@@ -8,6 +9,7 @@ import {
     Matching,
     ReadError,
     Replay,
+    Scrub,
     Strayed,
     Unanswered,
 } from '../src/index.ts';
@@ -118,7 +120,22 @@ async function replayed(cassette: Cassette, input: Fields): Promise<object> {
     return { answers, unmatched: unmatched(replay).length, unused };
 }
 
-/** What this package answers for the `input` of a vector: what it reads, or what it replays. */
+/** What a scrub of the rules `given` makes of `cassette`: its shapes beside those that ship. */
+function scrubbed(cassette: Cassette, given: unknown): object {
+    const { knowing, shapes: added } = fields(given, ['knowing', 'shapes']);
+    const own = list(added).map((shape): Shape => {
+        const { name, pattern, after } = fields(shape, ['name', 'pattern', 'after']);
+        return after === undefined
+            ? { name: text(name), pattern: text(pattern) }
+            : segmentAfter(text(name), text(after));
+    });
+    const scrub = new Scrub()
+        .redacting({ shapes: [...shapes, ...own] })
+        .knowing(list(knowing).map(text));
+    return read(scrub.scrubbed(cassette));
+}
+
+/** What this package answers for the `input` of a vector: what it reads, replays or scrubs. */
 export async function answer(input: Fields): Promise<unknown> {
     const { file, cassette } = fields(input, [
         'file',
@@ -128,6 +145,7 @@ export async function answer(input: Fields): Promise<unknown> {
         'in_order',
         'matching',
         'limits',
+        'scrub',
     ]);
     const written = file === undefined ? JSON.stringify(cassette) : text(file);
     const limits = input['limits'] as { bytes: number } | undefined;
@@ -135,6 +153,9 @@ export async function answer(input: Fields): Promise<unknown> {
     // A vector that sets the limits is not held to writing the file again.
     if (file !== undefined && limits === undefined && found.toJson() !== written) {
         throw new Error(`${found.toJson()}\nis written otherwise than\n${written}`);
+    }
+    if (input['scrub'] !== undefined) {
+        return scrubbed(found, input['scrub']);
     }
     return input['requests'] === undefined ? read(found) : await replayed(found, input);
 }

@@ -1,6 +1,7 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 
+import { segmentAfter, shapes } from '@nightworksio/lunarlight-redact';
 import * as secret from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
@@ -94,6 +95,35 @@ test('what was recorded is replayed without the secret', async () => {
         'it was recorded as unanswered',
         true,
     ]);
+    expect(() => {
+        replay.finish();
+    }).not.toThrow();
+});
+
+test("a secret in a URL's path is not written, and the request still replays", async () => {
+    const hook = `https://${['hooks', 'slack'].join('.')}.com/services/T0ABCDEFG/B0ABCDEFG/`;
+    const reset = 'https://app.example/password/reset/';
+    const token = ['n0tAr3al', 'Sec4etF0rAnyW3bh'].join('');
+    const scrub = new Scrub().redacting({
+        shapes: [...shapes, segmentAfter('reset', '/password/reset/')],
+    });
+    const recorder = new Recorder(scripted(answer('ok'), answer('<form>')), stopped()).scrubbing(
+        scrub,
+    );
+    await recorder.fetch(`${hook}${token}`, { method: 'POST', body: '{}' });
+    await recorder.fetch(`${reset}${token}`);
+    const made = recorder.cassette();
+    expect(made.exchanges.map(({ request }) => request.url)).toEqual([
+        `${hook}${REDACTED}`,
+        `${reset}${REDACTED}`,
+    ]);
+    expect(made.toJson()).not.toContain(token);
+    const replay = new Replay(made);
+    const other = ['an0ther', 'Sec4etF0rAnyW3bh'].join('');
+    expect((await replay.fetch(`${hook}${other}`, { method: 'POST', body: '{}' })).status).toBe(
+        200,
+    );
+    expect((await replay.fetch(`${reset}${other}`)).status).toBe(200);
     expect(() => {
         replay.finish();
     }).not.toThrow();
