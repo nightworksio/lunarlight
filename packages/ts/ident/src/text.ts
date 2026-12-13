@@ -117,6 +117,39 @@ export function mod11And10(text: string): boolean {
 }
 
 /**
+ * The weights of the 11-test, from the first of its nine digits to the last. The last digit's
+ * weight is -1, written as 10, which is the same modulo 11 and keeps the sum from going below
+ * nothing.
+ */
+const ELEVEN_TEST: readonly number[] = [9, 8, 7, 6, 5, 4, 3, 2, 10];
+
+/**
+ * Whether `text` is nine ASCII digits that pass the 11-test: the first eight weighed from 9 down to
+ * 2 and the last by -1, to a sum that divides by eleven.
+ *
+ * It is the check of a Dutch citizen service number (BSN) and of a company's RSIN, which a Dutch VAT
+ * number given out before 2020 is made of, and about one in eleven runs of nine digits passes it.
+ * Nine zeros pass the sum, and are no number anyone is given: a caller that tells a number from a
+ * run of digits refuses them as well.
+ */
+export function elevenTest(text: string): boolean {
+    return /^[0-9]{9}$/.test(text) && weighted(text, ELEVEN_TEST) % 11 === 0;
+}
+
+/**
+ * What is left modulo 97 of `text` read as ISO 7064's MOD 97-10 reads it, a digit as itself and a
+ * capital as the two digits of its place after the digits, `A` as 10 and `Z` as 35; `undefined`
+ * where a character is neither.
+ *
+ * It is the check of an IBAN, whose remainder is 1 with its first four characters moved to its end,
+ * of a Dutch sole trader's VAT number, with `NL` before it, and of a creditor's reference. It is
+ * read in capitals, as each of them is written once its spaces are left out.
+ */
+export function mod97And10(text: string): number | undefined {
+    return /^[0-9A-Z]*$/.test(text) ? mod97(text) : undefined;
+}
+
+/**
  * What `text` leaves modulo 97 by ISO 7064's MOD 97-10, a digit as itself and a capital as 10 to
  * 35, as an IBAN and a Dutch sole trader's VAT number are worked.
  */

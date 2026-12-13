@@ -12,8 +12,10 @@ import {
     Postcode,
     Vat,
     countryOfIso,
+    elevenTest,
     IdentError,
     isoOf,
+    mod97And10,
 } from '../src/index.ts';
 
 /** The plan a vector names, `{ code, trunk?, exit? }`, or `undefined` for one that is none. */
@@ -85,6 +87,10 @@ export function answer(input: Fields): unknown {
     } = fields(rest, ['text', 'country', 'plan', 'from']);
     const written = text(given);
     switch (text(kind)) {
+        case 'eleven':
+            return elevenTest(written);
+        case 'mod97':
+            return mod97And10(written) ?? null;
         case 'gtin': {
             const gtin = Gtin.read(written);
             return {

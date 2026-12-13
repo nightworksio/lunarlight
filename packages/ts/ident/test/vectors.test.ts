@@ -4,9 +4,9 @@ import { failures } from '../../tools/vectors.ts';
 import { answer } from './answer.ts';
 import { cases } from './cases.ts';
 
-test('every vector of gtin/, iban/, vat/, kvk/, postcode/, phone/ and dialling/ is answered', async () => {
+test('every vector of gtin/, iban/, vat/, kvk/, postcode/, phone/, dialling/, eleven/ and mod97/ is answered', async () => {
     const all = cases();
-    expect(all.length).toBeGreaterThanOrEqual(386);
+    expect(all.length).toBeGreaterThanOrEqual(410);
     expect(await failures(all, answer)).toEqual([]);
 });
 

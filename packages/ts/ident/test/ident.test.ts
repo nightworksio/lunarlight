@@ -30,7 +30,9 @@ import {
     called,
     countryOfIso,
     countryOfPrefix,
+    elevenTest,
     isoOf,
+    mod97And10,
     says,
 } from '../src/index.ts';
 import {
@@ -138,6 +140,31 @@ describe('text', () => {
         expect(mod97('3214282912345698765432161182')).toBe(1);
         expect(mod97('A')).toBe(10);
         expect(mod97('Z9')).toBe(359 % 97);
+        expect(mod97And10('3214282912345698765432161182')).toBe(1);
+        expect(mod97And10('Z9')).toBe(359 % 97);
+        expect(mod97And10('')).toBe(0);
+        for (const refused of ['z9', '1 2', '12-3', 'é', '12\n']) {
+            expect(mod97And10(refused), refused).toBeUndefined();
+        }
+    });
+
+    test('the 11-test is nine digits weighed to a multiple of eleven', () => {
+        for (const passes of ['111222333', '123456782', '999999990', '000000012', '000000000']) {
+            expect(elevenTest(passes), passes).toBe(true);
+        }
+        for (const fails of [
+            '123456789',
+            '123456781',
+            '12345678',
+            '1234567820',
+            '0123456782',
+            '12345678a',
+            '1234.5678',
+            '123456782\n',
+            '',
+        ]) {
+            expect(elevenTest(fails), fails).toBe(false);
+        }
     });
 
     test('a date is one the calendar has', () => {

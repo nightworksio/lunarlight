@@ -108,9 +108,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // zones `schedule`'s.
     ical: 15_900,
     // Each identifier read past its spaces and separators, with GS1's check and restricted
-    // prefixes, the IBAN Registry's length of each of 89 countries and MOD 97-10, the check of each
-    // member state's VAT numbers, birth dates among them, and a phone number read under a plan of
-    // dialling; the bytes of UTF-8 a text is and ASCII's capitals are `bytes`'.
+    // prefixes, the IBAN Registry's length of each of 89 countries, MOD 97-10 and the 11-test, the
+    // check of each member state's VAT numbers, birth dates among them, and a phone number read
+    // under a plan of dialling; the bytes of UTF-8 a text is and ASCII's capitals are `bytes`'.
     ident: 5_700,
     // The whole reader, each value with its span and each key written twice, the limits it reads
     // within, JSON Pointer read, written and resolved, the compact writer, which keeps a stack of

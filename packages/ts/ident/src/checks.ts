@@ -3,7 +3,17 @@
 
 import { type Checked, digitIs, digitsOf, so } from './checked.ts';
 import { bulgaria, czechia, latvia, slovakia } from './people.ts';
-import { decimal, digits, luhn, mod11And10, mod97, modulo, values, weighted } from './text.ts';
+import {
+    decimal,
+    digits,
+    elevenTest,
+    luhn,
+    mod11And10,
+    mod97,
+    modulo,
+    values,
+    weighted,
+} from './text.ts';
 import type { Country } from './vat.ts';
 
 /** What is wrong with `number`, the digits and letters after the prefix of `country`. */
@@ -252,8 +262,7 @@ function netherlands(number: string): Checked {
     if (!digits(nine) || number.charAt(9) !== 'B' || !digits(number.slice(10))) {
         return 'form';
     }
-    // The weight of -1 is written as 10, the same modulo 11, so the sum never goes below nothing.
-    const eleven = weighted(nine, [9, 8, 7, 6, 5, 4, 3, 2, 10]) % 11 === 0;
+    const eleven = elevenTest(nine);
     return (
         so(/[1-9]/.test(nine), 'unissued') ??
         so(!number.endsWith('00'), 'unissued') ??
