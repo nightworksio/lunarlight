@@ -129,16 +129,21 @@ export function mod11And10(text: string): boolean {
 const ELEVEN_TEST: readonly number[] = [9, 8, 7, 6, 5, 4, 3, 2, 10];
 
 /**
- * Whether `text` is nine ASCII digits that pass the 11-test: the first eight weighed from 9 down to
- * 2 and the last by -1, to a sum that divides by eleven.
+ * Whether `digits` are nine ASCII digits that pass the 11-test: the first eight weighed from 9 down
+ * to 2 and the last by -1, to a sum that divides by eleven.
  *
  * It is the check of a Dutch citizen service number (BSN) and of a company's RSIN, which a Dutch VAT
  * number given out before 2020 is made of, and about one in eleven runs of nine digits passes it.
  * Nine zeros pass the sum, and are no number anyone is given: a caller that tells a number from a
- * run of digits refuses them as well.
+ * run of digits refuses them as well. It reads bytes, so that a scanner asks it of what it found as
+ * it is, and a run of a megabyte is refused by its length before any of it is read.
  */
-export function elevenTest(text: string): boolean {
-    return /^[0-9]{9}$/.test(text) && weighted(text, ELEVEN_TEST) % 11 === 0;
+export function elevenTest(digits: Uint8Array): boolean {
+    return (
+        digits.length === ELEVEN_TEST.length &&
+        digits.every((byte) => byte >= 0x30 && byte <= 0x39) &&
+        weighted(String.fromCharCode(...digits), ELEVEN_TEST) % 11 === 0
+    );
 }
 
 /**

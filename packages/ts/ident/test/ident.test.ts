@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
 import { tables } from '../../tools/files.ts';
 import {
     COUNTRIES,
@@ -152,7 +154,7 @@ describe('text', () => {
 
     test('the 11-test is nine digits weighed to a multiple of eleven', () => {
         for (const passes of ['111222333', '123456782', '999999990', '000000012', '000000000']) {
-            expect(elevenTest(passes), passes).toBe(true);
+            expect(elevenTest(utf8(passes)), passes).toBe(true);
         }
         for (const fails of [
             '123456789',
@@ -161,11 +163,13 @@ describe('text', () => {
             '1234567820',
             '0123456782',
             '12345678a',
+            // A letter that weighs as a digit would, to a multiple of eleven.
+            '12345678S',
             '1234.5678',
             '123456782\n',
             '',
         ]) {
-            expect(elevenTest(fails), fails).toBe(false);
+            expect(elevenTest(utf8(fails)), fails).toBe(false);
         }
     });
 

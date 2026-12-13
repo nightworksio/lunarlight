@@ -1,6 +1,8 @@
 // Each member state's check of its VAT numbers, as its tax administration publishes it: what is
 // wrong with a number after its prefix, or nothing where it holds.
 
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
 import { type Checked, digitIs, digitsOf, so } from './checked.ts';
 import { bulgaria, czechia, latvia, slovakia } from './people.ts';
 import {
@@ -268,7 +270,7 @@ function netherlands(number: string): Checked {
     if (!digits(nine) || number.charAt(9) !== 'B' || !digits(number.slice(10))) {
         return 'form';
     }
-    const eleven = elevenTest(nine);
+    const eleven = elevenTest(utf8(nine));
     return (
         so(/[1-9]/.test(nine), 'unissued') ??
         so(!number.endsWith('00'), 'unissued') ??

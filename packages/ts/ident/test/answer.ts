@@ -2,6 +2,8 @@
 // of `crates/lunarlight-ident/tests/vectors.rs`. The kind of a case is its first directory, which
 // `cases.ts` hands over as `kind`.
 
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
 import { type Fields, fields, number, optional, text } from '../../tools/vectors.ts';
 import {
     Dialling,
@@ -102,7 +104,7 @@ export function answer(input: Fields): unknown {
     const written = text(given);
     switch (text(kind)) {
         case 'eleven':
-            return elevenTest(written);
+            return elevenTest(utf8(written));
         case 'mod97':
             return mod97And10(written) ?? null;
         case 'gtin': {

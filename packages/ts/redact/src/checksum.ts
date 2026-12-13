@@ -3,7 +3,6 @@
 // identifiers. What is here is how much of a run of text one of them is: an IBAN in capitals,
 // electronically or in groups of four, and a BSN of nine digits on its own.
 
-import { lossy } from '@nightworksio/lunarlight-bytes';
 import { IBAN_LENGTHS, elevenTest, mod97And10 } from '@nightworksio/lunarlight-ident';
 
 /**
@@ -84,14 +83,8 @@ function iban(found: Uint8Array): number | undefined {
 
 /**
  * Nine, where `found` is nine digits that pass the 11-test and are not all zeros, which pass the sum
- * and are no one's number. Its length is asked first, so that a run of a megabyte is not decoded
- * only to be refused for it.
+ * and are no one's number.
  */
 function bsn(found: Uint8Array): number | undefined {
-    return (
-        // Stryker disable next-line ConditionalExpression: a run of another length is no nine digits, which the 11-test refuses as well; the length saves the decoding alone.
-        found.length === 9 && elevenTest(lossy(found)) && found.some((byte) => byte !== 0x30)
-            ? found.length
-            : undefined
-    );
+    return elevenTest(found) && found.some((byte) => byte !== 0x30) ? found.length : undefined;
 }
