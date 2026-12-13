@@ -9,12 +9,12 @@ use crate::{Error, Kind, Scheme};
 /// van Koophandel gives a business it registers, which a Dutch invoice,
 /// website and letter must show.
 ///
-/// Eight digits are all it holds to. The numbers once held to an 11-test,
-/// and the ones the chamber gives out now do not: a test that refuses them
-/// refuses real businesses. A leading zero is a digit of its own, as the
-/// numbers once began with the code of the chamber that gave them, and is
-/// kept; a number a spreadsheet wrote without it is seven digits, and
-/// refused rather than guessed at.
+/// Eight digits are all it holds to. The older numbers pass an 11-test and
+/// the newer ones do not: a test that refuses them refuses real
+/// businesses. A leading zero is a digit of its own, in the older numbers
+/// the code of the chamber that gave them, and is kept; a number a
+/// spreadsheet wrote without it is seven digits, and refused rather than
+/// guessed at.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Kvk {
     digits: String,
