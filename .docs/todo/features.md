@@ -820,6 +820,16 @@ the architecture table lands with the crate.
       key path, and the place it is written is found from that path, as
       a reader's refusal is found from its span, in the crate and its TS
       twin, with vectors.
+- [ ] **P9.62 `redact` finds an IBAN through `ident`.** (agent:
+      `lunarlight-extractor`, S) `redact` holds its own table of IBAN
+      lengths and its own MOD 97, beside `ident`'s, a layer below it. It
+      reads an IBAN through `ident`, in the crate and its TS twin, and
+      the copy goes; the BSN's 11-test and the Dutch VAT number's are one
+      weighted check, held once where both read it.
+- [ ] **P9.63 A fuzz target for a phone number.** (agent:
+      `lunarlight-extractor`, S) `ident`'s `Phone::read_in` walks a
+      number's characters by hand. A fuzz target reads any bytes as one,
+      and finds no panic and no answer past its bound.
 
 Not now, each with what would change that:
 
