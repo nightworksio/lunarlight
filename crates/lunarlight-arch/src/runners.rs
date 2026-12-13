@@ -26,6 +26,7 @@ use std::path::Path;
 use proc_macro2::{TokenStream, TokenTree};
 
 use crate::layout::Table;
+use crate::source::read_if_file;
 
 /// The file that marks a directory of vectors the crate alone answers, as
 /// testkit's shared reader and the twins' tools read it.
@@ -79,19 +80,6 @@ pub fn defines_vector(runner: &str) -> bool {
                 })
         })
     })
-}
-
-/// A file's text, or `None` when there is no such file.
-fn read(path: &Path) -> Result<Option<String>, ReadError> {
-    if !path.is_file() {
-        return Ok(None);
-    }
-    std::fs::read_to_string(path)
-        .map(Some)
-        .map_err(|source| ReadError::Io {
-            path: path.to_path_buf(),
-            source,
-        })
 }
 
 /// Whether anything under `directory` is a vector.
@@ -180,7 +168,7 @@ fn check_by(prefix: &str, crate_only: &[&str], root: &Path) -> Result<Vec<String
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
         let member = format!("crates/{prefix}{component}");
-        let runner = read(&root.join(&member).join("tests/vectors.rs"))?;
+        let runner = read_if_file(&root.join(&member).join("tests/vectors.rs"))?;
         if !runner.as_ref().is_some_and(|text| reads(text, &component)) {
             found.push(format!(
                 "{member}/tests/vectors.rs does not read vectors/{component} when it runs; answer every vector with `lunarlight_testkit::vectors::answer_vectors(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/{component}\"), \"{component}\", …)`, so none is passed over for not being listed or built"

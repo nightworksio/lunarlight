@@ -367,9 +367,9 @@ impl Tree {
     }
 
     fn write(&self, path: &str, contents: &str) {
-        let path = self.root.join(path);
-        std::fs::create_dir_all(path.parent().expect("below the root")).expect("its directory");
-        std::fs::write(path, contents).expect("the file is written");
+        self.root
+            .write(path, contents)
+            .expect("the file is written");
     }
 
     fn workspace(&self) -> Workspace {

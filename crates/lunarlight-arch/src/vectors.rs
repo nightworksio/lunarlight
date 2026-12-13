@@ -182,7 +182,7 @@ fn name(path: &Path) -> String {
 }
 
 /// Every `.json` file under `directory`.
-fn collect(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), ReadError> {
+pub(crate) fn collect(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), ReadError> {
     for path in entries(directory)? {
         if path.is_dir() {
             collect(&path, files)?;

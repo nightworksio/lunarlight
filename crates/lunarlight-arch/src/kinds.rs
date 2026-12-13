@@ -23,12 +23,14 @@
 //! - `one kind: …`: the component is asked one thing.
 
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use serde_json::{Value, json};
 
 use crate::layout::Table;
+use crate::source::read_if_file;
+use crate::vectors::collect;
 use crate::workspace::{ReadError, entries};
 
 /// The heading of the README's table of components.
@@ -337,31 +339,8 @@ fn code_words(text: &str) -> Option<BTreeSet<String>> {
     Some(found)
 }
 
-/// A file's text, or `None` when there is no such file.
-fn text(path: &Path) -> Result<Option<String>, ReadError> {
-    if !path.is_file() {
-        return Ok(None);
-    }
-    std::fs::read_to_string(path)
-        .map(Some)
-        .map_err(|source| ReadError::Io {
-            path: path.to_path_buf(),
-            source,
-        })
-}
-
 /// Every `.json` file below `directory`, as its case and its input.
 fn cases(directory: &Path) -> Result<Vec<(String, Option<Value>)>, ReadError> {
-    fn collect(directory: &Path, into: &mut Vec<PathBuf>) -> Result<(), ReadError> {
-        for path in entries(directory)? {
-            if path.is_dir() {
-                collect(&path, into)?;
-            } else if path.extension().is_some_and(|kind| kind == "json") {
-                into.push(path);
-            }
-        }
-        Ok(())
-    }
     let mut files = Vec::new();
     collect(directory, &mut files)?;
     let mut found = Vec::new();
@@ -374,7 +353,7 @@ fn cases(directory: &Path) -> Result<Vec<(String, Option<Value>)>, ReadError> {
             .map(|part| part.as_os_str().to_string_lossy())
             .collect::<Vec<_>>()
             .join("/");
-        let input = text(&file)?
+        let input = read_if_file(&file)?
             .and_then(|text| serde_json::from_str::<Value>(&text).ok())
             .and_then(|vector| vector.get("input").cloned());
         found.push((case, input));
@@ -461,7 +440,7 @@ pub fn check<L>(table: &Table<L>, root: &Path) -> Result<Vec<String>, ReadError>
 
 /// [`check`], given the table's prefix, which is all of the table it reads.
 fn check_by(prefix: &str, root: &Path) -> Result<Vec<String>, ReadError> {
-    let readme = text(&root.join(README))?.unwrap_or_default();
+    let readme = read_if_file(&root.join(README))?.unwrap_or_default();
     let rows = rows(&readme);
     let mut found = Vec::new();
     let mut components = Vec::new();
@@ -497,7 +476,7 @@ fn check_by(prefix: &str, root: &Path) -> Result<Vec<String>, ReadError> {
         let path = root
             .join(SCHEMAS)
             .join(format!("{}.schema.json", row.component));
-        if text(&path)?.as_deref() != Some(schema(row).as_str()) {
+        if read_if_file(&path)?.as_deref() != Some(schema(row).as_str()) {
             found.push(format!(
                 "{SCHEMAS}/{0}.schema.json is not what the row of `{0}` in {README} gives; write it with `cargo run -p lunarlight-arch -- vector-schema {0} > {SCHEMAS}/{0}.schema.json`",
                 row.component
@@ -560,7 +539,7 @@ fn row_problems(
     // Where there is no runner to read, the kinds are held to no code, and
     // that is said rather than passed over.
     let runner = format!("crates/{prefix}{component}/tests/vectors.rs");
-    let Some(source) = text(&root.join(&runner))? else {
+    let Some(source) = read_if_file(&root.join(&runner))? else {
         found.push(format!(
             "{runner} does not exist, so no runner's code tells apart the kinds the row of `{component}` in {README} names"
         ));

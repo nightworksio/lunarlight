@@ -14,7 +14,8 @@ pub(crate) fn workspace() -> Workspace {
     Workspace::read_every(&root(), &TABLE).expect("cargo metadata describes every workspace")
 }
 
-fn root() -> PathBuf {
+/// The workspace's root, as the file system resolves it.
+pub(crate) fn root() -> PathBuf {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     root.canonicalize().expect("the workspace's root exists")
 }

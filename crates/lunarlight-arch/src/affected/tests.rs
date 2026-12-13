@@ -209,11 +209,7 @@ fn package(name: &str, needs: &[(&str, Kind)]) -> Package {
 #[test]
 fn the_graph_is_read_from_the_workspace_and_the_packages_manifests() {
     let root = Scratch::new("lunarlight-affected").expect("a directory");
-    let write = |path: &str, text: &str| {
-        let path = root.join(path);
-        std::fs::create_dir_all(path.parent().expect("a parent")).expect("a directory");
-        std::fs::write(path, text).expect("a file");
-    };
+    let write = |path: &str, text: &str| root.write(path, text).expect("a file");
     write(
         "packages/ts/webhook/package.json",
         r#"{"dependencies": {"hono": "4", "@nightworksio/lunarlight-secret": "1"}}"#,
@@ -285,8 +281,7 @@ fn a_manifest_that_cannot_be_read_is_said_so() {
 
     let root = Scratch::new("lunarlight-affected-shut").expect("a directory");
     let manifest = root.join("packages/ts/shut/package.json");
-    std::fs::create_dir_all(manifest.parent().expect("a parent")).expect("a directory");
-    std::fs::write(&manifest, "{}").expect("a file");
+    root.write(&manifest, "{}").expect("a file");
     std::fs::set_permissions(&manifest, std::fs::Permissions::from_mode(0o000)).expect("shut");
     let read = graph(&root, &Workspace::default());
     let _ = std::fs::set_permissions(&manifest, std::fs::Permissions::from_mode(0o644));

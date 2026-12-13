@@ -15,6 +15,7 @@
 use std::path::Path;
 
 use crate::layout::{Facts, Table};
+use crate::source::read;
 use crate::workspace::{ReadError, Workspace, entries};
 
 /// The words a fence of a crate doc opens with that mean Rust: none, and
@@ -309,13 +310,6 @@ fn published(text: &str) -> bool {
             .get("private")
             .and_then(serde_json::Value::as_bool)
             != Some(true)
-    })
-}
-
-fn read(path: &Path) -> Result<String, ReadError> {
-    std::fs::read_to_string(path).map_err(|source| ReadError::Io {
-        path: path.to_path_buf(),
-        source,
     })
 }
 

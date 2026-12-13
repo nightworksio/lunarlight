@@ -4,32 +4,6 @@
 # or why they stay apart. A copy that is taken out takes its line out with
 # it, and a new copy is never added here: call the one there is.
 
-# Not in Q13: arch reads a file into a ReadError four times, where source.rs
-# shares one `read` with the crate; the others call it.
-crates/lunarlight-arch/src/manifests.rs:read
-crates/lunarlight-arch/src/readmes.rs:read
-crates/lunarlight-arch/src/source.rs:read
-crates/lunarlight-arch/src/spec.rs:read
-
-# Not in Q13: kinds reads a file into a ReadError as runners does.
-crates/lunarlight-arch/src/kinds.rs:text
-crates/lunarlight-arch/src/runners.rs:read
-
-# Not in Q13: kinds walks the vectors' directory as vectors does.
-crates/lunarlight-arch/src/kinds.rs:cases::collect
-crates/lunarlight-arch/src/vectors.rs:collect
-
-# Not in Q13: arch's tests write a scratch tree each their own way; one
-# scratch helper for the crate's tests.
-crates/lunarlight-arch/src/kinds/tests.rs:Scratch::write
-crates/lunarlight-arch/src/readers.rs:tests::Scratch::write
-crates/lunarlight-arch/src/readmes/tests.rs:Scratch::write
-crates/lunarlight-arch/src/runners/tests.rs:Scratch::write
-
-# Not in Q13: the workspace's root is found twice in arch's tests.
-crates/lunarlight-arch/tests/arch/held.rs:root
-crates/lunarlight-arch/tests/arch/schema.rs:root
-
 # Q13.9: a test redaction gate over the same two secrets.
 crates/lunarlight-cassette/src/leak.rs:tests::gate
 crates/lunarlight-redact/src/gate/tests.rs:gate

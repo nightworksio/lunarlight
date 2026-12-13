@@ -32,6 +32,7 @@ use std::path::Path;
 
 use crate::layout::{Bans, Facts, Table};
 use crate::lints::{self, Tables};
+use crate::source::read;
 use crate::workspace::{Package, ReadError, Workspace, inherits_lints};
 
 /// The tables of a manifest that declare dependencies. Each may also be
@@ -342,13 +343,6 @@ fn config(
                 .collect(),
         },
     )
-}
-
-fn read(path: &Path) -> Result<String, ReadError> {
-    std::fs::read_to_string(path).map_err(|source| ReadError::Io {
-        path: path.to_path_buf(),
-        source,
-    })
 }
 
 /// Every place a manifest of `workspace`, or the configuration beside one,

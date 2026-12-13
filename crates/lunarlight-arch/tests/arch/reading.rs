@@ -24,10 +24,7 @@ impl Scratch {
     }
 
     fn write(&self, path: &str, contents: &str) {
-        let path = self.0.join(path);
-        fs::create_dir_all(path.parent().expect("a file is in a directory"))
-            .expect("the directory is made");
-        fs::write(path, contents).expect("the file is written");
+        self.0.write(path, contents).expect("the file is written");
     }
 
     fn member(&self, name: &str, rest: &str) {

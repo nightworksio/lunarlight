@@ -19,12 +19,9 @@ use lunarlight_arch::table::TABLE;
 use lunarlight_arch::vectors;
 use serde_json::Value;
 
-const SCHEMA: &str = include_str!("../../../../schemas/vector.schema.json");
+use crate::held::root;
 
-fn root() -> PathBuf {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    root.canonicalize().expect("the workspace's root exists")
-}
+const SCHEMA: &str = include_str!("../../../../schemas/vector.schema.json");
 
 fn schema() -> Value {
     serde_json::from_str(SCHEMA).expect("the schema is JSON")

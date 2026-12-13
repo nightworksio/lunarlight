@@ -101,12 +101,7 @@ fn last() -> u32 {
 #[test]
 fn each_file_of_a_package_that_is_not_shipped_is_test_code() {
     let root = Scratch::new("lunarlight-arch-scratch").expect("the directory is made");
-    let write = |path: &str, text: &str| {
-        let path = root.join(path);
-        std::fs::create_dir_all(path.parent().expect("a file is in a directory"))
-            .expect("the directory is made");
-        std::fs::write(path, text).expect("the file is written");
-    };
+    let write = |path: &str, text: &str| root.write(path, text).expect("the file is written");
     let id = "fn id() -> u32 {\n    std::process::id()\n}\n";
     write(
         "crates/a/src/lib.rs",

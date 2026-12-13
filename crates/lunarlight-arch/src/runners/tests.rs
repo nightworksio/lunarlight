@@ -88,10 +88,7 @@ impl Scratch {
     }
 
     fn write(&self, path: &str, contents: &[u8]) {
-        let path = self.0.join(path);
-        std::fs::create_dir_all(path.parent().expect("a file is in a directory"))
-            .expect("the directory is made");
-        std::fs::write(path, contents).expect("the file is written");
+        self.0.write(path, contents).expect("the file is written");
     }
 
     fn check(&self) -> Result<Vec<String>, String> {

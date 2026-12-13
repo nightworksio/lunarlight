@@ -28,9 +28,8 @@
 //! carries a component where it has a feature of the component's short
 //! name.
 
-use std::path::Path;
-
 use crate::layout::{Role, Table};
+use crate::source::read;
 use crate::workspace::{ReadError, Workspace};
 
 /// Where a workspace's specification names its components, and the words
@@ -629,13 +628,6 @@ fn headings(known: &Known, part: usize, sources: &[(&str, &str)]) -> Vec<String>
         }
     }
     found
-}
-
-fn read(path: &Path) -> Result<String, ReadError> {
-    std::fs::read_to_string(path).map_err(|source| ReadError::Io {
-        path: path.to_path_buf(),
-        source,
-    })
 }
 
 #[cfg(test)]

@@ -401,11 +401,22 @@ fn module_directory(file: &Path) -> PathBuf {
     }
 }
 
+/// The text of the file at `path`. Every rule reads a file through it, so
+/// one that cannot be read is named the same way by each.
 pub(crate) fn read(path: &Path) -> Result<String, ReadError> {
     std::fs::read_to_string(path).map_err(|source| ReadError::Io {
         path: path.to_path_buf(),
         source,
     })
+}
+
+/// The text of the file at `path`, or `None` where there is no such file:
+/// for what a rule reads only where a crate has it.
+pub(crate) fn read_if_file(path: &Path) -> Result<Option<String>, ReadError> {
+    if !path.is_file() {
+        return Ok(None);
+    }
+    read(path).map(Some)
 }
 
 /// Every `.rs` file under `directory`, which may not exist.
