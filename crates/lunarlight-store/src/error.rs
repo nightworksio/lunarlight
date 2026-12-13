@@ -189,6 +189,17 @@ impl StoreError {
         }
     }
 
+    /// The same error, said of the statement at `place` of a transaction,
+    /// counted from 1: its reason begins `statement 2: `, and what the
+    /// driver said and what it came from are kept. A transaction fails at
+    /// its first failing statement, and which one that was is what its
+    /// caller looks for first.
+    #[must_use]
+    pub fn at_statement(self, place: usize) -> Self {
+        let reason = format!("statement {place}: {}", self.reason());
+        self.with_reason(reason)
+    }
+
     /// Which side it failed on.
     #[must_use]
     pub const fn failed(&self) -> FailedKind {
@@ -337,6 +348,21 @@ mod tests {
             StoreError::new(FailedKind::Unaddressed, "no"),
             StoreError::unaddressed("no")
         );
+    }
+
+    #[test]
+    fn an_error_is_said_of_the_statement_it_failed_at() {
+        let said = Said::new("database is locked");
+        let busy = StoreError::unavailable("busy")
+            .with_said(said.clone())
+            .with_source(std::io::Error::other("locked"));
+        let placed = busy.at_statement(3);
+        assert_eq!(placed.reason(), "statement 3: busy");
+        assert_eq!(placed.failed(), FailedKind::Unavailable);
+        assert_eq!(placed.said(), Some(&said));
+        assert!(placed.source().is_some());
+        let twice = StoreError::refused("no").at_statement(1).at_statement(2);
+        assert_eq!(twice.reason(), "statement 2: statement 1: no");
     }
 
     #[test]

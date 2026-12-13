@@ -211,7 +211,7 @@ pub fn quotes_the_text(said: &str, statements: &[Statement]) -> bool {
 pub fn checked(statements: &[Statement]) -> Result<(), StoreError> {
     (1..).zip(statements).try_for_each(|(place, statement)| {
         text::one_statement(&statement.sql)
-            .map_err(|why| StoreError::refused(format_args!("statement {place}: {why}")))
+            .map_err(|why| StoreError::refused(why).at_statement(place))
     })
 }
 
