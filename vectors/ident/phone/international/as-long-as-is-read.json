@@ -1,0 +1,13 @@
+{
+  "component": "ident",
+  "case": "phone/international/as-long-as-is-read",
+  "input": {
+    "text": "+31 6 12345678                                                  "
+  },
+  "expect": {
+    "ok": {
+      "written": "+31612345678",
+      "digits": "31612345678"
+    }
+  }
+}
