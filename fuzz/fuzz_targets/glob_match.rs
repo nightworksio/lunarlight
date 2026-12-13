@@ -4,8 +4,8 @@
 //!
 //! The first byte says how the glob is read: whether `**` crosses
 //! directories, whether it is kept below its root, whether it reads classes
-//! and escapes, whether it is read over a name rather than a path, and
-//! whether a class written wrongly is refused. The first line after it is
+//! and escapes, whether it is read over a name rather than a path, whether
+//! a class written wrongly is refused, and whether it reads named slots. The first line after it is
 //! the glob, and each line after that a path. A glob that is read is no
 //! longer than it says; a path it matches is below its base, or starts with
 //! it over a name, has as many segments as its depth says, and holds at
@@ -14,12 +14,15 @@
 //! matches no path that leaves its root. Without classes and escapes it
 //! agrees with the slow matcher. The first path, read as a glob with the
 //! same options, overlaps the glob wherever a path matches both, and the
-//! two overlap or not either way round.
+//! two overlap or not either way round. What each wildcard took is there
+//! exactly where the path matches, each text where its range says in the
+//! path, in order and none over another, and a slot held to a predicate
+//! takes only what it accepts, of a path the glob matches.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_glob::{Glob, MOST_BYTES, Options, stays_below};
+use lunarlight_glob::{Glob, MOST_BYTES, Options, Wildcard, stays_below};
 
 /// The slow matcher, which glob's own tests hold it to as well.
 #[path = "../../crates/lunarlight-glob/src/glob/reference.rs"]
@@ -41,7 +44,8 @@ fuzz_target!(|data: &[u8]| {
     let (deep, confined) = (flags & 1 == 1, flags & 2 == 2);
     let (classes, escapes) = (flags & 4 == 4, flags & 8 == 8);
     let (segments, strict) = (flags & 16 == 0, flags & 32 == 32);
-    let plain = !classes && !escapes;
+    let slots = flags & 64 == 64;
+    let plain = !classes && !escapes && !slots;
     let mut lines = text.split('\n');
     let written = lines.next().unwrap_or_default();
     let options = Options::new()
@@ -50,7 +54,8 @@ fuzz_target!(|data: &[u8]| {
         .classes(classes)
         .escapes(escapes)
         .segments(segments)
-        .strict(strict);
+        .strict(strict)
+        .slots(slots);
     let glob = match Glob::with(written, options) {
         Ok(glob) => glob,
         Err(error) => {
@@ -76,6 +81,7 @@ fuzz_target!(|data: &[u8]| {
     }
     for path in paths {
         let matched = glob.matches(path);
+        captured(&glob, path, matched);
         if let Some(other) = other
             .as_ref()
             .filter(|other| matched && other.matches(path))
@@ -130,4 +136,28 @@ fn checked(glob: &str, path: &str, deep: bool, segments: bool) -> bool {
     }
     let apart = |text: &str| text.replace('/', "\u{e000}");
     reference(&apart(glob), &apart(path), false)
+}
+
+/// What each wildcard took of `path`: there where the glob matches it, each
+/// text in its place, in order; and held to a predicate, only what it
+/// accepts, of a path the glob matches.
+fn captured(glob: &Glob, path: &str, matched: bool) {
+    let captures = glob.captures(path);
+    assert_eq!(captures.is_some(), matched, "{glob:?} {path:?}");
+    let mut end = 0;
+    for capture in captures.iter().flat_map(|captures| captures.iter()) {
+        let range = capture.range();
+        assert!(range.start >= end, "{glob:?} {path:?}");
+        assert_eq!(path.get(range.clone()), Some(capture.as_str()));
+        end = range.end;
+    }
+    let even = |_: &str, text: &str| text.len().is_multiple_of(2);
+    if let Some(held) = glob.captures_with(path, even) {
+        assert!(matched, "{glob:?} {path:?}");
+        for capture in held.iter() {
+            if let Wildcard::Slot(name) = capture.wildcard() {
+                assert!(even(name, capture.as_str()), "{glob:?} {path:?}");
+            }
+        }
+    }
 }
