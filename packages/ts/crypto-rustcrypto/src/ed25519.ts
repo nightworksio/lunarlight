@@ -99,7 +99,6 @@ export async function ed25519Signed(
     try {
         const imported = await crypto.subtle.importKey('pkcs8', pkcs8, 'Ed25519', false, ['sign']);
         return new Uint8Array(await crypto.subtle.sign('Ed25519', imported, message));
-        // Stryker disable next-line BlockStatement: the copy is no one else's, so wiping it changes no answer; it shortens how long the seed is in memory.
     } finally {
         pkcs8.fill(0);
     }

@@ -1,7 +1,7 @@
 import { type Bytes, fromBase64 } from '@nightworksio/lunarlight-bytes';
 import { PrivateKey, PublicKey, fromBase64url } from '@nightworksio/lunarlight-crypto';
 import { SecretBytes } from '@nightworksio/lunarlight-secret';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { ed25519Signed, ed25519Verifies, ed25519Weak } from '../src/index.ts';
 
@@ -28,6 +28,15 @@ describe('Ed25519', () => {
             expect(await ed25519Verifies(public_, message, signature)).toBe(true);
         }
         expect(new Uint8Array(given)).toEqual(decoded(PKCS8));
+    });
+
+    test('the PKCS#8 the seed is written into is wiped once it has signed', async () => {
+        const importKey = vi.spyOn(crypto.subtle, 'importKey');
+        const key = PrivateKey.fromPkcs8(SecretBytes.of(decoded(PKCS8)));
+        expect(await ed25519Signed(key, new TextEncoder().encode('the message'))).toHaveLength(64);
+        const written = importKey.mock.calls.map(([, data]) => new Uint8Array(data as Bytes));
+        importKey.mockRestore();
+        expect(written).toEqual([new Uint8Array(decoded(PKCS8).length)]);
     });
 
     test('signs and verifies strictly', async () => {
