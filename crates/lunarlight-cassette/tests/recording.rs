@@ -369,7 +369,7 @@ mod tests {
         assert!(!made.to_json().unwrap().contains(&secret));
 
         let replay = Replay::new(made);
-        let other = ["an0ther", "Sec4etF0rAnyW3bh"].concat();
+        let other = ["s3cond", "Sec4etF0rAnyW3bh"].concat();
         let again = |method, url: String| answered(replay.send(sent(method, &url)));
         assert!(
             again(Method::Post, format!("{hook}{other}"))
