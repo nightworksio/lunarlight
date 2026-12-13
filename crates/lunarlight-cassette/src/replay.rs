@@ -18,7 +18,9 @@ use crate::matching::Matching;
 /// does, so a status that is polled can change. With
 /// [`in_order`](Self::in_order) only the next exchange may. A request that
 /// matches none is refused, and the code under test may well carry on after
-/// that. So a test ends with [`finish`](Self::finish).
+/// that. So a test ends with [`finish`](Self::finish), which fails on it, or
+/// builds the replay [`strays_answered`](Self::strays_answered) where the
+/// refusal is what it tests.
 ///
 /// A request no client sends, as [`Request::unsendable`] says, is refused as
 /// every client refuses it, before the cassette is asked: a header that
@@ -29,6 +31,7 @@ pub struct Replay {
     matching: Matching,
     repeating: bool,
     in_order: bool,
+    strays_answered: bool,
     played: Mutex<Played>,
 }
 
@@ -105,6 +108,7 @@ impl Replay {
             matching: Matching::default(),
             repeating: false,
             in_order: false,
+            strays_answered: false,
         }
     }
 
@@ -136,6 +140,16 @@ impl Replay {
         self
     }
 
+    /// The replay, which refuses a request the cassette holds no answer to
+    /// as it always does, and lets it pass at [`finish`](Self::finish): for
+    /// a test of what the code does with that refusal, which looks at what
+    /// came of it. An exchange that was not asked for still fails it.
+    #[must_use]
+    pub const fn strays_answered(mut self) -> Self {
+        self.strays_answered = true;
+        self
+    }
+
     /// Whether each request was one the cassette holds, and each exchange was
     /// asked for.
     ///
@@ -150,13 +164,15 @@ impl Replay {
             .filter(|(_, answered)| !**answered && !self.repeating)
             .map(|((index, exchange), _)| (index, exchange.request.shown()))
             .collect();
-        if unused.is_empty() && played.unmatched.is_empty() {
+        let unmatched = if self.strays_answered {
+            Vec::new()
+        } else {
+            played.unmatched.clone()
+        };
+        if unused.is_empty() && unmatched.is_empty() {
             return Ok(());
         }
-        Err(Strayed {
-            unmatched: played.unmatched.clone(),
-            unused,
-        })
+        Err(Strayed { unmatched, unused })
     }
 
     /// What was played. A test that panicked while it asked has asked.
@@ -250,3 +266,6 @@ fn played_back(recorded: &Answered) -> Response {
         body: recorded.body.bytes().map(<[u8]>::to_vec),
     }
 }
+
+#[cfg(test)]
+mod tests;
