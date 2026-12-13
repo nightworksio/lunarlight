@@ -1,10 +1,11 @@
-//! A place a text does not have, and bytes that are not text, explained.
+//! A place a text does not have, bytes that are not text, and a text a
+//! reader refused, explained.
 //!
 //! Here and not beside the error, because `lunarlight-lines` is in the base
 //! layer, below this crate, and names nothing above itself (SPEC 2.1,
 //! principle 5).
 
-use lunarlight_lines::{DecodeError, DecodeKind, Error};
+use lunarlight_lines::{DecodeError, DecodeKind, Error, Reason, Refusal};
 
 use crate::code::Code;
 use crate::problem::{Explain, Problem};
@@ -41,11 +42,52 @@ impl Explain for DecodeError {
     }
 }
 
+/// A reader's refusal, explained as the reader explains its kind, with its
+/// own sentence as the detail: what a kind means is the reader's to say,
+/// and the line it names is the same in every reader.
+impl<K: Reason + Explain> Explain for Refusal<K> {
+    fn explain(&self, code: Code) -> Problem {
+        self.reason().explain(code).with_detail(&self.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use lunarlight_lines::Decoding;
+    use std::fmt;
+
+    use lunarlight_lines::{Decoding, Ends};
 
     use super::*;
+
+    /// A reader's one kind of fault.
+    #[derive(Debug, Clone, Copy)]
+    struct Trailing;
+
+    impl Reason for Trailing {
+        const ENDS: Ends = Ends::All;
+
+        fn name(self) -> &'static str {
+            "trailing"
+        }
+    }
+
+    impl fmt::Display for Trailing {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("something follows the value")
+        }
+    }
+
+    impl Explain for Trailing {
+        fn explain(&self, code: Code) -> Problem {
+            Problem::new(
+                code,
+                "The file cannot be read.",
+                "Nothing was read.",
+                "Repair it.",
+            )
+            .with_detail(&self.to_string())
+        }
+    }
 
     crate::codes! {
         index: "https://acme.example/errors",
@@ -111,5 +153,19 @@ mod tests {
             assert_eq!(problem.means(), "Nothing of them was read.");
             assert_eq!(problem.todo(), todo);
         }
+    }
+
+    #[test]
+    fn a_refusal_is_explained_by_its_kind_and_says_its_line() {
+        let refusal = Refusal::new(Trailing, "{}\r\n1", 4);
+        let problem = refusal.explain(NO_PLACE);
+        assert_eq!(problem.code(), NO_PLACE);
+        assert_eq!(problem.what(), "The file cannot be read.");
+        assert_eq!(problem.means(), "Nothing was read.");
+        assert_eq!(problem.todo(), "Repair it.");
+        assert_eq!(
+            problem.detail(),
+            Some("line 2: something follows the value")
+        );
     }
 }
