@@ -80,11 +80,7 @@ export function timeZone(name: string, zone: string, first: number, last: number
             at = next;
             continue;
         }
-        let [low, high] = [at, next];
-        while (high - low > 1) {
-            const middle = Math.floor((low + high) / 2);
-            [low, high] = offsetAt(zone, middle) === offset ? [middle, high] : [low, middle];
-        }
+        const high = changeIn(zone, offset, at, next);
         const after = offsetAt(zone, high);
         if (high < ends) {
             const key = `${String(offset)} ${String(after)}`;
@@ -105,6 +101,19 @@ export function timeZone(name: string, zone: string, first: number, last: number
 }
 
 /**
+ * The first second from `low` to `high` at which `zone`'s offset is no longer `offset`, which it is
+ * at `low` and is not at `high`: found by halving the stretch between them.
+ */
+function changeIn(zone: string, offset: number, low: number, high: number): number {
+    let [before, after] = [low, high];
+    while (after - before > 1) {
+        const middle = Math.floor((before + after) / 2);
+        [before, after] = offsetAt(zone, middle) === offset ? [middle, after] : [before, middle];
+    }
+    return after;
+}
+
+/**
  * The years each zone `TZID`s name in `calendar`'s events, by name: from the earliest year a time
  * in it is written in to the latest, the `UNTIL` of a rule whose start is in it among them.
  */
@@ -115,32 +124,53 @@ export function yearsNamed(calendar: Component): Map<string, [number, number]> {
         years.set(zone, [Math.min(low, year), Math.max(high, year)]);
     };
     for (const component of calendar.components()) {
-        if (component.name() !== 'VEVENT') {
-            continue;
-        }
-        const startZone = component.find('DTSTART')?.findParam('TZID')?.value();
-        for (const property of component.properties()) {
-            if (property.name() === 'RRULE' && startZone !== undefined) {
-                try {
-                    const until = Rule.parse(property.value()).until;
-                    if (until !== undefined) {
-                        add(startZone, wallParts(wallSeconds(until))[0]);
-                    }
-                } catch {
-                    // A rule that cannot be read names no year.
-                }
-            }
-            const zone = property.findParam('TZID')?.value();
-            if (zone === undefined) {
-                continue;
-            }
-            for (const value of property.value().split(/[/,]/u)) {
-                const when = readValue(value, 'DATE-TIME');
-                if (when !== undefined) {
-                    add(zone, when.year);
-                }
-            }
+        if (component.name() === 'VEVENT') {
+            eventYears(component, add);
         }
     }
     return years;
+}
+
+/** Adds by `add` each year a time of the event `component` is written in, by the zone it names. */
+function eventYears(component: Component, add: (zone: string, year: number) => void): void {
+    const startZone = component.find('DTSTART')?.findParam('TZID')?.value();
+    for (const property of component.properties()) {
+        if (startZone !== undefined) {
+            const until = untilYear(property);
+            if (until !== undefined) {
+                add(startZone, until);
+            }
+        }
+        const zone = property.findParam('TZID')?.value();
+        if (zone !== undefined) {
+            for (const year of yearsWritten(property)) {
+                add(zone, year);
+            }
+        }
+    }
+}
+
+/** The year the `UNTIL` of `property` is written in, where it is an `RRULE` that can be read. */
+function untilYear(property: Property): number | undefined {
+    if (property.name() !== 'RRULE') {
+        return undefined;
+    }
+    try {
+        const until = Rule.parse(property.value()).until;
+        return until === undefined ? undefined : wallParts(wallSeconds(until))[0];
+    } catch {
+        // A rule that cannot be read names no year.
+        return undefined;
+    }
+}
+
+/** The years of the times `property` holds, as written. */
+function yearsWritten(property: Property): number[] {
+    return property
+        .value()
+        .split(/[/,]/u)
+        .flatMap((value) => {
+            const when = readValue(value, 'DATE-TIME');
+            return when === undefined ? [] : [when.year];
+        });
 }

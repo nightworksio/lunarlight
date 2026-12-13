@@ -242,58 +242,8 @@ export class Zones {
     #transitions(component: Component): [Transition, ...Transition[]] {
         const transitions: Transition[] = [];
         for (const observance of component.components()) {
-            if (observance.name() !== 'STANDARD' && observance.name() !== 'DAYLIGHT') {
-                continue;
-            }
-            const refused = (property?: Property): never => {
-                throw new IcalError('value', property?.line() ?? observance.line());
-            };
-            const start = observance.find('DTSTART') ?? refused();
-            const fromProperty = observance.find('TZOFFSETFROM') ?? refused();
-            const toProperty = observance.find('TZOFFSETTO') ?? refused();
-            const from = offsetOf(fromProperty.value()) ?? refused(fromProperty);
-            const to = offsetOf(toProperty.value()) ?? refused(toProperty);
-            const begins = readWhen(start);
-            const first = begins?.form === 'floating' ? wallSeconds(begins) : refused(start);
-            const onset = (wall: number): Transition => ({ at: wall - from, from, to });
-            transitions.push(onset(first));
-            for (const property of observance.findAll('RDATE')) {
-                const kind = property.findParam('VALUE')?.value();
-                for (const value of property.value().split(',')) {
-                    const when =
-                        kind !== undefined && upper(kind) === 'PERIOD'
-                            ? Period.read(value)?.start
-                            : readValue(value, kind);
-                    if (when?.form === 'floating') {
-                        transitions.push(onset(wallSeconds(when)));
-                    } else if (when?.form === 'utc') {
-                        transitions.push({ at: wallSeconds(when), from, to });
-                    } else {
-                        refused(property);
-                    }
-                }
-            }
-            for (const property of observance.findAll('RRULE')) {
-                let rule: Rule;
-                try {
-                    rule = Rule.parse(property.value());
-                } catch {
-                    return refused(property);
-                }
-                const until = rule.until;
-                const pastUntil = (wall: number): boolean =>
-                    until !== undefined &&
-                    (until.form === 'utc' ? wall - from : wall) > wallSeconds(until);
-                const walked = walk(rule, first, {
-                    // From a year before the first day, so that the offset in force on it is among
-                    // them. A rule of a count may have ended long before, and its last change is
-                    // the one in force, so each of its changes is named.
-                    from: rule.count === undefined ? (this.#days[0] - 366) * DAY : undefined,
-                    last: (this.#days[1] + 1) * DAY - 1,
-                    pastUntil,
-                });
-                this.cutShort ||= walked.cutShort;
-                transitions.push(...walked.times.map(onset));
+            if (observance.name() === 'STANDARD' || observance.name() === 'DAYLIGHT') {
+                transitions.push(...this.#observed(observance));
             }
         }
         if (transitions.length === 0) {
@@ -306,4 +256,76 @@ export class Zones {
             ...Transition[],
         ];
     }
+
+    /**
+     * The changes the observance `observance` names: at its `DTSTART`, at each of its `RDATE`s, and
+     * at each time its `RRULE`s walk to within the years asked for.
+     */
+    #observed(observance: Component): Transition[] {
+        const refused = (property?: Property): never => {
+            throw new IcalError('value', property?.line() ?? observance.line());
+        };
+        const start = observance.find('DTSTART') ?? refused();
+        const fromProperty = observance.find('TZOFFSETFROM') ?? refused();
+        const toProperty = observance.find('TZOFFSETTO') ?? refused();
+        const from = offsetOf(fromProperty.value()) ?? refused(fromProperty);
+        const to = offsetOf(toProperty.value()) ?? refused(toProperty);
+        const begins = readWhen(start);
+        const first = begins?.form === 'floating' ? wallSeconds(begins) : refused(start);
+        const onset = (wall: number): Transition => ({ at: wall - from, from, to });
+        const transitions = [onset(first), ...rdated(observance, from, to, refused)];
+        for (const property of observance.findAll('RRULE')) {
+            let rule: Rule;
+            try {
+                rule = Rule.parse(property.value());
+            } catch {
+                return refused(property);
+            }
+            const until = rule.until;
+            const pastUntil = (wall: number): boolean =>
+                until !== undefined &&
+                (until.form === 'utc' ? wall - from : wall) > wallSeconds(until);
+            const walked = walk(rule, first, {
+                // From a year before the first day, so that the offset in force on it is among
+                // them. A rule of a count may have ended long before, and its last change is the
+                // one in force, so each of its changes is named.
+                from: rule.count === undefined ? (this.#days[0] - 366) * DAY : undefined,
+                last: (this.#days[1] + 1) * DAY - 1,
+                pastUntil,
+            });
+            this.cutShort ||= walked.cutShort;
+            transitions.push(...walked.times.map(onset));
+        }
+        return transitions;
+    }
+}
+
+/**
+ * The changes from `from` to `to` that the `RDATE`s of `observance` name: a time on the wall clock
+ * before the change, or one in UTC, each refused by `refused` where it is neither.
+ */
+function rdated(
+    observance: Component,
+    from: number,
+    to: number,
+    refused: (property: Property) => never,
+): Transition[] {
+    const transitions: Transition[] = [];
+    for (const property of observance.findAll('RDATE')) {
+        const kind = property.findParam('VALUE')?.value();
+        for (const value of property.value().split(',')) {
+            const when =
+                kind !== undefined && upper(kind) === 'PERIOD'
+                    ? Period.read(value)?.start
+                    : readValue(value, kind);
+            if (when?.form === 'floating') {
+                transitions.push({ at: wallSeconds(when) - from, from, to });
+            } else if (when?.form === 'utc') {
+                transitions.push({ at: wallSeconds(when), from, to });
+            } else {
+                refused(property);
+            }
+        }
+    }
+    return transitions;
 }

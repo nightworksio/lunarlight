@@ -384,6 +384,49 @@ function periods(
 /** The seconds a rule of seconds or minutes steps by; a rule of hours steps by 3600. */
 const UNIT_SECONDS: Partial<Readonly<Record<Frequency, number>>> = { SECONDLY: 1, MINUTELY: 60 };
 
+/**
+ * The periods of `unit` seconds of a day the rule names by its `hours`, `minutes` and `seconds`, by
+ * their place in the day, and the times within one: each in order, as the lists are sorted and each
+ * part rises within the one before it.
+ */
+function dayParts(
+    hours: readonly number[],
+    minutes: readonly number[],
+    seconds: readonly number[],
+    unit: number,
+): [Set<number>, Set<number>] {
+    const periods = new Set<number>();
+    const within = new Set<number>();
+    for (const hour of hours) {
+        for (const minute of minutes) {
+            for (const second of seconds) {
+                const at = hour * 3600 + minute * 60 + second;
+                periods.add(Math.floor(at / unit));
+                within.add(at % unit);
+            }
+        }
+    }
+    return [periods, within];
+}
+
+/**
+ * The `periods` by their remainder over `interval`, so that a day's are found at once. Where the
+ * interval is longer than a day, each period is a remainder of its own.
+ */
+function bucketed(periods: Iterable<number>, interval: number): Map<number, number[]> {
+    const buckets = new Map<number, number[]>();
+    for (const place of periods) {
+        const remainder = place % interval;
+        const bucket = buckets.get(remainder);
+        if (bucket === undefined) {
+            buckets.set(remainder, [place]);
+        } else {
+            bucket.push(place);
+        }
+    }
+    return buckets;
+}
+
 /** The walk of a rule of hours, minutes or seconds: day by day, each day's places that count. */
 function withinDays(
     rule: Rule,
@@ -400,19 +443,7 @@ function withinDays(
     const hours = orElse(rule.hours, upTo(24));
     const minutes = orElse(rule.minutes, unit <= 60 ? upTo(60) : [Math.floor((of % 3600) / 60)]);
     const seconds = orElse(rule.seconds, unit === 1 ? upTo(60) : [of % 60]);
-    // The periods of a day the rule names, by their place in the day, and the times within one:
-    // each in order, as the lists are sorted and each part rises within the one before it.
-    const periods = new Set<number>();
-    const within = new Set<number>();
-    for (const hour of hours) {
-        for (const minute of minutes) {
-            for (const second of seconds) {
-                const at = hour * 3600 + minute * 60 + second;
-                periods.add(Math.floor(at / unit));
-                within.add(at % unit);
-            }
-        }
-    }
+    const [periods, within] = dayParts(hours, minutes, seconds, unit);
     const inner = [...within];
     const picks = taken(rule.positions, {
         length: inner.length,
@@ -421,18 +452,7 @@ function withinDays(
     const picked = Array.from({ length: picks.length }, (_, place) => picks.at(place));
     const interval = rule.interval;
     const firstPlace = Math.floor(start / unit);
-    // The periods by their remainder over the interval, so that a day's are found at once. Where the
-    // interval is longer than a day, each period is a remainder of its own.
-    const buckets = new Map<number, number[]>();
-    for (const place of periods) {
-        const remainder = place % interval;
-        const bucket = buckets.get(remainder);
-        if (bucket === undefined) {
-            buckets.set(remainder, [place]);
-        } else {
-            bucket.push(place);
-        }
-    }
+    const buckets = bucketed(periods, interval);
     let day = from === undefined ? startDay : Math.max(startDay, Math.floor(from / DAY));
     for (;;) {
         const dayPlace = day * perDay;

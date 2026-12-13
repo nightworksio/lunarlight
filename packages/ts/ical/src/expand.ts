@@ -350,25 +350,7 @@ class Expanding {
             from: earliest + frame.zone.offsets(earliest)[0],
             last: latest + frame.zone.offsets(latest)[1],
         };
-        const times: [number, Length | undefined][] = [];
-        const first = this.place(component, start, frame);
-        if (first !== undefined) {
-            times.push([first, undefined]);
-        }
-        for (const rule of event.rules()) {
-            for (const wall of this.#walk(component, rule, wallSeconds(start), frame, ends)) {
-                const at = frame.zone.instant(wall);
-                if (at !== undefined) {
-                    times.push([at, undefined]);
-                }
-            }
-        }
-        for (const rdate of event.rdates()) {
-            const at = this.place(component, rdate instanceof When ? rdate : rdate.start, frame);
-            if (at !== undefined) {
-                times.push([at, this.#own(component, rdate, at, frame)]);
-            }
-        }
+        const times = this.#times(component, event, start, frame, ends);
         const excluded = new Set(
             event.exdates().map((exdate) => this.place(component, exdate, frame)),
         );
@@ -392,6 +374,40 @@ class Expanding {
                     : Expanding.occurrence(mover[4], mover[3], at + mover[1], mover[2], id),
             );
         }
+    }
+
+    /**
+     * Every time of the recurring `event`, which starts at `start`, as its rules walk within `ends`
+     * and its `RDATE`s name them, each with the length of its own an `RDATE` period gives it, in the
+     * order they are found.
+     */
+    #times(
+        component: Component,
+        event: Event,
+        start: When,
+        frame: Frame,
+        ends: { readonly from: number; readonly last: number },
+    ): [number, Length | undefined][] {
+        const times: [number, Length | undefined][] = [];
+        const first = this.place(component, start, frame);
+        if (first !== undefined) {
+            times.push([first, undefined]);
+        }
+        for (const rule of event.rules()) {
+            for (const wall of this.#walk(component, rule, wallSeconds(start), frame, ends)) {
+                const at = frame.zone.instant(wall);
+                if (at !== undefined) {
+                    times.push([at, undefined]);
+                }
+            }
+        }
+        for (const rdate of event.rdates()) {
+            const at = this.place(component, rdate instanceof When ? rdate : rdate.start, frame);
+            if (at !== undefined) {
+                times.push([at, this.#own(component, rdate, at, frame)]);
+            }
+        }
+        return times;
     }
 
     /** The length of its own an `RDATE` period gives the time at `at`. */
