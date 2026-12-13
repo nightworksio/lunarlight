@@ -12,7 +12,13 @@
 // and no event is missed.
 
 import { Backoff, share } from '@nightworksio/lunarlight-backoff';
-import { debugQuoted, longerThan, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    counted,
+    debugQuoted,
+    longerThan,
+    type Random,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
 import { quoted } from '@nightworksio/lunarlight-json';
 import {
     inspectedAs,
@@ -875,12 +881,4 @@ function heldForBeats(every: number): number {
 /** `secret` written as a JSON string, kept a secret of the same name. */
 function quotedSecret(secret: Secret): Secret {
     return new Secret(quoted(secret.expose()), secret.name);
-}
-
-/** `value`, where it is a count: a `RangeError` naming `what` otherwise. */
-function counted(value: number, what: string): number {
-    if (!Number.isSafeInteger(value) || value < 0) {
-        throw new RangeError(`${what} is a count, not ${value}`);
-    }
-    return value;
 }

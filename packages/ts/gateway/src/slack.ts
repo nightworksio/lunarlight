@@ -9,7 +9,7 @@
 // `tick` once the time `deadline` names has come.
 
 import { Backoff } from '@nightworksio/lunarlight-backoff';
-import { debugQuoted, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
+import { counted, debugQuoted, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     Credential,
     type HttpRequest,
@@ -758,12 +758,4 @@ function ticketed(address: string): SecretText {
     return mark < 0
         ? SecretText.of(address)
         : SecretText.of(address.slice(0, mark + 1)).thenSecret(Secret.of(address.slice(mark + 1)));
-}
-
-/** `value`, where it is a count: a `RangeError` naming `what` otherwise. */
-function counted(value: number, what: string): number {
-    if (!Number.isSafeInteger(value) || value < 0) {
-        throw new RangeError(`${what} is a count, not ${value}`);
-    }
-    return value;
 }
