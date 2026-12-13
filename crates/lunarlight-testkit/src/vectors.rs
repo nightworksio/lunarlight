@@ -166,6 +166,7 @@ pub fn hex(bytes: &[u8]) -> String {
 ///
 /// assert_eq!(quoted("caf\u{e9}\n"), r#""caf\u00e9\n""#);
 /// ```
+#[cfg(feature = "vectors")]
 #[must_use]
 pub fn quoted(text: &str) -> String {
     use std::fmt::Write as _;
@@ -340,6 +341,7 @@ impl fmt::Debug for Failures {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(feature = "vectors")]
     #[test]
     fn a_character_outside_printable_ascii_is_quoted_as_a_vector_writes_it() {
         assert_eq!(quoted("a\"b\n"), r#""a\"b\n""#);
