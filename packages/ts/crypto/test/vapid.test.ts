@@ -139,7 +139,7 @@ test('a key shows the private key’s secret and never its bytes', () => {
 
 test('a contact is a mailbox or a site', () => {
     const longest = `mailto:${'a'.repeat(VAPID_MOST_SUBJECT_BYTES - 7 - 12)}@example.com`;
-    expect(longest.length).toBe(VAPID_MOST_SUBJECT_BYTES);
+    expect(longest).toHaveLength(VAPID_MOST_SUBJECT_BYTES);
     for (const text of [
         'mailto:push@example.com',
         'mailto:a@b',
@@ -200,7 +200,7 @@ test('the claims are RFC 8292’s and last within a day', () => {
 test('the audience is an origin', () => {
     const subject = Subject.of('mailto:push@example.com');
     const longest = `https://${'a'.repeat(VAPID_MOST_AUDIENCE_BYTES - 16)}.example`;
-    expect(longest.length).toBe(VAPID_MOST_AUDIENCE_BYTES);
+    expect(longest).toHaveLength(VAPID_MOST_AUDIENCE_BYTES);
     for (const origin of [
         'https://push.example.net',
         'https://push.example.net:8443',

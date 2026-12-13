@@ -88,7 +88,12 @@ const TABLE: Readonly<
 };
 
 /** The algorithms that are checked and never made. */
-const CHECKED_ONLY: readonly Algorithm[] = ['RsaPkcs1Sha1', 'MlDsa44', 'MlDsa65', 'MlDsa87'];
+const CHECKED_ONLY: ReadonlySet<Algorithm> = new Set([
+    'RsaPkcs1Sha1',
+    'MlDsa44',
+    'MlDsa65',
+    'MlDsa87',
+]);
 
 /** The numbers RFC 9864 gives an algorithm by its curve, read beside those of the table. */
 const BY_CURVE: Readonly<Record<number, Algorithm>> = {
@@ -156,7 +161,7 @@ export function fromCose(number: number): Algorithm | undefined {
  * which nothing new is signed with, nor ML-DSA, whose private keys are not read here, is made.
  */
 export function signs(algorithm: Algorithm): boolean {
-    return !CHECKED_ONLY.includes(algorithm);
+    return !CHECKED_ONLY.has(algorithm);
 }
 
 /**

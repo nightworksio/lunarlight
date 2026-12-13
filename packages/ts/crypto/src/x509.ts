@@ -96,7 +96,7 @@ const EXTENDED_KEY_USAGE = '2.5.29.37';
  * a format that reads them holds a certificate to, the policies, which nothing is asked of, and the
  * identifiers of the keys, which only help find an issuer.
  */
-const UNDERSTOOD: readonly string[] = [
+const UNDERSTOOD: ReadonlySet<string> = new Set([
     BASIC_CONSTRAINTS,
     KEY_USAGE,
     EXTENDED_KEY_USAGE,
@@ -104,7 +104,7 @@ const UNDERSTOOD: readonly string[] = [
     '2.5.29.32',
     '2.5.29.14',
     '2.5.29.35',
-];
+]);
 
 /** The version of a certificate that writes its version, as it is written. */
 const VERSION_3 = write(INTEGER, Uint8Array.of(2));
@@ -113,7 +113,7 @@ const VERSION_3 = write(INTEGER, Uint8Array.of(2));
 const KEY_CERT_SIGN = 0x04;
 
 /** The tags a name's value is text under. */
-const TEXT: readonly number[] = [UTF8_STRING, PRINTABLE_STRING, IA5_STRING];
+const TEXT: ReadonlySet<number> = new Set([UTF8_STRING, PRINTABLE_STRING, IA5_STRING]);
 
 /**
  * How a certificate is read: `lenient` by default, as RFC 5280 asks of a reader, so that a negative
@@ -334,7 +334,7 @@ export class Attribute {
 
     /** The value as text, where it is a `UTF8String`, a `PrintableString` or an `IA5String` that holds text. */
     text(): string | undefined {
-        return TEXT.includes(this.#tag) ? textOf(this.#value) : undefined;
+        return TEXT.has(this.#tag) ? textOf(this.#value) : undefined;
     }
 }
 
@@ -514,7 +514,10 @@ export class Certificate {
         // Version 1 is the default, which DER leaves out, and version 2 is read by none: version 3,
         // the `INTEGER` 2, is the one written.
         const written = tbs.optional(explicit(0));
-        const version = written === undefined ? 1 : same(written, VERSION_3) ? 3 : malformed();
+        let version = 1;
+        if (written !== undefined) {
+            version = same(written, VERSION_3) ? 3 : malformed();
+        }
         const [serial, negativeSerial] = serialOf(tbs.element(INTEGER) ?? malformed());
         if (negativeSerial && reading === 'strict') {
             throw new X509Error('negative_serial');
@@ -666,7 +669,7 @@ export class Certificate {
     /** Whether every extension it marks critical is one understood here. */
     understood(): boolean {
         return this.#parts.extensions.every(
-            (extension) => !extension.critical() || UNDERSTOOD.includes(extension.oid()),
+            (extension) => !extension.critical() || UNDERSTOOD.has(extension.oid()),
         );
     }
 
@@ -744,10 +747,19 @@ export class Check {
         if (!dated.every((certificate) => certificate.holdsAt(this.#now))) {
             throw new ChainError('out_of_date');
         }
-        let lower: Certificate | undefined;
+        await this.#linked(verify, chain);
+        await this.#rooted(verify, last, chain.length === 1);
+    }
+
+    /**
+     * That each certificate of `chain` after the first is an authority that signed the one before
+     * it, checked from the key's own up, one at a time, so the error is the first link's that
+     * breaks a rule.
+     */
+    async #linked(verify: Verify, chain: readonly Certificate[]): Promise<void> {
         for (const [at, upper] of chain.entries()) {
+            const lower = chain[at - 1];
             if (lower === undefined) {
-                lower = upper;
                 continue;
             }
             if (!lower.issuer().is(upper.subject())) {
@@ -762,9 +774,14 @@ export class Check {
                 throw new ChainError('path_too_long');
             }
             await signedBy(lower, upper.key(), verify, this.#accepted);
-            lower = upper;
         }
-        const own = chain.length === 1;
+    }
+
+    /**
+     * That a root of the check signed `last`, the chain's last certificate, which is the key's own
+     * where `own`: a {@link ChainError} of `no_root` where none did.
+     */
+    async #rooted(verify: Verify, last: Certificate, own: boolean): Promise<void> {
         for (const root of this.#roots) {
             const itself =
                 own && last.subject().is(root.subject()) && last.key().equals(root.key());
@@ -887,8 +904,12 @@ function basicConstraints(value: Bytes): BasicConstraints | undefined {
     }
     const reader = new Reader(content);
     const flag = reader.optional(BOOLEAN);
-    // `FALSE` is the default, which DER leaves out.
-    const authority = flag === undefined ? false : boolean(flag) === true ? true : undefined;
+    // `FALSE` is the default, which DER leaves out, so only `TRUE` is written: a written `FALSE` is
+    // not DER, and refuses the constraints.
+    let authority: boolean | undefined = false;
+    if (flag !== undefined) {
+        authority = boolean(flag) === true ? true : undefined;
+    }
     const written = reader.optional(INTEGER);
     const digits = unsigned(written);
     if (

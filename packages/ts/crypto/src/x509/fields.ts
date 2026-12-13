@@ -28,7 +28,7 @@ function moment(reader: Reader): number | undefined {
     const written = century || tag === GENERALIZED_TIME ? reader.element(tag) : undefined;
     // Nothing read is no time, and a byte that is no UTF-8 reads as a character that is no digit.
     const text = lossy(written ?? new Uint8Array());
-    if (!new RegExp(`^\\d{${century ? 12 : 14}}Z$`).test(text)) {
+    if (!(century ? /^\d{12}Z$/ : /^\d{14}Z$/).test(text)) {
         return undefined;
     }
     const field = (at: number, length = 2): number => Number(text.slice(at, at + length));
@@ -53,7 +53,10 @@ export function boolean(content: Bytes): boolean | undefined {
     if (rest.length > 0) {
         return undefined;
     }
-    return only === 0xff ? true : only === 0x00 ? false : undefined;
+    if (only === 0xff) {
+        return true;
+    }
+    return only === 0x00 ? false : undefined;
 }
 
 /**
