@@ -529,6 +529,12 @@ fn what_no_reader_takes_is_read_without_a_stop() {
         ("[ ]\n", 1, ""),
         ("]\nb = 1", 0, ""),
         ("\u{feff}a = 1", 3, "a"),
+        ("\u{feff}", 3, ""),
+        // A character whose UTF-8 has two of a byte order mark's three
+        // bytes where the mark has them is a key's, not a mark.
+        ("\u{fefe}a = 1", 3, "\u{fefe}a"),
+        ("\u{1eff}a = 1", 3, "\u{1eff}a"),
+        ("\u{ff3f}a = 1", 3, "\u{ff3f}a"),
         ("a = [1,", 99, "a"),
         ("a = {", 99, "a"),
         ("a =", 99, "a"),
