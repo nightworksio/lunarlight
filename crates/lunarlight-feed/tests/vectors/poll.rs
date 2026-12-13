@@ -36,10 +36,10 @@ fn url(request: &Request) -> String {
 
 /// What a poll found, as a case writes it: each entry by its identifier
 /// and its link as written.
-fn written(found: &Polled) -> Json {
+fn written(found: &Polled<Entry>) -> Json {
     let entry = |entry: &Entry| json!([entry.id(), entry.written_link()]);
     json!({
-        "found": found.entries().iter().map(entry).collect::<Vec<_>>(),
+        "found": found.items().iter().map(entry).collect::<Vec<_>>(),
         "cut": found.cut(),
         "changed": found.changed(),
         "cursor": PollCursor::written(found.cursor()),

@@ -35,7 +35,10 @@ fn url(request: &Request) -> String {
 }
 
 /// What `poll` finds in `answers`, and the URL of each page it asks for.
-fn polled(mut poll: Poll, answers: Vec<Response>) -> (Result<Polled, PollError>, Vec<String>) {
+fn polled(
+    mut poll: Poll,
+    answers: Vec<Response>,
+) -> (Result<Polled<Entry>, PollError>, Vec<String>) {
     let mut asked = vec![url(&poll.start())];
     for answer in answers {
         match poll.answer(answer) {
@@ -47,8 +50,8 @@ fn polled(mut poll: Poll, answers: Vec<Response>) -> (Result<Polled, PollError>,
     panic!("the poll asked for more pages than were given: {asked:?}");
 }
 
-fn ids(found: &Polled) -> Vec<&str> {
-    found.entries().iter().filter_map(Entry::id).collect()
+fn ids(found: &Polled<Entry>) -> Vec<&str> {
+    found.items().iter().filter_map(Entry::id).collect()
 }
 
 #[test]
@@ -72,7 +75,7 @@ fn a_first_poll_asks_for_the_feed_and_finds_every_entry() {
     let Step::Done(found) = poll.answer(answer).unwrap() else {
         panic!("a first poll reads one page");
     };
-    assert_eq!(found.entries().len(), 3);
+    assert_eq!(found.items().len(), 3);
     assert!(found.changed());
     assert!(!found.cut());
     let cursor = found.cursor();
@@ -80,7 +83,7 @@ fn a_first_poll_asks_for_the_feed_and_finds_every_entry() {
     assert_eq!(cursor.mark(), None);
     // The link is kept as the feed writes it.
     assert_eq!(cursor.seen(), ["a", "/b"]);
-    assert_eq!(found.into_entries().len(), 3);
+    assert_eq!(found.into_items().len(), 3);
 }
 
 #[test]
@@ -120,7 +123,7 @@ fn a_paged_feed_is_read_back_page_by_page_each_read_against_its_own_address() {
     let (found, _) = polled(poll, vec![first, second]);
     let links: Vec<_> = found
         .unwrap()
-        .entries()
+        .items()
         .iter()
         .map(|e| e.link().map(str::to_owned))
         .collect();
@@ -180,7 +183,7 @@ fn an_answer_that_nothing_changed_finds_nothing_and_keeps_the_cursor() {
     let poll = Poll::new(ADDRESS, before.clone(), 4);
     let (found, _) = polled(poll, vec![response(304, &[], "")]);
     let found = found.unwrap();
-    assert_eq!(found.entries().len(), 0);
+    assert_eq!(found.items().len(), 0);
     assert!(!found.changed());
     assert!(!found.cut());
     assert_eq!(found.cursor(), &before);
@@ -253,12 +256,12 @@ fn a_feed_that_answers_no_entries_keeps_what_the_cursor_had_seen() {
     let poll = Poll::new(ADDRESS, seen(&["c", "b", "a"]), 4);
     let (found, _) = polled(poll, vec![ok(&atom(&[], None))]);
     let found = found.unwrap();
-    assert_eq!(found.entries().len(), 0);
+    assert_eq!(found.items().len(), 0);
     assert_eq!(found.cursor().seen(), ["c", "b", "a"]);
     // So the entries it lists again are not found again.
     let poll = Poll::new(ADDRESS, found.cursor().clone(), 4);
     let (found, _) = polled(poll, vec![ok(&atom(&["c", "b"], None))]);
-    assert_eq!(found.unwrap().entries().len(), 0);
+    assert_eq!(found.unwrap().items().len(), 0);
 }
 
 #[test]

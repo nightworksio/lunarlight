@@ -14,13 +14,18 @@
 //! begun, before the newest one read. An entry with neither is known by
 //! nothing, and is found at every poll, as how to tell it apart is the
 //! caller's.
+//!
+//! What a poll finds is `lunarlight_http`'s [`Polled`]: the entries the
+//! poll before had not read, in the order the pages wrote them, each once,
+//! the next cursor, and how the read went. Its cursor's `Debug` shows how
+//! many ids it has seen and not the ids, which are a private feed's links
+//! as often as not.
 
-use std::collections::BTreeSet;
 use std::fmt;
 
 use lunarlight_http::base::led;
 use lunarlight_http::{
-    After, Cursor, Flow, HttpError, Method, ReadBack, Request, Response, Stamped, Step,
+    After, Cursor, Flow, HttpError, Method, Polled, ReadBack, Request, Response, Stamped, Step,
     UnansweredKind, status,
 };
 use lunarlight_secret::SecretText;
@@ -79,69 +84,10 @@ impl From<HttpError> for PollError {
     }
 }
 
-/// What a poll of a feed found: the entries the poll before had not read,
-/// the cursor the next poll reads with, and how the read went.
-#[derive(Clone, PartialEq, Eq)]
-pub struct Polled {
-    entries: Vec<Entry>,
-    cursor: Cursor,
-    cut: bool,
-    changed: bool,
-}
-
-impl Polled {
-    /// The entries the poll before had not read, in the order the pages
-    /// wrote them, each once.
-    #[must_use]
-    pub fn entries(&self) -> &[Entry] {
-        &self.entries
-    }
-
-    /// The entries, taken.
-    #[must_use]
-    pub fn into_entries(self) -> Vec<Entry> {
-        self.entries
-    }
-
-    /// The cursor the next poll reads with, which the caller keeps by its
-    /// parts.
-    #[must_use]
-    pub const fn cursor(&self) -> &Cursor {
-        &self.cursor
-    }
-
-    /// Whether the read stopped before it reached what the poll before had
-    /// read: at the most pages it reads, or at a next page on another host,
-    /// which is not followed. The entries between were not read, and the
-    /// next poll does not read them either.
-    #[must_use]
-    pub const fn cut(&self) -> bool {
-        self.cut
-    }
-
-    /// Whether the feed changed since the poll before: not where its
-    /// address answered that nothing did.
-    #[must_use]
-    pub const fn changed(&self) -> bool {
-        self.changed
-    }
-}
-
-impl fmt::Debug for Polled {
-    /// Its entries as they print, and not the ids its cursor has seen,
-    /// which are a private feed's links as often as not.
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Polled")
-            .field("entries", &self.entries)
-            .field("seen", &self.cursor.seen().len())
-            .field("cut", &self.cut)
-            .field("changed", &self.changed)
-            .finish_non_exhaustive()
-    }
-}
-
 /// The flow of a poll of a feed: the entries it holds that the poll which
-/// left its cursor had not read.
+/// left its cursor had not read, and whether the read was cut, at the most
+/// pages it reads or at a next page on another host, which is not
+/// followed.
 ///
 /// Its first request asks the feed's address only for what changed since
 /// the cursor's validators, and a `304` finds nothing, the cursor kept.
@@ -171,9 +117,6 @@ pub struct Poll {
     page: SecretText,
     listed: usize,
     found: Vec<Entry>,
-    /// The ids of the entries found, so that one written on two pages, as
-    /// it moved while they were read, is found once.
-    kept: BTreeSet<String>,
 }
 
 impl Poll {
@@ -192,7 +135,6 @@ impl Poll {
             most: most_pages,
             listed: 0,
             found: Vec::new(),
-            kept: BTreeSet::new(),
         }
     }
 
@@ -231,13 +173,9 @@ impl Poll {
     }
 
     /// What was found.
-    fn done(&mut self) -> Step<Polled> {
-        Step::Done(Polled {
-            entries: std::mem::take(&mut self.found),
-            cursor: self.read.cursor(self.remembered()),
-            cut: self.read.cut(),
-            changed: self.read.changed(),
-        })
+    fn done(&mut self) -> Step<Polled<Entry>> {
+        let found = std::mem::take(&mut self.found);
+        Step::Done(self.read.polled(found, self.remembered()))
     }
 }
 
@@ -276,7 +214,7 @@ fn identity(entry: &Entry) -> Option<&str> {
 }
 
 impl Flow for Poll {
-    type Output = Polled;
+    type Output = Polled<Entry>;
     type Error = PollError;
 
     fn start(&mut self) -> Request {
@@ -284,7 +222,6 @@ impl Flow for Poll {
         self.page = self.address.clone();
         self.listed = 0;
         self.found.clear();
-        self.kept.clear();
         self.read.asked(self.asking(self.address.clone()))
     }
 
@@ -293,7 +230,7 @@ impl Flow for Poll {
     /// [`PollError::Refused`] where the server answers a page with no
     /// success, and [`PollError::Unread`] where a page is no feed read
     /// within the options, or is longer than they let one be.
-    fn answer(&mut self, response: Response) -> Result<Step<Polled>, PollError> {
+    fn answer(&mut self, response: Response) -> Result<Step<Polled<Entry>>, PollError> {
         if self.read.pages() == 0 && response.status == status::NOT_MODIFIED {
             self.read.page(&response, &[]);
             return Ok(self.done());
@@ -322,9 +259,9 @@ impl Flow for Poll {
         let onward = self.read.page(&response, &stamps);
         for entry in feed.into_entries() {
             let fresh = match identity(&entry) {
-                Some(id) => {
-                    !self.before.knows(&Stamped::new(id, None)) && self.kept.insert(id.to_owned())
-                }
+                // An entry written on two pages, as it moved while they were
+                // read, is found once.
+                Some(id) => self.read.fresh(&Stamped::new(id, None)),
                 None => true,
             };
             if fresh {
