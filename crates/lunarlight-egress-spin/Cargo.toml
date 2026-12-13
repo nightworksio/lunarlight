@@ -22,9 +22,12 @@ url.workspace = true
 [target.'cfg(all(target_os = "wasi", target_env = "p2"))'.dependencies]
 wasip2.workspace = true
 
-# On every target, for the test of what each of its errors says of a request.
+# On every target: the secret and wasip2 for the test of what each of its
+# errors says of a request, and testkit for the component of the test, which
+# polls what its suite says once.
 [dev-dependencies]
 lunarlight-secret.workspace = true
+lunarlight-testkit.workspace = true
 wasip2.workspace = true
 
 [lints]

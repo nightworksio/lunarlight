@@ -1991,6 +1991,7 @@ dependencies = [
  "lunarlight-egress",
  "lunarlight-http",
  "lunarlight-secret",
+ "lunarlight-testkit",
  "url",
  "wasip2 2.0.2+wasi-0.2.12",
 ]

@@ -14,10 +14,6 @@ crates/lunarlight-egress-fetch/tests/workerd.rs:fetch_passes_the_suite_inside_wo
 crates/lunarlight-store-d1/tests/workerd.rs:d1_passes_the_suite_inside_workerd
 crates/lunarlight-store-durable-object/tests/workerd.rs:a_durable_object_passes_the_suite_inside_workerd
 
-# Not in Q13: the two Spin examples answer a request the same way.
-crates/lunarlight-egress-spin/examples/spin_component.rs:component::answer
-crates/lunarlight-store-spin/examples/spin_component.rs:component::answer
-
 # Two vocabularies that happen to share a shape: oauth's codes are the
 # ones OAuth's error registry writes, slack's those Slack's API answers,
 # and either may change without the other, so neither crate takes the
