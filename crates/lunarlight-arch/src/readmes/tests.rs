@@ -275,29 +275,19 @@ fn a_package_that_is_installed_has_a_readme() {
         [] as [String; 0]
     );
     for (path, text) in [
-        (
-            "packages/php/kept/composer.json",
-            r#"{ "type": "library" }"#,
-        ),
-        ("packages/php/kept/README.md", "# Kept\n"),
+        ("packages/php/lunarlight/composer.json", "not json"),
         (
             "packages/php/bare/composer.json",
             r#"{ "type": "library" }"#,
         ),
-        ("packages/php/untyped/composer.json", r#"{ "name": "a/b" }"#),
-        (
-            "packages/php/tools/composer.json",
-            r#"{ "type": "project" }"#,
-        ),
-        ("packages/php/broken/composer.json", "not json"),
-        ("packages/php/empty/notes.txt", ""),
-        ("packages/php/loose.json", "{}"),
         ("packages/ts/kept/package.json", r#"{ "name": "a" }"#),
         ("packages/ts/kept/README.md", "# Kept\n"),
         ("packages/ts/bare/package.json", r#"{ "private": false }"#),
         ("packages/ts/named/package.json", r#"{ "name": "a" }"#),
         ("packages/ts/private/package.json", r#"{ "private": true }"#),
         ("packages/ts/odd/package.json", r#"{ "private": "true" }"#),
+        ("packages/ts/broken/package.json", "not json"),
+        ("packages/ts/empty/notes.txt", ""),
         ("packages/ts/composer.json", r#"{ "type": "library" }"#),
         ("packages/go/bare/package.json", "{}"),
     ] {
@@ -306,13 +296,14 @@ fn a_package_that_is_installed_has_a_readme() {
     assert_eq!(
         packages(&scratch.0).expect("every file is read"),
         [
-            "packages/php/bare/README.md is missing; every package that is installed has a README",
-            "packages/php/untyped/README.md is missing; every package that is installed has a README",
+            "packages/php/lunarlight/README.md is missing; every package that is installed has a README",
             "packages/ts/bare/README.md is missing; every package that is installed has a README",
             "packages/ts/named/README.md is missing; every package that is installed has a README",
             "packages/ts/odd/README.md is missing; every package that is installed has a README",
         ]
     );
+    scratch.write("packages/php/lunarlight/README.md", "# Stubs\n");
+    assert_eq!(packages(&scratch.0).expect("every file is read").len(), 3);
     std::fs::write(
         scratch.0.join("packages/ts/bare/package.json"),
         [0xff, 0xfe],

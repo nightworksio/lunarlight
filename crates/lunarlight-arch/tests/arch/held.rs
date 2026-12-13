@@ -186,8 +186,8 @@ fn every_vector_runner_reads_its_whole_directory() {
 }
 
 /// Every crate that is taken has a README, which is its crate doc as
-/// Markdown unless its row says it is written by hand, and so has every PHP
-/// and TypeScript package that is installed.
+/// Markdown unless its row says it is written by hand, and so has the PHP
+/// stubs package and every TypeScript package that is installed.
 #[test]
 fn every_package_has_its_readme() {
     let mut broken = readmes::findings(&TABLE, &workspace()).expect("every README can be read");

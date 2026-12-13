@@ -6,7 +6,8 @@
 //! within a month. A crate's README is therefore its crate doc as Markdown,
 //! under the package's name and above one closing section, and
 //! [`findings`] names a README that is missing or that says anything else.
-//! [`packages`] names a PHP or TypeScript package without one.
+//! [`packages`] names a TypeScript package, or the PHP stubs package,
+//! without one.
 //!
 //! [`from_doc`] is the whole of the transform, and the binary writes its
 //! answer: `lunarlight-arch readme <crate directory>`.
@@ -256,55 +257,59 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<String>, Read
     Ok(found)
 }
 
-/// Every PHP library under `packages/php` and every TypeScript package
-/// under `packages/ts` that is not private, and has no README beside its
-/// `composer.json` or `package.json`, one sentence for each. This is
-/// Lunarlight's layout; a repository without either directory has none.
+/// The one PHP package, which declares the classes of ext-lunarlight for an
+/// analysis and an editor. PHP has the components through the extension
+/// alone, so `packages/php` holds no other package.
+const STUBS: &str = "packages/php/lunarlight";
+
+/// Each package someone installs that has no README beside its manifest,
+/// one sentence for each: the PHP stubs package, beside its
+/// `composer.json`, and every TypeScript package under `packages/ts` that is
+/// not private, beside its `package.json`. This is Lunarlight's layout; a
+/// repository without either has none.
 ///
 /// # Errors
 ///
 /// When a directory or a file cannot be read.
 pub fn packages(root: &Path) -> Result<Vec<String>, ReadError> {
     let mut found = Vec::new();
-    for (language, file) in [("php", "composer.json"), ("ts", "package.json")] {
-        let directory = root.join("packages").join(language);
-        if !directory.is_dir() {
+    let stubs = root.join(STUBS);
+    if stubs.join("composer.json").is_file() && !stubs.join("README.md").is_file() {
+        found.push(missing(root, &stubs));
+    }
+    let typescript = root.join("packages").join("ts");
+    if !typescript.is_dir() {
+        return Ok(found);
+    }
+    for package in entries(&typescript)? {
+        let described = package.join("package.json");
+        if !described.is_file() || package.join("README.md").is_file() {
             continue;
         }
-        for package in entries(&directory)? {
-            let described = package.join(file);
-            if !described.is_file() || package.join("README.md").is_file() {
-                continue;
-            }
-            if taken(&read(&described)?, file) {
-                found.push(format!(
-                    "{}/README.md is missing; every package that is installed has a README",
-                    package.strip_prefix(root).unwrap_or(&package).display()
-                ));
-            }
+        if published(&read(&described)?) {
+            found.push(missing(root, &package));
         }
     }
     Ok(found)
 }
 
-/// Whether what `file` describes is a package someone installs: a
-/// `composer.json` of type `library`, which is also what one that names no
-/// type is, or a `package.json` that is not private. A file that is not
-/// JSON describes nothing.
-fn taken(text: &str, file: &str) -> bool {
-    let Ok(described) = serde_json::from_str::<serde_json::Value>(text) else {
-        return false;
-    };
-    if file == "composer.json" {
-        described
-            .get("type")
-            .is_none_or(|kind| kind.as_str() == Some("library"))
-    } else {
+/// The sentence that names `package`'s missing README by its path from `root`.
+fn missing(root: &Path, package: &Path) -> String {
+    format!(
+        "{}/README.md is missing; every package that is installed has a README",
+        package.strip_prefix(root).unwrap_or(package).display()
+    )
+}
+
+/// Whether a `package.json` describes a package someone installs: one that
+/// is not private. A file that is not JSON describes nothing.
+fn published(text: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(text).is_ok_and(|described| {
         described
             .get("private")
             .and_then(serde_json::Value::as_bool)
             != Some(true)
-    }
+    })
 }
 
 fn read(path: &Path) -> Result<String, ReadError> {
