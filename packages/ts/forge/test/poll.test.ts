@@ -57,10 +57,14 @@ describe('a listing read back by a poll', () => {
         // Starting again reads from the first page afresh.
         expect(poll.start().url.expose()).not.toBe(SECOND);
         const again = poll.answer(
-            page([issue(4, '2026-01-04T00:00:00Z'), issue(1, '2026-01-01T00:00:00Z')]),
+            page([
+                issue(4, '2026-01-04T00:00:00Z'),
+                issue(3, '2026-01-03T00:00:00Z'),
+                issue(1, '2026-01-01T00:00:00Z'),
+            ]),
         );
         expect(again.act === 'done' && again.found?.items().map((found) => found.number())).toEqual(
-            [4],
+            [4, 3],
         );
     });
 
@@ -85,6 +89,24 @@ describe('a listing read back by a poll', () => {
         expect(next.act === 'send' && next.request.url.expose()).toBe(
             'https://api.github.com/repos/acme/app/releases?per_page=1&page=2',
         );
+    });
+
+    test('a later page not there is refused, and a page that reaches the cursor follows no link', () => {
+        const poll = repository
+            .issues('all')
+            .readBack(new Cursor(new Validators(), undefined, ['x']), 4);
+        poll.start();
+        poll.answer(page([issue(3, '2026-01-03T00:00:00Z')], SECOND));
+        expect(kindOf(() => poll.answer({ status: 404, headers: [], body: '' }))).toBe('answered');
+        expect(kindOf(() => poll.answer({ status: 304, headers: [], body: '' }))).toBe('answered');
+        const reached = repository
+            .issues('all')
+            .readBack(new Cursor(new Validators(), undefined, ['3']), 4);
+        reached.start();
+        const done = reached.answer(
+            page([issue(3, '2026-01-03T00:00:00Z')], 'https://elsewhere.example/2'),
+        );
+        expect(done.act === 'done' && done.found?.cut()).toBe(false);
     });
 
     test('a poll runs through any client', async () => {

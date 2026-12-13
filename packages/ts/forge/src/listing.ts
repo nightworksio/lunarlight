@@ -190,7 +190,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
             return { act: 'done', found: undefined };
         }
         const forge = this.#repository.forge();
-        const [items, listed, end = 'paged'] = this.#read(forge, checked(forge, response));
+        const [items, listed, end] = this.#read(forge, checked(forge, response));
         this.#found.push(...items);
         if (end === 'cut') {
             return { act: 'done', found: this.#done(false) };
