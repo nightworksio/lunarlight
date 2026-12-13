@@ -8,7 +8,7 @@ const SAYS = {
     busy: 'the service asked to be asked again later',
     too_large: 'the answer is longer than is read',
     malformed: 'the answer is not written as its specification writes it',
-    tokenless: 'the answer holds no token that can be sent',
+    tokenless: 'the answer holds no token or code that can be sent',
     wrong_issuer: 'the answer names another issuer than the one asked',
     wrong_state: 'the browser came back with another state than it was sent with',
     unsigned: 'the assertion could not be signed',
@@ -30,7 +30,7 @@ const SAYS = {
  * - `malformed`: the answer is not a JSON object read once, member by member, of the types its
  *   specification gives them; or the parameters a browser was sent back with repeat one, or hold
  *   no code.
- * - `tokenless`: the answer succeeded and holds no token that can be sent.
+ * - `tokenless`: the answer succeeded and holds no token, or no device code, that can be sent.
  * - `wrong_issuer`: the answer names another issuer than the one asked.
  * - `wrong_state`: the browser came back with another state than it was sent with, or with none.
  * - `unsigned`: the signer did not sign the assertion.

@@ -152,3 +152,26 @@ export function order(names: readonly string[]): readonly string[] {
     }
     return [...names];
 }
+
+/** A form being built, or the first failure in building it. */
+export type Built = Form | Failure;
+
+/** `form` changed by `change`, or the failure either holds. */
+export function tried(form: Built, change: (form: Form) => Form): Built {
+    if (form instanceof Failure) {
+        return form;
+    }
+    try {
+        return change(form);
+    } catch (error) {
+        return error as Failure;
+    }
+}
+
+/** What `built` holds, or the failure it holds, thrown. */
+export function held(built: Built): Form {
+    if (built instanceof Failure) {
+        throw built;
+    }
+    return built;
+}

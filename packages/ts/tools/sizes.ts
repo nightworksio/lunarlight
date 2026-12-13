@@ -140,9 +140,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The distance of two names counted by code point and the budget it is held to; ASCII's case
     // and half a character are `bytes`'.
     named: 700,
-    // Every grant, the answers read, PKCE, discovery and a JWK signer, which signs through
-    // `crypto-rustcrypto`; the vendors' entry is apart.
-    oauth: 6_600,
+    // Every grant, a device's codes and its polling, a revocation, the answers read, PKCE,
+    // discovery and a JWK signer, which signs through `crypto-rustcrypto`; the vendors' entry is
+    // apart.
+    oauth: 7_500,
     // With `Retry`, whose waits are `backoff`'s; the withholder it re-exports is `secret`'s.
     problem: 2_100,
     // With what it hands the wasm module, how it puts the module's answers back together, its own

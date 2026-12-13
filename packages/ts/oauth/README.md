@@ -2,7 +2,8 @@
 
 OAuth 2.0 token requests as values, and their answers read, as in the Rust
 crate `lunarlight-oauth`: client credentials, a refresh token, a JWT presented
-as the grant, token exchange, the authorization code with PKCE, and discovery.
+as the grant, token exchange, the authorization code with PKCE, a device's
+grant, a token revoked, and discovery.
 Nothing of Node's: it runs in a Worker as it does in Node.
 
 ```ts
@@ -52,6 +53,15 @@ address: the caller hands over the endpoint, the clock and what sends.
   access token until a margin before its end, or with `keepUntil` a token the
   caller read until the instant it names; `current` answers whether it holds
   one at a clock's now, and `currentAt` at an instant the caller gives.
+- `DeviceAuthorization` asks a device authorization endpoint for the codes of
+  a device that has no browser, and `Device.read` reads them (RFC 8628): the
+  device code, the user code and the URI that carries it each a `Secret`.
+  `device.grant()` presents the device code at the token endpoint, and
+  `device.polling()` reads each answer there: the `Token`, or none while the
+  user has not answered, and the device waits its `interval`, longer after a
+  `slow_down` and doubled by `timedOut` after a request with no answer.
+- `Revocation` revokes a token (RFC 7009), and `Revocation.read` takes any
+  success as done without reading its body.
 - `Authorization` is the URL a browser is sent to for a code, with its `State`
   and the challenge of its PKCE `Verifier`; `callback` reads the code it comes
   back with.

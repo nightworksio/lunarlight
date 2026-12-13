@@ -4,7 +4,7 @@
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { fromJws } from '@nightworksio/lunarlight-crypto';
-import { exposedBody } from '@nightworksio/lunarlight-http';
+import { type HttpRequest, exposedBody } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { wholeSeconds } from '@nightworksio/lunarlight-units';
 
@@ -14,15 +14,21 @@ import {
     Assertion,
     Authorization,
     Client,
+    Device,
+    DeviceAuthorization,
     ENDPOINTS,
     type Encoding,
     Exchange,
     Failure,
     Grant,
     Held,
+    INTERVAL,
     JwkSigner,
     LISTS,
     Metadata,
+    Polling,
+    type Preview,
+    Revocation,
     State,
     Token,
     Verifier,
@@ -47,6 +53,13 @@ const KINDS: readonly (readonly [string, (input: Fields) => unknown])[] = [
     ['pkce/', pkce],
     ['authorization/', authorization],
     ['callback/', returned],
+    ['device/request/', deviceRequest],
+    ['device/preview/', devicePreview],
+    ['device/read/', deviceRead],
+    ['device/poll/', poll],
+    ['revocation/request/', revocationRequest],
+    ['revocation/preview/', revocationPreview],
+    ['revocation/read/', revocationRead],
     ['discovery/url/', discoveryUrl],
     ['discovery/read/', discoveryRead],
     ['vendors/microsoft/endpoints/', endpoints],
@@ -102,6 +115,7 @@ function grant(value: unknown): Grant {
         'subject_token_type',
         'actor_token',
         'actor_token_type',
+        'device_code',
         'grant_type',
     ]);
     switch (text(given['type'])) {
@@ -130,6 +144,8 @@ function grant(value: unknown): Grant {
                     : exchange.actor(secret(given['actor_token']), text(given['actor_token_type'])),
             );
         }
+        case 'device_code':
+            return Grant.deviceCode(secret(given['device_code']));
         default:
             return Grant.extension(text(given['grant_type']));
     }
@@ -150,9 +166,6 @@ function given(input: Fields): Grant {
         'again',
     ]);
     let made = grant(input['grant']);
-    if (allowingHttp(input)) {
-        made = made.allowingHttp();
-    }
     for (const param of list(input['params'])) {
         const [what, value, more] = list(param).map(text);
         const given = text(value);
@@ -165,21 +178,21 @@ function given(input: Fields): Grant {
         }[text(what) as 'scope'];
         made = with_();
     }
-    made = settings(made, input);
-    if (input['again'] !== undefined) {
-        made = settings(made, fields(input['again'], ['order', 'encoding', 'within', 'agent']));
-    }
-    return made;
+    return set(made, input);
 }
 
 function request(input: Fields): unknown {
-    const sent = given(input).request(text(input['endpoint']), client(input['client']));
+    return sent(given(input).request(text(input['endpoint']), client(input['client'])), input);
+}
+
+/** What `request` is, as a vector writes it. */
+function sent(request: HttpRequest, input: Fields): unknown {
     return {
-        method: sent.method,
-        url: sent.url.expose(),
-        headers: sent.headers.map(([name, value]) => [name, value.expose()]),
-        body: exposedBody(sent),
-        ...(input['within'] === undefined ? {} : { most: sent.mostBytes }),
+        method: request.method,
+        url: request.url.expose(),
+        headers: request.headers.map(([name, value]) => [name, value.expose()]),
+        body: exposedBody(request),
+        ...(input['within'] === undefined ? {} : { most: request.mostBytes }),
     };
 }
 
@@ -187,8 +200,17 @@ function preview(input: Fields): unknown {
     return given(input).preview(text(input['endpoint']), client(input['client']));
 }
 
+/** What is set on a request the way a grant's are. */
+interface Settings<Made> {
+    allowingHttp(): Made;
+    order(names: readonly string[]): Made;
+    encoding(encoding: Encoding): Made;
+    within(bytes: number): Made;
+    identified(agent: string): Made;
+}
+
 /** `made` with the order, the encoding, the bound and the agent `input` gives, each where it gives one. */
-function settings(made: Grant, input: Fields): Grant {
+function settings<Made extends Settings<Made>>(made: Made, input: Fields): Made {
     let set = made;
     if (input['order'] !== undefined) {
         set = set.order(list(input['order']).map(text));
@@ -203,6 +225,140 @@ function settings(made: Grant, input: Fields): Grant {
         set = set.identified(text(input['agent']));
     }
     return set;
+}
+
+/** `made` with `allowing_http` where `input` asks, and every setting of `input`, and of its `again` after them. */
+function set<Made extends Settings<Made>>(made: Made, input: Fields): Made {
+    const allowed = allowingHttp(input) ? made.allowingHttp() : made;
+    const once = settings(allowed, input);
+    return input['again'] === undefined
+        ? once
+        : settings(once, fields(input['again'], ['order', 'encoding', 'within', 'agent']));
+}
+
+const POSTED = [
+    'endpoint',
+    'client',
+    'params',
+    'allowing_http',
+    'order',
+    'encoding',
+    'within',
+    'agent',
+    'again',
+] as const;
+
+/** The device authorization `input` gives. */
+function deviceAuthorization(input: Fields): DeviceAuthorization {
+    fields(input, POSTED);
+    let made = DeviceAuthorization.of();
+    for (const param of list(input['params'])) {
+        const [what, name, value] = list(param).map(text);
+        made = text(what) === 'scope' ? made.scope(text(name)) : made.with(text(name), text(value));
+    }
+    return set(made, input);
+}
+
+function deviceRequest(input: Fields): unknown {
+    return sent(
+        deviceAuthorization(input).request(text(input['endpoint']), client(input['client'])),
+        input,
+    );
+}
+
+function devicePreview(input: Fields): Preview {
+    return deviceAuthorization(input).preview(text(input['endpoint']), client(input['client']));
+}
+
+/** The revocation `input` gives. */
+function revocation(input: Fields): Revocation {
+    fields(input, [...POSTED, 'token']);
+    let made = Revocation.of(secret(input['token']));
+    for (const param of list(input['params'])) {
+        const [what, name, value] = list(param).map(text);
+        made =
+            text(what) === 'token_type_hint'
+                ? made.tokenTypeHint(text(name))
+                : made.with(text(name), text(value));
+    }
+    return set(made, input);
+}
+
+function revocationRequest(input: Fields): unknown {
+    return sent(revocation(input).request(text(input['endpoint']), client(input['client'])), input);
+}
+
+function revocationPreview(input: Fields): Preview {
+    return revocation(input).preview(text(input['endpoint']), client(input['client']));
+}
+
+/** What an answer that gave nothing names, as a vector writes it. */
+function failed(error: unknown): unknown {
+    if (!(error instanceof Failure)) {
+        throw error;
+    }
+    const { kind, status, code, number, retryAfter } = error;
+    return {
+        failed: {
+            kind,
+            status: status ?? null,
+            code: code ?? null,
+            number: number ?? null,
+            retry_after: retryAfter === undefined ? null : Number(wholeSeconds(retryAfter)),
+        },
+    };
+}
+
+function deviceRead(input: Fields): unknown {
+    fields(input, ['status', 'headers', 'body', 'allowing_http']);
+    try {
+        const read = allowingHttp(input)
+            ? Device.readAllowingHttp(response(input))
+            : Device.read(response(input));
+        return {
+            device: {
+                device_code: read.deviceCode.expose(),
+                user_code: read.userCode.expose(),
+                verification_uri: read.verificationUri,
+                verification_uri_complete: read.verificationUriComplete?.expose() ?? null,
+                expires_in: read.expiresIn,
+                interval: read.interval,
+            },
+        };
+    } catch (error) {
+        return failed(error);
+    }
+}
+
+function poll(input: Fields): unknown {
+    fields(input, ['interval', 'steps']);
+    const polling = Polling.every(
+        input['interval'] === undefined ? INTERVAL : Number(input['interval']),
+    );
+    return list(input['steps']).map((value) => {
+        const step = fields(value, ['status', 'headers', 'body', 'timed_out']);
+        if (step['timed_out'] !== undefined) {
+            return { wait: polling.timedOut() };
+        }
+        try {
+            const token = polling.read(response(step));
+            return token === undefined
+                ? { wait: polling.interval }
+                : { token: token.accessToken.expose() };
+        } catch (error) {
+            return failed(error);
+        }
+    });
+}
+
+function revocationRead(input: Fields): unknown {
+    fields(input, ['status', 'headers', 'body']);
+    try {
+        Revocation.read(response(input));
+        return { revoked: true };
+    } catch (error) {
+        return failed(error);
+    }
 }
 
 function response(input: Fields): {

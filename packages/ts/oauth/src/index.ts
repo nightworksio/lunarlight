@@ -11,8 +11,8 @@
  * endpoint, the clock and the client that sends. Where the services most callers ask publish
  * their endpoints is the entry `@nightworksio/lunarlight-oauth/vendors`.
  *
- * - {@link Grant}, the grant a token is asked for with, and {@link Exchange}, a token exchange
- *   (RFC 8693). {@link Grant.request} writes it as an {@link HttpRequest} for the endpoint the
+ * - {@link Grant}, the grant a token is asked for with, a device's code (RFC 8628) among them, and
+ *   {@link Exchange}, a token exchange (RFC 8693). {@link Grant.request} writes it as an {@link HttpRequest} for the endpoint the
  *   caller names: its body in the order RFC 6749 lists the parameters in and the URL Standard's
  *   {@link Encoding}, or in an order and an encoding the caller names, read within a bound the
  *   caller may narrow, and with the `User-Agent` it names. {@link Grant.preview} writes the same
@@ -25,6 +25,12 @@
  *   until a margin before its end, by the `Clock` it is handed, or a token the caller read until the
  *   instant it names, and answers whether it holds one at the clock's now or at an instant the
  *   caller gives.
+ * - {@link DeviceAuthorization}, the request a device that has no browser makes for a code its user
+ *   enters on another device, and {@link Device}, the codes it is answered (RFC 8628).
+ *   {@link Polling} reads each answer of the token endpoint until the user has answered, and how
+ *   long the device waits before it asks again, longer where the service asks.
+ * - {@link Revocation}, a token revoked at the service that issued it once the client has no more
+ *   use for it, and the answer read (RFC 7009).
  * - {@link Authorization}, the URL a browser is sent to for a code, with its {@link State} and the
  *   challenge of its PKCE {@link Verifier}, and {@link callback}, the code it comes back with.
  * - {@link WellKnown} and {@link Metadata}: where a service publishes what it is, and that read for
@@ -32,7 +38,8 @@
  * - {@link Failure}, why a request cannot be written or an answer gives nothing, by its kind.
  *
  * Every URL a credential is sent to is `https`, or `http` to this machine alone, unless the caller
- * allows plain `http` to any host: `Grant.allowingHttp`, `Authorization.allowingHttp`,
+ * allows plain `http` to any host: `Grant.allowingHttp`, `DeviceAuthorization.allowingHttp`,
+ * `Device.readAllowingHttp`, `Revocation.allowingHttp`, `Authorization.allowingHttp`,
  * `WellKnown.urlAllowingHttp` and `Metadata.readAllowingHttp`, for a service on a network the
  * caller trusts that serves no TLS.
  */
@@ -41,14 +48,16 @@ export { MOST_ANSWER_BYTES } from './answer.ts';
 export { Assertion } from './assertion.ts';
 export { Authorization, callback } from './authorization.ts';
 export { CLIENT_ASSERTION_TYPE, Client } from './client.ts';
+export { Device, DeviceAuthorization, INTERVAL, Polling, SLOWER } from './device.ts';
 export { ENDPOINTS, LISTS, Metadata, WellKnown } from './discovery.ts';
 export { type Details, Failure, type Reason } from './failure.ts';
 export type { Encoding } from './form.ts';
-export { Exchange, Grant, JWT_BEARER, TOKEN_EXCHANGE, tokenType } from './grant.ts';
+export { DEVICE_CODE, Exchange, Grant, JWT_BEARER, TOKEN_EXCHANGE, tokenType } from './grant.ts';
 export type { Preview } from './preview.ts';
 export { Held, LONGEST, MARGIN } from './held.ts';
 export type { HttpRequest, HttpResponse } from '@nightworksio/lunarlight-http';
 export type { Random } from '@nightworksio/lunarlight-bytes';
 export { DRAWN_BYTES, MOST_STATE_CHARS, MOST_VERIFIER_CHARS, State, Verifier } from './pkce.ts';
+export { Revocation } from './revocation.ts';
 export { JwkSigner, type Signer, Unsigned, type UnsignedKind } from './signer.ts';
 export { Token } from './token.ts';

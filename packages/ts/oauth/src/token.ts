@@ -1,10 +1,10 @@
 // The token a token endpoint answers with, read.
 
 import { Credential } from '@nightworksio/lunarlight-http';
-import { JsonNumber, type JsonObject } from '@nightworksio/lunarlight-json';
+import type { JsonObject } from '@nightworksio/lunarlight-json';
 import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
 
-import { body, count, isCode, object, text } from './answer.ts';
+import { body, missing, object, seconds, text } from './answer.ts';
 import { Failure } from './failure.ts';
 import type { HttpResponse } from './http.ts';
 
@@ -64,21 +64,14 @@ export class Token {
         const root = object(body(response));
         const access = text(root, 'access_token');
         if (access === undefined) {
-            const code = text(root, 'error');
-            if (code === undefined) {
-                throw new Failure('tokenless');
-            }
-            throw new Failure('refused', {
-                status: response.status,
-                ...(isCode(code) ? { code } : {}),
-            });
+            throw missing(root, response.status);
         }
         if (!sendable(access)) {
             throw new Failure('tokenless');
         }
         // In the order the Rust crate reads them, so the first that is wrong is the same.
         const tokenType = text(root, 'token_type');
-        const expiresIn = lasts(root);
+        const expiresIn = seconds(root, 'expires_in');
         const refreshToken = secret(root, 'refresh_token');
         const idToken = secret(root, 'id_token');
         return new Token({
@@ -114,29 +107,6 @@ type Read = { readonly [Name in Exclude<keyof Token, 'toJSON'>]: Token[Name] };
 function secret(root: JsonObject, name: string): Secret | undefined {
     const value = text(root, name);
     return value === undefined || value === '' ? undefined : Secret.named(name, value);
-}
-
-/**
- * The `expires_in` of `root`: its whole seconds, none for a negative count, or `malformed` where it
- * is there and is no whole number. A number written as a string of digits is read too, as some
- * services write it so.
- */
-function lasts(root: JsonObject): number | undefined {
-    const value = root.member('expires_in');
-    if (value === undefined) {
-        return undefined;
-    }
-    let written: string | undefined;
-    if (value instanceof JsonNumber) {
-        written = value.written;
-    } else if (typeof value === 'string' && !value.startsWith('-')) {
-        written = value;
-    }
-    const digits = written?.replace(/^-/, '');
-    if (written === undefined || digits === undefined || !/^\d+$/.test(digits)) {
-        throw new Failure('malformed');
-    }
-    return digits === written ? (count(digits) ?? Number.MAX_SAFE_INTEGER) : 0;
 }
 
 /**

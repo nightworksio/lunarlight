@@ -32,22 +32,53 @@ const MOST_CODE = 64;
  * or is longer than {@link MOST_ANSWER_BYTES}.
  */
 export function body(response: HttpResponse): Uint8Array {
-    if (response.status === 429 || response.status === 503) {
-        const wait = retryAfterOf(response);
-        throw new Failure('busy', {
-            status: response.status,
-            ...(wait === undefined ? {} : { retryAfter: wait }),
-        });
+    const failed = failure(response);
+    if (failed !== undefined) {
+        throw failed;
     }
-    const read = bytesOf(response);
-    const held = read !== null && read.length <= MOST_ANSWER_BYTES ? read : null;
-    if (response.status < 200 || response.status >= 300) {
-        throw refusal(response.status, held ?? new Uint8Array());
-    }
+    const held = within(response);
     if (held === null) {
         throw new Failure('too_large');
     }
     return held;
+}
+
+/**
+ * Why `response` is no success, where it is none: `busy` for `429` and `503`, with the wait the
+ * service asked for, and `refused` for any other status outside `2xx`, named by its error code
+ * where the body names one.
+ */
+export function failure(response: HttpResponse): Failure | undefined {
+    if (response.status === 429 || response.status === 503) {
+        const wait = retryAfterOf(response);
+        return new Failure('busy', {
+            status: response.status,
+            ...(wait === undefined ? {} : { retryAfter: wait }),
+        });
+    }
+    if (response.status < 200 || response.status >= 300) {
+        return refusal(response.status, within(response) ?? new Uint8Array());
+    }
+    return undefined;
+}
+
+/** The body of `response`, where it was kept and is no longer than {@link MOST_ANSWER_BYTES}. */
+function within(response: HttpResponse): Uint8Array | null {
+    const read = bytesOf(response);
+    return read !== null && read.length <= MOST_ANSWER_BYTES ? read : null;
+}
+
+/**
+ * Why a success read as `status` gives no token or code where `root` holds none: a refusal, where
+ * it names an error, as some services answer one with `200`; `tokenless` where it names none; and
+ * `malformed`, thrown, where its `error` is there and is no string.
+ */
+export function missing(root: JsonObject, status: number): Failure {
+    const code = text(root, 'error');
+    if (code === undefined) {
+        return new Failure('tokenless');
+    }
+    return new Failure('refused', { status, ...(isCode(code) ? { code } : {}) });
 }
 
 /**
@@ -94,6 +125,30 @@ export function text(root: JsonObject, name: string): string | undefined {
         throw new Failure('malformed');
     }
     return value;
+}
+
+/**
+ * The member `name` of `root` as a count of whole seconds, where it has one: none for a negative
+ * count, and one past the largest number held exactly is that; or `malformed` where it is there and
+ * is no whole number. A number written as a string of digits is read too, as some services write
+ * it so.
+ */
+export function seconds(root: JsonObject, name: string): number | undefined {
+    const value = root.member(name);
+    if (value === undefined) {
+        return undefined;
+    }
+    let written: string | undefined;
+    if (value instanceof JsonNumber) {
+        written = value.written;
+    } else if (typeof value === 'string' && !value.startsWith('-')) {
+        written = value;
+    }
+    const digits = written?.replace(/^-/, '');
+    if (written === undefined || digits === undefined || !/^\d+$/.test(digits)) {
+        throw new Failure('malformed');
+    }
+    return digits === written ? (count(digits) ?? Number.MAX_SAFE_INTEGER) : 0;
 }
 
 /**

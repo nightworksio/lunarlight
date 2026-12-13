@@ -1,19 +1,20 @@
 // A token request, as a value: the grant it presents, written for the token endpoint the caller
 // names.
 
-import { type HttpRequest, httpRequest, unwritable } from '@nightworksio/lunarlight-http';
-import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import type { HttpRequest } from '@nightworksio/lunarlight-http';
+import type { Secret } from '@nightworksio/lunarlight-secret';
 
-import { secure } from './address.ts';
-import { MOST_ANSWER_BYTES } from './answer.ts';
 import type { Client } from './client.ts';
-import { Failure } from './failure.ts';
-import { type Encoding, Form, type Secrets, type Value, order } from './form.ts';
+import { type Built, type Encoding, Form, type Secrets, type Value, held, tried } from './form.ts';
 import type { Verifier } from './pkce.ts';
 import { type Preview, previewOf } from './preview.ts';
+import { Sending } from './sending.ts';
 
 /** The grant a JWT is presented as (RFC 7523, section 2.1). */
 export const JWT_BEARER = 'urn:ietf:params:oauth:grant-type:jwt-bearer';
+
+/** The grant a device is given a token by once its user approved it (RFC 8628, section 3.4). */
+export const DEVICE_CODE = 'urn:ietf:params:oauth:grant-type:device_code';
 
 /** The grant one token is exchanged for another by (RFC 8693, section 2.1). */
 export const TOKEN_EXCHANGE = 'urn:ietf:params:oauth:grant-type:token-exchange';
@@ -33,29 +34,6 @@ export const tokenType = {
     /** A JWT, such as the token a CI job is given for a federated credential. */
     JWT: 'urn:ietf:params:oauth:token-type:jwt',
 } as const;
-
-/** A form being built, or the first failure in building it. */
-type Built = Form | Failure;
-
-/** `form` changed by `change`, or the failure either holds. */
-function tried(form: Built, change: (form: Form) => Form): Built {
-    if (form instanceof Failure) {
-        return form;
-    }
-    try {
-        return change(form);
-    } catch (error) {
-        return error as Failure;
-    }
-}
-
-/** What `built` holds, or the failure it holds, thrown. */
-function held(built: Built): Form {
-    if (built instanceof Failure) {
-        throw built;
-    }
-    return built;
-}
 
 /**
  * What a token exchange presents and asks for (RFC 8693, section 2.1).
@@ -94,17 +72,7 @@ interface Parts {
     readonly form: Built;
     readonly added: Built;
     readonly exchange: Exchange | undefined;
-    readonly anywhere: boolean;
-    readonly order: readonly string[];
-    readonly encoding: Encoding;
-    readonly most: number;
-    readonly agent: string | undefined;
-    /**
-     * The first order, bound or agent it was given that cannot be sent. It is kept whatever is
-     * given after it, as the crate keeps it: a later call that replaces the value does not take
-     * back that it was refused.
-     */
-    readonly refused: Failure | undefined;
+    readonly sending: Sending;
 }
 
 /**
@@ -138,17 +106,7 @@ export class Grant {
                 empty.add('grant_type', type),
             ),
         );
-        return new Grant({
-            form,
-            added: new Form(),
-            exchange,
-            anywhere: false,
-            order: [],
-            encoding: 'form',
-            most: MOST_ANSWER_BYTES,
-            agent: undefined,
-            refused: undefined,
-        });
+        return new Grant({ form, added: new Form(), exchange, sending: Sending.DEFAULT });
     }
 
     /** The client credentials grant: a token for the client itself (RFC 6749, section 4.4). */
@@ -185,13 +143,22 @@ export class Grant {
         return Grant.#of('authorization_code', fields);
     }
 
+    /**
+     * The device code a device authorization answered with, presented once its user approved it
+     * (RFC 8628, section 3.4), as {@link Device.grant} presents it. Until then the token endpoint
+     * answers that it is pending, which {@link Polling.read} reads.
+     */
+    static deviceCode(code: Secret): Grant {
+        return Grant.#of(DEVICE_CODE, [['device_code', code]]);
+    }
+
     /** A token exchange (RFC 8693, section 2.1). */
     static tokenExchange(exchange: Exchange): Grant {
         return Grant.#of(TOKEN_EXCHANGE, [], exchange);
     }
 
     /**
-     * A grant of a type no constructor here names, such as a device code (RFC 8628), its
+     * A grant of a type no constructor here names, such as a SAML 2.0 assertion (RFC 7522), its
      * parameters added with {@link Grant.with}.
      */
     static extension(type: string): Grant {
@@ -238,7 +205,7 @@ export class Grant {
      * A login, a fragment and any other scheme are refused all the same.
      */
     allowingHttp(): Grant {
-        return new Grant({ ...this.#parts, anywhere: true });
+        return this.#sent(this.#parts.sending.allowingHttp());
     }
 
     /**
@@ -254,16 +221,12 @@ export class Grant {
      * `bad_setting` for an order that names a parameter twice, though another is given after it.
      */
     order(names: readonly string[]): Grant {
-        try {
-            return new Grant({ ...this.#parts, order: order(names) });
-        } catch (error) {
-            return this.#refused(error as Failure);
-        }
+        return this.#sent(this.#parts.sending.order(names));
     }
 
     /** It, writing its body, and the client's id and secret where it sends them in HTTP Basic, in `encoding`. */
     encoding(encoding: Encoding): Grant {
-        return new Grant({ ...this.#parts, encoding });
+        return this.#sent(this.#parts.sending.encoding(encoding));
     }
 
     /**
@@ -275,9 +238,7 @@ export class Grant {
      * hold an answer to.
      */
     within(bytes: number): Grant {
-        return Number.isSafeInteger(bytes) && bytes >= 0
-            ? new Grant({ ...this.#parts, most: Math.min(this.#parts.most, bytes) })
-            : this.#refused(new Failure('bad_setting'));
+        return this.#sent(this.#parts.sending.within(bytes));
     }
 
     /**
@@ -290,12 +251,7 @@ export class Grant {
      * 10.1.5); though another is given after it.
      */
     identified(agent: string): Grant {
-        const sent =
-            typeof agent === 'string' &&
-            agent !== '' &&
-            unwritable('User-Agent', agent) === undefined;
-        const identified = new Grant({ ...this.#parts, agent });
-        return sent ? identified : identified.#refused(new Failure('bad_setting'));
+        return this.#sent(this.#parts.sending.identified(agent));
     }
 
     /**
@@ -335,35 +291,18 @@ export class Grant {
      * says. One with its credentials emptied is for a preview alone, and never leaves the package.
      */
     #written(endpoint: string, client: Client, secrets: Secrets): HttpRequest {
-        const { form, added, exchange, anywhere, order, encoding, most, agent, refused } =
-            this.#parts;
-        const url = secure(endpoint, false, anywhere);
-        let written = held(form).followedBy(held(added));
-        if (refused !== undefined) {
-            throw refused;
-        }
-        if (exchange !== undefined) {
-            written = written.followedBy(exchange.form());
-        }
-        written = written.followedBy(client.form()).with(secrets);
-        const authorization = client.authorization(encoding, secrets);
-        return httpRequest({
-            method: 'POST',
-            url: SecretText.of(url),
-            headers: [
-                ...(agent === undefined ? [] : [['User-Agent', SecretText.of(agent)] as const]),
-                ['Content-Type', SecretText.of('application/x-www-form-urlencoded')],
-                ['Accept', SecretText.of('application/json')],
-                ...(authorization === undefined ? [] : [['Authorization', authorization] as const]),
-            ],
-            body: Secret.of(written.ordered(order).written(encoding)),
-            mostBytes: most,
+        const { form, added, exchange, sending } = this.#parts;
+        return sending.written(endpoint, client, secrets, () => {
+            const written = held(form).followedBy(held(added));
+            return (
+                exchange === undefined ? written : written.followedBy(exchange.form())
+            ).followedBy(client.form());
         });
     }
 
-    /** It, refused for `failure`, where it was not refused before. */
-    #refused(failure: Failure): Grant {
-        return new Grant({ ...this.#parts, refused: this.#parts.refused ?? failure });
+    /** It, sent as `sending` says. */
+    #sent(sending: Sending): Grant {
+        return new Grant({ ...this.#parts, sending });
     }
 
     /** It, with `change` made to the parameters it adds. */
