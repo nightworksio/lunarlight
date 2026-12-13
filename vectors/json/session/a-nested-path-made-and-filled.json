@@ -1,0 +1,47 @@
+{
+  "component": "json",
+  "case": "session/a-nested-path-made-and-filled",
+  "input": {
+    "text": "{}",
+    "edits": [
+      {
+        "op": "put",
+        "path": [
+          "menu",
+          "open"
+        ],
+        "value": "Open"
+      },
+      {
+        "op": "insert",
+        "path": [
+          "menu"
+        ],
+        "key": "close",
+        "value": "Close"
+      },
+      {
+        "op": "insert_at",
+        "path": [
+          "menu"
+        ],
+        "index": 0,
+        "key": "new",
+        "value": "New"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          1,
+          1,
+          "\n  \"menu\": {\n    \"new\": \"New\",\n    \"open\": \"Open\",\n    \"close\": \"Close\"\n  }\n"
+        ]
+      ],
+      "refused": [],
+      "text": "{\n  \"menu\": {\n    \"new\": \"New\",\n    \"open\": \"Open\",\n    \"close\": \"Close\"\n  }\n}"
+    }
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "component": "json",
+  "case": "session/renamed-then-set-by-its-new-key",
+  "input": {
+    "text": "{\"old\": 1, \"keep\": 2}",
+    "edits": [
+      {
+        "op": "rename",
+        "path": [
+          "old"
+        ],
+        "key": "new"
+      },
+      {
+        "op": "set",
+        "path": [
+          "new"
+        ],
+        "value": {
+          "number": "5"
+        }
+      },
+      {
+        "op": "set",
+        "path": [
+          "old"
+        ],
+        "value": {
+          "number": "6"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          2,
+          5,
+          "new"
+        ],
+        [
+          8,
+          9,
+          "5"
+        ]
+      ],
+      "refused": [
+        {
+          "at": 0,
+          "edit": 2,
+          "error": "no_path",
+          "line": 1
+        }
+      ],
+      "text": "{\"new\": 5, \"keep\": 2}"
+    }
+  }
+}

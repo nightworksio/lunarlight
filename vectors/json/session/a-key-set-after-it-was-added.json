@@ -1,0 +1,36 @@
+{
+  "component": "json",
+  "case": "session/a-key-set-after-it-was-added",
+  "input": {
+    "text": "{\n  \"a\": 1\n}\n",
+    "edits": [
+      {
+        "op": "put",
+        "path": [
+          "b"
+        ],
+        "value": "first"
+      },
+      {
+        "op": "set",
+        "path": [
+          "b"
+        ],
+        "value": "second"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          10,
+          10,
+          ",\n  \"b\": \"second\""
+        ]
+      ],
+      "refused": [],
+      "text": "{\n  \"a\": 1,\n  \"b\": \"second\"\n}\n"
+    }
+  }
+}

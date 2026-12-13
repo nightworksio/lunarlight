@@ -1,0 +1,46 @@
+{
+  "component": "json",
+  "case": "session/a-change-across-added-text",
+  "input": {
+    "text": "{\"a\": 1}",
+    "edits": [
+      {
+        "op": "put",
+        "path": [
+          "b"
+        ],
+        "value": {
+          "number": "2"
+        }
+      },
+      {
+        "op": "set",
+        "path": [
+          "b"
+        ],
+        "value": {
+          "number": "20"
+        }
+      },
+      {
+        "op": "remove",
+        "path": [
+          "a"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          1,
+          7,
+          "\"b\": 20"
+        ]
+      ],
+      "refused": [],
+      "text": "{\"b\": 20}"
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "component": "json",
+  "case": "session/escapes-followed",
+  "input": {
+    "text": "{\"a\": \"caf\\u00E9\"}",
+    "edits": [
+      {
+        "op": "put",
+        "path": [
+          "b"
+        ],
+        "value": "née"
+      },
+      {
+        "op": "set",
+        "path": [
+          "a"
+        ],
+        "value": "été"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          7,
+          16,
+          "\\u00E9t\\u00E9"
+        ],
+        [
+          17,
+          17,
+          ",\"b\": \"n\\u00E9e\""
+        ]
+      ],
+      "refused": [],
+      "text": "{\"a\": \"\\u00E9t\\u00E9\",\"b\": \"n\\u00E9e\"}"
+    }
+  }
+}

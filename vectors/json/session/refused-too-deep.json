@@ -1,0 +1,67 @@
+{
+  "component": "json",
+  "case": "session/refused-too-deep",
+  "input": {
+    "text": "{\"a\": {}}",
+    "limits": {
+      "bytes": 1024,
+      "depth": 3
+    },
+    "edits": [
+      {
+        "op": "put",
+        "path": [
+          "a",
+          "b"
+        ],
+        "value": []
+      },
+      {
+        "op": "put",
+        "path": [
+          "a",
+          "c"
+        ],
+        "value": [
+          []
+        ]
+      },
+      {
+        "op": "set",
+        "path": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "raw": "[[]]"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          7,
+          7,
+          "\"b\": []"
+        ]
+      ],
+      "refused": [
+        {
+          "at": 6,
+          "edit": 1,
+          "error": "too_deep",
+          "line": 1
+        },
+        {
+          "at": 12,
+          "edit": 2,
+          "error": "too_deep",
+          "line": 1
+        }
+      ],
+      "text": "{\"a\": {\"b\": []}}"
+    }
+  }
+}

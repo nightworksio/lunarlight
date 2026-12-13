@@ -1,0 +1,51 @@
+{
+  "component": "json",
+  "case": "session/tabs-and-crlf-made-then-followed",
+  "input": {
+    "text": "{}",
+    "indent": "tab",
+    "line_end": "crlf",
+    "edits": [
+      {
+        "op": "put",
+        "path": [
+          "a",
+          "b"
+        ],
+        "value": {
+          "number": "1"
+        }
+      },
+      {
+        "op": "put",
+        "path": [
+          "a",
+          "c"
+        ],
+        "value": {
+          "number": "2"
+        }
+      },
+      {
+        "op": "put",
+        "path": [
+          "d"
+        ],
+        "value": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          1,
+          1,
+          "\r\n\t\"a\": {\r\n\t\t\"b\": 1,\r\n\t\t\"c\": 2\r\n\t},\r\n\t\"d\": true\r\n"
+        ]
+      ],
+      "refused": [],
+      "text": "{\r\n\t\"a\": {\r\n\t\t\"b\": 1,\r\n\t\t\"c\": 2\r\n\t},\r\n\t\"d\": true\r\n}"
+    }
+  }
+}

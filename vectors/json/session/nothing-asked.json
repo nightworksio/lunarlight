@@ -1,0 +1,15 @@
+{
+  "component": "json",
+  "case": "session/nothing-asked",
+  "input": {
+    "text": "{\"a\": 1}",
+    "edits": []
+  },
+  "expect": {
+    "ok": {
+      "edits": [],
+      "refused": [],
+      "text": "{\"a\": 1}"
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "component": "json",
+  "case": "session/every-member-taken-out-then-one-added",
+  "input": {
+    "text": "{\"a\": 1, \"b\": 2}",
+    "edits": [
+      {
+        "op": "remove",
+        "path": [
+          "a"
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "b"
+        ]
+      },
+      {
+        "op": "put",
+        "path": [
+          "c"
+        ],
+        "value": {
+          "number": "3"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          1,
+          15,
+          "\n  \"c\": 3\n"
+        ]
+      ],
+      "refused": [],
+      "text": "{\n  \"c\": 3\n}"
+    }
+  }
+}

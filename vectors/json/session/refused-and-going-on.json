@@ -1,0 +1,103 @@
+{
+  "component": "json",
+  "case": "session/refused-and-going-on",
+  "input": {
+    "text": "{}",
+    "edits": [
+      {
+        "op": "put",
+        "path": [
+          "a"
+        ],
+        "value": {
+          "number": "1"
+        }
+      },
+      {
+        "op": "insert",
+        "path": [],
+        "key": "a",
+        "value": null
+      },
+      {
+        "op": "remove",
+        "path": [
+          "missing"
+        ]
+      },
+      {
+        "op": "set",
+        "path": [
+          "a",
+          "b"
+        ],
+        "value": null
+      },
+      {
+        "op": "insert_at",
+        "path": [],
+        "index": 5,
+        "key": "x",
+        "value": null
+      },
+      {
+        "op": "rename",
+        "path": [],
+        "key": "x"
+      },
+      {
+        "op": "put",
+        "path": [
+          "b"
+        ],
+        "value": {
+          "number": "2"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          1,
+          1,
+          "\n  \"a\": 1,\n  \"b\": 2\n"
+        ]
+      ],
+      "refused": [
+        {
+          "at": 4,
+          "edit": 1,
+          "error": "key_exists",
+          "line": 2
+        },
+        {
+          "at": 0,
+          "edit": 2,
+          "error": "no_path",
+          "line": 1
+        },
+        {
+          "at": 9,
+          "edit": 3,
+          "error": "mismatch",
+          "line": 2
+        },
+        {
+          "at": 0,
+          "edit": 4,
+          "error": "no_path",
+          "line": 1
+        },
+        {
+          "at": 0,
+          "edit": 5,
+          "error": "no_path",
+          "line": 1
+        }
+      ],
+      "text": "{\n  \"a\": 1,\n  \"b\": 2\n}"
+    }
+  }
+}

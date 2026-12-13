@@ -1,0 +1,15 @@
+{
+  "component": "json",
+  "case": "session/too-large-from-the-start",
+  "input": {
+    "text": "{\"a\": 1}",
+    "limits": {
+      "bytes": 4,
+      "depth": 128
+    },
+    "edits": []
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

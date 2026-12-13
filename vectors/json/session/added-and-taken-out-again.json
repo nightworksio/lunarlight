@@ -1,0 +1,44 @@
+{
+  "component": "json",
+  "case": "session/added-and-taken-out-again",
+  "input": {
+    "text": "{\n  \"a\": 1\n}",
+    "edits": [
+      {
+        "op": "insert",
+        "path": [],
+        "key": "b",
+        "value": {
+          "number": "2"
+        }
+      },
+      {
+        "op": "remove",
+        "path": [
+          "b"
+        ]
+      },
+      {
+        "op": "rename",
+        "path": [
+          "a"
+        ],
+        "key": "z"
+      },
+      {
+        "op": "rename",
+        "path": [
+          "z"
+        ],
+        "key": "a"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [],
+      "refused": [],
+      "text": "{\n  \"a\": 1\n}"
+    }
+  }
+}

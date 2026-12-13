@@ -1,0 +1,53 @@
+{
+  "component": "json",
+  "case": "session/the-document-s-layout-followed",
+  "input": {
+    "text": "{\r\n\t\"name\": \"x\",\r\n\t\"list\": [1, 2]\r\n}\r\n",
+    "edits": [
+      {
+        "op": "put",
+        "path": [
+          "deps",
+          "a"
+        ],
+        "value": "^1"
+      },
+      {
+        "op": "put",
+        "path": [
+          "deps",
+          "b"
+        ],
+        "value": "^2"
+      },
+      {
+        "op": "set",
+        "path": [
+          "list",
+          1
+        ],
+        "value": {
+          "number": "20"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          31,
+          32,
+          "20"
+        ],
+        [
+          33,
+          33,
+          ",\r\n\t\"deps\": {\r\n\t\t\"a\": \"^1\",\r\n\t\t\"b\": \"^2\"\r\n\t}"
+        ]
+      ],
+      "refused": [],
+      "text": "{\r\n\t\"name\": \"x\",\r\n\t\"list\": [1, 20],\r\n\t\"deps\": {\r\n\t\t\"a\": \"^1\",\r\n\t\t\"b\": \"^2\"\r\n\t}\r\n}\r\n"
+    }
+  }
+}

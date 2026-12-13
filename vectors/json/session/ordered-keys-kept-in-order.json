@@ -1,0 +1,56 @@
+{
+  "component": "json",
+  "case": "session/ordered-keys-kept-in-order",
+  "input": {
+    "text": "{\n  \"b\": 1,\n  \"d\": 2\n}",
+    "edits": [
+      {
+        "op": "insert",
+        "path": [],
+        "key": "c",
+        "value": {
+          "number": "3"
+        }
+      },
+      {
+        "op": "insert",
+        "path": [],
+        "key": "a",
+        "value": {
+          "number": "0"
+        }
+      },
+      {
+        "op": "insert",
+        "path": [],
+        "key": "e",
+        "value": {
+          "number": "4"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          4,
+          4,
+          "\"a\": 0,\n  "
+        ],
+        [
+          11,
+          11,
+          "\n  \"c\": 3,"
+        ],
+        [
+          20,
+          20,
+          ",\n  \"e\": 4"
+        ]
+      ],
+      "refused": [],
+      "text": "{\n  \"a\": 0,\n  \"b\": 1,\n  \"c\": 3,\n  \"d\": 2,\n  \"e\": 4\n}"
+    }
+  }
+}

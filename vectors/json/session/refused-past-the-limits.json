@@ -1,0 +1,60 @@
+{
+  "component": "json",
+  "case": "session/refused-past-the-limits",
+  "input": {
+    "text": "{\"a\": 1}",
+    "limits": {
+      "bytes": 16,
+      "depth": 128
+    },
+    "edits": [
+      {
+        "op": "put",
+        "path": [
+          "b"
+        ],
+        "value": {
+          "number": "2"
+        }
+      },
+      {
+        "op": "put",
+        "path": [
+          "c"
+        ],
+        "value": {
+          "number": "3"
+        }
+      },
+      {
+        "op": "set",
+        "path": [
+          "b"
+        ],
+        "value": {
+          "number": "9"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          7,
+          7,
+          ",\"b\": 9"
+        ]
+      ],
+      "refused": [
+        {
+          "at": 14,
+          "edit": 1,
+          "error": "too_large",
+          "line": 1
+        }
+      ],
+      "text": "{\"a\": 1,\"b\": 9}"
+    }
+  }
+}

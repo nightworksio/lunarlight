@@ -1,0 +1,67 @@
+{
+  "component": "json",
+  "case": "session/in-an-array-s-object",
+  "input": {
+    "text": "{\"list\": [{\"x\": 1}]}",
+    "edits": [
+      {
+        "op": "set",
+        "path": [
+          "list",
+          0,
+          "x"
+        ],
+        "value": {
+          "number": "2"
+        }
+      },
+      {
+        "op": "insert",
+        "path": [
+          "list",
+          0
+        ],
+        "key": "y",
+        "value": {
+          "object": [
+            [
+              "z",
+              null
+            ]
+          ]
+        }
+      },
+      {
+        "op": "put",
+        "path": [
+          "list",
+          0,
+          "y",
+          "w"
+        ],
+        "value": []
+      },
+      {
+        "op": "remove",
+        "path": [
+          "list",
+          0,
+          "x"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          11,
+          17,
+          "\"y\": {\"z\": null,\"w\": []}"
+        ]
+      ],
+      "refused": [],
+      "text": "{\"list\": [{\"y\": {\"z\": null,\"w\": []}}]}"
+    }
+  }
+}

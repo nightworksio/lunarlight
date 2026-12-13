@@ -1,0 +1,32 @@
+{
+  "component": "json",
+  "case": "session/set-to-what-it-says",
+  "input": {
+    "text": "[\"b\", 1.0]",
+    "edits": [
+      {
+        "op": "set",
+        "path": [
+          0
+        ],
+        "value": "b"
+      },
+      {
+        "op": "set",
+        "path": [
+          1
+        ],
+        "value": {
+          "number": "1.0"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [],
+      "refused": [],
+      "text": "[\"b\", 1.0]"
+    }
+  }
+}

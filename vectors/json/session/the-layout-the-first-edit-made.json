@@ -1,0 +1,37 @@
+{
+  "component": "json",
+  "case": "session/the-layout-the-first-edit-made",
+  "input": {
+    "text": "{}",
+    "indent": 4,
+    "edits": [
+      {
+        "op": "put",
+        "path": [
+          "a"
+        ],
+        "value": null
+      },
+      {
+        "op": "put",
+        "path": [
+          "b"
+        ],
+        "value": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          1,
+          1,
+          "\n    \"a\": null,\n    \"b\": null\n"
+        ]
+      ],
+      "refused": [],
+      "text": "{\n    \"a\": null,\n    \"b\": null\n}"
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "component": "json",
+  "case": "session/changes-far-apart",
+  "input": {
+    "text": "{ \"a\": [1, 2, 3], \"b\": \"x\", \"c\": true }",
+    "edits": [
+      {
+        "op": "set",
+        "path": [
+          "a",
+          0
+        ],
+        "value": {
+          "number": "10"
+        }
+      },
+      {
+        "op": "set",
+        "path": [
+          "c"
+        ],
+        "value": false
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          8,
+          9,
+          "10"
+        ],
+        [
+          33,
+          37,
+          "false"
+        ]
+      ],
+      "refused": [],
+      "text": "{ \"a\": [10, 2, 3], \"b\": \"x\", \"c\": false }"
+    }
+  }
+}

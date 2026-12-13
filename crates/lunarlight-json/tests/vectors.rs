@@ -22,6 +22,16 @@
 //!   `"lf"` or `"crlf"`. `expect` is `{ "ok": { "edits", "text" } }`: each
 //!   replacement as `[start, end, "text"]`, in the order they are made, and
 //!   the text with them made.
+//! - `session/…`: `input` is `{ "text", "limits", "indent", "line_end",
+//!   "edits" }`, and `edits` is a list of edits made one after another in a
+//!   session, each `{ "op", "path", "key", "index", "value" }` as for
+//!   `edit/…`. `expect` is `{ "ok": { "text", "edits", "refused" } }`: the
+//!   text the session leaves, its changes to the text it was given, as for
+//!   `edit/…`, and each edit it refused, as `{ "edit", "error", "at",
+//!   "line" }`: where the edit is in the list, from 0, its kind, and the
+//!   byte and the line it names in the text as the edits before it left
+//!   it. A refused edit changes nothing, and the session goes on. A text
+//!   that is not JSON is refused as `parse/…` refuses it.
 //! - `canonical/…`: `input` is `{ "text", "limits", "integers" }`, and
 //!   `limits` and `integers` may be left out. `integers` is `"exact"`, the
 //!   default, or `"rounded"`. `expect` is `{ "ok": "<the canonical text>" }`.
@@ -70,7 +80,7 @@
 mod runner {
     use lunarlight_json::{
         Document, Edits, Error, Indent, Integers, Limits, LineEnd, New, Node, Options, Pointer,
-        Step, Unit, Value, parse,
+        Session, Step, Unit, Value, parse,
     };
     use lunarlight_testkit::vectors::{Bounds, Vector};
     use serde::Deserialize;
@@ -93,10 +103,29 @@ mod runner {
         integers: Option<String>,
         pointer: Option<String>,
         unit: Option<String>,
+        edits: Option<Vec<Asked>>,
         /// `null` is a value here, so a vector without one reads as `null`
         /// too.
         #[serde(default)]
         value: Json,
+    }
+
+    /// One edit of a session, with the fields its method takes.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Asked {
+        op: String,
+        path: Vec<Json>,
+        key: Option<String>,
+        index: Option<usize>,
+        #[serde(default)]
+        value: Json,
+    }
+
+    impl Asked {
+        fn key(&self) -> &str {
+            self.key.as_deref().expect("the edit names a key")
+        }
     }
 
     impl Input {
@@ -140,16 +169,7 @@ mod runner {
         }
 
         fn path(&self) -> Vec<Step<'_>> {
-            let path = self.path.as_deref().expect("an edit names a path");
-            path.iter()
-                .map(|step| match step {
-                    Json::String(key) => Step::Key(key),
-                    Json::Number(index) => {
-                        Step::Index(index.as_u64().expect("an index").try_into().unwrap())
-                    }
-                    other => panic!("{other} is no step"),
-                })
-                .collect()
+            steps(self.path.as_deref().expect("an edit names a path"))
         }
 
         fn key(&self) -> &str {
@@ -159,6 +179,19 @@ mod runner {
         fn value(&self) -> New<'_> {
             new(&self.value)
         }
+    }
+
+    /// A path, as a vector writes one.
+    fn steps(path: &[Json]) -> Vec<Step<'_>> {
+        path.iter()
+            .map(|step| match step {
+                Json::String(key) => Step::Key(key),
+                Json::Number(index) => {
+                    Step::Index(index.as_u64().expect("an index").try_into().unwrap())
+                }
+                other => panic!("{other} is no step"),
+            })
+            .collect()
     }
 
     /// A new value, as a vector writes one.
@@ -195,6 +228,8 @@ mod runner {
             parse(&input.text, &input.options()).map(|document| read(&document))
         } else if case.starts_with("edit/") {
             edited(input)
+        } else if case.starts_with("session/") {
+            session(input)
         } else if case.starts_with("quoted/") {
             let text = input.quote.as_deref().expect("the vector names a string");
             Ok(Json::String(lunarlight_json::quoted(text)))
@@ -325,13 +360,54 @@ mod runner {
             "rename" => document.rename(&path, input.key())?,
             other => panic!("{other} is no op"),
         };
-        let replacements: Vec<Json> = edits
+        let text = edits.apply(&input.text)?;
+        Ok(json!({ "edits": replacements(&edits), "text": text }))
+    }
+
+    /// Each replacement of `edits` as `[start, end, "text"]`.
+    fn replacements(edits: &Edits) -> Vec<Json> {
+        edits
             .replacements()
             .iter()
             .map(|edit| json!([edit.range().start, edit.range().end, edit.text()]))
-            .collect();
-        let text = edits.apply(&input.text)?;
-        Ok(json!({ "edits": replacements, "text": text }))
+            .collect()
+    }
+
+    fn session(input: &Input) -> Result<Json, Error> {
+        let mut session = Session::new(&input.text, &input.options())?;
+        let mut refused = Vec::new();
+        let asked = input.edits.as_deref().expect("a session names its edits");
+        for (place, edit) in asked.iter().enumerate() {
+            let path = steps(&edit.path);
+            let value = new(&edit.value);
+            let made = match edit.op.as_str() {
+                "set" => session.set(&path, &value),
+                "put" => session.put(&path, &value),
+                "insert" => session.insert(&path, edit.key(), &value),
+                "insert_at" => {
+                    let index = edit.index.expect("insert_at names an index");
+                    session.insert_at(&path, index, edit.key(), &value)
+                }
+                "remove" => session.remove(&path),
+                "rename" => session.rename(&path, edit.key()),
+                other => panic!("{other} is no op"),
+            };
+            if let Err(error) = made {
+                refused.push(json!({
+                    "edit": place,
+                    "error": error.kind(),
+                    "at": error.at(),
+                    "line": error.line(),
+                }));
+            }
+        }
+        let edits = session.edits();
+        assert_eq!(edits.apply(&input.text)?, session.text());
+        Ok(json!({
+            "text": session.text(),
+            "edits": replacements(&edits),
+            "refused": refused,
+        }))
     }
 
     #[test]

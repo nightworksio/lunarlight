@@ -1,0 +1,19 @@
+{
+  "component": "json",
+  "case": "session/not-json",
+  "input": {
+    "text": "{\"a\": 1",
+    "edits": [
+      {
+        "op": "put",
+        "path": [
+          "b"
+        ],
+        "value": null
+      }
+    ]
+  },
+  "expect": {
+    "error": "end"
+  }
+}
