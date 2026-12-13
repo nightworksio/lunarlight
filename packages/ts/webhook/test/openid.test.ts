@@ -1,3 +1,4 @@
+import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { JwsError, PublicKey, x509 } from '@nightworksio/lunarlight-crypto';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
@@ -44,7 +45,7 @@ async function delivery(
     const signature = await crypto.subtle.sign(RSA.name, pair.privateKey, content);
     const token = `${signed}.${Buffer.from(signature).toString('base64url')}`;
     return {
-        now,
+        clock: new StoppedClock(now),
         jwks: { keys: [key] },
         audience: 'push',
         email: 'push@example.com',
@@ -126,7 +127,7 @@ test('a setting that is missing is not a claim that is missing', async () => {
 });
 
 test('a clock that does not know the time accepts no token', async () => {
-    const given = await delivery({}, { now: new Date('soon') });
+    const given = await delivery({}, { clock: new StoppedClock(new Date('soon')) });
     await expect(verifyToken(given)).rejects.toMatchObject({ kind: 'outside_tolerance' });
     for (const exp of [String(second + 60), second + 60.5, null]) {
         await expect(verifyToken(await delivery({ exp }))).rejects.toMatchObject({
@@ -140,21 +141,26 @@ test('a clock reads within the years there are, and in whole seconds', async () 
     // Every token is issued from 1970, ahead of the earliest instant, which a clock outside the
     // years there are reads; and a time before 1970 is no time.
     const since = { iat: 0, exp: 2 ** 40 };
-    await expect(verifyToken(await delivery(since, { now: new Date(0) }))).resolves.toBeDefined();
+    await expect(
+        verifyToken(await delivery(since, { clock: new StoppedClock(new Date(0)) })),
+    ).resolves.toBeDefined();
     for (const at of [first, 569e15, Number.NaN]) {
-        const given = await delivery(since, { now: new Date(at) });
+        const given = await delivery(since, { clock: new StoppedClock(new Date(at)) });
         await expect(verifyToken(given)).rejects.toMatchObject({ timing: 'issued_ahead' });
     }
-    const before = await delivery({ iat: -1, exp: 2 ** 40 }, { now: new Date(0) });
+    const before = await delivery(
+        { iat: -1, exp: 2 ** 40 },
+        { clock: new StoppedClock(new Date(0)) },
+    );
     await expect(verifyToken(before)).rejects.toMatchObject({ timing: 'not_whole' });
     // Before 1970 too a moment is the whole second it is in, rounded down: -60 seconds is a
     // token issued at 0 within a minute, and -60.5 seconds is the second -61, which is not.
     const early = { iat: 0, exp: 60 };
     await expect(
-        verifyToken(await delivery(early, { now: new Date(-60_000) })),
+        verifyToken(await delivery(early, { clock: new StoppedClock(new Date(-60_000)) })),
     ).resolves.toBeDefined();
     await expect(
-        verifyToken(await delivery(early, { now: new Date(-60_500) })),
+        verifyToken(await delivery(early, { clock: new StoppedClock(new Date(-60_500)) })),
     ).rejects.toMatchObject({ kind: 'outside_tolerance', timing: 'issued_ahead' });
 });
 

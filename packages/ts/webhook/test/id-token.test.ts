@@ -1,5 +1,6 @@
 import { inspect } from 'node:util';
 
+import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { beforeAll, expect, test, vi } from 'vitest';
 
@@ -73,7 +74,7 @@ async function check(token: string, more: Partial<IdTokenCheck> = {}): Promise<I
     return checkIdToken({
         token: Secret.of(token),
         jwks: { keys: [edKey, rsaKey] },
-        now,
+        clock: new StoppedClock(now),
         issuers: [ISSUER],
         audiences: [AUDIENCE],
         ...more,
@@ -276,7 +277,7 @@ test('a screen refuses with no key what the check would refuse', async () => {
         try {
             return screenIdToken({
                 token: Secret.of(token),
-                now,
+                clock: new StoppedClock(now),
                 issuers: [ISSUER],
                 audiences: [AUDIENCE],
                 ...more,
@@ -414,7 +415,9 @@ test('a token holds from when it is issued until it expires, give or take the le
         expect(answer, JSON.stringify(changes)).toBe(expected);
     }
     // A clock that is no time reads the earliest instant, before which every token is valid.
-    expect(await timing(signed(), { now: new Date(Number.NaN) })).toBe('not_yet');
+    expect(await timing(signed(), { clock: new StoppedClock(new Date(Number.NaN)) })).toBe(
+        'not_yet',
+    );
 });
 
 test('a token accepted past the last instant there is is accepted until then', async () => {
@@ -437,33 +440,43 @@ test('a clock outside the years there are reads as the earliest of them', async 
     // A token of the year 20000 is not valid in that year, which no clock names.
     const far = 569_000_000_000;
     const later = signed({ iat: far, nbf: undefined, exp: far + 300 });
-    expect(await timing(later, { now: new Date(far * 1000) })).toBe('issued_ahead');
+    expect(await timing(later, { clock: new StoppedClock(new Date(far * 1000)) })).toBe(
+        'issued_ahead',
+    );
     // A token issued at 1970 is issued ahead of the earliest instant, which such a clock reads.
     const since = signed({ iat: 0, nbf: undefined, exp: 2 ** 40 });
-    expect(await kind(since, { now: new Date(0) })).toBe('ok');
+    expect(await kind(since, { clock: new StoppedClock(new Date(0)) })).toBe('ok');
     for (const at of [first, first - 1, far * 1000, Number.NaN, -8.64e15]) {
-        expect(await timing(since, { now: new Date(at) }), String(at)).toBe('issued_ahead');
+        expect(await timing(since, { clock: new StoppedClock(new Date(at)) }), String(at)).toBe(
+            'issued_ahead',
+        );
     }
     // The last instant is itself a time, and so is the one after the earliest.
     const last = Math.floor(Date.parse('9999-12-30T22:00:00.999Z') / 1000);
     const latest = signed({ iat: last, nbf: undefined, exp: last + 300 });
-    expect(await kind(latest, { now: new Date('9999-12-30T22:00:00.999Z') })).toBe('ok');
-    expect(await timing(latest, { now: new Date('9999-12-30T22:00:01.000Z') })).toBe(
-        'issued_ahead',
-    );
+    expect(
+        await kind(latest, { clock: new StoppedClock(new Date('9999-12-30T22:00:00.999Z')) }),
+    ).toBe('ok');
+    expect(
+        await timing(latest, { clock: new StoppedClock(new Date('9999-12-30T22:00:01.000Z')) }),
+    ).toBe('issued_ahead');
 });
 
 test('before 1970 too a clock reads the whole second it is in, rounded down', async () => {
     const exact = { leeway: 0 };
     // Half a second before 1970 is the second -1, before a token issued at 0 is issued.
     const issued = signed({ iat: 0, nbf: undefined, exp: 100 });
-    expect(await timing(issued, { ...exact, now: new Date(-500) })).toBe('issued_ahead');
-    expect(await kind(issued, { ...exact, now: new Date(0) })).toBe('ok');
-    expect(await kind(issued, { ...exact, now: new Date(500) })).toBe('ok');
+    expect(await timing(issued, { ...exact, clock: new StoppedClock(new Date(-500)) })).toBe(
+        'issued_ahead',
+    );
+    expect(await kind(issued, { ...exact, clock: new StoppedClock(new Date(0)) })).toBe('ok');
+    expect(await kind(issued, { ...exact, clock: new StoppedClock(new Date(500)) })).toBe('ok');
     // After 1970 it is the second that has begun.
     const begun = signed({ iat: 1, nbf: undefined, exp: 100 });
-    expect(await kind(begun, { ...exact, now: new Date(1999) })).toBe('ok');
-    expect(await timing(begun, { ...exact, now: new Date(999) })).toBe('issued_ahead');
+    expect(await kind(begun, { ...exact, clock: new StoppedClock(new Date(1999)) })).toBe('ok');
+    expect(await timing(begun, { ...exact, clock: new StoppedClock(new Date(999)) })).toBe(
+        'issued_ahead',
+    );
 });
 
 test('a sign-in is accepted for as long as its max age and the leeway', async () => {
@@ -547,7 +560,7 @@ test('a check that is printed shows its token redacted', () => {
     const check: IdTokenCheck = {
         token: Secret.named('ID_TOKEN', 'eyJ.the-token.sig'),
         jwks: null,
-        now,
+        clock: new StoppedClock(now),
         issuers: [ISSUER],
         audiences: [AUDIENCE],
     };
@@ -561,7 +574,7 @@ test('rules that cannot be read are a TypeError', () => {
     const rules = {
         token: Secret.of(''),
         jwks: null,
-        now,
+        clock: new StoppedClock(now),
         issuers: [ISSUER],
         audiences: [AUDIENCE],
     };

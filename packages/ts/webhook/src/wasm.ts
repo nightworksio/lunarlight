@@ -1,6 +1,7 @@
 // The public calls, which the wasm module answers where it was given one that matches this package,
 // and the package's own code otherwise. The two answer the same.
 
+import type { Clock } from '@nightworksio/lunarlight-clock';
 import { nameOf } from '@nightworksio/lunarlight-crypto';
 import {
     type Detail,
@@ -157,7 +158,7 @@ export async function verify(scheme: Vendor | Scheme, delivery: Delivery): Promi
         headers: Array.from(delivery.headers, ([name, value]) => [name, value]),
         // The one request that carries the keys, which goes to the module and nowhere else.
         keys: delivery.keys.map((key) => ({ secret: exposed(key), id: key.id })),
-        now: named(delivery.now),
+        now: told(delivery.clock),
         method: delivery.sent?.method,
         url: delivery.sent?.url,
     };
@@ -233,7 +234,7 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
         audience: delivery.audience,
         email: delivery.email,
         issuers: delivery.issuers,
-        now: named(delivery.now),
+        now: told(delivery.clock),
     };
     return kept(through(() => asked.verifyToken(JSON.stringify(request))));
 }
@@ -316,7 +317,7 @@ function stated(given: IdTokenScreen): object {
         lifetime: rules.lifetime,
         fewest_rsa_bits: rules.fewestRsaBits,
         claims: Object.fromEntries(rules.claims),
-        now: named(given.now),
+        now: told(given.clock),
     };
 }
 
@@ -393,9 +394,17 @@ function described(scheme: Scheme): object {
         : { kind: scheme.kind, header: scheme.header };
 }
 
-/** `now` as the module reads it, and as the package's own code does: see {@link instant}. */
-function named(now: Date): string {
-    return new Date(instant(now)).toISOString();
+/** `at` as the module reads it, and as the package's own code does: see {@link instant}. */
+function named(at: Date): string {
+    return new Date(instant(at)).toISOString();
+}
+
+/**
+ * The time `clock` tells, as {@link named} writes it. The module is handed the time with the
+ * request, so the clock is read once, as the request is made.
+ */
+function told(clock: Clock): string {
+    return named(clock.now());
 }
 
 /** What `handle` proves, kept beside it for `once`. */

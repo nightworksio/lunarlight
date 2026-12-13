@@ -1,5 +1,6 @@
 import { inspect } from 'node:util';
 
+import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -26,7 +27,13 @@ async function signature(content: Uint8Array<ArrayBuffer>, secret = 'hunter2'): 
 }
 
 async function delivery(more: Partial<Delivery> = {}): Promise<Delivery> {
-    return { headers: [['x-sig', await signature(body)]], body, keys, now, ...more };
+    return {
+        headers: [['x-sig', await signature(body)]],
+        body,
+        keys,
+        clock: new StoppedClock(now),
+        ...more,
+    };
 }
 
 afterEach(() => {
@@ -109,8 +116,32 @@ test('a clock that does not know the time accepts nothing that is signed with on
         until: new Date('2027-01-15T08:05:00Z'),
     });
     await expect(
-        verify(scheme, await delivery({ headers, now: new Date('soon') })),
+        verify(scheme, await delivery({ headers, clock: new StoppedClock(new Date('soon')) })),
     ).rejects.toMatchObject({ kind: 'outside_tolerance' });
+});
+
+test('the clock is read once a signature holds, and only for a signed time', async () => {
+    let reads = 0;
+    const clock = {
+        now: () => {
+            reads += 1;
+            return now;
+        },
+    };
+    const read = async (scheme: Parameters<typeof verify>[0], headers: [string, string][]) => {
+        reads = 0;
+        const taken = await verify(scheme, await delivery({ headers, clock })).then(
+            () => true,
+            () => false,
+        );
+        return [taken, reads];
+    };
+    const at = now.getTime() / 1000;
+    const signed = await signature(new TextEncoder().encode(`${at}.{"id":1}`));
+    const stamped = { kind: 'stamped', header: 's' } as const;
+    expect(await read(stamped, [['s', `t=${at},v1=${signed}`]])).toEqual([true, 1]);
+    expect(await read(stamped, [['s', `t=${at},v1=${'00'.repeat(32)}`]])).toEqual([false, 0]);
+    expect(await read(github, [['x-sig', await signature(body)]])).toEqual([true, 0]);
 });
 
 test('a stamped scheme names its signatures by the label it is given', async () => {
@@ -300,7 +331,7 @@ test('a refusal shows nothing that was presented', async () => {
 
 test('Forgejo and Gitea are refused by the header that was read', async () => {
     const sent = (headers: [string, string][]) =>
-        verify('forgejo_gitea', { headers, body, keys, now });
+        verify('forgejo_gitea', { headers, body, keys, clock: new StoppedClock(now) });
     await expect(sent([['X-Hub-Signature-256', 'sha256=00']])).rejects.toThrow(
         new Refused('missing', 'x-forgejo-signature or x-gitea-signature'),
     );

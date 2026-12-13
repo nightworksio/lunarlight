@@ -7,6 +7,7 @@
 // a forged token which of those it passes, so it is asked for and never done by `checkIdToken`.
 
 import { bytewise, jsonTree, LATEST_TIMESTAMP_MILLIS, utf8 } from '@nightworksio/lunarlight-bytes';
+import type { Clock } from '@nightworksio/lunarlight-clock';
 import { type Algorithm, type Compact } from '@nightworksio/lunarlight-crypto';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
@@ -37,8 +38,11 @@ export interface IdTokenCheck {
      * `unknown_key` is the sign to fetch them again, and not more than once in a while.
      */
     readonly jwks: unknown;
-    /** When it was presented. */
-    readonly now: Date;
+    /**
+     * What tells the time the token's times are judged against: read once its signature holds, and
+     * by a screen once its form, its algorithm, its issuer and its audience pass.
+     */
+    readonly clock: Clock;
     /** The names the issuer is known by, one or more. Each is compared as it is written. */
     readonly issuers: readonly string[];
     /**
@@ -247,7 +251,7 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
     const { token, claims, algorithm } = readToken(check, rules);
     await signed(token, keys, algorithm, WHAT, rules.fewestRsaBits);
     const input = utf8(token.signingInput());
-    const until = await believed(claims, rules, secondAt(check.now));
+    const until = await believed(claims, rules, secondAt(check.clock.now()));
     // Past the last instant there is, it is accepted for as long as there is time.
     const at = Math.min(until * 1000, LATEST_TIMESTAMP_MILLIS);
     return new IdToken(
@@ -280,7 +284,7 @@ export function screenIdToken(screen: IdTokenScreen): ScreenedIdToken {
     const { token, claims } = readToken(screen, rules);
     issuedBy(claims, rules);
     meant(claims, rules);
-    timely(claims, rules, secondAt(screen.now));
+    timely(claims, rules, secondAt(screen.clock.now()));
     return { issuer: String(field(claims, 'iss')), keyId: token.keyId() };
 }
 

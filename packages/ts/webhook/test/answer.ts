@@ -1,3 +1,4 @@
+import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { type Algorithm, fromJws } from '@nightworksio/lunarlight-crypto';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
@@ -99,7 +100,7 @@ async function presented(input: Fields): Promise<Verified> {
     const profile = optional(given['profile']);
     const rules: IdTokenScreen = {
         token: Secret.of(text(given['token'])),
-        now,
+        clock: new StoppedClock(now),
         profile: profile === undefined ? undefined : (profile as 'id_token' | 'jwt'),
         issuers: list(given['issuers']).map(text),
         audiences: list(given['audiences']).map(text),
@@ -152,7 +153,7 @@ async function delivered(input: Fields): Promise<Verified> {
             const { secret, id } = fields(given, ['secret', 'id']);
             return { secret: Secret.of(text(secret)), id: optional(id) };
         }),
-        now,
+        clock: new StoppedClock(now),
         sent: method === undefined || url === undefined ? undefined : { method, url },
     });
     return seenOnce(input, verified, now);
@@ -162,7 +163,7 @@ function pushed(input: Fields): Promise<Verified> {
     const { jwks, audience, email } = fields(input['openid'], ['jwks', 'audience', 'email']);
     return verifyToken({
         headers: headers(input),
-        now: new Date(text(input['now'])),
+        clock: new StoppedClock(new Date(text(input['now']))),
         jwks,
         audience: text(audience),
         email: text(email),

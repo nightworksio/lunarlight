@@ -1,3 +1,5 @@
+import type { Clock } from '@nightworksio/lunarlight-clock';
+
 import { cut, hex } from './bytes.ts';
 import { instant } from './clock.ts';
 import { type Algorithm, type Row, type Scheme, type Vendor, row } from './catalogue.ts';
@@ -109,7 +111,7 @@ async function proven(
             claim.signatures.map((signature) => holds(vendor.algorithm, secret, signed, signature)),
         );
         if (made.includes(true)) {
-            const until = accepted(vendor, claim, delivery.now);
+            const until = accepted(vendor, claim, delivery.clock);
             const proof = vendor.algorithm === 'token' ? 'presented' : 'signed';
             // Without an id, a delivery is known by what was signed and not by its signature:
             // one signed with two keys has two signatures, and sending the other would make
@@ -127,13 +129,13 @@ async function proven(
  * It is judged once it is known to be the vendor's, so a refusal for it always means a clock
  * or a replay.
  */
-function accepted({ time }: Row, { at }: Claim, now: Date): Date | null {
+function accepted({ time }: Row, { at }: Claim, clock: Clock): Date | null {
     if (!time || at === undefined) {
         return null;
     }
-    // A `now` that is no time is the earliest there is, and so outside of every tolerance, with
+    // A time that is no time is the earliest there is, and so outside of every tolerance, with
     // every signed time ahead of it.
-    const since = instant(now) - at;
+    const since = instant(clock.now()) - at;
     if (since > time.tolerance) {
         throw outside('expired');
     }

@@ -9,6 +9,7 @@ import {
     trimmedWhite,
     utf8,
 } from '@nightworksio/lunarlight-bytes';
+import type { Clock } from '@nightworksio/lunarlight-clock';
 import { Authorization, formFields } from '@nightworksio/lunarlight-http';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
@@ -47,8 +48,12 @@ export interface Delivery {
      * the old and the new one are both accepted for a while.
      */
     readonly keys: readonly Key[];
-    /** When it was received, which is not when a queue got to it. */
-    readonly now: Date;
+    /**
+     * What tells the time a signed time is judged against, read once a signature holds and only
+     * where the vendor signs a time. A delivery a queue gets to later is judged by a clock that
+     * tells when it was received, such as one stopped at that time.
+     */
+    readonly clock: Clock;
     /** How it was sent, for a vendor that signs that: HubSpot and Twilio. */
     readonly sent?: Sent | undefined;
 }

@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { afterEach, expect, test } from 'vitest';
 
@@ -114,7 +115,7 @@ const delivery = {
     headers: [['x', 'y']] as [string, string][],
     body,
     keys: [{ secret: Secret.of('s'), id: 'k' }],
-    now: NOW,
+    clock: new StoppedClock(NOW),
 };
 
 test('the version is the one of the package', () => {
@@ -150,10 +151,13 @@ test('a delivery is handed over as the module reads it', async () => {
     );
     await verify({ kind: 'stamped', header: 'h', prefix: 'p' } as never, {
         ...delivery,
-        now: new Date(Number.NaN),
+        clock: new StoppedClock(new Date(Number.NaN)),
     });
-    await verify({ kind: 'token', header: 'h' }, { ...delivery, now: new Date(-1e15) });
-    await verify('github', { ...delivery, now: new Date(1e15) });
+    await verify(
+        { kind: 'token', header: 'h' },
+        { ...delivery, clock: new StoppedClock(new Date(-1e15)) },
+    );
+    await verify('github', { ...delivery, clock: new StoppedClock(new Date(1e15)) });
     expect(asked.map(({ request }) => request)).toEqual([
         {
             vendor: 'stripe',
@@ -190,7 +194,7 @@ test('a delivery is handed over as the module reads it', async () => {
     ]);
     expect(asked[0]?.body).toEqual(body);
     for (const edge of ['-009999-01-02T01:59:59.000Z', '9999-12-30T22:00:00.999Z']) {
-        await verify('github', { ...delivery, now: new Date(edge) });
+        await verify('github', { ...delivery, clock: new StoppedClock(new Date(edge)) });
         expect(asked.at(-1)?.request).toMatchObject({ now: new Date(edge).toISOString() });
     }
 });
@@ -210,7 +214,7 @@ test('a token is handed over with its keys and its issuers', async () => {
     await useWasm(module);
     const token = {
         headers: [['authorization', 'Bearer t']] as [string, string][],
-        now: NOW,
+        clock: new StoppedClock(NOW),
         audience: 'a',
         email: 'e',
     };
@@ -243,7 +247,12 @@ test('an ID token is handed over with its keys and its rules, and read back', as
     const proven = { proof: 'presented', id: 'openid:ab', until: '2026-01-01T00:06:00Z' };
     const { module, asked } = fake(proven);
     await useWasm(module);
-    const check = { token: Secret.of('t'), now: NOW, issuers: ['i'], audiences: ['a'] };
+    const check = {
+        token: Secret.of('t'),
+        clock: new StoppedClock(NOW),
+        issuers: ['i'],
+        audiences: ['a'],
+    };
     const token = await checkIdToken({
         ...check,
         jwks: { keys: [] },
@@ -265,7 +274,11 @@ test('an ID token is handed over with its keys and its rules, and read back', as
     expect(token.claim('repository')).toBe('org/plugin');
     expect(token.claim('other')).toBeUndefined();
     expect(token.verified).toEqual({ ...proven, until: new Date(proven.until) });
-    await checkIdToken({ ...check, jwks: undefined, now: new Date(Number.NaN) });
+    await checkIdToken({
+        ...check,
+        jwks: undefined,
+        clock: new StoppedClock(new Date(Number.NaN)),
+    });
     expect(asked.map(({ request }) => request)).toEqual([
         {
             token: 't',
@@ -319,7 +332,7 @@ test('a refusal of a time by the module names which, as the package does', async
         const check = {
             token: Secret.of('t'),
             jwks: null,
-            now: NOW,
+            clock: new StoppedClock(NOW),
             issuers: ['i'],
             audiences: ['a'],
         };
@@ -336,7 +349,12 @@ test('a refusal of a time by the module names which, as the package does', async
 test('an ID token is screened by the module with its rules and no keys', async () => {
     const { module, asked } = fake();
     await useWasm(module);
-    const screen = { token: Secret.of('t'), now: NOW, issuers: ['i'], audiences: ['a'] };
+    const screen = {
+        token: Secret.of('t'),
+        clock: new StoppedClock(NOW),
+        issuers: ['i'],
+        audiences: ['a'],
+    };
     expect(screenIdToken({ ...screen, fewestRsaBits: 2 ** 32, claims: { r: 'o/*' } })).toEqual({
         issuer: 'i',
         keyId: 'k',
@@ -374,7 +392,13 @@ test('a token that names no one is read back with no subject', async () => {
     const proven = { proof: 'presented', id: 'openid:ab', until: '2026-01-01T00:06:00Z' };
     const { module } = fake(proven, undefined, null);
     await useWasm(module);
-    const check = { token: Secret.of('t'), jwks: null, now: NOW, issuers: ['i'], audiences: ['a'] };
+    const check = {
+        token: Secret.of('t'),
+        jwks: null,
+        clock: new StoppedClock(NOW),
+        issuers: ['i'],
+        audiences: ['a'],
+    };
     expect((await checkIdToken(check)).subject()).toBeUndefined();
 });
 
@@ -382,7 +406,13 @@ test('a refusal of an ID token by the module names the claim as the package does
     const said = 'the token carries no accepted value of the claim repository';
     const thrown = failed('wrong_claim', 'in other words', { what: 'repository' });
     await useWasm(fake(undefined, thrown).module);
-    const check = { token: Secret.of('t'), jwks: null, now: NOW, issuers: ['i'], audiences: ['a'] };
+    const check = {
+        token: Secret.of('t'),
+        jwks: null,
+        clock: new StoppedClock(NOW),
+        issuers: ['i'],
+        audiences: ['a'],
+    };
     const error = await checkIdToken(check).catch((thrown: unknown) => thrown);
     expect(error).toBeInstanceOf(Refused);
     expect(error).toMatchObject({ kind: 'wrong_claim', message: said });
@@ -525,7 +555,13 @@ test('a refusal says why, and the call made last decides whichever settles first
 
 test('a module that verifies and does not check ID tokens is used for the one, and the package checks them', async () => {
     const { module, asked } = fake();
-    const check = { token: Secret.of('t'), jwks: null, now: NOW, issuers: ['i'], audiences: ['a'] };
+    const check = {
+        token: Secret.of('t'),
+        jwks: null,
+        clock: new StoppedClock(NOW),
+        issuers: ['i'],
+        audiences: ['a'],
+    };
     const own: unknown = await ownCheck(check).catch((error: unknown) => error);
     expect(own).toBeInstanceOf(Refused);
     const unchecking: readonly [unknown, string][] = [

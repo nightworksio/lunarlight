@@ -1,4 +1,5 @@
 import { jsonTree } from '@nightworksio/lunarlight-bytes';
+import type { Clock } from '@nightworksio/lunarlight-clock';
 import {
     type Algorithm,
     Compact,
@@ -18,8 +19,8 @@ import type { Verified } from './verified.ts';
 /** A delivery that carries a signed token, as a Google Pub/Sub push does. */
 export interface TokenDelivery {
     readonly headers: Received;
-    /** When it was received. */
-    readonly now: Date;
+    /** What tells the time its token's times are judged against, read once its signature holds. */
+    readonly clock: Clock;
     /**
      * The issuer's public keys, as it publishes them, parsed.
      *
@@ -179,7 +180,7 @@ function believe(claims: unknown, delivery: TokenDelivery): void {
     }
     const expires = time(claims, 'exp', 'no_expiry');
     const issued = time(claims, 'iat', 'no_issue');
-    const now = secondAt(delivery.now);
+    const now = secondAt(delivery.clock.now());
     if (now >= expires + SKEW) {
         throw outside('expired');
     }

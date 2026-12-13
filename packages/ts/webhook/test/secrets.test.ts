@@ -1,6 +1,7 @@
 // Rule 3 for this package: a delivery holds its keys, and nothing that shows a delivery shows one.
 import { format, inspect } from 'node:util';
 
+import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { afterEach, expect, test } from 'vitest';
 
@@ -14,7 +15,7 @@ const delivery: Delivery = {
     headers: [['x-hub-signature-256', `sha256=${'ab'.repeat(32)}`]],
     body,
     keys: [{ secret: Secret.of(VALUE) }, { secret: Secret.named('ROTATED', VALUE), id: 'k1' }],
-    now: new Date('2027-01-15T08:00:00Z'),
+    clock: new StoppedClock(new Date('2027-01-15T08:00:00Z')),
 };
 
 /** Every way Node shows `value`, hidden fields and every depth included. */

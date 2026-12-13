@@ -10,6 +10,7 @@ as the Rust crate `lunarlight-webhook` does, and the shared vectors in
 `vectors/webhook` hold both to that.
 
 ```ts
+import { systemClock } from '@nightworksio/lunarlight-clock';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { Refused, once, verify } from '@nightworksio/lunarlight-webhook';
 
@@ -17,10 +18,15 @@ const verified = await verify('stripe', {
     headers: request.headers,
     body: new Uint8Array(await request.arrayBuffer()),
     keys: [{ secret: Secret.named('STRIPE_SIGNING_SECRET', env.STRIPE_SIGNING_SECRET) }],
-    now: new Date(),
+    clock: systemClock,
 });
 await once(verified, store, new Date(Date.now() + 86_400_000));
 ```
+
+The time is read through the `Clock` of `@nightworksio/lunarlight-clock` you
+hand over, once a signature holds and only where the vendor signs a time: a
+delivery a queue gets to later is judged by a clock stopped at when it was
+received, a `StoppedClock`.
 
 A refusal is a `Refused`, whose `kind` is the same word in every language.
 Answer each the same way, such as with a 401, and keep the kind for your log.
@@ -63,13 +69,14 @@ cannot be read is refused there with a `KeyError` of
 a service, against the rules you state, with the issuer's keys you fetched:
 
 ```ts
+import { systemClock } from '@nightworksio/lunarlight-clock';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { checkIdToken, once } from '@nightworksio/lunarlight-webhook';
 
 const token = await checkIdToken({
     token: Secret.of(bearer),
     jwks: await keysOf(issuer), // yours to fetch and keep
-    now: new Date(),
+    clock: systemClock,
     issuers: ['https://token.actions.githubusercontent.com'],
     audiences: ['https://hooks.example.com'],
     claims: { repository: 'my-org/*', ref: 'refs/heads/main' },
@@ -122,11 +129,13 @@ before one is fetched.
 did not make, such as one written out by hand or a token the package's own
 code checked, is accepted by the package's own code, which answers the same. An `until` that is no time is refused, as a
 `TypeError`, with or without the module. A time is one the Rust crate's clock names, from the year -9999 to the year
-9999, with or without the module: a `now` outside them, or one that is no time,
+9999, with or without the module: a time a clock tells outside them, or one that is no time,
 is read as the earliest of them, which is outside every tolerance, and an
 `until` outside them as the nearest. A token that expires past them is
-accepted until the last of them. A token's times are whole seconds, and a
-`now` is read as the whole second it is in, rounded down, before 1970 too.
+accepted until the last of them. A token's times are whole seconds, and the
+time a clock tells is read as the whole second it is in, rounded down, before 1970 too.
+The module is handed the time with the request, so with it the clock is read
+once, as the request is made.
 
 ## Headers
 

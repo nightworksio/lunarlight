@@ -1,3 +1,4 @@
+import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { KeyError } from '@nightworksio/lunarlight-crypto';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { expect, test, vi } from 'vitest';
@@ -44,7 +45,7 @@ test('a stamped delivery carries its time and is accepted', async () => {
     expect(written[0]?.[0]).toBe('x-signature');
     expect(written[0]?.[1]).toMatch(/^t=1800000000,v1=[0-9a-f]{64}$/);
     await expect(
-        verify(scheme, { headers: written, body, keys: [shared], now: at }),
+        verify(scheme, { headers: written, body, keys: [shared], clock: new StoppedClock(at) }),
     ).resolves.toMatchObject({ proof: 'signed' });
 });
 
@@ -52,7 +53,7 @@ test('a stamp may name its signature by another label', async () => {
     const scheme = { kind: 'stamped', header: 'x-hub-signature', label: 'sha256' } as const;
     const written = await sign(scheme, shared, outgoing());
     expect(written[0]?.[1]).toMatch(/^t=1800000000,sha256=/);
-    const delivery = { headers: written, body, keys: [shared], now: at };
+    const delivery = { headers: written, body, keys: [shared], clock: new StoppedClock(at) };
     await expect(verify(scheme, delivery)).resolves.toMatchObject({ proof: 'signed' });
     await expect(
         verify({ kind: 'stamped', header: 'x-hub-signature' }, delivery),
@@ -222,7 +223,13 @@ test('a scheme that signs the address needs it', async () => {
     const sent = { method: 'POST', url: 'https://hooks.example/sms' };
     const written = await sign('twilio', shared, { body: form, at, sent });
     await expect(
-        verify('twilio', { headers: written, body: form, keys: [shared], now: at, sent }),
+        verify('twilio', {
+            headers: written,
+            body: form,
+            keys: [shared],
+            clock: new StoppedClock(at),
+            sent,
+        }),
     ).resolves.toMatchObject({ proof: 'signed' });
 });
 
@@ -236,7 +243,13 @@ test('a twilio key with an id is named and signs with SHA-256', async () => {
         'key=webhooks_sharedkey_1,algorithm=HMAC_SHA256',
     ]);
     await expect(
-        verify('twilio', { headers: written, body: form, keys: [key], now: at, sent }),
+        verify('twilio', {
+            headers: written,
+            body: form,
+            keys: [key],
+            clock: new StoppedClock(at),
+            sent,
+        }),
     ).resolves.toMatchObject({ proof: 'signed' });
 });
 

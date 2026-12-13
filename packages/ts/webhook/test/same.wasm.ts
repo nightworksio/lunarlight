@@ -2,6 +2,7 @@
 // included, and nothing the package shows of it holds a key.
 import { inspect } from 'node:util';
 
+import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
@@ -40,7 +41,11 @@ async function both<T>(call: () => Promise<T>): Promise<[unknown, unknown]> {
 }
 
 test('a delivery is verified, with its time, and accepted once, as without the module', async () => {
-    const delivery = { ...(await stripe()), keys: [{ secret: Secret.of(secret) }], now: NOW };
+    const delivery = {
+        ...(await stripe()),
+        keys: [{ secret: Secret.of(secret) }],
+        clock: new StoppedClock(NOW),
+    };
     const [ours, theirs] = await both(() => verify('stripe', delivery));
     expect(theirs).toEqual(ours);
     expect((theirs as Verified).until).toEqual(new Date('2026-01-01T00:05:00Z'));
@@ -70,7 +75,12 @@ test('a refusal is the same, its words included', async () => {
         ],
     ] as [string, string][][]) {
         const [ours, theirs] = await both(() =>
-            verify('stripe', { headers, body, keys: [{ secret: Secret.of(secret) }], now: NOW }),
+            verify('stripe', {
+                headers,
+                body,
+                keys: [{ secret: Secret.of(secret) }],
+                clock: new StoppedClock(NOW),
+            }),
         );
         expect(theirs).toBeInstanceOf(Refused);
         expect(theirs).toMatchObject({
@@ -82,7 +92,11 @@ test('a refusal is the same, its words included', async () => {
 
 test('a time the module cannot name is outside every tolerance, as without it', async () => {
     for (const now of [new Date(Number.NaN), new Date('+020000-01-01T00:00:00Z')]) {
-        const delivery = { ...(await stripe()), keys: [{ secret: Secret.of(secret) }], now };
+        const delivery = {
+            ...(await stripe()),
+            keys: [{ secret: Secret.of(secret) }],
+            clock: new StoppedClock(now),
+        };
         const [ours, theirs] = await both(() => verify('stripe', delivery));
         expect(theirs).toMatchObject({ kind: 'outside_tolerance' });
         expect((ours as Refused).kind).toBe('outside_tolerance');
@@ -91,7 +105,11 @@ test('a time the module cannot name is outside every tolerance, as without it', 
 
 test('nothing the package shows of what the module verified holds the key', async () => {
     expect(await useWasm(module)).toBe(true);
-    const delivery = { ...(await stripe()), keys: [{ secret: Secret.of(secret) }], now: NOW };
+    const delivery = {
+        ...(await stripe()),
+        keys: [{ secret: Secret.of(secret) }],
+        clock: new StoppedClock(NOW),
+    };
     const verified = await verify('stripe', delivery);
     expect(inspect(verified, { showHidden: true, depth: Number.POSITIVE_INFINITY })).not.toContain(
         secret,
