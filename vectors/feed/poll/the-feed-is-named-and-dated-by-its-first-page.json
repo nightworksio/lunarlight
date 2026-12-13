@@ -1,0 +1,73 @@
+{
+  "component": "feed",
+  "case": "poll/the-feed-is-named-and-dated-by-its-first-page",
+  "input": {
+    "address": "https://notes.example/feed",
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "x"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "Date",
+            "Sun, 06 Dec 2026 10:00:00 GMT"
+          ]
+        ],
+        "body": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title type=\"html\">Notes &amp;amp; more</title><link rel=\"alternate\" href=\"/\"/><link rel=\"next\" href=\"/feed?page=2\"/><entry><id>c</id></entry></feed>\n"
+      },
+      {
+        "status": 200,
+        "headers": [
+          [
+            "Date",
+            "Sun, 06 Dec 2026 10:00:09 GMT"
+          ]
+        ],
+        "body": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Notes, page 2</title><link rel=\"alternate\" href=\"/archive\"/><entry><id>x</id></entry></feed>\n"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        [
+          "c",
+          null
+        ]
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "c",
+          "x"
+        ]
+      },
+      "head": {
+        "format": "atom",
+        "title": {
+          "markup": "html",
+          "value": "Notes &amp; more"
+        },
+        "link": "https://notes.example/"
+      },
+      "date": "2026-12-06T10:00:00Z",
+      "asked": [
+        "https://notes.example/feed",
+        "https://notes.example/feed?page=2"
+      ],
+      "conditional": []
+    }
+  }
+}

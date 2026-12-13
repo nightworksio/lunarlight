@@ -1,0 +1,54 @@
+{
+  "component": "feed",
+  "case": "poll/an-answer-that-nothing-changed-is-dated",
+  "input": {
+    "address": "https://notes.example/feed",
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "a"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 304,
+        "headers": [
+          [
+            "Date",
+            "Sun, 06 Dec 2026 10:00:00 GMT"
+          ]
+        ],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [],
+      "cut": false,
+      "changed": false,
+      "cursor": {
+        "etag": "\"1\"",
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "a"
+        ]
+      },
+      "head": null,
+      "date": "2026-12-06T10:00:00Z",
+      "asked": [
+        "https://notes.example/feed"
+      ],
+      "conditional": [
+        [
+          "If-None-Match",
+          "\"1\""
+        ]
+      ]
+    }
+  }
+}

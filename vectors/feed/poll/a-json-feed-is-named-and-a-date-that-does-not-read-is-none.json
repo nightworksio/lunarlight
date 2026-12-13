@@ -1,0 +1,59 @@
+{
+  "component": "feed",
+  "case": "poll/a-json-feed-is-named-and-a-date-that-does-not-read-is-none",
+  "input": {
+    "address": "https://notes.example/feed.json",
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": []
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "Date",
+            "yesterday"
+          ]
+        ],
+        "body": "{\"version\":\"https://jsonfeed.org/version/1.1\",\"title\":\"  Notes\\n of a day \",\"home_page_url\":\"https://notes.example/\",\"items\":[{\"id\":\"a\"}]}\n"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        [
+          "a",
+          null
+        ]
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "a"
+        ]
+      },
+      "head": {
+        "format": "json",
+        "title": {
+          "markup": "plain",
+          "value": "Notes of a day"
+        },
+        "link": "https://notes.example/"
+      },
+      "date": null,
+      "asked": [
+        "https://notes.example/feed.json"
+      ],
+      "conditional": []
+    }
+  }
+}
