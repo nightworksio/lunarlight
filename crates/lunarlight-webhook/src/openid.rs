@@ -3,6 +3,11 @@
 //! `OpenID` Connect ID token, held to the [`Rules`] a caller states, with
 //! [`Rules::check`].
 //!
+//! A pushed token is the bearer token of the delivery's one
+//! `Authorization`, read as `lunarlight-http`'s `Authorization` reads
+//! credentials: the scheme in any case, and space around the whole passed
+//! over.
+//!
 //! The issuer's keys are the caller's to fetch and keep. They change every
 //! few weeks, so [`Refused::UnknownKey`] is the sign to fetch them again, and
 //! not more than once in a while: anyone can name a key that does not exist.
@@ -39,7 +44,7 @@ use jiff::Timestamp;
 use lunarlight_clock::whole_second;
 use lunarlight_crypto::jws::{Compact, JwsError};
 use lunarlight_crypto::{Algorithm, JwkSet, Verifier};
-use lunarlight_http::Headers;
+use lunarlight_http::{Authorization, Headers};
 use serde_json::Value;
 
 #[cfg(feature = "id-token")]
@@ -59,8 +64,8 @@ mod pattern;
 /// measures.
 pub const FEWEST_RSA_BITS: usize = 8 * 255 + 1;
 
-/// The header the token is in.
-const HEADER: &str = "authorization";
+/// The header the token is in, as a bearer token of any case.
+const HEADER: &str = crate::delivery::AUTHORIZATION;
 /// The one algorithm that is accepted. A list would let the token choose.
 const ALGORITHM: Algorithm = Algorithm::RsaPkcs1Sha256;
 /// The most bytes a token is read from.
@@ -181,14 +186,11 @@ async fn pushed(
     expected: &Expected<'_>,
     now: Timestamp,
 ) -> Result<Verified, Refused> {
-    let authorization = one(headers, HEADER)?;
     let malformed = || Refused::Malformed {
         what: HEADER.to_owned(),
     };
-    let (scheme, written) = authorization.split_once(' ').ok_or_else(malformed)?;
-    if !scheme.eq_ignore_ascii_case("bearer") || written.len() > MOST {
-        return Err(malformed());
-    }
+    let credentials = Authorization::parse(&one(headers, HEADER)?).ok_or_else(malformed)?;
+    let written = credentials.bearer().ok_or_else(malformed)?.expose();
     let token = Compact::read_within(written, MOST).map_err(|error| refused(error, HEADER))?;
     let claims = serde_json::from_slice::<Value>(token.payload()).map_err(|_| malformed())?;
     // Before the key is looked for, so no token can choose how it is checked.

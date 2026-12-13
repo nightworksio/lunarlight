@@ -6,7 +6,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use lunarlight_crypto::SharedKey;
-use lunarlight_http::Headers;
+use lunarlight_http::{Authorization, Headers};
 use lunarlight_secret::Secret;
 
 use crate::key::Key;
@@ -16,6 +16,9 @@ use crate::scheme::{Carried, Encoding, KeyForm, Part, Scheme, Unit, names_a_sign
 /// The most signatures of one delivery that are tried. A vendor sends one for
 /// each key it is replacing, and everything past that only costs time.
 const MOST_SIGNATURES: usize = 16;
+
+/// The header credentials are in.
+pub(crate) const AUTHORIZATION: &str = "authorization";
 
 /// The query parameter that holds the hash of a body that is no form.
 const BODY_HASH: &str = "bodySHA256";
@@ -164,6 +167,18 @@ impl Delivery<'_> {
                 }
                 Ok((header, copies.join(",")))
             }
+            Carried::Credentials { scheme } => {
+                let written = one(self.headers, AUTHORIZATION)?;
+                let token = Authorization::parse(&written)
+                    .filter(|credentials| credentials.is(scheme))
+                    .and_then(|credentials| {
+                        credentials.token68().map(|token| token.expose().clone())
+                    })
+                    .ok_or_else(|| Refused::Malformed {
+                        what: AUTHORIZATION.to_owned(),
+                    })?;
+                Ok((AUTHORIZATION, token))
+            }
             Carried::Field(field) => serde_json::from_slice::<serde_json::Value>(self.body)
                 .ok()
                 .as_ref()
@@ -272,7 +287,8 @@ fn split<'t, 'c>(carried: &Carried<'c>, text: &'t str) -> Option<(&'t str, Vec<&
         Carried::Whole { prefix, .. } | Carried::Either { prefix, .. } => {
             Some(("", vec![text.strip_prefix(prefix)?]))
         }
-        Carried::Field(_) => Some(("", vec![text])),
+        // The credentials were read where they were found.
+        Carried::Field(_) | Carried::Credentials { .. } => Some(("", vec![text])),
         Carried::Several { prefix, .. } => Some((
             "",
             text.split(',')

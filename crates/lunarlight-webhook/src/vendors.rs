@@ -205,7 +205,8 @@ pub const CALENDLY: Scheme<'static> = Scheme {
 
 /// A Matrix homeserver calling an application service. The key is the
 /// `hs_token` of the service's registration, which the homeserver sends as a
-/// bearer token and which signs nothing.
+/// bearer token and which signs nothing. The `Authorization` it is in is
+/// read as `http` reads credentials, so `bearer` is as good as `Bearer`.
 ///
 /// The `access_token` in the query, which homeservers sent before version 1.4
 /// of the specification, is not read: since that version the header is
@@ -216,10 +217,7 @@ pub const CALENDLY: Scheme<'static> = Scheme {
 /// answered, and nothing signs that id, so it is the service's to remember.
 pub const MATRIX_APPSERVICE: Scheme<'static> = Scheme {
     name: "matrix_appservice",
-    carried: Carried::Whole {
-        header: "authorization",
-        prefix: "Bearer ",
-    },
+    carried: Carried::Credentials { scheme: "Bearer" },
     ..Scheme::token("")
 };
 
@@ -326,14 +324,12 @@ pub const WEEZTIX: Scheme<'static> = Scheme {
     ..Scheme::token("openticket-identifier")
 };
 
-/// Pipedrive, which sends the user name and password it was given and signs
-/// nothing. The key is `<user name>:<password>`.
+/// Pipedrive, which sends the user name and password it was given as HTTP
+/// Basic credentials, its scheme in any case, and signs nothing. The key is
+/// `<user name>:<password>`.
 pub const PIPEDRIVE: Scheme<'static> = Scheme {
     name: "pipedrive",
-    carried: Carried::Whole {
-        header: "authorization",
-        prefix: "Basic ",
-    },
+    carried: Carried::Credentials { scheme: "Basic" },
     encoding: Encoding::Base64,
     ..Scheme::token("")
 };
