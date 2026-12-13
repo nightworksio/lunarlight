@@ -16,6 +16,7 @@ use ext_php_rs::zend::{ExecuteData, ce};
 use lunarlight_secret::withheld::withheld_text;
 
 use super::enums::{Reason, Timing, words};
+use crate::entries;
 use crate::thrown::{self, Made};
 use crate::{cases, failure};
 
@@ -23,7 +24,7 @@ use crate::{cases, failure};
 /// a 401, and keep the reason for your own log.
 #[php_class]
 #[php(name = "Lunarlight\\Webhook\\Refused")]
-#[php(extends(ce = thrown::runtime_exception, stub = "\\RuntimeException"))]
+#[php(extends(ce = entries::runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = refused_constructor)]
 #[derive(Default)]

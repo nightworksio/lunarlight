@@ -18,6 +18,7 @@ use lunarlight_bridge::Failure;
 use lunarlight_bridge::redact as bridge;
 use serde_json::{Value, json};
 
+use crate::entries;
 use crate::failure;
 use crate::thrown::{self, Made};
 
@@ -45,7 +46,7 @@ fn said<T: RegisteredClass>(fields: T, kind: &str) -> PhpResult<Made<T>> {
 /// reads. It carries nothing of the value.
 #[php_class]
 #[php(name = "Lunarlight\\Redact\\TooMany")]
-#[php(extends(ce = thrown::overflow_exception, stub = "\\OverflowException"))]
+#[php(extends(ce = entries::overflow_exception, stub = "\\OverflowException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = too_many_constructor)]
 #[derive(Default)]
@@ -86,7 +87,7 @@ extern "C" fn construct_too_many(call: &mut ExecuteData, _: &mut Zval) {
 /// anything fails: redacting has no error.
 #[php_class]
 #[php(name = "Lunarlight\\Redact\\InvalidRule")]
-#[php(extends(ce = thrown::invalid_argument_exception, stub = "\\InvalidArgumentException"))]
+#[php(extends(ce = entries::invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
 #[derive(Default)]
@@ -166,7 +167,7 @@ impl InvalidRule {
 /// secret is.
 #[php_class]
 #[php(name = "Lunarlight\\Redact\\Leak")]
-#[php(extends(ce = thrown::runtime_exception, stub = "\\RuntimeException"))]
+#[php(extends(ce = entries::runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = leak_constructor)]
 #[derive(Default)]

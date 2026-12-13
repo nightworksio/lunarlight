@@ -11,12 +11,13 @@ use ext_php_rs::zend::ExecuteData;
 
 use super::enums::{UnsignedReason, unsigned_words};
 use crate::cases;
+use crate::entries;
 use crate::thrown::{self, Made};
 
 /// Why a delivery cannot be signed.
 #[php_class]
 #[php(name = "Lunarlight\\Webhook\\Unsigned")]
-#[php(extends(ce = thrown::runtime_exception, stub = "\\RuntimeException"))]
+#[php(extends(ce = entries::runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = unsigned_constructor)]
 #[derive(Default)]

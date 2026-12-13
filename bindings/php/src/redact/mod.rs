@@ -35,9 +35,9 @@ use lunarlight_bridge::Failure;
 use lunarlight_bridge::redact as bridge;
 use serde_json::{Map, Value, json};
 
+use crate::entries::json_serializable;
 use crate::failure::refused;
 use crate::json;
-use crate::thrown::json_serializable;
 
 pub(crate) use alike::Alike;
 pub(crate) use checked::Checked;

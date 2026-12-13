@@ -42,6 +42,8 @@
 
 #[cfg(any(feature = "locale", feature = "webhook"))]
 mod cases;
+#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
+mod entries;
 #[cfg(any(
     feature = "locale",
     feature = "messageformat",

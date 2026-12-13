@@ -16,13 +16,14 @@ use lunarlight_bridge::locale as bridge;
 use serde_json::json;
 
 use super::Fault;
+use crate::entries;
 use crate::thrown::{self, Made};
 use crate::{cases, failure};
 
 /// Why a text is not a language tag, or not one that can be used.
 #[php_class]
 #[php(name = "Lunarlight\\Locale\\TagError")]
-#[php(extends(ce = thrown::invalid_argument_exception, stub = "\\InvalidArgumentException"))]
+#[php(extends(ce = entries::invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = constructor)]
 #[derive(Default)]
