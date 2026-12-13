@@ -158,9 +158,9 @@ impl StoreError {
     /// after: what the database or the driver said as it closed, as a
     /// [`Said`], or that nothing was said, as [`Closing::Silent`].
     #[must_use]
-    pub fn with_closed(self, closed: impl Into<Closing>) -> Self {
+    pub fn with_closing(self, closing: impl Into<Closing>) -> Self {
         Self {
-            closing: Some(closed.into()),
+            closing: Some(closing.into()),
             ..self
         }
     }
@@ -366,7 +366,7 @@ mod tests {
         assert!(bare.source().is_none());
         assert_eq!(bare.clone().with_source("the driver's"), bare);
         assert_ne!(bare.clone().with_said(Said::new("no")), bare);
-        assert_ne!(bare.clone().with_closed(Said::new("no")), bare);
+        assert_ne!(bare.clone().with_closing(Said::new("no")), bare);
         assert_ne!(StoreError::unavailable("no"), bare);
         assert_ne!(StoreError::unaddressed("no"), bare);
         assert_ne!(StoreError::refused("yes"), bare);
@@ -380,7 +380,7 @@ mod tests {
         let refused = Said::new("password authentication failed").with_sqlstate("28P01");
         let error = StoreError::refused("the connection ended (error 57P01)")
             .with_said(refused.clone())
-            .with_closed(ended.clone());
+            .with_closing(ended.clone());
         assert_eq!(error.closed(), Some(&ended));
         assert_eq!(error.closing(), Some(&Closing::from(ended.clone())));
         assert_eq!(error.said(), Some(&refused));
@@ -399,21 +399,21 @@ mod tests {
         let silent = Closing::Silent { waited };
         let error = StoreError::refused("the connection ended and could not be made again")
             .with_said(Said::new("password authentication failed").with_sqlstate("28P01"))
-            .with_closed(silent.clone());
+            .with_closing(silent.clone());
         assert_eq!(error.closing(), Some(&silent));
         // Nothing was said, so there is no account of it, and the side it
         // failed on is the new connection's.
         assert_eq!(error.closed(), None);
         assert_eq!(error.failed(), FailedKind::Refused);
         assert_eq!(error.clone().with_reason("again").closing(), Some(&silent));
-        let said = error.clone().with_closed(Said::new("connection closed"));
+        let said = error.clone().with_closing(Said::new("connection closed"));
         assert_ne!(said, error);
         let closed = Closing::from(Said::new("connection closed"));
         assert_eq!(said.closing(), Some(&closed));
         let longer = Closing::Silent {
             waited: Duration::from_millis(40_001),
         };
-        assert_ne!(error.clone().with_closed(longer), error);
+        assert_ne!(error.clone().with_closing(longer), error);
         let printed = format!("{error:?}");
         assert!(printed.contains("Silent { waited: 40s }"), "{printed}");
     }
@@ -426,7 +426,7 @@ mod tests {
         let ended = Said::new(format!("role \"{login}\" is gone")).with_severity("FATAL");
         let error = StoreError::refused("statement 1: error 23505")
             .with_said(said)
-            .with_closed(ended);
+            .with_closing(ended);
         let printed = format!("{error} {error:?}");
         assert!(!printed.contains(&login), "{printed}");
         let detail = error.said().and_then(Said::detail).map(Secret::expose);

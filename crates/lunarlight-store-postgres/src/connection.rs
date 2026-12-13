@@ -233,7 +233,7 @@ impl Connection {
                 why.named,
                 error.reason()
             );
-            error.with_reason(said).with_closed(why.closing)
+            error.with_reason(said).with_closing(why.closing)
         })
     }
 
