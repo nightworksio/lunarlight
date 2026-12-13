@@ -267,6 +267,11 @@ fn lines(text: &str) -> impl Iterator<Item = &str> {
 /// Whether `character` is written as its escape: a control character
 /// (`U+0000` to `U+001F` and `U+007F` to `U+009F`), or an invisible one
 /// ([`is_invisible`]).
+///
+/// It follows this crate's own definition, what a person reading a
+/// terminal or a log cannot see. The escapes of ci, markdown, xml, yaml,
+/// TOML and codegen look alike and each follows the definition of its own
+/// reader, so none is shared with another.
 fn escaped(character: char) -> bool {
     character.is_control() || is_invisible(character)
 }
