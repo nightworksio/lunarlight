@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 
-import { RUN } from '../src/block.ts';
+import { LONGEST_EDGE, RUN } from '../src/block.ts';
 import { Redactor, shapes } from '../src/index.ts';
 import { Rules } from '../src/rules.ts';
 import { Compiled } from '../src/shape.ts';
@@ -205,4 +205,73 @@ test('what nothing is found in is read again once for each letting go', () => {
     stream.finish();
     expect(reading).toHaveBeenCalledTimes(21);
     reading.mockRestore();
+});
+
+test('with keys or shapes, a known value is held back for only where it may cross a line', () => {
+    const one = new Redactor({ marker: '[X]', known: known('abcdefghijklmnopqrst') }).stream();
+    expect(together([one.push(utf8('one\ntwo\n'))])).toBe('one\ntwo\n');
+    const across = new Redactor({ marker: '[X]', known: known('ab\ncd') }).stream();
+    expect(together([across.push(utf8('xx ab\n'))])).toBe('');
+    expect(together([across.push(utf8('cd\n')), across.finish()])).toBe('xx [X]\n');
+});
+
+test('a reading that finds nothing but markers answers nothing', () => {
+    const rules = new Rules('[X]', [], [], []);
+    expect(rules.reading(utf8('a [X] b'), 0, {}, new Map())).toBeUndefined();
+    expect(rules.reading(utf8(''), 0, {}, new Map())).toBeUndefined();
+});
+
+test('a key after a line too long is read the same wherever the text is cut', () => {
+    const redactor = new Redactor({ marker: '[X]' });
+    const begin = joined('-----BEGIN RSA PRIV<>ATE KEY-----');
+    const end = joined('-----END RSA PRIV<>ATE KEY-----');
+    const body = 'QUJD'.repeat(16);
+    for (const text of [
+        `${'x'.repeat(30)}\n${begin}\n${body}\n${end}\nb c`,
+        `${'x '.repeat(30)}${begin}\n${body}\n${end}\nok\n${begin}\n${body}\nb c\n`,
+    ]) {
+        const once = streamed(redactor.stream({ longestLine: 20 }), [utf8(text)]);
+        for (let size = 1; size < text.length; size++) {
+            const stream = redactor.stream({ longestLine: 20 });
+            expect(streamed(stream, chunks(utf8(text), size)), `${text} by ${size}`).toEqual(once);
+        }
+    }
+});
+
+test('a line too long to read is forgotten as it comes, but for what may begin a value', () => {
+    const settled = vi.spyOn(Rules.prototype, 'settled');
+    const stream = new Redactor({ marker: '[X]' }).stream({ longestLine: 1_000 });
+    const out = [stream.push(utf8('ok\n'))];
+    const piece = utf8('x'.repeat(50));
+    for (let turn = 0; turn < 200; turn++) {
+        out.push(stream.push(piece));
+    }
+    out.push(stream.push(utf8('\nok\n')), stream.finish());
+    expect(together(out)).toBe('ok\n[X]\nok\n');
+    // Long after the line became too long, what is held is what may begin a value, and a piece.
+    const held = settled.mock.calls.slice(-100).map(([text]) => text.length);
+    expect(Math.max(...held)).toBeLessThanOrEqual(LONGEST_EDGE + piece.length);
+    settled.mockRestore();
+});
+
+test('what is held grows into the room it has, and is copied only when that is full', () => {
+    const settled = vi.spyOn(Rules.prototype, 'settled');
+    const stream = new Redactor().stream();
+    for (const piece of ['a', 'b', 'c', 'd']) {
+        stream.push(utf8(piece));
+    }
+    const [first, second, third, fourth] = settled.mock.calls.map(([text]) => text.buffer);
+    // Room for twice what is held: two bytes, then six.
+    expect([first === second, second === third, third === fourth]).toEqual([true, false, true]);
+    settled.mockRestore();
+});
+
+test('where nothing is settled, nothing is held back or answered for', () => {
+    const heldBack = vi.spyOn(Rules.prototype, 'heldBack');
+    const spans = vi.spyOn(Rules.prototype, 'spans');
+    const stream = new Redactor().stream();
+    expect(stream.push(utf8('a line'))).toHaveLength(0);
+    expect([heldBack.mock.calls.length, spans.mock.calls.length]).toEqual([0, 0]);
+    heldBack.mockRestore();
+    spans.mockRestore();
 });

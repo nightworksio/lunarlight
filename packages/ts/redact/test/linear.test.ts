@@ -183,3 +183,20 @@ test('what nothing is found in is read again once in a stream', () => {
     });
     expect(streamed).toBeLessThan(6 * text.length);
 });
+
+test('with known values alone, no line is read for a key or a shape', () => {
+    const only = new Redactor({ shapes: [], keys: {}, known: known('abcd') });
+    expect(looks(() => only.text('a b: c = d\nx abcd y\n'))).toBe(0);
+});
+
+test('an empty line is not read for a key', () => {
+    const keys = new Redactor({ shapes: [] });
+    expect(looks(() => keys.text('\n'.repeat(100)))).toBe(0);
+});
+
+test('a line the filter says no to is searched for no shape', () => {
+    const found = vi.spyOn(Compiled.prototype, 'found');
+    expect(new Redactor().text('. , .\n; ;\n')).toBe('. , .\n; ;\n');
+    expect(found).not.toHaveBeenCalled();
+    found.mockRestore();
+});

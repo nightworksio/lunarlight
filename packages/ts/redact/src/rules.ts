@@ -170,7 +170,6 @@ export class Rules {
         this.byLine = shapes.length > 0 || keys.length > 0;
         // With shapes or keys, a stream lets go at the end of a line, and only a value of several
         // lines can lie across one.
-        // Stryker disable next-line ConditionalExpression,MethodExpression: with keys or shapes a line is held until it ends, which is longer than a value within it, so holding for more values changes nothing.
         const across = this.byLine ? values.filter((value) => value.some(isBreak)) : values;
         this.#reach = across.reduce(
             (reach, value) => Math.max(reach, value.length + this.#marker.length),
@@ -259,7 +258,6 @@ export class Rules {
             ({ start, end }) => start < until && !meets(markers, start, end),
         );
         const walls = markers.filter(([start]) => start < until);
-        // Stryker disable next-line ConditionalExpression: without keys and shapes a line has nothing to be read for.
         if (this.byLine) {
             let from = 0;
             for (const [start, end] of walls) {
@@ -311,11 +309,9 @@ export class Rules {
             if (goOn(line, start, whole, carried, spans)) {
                 floor = whole;
             }
-            // Stryker disable next-line ConditionalExpression,EqualityOperator: an empty line has no key, and a value below a key goes on past it either way.
             if (line.length > 0) {
                 this.#fields(text, [start, end], carried, spans);
             }
-            // Stryker disable next-line ConditionalExpression: the filter says no only where no shape matches, so searching anyway finds the same, at more cost.
             if (this.#filter.test(line)) {
                 this.#shaped(line, start, whole, carried, spans);
             }
@@ -475,7 +471,6 @@ export class Rules {
         report: Report,
     ): Uint8Array | undefined {
         const spans = this.spans(text, text.length, carried);
-        // Stryker disable next-line ArrowFunction,ConditionalExpression: the text written out unchanged is the same answer, at more cost.
         if (spans.every((span) => span.order === MARKER)) {
             return undefined;
         }

@@ -76,13 +76,10 @@ export class Stream implements Public {
         const out: Uint8Array[] = [];
         if (this.#rules.byLine) {
             this.#unbroken = lineEnd(this.#held, this.#unbroken);
-            // Stryker disable next-line ConditionalExpression,EqualityOperator: whether the line has ended decides only whether what is held of it is forgotten, which bounds memory and changes no answer.
             this.#cover(this.#unbroken < this.#length, out);
         }
         const settled = this.#rules.settled(this.#held, this.#unbroken, this.#broken);
-        // Stryker disable next-line ConditionalExpression,EqualityOperator: where nothing is settled nothing is held back; the check saves the work.
         const until = settled > 0 ? this.#heldBack(settled) : 0;
-        // Stryker disable next-line ConditionalExpression,EqualityOperator: answering for nothing writes nothing; the check saves the work.
         if (until > 0) {
             this.#release(until, out);
         }
@@ -121,7 +118,6 @@ export class Stream implements Public {
             this.#broken = this.#length + last;
         }
         const length = this.#length + piece.length;
-        // Stryker disable next-line ConditionalExpression,EqualityOperator: a new buffer holds the same bytes; one is made only when the old one is full, to save the copy.
         if (length > this.#buffer.length) {
             // Twice the room, so that a line in many pieces is not copied for each of them.
             const buffer = new Uint8Array(2 * length);
@@ -136,7 +132,6 @@ export class Stream implements Public {
     #forget(length: number): void {
         this.#buffer.copyWithin(0, length, this.#length);
         this.#length -= length;
-        // Stryker disable next-line MethodExpression: where the line is known to go on is a cache, and a line read again from its start ends where it did.
         this.#unbroken = Math.max(this.#unbroken - length, 0);
         this.#broken = Math.max(this.#broken - length, 0);
         this.#holding = undefined;
@@ -151,7 +146,6 @@ export class Stream implements Public {
      */
     #cover(ended: boolean, out: Uint8Array[]): void {
         const line = this.#unbroken;
-        // Stryker disable next-line ConditionalExpression: once a line is too long its marker is written, so this decides only whether more of it is forgotten, which is memory.
         if (!this.#overlong) {
             if (line <= this.#longest) {
                 return;
@@ -162,7 +156,6 @@ export class Stream implements Public {
         }
         this.#overlong = true;
         this.#covered = Math.max(this.#covered, line);
-        // Stryker disable next-line ConditionalExpression,BlockStatement: what is forgotten of a line too long to be read is covered by its marker either way; forgetting it bounds memory.
         if (!ended) {
             this.#rules.passed(this.#held, this.#carried);
             const forgotten = Math.max(line - this.#rules.kept, 0);
