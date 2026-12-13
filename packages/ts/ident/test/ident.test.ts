@@ -285,6 +285,19 @@ describe('a VAT number', () => {
         }
     });
 
+    test('a birth number whose rest leaves 10 ends in 0 only before 1985', () => {
+        // 841231005 and 040101005 each leave 10 modulo 11, which no digit checks: born on 31
+        // December 1984 the number ends in 0, and born from 1985 on no such number is given out.
+        expect(Vat.read('CZ8412310050').text).toBe('CZ8412310050');
+        expect(Vat.read('SK8412310050').text).toBe('SK8412310050');
+        for (const number of ['CZ8501011300', 'CZ0401010050']) {
+            expect(
+                refused((text) => Vat.read(text), number),
+                number,
+            ).toBe('check');
+        }
+    });
+
     test('is read in a country with its prefix or without', () => {
         expect(Vat.readIn('NL', 'NL000099998B57').text).toBe('NL000099998B57');
         expect(Vat.readIn('NL', '000099998B57').text).toBe('NL000099998B57');

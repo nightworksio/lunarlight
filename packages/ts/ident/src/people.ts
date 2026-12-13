@@ -72,7 +72,7 @@ export function czechia(number: string): Checked {
 
 // A Czech or Slovak birth number: a birth date, its month past 50 for a woman and past 20 when a
 // day's numbers ran out, nine digits for one born before 1954, and ten from then on, which are a
-// multiple of 11 but for a last digit of 0 where the rest leave 10.
+// multiple of 11; or, for one born before 1985, whose first nine leave 10 and whose last is 0.
 function birthNumber(number: string): Checked {
     const ten = number.length === 10;
     // Nine digits were given out until 1954, so ten whose year is below 54 are of this century, and
@@ -84,8 +84,18 @@ function birthNumber(number: string): Checked {
     return (
         so(ten || year <= 1953, 'unissued') ??
         so(realDate(year, month, two(number, 4)), 'unissued') ??
-        (ten ? digitIs(number, 9, modulo(number.slice(0, 9), 11) % 10) : undefined)
+        (ten ? digitIs(number, 9, checkOf(number.slice(0, 9), year)) : undefined)
     );
+}
+
+/**
+ * The last digit of a birth number born in `year` whose first nine are `nine`: what they leave
+ * modulo 11. Nine that leave 10 have no check digit, and until 1985 such a number was given out
+ * with 0; from then on it was not given out at all, and 10 is no digit.
+ */
+function checkOf(nine: string, year: number): number {
+    const left = modulo(nine, 11);
+    return left === 10 && year < 1985 ? 0 : left;
 }
 
 // Latvia: eleven digits. A company's starts with 4 to 9, and its weighted sum leaves 3; a
