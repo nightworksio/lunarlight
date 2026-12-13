@@ -37,6 +37,7 @@ struct Beside {
     #[serde(default)]
     metadata: Vec<(String, String)>,
     idempotency_key: Option<String>,
+    thread: Option<String>,
 }
 
 /// A provider's answer, as a case writes it.
@@ -75,16 +76,19 @@ fn split(input: Json, names: &[&str]) -> (Json, Json) {
     let Json::Object(mut rest) = input else {
         panic!("an input is an object");
     };
-    let named: Map<String, Json> = names
+    let picked: Map<String, Json> = names
         .iter()
         .filter_map(|name| rest.remove(*name).map(|value| ((*name).to_owned(), value)))
         .collect();
-    (Json::Object(named), Json::Object(rest))
+    (Json::Object(picked), Json::Object(rest))
 }
 
 /// `input`'s message, and the extras beside it, split from the rest.
 fn letter_of(input: Json) -> (Result<Message, lunarlight_mail::Error>, Extras, Json) {
-    let (mut beside, rest) = split(input, &["message", "tags", "metadata", "idempotency_key"]);
+    let (mut beside, rest) = split(
+        input,
+        &["message", "tags", "metadata", "idempotency_key", "thread"],
+    );
     let message = beside
         .as_object_mut()
         .and_then(|beside| beside.remove("message"))
@@ -99,6 +103,9 @@ fn letter_of(input: Json) -> (Result<Message, lunarlight_mail::Error>, Extras, J
     }
     if let Some(key) = &beside.idempotency_key {
         extras = extras.idempotent(&IdempotencyKey::new(key).unwrap());
+    }
+    if let Some(thread) = &beside.thread {
+        extras = extras.thread(thread);
     }
     (letter(parsed(message)), extras, rest)
 }
@@ -198,7 +205,11 @@ fn read(input: Json) -> Result<Json, Error> {
     let (provider, rest) = split(input, &["provider"]);
     let provider: String = parsed(provider["provider"].clone());
     let sent = made(&provider, None, None, None)?.read(&response(parsed(rest)))?;
-    Ok(json!({ "id": sent.id() }))
+    let mut read = json!({ "id": sent.id() });
+    if let Some(thread) = sent.thread() {
+        read["thread"] = json!(thread);
+    }
+    Ok(read)
 }
 
 /// The turn a case asks for, carried out with its answers in order: the URL

@@ -49,9 +49,15 @@ pub enum Kind {
     /// A tag or a metadata entry is one the provider does not take: its
     /// characters, its length, how many there are, or a key given twice.
     BadTag,
-    /// The message holds the boundary of the form Mailgun takes it in,
-    /// [`FORM_BOUNDARY`](super::FORM_BOUNDARY), in a field of the caller's
-    /// own, which would end the message where the form reads it.
+    /// The thread a message is sent into is not an id the provider gives:
+    /// empty, longer than [`MOST_ID`](super::MOST_ID) bytes, holding a byte
+    /// that is not printable ASCII, or holding
+    /// [`FORM_BOUNDARY`](super::FORM_BOUNDARY).
+    BadThread,
+    /// The message holds [`FORM_BOUNDARY`](super::FORM_BOUNDARY), the
+    /// boundary of the form Mailgun takes it in and of Gmail's upload with
+    /// a thread, in a field of the caller's own, which would end the
+    /// message where the form reads it.
     HoldsBoundary,
     /// The request asks for what the provider does not take: tags, metadata,
     /// tracking, an idempotency key, or an option of another provider.
@@ -92,6 +98,7 @@ impl Kind {
             Self::TooLarge => "too_large",
             Self::InlineWithoutHtml => "inline_without_html",
             Self::BadTag => "bad_tag",
+            Self::BadThread => "bad_thread",
             Self::HoldsBoundary => "holds_boundary",
             Self::Unsupported => "unsupported",
             Self::RejectedRecipient => "rejected_recipient",
@@ -128,6 +135,7 @@ impl fmt::Display for Kind {
                 "a tag or a metadata entry holds characters the provider does not take, is longer \
                  than it takes or names a key twice, or there are more of them than it takes"
             }
+            Self::BadThread => "the thread is not an id the provider gives",
             Self::HoldsBoundary => "the message holds the boundary of the form it is sent in",
             Self::Unsupported => "the provider takes nothing of what is asked",
             Self::RejectedRecipient => "the provider refused a recipient",

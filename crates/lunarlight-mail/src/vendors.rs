@@ -236,24 +236,25 @@ impl std::fmt::Display for Provider {
 }
 
 /// What a request carries beside the message, where its provider takes it:
-/// tags, metadata, and an idempotency key.
+/// tags, metadata, an idempotency key, and the thread it goes into.
 ///
 /// Each provider takes them its own way, and a request that asks one for
 /// what it does not take is refused rather than sent without it:
 ///
-/// | | tags | metadata | idempotency key |
-/// |---|---|---|---|
-/// | Postmark | one, `Tag` | `Metadata`, 10 at most | no |
-/// | Resend | no | `tags`, name and value | `Idempotency-Key` |
-/// | Mailgun | `o:tag`, 3 at most | `v:` variables | no |
-/// | Microsoft Graph | no | no | no |
-/// | Gmail | no | no | no |
-/// | Amazon SES | no | `EmailTags`, name and value | no |
+/// | | tags | metadata | idempotency key | thread |
+/// |---|---|---|---|---|
+/// | Postmark | one, `Tag` | `Metadata`, 10 at most | no | no |
+/// | Resend | no | `tags`, name and value | `Idempotency-Key` | no |
+/// | Mailgun | `o:tag`, 3 at most | `v:` variables | no | no |
+/// | Microsoft Graph | no | no | no | no |
+/// | Gmail | no | no | no | `threadId` |
+/// | Amazon SES | no | `EmailTags`, name and value | no | no |
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Extras {
     tags: Vec<String>,
     metadata: Vec<(String, String)>,
     key: Option<IdempotencyKey>,
+    thread: Option<String>,
 }
 
 impl Extras {
@@ -287,6 +288,22 @@ impl Extras {
             ..self
         }
     }
+
+    /// The same, sent into the thread of the sender's mailbox that the
+    /// provider names `thread`: the [`Sent::thread`] of a message sent
+    /// before. Gmail adds it to the thread only where the message also
+    /// answers one of the thread's, in its `In-Reply-To` and `References`
+    /// fields ([`Message::in_reply_to`]), and has the same subject
+    /// (<https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages>,
+    /// `threadId`). A thread that is not at most [`MOST_ID`] bytes of
+    /// printable ASCII, or that holds [`FORM_BOUNDARY`], is refused.
+    #[must_use]
+    pub fn thread(self, thread: &str) -> Self {
+        Self {
+            thread: Some(thread.to_owned()),
+            ..self
+        }
+    }
 }
 
 /// A message a provider took: the provider, and its id for the message
@@ -295,6 +312,7 @@ impl Extras {
 pub struct Sent {
     provider: Provider,
     id: Option<String>,
+    thread: Option<String>,
 }
 
 impl Sent {
@@ -312,6 +330,22 @@ impl Sent {
     pub fn id(&self) -> Option<&str> {
         self.id.as_deref()
     }
+
+    /// The thread of the sender's mailbox the provider filed the message
+    /// in, kept as [`id`](Self::id) is, where it gave one: Gmail's
+    /// `threadId`, which a reply is sent into with [`Extras::thread`]. No
+    /// other provider gives one.
+    #[must_use]
+    pub fn thread(&self) -> Option<&str> {
+        self.thread.as_deref()
+    }
+}
+
+/// Whether `id` is a provider's id that is kept: at most [`MOST_ID`] bytes
+/// of printable ASCII, none of them a space, which a log line and a header
+/// carry as it is.
+fn kept_id(id: &str) -> bool {
+    (1..=MOST_ID).contains(&id.len()) && id.bytes().all(|byte| byte.is_ascii_graphic())
 }
 
 /// A provider's API at its base, with the credential its requests carry and
@@ -619,8 +653,8 @@ impl Api {
     /// As [`Kind`] says, each before anything is written in base64:
     /// [`Kind::AsciiOnly`], [`Kind::TooManyRecipients`],
     /// [`Kind::BlindUnwritten`], [`Kind::InlineWithoutHtml`],
-    /// [`Kind::TooLarge`], [`Kind::BadTag`], [`Kind::HoldsBoundary`] and
-    /// [`Kind::Unsupported`].
+    /// [`Kind::TooLarge`], [`Kind::BadTag`], [`Kind::BadThread`],
+    /// [`Kind::HoldsBoundary`] and [`Kind::Unsupported`].
     pub fn request(&self, message: &Message, extras: &Extras) -> Result<Request, Error> {
         let refused = |kind| Error::new(kind, self.provider);
         let mut addresses = std::iter::once(message.from.address())
@@ -635,7 +669,7 @@ impl Api {
             Provider::Resend => json::resend(self, message, extras),
             Provider::Mailgun => raw::mailgun(self, message, extras),
             Provider::Graph => raw::graph(self, message),
-            Provider::Gmail => raw::gmail(self, message),
+            Provider::Gmail => raw::gmail(self, message, extras),
             Provider::Ses => raw::ses(self, message, extras),
         }
     }
@@ -654,6 +688,7 @@ impl Api {
                 !matches!(provider, Provider::Graph | Provider::Gmail),
             ),
             (extras.key.is_some(), matches!(provider, Provider::Resend)),
+            (extras.thread.is_some(), matches!(provider, Provider::Gmail)),
             (
                 self.stream.is_some(),
                 matches!(provider, Provider::Postmark),

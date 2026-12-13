@@ -889,4 +889,6 @@ fn each_provider_is_named_as_a_vector_and_as_its_documentation_names_it() {
 #[cfg(test)]
 mod answer;
 #[cfg(test)]
+mod gmail;
+#[cfg(test)]
 mod mailgun;

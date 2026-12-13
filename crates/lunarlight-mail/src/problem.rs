@@ -118,6 +118,7 @@ impl Explain for crate::vendors::Error {
                 | Vendor::TooLarge
                 | Vendor::InlineWithoutHtml
                 | Vendor::BadTag
+                | Vendor::BadThread
                 | Vendor::HoldsBoundary
                 | Vendor::Unsupported,
                 false,

@@ -15,6 +15,7 @@ pub(crate) const KINDS: &[(Kind, &str)] = &[
     (Kind::TooLarge, "too_large"),
     (Kind::InlineWithoutHtml, "inline_without_html"),
     (Kind::BadTag, "bad_tag"),
+    (Kind::BadThread, "bad_thread"),
     (Kind::HoldsBoundary, "holds_boundary"),
     (Kind::Unsupported, "unsupported"),
     (Kind::RejectedRecipient, "rejected_recipient"),

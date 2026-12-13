@@ -12,7 +12,7 @@ use std::time::Duration;
 use lunarlight_http::{MediaReading, Response};
 use lunarlight_json::{Document, Limits, Options, Step, Value, parse};
 
-use super::{Api, Error, Kind, MOST_ANSWER_BYTES, MOST_CODE, MOST_ID, Provider, Sent};
+use super::{Api, Error, Kind, MOST_ANSWER_BYTES, MOST_CODE, Provider, Sent, kept_id};
 
 /// How deep an answer is read. An id is a member of the top object, and a
 /// code at most one object below it.
@@ -30,10 +30,11 @@ impl Api {
     ///
     /// A success is any `2xx`, as each provider documents it: Microsoft
     /// Graph's `202` with no body, the others' JSON with an id, Gmail's the
-    /// `id` of the message it sent, which is
-    /// kept where it is at most [`MOST_ID`] bytes of printable ASCII. The
-    /// message was taken whatever the id is, so an id that cannot be kept
-    /// is dropped, and nothing else of a success is read.
+    /// `id` of the message it sent and the `threadId` of the thread it
+    /// filed it in, each kept where it is at most
+    /// [`MOST_ID`](super::MOST_ID) bytes of printable ASCII. The message
+    /// was taken whatever the id is, so an id that cannot be kept is
+    /// dropped, and nothing else of a success is read.
     ///
     /// # Errors
     ///
@@ -79,7 +80,17 @@ impl Api {
                     .as_ref()
                     .and_then(|read| identified(provider, read)),
             };
-            return Ok(Sent { provider, id });
+            let thread = match provider {
+                Provider::Gmail => document
+                    .as_ref()
+                    .and_then(|read| kept_as_id(member(read, &["threadId"]))),
+                _ => None,
+            };
+            return Ok(Sent {
+                provider,
+                id,
+                thread,
+            });
         }
         let code = coded(provider, document.as_ref(), response);
         let kind = classified(provider, response.status, code.as_deref());
@@ -128,11 +139,13 @@ fn identified(provider: Provider, read: &Document<'_>) -> Option<String> {
         Provider::Ses => "MessageId",
         _ => "id",
     };
-    member(read, &[name])
-        .filter(|id| {
-            id.len() <= MOST_ID && !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_graphic())
-        })
-        .map(str::to_owned)
+    kept_as_id(member(read, &[name]))
+}
+
+/// `id`, where it is one that is kept: an id the caller can log and send
+/// back, which [`kept_id`] says.
+fn kept_as_id(id: Option<&str>) -> Option<String> {
+    id.filter(|id| kept_id(id)).map(str::to_owned)
 }
 
 /// The provider's own code for the refusal `read` answers, where it names

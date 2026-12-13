@@ -87,7 +87,7 @@
 //!   the token is for (`/me` or `me`) where it is left out; `agent`,
 //!   the `User-Agent`; `most`; `stream`; `configuration_set`;
 //!   `require_tls`; `tracking`; `tags`; `metadata`, pairs of a key and a
-//!   value; and `idempotency_key`. `expect` is `{ "ok": { "method", "url",
+//!   value; `idempotency_key`; and `thread`. `expect` is `{ "ok": { "method", "url",
 //!   "headers", "body", "repeatable" } }`: each header as `Name: value`,
 //!   credentials shown, the body as the JSON value it is where it is
 //!   JSON and as text where it is not, and whether it may be sent again.
@@ -101,8 +101,8 @@
 //! - `vendors/answer/<provider>/…`: `input` is `{ "provider", "status",
 //!   "headers", "body" }`, the headers as pairs and the body a text or
 //!   `null`, one longer than a request reads. `expect` is `{ "ok": { "id" }
-//!   }`, `null` where none is kept; a refusal names `status`, and `code`
-//!   and `wait_ms` where it has them.
+//!   }`, `null` where none is kept, with `thread` where one is kept; a
+//!   refusal names `status`, and `code` and `wait_ms` where it has them.
 //! - `vendors/turn/…`: `input` is `{ "apis", "message", "answers" }`, each
 //!   API as a `vendors/request/` case sets one, `provider` among them, and
 //!   the message as a `message/` case's input; it may have the extras a

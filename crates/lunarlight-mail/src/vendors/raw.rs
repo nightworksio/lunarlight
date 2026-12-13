@@ -14,18 +14,20 @@ use super::{
 };
 use crate::message::{Message, Written};
 
-/// The delimiter of the form a message is sent to Mailgun in.
+/// The delimiter of the form a message is sent to Mailgun in, and of the
+/// upload it is sent to Gmail in with a thread.
 ///
-/// Every field of the form starts a line, and no line may be read as the
+/// Every part of the form starts a line, and no line may be read as the
 /// delimiter. It holds `=_`, which no quoted-printable body and no base64
 /// holds, and no boundary of a message's own starts with this one. It
 /// holds `:`, which no address holds: an [`Address`](crate::Address)'s
 /// local part is a dot-atom of RFC 5322's `atext`, never the quoted form,
 /// so no recipient's line starts with `--` and this either. A tag or a
 /// metadata value may hold anything printable, so one that starts with
-/// `--` or holds this is refused; and so is a message that holds it, which
-/// a field of the caller's own, its name or its value, may: a field named
-/// `--=_form` with nothing in it is a line that is the delimiter.
+/// `--` or holds this is refused, and so is a thread that holds it; and so
+/// is a message that holds it, which a field of the caller's own, its name
+/// or its value, may: a field named `--=_form` with nothing in it is a
+/// line that is the delimiter.
 pub const FORM_BOUNDARY: &str = "=_form:";
 /// `message` written within `api`'s bound, refused where it would be
 /// larger: the only way [`Message::written`] fails once the inline parts
@@ -158,21 +160,55 @@ pub(super) fn graph(api: &Api, message: &Message) -> Result<Request, Error> {
 }
 
 /// The request sending `message` through Gmail's `users.messages.send`, of
-/// its user or of `me`, as a simple upload: the message whole, sent as
-/// `message/rfc822`, the media type the upload takes, with no base64
-/// (<https://developers.google.com/workspace/gmail/api/guides/uploads>,
-/// "Simple upload").
+/// its user or of `me`: the message whole, sent as `message/rfc822`, the
+/// media type the upload takes, with no base64
+/// (<https://developers.google.com/workspace/gmail/api/guides/uploads>).
+///
+/// Without a thread it is a simple upload, the message alone. With one it
+/// is a multipart upload: a `multipart/related` body of the message's
+/// metadata, `{"threadId": …}` as JSON, and then the message, each part
+/// started by [`FORM_BOUNDARY`], as the same page's "Multipart upload"
+/// writes it.
 ///
 /// Gmail sends to the recipients the message's `To`, `Cc` and `Bcc`
 /// fields name, so a message with blind copies is sent only where it
 /// writes them in its `Bcc` field.
-pub(super) fn gmail(api: &Api, message: &Message) -> Result<Request, Error> {
+pub(super) fn gmail(api: &Api, message: &Message, extras: &Extras) -> Result<Request, Error> {
+    let provider = Provider::Gmail;
+    let thread = extras.thread.as_deref();
+    if thread.is_some_and(|thread| !named_thread(thread)) {
+        return Err(Error::new(Kind::BadThread, provider));
+    }
     let written = blind(api, message)?;
     let user = api.user.as_deref().map_or("me".into(), encode_segment);
-    let path = format!("/upload/gmail/v1/users/{user}/messages/send?uploadType=media");
+    let path = format!("/upload/gmail/v1/users/{user}/messages/send");
+    let Some(thread) = thread else {
+        return Ok(api
+            .post(&format!("{path}?uploadType=media"), "message/rfc822")
+            .body(written.into_parts().0));
+    };
+    if written.text().contains(FORM_BOUNDARY) {
+        return Err(Error::new(Kind::HoldsBoundary, provider));
+    }
+    let metadata = New::Object(vec![("threadId", New::String(thread))]).compact();
+    let upload = format!(
+        "--{FORM_BOUNDARY}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{metadata}\r\n\
+         --{FORM_BOUNDARY}\r\nContent-Type: message/rfc822\r\n\r\n{}\r\n--{FORM_BOUNDARY}--\r\n",
+        written.text()
+    );
+    let kind = format!("multipart/related; boundary=\"{FORM_BOUNDARY}\"");
     Ok(api
-        .post(&path, "message/rfc822")
-        .body(written.into_parts().0))
+        .post(&format!("{path}?uploadType=multipart"), &kind)
+        .body(upload))
+}
+
+/// Whether `thread` is an id Gmail could have given, kept as a
+/// [`Sent::thread`](super::Sent::thread) is: at most
+/// [`MOST_ID`](super::MOST_ID) bytes of printable ASCII, none of them a
+/// space; and one that does not hold [`FORM_BOUNDARY`], which a reader
+/// lax about where a boundary stands would find in its part.
+fn named_thread(thread: &str) -> bool {
+    super::kept_id(thread) && !thread.contains(FORM_BOUNDARY)
 }
 
 /// `message` written whole for a provider that reads its recipients from
