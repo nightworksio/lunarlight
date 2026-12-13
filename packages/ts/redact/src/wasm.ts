@@ -1,6 +1,7 @@
 // The wasm module as this package's engine: what the package hands it, and how its answers are read.
 
 import { handoff, through as handed } from '@nightworksio/lunarlight-handoff';
+import { REDACTED } from '@nightworksio/lunarlight-secret';
 
 import type { Engine, Options, Stream } from './engine.ts';
 import { RuleError, TooMany } from './error.ts';
@@ -130,7 +131,7 @@ class Wasm implements Engine {
     readonly #made: Made;
 
     constructor(module: Module, options: Options) {
-        this.marker = options.marker ?? '[REDACTED]';
+        this.marker = options.marker ?? REDACTED;
         const rules = JSON.stringify(written(options));
         this.#made = through(() => new module.Redactor(rules));
     }

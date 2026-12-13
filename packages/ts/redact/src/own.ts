@@ -1,4 +1,5 @@
 import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { REDACTED } from '@nightworksio/lunarlight-secret';
 
 import { type Keys, isCount, listed, meansOtherwise } from './keys.ts';
 import { type Report, count } from './report.ts';
@@ -20,7 +21,7 @@ export class Own implements Engine {
 
     /** @throws {@link RuleError} where the marker or a pattern cannot be used. */
     constructor(options: Options) {
-        this.marker = options.marker ?? '[REDACTED]';
+        this.marker = options.marker ?? REDACTED;
         this.#rules = new Rules(
             this.marker,
             options.known ?? [],
