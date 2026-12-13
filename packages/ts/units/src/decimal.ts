@@ -3,6 +3,8 @@
 // It is read as it is written, and not through a double, so `2500.5` milliseconds is 2.5005 seconds
 // exactly and `0.1` seconds a tenth of one, as the Rust crate's `time::decimal` reads it.
 
+import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
+
 import { type TimeUnit, millisecondsOf } from './time.ts';
 
 /** How many places a nanosecond is below a millisecond, the unit a length of a unit is counted in. */
@@ -68,10 +70,7 @@ export function readDecimalDuration(number: string, unit: TimeUnit): bigint | un
     if (negative) {
         return undefined;
     }
-    let end = written.length;
-    while (written.charAt(end - 1) === '0') {
-        end -= 1;
-    }
+    const end = trimmedEnd(written, '0').length;
     // The number is the digits from `first` to `end` × 10^shift nanoseconds, then × the unit's
     // milliseconds; its first digit stands `lead` places up.
     const shift =
