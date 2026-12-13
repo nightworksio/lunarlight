@@ -1195,6 +1195,7 @@ name = "lunarlight-testkit"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-bytes",
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-port",

@@ -34,7 +34,8 @@ default = [
     "webhook",
 ]
 clock = ["dep:jiff", "dep:lunarlight-clock"]
-crypto = ["dep:lunarlight-crypto", "dep:lunarlight-secret"]
+# A coded body's header is read as the crate that codes for real reads it.
+crypto = ["dep:lunarlight-bytes", "dep:lunarlight-crypto", "dep:lunarlight-secret"]
 # The values a vector describes rather than writes out, read back from the
 # JSON an answer is, and the bytes it writes in base64.
 described = ["dep:base64", "dep:serde_json"]
@@ -67,6 +68,7 @@ vectors = ["dep:serde", "dep:serde_json"]
 [dependencies]
 base64 = { workspace = true, optional = true }
 jiff = { workspace = true, optional = true }
+lunarlight-bytes = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }

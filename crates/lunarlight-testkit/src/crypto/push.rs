@@ -1,5 +1,6 @@
 //! A key agreement and push messages with no cryptography in them.
 
+use lunarlight_bytes::Reader;
 use lunarlight_crypto::{
     AGREED_LENGTH, AGREEMENT_PUBLIC_LENGTH, AgreementPrivateKey, AgreementPublicKey, AuthSecret,
     Coding, CryptoError, FEWEST_RECORD_BYTES, KeyAgreement, MOST_PUSH_BYTES, PUSH_RECORD_SIZE,
@@ -13,10 +14,6 @@ use crate::awaited::awaited;
 /// The delimiter that ends a sealed body, before its padding, as the coding
 /// writes it.
 const LAST: u8 = 2;
-
-/// The bytes of a coded body's header before its key id: the salt, the
-/// record size and the key id's length.
-const HEADER: usize = SALT_LENGTH + 5;
 
 /// The order of P-256, big-endian: a private scalar is below it, and not
 /// zero. The fake does no arithmetic of the curve, but it refuses a scalar
@@ -126,12 +123,14 @@ fn coded(
 /// keying `keying_of` makes from its key id, or nothing where it was coded
 /// otherwise or changed since.
 fn opened(sealed: &[u8], keying_of: impl FnOnce(&[u8]) -> Option<Vec<u8>>) -> Option<Vec<u8>> {
-    let (fixed, rest) = sealed.split_at_checked(HEADER)?;
-    let (salt, sized) = fixed.split_at_checked(SALT_LENGTH)?;
-    let length = usize::from(*sized.last()?);
-    let (key_id, rest) = rest.split_at_checked(length)?;
-    let (tag, hidden) = rest.split_at_checked(TAG_LENGTH)?;
-    let header = sealed.get(..HEADER.checked_add(length)?)?;
+    let mut reader = Reader::new(sealed);
+    let salt = reader.take(SALT_LENGTH).ok()?;
+    // The record size is read past: the fake codes one record of any size.
+    reader.u32().ok()?;
+    let key_id = reader.counted_u8().ok()?;
+    let header = sealed.get(..sealed.len().checked_sub(reader.left().len())?)?;
+    let tag = reader.take(TAG_LENGTH).ok()?;
+    let hidden = reader.left();
     let keying = keying_of(key_id)?;
     if coded_tag(&keying, header, hidden) != tag {
         return None;

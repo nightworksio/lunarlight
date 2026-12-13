@@ -3,6 +3,10 @@ use crate::testing::finished;
 
 const PLAIN: &[u8] = b"wake";
 
+/// The bytes of a coded body's header before its key id: the salt, the
+/// record size and the key id's length.
+const HEADER: usize = SALT_LENGTH + 5;
+
 fn agreement_key(byte: u8) -> AgreementPrivateKey {
     AgreementPrivateKey::new(&Secret::named("ECDH", vec![byte; 32])).unwrap()
 }
