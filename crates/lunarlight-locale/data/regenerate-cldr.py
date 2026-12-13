@@ -201,7 +201,7 @@ def fold_table(names):
         for mark in unicodedata.normalize("NFD", character)
         if unicodedata.category(mark) == "Mn"
     }
-    table.update({mark: "" for mark in marks})
+    table.update(dict.fromkeys(marks, ""))
     for character, fold in table.items():
         assert not set(character + fold) & set(" =|\n"), character
     return [f"{character}={table[character]}" for character in sorted(table, key=str.encode)]
@@ -210,7 +210,7 @@ def fold_table(names):
 def fold(text, table):
     """`text` as the readers fold it: ASCII in lower case, and every other character through the
     table."""
-    lookup = dict(word.split("=", 1) for word in table)
+    lookup = {character: folded for character, _, folded in (word.partition("=") for word in table)}
     return "".join(c.lower() if c.isascii() else lookup.get(c, c) for c in text)
 
 
@@ -253,7 +253,7 @@ def names(main, version):
             for key in keys
         },
     )
-    vector("named/cldr", "named", {name: key for name, key in sorted(of_names(keys, english, own).items())})
+    vector("named/cldr", "named", dict(sorted(of_names(keys, english, own).items())))
     return (
         f"cldr {version}\n"
         f"unicode {unicodedata.unidata_version}\n"
