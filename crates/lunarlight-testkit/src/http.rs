@@ -14,7 +14,10 @@ use crate::when::When;
 /// every request it was sent.
 ///
 /// A request that was not scripted is refused, and the code under test may well
-/// carry on after that. So a test ends with [`finish`](Self::finish).
+/// carry on after that. So a test ends with [`finish`](Self::finish), which
+/// fails on it, or builds the client [`strays_answered`](Self::strays_answered)
+/// where the refusal is what it tests. The workspace's rules hold every test
+/// that makes one to do either.
 ///
 /// A request no client sends, as [`Request::unsendable`] says, is refused as
 /// every client refuses it, before anything is asked of the script, and is not
@@ -121,6 +124,16 @@ impl ScriptedHttp {
     #[must_use]
     pub fn unreached(self, method: Method, url: impl Into<SecretText>) -> Self {
         self.failing(method, url, UnansweredKind::Unconnected)
+    }
+
+    /// The client, which refuses a request it was not scripted to answer as
+    /// it always does, and lets it pass at [`finish`](Self::finish): for a
+    /// test of what the code does with that refusal, which looks at what
+    /// came of it. A request that was scripted and not sent still fails it.
+    #[must_use]
+    pub fn strays_answered(self) -> Self {
+        self.0.answer_strays();
+        self
     }
 
     fn with(
@@ -272,6 +285,24 @@ mod tests {
         assert!(unexpected.finish().is_err());
     }
 
+    #[test]
+    fn a_stray_the_test_lets_be_refused_does_not_fail_it() {
+        let http = ScriptedHttp::default().strays_answered();
+        let refused = finished(http.send(get(NOTES))).unwrap_err();
+        assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+        assert_eq!(http.sent(), [get(NOTES)]);
+        assert_eq!(http.finish(), Ok(()));
+        let unused = ScriptedHttp::default()
+            .answering(Method::Post, NOTES, answer(""))
+            .strays_answered();
+        finished(unused.send(get(NOTES))).unwrap_err();
+        assert_eq!(
+            unused.finish().unwrap_err().to_string(),
+            "what was asked is not what was scripted\n\
+             - scripted, and not asked: POST https://api.example/notes"
+        );
+    }
+
     /// The port's promises about what a request says of itself.
     #[test]
     fn a_request_is_kept_to_its_length_and_its_addresses() {
@@ -287,11 +318,12 @@ mod tests {
         assert_eq!(http.sent().len(), 1, "it was not sent");
         held.addresses = Some(vec![[192, 0, 2, 1].into()]);
         assert_eq!(finished(http.send(held)), Ok(answer("1234")));
+        assert_eq!(http.finish(), Ok(()));
     }
 
     #[test]
     fn a_request_with_a_header_no_client_writes_is_refused_as_every_client_refuses_it() {
-        let http = ScriptedHttp::default().answering(Method::Get, NOTES, answer("[]"));
+        let http = ScriptedHttp::default();
         for unsent in [
             get(NOTES).identified("bot\n1"),
             get(NOTES).header("X-Id", SecretText::secret(Secret::new("a\r\nb".to_owned()))),
@@ -310,6 +342,7 @@ mod tests {
         let refused = finished(http.send(mended.clone())).unwrap_err();
         assert_eq!(Some(refused), mended.unsendable(), "{mended}");
         assert_eq!(http.sent(), [], "none was sent");
+        assert_eq!(http.finish(), Ok(()), "nor asked of the script");
     }
 
     #[test]
@@ -381,5 +414,6 @@ mod tests {
         let http = ScriptedHttp::default();
         drop(http.send(get(NOTES)));
         assert_eq!(http.sent(), []);
+        assert_eq!(http.finish(), Ok(()));
     }
 }

@@ -15,6 +15,9 @@ struct Told<E, A> {
     left: Vec<(String, E)>,
     asked: Vec<A>,
     strayed: Vec<String>,
+    /// Whether the test lets what strayed be refused, and so `finish`
+    /// leaves it out.
+    strays_answered: bool,
 }
 
 impl<E, A> Default for Script<E, A> {
@@ -23,6 +26,7 @@ impl<E, A> Default for Script<E, A> {
             left: Vec::new(),
             asked: Vec::new(),
             strayed: Vec::new(),
+            strays_answered: false,
         }))
     }
 }
@@ -43,17 +47,27 @@ impl<E, A: Clone> Script<E, A> {
         Some(told.left.remove(at).1)
     }
 
+    /// Lets what strays be refused without `finish` failing on it.
+    pub(crate) fn answer_strays(&self) {
+        self.0.lock().strays_answered = true;
+    }
+
     pub(crate) fn asked(&self) -> Vec<A> {
         self.0.lock().asked.clone()
     }
 
     pub(crate) fn finish(&self) -> Result<(), Strayed> {
         let told = self.0.lock();
-        if told.left.is_empty() && told.strayed.is_empty() {
+        let unexpected = if told.strays_answered {
+            Vec::new()
+        } else {
+            told.strayed.clone()
+        };
+        if told.left.is_empty() && unexpected.is_empty() {
             return Ok(());
         }
         Err(Strayed {
-            unexpected: told.strayed.clone(),
+            unexpected,
             unused: told.left.iter().map(|(shown, _)| shown.clone()).collect(),
         })
     }
