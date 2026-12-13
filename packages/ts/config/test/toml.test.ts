@@ -6,6 +6,7 @@ import { quick } from '../../tools/quick.ts';
 import { ConfigError, dotted } from '../src/index.ts';
 import {
     missingKey,
+    TOML_FIXES,
     TOML_SAYS,
     tomlPath,
     tomlPlace,
@@ -145,6 +146,48 @@ describe('a TOML reader refusal', () => {
             'toml',
             'line 1, column 5: the TOML reader refuses the file',
         ]);
+    });
+});
+
+describe('a fix', () => {
+    test('says how to put each reason right', () => {
+        expect(TOML_FIXES).toEqual({
+            toml: 'Correct the file at that place, as TOML writes it.',
+            refused_setting: 'Change the setting at that place to one this application takes.',
+            duplicate_key: 'Keep one of the two, or move one into the table it belongs in.',
+            unknown_field: 'Take the setting out, or correct its name.',
+            missing_field: 'Add the setting to the table it belongs in.',
+            duplicate_field: 'Keep one of the two.',
+            invalid_type: 'Write the value as the type the setting takes, such as text in quotes.',
+            invalid_value: 'Write a value the setting takes.',
+            invalid_length: 'Give the setting as many items as it takes.',
+            unknown_variant: 'Write one of the names the setting takes.',
+        });
+    });
+
+    test('is carried by every TOML refusal, placed or not, and by no other error', () => {
+        const said: [string, TomlReason][] = [
+            ['invalid basic string', 'toml'],
+            ['duplicate key', 'duplicate_key'],
+            ['missing field `b`', 'missing_field'],
+            ['invalid type: integer `1`, expected a string', 'invalid_type'],
+        ];
+        for (const [message, reason] of said) {
+            const placed = ConfigError.toml('a = 1\n', { start: 4, end: 5 }, message);
+            const unplaced = ConfigError.toml('a = 1\n', undefined, message);
+            expect([placed.fix, unplaced.fix], message).toEqual([
+                TOML_FIXES[reason],
+                TOML_FIXES[reason],
+            ]);
+        }
+        expect(ConfigError.tomlSetting('a = 1\n', ['a']).fix).toBe(TOML_FIXES.refused_setting);
+        // The fix is said apart from the message, which keeps its own words.
+        expect(ConfigError.toml('a = 1\n', { start: 4, end: 5 }, 'duplicate key').message).toBe(
+            'line 1, column 5: a key is written twice',
+        );
+        expect(() => dotted('a..b')).toThrow(
+            expect.objectContaining({ kind: 'path', fix: undefined }),
+        );
     });
 });
 

@@ -60,6 +60,23 @@ export const TOML_SAYS: Readonly<Record<TomlReason, string>> = {
 };
 
 /**
+ * How the file's author puts each reason right, in one short sentence shown beside it. Like the
+ * reason it quotes nothing of the file, nor of the reader's message, which may quote a value.
+ */
+export const TOML_FIXES: Readonly<Record<TomlReason, string>> = {
+    toml: 'Correct the file at that place, as TOML writes it.',
+    refused_setting: 'Change the setting at that place to one this application takes.',
+    duplicate_key: 'Keep one of the two, or move one into the table it belongs in.',
+    unknown_field: 'Take the setting out, or correct its name.',
+    missing_field: 'Add the setting to the table it belongs in.',
+    duplicate_field: 'Keep one of the two.',
+    invalid_type: 'Write the value as the type the setting takes, such as text in quotes.',
+    invalid_value: 'Write a value the setting takes.',
+    invalid_length: 'Give the setting as many items as it takes.',
+    unknown_variant: 'Write one of the names the setting takes.',
+};
+
+/**
  * The reason a reader's `message` says. A syntax error reads `invalid value` with no `:` after it,
  * so serde's is told by the colon.
  */

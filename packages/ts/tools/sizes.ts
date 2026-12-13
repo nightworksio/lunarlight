@@ -40,9 +40,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // A `.env` and an INI reader and editor, Qt's escapes and typed values with them, regions, the
     // marker, dotted paths, the check that a value set reads back, an error's column and key path,
     // a TOML reader's refusal read at its setting through the file's structure, near 2,000 of it,
-    // and a setting a program refuses found from its key path by the same reading; YAML is
-    // `yaml`'s and SHA-256 `bytes`'.
-    config: 9_600,
+    // a setting a program refuses found from its key path by the same reading, and the sentence
+    // that says how to put each of their reasons right; YAML is `yaml`'s and SHA-256 `bytes`'.
+    config: 9_800,
     // The four languages' reserved words, each casing, the literal of each and the writer; the
     // characters that show as nothing are `shown`'s.
     codegen: 3_500,

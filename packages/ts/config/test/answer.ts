@@ -37,10 +37,12 @@ export function answer(input: Fields): unknown {
             throw error;
         }
         const place = { error: error.kind, at: error.at ?? null, line: error.line ?? null };
+        // A refusal that carries a fix answers it after where it is.
+        const fix = error.fix === undefined ? {} : { fix: error.fix };
         // A case of `where/` asks for all of where the refusal is.
         return asked === undefined
-            ? place
-            : { ...place, column: error.column ?? null, path: error.path ?? null };
+            ? { ...place, ...fix }
+            : { ...place, column: error.column ?? null, path: error.path ?? null, ...fix };
     }
 }
 

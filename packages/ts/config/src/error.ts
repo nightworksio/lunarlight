@@ -3,7 +3,7 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import type { YamlError } from '@nightworksio/lunarlight-yaml';
 
-import { missingKey, TOML_SAYS, tomlPath, tomlPlace, tomlReason } from './toml.ts';
+import { missingKey, TOML_FIXES, TOML_SAYS, tomlPath, tomlPlace, tomlReason } from './toml.ts';
 
 /**
  * Why a file is not read or not changed, by the name it has in every language: `too_large` and
@@ -78,6 +78,11 @@ export class ConfigError extends Error {
     readonly path: readonly string[] | undefined;
     /** The bound the file passed, for `too_large` and `too_many_lines`. */
     readonly limit: number | undefined;
+    /**
+     * How to put it right, for the file's author to read beside the message: a TOML reader's
+     * refusal and a program's of a setting carry their reason's. Nothing for any other error.
+     */
+    readonly fix: string | undefined;
 
     /** @internal */
     constructor(reason: Reason, place?: Place, path?: readonly string[]) {
@@ -90,6 +95,7 @@ export class ConfigError extends Error {
         this.column = place?.column;
         this.path = path === undefined ? undefined : [...path];
         this.limit = place?.limit;
+        this.fix = undefined;
     }
 
     /**
@@ -124,7 +130,8 @@ export class ConfigError extends Error {
      * does the empty span at the start of the file, which a reader gives that table.
      *
      * A refusal with no span has no place in the file, and no path. The message is read for its
-     * reason alone and not kept: it may quote the file, and the caller holds it already.
+     * reason alone and not kept: it may quote the file, and the caller holds it already. The
+     * error carries the reason's fix.
      */
     static toml(
         text: string,
@@ -142,6 +149,7 @@ export class ConfigError extends Error {
         const says = TOML_SAYS[kind];
         Object.defineProperties(refused, {
             kind: { value: kind },
+            fix: { value: TOML_FIXES[kind] },
             message: {
                 value:
                     place === undefined
@@ -176,6 +184,7 @@ export class ConfigError extends Error {
         const says = TOML_SAYS.refused_setting;
         Object.defineProperties(refused, {
             kind: { value: 'refused_setting' },
+            fix: { value: TOML_FIXES.refused_setting },
             message: { value: `line ${place.line}, column ${place.column}: ${says}` },
         });
         return refused;

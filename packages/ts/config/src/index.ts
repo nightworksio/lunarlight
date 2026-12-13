@@ -13,7 +13,8 @@
  * - `ConfigError.toml` reads a TOML reader's refusal of a program's own settings into the line, the
  *   column and the key path of the setting it is at, and its message into a {@link TomlReason}.
  *   `ConfigError.tomlSetting` goes the other way, for a setting the program refuses by a check of
- *   its own after the reader took it: from its key path to the place it is written.
+ *   its own after the reader took it: from its key path to the place it is written. Each carries
+ *   its reason's `fix`, a short sentence that says how to put it right.
  * - A {@link ConfigError} names its reason by the word every language uses, and never quotes the
  *   file.
  */
