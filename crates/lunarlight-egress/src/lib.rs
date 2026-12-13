@@ -45,8 +45,9 @@
 //! With the `problem` feature, which is off by default, an
 //! [`Inward`](outward::Inward), an [`Unresolved`], a [`NotAHost`], a
 //! [`NotAnOrigin`] and a [`NoTimeout`] each explain themselves as a
-//! `lunarlight_problem::Problem`, the last through that crate's own
-//! `clock` feature, which this one turns on.
+//! `lunarlight_problem::Problem`, the last with that crate's own `clock`
+//! feature, as the errors of `lunarlight-clock`, below it, are explained
+//! there.
 //!
 //! This crate decides, and neither sends nor connects. A runtime adapter
 //! does: `lunarlight-egress-reqwest`, `-fetch` and `-spin` send, and

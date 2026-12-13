@@ -1,6 +1,6 @@
 //! A host that is not one to reach and a policy that cannot be kept,
-//! explained. A timeout of no time is explained by `lunarlight-problem`'s
-//! `clock` feature, which this crate's `problem` turns on.
+//! explained. A timeout of no time is `lunarlight-clock`'s, explained by
+//! `lunarlight-problem`'s own `clock` feature.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
