@@ -456,7 +456,8 @@ doc = false
 bench = false
 
 # The `.env` and INI readers and editors of `config`, its regions and its
-# marker, each read back as what it wrote.
+# marker, each read back as what it wrote, and any byte of any text read as
+# where a TOML reader refused it.
 [[bin]]
 name = "config_edit"
 path = "fuzz_targets/config_edit.rs"

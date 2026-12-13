@@ -628,8 +628,9 @@ lunarlight/
   `activitypub_read` (any document another server sends), `forge_read`
   (any answer to any of a forge's calls), `config_edit` (a `.env` and an
   INI file read back as themselves, a value set read back with every other
-  setting as it was, a region put and taken out, and a marked file the
-  caller's until a byte of it changes), two of `llm` (`llm_read`, any
+  setting as it was, a region put and taken out, a marked file the
+  caller's until a byte of it changes, and any byte of any text read as
+  where a TOML reader refused it), two of `llm` (`llm_read`, any
   answer of each provider with any status, an answer that meets its schema
   or a refusal of what came back, and `llm_schema`, any JSON as a schema,
   written again as itself, and any answer checked against one it took),

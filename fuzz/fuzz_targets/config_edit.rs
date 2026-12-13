@@ -1,14 +1,15 @@
 //! The readers and editors of `lunarlight_config` on any text: a `.env`
 //! and an INI file read back as the same text, a value set reads back as
 //! itself with every other setting as it was, a value taken out is gone,
-//! a region put is found holding its body and taken out again, and a file
-//! marked is the caller's until a byte of it changes.
+//! a region put is found holding its body and taken out again, a file
+//! marked is the caller's until a byte of it changes, and any byte of the
+//! text read as where a TOML reader refused it.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_config::ini::Value;
-use lunarlight_config::{Dotenv, Ini, Limits, Marker, Regions, Standing};
+use lunarlight_config::{Dotenv, Error, Ini, Limits, Marker, Regions, Standing};
 
 /// Values that each writer writes in its own way, or not at all.
 const VALUES: [&str; 8] = [
@@ -53,7 +54,21 @@ fuzz_target!(|data: &[u8]| {
     assert_eq!(marker.check(&marked), Standing::Ours(text));
     let changed = format!("{marked}.");
     assert_eq!(marker.check(&changed), Standing::Changed);
+    toml(text, which);
 });
+
+/// A TOML reader's refusal at a byte of `text`, as of a key that is
+/// missing: it is placed at that byte, and its path ends with that key.
+fn toml(text: &str, which: u8) {
+    let at = (usize::from(which) * 31) % (text.len() + 1);
+    let refused = Error::toml(text, Some(at..at), "missing field `fuzzed`");
+    assert_eq!(refused.at(), Some(at));
+    assert_eq!(
+        refused.path().and_then(<[String]>::last).map(String::as_str),
+        Some("fuzzed"),
+        "a missing key ends its path"
+    );
+}
 
 fn dotenv(text: &str, limits: Limits, which: u8, value: &str) {
     let Ok(file) = Dotenv::read(text, limits) else {
