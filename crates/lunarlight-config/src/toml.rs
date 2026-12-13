@@ -1,6 +1,14 @@
-//! Where a TOML reader's refusal is: the line, the column and the key path
-//! of the setting at the byte it names, and what is wrong, as its message
-//! says.
+//! TOML files: one edited a value at a time with every other byte as it
+//! was, and where a TOML reader's refusal of a program's own is, the line,
+//! the column and the key path of the setting at the byte it names, and
+//! what is wrong, as its message says.
+//!
+//! A program that writes into a TOML file another program or a person
+//! owns, a project's manifest or a tool's settings, changes one value and
+//! keeps every comment, blank line and key where the author put them:
+//! [`Toml`] reads the file's structure, as a TOML reader does, and each
+//! edit rewrites the bytes of one value, adds the lines of one key, or
+//! takes out those of one.
 //!
 //! A program reads its own settings with a TOML reader and serde, and the
 //! reader says where it stopped as a span of bytes and why as a message. A
@@ -32,7 +40,16 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::ops::Range;
 
+pub use document::DEPTH;
+pub(crate) use document::bare;
+pub use file::Toml;
+pub use value::Value;
+
 use crate::{Error, Kind};
+
+mod document;
+mod file;
+mod value;
 
 /// What a TOML reader refused a file for, as its message says it: a
 /// mistake TOML itself names, or one of the refusals serde words the same

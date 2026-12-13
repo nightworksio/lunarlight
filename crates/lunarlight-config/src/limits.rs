@@ -1,6 +1,6 @@
 //! How much of a file is read.
 
-/// How much of a `.env` or an INI file is read.
+/// How much of a `.env`, an INI or a TOML file is read.
 ///
 /// A file another program owns is a stranger's text, and a reader keeps a
 /// record for each of its lines, so both its bytes and its lines are

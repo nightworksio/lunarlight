@@ -13,12 +13,15 @@
 //!   which the file writes `WebUI\Port`. A path of one step is a key in no
 //!   section, which Qt writes under `[General]`.
 //! - In a `.env` file, the one step is the key.
+//! - In TOML, each step is a key of a table, or the index of an item of an
+//!   array or of an array of tables, as [`Toml`] follows one.
 
 use lunarlight_yaml::edit::{self, Scalar};
 use lunarlight_yaml::{Node, Value};
 
 use crate::ini::Value as IniValue;
-use crate::{Dotenv, Error, Ini, Kind, Limits};
+use crate::toml::Value as TomlValue;
+use crate::{Dotenv, Error, Ini, Kind, Limits, Toml};
 
 /// The format of a file a value is reached in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -30,6 +33,8 @@ pub enum Format {
     Ini,
     /// An environment file, as [`Dotenv`] reads it.
     Dotenv,
+    /// TOML, as [`Toml`] reads it.
+    Toml,
 }
 
 /// The steps of the dotted path `path`: parted at each `.`, where `\.`
@@ -61,11 +66,12 @@ pub fn dotted(path: &str) -> Result<Vec<String>, Error> {
 }
 
 /// The value at `path` of `text`, a file in `format`, as text: a string as
-/// it reads; in YAML an integer in decimal and a boolean as `true` or
-/// `false`; in an INI file a byte array that is UTF-8 as its text. Nothing
-/// where the file holds no such value, or holds a null, a float, which has
-/// no one spelling in every language, a sequence or a mapping there, or in
-/// an INI file a list, a geometry, no value or a binary stream.
+/// it reads; in YAML and TOML an integer in decimal and a boolean as `true`
+/// or `false`; in an INI file a byte array that is UTF-8 as its text.
+/// Nothing where the file holds no such value, or holds a null, a float,
+/// which has no one spelling in every language, a sequence or a mapping
+/// there, in TOML an array, a table, a date or a time, or in an INI file a
+/// list, a geometry, no value or a binary stream.
 ///
 /// # Errors
 ///
@@ -122,6 +128,15 @@ fn got(
                 }),
             )
         }
+        Format::Toml => {
+            let file = Toml::read(text, *limits)?;
+            Ok(file.get(path).and_then(|value| match value {
+                TomlValue::Text(text) => Some(text),
+                TomlValue::Integer(number) => Some(number.to_string()),
+                TomlValue::Bool(flag) => Some(flag.to_string()),
+                TomlValue::List(_) => None,
+            }))
+        }
     }
 }
 
@@ -133,7 +148,9 @@ fn got(
 /// at the path is an integer or a boolean and `value` is one too, as YAML
 /// reads it written plainly, it is written as one, and anything else is
 /// written as text; the keys on the way that a block mapping does not have
-/// are added, as `lunarlight_yaml::edit::put` adds them.
+/// are added, as `lunarlight_yaml::edit::put` adds them. In TOML a value
+/// keeps its kind the same way, `value` read as a bare value of TOML is,
+/// and is set as [`Toml::set`] sets it, the keys on the way added.
 ///
 /// # Errors
 ///
@@ -191,6 +208,16 @@ fn written(
             let scalar = kept(text, path, value, limits);
             edit::put(text, path, scalar, limits.yaml_options())
                 .map_err(|error| Error::yaml(&error, text))
+        }
+        Format::Toml => {
+            let mut file = Toml::read(text, *limits)?;
+            let typed = match (file.get(path), crate::toml::bare(value)) {
+                (Some(TomlValue::Integer(_)), Some(new @ TomlValue::Integer(_)))
+                | (Some(TomlValue::Bool(_)), Some(new @ TomlValue::Bool(_))) => new,
+                _ => TomlValue::Text(value.to_owned()),
+            };
+            file.set(path, &typed)?;
+            Ok(file.text().to_owned())
         }
     }
 }

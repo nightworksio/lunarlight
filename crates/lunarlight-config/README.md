@@ -5,12 +5,13 @@ with every other byte as it was.
 
 A program that wires itself to others writes into their files: an
 environment file Docker Compose reads, the INI file a Qt program keeps
-its settings in, the YAML of a service's configuration. Those files are
-the other program's, and often a person's too, whose comments say why
-each setting is what it is. A writer that read the values and wrote
-them out again would lose every comment and the order the author chose.
-So each change here rewrites the bytes of one value, and a file read
-and written back unchanged is the same bytes.
+its settings in, the YAML of a service's configuration, a project's
+TOML manifest. Those files are the other program's, and often a
+person's too, whose comments say why each setting is what it is. A
+writer that read the values and wrote them out again would lose every
+comment and the order the author chose. So each change here rewrites
+the bytes of one value, and a file read and written back unchanged is
+the same bytes.
 
 - `Dotenv` reads an environment file as Compose reads it, quotes,
   escapes, `export` and `$$` among them, and sets a value so that
@@ -20,9 +21,14 @@ and written back unchanged is the same bytes.
   `ini::Value` of the type Qt reads, text, a list, bytes, a geometry,
   no value or a binary stream kept as written; and it sets a value as Qt
   writes it.
+- `Toml` reads a TOML file's structure as a TOML reader does, a table
+  or a key defined twice refused among it, and sets a value at a key
+  path, adds one where the file has none, and takes one out, a
+  `toml::Value` of the types every language reads alike, with every
+  other byte as it was.
 - `path` reaches a value by a dotted path, `server.auth.token`, in a
-  YAML, an INI or a `.env` file alike, through `Format`. YAML is read
-  and edited by `lunarlight-yaml`.
+  YAML, an INI, a `.env` or a TOML file alike, through `Format`. YAML
+  is read and edited by `lunarlight-yaml`.
 - `Regions` are blocks of another program's file that the caller
   writes and owns, between a line that opens one and a line that closes
   it, each naming the owner.
@@ -69,12 +75,20 @@ lower-case hexadecimal digits straight after the caller's prefix on the
 first line. A `\r` before that `\n` is part of the line end.
 
 ```rust
-use lunarlight_config::{Dotenv, Format, Limits, Marker, Regions, Standing, path};
+use lunarlight_config::{Dotenv, Format, Limits, Marker, Regions, Standing, Toml, path, toml};
 
 let mut env = Dotenv::read("# Where the stack keeps its data.\nDATA=./data\n", Limits::new())?;
 env.set("TOKEN", "${OTHER}")?;
 assert_eq!(env.text(), "# Where the stack keeps its data.\nDATA=./data\nTOKEN=\"\\${OTHER}\"\n");
 assert_eq!(env.get("TOKEN").map(|value| value.text()), Some("${OTHER}"));
+
+let mut manifest = Toml::read("[package]\nversion = \"1.0.0\" # bumped by CI\n", Limits::new())?;
+manifest.set(&["package", "version"], &toml::Value::Text("1.1.0".to_owned()))?;
+manifest.set(&["tool", "app", "strict"], &toml::Value::Bool(true))?;
+assert_eq!(
+    manifest.text(),
+    "[package]\nversion = \"1.1.0\" # bumped by CI\n\n[tool.app]\nstrict = true\n",
+);
 
 let qt = "[Preferences]\nWebUI\\Port=8080\n";
 let steps = path::dotted("Preferences.WebUI.Port")?;

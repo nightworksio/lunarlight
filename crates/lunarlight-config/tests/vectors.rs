@@ -26,8 +26,8 @@
 //!   "removed" }`.
 //! - `path/dotted/…`: `{ "path" }`, and its steps.
 //! - `path/get/…`: `{ "format", "text", "path" }`, `format` one of `yaml`,
-//!   `ini` and `dotenv` and `path` a list of steps, and the value as text
-//!   or `null`.
+//!   `ini`, `dotenv` and `toml` and `path` a list of steps, and the value
+//!   as text or `null`.
 //! - `path/set/…`: `{ "format", "text", "path", "value" }`, and the text.
 //! - `region/…`: `{ "opens", "closes", "note", "text" }`, `note` left out
 //!   for none, and for `put/` an `owner` and a `body`, which answers the
@@ -38,6 +38,19 @@
 //! - `ours/mark/…`: `{ "prefix", "text" }`, and the marked text.
 //! - `ours/check/…`: `{ "prefix", "text" }`, and `{ "standing" }`, one of
 //!   `ours`, `changed` and `unmarked`, with `rest` for `ours`.
+//! - `toml/read/…`: `{ "text" }`, and `{ "settings" }`, every value the
+//!   file sets that is no table and no item of an array, in the order the
+//!   file sets them, each `{ "path", "value" }`: `path` a list of steps, an
+//!   item of an array of tables its index from `0`, and `value` a TOML
+//!   value or `null` for one of no type every language reads alike, a
+//!   float, a date, a time, or an array that holds one. A TOML value is
+//!   one of `{ "text" }`, `{ "integer" }`, `{ "bool" }` and `{ "list":
+//!   [<value>, …] }`.
+//! - `toml/get/…`: `{ "text", "path" }`, and the TOML value at the path,
+//!   or `null`.
+//! - `toml/set/…`: `{ "text", "path", "typed" }`, `typed` a TOML value,
+//!   and the text the file is once it is set.
+//! - `toml/remove/…`: `{ "text", "path" }`, and `{ "text", "removed" }`.
 //! - `toml/refused/…`: `{ "text", "span", "message" }`, what a TOML reader
 //!   refused `text` for: `span` is `{ "start", "end" }`, the bytes it
 //!   names, or `null` where it names none, and `message` its words. It is
@@ -75,7 +88,10 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_config::ini::Value as IniValue;
-    use lunarlight_config::{Dotenv, Error, Format, Ini, Limits, Marker, Regions, Standing, path};
+    use lunarlight_config::toml::Value as TomlValue;
+    use lunarlight_config::{
+        Dotenv, Error, Format, Ini, Limits, Marker, Regions, Standing, Toml, path,
+    };
     use lunarlight_testkit::vectors::{Vector, hex, unhex};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -101,7 +117,8 @@ mod runner {
         body: Option<String>,
         desired: Option<String>,
         prefix: Option<String>,
-        /// A value of a type for an INI file, in place of `value`'s text.
+        /// A value of a type for an INI or a TOML file, in place of
+        /// `value`'s text.
         typed: Option<Json>,
         /// The bytes a TOML reader's refusal names, `null` for none.
         span: Option<Span>,
@@ -244,11 +261,45 @@ mod runner {
         }
     }
 
+    /// A TOML value, as a vector writes one.
+    fn toml_value(value: &TomlValue) -> Json {
+        match value {
+            TomlValue::Text(text) => json!({ "text": text }),
+            TomlValue::Integer(number) => json!({ "integer": number }),
+            TomlValue::Bool(flag) => json!({ "bool": flag }),
+            TomlValue::List(items) => {
+                json!({ "list": items.iter().map(toml_value).collect::<Vec<_>>() })
+            }
+        }
+    }
+
+    /// The TOML value a vector writes.
+    fn toml_typed(json: &Json) -> TomlValue {
+        let (kind, held) = json
+            .as_object()
+            .and_then(|object| object.iter().next())
+            .expect("a value is an object of one key");
+        match kind.as_str() {
+            "text" => TomlValue::Text(held.as_str().expect("text").to_owned()),
+            "integer" => TomlValue::Integer(held.as_i64().expect("an integer")),
+            "bool" => TomlValue::Bool(held.as_bool().expect("a boolean")),
+            "list" => TomlValue::List(
+                held.as_array()
+                    .expect("a list")
+                    .iter()
+                    .map(toml_typed)
+                    .collect(),
+            ),
+            other => panic!("no TOML value {other}"),
+        }
+    }
+
     fn format(name: &str) -> Format {
         match name {
             "yaml" => Format::Yaml,
             "ini" => Format::Ini,
             "dotenv" => Format::Dotenv,
+            "toml" => Format::Toml,
             other => panic!("no format {other}"),
         }
     }
@@ -369,6 +420,7 @@ mod runner {
                 })
             }),
             ["ours", how] => ours(how, input),
+            ["toml", how @ ("read" | "get" | "set" | "remove")] => toml(how, input),
             ["toml", "refused"] => {
                 let message = Input::given(input.message.as_ref(), "message");
                 Err(Error::toml(
@@ -382,6 +434,33 @@ mod runner {
                 &steps(input.path.as_ref().expect("the case has a path")),
             )),
             _ => panic!("{case} is no kind of case this runner knows"),
+        }
+    }
+
+    /// What a case of a TOML file, `how` it asks, answers for `input`.
+    fn toml(how: &str, input: &Input) -> Result<Json, Error> {
+        let mut file = Toml::read(input.text(), input.limits())?;
+        let path = || steps(input.path.as_ref().expect("the case has a path"));
+        match how {
+            "read" => {
+                let settings: Vec<Json> = file
+                    .settings()
+                    .map(|(path, value)| {
+                        json!({ "path": path, "value": value.as_ref().map(toml_value) })
+                    })
+                    .collect();
+                Ok(json!({ "settings": settings }))
+            }
+            "get" => Ok(json!(file.get(&path()).as_ref().map(toml_value))),
+            "set" => {
+                let typed = toml_typed(input.typed.as_ref().expect("the case has a value"));
+                file.set(&path(), &typed)?;
+                Ok(json!(file.text()))
+            }
+            _ => {
+                let removed = file.remove(&path())?;
+                Ok(json!({ "text": file.text(), "removed": removed }))
+            }
         }
     }
 

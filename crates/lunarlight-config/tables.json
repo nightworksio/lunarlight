@@ -2,5 +2,8 @@
   "LIMITS": {
     "bytes": 1048576,
     "lines": 100000
+  },
+  "TOML": {
+    "depth": 80
   }
 }

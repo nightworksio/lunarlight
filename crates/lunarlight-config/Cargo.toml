@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-config"
-description = "Files other programs own, edited a value at a time with every other byte as it was: .env files as Compose reads them, INI with Qt's keys, a value at a dotted path in either or in YAML, regions marked as ours, and a marker that says a whole file is"
+description = "Files other programs own, edited a value at a time with every other byte as it was: .env files as Compose reads them, INI with Qt's keys, TOML, a value at a dotted path in any of them or in YAML, regions marked as ours, and a marker that says a whole file is"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

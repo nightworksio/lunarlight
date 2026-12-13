@@ -170,3 +170,72 @@ fn a_yaml_value_keeps_its_kind_where_the_new_text_is_of_it() {
         Ok("a: 1\nb: '2'\n".to_owned())
     );
 }
+
+#[test]
+fn a_toml_value_is_reached_and_set_by_its_path() {
+    let toml = "[server]\nport = 0x50\nname = 'a'\non = true\nratio = 0.5\nlist = [1]\n\n[[vendor]]\nid = \"v\"\n";
+    let got = |path: &str| get_in(Format::Toml, toml, path);
+    assert_eq!(got("server.port").as_deref(), Some("80"));
+    assert_eq!(got("server.name").as_deref(), Some("a"));
+    assert_eq!(got("server.on").as_deref(), Some("true"));
+    assert_eq!(got("vendor.0.id").as_deref(), Some("v"));
+    for nothing in [
+        "server.ratio",
+        "server.list",
+        "server",
+        "vendor.1.id",
+        "missing",
+    ] {
+        assert_eq!(got(nothing), None, "{nothing}");
+    }
+    // A value keeps its kind where the new text, read as TOML's bare
+    // value, is of it, and is text otherwise.
+    let set_toml = |text: &str, path: &str, value: &str| set_in(Format::Toml, text, path, value);
+    assert_eq!(
+        set_toml("port = 80\n", "port", "8_080"),
+        Ok("port = 8080\n".to_owned())
+    );
+    assert_eq!(
+        set_toml("on = true # x\n", "on", "false"),
+        Ok("on = false # x\n".to_owned())
+    );
+    assert_eq!(
+        set_toml("port = 80\n", "port", "eighty"),
+        Ok("port = \"eighty\"\n".to_owned())
+    );
+    assert_eq!(
+        set_toml("port = 80\n", "port", "true"),
+        Ok("port = \"true\"\n".to_owned())
+    );
+    assert_eq!(
+        set_toml("name = 'x'\n", "name", "8080"),
+        Ok("name = '8080'\n".to_owned())
+    );
+    assert_eq!(
+        set_toml("on = true\n", "on", "1"),
+        Ok("on = \"1\"\n".to_owned())
+    );
+    assert_eq!(
+        set_toml("a = 1\n", "b", "2"),
+        Ok("a = 1\nb = \"2\"\n".to_owned())
+    );
+    assert_eq!(
+        set_toml("a = 1\n", "s.t", "x"),
+        Ok("a = 1\n\n[s]\nt = \"x\"\n".to_owned())
+    );
+    assert_eq!(set_toml("a = 1\n", "a.b", "x"), Err("path"));
+    assert_eq!(set_toml("a = \n", "a", "x"), Err("toml"));
+    let refused = get(Format::Toml, "a = 1\na = 2\n", &["a"], &Limits::new()).unwrap_err();
+    assert_eq!((refused.kind(), refused.line()), ("duplicate_key", Some(2)));
+    let refused = set(Format::Toml, "[t]\n", &["t"], "x", &Limits::new()).unwrap_err();
+    assert_eq!(
+        (
+            refused.kind(),
+            refused.at(),
+            refused.path().map(<[String]>::len)
+        ),
+        ("path", Some(1), Some(1))
+    );
+    let refused = get(Format::Toml, "", &["a", ""], &Limits::new()).unwrap_err();
+    assert_eq!(refused.kind(), "path");
+}

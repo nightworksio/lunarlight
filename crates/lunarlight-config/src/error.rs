@@ -32,7 +32,9 @@ pub enum Kind {
     Key,
     /// A path that the format cannot name: an empty step, a `\` in a dotted
     /// path that escapes neither `.` nor `\`, or a number of steps the
-    /// format has no place for.
+    /// format has no place for; and in a TOML file, at the first byte that
+    /// names what is in the way, a path to a table no value writes, or
+    /// into a value that is no table, or to an item an array does not have.
     Path,
     /// The marks of a region or of a file are not each one line that says
     /// something, or the mark that opens a region begins the one that
@@ -52,7 +54,8 @@ pub enum Kind {
     /// The YAML is refused, for the reason `lunarlight-yaml` names.
     Yaml(lunarlight_yaml::Kind),
     /// A TOML reader refused the file, for the reason its message says, as
-    /// [`Error::toml`] reads it.
+    /// [`Error::toml`] reads it; or [`Toml`](crate::Toml) refuses one it
+    /// reads, as a TOML reader would.
     Toml(crate::toml::Reason),
 }
 
