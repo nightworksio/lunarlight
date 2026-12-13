@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "mail-date/rfc-3339",
+  "input": {
+    "text": "2026-10-31T12:00:00Z"
+  },
+  "expect": {
+    "ok": null
+  }
+}

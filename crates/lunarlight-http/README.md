@@ -42,7 +42,8 @@ What is here:
   `next` link names, resolved against the page and held to its origin,
   or, read as written, a `NextPage` that hands a target it cannot
   take back to the caller to refuse in its own words.
-  `http_date` reads the dates.
+  `http_date` reads the dates, and `mail_date` a date as RFC 5322
+  writes it, as mail and RSS do, for every component that reads one.
 - The `Challenge`s a response asks for a credential with, in its
   `WWW-Authenticate`.
 - The `Authorization` a request carries, read as a service reads it:

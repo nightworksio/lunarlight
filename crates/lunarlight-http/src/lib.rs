@@ -40,7 +40,8 @@
 //!   `next` link names, resolved against the page and held to its origin,
 //!   or, read as written, a [`NextPage`] that hands a target it cannot
 //!   take back to the caller to refuse in its own words.
-//!   [`http_date`] reads the dates.
+//!   [`http_date`] reads the dates, and [`mail_date`] a date as RFC 5322
+//!   writes it, as mail and RSS do, for every component that reads one.
 //! - The [`Challenge`]s a response asks for a credential with, in its
 //!   `WWW-Authenticate`.
 //! - The [`Authorization`] a request carries, read as a service reads it:
@@ -161,7 +162,7 @@ pub use capped::{Capped, TooLong};
 pub use challenge::{Challenge, ChallengeError};
 pub use cookie::{CookieError, CookieKind, SameSite, SetCookie, cookie_header, cookies};
 pub use credential::{Credential, CredentialError, CredentialKind};
-pub use date::http_date;
+pub use date::{http_date, mail_date};
 pub use error::{HttpError, UnansweredKind};
 pub use field::is_token;
 pub use flow::{Flow, Step, run};

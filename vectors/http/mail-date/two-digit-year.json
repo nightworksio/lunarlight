@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "mail-date/two-digit-year",
+  "input": {
+    "text": "31 Oct 26 12:00:00 GMT"
+  },
+  "expect": {
+    "ok": 1793448000
+  }
+}

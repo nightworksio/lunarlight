@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "mail-date/day-past-month",
+  "input": {
+    "text": "31 Nov 2026 12:00:00 GMT"
+  },
+  "expect": {
+    "ok": null
+  }
+}

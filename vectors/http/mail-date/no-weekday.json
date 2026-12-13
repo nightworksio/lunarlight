@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "mail-date/no-weekday",
+  "input": {
+    "text": "31 Oct 2026 12:00 +0100"
+  },
+  "expect": {
+    "ok": 1793444400
+  }
+}

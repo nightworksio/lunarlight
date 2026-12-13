@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "mail-date/offset-east",
+  "input": {
+    "text": "Sat, 31 Oct 2026 14:00:00 +0200"
+  },
+  "expect": {
+    "ok": 1793448000
+  }
+}

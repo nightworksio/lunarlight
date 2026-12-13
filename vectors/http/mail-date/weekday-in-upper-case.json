@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "mail-date/weekday-in-upper-case",
+  "input": {
+    "text": "SAT, 31 OCT 2026 12:00:00 GMT"
+  },
+  "expect": {
+    "ok": 1793448000
+  }
+}

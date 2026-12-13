@@ -2,6 +2,7 @@
 //! date.
 
 use jiff::Timestamp;
+use jiff::fmt::rfc2822::DateTimeParser;
 
 /// The longest HTTP date read. The form a sender writes is 29 bytes, and what
 /// is read beside it adds a few: anything longer is not a date.
@@ -10,14 +11,43 @@ const MOST: usize = 64;
 /// The names a date may open with, as HTTP spells them.
 const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+/// RFC 5322's reader, which reads a date whose day of the week is wrong by
+/// its date: a writer gets the day wrong more often than the date, and the
+/// date is what is meant.
+static MAIL: DateTimeParser = DateTimeParser::new().relaxed_weekday(true);
+
+/// The moment an RFC 5322 date names, as mail and RSS write it:
+/// `Sat, 31 Oct 2026 12:00:00 GMT`, read leniently. One reader of them for
+/// every component that reads one, so that each reads the same moment.
+///
+/// The day of the week may be left out, and where it is written it has to
+/// be one, in any case, but it is not held against the date. What RFC 5322
+/// also allows is read: a zone written as `+0000` or as one of the obsolete
+/// names, such as `GMT` and `EST`, seconds left out, a year of two digits,
+/// space around the parts and a comment after the zone. Nothing where the
+/// text is not a date.
+///
+/// ```
+/// use lunarlight_http::mail_date;
+///
+/// let wrong_day = mail_date("Mon, 31 Oct 2026 07:00:00 EST");
+/// assert_eq!(wrong_day.map(|at| at.to_string()).as_deref(), Some("2026-10-31T12:00:00Z"));
+/// assert_eq!(mail_date("2026-10-31T12:00:00Z"), None);
+/// ```
+#[must_use]
+pub fn mail_date(text: &str) -> Option<Timestamp> {
+    MAIL.parse_timestamp(text).ok()
+}
+
 /// The moment an HTTP date names (RFC 9110, section 5.6.7), as `Date`,
 /// `Sunset` and `Retry-After` write it: `Sun, 06 Nov 1994 08:49:37 GMT`.
 ///
 /// That form, IMF-fixdate, is the one every sender must write, and it is read
-/// with what RFC 5322 also allows of it, such as a zone written as `+0000`.
-/// The two obsolete forms are not read. No sender may write them, and one of
-/// them gives its year in two digits, which can only be placed against a
-/// clock, and nothing here reads one. Nothing where the text is not a date.
+/// with what RFC 5322 also allows of it, as [`mail_date`] reads it, such as a
+/// zone written as `+0000`. The two obsolete forms are not read. No sender
+/// may write them, and one of them gives its year in two digits, which can
+/// only be placed against a clock, and nothing here reads one. Nothing where
+/// the text is not a date.
 ///
 /// The weekday has to be one, but it is not held against the date: it says
 /// nothing the date does not, and RFC 8594's own example of a `Sunset`,
@@ -34,9 +64,7 @@ pub fn http_date(text: &str) -> Option<Timestamp> {
         Some(_) => return None,
         None => text,
     };
-    jiff::fmt::rfc2822::parse(date.trim_start_matches([' ', '\t']))
-        .ok()
-        .map(|zoned| zoned.timestamp())
+    mail_date(date)
 }
 
 /// The moment a structured date names (RFC 9651, section 3.3.7): `@` and the

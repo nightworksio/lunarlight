@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "mail-date/space-before-the-comma",
+  "input": {
+    "text": "Sat , 31 Oct 2026 12:00:00 GMT"
+  },
+  "expect": {
+    "ok": 1793448000
+  }
+}
