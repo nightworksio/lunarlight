@@ -874,3 +874,14 @@ reader it matches does (P9.52).
       no stack routes it. Change (the owner, 2026-12-13): every address
       in `::/96` is refused, in `ip` and `egress`, in every language,
       with vectors.
+
+## Q23 What the re-plan of 2026-12-13 found
+
+- [ ] **Q23.1 A secret in a URL's path.** (S) `redact` and `cassette`
+      hide a secret in a URL's query and headers, and not one carried in
+      its path, as Slack's and Discord's webhook URLs carry theirs.
+      Change: both hide a path's secret segments, with vectors in every
+      language.
+- [ ] **Q23.2 A test's stray request is refused.** (S) testkit's HTTP
+      fake answers a request no expectation names. Change: by default it
+      refuses one, and a test that wants otherwise says so.
