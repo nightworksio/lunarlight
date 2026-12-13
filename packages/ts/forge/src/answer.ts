@@ -1,5 +1,6 @@
 // What a forge answered: a body to read, or a refusal told by its kind.
 
+import { lower } from '@nightworksio/lunarlight-bytes';
 import {
     type HttpResponse,
     rateLimitWait,
@@ -105,8 +106,8 @@ function limited(forge: Forge, response: HttpResponse, said: string | undefined)
     const told =
         forge === 'github' &&
         response.status === 403 &&
-        said?.replace(/[A-Z]+/g, (capitals) => capitals.toLowerCase()).includes('rate limit') ===
-            true;
+        said !== undefined &&
+        lower(said).includes('rate limit');
     return rateLimited(response) || told;
 }
 

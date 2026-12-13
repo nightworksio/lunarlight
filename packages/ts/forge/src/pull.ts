@@ -1,5 +1,6 @@
 // A pull request, or a GitLab merge request, read from the JSON the forge writes it in.
 
+import { upper } from '@nightworksio/lunarlight-bytes';
 import type { Stamped } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 
@@ -247,8 +248,8 @@ function hub(forge: Forge, node: Node): readonly [Stamped, PullRequest] {
     } else {
         throw malformed();
     }
-    const upper = read.title.replace(/[a-z]+/g, (small) => small.toUpperCase());
-    const marked = forge === 'forgejo' && FORGEJO_DRAFTS.some((mark) => upper.startsWith(mark));
+    const title = upper(read.title);
+    const marked = forge === 'forgejo' && FORGEJO_DRAFTS.some((mark) => title.startsWith(mark));
     const stamp = changed(read.number, read.created, read.updated);
     const pull = PullRequest.of({
         number: read.number,
