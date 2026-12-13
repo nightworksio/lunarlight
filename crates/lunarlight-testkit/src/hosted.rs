@@ -1,0 +1,136 @@
+//! A suite run inside a host: a script of the crate's starts the host with
+//! the crate built for it, runs the suite there, and writes what failed, or
+//! `it conforms`.
+//!
+//! The host is no part of a test's process: workerd, wasmtime and Spin are
+//! programs of their own, which `node` drives. So a test that runs one is
+//! ignored where they are not installed, and asks only what the script
+//! wrote.
+
+use std::fmt;
+use std::io;
+use std::process::Output;
+
+/// What a script writes where the suite passed inside its host.
+pub const CONFORMS: &str = "it conforms";
+
+/// Runs `node` on the script at `$script`, a path below the manifest of the
+/// crate whose test this is, with each `$argument` after it, and answers
+/// whether it wrote that the suite conforms, as [`conforms`] reads it.
+///
+/// ```no_run
+/// lunarlight_testkit::conforms_in_node!("tests/workerd.mjs").unwrap();
+/// ```
+#[macro_export]
+macro_rules! conforms_in_node {
+    ($script:literal $(, $argument:expr)* $(,)?) => {
+        $crate::hosted::conforms(
+            ::std::process::Command::new("node")
+                .arg(::core::concat!(::core::env!("CARGO_MANIFEST_DIR"), "/", $script))
+                $(.arg($argument))*
+                .output(),
+        )
+    };
+}
+
+/// Whether the script that `ran` wrote [`CONFORMS`], and nothing else, to
+/// its standard output.
+///
+/// # Errors
+///
+/// Where it could not be started, or wrote anything else: what it wrote to
+/// either output is in the error.
+pub fn conforms(ran: io::Result<Output>) -> Result<(), Unconforming> {
+    let ran = ran.map_err(|error| Unconforming(Why::Unstarted(error.to_string())))?;
+    let said = String::from_utf8_lossy(&ran.stdout).trim().to_owned();
+    if said == CONFORMS {
+        return Ok(());
+    }
+    let failed = String::from_utf8_lossy(&ran.stderr).trim().to_owned();
+    Err(Unconforming(Why::Said { said, failed }))
+}
+
+/// A suite that did not pass inside its host, or a host that did not run.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Unconforming(Why);
+
+#[derive(Clone, PartialEq, Eq)]
+enum Why {
+    Unstarted(String),
+    Said { said: String, failed: String },
+}
+
+impl Unconforming {
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, whatever its message is worded as. It has one.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "unconforming"
+    }
+}
+
+impl fmt::Display for Unconforming {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.0 {
+            Why::Unstarted(error) => write!(f, "node could not be started: {error}"),
+            Why::Said { said, failed } => {
+                write!(f, "the suite said {said:?}, not {CONFORMS:?}")?;
+                if failed.is_empty() {
+                    return Ok(());
+                }
+                write!(f, "\n{failed}")
+            }
+        }
+    }
+}
+
+/// What failed as it reads, for the test that unwraps it.
+impl fmt::Debug for Unconforming {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}
+
+impl std::error::Error for Unconforming {}
+
+#[cfg(test)]
+mod tests {
+    use std::process::ExitStatus;
+
+    use super::*;
+
+    fn wrote(stdout: &str, stderr: &str) -> Output {
+        Output {
+            status: ExitStatus::default(),
+            stdout: stdout.as_bytes().to_vec(),
+            stderr: stderr.as_bytes().to_vec(),
+        }
+    }
+
+    #[test]
+    fn a_suite_conforms_where_the_script_wrote_so_and_nothing_else() {
+        assert_eq!(conforms(Ok(wrote("it conforms\n", ""))), Ok(()));
+        assert_eq!(conforms(Ok(wrote("  it conforms ", "a warning"))), Ok(()));
+        let failed = conforms(Ok(wrote("kv: 1 of 9 cases failed\n", "a trace\n"))).unwrap_err();
+        assert_eq!(failed.kind(), "unconforming");
+        assert_eq!(
+            failed.to_string(),
+            "the suite said \"kv: 1 of 9 cases failed\", not \"it conforms\"\na trace"
+        );
+        assert_eq!(format!("{failed:?}"), failed.to_string());
+        let quiet = conforms(Ok(wrote("it conforms, mostly", ""))).unwrap_err();
+        assert_eq!(
+            quiet.to_string(),
+            "the suite said \"it conforms, mostly\", not \"it conforms\""
+        );
+    }
+
+    #[test]
+    fn a_host_that_did_not_start_is_said_to() {
+        let missing = io::Error::new(io::ErrorKind::NotFound, "no node");
+        let unstarted = conforms(Err(missing)).unwrap_err();
+        assert_eq!(unstarted.to_string(), "node could not be started: no node");
+        let error: &dyn std::error::Error = &unstarted;
+        assert!(error.source().is_none());
+    }
+}

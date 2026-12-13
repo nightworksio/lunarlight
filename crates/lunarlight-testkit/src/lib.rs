@@ -113,6 +113,7 @@ pub mod golden;
     feature = "store"
 ))]
 mod held;
+pub mod hosted;
 mod key;
 #[cfg(feature = "http")]
 mod http;
