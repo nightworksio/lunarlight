@@ -7,7 +7,7 @@ import { answer } from './answer.ts';
 
 test('every vector is answered', async () => {
     const all = vectorsOf('bytes');
-    expect(all.length).toBeGreaterThanOrEqual(34);
+    expect(all.length).toBeGreaterThanOrEqual(38);
     expect(await failures(all, answer)).toEqual([]);
 });
 

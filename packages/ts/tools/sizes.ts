@@ -24,7 +24,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // big-endian, a UUID as text and back, Unicode's white space trimmed as Rust trims it, and the
     // host's source of random bytes.
     // Raised to hold what the packages share.
-    bytes: 4_400,
+    bytes: 4_450,
     // The reader of CTAP2's canonical CBOR, each item asked as the crate asks it, with an integer
     // held whole as a bigint; UTF-8 and the order of bytes are `bytes`'.
     cbor: 2_300,

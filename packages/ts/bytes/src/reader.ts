@@ -41,6 +41,11 @@ export class ByteReader {
         return this.#view(4).getUint32(0);
     }
 
+    /** The next eight bytes, as a number, held whole in a `bigint` as a double does not hold it. */
+    u64(): bigint {
+        return this.#view(8).getBigUint64(0);
+    }
+
     /**
      * The bytes of a field one byte counts, as a coded body's key id is written: one byte of
      * length, then that many. Where they are not all left, not even the length is taken.

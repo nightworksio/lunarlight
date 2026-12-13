@@ -46,6 +46,16 @@ test('reads no further than its bytes, and refuses each read that runs out', () 
     expect(refused(() => read.refuse())).toBe(true);
 });
 
+test('eight bytes are a u64 most significant first, held whole', () => {
+    const read = reader(Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8, 0xff));
+    expect(read.u64()).toBe(0x0102030405060708n);
+    expect(refused(() => read.u64())).toBe(true);
+    expect(read.left()).toEqual(Uint8Array.of(0xff));
+    expect(reader(new Uint8Array(8).fill(0xff)).u64()).toBe(2n ** 64n - 1n);
+    const within = Uint8Array.of(0xff, 0, 0, 0, 0, 0, 0, 0, 2, 0xff).subarray(1, 9);
+    expect(reader(within).u64()).toBe(2n);
+});
+
 test('a read past the end is refused, whatever the buffer holds beyond the bytes read', () => {
     const within = Uint8Array.of(0xff, 1, 2, 3, 0xff).subarray(1, 4);
     for (const read of [

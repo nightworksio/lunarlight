@@ -72,6 +72,8 @@ function read(written: string, reads: readonly unknown[]): unknown[] {
                 return reader.u16();
             case 'u32':
                 return reader.u32();
+            case 'u64':
+                return String(reader.u64());
             case 'counted_u8':
                 return hex(reader.countedU8());
             case 'counted_u16':
