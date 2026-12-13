@@ -19,6 +19,10 @@ for beside that, so it is built by then. A box no project asks for is ranked
 among them by its size and worth. Later, after all of these: the languages
 of P6.4 to P6.11, P9.8, P9.9 and P9.73.
 
+Moth (P10) is ranked with the feature boxes by who can adopt it, and the
+boxes of the kit it builds on, P9.74, P9.93, P9.94, P9.96 and P9.97, are
+taken before it.
+
 Where a package's code is lifted from is an internal note, not part of this
 repository (AGENTS.md).
 
@@ -605,6 +609,12 @@ the owner's choices, is in a file of its own part:
 
 - [P9.1 to P9.63](.docs/todo/features.md): new components and modules.
 - [P9.64 to P9.97](.docs/todo/adoption.md): what adoption needs.
+
+---
+
+## P10 — Moth, the framework above the kit (agent: per item)
+
+- [P10.1 to P10.25](.docs/todo/moth.md): Moth's crates, hosts and parts.
 
 ---
 

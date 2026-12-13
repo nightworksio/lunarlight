@@ -1,0 +1,108 @@
+# Lunarlight — TODO, P10: Moth (agent: per item)
+
+Part of [TODO.md](../../TODO.md). What Moth is, its crates and their rules
+are in [.docs/spec/moth.md](../spec/moth.md) and
+[ADR-0012](../adr/0012-moth-a-framework-above-the-kit.md). The boxes are
+ranked with the feature boxes by who can adopt them (TODO.md's order); the
+first application is a forge bot that runs natively, on Workers and on
+Spin. Before P10.2: P9.94. Before P10.24: P9.74 and P9.93. Before P10.14:
+P9.96. Before P10.18: P9.97.
+
+## Skeleton
+
+- [ ] **P10.1 Moth's place in the architecture.** (M, `lunarlight-architect`)
+      `lunarlight-arch`'s table holds Moth's rows: `moth`, each feature
+      crate and each host crate, with the outside crates each may use; a
+      rule fails a crate of the kit that names one of Moth's, a core or
+      feature crate that reaches a runtime or does not build for both
+      wasm32 targets, and an outside crate a row leaves out. SPEC 2.2's
+      diagram gains Moth's line, and SPEC 3 its crates. Empty crates, the
+      CI jobs for them, and their changelog scopes.
+
+## The core
+
+- [ ] **P10.2 The router and the context.** (L) `moth`: routes over `http`
+      crate types with `http`'s templates, an application's `Context`, its
+      extractors, and `App`'s builders; the error of each refusal its own
+      kind.
+- [ ] **P10.3 The pipeline.** (M) Problems through `problem`, request ids,
+      every log line through `redact`, a body limit; each on by default and
+      taken out by name.
+
+## Hosts
+
+- [ ] **P10.4 `moth-tokio`.** (M) A native process over `hyper`, with
+      `egress-tokio`, `store-postgres` and `store-sqlite`, and a timer for
+      scheduled jobs.
+- [ ] **P10.5 `moth-workers`.** (M) Workers over `worker`, with
+      `egress-workers`, `store-d1` and `store-durable-object`, cron
+      triggers, Workers Queues and connections held in a Durable Object.
+- [ ] **P10.6 `moth-spin`.** (M) Spin over `spin-sdk`, with `egress-spin`,
+      `store-spin`, Spin's SQLite and its cron trigger.
+- [ ] **P10.7 `moth-fastly`.** (M) Fastly Compute over `fastly`, with
+      `store-fastly-kv`.
+- [ ] **P10.8 `moth-lambda`.** (M) AWS Lambda over `lambda_runtime`, with
+      `store-dynamodb`, SQS and EventBridge rules.
+- [ ] **P10.9 The test host and host conformance.** (L) A host in the
+      test's process over `testkit`'s fakes and `cassette`'s recordings,
+      and one suite CI runs against every real host: natively, in
+      `workerd`, in Spin, and in Fastly's and Lambda's local runtimes.
+
+## Entry points
+
+- [ ] **P10.10 Scheduled jobs.** (S) A `schedule` and a handler, mapped by
+      each host to its trigger.
+- [ ] **P10.11 Queues.** (M) `moth-queue`: a typed queue, its retries by
+      `backoff` and `pace`, and a message set aside after its last try;
+      Workers Queues, SQS, and a table natively and on Spin.
+- [ ] **P10.12 Inbound webhooks.** (S) A route verified by `webhook`'s
+      scheme before its handler runs.
+- [ ] **P10.13 Commands.** (M) `moth-cli`: the application as a
+      command-line program, over `clap`.
+
+## The pipeline's parts
+
+- [ ] **P10.14 Guards.** (M) CORS, the Origin and DNS-rebinding guard, and
+      the inbound rate limit of P9.96.
+- [ ] **P10.15 Auth.** (L) `moth-auth`: bearer tokens by `token`, OAuth
+      and OpenID Connect sign-in by `oauth` and `webhook`'s ID tokens,
+      passkeys by `webauthn`, and cookie sessions with a CSRF check.
+- [ ] **P10.16 Streams and connections.** (M) Server-sent events through
+      `sse`, and WebSockets through `socket`, on each host that holds a
+      connection.
+
+## Data
+
+- [ ] **P10.17 The store per host.** (S) Each host gives the `store` port
+      its backend.
+- [ ] **P10.18 SQL and migrations.** (L) `moth-sql`: hand-written SQL with
+      typed parameters over postgres, sqlite, D1 and Spin's SQLite, and
+      versioned migrations run by a command or at start.
+- [ ] **P10.19 Workflows.** (L) `moth-workflow`: steps that survive a
+      restart, over the store's lease (P9.97) and over Cloudflare's
+      Workflows.
+- [ ] **P10.20 Files.** (S) The `files` port per host: a directory, R2 and
+      S3.
+
+## Observing
+
+- [ ] **P10.21 Health and `doctor`.** (S) Liveness, readiness and
+      `doctor`'s report, behind an auth guard.
+- [ ] **P10.22 Tracing.** (M) `moth-otel`: spans over OTLP, each attribute
+      through `redact`.
+- [ ] **P10.23 Metrics and an audit log.** (M) Counters and histograms as
+      Prometheus text and through Analytics Engine, and who did what to
+      what, kept in the store.
+
+## The contract
+
+- [ ] **P10.24 The contract and its clients.** (L) `moth-contract`: the
+      routes' types as a contract in `schema`'s subset (P9.74), OpenAPI
+      3.1, a diff that fails a breaking change, and clients in Rust,
+      TypeScript, PHP and Python by `codegen`'s emitters (P9.93).
+
+## Adoption
+
+- [ ] **P10.25 The first application.** (M, `lunarlight-adopter`) A draft
+      pull request that runs the forge bot on Moth on its three hosts,
+      and what it found routed here as boxes.
