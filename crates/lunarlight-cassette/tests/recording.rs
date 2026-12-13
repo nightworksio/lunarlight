@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests {
     use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
+    use std::task::Poll;
     use std::time::Duration;
 
     use lunarlight_cassette::{
@@ -13,7 +13,7 @@ mod tests {
         Credential, Headers, Http, HttpError, Method, Request, Response, UnansweredKind,
     };
     use lunarlight_secret::{Secret, SecretText};
-    use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+    use lunarlight_testkit::{FakeClock, ScriptedHttp, answered, poll_once};
 
     const NOTES: &str = "https://api.example/notes";
     const KEY: &str = "hunter2-hunter2";
@@ -186,9 +186,8 @@ mod tests {
             }
         }
         let recorder = Recorder::new(Waiting, clock());
-        let mut context = Context::from_waker(Waker::noop());
         let mut first = pin!(recorder.send(Request::new(Method::Post, NOTES.into())));
-        assert!(first.as_mut().poll(&mut context).is_pending());
+        assert!(poll_once(first.as_mut()).is_pending());
         answered(recorder.send(asking())).unwrap().unwrap();
         let methods = || -> Vec<String> {
             let exchanges = recorder.cassette().unwrap().exchanges;
@@ -198,7 +197,7 @@ mod tests {
                 .collect()
         };
         assert_eq!(methods(), ["GET"]);
-        assert!(first.as_mut().poll(&mut context).is_ready());
+        assert!(poll_once(first.as_mut()).is_ready());
         assert_eq!(methods(), ["POST", "GET"]);
     }
 
