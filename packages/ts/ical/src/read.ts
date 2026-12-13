@@ -6,7 +6,7 @@
 // letters, digits and `-`, parameters each with one or more values, quoted or not, and a value, no
 // control character but the tab in any of them. Each limit is held as the file is read.
 
-import { joined, textOf, upper, utf8 } from '@nightworksio/lunarlight-bytes';
+import { joined, textOf, trimmed, upper, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { IcalError } from './error.ts';
 import type { Limits } from './limits.ts';
@@ -197,14 +197,7 @@ class Tree {
  * over, as a writer that leaves one after it means nothing by it.
  */
 function componentName(value: string, number: number): string {
-    let [start, end] = [0, value.length];
-    while (value[start] === ' ' || value[start] === '\t') {
-        start += 1;
-    }
-    while (end > start && (value[end - 1] === ' ' || value[end - 1] === '\t')) {
-        end -= 1;
-    }
-    const name = value.slice(start, end);
+    const name = trimmed(value, ' \t');
     if (!NAME.test(name)) {
         throw new IcalError('syntax', number);
     }
