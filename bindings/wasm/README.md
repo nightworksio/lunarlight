@@ -47,7 +47,7 @@ nor whoever built it.
 |-------|-----------------|
 | `redact` | 290 000 bytes |
 | `webhook` | 239 500 bytes |
-| `webhook-id-token` | 244 500 bytes |
+| `webhook-id-token` | 295 000 bytes |
 | `webhook-sign` | 275 000 bytes |
 | `statement` | 165 000 bytes |
 | `redact` + `webhook` | 445 000 bytes (SPEC 2.3) |
