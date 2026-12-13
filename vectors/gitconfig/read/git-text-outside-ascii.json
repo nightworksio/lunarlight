@@ -1,0 +1,18 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-text-outside-ascii",
+  "input": {
+    "text": "[s \"é\"]\nk = ü  ö\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "s",
+        "subsection": "é",
+        "key": "k",
+        "value": "ü  ö",
+        "line": 2
+      }
+    ]
+  }
+}

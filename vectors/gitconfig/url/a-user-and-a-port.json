@@ -1,0 +1,13 @@
+{
+  "component": "gitconfig",
+  "case": "url/a-user-and-a-port",
+  "input": {
+    "url": "https://user@GitHub.com:443/owner/app/"
+  },
+  "expect": {
+    "ok": {
+      "host": "github.com",
+      "path": "owner/app"
+    }
+  }
+}

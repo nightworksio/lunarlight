@@ -1,0 +1,11 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-an-unknown-escape",
+  "input": {
+    "text": "[s]\nk = \\x\n"
+  },
+  "expect": {
+    "error": "escape",
+    "line": 2
+  }
+}

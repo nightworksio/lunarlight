@@ -1,0 +1,11 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-an-empty-header",
+  "input": {
+    "text": "\n[]\n"
+  },
+  "expect": {
+    "error": "header",
+    "line": 2
+  }
+}

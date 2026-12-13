@@ -1,0 +1,10 @@
+{
+  "component": "gitconfig",
+  "case": "url/an-ipv6-address-left-open-is-none",
+  "input": {
+    "url": "ssh://[::1/owner/app"
+  },
+  "expect": {
+    "ok": null
+  }
+}

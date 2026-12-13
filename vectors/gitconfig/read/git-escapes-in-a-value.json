@@ -1,0 +1,18 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-escapes-in-a-value",
+  "input": {
+    "text": "[s]\nk = \\t\\n\\b\\\\\\\"\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "k",
+        "value": "\t\n\b\\\"",
+        "line": 2
+      }
+    ]
+  }
+}

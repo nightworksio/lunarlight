@@ -1,0 +1,18 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-section-in-any-case-a-subsection-in-its-own",
+  "input": {
+    "text": "[Remote \"Origin\"]\n\tURL = a\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "remote",
+        "subsection": "Origin",
+        "key": "url",
+        "value": "a",
+        "line": 2
+      }
+    ]
+  }
+}

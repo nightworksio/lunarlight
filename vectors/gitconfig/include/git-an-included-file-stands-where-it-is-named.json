@@ -1,0 +1,57 @@
+{
+  "component": "gitconfig",
+  "case": "include/git-an-included-file-stands-where-it-is-named",
+  "input": {
+    "text": "[user]\n\tname = before\n[include]\n\tpath = one\n[user]\n\temail = after@example.org\n",
+    "files": {
+      "one": "[user]\n\tname = included\n\temail = included@example.org\n"
+    }
+  },
+  "expect": {
+    "ok": {
+      "includes": [
+        {
+          "path": "one",
+          "condition": null
+        }
+      ],
+      "read": [
+        {
+          "section": "user",
+          "subsection": null,
+          "key": "name",
+          "value": "before",
+          "line": 2
+        },
+        {
+          "section": "include",
+          "subsection": null,
+          "key": "path",
+          "value": "one",
+          "line": 4
+        },
+        {
+          "section": "user",
+          "subsection": null,
+          "key": "name",
+          "value": "included",
+          "line": 2
+        },
+        {
+          "section": "user",
+          "subsection": null,
+          "key": "email",
+          "value": "included@example.org",
+          "line": 3
+        },
+        {
+          "section": "user",
+          "subsection": null,
+          "key": "email",
+          "value": "after@example.org",
+          "line": 6
+        }
+      ]
+    }
+  }
+}

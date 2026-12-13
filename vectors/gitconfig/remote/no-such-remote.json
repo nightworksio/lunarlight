@@ -1,0 +1,14 @@
+{
+  "component": "gitconfig",
+  "case": "remote/no-such-remote",
+  "input": {
+    "text": "[remote \"origin\"]\n\turl = https://github.com/owner/app\n",
+    "remote": "upstream"
+  },
+  "expect": {
+    "ok": {
+      "url": null,
+      "remote": null
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "gitconfig",
+  "case": "git-dir/no-space-is-none",
+  "input": {
+    "text": "gitdir:x\n"
+  },
+  "expect": {
+    "ok": null
+  }
+}

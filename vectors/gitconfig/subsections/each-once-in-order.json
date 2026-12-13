@@ -1,0 +1,15 @@
+{
+  "component": "gitconfig",
+  "case": "subsections/each-once-in-order",
+  "input": {
+    "text": "[remote \"up\"]\nurl = a\n[branch \"main\"]\nremote = up\n[remote \"origin\"]\nurl = b\n[remote \"up\"]\nfetch = c\n[Remote \"x\"]\nk\n",
+    "section": "REMOTE"
+  },
+  "expect": {
+    "ok": [
+      "up",
+      "origin",
+      "x"
+    ]
+  }
+}

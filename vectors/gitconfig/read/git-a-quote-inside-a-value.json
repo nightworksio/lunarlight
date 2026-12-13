@@ -1,0 +1,18 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-quote-inside-a-value",
+  "input": {
+    "text": "[s]\nk = a\" b\"c\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "k",
+        "value": "a bc",
+        "line": 2
+      }
+    ]
+  }
+}

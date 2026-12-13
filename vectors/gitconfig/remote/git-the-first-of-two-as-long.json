@@ -1,0 +1,17 @@
+{
+  "component": "gitconfig",
+  "case": "remote/git-the-first-of-two-as-long",
+  "input": {
+    "text": "[url \"https://github.com/\"]\n\tinsteadOf = gh:\n[url \"https://gitlab.com/\"]\n\tinsteadOf = gh:\n[remote \"up\"]\n\turl = gh:up/app\n",
+    "remote": "up"
+  },
+  "expect": {
+    "ok": {
+      "url": "https://github.com/up/app",
+      "remote": {
+        "host": "github.com",
+        "path": "up/app"
+      }
+    }
+  }
+}

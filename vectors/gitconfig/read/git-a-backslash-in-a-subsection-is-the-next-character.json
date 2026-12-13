@@ -1,0 +1,18 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-backslash-in-a-subsection-is-the-next-character",
+  "input": {
+    "text": "[s \t \"q\\\"u\\\\o\\te\"]\nk\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "s",
+        "subsection": "q\"u\\ote",
+        "key": "k",
+        "value": null,
+        "line": 2
+      }
+    ]
+  }
+}

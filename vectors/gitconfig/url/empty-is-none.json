@@ -1,0 +1,10 @@
+{
+  "component": "gitconfig",
+  "case": "url/empty-is-none",
+  "input": {
+    "url": ""
+  },
+  "expect": {
+    "ok": null
+  }
+}

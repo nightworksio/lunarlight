@@ -1,0 +1,18 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-comments-and-blank-lines",
+  "input": {
+    "text": "# a\n; b\n\n  \t\n[s] ; c\n\tk = v\n\t# d\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "k",
+        "value": "v",
+        "line": 6
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "gitconfig",
+  "case": "get/a-setting-before-any-section-is-named-by-nothing",
+  "input": {
+    "text": "k = v\n",
+    "name": "k"
+  },
+  "expect": {
+    "ok": []
+  }
+}

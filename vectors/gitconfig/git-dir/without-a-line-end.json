@@ -1,0 +1,10 @@
+{
+  "component": "gitconfig",
+  "case": "git-dir/without-a-line-end",
+  "input": {
+    "text": "gitdir: x"
+  },
+  "expect": {
+    "ok": "x"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-lone-carriage-return-is-white-space",
+  "input": {
+    "text": "[s]\nk = a\rb\nl = c \r \n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "k",
+        "value": "a\rb",
+        "line": 2
+      },
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "l",
+        "value": "c",
+        "line": 3
+      }
+    ]
+  }
+}

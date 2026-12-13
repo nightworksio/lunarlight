@@ -1,0 +1,58 @@
+{
+  "component": "gitconfig",
+  "case": "include/git-an-included-file-includes-another",
+  "input": {
+    "text": "[include]\n\tpath = one\n",
+    "files": {
+      "one": "[a]\n\tk = 1\n[include]\n\tpath = two\n[a]\n\tk = 3\n",
+      "two": "[a]\n\tk = 2\n"
+    }
+  },
+  "expect": {
+    "ok": {
+      "includes": [
+        {
+          "path": "one",
+          "condition": null
+        }
+      ],
+      "read": [
+        {
+          "section": "include",
+          "subsection": null,
+          "key": "path",
+          "value": "one",
+          "line": 2
+        },
+        {
+          "section": "a",
+          "subsection": null,
+          "key": "k",
+          "value": "1",
+          "line": 2
+        },
+        {
+          "section": "include",
+          "subsection": null,
+          "key": "path",
+          "value": "two",
+          "line": 4
+        },
+        {
+          "section": "a",
+          "subsection": null,
+          "key": "k",
+          "value": "2",
+          "line": 2
+        },
+        {
+          "section": "a",
+          "subsection": null,
+          "key": "k",
+          "value": "3",
+          "line": 6
+        }
+      ]
+    }
+  }
+}

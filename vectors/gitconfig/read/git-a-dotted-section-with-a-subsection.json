@@ -1,0 +1,18 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-dotted-section-with-a-subsection",
+  "input": {
+    "text": "[a.b \"c\"]\nk\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "a",
+        "subsection": "b.c",
+        "key": "k",
+        "value": null,
+        "line": 2
+      }
+    ]
+  }
+}

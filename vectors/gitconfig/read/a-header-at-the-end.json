@@ -1,0 +1,11 @@
+{
+  "component": "gitconfig",
+  "case": "read/a-header-at-the-end",
+  "input": {
+    "text": "[s]\nk\n[core"
+  },
+  "expect": {
+    "error": "header",
+    "line": 3
+  }
+}

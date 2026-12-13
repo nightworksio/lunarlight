@@ -1,0 +1,19 @@
+{
+  "component": "gitconfig",
+  "case": "identity/none",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": {
+      "author": {
+        "name": null,
+        "email": null
+      },
+      "committer": {
+        "name": null,
+        "email": null
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-header-left-open",
+  "input": {
+    "text": "[core\n"
+  },
+  "expect": {
+    "error": "header",
+    "line": 1
+  }
+}

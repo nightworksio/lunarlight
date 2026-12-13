@@ -1,0 +1,17 @@
+{
+  "component": "gitconfig",
+  "case": "remote/git-an-instead-of-that-starts-nothing",
+  "input": {
+    "text": "[url \"https://github.com/\"]\n\tinsteadOf = gh:\n[remote \"origin\"]\n\turl = https://example.org/a/b.git\n",
+    "remote": "origin"
+  },
+  "expect": {
+    "ok": {
+      "url": "https://example.org/a/b.git",
+      "remote": {
+        "host": "example.org",
+        "path": "a/b"
+      }
+    }
+  }
+}

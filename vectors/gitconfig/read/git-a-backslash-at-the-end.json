@@ -1,0 +1,18 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-backslash-at-the-end",
+  "input": {
+    "text": "[s]\nk = a\\"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "k",
+        "value": "a",
+        "line": 2
+      }
+    ]
+  }
+}

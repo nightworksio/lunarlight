@@ -1,0 +1,18 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-white-space-around-a-value-is-left-out",
+  "input": {
+    "text": "[s]\nk =  a \t b  \n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "k",
+        "value": "a \t b",
+        "line": 2
+      }
+    ]
+  }
+}

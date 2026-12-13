@@ -1,0 +1,10 @@
+{
+  "component": "gitconfig",
+  "case": "url/a-path-on-this-machine-is-none",
+  "input": {
+    "url": "/srv/git/app.git"
+  },
+  "expect": {
+    "ok": null
+  }
+}

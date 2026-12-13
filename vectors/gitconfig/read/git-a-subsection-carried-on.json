@@ -1,0 +1,11 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-subsection-carried-on",
+  "input": {
+    "text": "[core \"x\\\n\"]\n"
+  },
+  "expect": {
+    "error": "header",
+    "line": 1
+  }
+}

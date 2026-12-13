@@ -1,0 +1,19 @@
+{
+  "component": "gitconfig",
+  "case": "identity/the-last-is-read",
+  "input": {
+    "text": "[user]\n\tname = a\n[user]\n\tname = b\n"
+  },
+  "expect": {
+    "ok": {
+      "author": {
+        "name": "b",
+        "email": null
+      },
+      "committer": {
+        "name": "b",
+        "email": null
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "gitconfig",
+  "case": "identity/a-subsection-is-no-user",
+  "input": {
+    "text": "[user \"x\"]\n\tname = no\n"
+  },
+  "expect": {
+    "ok": {
+      "author": {
+        "name": null,
+        "email": null
+      },
+      "committer": {
+        "name": null,
+        "email": null
+      }
+    }
+  }
+}

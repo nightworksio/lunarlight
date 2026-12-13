@@ -1,0 +1,25 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-value-carried-to-the-next-line",
+  "input": {
+    "text": "[s]\nk = a \\\n  b \nl = c\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "k",
+        "value": "a   b",
+        "line": 2
+      },
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "l",
+        "value": "c",
+        "line": 4
+      }
+    ]
+  }
+}

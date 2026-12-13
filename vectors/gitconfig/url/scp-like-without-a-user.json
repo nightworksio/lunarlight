@@ -1,0 +1,13 @@
+{
+  "component": "gitconfig",
+  "case": "url/scp-like-without-a-user",
+  "input": {
+    "url": "github.com:owner/app"
+  },
+  "expect": {
+    "ok": {
+      "host": "github.com",
+      "path": "owner/app"
+    }
+  }
+}

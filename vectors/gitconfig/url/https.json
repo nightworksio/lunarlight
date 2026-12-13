@@ -1,0 +1,13 @@
+{
+  "component": "gitconfig",
+  "case": "url/https",
+  "input": {
+    "url": "https://github.com/owner/app.git"
+  },
+  "expect": {
+    "ok": {
+      "host": "github.com",
+      "path": "owner/app"
+    }
+  }
+}

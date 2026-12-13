@@ -1,0 +1,11 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-dot-in-a-name",
+  "input": {
+    "text": "[s]\nk.x = a\n"
+  },
+  "expect": {
+    "error": "key",
+    "line": 2
+  }
+}

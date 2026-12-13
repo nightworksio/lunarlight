@@ -1,0 +1,18 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-the-older-subsection-is-in-lower-case",
+  "input": {
+    "text": "[remote.Origin]\nurl = a\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "remote",
+        "subsection": "origin",
+        "key": "url",
+        "value": "a",
+        "line": 2
+      }
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "gitconfig",
+  "case": "identity/a-role-s-own-first",
+  "input": {
+    "text": "[user]\n\tname = User\n\temail = user@example.org\n[author]\n\tname = Author\n[committer]\n\temail = committer@example.org\n"
+  },
+  "expect": {
+    "ok": {
+      "author": {
+        "name": "Author",
+        "email": "user@example.org"
+      },
+      "committer": {
+        "name": "User",
+        "email": "committer@example.org"
+      }
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-comment-after-a-value",
+  "input": {
+    "text": "[s]\nk = a # b\nl = a ; b\nm = \"a # b\" ; c\nn = a # \"\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "k",
+        "value": "a",
+        "line": 2
+      },
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "l",
+        "value": "a",
+        "line": 3
+      },
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "m",
+        "value": "a # b",
+        "line": 4
+      },
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "n",
+        "value": "a",
+        "line": 5
+      }
+    ]
+  }
+}

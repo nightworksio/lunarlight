@@ -1,0 +1,17 @@
+{
+  "component": "gitconfig",
+  "case": "remote/git-the-first-url",
+  "input": {
+    "text": "[remote \"origin\"]\n\turl = git@codeberg.org:me/app.git\n\turl = https://github.com/me/app\n",
+    "remote": "origin"
+  },
+  "expect": {
+    "ok": {
+      "url": "git@codeberg.org:me/app.git",
+      "remote": {
+        "host": "codeberg.org",
+        "path": "me/app"
+      }
+    }
+  }
+}

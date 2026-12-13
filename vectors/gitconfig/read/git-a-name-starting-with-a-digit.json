@@ -1,0 +1,11 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-name-starting-with-a-digit",
+  "input": {
+    "text": "[s]\n1k = a\n"
+  },
+  "expect": {
+    "error": "key",
+    "line": 2
+  }
+}

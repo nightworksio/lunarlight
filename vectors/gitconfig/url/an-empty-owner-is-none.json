@@ -1,0 +1,10 @@
+{
+  "component": "gitconfig",
+  "case": "url/an-empty-owner-is-none",
+  "input": {
+    "url": "https://github.com//app"
+  },
+  "expect": {
+    "ok": null
+  }
+}

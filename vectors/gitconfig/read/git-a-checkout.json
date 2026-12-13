@@ -1,0 +1,67 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-checkout",
+  "input": {
+    "text": "[core]\n\trepositoryformatversion = 0\n\tfilemode = true\n\tbare = false\n\tlogallrefupdates = true\n[remote \"origin\"]\n\turl = git@github.com:owner/app.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/main\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "core",
+        "subsection": null,
+        "key": "repositoryformatversion",
+        "value": "0",
+        "line": 2
+      },
+      {
+        "section": "core",
+        "subsection": null,
+        "key": "filemode",
+        "value": "true",
+        "line": 3
+      },
+      {
+        "section": "core",
+        "subsection": null,
+        "key": "bare",
+        "value": "false",
+        "line": 4
+      },
+      {
+        "section": "core",
+        "subsection": null,
+        "key": "logallrefupdates",
+        "value": "true",
+        "line": 5
+      },
+      {
+        "section": "remote",
+        "subsection": "origin",
+        "key": "url",
+        "value": "git@github.com:owner/app.git",
+        "line": 7
+      },
+      {
+        "section": "remote",
+        "subsection": "origin",
+        "key": "fetch",
+        "value": "+refs/heads/*:refs/remotes/origin/*",
+        "line": 8
+      },
+      {
+        "section": "branch",
+        "subsection": "main",
+        "key": "remote",
+        "value": "origin",
+        "line": 10
+      },
+      {
+        "section": "branch",
+        "subsection": "main",
+        "key": "merge",
+        "value": "refs/heads/main",
+        "line": 11
+      }
+    ]
+  }
+}

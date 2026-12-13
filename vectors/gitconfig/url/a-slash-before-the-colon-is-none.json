@@ -1,0 +1,10 @@
+{
+  "component": "gitconfig",
+  "case": "url/a-slash-before-the-colon-is-none",
+  "input": {
+    "url": "./dir:owner/app"
+  },
+  "expect": {
+    "ok": null
+  }
+}

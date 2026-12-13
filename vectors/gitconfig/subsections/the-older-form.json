@@ -1,0 +1,13 @@
+{
+  "component": "gitconfig",
+  "case": "subsections/the-older-form",
+  "input": {
+    "text": "[remote.Origin]\nurl = a\n",
+    "section": "remote"
+  },
+  "expect": {
+    "ok": [
+      "origin"
+    ]
+  }
+}

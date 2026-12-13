@@ -1,0 +1,19 @@
+{
+  "component": "gitconfig",
+  "case": "read/the-largest-file",
+  "input": {
+    "text": "[s]\nk = v\n",
+    "bytes": 10
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "k",
+        "value": "v",
+        "line": 2
+      }
+    ]
+  }
+}

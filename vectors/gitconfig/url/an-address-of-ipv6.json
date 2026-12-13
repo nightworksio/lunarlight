@@ -1,0 +1,13 @@
+{
+  "component": "gitconfig",
+  "case": "url/an-address-of-ipv6",
+  "input": {
+    "url": "ssh://git@[2001:DB8::1]:22/owner/app"
+  },
+  "expect": {
+    "ok": {
+      "host": "[2001:db8::1]",
+      "path": "owner/app"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "gitconfig",
+  "case": "git-dir/a-space-is-kept",
+  "input": {
+    "text": "gitdir: /a b \n"
+  },
+  "expect": {
+    "ok": "/a b "
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "gitconfig",
+  "case": "remote/a-remote-s-name-in-its-own-case",
+  "input": {
+    "text": "[remote \"origin\"]\n\turl = https://github.com/owner/app\n",
+    "remote": "Origin"
+  },
+  "expect": {
+    "ok": {
+      "url": null,
+      "remote": null
+    }
+  }
+}

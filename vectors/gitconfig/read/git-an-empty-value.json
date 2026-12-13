@@ -1,0 +1,32 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-an-empty-value",
+  "input": {
+    "text": "[s]\nk =\nl = \"\"\nm =   \n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "k",
+        "value": "",
+        "line": 2
+      },
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "l",
+        "value": "",
+        "line": 3
+      },
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "m",
+        "value": "",
+        "line": 4
+      }
+    ]
+  }
+}

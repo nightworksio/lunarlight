@@ -1,0 +1,10 @@
+{
+  "component": "gitconfig",
+  "case": "url/a-file-url-is-none",
+  "input": {
+    "url": "file:///srv/git/app.git"
+  },
+  "expect": {
+    "ok": null
+  }
+}

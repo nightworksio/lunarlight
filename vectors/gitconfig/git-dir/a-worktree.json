@@ -1,0 +1,10 @@
+{
+  "component": "gitconfig",
+  "case": "git-dir/a-worktree",
+  "input": {
+    "text": "gitdir: /src/app/.git/worktrees/feature\n"
+  },
+  "expect": {
+    "ok": "/src/app/.git/worktrees/feature"
+  }
+}

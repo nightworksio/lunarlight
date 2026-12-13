@@ -1,0 +1,11 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-comment-straight-after-a-name",
+  "input": {
+    "text": "[s]\nk # note\n"
+  },
+  "expect": {
+    "error": "key",
+    "line": 2
+  }
+}

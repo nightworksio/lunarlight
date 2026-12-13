@@ -1,0 +1,25 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-setting-after-its-header",
+  "input": {
+    "text": "[core] bare = true\n[s]# note\nk\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "core",
+        "subsection": null,
+        "key": "bare",
+        "value": "true",
+        "line": 1
+      },
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "k",
+        "value": null,
+        "line": 3
+      }
+    ]
+  }
+}

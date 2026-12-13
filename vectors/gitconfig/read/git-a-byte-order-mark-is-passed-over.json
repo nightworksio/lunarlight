@@ -1,0 +1,18 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-byte-order-mark-is-passed-over",
+  "input": {
+    "text": "\ufeff[s]\nk = v\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "k",
+        "value": "v",
+        "line": 2
+      }
+    ]
+  }
+}

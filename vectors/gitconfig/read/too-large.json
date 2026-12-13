@@ -1,0 +1,11 @@
+{
+  "component": "gitconfig",
+  "case": "read/too-large",
+  "input": {
+    "text": "[s]\nk = v\n",
+    "bytes": 9
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

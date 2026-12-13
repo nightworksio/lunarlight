@@ -1,0 +1,11 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-crlf-counts-one-line",
+  "input": {
+    "text": "[s]\r\n\r\nk = \"\r\n"
+  },
+  "expect": {
+    "error": "unclosed",
+    "line": 3
+  }
+}

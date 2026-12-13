@@ -1,0 +1,13 @@
+{
+  "component": "gitconfig",
+  "case": "url/a-group-and-a-subgroup",
+  "input": {
+    "url": "https://gitlab.example/group/sub/app.git"
+  },
+  "expect": {
+    "ok": {
+      "host": "gitlab.example",
+      "path": "group/sub/app"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-an-underscore-in-a-name",
+  "input": {
+    "text": "[s]\nk_1 = a\n"
+  },
+  "expect": {
+    "error": "key",
+    "line": 2
+  }
+}

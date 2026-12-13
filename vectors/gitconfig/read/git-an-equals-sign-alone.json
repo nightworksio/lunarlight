@@ -1,0 +1,11 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-an-equals-sign-alone",
+  "input": {
+    "text": "[s]\n\n= a\n"
+  },
+  "expect": {
+    "error": "key",
+    "line": 3
+  }
+}

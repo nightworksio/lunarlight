@@ -1,0 +1,25 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-setting-before-any-section",
+  "input": {
+    "text": "k = v\n[s]\nl = w\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "",
+        "subsection": null,
+        "key": "k",
+        "value": "v",
+        "line": 1
+      },
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "l",
+        "value": "w",
+        "line": 3
+      }
+    ]
+  }
+}

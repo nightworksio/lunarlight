@@ -1,0 +1,18 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-names-in-any-case",
+  "input": {
+    "text": "[CORE]\nBare = x\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "core",
+        "subsection": null,
+        "key": "bare",
+        "value": "x",
+        "line": 2
+      }
+    ]
+  }
+}

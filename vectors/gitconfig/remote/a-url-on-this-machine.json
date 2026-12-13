@@ -1,0 +1,14 @@
+{
+  "component": "gitconfig",
+  "case": "remote/a-url-on-this-machine",
+  "input": {
+    "text": "[remote \"origin\"]\n\turl = /srv/git/app.git\n",
+    "remote": "origin"
+  },
+  "expect": {
+    "ok": {
+      "url": "/srv/git/app.git",
+      "remote": null
+    }
+  }
+}

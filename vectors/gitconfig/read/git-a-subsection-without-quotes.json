@@ -1,0 +1,11 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-subsection-without-quotes",
+  "input": {
+    "text": "[core x]\n"
+  },
+  "expect": {
+    "error": "header",
+    "line": 1
+  }
+}

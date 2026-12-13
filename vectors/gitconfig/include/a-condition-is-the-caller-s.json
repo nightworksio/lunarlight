@@ -1,0 +1,68 @@
+{
+  "component": "gitconfig",
+  "case": "include/a-condition-is-the-caller-s",
+  "input": {
+    "text": "[includeIf \"gitdir:~/work/\"]\n\tpath = work\n[includeIf \"onbranch:main\"]\n\tpath = main\n[include \"x\"]\n\tpath = no\n[includeif]\n\tpath = no\n[include]\n\tpath\n",
+    "files": {
+      "work": "[user]\n\temail = me@work.example\n"
+    }
+  },
+  "expect": {
+    "ok": {
+      "includes": [
+        {
+          "path": "work",
+          "condition": "gitdir:~/work/"
+        },
+        {
+          "path": "main",
+          "condition": "onbranch:main"
+        }
+      ],
+      "read": [
+        {
+          "section": "includeif",
+          "subsection": "gitdir:~/work/",
+          "key": "path",
+          "value": "work",
+          "line": 2
+        },
+        {
+          "section": "user",
+          "subsection": null,
+          "key": "email",
+          "value": "me@work.example",
+          "line": 2
+        },
+        {
+          "section": "includeif",
+          "subsection": "onbranch:main",
+          "key": "path",
+          "value": "main",
+          "line": 4
+        },
+        {
+          "section": "include",
+          "subsection": "x",
+          "key": "path",
+          "value": "no",
+          "line": 6
+        },
+        {
+          "section": "includeif",
+          "subsection": null,
+          "key": "path",
+          "value": "no",
+          "line": 8
+        },
+        {
+          "section": "include",
+          "subsection": null,
+          "key": "path",
+          "value": null,
+          "line": 10
+        }
+      ]
+    }
+  }
+}

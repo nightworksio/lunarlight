@@ -1,0 +1,11 @@
+{
+  "component": "gitconfig",
+  "case": "subsections/none",
+  "input": {
+    "text": "[core]\nbare = false\n",
+    "section": "core"
+  },
+  "expect": {
+    "ok": []
+  }
+}

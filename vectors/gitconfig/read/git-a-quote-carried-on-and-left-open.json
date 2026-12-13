@@ -1,0 +1,11 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-quote-carried-on-and-left-open",
+  "input": {
+    "text": "[s]\nk = \"a\\\nb\nl = c\n"
+  },
+  "expect": {
+    "error": "unclosed",
+    "line": 3
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-an-empty-file",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": []
+  }
+}

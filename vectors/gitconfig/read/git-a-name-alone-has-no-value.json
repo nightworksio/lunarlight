@@ -1,0 +1,32 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-name-alone-has-no-value",
+  "input": {
+    "text": "[s]\n  k  \nl\t\n[t]m\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "k",
+        "value": null,
+        "line": 2
+      },
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "l",
+        "value": null,
+        "line": 3
+      },
+      {
+        "section": "t",
+        "subsection": null,
+        "key": "m",
+        "value": null,
+        "line": 4
+      }
+    ]
+  }
+}

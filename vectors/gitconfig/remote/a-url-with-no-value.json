@@ -1,0 +1,14 @@
+{
+  "component": "gitconfig",
+  "case": "remote/a-url-with-no-value",
+  "input": {
+    "text": "[remote \"origin\"]\n\turl\n",
+    "remote": "origin"
+  },
+  "expect": {
+    "ok": {
+      "url": null,
+      "remote": null
+    }
+  }
+}

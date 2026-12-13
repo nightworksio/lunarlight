@@ -1,0 +1,11 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-a-space-in-a-section-s-name",
+  "input": {
+    "text": "[co re]\n"
+  },
+  "expect": {
+    "error": "header",
+    "line": 1
+  }
+}

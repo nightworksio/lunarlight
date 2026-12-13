@@ -1,0 +1,18 @@
+{
+  "component": "gitconfig",
+  "case": "read/git-quotes-keep-white-space",
+  "input": {
+    "text": "[s]\nk = \" a \" \n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "s",
+        "subsection": null,
+        "key": "k",
+        "value": " a ",
+        "line": 2
+      }
+    ]
+  }
+}

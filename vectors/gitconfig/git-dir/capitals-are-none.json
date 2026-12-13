@@ -1,0 +1,10 @@
+{
+  "component": "gitconfig",
+  "case": "git-dir/capitals-are-none",
+  "input": {
+    "text": "GITDIR: x\n"
+  },
+  "expect": {
+    "ok": null
+  }
+}

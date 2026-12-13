@@ -1,0 +1,10 @@
+{
+  "component": "gitconfig",
+  "case": "url/a-port-alone-is-none",
+  "input": {
+    "url": "https://:443/owner/app"
+  },
+  "expect": {
+    "ok": null
+  }
+}

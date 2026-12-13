@@ -1,0 +1,19 @@
+{
+  "component": "gitconfig",
+  "case": "identity/a-name-with-no-value-is-passed-over",
+  "input": {
+    "text": "[user]\n\temail = a@example.org\n\temail\n"
+  },
+  "expect": {
+    "ok": {
+      "author": {
+        "name": null,
+        "email": "a@example.org"
+      },
+      "committer": {
+        "name": null,
+        "email": "a@example.org"
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "gitconfig",
+  "case": "get/git-each-in-order",
+  "input": {
+    "text": "[remote \"origin\"]\n\turl = git@codeberg.org:me/app.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n\turl = https://github.com/me/app\n[core]\n\tbare = false\n\tflag\n[a \"b.c\"]\n\tk = v\n",
+    "name": "remote.origin.url"
+  },
+  "expect": {
+    "ok": [
+      "git@codeberg.org:me/app.git",
+      "https://github.com/me/app"
+    ]
+  }
+}

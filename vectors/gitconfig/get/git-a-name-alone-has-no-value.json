@@ -1,0 +1,13 @@
+{
+  "component": "gitconfig",
+  "case": "get/git-a-name-alone-has-no-value",
+  "input": {
+    "text": "[remote \"origin\"]\n\turl = git@codeberg.org:me/app.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n\turl = https://github.com/me/app\n[core]\n\tbare = false\n\tflag\n[a \"b.c\"]\n\tk = v\n",
+    "name": "core.flag"
+  },
+  "expect": {
+    "ok": [
+      null
+    ]
+  }
+}

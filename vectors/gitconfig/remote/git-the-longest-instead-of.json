@@ -1,0 +1,17 @@
+{
+  "component": "gitconfig",
+  "case": "remote/git-the-longest-instead-of",
+  "input": {
+    "text": "[url \"https://github.com/\"]\n\tinsteadOf = gh:\n[url \"ssh://git@github.com/mine/\"]\n\tinsteadOf = gh:me/\n[remote \"origin\"]\n\turl = gh:me/app\n",
+    "remote": "origin"
+  },
+  "expect": {
+    "ok": {
+      "url": "ssh://git@github.com/mine/app",
+      "remote": {
+        "host": "github.com",
+        "path": "mine/app"
+      }
+    }
+  }
+}
