@@ -3,7 +3,8 @@
 The keys a signature is made and checked with, read as the Rust crate
 `lunarlight-crypto` reads them, and the algorithms by the names JWS and
 HTTP Message Signatures give them. It depends on
-`@nightworksio/lunarlight-bytes` and `@nightworksio/lunarlight-secret`, and
+`@nightworksio/lunarlight-bytes`, `@nightworksio/lunarlight-calendar`,
+`@nightworksio/lunarlight-cbor` and `@nightworksio/lunarlight-secret`, and
 on nothing of Node's, so it runs in a Worker as it does in Node.
 `@nightworksio/lunarlight-crypto-rustcrypto` signs and verifies with the
 keys it reads, as the Rust adapter is beside the core crate.

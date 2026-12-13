@@ -1,7 +1,8 @@
 // The fields of a certificate that are read alone, each to what it says or to nothing where it is
 // not written as RFC 5280 writes it, for `x509.ts` to refuse.
 
-import { type Bytes, days, daysIn, lossy } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, lossy } from '@nightworksio/lunarlight-bytes';
+import { days, daysIn } from '@nightworksio/lunarlight-calendar';
 
 import { BIT_STRING, GENERALIZED_TIME, Reader, SEQUENCE, UTC_TIME, whole } from '../der.ts';
 
@@ -19,7 +20,7 @@ export function validity(reader: Reader): [number, number] | undefined {
  * The moment the next element of `reader` writes: a `UTCTime` of `YYMMDDHHMMSSZ`, whose years from
  * 50 are of the 1900s, or a `GeneralizedTime` of `YYYYMMDDHHMMSSZ`, each in whole seconds of UTC, as
  * RFC 5280 has a certificate write them; in seconds since the Unix epoch. The days are counted by
- * `bytes` rather than by `Date`, which reads the years 0 to 99 as of the 1900s.
+ * `calendar` rather than by `Date`, which reads the years 0 to 99 as of the 1900s.
  */
 function moment(reader: Reader): number | undefined {
     const tag = reader.peek();
