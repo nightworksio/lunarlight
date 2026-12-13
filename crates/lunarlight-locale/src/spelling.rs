@@ -248,10 +248,10 @@ impl Spelling {
 }
 
 /// Whether `text` holds Android's mark of a region as its second subtag:
-/// an `r` and two more characters, the first a letter in upper case, as in
-/// `pt-rBR`. Android reads the `r` in either case, and so does this. An
-/// extended language that starts with an `r` is written in lower case, as
-/// `sgn-rsl`, and is not told so; what follows the `r` is Android's to
+/// an `r` and two more ASCII characters, the first a letter in upper case,
+/// as in `pt-rBR`. Android reads the `r` in either case, and so does this.
+/// An extended language that starts with an `r` is written in lower case,
+/// as `sgn-rsl`, and is not told so; what follows the `r` is Android's to
 /// refuse.
 fn android_region(text: &str) -> bool {
     let qualifier = text.split('-').nth(1).unwrap_or_default();

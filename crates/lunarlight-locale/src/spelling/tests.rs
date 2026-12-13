@@ -367,6 +367,9 @@ fn an_extended_language_is_told_from_an_android_region_by_its_case() {
     // Past the `r`, a name is Android's to refuse.
     assert_eq!(part(Spelling::read_any("pt-rB1")), "rB1");
     assert_eq!(part(Spelling::read_any("pt-rBR-night")), "rBR-night");
+    // A character past ASCII is no part of Android's mark.
+    assert_eq!(part(Spelling::read_any("pt-rBé")), "rBé");
+    assert_eq!(part(Spelling::Android.read("pt-rBé")), "rBé");
     // Android's mark is the second subtag's, and no other's.
     assert_eq!(any("rBR"), ("rbr".into(), Spelling::Bcp47));
     assert_eq!(kind(Spelling::read_any("pt-BR-rBR")), "malformed");
