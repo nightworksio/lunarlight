@@ -9,10 +9,6 @@
 crates/lunarlight-codeowners/src/forge.rs:Forge::name
 crates/lunarlight-forge/src/api.rs:Forge::name
 
-# Q13.9: a test helper that reads base64 written over several lines.
-crates/lunarlight-crypto-rustcrypto/src/testing.rs:base64
-crates/lunarlight-crypto/src/testing.rs:base64
-
 # Q13.9: doctor's and shown's vector runners hold a quote the same way.
 crates/lunarlight-doctor/tests/vectors.rs:a_character_outside_ascii_is_shown_as_a_vector_writes_it
 crates/lunarlight-shown/tests/vectors.rs:a_character_outside_ascii_is_shown_as_a_vector_writes_it

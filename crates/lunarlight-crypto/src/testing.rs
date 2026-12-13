@@ -3,8 +3,9 @@
 use std::future::{Future, Ready, ready as now};
 
 use base64::Engine as _;
-use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use lunarlight_secret::Secret;
+use lunarlight_testkit::vectors::described::unbase64;
 use serde_json::Value;
 
 use crate::{Algorithm, CryptoError, PrivateKey, PublicKey, Signer, SigningKey};
@@ -74,8 +75,7 @@ pub fn jwk(text: &str) -> String {
 
 /// The bytes of base64 written across lines.
 pub fn base64(body: &str) -> Vec<u8> {
-    let joined: String = body.split_whitespace().collect();
-    STANDARD.decode(joined).unwrap()
+    unbase64(body).unwrap()
 }
 
 /// The bytes of base64url.
