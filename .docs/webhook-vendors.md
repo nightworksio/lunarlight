@@ -35,6 +35,7 @@ signed by another implementation than the one under test.
 | [Booking Experts](https://developers.bookingexperts.com/docs/security-and-data-protection) | `booking_experts` | `X-BE-Signature`: as GitHub, with the app's client secret, on webhooks and commands alike | made here |
 | [Plug&Pay](https://docs.plugandpay.nl/docs/plug-pay/38jm8ez0c40hl-create-a-new-rule#webhook-security) | `plug_and_pay` | `X-Signature`: hex HMAC-SHA256 of the body, for a rule that was given a webhook key | made here |
 | [WebinarGeek](https://help.webinargeek.com/en/articles/8890733-webhooks) | `webinargeek` | `Signature`: `sha256=` and hex HMAC-SHA256 of the body. The `ID` header beside it is not signed | published, made here |
+| [Resos](https://resos.com/openapi.yaml) | `resos` | `Resos-Signature`: as Stripe. The `Resos-Event-Id` header is not signed. Resos documents its webhooks as not yet sent | made here |
 | [Zapier, connection webhooks](https://docs.zapier.com/white-label/connection-webhooks/verify-signatures) | `zapier` | Standard Webhooks | made here |
 
 ## Ed25519 in each language

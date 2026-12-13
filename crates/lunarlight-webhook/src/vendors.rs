@@ -361,6 +361,18 @@ pub const WEBINARGEEK: Scheme<'static> = Scheme {
     ..Scheme::body("signature", "sha256=", Hash::Sha256, Encoding::Hex)
 };
 
+/// Resos, which signs as Stripe does, in a header of its own name, and
+/// gives a delivery five minutes. Its `Resos-Event-Id` header is not
+/// signed, so it is not the delivery's id.
+///
+/// Resos asks that a header with any entry beside `t` and `v1` be refused.
+/// Such an entry is passed over here, as Stripe asks: it is signed by
+/// nobody, so passing it over takes no delivery that Resos did not sign.
+pub const RESOS: Scheme<'static> = Scheme {
+    name: "resos",
+    ..Scheme::stamped("resos-signature")
+};
+
 /// Zapier's connection webhooks.
 pub const ZAPIER: Scheme<'static> = Scheme {
     name: "zapier",
@@ -386,6 +398,7 @@ pub const ALL: &[Scheme<'static>] = &[
     MOLLIE,
     PIPEDRIVE,
     PLUG_AND_PAY,
+    RESOS,
     SHOPIFY,
     SLACK,
     STANDARD_WEBHOOKS,
