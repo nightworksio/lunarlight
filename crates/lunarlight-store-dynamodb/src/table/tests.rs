@@ -190,6 +190,7 @@ async fn an_item_of_another_is_refused() {
         merge(&mut item, json!({name: other}));
         let kv = store(&[(200, json!({"Items": [item]}))]);
         assert_eq!(kv.list(&[]).await, Err(foreign()), "{name}");
+        assert_eq!(kv.http.finish(), Ok(()), "{name}");
     }
 }
 
@@ -197,8 +198,10 @@ async fn an_item_of_another_is_refused() {
 async fn an_error_is_told_by_its_side() {
     let a = key(&["a"]);
     let missing = json!({"__type": "x#ResourceNotFoundException"});
-    let refused = store(&[(400, missing)]).get(&a).await.unwrap_err();
+    let kv = store(&[(400, missing)]);
+    let refused = kv.get(&a).await.unwrap_err();
     assert_eq!(refused.failed(), FailedKind::Refused);
+    assert_eq!(kv.http.finish(), Ok(()));
     let unanswered = [
         (UnansweredKind::Unsendable, FailedKind::Refused),
         (UnansweredKind::Refused, FailedKind::Refused),
@@ -214,6 +217,7 @@ async fn an_error_is_told_by_its_side() {
         let undrawn = kv.set_if(&a, vec![], None).await.unwrap_err();
         assert_eq!(undrawn.failed(), FailedKind::Unavailable);
         assert_eq!(kv.http.sent().len(), 1);
+        assert_eq!(kv.http.finish(), Ok(()));
     }
 }
 
@@ -221,6 +225,7 @@ fn opened(table: Table) -> Result<String, StoreError> {
     let http = ScriptedHttp::default();
     let (clock, random) = (FakeClock::default(), FakeRandom::of([]));
     let kv = DynamoDb::new(table, credentials(), http, clock, random)?;
+    assert_eq!(kv.http.finish(), Ok(()), "opening sends nothing");
     Ok(kv.url)
 }
 
@@ -297,6 +302,7 @@ async fn a_request_is_signed_for_dynamodb_in_the_table_s_region() {
     );
     let token = sent[0].headers.get("x-amz-security-token").unwrap();
     assert_eq!(token.expose().as_str(), "the token");
+    assert_eq!(kv.http.finish(), Ok(()));
 }
 
 #[test]
@@ -324,7 +330,8 @@ fn a_table_is_found_where_the_variables_say() {
 
 #[test]
 fn nothing_prints_the_credentials() {
-    let shown = format!("{:?} {:?}", store(&[]), credentials());
+    let kv = store(&[]);
+    let shown = format!("{kv:?} {:?}", credentials());
     assert!(
         shown.starts_with("DynamoDb { table: \"notes\", region: \"eu-west-1\", .. }"),
         "{shown}"
@@ -332,6 +339,7 @@ fn nothing_prints_the_credentials() {
     for secret in ["the id", "the secret", "the token"] {
         assert!(!shown.contains(secret), "{shown}");
     }
+    assert_eq!(kv.http.finish(), Ok(()));
 }
 
 /// The store made with the nonce `nonce`, whose requests are answered with
@@ -367,7 +375,7 @@ async fn a_store_given_a_nonce_counts_its_versionstamps_from_it() {
 #[tokio::test]
 async fn stores_given_one_nonce_count_on_from_one_count() {
     let answers = [(200, json!({})), (200, json!({}))];
-    let (first, second) = (nonced("shared", &answers), nonced("shared", &answers));
+    let (first, second) = (nonced("shared", &answers), nonced("shared", &answers[..1]));
     let (first, second) = (first.unwrap(), second.unwrap());
     let a = key(&["a"]);
     let made = first.set_if(&a, vec![1], None).await;
@@ -376,11 +384,16 @@ async fn stores_given_one_nonce_count_on_from_one_count() {
     assert_eq!(made, Ok(Some(stamp("shared-1"))));
     let made = first.set_if(&a, vec![3], Some(stamp("shared-1"))).await;
     assert_eq!(made, Ok(Some(stamp("shared-2"))));
+    assert_eq!(
+        (first.http.finish(), second.http.finish()),
+        (Ok(()), Ok(()))
+    );
     drop((first, second));
     // A store given the nonce after the others are gone goes on from them.
     let later = nonced("shared", &answers[..1]).unwrap();
     let made = later.set_if(&a, vec![4], Some(stamp("shared-2"))).await;
     assert_eq!(made, Ok(Some(stamp("shared-3"))));
+    assert_eq!(later.http.finish(), Ok(()));
 }
 
 #[tokio::test]
@@ -399,6 +412,7 @@ async fn a_store_given_a_nonce_is_refused_an_empty_one_and_a_count_past_its_last
         "the store has made as many versionstamps as it can count"
     );
     assert_eq!(kv.http.sent().len(), 0);
+    assert_eq!(kv.http.finish(), Ok(()));
     // Its region and endpoint are held as any store's are.
     let elsewhere = Table {
         region: "x@evil.example/".to_owned(),
