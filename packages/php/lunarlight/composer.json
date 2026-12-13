@@ -6,7 +6,8 @@
   "license": "LicenseRef-Hippocratic-3.0",
   "require": {
     "php": "^8.4",
-    "ext-lunarlight": "0.0.0"
+    "ext-lunarlight": "0.0.0",
+    "psr/clock": "^1.0"
   },
   "extra": {
     "phpstan": {

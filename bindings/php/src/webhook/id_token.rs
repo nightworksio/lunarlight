@@ -148,19 +148,23 @@ impl IdTokenRules {
     }
 
     /// What `token` says, where it is signed by one of `keys` and keeps to
-    /// the rules at `now`: this moment, where that is left out.
+    /// the rules at the time `clock`, a PSR-20 `ClockInterface`, tells: PHP's
+    /// own, where it is left out. The clock is asked once, before the token
+    /// is read.
     ///
     /// # Errors
     ///
-    /// A `Refused`, of why the token is refused.
+    /// A `Refused`, of why the token is refused; a `TypeError` where `clock`
+    /// is no `ClockInterface` or its `now()` answers no date; and what its
+    /// `now()` throws, as it is.
     #[php(sensitive(token))]
     pub fn check(
         &self,
         token: BinarySlice<u8>,
         keys: &Jwks,
-        now: Option<&Zval>,
+        clock: Option<&Zval>,
     ) -> PhpResult<IdToken> {
-        let now = time::instant(now)?;
+        let now = time::told(clock)?;
         // A token is base64url and two dots, so one that is not UTF-8 is not
         // a token, and is refused as the engine refuses any other that is
         // not.
@@ -171,8 +175,8 @@ impl IdTokenRules {
             .map_err(|failure| refusal(&failure))
     }
 
-    /// `token` held to the rules with no key at `now`, this moment where
-    /// that is left out: its form, a critical member of its header, its
+    /// `token` held to the rules with no key at the time `clock` tells, as
+    /// `check` asks it: its form, a critical member of its header, its
     /// algorithm, its issuer, its audience and authorized party, and its
     /// times. It answers which keys check it, and `check` then checks the
     /// whole token, its signature first.
@@ -185,10 +189,10 @@ impl IdTokenRules {
     /// # Errors
     ///
     /// A `Refused`, of why the token is refused, in the order
-    /// `check` asks the same.
+    /// `check` asks the same, and what `check` throws of `clock`.
     #[php(sensitive(token))]
-    pub fn screen(&self, token: BinarySlice<u8>, now: Option<&Zval>) -> PhpResult<Screened> {
-        let now = time::instant(now)?;
+    pub fn screen(&self, token: BinarySlice<u8>, clock: Option<&Zval>) -> PhpResult<Screened> {
+        let now = time::told(clock)?;
         let request = self.request(token, now)?;
         let screened = bridge::screen_id_token(&Value::Object(request).to_string())
             .map_err(|failure| refusal(&failure))?;

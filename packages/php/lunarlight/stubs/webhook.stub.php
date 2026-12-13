@@ -339,19 +339,24 @@ namespace Lunarlight\Native\Webhook {
          */
         public function withRequiredHashes(): self {}
 
-        /** @throws \Lunarlight\Webhook\Refused */
+        /**
+         * What `$token` says, where one of `$keys` signed it and it keeps to the rules at the time `$clock` tells:
+         * PHP's own, where it is left out.
+         *
+         * @throws \Lunarlight\Webhook\Refused
+         */
         public function check(
             #[\SensitiveParameter]
             string $token,
             Jwks $keys,
-            ?\DateTimeInterface $now = null,
+            ?\Psr\Clock\ClockInterface $clock = null,
         ): IdToken {}
 
         /** @throws \Lunarlight\Webhook\Refused */
         public function screen(
             #[\SensitiveParameter]
             string $token,
-            ?\DateTimeInterface $now = null,
+            ?\Psr\Clock\ClockInterface $clock = null,
         ): Screened {}
     }
 

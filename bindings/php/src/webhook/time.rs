@@ -7,6 +7,30 @@ use jiff::Timestamp;
 
 use crate::{failure, php};
 
+/// The clock of PSR-20, which a caller hands over where it tells the time.
+const CLOCK: &str = "Psr\\Clock\\ClockInterface";
+
+/// The instant `clock` tells, a PSR-20 `ClockInterface`, by its `now()`, or
+/// this moment where it is left out, as PHP's clock tells it.
+///
+/// # Errors
+///
+/// A `TypeError` where `clock` is no `ClockInterface`, what its `now()`
+/// throws, as it is, and what [`instant`] refuses of what it answers.
+pub(super) fn told(clock: Option<&Zval>) -> Result<Timestamp, PhpException> {
+    let Some(clock) = clock.filter(|clock| !clock.is_null()) else {
+        return instant(None);
+    };
+    let clock = clock
+        .object()
+        .filter(|clock| ClassEntry::try_find(CLOCK).is_some_and(|entry| clock.instance_of(entry)))
+        .ok_or_else(|| failure::type_error("a Psr\\Clock\\ClockInterface was expected"))?;
+    let now = clock.try_call_method("now", vec![])?;
+    // What `now()` threw is still pending, and PHP throws it as it is, in
+    // place of the refusal of the nothing it answered.
+    instant(Some(&now))
+}
+
 /// The instant `when` names, a `DateTimeInterface`, or this moment where it
 /// is left out, as PHP's clock tells it.
 ///

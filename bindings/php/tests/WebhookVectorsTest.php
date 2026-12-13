@@ -16,6 +16,7 @@ use Lunarlight\Native\Webhook\Verified;
 use Lunarlight\Native\Webhook\Verifier;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\Remembered;
+use Lunarlight\Tests\Support\Stopped;
 use Lunarlight\Tests\Support\Vector;
 use Lunarlight\Tests\Support\VectorsTestCase;
 use Lunarlight\Webhook\Refused;
@@ -56,7 +57,7 @@ final class WebhookVectorsTest extends VectorsTestCase
         self::assertIsString($body);
         try {
             $verified = match (true) {
-                $input->has('id_token') => self::idToken($input->object('id_token'), $now),
+                $input->has('id_token') => self::idToken($input->object('id_token'), new Stopped($now)),
                 $input->has('openid') => self::openId($input->object('openid'), $headers, $now),
                 default => self::signed($input, $headers, $body, $now),
             };
@@ -147,7 +148,7 @@ final class WebhookVectorsTest extends VectorsTestCase
      * The ID token an input presents, held to the rules it states: screened first with no key
      * where the input says `screen`, and refused by the screen where it would be.
      */
-    private static function idToken(Input $given, DateTimeImmutable $now): Verified
+    private static function idToken(Input $given, Stopped $clock): Verified
     {
         $within = [];
         foreach (['leeway' => 'leeway', 'max_age' => 'maxAge', 'lifetime' => 'lifetime'] as $name => $as) {
@@ -184,9 +185,9 @@ final class WebhookVectorsTest extends VectorsTestCase
         // Read before the screen, which may refuse the token before any key is asked for.
         $jwks = Vector::json($given->any('jwks'));
         if ($given->any('screen') === true) {
-            $rules->screen($token, $now);
+            $rules->screen($token, $clock);
         }
         // Keys that cannot be read are refused as the engine refuses them, as `unusable_key`.
-        return $rules->check($token, Jwks::read($jwks), $now)->verified;
+        return $rules->check($token, Jwks::read($jwks), $clock)->verified;
     }
 }

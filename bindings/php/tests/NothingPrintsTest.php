@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
-use DateTimeImmutable;
 use Exception;
 use Lunarlight\Locale\Fault;
 use Lunarlight\Locale\TagError;
@@ -37,6 +36,7 @@ use Lunarlight\Native\Webhook\Signer;
 use Lunarlight\Native\Webhook\Verifier;
 use Lunarlight\Redact\TooMany;
 use Lunarlight\Tests\Support\Files;
+use Lunarlight\Tests\Support\Stopped;
 use Lunarlight\Tests\Support\Vector;
 use Lunarlight\Webhook\Reason;
 use Lunarlight\Webhook\Refused;
@@ -211,12 +211,12 @@ final class NothingPrintsTest extends TestCase
                 self::SHOWN,
             ],
             'Lunarlight\\Native\\Webhook\\Screened' => [
-                static fn(): object => $token['rules']->screen($token['token'], $token['now']),
+                static fn(): object => $token['rules']->screen($token['token'], $token['clock']),
                 $token['subject'],
             ],
             'Lunarlight\\Native\\Webhook\\IdToken' => [
                 static fn(): object => $token['rules']
-                    ->check($token['token'], Jwks::read($token['jwks']), $token['now']),
+                    ->check($token['token'], Jwks::read($token['jwks']), $token['clock']),
                 $token['subject'],
             ],
             PrivateKey::class => [static fn(): object => new PrivateKey(self::pem(), 'k1'), self::keyShown()],
@@ -384,7 +384,7 @@ final class NothingPrintsTest extends TestCase
      * A token of the webhook vectors' that the rules accept, with its keys, its time and who it is
      * about, which only a method of what is made of it says.
      *
-     * @return array{rules: IdTokenRules, token: string, jwks: string, now: DateTimeImmutable, subject: string}
+     * @return array{rules: IdTokenRules, token: string, jwks: string, clock: Stopped, subject: string}
      */
     private static function idToken(): array
     {
@@ -395,7 +395,7 @@ final class NothingPrintsTest extends TestCase
             'rules' => self::rules($token->texts('issuers'), $token->texts('audiences')),
             'token' => $token->text('token'),
             'jwks' => Vector::json($token->any('jwks')),
-            'now' => new DateTimeImmutable($input->text('now')),
+            'clock' => Stopped::at($input->text('now')),
             'subject' => 'repo:org/plugin:ref:refs/heads/main',
         ];
     }

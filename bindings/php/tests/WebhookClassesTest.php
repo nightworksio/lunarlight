@@ -17,6 +17,7 @@ use Lunarlight\Native\Webhook\Signer;
 use Lunarlight\Native\Webhook\Verifier;
 use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Input;
+use Lunarlight\Tests\Support\Stopped;
 use Lunarlight\Tests\Support\Vector;
 use Lunarlight\Webhook\Encoding;
 use Lunarlight\Webhook\Hash;
@@ -206,7 +207,7 @@ final class WebhookClassesTest extends TestCase
     {
         $input = self::vector('id-token/accepted');
         $token = $input->object('id_token');
-        $now = new DateTimeImmutable($input->text('now'));
+        $clock = Stopped::at($input->text('now'));
         $rules = new IdTokenRules(
             $token->texts('issuers'),
             $token->texts('audiences'),
@@ -216,10 +217,10 @@ final class WebhookClassesTest extends TestCase
             [],
             [],
         );
-        $screened = $rules->screen($token->text('token'), $now);
+        $screened = $rules->screen($token->text('token'), $clock);
         self::assertSame('https://token.actions.example', $screened->issuer);
         self::assertSame('rsa-one', $screened->keyId);
-        $checked = $rules->check($token->text('token'), Jwks::read(Vector::json($token->any('jwks'))), $now);
+        $checked = $rules->check($token->text('token'), Jwks::read(Vector::json($token->any('jwks'))), $clock);
         self::assertSame('https://token.actions.example', $checked->issuer);
         self::assertSame('repo:org/plugin:ref:refs/heads/main', $checked->subject());
         self::assertSame('org/plugin', $checked->claim('repository'));
@@ -235,7 +236,7 @@ final class WebhookClassesTest extends TestCase
     {
         $input = self::vector('id-token/access-token-without-an-at-hash');
         $token = $input->object('id_token');
-        $now = new DateTimeImmutable($input->text('now'));
+        $clock = Stopped::at($input->text('now'));
         $keys = Jwks::read(Vector::json($token->any('jwks')));
         $issued = new IdTokenRules(
             $token->texts('issuers'),
@@ -248,9 +249,9 @@ final class WebhookClassesTest extends TestCase
         )->withAccessToken($token->text('access_token'));
         $required = $issued->withRequiredHashes();
         self::assertNotSame($issued, $required);
-        self::assertSame(Proof::Presented, $issued->check($token->text('token'), $keys, $now)->verified->proof);
+        self::assertSame(Proof::Presented, $issued->check($token->text('token'), $keys, $clock)->verified->proof);
         try {
-            $required->check($token->text('token'), $keys, $now);
+            $required->check($token->text('token'), $keys, $clock);
             self::fail('a token without an at_hash was taken where the hashes are required');
         } catch (Refused $refused) {
             self::assertSame('wrong_claim', $refused->reason->value);

@@ -15,11 +15,17 @@ use Lunarlight\Native\Webhook\Scheme;
 use Lunarlight\Native\Webhook\Verifier;
 use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\TooMany;
+use Lunarlight\Tests\Support\Files;
+use Lunarlight\Tests\Support\Stopped;
+use Lunarlight\Tests\Support\Vector;
 use Lunarlight\Webhook\Refused;
 use Lunarlight\Webhook\Seen;
+use Lunarlight\Webhook\Timing;
 use PHPUnit\Framework\TestCase;
+use Psr\Clock\ClockInterface;
 use ReturnTypeWillChange;
 use RuntimeException;
+use stdClass;
 use TypeError;
 use ValueError;
 
@@ -245,6 +251,54 @@ final class FailuresTest extends TestCase
         } catch (Refused $refused) {
             self::assertSame('malformed', $refused->reason->value);
             self::assertSame('id_token', $refused->what);
+        }
+    }
+
+    public function testAnIdTokenIsToldTheTimeByAClockOfPsr20AndByNothingElse(): void
+    {
+        // A token that holds for the first 100 seconds of 1970, and at no moment PHP's clock tells.
+        $input = Vector::read(Files::repository('vectors/webhook/id-token/at-1970-the-token-is-issued.json'))->input;
+        $given = $input->object('id_token');
+        $within = ['leeway' => $given->number('leeway')];
+        [$issuers, $audiences] = [$given->texts('issuers'), $given->texts('audiences')];
+        $rules = new IdTokenRules($issuers, $audiences, null, null, ['EdDSA'], $within, []);
+        $token = $given->text('token');
+        $keys = Jwks::read(Vector::json($given->any('jwks')));
+        $told = [
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+            'check' => static fn(mixed $clock): object => $rules->check($token, $keys, $clock),
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+            'screen' => static fn(mixed $clock): object => $rules->screen($token, $clock),
+        ];
+        $stopped = new class implements ClockInterface {
+            public function now(): DateTimeImmutable
+            {
+                throw new RuntimeException('the clock has stopped');
+            }
+        };
+        foreach ($told as $asked => $tell) {
+            self::assertIsObject($tell(Stopped::at($input->text('now'))), $asked);
+            foreach ([new DateTimeImmutable($input->text('now')), $input->text('now'), new stdClass()] as $clock) {
+                try {
+                    $tell($clock);
+                    self::fail("{$asked} was told the time by what is no clock");
+                } catch (TypeError $refused) {
+                    self::assertSame('a Psr\\Clock\\ClockInterface was expected', $refused->getMessage(), $asked);
+                }
+            }
+            try {
+                $tell($stopped);
+                self::fail("{$asked} was told the time by a clock that threw");
+            } catch (RuntimeException $thrown) {
+                self::assertSame('the clock has stopped', $thrown->getMessage(), $asked);
+                self::assertNull($thrown->getPrevious(), $asked);
+            }
+            try {
+                $tell(null);
+                self::fail("{$asked} took the token at this moment");
+            } catch (Refused $refused) {
+                self::assertSame(Timing::Expired, $refused->timing, $asked);
+            }
         }
     }
 
