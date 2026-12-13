@@ -37,13 +37,15 @@ function austria(number: string): Checked {
     );
 }
 
-// Belgium: ten digits, starting with 0 or 1, whose first eight modulo 97 and last two make 97.
+// Belgium: ten digits, starting with 0 or 1, whose last two are 97 less what the first eight leave
+// modulo 97: from 01 to 97, so that eight that are a multiple of 97 take 97, and never 00, 98 or 99,
+// which make the same sum modulo 97.
 function belgium(number: string): Checked {
     return (
         digitsOf(number, 10) ??
         so(/^[01]/.test(number), 'unissued') ??
         so(/[1-9]/.test(number), 'unissued') ??
-        so((modulo(number.slice(0, 8), 97) + decimal(number.slice(8))) % 97 === 0, 'check')
+        so(decimal(number.slice(8)) === 97 - modulo(number.slice(0, 8), 97), 'check')
     );
 }
 

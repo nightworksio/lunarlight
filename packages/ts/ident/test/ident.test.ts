@@ -268,6 +268,16 @@ describe('a VAT number', () => {
         expect(String(vat)).toBe('EL094259216');
     });
 
+    test('a Belgian check is 97 less the rest, and never 00, 98 or 99', () => {
+        // 00000097 leaves nothing modulo 97, so its check is 97; 00000096 leaves 96, and 00000095
+        // 95, so theirs are 1 and 2. 00, 98 and 99 make the same sums, and are none.
+        expect(Vat.read('BE0000009797').text).toBe('BE0000009797');
+        expect(Vat.read('BE0000009601').text).toBe('BE0000009601');
+        for (const number of ['BE0000009700', 'BE0000009698', 'BE0000009599']) {
+            expect(refused((text) => Vat.read(text), number), number).toBe('check');
+        }
+    });
+
     test('is read in a country with its prefix or without', () => {
         expect(Vat.readIn('NL', 'NL000099998B57').text).toBe('NL000099998B57');
         expect(Vat.readIn('NL', '000099998B57').text).toBe('NL000099998B57');
