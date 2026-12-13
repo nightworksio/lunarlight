@@ -1938,6 +1938,7 @@ name = "lunarlight-egress"
 version = "0.0.0"
 dependencies = [
  "base16ct",
+ "lunarlight-clock",
  "lunarlight-http",
  "lunarlight-ip",
  "lunarlight-port",

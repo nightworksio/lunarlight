@@ -10,12 +10,15 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-# `Inward` converts into a `lunarlight_problem::Problem`. Off by default, so
-# that taking this crate never brings in the error model.
-problem = ["dep:lunarlight-problem"]
+# `Inward` converts into a `lunarlight_problem::Problem`, and `NoTimeout`
+# does through that crate's `clock`. Off by default, so that taking this
+# crate never brings in the error model.
+problem = ["dep:lunarlight-problem", "lunarlight-problem/clock"]
 
 [dependencies]
 base16ct.workspace = true
+# The timeout a connection and a request are each held to.
+lunarlight-clock.workspace = true
 lunarlight-http.workspace = true
 # Addresses read, and judged by IANA's registries of special-purpose
 # addresses and by what an IPv6 address carries.

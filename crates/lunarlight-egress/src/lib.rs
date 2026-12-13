@@ -22,6 +22,7 @@
 //!   it.
 //! - [`Policy`], what a request may do, with [`Timeout`], how long a
 //!   connection or a request is waited for, which is more than no time,
+//!   `lunarlight_clock`'s, which every adapter holds its timers to,
 //!   [`Proxy`], [`Roots`], [`Pin`],
 //!   [`Identity`], the certificate a client shows,
 //!   [`Hosts`], the only hosts it may lead to, and [`SpecialUse`], whether a
@@ -43,7 +44,8 @@
 //! With the `problem` feature, which is off by default, an
 //! [`Inward`](outward::Inward), an [`Unresolved`], a [`NotAHost`], a
 //! [`NotAnOrigin`] and a [`NoTimeout`] each explain themselves as a
-//! `lunarlight_problem::Problem`.
+//! `lunarlight_problem::Problem`, the last through that crate's own
+//! `clock` feature, which this one turns on.
 //!
 //! This crate decides, and neither sends nor connects. A runtime adapter
 //! does: `lunarlight-egress-reqwest`, `-fetch` and `-spin` send, and
@@ -69,15 +71,14 @@ mod policy;
 mod problem;
 mod redirect;
 mod resolver;
-mod timeout;
 
 pub use egress::{Egress, Following};
 pub use hosted::{NoResolver, Unkept, counted, held_to_addresses};
 pub use hosts::{Hosts, NotAHost};
 pub use identity::Identity;
 pub use list::EntryFault;
+pub use lunarlight_clock::{NoTimeout, Timeout};
 pub use origins::{NotAnOrigin, Origins};
 pub use pin::Pin;
 pub use policy::{Outward, Policy, Proxy, Roots, SpecialUse};
 pub use resolver::{DynResolver, Resolver, Unresolved};
-pub use timeout::{NoTimeout, Timeout};

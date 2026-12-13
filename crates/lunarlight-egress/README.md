@@ -24,6 +24,7 @@ What is here:
   it.
 - `Policy`, what a request may do, with `Timeout`, how long a
   connection or a request is waited for, which is more than no time,
+  `lunarlight_clock`'s, which every adapter holds its timers to,
   `Proxy`, `Roots`, `Pin`,
   `Identity`, the certificate a client shows,
   `Hosts`, the only hosts it may lead to, and `SpecialUse`, whether a
@@ -45,7 +46,8 @@ What is here:
 With the `problem` feature, which is off by default, an
 `Inward`, an `Unresolved`, a `NotAHost`, a
 `NotAnOrigin` and a `NoTimeout` each explain themselves as a
-`lunarlight_problem::Problem`.
+`lunarlight_problem::Problem`, the last through that crate's own
+`clock` feature, which this one turns on.
 
 This crate decides, and neither sends nor connects. A runtime adapter
 does: `lunarlight-egress-reqwest`, `-fetch` and `-spin` send, and

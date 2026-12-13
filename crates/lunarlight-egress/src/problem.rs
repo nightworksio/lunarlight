@@ -1,5 +1,6 @@
-//! A host that is not one to reach, a policy that cannot be kept, and a
-//! timeout of no time, explained.
+//! A host that is not one to reach and a policy that cannot be kept,
+//! explained. A timeout of no time is explained by `lunarlight-problem`'s
+//! `clock` feature, which this crate's `problem` turns on.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
@@ -9,7 +10,6 @@ use crate::list::{self, EntryFault};
 use crate::origins::NotAnOrigin;
 use crate::outward::Inward;
 use crate::resolver::Unresolved;
-use crate::timeout::NoTimeout;
 
 /// What it means that a request was stopped here.
 const MEANS: &str = "Nothing was sent, so nothing was changed there.";
@@ -70,20 +70,6 @@ impl Explain for Unkept {
             UNKEPT,
             todo,
         )
-    }
-}
-
-/// A timeout is the program's own choice, so the fault is its to change; a
-/// policy without one is not made, so nothing is sent under it.
-impl Explain for NoTimeout {
-    fn explain(&self, code: Code) -> Problem {
-        Problem::new(
-            code,
-            "A timeout could not be made for the time given.",
-            UNKEPT,
-            "Give the timeout more than no time.",
-        )
-        .with_detail(&self.to_string())
     }
 }
 
@@ -259,22 +245,6 @@ mod tests {
             );
             assert_eq!(problem.todo(), todo);
         }
-    }
-
-    #[test]
-    fn a_timeout_of_no_time_says_what_a_timeout_is() {
-        let problem = NoTimeout.explain(INWARD);
-        assert_eq!(problem.code(), INWARD);
-        assert_eq!(
-            problem.what(),
-            "A timeout could not be made for the time given."
-        );
-        assert_eq!(
-            problem.means(),
-            "Nothing can be sent until the policy is changed."
-        );
-        assert_eq!(problem.todo(), "Give the timeout more than no time.");
-        assert_eq!(problem.detail(), Some("a timeout is more than no time"));
     }
 
     #[test]

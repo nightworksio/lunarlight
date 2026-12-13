@@ -1,11 +1,11 @@
 //! What a request may do, and how it reaches what it may reach.
 
+use lunarlight_clock::Timeout;
 use lunarlight_secret::SecretText;
 
 use crate::hosts::Hosts;
 use crate::identity::Identity;
 use crate::pin::Pin;
-use crate::timeout::{self, Timeout};
 
 /// What every request an application sends is held to.
 ///
@@ -69,8 +69,8 @@ impl Policy {
     /// The policy where nothing says otherwise: the internet alone, directly,
     /// on the word of the public authorities, with no redirect followed.
     pub const STANDARD: Self = Self {
-        connect: timeout::CONNECT,
-        total: timeout::TOTAL,
+        connect: Timeout::seconds::<10>(),
+        total: Timeout::seconds::<30>(),
         body_most: Self::BODY,
         proxy: Proxy::Direct,
         roots: None,
