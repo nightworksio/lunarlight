@@ -3,9 +3,8 @@
 
 use std::fmt;
 
-use crate::decode::utf8_start;
 use crate::place::Place;
-use crate::split::Ends;
+use crate::split::{Ends, line_in};
 
 /// The kinds of fault a reader refuses a text for: an enum of the reader's
 /// own, named `Kind`, which a [`Refusal`] holds.
@@ -54,11 +53,17 @@ impl<K: Reason> Refusal<K> {
 
     /// The refusal for `kind` at byte `at` of `bytes`, which need not all
     /// be UTF-8: a reader that takes bytes refuses them before it has a
-    /// text, for their size or their encoding, and the line is counted in
-    /// the longest start of them that is UTF-8.
+    /// text, for their size or their encoding. The line is counted in all
+    /// the bytes before `at`, as [`new`](Self::new) counts it in a text: a
+    /// line end is a byte of ASCII, which UTF-8 never puts inside a
+    /// character, so a byte that is no text ends no line and hides none,
+    /// and the line is the one an editor shows the byte on.
     #[must_use]
     pub fn in_bytes(kind: K, bytes: &[u8], at: usize) -> Self {
-        Self::new(kind, utf8_start(bytes), at)
+        Self {
+            kind,
+            place: Place::at(at, line_in(bytes, K::ENDS, at)),
+        }
     }
 
     /// What is wrong.

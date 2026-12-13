@@ -111,12 +111,25 @@ pub const fn split(text: &str, ends: Ends) -> Split<'_> {
 /// ```
 #[must_use]
 pub fn line_of(text: &str, ends: Ends, offset: usize) -> usize {
+    line_in(text.as_bytes(), ends, offset)
+}
+
+/// [`line_of`] in bytes that need not all be UTF-8.
+///
+/// A line end is a byte of ASCII, which UTF-8 never puts inside a
+/// character, so a line ends where it does whatever the bytes around it
+/// are: an editor shows a byte that is no text as a character of its own,
+/// and its line ends where they are.
+pub(crate) fn line_in(bytes: &[u8], ends: Ends, offset: usize) -> usize {
     let ended = |line: &Line| line.content.end < line.whole.end && line.whole.end <= offset;
+    let lines = Split {
+        text: bytes,
+        ends,
+        next: Some(0),
+        number: 1,
+    };
     // There are fewer lines than bytes, so one more is never past `usize`.
-    split(text, ends)
-        .take_while(ended)
-        .count()
-        .saturating_add(1)
+    lines.take_while(ended).count().saturating_add(1)
 }
 
 /// The lines of a text, from [`split`].
