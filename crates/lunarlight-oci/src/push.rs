@@ -1,7 +1,7 @@
 //! Pushing to a repository: a blob, uploaded whole, and a manifest put under
 //! a tag.
 
-use lunarlight_http::base::origin_of;
+use lunarlight_http::base::{has_login, origin_of};
 use lunarlight_http::{Flow, Method, Request, Response, Step, status};
 use lunarlight_secret::SecretText;
 
@@ -153,8 +153,9 @@ impl Flow for Upload<'_> {
 ///
 /// [`Kind::NoLocation`] where the registry begins the upload without
 /// saying where its content goes, and [`Kind::Elsewhere`] where that is at
-/// another origin: the content and the registry's credential go only to
-/// the registry.
+/// another origin, or carries a login, which is at none: the content and
+/// the registry's credential go only to the registry, and a login is sent
+/// on as a credential of its own, beside the registry's.
 fn put_to(
     session: &Session,
     url: &str,
@@ -167,7 +168,9 @@ fn put_to(
         .get("location")
         .ok_or_else(|| Error::new(Kind::NoLocation))?;
     let mut at = joined(url, &location.expose()).ok_or_else(|| Error::new(Kind::NoLocation))?;
-    let origin = origin_of(at.as_str());
+    let origin = (!has_login(at.as_str()))
+        .then(|| origin_of(at.as_str()))
+        .flatten();
     if origin.as_deref() != Some(session.registry().origin()) {
         return Err(Error::at(Kind::Elsewhere, origin));
     }

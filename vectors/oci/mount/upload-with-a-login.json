@@ -1,0 +1,14 @@
+{
+  "component": "oci",
+  "case": "mount/upload-with-a-login",
+  "input": {
+    "from": "acme/base",
+    "status": 202,
+    "content": "{}",
+    "location": "https://user:pass@registry.example/v2/acme/app/blobs/uploads/u1?_state=opaque",
+    "stored": 201
+  },
+  "expect": {
+    "error": "elsewhere"
+  }
+}

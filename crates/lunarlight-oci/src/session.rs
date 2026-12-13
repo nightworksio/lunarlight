@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
-use lunarlight_http::base::origin_of;
+use lunarlight_http::base::{has_login, origin_of};
 use lunarlight_http::{Credential, Method, Request, Response, status};
 use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
@@ -271,10 +271,10 @@ impl Session {
     /// service is written for ask.
     fn token_request(&self, service: &Service) -> Result<Request, Error> {
         let realm = service.realm.expose();
-        let mut url = Url::parse(&realm).map_err(|_| Error::new(Kind::BadChallenge))?;
-        if !url.username().is_empty() || url.password().is_some() {
+        if has_login(&realm) {
             return Err(Error::new(Kind::UntrustedRealm));
         }
+        let mut url = Url::parse(&realm).map_err(|_| Error::new(Kind::BadChallenge))?;
         let origin = origin_of(url.as_str());
         if !origin
             .as_deref()

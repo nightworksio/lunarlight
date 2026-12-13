@@ -4,7 +4,7 @@
 use std::fmt;
 
 use jiff::Timestamp;
-use lunarlight_http::base::origin_of;
+use lunarlight_http::base::{has_login, origin_of};
 use lunarlight_http::{Flow, Method, Request, Response, Step, status};
 use lunarlight_secret::SecretText;
 use lunarlight_version::Tag;
@@ -523,9 +523,7 @@ impl Following {
             .and_then(|location| joined(&self.url.expose(), &location.expose()));
         // A login is sent on as a credential of its own, so a URL with one
         // is at no origin, as a page's link with one is.
-        let unlogged = led
-            .as_ref()
-            .filter(|led| led.username().is_empty() && led.password().is_none());
+        let unlogged = led.as_ref().filter(|led| !has_login(led.as_str()));
         let origin = unlogged.and_then(|led| origin_of(led.as_str()));
         let registry = session.registry();
         let own = origin.as_deref() == Some(registry.origin());
