@@ -713,7 +713,7 @@ taken until they do.
       store-postgres refuses an answer bound of zero; the extension's
       `registered`, which turns any pointer into a reference, is an
       `unsafe fn` whose callers each say why their pointer is sound.
-- [ ] **Q19.6 A zero statement timeout is no timeout.** (S)
+- [x] **Q19.6 A zero statement timeout is no timeout.** (S)
       store-postgres sends `Options::statement` as the server's
       `statement_timeout`, and Postgres reads zero as none, so
       `statement: Duration::ZERO` lets a statement run without end; a zero
@@ -726,54 +726,54 @@ reader it matches does (P9.52).
 
 ## Q20 The review of 2026-12-13, of `5a56fba7..2febce01`
 
-- [ ] **Q20.1 A poll's cursor prints a private feed's links.** (S)
+- [x] **Q20.1 A poll's cursor prints a private feed's links.** (S)
       `lunarlight_http::Cursor` and `ReadBack` derive `Debug`, and a feed
       poll keeps an entry's link as its id where it has none, so
       `format!("{:?}", polled.cursor())` prints `?token=…` that feed's own
       `Polled` and `Entry` hide. Change: both write their `Debug` by hand,
       with the count of ids in place of the ids, in Rust and TS alike.
-- [ ] **Q20.2 Forgejo's issues are read back by the time they were
+- [x] **Q20.2 Forgejo's issues are read back by the time they were
       made.** (S) The Forgejo listing asks for no order and lists the
       newest made first, while the poll weighs an issue by when it last
       changed, so an old issue changed on a later page is never found and
       the read is not cut. Change: the listing a poll reads asks with
       `since` at the cursor's mark, which `Issues::since` already writes,
       wherever the forge cannot sort by the last change.
-- [ ] **Q20.3 A feed that answers no entries forgets what it had seen.**
+- [x] **Q20.3 A feed that answers no entries forgets what it had seen.**
       (S) Feed's poll remembers twice the entries listed, so a feed that
       answers none once keeps no id, and an entry without a time comes
       back at the next poll. Change: it never remembers fewer than the
       cursor before, within `Options::entries`.
-- [ ] **Q20.4 Commits and releases listed out of their order.** (S) A
+- [x] **Q20.4 Commits and releases listed out of their order.** (S) A
       merge of commits dated before the known head, or a release
       published long after it was made, can sit past the first page,
       which the read stops at. Change: the doc of each says the read
       finds what the forge lists ahead of what was read, or the read is
       cut where nothing proves it reached the mark.
-- [ ] **Q20.5 One shape of a poll's answer.** (M) forge's and feed's
+- [x] **Q20.5 One shape of a poll's answer.** (M) forge's and feed's
       `Polled`, its `done`, and the loop that keeps an item the poll
       before did not know, once each, are written twice. Change: http
       holds a generic `Polled<T>` and the check of an item fresh to this
       poll, in Rust and TS, and forge and feed call them.
-- [ ] **Q20.6 One check of a count in TypeScript.** (S) http's `counted`
+- [x] **Q20.6 One check of a count in TypeScript.** (S) http's `counted`
       and gateway's Slack and Discord checks repeat bytes' `counts`.
       Change: bytes exports the one check, with the caller's words, and
       each calls it.
-- [ ] **Q20.7 A timeout Postgres cannot hold.** (S) Postgres refuses a
+- [x] **Q20.7 A timeout Postgres cannot hold.** (S) Postgres refuses a
       `statement_timeout` past `INT_MAX` milliseconds, about 24.8 days,
       so `Timeout::new(Duration::MAX)` as `statement` is taken and then
       fails at login. Change: the bound a `Timeout` can hold is refused
       when it is made, or each field says what it does with one past it.
-- [ ] **Q20.8 What a zero egress timeout means.** (S)
+- [x] **Q20.8 What a zero egress timeout means.** (S)
       `lunarlight-egress`'s `Policy.connect` and `Policy.total` are plain
       `Duration`s. Change: find what zero does there, and hold each as
       store-postgres's `Timeout` is where zero is no bound.
-- [ ] **Q20.9 testkit's tests build with its features alone.** (S)
+- [x] **Q20.9 testkit's tests build with its features alone.** (S)
       testkit's integration tests and `conformance/tests.rs` name what
       only its default features bring, so a test build with fewer fails.
       Change: each is gated on the features it needs, and the feature
       check builds them.
-- [ ] **Q20.10 A Forgejo issue poll trusts a first page that did not
+- [x] **Q20.10 A Forgejo issue poll trusts a first page that did not
       change.** (S) forge asks a poll of issues with the cursor's
       validators on every forge, and a 304 ends the read. Forgejo lists
       issues by when each was made, so where more than a page changed at

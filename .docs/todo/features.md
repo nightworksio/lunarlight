@@ -760,7 +760,7 @@ the architecture table lands with the crate.
       `lunarlight_http::poll::ReadBack`, and answer the next cursor and
       whether the read was cut, so every listing a service polls is read
       back by one rule. A `Cursor` is stored by its parts, with no serde.
-- [ ] **P9.55 A listing read whole, in whatever order it is listed.**
+- [x] **P9.55 A listing read whole, in whatever order it is listed.**
       (agent: `lunarlight-extractor`, S) Asked 2026-12-13. GitHub lists a
       repository's tags by name, so a tag made today can sit past the
       first page, behind tags the poll before had seen, and a first page
