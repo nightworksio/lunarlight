@@ -10,7 +10,7 @@ use std::future::Future;
 use jiff::Timestamp;
 use lunarlight_crypto::encode_base64url;
 use lunarlight_crypto_rustcrypto::RustCrypto;
-use lunarlight_testkit::answered;
+use lunarlight_testkit::{answered, vectors};
 
 use crate::{
     AuthenticationResponse, Ceremony, CredentialRecord, RegistrationResponse, RelyingParty,
@@ -113,7 +113,7 @@ pub(crate) fn now() -> Timestamp {
 
 /// The bytes `text` writes in hex.
 pub(crate) fn hex(text: &str) -> Vec<u8> {
-    base16ct::lower::decode_vec(text).unwrap()
+    vectors::unhex(text).unwrap()
 }
 
 /// The relying party of the examples, with `more` members of its

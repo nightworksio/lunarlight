@@ -72,7 +72,7 @@
 mod runner {
     use jiff::Timestamp;
     use lunarlight_crypto_rustcrypto::RustCrypto;
-    use lunarlight_testkit::vectors::{Vector, unhex};
+    use lunarlight_testkit::vectors::{self, Vector, unhex};
     use lunarlight_testkit::{FakeRandom, answered};
     use lunarlight_webauthn::{
         AuthenticationResponse, Ceremony, CredentialRecord, Error, RegistrationResponse,
@@ -91,9 +91,7 @@ mod runner {
     }
 
     fn hex(bytes: Option<&[u8]>) -> Json {
-        bytes.map_or(Json::Null, |bytes| {
-            json!(base16ct::lower::encode_string(bytes))
-        })
+        bytes.map_or(Json::Null, |bytes| json!(vectors::hex(bytes)))
     }
 
     fn party(input: &Json) -> Result<RelyingParty, Error> {
@@ -191,7 +189,7 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {
-        lunarlight_testkit::vectors::answer_vectors(
+        vectors::answer_vectors(
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/webauthn"),
             "webauthn",
             |vector: Vector| {

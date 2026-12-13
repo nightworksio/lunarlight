@@ -176,7 +176,7 @@ fn a_statement_that_is_no_cbor_is_refused_before_its_format_is_asked() {
 /// than 24 bytes.
 fn empty_of(name: &str) -> String {
     let head = 0x60 | u8::try_from(name.len()).unwrap();
-    let named = base16ct::lower::encode_string(name.as_bytes());
+    let named = lunarlight_testkit::vectors::hex(name.as_bytes());
     format!("a263666d74{head:02x}{named}6761747453746d74a0")
 }
 
