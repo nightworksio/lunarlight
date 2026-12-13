@@ -111,8 +111,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // written, and busy times merged, a window's bounds and busy times to the nanosecond. UTF-8 and
     // a date's days from 1970 are `bytes`', the rest of the calendar's counts and the database's
     // zones `schedule`'s. Raised so that a zone's changes, a rule's day parts, a recurring event's
-    // times and the years a calendar names are each found in steps a reader can follow.
-    ical: 16_000,
+    // times and the years a calendar names are each found in steps a reader can follow, and a
+    // length read by three patterns a reader can follow where one was past it.
+    ical: 16_100,
     // Each identifier read past its spaces and separators, with GS1's check and restricted
     // prefixes, the IBAN Registry's length of each of 89 countries, MOD 97-10 and the 11-test, the
     // check of each member state's VAT numbers, birth dates among them, and a phone number read

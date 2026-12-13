@@ -266,6 +266,21 @@ test('a length has its parts and one spelling', () => {
     for (const empty of ['P', '-P', 'PT', 'P1DT']) {
         expect(Duration.parse(empty), empty).toBeUndefined();
     }
+    // Weeks stand alone, and the clock's parts come in their order, each letter in either case.
+    const parts = (text: string): unknown => {
+        const length = Duration.parse(text);
+        return length === undefined ? text : [length.negative, length.days, length.seconds];
+    };
+    expect(['-p2w', 'P1D', 'pt1h2m3s', '+P1dT1S', 'PT5M'].map(parts)).toEqual([
+        [true, 14, 0],
+        [false, 1, 0],
+        [false, 0, 3723],
+        [false, 1, 1],
+        [false, 0, 300],
+    ]);
+    for (const refused of ['P1W1D', 'P1WT1H', 'xP1W', 'P1Wx', 'PT1S1H', 'PT1D', 'P1D1D', 'x']) {
+        expect(Duration.parse(refused), refused).toBeUndefined();
+    }
 });
 
 test('each limit is set by its name and answered by most', () => {

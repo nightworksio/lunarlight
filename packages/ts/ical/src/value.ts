@@ -382,8 +382,46 @@ export function number(digits: string, most: number = MOST): number | undefined 
     return /^\d+$/u.test(digits) && value <= most ? value : undefined;
 }
 
-/** RFC 5545's `dur-value`, its letters in either case: the sign, the weeks, the days, and the part after `T`. */
-const FORM = /^([+-]?)P(?:(\d+)W|(?:(\d+)D)?(T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?)$/iu;
+/** RFC 5545's `dur-value` of weeks, its letters in either case: the sign and the weeks. */
+const WEEKS = /^([+-]?)P(\d+)W$/iu;
+
+/**
+ * RFC 5545's `dur-value` of days and time, its letters in either case: the sign, the days, and the
+ * part after `T`, which {@link CLOCK} reads.
+ */
+const DAYS = /^([+-]?)P(?:(\d+)D)?(?:T([\dHMS]*))?$/iu;
+
+/** The part of a `dur-value` after its `T`: the hours, the minutes and the seconds, in that order. */
+const CLOCK = /^(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/iu;
+
+/**
+ * The parts `text` writes as a `dur-value`: its sign, its weeks, its days, its `T`, and its hours,
+ * minutes and seconds, each empty where it is not written; nothing where it is not one.
+ */
+function durationParts(text: string): string[] | undefined {
+    const weeks = WEEKS.exec(text);
+    if (weeks !== null) {
+        return [weeks[1] ?? '', weeks[2] ?? '', '', '', '', '', ''];
+    }
+    const found = DAYS.exec(text);
+    if (found === null) {
+        return undefined;
+    }
+    const time = found[3];
+    const clock = CLOCK.exec(time ?? '');
+    if (clock === null) {
+        return undefined;
+    }
+    return [
+        found[1],
+        '',
+        found[2],
+        time === undefined ? '' : 'T',
+        clock[1],
+        clock[2],
+        clock[3],
+    ].map((part) => part ?? '');
+}
 
 /** `digits` times `size`, 0 where there are none, or nothing past what is counted. */
 function counted(digits: string, size: number): number | undefined {
@@ -428,11 +466,11 @@ export class Duration {
      * Letters are read in either case. Nothing where it is not one, or past what is counted.
      */
     static parse(text: string): Duration | undefined {
-        const found = FORM.exec(text);
-        if (found === null) {
+        const found = durationParts(text);
+        if (found === undefined) {
             return undefined;
         }
-        const [, sign, weeks = '', days = '', time = '', hours = '', minutes = '', seconds = ''] =
+        const [sign, weeks = '', days = '', time = '', hours = '', minutes = '', seconds = ''] =
             found;
         if (
             (weeks === '' && days === '' && time === '') ||
