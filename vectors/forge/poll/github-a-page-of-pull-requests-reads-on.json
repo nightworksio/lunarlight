@@ -47,7 +47,7 @@
         ]
       },
       "asked": [
-        "https://api.github.com/repos/acme/app/issues?state=all&sort=updated&direction=desc&per_page=100",
+        "https://api.github.com/repos/acme/app/issues?state=all&sort=updated&direction=desc&per_page=100&since=2026-01-05T00:00:00Z",
         "https://api.github.com/repos/acme/app/issues?state=all&page=2"
       ],
       "conditional": []

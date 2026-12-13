@@ -1,0 +1,59 @@
+{
+  "component": "forge",
+  "case": "poll/forgejo-issues-changed-since-the-mark-are-read-to-the-end",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "issues": {}
+    },
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": "2026-01-02T00:00:00Z",
+      "seen": [
+        "9"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"number\": 10, \"title\": \"t\", \"html_url\": \"https://codeberg.org/acme/app/issues/10\", \"state\": \"open\", \"created_at\": \"2025-06-01T00:00:00Z\", \"updated_at\": \"2026-01-03T00:00:00Z\"}, {\"number\": 9, \"title\": \"t\", \"html_url\": \"https://codeberg.org/acme/app/issues/9\", \"state\": \"open\", \"created_at\": \"2025-05-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\"}]"
+      },
+      {
+        "status": 200,
+        "body": "[{\"number\": 1, \"title\": \"t\", \"html_url\": \"https://codeberg.org/acme/app/issues/1\", \"state\": \"open\", \"created_at\": \"2025-01-01T00:00:00Z\", \"updated_at\": \"2026-01-04T00:00:00Z\"}]"
+      },
+      {
+        "status": 200,
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        10,
+        1
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": "1767484800000000000",
+        "seen": [
+          "1",
+          "10",
+          "9"
+        ]
+      },
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/issues?state=all&type=issues&limit=50&since=2026-01-02T00:00:00Z",
+        "https://codeberg.org/api/v1/repos/acme/app/issues?state=all&type=issues&limit=50&since=2026-01-02T00:00:00Z&page=2",
+        "https://codeberg.org/api/v1/repos/acme/app/issues?state=all&type=issues&limit=50&since=2026-01-02T00:00:00Z&page=3"
+      ],
+      "conditional": []
+    }
+  }
+}
