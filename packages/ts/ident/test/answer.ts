@@ -72,6 +72,15 @@ function phone(written: string, given: unknown, from: unknown): unknown {
     return answer;
 }
 
+/**
+ * The fields each kind of case reads beside its text, as the crate's runner reads them: a field of
+ * another kind's is refused, where it would be passed over.
+ */
+const OWN: Readonly<Record<string, readonly string[]>> = {
+    vat: ['country'],
+    phone: ['plan', 'from'],
+};
+
 /** What this package answers for `input`, by its kind. */
 export function answer(input: Fields): unknown {
     const { kind, ...rest } = input;
@@ -84,7 +93,7 @@ export function answer(input: Fields): unknown {
         country,
         plan: read,
         from,
-    } = fields(rest, ['text', 'country', 'plan', 'from']);
+    } = fields(rest, ['text', ...(OWN[text(kind)] ?? [])]);
     const written = text(given);
     switch (text(kind)) {
         case 'eleven':

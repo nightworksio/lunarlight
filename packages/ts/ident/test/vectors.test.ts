@@ -15,6 +15,16 @@ test('an input this runner does not know is refused', () => {
     expect(() => answer({ kind: 'kvk', text: '12345678', more: 1 })).toThrow(
         'does not know how to answer more',
     );
+    // A field of another kind is refused, where it would be passed over.
+    expect(() => answer({ kind: 'gtin', text: '6291041500213', country: 'NL' })).toThrow(
+        'does not know how to answer country',
+    );
+    expect(() => answer({ kind: 'vat', text: 'NL000099998B57', plan: { code: 31 } })).toThrow(
+        'does not know how to answer plan',
+    );
+    expect(() => answer({ kind: 'eleven', text: '123456782', from: { code: 31 } })).toThrow(
+        'does not know how to answer from',
+    );
     expect(() => answer({ kind: 'phone', text: '0612345678', plan: { code: 0 } })).toThrow(
         'is no plan',
     );
