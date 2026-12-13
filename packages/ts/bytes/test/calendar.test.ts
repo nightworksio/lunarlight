@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { civil, days } from '../src/index.ts';
+import { civil, days, daysIn } from '../src/index.ts';
 
 /** The milliseconds of a day. */
 const DAY = 86_400_000;
@@ -43,4 +43,27 @@ test('every day from the year -400 to 400 and from 1800 to 2200 is the date the 
         }
     }
     expect(wrong).toEqual([]);
+});
+
+test("a month's days are the Gregorian calendar's, run back past the year it was taken up in", () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((month) => daysIn(2023, month))).toEqual([
+        31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31,
+    ]);
+    for (const [year, february] of [
+        [2024, 29],
+        [2000, 29],
+        [1900, 28],
+        [2100, 28],
+        [0, 29],
+        [-4, 29],
+        [-1, 28],
+        [-100, 28],
+        [-400, 29],
+        [1, 28],
+    ] as const) {
+        expect(daysIn(year, 2), String(year)).toBe(february);
+    }
+    for (const month of [0, 13, -1, 1.5, Number.NaN]) {
+        expect(daysIn(2024, month), String(month)).toBe(0);
+    }
 });
