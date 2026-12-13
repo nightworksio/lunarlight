@@ -1,6 +1,8 @@
 use std::future::{Future, ready};
 use std::sync::{Arc, Mutex};
 
+use lunarlight_testkit::sendable;
+
 use super::*;
 use crate::testing::{a_credential, now};
 
@@ -63,9 +65,6 @@ fn a_database_answers_the_same_however_it_is_held() {
 
 #[test]
 fn a_transaction_is_a_future_another_thread_may_take() {
-    fn sendable<F: Future + Send>(future: F) -> F {
-        future
-    }
     let shared: Arc<dyn DynSql + Send> = Arc::new(Noted::default());
     now(sendable(async move { shared.transaction(vec![]).await })).unwrap();
 }

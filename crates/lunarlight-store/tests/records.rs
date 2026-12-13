@@ -12,16 +12,11 @@ mod records {
         Attempts, Change, Kv, Listed, Pair, Record, RecordError, Records, Stamped, StoreError,
         Unfit, Versionstamp,
     };
-    use lunarlight_testkit::{FakeKv, answered};
+    use lunarlight_testkit::{FakeKv, answered, sendable};
 
     /// What `future` answers: every store here answers at once.
     fn done<F: Future>(future: F) -> F::Output {
         answered(future).unwrap()
-    }
-
-    /// `future`, which a runtime may move to another thread.
-    fn sendable<F: Future + Send>(future: F) -> F {
-        future
     }
 
     fn key() -> Vec<String> {
