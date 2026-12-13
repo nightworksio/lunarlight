@@ -2,16 +2,16 @@
 //! `component.rs` runs in Spin.
 
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
-mod component {
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
+#[path = "../../lunarlight-egress-spin/examples/component/answer.rs"]
+mod answer;
 
+#[cfg(all(target_os = "wasi", target_env = "p2"))]
+mod component {
     use lunarlight_rand::SystemRandom;
     use lunarlight_store::{FailedKind, Kv, Stamped, StoreError, Versionstamp};
     use lunarlight_store_spin::{Bucket, Spin, SpinKv};
     use lunarlight_testkit::conformance::kv_conformance;
     use wasip2::exports::http::incoming_handler::{Guest, IncomingRequest, ResponseOutparam};
-    use wasip2::http::types::{Fields, OutgoingBody, OutgoingResponse};
 
     struct Component;
 
@@ -21,13 +21,8 @@ mod component {
         fn handle(request: IncomingRequest, out: ResponseOutparam) {
             let path = request.path_with_query().unwrap_or_default();
             let (_, asked) = path.split_once('?').unwrap_or_default();
-            // No executor: the host answers each call before the component runs on.
-            let said = match pin!(said(asked)).poll(&mut Context::from_waker(Waker::noop())) {
-                Poll::Ready(Ok(said)) => said,
-                Poll::Ready(Err(error)) => error.to_string(),
-                Poll::Pending => "a call was left waiting".to_owned(),
-            };
-            answer(out, &said);
+            let answered = async { said(asked).await.unwrap_or_else(|error| error.to_string()) };
+            crate::answer::serve(out, answered);
         }
     }
 
@@ -84,20 +79,6 @@ mod component {
             Err(refused) if refused.failed() == FailedKind::Refused => "it conforms".to_owned(),
             other => format!("a store the component is not given was not refused: {other:?}"),
         })
-    }
-
-    /// Answers `said`, or as much of it as the host takes: a part is not what
-    /// the test waits for, so it fails on it.
-    fn answer(out: ResponseOutparam, said: &str) -> Option<()> {
-        let response = OutgoingResponse::new(Fields::new());
-        let body = response.body().ok()?;
-        ResponseOutparam::set(out, Ok(response));
-        let stream = body.write().ok()?;
-        for part in said.as_bytes().chunks(4096) {
-            stream.blocking_write_and_flush(part).ok()?;
-        }
-        drop(stream);
-        OutgoingBody::finish(body, None).ok()
     }
 
     wasip2::http::proxy::export!(Component);
