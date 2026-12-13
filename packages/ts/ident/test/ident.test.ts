@@ -265,6 +265,11 @@ describe('a VAT number', () => {
         expect(countryOfIso('GB')).toBeUndefined();
         expect(countryOfIso('XI')).toBeUndefined();
         expect(countryOfIso('nl')).toBe('NL');
+        // Only ASCII's letters fold: Unicode's capitals of a dotless i and a long s are I and S.
+        for (const code of ['\u0131t', '\u017fe', '\u0131T', '\u017fI']) {
+            expect(countryOfIso(code), code).toBeUndefined();
+            expect(countryOfPrefix(code), code).toBeUndefined();
+        }
         expect(COUNTRIES).toHaveLength(28);
         const vat = Vat.read('GR 094 259 216');
         expect(vat.country).toBe('EL');

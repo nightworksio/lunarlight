@@ -1,6 +1,8 @@
 // The VAT identification numbers of the EU's member states, and of Northern Ireland, each by its
 // state's own check.
 
+import { upper } from '@nightworksio/lunarlight-bytes';
+
 import { check } from './checks.ts';
 import { IdentError } from './error.ts';
 import { compact } from './text.ts';
@@ -85,19 +87,22 @@ export function isoOf(country: Country): string {
     return country === 'EL' ? 'GR' : country === 'XI' ? 'GB' : country;
 }
 
-/** The country whose VAT numbers are written with `prefix`, in either case: `EL`, not `GR`. */
+/**
+ * The country whose VAT numbers are written with `prefix`, in either case of ASCII's letters: `EL`,
+ * not `GR`. A letter outside ASCII is none, though Unicode makes `ı` an `I` in capitals.
+ */
 export function countryOfPrefix(prefix: string): Country | undefined {
-    const capitals = prefix.toUpperCase();
+    const capitals = upper(prefix);
     return COUNTRIES.find(([country]) => country === capitals)?.[0];
 }
 
 /**
- * The country whose code of ISO 3166-1 is `code`, in either case: `GR` is Greece. `GB` is none, as
- * the United Kingdom is not Northern Ireland alone, and a number of Great Britain has no check
- * here.
+ * The country whose code of ISO 3166-1 is `code`, in either case of ASCII's letters: `GR` is
+ * Greece, and `ſe`, whose long s Unicode makes an `S` in capitals, is none. `GB` is none, as the
+ * United Kingdom is not Northern Ireland alone, and a number of Great Britain has no check here.
  */
 export function countryOfIso(code: string): Country | undefined {
-    const capitals = code.toUpperCase();
+    const capitals = upper(code);
     return COUNTRIES.find(([country, iso]) => country !== 'XI' && iso === capitals)?.[0];
 }
 
