@@ -1,6 +1,8 @@
 // What CLDR calls a language, in English and in that language, and the language a name is of, from
 // `names.txt` in `data.ts`, whose lines the data README describes. Each line is taken apart the
 // first time it is asked for, and kept.
+import { lower } from '@nightworksio/lunarlight-bytes';
+
 import { line } from './cldr.ts';
 import { NAMES } from './data.ts';
 import type { Tag } from './tag.ts';
@@ -85,7 +87,7 @@ function folded(text: string): string {
     for (const character of text) {
         found +=
             character >= 'A' && character <= 'Z'
-                ? character.toLowerCase()
+                ? lower(character)
                 : (folding.get(character) ?? character);
     }
     return found;
