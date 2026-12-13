@@ -66,13 +66,15 @@ const BODILESS: ReadonlySet<number> = new Set([204, 205, 304]);
  * Each exchange answers once, and the first that matches and has not answered does, so a status
  * that is polled can change. With {@link inOrder} only the next exchange may. A request that
  * matches none is refused, and the code under test may well carry on after that. So a test ends
- * with {@link finish}.
+ * with {@link finish}, which fails on it, or builds the replay {@link straysAnswered} where the
+ * refusal is what it tests.
  */
 export class Replay {
     readonly #cassette: Cassette;
     #matching = new Matching();
     #repeating = false;
     #inOrder = false;
+    #straysAnswered = false;
     /** Which exchanges answered, by their place in the cassette. */
     readonly #answered: boolean[];
     readonly #unmatched: string[] = [];
@@ -110,6 +112,16 @@ export class Replay {
         return this;
     }
 
+    /**
+     * The replay, which refuses a request the cassette holds no answer to as it always does, and
+     * lets it pass at {@link finish}: for a test of what the code does with that refusal, which
+     * looks at what came of it. An exchange that was not asked for still fails it.
+     */
+    straysAnswered(): this {
+        this.#straysAnswered = true;
+        return this;
+    }
+
     /** Answers as the cassette says, in place of `fetch`. */
     readonly fetch = async (
         input: string | URL | Request,
@@ -138,8 +150,9 @@ export class Replay {
             .map((exchange, index) => [index, exchange] as const)
             .filter(([index]) => this.#answered[index] === false && !this.#repeating)
             .map(([index, exchange]) => [index, shown(exchange.request)] as const);
-        if (unused.length > 0 || this.#unmatched.length > 0) {
-            throw new Strayed([...this.#unmatched], unused);
+        const unmatched = this.#straysAnswered ? [] : [...this.#unmatched];
+        if (unused.length > 0 || unmatched.length > 0) {
+            throw new Strayed(unmatched, unused);
         }
     }
 

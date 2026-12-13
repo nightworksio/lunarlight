@@ -306,6 +306,22 @@ test('what strayed is shown without its credentials', async () => {
     ]);
 });
 
+test('a stray the test lets be refused does not fail it, and an exchange not asked for does', async () => {
+    const strays = new Replay(Cassette.fromJson(FILE)).repeating().straysAnswered();
+    const refused = await unanswered(strays.fetch(NOTES, { method: 'DELETE' }));
+    expect(refused.kind).toBe('refused');
+    strays.finish();
+    const unused = new Replay(Cassette.fromJson(FILE)).straysAnswered();
+    await unanswered(unused.fetch(NOTES, { method: 'DELETE' }));
+    await unused.fetch(NOTES);
+    expect(() => {
+        unused.finish();
+    }).toThrow(
+        'what was asked is not what the cassette holds\n' +
+            '- recorded, and not asked: GET https://api.example/notes (exchange 1)',
+    );
+});
+
 test('a replay answers as fetch does: a body that is none, and a status that has none', async () => {
     const left = answeredWith(answered(200, ''), { body: { omitted: 'too_long' as const } });
     const empty = answered(204, '');
