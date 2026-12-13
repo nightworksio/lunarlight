@@ -1,0 +1,24 @@
+{
+  "component": "oci",
+  "case": "blob/read",
+  "input": {
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "blob": "{}",
+      "asked": [
+        {
+          "url": "https://registry.example/v2/acme/app/blobs/sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "authorization": null
+        }
+      ]
+    }
+  }
+}

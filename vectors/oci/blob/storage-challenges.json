@@ -1,0 +1,29 @@
+{
+  "component": "oci",
+  "case": "blob/storage-challenges",
+  "input": {
+    "answers": [
+      {
+        "status": 307,
+        "headers": [
+          [
+            "Location",
+            "https://blobs.example/b"
+          ]
+        ]
+      },
+      {
+        "status": 401,
+        "headers": [
+          [
+            "WWW-Authenticate",
+            "Bearer realm=\"https://registry.example/token\",service=\"registry.example\""
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered"
+  }
+}

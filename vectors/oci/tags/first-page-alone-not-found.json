@@ -1,0 +1,22 @@
+{
+  "component": "oci",
+  "case": "tags/first-page-alone-not-found",
+  "input": {
+    "page": 1000,
+    "first_page": 2,
+    "pages": [
+      {
+        "status": 404,
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "tags": null,
+      "asked": [
+        "https://registry.example/v2/acme/app/tags/list?n=2"
+      ]
+    }
+  }
+}

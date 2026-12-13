@@ -1,0 +1,20 @@
+{
+  "component": "oci",
+  "case": "blob/redirected-with-a-login",
+  "input": {
+    "answers": [
+      {
+        "status": 307,
+        "headers": [
+          [
+            "Location",
+            "https://user@blobs.example/b"
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "redirected"
+  }
+}

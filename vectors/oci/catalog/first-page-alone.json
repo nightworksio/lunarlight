@@ -1,0 +1,25 @@
+{
+  "component": "oci",
+  "case": "catalog/first-page-alone",
+  "input": {
+    "page": 1000,
+    "first_page": 1,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"acme/a\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "repositories": [
+        "acme/a"
+      ],
+      "asked": [
+        "https://registry.example/v2/_catalog?n=1"
+      ],
+      "more": true
+    }
+  }
+}

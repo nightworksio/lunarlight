@@ -1,0 +1,25 @@
+{
+  "component": "oci",
+  "case": "blob/wrong-content-from-storage",
+  "input": {
+    "answers": [
+      {
+        "status": 307,
+        "headers": [
+          [
+            "Location",
+            "https://blobs.example/b"
+          ]
+        ]
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{ }"
+      }
+    ]
+  },
+  "expect": {
+    "error": "wrong_digest"
+  }
+}

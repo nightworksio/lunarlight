@@ -1,0 +1,65 @@
+{
+  "component": "oci",
+  "case": "blob/redirected-past-the-most",
+  "input": {
+    "answers": [
+      {
+        "status": 307,
+        "headers": [
+          [
+            "Location",
+            "https://blobs.example/b"
+          ]
+        ]
+      },
+      {
+        "status": 307,
+        "headers": [
+          [
+            "Location",
+            "https://blobs.example/b"
+          ]
+        ]
+      },
+      {
+        "status": 307,
+        "headers": [
+          [
+            "Location",
+            "https://blobs.example/b"
+          ]
+        ]
+      },
+      {
+        "status": 307,
+        "headers": [
+          [
+            "Location",
+            "https://blobs.example/b"
+          ]
+        ]
+      },
+      {
+        "status": 307,
+        "headers": [
+          [
+            "Location",
+            "https://blobs.example/b"
+          ]
+        ]
+      },
+      {
+        "status": 307,
+        "headers": [
+          [
+            "Location",
+            "https://blobs.example/b"
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "redirected"
+  }
+}

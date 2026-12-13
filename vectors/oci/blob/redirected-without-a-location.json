@@ -1,0 +1,15 @@
+{
+  "component": "oci",
+  "case": "blob/redirected-without-a-location",
+  "input": {
+    "answers": [
+      {
+        "status": 307,
+        "headers": []
+      }
+    ]
+  },
+  "expect": {
+    "error": "redirected"
+  }
+}

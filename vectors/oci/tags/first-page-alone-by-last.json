@@ -1,0 +1,27 @@
+{
+  "component": "oci",
+  "case": "tags/first-page-alone-by-last",
+  "input": {
+    "page": 1000,
+    "first_page": 2,
+    "page_by": "last",
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[\"a\"]}",
+        "link": "<https://elsewhere.example/v2/acme/app/tags/list?last=a>; rel=\"next\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "tags": [
+        "a"
+      ],
+      "asked": [
+        "https://registry.example/v2/acme/app/tags/list?n=2"
+      ],
+      "more": true
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "oci",
+  "case": "tags/first-page-alone-short",
+  "input": {
+    "page": 1000,
+    "first_page": 2,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[\"a\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "tags": [
+        "a"
+      ],
+      "asked": [
+        "https://registry.example/v2/acme/app/tags/list?n=2"
+      ],
+      "more": false
+    }
+  }
+}

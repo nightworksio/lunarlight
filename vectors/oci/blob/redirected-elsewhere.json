@@ -1,0 +1,20 @@
+{
+  "component": "oci",
+  "case": "blob/redirected-elsewhere",
+  "input": {
+    "answers": [
+      {
+        "status": 307,
+        "headers": [
+          [
+            "Location",
+            "https://cdn.example/b"
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "redirected"
+  }
+}

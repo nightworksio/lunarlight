@@ -1,0 +1,20 @@
+{
+  "component": "oci",
+  "case": "manifest/lenient-entries/sizeless-entry-passed-over",
+  "input": {
+    "body": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.index.v1+json\",\"manifests\":[{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",\"platform\":{\"os\":\"linux\",\"architecture\":\"arm64\"}},{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:6ddf74dfb6187e856dab57d2bf87ab6ae10f093dd7ced7ec1f6d485eff7e7649\",\"size\":7,\"platform\":{\"os\":\"linux\",\"architecture\":\"amd64\"}}]}",
+    "entries": "lenient",
+    "platform": "linux/amd64"
+  },
+  "expect": {
+    "ok": {
+      "form": "index",
+      "media_type": "application/vnd.oci.image.index.v1+json",
+      "digest": "sha256:970488fbd4126e63d92c20b5a3225301fa4148772c562464f34d008568292fb3",
+      "platforms": [
+        "linux/amd64"
+      ],
+      "chosen": "sha256:6ddf74dfb6187e856dab57d2bf87ab6ae10f093dd7ced7ec1f6d485eff7e7649"
+    }
+  }
+}

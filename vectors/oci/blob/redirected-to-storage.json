@@ -1,0 +1,59 @@
+{
+  "component": "oci",
+  "case": "blob/redirected-to-storage",
+  "input": {
+    "answers": [
+      {
+        "status": 401,
+        "headers": [
+          [
+            "WWW-Authenticate",
+            "Bearer realm=\"https://registry.example/token\",service=\"registry.example\""
+          ]
+        ]
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"token\":\"t0k\"}"
+      },
+      {
+        "status": 307,
+        "headers": [
+          [
+            "Location",
+            "https://blobs.example/b?sig=s3cr3t"
+          ]
+        ]
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "blob": "{}",
+      "asked": [
+        {
+          "url": "https://registry.example/v2/acme/app/blobs/sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "authorization": null
+        },
+        {
+          "url": "https://registry.example/token?service=registry.example&scope=repository%3Aacme%2Fapp%3Apull",
+          "authorization": null
+        },
+        {
+          "url": "https://registry.example/v2/acme/app/blobs/sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "authorization": "Bearer t0k"
+        },
+        {
+          "url": "https://blobs.example/b?sig=s3cr3t",
+          "authorization": null
+        }
+      ]
+    }
+  }
+}

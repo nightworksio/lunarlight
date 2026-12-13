@@ -1,0 +1,36 @@
+{
+  "component": "oci",
+  "case": "blob/storage-has-none",
+  "input": {
+    "answers": [
+      {
+        "status": 307,
+        "headers": [
+          [
+            "Location",
+            "https://blobs.example/b"
+          ]
+        ]
+      },
+      {
+        "status": 404,
+        "headers": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "blob": null,
+      "asked": [
+        {
+          "url": "https://registry.example/v2/acme/app/blobs/sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "authorization": null
+        },
+        {
+          "url": "https://blobs.example/b",
+          "authorization": null
+        }
+      ]
+    }
+  }
+}

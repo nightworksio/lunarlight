@@ -1,0 +1,30 @@
+{
+  "component": "oci",
+  "case": "catalog/by-last-link-malformed",
+  "input": {
+    "page": 1,
+    "page_by": "last",
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"acme/a\"]}",
+        "link": "next"
+      },
+      {
+        "status": 200,
+        "body": "{\"repositories\":[]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "repositories": [
+        "acme/a"
+      ],
+      "asked": [
+        "https://registry.example/v2/_catalog?n=1",
+        "https://registry.example/v2/_catalog?n=1&last=acme%2Fa"
+      ]
+    }
+  }
+}
