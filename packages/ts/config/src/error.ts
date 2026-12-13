@@ -3,7 +3,7 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import type { YamlError } from '@nightworksio/lunarlight-yaml';
 
-import { missingKey, TOML_SAYS, tomlPath, tomlReason } from './toml.ts';
+import { missingKey, TOML_SAYS, tomlPath, tomlPlace, tomlReason } from './toml.ts';
 
 /**
  * Why a file is not read or not changed, by the name it has in every language: `too_large` and
@@ -72,7 +72,8 @@ export class ConfigError extends Error {
      * The key path of the setting the error is about, as the steps `get` of the path module reaches
      * it by, where it is about one: the setting whose quote is open, or the key that was asked to be
      * set or reached. A key in a section of an INI file is its section and then its groups; a key
-     * in no section is one step, which may hold `/`.
+     * in no section is one step, which may hold `/`. A TOML file's holds the index of an item of an
+     * array, from `0`, as a step.
      */
     readonly path: readonly string[] | undefined;
     /** The bound the file passed, for `too_large` and `too_many_lines`. */
@@ -147,6 +148,35 @@ export class ConfigError extends Error {
                         ? says
                         : `line ${place.line}, column ${place.column}: ${says}`,
             },
+        });
+        return refused;
+    }
+
+    /**
+     * A program's refusal of the setting at the key path `path` of the TOML `text`, by a check of
+     * its own after the reader took it, read at the place the setting is written: its kind
+     * `refused_setting`, about that setting, at the byte of `text`'s UTF-8, the line and the column
+     * the Rust crate's `Error::toml_setting` places it at.
+     *
+     * The steps are those `path` holds, an item of an array its index from `0`, and the place is
+     * the first byte that names the whole path, as `toml` reads that byte back into it: a key's
+     * first byte, a quote where it is quoted, in a header, a line's dotted key or an inline table
+     * alike; an item of an array its own first byte; and an entry of an array of tables,
+     * `[[vendor]]`'s second as `vendor`, `1`, the key that names it in its header. A key written in
+     * several places is at the first.
+     *
+     * A setting the file leaves out, which the program missed, is at the place of the deepest table
+     * or array on its path the file writes, and one whose first step the file leaves out is at the
+     * start of the file, where a TOML reader places the file's own table. The error names the path
+     * whole either way. An empty path is the file's own table, at its start, and names no setting.
+     */
+    static tomlSetting(text: string, path: readonly string[]): ConfigError {
+        const place = placed(utf8(text), tomlPlace(text, path));
+        const refused = new ConfigError('toml', place, path.length === 0 ? undefined : path);
+        const says = TOML_SAYS.refused_setting;
+        Object.defineProperties(refused, {
+            kind: { value: 'refused_setting' },
+            message: { value: `line ${place.line}, column ${place.column}: ${says}` },
         });
         return refused;
     }

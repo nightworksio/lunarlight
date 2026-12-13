@@ -229,8 +229,12 @@ function ours(how: string | undefined, input: Fields): unknown {
     return standing === 'ours' ? { standing, rest } : { standing };
 }
 
-/** A TOML reader's refusal, which is always answered as one. */
+/** A TOML reader's refusal, or a program's of a setting, which is always answered as one. */
 function toml(how: string | undefined, input: Fields): never {
+    if (how === 'setting') {
+        const { text: written, path: steps } = fields(input, ['text', 'path']);
+        throw ConfigError.tomlSetting(text(written), list(steps).map(text));
+    }
     if (how !== 'refused') {
         throw new TypeError(`no kind of TOML case ${String(how)}`);
     }

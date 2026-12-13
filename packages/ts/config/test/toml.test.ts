@@ -3,8 +3,15 @@ import { describe, expect, test } from 'vitest';
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { quick } from '../../tools/quick.ts';
-import { ConfigError } from '../src/index.ts';
-import { missingKey, TOML_SAYS, tomlPath, tomlReason, type TomlReason } from '../src/toml.ts';
+import { ConfigError, dotted } from '../src/index.ts';
+import {
+    missingKey,
+    TOML_SAYS,
+    tomlPath,
+    tomlPlace,
+    tomlReason,
+    type TomlReason,
+} from '../src/toml.ts';
 
 /** The key path at byte `at` of `text`, dotted. */
 function at(text: string, offset: number): string {
@@ -109,6 +116,9 @@ describe('a TOML reader refusal', () => {
             ['invalid value, expected `=`', 'toml'],
             ['string values must be quoted', 'toml'],
             ['the port is taken', 'toml'],
+            // A program's refusal of a setting is asked by its path, never read from words.
+            ['refused_setting', 'toml'],
+            ['the program refuses the setting', 'toml'],
             ['', 'toml'],
         ];
         for (const [message, reason] of said) {
@@ -119,6 +129,7 @@ describe('a TOML reader refusal', () => {
     test('says each reason in its own words', () => {
         expect(TOML_SAYS).toEqual({
             toml: 'the TOML reader refuses the file',
+            refused_setting: 'the program refuses the setting',
             duplicate_key: 'a key is written twice',
             unknown_field: 'a setting is not one that is read',
             missing_field: 'a setting that is needed is missing',
@@ -308,5 +319,183 @@ describe('the key path of a byte', () => {
         expect(tomlPath(deep, depth + 4)).toHaveLength(depth + 1);
         const tables = `a = ${'{ b = '.repeat(depth / 2)}`;
         expect(tomlPath(tables, tables.length)).toHaveLength(depth / 2 + 1);
+    });
+});
+
+/**
+ * Where the setting at the dotted `path` of `text` is placed, as the line, the column and the text
+ * the place starts with. The path is read as `dotted` reads one, a `.` within a step behind a `\`.
+ */
+function placed(text: string, path: string): [number | undefined, number | undefined, string] {
+    const error = ConfigError.tomlSetting(text, dotted(path));
+    // A decoder drops a byte order mark it starts at, unless told to keep it.
+    const rest = new TextDecoder('utf-8', { ignoreBOM: true }).decode(
+        utf8(text).subarray(error.at ?? 0),
+    );
+    return [error.line, error.column, Array.from(rest).slice(0, 3).join('')];
+}
+
+/** The files the Rust crate places every key and item of where its TOML reader reads them. */
+const FILES = [
+    'title = "x"\n[owner]\nname = "Tom"\ndob = 1979-05-27 07:32:00-08:00\n',
+    '[a.b.c]\nd = 1\n[a]\ne = 2\n[a."f.g"]\nh = 3\n[\'i\'.j]\nk = 4\n',
+    '[[fruits]]\nname = "apple"\n[fruits.physical]\ncolor = "red"\n[[fruits.varieties]]\nname = "red delicious"\n[[fruits.varieties]]\nname = "granny smith"\n[[fruits]]\nname = "banana"\n[[fruits.varieties]]\nname = "plantain"\n',
+    'a.b.c = 1\na.d = "x"\n"q.r".s = true\nsite."google.com" = true\n',
+    'points = [ { x = 1, y = 2 }, { x = 7, y = 8, z = { w = [1, 2] } } ]\n',
+    'multi = [\n  1, # one\n  2,\n  # nothing\n  [3, 4],\n]\n',
+    's1 = """\n[not a table]\nx = 1\n"""\ns2 = \'\'\'\n# no comment ]\n\'\'\'\ns3 = "a\\"b"\nafter = 1\n',
+    'inline = {\n  a = 1, # one\n  b = { c = [ "x", \'y\' ] },\n}\n',
+    '﻿bom = 1\n[t]\nv = 2\n',
+    'crlf = 1\r\n[t]\r\nv = [1,\r\n2]\r\n',
+    '"é" = 1\n["ü".\'ö\']\n"\\u00e9\\n" = 2\n',
+    'f = [1.5, -0.0, inf, nan, 1e10, 0x1F, 1979-05-27, 07:32:00, 1979-05-27T07:32:00.999]\n',
+    'quote = """a"""""\nnext = \'\'\'b\'\'\'\'\'\nlast = 1\n',
+    'x.a = 1\na.a = 2\n[b]\nc.d = 3\n[b.e]\nf = 4\n[[g]]\nh = [5, 6]\n[[g]]\nh = [7]\n',
+    '[[v]]\nid = 1\n[[v.s]]\nb = 1\n[[v]]\nid = 2\n[[v.s]]\nb = 2\n[[v.s]]\nb = 3\n[v.t]\nc = 4\n',
+];
+
+describe('the place of a key path', () => {
+    test('is the first byte that names it, however it is written', () => {
+        const cases: [string, string, [number, number, string]][] = [
+            // A key of a table a header opens, and the header's own keys.
+            ['[server]\nport = 1\n', 'server.port', [2, 1, 'por']],
+            ['[server]\nport = 1\n', 'server', [1, 2, 'ser']],
+            ['[a.b]\nc = 1\n', 'a', [1, 2, 'a.b']],
+            ['[a.b]\nc = 1\n', 'a.b', [1, 4, 'b]\n']],
+            ['[ a . "b c" ]\nd = 1\n', 'a.b c.d', [2, 1, 'd =']],
+            ['[ a . "b c" ]\nd = 1\n', 'a.b c', [1, 7, '"b ']],
+            // A dotted key, each of its steps where it is written.
+            ['a.b.c = 1\n', 'a.b.c', [1, 5, 'c =']],
+            ['a.b.c = 1\n', 'a.b', [1, 3, 'b.c']],
+            ["x = 0\nsite.'b.c' = 1\n", 'site.b\\.c', [2, 6, "'b."]],
+            ['[t]\nu.v = 1\n', 't.u.v', [2, 3, 'v =']],
+            // An inline table's entries, and its own dotted keys.
+            ['server = { port = 1, host = "h" }\n', 'server.host', [1, 22, 'hos']],
+            ['a = { b.c = 1, d = { e = 2 } }\n', 'a.b.c', [1, 9, 'c =']],
+            ['a = { b.c = 1, d = { e = 2 } }\n', 'a.d.e', [1, 22, 'e =']],
+            // An array's items, by their index, in arrays and inline tables.
+            ['a = [1, 2, [3, 4]]\n', 'a.1', [1, 9, '2, ']],
+            ['a = [1, 2, [3, 4]]\n', 'a.2.1', [1, 16, '4]]']],
+            ['a = [\n  { b = 1 },\n  { b = 2 },\n]\n', 'a.1', [3, 3, '{ b']],
+            ['a = [\n  { b = 1 },\n  { b = 2 },\n]\n', 'a.1.b', [3, 5, 'b =']],
+            // An entry of an array of tables is the key that names it in its header, the array
+            // itself its first; one within another's entry is counted within it.
+            ['[[v]]\nid = 1\n[[v]]\nid = 2\n', 'v.1', [3, 3, 'v]]']],
+            ['[[v]]\nid = 1\n[[v]]\nid = 2\n', 'v.1.id', [4, 1, 'id ']],
+            ['[[v]]\nid = 1\n[[v]]\nid = 2\n', 'v', [1, 3, 'v]]']],
+            ['[[v]]\n[[v.s]]\n[[v]]\n[[v.s]]\n[[v.s]]\nb = 1\n', 'v.1.s.1.b', [6, 1, 'b =']],
+            ['[[v]]\n[[v.s]]\n[[v]]\n[[v.s]]\n[[v.s]]\nb = 1\n', 'v.1.s.1', [5, 5, 's]]']],
+        ];
+        for (const [text, path, expected] of cases) {
+            expect(placed(text, path), `${JSON.stringify(text)} ${path}`).toEqual(expected);
+        }
+    });
+
+    test('of a setting the file leaves out is the deepest table it writes', () => {
+        const cases: [string, string, [number, number, string]][] = [
+            ['[server]\nport = 1\n', 'server.host', [1, 2, 'ser']],
+            ['[server]\nport = 1\n', 'server.tls.cert', [1, 2, 'ser']],
+            ['a.b = 1\n', 'a.c', [1, 1, 'a.b']],
+            ['a = { b = 1 }\n', 'a.c', [1, 1, 'a =']],
+            ['a = [1, 2]\n', 'a.5', [1, 1, 'a =']],
+            // Through a value that is no table, the value's key.
+            ['a = 1\n', 'a.b', [1, 1, 'a =']],
+            // A first step the file leaves out is the file's own table's, at its start, a byte
+            // order mark before it or not.
+            ['﻿[a]\nb = 1\n', 'c.d', [1, 1, '﻿[a']],
+        ];
+        for (const [text, path, expected] of cases) {
+            expect(placed(text, path), `${JSON.stringify(text)} ${path}`).toEqual(expected);
+        }
+        const error = ConfigError.tomlSetting('', ['a']);
+        expect([error.at, error.line, error.column]).toEqual([0, 1, 1]);
+    });
+
+    test('of a path written in several places is the first', () => {
+        // A table some of whose keys are dotted and others in a header.
+        let text = 'a.b = 1\n[a.c]\nd = 2\n[a.c.e]\n';
+        expect(placed(text, 'a')).toEqual([1, 1, 'a.b']);
+        expect(placed(text, 'a.c')).toEqual([2, 4, 'c]\n']);
+        // A header that opens a table after one within it names it.
+        text = '[a.b]\nx = 1\n[a]\ny = 2\n';
+        expect(placed(text, 'a')).toEqual([1, 2, 'a.b']);
+        expect(placed(text, 'a.y')).toEqual([4, 1, 'y =']);
+        // The table a header opens is where its first header names it.
+        expect(placed('[a]\nx = 1\n[b]\n[a.c]\n', 'a.z')).toEqual([1, 2, 'a]\n']);
+    });
+
+    test('takes a step as the sought one only after the steps before it', () => {
+        // A key of the same name in another table is not the setting.
+        expect(placed('x.a = 1\na.a = 2\n', 'a.a')).toEqual([2, 3, 'a =']);
+        // After a header, the steps of the table before it are no longer held.
+        expect(placed('[a]\n[c]\nb = 1\n', 'a.b')).toEqual([1, 2, 'a]\n']);
+        // Nor after a line, or an array's item, or an inline table's entry.
+        expect(placed('a.x = 1\nb = 1\n', 'a.b')).toEqual([1, 1, 'a.x']);
+        expect(placed('a = [[1], 2]\n', 'a.0.1')).toEqual([1, 6, '[1]']);
+        const text = 'a = { x = { y = 1 }, y = 2 }\n';
+        expect(placed(text, 'a.x.y')).toEqual([1, 13, 'y =']);
+        expect(placed(text, 'a.y')).toEqual([1, 22, 'y =']);
+        // An index is a step written as the reader counts it, from `0`.
+        expect(placed('a = [1, 2]\n', 'a.01')).toEqual([1, 1, 'a =']);
+        // A key that is written as a number is a key all the same.
+        expect(placed('[t]\n"0" = 1\n', 't.0')).toEqual([2, 1, '"0"']);
+    });
+
+    test('names its path whole, and neither its message nor its JSON does', () => {
+        const text = '[server]\ntoken = "hunter2"\n';
+        const error = ConfigError.tomlSetting(text, ['server', 'token']);
+        expect([error.reason, error.kind, error.at, error.path]).toEqual([
+            'toml',
+            'refused_setting',
+            9,
+            ['server', 'token'],
+        ]);
+        expect(error.message).toBe('line 2, column 1: the program refuses the setting');
+        expect(error.withPath()).toBe(
+            'line 2, column 1, setting server.token: the program refuses the setting',
+        );
+        expect(JSON.stringify(error)).not.toContain('hunter2');
+        expect(error).toBeInstanceOf(ConfigError);
+        // The path asked is the error's, the steps the file leaves out among it.
+        const missing = ConfigError.tomlSetting(text, ['server', 'tls', 'cert']);
+        expect([missing.path, missing.line, missing.column]).toEqual([
+            ['server', 'tls', 'cert'],
+            1,
+            2,
+        ]);
+        // An empty path is the file's own table, which names no setting.
+        const own = ConfigError.tomlSetting(text, []);
+        expect([own.at, own.line, own.column, own.path]).toEqual([0, 1, 1, undefined]);
+        expect(own.withPath()).toBe('line 1, column 1: the program refuses the setting');
+    });
+
+    test('of the path of every byte is where that path is read back', () => {
+        for (const file of FILES) {
+            for (let offset = 0; offset <= utf8(file).length; offset += 1) {
+                const steps = tomlPath(file, offset);
+                // The file's own table names no setting, and is at the start.
+                if (steps.length > 0) {
+                    const found = tomlPlace(file, steps);
+                    expect(tomlPath(file, found), `${JSON.stringify(file)} at ${offset}`).toEqual(
+                        steps,
+                    );
+                }
+            }
+        }
+    });
+
+    test('of a file nested deep or headed deep is found in the time of its text', () => {
+        const depth = quick(100_000, 10_000);
+        const deep = `a = ${'['.repeat(depth)}1${']'.repeat(depth)}`;
+        expect(tomlPlace(deep, ['a', ...Array.from({ length: depth }, () => '0')])).toBe(depth + 4);
+        // A header of many steps, then many lines under it: each line's steps are pushed onto the
+        // header's, not a copy of it.
+        const steps = depth / 2;
+        const header = `[${Array.from({ length: steps }, () => 'a').join('.')}]\n`;
+        const text = `${header}${'b = 1\n'.repeat(steps)}`;
+        expect(tomlPlace(text, [...Array.from({ length: steps }, () => 'a'), 'c'])).toBe(
+            header.length - 3,
+        );
+        expect(tomlPath(text, text.length - 2)).toHaveLength(steps + 1);
     });
 });

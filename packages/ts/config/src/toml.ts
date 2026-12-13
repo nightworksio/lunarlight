@@ -5,17 +5,25 @@
 // reads it, without reading a value: the table each header opens, an array of tables counted item
 // by item, the keys of each line, the items of each array and the entries of each inline table.
 // The file is read as its UTF-8, so every byte is where the Rust crate and the reader count it.
+//
+// A program also refuses a setting after the reader took it, by a check of its own, and knows it by
+// its key path. The place is found the other way, from the path to the byte the setting is written
+// at, by the same reading: each step of the path being read is pushed with the byte it starts at,
+// and the first byte the whole path is pushed at is the setting's place.
 
 import { type Bytes, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /**
  * What a TOML reader refused a file for, by the name it has in every language: `toml` for the
  * reader's own words, its syntax among them, or a check of the program's that serde has no word for;
- * `duplicate_key`, which TOML refuses; and serde's `unknown_field`, `missing_field`,
- * `duplicate_field`, `invalid_type`, `invalid_value`, `invalid_length` and `unknown_variant`.
+ * `duplicate_key`, which TOML refuses; serde's `unknown_field`, `missing_field`,
+ * `duplicate_field`, `invalid_type`, `invalid_value`, `invalid_length` and `unknown_variant`; and
+ * `refused_setting`, a program's own check of a setting it names by its key path, which no message
+ * is read as.
  */
 export type TomlReason =
     | 'toml'
+    | 'refused_setting'
     | 'duplicate_key'
     | 'unknown_field'
     | 'missing_field'
@@ -40,6 +48,7 @@ const SAID: readonly (readonly [string, TomlReason])[] = [
 /** What each reason means. */
 export const TOML_SAYS: Readonly<Record<TomlReason, string>> = {
     toml: 'the TOML reader refuses the file',
+    refused_setting: 'the program refuses the setting',
     duplicate_key: 'a key is written twice',
     unknown_field: 'a setting is not one that is read',
     missing_field: 'a setting that is needed is missing',
@@ -135,11 +144,12 @@ function node(): Node {
 
 /**
  * The path of the table a header of `steps` opens in the tables under `root`, `array` where it is
- * `[[…]]`, with the length of that path after each step: a step that is an array of tables is
- * followed by the index of its last item, and the last step of `[[…]]` adds an item.
+ * `[[…]]`, pushed onto `trail` in place of what it held, each step at the byte its key starts at;
+ * and the length of that path after each step: a step that is an array of tables is followed by
+ * the index of its last item, at the same byte, and the last step of `[[…]]` adds an item.
  */
-function opened(root: Node, steps: readonly Step[], array: boolean): [string[], number[]] {
-    const path: string[] = [];
+function opened(root: Node, steps: readonly Step[], array: boolean, trail: Trail): number[] {
+    trail.truncate(0);
     const lengths: number[] = [];
     let at = root;
     steps.forEach((step, index) => {
@@ -148,7 +158,7 @@ function opened(root: Node, steps: readonly Step[], array: boolean): [string[], 
             child = node();
             at.keys.set(step.key, child);
         }
-        path.push(step.key);
+        trail.push(step.key, step.start);
         at = child;
         if (array && index + 1 === steps.length) {
             (child.items ??= []).push(node());
@@ -156,12 +166,58 @@ function opened(root: Node, steps: readonly Step[], array: boolean): [string[], 
         const items = child.items ?? [];
         const last = items.at(-1);
         if (last !== undefined) {
-            path.push(String(items.length - 1));
+            trail.push(String(items.length - 1), step.start);
             at = last;
         }
-        lengths.push(path.length);
+        lengths.push(trail.steps.length);
     });
-    return [path, lengths];
+    return lengths;
+}
+
+/**
+ * The key path being read, each step pushed as the reader reaches it: so that a path is held once
+ * however many lines a table's header leads, and the steps of each line, each array and each
+ * inline table are pushed onto its table's and taken off again.
+ *
+ * Where a path is sought, the trail counts how many of the steps it holds are the sought path's
+ * first, as they are pushed and taken off, and keeps the byte the deepest of them is first pushed
+ * at. A step pushed is compared alone, with the one step of the sought path after those counted, so
+ * the file is read in the time of its text however deep its paths are.
+ */
+class Trail {
+    readonly steps: string[] = [];
+    readonly #sought: readonly string[];
+    /** How many of the steps held are the first steps of the sought path. */
+    #matched = 0;
+    /** How many of the sought path's leading steps were found. */
+    #depth = 0;
+    /** The byte the first of them that deep was pushed at. */
+    at = 0;
+
+    constructor(sought: readonly string[]) {
+        this.#sought = sought;
+    }
+
+    /**
+     * `step`, written at the byte `start`, after the steps held. A path written again keeps its
+     * first place.
+     */
+    push(step: string, start: number): void {
+        if (this.#matched === this.steps.length && this.#sought[this.#matched] === step) {
+            this.#matched += 1;
+            if (this.#matched > this.#depth) {
+                this.#depth = this.#matched;
+                this.at = start;
+            }
+        }
+        this.steps.push(step);
+    }
+
+    /** The first `length` steps alone. */
+    truncate(length: number): void {
+        this.steps.length = length;
+        this.#matched = Math.min(this.#matched, length);
+    }
 }
 
 /**
@@ -178,14 +234,71 @@ class Scan {
     readonly #at: number;
     /** The next byte to read. */
     i = 0;
+    /** The key path of what is being read. */
+    readonly trail: Trail;
 
-    constructor(bytes: Bytes, at: number) {
+    constructor(bytes: Bytes, at: number, sought: readonly string[]) {
         this.#bytes = bytes;
         this.#at = at;
+        this.trail = new Trail(sought);
     }
 
-    get at(): number {
-        return this.#at;
+    /** Reads the file up to the byte asked about, the trail left its key path. */
+    read(): void {
+        // A reader skips the byte order mark a file may start with.
+        if (this.#bytes[0] === 0xef && this.#bytes[1] === 0xbb && this.#bytes[2] === 0xbf) {
+            this.advance(3);
+        }
+        const root = node();
+        // How many steps of the trail are the table's the last header opened.
+        let table = 0;
+        for (;;) {
+            this.blank();
+            if (this.passed()) {
+                return;
+            }
+            const start = this.i;
+            if (this.byte() === OPEN_ARRAY) {
+                const array = this.byte(1) === OPEN_ARRAY;
+                this.advance(array ? 2 : 1);
+                const steps = this.keys();
+                const lengths = opened(root, steps, array, this.trail);
+                if (!this.line() || this.#at < this.i) {
+                    // A bracket is the whole table's, and a key the table it names.
+                    if (this.#at >= (steps[0]?.start ?? start)) {
+                        this.trail.truncate(
+                            lengths[through(steps, this.#at) - 1] ?? this.trail.steps.length,
+                        );
+                    }
+                    return;
+                }
+                table = this.trail.steps.length;
+                continue;
+            }
+            const steps = this.keys();
+            for (const step of steps) {
+                this.trail.push(step.key, step.start);
+            }
+            if (this.passed()) {
+                this.trail.truncate(table + through(steps, this.#at));
+                return;
+            }
+            if (this.byte() === EQUALS) {
+                this.advance(1);
+                this.spaces();
+                const byte = this.byte();
+                if (byte !== undefined && startsValue(byte) && this.value()) {
+                    return;
+                }
+            }
+            // What is left of the line, a comment or what no reader takes, is the setting's, its
+            // line end with it, and so is the end of a text whose last line has none: a value that
+            // ends leaves the trail its setting's path.
+            if (!this.line() || this.#at < this.i) {
+                return;
+            }
+            this.trail.truncate(table);
+        }
     }
 
     byte(ahead = 0): number | undefined {
@@ -355,22 +468,22 @@ class Scan {
     }
 
     /**
-     * The path of the byte asked about where the value at the cursor, whose path is `path`, holds
-     * it, or nothing where the value ends before it. The arrays and inline tables within are read on
-     * a stack of their own, so a file nested deep is read in as much memory as its text and no more
-     * of the call stack.
+     * Whether the value at the cursor, whose path the trail holds, holds the byte asked about, the
+     * trail left its path; false where the value ends before it, the trail left the value's own. The
+     * arrays and inline tables within are read on a stack of their own, so a file nested deep is
+     * read in as much memory as its text and no more of the call stack.
      */
-    value(path: readonly string[]): string[] | undefined {
+    value(): boolean {
         const frames: Frame[] = [];
-        const here = [...path];
         for (;;) {
             const byte = this.byte();
             if (byte === OPEN_ARRAY || byte === OPEN_TABLE) {
                 this.advance(1);
+                const depth = this.trail.steps.length;
                 frames.push(
                     byte === OPEN_ARRAY
-                        ? { array: true, depth: here.length, items: 0 }
-                        : { array: false, depth: here.length },
+                        ? { array: true, depth, items: 0 }
+                        : { array: false, depth },
                 );
             } else if (byte === QUOTE || byte === APOSTROPHE) {
                 this.string(byte);
@@ -380,23 +493,23 @@ class Scan {
             // Once what was read holds the byte asked about, the path is the value's, or that of
             // the frame a bracket opened: this is the one place reading stops at it.
             if (this.passed()) {
-                return here;
+                return true;
             }
-            if (!this.next(frames, here)) {
-                return undefined;
+            if (!this.next(frames)) {
+                return false;
             }
         }
     }
 
     /**
      * Past what comes after a value in the innermost of `frames`, the brackets that close frames on
-     * the way among it, up to the next value, `here` left its path; or up to the byte asked about,
-     * where it is passed first, `here` left the path of what holds it. Either way the reader reads
-     * on, and `value` stops at that byte. False where the last frame closes first.
+     * the way among it, up to the next value, the trail left its path; or up to the byte asked
+     * about, where it is passed first, the trail left the path of what holds it. Either way the
+     * reader reads on, and `value` stops at that byte. False where the last frame closes first.
      */
-    next(frames: Frame[], here: string[]): boolean {
+    next(frames: Frame[]): boolean {
         for (let frame = frames.at(-1); frame !== undefined; frame = frames.at(-1)) {
-            here.length = frame.depth;
+            this.trail.truncate(frame.depth);
             this.blank();
             if (this.passed()) {
                 return true;
@@ -413,11 +526,11 @@ class Scan {
                 this.advance(1);
             } else if (frame.array) {
                 // Each value is the array's next item, with a comma before it or none, as the
-                // author counts them.
-                here.push(String(frame.items));
+                // author counts them, and starts here.
+                this.trail.push(String(frame.items), this.i);
                 frame.items += 1;
                 return true;
-            } else if (this.entry(here)) {
+            } else if (this.entry()) {
                 return true;
             }
         }
@@ -425,14 +538,18 @@ class Scan {
     }
 
     /**
-     * Past the keys of an entry of an inline table at the cursor, added to `here`, and its `=`:
-     * whether the reader reads on, to the entry's value or to the byte asked about where it is
+     * Past the keys of an entry of an inline table at the cursor, pushed onto the trail, and its
+     * `=`: whether the reader reads on, to the entry's value or to the byte asked about where it is
      * among them. False where what follows is the table's.
      */
-    entry(here: string[]): boolean {
+    entry(): boolean {
         const steps = this.keys();
+        const depth = this.trail.steps.length;
+        for (const step of steps) {
+            this.trail.push(step.key, step.start);
+        }
         if (this.passed()) {
-            here.push(...steps.slice(0, through(steps, this.at)).map((step) => step.key));
+            this.trail.truncate(depth + through(steps, this.#at));
             return true;
         }
         if (steps.length === 0 && this.byte() !== EQUALS) {
@@ -441,7 +558,6 @@ class Scan {
             this.advance(1);
             return false;
         }
-        here.push(...steps.map((step) => step.key));
         if (this.byte() === EQUALS) {
             this.advance(1);
             this.spaces();
@@ -454,65 +570,26 @@ class Scan {
     }
 }
 
-/** `table`'s path, then each of `steps`. */
-function joined(table: readonly string[], steps: readonly Step[]): string[] {
-    return [...table, ...steps.map((step) => step.key)];
-}
-
 /**
  * The key path of the setting at byte `at` of the UTF-8 of the TOML `text`, as `ConfigError.toml`
  * names one: empty for a byte of the file's own table.
  */
 export function tomlPath(text: string, at: number): string[] {
-    const bytes = utf8(text);
-    const scan = new Scan(bytes, at);
-    // A reader skips the byte order mark a file may start with.
-    if (text.startsWith('\uFEFF')) {
-        scan.advance(3);
-    }
-    const root = node();
-    let table: string[] = [];
-    for (;;) {
-        scan.blank();
-        if (scan.passed()) {
-            return table;
-        }
-        const start = scan.i;
-        if (scan.byte() === OPEN_ARRAY) {
-            const array = scan.byte(1) === OPEN_ARRAY;
-            scan.advance(array ? 2 : 1);
-            const steps = scan.keys();
-            const [path, lengths] = opened(root, steps, array);
-            if (!scan.line() || at < scan.i) {
-                // A bracket is the whole table's, and a key the table it names.
-                if (at < (steps[0]?.start ?? start)) {
-                    return path;
-                }
-                return path.slice(0, lengths[through(steps, at) - 1] ?? path.length);
-            }
-            table = path;
-            continue;
-        }
-        const steps = scan.keys();
-        if (scan.passed()) {
-            return joined(table, steps.slice(0, through(steps, at)));
-        }
-        const setting = joined(table, steps);
-        if (scan.byte() === EQUALS) {
-            scan.advance(1);
-            scan.spaces();
-            const byte = scan.byte();
-            const found = byte !== undefined && startsValue(byte) ? scan.value(setting) : undefined;
-            if (found !== undefined) {
-                return found;
-            }
-        }
-        // What is left of the line, a comment or what no reader takes, is the setting's, its line
-        // end with it, and so is the end of a text whose last line has none.
-        if (!scan.line() || at < scan.i) {
-            return setting;
-        }
-    }
+    const scan = new Scan(utf8(text), at, []);
+    scan.read();
+    return scan.trail.steps;
+}
+
+/**
+ * The byte of the UTF-8 of the TOML `text` the key path `sought` is first written at, or that of
+ * the deepest of its leading steps the text writes, as `ConfigError.tomlSetting` places one: the
+ * start of the text where it writes none of them. No byte is asked about, so the file is read to
+ * its end, which costs no more than reading it once: a place found whole keeps its first byte.
+ */
+export function tomlPlace(text: string, sought: readonly string[]): number {
+    const scan = new Scan(utf8(text), Number.POSITIVE_INFINITY, sought);
+    scan.read();
+    return scan.trail.at;
 }
 
 /** The escapes of a basic string that stand for one character, and what each stands for. */
