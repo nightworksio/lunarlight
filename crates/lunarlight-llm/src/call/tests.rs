@@ -91,6 +91,7 @@ fn nothing_answering_is_the_call_s_own_error() {
     );
     let error = answered(run(call, &http)).unwrap().unwrap_err();
     assert_eq!(error.reason(), Kind::Unanswered(UnansweredKind::TimedOut));
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
