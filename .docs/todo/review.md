@@ -773,3 +773,10 @@ reader it matches does (P9.52).
       only its default features bring, so a test build with fewer fails.
       Change: each is gated on the features it needs, and the feature
       check builds them.
+- [ ] **Q20.10 A Forgejo issue poll trusts a first page that did not
+      change.** (S) forge asks a poll of issues with the cursor's
+      validators on every forge, and a 304 ends the read. Forgejo lists
+      issues by when each was made, so where more than a page changed at
+      or after the mark, an issue changed since can sit past a first page
+      that answers nothing changed. Change: a Forgejo issue poll asks with
+      no validators, as `ReadBack::whole` does, in Rust and TS.
