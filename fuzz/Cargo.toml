@@ -226,6 +226,15 @@ test = false
 doc = false
 bench = false
 
+# `openid::Rules::check` of a token the target signs, of the fuzzer's
+# header, claims, rules and time, held to what the rules ask.
+[[bin]]
+name = "webhook_id_token"
+path = "fuzz_targets/webhook_id_token.rs"
+test = false
+doc = false
+bench = false
+
 # `token`'s `Keys::read` of a text nobody signed, and of a token minted
 # from the fuzzer's purpose, life, subject, nonce and time.
 [[bin]]

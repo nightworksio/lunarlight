@@ -1,5 +1,5 @@
 # The headers and the spellings the vendors of the catalogue sign with, for
-# the webhook target:
+# the webhook targets, and the names an ID token is written with:
 # cargo +nightly fuzz run --fuzz-dir fuzz webhook_verify -- -dict=fuzz/webhook.dict
 "webhook-signature"
 "webhook-id"
@@ -58,3 +58,26 @@
 ","
 "."
 ":"
+# What an ID token's header and claims are named and written with.
+"alg"
+"kid"
+"crit"
+"EdDSA"
+"Ed25519"
+"RS256"
+"PS384"
+"ES256"
+"ES384"
+"iss"
+"aud"
+"azp"
+"sub"
+"iat"
+"nbf"
+"exp"
+"auth_time"
+"nonce"
+"at_hash"
+"c_hash"
+"https://token.actions.example"
+"https://hooks.example"
