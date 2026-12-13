@@ -2,6 +2,8 @@
 // refused: parsers that roll an impossible component forward book 31 February on 3 March without a
 // word, and a year written in two digits where four were asked for lands in the first century.
 
+import { daysIn } from '@nightworksio/lunarlight-bytes';
+
 import { Flaw } from './refused.ts';
 import { digits, trim } from './text.ts';
 
@@ -16,21 +18,10 @@ const HALF_A_YEAR = 6;
 
 /** The day of `year`, `month` and `date`, where the calendar has it. */
 export function day(year: number, month: number, date: number): Day | Flaw {
-    const long = [31, leap(year) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
-    if (
-        year < EARLIEST_YEAR ||
-        year > LATEST_YEAR ||
-        long === undefined ||
-        date < 1 ||
-        date > long
-    ) {
+    if (year < EARLIEST_YEAR || year > LATEST_YEAR || date < 1 || date > daysIn(year, month)) {
         return Flaw.DATE;
     }
     return `${year}-${String(month).padStart(2, '0')}-${String(date).padStart(2, '0')}`;
-}
-
-function leap(year: number): boolean {
-    return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
 }
 
 /** The year and the month of `day`. */

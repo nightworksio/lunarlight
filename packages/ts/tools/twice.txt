@@ -36,7 +36,3 @@ packages/ts/oauth/test/discovery.test.ts:kind
 packages/ts/oauth/test/pkce.test.ts:kind
 packages/ts/oauth/test/request.test.ts:kind
 packages/ts/oauth/test/token.test.ts:kind
-
-# Q13.5: time and calendar arithmetic is written once, in bytes.
-packages/ts/schedule/src/calendar.ts:leap
-packages/ts/statement/src/own/date.ts:leap
