@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use jiff::Timestamp;
-use lunarlight_crypto::{Jwk, PrivateKey, PublicKey, SharedKey};
+use lunarlight_crypto::{PrivateKey, PublicKey, SharedKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, FakeRandom, answered};
@@ -40,11 +40,21 @@ pub(crate) const NOW: i64 = 1_800_000_000;
 /// The nonce the tests draw: the bytes 0 to 15.
 pub(crate) const NONCE: [u8; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 
-/// The Ed25519 key of RFC 8037's appendix A.1, its private half.
-const ED25519: &str = r#"{"kty":"OKP","crv":"Ed25519","d":"nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A","x":"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"}"#;
+// The keys are read from crypto's fixtures, which keep every published key
+// a scanner of secrets would take for a leaked one: a private half as the
+// base64 of its PKCS#8, and a public half as a PEM.
+
+/// The Ed25519 key of RFC 8037's appendix A, its private half.
+const ED25519: &str = include_str!("../../lunarlight-crypto/fixtures/rfc8037-a-pkcs8.b64");
+
+/// The Ed25519 key of RFC 8037's appendix A, its public half.
+const ED25519_PUBLIC: &str = include_str!("../../lunarlight-crypto/fixtures/rfc8037-a-spki.pem");
 
 /// The P-256 key of RFC 7515's appendix A.3, its private half.
-const P256: &str = r#"{"kty":"EC","crv":"P-256","x":"f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU","y":"x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0","d":"jpsQnnGQmL-YBIffH1136cLdT2MAmA8wt8Y2N9bRVsI"}"#;
+const P256: &str = include_str!("../../lunarlight-crypto/fixtures/rfc7515-a3-pkcs8.b64");
+
+/// The P-256 key of RFC 7515's appendix A.3, its public half.
+const P256_PUBLIC: &str = include_str!("../../lunarlight-crypto/fixtures/rfc7515-a3-spki.pem");
 
 /// A shared key of `bytes` bytes, each `byte`.
 pub(crate) fn shared(byte: u8, bytes: usize) -> SharedKey {
@@ -56,29 +66,34 @@ pub(crate) fn key() -> SharedKey {
     shared(7, 32)
 }
 
-/// The key of `json`, a private JWK.
-fn jwk(json: &str) -> Jwk {
-    Jwk::read_secret(&Secret::new(json.to_owned())).unwrap()
+/// The private key whose PKCS#8 is the base64 `body`, in the armour the
+/// fixture leaves out.
+fn private(body: &str) -> PrivateKey {
+    let block = format!(
+        "-----BEGIN PRIVATE KEY-----\n{}\n-----END PRIVATE KEY-----\n",
+        body.trim()
+    );
+    PrivateKey::from_pem(&Secret::new(block)).unwrap()
 }
 
 /// RFC 8037's Ed25519 key, its private half.
 pub(crate) fn ed25519_private() -> PrivateKey {
-    jwk(ED25519).private().unwrap().clone()
+    private(ED25519)
 }
 
 /// RFC 8037's Ed25519 key, its public half.
 pub(crate) fn ed25519_public() -> PublicKey {
-    jwk(ED25519).public().unwrap().clone()
+    PublicKey::from_pem(ED25519_PUBLIC).unwrap()
 }
 
 /// RFC 7515's P-256 key, its private half.
 pub(crate) fn p256_private() -> PrivateKey {
-    jwk(P256).private().unwrap().clone()
+    private(P256)
 }
 
 /// RFC 7515's P-256 key, its public half.
 pub(crate) fn p256_public() -> PublicKey {
-    jwk(P256).public().unwrap().clone()
+    PublicKey::from_pem(P256_PUBLIC).unwrap()
 }
 
 /// The ports carried out for real.
