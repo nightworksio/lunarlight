@@ -8,16 +8,18 @@
 // validators, and an answer that nothing changed ends it. Otherwise it reads the next page while
 // the last it read holds nothing the poll before had read, up to the most pages it reads.
 //
-// An item is one the poll before had read where it was made or last changed no later than the mark.
-// Its id alone does not say so, since an item keeps its id when it changes, so the id decides only
-// where the item or the cursor has no time to compare. Every item a page lists is weighed, not only
-// those the caller keeps: an item the caller filters out is never seen, and a page of them would
-// read as one the poll before had not reached. The read stops at the most pages it reads, and is cut
-// where it stops there, or at a next page the caller does not follow, before it reached what the
-// poll before had read; the cursor moves all the same, as one kept as it was would read the same
-// pages at every poll. A later page that is no success cuts the read too, and there the cursor
-// stays as it was, since the next poll may read what that page held. A cursor that has read
-// nothing yet reads the first page alone.
+// An item is one the poll before had read where it was made or last changed before the mark, or at
+// the mark itself with an id seen: a service that writes whole seconds stamps two items made in one
+// second alike, and the one made after the read would otherwise pass for read. So the cursor keeps
+// the id of every item at its mark. An id alone does not say an item was read, since an item keeps
+// its id when it changes, so the id decides otherwise only where the item or the cursor has no time
+// to compare. Every item a page lists is weighed, not only those the caller keeps: an item the
+// caller filters out is never seen, and a page of them would read as one the poll before had not
+// reached. The read stops at the most pages it reads, and is cut where it stops there, or at a next
+// page the caller does not follow, before it reached what the poll before had read; the cursor
+// moves all the same, as one kept as it was would read the same pages at every poll. A later page
+// that is no success cuts the read too, and there the cursor stays as it was, since the next poll
+// may read what that page held. A cursor that has read nothing yet reads the first page alone.
 
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
@@ -127,13 +129,16 @@ export class Cursor {
     }
 
     /**
-     * Whether the poll before had read `item`: it was made or last changed no later than the mark,
-     * or, where the item or the cursor has no time to compare, its id is one seen.
+     * Whether the poll before had read `item`: it was made or last changed before the mark, or at
+     * the mark with an id seen, as an item made in the second of the last one read is stamped alike
+     * where a service writes whole seconds; or, where the item or the cursor has no time to compare,
+     * its id is one seen.
      */
     knows(item: Stamped): boolean {
-        return item.at !== undefined && this.mark !== undefined
-            ? item.at <= this.mark
-            : this.seen.includes(item.id);
+        if (item.at !== undefined && this.mark !== undefined && item.at !== this.mark) {
+            return item.at < this.mark;
+        }
+        return this.seen.includes(item.id);
     }
 
     /** Whether a poll reads past the first page: not where the cursor has read nothing to reach. */
@@ -147,17 +152,6 @@ export class Cursor {
  * it does not follow, as it leads somewhere the caller does not ask, or none, as the listing ends.
  */
 export type After<T> = { readonly page: T } | 'unfollowed' | 'end';
-
-/**
- * The later of the times `a` and `b`, found without asking which is later, so that two equal times
- * take no branch of their own. Their difference shifted right past every bit it can have, as two
- * timestamps differ by less than 2^70 nanoseconds, is `-1n` where `b` is later and `0n` where it is
- * not, so the difference is taken back off `a` only where `b` is later.
- */
-function later(a: bigint, b: bigint): bigint {
-    const ahead = a - b;
-    return a + (ahead >> 128n) * ahead;
-}
 
 /** What the first page of a read answered: not read yet, nothing changed, no success, or the listing. */
 type First = 'unread' | 'unchanged' | 'refused' | 'listed';
@@ -176,6 +170,8 @@ export class ReadBack {
     #first: First = 'unread';
     #validators = new Validators();
     #newest: bigint | undefined;
+    /** The ids of the items stamped with the newest time, which the next cursor keeps whatever it remembers. */
+    #atNewest: string[] = [];
     readonly #ids: string[] = [];
     readonly #held = new Set<string>();
     #onward = false;
@@ -223,9 +219,7 @@ export class ReadBack {
             this.#validators = Validators.of(response);
         }
         for (const { id, at } of items) {
-            if (at !== undefined) {
-                this.#newest = later(this.#newest ?? at, at);
-            }
+            this.#date(id, at);
             // An item that moved from one page to the next while they were read is listed twice,
             // and kept once.
             if (!this.#held.has(id)) {
@@ -236,6 +230,20 @@ export class ReadBack {
         const reached = items.some((item) => this.#before.knows(item));
         this.#onward = this.#before.readsBack() && !reached;
         return this.#onward;
+    }
+
+    /** Keeps `at` where it is the newest time read, and `id` where it is stamped with the newest time. */
+    #date(id: string, at: bigint | undefined): void {
+        if (at === undefined) {
+            return;
+        }
+        if (this.#newest === undefined || at > this.#newest) {
+            this.#newest = at;
+            this.#atNewest = [];
+        }
+        if (at === this.#newest) {
+            this.#atNewest.push(id);
+        }
     }
 
     /**
@@ -286,8 +294,10 @@ export class ReadBack {
     /**
      * The cursor the next poll reads with, remembering the newest `remembered` ids, enough to cover
      * any one poll: the validators of the first page, the newest item's time, or the mark before
-     * where no item said one, and each id listed, in the order the pages listed them, before those
-     * seen before.
+     * where no item said one, and the ids of the items at that time, then each id listed, in the
+     * order the pages listed them, then those seen before, each once. The ids at the newest time are
+     * kept even past `remembered`, since an item made later in that time is told from them by its id
+     * alone.
      *
      * Where the listing did not change, or its first page was no listing, the cursor as it was. So
      * too where a later page was no success: the items on it and past it are unread, and the next
@@ -300,11 +310,12 @@ export class ReadBack {
         if (this.#first !== 'listed' || this.#failed) {
             return this.#before;
         }
-        const earlier = this.#before.seen.filter((id) => !this.#held.has(id));
+        const atNewest = new Set(this.#atNewest);
+        const seen = new Set([...atNewest, ...this.#ids, ...this.#before.seen]);
         return new Cursor(
             this.#validators,
             this.#newest ?? this.#before.mark,
-            [...this.#ids, ...earlier].slice(0, remembered),
+            [...seen].slice(0, Math.max(remembered, atNewest.size)),
         );
     }
 }

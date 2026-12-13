@@ -36,8 +36,8 @@ const ok = (): HttpResponse => answer(200);
 /** The items a page lists, each dated by one of `times` and named by it. */
 const listing = (...times: string[]): Stamped[] => times.map((time) => Stamped.written(time, time));
 
-/** A cursor whose poll read up to `mark`. */
-const marked = (mark: string): Cursor => new Cursor(new Validators(), at(mark));
+/** A cursor whose poll read up to `mark`, the item at it named by it, as `listing` names one. */
+const marked = (mark: string): Cursor => new Cursor(new Validators(), at(mark), [mark]);
 
 const request = (): HttpRequest =>
     httpRequest({ method: 'GET', url: SecretText.of('https://api.example/items') });
@@ -100,9 +100,11 @@ test('an item is dated where its time reads and weighed by its id where it does 
     expect(Stamped.written('7', 'not a time').at).toBeUndefined();
 });
 
-test('a cursor knows an item no newer than its mark, and else one whose id it has seen', () => {
+test('a cursor knows an item older than its mark, one at it by its id, and else one whose id it has seen', () => {
     const cursor = new Cursor(new Validators(), at('2026-01-02T00:00:00Z'), ['seen']);
-    expect(cursor.knows(Stamped.written('new', '2026-01-02T00:00:00Z'))).toBe(true);
+    // An item made in the second of the last one read is told from it by its id.
+    expect(cursor.knows(Stamped.written('new', '2026-01-02T00:00:00Z'))).toBe(false);
+    expect(cursor.knows(Stamped.written('seen', '2026-01-02T00:00:00Z'))).toBe(true);
     expect(cursor.knows(Stamped.written('new', '2026-01-01T00:00:00Z'))).toBe(true);
     expect(cursor.knows(Stamped.written('seen', '2026-01-03T00:00:00Z'))).toBe(false);
     expect(cursor.knows(new Stamped('seen', undefined))).toBe(true);
@@ -172,7 +174,7 @@ test('a next page the caller does not follow cuts the read, and a listing that e
 
 test('a page that holds what was read names no next page, and a page asked for is asked once', () => {
     const reached = new ReadBack(marked('2026-01-02T00:00:00Z'), 4);
-    expect(reached.page(ok(), listing('2026-01-02T00:00:00Z'))).toBe(false);
+    expect(reached.page(ok(), listing('2026-01-01T00:00:00Z'))).toBe(false);
     expect(reached.onward({ page: 1 })).toBeUndefined();
     expect(reached.cut).toBe(false);
     const read = new ReadBack(marked('2026-01-01T00:00:00Z'), 4);
@@ -200,6 +202,35 @@ test('a later page that is no success cuts the read and keeps the cursor', () =>
     expect(later.changed).toBe(true);
     expect(later.cut).toBe(true);
     expect(later.cursor(500)).toBe(before);
+});
+
+test("a new item at the mark's time is read, and the ids at the newest time are kept first", () => {
+    const read = new ReadBack(new Cursor(new Validators(), at('2026-01-03T00:00:00Z'), ['a']), 4);
+    // Made in the second of `a`, after it was read.
+    expect(read.page(ok(), [Stamped.written('b', '2026-01-03T00:00:00Z')])).toBe(true);
+    expect(read.onward({ page: 1 })).toBe(1);
+    const items = [
+        Stamped.written('z', '2026-01-02T00:00:00Z'),
+        Stamped.written('a', '2026-01-03T00:00:00Z'),
+        new Stamped('u', undefined),
+    ];
+    expect(read.page(ok(), items)).toBe(false);
+    expect(read.cut).toBe(false);
+    expect(read.cursor(500).mark).toBe(at('2026-01-03T00:00:00Z'));
+    expect(read.cursor(500).seen).toEqual(['b', 'a', 'z', 'u']);
+    // Those at the newest time are kept whatever is remembered.
+    expect(read.cursor(1).seen).toEqual(['b', 'a']);
+    expect(read.cursor(3).seen).toEqual(['b', 'a', 'z']);
+    // A newer item starts them over, and an older one after it is not among them.
+    const newer = new ReadBack(new Cursor(), 4);
+    const listed = [
+        Stamped.written('x', '2026-01-03T00:00:00Z'),
+        Stamped.written('y', '2026-01-04T00:00:00Z'),
+        Stamped.written('w', '2026-01-02T00:00:00Z'),
+        Stamped.written('x', '2026-01-04T00:00:00Z'),
+    ];
+    expect(newer.page(ok(), listed)).toBe(false);
+    expect(newer.cursor(0).seen).toEqual(['y', 'x']);
 });
 
 test('a first page that answers that nothing changed, or is no listing, keeps the cursor', () => {

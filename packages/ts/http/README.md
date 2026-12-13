@@ -161,11 +161,12 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   first page with the validators (`asked`), weighs each page by every item
   it lists as a `Stamped` (`page`), and is handed the page after it
   (`onward`, `{ page }`, `'unfollowed'` or `'end'`) while no item is one
-  the poll before had read: stamped no later than the mark, or an id seen
-  where there is no time to compare. It stops at the most pages it reads,
-  and says it was `cut` where it stopped there before it reached what was
-  read, or at a later page that was no success, which keeps the cursor as
-  it was; `cursor(remembered)` is the cursor the next poll reads with.
+  the poll before had read: stamped before the mark, or at it with an id
+  seen, or an id seen where there is no time to compare. It stops at the
+  most pages it reads, and says it was `cut` where it stopped there before
+  it reached what was read, or at a later page that was no success, which
+  keeps the cursor as it was; `cursor(remembered)` is the cursor the next
+  poll reads with, keeping the ids at its mark.
 - A `Flow` is a conversation with a service, held as values: `start` is the
   first `HttpRequest`, and `answer` reads each `HttpResponse` to a `Step`,
   `{ act: 'send', request }` or `{ act: 'done', found }`. It sends nothing,
