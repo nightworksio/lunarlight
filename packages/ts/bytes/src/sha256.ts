@@ -2,6 +2,8 @@
 // fingerprint of a finding. The digest of the platform, `crypto.subtle.digest`, is waited for, so
 // the few lines of the algorithm are here instead.
 
+import type { Bytes } from './text.ts';
+
 /** The first 32 bits of the fractional parts of the cube roots of the first 64 primes. */
 const K = Uint32Array.from([
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -27,8 +29,8 @@ const INITIAL = Uint32Array.from([
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
 ]);
 
-/** The SHA-256 of `bytes`, its 32 bytes. */
-export function sha256(bytes: Uint8Array): Uint8Array {
+/** The SHA-256 of `bytes`, its 32 bytes, in memory of their own, as WebCrypto takes them. */
+export function sha256(bytes: Uint8Array): Bytes {
     return new Sha256().update(bytes).digest();
 }
 
@@ -75,8 +77,8 @@ export class Sha256 {
         return this;
     }
 
-    /** The SHA-256 of every byte handed over, its 32 bytes. */
-    digest(): Uint8Array {
+    /** The SHA-256 of every byte handed over, its 32 bytes, in memory of their own. */
+    digest(): Bytes {
         // The bytes not yet whole, a 1 bit, zeros to 56 bytes past a block, and the length in bits.
         const tail = new Uint8Array(this.#filled + 9 > 64 ? 128 : 64);
         tail.set(this.#block.subarray(0, this.#filled));
