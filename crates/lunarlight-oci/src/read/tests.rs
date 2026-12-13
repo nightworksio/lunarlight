@@ -726,6 +726,38 @@ fn a_blob_redirected_is_followed_to_the_registry_with_its_credential_and_to_stor
     assert!(!format!("{flow:?}").contains("s3cr3t"));
 }
 
+#[test]
+fn a_blob_redirected_to_the_registry_keeps_its_credential_where_the_registry_is_also_storage() {
+    // A registry may name its own origin among those it redirects a blob
+    // to; a redirect there is still to the registry, and is sent with its
+    // credential.
+    let registry = registry(Limits::default().blob(16))
+        .redirecting(["https://registry.example"])
+        .unwrap();
+    let mut session = Session::pull(&registry, "acme/app").unwrap();
+    let digest = Artifact::config().digest().clone();
+    let challenge = r#"Bearer realm="https://registry.example/token",service="registry.example""#;
+    let mut flow = session.blob(&digest, Some(2)).unwrap();
+    flow.start();
+    sent(
+        flow.answer(response(401, &[("WWW-Authenticate", challenge)], b""))
+            .unwrap(),
+    );
+    sent(
+        flow.answer(response(200, &[], br#"{"token":"t0k"}"#))
+            .unwrap(),
+    );
+    let own = sent(
+        flow.answer(response(
+            307,
+            &[("Location", "/v2/acme/app/blobs/moved")],
+            b"",
+        ))
+        .unwrap(),
+    );
+    assert_eq!(header(&own, "authorization").as_deref(), Some("Bearer t0k"));
+}
+
 /// A session of `acme/app`, which may redirect a blob to
 /// `https://blobs.example`.
 fn stored() -> Session {
