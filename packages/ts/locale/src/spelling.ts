@@ -4,7 +4,7 @@ import { TagError, textOf, tooLong } from './error.ts';
 import { Tag, alphanumeric, isRegion, isVariant, letters } from './tag.ts';
 
 /** The name of a {@link Spelling}: the one it has in every language. */
-export type System = 'posix' | 'android' | 'underscored';
+export type System = 'posix' | 'android' | 'underscored' | 'bcp47';
 
 /**
  * The scripts a POSIX locale names in its `@modifier`, as in `sr@latin`, with the subtag of each.
@@ -34,6 +34,7 @@ const SCRIPTS: readonly (readonly [string, string])[] = [
  * Spelling.POSIX.read('sr_RS@latin').text; // 'sr-Latn-RS'
  * Spelling.ANDROID.write(Tag.parse('sr-Latn-RS')); // 'b+sr+Latn+RS'
  * Spelling.UNDERSCORED.write(Tag.parse('zh-Hant-TW')); // 'zh_Hant_TW'
+ * const [tag, spelling] = Spelling.readAny('pt-rBR'); // pt-BR, Spelling.ANDROID
  * ```
  */
 export class Spelling {
@@ -71,12 +72,81 @@ export class Spelling {
      * name their files. It spells every tag.
      */
     static readonly UNDERSCORED: Spelling = new Spelling('underscored');
+    /**
+     * The tag itself, as BCP 47 writes it, with `-` between its subtags: `pt-BR`, `zh-Hant-TW`. It
+     * spells every tag, and is here so that {@link Spelling.readAny} can say a name was written so.
+     */
+    static readonly BCP47: Spelling = new Spelling('bcp47');
 
     /** Which system this is. */
     readonly system: System;
 
     private constructor(system: System) {
         this.system = system;
+    }
+
+    /** The system `name` names, as {@link Spelling.system} gives it, or `undefined`. */
+    static named(name: string): Spelling | undefined {
+        return EVERY.find((spelling) => spelling.system === name);
+    }
+
+    /**
+     * The language `text` spells, in whichever of these systems wrote it, and that system: for a
+     * name found where any of them may have written it, such as a file of a catalog, read once
+     * rather than tried in each system in turn.
+     *
+     * The system is told by the marks only it makes, so a name is read by one system alone and its
+     * refusal is that system's:
+     *
+     * - a `@` or a `.`, and the names `C` and `POSIX`, are POSIX's: `sr_RS@latin`, `pt_BR.UTF-8`,
+     *   and `C`, which is refused;
+     * - a `b+` that opens it, and a region after an `r`, written in upper case as Android's files
+     *   write it, are Android's: `b+sr+Latn` and `pt-rBR`. A region in lower case is not told so,
+     *   because BCP 47 reads `sgn-rsl` as a language with an extended one;
+     * - a `_` is POSIX's where POSIX reads the name, as it does `pt_BR`, and otherwise the
+     *   underscored tag's, as `zh_Hant_TW` is. Of two systems that write a name alike, the one that
+     *   writes fewer tags is told, as it says more of where the name came from;
+     * - anything else is {@link Spelling.BCP47}'s: `pt-BR`, and a language alone, such as `pt`,
+     *   which every system writes alike.
+     *
+     * The system told writes the tag back as {@link Spelling.read} says, so a caller writes another
+     * language as its other names are written. A name that every system writes alike says little
+     * of that, and a caller that has several names finds the systems each of them is read by with
+     * {@link Spelling.read}.
+     *
+     * @throws {@link TagError} of kind `too_long` for a text longer than 128 bytes, and otherwise as
+     *   the system told refuses it in {@link Spelling.read}, the underscored tag's where neither
+     *   POSIX nor it reads a name with a `_`.
+     */
+    static readAny(text: string): [Tag, Spelling] {
+        if (tooLong(text)) {
+            throw new TagError('too_long');
+        }
+        let spelling = Spelling.BCP47;
+        if (/[@.]/u.test(text) || text === 'C' || text === 'POSIX') {
+            spelling = Spelling.POSIX;
+        } else if (/^[bB]\+/u.test(text) || androidRegion(text)) {
+            spelling = Spelling.ANDROID;
+        } else if (text.includes('_')) {
+            try {
+                return [Spelling.POSIX.read(text), Spelling.POSIX];
+            } catch {
+                spelling = Spelling.UNDERSCORED;
+            }
+        }
+        return [spelling.read(text), spelling];
+    }
+
+    /**
+     * The language `bytes` spell, and the system that wrote them, as {@link Spelling.readAny} tells
+     * it, as a file name hands them over.
+     *
+     * @throws {@link TagError} of kind `too_long` for more than 128 bytes, whatever they hold,
+     *   `not_utf8` for bytes that are not UTF-8, and otherwise as {@link Spelling.readAny} refuses
+     *   the text.
+     */
+    static readAnyBytes(bytes: Uint8Array): [Tag, Spelling] {
+        return Spelling.readAny(textOf(bytes));
     }
 
     /**
@@ -123,6 +193,9 @@ export class Spelling {
         if (this.system === 'android') {
             return writeAndroid(tag);
         }
+        if (this.system === 'bcp47') {
+            return tag.text;
+        }
         return tag.text.replaceAll('-', '_');
     }
 
@@ -140,7 +213,28 @@ function hyphensOf(system: System, text: string): string {
     if (system === 'android') {
         return android(text);
     }
+    if (system === 'bcp47') {
+        return text;
+    }
     return hyphenated(text, '_');
+}
+
+/** Every system, in the order {@link Spelling.named} looks for a name. */
+const EVERY: readonly Spelling[] = [
+    Spelling.POSIX,
+    Spelling.ANDROID,
+    Spelling.UNDERSCORED,
+    Spelling.BCP47,
+];
+
+/**
+ * Whether `text` holds Android's mark of a region as its second subtag: an `r` and two more
+ * ASCII characters, the first a letter in upper case, as in `pt-rBR`. Android reads the `r` in either
+ * case, and so does this. An extended language that starts with an `r` is written in lower case, as
+ * `sgn-rsl`, and is not told so; what follows the `r` is Android's to refuse.
+ */
+function androidRegion(text: string): boolean {
+    return /^[rR][A-Z][\0-\x7F]$/u.test(text.split('-')[1] ?? '');
 }
 
 /** `text` cut at the first `separator`, or whole with nothing after it. */

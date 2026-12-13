@@ -10,7 +10,7 @@
  * - {@link AcceptLanguage} reads the header, which a stranger wrote.
  * - {@link Spelling} reads a language as another system writes it, such as `pt_BR` in a POSIX
  *   locale or `pt-rBR` in an Android resource, and writes a tag back the same way, or says that it
- *   cannot.
+ *   cannot. {@link Spelling.readAny} reads a name in whichever of them wrote it, and says which.
  * - {@link Tag.maximize} adds the script and region a tag leaves out, as CLDR finds them likely,
  *   and {@link Tag.minimize} takes away what it would add.
  * - {@link Tag.englishName} and {@link Tag.ownName} are what CLDR calls a language in English and

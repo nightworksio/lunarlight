@@ -23,18 +23,13 @@ const ASKED = [
     'accept',
     'read',
     'write',
+    'spelled',
     'likely',
     'names',
     'named',
     'direction',
     'iso_639_1',
 ];
-
-const SPELLINGS: Readonly<Record<string, Spelling>> = {
-    posix: Spelling.POSIX,
-    android: Spelling.ANDROID,
-    underscored: Spelling.UNDERSCORED,
-};
 
 /**
  * What this package answers for the `input` of a vector: an answer for each text, under it. Where
@@ -92,6 +87,8 @@ export function answer(input: Fields): unknown {
                 }
                 return written;
             });
+        case 'spelled':
+            return each((one) => told(Spelling.readAny(one), one));
         case 'likely':
             return each(likelyOf);
         case 'names':
@@ -140,6 +137,8 @@ function fromBytes(
                 const tag = spelledBy(spelling).readBytes(bytes(one));
                 return { tag: tag.text, written: spelledBy(spelling).write(tag) };
             };
+        case 'spelled':
+            return (one) => told(Spelling.readAnyBytes(bytes(one)), one);
         default:
             throw new TypeError(`${asked} is not asked of bytes`);
     }
@@ -147,11 +146,19 @@ function fromBytes(
 
 /** The system the vector names beside what it asks. */
 function spelledBy(name: unknown): Spelling {
-    const spelling = SPELLINGS[text(name)];
+    const spelling = Spelling.named(text(name));
     if (spelling === undefined) {
         throw new TypeError(`${text(name)} is no spelling`);
     }
     return spelling;
+}
+
+/** The tag a text was read as, the system told, and the tag written back in it. */
+function told([tag, spelling]: [Tag, Spelling], one: string): unknown {
+    if (spelling.read(spelling.write(tag)).text !== tag.text) {
+        throw new Error(`${one} is not read back as ${tag.text}`);
+    }
+    return { tag: tag.text, spelling: spelling.system, written: spelling.write(tag) };
 }
 
 /** What a header asks for and refuses, and what it chooses of `tags`. */

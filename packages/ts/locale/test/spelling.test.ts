@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 
 import { Spelling, Tag, TagError } from '../src/index.ts';
 
-const EVERY = [Spelling.POSIX, Spelling.ANDROID, Spelling.UNDERSCORED];
+const EVERY = [Spelling.POSIX, Spelling.ANDROID, Spelling.UNDERSCORED, Spelling.BCP47];
 
 /** `text` as a tag in `spelling`, after checking that reading it gives the tag back. */
 function spell(spelling: Spelling, text: string): string {
@@ -49,7 +49,7 @@ test('a language is spelled as its system does', () => {
     expect(spell(Spelling.ANDROID, 'sr-Latn-RS')).toBe('b+sr+Latn+RS');
     expect(spell(Spelling.ANDROID, 'de-CH-1901')).toBe('b+de+CH+1901');
     expect(spell(Spelling.ANDROID, 'de-1996')).toBe('b+de+1996');
-    expect(EVERY.map(String)).toEqual(['posix', 'android', 'underscored']);
+    expect(EVERY.map(String)).toEqual(['posix', 'android', 'underscored', 'bcp47']);
 });
 
 test('a gettext modifier is a script or a variant', () => {
@@ -267,4 +267,66 @@ test('whatever is written comes back', () => {
         }
     }
     expect(written).toBeGreaterThan(60);
+});
+
+test('each system is named by one word', () => {
+    for (const spelling of EVERY) {
+        expect(Spelling.named(spelling.system)).toBe(spelling);
+    }
+    expect(Spelling.named('POSIX')).toBeUndefined();
+    expect(Spelling.named('klingon')).toBeUndefined();
+});
+
+test('a BCP 47 tag is its own spelling', () => {
+    expect(spell(Spelling.BCP47, 'zh-Hant-TW')).toBe('zh-Hant-TW');
+    expect(read(Spelling.BCP47, 'PT-br', 'pt-BR')).toBe('pt-BR');
+    expect(read(Spelling.BCP47, 'sgn-rsl', 'sgn-rsl')).toBe('sgn-rsl');
+    expect(refusal(() => Spelling.BCP47.read('pt_BR'))).toEqual(malformed('pt_BR'));
+});
+
+/** What `text` reads as in whichever system wrote it, and which that is, from text and bytes. */
+function any(text: string): [string, Spelling] {
+    const [tag, spelling] = Spelling.readAny(text);
+    expect(spelling.read(text).text, text).toBe(tag.text);
+    const [fromBytes, told] = Spelling.readAnyBytes(new TextEncoder().encode(text));
+    expect([fromBytes.text, told]).toEqual([tag.text, spelling]);
+    return [tag.text, spelling];
+}
+
+test('any spelling is read and told', () => {
+    expect(any('pt_BR')).toEqual(['pt-BR', Spelling.POSIX]);
+    expect(any('sr_RS@latin')).toEqual(['sr-Latn-RS', Spelling.POSIX]);
+    expect(any('nl.utf8')).toEqual(['nl', Spelling.POSIX]);
+    expect(any('pt-rBR')).toEqual(['pt-BR', Spelling.ANDROID]);
+    expect(any('pt-RBR')).toEqual(['pt-BR', Spelling.ANDROID]);
+    expect(any('b+pt+BR')).toEqual(['pt-BR', Spelling.ANDROID]);
+    expect(any('B+sr+Latn')).toEqual(['sr-Latn', Spelling.ANDROID]);
+    expect(any('zh_Hant_TW')).toEqual(['zh-Hant-TW', Spelling.UNDERSCORED]);
+    expect(any('pt-BR')).toEqual(['pt-BR', Spelling.BCP47]);
+    expect(any('pt')).toEqual(['pt', Spelling.BCP47]);
+    expect(any('sgn-rsl')).toEqual(['sgn-rsl', Spelling.BCP47]);
+    expect(any('pt-rBRX')).toEqual(['pt-Rbrx', Spelling.BCP47]);
+    expect(any('pt-xrBR')).toEqual(['pt-Xrbr', Spelling.BCP47]);
+    expect(any('posix')).toEqual(['posix', Spelling.BCP47]);
+});
+
+test('a name any system refuses is refused as the system told refuses it', () => {
+    for (const name of ['C', 'POSIX', 'C.UTF-8']) {
+        expect(refusal(() => Spelling.readAny(name))).toEqual(
+            unspellable(name.split('.')[0] ?? ''),
+        );
+    }
+    expect(refusal(() => Spelling.readAny('de_DE@euro'))).toEqual(unspellable('euro'));
+    expect(refusal(() => Spelling.readAny('auth.php'))).toEqual(malformed('auth'));
+    expect(refusal(() => Spelling.readAny('pt-rBR-night'))).toEqual(malformed('rBR-night'));
+    expect(refusal(() => Spelling.readAny('pt_BR-x'))).toEqual(malformed('BR-x'));
+    expect(refusal(() => Spelling.readAny('b+pt_BR'))).toEqual(malformed('pt_BR'));
+    expect(refusal(() => Spelling.readAny('c'))).toEqual(['malformed', 'c']);
+    expect(refusal(() => Spelling.readAny('a'.repeat(129)))).toEqual(['too_long', '']);
+    const bytes = new Uint8Array(128).fill(0x61);
+    bytes[0] = 0xff;
+    expect(refusal(() => Spelling.readAnyBytes(bytes))[0]).toBe('not_utf8');
+    expect(refusal(() => Spelling.readAnyBytes(new Uint8Array(129).fill(0xff)))[0]).toBe(
+        'too_long',
+    );
 });

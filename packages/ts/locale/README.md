@@ -30,8 +30,10 @@ Tag.parse('zh-Hant').minimize().text; // 'zh-TW'
   read is passed over, and so is everything after its first 32 entries.
 - `Spelling` reads a language as another system writes it and writes a tag
   back the same way: `Spelling.POSIX` (`sr_RS@latin`), `Spelling.ANDROID`
-  (`pt-rBR`, `b+sr+Latn`) and `Spelling.UNDERSCORED` (`zh_Hant_TW`). A part
-  that cannot be said on both sides is refused rather than left out.
+  (`pt-rBR`, `b+sr+Latn`), `Spelling.UNDERSCORED` (`zh_Hant_TW`) and
+  `Spelling.BCP47` (`zh-Hant-TW`). A part that cannot be said on both sides
+  is refused rather than left out. `Spelling.readAny` reads a name in
+  whichever of them wrote it, and answers the tag and that system.
 - `Tag.maximize` adds the script and region a tag leaves out, as CLDR finds
   them likely, and `Tag.minimize` takes away what it would add, keeping the
   region rather than the script where either would do (UTS #35, Likely
@@ -39,8 +41,8 @@ Tag.parse('zh-Hant').minimize().text; // 'zh-TW'
   `he`, `sh` is `sr-Latn`.
 
 Bytes, as a header, an environment variable or a file name hands them over,
-are read by `Tag.fromBytes`, `Range.fromBytes`, `Spelling.readBytes` and
-`AcceptLanguage.readBytes`. More than 128 bytes are refused before any of
+are read by `Tag.fromBytes`, `Range.fromBytes`, `Spelling.readBytes`,
+`Spelling.readAnyBytes` and `AcceptLanguage.readBytes`. More than 128 bytes are refused before any of
 them is decoded, and bytes that are not UTF-8 are a `not_utf8` refusal; a
 header passes over an entry that is not UTF-8, and counts it towards the
 entries it reads.
