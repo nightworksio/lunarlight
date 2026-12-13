@@ -1,6 +1,6 @@
 // Keys whose value is removed whatever it looks like.
 
-import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     ACCOUNT_WORDS,
     CREDENTIAL_WORDS,
@@ -256,7 +256,7 @@ function holds({ how, plain }: Entry, key: string, compared: string): boolean {
 export function meansOtherwise(key: string, value: string): boolean {
     const name = lower(key);
     return name.endsWith('pass')
-        ? !isAccount(name) && isResult(trimmed(value))
+        ? !isAccount(name) && isResult(trimmedWhite(value))
         : name.endsWith('pwd') && isDirectory(value);
 }
 
@@ -329,13 +329,4 @@ function hasLastWord(key: string, word: string): boolean {
     // The character before the word and its first. Where nothing is before it, the slice starts
     // past where it ends and is empty.
     return /[^A-Za-z]|[a-z][A-Z]/.test(key.slice(start - 1, start + 1));
-}
-
-/** `text` without the white space around it, as Unicode and not as JavaScript counts it. */
-function trimmed(text: string): string {
-    let end = text.length;
-    while (/\p{White_Space}/u.test(text.charAt(end - 1))) {
-        end--;
-    }
-    return text.slice(0, end).replace(/^\p{White_Space}+/u, '');
 }
