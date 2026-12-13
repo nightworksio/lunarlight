@@ -27,6 +27,23 @@ pub fn bytes(input: &Value, key: &str) -> Option<Vec<u8>> {
     STANDARD.decode(written).ok()
 }
 
+/// The bytes of the base64 `written`, which may be broken over lines and
+/// indented, as a fixture and an armoured block write a key: its white
+/// space is passed over, and nothing is answered where the rest is not
+/// base64.
+///
+/// ```
+/// use lunarlight_testkit::vectors::described::unbase64;
+///
+/// assert_eq!(unbase64("aGVs\n  bG8=\n"), Some(b"hello".to_vec()));
+/// assert_eq!(unbase64("aGVs!"), None);
+/// ```
+#[must_use]
+pub fn unbase64(written: &str) -> Option<Vec<u8>> {
+    let joined: String = written.split_whitespace().collect();
+    STANDARD.decode(joined).ok()
+}
+
 /// The texts of the JSON list `value`: none where it is left out (`null`),
 /// and nothing where it is neither a list nor left out, or an item is not
 /// a text. A key written with a value of another kind is a mistake in the
@@ -98,6 +115,15 @@ pub fn described(given: &Value, answer: &Value) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn base64_is_read_across_lines_and_nothing_else_is() {
+        assert_eq!(unbase64("aGVsbG8="), Some(b"hello".to_vec()));
+        assert_eq!(unbase64(" aGVs\r\n\tbG8=\n"), Some(b"hello".to_vec()));
+        assert_eq!(unbase64(""), Some(Vec::new()));
+        assert_eq!(unbase64("aGVsbG8"), None, "unpadded");
+        assert_eq!(unbase64("aGVs_G8="), None, "base64url");
+    }
 
     #[test]
     fn an_answer_is_described_as_the_value_it_answers_was() {
