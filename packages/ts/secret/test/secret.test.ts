@@ -121,7 +121,7 @@ test('a text writes what its caller asks for in place of each secret', () => {
         return secret.name ?? '?';
     });
     expect(written).toBe('Bot A!?');
-    expect(asked.length).toBe(2);
+    expect(asked).toHaveLength(2);
     expect([asked[0] === named, asked[1] === unnamed]).toEqual([true, true]);
     expect(SecretText.empty().redactedWith(() => 'x')).toBe('');
 });

@@ -128,7 +128,7 @@ export function loginEnds(rest: string): number | undefined {
     // The `@` has to stand in the same word and in front of any other address.
     const at = rest.indexOf('@', ends);
     const between = rest.slice(ends, at);
-    if (at < 0 || between.split('').some(isWhite) || between.includes('://')) {
+    if (at < 0 || between.split('').some((unit) => isWhite(unit)) || between.includes('://')) {
         return undefined;
     }
     // From there the host is read as an authority is, within the word.
