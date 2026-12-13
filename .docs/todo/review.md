@@ -875,6 +875,23 @@ reader it matches does (P9.52).
       in `::/96` is refused, in `ip` and `egress`, in every language,
       with vectors.
 
+- [ ] **Q22.12 A mutant marked as one no test can kill.** (S) TS
+      redact's `bsn` checks a run's length before `lossy` decodes it,
+      which changes no answer, so the check carries a `Stryker disable`
+      line, as `crypto`'s `mldsa.ts` does; the rule allows no skip.
+      Change: the 11-test reads the run's bytes as they are, so no
+      decoding comes before the length, and both lines go.
+- [ ] **Q22.13 ident's Rust runner takes stray fields.** (S) It answers
+      a vector with a `country`, `plan` or `from` its kind does not read,
+      where the TS runner refuses one. Change: each kind takes its own.
+- [ ] **Q22.14 The Gregorian calendar in TS, five times.** (S) The
+      leap-year rule is written in `crypto/src/x509/fields.ts`,
+      `http/src/date.ts`, `schedule/src/calendar.ts` and
+      `statement/src/own/date.ts` beside `ident`'s `realDate`, and `bytes`
+      has a `calendar.ts` no Rust crate mirrors. Change: one check, in
+      the package below them all, that each calls, and the same in Rust
+      where a crate copies it.
+
 ## Q23 What the re-plan of 2026-12-13 found
 
 - [ ] **Q23.1 A secret in a URL's path.** (S) `redact` and `cassette`
