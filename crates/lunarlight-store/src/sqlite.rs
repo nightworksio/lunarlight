@@ -13,10 +13,14 @@
 //! A binding that is handed a text runs every statement in it, and binds the
 //! values to the last. [`checked`] holds each statement to being one, before
 //! any is run.
+//!
+//! What a backend asks SQLite for itself is written here too: how many rows
+//! a statement changed, which [`moved`] and [`changed`] read of SQLite's
+//! counts.
 
 mod text;
 
-use crate::{Statement, StoreError};
+use crate::{Statement, StoreError, Value};
 
 /// A result code of SQLite: its number, as the C library returns it, and
 /// its name, as SQLite's documentation and every binding write it.
@@ -208,6 +212,46 @@ pub fn checked(statements: &[Statement]) -> Result<(), StoreError> {
         text::one_statement(&statement.sql)
             .map_err(|why| StoreError::refused(format_args!("statement {place}: {why}")))
     })
+}
+
+/// Whether a statement changed any row, be it by a trigger or a foreign
+/// key: whether `total_changes()`, which answered `before` ahead of it and
+/// `after` once it ran, moved across it.
+///
+/// # Errors
+///
+/// Where either is not an integer, so nothing can be told of the count:
+/// the statement ran, and the backend rolls it back with the rest.
+pub fn moved(before: &Value, after: &Value) -> Result<bool, StoreError> {
+    match (before, after) {
+        (Value::Integer(before), Value::Integer(after)) => Ok(before != after),
+        _ => Err(uncounted()),
+    }
+}
+
+/// How many rows a statement changed itself, of `changes`, what `changes()`
+/// answered once it ran, and of whether it `moved` the total, as [`moved`]
+/// tells or a database says of it.
+///
+/// SQLite keeps the count of the last statement that had one, and a
+/// statement that changes no row, such as `CREATE INDEX`, leaves it as it
+/// was. So the count is this statement's own only where the total moved,
+/// and none where it did not.
+///
+/// # Errors
+///
+/// Where `changes` is not an integer, moved or not, as [`moved`] says.
+pub fn changed(moved: bool, changes: &Value) -> Result<u64, StoreError> {
+    match changes {
+        Value::Integer(changes) if moved => Ok(changes.unsigned_abs()),
+        Value::Integer(_) => Ok(0),
+        _ => Err(uncounted()),
+    }
+}
+
+/// What a backend answers where SQLite's counts could not be read.
+fn uncounted() -> StoreError {
+    StoreError::unavailable("the database did not answer how many rows were changed")
 }
 
 #[cfg(test)]

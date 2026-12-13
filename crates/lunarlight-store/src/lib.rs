@@ -27,8 +27,9 @@
 //! - [`sqlite`], which of SQLite's failures may work the next time, and
 //!   which say what they say about the table alone, by a code's number, by
 //!   its name and by the words of its message; which of SQLite's messages
-//!   quote a statement's own text; and a statement held to being one, for
-//!   every backend over SQLite to read alike.
+//!   quote a statement's own text; a statement held to being one; and how
+//!   many rows a statement changed itself, of SQLite's counts, for every
+//!   backend over SQLite to read alike.
 //! - [`names`], the name of the item at a key, for every backend whose
 //!   store names an item by one text, so that each reads and writes its
 //!   names alike, and a name another program wrote otherwise is no key.

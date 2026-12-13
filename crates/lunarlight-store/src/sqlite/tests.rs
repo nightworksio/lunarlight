@@ -146,3 +146,34 @@ fn a_text_of_none_or_two_statements_is_told_by_its_place() {
         Err(StoreError::refused(reason))
     );
 }
+
+#[test]
+fn a_statement_s_count_is_its_own_only_where_the_total_moved() {
+    let total = |total: i64| Value::Integer(total);
+    assert_eq!(moved(&total(10), &total(10)), Ok(false));
+    assert_eq!(moved(&total(10), &total(11)), Ok(true));
+    assert_eq!(moved(&total(11), &total(10)), Ok(true));
+    assert_eq!(changed(true, &total(3)), Ok(3));
+    assert_eq!(changed(true, &total(0)), Ok(0));
+    // The total stayed, and the last count is an earlier statement's.
+    assert_eq!(changed(false, &total(4)), Ok(0));
+}
+
+#[test]
+fn a_count_that_is_not_an_integer_is_no_count() {
+    let uncounted =
+        StoreError::unavailable("the database did not answer how many rows were changed");
+    let integer = Value::Integer(10);
+    for other in [
+        Value::Null,
+        Value::Text("10".to_owned()),
+        Value::Bytes(vec![10]),
+    ] {
+        assert_eq!(moved(&other, &integer), Err(uncounted.clone()));
+        assert_eq!(moved(&integer, &other), Err(uncounted.clone()));
+        assert_eq!(moved(&other, &other), Err(uncounted.clone()));
+        for moved in [true, false] {
+            assert_eq!(changed(moved, &other), Err(uncounted.clone()));
+        }
+    }
+}
