@@ -88,6 +88,11 @@ impl Language {
     /// `\u2028` and `\u{1f600}` in TypeScript, `\x1b`, `\u2028` and
     /// `\U0001f600` in Python.
     ///
+    /// Each follows its language's grammar of a string literal. The escapes
+    /// of ci, markdown, xml, yaml, TOML and shown look alike and each
+    /// follows the definition of its own reader, so none is shared with
+    /// another.
+    ///
     /// ```
     /// use lunarlight_codegen::{Language, Style};
     ///
