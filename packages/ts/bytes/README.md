@@ -55,6 +55,10 @@ the Rust crates do:
 - `counts`: the bounds a reader's `Limits` is given, where each is a count,
   a whole number and not negative, as Rust's `usize` is; a `RangeError`
   where one is not.
+- `RefusedAt` and `RefusedOnLine`: what a reader's error extends, a
+  refusal of a text at a byte of it, and at a byte and the line it is on,
+  as the Rust crate `lunarlight-lines`' `Refusal` says it: its kind, the
+  byte, the line, and a sentence that never quotes the text.
 - `debugQuoted`: a text quoted as Rust's `{:?}` writes a string, which is how
   a message of every language quotes what it refuses, such as a name there is
   not. A value written for a log or a terminal is `shown` of
