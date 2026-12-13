@@ -6,58 +6,38 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use lunarlight_http::UnansweredKind;
-use serde::Serialize;
+use lunarlight_json::{Indent, LineEnd, New};
 
 use crate::body::{Body, pieces};
 use crate::cassette::{Cassette, Exchange};
 use crate::read::ReadError;
 use crate::{Limits, VERSION};
 
-/// The file. Its fields, and those below, are written in the order they are in.
-#[derive(Serialize)]
-struct File<'c> {
-    version: u32,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    recorded_at: Option<String>,
-    exchanges: Vec<Written<'c>>,
-}
-
-#[derive(Serialize)]
+/// An exchange as the file writes it, with what it holds that is not
+/// borrowed from the cassette: its numbers spelled, its headers each one
+/// line, a body that is no text in Base64.
 struct Written<'c> {
-    request: Request<'c>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    response: Option<Response<'c>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    failure: Option<&'static str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    latency_ms: Option<u32>,
-}
-
-#[derive(Serialize)]
-struct Request<'c> {
     method: &'c str,
     url: &'c str,
+    request: Message<'c>,
+    response: Option<(String, Message<'c>)>,
+    failure: Option<&'static str>,
+    latency_ms: Option<String>,
+}
+
+/// What a request and a response both hold: headers and a body.
+struct Message<'c> {
     headers: Vec<String>,
     body: Form<'c>,
 }
 
-#[derive(Serialize)]
-struct Response<'c> {
-    status: u16,
-    headers: Vec<String>,
-    body: Form<'c>,
-}
-
-#[derive(Serialize, Default)]
+/// A body in the form the file writes it in.
+#[derive(Default)]
 struct Form<'c> {
-    #[serde(skip_serializing_if = "Option::is_none")]
     text: Option<Vec<&'c str>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     base64: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     omitted: Option<&'static str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    scrubbed: Option<bool>,
+    scrubbed: bool,
 }
 
 fn lines(headers: &[(String, String)]) -> Vec<String> {
@@ -70,7 +50,7 @@ fn lines(headers: &[(String, String)]) -> Vec<String> {
 impl<'c> From<&'c Body> for Form<'c> {
     fn from(body: &'c Body) -> Self {
         let (bytes, scrubbed) = match body {
-            Body::Held { bytes, scrubbed } => (bytes, scrubbed.then_some(true)),
+            Body::Held { bytes, scrubbed } => (bytes, *scrubbed),
             Body::Omitted(why) => {
                 return Self {
                     omitted: Some(why.name()),
@@ -94,26 +74,84 @@ impl<'c> From<&'c Exchange> for Written<'c> {
             request, answer, ..
         } = exchange;
         Self {
-            request: Request {
-                method: &request.method,
-                url: &request.url,
+            method: &request.method,
+            url: &request.url,
+            request: Message {
                 headers: lines(&request.headers),
                 body: (&request.body).into(),
             },
-            response: answer.as_ref().ok().map(|response| Response {
-                status: response.status,
-                headers: lines(&response.headers),
-                body: (&response.body).into(),
+            response: answer.as_ref().ok().map(|response| {
+                let message = Message {
+                    headers: lines(&response.headers),
+                    body: (&response.body).into(),
+                };
+                (response.status.to_string(), message)
             }),
             failure: answer.as_ref().err().copied().map(UnansweredKind::name),
-            latency_ms: exchange.latency_ms,
+            latency_ms: exchange.latency_ms.map(|latency| latency.to_string()),
         }
+    }
+}
+
+// Each value below is written with its members in the order format v1
+// gives them, and a member that says nothing left out, as v1 writes it.
+
+impl Form<'_> {
+    fn value(&self) -> New<'_> {
+        let mut members = Vec::new();
+        if let Some(text) = &self.text {
+            members.push(("text", New::strings(text)));
+        }
+        if let Some(base64) = &self.base64 {
+            members.push(("base64", New::String(base64)));
+        }
+        if let Some(omitted) = self.omitted {
+            members.push(("omitted", New::String(omitted)));
+        }
+        if self.scrubbed {
+            members.push(("scrubbed", New::Bool(true)));
+        }
+        New::Object(members)
+    }
+}
+
+impl Message<'_> {
+    /// The message, after the members `first`: a request's method and URL,
+    /// or a response's status.
+    fn value<'v>(&'v self, first: &[(&'v str, New<'v>)]) -> New<'v> {
+        let mut members = first.to_vec();
+        members.push(("headers", New::strings(&self.headers)));
+        members.push(("body", self.body.value()));
+        New::Object(members)
+    }
+}
+
+impl Written<'_> {
+    fn value(&self) -> New<'_> {
+        let target = [
+            ("method", New::String(self.method)),
+            ("url", New::String(self.url)),
+        ];
+        let mut members = vec![("request", self.request.value(&target))];
+        if let Some((status, response)) = &self.response {
+            let status = [("status", New::Number(status))];
+            members.push(("response", response.value(&status)));
+        }
+        if let Some(failure) = self.failure {
+            members.push(("failure", New::String(failure)));
+        }
+        if let Some(latency) = &self.latency_ms {
+            members.push(("latency_ms", New::Number(latency)));
+        }
+        New::Object(members)
     }
 }
 
 impl Cassette {
     /// The cassette as its file holds it, ending in a newline. The same
-    /// cassette is the same text wherever it is written.
+    /// cassette is the same text wherever it is written: two spaces for
+    /// each level, and strings quoted as `lunarlight_json::quoted` quotes
+    /// them, which is how `JSON.stringify` and `serde_json` write them.
     ///
     /// # Errors
     ///
@@ -121,12 +159,18 @@ impl Cassette {
     /// absolute, or it is longer than the default [`Limits`] let a file be:
     /// no file is written that a reader with its defaults cannot read.
     pub fn to_json(&self) -> Result<String, ReadError> {
-        let file = File {
-            version: VERSION,
-            recorded_at: self.recorded_at.map(whole),
-            exchanges: self.exchanges.iter().map(Into::into).collect(),
-        };
-        let mut json = serde_json::to_string_pretty(&file).or(Err(ReadError::NotJson))?;
+        let version = VERSION.to_string();
+        let recorded_at = self.recorded_at.map(whole);
+        let exchanges: Vec<Written<'_>> = self.exchanges.iter().map(Into::into).collect();
+        let mut file = vec![("version", New::Number(&version))];
+        if let Some(recorded_at) = &recorded_at {
+            file.push(("recorded_at", New::String(recorded_at)));
+        }
+        file.push((
+            "exchanges",
+            New::Array(exchanges.iter().map(Written::value).collect()),
+        ));
+        let mut json = New::Object(file).indented(Indent::Spaces(2), LineEnd::Lf);
         json.push('\n');
         Self::from_json(&json, Limits::new())?;
         Ok(json)

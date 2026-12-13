@@ -1742,13 +1742,13 @@ dependencies = [
  "jiff",
  "lunarlight-clock",
  "lunarlight-http",
+ "lunarlight-json",
  "lunarlight-named",
  "lunarlight-problem",
  "lunarlight-redact",
  "lunarlight-secret",
  "lunarlight-testkit",
  "regex",
- "serde",
  "serde_json",
 ]
 
