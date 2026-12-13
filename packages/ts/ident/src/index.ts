@@ -2,8 +2,8 @@
  * The standard identifiers a business is given or asked for, each read by its issuer's rule and
  * written in its normal form, as the Rust crate `lunarlight-ident` reads and writes them: GTINs,
  * IBANs, EU VAT numbers, Dutch Chamber of Commerce numbers, Dutch postcodes and phone numbers in
- * E.164's international form, and two of the sums they are checked by, the 11-test and MOD
- * 97-10. The shared vectors in `vectors/ident` hold both to that.
+ * E.164's international form, two of the sums they are checked by, the 11-test and MOD 97-10, and
+ * the calendar a birth date is held to. The shared vectors in `vectors/ident` hold both to that.
  */
 
 export { IdentError, KINDS, type Kind, SCHEMES, type Scheme, called, says } from './error.ts';
@@ -22,5 +22,5 @@ export {
     TRUNK_DIGIT,
 } from './phone.ts';
 export { POSTCODE_UNISSUED, Postcode } from './postcode.ts';
-export { MOST_BYTES, SEPARATORS, SPACES, elevenTest, mod97And10 } from './text.ts';
+export { MOST_BYTES, SEPARATORS, SPACES, elevenTest, mod97And10, realDate } from './text.ts';
 export { COUNTRIES, type Country, Vat, countryOfIso, countryOfPrefix, isoOf } from './vat.ts';

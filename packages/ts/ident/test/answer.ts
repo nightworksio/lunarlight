@@ -16,6 +16,7 @@ import {
     IdentError,
     isoOf,
     mod97And10,
+    realDate,
 } from '../src/index.ts';
 
 /** The plan a vector names, `{ code, trunk?, exit? }`, or `undefined` for one that is none. */
@@ -87,6 +88,10 @@ export function answer(input: Fields): unknown {
     if (kind === 'dialling') {
         const held = dialling(rest);
         return held === undefined ? null : { code: held.code, trunk: held.trunk, exit: held.exit };
+    }
+    if (kind === 'date') {
+        const { year, month, day } = fields(rest, ['year', 'month', 'day']);
+        return realDate(number(year), number(month), number(day));
     }
     const {
         text: given,

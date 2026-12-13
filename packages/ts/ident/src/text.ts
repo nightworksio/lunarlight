@@ -168,14 +168,16 @@ export function mod97(text: string): number {
 }
 
 /**
- * Whether the day of the month is one the Gregorian calendar has, in the year `year`, from 0 to 99,
- * of a century whose own year, `00`, is a leap year where `centuryLeaps`: every fourth year is one,
- * and a century's own only where it is a multiple of 400, as 2000 is and 1900 is not. A personal
- * number writes two digits of its year, and its century tells a date apart only on 29 February of
- * that year.
+ * Whether `day` of `month`, from 1 to 12, in `year` is a day of the Gregorian calendar, run back past
+ * the year it was taken up in: 29 February is one in a year that is a multiple of 4 and not of 100,
+ * or of 400.
+ *
+ * The personal numbers some countries give a VAT number from begin with a birth date, which is held
+ * to it, and a caller that reads a date of its own, as a scanner does of a timestamp, holds that
+ * date to the same calendar.
  */
-export function realDate(centuryLeaps: boolean, year: number, month: number, day: number): boolean {
-    const leap = year === 0 ? centuryLeaps : year % 4 === 0;
+export function realDate(year: number, month: number, day: number): boolean {
+    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
     const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 0;
     return day >= 1 && day <= days;
 }

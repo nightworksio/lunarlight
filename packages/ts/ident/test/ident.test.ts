@@ -33,6 +33,7 @@ import {
     elevenTest,
     isoOf,
     mod97And10,
+    realDate,
     says,
 } from '../src/index.ts';
 import {
@@ -44,7 +45,6 @@ import {
     mod11And10,
     mod97,
     modulo,
-    realDate,
     weighted,
 } from '../src/text.ts';
 
@@ -171,20 +171,24 @@ describe('text', () => {
 
     test('a date is one the calendar has', () => {
         // 29 February is in 2000 and not in 1900, in every fourth year, and in no other.
-        expect(realDate(true, 0, 2, 29)).toBe(true);
-        expect(realDate(false, 0, 2, 29)).toBe(false);
-        expect(realDate(false, 24, 2, 29)).toBe(true);
-        expect(realDate(true, 24, 2, 29)).toBe(true);
-        expect(realDate(true, 23, 2, 29)).toBe(false);
-        expect(realDate(false, 23, 2, 29)).toBe(false);
-        expect(realDate(false, 23, 2, 28)).toBe(true);
-        expect(realDate(false, 23, 12, 31)).toBe(true);
-        expect(realDate(false, 23, 4, 31)).toBe(false);
-        expect(realDate(false, 23, 4, 30)).toBe(true);
-        expect(realDate(false, 23, 13, 1)).toBe(false);
-        expect(realDate(false, 23, 0, 1)).toBe(false);
-        expect(realDate(false, 23, 1, 0)).toBe(false);
-        expect(realDate(false, 23, 1, 1)).toBe(true);
+        expect(realDate(2000, 2, 29)).toBe(true);
+        expect(realDate(2024, 2, 29)).toBe(true);
+        expect(realDate(1900, 2, 29)).toBe(false);
+        expect(realDate(2100, 2, 29)).toBe(false);
+        expect(realDate(2023, 2, 29)).toBe(false);
+        expect(realDate(2023, 2, 28)).toBe(true);
+        expect(realDate(2023, 13, 1)).toBe(false);
+        expect(realDate(2023, 0, 1)).toBe(false);
+        expect(realDate(2023, 1, 0)).toBe(false);
+        expect(realDate(2023, 1, 1)).toBe(true);
+    });
+
+    test('each month ends on its own last day', () => {
+        const lengths = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+        for (const [at, last] of lengths.entries()) {
+            expect(realDate(2026, at + 1, last), String(at + 1)).toBe(true);
+            expect(realDate(2026, at + 1, last + 1), String(at + 1)).toBe(false);
+        }
     });
 
     test('digits and capitals are all of a text, and one at least', () => {
@@ -274,7 +278,10 @@ describe('a VAT number', () => {
         expect(Vat.read('BE0000009797').text).toBe('BE0000009797');
         expect(Vat.read('BE0000009601').text).toBe('BE0000009601');
         for (const number of ['BE0000009700', 'BE0000009698', 'BE0000009599']) {
-            expect(refused((text) => Vat.read(text), number), number).toBe('check');
+            expect(
+                refused((text) => Vat.read(text), number),
+                number,
+            ).toBe('check');
         }
     });
 
