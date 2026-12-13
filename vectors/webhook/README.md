@@ -14,9 +14,10 @@ Every key is either invented or printed in a vendor's public documentation,
 and [`.docs/webhook-vendors.md`](../../.docs/webhook-vendors.md) says which.
 Check a new one with `gitleaks dir vectors/webhook`.
 
-The tokens of the `openid` and `id_token` vectors are signed with RSA and
-Ed25519 keys made for these vectors alone, which are test keys with no other
-use. Only their public halves are here, as each vector's `jwks`. The
+The tokens of the `openid` and `id_token` vectors are signed with RSA, ECDSA
+(P-256 and P-384) and Ed25519 keys made for these vectors alone, which are
+test keys with no other use. Only their public halves are here, as each
+vector's `jwks`. The
 Ed25519 key `ed-two` signed its tokens through OpenSSL, and its private half
 was not kept. A token `signed-by-nobody` is another vector's with its
 signature written over.
@@ -41,7 +42,7 @@ one that names no key takes the only key that was read.
 | `seen` | Where it is present, the delivery is also asked to be new, of a store that has seen these ids. |
 | `openid` | In place of `vendor` and `keys`, `{ "jwks", "audience", "email" }`: the delivery carries Google's signed token. |
 | `sign` | In place of everything else, a delivery to sign: `{ "vendor" or "scheme", "key", "body" or "body_base64", "at", "id", "method", "url" }`, with `vendor`, `scheme`, the body, `method` and `url` as above. `key` is a shared key, `{ "secret", "id" }`, its `id` left out where it has none, `at` is when it is signed, and `id` is the delivery's own; `id`, `method` and `url` may be left out. |
-| `id_token` | In place of everything but `now` and `seen`, an ID token and the rules it is held to: `{ "token", "jwks", "issuers", "audiences", "profile", "party", "nonce", "algorithms", "leeway", "max_age", "lifetime", "fewest_rsa_bits", "claims", "screen" }`. `issuers` and `audiences` are lists of one or more; the rest may be left out. `profile` is `id_token`, where it is left out, or `jwt`, a bearer token of RFC 7519 that need not carry `sub` or `iat`, though `iat` is asked for once `lifetime` is given. `leeway`, `max_age` and `lifetime` are whole seconds, the leeway 60 where it is left out. `fewest_rsa_bits` is the fewest bits an RSA key is taken with, which only rises: below 2041 it leaves 2041, and a key above 2041 and below it is `unfit_key`. It is a whole number to 2^53 - 1, and one of 2^32 or more is past every key there is. `algorithms` names each by its JWS name, `RS256` or `EdDSA`. `claims` is an object of a pattern by the claim's name. Where `screen` is `true`, the token is first held with no key to its form, its algorithm, its issuer, its audience and its times, and refused there where it would be, and then checked whole; a token the check accepts, the screen passes. |
+| `id_token` | In place of everything but `now` and `seen`, an ID token and the rules it is held to: `{ "token", "jwks", "issuers", "audiences", "profile", "party", "nonce", "access_token", "code", "algorithms", "leeway", "max_age", "lifetime", "fewest_rsa_bits", "claims", "screen" }`. `issuers` and `audiences` are lists of one or more; the rest may be left out. `profile` is `id_token`, where it is left out, or `jwt`, a bearer token of RFC 7519 that need not carry `sub` or `iat`, though `iat` is asked for once `lifetime` is given. `leeway`, `max_age` and `lifetime` are whole seconds, the leeway 60 where it is left out. `fewest_rsa_bits` is the fewest bits an RSA key is taken with, which only rises: below 2041 it leaves 2041, and a key above 2041 and below it is `unfit_key`. It is a whole number to 2^53 - 1, and one of 2^32 or more is past every key there is. `algorithms` names each by its JWS name: `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384` or `EdDSA`. `access_token` and `code` are those issued with the token, which its `at_hash` and `c_hash` name where it carries them: the left half of their hash by the hash of the token's algorithm, SHA-512 for EdDSA, in base64url without padding. A token that names another, or carries one that is no text, is `wrong_claim`; one that carries none, or carries one where neither is given, is not held to it. `claims` is an object of a pattern by the claim's name. Where `screen` is `true`, the token is first held with no key to its form, its algorithm, its issuer, its audience and its times, and refused there where it would be, and then checked whole; a token the check accepts, the screen passes. |
 
 ## The answer
 

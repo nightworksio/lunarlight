@@ -1,0 +1,58 @@
+{
+  "component": "webhook",
+  "case": "id-token/accepted-with-es256",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJFUzI1NiIsImtpZCI6ImVjLXAyNTYiLCJ0eXAiOiJKV1QifQ.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjoxNzk5OTk5OTkwLCJuYmYiOjE3OTk5OTk5OTAsImV4cCI6MTgwMDAwMDMwMCwianRpIjoiZjNjMmExIiwicmVwb3NpdG9yeSI6Im9yZy9wbHVnaW4iLCJyZXBvc2l0b3J5X2lkIjo0MiwicmVmIjoicmVmcy9oZWFkcy9tYWluIiwicmVmX3Byb3RlY3RlZCI6dHJ1ZSwiam9iX3dvcmtmbG93X3JlZiI6Im9yZy9wbHVnaW4vLmdpdGh1Yi93b3JrZmxvd3MvcmVsZWFzZS55bWxAcmVmcy9oZWFkcy9tYWluIn0.uBc968LmKfvkz-jsuuwgu7BsKftnxTg7p3gIa6M2xwA04T3CJ9BifgRc8fdnXPpKFubOwDBuFd6eMszGm8KbeA",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "4oFBWLVXplPTESn2BqCcjpTXlE9ps73MNdmTmjeo6Z3f7rcUjJ_cKf7JYIlwidA1XTlGnGnZRcxVNi89WcULOijqYQrDu781vzJTvN5RoKCsI72Qe0YvLFbDzH71mZEZNOWJEBNXNakEo3vOT8-A0XwKXMJImaz41k1qgeu9yg-vbiuS_YyCIJ5ElQ-lOTPOjMytnnQIgId54alx-r7ZN93WsmshUpZBWI1rr7Pp7NUPpBfRCrfanhQ5Jym9gJdZUvIvYxxHvOQavqQE5xbVAFC79QUq5ifHyJhwYScOpIlncC7dzeQKNdnstQEbLaFKcyakjKuQ4aPb91Q-gVtujQ",
+            "e": "AQAB",
+            "kid": "rsa-two",
+            "use": "sig"
+          },
+          {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "WN8yX7PHPngZqHXQ6xd4uy95lIDE8gxFjzqTz69CGI0",
+            "y": "zadyRMHuyYGPhI33FwJtRRY0WWhH1ObRGl1EmaDHYHQ",
+            "kid": "ec-p256",
+            "alg": "ES256",
+            "use": "sig"
+          },
+          {
+            "kty": "EC",
+            "crv": "P-384",
+            "x": "FrAqUptagIqDZzmBCb9ra_2PgDFgCf94nY2YlQpAztskFbHkc6vTgMWDYPRhPQOd",
+            "y": "xSWX818XiQDqx6yHsqfsUS0YPddB-iwV9i6yK4BYWBX039xtCIBHRAqEf69oxUzm",
+            "kid": "ec-p384",
+            "alg": "ES384",
+            "use": "sig"
+          },
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "GlqIQh_JAR1gQVkyV6_iE98oSvo4vbr23KujJF5TlkY",
+            "kid": "ed-three",
+            "use": "sig"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "proof": "presented",
+      "id": "openid:598f480d598ab395d977bd2d1063a66d76cb1e2cc0441b0dc1fae92b2a3eb933"
+    }
+  }
+}

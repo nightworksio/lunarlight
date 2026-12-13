@@ -1,0 +1,63 @@
+{
+  "component": "webhook",
+  "case": "id-token/ps256-by-a-key-for-rs256",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJQUzI1NiIsImtpZCI6InJzYS10aHJlZSIsInR5cCI6IkpXVCJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjoxNzk5OTk5OTkwLCJuYmYiOjE3OTk5OTk5OTAsImV4cCI6MTgwMDAwMDMwMCwianRpIjoiZjNjMmExIiwicmVwb3NpdG9yeSI6Im9yZy9wbHVnaW4iLCJyZXBvc2l0b3J5X2lkIjo0MiwicmVmIjoicmVmcy9oZWFkcy9tYWluIiwicmVmX3Byb3RlY3RlZCI6dHJ1ZSwiam9iX3dvcmtmbG93X3JlZiI6Im9yZy9wbHVnaW4vLmdpdGh1Yi93b3JrZmxvd3MvcmVsZWFzZS55bWxAcmVmcy9oZWFkcy9tYWluIn0.SyCaTkat3okKZMpjCUOITyzU-QrgP7gjw2v0373uvDSyegG-U2FCZBu8k2Fd2-Ku6ozJzxlCQhio-Aa8PAEX4oWmYvLctOl__Fcbw6Q5gkJ3W6AcWbYI4ASkaUe3785oj8S0YCAxJjeuNaceJpop1y3G4k_A20_7aPrHBVgYrFuBgTbl2y1Bu83N6eE_CGvO8r2wtToP2qCkjEaBrMLGb8_FLn01AfDWTOcSeJ2wXudV8rEuBulvkLlerUxmhsjz23-F9eId8DzXa5aHjupt6UtYgBV2DHNuhwhusCB6BupGDgZ3FOP2MaGwJ_NJdhI6Nff8o69KWYalHi39Yo1FhA",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "4oFBWLVXplPTESn2BqCcjpTXlE9ps73MNdmTmjeo6Z3f7rcUjJ_cKf7JYIlwidA1XTlGnGnZRcxVNi89WcULOijqYQrDu781vzJTvN5RoKCsI72Qe0YvLFbDzH71mZEZNOWJEBNXNakEo3vOT8-A0XwKXMJImaz41k1qgeu9yg-vbiuS_YyCIJ5ElQ-lOTPOjMytnnQIgId54alx-r7ZN93WsmshUpZBWI1rr7Pp7NUPpBfRCrfanhQ5Jym9gJdZUvIvYxxHvOQavqQE5xbVAFC79QUq5ifHyJhwYScOpIlncC7dzeQKNdnstQEbLaFKcyakjKuQ4aPb91Q-gVtujQ",
+            "e": "AQAB",
+            "kid": "rsa-two",
+            "use": "sig"
+          },
+          {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "WN8yX7PHPngZqHXQ6xd4uy95lIDE8gxFjzqTz69CGI0",
+            "y": "zadyRMHuyYGPhI33FwJtRRY0WWhH1ObRGl1EmaDHYHQ",
+            "kid": "ec-p256",
+            "alg": "ES256",
+            "use": "sig"
+          },
+          {
+            "kty": "EC",
+            "crv": "P-384",
+            "x": "FrAqUptagIqDZzmBCb9ra_2PgDFgCf94nY2YlQpAztskFbHkc6vTgMWDYPRhPQOd",
+            "y": "xSWX818XiQDqx6yHsqfsUS0YPddB-iwV9i6yK4BYWBX039xtCIBHRAqEf69oxUzm",
+            "kid": "ec-p384",
+            "alg": "ES384",
+            "use": "sig"
+          },
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "GlqIQh_JAR1gQVkyV6_iE98oSvo4vbr23KujJF5TlkY",
+            "kid": "ed-three",
+            "use": "sig"
+          },
+          {
+            "kty": "RSA",
+            "n": "r4BZUQ460NMK2YmtYME-qrQTXCbBScUHNkxCjzl6abuPHx1i9Z_coqAk7uKgI8czWNOi9cqTDo34renQ9ilsfUJLt8xG41At6snnqm3VwJ4GRd1fB5l-5howa8ekp1jiAKsiw3SnS6OmobIpvRVaTU0N-n6HY1KfzbBhBoM6MCFzjk45i_AQdvXabtjA4KOARDLDTP7qT1L1Y_UxA46d8NL5FvMtg6-XD47NKTzgzqF-i33FN2PGxtl7MtZLqP8j_q7rG-aHYHv-j2WwhM33KXWJ0Bn-Bx8FEs_ujbTqCkTKx4kfyrRJxQE-lWyinAb2m-Tn3Qq-v2c2KTg_fYqNjw",
+            "e": "AQAB",
+            "kid": "rsa-three",
+            "alg": "RS256",
+            "use": "sig"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ]
+    }
+  },
+  "expect": {
+    "error": "unfit_key"
+  }
+}
