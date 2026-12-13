@@ -282,11 +282,8 @@ export class Zones {
                 }
                 const until = rule.until;
                 const pastUntil = (wall: number): boolean =>
-                    until === undefined
-                        ? false
-                        : until.form === 'utc'
-                          ? wall - from > wallSeconds(until)
-                          : wall > wallSeconds(until);
+                    until !== undefined &&
+                    (until.form === 'utc' ? wall - from : wall) > wallSeconds(until);
                 const walked = walk(rule, first, {
                     // From a year before the first day, so that the offset in force on it is among
                     // them. A rule of a count may have ended long before, and its last change is

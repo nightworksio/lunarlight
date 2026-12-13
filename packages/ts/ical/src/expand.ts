@@ -380,7 +380,7 @@ class Expanding {
             }
             // The last override of this and the future at or before the time moves it, and the
             // time it names is answered by the override itself.
-            const mover = futures.filter((future) => future[0] <= at).at(-1);
+            const mover = futures.findLast((future) => future[0] <= at);
             if (mover?.[0] === at) {
                 continue;
             }
@@ -478,7 +478,7 @@ export function expand(
         expanding.recurring(component, event, overrides);
     });
     // The sort is stable: those that start at the same instant stay in the order they were found.
-    const found = expanding.found.sort((a, b) => a[0] - b[0]).map((each) => each[2]);
+    const found = expanding.found.toSorted((a, b) => a[0] - b[0]).map((each) => each[2]);
     const cutShort = expanding.cutShort || zones.cutShort || found.length > MOST_OCCURRENCES;
     return { occurrences: found.slice(0, MOST_OCCURRENCES), cutShort };
 }

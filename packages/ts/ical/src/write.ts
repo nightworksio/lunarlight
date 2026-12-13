@@ -42,13 +42,13 @@ export function written(component: Component): string {
     const steps: (Component | string)[] = [component];
     for (let step = steps.pop(); step !== undefined; step = steps.pop()) {
         if (typeof step === 'string') {
-            out += `${fold(`END:${step}`)}\r\n`;
+            out += fold(`END:${step}`) + '\r\n';
             continue;
         }
         const name = checked(step.name());
-        out += `${fold(`BEGIN:${name}`)}\r\n`;
+        out += fold(`BEGIN:${name}`) + '\r\n';
         for (const property of step.properties()) {
-            out += `${fold(line(property))}\r\n`;
+            out += fold(line(property)) + '\r\n';
         }
         steps.push(name, ...[...step.components()].reverse());
     }

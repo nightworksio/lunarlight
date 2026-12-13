@@ -21,7 +21,7 @@
 import { civil, days as fromCivil, daysIn } from '@nightworksio/lunarlight-calendar';
 import { leap, weekday as sundayFirst } from '@nightworksio/lunarlight-schedule';
 
-import type { Rule } from './rule.ts';
+import type { Frequency, Rule } from './rule.ts';
 
 /** The seconds of a day. */
 export const DAY = 86_400;
@@ -381,6 +381,9 @@ function periods(
     }
 }
 
+/** The seconds a rule of seconds or minutes steps by; a rule of hours steps by 3600. */
+const UNIT_SECONDS: Partial<Readonly<Record<Frequency, number>>> = { SECONDLY: 1, MINUTELY: 60 };
+
 /** The walk of a rule of hours, minutes or seconds: day by day, each day's places that count. */
 function withinDays(
     rule: Rule,
@@ -390,7 +393,7 @@ function withinDays(
     stops: (firstDay: number, length: number) => boolean,
     offerAll: (times: Placed) => boolean,
 ): void {
-    const unit = rule.frequency === 'SECONDLY' ? 1 : rule.frequency === 'MINUTELY' ? 60 : 3600;
+    const unit = UNIT_SECONDS[rule.frequency] ?? 3600;
     const perDay = DAY / unit;
     const startDay = Math.floor(start / DAY);
     const of = start - startDay * DAY;

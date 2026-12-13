@@ -34,7 +34,10 @@ export interface BusyPeriod {
 
 /** Which of `a` and `b` comes first, as a sort compares them. */
 function earlier(a: bigint, b: bigint): number {
-    return a < b ? -1 : a > b ? 1 : 0;
+    if (a < b) {
+        return -1;
+    }
+    return a > b ? 1 : 0;
 }
 
 /** The stretches a calendar's events take within a window, and whether a bound cut it short. */

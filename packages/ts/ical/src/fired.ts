@@ -189,7 +189,7 @@ export function fired(
         });
     }
     // The sort is stable: firings at the same instant stay in the order they were found.
-    const all = found.fired.sort((a, b) => a[0] - b[0]).map(([, each]) => each);
+    const all = found.fired.toSorted((a, b) => a[0] - b[0]).map(([, each]) => each);
     return {
         fired: all.slice(0, MOST_FIRINGS),
         cutShort: expansion.cutShort || all.length > MOST_FIRINGS,

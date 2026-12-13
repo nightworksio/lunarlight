@@ -33,7 +33,7 @@ export const TRANSPARENCIES: readonly Transparency[] = ['OPAQUE', 'TRANSPARENT']
 export const EVENT = 'VEVENT';
 
 /** The properties whose text it holds: its identity, what it says, and its page. */
-const TEXTS = ['UID', 'SUMMARY', 'DESCRIPTION', 'LOCATION', 'URL'];
+const TEXTS: ReadonlySet<string> = new Set(['UID', 'SUMMARY', 'DESCRIPTION', 'LOCATION', 'URL']);
 
 /** The parts of an event. */
 interface Parts {
@@ -262,7 +262,7 @@ export class Event {
                     readWhen(property) ?? refused(),
                     range === undefined ? 'THIS' : 'THISANDFUTURE',
                 ];
-            } else if (TEXTS.includes(name) && texts[name] === undefined) {
+            } else if (TEXTS.has(name) && texts[name] === undefined) {
                 texts[name] = name === 'URL' ? property.value() : property.asText();
             } else if (name === 'DTSTAMP' && stamp === undefined) {
                 stamp = readWhen(property)?.moment();

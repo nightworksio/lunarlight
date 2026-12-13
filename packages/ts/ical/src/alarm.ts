@@ -207,8 +207,10 @@ export class Alarm {
             );
         }
         if (repeat !== undefined) {
-            properties.push(Property.raw('REPEAT', String(repeat[0])));
-            properties.push(Property.raw('DURATION', repeat[1].toString()));
+            properties.push(
+                Property.raw('REPEAT', String(repeat[0])),
+                Property.raw('DURATION', repeat[1].toString()),
+            );
         }
         if (summary !== undefined) {
             properties.push(Property.text('SUMMARY', summary));

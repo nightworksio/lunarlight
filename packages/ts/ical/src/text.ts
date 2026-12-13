@@ -117,11 +117,12 @@ export function fold(line: string): string {
  * where it holds `;`, `:` or `,`.
  */
 export function paramWritten(value: string): string {
-    // Each is a caret before a mark: `n` for a line break, `'` for a quote, and the caret itself.
-    const written = lineBroken(value).replace(
-        /["^\n]/gu,
-        (character) => `^${character === '\n' ? 'n' : character === '"' ? "'" : character}`,
-    );
+    // Each is a caret before a mark: `n` for a line break, `'` for a quote, and the caret itself,
+    // which is doubled first, so that no caret written for another is doubled.
+    const written = lineBroken(value)
+        .replaceAll('^', '^^')
+        .replaceAll('"', "^'")
+        .replaceAll('\n', '^n');
     return /[;:,]/u.test(written) ? `"${written}"` : written;
 }
 
@@ -130,7 +131,10 @@ export function paramWritten(value: string): string {
  * `"` and `^^` as `^`. A `^` before anything else is kept as it is written.
  */
 export function paramRead(value: string): string {
-    return value.replace(/\^([n'^])/gu, (_, next: string) =>
-        next === 'n' ? '\n' : next === "'" ? '"' : next,
-    );
+    return value.replace(/\^([n'^])/gu, (_, next: string) => {
+        if (next === 'n') {
+            return '\n';
+        }
+        return next === "'" ? '"' : next;
+    });
 }
