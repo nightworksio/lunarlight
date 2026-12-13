@@ -118,6 +118,19 @@ fn a_language_is_read_and_written_as_a_system_spells_it() {
     assert_eq!(read_spelled("posix", b"$").unwrap_err().kind, "malformed");
     assert_eq!(read_spelled("klingon", b"en").unwrap_err().kind, "request");
     assert_eq!(write_spelled("klingon", &read).unwrap_err().kind, "request");
+    assert_eq!(write_spelled("bcp47", &read).unwrap(), "pt-BR");
+}
+
+#[test]
+fn a_language_is_read_in_whichever_system_wrote_it() {
+    let (read, spelling) = read_any_spelled(b"pt-rBR").unwrap();
+    assert_eq!((read.text().as_str(), spelling), ("pt-BR", "android"));
+    let (read, spelling) = read_any_spelled(b"sr_RS@latin").unwrap();
+    assert_eq!((read.text().as_str(), spelling), ("sr-Latn-RS", "posix"));
+    let refused = read_any_spelled(b"de_DE@euro").unwrap_err();
+    assert_eq!(refused.kind, "unspellable");
+    assert_eq!(refused.detail["subtag"], "euro");
+    assert_eq!(read_any_spelled(b"pt_\xffBR").unwrap_err().kind, "not_utf8");
 }
 
 #[test]

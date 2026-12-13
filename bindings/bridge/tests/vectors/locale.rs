@@ -6,8 +6,8 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_bridge::Failure;
 use lunarlight_bridge::locale::{
-    AcceptLanguage, Range, Tag, fallbacks, filter, is_iso_639_1, lookup, read_spelled, shortened,
-    write_spelled,
+    AcceptLanguage, Range, Tag, fallbacks, filter, is_iso_639_1, lookup, read_any_spelled,
+    read_spelled, shortened, write_spelled,
 };
 use lunarlight_testkit::vectors::{answer_every, described};
 use serde_json::{Value, json};
@@ -60,6 +60,17 @@ fn accepted(accept: &AcceptLanguage, available: &[&str]) -> Result<Value, Failur
 
 fn written(spelling: &str, tag: &Tag) -> Result<Value, Failure> {
     Ok(json!({ "tag": tag.text(), "written": write_spelled(spelling, tag)? }))
+}
+
+/// The tag `bytes` spell in whichever system wrote them, that system, and
+/// the tag written back in it.
+fn spelled(bytes: &[u8]) -> Result<Value, Failure> {
+    let (tag, spelling) = read_any_spelled(bytes)?;
+    Ok(json!({
+        "tag": tag.text(),
+        "spelling": spelling,
+        "written": write_spelled(spelling, &tag)?,
+    }))
 }
 
 fn write(spelling: &str, text: &str) -> Result<Value, Failure> {
@@ -122,6 +133,7 @@ fn answer(input: &Value) -> Value {
             "read" => each(given, |text| {
                 written(spelling, &read_spelled(spelling, &bytes(text))?)
             }),
+            "spelled" => each(given, |text| spelled(&bytes(text))),
             other => panic!("{other} is not asked of bytes"),
         };
     }
@@ -148,6 +160,7 @@ fn answer(input: &Value) -> Value {
             written(spelling, &read_spelled(spelling, text.as_bytes())?)
         }),
         "write" => each(given, |text| write(spelling, text)),
+        "spelled" => each(given, |text| spelled(text.as_bytes())),
         "likely" => each(given, likely),
         "shortened" => each(given, |text| Ok(json(&shortened(text)))),
         "names" => each(given, |text| {

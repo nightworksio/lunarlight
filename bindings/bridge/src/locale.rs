@@ -306,21 +306,14 @@ impl AcceptLanguage {
     }
 }
 
-/// The system named `name`: `posix`, `android` or `underscored`.
+/// The system named `name`: `posix`, `android`, `underscored` or `bcp47`.
 fn spelling(name: &str) -> Result<lunarlight_locale::Spelling, Failure> {
-    match name {
-        "posix" => Ok(lunarlight_locale::Spelling::Posix),
-        "android" => Ok(lunarlight_locale::Spelling::Android),
-        "underscored" => Ok(lunarlight_locale::Spelling::Underscored),
-        other => Err(Failure::new(
-            Failure::REQUEST,
-            format_args!("{other:?} is no spelling"),
-        )),
-    }
+    lunarlight_locale::Spelling::named(name)
+        .ok_or_else(|| Failure::new(Failure::REQUEST, format_args!("{name:?} is no spelling")))
 }
 
-/// The language `text` spells in the system `spelling`: `posix`, `android`
-/// or `underscored`.
+/// The language `text` spells in the system `spelling`: `posix`, `android`,
+/// `underscored` or `bcp47`.
 ///
 /// # Errors
 ///
@@ -330,6 +323,19 @@ pub fn read_spelled(spelling: &str, text: &[u8]) -> Result<Tag, Failure> {
     self::spelling(spelling)?
         .read_bytes(text)
         .map(Tag)
+        .map_err(|error| tag(&error))
+}
+
+/// The language `text` spells in whichever system wrote it, and the name
+/// of that system, told from the marks only it makes.
+///
+/// # Errors
+///
+/// A [`Failure`] of the kind of the `TagError` the system told refuses
+/// `text` with.
+pub fn read_any_spelled(text: &[u8]) -> Result<(Tag, &'static str), Failure> {
+    lunarlight_locale::Spelling::read_any_bytes(text)
+        .map(|(read, spelling)| (Tag(read), spelling.name()))
         .map_err(|error| tag(&error))
 }
 
