@@ -683,3 +683,37 @@ taken until they do.
       given was the PHP twins. They are published in `tables.json` as data
       any language reads, so they stay PCRE-safe. Change: `shape.rs` says
       that is the reason.
+
+## Q19 The review of 2026-12-13, of `f4afc97e..5a56fba7`
+
+- [ ] **Q19.1 A poll that fails on a later page skips what it held.** (S)
+      `poll.rs` and its TypeScript twin: a later page that is no success
+      leaves the read uncut, and the cursor takes the first page's
+      validators and newest time, so the items of the failed page are
+      never read. Change: such a read is cut, and its cursor skips nothing
+      unread; the two vectors that pinned the old answer say so.
+- [ ] **Q19.2 An item at the mark's time is asked of the seen ids.** (S)
+      `Cursor::knows` takes an item whose time equals the mark as read
+      without asking `seen`, so with whole-second times an item made in
+      the same second as the last one read is dropped. Change: an item at
+      the mark is known only if its id was seen, with a vector of a new
+      item at the mark.
+- [ ] **Q19.3 The TypeScript twins refuse what Rust's types cannot hold.**
+      (S) `ByteReader.take(-1)`, `ReadBack.cursor(-1)` and
+      `cursor(NaN)`, and `new ReadBack(c, NaN)` answer where Rust cannot
+      be asked. Change: a length or count that is no non-negative integer
+      is refused.
+- [ ] **Q19.4 Base64url and byte structures through their components.**
+      (S) token (`format.rs`, `token.rs`, `mint.rs`) and oauth (`pkce.rs`)
+      encode base64url by hand beside crypto's `encode_base64url`;
+      store's `Pieced` head and testkit's aes128gcm header are read by
+      hand beside bytes' `Reader`. Change: each calls the component.
+- [ ] **Q19.5 What the review asked of store and the extension.** (S)
+      `with_closed` is named `with_closing`, as `closing()` reads it;
+      store-postgres refuses an answer bound of zero; the extension's
+      `registered`, which turns any pointer into a reference, is an
+      `unsafe fn` whose callers each say why their pointer is sound.
+
+Not taken: `Columns::IntegersAndText` checking a statement's columns
+before it runs. It refuses a column as a row brings it, as the consumer's
+reader it matches does (P9.52).
