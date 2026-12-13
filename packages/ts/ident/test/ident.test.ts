@@ -312,6 +312,17 @@ describe('a VAT number', () => {
         // `GR` is Greece's alone.
         expect(refused((text) => Vat.readIn('NL', text), 'GR094259216')).toBe('length');
     });
+
+    test('a French number whose key is FR is read whole without its prefix', () => {
+        // FR is a key of two letters, which 732829338 takes: read as the prefix, it leaves nine
+        // digits, which are no French number.
+        expect(Vat.readIn('FR', 'FR732829338').text).toBe('FRFR732829338');
+        expect(Vat.readIn('FR', 'FRFR732829338').text).toBe('FRFR732829338');
+        expect(Vat.read('FRFR732829338').text).toBe('FRFR732829338');
+        // Where neither reading is a number, the one without the prefix says why: eleven digits
+        // that fail their check, not thirteen characters.
+        expect(refused((text) => Vat.readIn('FR', text), 'FR12345678901')).toBe('check');
+    });
 });
 
 describe('a number of the Chamber of Commerce and a postcode', () => {

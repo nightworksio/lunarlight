@@ -143,12 +143,24 @@ export class Vat {
     /**
      * The VAT number of `country` that `text` writes, with its prefix or without, as a form that
      * asks for a country beside it is filled in; Greece's with `GR` too.
+     *
+     * A number may itself start with its prefix's letters, as a French one whose key is `FR` does:
+     * where the text is no number once they are read as the prefix, it is read whole. Where it is
+     * no number either way, it is refused as it is without the prefix.
      */
     static readIn(country: Country, text: string): Vat {
         const kept = compact(text, 'vat', 'vat');
         for (const prefix of country === 'EL' ? [country, 'GR'] : [country]) {
             if (kept.startsWith(prefix)) {
-                return Vat.checked(country, kept.slice(prefix.length));
+                try {
+                    return Vat.checked(country, kept.slice(prefix.length));
+                } catch (refused) {
+                    try {
+                        return Vat.checked(country, kept);
+                    } catch {
+                        throw refused;
+                    }
+                }
             }
         }
         return Vat.checked(country, kept);
