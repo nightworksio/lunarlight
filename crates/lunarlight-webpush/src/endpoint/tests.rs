@@ -65,7 +65,7 @@ fn it_shows_its_origin_and_not_the_path_that_names_the_browser() {
     let url = endpoint.url();
     assert_eq!(
         url.redacted(),
-        "https://updates.push.services.mozilla.com[REDACTED]"
+        "https://updates.push.services.mozilla.com[REDACTED:a URL the service led to]"
     );
     assert_eq!(url.expose().as_str(), MOZILLA);
 }

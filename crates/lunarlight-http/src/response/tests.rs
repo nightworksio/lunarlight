@@ -535,7 +535,10 @@ fn the_next_page_is_resolved_against_the_page_as_rfc_3986_resolves_it() {
         .next_page(PAGE)
         .unwrap()
         .unwrap();
-    assert_eq!(signed.redacted(), "https://r.example[REDACTED]");
+    assert_eq!(
+        signed.redacted(),
+        "https://r.example[REDACTED:a URL the service led to]"
+    );
 }
 
 #[test]
@@ -647,7 +650,10 @@ fn the_next_page_as_written_is_followed_as_the_strict_one_is() {
     let Ok(Some(NextPage::At(signed))) = as_written("</x?sig=abc>; rel=next") else {
         panic!("a next page");
     };
-    assert_eq!(signed.redacted(), "https://r.example[REDACTED]");
+    assert_eq!(
+        signed.redacted(),
+        "https://r.example[REDACTED:a URL the service led to]"
+    );
 }
 
 #[test]

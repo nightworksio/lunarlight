@@ -31,7 +31,10 @@ fn a_webhook_is_sent_to_its_url_which_is_shown_by_its_origin_alone() {
         request.url.expose().as_str(),
         "https://hooks.slack.com/services/T/B/hidden"
     );
-    assert_eq!(request.url.redacted(), "https://hooks.slack.com[REDACTED]");
+    assert_eq!(
+        request.url.redacted(),
+        "https://hooks.slack.com[REDACTED:a URL the service led to]"
+    );
     assert!(!format!("{request:?}{request}").contains("hidden"));
     assert_eq!(header(&request, "content-type").as_deref(), Some(JSON));
     assert_eq!(request.headers.iter().count(), 1);
@@ -59,7 +62,7 @@ fn a_discord_webhook_is_asked_to_wait_for_its_message() {
         assert_eq!(request.url.expose().as_str(), sent);
         assert_eq!(
             request.url.redacted(),
-            "https://discord.com[REDACTED]?wait=true"
+            "https://discord.com[REDACTED:a URL the service led to]?wait=true"
                 .replace("?wait", if url.contains('?') { "&wait" } else { "?wait" })
         );
         assert_eq!(header(&request, "user-agent").as_deref(), Some("Mine/1"));
@@ -186,5 +189,8 @@ fn a_message_out_of_its_thread_is_refused() {
         Kind::Unsupported
     );
     let request = teams.request(&teams.cut(&post()).unwrap(), 0, &[]).unwrap();
-    assert_eq!(request.url.redacted(), "https://h.example[REDACTED]");
+    assert_eq!(
+        request.url.redacted(),
+        "https://h.example[REDACTED:a URL the service led to]"
+    );
 }

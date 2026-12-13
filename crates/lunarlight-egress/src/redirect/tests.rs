@@ -127,9 +127,12 @@ fn where_a_redirect_led_is_shown_without_what_it_was_signed_with() {
     };
     assert_eq!(
         shown("https://cdn.example/c?signature=x"),
-        "https://cdn.example[REDACTED]"
+        "https://cdn.example[REDACTED:a URL the service led to]"
     );
-    assert_eq!(shown("https://ana:word@cdn.example/"), "[REDACTED]");
+    assert_eq!(
+        shown("https://ana:word@cdn.example/"),
+        "[REDACTED:a URL the service led to]"
+    );
 }
 
 /// A redirect out of `http` and `https` has no origin to show, and is
@@ -142,7 +145,7 @@ fn a_redirect_to_no_web_origin_is_shown_as_a_secret_and_sent_nothing() {
         &moved(302, "ftp://api.example/x"),
     )
     .unwrap();
-    assert_eq!(next.url.redacted(), "[REDACTED]");
+    assert_eq!(next.url.redacted(), "[REDACTED:a URL the service led to]");
     assert_eq!(next.url.expose().as_str(), "ftp://api.example/x");
     let mut kept = Headers::new();
     kept.add("Accept", SecretText::plain("text/plain"));

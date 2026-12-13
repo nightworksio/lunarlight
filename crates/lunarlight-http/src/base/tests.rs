@@ -172,28 +172,56 @@ fn a_url_led_to_shows_its_origin_alone() {
     for (url, redacted) in [
         (
             "https://blobs.example/a?sig=s3cr3t",
-            "https://blobs.example[REDACTED]",
+            "https://blobs.example[REDACTED:a URL the service led to]",
         ),
-        ("https://blobs.example", "https://blobs.example[REDACTED]"),
-        ("http://h.example:8080/x", "http://h.example:8080[REDACTED]"),
-        ("https://[::1]:8443/x", "https://[::1]:8443[REDACTED]"),
+        (
+            "https://blobs.example",
+            "https://blobs.example[REDACTED:a URL the service led to]",
+        ),
+        (
+            "http://h.example:8080/x",
+            "http://h.example:8080[REDACTED:a URL the service led to]",
+        ),
+        (
+            "https://[::1]:8443/x",
+            "https://[::1]:8443[REDACTED:a URL the service led to]",
+        ),
         // The scheme's own port is no part of the origin, and is held.
         (
             "https://blobs.example:443/a",
-            "https://blobs.example[REDACTED]",
+            "https://blobs.example[REDACTED:a URL the service led to]",
         ),
         // Not as the origin is written: held whole.
-        ("HTTPS://blobs.example/a", "[REDACTED]"),
-        ("https://Blobs.example/a", "[REDACTED]"),
-        ("https://user:pw@blobs.example/a", "[REDACTED]"),
-        ("data:text/plain,x", "[REDACTED]"),
-        ("ftp://h.example/x", "[REDACTED]"),
-        ("/relative", "[REDACTED]"),
-        ("", "[REDACTED]"),
+        (
+            "HTTPS://blobs.example/a",
+            "[REDACTED:a URL the service led to]",
+        ),
+        (
+            "https://Blobs.example/a",
+            "[REDACTED:a URL the service led to]",
+        ),
+        (
+            "https://user:pw@blobs.example/a",
+            "[REDACTED:a URL the service led to]",
+        ),
+        ("data:text/plain,x", "[REDACTED:a URL the service led to]"),
+        ("ftp://h.example/x", "[REDACTED:a URL the service led to]"),
+        ("/relative", "[REDACTED:a URL the service led to]"),
+        ("", "[REDACTED:a URL the service led to]"),
     ] {
         let shown = led(url);
         assert_eq!(shown.redacted(), redacted, "{url}");
         assert_eq!(shown.expose().as_str(), url);
+        // Its secret is named, for a caller that refuses one with no name.
+        let names: Vec<_> = shown
+            .segments()
+            .iter()
+            .filter_map(|segment| match segment {
+                lunarlight_secret::Segment::Secret(secret) => Some(secret.name()),
+                lunarlight_secret::Segment::Plain(_) => None,
+            })
+            .collect();
+        assert_eq!(names, [Some(LED)], "{url}");
     }
 }
 
@@ -268,7 +296,11 @@ fn a_url_two_readers_split_apart_has_no_origin() {
         "https://[::1\\]/",
     ] {
         assert_eq!(origin_of(url), None, "{url:?}");
-        assert_eq!(led(url).redacted(), "[REDACTED]", "{url:?}");
+        assert_eq!(
+            led(url).redacted(),
+            "[REDACTED:a URL the service led to]",
+            "{url:?}"
+        );
     }
 }
 

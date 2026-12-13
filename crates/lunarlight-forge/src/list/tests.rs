@@ -115,7 +115,10 @@ fn a_next_page_the_forge_led_to_is_held_as_a_secret_but_its_origin() {
         url(&next),
         "https://api.github.com/repos/a/b/releases?page=2&sig=s3cr3t"
     );
-    assert_eq!(next.url.redacted(), "https://api.github.com[REDACTED]");
+    assert_eq!(
+        next.url.redacted(),
+        "https://api.github.com[REDACTED:a URL the service led to]"
+    );
     for shown in [format!("{next:?}"), format!("{next}"), format!("{list:?}")] {
         assert!(!shown.contains("s3cr3t"), "{shown}");
     }
