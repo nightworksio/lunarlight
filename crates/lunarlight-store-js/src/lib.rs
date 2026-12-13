@@ -30,7 +30,7 @@ pub use lunarlight_store::sqlite::checked;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use value::{bound, member, message, read};
 
-use lunarlight_store::{Column, EXACT_INTEGER, Said, StoreError, Unreadable};
+use lunarlight_store::{Column, EXACT_INTEGER, Said, StoreError, Unreadable, sqlite};
 
 /// `answered`, whose error says which statement it is of, counted from 1,
 /// and keeps all that was said of it.
@@ -65,30 +65,21 @@ pub fn number(integer: i64) -> Result<f64, StoreError> {
 /// another integer in the database. The reason names no column; the error's
 /// [`Said`] names it and what it held, for a caller that words it.
 pub fn integer(number: f64, index: usize, name: &str) -> Result<i64, StoreError> {
-    let (held, why) = if number.fract() == 0.0 {
-        // A whole number is written without a point, however large it is.
-        let integer = number.to_string().parse::<i64>().ok();
-        if let Some(exact) =
-            integer.filter(|integer| integer.unsigned_abs() <= EXACT_INTEGER.unsigned_abs())
-        {
-            return Ok(exact);
-        }
-        (
-            Unreadable::Rounded,
-            "a column holds an integer past 2^53 - 1, which JavaScript rounds; cast it to text in the statement",
-        )
-    } else {
-        (
-            Unreadable::Fraction,
-            "a column holds a fraction; cast it to text in the statement",
-        )
-    };
-    let column = Column {
-        index,
-        name: name.to_owned(),
-        held,
-    };
-    Err(StoreError::refused(why).with_said(Said::new(why).with_column(column)))
+    if number.fract() != 0.0 {
+        return Err(sqlite::fraction(index, name));
+    }
+    // A whole number is written without a point, however large it is.
+    let integer = number.to_string().parse::<i64>().ok();
+    let exact = integer.filter(|integer| integer.unsigned_abs() <= EXACT_INTEGER.unsigned_abs());
+    exact.ok_or_else(|| {
+        let why = "a column holds an integer past 2^53 - 1, which JavaScript rounds; cast it to text in the statement";
+        let column = Column {
+            index,
+            name: name.to_owned(),
+            held: Unreadable::Rounded,
+        };
+        StoreError::refused(why).with_said(Said::new(why).with_column(column))
+    })
 }
 
 fn rounded() -> StoreError {
