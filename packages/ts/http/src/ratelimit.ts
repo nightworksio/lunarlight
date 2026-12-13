@@ -8,13 +8,12 @@
 // read exactly as it is written, as `units` reads a number of a unit in decimal, and not through a
 // double, so every language reads the same wait.
 
-import { LATEST_INSTANT, longerThan, nanosAt } from '@nightworksio/lunarlight-bytes';
+import { LATEST_INSTANT, longerThan, nanosAt, trimmed } from '@nightworksio/lunarlight-bytes';
 import { readDecimalDuration } from '@nightworksio/lunarlight-units';
 
 import { httpDate } from './date.ts';
 import { type Headers, NANOS, header } from './retry.ts';
 import { timestamp } from './timestamp.ts';
-import { trimmed } from './trim.ts';
 
 /**
  * The longest value read. A count, a number of seconds or a timestamp is a few dozen bytes:
@@ -34,7 +33,7 @@ const MOMENT_FROM = 1_000_000_000n * NANOS;
 const MOST_COUNT = 18_446_744_073_709_551_615n;
 
 /** The spaces and tabs a field's value may have around it. */
-const SPACE = /[ \t]/;
+const SPACE = ' \t';
 
 /**
  * How long until the service's rate limit lets another request through, in nanoseconds, as the

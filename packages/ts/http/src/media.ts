@@ -1,10 +1,9 @@
 // A media type read from a `Content-Type` as RFC 9110 writes it (section 8.3.1), as the Rust crate's
 // `MediaType` reads it, and the ones a service and its client agree on, by name.
 
-import { longerThan, lower } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower, trimmedEnd } from '@nightworksio/lunarlight-bytes';
 
 import { isToken, parameterIn, quotedAt, tokenAt } from './field.ts';
-import { trimmedEnd } from './trim.ts';
 
 /** The media type of a JSON body, asked for or answered. */
 export const JSON_TYPE = 'application/json';
@@ -201,7 +200,7 @@ export type MediaReading = 'strict' | 'lenient';
 function loose(text: string, at: number): readonly [string, number] | undefined {
     const semicolon = text.indexOf(';', at);
     const end = semicolon < 0 ? text.length : semicolon;
-    const value = trimmedEnd(text.slice(at, end), /[ \t]/);
+    const value = trimmedEnd(text.slice(at, end), ' \t');
     return /^[\t !#-~]*$/.test(value) ? [value, end] : undefined;
 }
 

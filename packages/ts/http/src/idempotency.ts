@@ -2,13 +2,12 @@
 // once, made, carried and read as the Rust crate's `IdempotencyKey` is. A key is no credential, so
 // it is shown.
 
-import { longerThan, lower, RefusedAt, uuidText } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower, RefusedAt, trimmed, uuidText } from '@nightworksio/lunarlight-bytes';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { unwrittenAt } from './field.ts';
 import { type HttpRequest, replacing } from './flow.ts';
 import type { Headers } from './retry.ts';
-import { trimmed } from './trim.ts';
 
 /**
  * A UUID written as text in lower case, and read back to its bytes in either case, as the crate's
@@ -94,7 +93,7 @@ export class IdempotencyKey {
         if (one === undefined || sent.length > 1) {
             return undefined;
         }
-        const value = trimmed(one[1], /[ \t]/);
+        const value = trimmed(one[1], ' \t');
         const key = value.startsWith('"') ? unquoted(value.slice(1)) : value;
         try {
             return key === undefined ? undefined : IdempotencyKey.new(key);

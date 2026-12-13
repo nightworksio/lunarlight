@@ -18,10 +18,10 @@
 // to RFC 3986 and is sent to `evil.example`. A URL the two read differently where it matters is
 // given no origin and is below no base: what is judged here is where the request goes.
 
+import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { split } from './reference.ts';
-import { trimmedEnd } from './trim.ts';
 
 /**
  * Where plain `http` may be sent: nowhere, to this machine's own loopback address alone
@@ -198,7 +198,7 @@ export class Base {
      * `/admin`.
      */
     holds(url: string): boolean {
-        const root = trimmedEnd(this.path(), /\//);
+        const root = trimmedEnd(this.path(), '/');
         const { path } = split(url);
         return (
             originOf(url) === this.origin() &&

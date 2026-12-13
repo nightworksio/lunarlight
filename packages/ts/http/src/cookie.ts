@@ -3,13 +3,12 @@
 // writes one, and the `Cookie` a request carries. A value is held as a secret wherever it is held,
 // and no error repeats a name or a value.
 
-import { longerThan, lower } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower, trimmed } from '@nightworksio/lunarlight-bytes';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { httpDate } from './date.ts';
 import { isToken } from './field.ts';
 import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP } from './timestamp.ts';
-import { trimmed } from './trim.ts';
 
 /** The most bytes of one `Set-Cookie` that are read, as RFC 6265 asks a user agent to hold. */
 export const MOST_COOKIE_BYTES = 4096;
@@ -323,5 +322,5 @@ function check(name: string, value: Secret): void {
 
 /** `text` without the space and tabs around it, which RFC 6265 reads past. */
 function blankless(text: string): string {
-    return trimmed(text, /[ \t]/);
+    return trimmed(text, ' \t');
 }

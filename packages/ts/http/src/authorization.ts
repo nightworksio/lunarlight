@@ -9,13 +9,13 @@ import {
     longerThan,
     lower,
     textOf,
+    trimmed,
     utf8,
 } from '@nightworksio/lunarlight-bytes';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { parameterIn, quotedAt, tokenAt } from './field.ts';
 import type { Headers } from './retry.ts';
-import { trimmed } from './trim.ts';
 
 /** The credentials of one `Authorization` value. */
 export class Authorization {
@@ -47,7 +47,7 @@ export class Authorization {
         if (longerThan(value, Authorization.MOST_BYTES)) {
             return undefined;
         }
-        const text = trimmed(value, /[ \t]/);
+        const text = trimmed(value, ' \t');
         const scheme = tokenAt(text, 0);
         if (scheme === undefined) {
             return undefined;

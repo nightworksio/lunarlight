@@ -5,9 +5,7 @@
 // ignored, never half-read. Reading takes time linear in the text, and a key written again takes
 // the place of the value it had, which a `Map` keeps where it first stood.
 
-import { lossy, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
-
-import { trimmedEnd } from './trim.ts';
+import { lossy, textOf, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /**
  * One bare item: a value without its parameters. A decimal is held in thousandths, so that it is
@@ -403,7 +401,7 @@ function lowerHex(byte: number | undefined): number | undefined {
 function lenient(written: string): Uint8Array | undefined {
     const remainder = written.length % 4;
     const cut = remainder === 0 ? Math.max(written.length - 4, 0) : written.length - remainder;
-    const last = trimmedEnd(written.slice(cut), /=/);
+    const last = trimmedEnd(written.slice(cut), '=');
     const sound =
         !written.slice(0, cut).includes('=') &&
         !last.includes('=') &&
