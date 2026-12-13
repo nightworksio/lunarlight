@@ -69,7 +69,7 @@ test('an endpoint is an https URL with a host and no login or fragment, its byte
     const longest = `https://push.example.net/${'a'.repeat(MOST_ENDPOINT_BYTES - 25)}`;
     expect(Endpoint.of(longest).expose()).toBe(longest);
     const wide = `https://push.example.net/a${'é'.repeat((MOST_ENDPOINT_BYTES - 26) / 2)}`;
-    expect(utf8(wide).length).toBe(MOST_ENDPOINT_BYTES);
+    expect(utf8(wide)).toHaveLength(MOST_ENDPOINT_BYTES);
     expect(refusal(() => Endpoint.of(`${wide}a`))).toBe('endpoint');
     for (const text of [
         `${longest}a`,

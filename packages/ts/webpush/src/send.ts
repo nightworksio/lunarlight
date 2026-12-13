@@ -144,8 +144,10 @@ export class Sender {
             headers.push(['Topic', SecretText.of(topic.text())]);
         }
         if (body !== undefined) {
-            headers.push(['Content-Encoding', SecretText.of('aes128gcm')]);
-            headers.push(['Content-Type', SecretText.of('application/octet-stream')]);
+            headers.push(
+                ['Content-Encoding', SecretText.of('aes128gcm')],
+                ['Content-Type', SecretText.of('application/octet-stream')],
+            );
         }
         headers.push(['Authorization', vapidAuthorization(token, this.#key)]);
         return httpRequest({
