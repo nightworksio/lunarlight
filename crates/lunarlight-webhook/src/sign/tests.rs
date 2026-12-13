@@ -125,15 +125,21 @@ fn a_label_no_delivery_can_carry_is_not_signed_under() {
 }
 
 #[test]
-fn a_signature_carried_in_the_body_is_not_signed() {
-    let scheme = Scheme {
-        carried: Carried::Field("signature"),
-        ..Scheme::stamped("x-signature")
-    };
-    assert_eq!(
-        signed(&scheme, &Outgoing::new(b"{}", at())),
-        Err(Unsigned::Presented)
-    );
+fn a_signature_carried_in_the_body_or_as_credentials_is_not_signed() {
+    for carried in [
+        Carried::Field("signature"),
+        Carried::Credentials { scheme: "Bearer" },
+    ] {
+        let scheme = Scheme {
+            carried,
+            ..Scheme::stamped("x-signature")
+        };
+        assert_eq!(
+            signed(&scheme, &Outgoing::new(b"{}", at())),
+            Err(Unsigned::Presented),
+            "{carried:?}"
+        );
+    }
 }
 
 #[test]
