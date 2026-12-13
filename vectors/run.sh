@@ -36,7 +36,8 @@ run() {
 
 # Whether a component's implementations are run.
 chosen() {
-  [[ -z "${VECTORS_ONLY+set}" || " ${VECTORS_ONLY} " == *" $1 "* ]]
+  local component="$1"
+  [[ -z "${VECTORS_ONLY+set}" || " ${VECTORS_ONLY} " == *" ${component} "* ]]
 }
 
 # How many vectors a component has.
