@@ -1,0 +1,29 @@
+{
+  "component": "feed",
+  "case": "poll/a-refused-page-is-refused",
+  "input": {
+    "address": "https://notes.example/feed",
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "x"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "body": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Notes</title><link rel=\"next\" href=\"?page=2\"/><entry><id>c</id></entry></feed>\n"
+      },
+      {
+        "status": 502,
+        "body": "bad gateway"
+      }
+    ]
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

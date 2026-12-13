@@ -1,0 +1,59 @@
+{
+  "component": "feed",
+  "case": "poll/a-first-poll-finds-every-entry",
+  "input": {
+    "address": "https://notes.example/feed",
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": []
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"2\""
+          ]
+        ],
+        "body": "<rss><channel><item><guid>a</guid></item><item><link>/b</link></item><item><title>Untold</title></item></channel></rss>\n"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        [
+          "a",
+          null
+        ],
+        [
+          null,
+          "/b"
+        ],
+        [
+          null,
+          null
+        ]
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": "\"2\"",
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "a",
+          "/b"
+        ]
+      },
+      "asked": [
+        "https://notes.example/feed"
+      ],
+      "conditional": []
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "feed",
+  "case": "poll/a-page-that-is-no-feed-is-refused",
+  "input": {
+    "address": "https://notes.example/feed",
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": []
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "body": "<html><body>Moved</body></html>\n"
+      }
+    ]
+  },
+  "expect": {
+    "error": "not_a_feed"
+  }
+}

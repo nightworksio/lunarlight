@@ -1,0 +1,52 @@
+{
+  "component": "feed",
+  "case": "poll/nothing-changed-keeps-the-cursor",
+  "input": {
+    "address": "https://notes.example/feed",
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "a"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 304,
+        "headers": [
+          [
+            "ETag",
+            "\"3\""
+          ]
+        ],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [],
+      "cut": false,
+      "changed": false,
+      "cursor": {
+        "etag": "\"1\"",
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "a"
+        ]
+      },
+      "asked": [
+        "https://notes.example/feed"
+      ],
+      "conditional": [
+        [
+          "If-None-Match",
+          "\"1\""
+        ]
+      ]
+    }
+  }
+}

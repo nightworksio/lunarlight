@@ -1,0 +1,47 @@
+{
+  "component": "feed",
+  "case": "poll/a-next-page-elsewhere-cuts-the-read",
+  "input": {
+    "address": "https://notes.example/feed",
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "x"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "body": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Notes</title><link rel=\"next\" href=\"https://other.example/feed?page=2\"/><entry><id>c</id></entry></feed>\n"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        [
+          "c",
+          null
+        ]
+      ],
+      "cut": true,
+      "changed": true,
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "c",
+          "x"
+        ]
+      },
+      "asked": [
+        "https://notes.example/feed"
+      ],
+      "conditional": []
+    }
+  }
+}

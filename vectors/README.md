@@ -197,7 +197,7 @@ validator, and is written from the row.
 | `doctor` | the head of `crates/lunarlight-doctor/tests/vectors.rs` | one kind: a report written six ways |
 | `egress` | the head of `crates/lunarlight-egress/tests/vectors.rs` | the directory: `dial/` or `handshake/` |
 | `facts` | the head of `crates/lunarlight-facts/tests/vectors.rs` | `input.language`: `blade`, `javascript`, `php`, `rust`, `tsx`, `typescript` or `vue` |
-| `feed` | the head of `crates/lunarlight-feed/tests/vectors.rs` | one kind: a feed read |
+| `feed` | the head of `crates/lunarlight-feed/tests/vectors.rs` | the key of `input`: `text` or `answers` |
 | `files` | the head of `crates/lunarlight-files/tests/vectors.rs` | the directory: `below/` |
 | `forge` | the head of `crates/lunarlight-forge/tests/vectors.rs` | the directory: `repository/`, `request/`, `answer/`, `pages/`, `flow/` or `event/`, or a GitHub App's `app/jwt/`, `app/request/` or `app/flow/` |
 | `gateway` | the head of `crates/lunarlight-gateway/tests/vectors.rs` | the directories: `discord/`, `slack/`, `driven/discord/` or `driven/slack/` |

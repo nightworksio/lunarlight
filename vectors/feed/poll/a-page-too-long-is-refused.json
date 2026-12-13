@@ -1,0 +1,27 @@
+{
+  "component": "feed",
+  "case": "poll/a-page-too-long-is-refused",
+  "input": {
+    "address": "https://notes.example/feed",
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": []
+    },
+    "most_pages": 4,
+    "limits": {
+      "bytes": 64,
+      "depth": 8
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": null
+      }
+    ]
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

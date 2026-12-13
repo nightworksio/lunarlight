@@ -1,0 +1,52 @@
+{
+  "component": "feed",
+  "case": "poll/the-cursor-remembers-twice-the-ids-listed",
+  "input": {
+    "address": "https://notes.example/feed",
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "k",
+        "o1",
+        "o2",
+        "o3"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "body": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Notes</title><entry><id>n</id></entry><entry><id>k</id></entry></feed>\n"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        [
+          "n",
+          null
+        ]
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "n",
+          "k",
+          "o1",
+          "o2"
+        ]
+      },
+      "asked": [
+        "https://notes.example/feed"
+      ],
+      "conditional": []
+    }
+  }
+}

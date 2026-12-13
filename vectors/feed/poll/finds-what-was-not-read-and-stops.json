@@ -1,0 +1,52 @@
+{
+  "component": "feed",
+  "case": "poll/finds-what-was-not-read-and-stops",
+  "input": {
+    "address": "https://notes.example/feed",
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "a"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "body": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Notes</title><link rel=\"next\" href=\"?page=2\"/><entry><id>c</id></entry><entry><id>a</id></entry></feed>\n"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        [
+          "c",
+          null
+        ]
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "c",
+          "a"
+        ]
+      },
+      "asked": [
+        "https://notes.example/feed"
+      ],
+      "conditional": [
+        [
+          "If-None-Match",
+          "\"1\""
+        ]
+      ]
+    }
+  }
+}

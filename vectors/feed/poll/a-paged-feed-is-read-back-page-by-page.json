@@ -1,0 +1,57 @@
+{
+  "component": "feed",
+  "case": "poll/a-paged-feed-is-read-back-page-by-page",
+  "input": {
+    "address": "https://notes.example/feed",
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "x"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "body": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Notes</title><link rel=\"next\" href=\"/feed?page=2\"/><entry><id>c</id></entry><entry><id>b</id></entry></feed>\n"
+      },
+      {
+        "status": 200,
+        "body": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Notes</title><link rel=\"next\" href=\"/feed?page=3\"/><entry><id>b</id></entry><entry><id>x</id></entry></feed>\n"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        [
+          "c",
+          null
+        ],
+        [
+          "b",
+          null
+        ]
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "c",
+          "b",
+          "x"
+        ]
+      },
+      "asked": [
+        "https://notes.example/feed",
+        "https://notes.example/feed?page=2"
+      ],
+      "conditional": []
+    }
+  }
+}

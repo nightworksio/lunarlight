@@ -1,0 +1,57 @@
+{
+  "component": "feed",
+  "case": "poll/stops-at-the-most-pages-and-is-cut",
+  "input": {
+    "address": "https://notes.example/feed",
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "x"
+      ]
+    },
+    "most_pages": 2,
+    "answers": [
+      {
+        "status": 200,
+        "body": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Notes</title><link rel=\"next\" href=\"?page=2\"/><entry><id>e</id></entry></feed>\n"
+      },
+      {
+        "status": 200,
+        "body": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Notes</title><link rel=\"next\" href=\"?page=3\"/><entry><id>d</id></entry></feed>\n"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        [
+          "e",
+          null
+        ],
+        [
+          "d",
+          null
+        ]
+      ],
+      "cut": true,
+      "changed": true,
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "e",
+          "d",
+          "x"
+        ]
+      },
+      "asked": [
+        "https://notes.example/feed",
+        "https://notes.example/feed?page=2"
+      ],
+      "conditional": []
+    }
+  }
+}
