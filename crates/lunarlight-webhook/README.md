@@ -34,8 +34,8 @@ hands over, once a signature holds, so a test or a queue judges a
 delivery at the time it chooses. A signature is checked through the
 `Verifier` of `lunarlight-crypto` the caller chose, and made through its
 `Signer`, so the host picks the library that suits it. The pure-Rust
-one, `lunarlight-crypto-rustcrypto` with its `ed25519` and `rsa`
-features, answers every scheme here at once:
+one, `lunarlight-crypto-rustcrypto` with its `ecdsa`, `ed25519` and
+`rsa` features, answers every scheme and every token here at once:
 
 ```text
 let verifier = RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS);

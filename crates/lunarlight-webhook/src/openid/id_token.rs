@@ -8,8 +8,9 @@
 //! told apart from another by what it claims. Then the claims are held to
 //! the rules in the order of the `OpenID` Connect Core 1.0 checks (3.1.3.7):
 //! the issuer, the audience and the authorized party, the times, how long
-//! ago the user signed in, the nonce, and last the claims the caller
-//! states patterns for.
+//! ago the user signed in, the nonce, the access token and the code its
+//! `at_hash` and `c_hash` name (3.2.2.9 and 3.3.2.10), and last the claims
+//! the caller states patterns for.
 //!
 //! The token and its claims are credentials: [`IdToken`] shows neither, and
 //! no refusal quotes a claim. A refusal names a claim only by the name the
@@ -35,10 +36,12 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::time::Duration;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, whole_second, whole_seconds};
 use lunarlight_crypto::jws::Compact;
-use lunarlight_crypto::{Algorithm, JwkSet, Verifier};
+use lunarlight_crypto::{Algorithm, Hash, JwkSet, Verifier};
 use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 
@@ -55,13 +58,26 @@ const SCHEME: &str = "openid";
 /// says otherwise.
 const LEEWAY: Duration = Duration::from_secs(60);
 
-/// Every algorithm an ID token is checked with: RSASSA-PKCS1-v1_5 with
-/// SHA-256, the one every issuer signs with, and Ed25519.
+/// Every algorithm an ID token is checked with: each signature JWS names
+/// that `crypto` checks. RSASSA-PKCS1-v1_5 with SHA-256, the one every
+/// issuer signs with, and with SHA-384 and SHA-512; RSASSA-PSS with each of
+/// the three; ECDSA on P-256 with SHA-256 and on P-384 with SHA-384; and
+/// Ed25519.
 ///
 /// Every one is asymmetric. A token signed with a shared secret could have
 /// been made by anyone the secret was shared with, and one signed with
 /// `none` by anyone at all, so neither is here to be chosen.
-pub const ALGORITHMS: [Algorithm; 2] = [Algorithm::RsaPkcs1Sha256, Algorithm::Ed25519];
+pub const ALGORITHMS: [Algorithm; 9] = [
+    Algorithm::RsaPkcs1Sha256,
+    Algorithm::RsaPkcs1Sha384,
+    Algorithm::RsaPkcs1Sha512,
+    Algorithm::RsaPssSha256,
+    Algorithm::RsaPssSha384,
+    Algorithm::RsaPssSha512,
+    Algorithm::EcdsaP256Sha256,
+    Algorithm::EcdsaP384Sha384,
+    Algorithm::Ed25519,
+];
 
 /// Which claims a token has to carry besides its issuer, its audience and
 /// its expiry.
@@ -85,6 +101,8 @@ pub struct Rules {
     audiences: Vec<String>,
     party: Option<String>,
     nonce: Option<Secret<String>>,
+    access_token: Option<Secret<String>>,
+    code: Option<Secret<String>>,
     algorithms: Vec<Algorithm>,
     leeway: Duration,
     max_age: Option<Duration>,
@@ -125,6 +143,8 @@ impl Rules {
             audiences: vec![audience],
             party: None,
             nonce: None,
+            access_token: None,
+            code: None,
             algorithms: ALGORITHMS.to_vec(),
             leeway: LEEWAY,
             max_age: None,
@@ -167,6 +187,30 @@ impl Rules {
     #[must_use]
     pub fn nonce(mut self, nonce: Secret<String>) -> Self {
         self.nonce = Some(nonce);
+        self
+    }
+
+    /// The access token issued with the ID token, which its `at_hash`
+    /// names where it carries one (`OpenID` Connect Core 1.0, 3.1.3.8 and
+    /// 3.2.2.9): the left half of the hash of the access token, in
+    /// base64url, by the hash of the token's algorithm, and SHA-512 for
+    /// Ed25519. A token that carries none is accepted, as one from the
+    /// token endpoint may; one that names another access token is
+    /// [`Refused::WrongClaim`] of `at_hash`. It is compared in time that
+    /// says nothing of where the two differ.
+    #[must_use]
+    pub fn access_token(mut self, access_token: Secret<String>) -> Self {
+        self.access_token = Some(access_token);
+        self
+    }
+
+    /// The authorization code issued with the ID token, which its `c_hash`
+    /// names where it carries one (`OpenID` Connect Core 1.0, 3.3.2.11), as
+    /// [`Rules::access_token`] holds `at_hash`: a token that names another
+    /// code is [`Refused::WrongClaim`] of `c_hash`.
+    #[must_use]
+    pub fn code(mut self, code: Secret<String>) -> Self {
+        self.code = Some(code);
         self
     }
 
@@ -270,7 +314,7 @@ impl Rules {
         let (token, claims, algorithm) = self.read(token)?;
         let floor = (algorithm, self.fewest_rsa_bits);
         signed(verifier, &token, keys, floor, WHAT).await?;
-        let until = self.believed(&claims, clock.now())?;
+        let until = self.believed(&claims, algorithm, clock.now())?;
         let issuer = claims
             .get("iss")
             .and_then(Value::as_str)
@@ -369,7 +413,12 @@ impl Rules {
 
     /// Whether what the token says is what these rules ask, and if so, when
     /// it stops being accepted.
-    fn believed(&self, claims: &Map<String, Value>, now: Timestamp) -> Result<Timestamp, Refused> {
+    fn believed(
+        &self,
+        claims: &Map<String, Value>,
+        algorithm: Algorithm,
+        now: Timestamp,
+    ) -> Result<Timestamp, Refused> {
         self.issued_by(claims)?;
         // Every ID token names who it is about, and one that does not is
         // not one; a bearer token need not, and one that does names it as
@@ -402,6 +451,18 @@ impl Rules {
                 .map(|nonce| Secret::new(nonce.to_owned()));
             if presented.as_ref() != Some(nonce) {
                 return Err(Refused::WrongNonce);
+            }
+        }
+        for (name, issued) in [("at_hash", &self.access_token), ("c_hash", &self.code)] {
+            if let Some((issued, carried)) = issued.as_ref().zip(claims.get(name)) {
+                let named = carried
+                    .as_str()
+                    .map(|carried| Secret::new(carried.to_owned()));
+                if named != Some(half_hash(algorithm, issued)) {
+                    return Err(Refused::WrongClaim {
+                        what: name.to_owned(),
+                    });
+                }
             }
         }
         match self.claims.iter().find(|(name, wanted)| {
@@ -604,6 +665,24 @@ impl fmt::Debug for IdToken {
             .field("verified", &self.verified)
             .finish()
     }
+}
+
+/// The left half of the hash of `issued`, in base64url without padding, as
+/// a token signed under `algorithm` names it in `at_hash` or `c_hash`: by
+/// the hash of the algorithm, and SHA-512 for Ed25519, whose signature
+/// hashes with it (the `OpenID` Connect Token Hash Algorithm Implementer's
+/// Guide). It is a secret: it names what it was made from.
+fn half_hash(algorithm: Algorithm, issued: &Secret<String>) -> Secret<String> {
+    let hash = match algorithm {
+        Algorithm::RsaPkcs1Sha384 | Algorithm::RsaPssSha384 | Algorithm::EcdsaP384Sha384 => {
+            Hash::Sha384
+        }
+        Algorithm::RsaPkcs1Sha512 | Algorithm::RsaPssSha512 | Algorithm::Ed25519 => Hash::Sha512,
+        _ => Hash::Sha256,
+    };
+    let hash = hash.digest(issued.expose().as_bytes());
+    let half = hash.get(..hash.len() / 2).unwrap_or_default();
+    Secret::new(URL_SAFE_NO_PAD.encode(half))
 }
 
 /// The claim `name` of `claims`, as text the way a pattern reads it.

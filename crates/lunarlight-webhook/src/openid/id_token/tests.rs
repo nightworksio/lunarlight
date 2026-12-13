@@ -1,8 +1,6 @@
 use std::future::{Future, ready};
 use std::sync::Mutex;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use lunarlight_crypto::{PrivateKey, SigningKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_testkit::{FakeClock, FakeRandom, answered};
@@ -229,7 +227,7 @@ fn a_token_chooses_no_algorithm_that_is_not_accepted() {
     for head in [
         json!({ "alg": "none", "kid": "one" }),
         json!({ "alg": "HS256", "kid": "one" }),
-        json!({ "alg": "ES256", "kid": "one" }),
+        json!({ "alg": "ES512", "kid": "one" }),
         json!({ "alg": "eddsa", "kid": "one" }),
         json!({ "kid": "one" }),
         json!({ "alg": 1, "kid": "one" }),
@@ -243,6 +241,9 @@ fn a_token_chooses_no_algorithm_that_is_not_accepted() {
     ] {
         assert_eq!(refused(&head, &rules()), Some(Refused::Critical), "{head}");
     }
+    // An algorithm that is accepted still needs a key that fits it.
+    let head = json!({ "alg": "ES256", "kid": "one" });
+    assert_eq!(refused(&head, &rules()), Some(Refused::UnfitKey));
     let head = json!({ "alg": "EdDSA", "kid": "one" });
     let narrowed = rules().algorithms(&[Algorithm::RsaPkcs1Sha256]);
     assert_eq!(refused(&head, &narrowed), Some(Refused::Algorithm));
@@ -257,10 +258,13 @@ fn a_token_chooses_no_algorithm_that_is_not_accepted() {
 }
 
 #[test]
-fn a_token_is_signed_with_rs256_or_ed25519_by_either_of_its_names() {
+fn every_asymmetric_algorithm_jws_names_is_taken_and_ed25519_by_either_of_its_names() {
     assert_eq!(
         ALGORITHMS.map(Algorithm::jws),
-        [Some("RS256"), Some("EdDSA")]
+        [
+            "RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "EdDSA"
+        ]
+        .map(Some)
     );
     // RFC 9864 names the algorithm by its curve.
     let curved = signed_by(
@@ -858,4 +862,73 @@ fn a_token_taken_once_is_refused_the_second_time() {
         answered(again.once(&seen, now)).unwrap().err(),
         Some(Refused::Replayed)
     );
+}
+
+#[test]
+fn a_hash_a_token_carries_is_the_left_half_by_the_hash_of_its_algorithm() {
+    // The access token and the code of `OpenID` Connect Core 1.0, A.3 and
+    // A.4, whose hashes it prints for RS256.
+    let access = Secret::new("jHkWEdUXMU1BwAsC4vtUsZwnNvTIxEl0z9K3vx5KF0Y".to_owned());
+    let code = Secret::new("Qcb0Orv1zh30vL1MPRsbm-diHiMwcLyZvn1arpZv-Jxf_11jnpEX3Tgfvk".to_owned());
+    let half = |algorithm, issued| half_hash(algorithm, issued).expose().clone();
+    for algorithm in [
+        Algorithm::RsaPkcs1Sha256,
+        Algorithm::RsaPssSha256,
+        Algorithm::EcdsaP256Sha256,
+    ] {
+        assert_eq!(half(algorithm, &access), "77QmUPtjPfzWtF2AnpK9RQ");
+        assert_eq!(half(algorithm, &code), "LDktKdoQak3Pk0cnXxCltA");
+    }
+    for algorithm in [
+        Algorithm::RsaPkcs1Sha384,
+        Algorithm::RsaPssSha384,
+        Algorithm::EcdsaP384Sha384,
+    ] {
+        assert_eq!(half(algorithm, &access), "jtAeDp945y1dDqU3nkIVGNZP1HjH_MFs");
+    }
+    for algorithm in [
+        Algorithm::RsaPkcs1Sha512,
+        Algorithm::RsaPssSha512,
+        Algorithm::Ed25519,
+    ] {
+        assert_eq!(
+            half(algorithm, &access),
+            "q7nS86GgvvFaZkzALLWqJYaJIKw2wCDAVfCAsm5CrBM"
+        );
+    }
+}
+
+#[test]
+fn an_access_token_and_a_code_are_held_to_the_hashes_a_token_carries() {
+    let named = |text: &str| Secret::new(text.to_owned());
+    let issued = rules()
+        .access_token(named("an-invented-access-token"))
+        .code(named("an-invented-code"));
+    let half = |text: &str| half_hash(Algorithm::Ed25519, &named(text)).expose().clone();
+    let carried = with(&json!({
+        "at_hash": half("an-invented-access-token"),
+        "c_hash": half("an-invented-code"),
+    }));
+    assert!(checked(&issued, &signed(&carried)).is_ok());
+    // Neither is asked of a token that carries none, and neither can be
+    // checked where the caller has nothing to check it with.
+    assert!(checked(&issued, &signed(&claims())).is_ok());
+    assert!(checked(&rules(), &signed(&carried)).is_ok());
+    let sha256 = half_hash(Algorithm::RsaPkcs1Sha256, &named("an-invented-code"));
+    for (name, value) in [
+        ("at_hash", json!(half("another-access-token"))),
+        ("at_hash", json!(42)),
+        ("c_hash", json!(half("an-invented-cod"))),
+        ("c_hash", json!(sha256.expose())),
+        ("c_hash", json!(format!("{}=", half("an-invented-code")))),
+    ] {
+        let wrong = Some(Refused::WrongClaim {
+            what: name.to_owned(),
+        });
+        assert_eq!(
+            refused(&issued, &with(&json!({ name: value }))),
+            wrong,
+            "{name}"
+        );
+    }
 }

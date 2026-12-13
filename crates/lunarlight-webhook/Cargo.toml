@@ -43,9 +43,9 @@ sha1.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
-# What the tests and the vectors check and sign with: the Ed25519 and RSA of
-# the pure implementation of the ports, which answers at once.
-lunarlight-crypto-rustcrypto = { workspace = true, features = ["ed25519", "rsa"] }
+# What the tests and the vectors check and sign with: the ECDSA, Ed25519 and
+# RSA of the pure implementation of the ports, which answers at once.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "rsa"] }
 lunarlight-testkit = { workspace = true, features = ["described", "rand", "tables", "vectors", "webhook"] }
 
 [lints]

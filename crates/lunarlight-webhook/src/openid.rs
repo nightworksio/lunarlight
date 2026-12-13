@@ -18,10 +18,12 @@
 //! [`Refused::UnusableKey`]. A token is read, its algorithm checked and its
 //! key looked up by `crypto::jws`.
 //!
-//! A key is RSA, for RS256. Its modulus is from [`FEWEST_RSA_BITS`] to 8192
-//! bits, counted without leading zero bytes, and its exponent at most
-//! 2^33 - 1. An ID token may also be signed with Ed25519, by a key of type
-//! `OKP` on the curve `Ed25519`. Every implementation refuses a key outside
+//! A pushed token is signed with RS256, by an RSA key. Its modulus is from
+//! [`FEWEST_RSA_BITS`] to 8192 bits, counted without leading zero bytes, and
+//! its exponent at most 2^33 - 1. An ID token may also be signed with RS384,
+//! RS512 and RSASSA-PSS, by such a key; with ES256 and ES384, by a key of
+//! type `EC` on the curve `P-256` or `P-384`; and with Ed25519, by a key of
+//! type `OKP` on the curve `Ed25519`. Every implementation refuses a key outside
 //! those bounds, as [`Refused::UnusableKey`], and a key of another type than
 //! the algorithm the token names, or one that says it is for another
 //! algorithm or use, as [`Refused::UnfitKey`]. A header that marks a member

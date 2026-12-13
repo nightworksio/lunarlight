@@ -114,6 +114,12 @@ mod runner {
             if let Some(nonce) = given["nonce"].as_str() {
                 rules = rules.nonce(Secret::new(nonce.to_owned()));
             }
+            if let Some(access_token) = given["access_token"].as_str() {
+                rules = rules.access_token(Secret::new(access_token.to_owned()));
+            }
+            if let Some(code) = given["code"].as_str() {
+                rules = rules.code(Secret::new(code.to_owned()));
+            }
             if given.get("algorithms").is_some() {
                 let named: Vec<Algorithm> = texts("algorithms")
                     .map(|name| Algorithm::from_jws(name).unwrap())
