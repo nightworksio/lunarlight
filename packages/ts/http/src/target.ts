@@ -136,8 +136,8 @@ export class Target {
         for (const [start, piece] of this.#rawSegments()) {
             try {
                 percentDecodeText(piece);
-            } catch (refused) {
-                throw new TargetError('text', start + (refused as PercentError).at);
+            } catch (error) {
+                throw new TargetError('text', start + (error as PercentError).at);
             }
         }
         for (const [start, segment] of this.#rawSegments()) {
@@ -145,13 +145,9 @@ export class Target {
                 throw new TargetError('trimmed', start);
             }
         }
-        let at = this.#pathEnd + 1;
-        for (const pair of (this.query() ?? '').split('&')) {
-            const equals = pair.indexOf('=');
-            if ((equals < 0 ? pair : pair.slice(0, equals)).includes('%')) {
-                throw new TargetError('encoded_name', at);
-            }
-            at += pair.length + 1;
+        const encoded = encodedName(this.query() ?? '', this.#pathEnd + 1);
+        if (encoded !== undefined) {
+            throw new TargetError('encoded_name', encoded);
         }
     }
 
@@ -175,6 +171,18 @@ export class Target {
  */
 function pieces(segment: string): string[] {
     return lossy(percentDecode(segment)).split(/[/\\]/);
+}
+
+/** The byte of the first name in `query`, which starts at the byte `from`, written with a `%`. */
+function encodedName(query: string, from: number): number | undefined {
+    let at = from;
+    for (const pair of query.split('&')) {
+        if (pair.split('=')[0]?.includes('%') === true) {
+            return at;
+        }
+        at += pair.length + 1;
+    }
+    return undefined;
 }
 
 /**

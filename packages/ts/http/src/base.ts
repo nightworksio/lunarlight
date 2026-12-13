@@ -447,24 +447,11 @@ export function hostAndPort(authority: string): readonly [host: string, port: nu
 function authorityOf(
     authority: string,
 ): readonly [host: string, port: number | undefined] | AuthorityFault {
-    let host: string;
-    let port: string | undefined;
-    if (authority.startsWith('[')) {
-        const end = authority.indexOf(']');
-        if (end < 0) {
-            return 'host';
-        }
-        host = authority.slice(0, end + 1);
-        const after = authority.slice(end + 1);
-        if (after !== '' && !after.startsWith(':')) {
-            return 'port';
-        }
-        port = after === '' ? undefined : after.slice(1);
-    } else {
-        const at = authority.indexOf(':');
-        host = at < 0 ? authority : authority.slice(0, at);
-        port = at < 0 ? undefined : authority.slice(at + 1);
+    const parts = authority.startsWith('[') ? bracketed(authority) : named(authority);
+    if (typeof parts === 'string') {
+        return parts;
     }
+    const [host, port] = parts;
     if (host === '' || host === '[]') {
         return 'host';
     }
@@ -478,4 +465,23 @@ function authorityOf(
     return /^\d+$/.test(port) && significant.length <= 5 && number <= 65_535
         ? [host, number]
         : 'port';
+}
+
+/** The host in brackets that opens `authority` and the port after it, or which of them is wrong. */
+function bracketed(authority: string): readonly [string, string | undefined] | AuthorityFault {
+    const end = authority.indexOf(']');
+    if (end < 0) {
+        return 'host';
+    }
+    const after = authority.slice(end + 1);
+    if (after !== '' && !after.startsWith(':')) {
+        return 'port';
+    }
+    return [authority.slice(0, end + 1), after === '' ? undefined : after.slice(1)];
+}
+
+/** The host named by `authority` and the port after its first `:`, where it has one. */
+function named(authority: string): readonly [string, string | undefined] {
+    const at = authority.indexOf(':');
+    return at < 0 ? [authority, undefined] : [authority.slice(0, at), authority.slice(at + 1)];
 }

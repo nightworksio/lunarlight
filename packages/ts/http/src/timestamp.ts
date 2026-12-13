@@ -139,32 +139,41 @@ function annotated(rest: string): boolean {
     if (rest === '') {
         return true;
     }
-    let at: number | undefined = 0;
-    const offset = ZONE_OFFSET.exec(rest);
-    if (/^\[!?[+-]/.test(rest)) {
-        if (offset === null || Number(offset[1]) > 25 || Number(offset[2] ?? offset[3] ?? 0) > 59) {
-            return false;
-        }
-        at = offset[0].length;
-    } else {
-        const start = rest.startsWith('[!') ? 2 : 1;
-        let end = zonePart(rest, start);
-        // A name followed by `=` is a key: there is no time zone, and the key is read below.
-        if (end > start && rest.charAt(end) !== '=') {
-            while (rest.charAt(end) === '/' && zonePart(rest, end + 1) > end + 1) {
-                end = zonePart(rest, end + 1);
-            }
-            if (rest.charAt(end) !== ']') {
-                return false;
-            }
-            at = end + 1;
-        }
-    }
+    let at = /^\[!?[+-]/.test(rest) ? offsetEnd(rest) : zoneEnd(rest);
     // Anything else that opens with a bracket is read as a key, and refused as none.
     while (at !== undefined && at < rest.length) {
         at = annotation(rest, at);
     }
     return at !== undefined;
+}
+
+/**
+ * Where the offset in brackets that opens `rest` ends: nothing where it is no offset of at most 25
+ * hours and 59 minutes.
+ */
+function offsetEnd(rest: string): number | undefined {
+    const offset = ZONE_OFFSET.exec(rest);
+    if (offset === null || Number(offset[1]) > 25 || Number(offset[2] ?? offset[3] ?? 0) > 59) {
+        return undefined;
+    }
+    return offset[0].length;
+}
+
+/**
+ * Where the time zone named in brackets that opens `rest` ends: 0 where no name opens it, and
+ * nothing where its bracket is not closed after the name.
+ */
+function zoneEnd(rest: string): number | undefined {
+    const start = rest.startsWith('[!') ? 2 : 1;
+    let end = zonePart(rest, start);
+    // A name followed by `=` is a key: there is no time zone, and the key is read after it.
+    if (end <= start || rest.charAt(end) === '=') {
+        return 0;
+    }
+    while (rest.charAt(end) === '/' && zonePart(rest, end + 1) > end + 1) {
+        end = zonePart(rest, end + 1);
+    }
+    return rest.charAt(end) === ']' ? end + 1 : undefined;
 }
 
 /** How many characters from `at` of `text` are each one `allowed` takes. */

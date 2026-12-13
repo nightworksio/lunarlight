@@ -317,13 +317,19 @@ export class Jar {
 
     /** Whether `kept` goes with a request to `place`. */
     #goes(kept: Kept, place: Place): boolean {
-        const reaches =
-            this.#scope === 'origin'
-                ? kept.key === place.origin
-                : kept.hostOnly
-                  ? kept.domain === place.host
-                  : domainsMatch(place.host, kept.domain);
-        return reaches && pathsMatch(place.path, kept.path) && (place.secure || !kept.secure);
+        return (
+            this.#reaches(kept, place) &&
+            pathsMatch(place.path, kept.path) &&
+            (place.secure || !kept.secure)
+        );
+    }
+
+    /** Whether `kept` is for `place`'s host, or in origin scope its origin. */
+    #reaches(kept: Kept, place: Place): boolean {
+        if (this.#scope === 'origin') {
+            return kept.key === place.origin;
+        }
+        return kept.hostOnly ? kept.domain === place.host : domainsMatch(place.host, kept.domain);
     }
 
     /** Every cookie that has expired by `now` let go. */

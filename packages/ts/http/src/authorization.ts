@@ -17,6 +17,39 @@ import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { parameterIn, quotedAt, tokenAt } from './field.ts';
 import type { Headers } from './retry.ts';
 
+/**
+ * The parameters of credentials from `from` of `text` on, each name in lower case: nothing where
+ * one is named twice, there are more than {@link Authorization.MOST_PARAMETERS}, or the text is not
+ * wholly in the grammar.
+ */
+function parametersAt(text: string, from: number): (readonly [string, Secret])[] | undefined {
+    const parameters: (readonly [string, Secret])[] = [];
+    for (let at = skip(text, from, ' \t,'); at < text.length; at = skip(text, at, ' \t,')) {
+        const name = tokenAt(text, at);
+        const equals = name === undefined ? at : skip(text, name[1], ' \t');
+        if (name === undefined || text[equals] !== '=') {
+            return undefined;
+        }
+        const start = skip(text, equals + 1, ' \t');
+        const said = text[start] === '"' ? quotedAt(text, start + 1) : tokenAt(text, start);
+        const named = lower(name[0]);
+        if (
+            said === undefined ||
+            parameters.some(([held]) => held === named) ||
+            parameters.length === Authorization.MOST_PARAMETERS
+        ) {
+            return undefined;
+        }
+        parameters.push([named, Secret.of(said[0])]);
+        // A parameter is followed by a `,`, which the next turn passes over, or by the end.
+        at = skip(text, said[1], ' \t');
+        if (at < text.length && text[at] !== ',') {
+            return undefined;
+        }
+    }
+    return parameters;
+}
+
 /** The credentials of one `Authorization` value. */
 export class Authorization {
     /** The most bytes of an `Authorization` value that are read. */
@@ -64,36 +97,10 @@ export class Authorization {
         if (/^[A-Za-z0-9\-._~+/]+=*$/.test(rest)) {
             return new Authorization(scheme[0], Secret.of(rest), []);
         }
-        const parameters: (readonly [string, Secret])[] = [];
-        for (;;) {
-            at = skip(text, at, ' \t,');
-            if (at === text.length) {
-                return new Authorization(scheme[0], undefined, parameters);
-            }
-            const name = tokenAt(text, at);
-            const equals = name === undefined ? at : skip(text, name[1], ' \t');
-            if (name === undefined || text[equals] !== '=') {
-                return undefined;
-            }
-            const start = skip(text, equals + 1, ' \t');
-            const said = text[start] === '"' ? quotedAt(text, start + 1) : tokenAt(text, start);
-            const named = lower(name[0]);
-            if (
-                said === undefined ||
-                parameters.some(([held]) => held === named) ||
-                parameters.length === Authorization.MOST_PARAMETERS
-            ) {
-                return undefined;
-            }
-            parameters.push([named, Secret.of(said[0])]);
-            at = skip(text, said[1], ' \t');
-            if (at < text.length) {
-                if (text[at] !== ',') {
-                    return undefined;
-                }
-                at += 1;
-            }
-        }
+        const parameters = parametersAt(text, at);
+        return parameters === undefined
+            ? undefined
+            : new Authorization(scheme[0], undefined, parameters);
     }
 
     /**
