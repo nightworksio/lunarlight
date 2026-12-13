@@ -9,7 +9,13 @@
 // byte it does not need. A tag number may take more than one byte, up to `MOST_TAG_NUMBER`. What
 // is not read is left where it was, and the caller says what that means.
 
-import { type Bytes, base64, fromBase64, joined } from '@nightworksio/lunarlight-bytes';
+import {
+    type Bytes,
+    base64,
+    fromBase64,
+    joined,
+    trimmedWhite,
+} from '@nightworksio/lunarlight-bytes';
 
 /** The class of a tag: whose numbering its number is in. */
 export type TagClass = 'universal' | 'application' | 'context' | 'private';
@@ -365,23 +371,6 @@ export function armour(der: Bytes, label: string): string {
 }
 
 /**
- * `text` without the white space around it, as Unicode's `White_Space` names it, which is what
- * Rust's `trim` takes away. Each end is read a character at a time, where a pattern anchored at
- * the end would be tried again from every character of a long run.
- */
-function withoutSpace(text: string): string {
-    let start = 0;
-    while (/\p{White_Space}/u.test(text.charAt(start))) {
-        start += 1;
-    }
-    let end = text.length;
-    while (/\p{White_Space}/u.test(text.charAt(end - 1))) {
-        end -= 1;
-    }
-    return text.slice(start, end);
-}
-
-/**
  * The label and the DER of the one PEM block that is the whole of `text`, with only white space
  * around it. Text before or after the block is refused, and so is a second block: either would let
  * a file hold another key than the one that is read. A block with headers, which is how an
@@ -389,7 +378,7 @@ function withoutSpace(text: string): string {
  * and its body left as it is, and the DER answered is empty.
  */
 export function unarmour(text: string, decode = true): [string, Bytes] | undefined {
-    const trimmed = withoutSpace(text);
+    const trimmed = trimmedWhite(text);
     const opened = trimmed.startsWith('-----BEGIN ') ? trimmed.slice('-----BEGIN '.length) : '';
     const at = opened.indexOf('-----');
     const after = opened.slice(at + 5);
