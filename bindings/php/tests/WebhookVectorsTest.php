@@ -34,6 +34,9 @@ final class WebhookVectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'webhook';
 
+    /** Every algorithm a token is signed with, where a vector names none. */
+    private const array ALGORITHMS = ['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'EdDSA'];
+
     protected function answer(Input $input): array
     {
         if ($input->has('sign')) {
@@ -162,10 +165,18 @@ final class WebhookVectorsTest extends VectorsTestCase
             $given->texts('audiences'),
             $given->maybe('party'),
             $given->maybe('nonce'),
-            $given->has('algorithms') ? $given->texts('algorithms') : ['RS256', 'EdDSA'],
+            $given->has('algorithms') ? $given->texts('algorithms') : self::ALGORITHMS,
             $within,
             $claims,
         );
+        $accessToken = $given->maybe('access_token');
+        if ($accessToken !== null) {
+            $rules = $rules->withAccessToken($accessToken);
+        }
+        $code = $given->maybe('code');
+        if ($code !== null) {
+            $rules = $rules->withCode($code);
+        }
         $token = $given->text('token');
         // Read before the screen, which may refuse the token before any key is asked for.
         $jwks = Vector::json($given->any('jwks'));

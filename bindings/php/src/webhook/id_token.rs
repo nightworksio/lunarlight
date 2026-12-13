@@ -20,10 +20,14 @@ const WHAT: &str = "id_token";
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Webhook\\IdTokenRules")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[derive(Clone)]
 pub struct IdTokenRules {
-    /// Every rule but the nonce, by the bridge's names.
+    /// Every rule but the nonce, the access token and the code, by the
+    /// bridge's names.
     rules: Map<String, Value>,
     nonce: Option<Secret<String>>,
+    access_token: Option<Secret<String>>,
+    code: Option<Secret<String>>,
 }
 
 #[php_impl]
@@ -64,7 +68,7 @@ impl IdTokenRules {
             .all(|name| bridge::is_token_algorithm(name))
         {
             return Err(failure::value_error(
-                "a token is signed with RS256 or EdDSA",
+                "a token is signed with RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384 or EdDSA",
             ));
         }
         let mut rules = Map::new();
@@ -106,7 +110,29 @@ impl IdTokenRules {
         Ok(Self {
             rules,
             nonce: nonce.map(Secret::new),
+            access_token: None,
+            code: None,
         })
+    }
+
+    /// These rules, and the access token issued with the token, which its
+    /// `at_hash` has to name where it carries one.
+    #[php(sensitive(token))]
+    pub fn with_access_token(&self, token: String) -> Self {
+        Self {
+            access_token: Some(Secret::new(token)),
+            ..self.clone()
+        }
+    }
+
+    /// These rules, and the authorization code issued with the token, which
+    /// its `c_hash` has to name where it carries one.
+    #[php(sensitive(code))]
+    pub fn with_code(&self, code: String) -> Self {
+        Self {
+            code: Some(Secret::new(code)),
+            ..self.clone()
+        }
     }
 
     /// What `token` says, where it is signed by one of `keys` and keeps to
@@ -190,8 +216,14 @@ impl IdTokenRules {
             .map_err(|_| refusal(&Failure::new("malformed", WHAT).with("what", WHAT)))?;
         let mut request = self.rules.clone();
         request.insert("token".to_owned(), json!(token));
-        if let Some(nonce) = &self.nonce {
-            request.insert("nonce".to_owned(), json!(nonce.expose()));
+        for (name, held) in [
+            ("nonce", &self.nonce),
+            ("access_token", &self.access_token),
+            ("code", &self.code),
+        ] {
+            if let Some(held) = held {
+                request.insert(name.to_owned(), json!(held.expose()));
+            }
         }
         request.insert("now".to_owned(), json!(now.to_string()));
         Ok(request)

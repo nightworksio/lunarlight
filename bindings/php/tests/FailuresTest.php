@@ -202,7 +202,11 @@ final class FailuresTest extends TestCase
         $refused = [
             [['issuers' => []], ValueError::class, 'an ID token is held to one issuer and one audience at least'],
             [['audiences' => []], ValueError::class, 'an ID token is held to one issuer and one audience at least'],
-            [['algorithms' => ['EdDSA', 'none']], ValueError::class, 'a token is signed with RS256 or EdDSA'],
+            [
+                ['algorithms' => ['EdDSA', 'none']],
+                ValueError::class,
+                'a token is signed with RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384 or EdDSA',
+            ],
             [['within' => ['leeway' => -1]], ValueError::class, 'a duration is a number of seconds, from zero'],
             [['within' => ['maxAge' => -1]], ValueError::class, 'a duration is a number of seconds, from zero'],
             [

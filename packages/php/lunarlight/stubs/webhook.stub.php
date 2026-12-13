@@ -321,6 +321,18 @@ namespace Lunarlight\Native\Webhook {
             array $claims,
         ) {}
 
+        /**
+         * These rules, and the access token issued with the token, which its `at_hash` has to name where it
+         * carries one.
+         */
+        public function withAccessToken(#[\SensitiveParameter] string $token): self {}
+
+        /**
+         * These rules, and the authorization code issued with the token, which its `c_hash` has to name where it
+         * carries one.
+         */
+        public function withCode(#[\SensitiveParameter] string $code): self {}
+
         /** @throws \Lunarlight\Webhook\Refused */
         public function check(
             #[\SensitiveParameter]
