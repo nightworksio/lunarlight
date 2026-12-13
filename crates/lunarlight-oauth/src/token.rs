@@ -3,11 +3,9 @@
 use std::time::Duration;
 
 use lunarlight_http::{Credential, Response};
-use lunarlight_json::{Node, Value};
 use lunarlight_secret::Secret;
-use zeroize::Zeroize as _;
 
-use crate::answer::{self, is_code, member, text};
+use crate::answer::{self, seconds, text};
 use crate::error::{Error, Reason};
 
 /// The most bytes of a token endpoint's or a provider's answer that are
@@ -49,12 +47,13 @@ impl Token {
     /// once, of the types RFC 6749 gives them; and [`Reason::Tokenless`]
     /// where it holds no `access_token`, or one that cannot be sent in a
     /// header: empty, or with a byte that is not printable ASCII.
-    pub fn read(mut response: Response) -> Result<Self, Error> {
-        let read = answer::body(&response).and_then(|body| Self::from_body(response.status, body));
-        if let Some(body) = response.body.as_mut() {
-            body.zeroize();
-        }
-        read
+    pub fn read(response: Response) -> Result<Self, Error> {
+        answer::wiped(response, Self::answered)
+    }
+
+    /// The token `response` gives, its body left as it is.
+    pub(crate) fn answered(response: &Response) -> Result<Self, Error> {
+        answer::body(response).and_then(|body| Self::from_body(response.status, body))
     }
 
     /// The token `body`, answered with the success `status`, holds.
@@ -62,14 +61,7 @@ impl Token {
         let document = answer::object(body)?;
         let root = document.root();
         let Some(access) = text(&root, "access_token")? else {
-            return match text(&root, "error")? {
-                Some(code) => Err(Error::refused(
-                    Some(status),
-                    is_code(code).then(|| code.to_owned()),
-                    None,
-                )),
-                None => Err(Error::new(Reason::Tokenless)),
-            };
+            return Err(answer::missing(&root, status));
         };
         if !sendable(access) {
             return Err(Error::new(Reason::Tokenless));
@@ -85,7 +77,7 @@ impl Token {
         Ok(Self {
             access: Secret::named("access_token", access),
             kind: owned("token_type")?,
-            lasts: lasts(&root)?,
+            lasts: seconds(&root, "expires_in")?,
             refresh: secret("refresh_token")?,
             id: secret("id_token")?,
             scope: owned("scope")?,
@@ -140,35 +132,6 @@ impl Token {
     pub fn issued_token_type(&self) -> Option<&str> {
         self.issued.as_deref()
     }
-}
-
-/// The `expires_in` of `root`: its whole seconds, none for a negative
-/// count, and the most a `Duration` holds for one too large to be held.
-/// A number written as a string of digits is read too, as some services
-/// write it so.
-///
-/// # Errors
-///
-/// [`Reason::Malformed`] where it is there and is no whole number.
-fn lasts(root: &Node<'_>) -> Result<Option<Duration>, Error> {
-    let Some(node) = member(root, "expires_in") else {
-        return Ok(None);
-    };
-    let written = match node.value() {
-        Value::Number(number) => number,
-        Value::String(text) if !text.starts_with('-') => text,
-        _ => return Err(Error::new(Reason::Malformed)),
-    };
-    let digits = written.strip_prefix('-').unwrap_or(written);
-    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Err(Error::new(Reason::Malformed));
-    }
-    if written.starts_with('-') {
-        return Ok(Some(Duration::ZERO));
-    }
-    Ok(Some(Duration::from_secs(
-        digits.parse::<u64>().unwrap_or(u64::MAX),
-    )))
 }
 
 /// Whether `token` may go in a header as it is: a [`Credential`], as every

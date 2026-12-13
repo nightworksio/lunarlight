@@ -1,8 +1,11 @@
 //! What every answer of an OAuth service is read through: its status, its
 //! size, and its body as one JSON object, each member once.
 
+use std::time::Duration;
+
 use lunarlight_http::Response;
 use lunarlight_json::{Document, Limits, Node, Options, Value, parse};
+use zeroize::Zeroize as _;
 
 use crate::error::{Error, Reason};
 use crate::token::MOST_ANSWER_BYTES;
@@ -25,17 +28,55 @@ const MOST_CODE: usize = 64;
 /// where the body of a success was dropped or is longer than
 /// [`MOST_ANSWER_BYTES`].
 pub(crate) fn body(response: &Response) -> Result<&[u8], Error> {
-    if matches!(response.status, 429 | 503) {
-        return Err(Error::busy(response.status, response.retry_after()));
+    if let Some(failure) = failure(response) {
+        return Err(failure);
     }
-    let body = response
+    within(response).ok_or_else(|| Error::new(Reason::TooLarge))
+}
+
+/// Why `response` is no success, where it is none: [`Reason::Busy`] for
+/// `429` and `503`, with the wait the service asked for, and
+/// [`Reason::Refused`] for any other status outside `2xx`, named by its
+/// error code where the body names one.
+pub(crate) fn failure(response: &Response) -> Option<Error> {
+    if matches!(response.status, 429 | 503) {
+        return Some(Error::busy(response.status, response.retry_after()));
+    }
+    (!(200..300).contains(&response.status))
+        .then(|| refusal(response.status, within(response).unwrap_or_default()))
+}
+
+/// The body of `response`, where it was kept and is no longer than
+/// [`MOST_ANSWER_BYTES`].
+fn within(response: &Response) -> Option<&[u8]> {
+    response
         .body
         .as_deref()
-        .filter(|body| body.len() <= MOST_ANSWER_BYTES);
-    if !(200..300).contains(&response.status) {
-        return Err(refusal(response.status, body.unwrap_or_default()));
+        .filter(|body| body.len() <= MOST_ANSWER_BYTES)
+}
+
+/// What `read` makes of `response`, whose body is wiped once it is read:
+/// an answer that gives a token or a code holds it in its body.
+pub(crate) fn wiped<T>(mut response: Response, read: impl FnOnce(&Response) -> T) -> T {
+    let read = read(&response);
+    if let Some(body) = response.body.as_mut() {
+        body.zeroize();
     }
-    body.ok_or_else(|| Error::new(Reason::TooLarge))
+    read
+}
+
+/// Why a success read as `status` gives no token or code where `root`
+/// holds none: a refusal, where it names an error, as some services answer
+/// one with `200`; [`Reason::Tokenless`] where it names none; and
+/// [`Reason::Malformed`] where its `error` is there and is no string.
+pub(crate) fn missing(root: &Node<'_>, status: u16) -> Error {
+    match text(root, "error") {
+        Ok(Some(code)) => {
+            Error::refused(Some(status), is_code(code).then(|| code.to_owned()), None)
+        }
+        Ok(None) => Error::new(Reason::Tokenless),
+        Err(error) => error,
+    }
 }
 
 /// The refusal `body` answered with `status` names: its error code, where
@@ -101,6 +142,35 @@ pub(crate) fn member<'a>(root: &Node<'a>, name: &str) -> Option<Node<'a>> {
             .filter(|node| !matches!(node.value(), Value::Null)),
         _ => None,
     }
+}
+
+/// The member `name` of `root` as a count of whole seconds, where it has
+/// one: none for a negative count, and the most a `Duration` holds for one
+/// too large to be held. A number written as a string of digits is read
+/// too, as some services write it so.
+///
+/// # Errors
+///
+/// [`Reason::Malformed`] where it is there and is no whole number.
+pub(crate) fn seconds(root: &Node<'_>, name: &str) -> Result<Option<Duration>, Error> {
+    let Some(node) = member(root, name) else {
+        return Ok(None);
+    };
+    let written = match node.value() {
+        Value::Number(number) => number,
+        Value::String(text) if !text.starts_with('-') => text,
+        _ => return Err(Error::new(Reason::Malformed)),
+    };
+    let digits = written.strip_prefix('-').unwrap_or(written);
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(Error::new(Reason::Malformed));
+    }
+    if written.starts_with('-') {
+        return Ok(Some(Duration::ZERO));
+    }
+    Ok(Some(Duration::from_secs(
+        digits.parse::<u64>().unwrap_or(u64::MAX),
+    )))
 }
 
 /// The text of the member `name` of `root`, where it has one.

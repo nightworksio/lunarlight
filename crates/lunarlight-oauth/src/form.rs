@@ -91,6 +91,11 @@ impl fmt::Debug for Value {
 pub(crate) struct Form(Vec<(String, Value)>);
 
 impl Form {
+    /// A form with no parameters.
+    pub(crate) const fn new() -> Self {
+        Self(Vec::new())
+    }
+
     /// The form with `name` set to `value`.
     ///
     /// A credential that is empty is taken here, and refused where the form
@@ -184,6 +189,59 @@ impl Form {
             })
             .collect::<Vec<_>>()
             .join("&")
+    }
+}
+
+/// A form built a parameter at a time, with the first that could not be
+/// added: each is taken until one cannot be, and that one is answered
+/// where the request is written, whatever was added after it.
+#[derive(Debug, Clone)]
+pub(crate) struct Added {
+    form: Form,
+    result: Result<(), Error>,
+}
+
+impl Added {
+    /// None added.
+    pub(crate) const fn new() -> Self {
+        Self {
+            form: Form::new(),
+            result: Ok(()),
+        }
+    }
+
+    /// It, with `name` set to `value` once, as [`Form::add`] sets it.
+    pub(crate) fn add(mut self, name: &str, value: Value) -> Self {
+        self.result = self.result.and_then(|()| self.form.add(name, value));
+        self
+    }
+
+    /// It, with `name` set to the plain `value` once.
+    pub(crate) fn plain(self, name: &str, value: &str) -> Self {
+        self.add(name, Value::Plain(value.to_owned()))
+    }
+
+    /// It, with `name` given again, as [`Form::again`] gives it.
+    pub(crate) fn again(mut self, name: &str, value: &str) -> Self {
+        self.result = self.result.and_then(|()| self.form.again(name, value));
+        self
+    }
+
+    /// It, refused for a value given beside it that cannot be sent.
+    pub(crate) fn refused(mut self) -> Self {
+        self.result = Err(Error::new(Reason::Setting));
+        self
+    }
+
+    /// The parameters added.
+    ///
+    /// # Errors
+    ///
+    /// [`Reason::Setting`] where one could not be added: empty, or named
+    /// twice; or where it was refused.
+    pub(crate) fn form(&self) -> Result<&Form, Error> {
+        self.result.clone()?;
+        Ok(&self.form)
     }
 }
 

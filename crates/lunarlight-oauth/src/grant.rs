@@ -1,16 +1,15 @@
 //! A token request, as a value: the grant it presents, written for the
 //! token endpoint the caller names.
 
-use lunarlight_http::{Headers, Method, Plain, Request, media};
-use lunarlight_secret::{Secret, SecretText};
+use lunarlight_http::Request;
+use lunarlight_secret::Secret;
 
-use crate::address::{Tail, secure};
 use crate::client::Client;
-use crate::error::{Error, Reason};
-use crate::form::{Encoding, Form, Secrets, Value, order};
+use crate::error::Error;
+use crate::form::{Added, Encoding, Form, Secrets, Value};
 use crate::pkce::Verifier;
 use crate::preview::Preview;
-use crate::token::MOST_ANSWER_BYTES;
+use crate::sending::Sending;
 
 /// The grant a JWT is presented as (RFC 7523, section 2.1).
 pub const JWT_BEARER: &str = "urn:ietf:params:oauth:grant-type:jwt-bearer";
@@ -44,41 +43,35 @@ pub mod token_type {
 /// audience the provider.
 #[derive(Debug, Clone)]
 pub struct Exchange {
-    form: Form,
-    result: Result<(), Error>,
+    form: Added,
 }
 
 impl Exchange {
     /// An exchange of `subject`, a token of the type `subject_type`.
     #[must_use]
     pub fn new(subject: Secret<String>, subject_type: &str) -> Self {
-        let mut subjects = Form::default();
-        let result = subjects
+        let form = Added::new()
             .add("subject_token", Value::Secret(subject))
-            .and_then(|()| subjects.plain("subject_token_type", subject_type));
-        Self {
-            form: subjects,
-            result,
-        }
+            .plain("subject_token_type", subject_type);
+        Self { form }
     }
 
     /// It, presenting `actor`, of the type `actor_type`, as the party that
     /// acts for the subject.
     #[must_use]
-    pub fn actor(mut self, actor: Secret<String>, actor_type: &str) -> Self {
-        self.result = self.result.and_then(|()| {
-            self.form.add("actor_token", Value::Secret(actor))?;
-            self.form.plain("actor_token_type", actor_type)
-        });
-        self
+    pub fn actor(self, actor: Secret<String>, actor_type: &str) -> Self {
+        let form = self
+            .form
+            .add("actor_token", Value::Secret(actor))
+            .plain("actor_token_type", actor_type);
+        Self { form }
     }
 
     /// The parameters it sends, in the order RFC 8693 lists them, after
     /// the `resource`, `audience`, `scope` and `requested_token_type` a
     /// grant sends first.
-    fn form(&self) -> Result<Form, Error> {
-        self.result.clone()?;
-        Ok(self.form.clone())
+    fn form(&self) -> Result<&Form, Error> {
+        self.form.form()
     }
 }
 
@@ -96,36 +89,24 @@ impl Exchange {
 /// another with [`order`](Self::order) and [`encoding`](Self::encoding).
 #[derive(Debug, Clone)]
 pub struct Grant {
-    form: Form,
+    form: Added,
     exchange: Option<Exchange>,
-    added: Form,
-    http: Plain,
-    order: Vec<String>,
-    encoding: Encoding,
-    most: usize,
-    agent: Option<String>,
-    result: Result<(), Error>,
+    added: Added,
+    sending: Sending,
 }
 
 impl Grant {
     /// A grant of the type `grant_type`, with `fields` after it.
     fn of(grant_type: &str, fields: &[(&str, Value)]) -> Self {
-        let mut form = Form::default();
-        let result = form.plain("grant_type", grant_type).and_then(|()| {
-            fields
-                .iter()
-                .try_for_each(|(name, value)| form.add(name, value.clone()))
-        });
+        let form = fields.iter().fold(
+            Added::new().plain("grant_type", grant_type),
+            |form, (name, value)| form.add(name, value.clone()),
+        );
         Self {
             form,
             exchange: None,
-            added: Form::default(),
-            http: Plain::Loopback,
-            order: Vec::new(),
-            encoding: Encoding::Form,
-            most: MOST_ANSWER_BYTES,
-            agent: None,
-            result,
+            added: Added::new(),
+            sending: Sending::new(),
         }
     }
 
@@ -236,7 +217,7 @@ impl Grant {
     #[must_use]
     pub fn allowing_http(self) -> Self {
         Self {
-            http: Plain::Allowed,
+            sending: self.sending.allowing_http(),
             ..self
         }
     }
@@ -256,30 +237,34 @@ impl Grant {
     /// [`request`](Self::request) refuses an order that names a parameter
     /// twice.
     #[must_use]
-    pub fn order(mut self, names: &[&str]) -> Self {
-        match order(names) {
-            Ok(order) => self.order = order,
-            Err(error) => self.result = self.result.and(Err(error)),
+    pub fn order(self, names: &[&str]) -> Self {
+        Self {
+            sending: self.sending.order(names),
+            ..self
         }
-        self
     }
 
     /// It, writing its body, and the client's id and secret where it sends
     /// them in HTTP Basic, in `encoding`.
     #[must_use]
-    pub const fn encoding(mut self, encoding: Encoding) -> Self {
-        self.encoding = encoding;
-        self
+    pub fn encoding(self, encoding: Encoding) -> Self {
+        Self {
+            sending: self.sending.encoding(encoding),
+            ..self
+        }
     }
 
     /// It, reading no more than `bytes` of the answer, nor more than
-    /// [`MOST_ANSWER_BYTES`], which [`Token::read`](crate::Token::read)
-    /// reads at most: for a caller that knows how long an answer its
-    /// service gives, and bounds what a hostile one makes it hold.
+    /// [`MOST_ANSWER_BYTES`](crate::MOST_ANSWER_BYTES), which
+    /// [`Token::read`](crate::Token::read) reads at most: for a caller that
+    /// knows how long an answer its service gives, and bounds what a
+    /// hostile one makes it hold.
     #[must_use]
-    pub fn within(mut self, bytes: usize) -> Self {
-        self.most = self.most.min(bytes);
-        self
+    pub fn within(self, bytes: usize) -> Self {
+        Self {
+            sending: self.sending.within(bytes),
+            ..self
+        }
     }
 
     /// It, saying who sends it by its `User-Agent`, `agent`: many services
@@ -287,31 +272,34 @@ impl Grant {
     /// to a sender they can name.
     ///
     /// [`request`](Self::request) refuses an agent that `http`'s
-    /// [`Headers::unwritable`] refuses, one with a control character but a
-    /// tab, which would end the header or start another, with white space
-    /// at an end, or with a character past ASCII, which each client sends
-    /// otherwise; and one that is empty, though a header may be, since
-    /// a `User-Agent` names at least one product (RFC 9110, section
-    /// 10.1.5).
+    /// [`Headers::unwritable`](lunarlight_http::Headers::unwritable)
+    /// refuses, one with a control character but a tab, which would end
+    /// the header or start another, with white space at an end, or with a
+    /// character past ASCII, which each client sends otherwise; and one
+    /// that is empty, though a header may be, since a `User-Agent` names at
+    /// least one product (RFC 9110, section 10.1.5).
     #[must_use]
-    pub fn identified(mut self, agent: &str) -> Self {
-        if agent.is_empty() || Headers::unwritable("User-Agent", agent).is_some() {
-            self.result = self.result.and(Err(Error::new(Reason::Setting)));
+    pub fn identified(self, agent: &str) -> Self {
+        Self {
+            sending: self.sending.identified(agent),
+            ..self
         }
-        self.agent = Some(agent.to_owned());
-        self
     }
 
     /// It, with `name` set to `value` once.
-    fn added(mut self, name: &str, value: Value) -> Self {
-        self.result = self.result.and_then(|()| self.added.add(name, value));
-        self
+    fn added(self, name: &str, value: Value) -> Self {
+        Self {
+            added: self.added.add(name, value),
+            ..self
+        }
     }
 
     /// It, with `name` set to `value` beside any it has already.
-    fn again(mut self, name: &str, value: &str) -> Self {
-        self.result = self.result.and_then(|()| self.added.again(name, value));
-        self
+    fn again(self, name: &str, value: &str) -> Self {
+        Self {
+            added: self.added.again(name, value),
+            ..self
+        }
     }
 
     /// The request that presents it at the token endpoint `endpoint` as
@@ -319,8 +307,8 @@ impl Grant {
     ///
     /// It is a `POST` of a form, which carries credentials and so is
     /// sealed: shown by its length alone. It asks for JSON and reads at
-    /// most [`MOST_ANSWER_BYTES`] of the answer, or less where
-    /// [`within`](Self::within) says, which
+    /// most [`MOST_ANSWER_BYTES`](crate::MOST_ANSWER_BYTES) of the answer,
+    /// or less where [`within`](Self::within) says, which
     /// [`Token::read`](crate::Token::read) reads. Its headers are the
     /// `User-Agent` where [`identified`](Self::identified) names one, the
     /// `Content-Type`, the `Accept` and the client's `Authorization` where
@@ -362,32 +350,15 @@ impl Grant {
     /// credentials as `secrets` says. One with its credentials emptied is
     /// for a preview alone, and never leaves the crate.
     fn written(&self, endpoint: &str, client: &Client, secrets: Secrets) -> Result<Request, Error> {
-        let endpoint = secure(endpoint, Tail::Query, self.http)?;
-        self.result.clone()?;
-        let mut form = self.form.clone();
-        form.then(&self.added)?;
-        if let Some(exchange) = &self.exchange {
-            form.then(&exchange.form()?)?;
-        }
-        form.then(&client.form()?)?;
-        let form = form.with(secrets)?;
-        let body = form.ordered(&self.order).written(self.encoding);
-        let mut request = Request::new(Method::Post, SecretText::plain(endpoint));
-        if let Some(agent) = &self.agent {
-            request = request.identified(agent);
-        }
-        request = request
-            .header(
-                "Content-Type",
-                SecretText::plain("application/x-www-form-urlencoded"),
-            )
-            .accepting(media::JSON)
-            .at_most(self.most)
-            .sealed_body(body);
-        if let Some(authorization) = client.authorization(self.encoding, secrets)? {
-            request = request.header("Authorization", authorization);
-        }
-        Ok(request)
+        self.sending.written(endpoint, client, secrets, || {
+            let mut form = self.form.form()?.clone();
+            form.then(self.added.form()?)?;
+            if let Some(exchange) = &self.exchange {
+                form.then(exchange.form()?)?;
+            }
+            form.then(&client.form()?)?;
+            Ok(form)
+        })
     }
 }
 

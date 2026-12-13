@@ -1,9 +1,10 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use lunarlight_http::Method;
 use lunarlight_testkit::exchange::header;
 
 use super::*;
-use crate::Reason;
+use crate::{MOST_ANSWER_BYTES, Reason};
 
 fn secret(text: &str) -> Secret<String> {
     Secret::new(text.to_owned())

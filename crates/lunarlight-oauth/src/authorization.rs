@@ -7,7 +7,7 @@ use lunarlight_secret::Secret;
 use crate::address::{Tail, secure, with_query};
 use crate::answer::is_code;
 use crate::error::{Error, Reason};
-use crate::form::{Encoding, Form, Value};
+use crate::form::{Added, Encoding, Value};
 use crate::pkce::{State, Verifier};
 
 /// What a browser is sent to the authorization endpoint with.
@@ -17,10 +17,9 @@ use crate::pkce::{State, Verifier};
 /// `code_challenge_method`, then those added with [`with`](Self::with).
 #[derive(Debug, Clone)]
 pub struct Authorization {
-    form: Form,
-    added: Form,
+    form: Added,
+    added: Added,
     http: Plain,
-    result: Result<(), Error>,
 }
 
 impl Authorization {
@@ -29,27 +28,25 @@ impl Authorization {
     /// browser that asked for it, so neither is left out.
     #[must_use]
     pub fn new(client_id: &str, state: &State, verifier: &Verifier) -> Self {
-        let mut form = Form::default();
-        let result = form
+        let form = Added::new()
             .plain("response_type", "code")
-            .and_then(|()| form.plain("client_id", client_id))
-            .and_then(|()| form.secret("state", state.secret()));
+            .plain("client_id", client_id)
+            .add("state", Value::Secret(state.secret().clone()));
         Self {
             form,
-            added: Form::default(),
+            added: Added::new(),
             http: Plain::Loopback,
-            result,
         }
         .challenge(verifier)
     }
 
     /// It, with the challenge of `verifier` added after what is set.
-    fn challenge(mut self, verifier: &Verifier) -> Self {
-        self.result = self.result.and_then(|()| {
-            self.added.plain("code_challenge", &verifier.challenge())?;
-            self.added.plain("code_challenge_method", "S256")
-        });
-        self
+    fn challenge(self, verifier: &Verifier) -> Self {
+        let added = self
+            .added
+            .plain("code_challenge", &verifier.challenge())
+            .plain("code_challenge_method", "S256");
+        Self { added, ..self }
     }
 
     /// It, naming `uri` as where the browser comes back to. It is sent
@@ -58,7 +55,7 @@ impl Authorization {
     #[must_use]
     pub fn redirect_uri(mut self, uri: &str) -> Self {
         if uri.contains('#') {
-            self.result = Err(Error::new(Reason::Setting));
+            self.form = self.form.refused();
         }
         self.set("redirect_uri", uri)
     }
@@ -72,11 +69,11 @@ impl Authorization {
     /// It, with the parameter `name` set to `value`: `OpenID` Connect's
     /// `nonce`, or one a service asks for.
     #[must_use]
-    pub fn with(mut self, name: &str, value: &str) -> Self {
-        self.result = self
-            .result
-            .and_then(|()| self.added.add(name, Value::Plain(value.to_owned())));
-        self
+    pub fn with(self, name: &str, value: &str) -> Self {
+        Self {
+            added: self.added.plain(name, value),
+            ..self
+        }
     }
 
     /// It, written for an authorization endpoint that may be plain `http`
@@ -96,9 +93,11 @@ impl Authorization {
     }
 
     /// It, with `name` set among those written before the challenge.
-    fn set(mut self, name: &str, value: &str) -> Self {
-        self.result = self.result.and_then(|()| self.form.plain(name, value));
-        self
+    fn set(self, name: &str, value: &str) -> Self {
+        Self {
+            form: self.form.plain(name, value),
+            ..self
+        }
     }
 
     /// The URL of the authorization endpoint `endpoint` with its
@@ -116,9 +115,8 @@ impl Authorization {
     /// which RFC 6749 refuses in section 3.1.2.
     pub fn url(&self, endpoint: &str) -> Result<Secret<String>, Error> {
         let endpoint = secure(endpoint, Tail::Query, self.http)?;
-        self.result.clone()?;
-        let mut form = self.form.clone();
-        form.then(&self.added)?;
+        let mut form = self.form.form()?.clone();
+        form.then(self.added.form()?)?;
         Ok(Secret::new(with_query(
             endpoint,
             &form.written(Encoding::Form),
