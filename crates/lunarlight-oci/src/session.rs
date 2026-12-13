@@ -37,7 +37,8 @@ const TOKEN: &str = "the registry's token";
 /// for a token for the repository, with the registry's credentials where
 /// it was given some and with none otherwise: an anonymous pull. The token
 /// is kept and sent with every later request, named after the password of
-/// the credentials it was issued for, or [`TOKEN`] where that has no name.
+/// the credentials it was issued for, or "the registry's token" where that
+/// has no name.
 /// It is asked for again where the registry refuses it, with `401` and a
 /// challenge or with `403`, as a registry does once a token ends; and,
 /// where the registry has a [`clock`](Registry::clock), [`TOKEN_MARGIN`]
