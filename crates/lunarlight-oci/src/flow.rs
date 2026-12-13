@@ -14,7 +14,7 @@
 
 use lunarlight_http::base::led;
 use lunarlight_http::{Request, Response};
-use lunarlight_secret::{Secret, SecretText, Segment};
+use lunarlight_secret::SecretText;
 use url::Url;
 
 use crate::error::Error;
@@ -55,20 +55,7 @@ pub(crate) const LED: &str = "a URL the registry led to";
 /// `url`, a URL a registry led to, as [`led`] holds it, its secret named
 /// [`LED`].
 pub(crate) fn led_to(url: &str) -> SecretText {
-    named(&led(url))
-}
-
-/// `text` with each of its secrets named [`LED`], and its plain pieces as
-/// they are: a URL a registry led to, as `http` hands one back.
-pub(crate) fn named(text: &SecretText) -> SecretText {
-    text.segments()
-        .iter()
-        .fold(SecretText::default(), |named, segment| match segment {
-            Segment::Plain(plain) => named.then(plain.clone()),
-            Segment::Secret(secret) => {
-                named.then_secret(Secret::named(LED, secret.expose().clone()))
-            }
-        })
+    led(url, LED)
 }
 
 /// `target` read against `base`, where both read as URLs.
@@ -109,8 +96,5 @@ mod tests {
         let whole = led_to("HTTPS://blobs.example/a");
         assert_eq!(whole.redacted(), "[REDACTED:a URL the registry led to]");
         assert_eq!(whole.expose().as_str(), "HTTPS://blobs.example/a");
-        let plain = named(&SecretText::plain("https://r.example/v2/"));
-        assert!(!plain.holds_secret());
-        assert_eq!(plain.expose().as_str(), "https://r.example/v2/");
     }
 }

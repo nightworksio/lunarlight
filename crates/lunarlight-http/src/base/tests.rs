@@ -209,7 +209,7 @@ fn a_url_led_to_shows_its_origin_alone() {
         ("/relative", "[REDACTED:a URL the service led to]"),
         ("", "[REDACTED:a URL the service led to]"),
     ] {
-        let shown = led(url);
+        let shown = led(url, LED);
         assert_eq!(shown.redacted(), redacted, "{url}");
         assert_eq!(shown.expose().as_str(), url);
         // Its secret is named, for a caller that refuses one with no name.
@@ -297,7 +297,7 @@ fn a_url_two_readers_split_apart_has_no_origin() {
     ] {
         assert_eq!(origin_of(url), None, "{url:?}");
         assert_eq!(
-            led(url).redacted(),
+            led(url, LED).redacted(),
             "[REDACTED:a URL the service led to]",
             "{url:?}"
         );

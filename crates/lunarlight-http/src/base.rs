@@ -336,9 +336,10 @@ pub fn origin_of(url: &str) -> Option<String> {
 /// A URL a service led to, such as a redirect's or one it handed out: its
 /// origin shown, so that an error says where it led, and the rest held as
 /// a secret, because a service signs the URLs it hands out and a signature
-/// in a query is a credential. The secret is named `a URL the service led
-/// to`, so that a caller that refuses a secret with no name to say what it
-/// is takes each page a listing follows as it takes the first.
+/// in a query is a credential. The secret is named `name`, so that a caller
+/// that refuses a secret with no name to say what it is takes each page a
+/// listing follows as it takes the first: [`LED`] where the caller has no
+/// word of its own for what led there.
 ///
 /// The origin is shown where `url` begins with it as [`origin_of`] writes
 /// it, as a URL parser writes a URL back. Anything else is held whole: a
@@ -346,30 +347,31 @@ pub fn origin_of(url: &str) -> Option<String> {
 /// and one that is not `http` or `https`.
 ///
 /// ```
-/// use lunarlight_http::base::led;
+/// use lunarlight_http::base::{LED, led};
 ///
-/// let shown = led("https://blobs.example/a?sig=s3cr3t");
+/// let shown = led("https://blobs.example/a?sig=s3cr3t", LED);
 /// assert_eq!(
 ///     shown.redacted(),
 ///     "https://blobs.example[REDACTED:a URL the service led to]"
 /// );
 /// assert_eq!(shown.expose().as_str(), "https://blobs.example/a?sig=s3cr3t");
 /// assert_eq!(
-///     led("data:text/plain,x").redacted(),
-///     "[REDACTED:a URL the service led to]"
+///     led("data:text/plain,x", "a URL the registry led to").redacted(),
+///     "[REDACTED:a URL the registry led to]"
 /// );
 /// ```
 #[must_use]
-pub fn led(url: &str) -> SecretText {
+pub fn led(url: &str, name: &str) -> SecretText {
     let shown = origin_of(url).and_then(|origin| {
         let rest = url.strip_prefix(&origin)?;
-        Some(SecretText::plain(origin).then_secret(Secret::named(LED, rest)))
+        Some(SecretText::plain(origin).then_secret(Secret::named(name, rest)))
     });
-    shown.unwrap_or_else(|| SecretText::secret(Secret::named(LED, url)))
+    shown.unwrap_or_else(|| SecretText::secret(Secret::named(name, url)))
 }
 
-/// What the secret part of a URL a service led to is named.
-const LED: &str = "a URL the service led to";
+/// What the secret part of a URL a service led to is named where the
+/// caller has no word of its own for it, as [`led`] takes a name.
+pub const LED: &str = "a URL the service led to";
 
 /// Whether a reader of `url` finds a login in it: a user, and perhaps a
 /// password, before an `@` in its authority. A client sends a login on as

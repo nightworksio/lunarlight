@@ -28,7 +28,7 @@
 use std::fmt;
 
 use jiff::Timestamp;
-use lunarlight_http::base::led;
+use lunarlight_http::base::{LED, led};
 use lunarlight_http::{
     After, Cursor, Flow, HttpError, Method, Polled, ReadBack, Request, Response, Stamped, Step,
     UnansweredKind, status,
@@ -221,7 +221,7 @@ impl Poll {
             })
         };
         match (origin(next), origin(&self.address.expose())) {
-            (Some((true, there)), Some((_, here))) if there == here => After::Page(led(next)),
+            (Some((true, there)), Some((_, here))) if there == here => After::Page(led(next, LED)),
             _ => After::Unfollowed,
         }
     }

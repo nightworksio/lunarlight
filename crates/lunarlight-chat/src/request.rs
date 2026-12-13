@@ -1,6 +1,6 @@
 //! The request for one message of a thread.
 
-use lunarlight_http::base::led;
+use lunarlight_http::base::{LED, led};
 use lunarlight_http::percent::{Kept, encode};
 use lunarlight_http::{IdempotencyKey, Method, Request};
 use lunarlight_secret::{Secret, SecretText};
@@ -67,7 +67,7 @@ impl Target {
                     // Discord answers with the message, and its id, only
                     // where it is asked to wait for it.
                     Vendor::Discord => waited(url),
-                    _ => led(url.expose()),
+                    _ => led(url.expose(), LED),
                 };
                 Request::new(Method::Post, url).header("Content-Type", SecretText::plain(JSON))
             }
@@ -156,7 +156,7 @@ impl Target {
 /// its origin shown and the rest held.
 fn waited(url: &Secret<String>) -> SecretText {
     let joint = if url.expose().contains('?') { '&' } else { '?' };
-    led(url.expose()).then(format!("{joint}wait=true"))
+    led(url.expose(), LED).then(format!("{joint}wait=true"))
 }
 
 #[cfg(test)]

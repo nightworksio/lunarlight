@@ -1,6 +1,6 @@
 //! Where a redirect leads, and what may be taken there.
 
-use lunarlight_http::base::led;
+use lunarlight_http::base::{LED, led};
 use lunarlight_http::{Headers, Method, Request, Response};
 use lunarlight_secret::Segment;
 
@@ -37,7 +37,7 @@ pub(crate) fn next(request: &Request, response: &Response) -> Option<Request> {
     };
     Some(Request {
         // Shown by its origin, since a service signs what it redirects to.
-        url: led(to.as_str()),
+        url: led(to.as_str(), LED),
         headers,
         // Checked for the host before this one, and no use for the next.
         addresses: None,

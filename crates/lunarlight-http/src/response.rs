@@ -6,7 +6,7 @@ use std::time::Duration;
 use jiff::Timestamp;
 use lunarlight_secret::SecretText;
 
-use crate::base::{has_login, led, origin_of};
+use crate::base::{LED, has_login, led, origin_of};
 use crate::challenge::{self, Challenge, ChallengeError};
 use crate::cookie::SetCookie;
 use crate::date::{http_date, structured_date};
@@ -474,7 +474,7 @@ fn followed(page: &str, target: &str) -> Result<SecretText, Option<String>> {
         .filter(|next| !has_login(next))
         .and_then(origin_of);
     match next {
-        Some(url) if origin.is_some() && origin == origin_of(page) => Ok(led(&url)),
+        Some(url) if origin.is_some() && origin == origin_of(page) => Ok(led(&url, LED)),
         _ => Err(origin),
     }
 }

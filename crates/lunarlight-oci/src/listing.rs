@@ -11,7 +11,7 @@ use lunarlight_http::{Method, NextPageError, Request, Response, Step, encode_seg
 use lunarlight_secret::SecretText;
 
 use crate::error::{Error, Kind};
-use crate::flow::{Asking, named};
+use crate::flow::{Asking, led_to};
 use crate::read::read_body;
 use crate::registry::{PageBy, Registry};
 use crate::session::{Answer, Session};
@@ -273,7 +273,7 @@ fn linked(url: &str, response: &Response) -> Result<Option<SecretText>, Error> {
         NextPageError::Elsewhere(origin) => Error::at(Kind::Elsewhere, origin),
         _ => Error::new(Kind::BadLink),
     })?;
-    Ok(next.as_ref().map(named))
+    Ok(next.map(|next| led_to(&next.expose())))
 }
 
 /// Whether `response`'s `Link` names a next page, wherever it is: what a

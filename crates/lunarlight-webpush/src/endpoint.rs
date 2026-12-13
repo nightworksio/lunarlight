@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_http::base::led;
+use lunarlight_http::base::{LED, led};
 use lunarlight_http::{Base, Plain};
 use lunarlight_secret::{REDACTED, SecretText};
 
@@ -80,7 +80,7 @@ impl Endpoint {
     /// The endpoint as the URL of a request, which shows its origin and
     /// holds the rest as a secret.
     pub(crate) fn url(&self) -> SecretText {
-        led(self.expose())
+        led(self.expose(), LED)
     }
 }
 
