@@ -221,8 +221,8 @@ type First = 'unread' | 'unchanged' | 'refused' | 'listed';
 type Until = 'reached' | 'end';
 
 /**
- * What a poll of a listing found: the items the poll before had not read, the cursor the next poll
- * reads with, and how the read went, as a {@link ReadBack} makes it.
+ * What a poll of a listing found: the items the flow that read it hands back, the cursor the next
+ * poll reads with, and how the read went, as a {@link ReadBack} makes it.
  */
 export class Polled<T> {
     readonly #items: readonly T[];
@@ -238,7 +238,10 @@ export class Polled<T> {
         this.#changed = changed;
     }
 
-    /** The items the poll before had not read, in the order the pages listed them, each once. */
+    /**
+     * The items, as the flow that made it chose them: those the poll before had not read, each
+     * once, or every item the pages listed, as that flow says.
+     */
     items(): readonly T[] {
         return this.#items;
     }
