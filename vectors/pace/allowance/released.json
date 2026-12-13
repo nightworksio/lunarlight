@@ -1,0 +1,40 @@
+{
+  "component": "pace",
+  "case": "allowance/released",
+  "input": {
+    "most": 10,
+    "steps": [
+      {
+        "reserve": 4
+      },
+      {
+        "release": 0
+      },
+      {
+        "reserve": 10
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "refused": null,
+        "spent": 0,
+        "held": 4,
+        "left": 6
+      },
+      {
+        "refused": null,
+        "spent": 0,
+        "held": 0,
+        "left": 10
+      },
+      {
+        "refused": null,
+        "spent": 0,
+        "held": 10,
+        "left": 0
+      }
+    ]
+  }
+}

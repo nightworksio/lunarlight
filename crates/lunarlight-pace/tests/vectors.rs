@@ -64,6 +64,17 @@
 //!   breaker, one of `answered`, `failed`, `throttled` and `untold`, and
 //!   for `throttled` the wait it names, `null` where it names none and for
 //!   every other outcome.
+//! - `allowance/…`: `input` is `{ "most", "steps" }`: an allowance of
+//!   `most`, and what is done with it in turn, each step one of
+//!   `{ "reserve": <estimate> }`, `{ "spend": <amount> }`,
+//!   `{ "count": <amount> }`, `{ "settle": <reservation>, "actual": <n> }`,
+//!   `{ "release": <reservation> }` and `{ "drop": <reservation> }`, a
+//!   reservation named by its place among the reservations made, the first
+//!   being 0. A refused reservation is a place too, which no later step
+//!   names. `expect` is `{ "ok": [ … ] }`, an answer for each step:
+//!   `{ "refused", "spent", "held", "left" }`, `refused` being what was
+//!   left where a reservation or a spending was refused for it, and `null`
+//!   otherwise, and the three after the step.
 
 #[cfg(test)]
 mod runner {
@@ -72,7 +83,9 @@ mod runner {
     use jiff::{SignedDuration, Timestamp};
     use lunarlight_clock::Clock;
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
-    use lunarlight_pace::{Heard, Hint, Jitter, Outcome, Retry, Retrying, outcome};
+    use lunarlight_pace::{
+        Allowance, Heard, Hint, Jitter, Outcome, Reserved, Retry, Retrying, Unit, outcome,
+    };
     use lunarlight_secret::SecretText;
     use lunarlight_testkit::vectors::Vector;
     use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedHttp};
@@ -322,8 +335,100 @@ mod runner {
         json!({ "ok": { "outcome": counted.name(), "after_ms": after } })
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Allowed {
+        most: u64,
+        steps: Vec<Step>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Step {
+        reserve: Option<u64>,
+        spend: Option<u64>,
+        count: Option<u64>,
+        settle: Option<usize>,
+        actual: Option<u64>,
+        release: Option<usize>,
+        drop: Option<usize>,
+    }
+
+    /// The reservation made at `place`, which no step has ended.
+    fn taken<'a>(reserved: &mut [Option<Reserved<'a>>], place: usize) -> Reserved<'a> {
+        reserved
+            .get_mut(place)
+            .and_then(Option::take)
+            .expect("the step names a reservation that is out")
+    }
+
+    fn allowed(input: Json) -> Json {
+        let input: Allowed = serde_json::from_value(input).unwrap();
+        let allowance = Allowance::new(Unit::TOKENS, input.most);
+        let mut reserved: Vec<Option<Reserved<'_>>> = Vec::new();
+        let mut answers = Vec::new();
+        for step in input.steps {
+            let refused = match step {
+                Step {
+                    reserve: Some(estimate),
+                    ..
+                } => match allowance.reserve(estimate) {
+                    Ok(made) => {
+                        reserved.push(Some(made));
+                        None
+                    }
+                    Err(overdrawn) => {
+                        reserved.push(None);
+                        Some(overdrawn.left())
+                    }
+                },
+                Step {
+                    spend: Some(amount),
+                    ..
+                } => allowance.spend(amount).err().map(|o| o.left()),
+                Step {
+                    count: Some(amount),
+                    ..
+                } => {
+                    allowance.count(amount);
+                    None
+                }
+                Step {
+                    settle: Some(place),
+                    actual: Some(actual),
+                    ..
+                } => {
+                    taken(&mut reserved, place).settle(actual);
+                    None
+                }
+                Step {
+                    release: Some(place),
+                    ..
+                } => {
+                    taken(&mut reserved, place).release();
+                    None
+                }
+                Step {
+                    drop: Some(place), ..
+                } => {
+                    drop(taken(&mut reserved, place));
+                    None
+                }
+                _ => panic!("a step does one thing"),
+            };
+            answers.push(json!({
+                "refused": refused,
+                "spent": allowance.spent(),
+                "held": allowance.held(),
+                "left": allowance.left(),
+            }));
+        }
+        json!({ "ok": answers })
+    }
+
     fn answer_case(case: &str, input: Json) -> Json {
         match case.split('/').next() {
+            Some("allowance") => allowed(input),
             Some("again") => again(input),
             Some("send") => send(input),
             Some("outcome") => counted(input),

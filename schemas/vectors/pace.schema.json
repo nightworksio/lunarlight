@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:again/|send/|outcome/)"
+      "pattern": "^(?:again/|send/|outcome/|allowance/)"
     },
     "component": {
       "const": "pace"

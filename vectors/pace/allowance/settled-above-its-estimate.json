@@ -1,0 +1,50 @@
+{
+  "component": "pace",
+  "case": "allowance/settled-above-its-estimate",
+  "input": {
+    "most": 1000,
+    "steps": [
+      {
+        "reserve": 900
+      },
+      {
+        "settle": 0,
+        "actual": 1200
+      },
+      {
+        "reserve": 1
+      },
+      {
+        "reserve": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "refused": null,
+        "spent": 0,
+        "held": 900,
+        "left": 100
+      },
+      {
+        "refused": null,
+        "spent": 1200,
+        "held": 0,
+        "left": 0
+      },
+      {
+        "refused": 0,
+        "spent": 1200,
+        "held": 0,
+        "left": 0
+      },
+      {
+        "refused": null,
+        "spent": 1200,
+        "held": 0,
+        "left": 0
+      }
+    ]
+  }
+}

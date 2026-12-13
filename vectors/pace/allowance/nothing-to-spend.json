@@ -1,0 +1,59 @@
+{
+  "component": "pace",
+  "case": "allowance/nothing-to-spend",
+  "input": {
+    "most": 0,
+    "steps": [
+      {
+        "reserve": 0
+      },
+      {
+        "reserve": 1
+      },
+      {
+        "spend": 1
+      },
+      {
+        "count": 5
+      },
+      {
+        "settle": 0,
+        "actual": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "refused": null,
+        "spent": 0,
+        "held": 0,
+        "left": 0
+      },
+      {
+        "refused": 0,
+        "spent": 0,
+        "held": 0,
+        "left": 0
+      },
+      {
+        "refused": 0,
+        "spent": 0,
+        "held": 0,
+        "left": 0
+      },
+      {
+        "refused": null,
+        "spent": 5,
+        "held": 0,
+        "left": 0
+      },
+      {
+        "refused": null,
+        "spent": 5,
+        "held": 0,
+        "left": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "component": "pace",
+  "case": "allowance/dropped-unsettled",
+  "input": {
+    "most": 10,
+    "steps": [
+      {
+        "reserve": 4
+      },
+      {
+        "drop": 0
+      },
+      {
+        "reserve": 7
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "refused": null,
+        "spent": 0,
+        "held": 4,
+        "left": 6
+      },
+      {
+        "refused": null,
+        "spent": 4,
+        "held": 0,
+        "left": 6
+      },
+      {
+        "refused": 6,
+        "spent": 4,
+        "held": 0,
+        "left": 6
+      }
+    ]
+  }
+}

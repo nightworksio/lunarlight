@@ -1,0 +1,58 @@
+{
+  "component": "pace",
+  "case": "allowance/spent-at-once",
+  "input": {
+    "most": 100,
+    "steps": [
+      {
+        "spend": 60
+      },
+      {
+        "spend": 41
+      },
+      {
+        "spend": 40
+      },
+      {
+        "spend": 0
+      },
+      {
+        "spend": 1
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "refused": null,
+        "spent": 60,
+        "held": 0,
+        "left": 40
+      },
+      {
+        "refused": 40,
+        "spent": 60,
+        "held": 0,
+        "left": 40
+      },
+      {
+        "refused": null,
+        "spent": 100,
+        "held": 0,
+        "left": 0
+      },
+      {
+        "refused": null,
+        "spent": 100,
+        "held": 0,
+        "left": 0
+      },
+      {
+        "refused": 0,
+        "spent": 100,
+        "held": 0,
+        "left": 0
+      }
+    ]
+  }
+}

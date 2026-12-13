@@ -1,0 +1,69 @@
+{
+  "component": "pace",
+  "case": "allowance/reserved-to-the-last-unit",
+  "input": {
+    "most": 1000,
+    "steps": [
+      {
+        "reserve": 600
+      },
+      {
+        "reserve": 401
+      },
+      {
+        "reserve": 400
+      },
+      {
+        "reserve": 1
+      },
+      {
+        "settle": 0,
+        "actual": 600
+      },
+      {
+        "settle": 2,
+        "actual": 400
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "refused": null,
+        "spent": 0,
+        "held": 600,
+        "left": 400
+      },
+      {
+        "refused": 400,
+        "spent": 0,
+        "held": 600,
+        "left": 400
+      },
+      {
+        "refused": null,
+        "spent": 0,
+        "held": 1000,
+        "left": 0
+      },
+      {
+        "refused": 0,
+        "spent": 0,
+        "held": 1000,
+        "left": 0
+      },
+      {
+        "refused": null,
+        "spent": 600,
+        "held": 400,
+        "left": 0
+      },
+      {
+        "refused": null,
+        "spent": 1000,
+        "held": 0,
+        "left": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "component": "pace",
+  "case": "allowance/counted-past-the-most",
+  "input": {
+    "most": 100,
+    "steps": [
+      {
+        "count": 70
+      },
+      {
+        "count": 70
+      },
+      {
+        "reserve": 0
+      },
+      {
+        "reserve": 1
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "refused": null,
+        "spent": 70,
+        "held": 0,
+        "left": 30
+      },
+      {
+        "refused": null,
+        "spent": 140,
+        "held": 0,
+        "left": 0
+      },
+      {
+        "refused": null,
+        "spent": 140,
+        "held": 0,
+        "left": 0
+      },
+      {
+        "refused": 0,
+        "spent": 140,
+        "held": 0,
+        "left": 0
+      }
+    ]
+  }
+}
