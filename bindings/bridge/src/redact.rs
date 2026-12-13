@@ -342,6 +342,16 @@ impl Redactor {
         written(&json!({ "text": text, "report": report }))
     }
 
+    /// What [`text`](Self::text) takes out of `text`, as a JSON list of
+    /// texts: what each marker it writes stands for, in their order. A
+    /// marker that was in `text` already is none of them.
+    #[must_use]
+    pub fn taken(&self, text: &str) -> String {
+        let taken = self.0.taken(text).into_iter();
+        let taken: Vec<String> = taken.map(|value| value.expose().clone()).collect();
+        written(&json!(taken))
+    }
+
     /// The JSON `value` without what the rules match, and the report:
     /// `{ "value", "report" }`.
     ///

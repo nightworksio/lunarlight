@@ -610,3 +610,14 @@ fn a_refusal_a_host_makes_is_the_one_the_engine_tells() {
         assert_eq!(refused(kind, about).unwrap_err().kind, "request");
     }
 }
+
+#[test]
+fn what_is_taken_is_a_list_of_texts() {
+    let redactor = made(r#"{ "known": [{ "value": "swordfish" }] }"#);
+    let taken = redactor.taken("[REDACTED] swordfish password=hunter2");
+    assert_eq!(
+        serde_json::from_str::<Value>(&taken).unwrap(),
+        json!(["swordfish", "hunter2"])
+    );
+    assert_eq!(redactor.taken("an ordinary line"), "[]");
+}

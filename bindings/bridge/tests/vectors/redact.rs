@@ -221,6 +221,11 @@ fn answer(input: &Value) -> Result<Value, Failure> {
         answer
     } else if let Some(given) = input["text"].as_str() {
         text(&redactor, given)
+    } else if let Some(given) = input["taken"].as_str() {
+        json!({
+            "text": deep(&redactor.text(given))["text"],
+            "taken": deep(&redactor.taken(given)),
+        })
     } else if input.get("pieces").is_some() {
         let longest = input["longest_line"]
             .as_u64()
