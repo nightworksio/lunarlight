@@ -340,12 +340,11 @@ fn nothing_answering_is_unreachable() {
 #[test]
 fn nothing_answering_the_ci_asked_names_it() {
     let asking = asked(&github(&[]), &Ask::new());
-    let error = lunarlight_testkit::answered(lunarlight_http::run(
-        asking,
-        &lunarlight_testkit::ScriptedHttp::default(),
-    ))
-    .unwrap()
-    .unwrap_err();
+    // Nothing is scripted: the request strays, and its refusal is the test.
+    let http = lunarlight_testkit::ScriptedHttp::default().strays_answered();
+    let error = lunarlight_testkit::answered(lunarlight_http::run(asking, &http))
+        .unwrap()
+        .unwrap_err();
     assert_eq!(
         (error.reason(), error.ci()),
         (IdTokenKind::Unreachable, Some(Ci::GithubActions))
