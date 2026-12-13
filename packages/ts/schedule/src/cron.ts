@@ -1,7 +1,7 @@
 // A five-field cron expression, or one of the four shortcuts that stand for one, and the
 // wall-clock minutes it names.
 
-import { byteLength, trimmed } from '@nightworksio/lunarlight-bytes';
+import { byteLength, lower, trimmed } from '@nightworksio/lunarlight-bytes';
 import { daysIn } from '@nightworksio/lunarlight-calendar';
 
 import { LAST_YEAR, type Wall, weekday } from './calendar.ts';
@@ -236,10 +236,7 @@ function refuseWords(part: string, field: Field): void {
     }
     const word = /[A-Za-z]+/.exec(part)?.[0];
     if (word !== undefined) {
-        throw new ScheduleError(
-            ['l', 'w', 'lw'].includes(word.toLowerCase()) ? 'special' : 'name',
-            field,
-        );
+        throw new ScheduleError(['l', 'w', 'lw'].includes(lower(word)) ? 'special' : 'name', field);
     }
 }
 
