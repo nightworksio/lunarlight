@@ -59,7 +59,7 @@ final class WebhookVectorsTest extends VectorsTestCase
             $verified = match (true) {
                 $input->has('id_token') => self::idToken($input->object('id_token'), new Stopped($now)),
                 $input->has('openid') => self::openId($input->object('openid'), $headers, $now),
-                default => self::signed($input, $headers, $body, $now),
+                default => self::signed($input, $headers, $body, new Stopped($now)),
             };
             if ($input->has('seen')) {
                 $verified = $verified->once(new Remembered(...$input->texts('seen')), $now);
@@ -108,7 +108,7 @@ final class WebhookVectorsTest extends VectorsTestCase
     }
 
     /** @param array<string, list<string>> $headers */
-    private static function signed(Input $input, array $headers, string $body, DateTimeImmutable $now): Verified
+    private static function signed(Input $input, array $headers, string $body, Stopped $clock): Verified
     {
         $keys = array_map(
             static fn(Input $key): Key => new Key($key->text('secret'), $key->maybe('id')),
@@ -120,7 +120,7 @@ final class WebhookVectorsTest extends VectorsTestCase
         $vendor = $input->maybe('vendor');
         $scheme = $vendor === null ? self::scheme($input->object('scheme')) : Scheme::vendor($vendor);
 
-        return new Verifier($scheme, ...$keys)->verify($headers, $body, $sent, $now);
+        return new Verifier($scheme, ...$keys)->verify($headers, $body, $sent, $clock);
     }
 
     private static function scheme(Input $scheme): Scheme

@@ -120,7 +120,8 @@ final class WebhookClassesTest extends TestCase
         $at = new DateTimeImmutable(self::AT);
         $headers = new Signer($scheme, 'key')->sign('a', $at);
         self::assertSame(['X-Sig' => 'sha1=' . base64_encode(hash_hmac('sha1', 'a', 'key', true))], $headers);
-        self::assertSame(Proof::Signed, new Verifier($scheme, 'key')->verify($headers, 'a', null, $at)->proof);
+        $verified = new Verifier($scheme, 'key')->verify($headers, 'a', null, new Stopped($at));
+        self::assertSame(Proof::Signed, $verified->proof);
     }
 
     public function testADeliverySignedWithAPrivateKeyIsVerifiedWithItsPublicHalf(): void
@@ -132,7 +133,7 @@ final class WebhookClassesTest extends TestCase
         $headers = new Signer(Vendor::Discord, $key)->sign('a', $at);
         self::assertSame(['x-signature-ed25519', 'x-signature-timestamp'], array_keys($headers));
         self::assertSame('1767225600', $headers['x-signature-timestamp']);
-        $verified = new Verifier('discord', self::PUBLIC)->verify($headers, 'a', null, $at);
+        $verified = new Verifier('discord', self::PUBLIC)->verify($headers, 'a', null, new Stopped($at));
         self::assertSame(Proof::Signed, $verified->proof);
         try {
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
@@ -146,7 +147,7 @@ final class WebhookClassesTest extends TestCase
     public function testAHeaderThatIsNoTextIsReadAsPhpWritesItAndOneWithoutTextIsNot(): void
     {
         $verifier = new Verifier(Scheme::token('X-Token'), '42');
-        $at = new DateTimeImmutable(self::AT);
+        $at = Stopped::at(self::AT);
         // @phpstan-ignore argument.type (a header PHP writes as a text, on purpose)
         self::assertSame(Proof::Presented, $verifier->verify(['X-Token' => 42], '', null, $at)->proof);
         // @phpstan-ignore argument.type (a header PHP writes as a text, on purpose)

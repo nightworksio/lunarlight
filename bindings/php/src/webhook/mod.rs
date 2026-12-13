@@ -408,22 +408,26 @@ impl Verifier {
     }
 
     /// What was proven of a delivery, with each header's value, or its
-    /// values, by its name, the body as it was received, how it was sent,
-    /// and when it was received: this moment, where that is left out.
+    /// values, by its name, the body as it was received, and how it was
+    /// sent, at the time `clock`, a PSR-20 `ClockInterface`, tells: PHP's
+    /// own, where it is left out. The clock is asked once, before the
+    /// delivery is checked.
     ///
     /// # Errors
     ///
-    /// A `Refused`, of why the delivery is refused.
+    /// A `Refused`, of why the delivery is refused; a `TypeError` where
+    /// `clock` is no `ClockInterface` or its `now()` answers no date; and
+    /// what its `now()` throws, as it is.
     #[php(sensitive(headers, body))]
     pub fn verify(
         &self,
         headers: &ZendHashTable,
         body: BinarySlice<u8>,
         sent: Option<&Sent>,
-        now: Option<&Zval>,
+        clock: Option<&Zval>,
     ) -> PhpResult<Verified> {
         let headers = received(headers)?;
-        let now = time::instant(now)?;
+        let now = time::told(clock)?;
         let mut request = Map::new();
         self.scheme.written(&mut request);
         request.insert("headers".to_owned(), json!(headers));

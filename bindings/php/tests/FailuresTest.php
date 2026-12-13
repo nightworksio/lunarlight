@@ -12,6 +12,7 @@ use Lunarlight\Native\Redact\Redactor;
 use Lunarlight\Native\Webhook\IdTokenRules;
 use Lunarlight\Native\Webhook\Jwks;
 use Lunarlight\Native\Webhook\Scheme;
+use Lunarlight\Native\Webhook\Signer;
 use Lunarlight\Native\Webhook\Verifier;
 use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\TooMany;
@@ -83,8 +84,9 @@ final class FailuresTest extends TestCase
                 return $format === 'u' ? 'soon' : parent::format($format);
             }
         };
+        $clock = new Stopped($unreadable);
         try {
-            $verifier->verify([], '', null, $unreadable);
+            $verifier->verify([], '', null, $clock);
             self::fail('the date was read');
         } catch (Refused $refused) {
             self::fail("the date was read, and the delivery refused as {$refused->reason->value}");
@@ -100,32 +102,64 @@ final class FailuresTest extends TestCase
                 return 'soon';
             }
         };
+        $clock = new Stopped($timeless);
         try {
-            $verifier->verify([], '', null, $timeless);
+            $verifier->verify([], '', null, $clock);
             self::fail('the date was read');
         } catch (Error $failed) {
             self::assertSame('the date cannot be read: getTimestamp() answered no whole number', $failed->getMessage());
         }
+        $clock = Stopped::at('2026-01-01T00:00:00.5Z');
         try {
-            $verifier->verify([], '', null, new DateTimeImmutable('2026-01-01T00:00:00.5Z'));
+            $verifier->verify([], '', null, $clock);
             self::fail('nothing was signed');
         } catch (Refused $refused) {
             self::assertSame('missing', $refused->reason->value, 'a date that says it is read');
         }
     }
 
-    public function testWhatIsNoDateOrADateBeyondTheEnginesYearsIsRefused(): void
+    /** An instant handed over as a value is a date, and nothing else is. */
+    public function testAnInstantHandedOverIsADate(): void
+    {
+        $signer = new Signer('stripe', 'whsec_' . 'n0t-a-real-one');
+        try {
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+            $signer->sign('', '2026-01-01T00:00:00Z');
+            self::fail('a text was read as a date');
+            // @phpstan-ignore catch.neverThrown (a TypeError, which no @throws names)
+        } catch (TypeError $refused) {
+            self::assertSame('a DateTimeInterface was expected', $refused->getMessage());
+        }
+    }
+
+    public function testWhatAClockThrowsReachesTheCallerAsItIs(): void
     {
         $verifier = new Verifier('stripe', 'whsec_' . 'n0t-a-real-one');
+        try {
+            $verifier->verify([], '', null, self::stopped());
+            self::fail('the time was read of a clock that threw');
+        } catch (RuntimeException $thrown) {
+            self::assertSame('the clock has stopped', $thrown->getMessage());
+            self::assertNull($thrown->getPrevious());
+        }
+    }
+
+    public function testWhatIsNoClockOrADateBeyondTheEnginesYearsIsRefused(): void
+    {
+        $verifier = new Verifier('stripe', 'whsec_' . 'n0t-a-real-one');
+        $noClock = 'a Psr\\Clock\\ClockInterface was expected';
+        $beyond = 'the date is outside the years the engine reads';
         foreach ([
-            ['2026-01-01T00:00:00Z', 'a DateTimeInterface was expected'],
-            [new DateTimeImmutable('@0')->setDate(10_000, 1, 1), 'the date is outside the years the engine reads'],
-            [new DateTimeImmutable('@0')->setDate(-10_000, 1, 1), 'the date is outside the years the engine reads'],
-        ] as [$now, $message]) {
+            ['2026-01-01T00:00:00Z', $noClock],
+            [new DateTimeImmutable('2026-01-01T00:00:00Z'), $noClock],
+            [new stdClass(), $noClock],
+            [new Stopped(new DateTimeImmutable('@0')->setDate(10_000, 1, 1)), $beyond],
+            [new Stopped(new DateTimeImmutable('@0')->setDate(-10_000, 1, 1)), $beyond],
+        ] as [$clock, $message]) {
             try {
                 // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-                $verifier->verify([], '', null, $now);
-                self::fail('the date was read');
+                $verifier->verify([], '', null, $clock);
+                self::fail('the time was read');
                 // @phpstan-ignore catch.neverThrown (a TypeError, which no @throws names)
             } catch (TypeError $refused) {
                 self::assertSame($message, $refused->getMessage());
@@ -270,12 +304,7 @@ final class FailuresTest extends TestCase
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             'screen' => static fn(mixed $clock): object => $rules->screen($token, $clock),
         ];
-        $stopped = new class implements ClockInterface {
-            public function now(): DateTimeImmutable
-            {
-                throw new RuntimeException('the clock has stopped');
-            }
-        };
+        $stopped = self::stopped();
         foreach ($told as $asked => $tell) {
             self::assertIsObject($tell(Stopped::at($input->text('now'))), $asked);
             foreach ([new DateTimeImmutable($input->text('now')), $input->text('now'), new stdClass()] as $clock) {
@@ -300,6 +329,17 @@ final class FailuresTest extends TestCase
                 self::assertSame(Timing::Expired, $refused->timing, $asked);
             }
         }
+    }
+
+    /** A clock of PSR-20 that throws where it is asked the time. */
+    private static function stopped(): ClockInterface
+    {
+        return new class implements ClockInterface {
+            public function now(): DateTimeImmutable
+            {
+                throw new RuntimeException('the clock has stopped');
+            }
+        };
     }
 
     /** A store's own error may quote what it connects with: the package says what of it is kept. */

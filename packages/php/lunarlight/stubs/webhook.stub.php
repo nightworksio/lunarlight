@@ -215,6 +215,8 @@ namespace Lunarlight\Native\Webhook {
         ) {}
 
         /**
+         * What was proven of a delivery, at the time `$clock` tells: PHP's own, where it is left out.
+         *
          * @param array<array<?string>|string|null> $headers
          *
          * @throws \Lunarlight\Webhook\Refused
@@ -225,7 +227,7 @@ namespace Lunarlight\Native\Webhook {
             #[\SensitiveParameter]
             string $body,
             ?Sent $sent = null,
-            ?\DateTimeInterface $now = null,
+            ?\Psr\Clock\ClockInterface $clock = null,
         ): Verified {}
     }
 
