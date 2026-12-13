@@ -9,7 +9,7 @@ Workers have.
 
 ```ts
 import { systemClock } from '@nightworksio/lunarlight-clock';
-import { Cron, Quiet, Schedule, ScheduleError } from '@nightworksio/lunarlight-schedule';
+import { Cron, Quiet, Schedule, ScheduleError, Weekly } from '@nightworksio/lunarlight-schedule';
 
 const backup = new Schedule(Cron.parse('30 2 * * *'), 'Europe/Amsterdam');
 backup.nextAfter(new Date('2026-03-28T12:00:00Z'));
@@ -19,6 +19,10 @@ const quiet = Quiet.parse('22:00-07:00', 'Europe/Amsterdam');
 if (quiet.holdsNow(systemClock)) {
     const later = quiet.ends(new Date());
 }
+
+const week = Weekly.parse('Mon-Fri 22:00-07:00; Sat-Sun', 'Europe/Amsterdam');
+week.stretch(new Date('2026-01-17T12:00:00Z'));
+// from Friday 2026-01-16 at 22:00 to Monday's midnight, one stretch
 
 try {
     Cron.parse('0 0 * * MON');
@@ -43,8 +47,20 @@ both days are narrowed either is enough, and a field that starts with `*` is
 not narrowed. Names, `L`, `W`, `#`, `?`, other shortcuts, a sixth field and an
 expression that names only days its months never have are each refused with
 their own kind. A zone `Intl` does not know is refused with the `RangeError`
-`Intl` throws. The package answers `vectors/schedule/`, here and inside
-workerd. Its budget is 3,700 bytes.
+`Intl` throws.
+
+A `Weekly` window is quiet hours on chosen `Days`: parts joined by `;`, each
+days (`Mon` to `Sun` in any case, alone or as ranges that may run past
+Sunday, joined by `,`) and a window, or days alone for the whole of each day.
+A part that crosses midnight is the day's it starts on. The parts are joined
+on the wall clock and placed in the zone as a `Quiet` window is, so parts
+that touch, overlap or are brought together by a skipped stretch of the clock
+are one stretch. A window that holds every minute of the week is refused as
+`always`, and days that are none as `days`. `Days.of` and `holds` count the
+days as `Date#getDay` does, Sunday as 0.
+
+The package answers `vectors/schedule/`, here and inside workerd. Its budget
+is 4,600 bytes.
 
 The arithmetic beneath is public for a caller that places its own times:
 `instant` turns a `Wall`, a date and a time of day to the second, into the

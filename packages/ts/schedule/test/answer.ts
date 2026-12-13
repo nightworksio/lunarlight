@@ -1,6 +1,6 @@
 // What this package answers for a case of `vectors/schedule/`, as the Rust crate's
 // `tests/vectors.rs` describes it. A case's kind is the directory its path begins with, `cron/`,
-// `fires/`, `quiet/` or `instant/`, which `cases.ts` hands over as `kind`, and a case of any other
+// `fires/`, `quiet/`, `weekly/` or `instant/`, which `cases.ts` hands over as `kind`, and a case of any other
 // is refused rather than answered as one it resembles. A refusal about a field names it beside its
 // kind.
 
@@ -12,6 +12,8 @@ import {
     Quiet,
     Schedule,
     ScheduleError,
+    type Stretch,
+    Weekly,
     instant,
 } from '../src/index.ts';
 
@@ -39,6 +41,8 @@ export function answer(input: Fields): unknown {
             return fired(input);
         case 'quiet':
             return windowed(input);
+        case 'weekly':
+            return weekly(input);
         case 'instant':
             return placed(input);
         default:
@@ -70,11 +74,28 @@ function fired(input: Fields): unknown {
     return times;
 }
 
+/** A window's answers to `stretch` and `holds`, which a quiet and a weekly window both give. */
+interface Window {
+    stretch(after: Date): Stretch | undefined;
+    holds(moment: Date): boolean;
+}
+
 /** Whether a window holds each instant, and the stretch it is in or comes before. */
 function windowed(input: Fields): unknown {
     fields(input, ['kind', 'window', 'zone', 'at']);
-    const instants = list(input['at']).map((at) => new Date(text(at)));
-    const window = Quiet.parse(text(input['window']), text(input['zone']));
+    return stretches(Quiet.parse(text(input['window']), text(input['zone'])), input['at']);
+}
+
+/** A weekly window as it is written back, and its answer for each instant as a quiet one's. */
+function weekly(input: Fields): unknown {
+    fields(input, ['kind', 'window', 'zone', 'at']);
+    const window = Weekly.parse(text(input['window']), text(input['zone']));
+    return { written: window.toString(), stretches: stretches(window, input['at']) };
+}
+
+/** For each instant of `at`, whether `window` holds it, and the stretch it is in or comes before. */
+function stretches(window: Window, at: unknown): unknown {
+    const instants = list(at).map((moment) => new Date(text(moment)));
     return instants.map((at) => {
         const stretch = window.stretch(at);
         if (stretch === undefined) {

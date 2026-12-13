@@ -9,7 +9,7 @@ import { ScheduleError } from './error.ts';
 import { formatter, instant, wallOf } from './zone.ts';
 
 /** The minutes in a day. */
-const DAY = 1440;
+export const DAY = 1440;
 
 /** How many days on from the day an instant falls on a stretch is looked for. */
 const DAYS_AHEAD = 3;
@@ -63,15 +63,7 @@ export class Quiet {
             throw new ScheduleError('too_long');
         }
         formatter(zone);
-        const dash = text.indexOf('-');
-        if (dash < 0) {
-            throw new ScheduleError('window');
-        }
-        const from = minuteOfDay(text.slice(0, dash));
-        const to = minuteOfDay(text.slice(dash + 1));
-        if (from === to) {
-            throw new ScheduleError('no_width');
-        }
+        const [from, to] = hours(text);
         return new Quiet(from, to, zone);
     }
 
@@ -123,10 +115,32 @@ export class Quiet {
 
     /** The window as it is read, `HH:MM-HH:MM`. */
     toString(): string {
-        const written = (minute: number): string =>
-            `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
-        return `${written(this.from)}-${written(this.to)}`;
+        return `${clock(this.from)}-${clock(this.to)}`;
     }
+}
+
+/** `minute` minutes past midnight as a clock shows it, `HH:MM`. */
+export function clock(minute: number): string {
+    return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+}
+
+/**
+ * The two times of day `text` writes as `HH:MM-HH:MM`, in minutes from midnight.
+ *
+ * @throws {ScheduleError} `window` where it is not two times joined by `-`, `time` where a time has
+ * an hour past 23 or a minute past 59, and `no_width` where they are the same minute.
+ */
+export function hours(text: string): readonly [number, number] {
+    const dash = text.indexOf('-');
+    if (dash < 0) {
+        throw new ScheduleError('window');
+    }
+    const from = minuteOfDay(text.slice(0, dash));
+    const to = minuteOfDay(text.slice(dash + 1));
+    if (from === to) {
+        throw new ScheduleError('no_width');
+    }
+    return [from, to];
 }
 
 /** The minute of the day `text` names, as `H:MM` or `HH:MM` with spaces and tabs around it. */

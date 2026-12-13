@@ -5,9 +5,9 @@ import { Cron } from '../src/index.ts';
 import { answer, places } from './answer.ts';
 import { cases } from './cases.ts';
 
-test('every vector of cron/, fires/, quiet/ and instant/ is answered', async () => {
+test('every vector of cron/, fires/, quiet/, weekly/ and instant/ is answered', async () => {
     const all = cases();
-    for (const part of ['cron/', 'fires/', 'quiet/', 'instant/']) {
+    for (const part of ['cron/', 'fires/', 'quiet/', 'weekly/', 'instant/']) {
         expect(all.some(({ path }) => path.startsWith(part))).toBe(true);
     }
     expect(await failures(all, answer, places)).toEqual([]);
