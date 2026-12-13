@@ -1,7 +1,7 @@
 // A five-field cron expression, or one of the four shortcuts that stand for one, and the
 // wall-clock minutes it names.
 
-import { byteLength } from '@nightworksio/lunarlight-bytes';
+import { byteLength, trimmed } from '@nightworksio/lunarlight-bytes';
 
 import { LAST_YEAR, type Wall, daysIn, weekday } from './calendar.ts';
 import { BOUNDS, type Field, ScheduleError } from './error.ts';
@@ -19,22 +19,6 @@ export const SHORTCUTS: Readonly<Record<string, string>> = {
 
 /** How many years ahead a next minute is looked for: the calendar repeats every 400. */
 const HORIZON_YEARS = 400;
-
-/**
- * `text` without the spaces and tabs at its edges, a character at a time from each end, where a
- * pattern anchored at the end would be tried again from every character of a long run of them.
- */
-function unpadded(text: string): string {
-    let start = 0;
-    while (/[ \t]/.test(text.charAt(start))) {
-        start += 1;
-    }
-    let end = text.length;
-    while (/[ \t]/.test(text.charAt(end - 1))) {
-        end -= 1;
-    }
-    return text.slice(start, end);
-}
 
 /**
  * A schedule, as the minutes, hours, days of the month, months and days of the week it fires in,
@@ -64,14 +48,14 @@ export class Cron {
         if (byteLength(text) > MOST_BYTES) {
             throw new ScheduleError('too_long');
         }
-        let trimmed = unpadded(text);
-        if (trimmed.startsWith('@')) {
-            trimmed = SHORTCUTS[trimmed] ?? '';
-            if (trimmed === '') {
+        let written = trimmed(text, ' \t');
+        if (written.startsWith('@')) {
+            written = SHORTCUTS[written] ?? '';
+            if (written === '') {
                 throw new ScheduleError('shortcut');
             }
         }
-        const words = trimmed.split(/[ \t]+/).filter((word) => word !== '');
+        const words = written.split(/[ \t]+/).filter((word) => word !== '');
         if (!five(words)) {
             throw new ScheduleError('fields');
         }
@@ -263,6 +247,6 @@ function number(digits: string, field: Field): number {
     if (!/^[0-9]+$/.test(digits)) {
         throw new ScheduleError('value', field);
     }
-    const trimmed = digits.replace(/^0+/, '');
-    return trimmed.length > 9 ? Number.MAX_SAFE_INTEGER : Number(trimmed);
+    const significant = digits.replace(/^0+/, '');
+    return significant.length > 9 ? Number.MAX_SAFE_INTEGER : Number(significant);
 }
