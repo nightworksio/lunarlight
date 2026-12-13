@@ -51,10 +51,15 @@ use std::task::Poll;
 mod crypto;
 #[cfg(feature = "files")]
 mod files;
+/// The stores written wrong that the suites standing on `Kv` must fail.
+#[cfg(all(test, any(feature = "lease", feature = "limit")))]
+mod flawed;
 #[cfg(feature = "store")]
 mod kv;
 #[cfg(feature = "lease")]
 mod lease;
+#[cfg(feature = "limit")]
+mod limit;
 #[cfg(feature = "socket")]
 mod socket;
 #[cfg(feature = "store")]
@@ -73,6 +78,8 @@ pub use files::files_conformance;
 pub use kv::kv_conformance;
 #[cfg(feature = "lease")]
 pub use lease::lease_conformance;
+#[cfg(feature = "limit")]
+pub use limit::limit_conformance;
 #[cfg(feature = "socket")]
 pub use socket::{Acts, Said, SocketPeer, StreamPeer, stream_conformance, websocket_conformance};
 #[cfg(feature = "store")]

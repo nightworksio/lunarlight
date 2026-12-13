@@ -23,6 +23,7 @@ default = [
     "files",
     "http",
     "lease",
+    "limit",
     "pace",
     "rand",
     "secret",
@@ -46,6 +47,9 @@ files = ["dep:lunarlight-files"]
 http = ["clock", "dep:lunarlight-http", "dep:lunarlight-secret"]
 # The suite a lease is held to over each store, on the fake clock.
 lease = ["clock", "store", "lunarlight-store/lease"]
+# The suite limits on requests coming in are held to over each store, on
+# the fake clock.
+limit = ["clock", "store", "lunarlight-store/limit"]
 # A breaker kept in a store; its tests hand the breaker the time.
 pace = ["dep:jiff", "dep:lunarlight-pace"]
 rand = ["dep:lunarlight-rand"]
