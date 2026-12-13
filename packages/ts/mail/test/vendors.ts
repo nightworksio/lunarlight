@@ -143,12 +143,12 @@ function responseOf(given: Fields): HttpResponse {
 
 /** What came of a `vendors/turn/` case's turn, carried out with its answers in order. */
 export function vendorTurn(input: Fields): unknown {
-    const given = fields(input, [...LETTER, 'apis', 'answers', 'risking_twice']);
+    const given = fields(input, [...LETTER, 'apis', 'answers', 'at_most_once']);
     const apis = list(given['apis']).map((setting) => configured(fields(setting, SETTINGS)));
     const answers = [...list(given['answers'])].map((came) => fields(came));
     const asked: string[] = [];
     let next: Next = inTurn(apis, letter(fields(given['message'])), extrasOf(given), {
-        riskingTwice: given['risking_twice'] === true,
+        atMostOnce: given['at_most_once'] === true,
     });
     while (next instanceof Waiting) {
         asked.push(next.request.url.expose());

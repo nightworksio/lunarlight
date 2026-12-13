@@ -1,5 +1,6 @@
 // A message sent through a list of providers in turn, the next asked where one refuses it for a
-// reason another may not share, as the Rust crate's `vendors::InTurn` sends it. Nothing here sends:
+// reason another may not share or leaves it unanswered, as the Rust crate's `vendors::InTurn` sends
+// it. Nothing here sends:
 // each step hands out the request to send and is handed what came of it.
 
 import type { HttpRequest, HttpResponse, Unanswered } from '@nightworksio/lunarlight-http';
@@ -7,15 +8,16 @@ import type { HttpRequest, HttpResponse, Unanswered } from '@nightworksio/lunarl
 import type { Message } from '../message.ts';
 import type { Sent } from './answer.ts';
 import type { Api, Extras } from './api.ts';
-import { VendorError } from './error.ts';
+import { type Provider, VendorError } from './error.ts';
 
-/** What a turn is asked to risk. */
+/** How a turn ends. */
 export interface TurnOptions {
     /**
-     * Whether the next provider is asked after a request that went unanswered once its connection
-     * was made: the message may then arrive twice, where otherwise it may not arrive at all.
+     * Whether the turn ends where a request went unanswered after its connection was made, rather
+     * than asking the next provider: the message then arrives at most once, where otherwise it may
+     * arrive twice, and it may not arrive at all.
      */
-    readonly riskingTwice?: boolean;
+    readonly atMostOnce?: boolean;
 }
 
 /** What to do next: send a {@link Waiting}'s request, or nothing, the turn being over. */
@@ -25,11 +27,13 @@ export type Next = Waiting | Outcome;
  * The first step of sending `message` with `extras` through `apis` in their order: the request for
  * the first provider that can carry it, or the end, where none can. A provider is passed over where
  * it refuses the message for a reason another may not share ({@link VendorError.elsewhere}), where
- * its request cannot be written and where its answer refuses it; a refused recipient and an inline
- * part with no HTML end the turn, as every provider refuses them. A request that goes unanswered
- * after its connection was made may have been taken, so it ends the turn too, unless the caller
- * risks the message twice. An agent that cannot be written as one header throws http's
- * `HeaderError` where its request is made, as {@link Api.request} does.
+ * its request cannot be written, where its answer refuses it and where the request goes unanswered;
+ * a refused recipient and an inline part with no HTML end the turn, as every provider refuses them.
+ * A request that went unanswered after its connection was made may have been taken all the same, so
+ * the next provider may send the message a second time, the lesser harm for most mail, and
+ * {@link Outcome.perhapsSent} names each provider that may have sent it; `atMostOnce` ends the turn
+ * there instead. An agent that cannot be written as one header throws http's `HeaderError` where
+ * its request is made, as {@link Api.request} does.
  */
 export function inTurn(
     apis: readonly Api[],
@@ -37,7 +41,7 @@ export function inTurn(
     extras: Extras = {},
     options: TurnOptions = {},
 ): Next {
-    return from({ apis, message, extras, twice: options.riskingTwice === true }, [], 0);
+    return from({ apis, message, extras, once: options.atMostOnce === true }, [], 0);
 }
 
 /** A turn, before any provider is asked. */
@@ -45,7 +49,7 @@ interface Turn {
     readonly apis: readonly Api[];
     readonly message: Message;
     readonly extras: Extras;
-    readonly twice: boolean;
+    readonly once: boolean;
 }
 
 /**
@@ -120,12 +124,12 @@ export class Waiting {
 
     /**
      * The next step, the request having gone unanswered as `how` says: the request for the next
-     * provider that can carry the message, unless the request may have been taken and the turn does
-     * not risk the message twice.
+     * provider that can carry the message, unless the request may have been taken and the turn sends
+     * it at most once.
      */
     unanswered(how: Unanswered): Next {
         const refused = new VendorError('unanswered', this.api.provider, { unanswered: how });
-        if (refused.perhapsTaken && !this.#turn.twice) {
+        if (refused.perhapsTaken && this.#turn.once) {
             return new Outcome(undefined, [...this.refusals, refused]);
         }
         return this.#refused(refused);
@@ -156,10 +160,14 @@ export class Outcome {
     }
 
     /**
-     * Whether the message may have arrived though no provider said it took it: a request went
-     * unanswered after its connection was made.
+     * The provider of each request that went unanswered after its connection was made, in the order
+     * they were asked: each may have sent the message though it never said so, beside the one that
+     * took it, where one did. Where none is named, the message arrived once or not at all, as
+     * {@link Outcome.sent} says.
      */
-    get perhapsSent(): boolean {
-        return this.sent === undefined && this.refusals.some((refused) => refused.perhapsTaken);
+    get perhapsSent(): readonly Provider[] {
+        return this.refusals
+            .filter((refused) => refused.perhapsTaken)
+            .map((refused) => refused.provider);
     }
 }

@@ -84,7 +84,7 @@ test('the first provider that takes the message ends the turn', () => {
     const [asked, outcome] = turned(apis(), message(), [taken('p-1')]);
     expect(asked).toEqual(['postmark']);
     expect(outcome.sent).toEqual({ provider: 'postmark', id: 'p-1' });
-    expect([outcome.refusals, outcome.perhapsSent]).toEqual([[], false]);
+    expect([outcome.refusals, outcome.perhapsSent]).toEqual([[], []]);
 });
 
 test('a refusal of the provider’s own asks the next', () => {
@@ -110,7 +110,7 @@ test('a refused recipient ends the turn and no other provider is asked', () => {
     expect(asked).toEqual(['postmark']);
     expect(outcome.sent).toBeUndefined();
     expect(kinds(outcome)).toEqual([['postmark', 'rejected_recipient']]);
-    expect(outcome.perhapsSent).toBe(false);
+    expect(outcome.perhapsSent).toEqual([]);
 });
 
 test('a provider that cannot carry the message is passed over unasked', () => {
@@ -152,23 +152,32 @@ test('a request that never left asks the next', () => {
     }
 });
 
-test('a request that may have been taken ends the turn unless twice is risked', () => {
+test('a request that may have been taken asks the next, and is named', () => {
     for (const how of ['broken', 'timed_out'] as const) {
-        const [asked, outcome] = turned(apis(), message(), [how]);
+        const [asked, outcome] = turned(apis(), message(), [how, taken('r-1')]);
+        expect(asked).toEqual(['postmark', 'resend']);
+        expect(outcome.sent?.provider).toBe('resend');
+        expect(outcome.refusals[0]?.answered.unanswered).toBe(how);
+        expect(outcome.perhapsSent).toEqual(['postmark']);
+        const [all, none] = turned(apis(), message(), [how, response(503), how]);
+        expect(all).toHaveLength(3);
+        expect([none.sent, none.perhapsSent]).toEqual([undefined, ['postmark', 'mailgun']]);
+    }
+});
+
+test('at most once, a request that may have been taken ends the turn', () => {
+    const atMostOnce = { atMostOnce: true };
+    for (const how of ['broken', 'timed_out'] as const) {
+        const [asked, outcome] = turned(apis(), message(), [how], {}, atMostOnce);
         expect(asked).toEqual(['postmark']);
-        expect([outcome.sent, outcome.perhapsSent]).toEqual([undefined, true]);
-        const riskingTwice = { riskingTwice: true };
-        const [again, risked] = turned(apis(), message(), [how, taken('r-1')], {}, riskingTwice);
-        expect(again).toEqual(['postmark', 'resend']);
-        expect([risked.sent?.provider, risked.perhapsSent]).toEqual(['resend', false]);
-        const [, none] = turned(
-            apis(),
-            message(),
-            [how, response(503), response(503)],
-            {},
-            riskingTwice,
-        );
-        expect([none.perhapsSent, none.refusals.length]).toEqual([true, 3]);
+        expect(outcome.sent).toBeUndefined();
+        expect(outcome.refusals[0]?.answered.unanswered).toBe(how);
+        expect(outcome.perhapsSent).toEqual(['postmark']);
+    }
+    for (const how of ['refused', 'unconnected'] as const) {
+        const [asked, outcome] = turned(apis(), message(), [how, taken('r-1')], {}, atMostOnce);
+        expect(asked).toEqual(['postmark', 'resend']);
+        expect(outcome.perhapsSent).toEqual([]);
     }
 });
 
@@ -184,14 +193,9 @@ test('where every provider refuses, each refusal is kept in turn', () => {
         ['resend', 'rate_limited'],
         ['mailgun', 'unanswered'],
     ]);
-    expect([outcome.sent, outcome.perhapsSent]).toEqual([undefined, false]);
+    expect([outcome.sent, outcome.perhapsSent]).toEqual([undefined, []]);
     const [none, empty] = turned([], message(), []);
-    expect([none, empty.sent, empty.refusals, empty.perhapsSent]).toEqual([
-        [],
-        undefined,
-        [],
-        false,
-    ]);
+    expect([none, empty.sent, empty.refusals, empty.perhapsSent]).toEqual([[], undefined, [], []]);
 });
 
 test('a waiting turn names its api and the refusals before it, and shows no credential', () => {

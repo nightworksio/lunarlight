@@ -97,9 +97,11 @@ const sent = api.read(await send(request));
   `Waiting` step holds the request for the next provider that can carry
   the message, and takes its answer (`answered`) or how far it got
   without one (`unanswered`). A provider is passed over where it refuses
-  for a reason another may not share; a refused recipient, and a request
-  that may have been taken unless `riskingTwice`, end the turn, and the
-  `Outcome` keeps each refusal in turn.
+  for a reason another may not share or leaves the request unanswered; a
+  refused recipient ends the turn, and so does a request that may have
+  been taken where the turn is `atMostOnce`. The `Outcome` keeps each
+  refusal in turn, and `perhapsSent` names each provider that may have
+  sent the message without saying so.
 
 Lengths are in bytes of UTF-8, as the Rust crate counts them, and a text
 holding half a character is read with U+FFFD in its place. Nothing here
