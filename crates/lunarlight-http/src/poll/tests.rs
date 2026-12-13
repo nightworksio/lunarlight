@@ -222,22 +222,31 @@ fn a_page_that_holds_what_was_read_names_no_next_page_however_it_is_asked() {
 }
 
 #[test]
-fn a_later_page_that_is_no_success_ends_the_read_as_it_was_answered() {
-    let mut read = ReadBack::new(marked("2026-01-01T00:00:00Z"), 4);
-    assert!(read.page(&ok(), &listing(&["2026-01-05T00:00:00Z"])));
+fn a_later_page_that_is_no_success_cuts_the_read_and_keeps_the_cursor() {
+    let before = marked("2026-01-01T00:00:00Z");
+    let mut read = ReadBack::new(before.clone(), 4);
+    assert!(read.page(
+        &answer(200, Some("\"2\"")),
+        &listing(&["2026-01-05T00:00:00Z"])
+    ));
     // Its items are passed over, and nothing is asked after it.
     assert!(!read.page(&answer(502, None), &listing(&["2026-01-09T00:00:00Z"])));
     assert_eq!(read.onward(After::Page(2)), None);
     assert_eq!(read.pages(), 2);
-    assert!(!read.cut());
+    assert!(read.cut());
     assert!(read.changed());
     assert_eq!(read.newest(), Some(at("2026-01-05T00:00:00Z")));
+    // The first page's validators would answer the next poll that nothing
+    // changed, and its time would pass for what the failed page held.
+    assert_eq!(read.cursor(500), before);
     // A later page that answers that nothing changed is a refusal like any
     // other: only the first is asked so.
-    let mut read = ReadBack::new(marked("2026-01-01T00:00:00Z"), 4);
+    let mut read = ReadBack::new(before.clone(), 4);
     assert!(read.page(&ok(), &listing(&["2026-01-05T00:00:00Z"])));
     assert!(!read.page(&answer(status::NOT_MODIFIED, None), &[]));
     assert!(read.changed());
+    assert!(read.cut());
+    assert_eq!(read.cursor(500), before);
 }
 
 #[test]

@@ -25,9 +25,12 @@
 //! for weeks does not page through a whole history in one poll; a read
 //! that stops there, or at a next page the caller does not follow, before
 //! it reached what the poll before had read, is cut, and says so. What it
-//! read is sound all the same, so the cursor still moves. A cursor that
-//! has read nothing yet reads the first page alone: with nothing to reach,
-//! a first poll would otherwise read every page it may.
+//! read is sound all the same, so the cursor still moves: kept as it was,
+//! it would read the same pages at every poll and never get past them. A
+//! later page that is no success cuts the read too, and there the cursor
+//! stays as it was, since the next poll may read what that page held. A
+//! cursor that has read nothing yet reads the first page alone: with
+//! nothing to reach, a first poll would otherwise read every page it may.
 //!
 //! [`ReadBack`] is the read of one poll, held as values: the caller asks
 //! for each page, hands it each answer with the items it lists, and names
@@ -278,6 +281,9 @@ pub struct ReadBack {
     held: BTreeSet<String>,
     onward: bool,
     cut: bool,
+    /// Whether a later page was no success, which leaves what lies past it
+    /// unread.
+    failed: bool,
 }
 
 impl ReadBack {
@@ -296,6 +302,7 @@ impl ReadBack {
             held: BTreeSet::new(),
             onward: false,
             cut: false,
+            failed: false,
         }
     }
 
@@ -312,7 +319,8 @@ impl ReadBack {
     ///
     /// A first page that answers that nothing changed ends the read, the
     /// cursor kept as it was. A page that is no success ends it too, its
-    /// items passed over, for the caller to read as it reads any refusal.
+    /// items passed over, for the caller to read as it reads any refusal;
+    /// a later one cuts it, as what lies past it is left unread.
     pub fn page(&mut self, response: &Response, items: &[Stamped]) -> bool {
         let first = self.first == First::Unread;
         self.pages = self.pages.saturating_add(1);
@@ -324,6 +332,9 @@ impl ReadBack {
         if !response.succeeded() {
             if first {
                 self.first = First::Refused;
+            } else {
+                self.failed = true;
+                self.cut = true;
             }
             return false;
         }
@@ -376,9 +387,10 @@ impl ReadBack {
         !matches!(self.first, First::Unchanged)
     }
 
-    /// Whether it stopped at the most pages it reads, or at a next page the
-    /// caller does not follow, while the last page it read held nothing the
-    /// poll before had read.
+    /// Whether it stopped before it reached what the poll before had read:
+    /// at the most pages it reads, or at a next page the caller does not
+    /// follow, while the last page it read held nothing the poll before had
+    /// read; or at a later page that was no success.
     #[must_use]
     pub const fn cut(&self) -> bool {
         self.cut
@@ -395,11 +407,19 @@ impl ReadBack {
     /// `remembered` ids, enough to cover any one poll: the validators of
     /// the first page, the newest item's time, or the mark before where no
     /// item said one, and each id listed, in the order the pages listed
-    /// them, before those seen before. Where the listing did not change,
-    /// or its first page was no listing, the cursor as it was.
+    /// them, before those seen before.
+    ///
+    /// Where the listing did not change, or its first page was no listing,
+    /// the cursor as it was. So too where a later page was no success: the
+    /// items on it and past it are unread, and the next poll reaches them
+    /// only by a cursor that does not pass them. The first page's
+    /// validators would answer that nothing changed, the newest time would
+    /// say they were read, and the ids read would stop the next read at the
+    /// pages this one read, before the one that failed. The next poll reads
+    /// those pages again, and gets on as far as the service lets it.
     #[must_use]
     pub fn cursor(&self, remembered: usize) -> Cursor {
-        if self.first != First::Listed {
+        if self.first != First::Listed || self.failed {
             return self.before.clone();
         }
         let earlier = self.before.seen.iter();
