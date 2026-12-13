@@ -11,7 +11,13 @@ batches before a push. A package's box is ticked once its batch passes.
 
 Quality comes first (the owner, 2026-12-13). An open Q box, a review finding
 and a failing check are worked before any feature box starts, and a feature
-box waits while one is open that its files touch.
+box waits while one is open that its files touch. After them, the feature
+boxes are taken by who can adopt them: what a project that adopts from git
+today asks for first, smaller before larger; the release's own work (P4.0,
+P6.3 and P4.6) beside them; and what a project waiting for the release asks
+for beside that, so it is built by then. A box no project asks for is ranked
+among them by its size and worth. Later, after all of these: the languages
+of P6.4 to P6.11, P9.8, P9.9 and P9.73.
 
 Where a package's code is lifted from is an internal note, not part of this
 repository (AGENTS.md).
@@ -96,8 +102,8 @@ Not now, with what would change that:
 ## P4 — Bindings (agent: `lunarlight-bindings`)
 
 - [ ] **P4.0 PHP is the extension alone.** (agent: `lunarlight-bindings`
-      and `lunarlight-architect`, XL; its setup beside the P9 boxes, its
-      native components after them) The owner's
+      and `lunarlight-architect`, XL; its setup and its native components
+      beside the P9 boxes) The owner's
       decision (2026-12-10): shared hosting and other hosts an application
       cannot add an extension to are out of scope, so the pure-PHP
       packages under `packages/php/` are retired and PHP applications use
@@ -122,9 +128,11 @@ Not now, with what would change that:
       cargo test, and its runners write a `HeaderError`'s places through
       one helper, as the TS runners share `headerPlaces`,
       and its coverage and mutants hold it as every engine's do, blocking
-      promotion from the first run. Its native components (B6 on) start
-      once the P9 boxes are built; until then no new pure-PHP code is written, a part
-      lands in Rust, its vectors and its TypeScript twin, and a PHP package
+      promotion from the first run. Its native components (B6 on) run beside the P9
+      boxes: a component built earlier gets its native class in its own
+      batch, and a new component's class lands with it. No pure-PHP code is
+      written; a part lands in Rust, its vectors, its TypeScript twin and,
+      once its component has one, its native class, and a PHP package
       whose crate gains a vector kind it does not answer passes over that
       kind; and the PHP packages' mutation and coverage gates do not block
       promotion, so a PHP package need only pass its tests, its
@@ -176,10 +184,12 @@ Not now, with what would change that:
 
 ## P6 — More languages (agent: per item)
 
-Starts when P4.1, P4.2 and P4.4 are ticked; the release does not wait for it.
+Starts when P4.1, P4.2 and P4.4 are ticked; the release waits only for P6.3.
 The owner's choice: the languages come at the very end, after every other
-package; the bridge (P6.1) is in the tree, and P6.2 onwards, the C ABI
-among them, waits.
+package; the bridge (P6.1) is in the tree. The C ABI (P6.3) is the
+exception: the release waits for P4.6, which stands on it, so it runs
+beside P4.0. Python (P6.2) is ranked with the feature boxes, for an SDK
+that needs it; P6.4 onwards waits.
 The owner's choices for every slice:
 
 - Each new language is a shim over the Rust engine, with no pure twin. Where
@@ -593,7 +603,7 @@ side where their files are disjoint.
 What the projects that build on Lunarlight ask for next, each box with
 the owner's choices, is in a file of its own part:
 
-- [P9.1 to P9.48](.docs/todo/features.md): new components and modules.
+- [P9.1 to P9.97](.docs/todo/features.md): new components and modules.
 
 ---
 
