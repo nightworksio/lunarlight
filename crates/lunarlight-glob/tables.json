@@ -1,0 +1,31 @@
+{
+  "KINDS": [
+    [
+      "too_long",
+      "the glob is 5000 bytes long, and at most 4096 are read"
+    ],
+    [
+      "absolute",
+      "it starts at the root of a file system, not below it"
+    ],
+    [
+      "parent",
+      "a segment of it is `..`, which climbs out of its root"
+    ],
+    [
+      "backslash",
+      "it holds a `\\`, which one file system reads as a separator and another does not"
+    ],
+    [
+      "unclosed",
+      "a class of it opens with `[` and never closes"
+    ],
+    [
+      "backward",
+      "a range of a class of it ends below where it starts, and holds nothing"
+    ]
+  ],
+  "MOST_BYTES": 4096,
+  "MOST_PRODUCT": 16785409,
+  "MOST_SLOT": 255
+}

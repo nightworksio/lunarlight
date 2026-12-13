@@ -85,6 +85,8 @@
 
 mod error;
 mod glob;
+#[cfg(test)]
+mod tables;
 
 pub use error::Error;
 pub use glob::{
