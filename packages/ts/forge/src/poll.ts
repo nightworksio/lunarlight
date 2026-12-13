@@ -1,5 +1,9 @@
 // A listing read back by a poll to where the poll before stopped, as http's `Polled` holds what it
-// found.
+// found. A listing of issues is asked for what changed since the cursor's mark alone, as each forge
+// can ask, and read to its end: Forgejo lists issues by when each was made, not by when it last
+// changed, so an issue made long ago and changed since is listed past ones the poll before had
+// read. GitHub and GitLab list them by when each last changed, where the read to the end costs at
+// most a page more.
 
 import {
     type Cursor,
@@ -25,7 +29,8 @@ import type { Listing } from './listing.ts';
  *
  * Its first page asks only for what changed since the cursor's validators, and a `304` to it finds
  * nothing, the cursor kept. Each page after is the one the listing names next, as {@link Listing}
- * finds it, read while the last held nothing the poll before had read. An item the listing leaves
+ * finds it, read while the last held nothing the poll before had read, or, for issues, to the
+ * listing's end. An item the listing leaves
  * out, as GitHub's issues leave out its pull requests, is weighed all the same. A page the forge
  * refuses is refused as the listing refuses it, and the caller polls again with the cursor it had.
  *
@@ -37,6 +42,8 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
     readonly #weigh: (forge: Forge, body: string) => readonly Weighed<T>[];
     readonly #before: Cursor;
     readonly #most: number;
+    /** Whether the listing is held to what changed since the cursor's mark, and read to its end. */
+    readonly #since: boolean;
     #read: ReadBack;
     #url: SecretText;
     #found: T[] = [];
@@ -50,17 +57,19 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
         weigh: (forge: Forge, body: string) => readonly Weighed<T>[],
         before: Cursor,
         mostPages: number,
+        since: boolean,
     ) {
         this.#listing = listing;
         this.#weigh = weigh;
         this.#before = before;
         this.#most = mostPages;
-        this.#read = new ReadBack(before, mostPages);
+        this.#since = since;
+        this.#read = this.#reading();
         this.#url = listing.first();
     }
 
     start(): HttpRequest {
-        this.#read = new ReadBack(this.#before, this.#most);
+        this.#read = this.#reading();
         this.#url = this.#listing.first();
         this.#found = [];
         return this.#read.asked(this.#listing.request(this.#url));
@@ -106,6 +115,12 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
 
     run(send: Send): Promise<Polled<T> | undefined> {
         return run(this, send);
+    }
+
+    /** The read of the listing, to its end where it is held to what changed since the mark. */
+    #reading(): ReadBack {
+        const read = new ReadBack(this.#before, this.#most);
+        return this.#since ? read.toTheEnd() : read;
     }
 
     /** What was found. */

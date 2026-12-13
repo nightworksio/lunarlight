@@ -136,7 +136,8 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     /**
      * The same listing, read back by a poll to where the poll that left `cursor` stopped, reading
      * at most `mostPages`, and one where it is none: in place of the most items and pages of the
-     * API's limits, which bound a listing read whole.
+     * API's limits, which bound a listing read whole. A listing of issues is asked for those
+     * changed since the cursor's mark alone, and read to its end.
      *
      * @throws {ForgeError} `unsupported` where it is not a listing of issues, pull requests,
      *   commits or releases
@@ -146,12 +147,17 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         if (this.#weigh === undefined) {
             throw new ForgeError('unsupported');
         }
-        return new Poll(this, this.#weigh, cursor, mostPages);
+        const mark = cursor.mark;
+        if (this.#since === undefined || mark === undefined) {
+            return new Poll(this, this.#weigh, cursor, mostPages, false);
+        }
+        const since = this.asking(this.#since, Moment.at(mark).toString());
+        return new Poll(since, this.#weigh, cursor, mostPages, true);
     }
 
     /**
-     * The same listing, of the issues changed since `moment` alone: GitHub's and Forgejo's
-     * `since`, GitLab's `updated_after`.
+     * The same listing, of the issues changed at `moment` or since alone: GitHub's and Forgejo's
+     * `since`, GitLab's `updated_after`, each of which lists an issue changed at the moment itself.
      *
      * @throws {ForgeError} `unsupported` where it is not a listing of issues
      * @throws {RangeError} where `moment` is an Invalid Date, which is no moment

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { Api, Cursor, type HttpResponse, Issue, Validators } from '../src/index.ts';
+import { Api, Cursor, type HttpResponse, Issue, Moment, Validators } from '../src/index.ts';
 import { kindOf } from './thrown.ts';
 
 const repository = Api.github().repository('acme/app');
@@ -107,6 +107,40 @@ describe('a listing read back by a poll', () => {
             page([issue(3, '2026-01-03T00:00:00Z')], 'https://elsewhere.example/2'),
         );
         expect(done.act === 'done' && done.found?.cut()).toBe(false);
+    });
+
+    test('a poll of issues asks for what changed since the mark, and reads to the end', () => {
+        const mark = Moment.parse('2026-01-02T00:00:00Z')?.epochNanoseconds;
+        const before = new Cursor(new Validators(), mark, ['9']);
+        const poll = Api.codeberg().repository('acme/app').issues('all').readBack(before, 4);
+        expect(poll.start().url.expose()).toBe(
+            'https://codeberg.org/api/v1/repos/acme/app/issues?state=all&type=issues&limit=50&since=2026-01-02T00:00:00Z',
+        );
+        const made = (number: number, updated: string): string =>
+            JSON.stringify({
+                number,
+                title: 't',
+                html_url: `https://codeberg.org/acme/app/issues/${String(number)}`,
+                state: 'open',
+                created_at: '2025-01-01T00:00:00Z',
+                updated_at: updated,
+            });
+        // The issue read at the mark comes before an old one changed since, on a page of its own.
+        expect(
+            poll.answer(page([made(10, '2026-01-03T00:00:00Z'), made(9, '2026-01-02T00:00:00Z')]))
+                .act,
+        ).toBe('send');
+        expect(poll.answer(page([made(1, '2026-01-04T00:00:00Z')])).act).toBe('send');
+        const done = poll.answer(page([]));
+        expect(done.act === 'done' && done.found?.items().map((found) => found.number())).toEqual([
+            10, 1,
+        ]);
+        // A listing with no way to ask is asked as it is.
+        const pulls = repository.pulls('all').readBack(before, 4);
+        expect(pulls.start().url.expose()).not.toContain('since');
+        // Nor is one whose cursor has no mark.
+        const unmarked = repository.issues('all').readBack(new Cursor(), 4);
+        expect(unmarked.start().url.expose()).not.toContain('since');
     });
 
     test('a poll runs through any client', async () => {

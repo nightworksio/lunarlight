@@ -40,6 +40,15 @@ export class Moment {
     }
 
     /**
+     * The moment `epochNanoseconds` after 1970 began, in UTC, as a poll's cursor holds its mark.
+     *
+     * @internal
+     */
+    static at(epochNanoseconds: bigint): Moment {
+        return new Moment(epochNanoseconds);
+    }
+
+    /**
      * The moment `at` is, to the millisecond it holds.
      *
      * @throws {RangeError} where `at` is an Invalid Date, which is no moment

@@ -523,7 +523,8 @@ export class Repository {
     /**
      * The flow that lists the issues `which` names, the most recently changed first where the
      * forge orders them: GitHub and GitLab by when each last changed, Forgejo as it lists them, the
-     * newest first. GitHub's and Forgejo's pull requests are left out.
+     * newest made first, which it has no way to order by when each last changed. A poll reads them
+     * back by {@link Listing.since}. GitHub's and Forgejo's pull requests are left out.
      */
     issues(which: Which): Listing<Issue> {
         const forge = this.forge();
