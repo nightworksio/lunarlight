@@ -26,6 +26,8 @@ wasm-bindgen-futures.workspace = true
 
 [dev-dependencies]
 lunarlight-secret.workspace = true
+# The test that runs the suite inside workerd.
+lunarlight-testkit.workspace = true
 
 # wasm-bindgen writes each `async fn` of an imported JavaScript API as a
 # call through `wasm_bindgen_futures::JsFuture`, so the crate needs it

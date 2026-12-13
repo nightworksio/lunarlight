@@ -10,7 +10,6 @@ crates/lunarlight-codeowners/src/forge.rs:Forge::name
 crates/lunarlight-forge/src/api.rs:Forge::name
 
 # Q13.9: each workerd suite is started the same way; one testkit helper.
-crates/lunarlight-egress-fetch/tests/workerd.rs:fetch_passes_the_suite_inside_workerd
 crates/lunarlight-store-d1/tests/workerd.rs:d1_passes_the_suite_inside_workerd
 crates/lunarlight-store-durable-object/tests/workerd.rs:a_durable_object_passes_the_suite_inside_workerd
 

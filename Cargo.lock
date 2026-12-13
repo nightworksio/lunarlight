@@ -1961,6 +1961,7 @@ dependencies = [
  "lunarlight-egress",
  "lunarlight-http",
  "lunarlight-secret",
+ "lunarlight-testkit",
  "send_wrapper",
  "wasm-bindgen",
  "wasm-bindgen-futures",
