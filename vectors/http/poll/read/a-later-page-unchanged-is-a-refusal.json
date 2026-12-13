@@ -46,15 +46,13 @@
       "asked": [],
       "pages": 2,
       "changed": true,
-      "cut": false,
+      "cut": true,
       "newest": "1767571200000000000",
       "cursor": {
         "etag": null,
         "last_modified": null,
-        "mark": "1767571200000000000",
-        "seen": [
-          "01-05"
-        ]
+        "mark": "1767225600000000000",
+        "seen": []
       }
     }
   }

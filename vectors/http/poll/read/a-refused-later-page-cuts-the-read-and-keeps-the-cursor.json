@@ -1,6 +1,6 @@
 {
   "component": "http",
-  "case": "poll/read/a-refused-later-page-ends-the-read",
+  "case": "poll/read/a-refused-later-page-cuts-the-read-and-keeps-the-cursor",
   "input": {
     "cursor": {
       "etag": null,
@@ -56,15 +56,13 @@
       "asked": [],
       "pages": 2,
       "changed": true,
-      "cut": false,
+      "cut": true,
       "newest": "1767571200000000000",
       "cursor": {
-        "etag": "\"2\"",
+        "etag": null,
         "last_modified": null,
-        "mark": "1767571200000000000",
-        "seen": [
-          "01-05"
-        ]
+        "mark": "1767225600000000000",
+        "seen": []
       }
     }
   }
