@@ -1,5 +1,5 @@
 import { counts, fromBase64, longerThan, lower, utf8 } from '@nightworksio/lunarlight-bytes';
-import { malformed } from '@nightworksio/lunarlight-http';
+import { hasLogin, malformed } from '@nightworksio/lunarlight-http';
 import { nearest } from '@nightworksio/lunarlight-named';
 
 import { type Body, Held, OMISSIONS } from './body.ts';
@@ -286,12 +286,15 @@ function method(text: string): string | undefined {
     return /^[A-Z][A-Z-]*$/u.test(text) ? text : undefined;
 }
 
-/** Whether `url` is absolute, with a host, and without a login, a fragment or a space. */
+/**
+ * Whether `url` is absolute, with a host, and without a fragment, a space or a login, as the http
+ * package finds one.
+ */
 export function isAddress(url: string): boolean {
     const scheme = /^https?:\/\//u.exec(url)?.[0] ?? '';
     const rest = scheme === '' ? '' : url.slice(scheme.length);
     const [host = ''] = rest.split(/[/?]/u, 1);
-    return host !== '' && !host.includes('@') && !/[\0- #]/u.test(rest);
+    return host !== '' && !hasLogin(url) && !/[\0- #]/u.test(rest);
 }
 
 /** The headers and the body of a request or a response, which have to fit. */

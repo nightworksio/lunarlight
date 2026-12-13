@@ -368,6 +368,7 @@ test('a request names its method in capitals and its URL in full', () => {
         ['https:///b', false],
         ['https://?b', false],
         ['https://u@a.example', false],
+        ['https://@a.example', false],
         ['https://a.example/@b', true],
         ['https://a.example/#b', false],
         ['https://a.example/ b', false],

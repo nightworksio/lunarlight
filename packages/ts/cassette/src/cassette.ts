@@ -1,5 +1,5 @@
 import { same } from '@nightworksio/lunarlight-bytes';
-import type { Unanswered } from '@nightworksio/lunarlight-http';
+import { type Unanswered, withoutLogin } from '@nightworksio/lunarlight-http';
 
 import { withoutCredentials } from '@nightworksio/lunarlight-problem';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
@@ -173,15 +173,15 @@ export function shown(asked: Asked): string {
     return `${asked.method} ${withoutCredentials(asked.url)}`;
 }
 
-/** `url` as a cassette holds it: without a login, which is a credential, and without a fragment. */
+/**
+ * `url` as a cassette holds it: without a login, which is a credential, and without a fragment.
+ *
+ * The login is the one the http package finds in either reading of a URL, and it is left out as
+ * that package leaves one out. Where it cannot be, so that every reader finds the one host after
+ * it, the URL keeps it: no cassette holds an address with a login, so a recording of it is
+ * refused, and a request for it matches nothing recorded.
+ */
 export function address(url: string): string {
     const [unfragmented = ''] = url.split('#', 1);
-    const scheme = unfragmented.indexOf('://');
-    if (scheme < 0) {
-        return unfragmented;
-    }
-    const rest = unfragmented.slice(scheme + 3);
-    const ends = rest.search(/[/?]/u);
-    const [host, path] = ends < 0 ? [rest, ''] : [rest.slice(0, ends), rest.slice(ends)];
-    return `${unfragmented.slice(0, scheme)}://${host.slice(host.lastIndexOf('@') + 1)}${path}`;
+    return withoutLogin(unfragmented) ?? unfragmented;
 }

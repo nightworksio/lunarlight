@@ -206,13 +206,16 @@ test('an id is the same number wherever it is', () => {
     expect(new Given(ids, []).renumbered(`%1${at(0x1f600)}`)).toBe(`%7${at(0x1f600)}`);
 });
 
-test('an address has no login and no fragment, and a request is shown without credentials', () => {
+test('an address has no fragment and no login that can be left out, and a request is shown without credentials', () => {
     const cases: [string, string][] = [
         ['https://a.example', 'https://a.example'],
         ['https://u:p@w@a.example/@me?x=@#top', 'https://a.example/@me?x=@'],
         ['https://u@a.example?q=/', 'https://a.example?q=/'],
+        ['https://@a.example/', 'https://a.example/'],
         ['/relative', '/relative'],
         ['/relative#top', '/relative'],
+        ['https:u@a.example/#top', 'https:u@a.example/'],
+        ['https://u@a.example\\x/', 'https://u@a.example\\x/'],
     ];
     for (const [url, written] of cases) {
         expect(address(url)).toBe(written);
