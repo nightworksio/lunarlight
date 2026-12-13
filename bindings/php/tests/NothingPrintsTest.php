@@ -35,6 +35,9 @@ use Lunarlight\Native\Webhook\Sent;
 use Lunarlight\Native\Webhook\Signer;
 use Lunarlight\Native\Webhook\Verifier;
 use Lunarlight\Redact\TooMany;
+use Lunarlight\Secret\Secret;
+use Lunarlight\Secret\SecretText;
+use Lunarlight\Secret\Withholder;
 use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Stopped;
 use Lunarlight\Tests\Support\Vector;
@@ -148,6 +151,13 @@ final class NothingPrintsTest extends TestCase
             Gate::class => [static fn(): object => new Gate([self::SECRET]), self::SHOWN],
             Alike::class => [static fn(): object => new Alike(true, [32], true), self::SHOWN],
             Spelling::class => [null, self::SHOWN],
+            // secret
+            Secret::class => [static fn(): object => Secret::named('WEBHOOK_SECRET', self::SECRET), self::SHOWN],
+            SecretText::class => [
+                static fn(): object => SecretText::of('Bot ')->andSecret(Secret::of(self::SECRET))->and('!'),
+                self::SHOWN,
+            ],
+            Withholder::class => [static fn(): object => Withholder::standard(), self::SHOWN],
             // statement
             'Lunarlight\\Native\\Statement\\Format' => [null, self::SHOWN],
             Options::class => [static fn(): object => new Options(2026), self::SHOWN],
@@ -299,6 +309,24 @@ final class NothingPrintsTest extends TestCase
                 static fn(): mixed => PluralForms::parse('nplurals=2; plural=n/0;')->evaluate('1'),
             ],
             'a text with a secret in it' => [static fn(): mixed => new Gate([self::SECRET])->check(self::SECRET)],
+            'a text that is not UTF-8' => [static fn(): mixed => new SecretText([self::SECRET, "\xFF"])],
+            'a known secret of no Secret' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => SecretText::withoutSecrets(
+                    self::SECRET,
+                    [self::SECRET],
+                    static fn(): string => '',
+                ),
+            ],
+            'a stand-in that answers no text' => [
+                static fn(): mixed => SecretText::withoutSecrets(
+                    self::SECRET,
+                    [Secret::of(self::SECRET)],
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                    static fn(): int => 7,
+                ),
+            ],
+            'a count below zero' => [static fn(): mixed => Withholder::standard()->excerpt(self::SECRET, -1)],
             'a statement that cannot be read' => [
                 static fn(): mixed => Reader::read('<' . self::SECRET, new Options(2026), 'camt053'),
             ],

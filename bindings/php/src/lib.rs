@@ -1,8 +1,9 @@
 //! Bindings: the engines of Lunarlight as a PHP extension, `ext-lunarlight`.
 //!
-//! Each engine is behind a feature of its own name (SPEC 2.3), and its classes
-//! are under `Lunarlight\Native\<Component>\`:
+//! Each component is behind a feature of its own name (SPEC 2.3):
 //!
+//! - `secret`: a secret, a text with secrets in it, and the withholder that
+//!   keeps credentials out of another service's words;
 //! - `redact`: keys, shapes, a redactor, its stream and its report;
 //! - `webhook`: verifying a delivery or a pushed token, checking an ID token
 //!   against the rules a caller states, and accepting either once;
@@ -11,16 +12,19 @@
 //! - `locale`: language tags, ranges, `Accept-Language` and spellings;
 //! - `messageformat`: reading, checking and writing translated messages.
 //!
-//! Every class is glue over `lunarlight-bridge`, the surface of JSON and
-//! bytes every binding is a layer over: it turns PHP's values into what the
-//! bridge reads and what the bridge answers into PHP's, and names no
-//! engine. A port only PHP can answer, an application's functions or the
+//! The classes of `redact`, `webhook`, `statement`, `locale` and
+//! `messageformat` are glue over `lunarlight-bridge`, the surface of JSON
+//! and bytes every binding is a layer over: each turns PHP's values into
+//! what the bridge reads and what the bridge answers into PHP's, and names
+//! no engine. A port only PHP can answer, an application's functions or the
 //! store a delivery is accepted once by, is asked through the bridge's
 //! question loop, and answered by the callable or the object PHP handed
-//! over.
+//! over. A component the extension alone carries, as `secret`, is glue over
+//! its crate, which calls what PHP handed over as it calls its own port.
 //!
-//! The classes are under `Lunarlight\Native\<Component>\`, and take and
-//! give what the crate's API does, in PHP's values. Each component
+//! The classes of those five are under `Lunarlight\Native\<Component>\`,
+//! and every other component's under `Lunarlight\<Component>\`; each takes
+//! and gives what the crate's API does, in PHP's values. Each component
 //! registers its version as `LUNARLIGHT_<COMPONENT>_VERSION`, and a part of
 //! one that a build may leave out its own beside it, as
 //! `LUNARLIGHT_WEBHOOK_SIGN_VERSION`.
@@ -42,16 +46,24 @@
 
 #[cfg(any(feature = "locale", feature = "webhook"))]
 mod cases;
-#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
+#[cfg(any(
+    feature = "locale",
+    feature = "redact",
+    feature = "secret",
+    feature = "webhook"
+))]
 mod entries;
 #[cfg(any(
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
+    feature = "secret",
     feature = "statement",
     feature = "webhook"
 ))]
 mod failure;
+#[cfg(any(feature = "secret", feature = "webhook"))]
+mod interface;
 #[cfg(any(
     feature = "locale",
     feature = "messageformat",
@@ -60,8 +72,6 @@ mod failure;
     feature = "webhook"
 ))]
 mod json;
-#[cfg(feature = "webhook")]
-mod interface;
 #[cfg(feature = "locale")]
 mod locale;
 #[cfg(feature = "messageformat")]
@@ -71,6 +81,8 @@ mod module;
 mod php;
 #[cfg(feature = "redact")]
 mod redact;
+#[cfg(feature = "secret")]
+mod secret;
 #[cfg(feature = "statement")]
 mod statement;
 #[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]

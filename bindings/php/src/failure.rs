@@ -99,6 +99,7 @@ pub(crate) fn thrown_or(made: Result<Zval, PhpException>) -> PhpException {
 #[cfg(any(
     feature = "messageformat",
     feature = "redact",
+    feature = "secret",
     feature = "statement",
     feature = "webhook"
 ))]
@@ -109,6 +110,13 @@ pub(crate) fn thrown() -> PhpException {
     PhpException::new("the call failed".to_owned(), 0, ce::error())
 }
 
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
 /// That the extension could not do `what`, and why: an `Error`, as PHP
 /// throws for what no caller can have caused. What fails is never answered
 /// as nothing, as zero or as the first day of 1970: such an answer is right
@@ -131,6 +139,7 @@ const MISSING: &str = "PHP has no such class or function";
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
+    feature = "secret",
     feature = "webhook"
 ))]
 /// That `value` is not what a parameter takes, as PHP says it of a type.
@@ -141,6 +150,7 @@ pub(crate) fn type_error(message: impl Into<String>) -> PhpException {
 #[cfg(any(
     feature = "messageformat",
     feature = "redact",
+    feature = "secret",
     feature = "statement",
     feature = "webhook"
 ))]

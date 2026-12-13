@@ -65,7 +65,8 @@ doctest = false
 # every component, and the suite and clippy read every line. A variant is
 # `just ext redact,webhook` or `just ext engines`.
 [features]
-default = ["engines", "values", "webhook-sign"]
+default = ["base", "engines", "values", "webhook-sign"]
+base = ["secret"]
 values = ["locale"]
 engines = ["messageformat", "redact", "statement", "webhook"]
 locale = ["lunarlight-bridge/locale", "dep:serde", "dep:serde_json"]
@@ -81,6 +82,7 @@ messageformat = [
   "dep:serde_json",
 ]
 redact = ["lunarlight-bridge/redact", "dep:serde", "dep:serde_json"]
+secret = ["dep:lunarlight-secret"]
 statement = ["lunarlight-bridge/statement", "dep:serde", "dep:serde_json"]
 webhook = [
   # A date of PHP's, read as an instant the bridge reads.

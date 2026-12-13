@@ -37,7 +37,7 @@ pub(crate) fn overflow_exception() -> &'static ClassEntry {
     unsafe { registered(spl_ce_OverflowException) }
 }
 
-#[cfg(feature = "redact")]
+#[cfg(any(feature = "redact", feature = "secret"))]
 /// `JsonSerializable`, which ext/json registers before any extension that is
 /// loaded with `extension=` starts, and which `json_encode` asks a value for
 /// what to write through.
@@ -77,6 +77,6 @@ unsafe extern "C" {
     static spl_ce_OverflowException: *mut ClassEntry;
     // ext/json's, which is part of every PHP this extension builds against:
     // json cannot be left out of PHP 8.
-    #[cfg(feature = "redact")]
+    #[cfg(any(feature = "redact", feature = "secret"))]
     static php_json_serializable_ce: *mut ClassEntry;
 }

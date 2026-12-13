@@ -310,8 +310,10 @@ Where the module does, the component's TypeScript package hands its work
 over whenever the module loads at the package's own version, and answers
 with its own code otherwise. Where the extension does, its classes answer
 for the component, and a component it does not carry has no PHP of its
-own. Every binding is glue over `bridge`; a port only the host can
-answer is asked through its question loop.
+own. Every binding is glue: over `bridge`, or, for a component the
+extension alone carries, over its crate. A port only the host can answer
+is asked through the bridge's question loop, or, where the extension
+wraps a crate, called as the crate calls its port.
 
 | Component | TypeScript | PHP (`ext-lunarlight`) | wasm module | Why |
 |-----------|------------|-------------------------|-------------|-----|
@@ -320,7 +322,8 @@ answer is asked through its question loop.
 | `statement` | package | yes | yes | An engine: every reader of every bank's dialect, written once. |
 | `messageformat` | package | yes | no | An engine: two syntaxes, one validator and CLDR's plural rules. In TypeScript the package is the engine on its own, and the module carries no glue for it. The `placeholder` module is Rust alone, so its vectors (`placeholder/`) are the crate's only. |
 | `locale` | package | yes | no | The registry's and CLDR's data, read one way. In TypeScript it is small and fast on its own, and crossing into the module would cost more than the work. |
-| `codegen`, `schedule`, `problem`, `shown`, `backoff`, `crypto` (+ `crypto-rustcrypto`), `http`, `json`, `clock`, `secret` | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
+| `secret` | package | yes | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| `codegen`, `schedule`, `problem`, `shown`, `backoff`, `crypto` (+ `crypto-rustcrypto`), `http`, `json`, `clock` | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
 | `activitypub`, `forge`, `gateway`, `mail`, `oauth` | package | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
 | `cassette`, `doctor` | package | no | no | Formats a test or a tool in any language writes and reads. |
 | `config`, `sse`, `yaml` | package | no | no | Text read where the application is: a configuration a person wrote, read once or edited a value at a time, or an event stream, read a chunk at a time. Each package answers the vectors with its own code, and neither binding carries them. |
@@ -356,20 +359,23 @@ Each feature of the module has a size budget, gzipped, and
 #### PHP: `bindings/php`
 
 - `ext-lunarlight`, built with `ext-php-rs`. Cargo features pick the
-  components compiled in (`redact`, `webhook`, `statement`, `locale`,
-  `messageformat`) and the parts of one (`webhook-sign`), with one per
-  layer (`values`, `engines`) that turns on the components of that layer
-  it carries; the default is all of them. PHP ^8.4.
+  components compiled in (`secret`, `redact`, `webhook`, `statement`,
+  `locale`, `messageformat`) and the parts of one (`webhook-sign`), with
+  one per layer (`base`, `values`, `engines`) that turns on the components
+  of that layer it carries; the default is all of them. PHP ^8.4.
 - It is a Cargo workspace of its own, as `fuzz/` is. It builds against a
   PHP with `php-config` and against libclang, and ext-php-rs's build brings
   crates the main `deny.toml` refuses, which its own `deny.toml` names. So
   no command of the main workspace needs PHP. `lunarlight-arch` reads it
   beside the main workspace and holds it to the same rules.
-- The extension's classes are under `Lunarlight\Native\…`, and take and
-  give what the crate's API does, in PHP's values. Every enum, exception
-  and interface a host application names is declared under
-  `Lunarlight\<Component>\`, as it catches and implements them, whichever
-  build runs.
+- The classes of `redact`, `webhook`, `statement`, `locale` and
+  `messageformat` are under `Lunarlight\Native\…`, and take and give what
+  the crate's API does, in PHP's values. Every other component's classes,
+  and every enum, exception and interface a host application names, are
+  under `Lunarlight\<Component>\`, as it names, catches and implements
+  them, whichever build runs. A component a second binding carries is
+  reached through `bridge`; one the extension alone carries is wrapped
+  over its crate.
 - A refusal a caller constructs in PHP says what the engine says of it:
   the extension asks the bridge for the words, and holds no copy of them.
 - A failure of the bridge's own, a request the extension wrote or a kind
@@ -440,7 +446,8 @@ Each feature of the module has a size budget, gzipped, and
   a case that does not reach the module fails, and so does a case that
   reaches a module of another version.
 - `@nightworksio/lunarlight-secret` is the TS `Secret`, `SecretBytes` and
-  withholder, as `lunarlight-secret` is in Rust. Every package that takes a key takes
+  withholder, as `lunarlight-secret` is in Rust and the extension's
+  `Lunarlight\Secret\…` in PHP. Every package that takes a key takes
   it as a `Secret`, or a `SecretBytes` where the key is bytes, and every
   key extends `HoldsSecret`. `-bytes` and `-handoff` are internal to the packages: text and
   bytes read as the crates read them, and how a package takes the module

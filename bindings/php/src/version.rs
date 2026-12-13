@@ -15,6 +15,8 @@ const COMPONENTS: &[&str] = &[
     "MESSAGEFORMAT",
     #[cfg(feature = "redact")]
     "REDACT",
+    #[cfg(feature = "secret")]
+    "SECRET",
     #[cfg(feature = "statement")]
     "STATEMENT",
     #[cfg(feature = "webhook")]
