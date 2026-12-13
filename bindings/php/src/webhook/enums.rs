@@ -77,6 +77,8 @@ pub enum Vendor {
     Twilio,
     #[php(value = "typeform")]
     Typeform,
+    #[php(value = "webinargeek")]
+    WebinarGeek,
     #[php(value = "weeztix")]
     Weeztix,
     #[php(value = "woocommerce")]

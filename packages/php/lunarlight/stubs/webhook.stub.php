@@ -39,6 +39,7 @@ namespace Lunarlight\Webhook {
         case Trengo = 'trengo';
         case Twilio = 'twilio';
         case Typeform = 'typeform';
+        case WebinarGeek = 'webinargeek';
         case Weeztix = 'weeztix';
         case WooCommerce = 'woocommerce';
         case Zapier = 'zapier';
