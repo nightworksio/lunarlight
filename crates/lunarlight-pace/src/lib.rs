@@ -123,7 +123,6 @@ mod kept;
 mod pace;
 #[cfg(feature = "problem")]
 mod problem;
-mod rate;
 mod retry;
 mod retrying;
 
@@ -139,6 +138,10 @@ pub use kept::{Boxed, DynKept, Held, Kept, KeptError};
 /// How far a wait the sender chose is moved, as [`Retrying::jittered`]
 /// takes it, so a caller names it from the crate it configures.
 pub use lunarlight_backoff::Jitter;
+/// The token bucket a [`Pace`] holds its requests to, as a caller names it
+/// from the crate it configures; it is `lunarlight-backoff`'s, where a
+/// store's bucket of requests coming in is kept by the same rate.
+pub use lunarlight_backoff::Rate;
 /// The breaker [`Breaking`] keeps, when it opens and the pause it waits,
 /// and what a request came to, as a caller names them from the crate it
 /// configures.
@@ -147,6 +150,5 @@ pub use lunarlight_backoff::{Admission, AdmissionKind, Backoff, Breaker, Outcome
 /// is in characters, so a caller names it from the crate it configures.
 pub use lunarlight_lines::Measure;
 pub use pace::Pace;
-pub use rate::Rate;
 pub use retry::{Decision, Heard, Retry, Wait};
 pub use retrying::{NoClock, Retrying};

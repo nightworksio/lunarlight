@@ -7,10 +7,10 @@ use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedHttp, sendabl
 
 use super::*;
 use crate::Jitter;
+use crate::Rate;
 use crate::budget::Budget;
 use crate::hint::Hint;
 use crate::pace::Pace;
-use crate::rate::Rate;
 use crate::retry::Decision;
 use crate::testing::{NOTES, answering, status, time};
 

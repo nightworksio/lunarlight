@@ -4,11 +4,11 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use jiff::Timestamp;
+use lunarlight_backoff::Rate;
 use lunarlight_clock::{Clock, Timer};
 use lunarlight_http::{Http, HttpError, Request, Response, UnansweredKind};
 
 use crate::budget::{Budget, Spent};
-use crate::rate::Rate;
 
 /// Any [`Http`], sending no faster than a [`Rate`] and no more than a
 /// [`Budget`].
