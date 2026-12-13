@@ -1,5 +1,6 @@
 // The zones a calendar's times are read in, as the Rust crate's tests of them hold them.
-import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, days } from '@nightworksio/lunarlight-bytes';
+import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP } from '@nightworksio/lunarlight-bytes';
+import { days } from '@nightworksio/lunarlight-calendar';
 import { expect, test } from 'vitest';
 
 import { Calendar } from '../src/index.ts';

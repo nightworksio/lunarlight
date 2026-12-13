@@ -1,5 +1,5 @@
 // The times a rule names from a start, as the Rust crate's tests of its walk hold them.
-import { days } from '@nightworksio/lunarlight-bytes';
+import { days } from '@nightworksio/lunarlight-calendar';
 import { expect, test } from 'vitest';
 
 import { Rule } from '../src/rule.ts';

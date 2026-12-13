@@ -7,7 +7,8 @@
 // `Intl` answers offsets and not the instants they change at, so each change is found by reading
 // the offset every six hours and halving the stretch it changed in down to the second.
 
-import { days, LATEST_TIMESTAMP } from '@nightworksio/lunarlight-bytes';
+import { LATEST_TIMESTAMP } from '@nightworksio/lunarlight-bytes';
+import { days } from '@nightworksio/lunarlight-calendar';
 
 import { IcalError } from './error.ts';
 import { Rule } from './rule.ts';

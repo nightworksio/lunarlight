@@ -18,8 +18,8 @@
 // the periods it examined would pass a 400-year cycle of the calendar, and then says it was cut
 // short.
 
-import { civil, days as fromCivil } from '@nightworksio/lunarlight-bytes';
-import { daysIn, leap, weekday as sundayFirst } from '@nightworksio/lunarlight-schedule';
+import { civil, days as fromCivil, daysIn } from '@nightworksio/lunarlight-calendar';
+import { leap, weekday as sundayFirst } from '@nightworksio/lunarlight-schedule';
 
 import type { Rule } from './rule.ts';
 
