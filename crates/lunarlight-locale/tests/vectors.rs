@@ -118,12 +118,8 @@ mod runner {
 
     /// The system named by the `spelling` beside what is asked.
     fn spelling(input: &Value) -> Spelling {
-        match input["spelling"].as_str() {
-            Some("posix") => Spelling::Posix,
-            Some("android") => Spelling::Android,
-            Some("underscored") => Spelling::Underscored,
-            other => panic!("{other:?} is no spelling"),
-        }
+        let name = input["spelling"].as_str().unwrap();
+        Spelling::named(name).unwrap_or_else(|| panic!("{name:?} is no spelling"))
     }
 
     /// The tag a text spells, and how it is written back.
@@ -143,6 +139,23 @@ mod runner {
         let written = spelling.write(&tag)?;
         assert_eq!(spelling.read(&written), Ok(tag), "{written}");
         Ok(json!(written))
+    }
+
+    /// The tag a text spells in whichever system wrote it, that system, and
+    /// how it writes the tag back.
+    fn spelled(text: &str) -> Result<Value, TagError> {
+        let read = Spelling::read_any(text);
+        assert_eq!(Spelling::read_any_bytes(text.as_bytes()), read, "{text}");
+        told(read?)
+    }
+
+    fn told((tag, spelling): (Tag, Spelling)) -> Result<Value, TagError> {
+        assert_eq!(spelling.read(&spelling.write(&tag)?).as_ref(), Ok(&tag));
+        Ok(json!({
+            "tag": tag.as_str(),
+            "spelling": spelling.name(),
+            "written": spelling.write(&tag)?,
+        }))
     }
 
     /// The tag, or the kind of the error it is refused with.
@@ -223,6 +236,7 @@ mod runner {
                 "read" => each(given, |text| {
                     written(spelling(input), &spelling(input).read_bytes(&bytes(text))?)
                 }),
+                "spelled" => each(given, |text| told(Spelling::read_any_bytes(&bytes(text))?)),
                 other => panic!("{other} is not asked of bytes"),
             };
         }
@@ -238,6 +252,7 @@ mod runner {
             "accept" => each(given, |text| Ok(accept(text, &available))),
             "read" => each(given, |text| read(spelling(input), text)),
             "write" => each(given, |text| write(spelling(input), text)),
+            "spelled" => each(given, spelled),
             "likely" => each(given, likely),
             "shortened" => each(given, |text| Ok(shortened(text).collect())),
             "names" => each(given, names),

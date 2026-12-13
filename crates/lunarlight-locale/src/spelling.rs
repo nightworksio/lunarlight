@@ -28,6 +28,9 @@ use crate::{Tag, TagError};
 /// let hant: Tag = "zh-Hant-TW".parse()?;
 /// assert!(Spelling::Posix.write(&hant).is_err());
 /// assert_eq!(Spelling::Underscored.write(&hant)?, "zh_Hant_TW");
+///
+/// let (tag, spelling) = Spelling::read_any("pt-rBR")?;
+/// assert_eq!((tag.as_str(), spelling), ("pt-BR", Spelling::Android));
 /// # Ok::<(), lunarlight_locale::TagError>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -68,6 +71,10 @@ pub enum Spelling {
     /// The tag with `_` between its subtags, such as `zh_Hant_TW`, as many
     /// translation frameworks name their files. It spells every tag.
     Underscored,
+    /// The tag itself, as BCP 47 writes it, with `-` between its subtags:
+    /// `pt-BR`, `zh-Hant-TW`. It spells every tag, and is here so that
+    /// [`read_any`](Spelling::read_any) can say a name was written so.
+    Bcp47,
 }
 
 /// The scripts a POSIX locale names in its `@modifier`, as in `sr@latin`,
@@ -80,6 +87,28 @@ const SCRIPTS: [(&str, &str); 4] = [
 ];
 
 impl Spelling {
+    /// The word this system is named by in every language, as the vectors
+    /// and the bindings name it: `posix`, `android`, `underscored` or
+    /// `bcp47`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Posix => "posix",
+            Self::Android => "android",
+            Self::Underscored => "underscored",
+            Self::Bcp47 => "bcp47",
+        }
+    }
+
+    /// The system [`name`](Self::name) names so, in lower case as it
+    /// writes it, or `None`.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        [Self::Posix, Self::Android, Self::Underscored, Self::Bcp47]
+            .into_iter()
+            .find(|spelling| spelling.name() == name)
+    }
+
     /// The language `text` spells in this system.
     ///
     /// The language need not exist: [`Tag::validate`] asks the registry.
@@ -98,6 +127,7 @@ impl Spelling {
             Self::Posix => posix(text)?,
             Self::Android => android(text)?,
             Self::Underscored => hyphenated(text, '_')?,
+            Self::Bcp47 => text.to_owned(),
         }
         .parse()?;
         // A text that reads as a tag this system cannot write would not
@@ -119,6 +149,88 @@ impl Spelling {
         self.read(text(bytes)?)
     }
 
+    /// The language `text` spells, in whichever of these systems wrote it,
+    /// and that system: for a name found where any of them may have
+    /// written it, such as a file of a catalog, read once rather than
+    /// tried in each system in turn.
+    ///
+    /// The system is told by the marks only it makes, so a name is read by
+    /// one system alone and its refusal is that system's:
+    ///
+    /// - a `@` or a `.`, and the names `C` and `POSIX`, are POSIX's:
+    ///   `sr_RS@latin`, `pt_BR.UTF-8`, and `C`, which is refused;
+    /// - a `b+` that opens it, and a region after an `r`, written in upper
+    ///   case as Android's files write it, are Android's: `b+sr+Latn` and
+    ///   `pt-rBR`. A region in lower case is not told so, because BCP 47
+    ///   reads `sgn-rsl` as a language with an extended one;
+    /// - a `_` is POSIX's where POSIX reads the name, as it does `pt_BR`,
+    ///   and otherwise the underscored tag's, as `zh_Hant_TW` is. Of two
+    ///   systems that write a name alike, the one that writes fewer tags is
+    ///   told, as it says more of where the name came from;
+    /// - anything else is [`Spelling::Bcp47`]'s: `pt-BR`, and a language
+    ///   alone, such as `pt`, which every system writes alike.
+    ///
+    /// The system told writes the tag back as [`read`](Self::read) says,
+    /// so a caller writes another language as its other names are
+    /// written. A name that every system writes alike says little of
+    /// that, and a caller that has several names finds the systems each of
+    /// them is read by with [`read`](Self::read).
+    ///
+    /// ```
+    /// use lunarlight_locale::Spelling;
+    ///
+    /// for (text, tag, spelling) in [
+    ///     ("pt_BR", "pt-BR", Spelling::Posix),
+    ///     ("sr_RS@latin", "sr-Latn-RS", Spelling::Posix),
+    ///     ("pt-rBR", "pt-BR", Spelling::Android),
+    ///     ("b+pt+BR", "pt-BR", Spelling::Android),
+    ///     ("zh_Hant_TW", "zh-Hant-TW", Spelling::Underscored),
+    ///     ("pt-BR", "pt-BR", Spelling::Bcp47),
+    /// ] {
+    ///     let (read, told) = Spelling::read_any(text)?;
+    ///     assert_eq!((read.as_str(), told), (tag, spelling));
+    /// }
+    /// # Ok::<(), lunarlight_locale::TagError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`TagError::TooLong`] for a text longer than [`Tag::MOST_BYTES`], and
+    /// otherwise as the system told refuses it in [`read`](Self::read), the
+    /// underscored tag's where neither POSIX nor it reads a name with a
+    /// `_`.
+    pub fn read_any(text: &str) -> Result<(Tag, Self), TagError> {
+        if text.len() > Tag::MOST_BYTES {
+            return Err(TagError::TooLong);
+        }
+        let spelling = if text.contains(['@', '.']) || text == "C" || text == "POSIX" {
+            Self::Posix
+        } else if text.starts_with("b+") || text.starts_with("B+") || android_region(text) {
+            Self::Android
+        } else if text.contains('_') {
+            if let Ok(tag) = Self::Posix.read(text) {
+                return Ok((tag, Self::Posix));
+            }
+            Self::Underscored
+        } else {
+            Self::Bcp47
+        };
+        spelling.read(text).map(|tag| (tag, spelling))
+    }
+
+    /// The language `bytes` spell, and the system that wrote them, as
+    /// [`read_any`](Self::read_any) tells it, as a file name hands them
+    /// over.
+    ///
+    /// # Errors
+    ///
+    /// [`TagError::TooLong`] for more than [`Tag::MOST_BYTES`] bytes, whatever
+    /// they hold, [`TagError::NotUtf8`] for bytes that are not UTF-8, and
+    /// otherwise as [`read_any`](Self::read_any) refuses the text.
+    pub fn read_any_bytes(bytes: &[u8]) -> Result<(Tag, Self), TagError> {
+        Self::read_any(text(bytes)?)
+    }
+
     /// `tag` as this system spells it.
     ///
     /// # Errors
@@ -130,8 +242,20 @@ impl Spelling {
             Self::Posix => write_posix(tag),
             Self::Android => write_android(tag),
             Self::Underscored => Ok(tag.as_str().replace('-', "_")),
+            Self::Bcp47 => Ok(tag.as_str().to_owned()),
         }
     }
+}
+
+/// Whether `text` holds Android's mark of a region as its second subtag:
+/// an `r` and two more characters, the first a letter in upper case, as in
+/// `pt-rBR`. Android reads the `r` in either case, and so does this. An
+/// extended language that starts with an `r` is written in lower case, as
+/// `sgn-rsl`, and is not told so; what follows the `r` is Android's to
+/// refuse.
+fn android_region(text: &str) -> bool {
+    let qualifier = text.split('-').nth(1).unwrap_or_default();
+    matches!(qualifier.as_bytes(), [b'r' | b'R', first, _] if first.is_ascii_uppercase())
 }
 
 /// The tag a POSIX locale name spells, with hyphens.

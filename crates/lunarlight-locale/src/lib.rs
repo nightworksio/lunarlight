@@ -15,6 +15,8 @@
 //! - [`Spelling`] reads a language as another system writes it, such as
 //!   `pt_BR` in a POSIX locale or `pt-rBR` in an Android resource, and
 //!   writes a tag back the same way, or says that it cannot.
+//!   [`Spelling::read_any`] reads a name in whichever of them wrote it, and
+//!   says which.
 //! - [`Tag::english_name`] and [`Tag::own_name`] are what CLDR calls a
 //!   language in English and in that language, and [`Tag::named`] the
 //!   language a name is of, matched without case or accents.
