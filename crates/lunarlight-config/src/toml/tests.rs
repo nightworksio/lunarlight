@@ -448,9 +448,50 @@ fn a_quoted_key_is_its_text_with_its_escapes_read() {
     assert_eq!(key("\"\\UFFFFFFFF\" = 1"), ["\u{fffd}"]);
     assert_eq!(key("\"\\U00110000\" = 1"), ["\u{fffd}"]);
     assert_eq!(key("\"\\uE000\" = 1"), ["\u{e000}"]);
+    assert_eq!(key("\"\\uDFFF\" = 1"), ["\u{fffd}"]);
+    assert_eq!(key("\"\\U0010FFFF\" = 1"), ["\u{10ffff}"]);
     assert_eq!(key("\"\"\"a\"\"\" = 1"), ["a"]);
     assert_eq!(key("a\"b = 1"), ["a\"b"]);
     assert_eq!(path("\"a\\", 1), ["a\\"]);
+}
+
+#[test]
+fn each_byte_a_reader_s_lexer_turns_on_is_read_as_it_reads_it() {
+    // Each text with the needle whose last place is asked about: spaces,
+    // tabs and line ends between keys and items, a float's dot, a date's
+    // space, the quotes that open and close a string, a comment or a line
+    // with no end at the end of the text, and a line with no value.
+    let cases = [
+        ("a = [1 'x']", "x", "a.1"),
+        ("a = [1 \"x\"]", "x", "a.1"),
+        ("a = '''x\ny'''\nb = 1", "y", "a"),
+        ("a = { b = 'x' }", "x", "a.b"),
+        ("a = { b = .5 }", ".", "a.b"),
+        ("[a\t.\tb]\nc = 1", "c", "a.b.c"),
+        ("  [t]\na = 1", "a", "t.a"),
+        ("a = [1,\r\n2]", "2", "a.1"),
+        ("a = [1\t, 2]", "2", "a.1"),
+        ("a = [1.5, 2]", "2", "a.1"),
+        ("a = [1\tx, 2]", "x", "a.0"),
+        ("a = [1\tx, 2]", "2", "a.1"),
+        ("a = [1  ", " ", "a"),
+        ("a = { b.c = 1 }", "b", "a.b"),
+        ("a = 1\n# end", "d", ""),
+        ("[t]\na = 1 # x", "", "t.a"),
+        ("[t]\na = 1\n", "", "t"),
+        ("a = \"\"\nb = 1", "b", "b"),
+        ("a = ''\nb = 1", "b", "b"),
+        ("a = \"x\\\nb = 1", "b", "b"),
+        ("a = \"\"\" \"a\" \"\"a \n[t]\n\"\"\"\nb = 1", "b", "b"),
+        ("a = [\"\"\"x\"\"\"\"\"\"\"\", 1]", "1", "a.1"),
+        ("[\"\"\"a\"\"\"\"]\nb = 1", "b", "a\".b"),
+        ("a x [\nb = 1", "b", "b"),
+        ("a =\nb = 1", "b", "b"),
+    ];
+    for (text, needle, expected) in cases {
+        let at = text.rfind(needle).unwrap_or(text.len());
+        assert_eq!(path(text, at).join("."), expected, "{text:?} at {at}");
+    }
 }
 
 #[test]

@@ -162,16 +162,17 @@ impl Error {
         };
         // A reader gives the file's own table the empty span at its start,
         // and every other table the bytes of its header, its key or its
-        // braces: so that span is no byte's, and names no setting.
-        let mut steps = if span == (0..0) {
+        // braces: a span that ends where the file starts holds none of it,
+        // and names no setting.
+        let mut steps = if span.end == 0 {
             Vec::new()
         } else {
             path(text, span.start)
         };
-        if reason == Toml::MissingField
-            && let Some(key) = message
-                .strip_prefix("missing field `")
-                .and_then(|rest| rest.strip_suffix('`'))
+        // Only serde's words for a missing field name a key this way.
+        if let Some(key) = message
+            .strip_prefix("missing field `")
+            .and_then(|rest| rest.strip_suffix('`'))
         {
             steps.push(key.to_owned());
         }
@@ -249,7 +250,6 @@ pub(crate) fn path(text: &str, at: usize) -> Vec<String> {
             continue;
         }
         let steps = scan.keys();
-        scan.spaces();
         if scan.passed() {
             return joined(&table, steps.get(..through(&steps, at)).unwrap_or(&[]));
         }
@@ -257,9 +257,6 @@ pub(crate) fn path(text: &str, at: usize) -> Vec<String> {
         if scan.byte() == Some(b'=') {
             scan.advance(1);
             scan.spaces();
-            if scan.passed() {
-                return setting;
-            }
             if scan.byte().is_some_and(starts_value)
                 && let Some(found) = scan.value(&setting)
             {
@@ -365,13 +362,8 @@ impl Tables {
 /// of its own path, which is the start of the path being read, so a frame
 /// costs the same however deep it is.
 enum Frame {
-    /// An array: the index of the item being read or the next, and whether
-    /// one was read since the last comma.
-    Array {
-        depth: usize,
-        item: usize,
-        read: bool,
-    },
+    /// An array, with how many values it holds so far.
+    Array { depth: usize, items: usize },
     /// An inline table.
     Table { depth: usize },
 }
@@ -471,7 +463,10 @@ impl Scan<'_> {
         loop {
             match self.byte() {
                 None => return start..self.i,
-                Some(b'\\') if quote == b'"' => {
+                // A `\` passes a `\` or a `"` after it: in a basic string an
+                // escape, and in a literal one neither ends the string, so
+                // passing it is the same as reading it.
+                Some(b'\\') => {
                     self.advance(1);
                     if matches!(self.byte(), Some(b'\\' | b'"')) {
                         self.advance(1);
@@ -503,7 +498,8 @@ impl Scan<'_> {
 
     /// The keys of a dotted key at the cursor, each with the byte it starts
     /// at: bare, or in quotes, a basic one's escapes read as a reader reads
-    /// them. None where the cursor is at no key.
+    /// them. None where the cursor is at no key. The cursor is left past
+    /// the spaces after them.
     fn keys(&mut self) -> Vec<Step> {
         let mut steps = Vec::new();
         loop {
@@ -544,7 +540,9 @@ impl Scan<'_> {
             match self.byte() {
                 Some(b'.') => self.advance(1),
                 Some(byte) if starts_word(byte) => self.word(),
-                Some(b' ' | b'\t') => {
+                // A word after spaces is the value's too; any other byte, a
+                // space before anything else among them, ends it.
+                _ => {
                     let mut after = self.i;
                     while matches!(self.text.as_bytes().get(after), Some(b' ' | b'\t')) {
                         after = after.saturating_add(1);
@@ -554,7 +552,6 @@ impl Scan<'_> {
                         _ => break,
                     }
                 }
-                _ => break,
             }
         }
         if self.i == start {
@@ -572,18 +569,13 @@ impl Scan<'_> {
         let mut here = path.to_vec();
         loop {
             match self.byte() {
+                // Where the bracket holds the byte asked about, the next of
+                // the frame it opens finds it, at the frame's path.
                 Some(bracket @ (b'[' | b'{')) => {
                     self.advance(1);
-                    if self.passed() {
-                        return Some(here);
-                    }
                     let depth = here.len();
                     frames.push(if bracket == b'[' {
-                        Frame::Array {
-                            depth,
-                            item: 0,
-                            read: false,
-                        }
+                        Frame::Array { depth, items: 0 }
                     } else {
                         Frame::Table { depth }
                     });
@@ -624,7 +616,7 @@ impl Scan<'_> {
                 return Next::Found;
             };
             match frame {
-                Frame::Array { item, read, .. } => match byte {
+                Frame::Array { items, .. } => match byte {
                     b']' | b',' => {
                         self.advance(1);
                         if self.passed() {
@@ -632,19 +624,13 @@ impl Scan<'_> {
                         }
                         if byte == b']' {
                             frames.pop();
-                        } else if *read {
-                            *item = item.saturating_add(1);
-                            *read = false;
                         }
                     }
                     _ => {
-                        // A value after a value with no comma between is
-                        // the next item.
-                        if *read {
-                            *item = item.saturating_add(1);
-                        }
-                        *read = true;
-                        here.push(item.to_string());
+                        // Each value is the array's next item, with a comma
+                        // before it or none, as the author counts them.
+                        here.push(items.to_string());
+                        *items = items.saturating_add(1);
                         return Next::Value;
                     }
                 },
@@ -660,7 +646,6 @@ impl Scan<'_> {
                     }
                     _ => {
                         let steps = self.keys();
-                        self.spaces();
                         if self.passed() {
                             let held = steps.get(..through(&steps, self.at)).unwrap_or(&[]);
                             here.extend(held.iter().map(|step| step.key.clone()));
