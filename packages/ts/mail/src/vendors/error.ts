@@ -5,7 +5,7 @@ import { Credential } from '@nightworksio/lunarlight-http';
 import { writeSeconds } from '@nightworksio/lunarlight-units';
 
 /** A mail provider whose HTTP API a message is sent through, by the name a vector writes it with. */
-export type Provider = 'postmark' | 'resend' | 'mailgun' | 'graph' | 'ses';
+export type Provider = 'postmark' | 'resend' | 'mailgun' | 'graph' | 'gmail' | 'ses';
 
 /** Each provider as its own documentation names it. */
 export const PROVIDERS: Readonly<Record<Provider, string>> = {
@@ -13,6 +13,7 @@ export const PROVIDERS: Readonly<Record<Provider, string>> = {
     resend: 'Resend',
     mailgun: 'Mailgun',
     graph: 'Microsoft Graph',
+    gmail: 'Gmail',
     ses: 'Amazon SES',
 };
 

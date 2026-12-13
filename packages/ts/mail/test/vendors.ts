@@ -21,6 +21,8 @@ function api(provider: unknown, credential?: string, domain?: string, user?: str
             return Api.mailgun(domain ?? 'mg.example.org', key);
         case 'graph':
             return user === undefined ? Api.graphMe(key) : Api.graph(user, key);
+        case 'gmail':
+            return user === undefined ? Api.gmailMe(key) : Api.gmail(user, key);
         case 'ses':
             return Api.ses('https://email.us-east-1.amazonaws.com');
     }

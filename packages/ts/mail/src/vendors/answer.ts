@@ -89,11 +89,21 @@ function objectOf(body: Uint8Array): JsonObject | undefined {
     }
 }
 
-/** The text of the member at `path` of `object`, where there is one. */
-function member(object: JsonObject | undefined, path: readonly string[]): string | undefined {
+/**
+ * The text at `path` of `object`, where there is one: each step a member of an object by its name,
+ * or an element of an array by its index.
+ */
+function member(
+    object: JsonObject | undefined,
+    path: readonly (string | number)[],
+): string | undefined {
     let value: Json | undefined = object;
-    for (const name of path) {
-        value = value instanceof JsonObject ? value.member(name) : undefined;
+    for (const step of path) {
+        if (typeof step === 'number') {
+            value = Array.isArray(value) ? (value as readonly Json[])[step] : undefined;
+        } else {
+            value = value instanceof JsonObject ? value.member(step) : undefined;
+        }
     }
     return typeof value === 'string' ? value : undefined;
 }
@@ -113,8 +123,9 @@ function identified(provider: Provider, document: JsonObject | undefined): strin
 
 /**
  * The provider's own code for the refusal, where it names one that is kept: Postmark's numeric
- * `ErrorCode`, Resend's `name`, Microsoft Graph's error's `code`, and Amazon SES's
- * `X-Amzn-ErrorType`, else its body's `__type` or `code`, cut before a `:` and after a `#`.
+ * `ErrorCode`, Resend's `name`, Microsoft Graph's error's `code`, Gmail's the `reason` of the first
+ * of its error's `errors`, and Amazon SES's `X-Amzn-ErrorType`, else its body's `__type` or `code`,
+ * cut before a `:` and after a `#`.
  */
 function coded(
     provider: Provider,
@@ -136,6 +147,9 @@ function coded(
             break;
         case 'graph':
             named = member(document, ['error', 'code']);
+            break;
+        case 'gmail':
+            named = member(document, ['error', 'errors', 0, 'reason']);
             break;
         case 'ses': {
             const written =
@@ -170,6 +184,9 @@ const NAMED: ReadonlyMap<string, VendorKind> = new Map([
     ['ses MissingAuthenticationTokenException', 'auth_failed'],
     ['ses NotAuthorized', 'auth_failed'],
     ['ses UnrecognizedClientException', 'auth_failed'],
+    ['gmail dailyLimitExceeded', 'rate_limited'],
+    ['gmail rateLimitExceeded', 'rate_limited'],
+    ['gmail userRateLimitExceeded', 'rate_limited'],
     ['ses ThrottlingException', 'rate_limited'],
     ['ses TooManyRequestsException', 'rate_limited'],
     ['resend concurrent_idempotent_requests', 'transient'],

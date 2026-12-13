@@ -37,6 +37,8 @@ export const MAILGUN_EU_API = 'https://api.eu.mailgun.net';
 export const MAILGUN_AU_API = 'https://api.au.mailgun.net';
 /** Microsoft Graph in Microsoft's public cloud. */
 export const GRAPH_API = 'https://graph.microsoft.com';
+/** Gmail's API: the `rootUrl` of Gmail's discovery document. */
+export const GMAIL_API = 'https://gmail.googleapis.com';
 /** What Amazon SES's endpoint in a region starts with, such as `https://email.eu-west-1.amazonaws.com`. */
 export const SES_ENDPOINT = 'email';
 /** The service an Amazon SES request is signed for with AWS Signature Version 4. */
@@ -72,6 +74,8 @@ export const MOST_MAILGUN_TAG = 128;
 export const MOST_MAILGUN_OPTIONS: number = 16 * 1024;
 /** The most bytes of a message sent through Microsoft Graph in one request: under 3 MB. */
 export const MOST_GRAPH_BYTES = 3_000_000;
+/** The most bytes of a message Gmail takes as an upload, 35 MiB: the `maxSize` of its upload. */
+export const MOST_GMAIL_BYTES = 36_700_160;
 /** The most bytes of a message Amazon SES takes: 40 MB once in base64. */
 export const MOST_SES_BYTES = 30_000_000;
 /** The most recipients of one message Amazon SES takes, `To`, `Cc` and `Bcc` together. */
@@ -234,6 +238,29 @@ export class Api {
     }
 
     /**
+     * Gmail at {@link GMAIL_API}, sending from the mailbox of `user`, its address, with an access
+     * token `token` for that user granted a scope `users.messages.send` takes, such as
+     * `https://www.googleapis.com/auth/gmail.send`. It throws a `bad_user` {@link VendorError}
+     * where `user` is empty, `.` or `..`, which no path segment names, and a `bad_credentials` one
+     * as {@link Api.gmailMe} does.
+     */
+    static gmail(user: string, token: Secret): Api {
+        if (user === '' || user === '.' || user === '..') {
+            throw new VendorError('bad_user', 'gmail');
+        }
+        return new Api({ ...Api.gmailMe(token).#settings, user });
+    }
+
+    /**
+     * Gmail at {@link GMAIL_API}, sending from the mailbox of the user the access token `token` is
+     * for, which Gmail names `me`. It throws a `bad_credentials` {@link VendorError} where `token`
+     * is no `Credential` a header carries as it is written.
+     */
+    static gmailMe(token: Secret): Api {
+        return Api.#named('gmail', GMAIL_API, bearer(carried(token, 'gmail')), MOST_GMAIL_BYTES);
+    }
+
+    /**
      * Amazon SES's API version 2 at `base`, the endpoint of a region. Its requests carry no
      * credential: the caller signs each for {@link SES_SERVICE} before it sends it. It throws a
      * `bad_url` {@link VendorError} as {@link Api.at} does.
@@ -334,6 +361,8 @@ export class Api {
                 return mailgun(settings, message, extras);
             case 'graph':
                 return graph(settings, message, parts);
+            case 'gmail':
+                return gmail(settings, message, parts);
             case 'ses':
                 return ses(settings, message, parts, extras);
         }
@@ -361,14 +390,19 @@ function unsupported(settings: Settings, extras: Extras): void {
     const { provider, tracking } = settings;
     const asks: [boolean, boolean][] = [
         [(extras.tags ?? []).length > 0, provider === 'postmark' || provider === 'mailgun'],
-        [(extras.metadata ?? []).length > 0, provider !== 'graph'],
+        [(extras.metadata ?? []).length > 0, provider !== 'graph' && provider !== 'gmail'],
         [extras.idempotencyKey !== undefined, provider === 'resend'],
         [settings.stream !== undefined, provider === 'postmark'],
         [settings.configurationSet !== undefined, provider === 'ses'],
         [settings.requireTls, provider === 'mailgun'],
-        // Microsoft Graph tracks nothing, so tracking off is what it does already; Resend tracks as
-        // its sending domain says, which no message changes.
-        [tracking !== undefined, provider === 'graph' ? tracking === false : provider !== 'resend'],
+        // Microsoft Graph and Gmail track nothing, so tracking off is what they do already; Resend
+        // tracks as its sending domain says, which no message changes.
+        [
+            tracking !== undefined,
+            provider === 'graph' || provider === 'gmail'
+                ? tracking === false
+                : provider !== 'resend',
+        ],
     ];
     if (asks.some(([asked, taken]) => asked && !taken)) {
         throw new VendorError('unsupported', provider);
@@ -746,15 +780,36 @@ function mailgun(settings: Settings, message: Message, extras: Extras): HttpRequ
  * only where the message writes them in its `Bcc` field.
  */
 function graph(settings: Settings, message: Message, parts: Parts): HttpRequest {
-    if (parts.recipients.bcc.length > 0 && !parts.blind) {
-        throw new VendorError('blind_unwritten', 'graph');
-    }
-    const sent = whole(settings, message, parts);
+    const sent = blind(settings, message, parts);
     const path =
         settings.user === undefined
             ? '/v1.0/me/sendMail'
             : `/v1.0/users/${percentEncode(settings.user)}/sendMail`;
     return post(settings, path, 'text/plain', base64(utf8(sent.text)));
+}
+
+/**
+ * The request sending a message through Gmail's `users.messages.send`, of its user or of `me`, as a
+ * simple upload: the message whole, sent as `message/rfc822`, with no base64. Gmail sends to the
+ * recipients the message's `To`, `Cc` and `Bcc` fields name, so blind copies are sent only where
+ * the message writes them in its `Bcc` field.
+ */
+function gmail(settings: Settings, message: Message, parts: Parts): HttpRequest {
+    const sent = blind(settings, message, parts);
+    const user = settings.user === undefined ? 'me' : percentEncode(settings.user);
+    const path = `/upload/gmail/v1/users/${user}/messages/send?uploadType=media`;
+    return post(settings, path, 'message/rfc822', sent.text);
+}
+
+/**
+ * A message written whole for a provider that reads its recipients from its fields alone, where its
+ * blind copies are among them: where it has any, its `Bcc` field writes them.
+ */
+function blind(settings: Settings, message: Message, parts: Parts): Written {
+    if (parts.recipients.bcc.length > 0 && !parts.blind) {
+        throw new VendorError('blind_unwritten', settings.provider);
+    }
+    return whole(settings, message, parts);
 }
 
 /** The request sending a message through Amazon SES's `SendEmail`, unsigned. */

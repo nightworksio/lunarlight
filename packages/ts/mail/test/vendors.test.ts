@@ -118,8 +118,12 @@ test('each provider is reached at its own base, and another only where it is htt
         expect(refused(() => Api.postmark(key()).at(base)).kind).toBe('bad_url');
     }
     expect(refused(() => Api.mailgun('-mg.example.org', key())).kind).toBe('bad_domain');
+    expect(Api.gmail('u@example.org', key()).base).toBe(vendors.GMAIL_API);
+    expect(Api.gmailMe(key()).provider).toBe('gmail');
     for (const user of ['', '.', '..']) {
         expect(refused(() => Api.graph(user, key())).kind).toBe('bad_user');
+        const gmail = refused(() => Api.gmail(user, key()));
+        expect([gmail.kind, gmail.provider]).toEqual(['bad_user', 'gmail']);
     }
 });
 
@@ -129,6 +133,7 @@ test('no credential is shown by an API or its request', () => {
         Api.resend(key()),
         Api.mailgun('mg.example.org', key()),
         Api.graphMe(key()),
+        Api.gmailMe(key()),
     ];
     for (const api of apis) {
         const request = api.request(message().bccWritten());
@@ -170,6 +175,8 @@ test('a token a header cannot carry as it is is refused when it is given', () =>
             [() => Api.resend(token), 'resend'],
             [() => Api.graphMe(token), 'graph'],
             [() => Api.graph('u@example.org', token), 'graph'],
+            [() => Api.gmailMe(token), 'gmail'],
+            [() => Api.gmail('u@example.org', token), 'gmail'],
         ] as const) {
             const error = refused(made);
             expect([error.kind, error.provider], JSON.stringify(uncarried)).toEqual([
@@ -180,6 +187,33 @@ test('a token a header cannot carry as it is is refused when it is given', () =>
     }
     // A user that names no mailbox is refused first, as it is the caller's own text and no secret.
     expect(refused(() => Api.graph('..', Secret.of('t\n'))).kind).toBe('bad_user');
+    expect(refused(() => Api.gmail('..', Secret.of('t\n'))).kind).toBe('bad_user');
+});
+
+test('gmail is sent the message whole as an upload, from its user or from me', () => {
+    const written = message().bccWritten();
+    const request = Api.gmail('releases@example.org', key()).request(written);
+    expect(request.url.expose()).toBe(
+        'https://gmail.googleapis.com/upload/gmail/v1/users/releases%40example.org/messages/send?uploadType=media',
+    );
+    expect(request.headers.map(([name, value]) => `${name}: ${value.expose()}`)).toEqual([
+        'Content-Type: message/rfc822',
+        'Accept: application/json',
+        'Authorization: Bearer k3y-value',
+    ]);
+    const mime = written.written(vendors.MOST_GMAIL_BYTES).text;
+    expect(request.body).toBe(mime);
+    expect(mime).toContain('\r\nBcc: <hidden@example.org>\r\n');
+    const me = Api.gmailMe(key())
+        .tracking(false)
+        .request(letter(['ops@example.org']));
+    expect(me.url.expose()).toBe(
+        'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media',
+    );
+    for (const api of [Api.graphMe(key()), Api.gmailMe(key())]) {
+        const error = refused(() => api.request(message()));
+        expect([error.kind, error.provider]).toEqual(['blind_unwritten', api.provider]);
+    }
 });
 
 test('an inline part needs html through every provider', () => {
@@ -192,6 +226,7 @@ test('an inline part needs html through every provider', () => {
         Api.resend(key()),
         Api.mailgun('mg.example.org', key()),
         Api.graphMe(key()),
+        Api.gmailMe(key()),
         ses(),
     ];
     for (const api of apis) {
@@ -212,7 +247,12 @@ test('a request over its bound is refused by its length before anything is encod
         ]);
     }
     const mime = utf8(written.written(Number.MAX_SAFE_INTEGER).text).length;
-    for (const api of [Api.mailgun('mg.example.org', key()), Api.graphMe(key()), ses()]) {
+    for (const api of [
+        Api.mailgun('mg.example.org', key()),
+        Api.graphMe(key()),
+        Api.gmailMe(key()),
+        ses(),
+    ]) {
         expect(refused(() => api.most(mime - 1).request(written)).answered.sizes).toEqual([
             mime,
             mime - 1,
@@ -227,6 +267,11 @@ test('what a provider does not take is refused rather than left out', () => {
         [Api.postmark(key()).requiringTls(), {}],
         [Api.mailgun('mg.example.org', key()), { idempotencyKey }],
         [Api.graphMe(key()), { tags: ['t'] }],
+        [Api.gmailMe(key()), { tags: ['t'] }],
+        [Api.gmailMe(key()), { metadata: [['k', 'v']] }],
+        [Api.gmailMe(key()), { idempotencyKey }],
+        [Api.gmailMe(key()).tracking(true), {}],
+        [Api.gmailMe(key()).stream('s'), {}],
     ];
     for (const [api, extras] of cases) {
         expect(refused(() => api.request(letter(['ops@example.org']), extras)).kind).toBe(
@@ -326,6 +371,7 @@ function answered(
         resend: Api.resend(key()),
         mailgun: Api.mailgun('mg.example.org', key()),
         graph: Api.graphMe(key()),
+        gmail: Api.gmailMe(key()),
         ses: ses(),
     };
     const api = apis[provider];
@@ -402,4 +448,35 @@ test('what a provider said is kept as an excerpt with its credentials withheld',
     expect(error.answered.said).toContain('API key is invalid');
     expect(error.answered.said).not.toContain('re_123456789abcdefghijklmnopqrstu');
     expect(error.message).not.toContain('API key');
+});
+
+test('gmail names its refusal by the reason of its first error alone', () => {
+    const reasoned = (status: number, body: string): VendorError =>
+        answered('gmail', status, body) as VendorError;
+    const first = reasoned(
+        403,
+        '{"error":{"errors":[{"reason":"rateLimitExceeded"},{"reason":"domainPolicy"}],"code":403}}',
+    );
+    expect([first.kind, first.answered.code]).toEqual(['rate_limited', 'rateLimitExceeded']);
+    for (const body of [
+        '{"error":{"errors":[]}}',
+        '{"error":{"errors":{"reason":"rateLimitExceeded"}}}',
+        '{"error":{"errors":{"0":{"reason":"rateLimitExceeded"}}}}',
+        '{"error":{"errors":[{"reason":7}]}}',
+        '{"error":{"errors":["rateLimitExceeded"]}}',
+        '{"error":{"code":"rateLimitExceeded"}}',
+        '{"errors":[{"reason":"rateLimitExceeded"}]}',
+    ]) {
+        const error = reasoned(403, body);
+        expect([error.kind, error.answered.code], body).toEqual(['auth_failed', undefined]);
+    }
+    const graph = answered(
+        'graph',
+        403,
+        '{"error":{"errors":[{"reason":"rateLimitExceeded"}]}}',
+    ) as VendorError;
+    expect(graph.kind).toBe('auth_failed');
+    expect(answered('gmail', 200, '{"id":"18c2f1e0a1b2c3d4","threadId":"18c2"}')).toBe(
+        '18c2f1e0a1b2c3d4',
+    );
 });

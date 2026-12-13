@@ -4,8 +4,8 @@
  * names no provider.
  *
  * Postmark and Resend take the message's parts as JSON and write the message themselves, Mailgun
- * takes it whole as a file of a form, Microsoft Graph takes it whole in base64, and Amazon SES takes
- * it whole inside a JSON request that the caller signs. Each caps its recipients and its size its
+ * takes it whole as a file of a form, Microsoft Graph takes it whole in base64, Gmail takes it whole
+ * as an upload, and Amazon SES takes it whole inside a JSON request that the caller signs. Each caps its recipients and its size its
  * own way, names its refusals its own way, and answers with an id of its own or none.
  *
  * - {@link Api}, a provider's API at its base, with the credential its requests carry, each a
@@ -17,7 +17,7 @@
  *   credential refused, a provider that is down and any other refusal apart.
  *
  * Nothing here sends a request: an Amazon SES request is signed by its caller, for the service
- * {@link SES_SERVICE}, and a Microsoft Graph token is the caller's.
+ * {@link SES_SERVICE}, and a Microsoft Graph or a Gmail token is the caller's.
  */
 
 export { MOST_ANSWER_BYTES, MOST_CODE, MOST_ID, type Sent } from './vendors/answer.ts';
@@ -25,10 +25,12 @@ export {
     Api,
     type Extras,
     FORM_BOUNDARY,
+    GMAIL_API,
     GRAPH_API,
     MAILGUN_API,
     MAILGUN_AU_API,
     MAILGUN_EU_API,
+    MOST_GMAIL_BYTES,
     MOST_GRAPH_BYTES,
     MOST_MAILGUN_BYTES,
     MOST_MAILGUN_OPTIONS,
