@@ -60,6 +60,8 @@ mod failure;
     feature = "webhook"
 ))]
 mod json;
+#[cfg(feature = "webhook")]
+mod interface;
 #[cfg(feature = "locale")]
 mod locale;
 #[cfg(feature = "messageformat")]

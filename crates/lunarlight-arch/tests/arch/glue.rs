@@ -25,6 +25,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/cases.rs", 200),
     ("bindings/php/src/entries.rs", 150),
     ("bindings/php/src/failure.rs", 350),
+    ("bindings/php/src/interface.rs", 150),
     ("bindings/php/src/json.rs", 200),
     ("bindings/php/src/lib.rs", 150),
     ("bindings/php/src/locale.rs", 500),
