@@ -1,11 +1,11 @@
 // The proleptic Gregorian calendar as numbers, and a time on a wall clock, as the Rust crate's
 // `jiff` holds them. Each count takes any year and works in whole numbers, so a date far from 1970
-// is counted as exactly as one near it. A date is counted in days from 1970, and back, by `bytes`,
-// which every package that counts them shares.
+// is counted as exactly as one near it. A date is counted in days from 1970, and back, and a month's
+// days are counted, by `bytes`, which every package that counts them shares.
 
-import { civil, days } from '@nightworksio/lunarlight-bytes';
+import { civil, days, daysIn } from '@nightworksio/lunarlight-bytes';
 
-export { civil, days };
+export { civil, days, daysIn };
 
 /** The seconds in a day. */
 const DAY = 86_400;
@@ -26,15 +26,7 @@ export interface Wall {
 
 /** Whether `year` has a 29th of February. */
 export function leap(year: number): boolean {
-    return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-}
-
-/** The days of `month` in `year`. */
-export function daysIn(year: number, month: number): number {
-    if (month === 2) {
-        return leap(year) ? 29 : 28;
-    }
-    return [4, 6, 9, 11].includes(month) ? 30 : 31;
+    return daysIn(year, 2) === 29;
 }
 
 /** The day of the week of a date, Sunday as 0. 1 January 1970 was a Thursday. */
@@ -82,8 +74,7 @@ export function real(wall: Wall): boolean {
         [wall.year, wall.month, wall.day, wall.hour, wall.minute, second].every(Number.isInteger) &&
         wall.year >= FIRST_YEAR &&
         wall.year <= LAST_YEAR &&
-        wall.month >= 1 &&
-        wall.month <= 12 &&
+        // A month there is not has no days, so no day of it is one.
         wall.day >= 1 &&
         wall.day <= daysIn(wall.year, wall.month) &&
         wall.hour >= 0 &&

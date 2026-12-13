@@ -169,9 +169,9 @@ export class Cron {
         if (this.#eitherDay) {
             return false;
         }
-        const longest = (month: number): number => (month === 2 ? 29 : daysIn(1, month));
+        // In a leap year each month is as long as it ever is.
         return !this.values('month').some((month) =>
-            this.values('day').some((day) => day <= longest(month)),
+            this.values('day').some((day) => day <= daysIn(2000, month)),
         );
     }
 }
