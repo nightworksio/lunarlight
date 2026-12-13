@@ -25,6 +25,8 @@ use crate::{cases, failure};
 #[php(name = "Lunarlight\\Webhook\\Vendor")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Vendor {
+    #[php(value = "booking_experts")]
+    BookingExperts,
     #[php(value = "calendly")]
     Calendly,
     #[php(value = "discord")]

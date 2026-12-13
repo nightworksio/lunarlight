@@ -13,6 +13,7 @@ namespace Lunarlight\Webhook {
     /** The vendors of the catalogue, each by the name the engine gives it. */
     enum Vendor: string
     {
+        case BookingExperts = 'booking_experts';
         case Calendly = 'calendly';
         case Discord = 'discord';
         case ForgejoGitea = 'forgejo_gitea';
