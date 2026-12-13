@@ -18,12 +18,10 @@
 //! printable ASCII, so that where two answers differ a character nobody
 //! sees is seen.
 
-use std::fmt::Write as _;
-
 use lunarlight_shown::{Shown, ShownLines};
-use lunarlight_testkit::vectors::Vector;
+use lunarlight_testkit::vectors::{Vector, quoted};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::json;
 
 /// `vectors/shown/`, read when each test runs.
 const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/shown");
@@ -61,23 +59,6 @@ fn shown(texts: &Texts) -> Vec<(&str, String)> {
     }
 }
 
-/// `text` as the JSON string a vector holds it as, in printable ASCII as
-/// the files are written, so that a character nobody sees is seen where two
-/// answers differ.
-fn held(text: &str) -> String {
-    let mut held = String::new();
-    for character in Value::from(text).to_string().chars() {
-        if character.is_ascii() && !character.is_ascii_control() {
-            held.push(character);
-        } else {
-            for unit in character.encode_utf16(&mut [0; 2]) {
-                let _ = write!(held, "\\u{unit:04x}");
-            }
-        }
-    }
-    held
-}
-
 #[test]
 fn every_vector_is_answered_as_it_expects() {
     lunarlight_testkit::vectors::answer_vectors(VECTORS, "shown", |vector: Vector<Texts>| {
@@ -89,11 +70,11 @@ fn every_vector_is_answered_as_it_expects() {
         let expect = vector.expect["ok"].as_object().unwrap();
         let mut expected: Vec<(String, String)> = expect
             .iter()
-            .map(|(text, answer)| (held(text), held(answer.as_str().unwrap())))
+            .map(|(text, answer)| (quoted(text), quoted(answer.as_str().unwrap())))
             .collect();
         let mut answered: Vec<(String, String)> = shown(&vector.input)
             .into_iter()
-            .map(|(text, answer)| (held(text), held(&answer)))
+            .map(|(text, answer)| (quoted(text), quoted(&answer)))
             .collect();
         expected.sort();
         answered.sort();
@@ -120,15 +101,6 @@ fn a_vector_names_one_wrapper_and_nothing_else() {
     assert_eq!(written(r#"{ "shown": ["a"], "shown_lines": ["b"] }"#), None);
     assert_eq!(written(r#"{ "shownlines": ["a"] }"#), None);
     assert_eq!(written(r#"{ "name": "doctor", "checks": [] }"#), None);
-}
-
-#[test]
-fn a_character_outside_ascii_is_shown_as_a_vector_writes_it() {
-    assert_eq!(held("a\"b\n"), r#""a\"b\n""#);
-    assert_eq!(
-        held("é \u{202e} \u{1f469} \u{7f}"),
-        r#""\u00e9 \u202e \ud83d\udc69 \u007f""#
-    );
 }
 
 #[test]
