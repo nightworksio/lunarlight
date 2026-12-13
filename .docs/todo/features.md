@@ -3,15 +3,15 @@
 Part of [TODO.md](../../TODO.md), where the open phases are. The boxes are
 found by number, as `grep -rn 'P9.12' TODO.md .docs/todo` finds them.
 
-Each item earns its place by P8's rule. Reef, a project that builds on
-Lunarlight, asks for the first six in the order of its milestones, and they
+Each item earns its place by P8's rule. A translation tool that builds on
+Lunarlight asks for the first six in the order of its milestones, and they
 are taken in that order; the shared helpers after them are taken as agents
 free up, side by side where their files are disjoint. A new crate's row in
 the architecture table lands with the crate.
 
 - [x] **P9.1 Placeholders in every catalog syntax.** (agent:
       `lunarlight-extractor`, M) A module of `messageformat` (L2), Rust
-      only, for Reef's R2.3: a message read as its text and its
+      only, for a translation tool: a message read as its text and its
       placeholders, each with its syntax and its bytes, for ICU and MF2
       through the parser `messageformat` has, Laravel's `:name`,
       Mustache's `{{name}}`, i18next's `{{name}}` and `$t(key)`,
@@ -35,7 +35,7 @@ the architecture table lands with the crate.
       so that a writer can put it back.
 - [x] **P9.2 `llm`: requests to language models that answer to a JSON
       schema.** (agent: `lunarlight-extractor`, M) A new L2 component,
-      Rust only and sans-IO, for Reef's R3.3: a request that asks a model
+      Rust only and sans-IO, for a translation tool: a request that asks a model
       for an answer within a JSON schema, as a value over `http` with its
       key a `Secret`, for Anthropic's Messages, OpenAI's Responses, the
       chat completions that compatible servers speak, Gemini and Bedrock's
@@ -53,8 +53,8 @@ the architecture table lands with the crate.
       withheld, and Bedrock's signature, which is `aws`'s, in the same
       layer, so the caller signs that request.
 - [x] **P9.3 Files on a branch, a store in one, and CI state.** (agent:
-      `lunarlight-extractor`, then `lunarlight-bindings`, L) For Reef's
-      R3.5 and R4.3. `forge` (L2) gains branch file writes for GitHub,
+      `lunarlight-extractor`, then `lunarlight-bindings`, L) For a translation
+      tool. `forge` (L2) gains branch file writes for GitHub,
       GitLab and Forgejo as sans-IO requests: a file read with its blob
       sha, and written or replaced naming the sha it replaces, which is
       the compare-and-set. Built with it, the CI state that
@@ -85,7 +85,7 @@ the architecture table lands with the crate.
       included, so a checkout is right on any file system.
 - [x] **P9.4 `token`: short signed tokens.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, M) A new L2
-      component with PHP and TS twins, for Reef's R5.2 and four other
+      component with PHP and TS twins, for a translation tool, and four other
       projects in three languages: a magic link, an invite or a consent value as a
       short versioned token that carries a key id, a purpose and an
       expiry, read back against a list of keys; a token spent once through
@@ -105,7 +105,7 @@ the architecture table lands with the crate.
 - [x] **P9.5 `mail` through HTTP APIs.** (agent: `lunarlight-extractor`,
       then `lunarlight-bindings`, M) A `vendors` module of `mail` (L2), as
       `oauth` has one, with a TS twin, since a Worker sends through an API
-      and not through SMTP; for Reef's R5.2: a message written once and
+      and not through SMTP; for a translation tool: a message written once and
       handed to Postmark, Resend, Mailgun or Microsoft Graph as a request
       value, and to SES as raw MIME, with each answer read as sent,
       refused, or to be tried again. The owner's choices: three projects
@@ -115,8 +115,8 @@ the architecture table lands with the crate.
       each vendor caps recipients and size in its own way; and an API key
       is a secret.
 - [x] **P9.6 What a language is called and how it is written.** (agent:
-      `lunarlight-extractor`, then `lunarlight-bindings`, M) For Reef's
-      R5.3, in `locale` (L1) and `messageformat` (L2), each with its PHP
+      `lunarlight-extractor`, then `lunarlight-bindings`, M) For a translation
+      tool, in `locale` (L1) and `messageformat` (L2), each with its PHP
       and TS twins: a language's names from CLDR, its writing direction,
       whether a code is ISO 639-1, and the code a name is of; and sample
       numbers for each plural category of a language, from CLDR's
