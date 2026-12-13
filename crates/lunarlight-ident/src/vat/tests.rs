@@ -151,6 +151,18 @@ fn a_belgian_check_is_97_less_the_rest_and_never_00_98_or_99() {
 }
 
 #[test]
+fn a_birth_number_whose_rest_leaves_10_ends_in_0_only_before_1985() {
+    // 841231005 and 040101005 each leave 10 modulo 11, which no digit
+    // checks: born on 31 December 1984 the number ends in 0, and born from
+    // 1985 on no such number is given out.
+    assert_eq!(read("CZ8412310050").as_deref(), Ok("CZ8412310050"));
+    assert_eq!(read("SK8412310050").as_deref(), Ok("SK8412310050"));
+    for number in ["CZ8501011300", "CZ0401010050"] {
+        assert_eq!(read(number), Err(Kind::Check), "{number}");
+    }
+}
+
+#[test]
 fn a_dutch_number_holds_to_either_of_its_two_checks() {
     // The 11-test of an RSIN or a citizen service number, given out before
     // 2020: 123456782 is the example the government gives of one.

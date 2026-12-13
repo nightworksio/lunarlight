@@ -80,7 +80,8 @@ pub(super) fn czechia(number: &[u8]) -> Checked {
 /// A Czech or Slovak birth number: a date, its month past 50 for a woman
 /// and past 20 where the day's numbers ran out, and then three digits, as
 /// the numbers given out until 1954 have, or four, whose whole is a
-/// multiple of 11, or leaves 10 with a last digit of 0.
+/// multiple of 11; or, for one born before 1985, whose first nine leave 10
+/// and whose last digit is 0.
 fn birth_number(number: &[u8]) -> Checked {
     let ten = number.len() == 10;
     // Nine digits were given out until 1954, so ten whose year is below 54
@@ -98,8 +99,15 @@ fn birth_number(number: &[u8]) -> Checked {
     let month = two(number, 2) % 50 % 20;
     so(real_date(year, month, two(number, 4)), Kind::Unissued)?;
     if ten {
+        // Nine digits that leave 10 have no check digit, and until 1985
+        // such a number was given out with 0; from then on it was not
+        // given out at all.
         let nine = number.get(..9).unwrap_or_default();
-        return digit_is(number, 9, modulo(nine, 11) % 10);
+        let check = match modulo(nine, 11) {
+            10 if year < 1985 => 0,
+            check => check,
+        };
+        return digit_is(number, 9, check);
     }
     Ok(())
 }
