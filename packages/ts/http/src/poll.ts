@@ -135,8 +135,13 @@ export class Cursor {
      * its id is one seen.
      */
     knows(item: Stamped): boolean {
-        if (item.at !== undefined && this.mark !== undefined && item.at !== this.mark) {
-            return item.at < this.mark;
+        if (item.at !== undefined && this.mark !== undefined) {
+            if (item.at < this.mark) {
+                return true;
+            }
+            if (item.at > this.mark) {
+                return false;
+            }
         }
         return this.seen.includes(item.id);
     }
@@ -184,8 +189,8 @@ export class ReadBack {
     #newest: bigint | undefined;
     /** The ids of the items stamped with the newest time, which the next cursor keeps whatever it remembers. */
     #atNewest: string[] = [];
-    readonly #ids: string[] = [];
-    readonly #held = new Set<string>();
+    /** The ids listed, in the order the pages listed them, each once. */
+    readonly #ids = new Set<string>();
     #onward = false;
     #cut = false;
     /** Whether a later page was no success, which leaves what lies past it unread. */
@@ -239,10 +244,7 @@ export class ReadBack {
             this.#date(id, at);
             // An item that moved from one page to the next while they were read is listed twice,
             // and kept once.
-            if (!this.#held.has(id)) {
-                this.#held.add(id);
-                this.#ids.push(id);
-            }
+            this.#ids.add(id);
         }
         const reached = items.some((item) => this.#before.knows(item));
         this.#onward = this.#before.readsBack() && !reached;
