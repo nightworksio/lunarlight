@@ -60,6 +60,7 @@ fn a_request_follows_a_redirect_to_a_named_origin_where_the_policy_follows_none(
     assert_eq!(resolver.asked(), ["api.out-there", "cdn.out-there"]);
     let held: Vec<_> = http.sent().into_iter().map(|sent| sent.addresses).collect();
     assert_eq!(held, [Some(vec![ip(OUT_V4)]), Some(vec![ip(OUT_V6)])]);
+    assert_eq!(http.finish(), Ok(()));
 }
 
 /// The origin named is let have the request, and no credential: what was
@@ -75,6 +76,7 @@ fn a_named_origin_is_sent_no_credential() {
     let sent = sent(&http);
     assert_eq!(sent[0], (API.to_owned(), authenticated(API).headers));
     assert_eq!(sent[1], (CDN.to_owned(), uncredentialed()));
+    assert_eq!(http.finish(), Ok(()));
 }
 
 /// Nothing is sent to an origin the caller did not name: the redirect is
@@ -134,6 +136,7 @@ fn a_redirect_within_the_request_s_own_origin_keeps_its_credentials() {
         sent(&http)[1],
         (next.to_owned(), authenticated(API).headers)
     );
+    assert_eq!(http.finish(), Ok(()));
 }
 
 /// Once a credential is left behind it is not picked up again, not even
@@ -158,6 +161,7 @@ fn a_credential_left_behind_is_not_carried_back() {
             uncredentialed()
         ]
     );
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]

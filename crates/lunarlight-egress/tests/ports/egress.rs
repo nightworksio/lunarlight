@@ -27,6 +27,7 @@ fn a_request_is_sent_held_to_the_addresses_it_was_checked_for() {
             ..get("https://api.out-there/x")
         }]
     );
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
@@ -70,6 +71,7 @@ fn a_request_reads_no_more_than_the_policy_and_no_more_than_it_asked() {
     answered(egress.send(get(url).at_most(2))).unwrap().unwrap();
     let most: Vec<usize> = http.sent().iter().map(|sent| sent.most).collect();
     assert_eq!(most, [4, 2]);
+    assert_eq!(http.finish(), Ok(()));
 }
 
 /// Where internal addresses are allowed nothing is looked up, and a URL is
@@ -90,6 +92,7 @@ fn an_internal_address_is_reached_where_the_policy_says_so() {
     }
     assert_eq!(http.sent(), [get(address), get(name)]);
     assert_eq!(resolver.asked(), Vec::<String>::new());
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
@@ -111,6 +114,7 @@ fn each_host_a_request_is_redirected_to_is_checked_for_itself() {
     assert_eq!(resolver.asked(), ["api.out-there", "cdn.out-there"]);
     let held: Vec<_> = http.sent().into_iter().map(|sent| sent.addresses).collect();
     assert_eq!(held, [Some(vec![ip(OUT_V4)]), Some(vec![ip(OUT_V6)])]);
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
@@ -204,6 +208,7 @@ fn a_redirect_is_judged_as_written_where_names_are_unchecked() {
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
     let held = http.sent().into_iter().map(|sent| sent.addresses);
     assert_eq!(held.collect::<Vec<_>>(), [None, None]);
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
@@ -217,6 +222,7 @@ fn a_name_is_sent_to_unheld_and_an_internal_address_is_not() {
         assert_eq!(refused.unanswered(), UnansweredKind::Refused, "{url}");
     }
     assert_eq!(http.sent(), [get(url)]);
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
