@@ -3,7 +3,7 @@
 //! # The shape of a vector
 //!
 //! A case's kind is its first directory, the identifier it reads, and
-//! `input` holds `text`, what is read, but in `dialling/`. Every answer of
+//! `input` holds `text`, what is read, but in `dialling/` and `date/`. Every answer of
 //! an identifier names `written`, the identifier in its normal form; a sum
 //! answers what it comes to.
 //!
@@ -14,9 +14,10 @@
 //!   the electronic form, the print form in groups of four, the country's
 //!   code and the account after the check digits.
 //! - `vat/…`: `input` may hold `country`, an ISO 3166-1 code as an address
-//!   writes it (`GR` for Greece), and then the text is read as a number of
-//!   that country, with its prefix or without; a code that names no
-//!   country with VAT numbers is refused as `country`. `expect` is `{ "ok":
+//!   writes it (`GR` for Greece), in ASCII letters of either case, and
+//!   then the text is read as a number of that country, with its prefix or
+//!   without; a code that names no country with VAT numbers is refused as
+//!   `country`. `expect` is `{ "ok":
 //!   { "written", "country", "iso", "number" } }`: the whole number, its
 //!   country's prefix (`EL`), its ISO code (`GR`), and the number after
 //!   the prefix.
@@ -39,6 +40,9 @@
 //! - `mod97/…`: `{ "ok": 1 }`, what is left of the text modulo 97 by MOD
 //!   97-10, or `{ "ok": null }` where a character is neither a digit nor a
 //!   capital.
+//! - `date/…`: `input` is `{ "year", "month", "day" }`, and `expect` is
+//!   `{ "ok": true }` where that is a day of the Gregorian calendar, and
+//!   `false` where not.
 //!
 //! An error is its kind: `too_long`, `character`, `empty`, `country`,
 //! `length`, `form`, `unissued`, `check` or `national`.
@@ -47,7 +51,7 @@
 mod runner {
     use lunarlight_ident::{
         Country, Dialling, Gtin, Iban, Kvk, Phone, Postcode, Restricted, Vat, eleven_test,
-        mod_97_10,
+        mod_97_10, real_date,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
@@ -64,6 +68,9 @@ mod runner {
         code: Option<u16>,
         trunk: Option<String>,
         exit: Option<String>,
+        year: Option<u32>,
+        month: Option<u32>,
+        day: Option<u32>,
     }
 
     /// How a vector says numbers are dialled.
@@ -94,6 +101,13 @@ mod runner {
         let kind = case.split('/').next().unwrap_or_default();
         if kind == "dialling" {
             return dialling(input);
+        }
+        if kind == "date" {
+            let given = (input.year, input.month, input.day);
+            let (Some(year), Some(month), Some(day)) = given else {
+                panic!("{case} names its year, month and day");
+            };
+            return json!({ "ok": real_date(year, month, day) });
         }
         let text = input.text.as_deref().expect("the vector names its text");
         let read = match kind {
@@ -200,6 +214,6 @@ mod runner {
             },
         )
         .unwrap();
-        assert!(answered >= 446, "{answered}");
+        assert!(answered >= 472, "{answered}");
     }
 }

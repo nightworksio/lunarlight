@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/differs/be-a-check-of-98",
+  "input": {
+    "text": "BE0000009698"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

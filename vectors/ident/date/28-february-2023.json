@@ -1,0 +1,12 @@
+{
+  "component": "ident",
+  "case": "date/28-february-2023",
+  "input": {
+    "year": 2023,
+    "month": 2,
+    "day": 28
+  },
+  "expect": {
+    "ok": true
+  }
+}

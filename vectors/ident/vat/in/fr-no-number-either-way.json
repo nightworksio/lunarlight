@@ -1,0 +1,11 @@
+{
+  "component": "ident",
+  "case": "vat/in/fr-no-number-either-way",
+  "input": {
+    "text": "FR12345678901",
+    "country": "FR"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

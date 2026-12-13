@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/cz/a-birth-number-of-1984-whose-rest-leaves-10",
+  "input": {
+    "text": "CZ8412310050"
+  },
+  "expect": {
+    "ok": {
+      "written": "CZ8412310050",
+      "country": "CZ",
+      "iso": "CZ",
+      "number": "8412310050"
+    }
+  }
+}

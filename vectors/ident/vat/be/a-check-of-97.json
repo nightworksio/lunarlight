@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/be/a-check-of-97",
+  "input": {
+    "text": "BE0000009797"
+  },
+  "expect": {
+    "ok": {
+      "written": "BE0000009797",
+      "country": "BE",
+      "iso": "BE",
+      "number": "0000009797"
+    }
+  }
+}

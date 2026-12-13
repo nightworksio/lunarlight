@@ -1,0 +1,11 @@
+{
+  "component": "ident",
+  "case": "vat/in/a-country-with-a-long-s",
+  "input": {
+    "text": "SE123456789701",
+    "country": "ſe"
+  },
+  "expect": {
+    "error": "country"
+  }
+}

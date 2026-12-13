@@ -1,0 +1,11 @@
+{
+  "component": "ident",
+  "case": "vat/in/a-country-with-a-dotless-i",
+  "input": {
+    "text": "IT00743110157",
+    "country": "ıt"
+  },
+  "expect": {
+    "error": "country"
+  }
+}

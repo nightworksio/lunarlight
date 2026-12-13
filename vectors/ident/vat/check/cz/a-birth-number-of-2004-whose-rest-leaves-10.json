@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/check/cz/a-birth-number-of-2004-whose-rest-leaves-10",
+  "input": {
+    "text": "CZ0401010050"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

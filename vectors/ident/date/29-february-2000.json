@@ -1,0 +1,12 @@
+{
+  "component": "ident",
+  "case": "date/29-february-2000",
+  "input": {
+    "year": 2000,
+    "month": 2,
+    "day": 29
+  },
+  "expect": {
+    "ok": true
+  }
+}
