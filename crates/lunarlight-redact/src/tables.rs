@@ -1,8 +1,9 @@
 //! The patterns and the lists of words the twins in other languages hold
 //! themselves to, written into `tables.json` for their tests to read, each
-//! under the name of its constant: the words of a key, the shapes that ship
-//! and the parts of a private key's block, the bounds of a line, and what a
-//! line is made of to slow a rule down.
+//! under the name of its constant: the words of a key, the shapes that ship,
+//! what a segment of a URL's path is written with, the parts of a private
+//! key's block, the bounds of a line, and what a line is made of to slow a
+//! rule down.
 
 use std::str;
 
@@ -23,7 +24,7 @@ use crate::keys::{
 };
 use crate::rules::READINGS;
 use crate::scan::LOOK;
-use crate::shape::{RANDOM, SHAPES};
+use crate::shape::{ESCAPED, RANDOM, SEGMENT, SHAPES, SLASH};
 use crate::stream::LONGEST;
 use crate::testing::PARTS;
 
@@ -38,6 +39,7 @@ fn the_tables_are_the_constants() {
             "BODY": BODY,
             "BODY_START": BODY_START,
             "CREDENTIALS": CREDENTIALS,
+            "ESCAPED": ESCAPED,
             "CREDENTIAL_ENDINGS": CREDENTIAL_ENDINGS,
             "CREDENTIAL_LAST_WORDS": CREDENTIAL_LAST_WORDS,
             "DATABASES": DATABASES,
@@ -61,6 +63,7 @@ fn the_tables_are_the_constants() {
             "READINGS": READINGS,
             "RESULTS": RESULTS,
             "RUN": RUN,
+            "SEGMENT": SEGMENT,
             "SHAPES": SHAPES
                 .iter()
                 .map(|(name, pattern, proof, checksum)| json!([
@@ -72,6 +75,7 @@ fn the_tables_are_the_constants() {
                 .collect::<Vec<_>>(),
             "SHORTEST_KEY": SHORTEST_KEY,
             "SHORTEST_PASSWORD": SHORTEST_PASSWORD,
+            "SLASH": SLASH,
             "SOURCE": str::from_utf8(SOURCE).unwrap(),
             "SOURCE_ENDS": str::from_utf8(SOURCE_ENDS).unwrap(),
             "UNITS": UNITS,

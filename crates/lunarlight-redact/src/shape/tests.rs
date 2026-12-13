@@ -345,6 +345,186 @@ fn a_checksum_keeps_its_value_and_a_proof_is_asked_of_it() {
     );
 }
 
+/// A URL with `secret` in its path, written as a line of a log, as JSON
+/// writes it with `\/`, and inside another URL's query.
+fn written_ways(url: &str) -> [String; 4] {
+    [
+        url.to_owned(),
+        format!("POST {url} 200"),
+        format!(r#"{{"url":"{}"}}"#, url.replace('/', r"\/")),
+        format!(
+            "https://app.example/?hook={}&a=b",
+            url.replace(':', "%3A").replace('/', "%2F")
+        ),
+    ]
+}
+
+#[test]
+fn a_webhooks_secret_is_taken_from_its_path() {
+    let secret = joined("n0tAr3al<>Sec4et") + &body(16);
+    let cases = [
+        (
+            "slack_webhook",
+            joined("https://hooks.sl<>ack.com/services/T0ABCDEFG/B0ABCDEFG/") + &secret,
+            secret.clone(),
+        ),
+        (
+            "slack_webhook",
+            joined("https://hooks.sl<>ack.com/workflows/T0ABCDEFG/A0ABCDEFG/123456789/") + &secret,
+            secret.clone(),
+        ),
+        (
+            "slack_webhook",
+            joined("https://hooks.sl<>ack.com/triggers/T0ABCDEFG/123456789/") + &secret,
+            secret.clone(),
+        ),
+        (
+            "slack_webhook",
+            joined("https://hooks.sl<>ack-gov.com/services/T0ABCDEFG/B0ABCDEFG/") + &secret,
+            secret.clone(),
+        ),
+        (
+            "discord_webhook",
+            joined("https://disc<>ord.com/api/webhooks/123456789012345678/") + &secret,
+            secret.clone(),
+        ),
+        (
+            "discord_webhook",
+            joined("https://canary.disc<>ordapp.com/api/v10/webhooks/123456789012345678/")
+                + &secret
+                + "?wait=true",
+            secret.clone(),
+        ),
+        (
+            "telegram_bot",
+            joined("https://api.tele<>gram.org/bot123456789:") + &secret + &body(3) + "/getMe",
+            joined("123456789:") + &secret + &body(3),
+        ),
+        (
+            "telegram_bot",
+            joined("http://localhost:8081/file/bot123456789:") + &secret + &body(3) + "/a.jpg",
+            joined("123456789:") + &secret + &body(3),
+        ),
+        (
+            "path_key",
+            joined("https://maker.if<>ttt.com/trigger/door/with/key/") + &secret,
+            secret.clone(),
+        ),
+        (
+            "path_key",
+            "https://api.example/v1/api_key/".to_owned() + &secret + "/items",
+            secret.clone(),
+        ),
+    ];
+    for (name, url, taken) in cases {
+        let shape = standard(name);
+        for line in written_ways(&url) {
+            let taken = if line.contains("%2F") {
+                taken.replace(':', "%3A")
+            } else {
+                taken.clone()
+            };
+            assert_eq!(found(&shape, &line), [taken], "{name} in {line}");
+        }
+    }
+}
+
+#[test]
+fn what_only_looks_like_a_webhook_is_left() {
+    let near = [
+        (
+            "slack_webhook",
+            joined("https://hooks.sl<>ack.com/services/T000/B000/XXXX"),
+        ),
+        ("slack_webhook", joined("see https://api.sl<>ack.com/apps")),
+        (
+            "discord_webhook",
+            joined("POST https://disc<>ord.com/api/webhooks/{webhook.id}/{webhook.token}"),
+        ),
+        (
+            "discord_webhook",
+            joined("https://disc<>ord.com/api/channels/123456789012345678/") + &body(30),
+        ),
+        (
+            "telegram_bot",
+            joined("https://api.tele<>gram.org/bot<token>/getMe"),
+        ),
+        ("telegram_bot", "/bot/help and /robots.txt".to_owned()),
+        ("telegram_bot", joined("/bot123:short")),
+        ("path_key", "POST /oauth/token/revoke".to_owned()),
+        (
+            "path_key",
+            "GET /settings/api-key/rotate-every-ninety-days".to_owned(),
+        ),
+        ("path_key", "/keys/".to_owned() + &body(30)),
+        ("path_key", "/monkey/".to_owned() + &body(30)),
+    ];
+    for (name, line) in near {
+        assert_eq!(found(&standard(name), &line), none(), "{name} in {line}");
+    }
+}
+
+#[test]
+fn a_segment_after_a_prefix_the_caller_names_is_taken() {
+    let hooks = Shape::segment_after("hooks", "/hooks/").unwrap();
+    assert_eq!(hooks.name(), "hooks");
+    for (line, taken) in [
+        ("https://chat.example/hooks/abc", vec!["abc"]),
+        ("POST /hooks/abc?x=1 200", vec!["abc"]),
+        ("/hooks/abc#top", vec!["abc"]),
+        ("/hooks/abc/more", vec!["abc"]),
+        ("'https://chat.example/hooks/abc', other", vec!["abc"]),
+        (
+            r#"{"url":"https:\/\/chat.example\/hooks\/abc\/more"}"#,
+            vec!["abc"],
+        ),
+        (
+            "?u=https%3A%2F%2Fchat.example%2Fhooks%2Fabc%2Fmore",
+            vec!["abc"],
+        ),
+        ("/hooks/a%3Db%2fc", vec!["a%3Db"]),
+        ("/hooks/a=b:c@d!$*+~.-_", vec!["a=b:c@d!$*+~.-_"]),
+        ("/hooks/a /hooks/b", vec!["a", "b"]),
+        ("/hooks/password", vec!["password"]),
+        ("/hooks/", vec![]),
+        ("/hooks/?x", vec![]),
+        ("/webhooks/abc", vec![]),
+        ("/HOOKS/abc", vec![]),
+    ] {
+        assert_eq!(found(&hooks, line), taken, "{line}");
+    }
+    let glued = Shape::segment_after("bot", "api.example/bot").unwrap();
+    assert_eq!(
+        found(&glued, "https://api.example/bot12:ab/getMe"),
+        ["12:ab"]
+    );
+    assert_eq!(found(&glued, "https://api.example/bots/x"), ["s"]);
+    let signs = Shape::segment_after("signs", r"/v1.0/(a|b)+[c]{d}^$*?\/").unwrap();
+    assert_eq!(found(&signs, r"/v1.0/(a|b)+[c]{d}^$*?\/x"), ["x"]);
+    assert_eq!(found(&signs, "/v1x0/(a|b)+[c]{d}^$*?\\/x"), none());
+}
+
+#[test]
+fn a_prefix_no_url_writes_is_refused() {
+    for prefix in ["", "/a b/", "/a\tb/", "/é/", "/a\n"] {
+        assert!(
+            matches!(
+                Shape::segment_after("ours", prefix),
+                Err(RuleError::Pattern { name, reason }) if name == "ours" && reason.contains("prefix")
+            ),
+            "{prefix:?}"
+        );
+    }
+    let long = "/a".repeat(1000);
+    assert!(
+        matches!(
+            Shape::segment_after("ours", &long),
+            Err(RuleError::Pattern { name, reason }) if name == "ours" && reason.contains("too long")
+        ),
+        "a prefix too long to read"
+    );
+}
+
 /// How far a search for `pattern` looks from `at`, and where what it finds ends.
 ///
 /// The search `regex` does, one byte at a time: every way the pattern can still

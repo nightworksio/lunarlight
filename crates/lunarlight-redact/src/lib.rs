@@ -10,7 +10,11 @@
 //!   the line it was logged on lose the same values;
 //! - **by shape** ([`Shape`]): text that only a credential is written as, so
 //!   a token nobody registered is still caught, and an IBAN or a Dutch BSN
-//!   whose [`Checksum`] holds;
+//!   whose [`Checksum`] holds. A secret in a URL's path, as a webhook's URL
+//!   carries one, is a shape too: those of Slack, Discord and Telegram ship,
+//!   with a key after a segment named for one, and
+//!   [`Shape::segment_after`] names the segment after a prefix the caller
+//!   knows;
 //! - **by value** ([`Builder::known`]): the exact secrets this process holds,
 //!   which need no shape at all.
 //!
@@ -57,7 +61,9 @@
 //!   (`:25:` and the IBAN and `EUR`), and a BSN written in groups
 //!   (`1234.56.782`), glued to a letter, or after a `.`, a `,`, a `-` or a
 //!   `_`, where it reads as part of an amount or a name;
-//! - a key with no prefix of its own, as Cloudflare's from before 2026.
+//! - a key with no prefix of its own, as Cloudflare's from before 2026;
+//! - a secret in a URL's path that no shape knows, where the caller has not
+//!   named the segment before it with [`Shape::segment_after`].
 //!
 //! What it takes and need not:
 //!

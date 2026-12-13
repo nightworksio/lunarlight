@@ -48,6 +48,40 @@ fn everything_that_ships_is_on_unless_it_is_replaced() {
 }
 
 #[test]
+fn a_secret_in_a_urls_path_goes_and_the_url_around_it_stays() {
+    let secret = joined("n0tAr3al<>Sec4etF0rAnyW3bh00k");
+    let line = joined("posted to https://hooks.sl<>ack.com/services/T0ABCDEFG/B0ABCDEFG/")
+        + &secret
+        + " and /password/reset/"
+        + &secret
+        + "?email=a";
+    let mut report = Report::default();
+    assert_eq!(
+        standard().text_reported(&line, &mut report),
+        joined(
+            "posted to https://hooks.sl<>ack.com/services/T0ABCDEFG/B0ABCDEFG/[REDACTED] and /password/reset/"
+        ) + &secret
+            + "?email=a"
+    );
+    assert_eq!(report.count("shape:slack_webhook"), 1);
+    let mut shapes = Shape::standard().unwrap();
+    shapes.push(Shape::segment_after("reset", "/password/reset/").unwrap());
+    let named = Redactor::builder().shapes(shapes).build().unwrap();
+    let mut report = Report::default();
+    assert_eq!(
+        named.text_reported(&line, &mut report),
+        joined(
+            "posted to https://hooks.sl<>ack.com/services/T0ABCDEFG/B0ABCDEFG/[REDACTED] and /password/reset/[REDACTED]?email=a"
+        )
+    );
+    assert_eq!(report.count("shape:reset"), 1);
+    assert_eq!(
+        cleaned(&named, json!({ "links": [line] })),
+        json!({ "links": [named.text(&line)] })
+    );
+}
+
+#[test]
 fn what_is_under_a_key_goes_whole() {
     assert_eq!(
         cleaned(

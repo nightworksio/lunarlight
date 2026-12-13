@@ -11,6 +11,20 @@ use crate::error::RuleError;
 
 mod syntax;
 
+/// What parts two segments of a URL's path, written so that a shape writes
+/// it once: `/`, and `/` as JSON may write it, `\/`, and as a URL inside a
+/// query or a form writes it, `%2F`. PHP's `json_encode` escapes every `/`
+/// unless it is told not to, so a URL in a log of JSON is written with the
+/// second.
+macro_rules! slash {
+    () => {
+        r"(?:/|\\/|%2[Ff])"
+    };
+}
+
+/// What parts two segments of a URL's path, as a pattern.
+pub(crate) const SLASH: &str = slash!();
+
 /// The shapes that ship: a name, a pattern, for some a proof, and for some a
 /// checksum.
 ///
@@ -81,6 +95,77 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
     (
         "query",
         r"(?:code|sig(?:nature)?)=([A-Za-z0-9._~%+/*-]{16,}=*)&",
+        Some(RANDOM),
+        None,
+    ),
+    // A webhook that a URL is the credential of carries its secret in the
+    // path, where no key names it. Each is anchored on the service's own
+    // host or its own form of path, and takes what only that service puts
+    // there; a `/` is also found as JSON and a URL in a query write it.
+    //
+    // Slack's incoming webhooks, `hooks.slack.com/services/` and the
+    // workspace's and the app's ids, and its workflows' and triggers' URLs,
+    // with one id more or one fewer, end in the secret. The ids are left,
+    // so a log still says which workspace and which app it posted to.
+    (
+        "slack_webhook",
+        concat!(
+            r"hooks\.slack(?:-gov)?\.com",
+            slash!(),
+            "(?:services|workflows|triggers)",
+            slash!(),
+            "(?:[A-Za-z0-9]+",
+            slash!(),
+            "){1,3}([A-Za-z0-9]{20,})"
+        ),
+        None,
+        None,
+    ),
+    // Discord's webhooks, `discord.com/api/webhooks/` and the webhook's id,
+    // with or without a version of the API, end in its token, and so does
+    // the URL an interaction is answered at, with the application's id and
+    // the interaction's token. The id is left.
+    (
+        "discord_webhook",
+        concat!(
+            r"discord(?:app)?\.com",
+            slash!(),
+            "api",
+            slash!(),
+            "(?:v[0-9]+",
+            slash!(),
+            ")?webhooks",
+            slash!(),
+            "[0-9]+",
+            slash!(),
+            "([A-Za-z0-9._-]{20,})"
+        ),
+        None,
+        None,
+    ),
+    // Telegram's Bot API is asked at `/bot` and the bot's token, the bot's
+    // id, `:` and thirty-five characters, on Telegram's host and on a Bot
+    // API server a caller runs, so the token is taken by its own form after
+    // `/bot` on any host. The id goes with it: the two are one token.
+    (
+        "telegram_bot",
+        concat!(slash!(), "bot([0-9]+(?::|%3[Aa])[A-Za-z0-9_-]{30,})"),
+        None,
+        None,
+    ),
+    // A key in a path, as a query writes it with `=` and a path with `/`:
+    // IFTTT's webhooks end in `/with/key/` and the key, and other services
+    // put an API key or a token after a segment of that name. `token` and
+    // `key` are words of a path too (`/oauth/token/revoke`), so the value is
+    // asked to read as a random one.
+    (
+        "path_key",
+        concat!(
+            slash!(),
+            "(?:key|api[_-]?[Kk]ey|token|access[_-]?token)",
+            slash!(),
+            "([A-Za-z0-9._~-]{16,})"
+        ),
         Some(RANDOM),
         None,
     ),
@@ -215,6 +300,19 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
     ),
 ];
 
+/// A segment of a URL's path, as RFC 3986's `pchar` writes one, but for the
+/// `'`, `(`, `)`, `,`, `;` and `&` that end a URL in a sentence, a line of
+/// code or a query more often than they are in a secret, and for `%2F`,
+/// which is a [`SLASH`]. A `%` with two other digits is part of it, so a
+/// secret that is percent-encoded goes whole.
+pub(crate) const SEGMENT: &str =
+    r"(?:[A-Za-z0-9._~!$*+=:@-]|%(?:[013-9A-Fa-f][0-9A-Fa-f]|2[0-9A-Ea-e]))+";
+
+/// The characters of a prefix that a pattern reads as signs, written with a
+/// `\` before them so that it reads each as itself. Every other character of
+/// a prefix means itself to every engine.
+pub(crate) const ESCAPED: &str = r"\.+*?()|[]{}^$";
+
 /// What a random value has and a word does not: a digit beside a letter, or
 /// capitals inside it more than once. Once is how a product is spelled.
 pub(crate) const RANDOM: &str = r"[0-9][A-Za-z]|[A-Za-z][0-9]|[a-z][A-Z].*[a-z][A-Z]";
@@ -326,6 +424,52 @@ impl Shape {
             checksum: Some(checksum),
             ..self
         }
+    }
+
+    /// The shape `name`: the segment of a URL's path that follows `prefix`,
+    /// for a secret the caller knows the place of and not the value, such as
+    /// the token of a link that resets a password, `/password/reset/`, or
+    /// the key a service of its own is asked with.
+    ///
+    /// The segment begins right after the prefix and is the run of letters,
+    /// digits and signs of a path's segment that follows it, so it ends at
+    /// the next `/`, `?`, `#`, space or quote: `/hooks/` names the segment
+    /// after `/hooks`, and `/bot` what follows `bot` in a segment that begins
+    /// with it. A `/`
+    /// of the prefix is also found as JSON and a URL in a query write it,
+    /// `\/` and `%2F`, as the shapes that ship find theirs. The prefix is
+    /// matched as it is written, case and all; one that begins with `/` or a
+    /// host is not found inside a longer name, as `/hooks/` is not in
+    /// `/webhooks/`.
+    ///
+    /// What follows the prefix goes whatever it reads as: the caller named
+    /// the place, and a value there that reads as a word is still the value.
+    ///
+    /// # Errors
+    ///
+    /// [`RuleError::Pattern`] where `prefix` is empty, or holds a space, a
+    /// control or a character past ASCII, which no URL writes as it is, or
+    /// is too long to read as a pattern is.
+    pub fn segment_after(name: &str, prefix: &str) -> Result<Self, RuleError> {
+        if prefix.is_empty() || !prefix.bytes().all(|byte| byte.is_ascii_graphic()) {
+            return Err(RuleError::Pattern {
+                name: name.to_owned(),
+                reason: "a prefix is one printable ASCII character or more, and no space"
+                    .to_owned(),
+            });
+        }
+        let mut pattern = String::new();
+        for character in prefix.chars() {
+            if character == '/' {
+                pattern.push_str(SLASH);
+                continue;
+            }
+            if ESCAPED.contains(character) {
+                pattern.push('\\');
+            }
+            pattern.push(character);
+        }
+        Self::new(name, &format!("{pattern}({SEGMENT})"))
     }
 
     /// The shapes that ship, for a list that adds to them or leaves some out.

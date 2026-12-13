@@ -15,8 +15,8 @@ mod runner {
         TooMany, spellings, spellings_in_either_case,
     };
     use lunarlight_secret::{Secret, SecretText};
-    use lunarlight_testkit::{FakeClock, exposed};
     use lunarlight_testkit::vectors::{Vector, described, without_seams};
+    use lunarlight_testkit::{FakeClock, exposed};
     use serde_json::{Map, Value, json};
 
     /// Where the vectors of `redact` are.
@@ -40,6 +40,9 @@ mod runner {
     }
 
     fn shape(given: &Value) -> Result<Shape, RuleError> {
+        if let Some(prefix) = given["after"].as_str() {
+            return Shape::segment_after(given["name"].as_str().unwrap(), prefix);
+        }
         let shape = Shape::new(
             given["name"].as_str().unwrap(),
             given["pattern"].as_str().unwrap(),
