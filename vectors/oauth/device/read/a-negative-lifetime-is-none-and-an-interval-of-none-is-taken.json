@@ -1,0 +1,26 @@
+{
+  "component": "oauth",
+  "case": "device/read/a-negative-lifetime-is-none-and-an-interval-of-none-is-taken",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"device_code\":\"d\",\"user_code\":\"u\",\"verification_uri\":\"https://example.com/device\",\"expires_in\":-1,\"interval\":0}"
+  },
+  "expect": {
+    "ok": {
+      "device": {
+        "device_code": "d",
+        "user_code": "u",
+        "verification_uri": "https://example.com/device",
+        "verification_uri_complete": null,
+        "expires_in": 0,
+        "interval": 0
+      }
+    }
+  }
+}

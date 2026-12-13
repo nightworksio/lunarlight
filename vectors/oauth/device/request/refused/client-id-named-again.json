@@ -1,0 +1,21 @@
+{
+  "component": "oauth",
+  "case": "device/request/refused/client-id-named-again",
+  "input": {
+    "endpoint": "https://server.example.com/device_authorization",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "params": [
+      [
+        "with",
+        "client_id",
+        "other"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

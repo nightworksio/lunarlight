@@ -1,0 +1,17 @@
+{
+  "component": "oauth",
+  "case": "revocation/request/refused/an-agent-past-ascii",
+  "input": {
+    "endpoint": "https://server.example.com/revoke",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "token": "t",
+    "params": [],
+    "agent": "app/é"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

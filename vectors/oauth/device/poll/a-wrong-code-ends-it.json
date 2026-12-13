@@ -1,0 +1,32 @@
+{
+  "component": "oauth",
+  "case": "device/poll/a-wrong-code-ends-it",
+  "input": {
+    "steps": [
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"invalid_grant\"}"
+      }
+    ],
+    "interval": 5
+  },
+  "expect": {
+    "ok": [
+      {
+        "failed": {
+          "kind": "refused",
+          "status": 400,
+          "code": "invalid_grant",
+          "number": null,
+          "retry_after": null
+        }
+      }
+    ]
+  }
+}

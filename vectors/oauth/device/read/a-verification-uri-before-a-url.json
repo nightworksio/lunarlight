@@ -1,0 +1,26 @@
+{
+  "component": "oauth",
+  "case": "device/read/a-verification-uri-before-a-url",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"device_code\":\"d\",\"user_code\":\"u\",\"verification_uri\":\"https://example.com/uri\",\"verification_url\":7,\"expires_in\":1}"
+  },
+  "expect": {
+    "ok": {
+      "device": {
+        "device_code": "d",
+        "user_code": "u",
+        "verification_uri": "https://example.com/uri",
+        "verification_uri_complete": null,
+        "expires_in": 1,
+        "interval": 5
+      }
+    }
+  }
+}

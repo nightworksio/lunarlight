@@ -1,0 +1,78 @@
+{
+  "component": "oauth",
+  "case": "device/poll/each-slow-down-adds-five-seconds-to-every-wait-after-it",
+  "input": {
+    "steps": [
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"authorization_pending\"}"
+      },
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"slow_down\"}"
+      },
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"authorization_pending\"}"
+      },
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"slow_down\"}"
+      },
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"authorization_pending\"}"
+      }
+    ],
+    "interval": 5
+  },
+  "expect": {
+    "ok": [
+      {
+        "wait": 5
+      },
+      {
+        "wait": 10
+      },
+      {
+        "wait": 10
+      },
+      {
+        "wait": 15
+      },
+      {
+        "wait": 15
+      }
+    ]
+  }
+}

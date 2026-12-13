@@ -1,0 +1,20 @@
+{
+  "component": "oauth",
+  "case": "revocation/read/unsupported-token-type",
+  "input": {
+    "status": 400,
+    "headers": [],
+    "body": "{\"error\":\"unsupported_token_type\",\"error_description\":\"access tokens are not revoked\"}"
+  },
+  "expect": {
+    "ok": {
+      "failed": {
+        "kind": "refused",
+        "status": 400,
+        "code": "unsupported_token_type",
+        "number": null,
+        "retry_after": null
+      }
+    }
+  }
+}

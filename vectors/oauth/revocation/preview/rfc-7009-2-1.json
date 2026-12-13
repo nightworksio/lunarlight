@@ -1,0 +1,40 @@
+{
+  "component": "oauth",
+  "case": "revocation/preview/rfc-7009-2-1",
+  "input": {
+    "endpoint": "https://server.example.com/revoke",
+    "client": {
+      "proof": "basic",
+      "id": "s6BhdRkqt3",
+      "secret": "gX1fBat3bV"
+    },
+    "token": "45ghiukldj<>ahdnhzdauz",
+    "params": [
+      [
+        "token_type_hint",
+        "refresh_token"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://server.example.com/revoke",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ],
+        [
+          "Authorization",
+          "Basic czZCaGRSa3F0Mzo="
+        ]
+      ],
+      "body": "token=&token_type_hint=refresh_token"
+    }
+  }
+}

@@ -12,8 +12,8 @@
 //!   `assertion`), `authorization_code` (with `code`, and `redirect_uri`
 //!   and `code_verifier` where they are sent), `token_exchange` (with
 //!   `subject_token`, `subject_token_type`, and `actor_token` and
-//!   `actor_token_type` where there is an actor) and `extension` (with
-//!   `grant_type`). `params` lists what is added, in order, each
+//!   `actor_token_type` where there is an actor), `device_code` (with
+//!   `device_code`) and `extension` (with `grant_type`). `params` lists what is added, in order, each
 //!   `[what, value]` for `scope`, `resource`, `audience` and
 //!   `requested_token_type`, or `["with", name, value]`. Where they are
 //!   given, `order` lists the names of the parameters written first, in
@@ -67,6 +67,36 @@
 //!   "iss_parameter" } }`, the endpoints and lists named as the metadata
 //!   names them.
 //!
+//! - `device/request/…` and `device/preview/…`: `input` is `{ "endpoint",
+//!   "client", "params" }`, `client` as in `request/` and `params` each
+//!   `["scope", value]` or `["with", name, value]`, in order, and
+//!   `allowing_http`, `order`, `encoding`, `within`, `agent` and `again`
+//!   as in `request/`. `expect` is as in `request/` and `preview/`.
+//! - `device/read/…`: `input` is `{ "status", "headers", "body" }` as in
+//!   `token/`, and `allowing_http` where it is given. `expect` is
+//!   `{ "ok": { "device": { "device_code", "user_code",
+//!   "verification_uri", "verification_uri_complete", "expires_in",
+//!   "interval" } } }`, the complete URI `null` where there is none and
+//!   each time in seconds; or `{ "ok": { "failed": { "kind", "status",
+//!   "code", "number", "retry_after" } } }`, what an answer that gives no
+//!   codes names, as in `refusal/`.
+//! - `device/poll/…`: `input` is `{ "steps" }`, and `interval`, the
+//!   seconds the polling starts at, where it is not the default, 5. A
+//!   step is an answer of the token endpoint, `{ "status", "headers",
+//!   "body" }` as in `token/`, or `{ "timed_out": true }`, a request that
+//!   had no answer. `expect` is `{ "ok": [...] }`, for each step
+//!   `{ "token": "<the access token>" }`, `{ "wait": <seconds> }` for how
+//!   long the device waits before it asks again, or `{ "failed": {...} }`
+//!   as in `device/read/`.
+//! - `revocation/request/…` and `revocation/preview/…`: `input` is
+//!   `{ "endpoint", "client", "token", "params" }`, `params` each
+//!   `["token_type_hint", value]` or `["with", name, value]`, in order,
+//!   and the settings as in `device/request/`. `expect` is as in
+//!   `request/` and `preview/`.
+//! - `revocation/read/…`: `input` as in `token/`. `expect` is
+//!   `{ "ok": { "revoked": true } }`, or `{ "ok": { "failed": {...} } }`
+//!   as in `device/read/`.
+//!
 //! - `vendors/…`, run with the `vendors` feature, for which
 //!   `vectors/oauth/vendors/README.md` cites each vendor's documentation.
 //!   `vendors/microsoft/endpoints/…`: `input` is
@@ -91,9 +121,10 @@
 //! every JWT, has a seam in it, `<>`, which is removed from every string
 //! before the case is run.
 //!
-//! In `request/`, `preview/`, `authorization/` and `discovery/`,
-//! `allowing_http`, where it is `true`, allows an endpoint or an issuer
-//! that is plain `http` to any host, and not to this machine's alone.
+//! In `request/`, `preview/`, `device/`, `revocation/`, `authorization/`
+//! and `discovery/`, `allowing_http`, where it is `true`, allows an
+//! endpoint, an issuer or a verification URI that is plain `http` to any
+//! host, and not to this machine's alone.
 //!
 //! A time is RFC 3339. An error is its kind's name. The keys are those of
 //! RFC 7515's appendices A.1 and A.2 and of RFC 8037's appendix A.1; each
@@ -108,10 +139,12 @@ mod runner {
     use jiff::Timestamp;
     use lunarlight_crypto::{Algorithm, Jwk};
     use lunarlight_crypto_rustcrypto::RustCrypto;
+    use lunarlight_http::Request;
     use lunarlight_http::{Headers, Response};
     use lunarlight_oauth::{
-        Assertion, Authorization, Client, Encoding, Exchange, Grant, Held, Metadata, State, Token,
-        Verifier, WellKnown, callback,
+        Assertion, Authorization, Client, Device, DeviceAuthorization, Encoding, Error, Exchange,
+        Grant, Held, Metadata, Polling, Preview, Revocation, State, Token, Verifier, WellKnown,
+        callback,
     };
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::{Vector, without_seams};
@@ -190,6 +223,7 @@ mod runner {
                 }
                 Grant::token_exchange(exchange)
             }
+            "device_code" => Grant::device_code(secret(&value["device_code"])),
             "extension" => Grant::extension(text(&value["grant_type"])),
             other => panic!("no grant {other}"),
         }
@@ -204,9 +238,6 @@ mod runner {
     /// The grant `input` gives, with its parameters and its settings.
     fn given(input: &Value) -> Grant {
         let mut grant = grant(&input["grant"]);
-        if allowing_http(input) {
-            grant = grant.allowing_http();
-        }
         for param in input["params"].as_array().unwrap() {
             let value = text(&param[1]);
             grant = match text(&param[0]) {
@@ -218,17 +249,18 @@ mod runner {
                 other => panic!("no parameter {other}"),
             };
         }
-        grant = settings(grant, input);
-        if let Some(again) = input.get("again") {
-            grant = settings(grant, again);
-        }
-        grant
+        set(grant, input)
     }
 
     fn request(input: &Value) -> Result<Value, &'static str> {
         let request = given(input)
             .request(text(&input["endpoint"]), &client(&input["client"]))
             .map_err(|error| error.kind())?;
+        Ok(sent(request, input))
+    }
+
+    /// What `request` is, as a vector writes it.
+    fn sent(request: Request, input: &Value) -> Value {
         let headers: Vec<Value> = request
             .headers
             .iter()
@@ -243,41 +275,212 @@ mod runner {
         if input.get("within").is_some() {
             answer["most"] = json!(request.most);
         }
-        Ok(answer)
+        answer
     }
 
     fn preview(input: &Value) -> Result<Value, &'static str> {
         let preview = given(input)
             .preview(text(&input["endpoint"]), &client(&input["client"]))
             .map_err(|error| error.kind())?;
-        Ok(json!({
+        Ok(shown(&preview))
+    }
+
+    /// What `preview` is, as a vector writes it.
+    fn shown(preview: &Preview) -> Value {
+        json!({
             "method": preview.method().to_string(),
             "url": preview.url(),
             "headers": preview.headers(),
             "body": preview.body(),
-        }))
+        })
     }
 
-    /// `grant` with the order, the encoding, the bound and the agent
+    /// What is set on a request the way a grant's are.
+    trait Settings: Sized {
+        fn allowing_http(self) -> Self;
+        fn order(self, names: &[&str]) -> Self;
+        fn encoding(self, encoding: Encoding) -> Self;
+        fn within(self, bytes: usize) -> Self;
+        fn identified(self, agent: &str) -> Self;
+    }
+
+    macro_rules! settings {
+        ($($made:ty),*) => {$(
+            impl Settings for $made {
+                fn allowing_http(self) -> Self {
+                    <$made>::allowing_http(self)
+                }
+                fn order(self, names: &[&str]) -> Self {
+                    <$made>::order(self, names)
+                }
+                fn encoding(self, encoding: Encoding) -> Self {
+                    <$made>::encoding(self, encoding)
+                }
+                fn within(self, bytes: usize) -> Self {
+                    <$made>::within(self, bytes)
+                }
+                fn identified(self, agent: &str) -> Self {
+                    <$made>::identified(self, agent)
+                }
+            }
+        )*};
+    }
+
+    settings!(Grant, DeviceAuthorization, Revocation);
+
+    /// `made` with the order, the encoding, the bound and the agent
     /// `input` gives, each where it gives one.
-    fn settings(mut grant: Grant, input: &Value) -> Grant {
+    fn settings<S: Settings>(mut made: S, input: &Value) -> S {
         if let Some(order) = input.get("order") {
-            grant = grant.order(&names(order));
+            made = made.order(&names(order));
         }
         if let Some(encoding) = input.get("encoding") {
-            grant = grant.encoding(match text(encoding) {
+            made = made.encoding(match text(encoding) {
                 "form" => Encoding::Form,
                 "unreserved" => Encoding::Unreserved,
                 other => panic!("no encoding {other}"),
             });
         }
         if let Some(within) = input.get("within") {
-            grant = grant.within(usize::try_from(within.as_u64().unwrap()).unwrap());
+            made = made.within(usize::try_from(within.as_u64().unwrap()).unwrap());
         }
         if let Some(agent) = input.get("agent") {
-            grant = grant.identified(text(agent));
+            made = made.identified(text(agent));
         }
-        grant
+        made
+    }
+
+    /// `made` with `allowing_http` where `input` asks, and every setting of
+    /// `input`, and of its `again` after them.
+    fn set<S: Settings>(mut made: S, input: &Value) -> S {
+        if allowing_http(input) {
+            made = made.allowing_http();
+        }
+        made = settings(made, input);
+        if let Some(again) = input.get("again") {
+            made = settings(made, again);
+        }
+        made
+    }
+
+    /// The device authorization `input` gives.
+    fn device_authorization(input: &Value) -> DeviceAuthorization {
+        let mut made = DeviceAuthorization::new();
+        for param in input["params"].as_array().unwrap() {
+            made = match text(&param[0]) {
+                "scope" => made.scope(text(&param[1])),
+                "with" => made.with(text(&param[1]), text(&param[2])),
+                other => panic!("no parameter {other}"),
+            };
+        }
+        set(made, input)
+    }
+
+    /// The revocation `input` gives.
+    fn revocation(input: &Value) -> Revocation {
+        let mut made = Revocation::new(secret(&input["token"]));
+        for param in input["params"].as_array().unwrap() {
+            made = match text(&param[0]) {
+                "token_type_hint" => made.token_type_hint(text(&param[1])),
+                "with" => made.with(text(&param[1]), text(&param[2])),
+                other => panic!("no parameter {other}"),
+            };
+        }
+        set(made, input)
+    }
+
+    /// What `input` asks of the device authorization or the revocation its
+    /// `case` names.
+    fn posted(case: &str, input: &Value) -> Result<Value, &'static str> {
+        let endpoint = text(&input["endpoint"]);
+        let client = client(&input["client"]);
+        let kind = |error: Error| error.kind();
+        match kind_of(case) {
+            ("device", "request") => device_authorization(input)
+                .request(endpoint, &client)
+                .map(|request| sent(request, input))
+                .map_err(kind),
+            ("device", "preview") => device_authorization(input)
+                .preview(endpoint, &client)
+                .map(|preview| shown(&preview))
+                .map_err(kind),
+            ("revocation", "request") => revocation(input)
+                .request(endpoint, &client)
+                .map(|request| sent(request, input))
+                .map_err(kind),
+            ("revocation", "preview") => revocation(input)
+                .preview(endpoint, &client)
+                .map(|preview| shown(&preview))
+                .map_err(kind),
+            other => panic!("no kind of case {other:?}"),
+        }
+    }
+
+    /// The first two directories of `case`.
+    fn kind_of(case: &str) -> (&str, &str) {
+        let mut parts = case.split('/');
+        (parts.next().unwrap(), parts.next().unwrap())
+    }
+
+    /// What an answer that gave nothing names, as a vector writes it.
+    fn failed(error: &Error) -> Value {
+        json!({ "failed": {
+            "kind": error.kind(),
+            "status": error.status(),
+            "code": error.code(),
+            "number": error.number(),
+            "retry_after": error.retry_after().map(|wait| wait.as_secs()),
+        }})
+    }
+
+    fn device_read(input: &Value) -> Value {
+        let read = if allowing_http(input) {
+            Device::read_allowing_http
+        } else {
+            Device::read
+        };
+        match read(response(input)) {
+            Ok(device) => json!({ "device": {
+                "device_code": device.device_code().expose(),
+                "user_code": device.user_code().expose(),
+                "verification_uri": device.verification_uri(),
+                "verification_uri_complete":
+                    device.verification_uri_complete().map(|uri| uri.expose().clone()),
+                "expires_in": device.expires_in().as_secs(),
+                "interval": device.interval().as_secs(),
+            }}),
+            Err(error) => failed(&error),
+        }
+    }
+
+    fn poll(input: &Value) -> Value {
+        let interval = input.get("interval").map_or(Device::INTERVAL, |seconds| {
+            Duration::from_secs(seconds.as_u64().unwrap())
+        });
+        let mut polling = Polling::every(interval);
+        let answers: Vec<Value> = input["steps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|step| {
+                if step.get("timed_out").is_some() {
+                    return json!({ "wait": polling.timed_out().as_secs() });
+                }
+                match polling.read(response(step)) {
+                    Ok(Some(token)) => json!({ "token": token.access_token().expose() }),
+                    Ok(None) => json!({ "wait": polling.interval().as_secs() }),
+                    Err(error) => failed(&error),
+                }
+            })
+            .collect();
+        json!(answers)
+    }
+
+    fn revocation_read(input: &Value) -> Value {
+        match Revocation::read(response(input)) {
+            Ok(()) => json!({ "revoked": true }),
+            Err(error) => failed(&error),
+        }
     }
 
     fn response(input: &Value) -> Response {
@@ -565,6 +768,10 @@ mod runner {
             "pkce" => pkce(input),
             "authorization" => authorization(input),
             "callback" => returned(input),
+            "device" if case.starts_with("device/read/") => Ok(device_read(input)),
+            "device" if case.starts_with("device/poll/") => Ok(poll(input)),
+            "revocation" if case.starts_with("revocation/read/") => Ok(revocation_read(input)),
+            "device" | "revocation" => posted(case, input),
             "discovery" if case.starts_with("discovery/url/") => discovery_url(input),
             "discovery" if case.starts_with("discovery/read/") => discovery_read(input),
             #[cfg(feature = "vendors")]

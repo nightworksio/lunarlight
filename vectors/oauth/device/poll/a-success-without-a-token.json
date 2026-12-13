@@ -1,0 +1,32 @@
+{
+  "component": "oauth",
+  "case": "device/poll/a-success-without-a-token",
+  "input": {
+    "steps": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{}"
+      }
+    ],
+    "interval": 5
+  },
+  "expect": {
+    "ok": [
+      {
+        "failed": {
+          "kind": "tokenless",
+          "status": null,
+          "code": null,
+          "number": null,
+          "retry_after": null
+        }
+      }
+    ]
+  }
+}

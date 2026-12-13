@@ -1,0 +1,26 @@
+{
+  "component": "oauth",
+  "case": "device/read/numbers-written-as-digits",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"device_code\":\"d\",\"user_code\":\"u\",\"verification_uri\":\"https://example.com/device\",\"expires_in\":\"600\",\"interval\":\"10\"}"
+  },
+  "expect": {
+    "ok": {
+      "device": {
+        "device_code": "d",
+        "user_code": "u",
+        "verification_uri": "https://example.com/device",
+        "verification_uri_complete": null,
+        "expires_in": 600,
+        "interval": 10
+      }
+    }
+  }
+}

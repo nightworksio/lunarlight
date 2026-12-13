@@ -1,0 +1,21 @@
+{
+  "component": "oauth",
+  "case": "revocation/preview/refused/empty-hint",
+  "input": {
+    "endpoint": "https://server.example.com/revoke",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "token": "",
+    "params": [
+      [
+        "token_type_hint",
+        ""
+      ]
+    ]
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

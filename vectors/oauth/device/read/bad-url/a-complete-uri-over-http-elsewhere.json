@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "device/read/bad-url/a-complete-uri-over-http-elsewhere",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"device_code\":\"d\",\"user_code\":\"u\",\"verification_uri\":\"https://example.com/device\",\"expires_in\":1,\"verification_uri_complete\":\"http://example.com/device?user_code=u\"}"
+  },
+  "expect": {
+    "ok": {
+      "failed": {
+        "kind": "bad_url",
+        "status": null,
+        "code": null,
+        "number": null,
+        "retry_after": null
+      }
+    }
+  }
+}

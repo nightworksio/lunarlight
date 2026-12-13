@@ -1,0 +1,38 @@
+{
+  "component": "oauth",
+  "case": "device/poll/a-timeout-after-an-interval-of-none-waits-a-second",
+  "input": {
+    "steps": [
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"authorization_pending\"}"
+      },
+      {
+        "timed_out": true
+      },
+      {
+        "timed_out": true
+      }
+    ],
+    "interval": 0
+  },
+  "expect": {
+    "ok": [
+      {
+        "wait": 0
+      },
+      {
+        "wait": 1
+      },
+      {
+        "wait": 2
+      }
+    ]
+  }
+}

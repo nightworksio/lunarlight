@@ -1,0 +1,26 @@
+{
+  "component": "oauth",
+  "case": "device/read/allowing-http/refused/a-login",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"device_code\":\"d\",\"user_code\":\"u\",\"verification_uri\":\"http://user:pass@oauth.internal/device\",\"expires_in\":1}",
+    "allowing_http": true
+  },
+  "expect": {
+    "ok": {
+      "failed": {
+        "kind": "bad_url",
+        "status": null,
+        "code": null,
+        "number": null,
+        "retry_after": null
+      }
+    }
+  }
+}

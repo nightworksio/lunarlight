@@ -1,0 +1,15 @@
+{
+  "component": "oauth",
+  "case": "device/request/refused/a-fragment",
+  "input": {
+    "endpoint": "https://server.example.com/device#top",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "params": []
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

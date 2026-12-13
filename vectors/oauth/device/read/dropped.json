@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "device/read/dropped",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": null
+  },
+  "expect": {
+    "ok": {
+      "failed": {
+        "kind": "too_large",
+        "status": null,
+        "code": null,
+        "number": null,
+        "retry_after": null
+      }
+    }
+  }
+}

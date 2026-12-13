@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "device/read/bad-url/a-fragment",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"device_code\":\"d\",\"user_code\":\"u\",\"verification_uri\":\"https://example.com/device#code\",\"expires_in\":1}"
+  },
+  "expect": {
+    "ok": {
+      "failed": {
+        "kind": "bad_url",
+        "status": null,
+        "code": null,
+        "number": null,
+        "retry_after": null
+      }
+    }
+  }
+}

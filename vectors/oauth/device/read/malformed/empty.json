@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "device/read/malformed/empty",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "ok": {
+      "failed": {
+        "kind": "malformed",
+        "status": null,
+        "code": null,
+        "number": null,
+        "retry_after": null
+      }
+    }
+  }
+}

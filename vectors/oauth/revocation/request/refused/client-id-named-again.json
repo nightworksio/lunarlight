@@ -1,0 +1,22 @@
+{
+  "component": "oauth",
+  "case": "revocation/request/refused/client-id-named-again",
+  "input": {
+    "endpoint": "https://server.example.com/revoke",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "token": "t",
+    "params": [
+      [
+        "with",
+        "client_id",
+        "u"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

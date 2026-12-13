@@ -1,0 +1,26 @@
+{
+  "component": "oauth",
+  "case": "device/read/a-verification-url-where-there-is-no-uri",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"device_code\":\"d\",\"user_code\":\"u\",\"verification_url\":\"https://www.example.com/device\",\"expires_in\":1800,\"interval\":5}"
+  },
+  "expect": {
+    "ok": {
+      "device": {
+        "device_code": "d",
+        "user_code": "u",
+        "verification_uri": "https://www.example.com/device",
+        "verification_uri_complete": null,
+        "expires_in": 1800,
+        "interval": 5
+      }
+    }
+  }
+}

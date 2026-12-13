@@ -1,0 +1,56 @@
+{
+  "component": "oauth",
+  "case": "device/request/in-an-order-unreserved-within-a-bound-named",
+  "input": {
+    "endpoint": "https://server.example.com/device_authorization",
+    "client": {
+      "proof": "basic",
+      "id": "a:b",
+      "secret": "c d"
+    },
+    "params": [
+      [
+        "scope",
+        "x y*"
+      ],
+      [
+        "with",
+        "audience",
+        "z~"
+      ]
+    ],
+    "order": [
+      "audience",
+      "scope"
+    ],
+    "encoding": "unreserved",
+    "within": 4096,
+    "agent": "device/1.0 (tv)"
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://server.example.com/device_authorization",
+      "headers": [
+        [
+          "User-Agent",
+          "device/1.0 (tv)"
+        ],
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ],
+        [
+          "Authorization",
+          "Basic YSUzQWI6YyUyMGQ="
+        ]
+      ],
+      "body": "audience=z~&scope=x%20y%2A",
+      "most": 4096
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "oauth",
+  "case": "device/read/allowing-http/elsewhere",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"device_code\":\"d\",\"user_code\":\"u\",\"verification_uri\":\"http://oauth.internal/device\",\"verification_uri_complete\":\"http://oauth.internal/device?code=u\",\"expires_in\":1}",
+    "allowing_http": true
+  },
+  "expect": {
+    "ok": {
+      "device": {
+        "device_code": "d",
+        "user_code": "u",
+        "verification_uri": "http://oauth.internal/device",
+        "verification_uri_complete": "http://oauth.internal/device?code=u",
+        "expires_in": 1,
+        "interval": 5
+      }
+    }
+  }
+}

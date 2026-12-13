@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "revocation/request/refused/hint-twice",
+  "input": {
+    "endpoint": "https://server.example.com/revoke",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "token": "t",
+    "params": [
+      [
+        "token_type_hint",
+        "access_token"
+      ],
+      [
+        "token_type_hint",
+        "refresh_token"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

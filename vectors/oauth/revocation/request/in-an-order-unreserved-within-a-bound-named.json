@@ -1,0 +1,52 @@
+{
+  "component": "oauth",
+  "case": "revocation/request/in-an-order-unreserved-within-a-bound-named",
+  "input": {
+    "endpoint": "https://server.example.com/revoke",
+    "client": {
+      "proof": "basic",
+      "id": "a:b",
+      "secret": "c d"
+    },
+    "token": "a b*",
+    "params": [
+      [
+        "token_type_hint",
+        "refresh_token"
+      ]
+    ],
+    "order": [
+      "token_type_hint",
+      "client_id"
+    ],
+    "encoding": "unreserved",
+    "within": 512,
+    "agent": "app/2"
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://server.example.com/revoke",
+      "headers": [
+        [
+          "User-Agent",
+          "app/2"
+        ],
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ],
+        [
+          "Authorization",
+          "Basic YSUzQWI6YyUyMGQ="
+        ]
+      ],
+      "body": "token_type_hint=refresh_token&token=a%20b%2A",
+      "most": 512
+    }
+  }
+}

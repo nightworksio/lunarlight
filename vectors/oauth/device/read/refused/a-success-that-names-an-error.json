@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "device/read/refused/a-success-that-names-an-error",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"error\":\"invalid_scope\"}"
+  },
+  "expect": {
+    "ok": {
+      "failed": {
+        "kind": "refused",
+        "status": 200,
+        "code": "invalid_scope",
+        "number": null,
+        "retry_after": null
+      }
+    }
+  }
+}

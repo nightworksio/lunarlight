@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "device/read/tokenless/no-device-code",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"user_code\":\"u\",\"verification_uri\":\"https://example.com/device\",\"expires_in\":1}"
+  },
+  "expect": {
+    "ok": {
+      "failed": {
+        "kind": "tokenless",
+        "status": null,
+        "code": null,
+        "number": null,
+        "retry_after": null
+      }
+    }
+  }
+}

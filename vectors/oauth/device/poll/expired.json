@@ -1,0 +1,32 @@
+{
+  "component": "oauth",
+  "case": "device/poll/expired",
+  "input": {
+    "steps": [
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"expired_token\"}"
+      }
+    ],
+    "interval": 5
+  },
+  "expect": {
+    "ok": [
+      {
+        "failed": {
+          "kind": "refused",
+          "status": 400,
+          "code": "expired_token",
+          "number": null,
+          "retry_after": null
+        }
+      }
+    ]
+  }
+}

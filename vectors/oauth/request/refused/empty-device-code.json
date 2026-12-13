@@ -1,0 +1,19 @@
+{
+  "component": "oauth",
+  "case": "request/refused/empty-device-code",
+  "input": {
+    "endpoint": "https://server.example.com/token",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "grant": {
+      "type": "device_code",
+      "device_code": ""
+    },
+    "params": []
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

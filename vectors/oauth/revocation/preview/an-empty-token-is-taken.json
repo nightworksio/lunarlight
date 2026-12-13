@@ -1,0 +1,30 @@
+{
+  "component": "oauth",
+  "case": "revocation/preview/an-empty-token-is-taken",
+  "input": {
+    "endpoint": "https://server.example.com/revoke",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "token": "",
+    "params": []
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://server.example.com/revoke",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "token=&client_id=app"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "device/read/refused/not-json",
+  "input": {
+    "status": 400,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "Bad Request"
+  },
+  "expect": {
+    "ok": {
+      "failed": {
+        "kind": "refused",
+        "status": 400,
+        "code": null,
+        "number": null,
+        "retry_after": null
+      }
+    }
+  }
+}

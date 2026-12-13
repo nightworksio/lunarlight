@@ -1,0 +1,19 @@
+{
+  "component": "oauth",
+  "case": "device/request/refused/an-empty-agent-then-one-that-is-not",
+  "input": {
+    "endpoint": "https://server.example.com/device_authorization",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "params": [],
+    "again": {
+      "agent": "ok"
+    },
+    "agent": ""
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

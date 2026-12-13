@@ -1,0 +1,45 @@
+{
+  "component": "oauth",
+  "case": "device/poll/denied",
+  "input": {
+    "steps": [
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"authorization_pending\"}"
+      },
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"access_denied\"}"
+      }
+    ],
+    "interval": 5
+  },
+  "expect": {
+    "ok": [
+      {
+        "wait": 5
+      },
+      {
+        "failed": {
+          "kind": "refused",
+          "status": 400,
+          "code": "access_denied",
+          "number": null,
+          "retry_after": null
+        }
+      }
+    ]
+  }
+}

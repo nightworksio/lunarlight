@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "device/read/malformed/a-device-code-that-is-no-string",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"device_code\":1,\"user_code\":\"u\",\"verification_uri\":\"https://example.com/device\",\"expires_in\":1}"
+  },
+  "expect": {
+    "ok": {
+      "failed": {
+        "kind": "malformed",
+        "status": null,
+        "code": null,
+        "number": null,
+        "retry_after": null
+      }
+    }
+  }
+}

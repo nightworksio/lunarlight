@@ -1,0 +1,20 @@
+{
+  "component": "oauth",
+  "case": "revocation/read/a-redirect-is-no-success",
+  "input": {
+    "status": 302,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "ok": {
+      "failed": {
+        "kind": "refused",
+        "status": 302,
+        "code": null,
+        "number": null,
+        "retry_after": null
+      }
+    }
+  }
+}

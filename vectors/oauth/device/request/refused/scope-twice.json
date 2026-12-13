@@ -1,0 +1,24 @@
+{
+  "component": "oauth",
+  "case": "device/request/refused/scope-twice",
+  "input": {
+    "endpoint": "https://server.example.com/device_authorization",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "params": [
+      [
+        "scope",
+        "a"
+      ],
+      [
+        "scope",
+        "b"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

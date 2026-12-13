@@ -1,0 +1,15 @@
+{
+  "component": "oauth",
+  "case": "device/request/refused/http-elsewhere",
+  "input": {
+    "endpoint": "http://oauth.internal/device",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "params": []
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

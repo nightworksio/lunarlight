@@ -1,0 +1,26 @@
+{
+  "component": "oauth",
+  "case": "device/read/other-members-are-passed-over",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"device_code\":\"d\",\"user_code\":\"u\",\"verification_uri\":\"https://example.com/device\",\"expires_in\":1,\"message\":\"To sign in, use a web browser to open the page and enter the code.\"}"
+  },
+  "expect": {
+    "ok": {
+      "device": {
+        "device_code": "d",
+        "user_code": "u",
+        "verification_uri": "https://example.com/device",
+        "verification_uri_complete": null,
+        "expires_in": 1,
+        "interval": 5
+      }
+    }
+  }
+}

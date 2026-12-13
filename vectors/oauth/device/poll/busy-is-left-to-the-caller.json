@@ -1,0 +1,45 @@
+{
+  "component": "oauth",
+  "case": "device/poll/busy-is-left-to-the-caller",
+  "input": {
+    "steps": [
+      {
+        "status": 429,
+        "headers": [
+          [
+            "Retry-After",
+            "9"
+          ]
+        ],
+        "body": ""
+      },
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"authorization_pending\"}"
+      }
+    ],
+    "interval": 5
+  },
+  "expect": {
+    "ok": [
+      {
+        "failed": {
+          "kind": "busy",
+          "status": 429,
+          "code": null,
+          "number": null,
+          "retry_after": 9
+        }
+      },
+      {
+        "wait": 5
+      }
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "oauth",
+  "case": "device/request/refused/empty-scope",
+  "input": {
+    "endpoint": "https://server.example.com/device_authorization",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "params": [
+      [
+        "scope",
+        ""
+      ]
+    ]
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "component": "oauth",
+  "case": "device/poll/pending-answered-as-a-success-that-names-it",
+  "input": {
+    "steps": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"authorization_pending\",\"error_description\":\"x\"}"
+      },
+      {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"slow_down\",\"interval\":10}"
+      }
+    ],
+    "interval": 5
+  },
+  "expect": {
+    "ok": [
+      {
+        "wait": 5
+      },
+      {
+        "wait": 10
+      }
+    ]
+  }
+}

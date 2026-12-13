@@ -1,0 +1,31 @@
+{
+  "component": "oauth",
+  "case": "revocation/request/no-hint",
+  "input": {
+    "endpoint": "https://server.example.com/revoke",
+    "client": {
+      "proof": "post",
+      "id": "app",
+      "secret": "s"
+    },
+    "token": "an access token",
+    "params": []
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://server.example.com/revoke",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "token=an+access+token&client_id=app&client_secret=s"
+    }
+  }
+}

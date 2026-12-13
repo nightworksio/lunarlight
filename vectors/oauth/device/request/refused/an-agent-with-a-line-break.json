@@ -1,0 +1,16 @@
+{
+  "component": "oauth",
+  "case": "device/request/refused/an-agent-with-a-line-break",
+  "input": {
+    "endpoint": "https://server.example.com/device_authorization",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "params": [],
+    "agent": "a\r\nb"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

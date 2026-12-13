@@ -1,0 +1,64 @@
+{
+  "component": "oauth",
+  "case": "device/poll/a-timeout-doubles-every-wait-after-it",
+  "input": {
+    "steps": [
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"authorization_pending\"}"
+      },
+      {
+        "timed_out": true
+      },
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"authorization_pending\"}"
+      },
+      {
+        "timed_out": true
+      },
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"slow_down\"}"
+      }
+    ],
+    "interval": 5
+  },
+  "expect": {
+    "ok": [
+      {
+        "wait": 5
+      },
+      {
+        "wait": 10
+      },
+      {
+        "wait": 10
+      },
+      {
+        "wait": 20
+      },
+      {
+        "wait": 25
+      }
+    ]
+  }
+}

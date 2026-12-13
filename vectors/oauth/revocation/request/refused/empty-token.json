@@ -1,0 +1,16 @@
+{
+  "component": "oauth",
+  "case": "revocation/request/refused/empty-token",
+  "input": {
+    "endpoint": "https://server.example.com/revoke",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "token": "",
+    "params": []
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

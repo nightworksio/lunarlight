@@ -1,0 +1,26 @@
+{
+  "component": "oauth",
+  "case": "device/read/an-unsaid-interval-is-five-seconds",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"device_code\":\"d\",\"user_code\":\"019-450-730\",\"verification_uri\":\"https://example.com/device\",\"expires_in\":900}"
+  },
+  "expect": {
+    "ok": {
+      "device": {
+        "device_code": "d",
+        "user_code": "019-450-730",
+        "verification_uri": "https://example.com/device",
+        "verification_uri_complete": null,
+        "expires_in": 900,
+        "interval": 5
+      }
+    }
+  }
+}

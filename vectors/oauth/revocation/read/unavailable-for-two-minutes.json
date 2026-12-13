@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "revocation/read/unavailable-for-two-minutes",
+  "input": {
+    "status": 503,
+    "headers": [
+      [
+        "Retry-After",
+        "120"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "ok": {
+      "failed": {
+        "kind": "busy",
+        "status": 503,
+        "code": null,
+        "number": null,
+        "retry_after": 120
+      }
+    }
+  }
+}

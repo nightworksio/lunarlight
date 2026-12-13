@@ -1,0 +1,35 @@
+{
+  "component": "oauth",
+  "case": "device/request/allowing-http/elsewhere",
+  "input": {
+    "endpoint": "http://oauth.internal:8080/device",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "params": [
+      [
+        "scope",
+        "s"
+      ]
+    ],
+    "allowing_http": true
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "http://oauth.internal:8080/device",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "client_id=app&scope=s"
+    }
+  }
+}

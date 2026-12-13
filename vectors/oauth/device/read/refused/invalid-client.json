@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "device/read/refused/invalid-client",
+  "input": {
+    "status": 401,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"error\":\"invalid_client\",\"error_description\":\"Client authentication failed\"}"
+  },
+  "expect": {
+    "ok": {
+      "failed": {
+        "kind": "refused",
+        "status": 401,
+        "code": "invalid_client",
+        "number": null,
+        "retry_after": null
+      }
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "oauth",
+  "case": "revocation/read/invalid-client",
+  "input": {
+    "status": 401,
+    "headers": [],
+    "body": "{\"error\":\"invalid_client\"}"
+  },
+  "expect": {
+    "ok": {
+      "failed": {
+        "kind": "refused",
+        "status": 401,
+        "code": "invalid_client",
+        "number": null,
+        "retry_after": null
+      }
+    }
+  }
+}

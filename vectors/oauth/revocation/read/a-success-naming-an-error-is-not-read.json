@@ -1,0 +1,14 @@
+{
+  "component": "oauth",
+  "case": "revocation/read/a-success-naming-an-error-is-not-read",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": "{\"error\":\"invalid_token\"}"
+  },
+  "expect": {
+    "ok": {
+      "revoked": true
+    }
+  }
+}

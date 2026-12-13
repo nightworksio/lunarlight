@@ -1,0 +1,78 @@
+{
+  "component": "oauth",
+  "case": "device/poll/a-slow-down-that-states-a-longer-interval",
+  "input": {
+    "steps": [
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"slow_down\",\"interval\":12}"
+      },
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"slow_down\",\"interval\":13}"
+      },
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"slow_down\",\"interval\":\"30\"}"
+      },
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"slow_down\",\"interval\":\"x\"}"
+      },
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\":\"authorization_pending\"}"
+      }
+    ],
+    "interval": 5
+  },
+  "expect": {
+    "ok": [
+      {
+        "wait": 12
+      },
+      {
+        "wait": 17
+      },
+      {
+        "wait": 30
+      },
+      {
+        "wait": 35
+      },
+      {
+        "wait": 35
+      }
+    ]
+  }
+}

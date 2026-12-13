@@ -1,0 +1,14 @@
+{
+  "component": "oauth",
+  "case": "revocation/read/revoked",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "ok": {
+      "revoked": true
+    }
+  }
+}

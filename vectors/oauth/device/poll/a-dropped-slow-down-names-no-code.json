@@ -1,0 +1,32 @@
+{
+  "component": "oauth",
+  "case": "device/poll/a-dropped-slow-down-names-no-code",
+  "input": {
+    "steps": [
+      {
+        "status": 400,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": null
+      }
+    ],
+    "interval": 5
+  },
+  "expect": {
+    "ok": [
+      {
+        "failed": {
+          "kind": "refused",
+          "status": 400,
+          "code": null,
+          "number": null,
+          "retry_after": null
+        }
+      }
+    ]
+  }
+}

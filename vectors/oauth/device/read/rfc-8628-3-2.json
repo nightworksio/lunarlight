@@ -1,0 +1,26 @@
+{
+  "component": "oauth",
+  "case": "device/read/rfc-8628-3-2",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"device_code\":\"GmRhmhcxhwAzkoEqiMEg<>_DnyEysNkuNhszIySk9eS\",\"user_code\":\"WDJB-MJHT\",\"verification_uri\":\"https://example.com/device\",\"verification_uri_complete\":\"https://example.com/device?user_code=WDJB-MJHT\",\"expires_in\":1800,\"interval\":5}"
+  },
+  "expect": {
+    "ok": {
+      "device": {
+        "device_code": "GmRhmhcxhwAzkoEqiMEg<>_DnyEysNkuNhszIySk9eS",
+        "user_code": "WDJB-MJHT",
+        "verification_uri": "https://example.com/device",
+        "verification_uri_complete": "https://example.com/device?user_code=WDJB-MJHT",
+        "expires_in": 1800,
+        "interval": 5
+      }
+    }
+  }
+}
