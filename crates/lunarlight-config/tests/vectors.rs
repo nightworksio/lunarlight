@@ -362,18 +362,7 @@ mod runner {
                     other => panic!("no kind of region case {other}"),
                 })
             }),
-            ["ours", how] => {
-                Marker::new(&Input::given(input.prefix.as_ref(), "prefix")).map(|marker| match *how
-                {
-                    "mark" => json!(marker.mark(input.text())),
-                    "check" => match marker.check(input.text()) {
-                        Standing::Ours(rest) => json!({ "standing": "ours", "rest": rest }),
-                        Standing::Changed => json!({ "standing": "changed" }),
-                        Standing::Unmarked => json!({ "standing": "unmarked" }),
-                    },
-                    other => panic!("no kind of marker case {other}"),
-                })
-            }
+            ["ours", how] => ours(how, input),
             ["toml", "refused"] => {
                 let message = Input::given(input.message.as_ref(), "message");
                 Err(Error::toml(
@@ -384,6 +373,19 @@ mod runner {
             }
             _ => panic!("{case} is no kind of case this runner knows"),
         }
+    }
+
+    /// What a marker case, `how` it asks, answers for `input`.
+    fn ours(how: &str, input: &Input) -> Result<Json, Error> {
+        Marker::new(&Input::given(input.prefix.as_ref(), "prefix")).map(|marker| match how {
+            "mark" => json!(marker.mark(input.text())),
+            "check" => match marker.check(input.text()) {
+                Standing::Ours(rest) => json!({ "standing": "ours", "rest": rest }),
+                Standing::Changed => json!({ "standing": "changed" }),
+                Standing::Unmarked => json!({ "standing": "unmarked" }),
+            },
+            other => panic!("no kind of marker case {other}"),
+        })
     }
 
     #[test]
