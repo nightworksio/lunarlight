@@ -858,6 +858,11 @@ impl<'t> Scan<'t> {
 /// A basic string's text, its escapes read as a TOML reader reads them: a
 /// `\` before what escapes nothing is kept, with what follows it read as
 /// itself, and a code too short or of no character is U+FFFD.
+///
+/// It follows TOML's escapes of a basic string, `\e` and `\x` of TOML 1.1
+/// among them. The escapes of ci, markdown, xml, yaml, codegen and shown
+/// look alike and each follows the definition of its own reader, so none is
+/// shared with another.
 fn unescaped(written: &str) -> String {
     let mut text = String::with_capacity(written.len());
     let mut characters = written.chars();
