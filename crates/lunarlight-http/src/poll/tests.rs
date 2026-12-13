@@ -426,7 +426,7 @@ fn an_item_is_fresh_where_the_poll_before_had_not_read_it_and_once() {
 }
 
 #[test]
-fn a_read_to_the_end_reads_past_a_page_that_holds_what_was_read() {
+fn a_whole_read_of_dated_items_reads_past_a_page_that_holds_what_was_read() {
     let pages = [
         (listing(&["2026-01-02T00:00:00Z"]), After::Page(1)),
         (listing(&["2026-01-03T00:00:00Z"]), After::Page(2)),
@@ -434,20 +434,17 @@ fn a_read_to_the_end_reads_past_a_page_that_holds_what_was_read() {
     ];
     let read = read_through(marked("2026-01-02T00:00:00Z"), 4, &pages);
     assert_eq!(read.pages(), 1);
-    let mut read = ReadBack::new(marked("2026-01-02T00:00:00Z"), 4).to_the_end();
+    let mut read = ReadBack::whole(marked("2026-01-02T00:00:00Z"), 4);
     assert!(read.page(&ok(), &pages[0].0));
     assert_eq!(read.onward(After::Page(())), Some(()));
     assert!(read.page(&ok(), &pages[1].0));
     assert_eq!(read.onward(After::<()>::End), None);
     assert!(!read.cut());
     // It is cut where it stops at the most pages before the end.
-    let mut read = ReadBack::new(marked("2026-01-02T00:00:00Z"), 1).to_the_end();
+    let mut read = ReadBack::whole(marked("2026-01-02T00:00:00Z"), 1);
     assert!(read.page(&ok(), &pages[0].0));
     assert_eq!(read.onward(After::Page(())), None);
     assert!(read.cut());
-    // A first poll reads the first page alone all the same.
-    let mut read = ReadBack::new(Cursor::default(), 4).to_the_end();
-    assert!(!read.page(&ok(), &pages[0].0));
 }
 
 #[test]

@@ -313,10 +313,8 @@ enum First {
 enum Until {
     /// At a page that holds an item the poll before had read.
     Reached,
-    /// At the listing's end.
-    End,
     /// At the listing's end, whatever the cursor read: the read is whole.
-    Whole,
+    End,
 }
 
 /// The read of a listing by one poll, a page at a time, held as values.
@@ -386,10 +384,13 @@ impl ReadBack {
     /// first page that nothing changed on says nothing of the pages after
     /// it. So the read goes on to the listing's end, and is cut where the
     /// most pages stop it before, and [`asked`](Self::asked) writes the
-    /// first request with no validators. A first poll reads every page it
-    /// may as well: the next poll finds what is fresh on each by the ids
-    /// this one read there, and would otherwise find every item past the
-    /// first page fresh.
+    /// first request with no validators. A listing held to what changed
+    /// since the mark that is ordered by time after all costs at most a
+    /// page more so, and an item at the mark's time listed past one at it
+    /// that was read is found. A first poll reads every page it may as
+    /// well: the next poll finds what is fresh on each by the ids this one
+    /// read there, and would otherwise find every item past the first page
+    /// fresh.
     ///
     /// The next cursor keeps the first page's validators all the same, as
     /// they are harmless to a read that never asks with them. A caller
@@ -400,24 +401,9 @@ impl ReadBack {
     #[must_use]
     pub fn whole(before: Cursor, most_pages: usize) -> Self {
         Self {
-            until: Until::Whole,
+            until: Until::End,
             ..Self::new(before, most_pages)
         }
-    }
-
-    /// The same read, of a listing the server holds to what changed since
-    /// the cursor's mark, as a request asks with a `since` at it: it reads
-    /// on to the listing's end, up to the most pages, whatever a page
-    /// holds. A server that lists such a listing in an order other than by
-    /// the time an item last changed, as Forgejo lists its issues by when
-    /// each was made, lists an item the poll before had read ahead of one
-    /// it had not, so an item read says nothing of those after it. Where
-    /// the order is by time the read costs at most a page more, and finds
-    /// an item at the mark's time listed past one at it that was read.
-    #[must_use]
-    pub const fn to_the_end(mut self) -> Self {
-        self.until = Until::End;
-        self
     }
 
     /// `request` for the first page, asking only for what changed since the
@@ -425,16 +411,15 @@ impl ReadBack {
     #[must_use]
     pub fn asked(&self, request: Request) -> Request {
         match self.until {
-            Until::Whole => request,
-            Until::Reached | Until::End => self.before.asked(request),
+            Until::Reached => self.before.asked(request),
+            Until::End => request,
         }
     }
 
     /// Weighs the page `response` answered, which lists `items`, and says
     /// whether to read the page after it: where the poll before read
-    /// something, while no item the page lists is one it had read, or
-    /// whatever the page lists where the read goes on to the listing's end;
-    /// always where the read is whole.
+    /// something, while no item the page lists is one it had read, or,
+    /// where the read is whole, whatever the page lists.
     ///
     /// A first page that answers that nothing changed ends the read, the
     /// cursor kept as it was. A page that is no success ends it too, its
@@ -473,8 +458,7 @@ impl ReadBack {
             Until::Reached => {
                 self.before.reads_back() && !items.iter().any(|item| self.before.knows(item))
             }
-            Until::End => self.before.reads_back(),
-            Until::Whole => true,
+            Until::End => true,
         };
         self.onward
     }
@@ -555,7 +539,7 @@ impl ReadBack {
     /// Whether it stopped before it reached what the poll before had read:
     /// at the most pages it reads, or at a next page the caller does not
     /// follow, while the last page it read held nothing the poll before had
-    /// read, or before the listing's end where it reads to it or is whole;
+    /// read, or before the listing's end where it is whole;
     /// at a later page that was no success; or where the caller
     /// [cut it short](Self::cut_short).
     #[must_use]
