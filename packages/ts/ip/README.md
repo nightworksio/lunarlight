@@ -46,6 +46,8 @@ Address.read('::ffff:10.0.0.1').public(); // false: it carries a private IPv4 ad
   IANA's registries: not where a block that holds it says it is not
   globally reachable, not IPv4 multicast, not IPv6 outside `2000::/3` or in
   `3ff0::/12`, and, for an IPv6 address that carries an IPv4 one, not where
-  that one is not. Teredo is never public, as all of `2001::/23` is not.
+  that one is not. Teredo is never public, as all of `2001::/23` is not,
+  nor is an IPv4-compatible address, as all of `::/96` lies outside
+  `2000::/3`.
 - An `IpError` holds its kind and nothing of the text, so it may be
   printed wherever the text may not.

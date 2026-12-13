@@ -89,13 +89,20 @@ test('an address is public where no registry says otherwise and what it carries 
         false,
         true,
     ]);
-    // A carried address decides; Teredo never is; ISATAP is judged by both.
+    // A carried address decides; Teredo and IPv4-compatible never are; ISATAP is judged by both.
     expect(['::ffff:10.0.0.1', '::ffff:8.8.8.8', '2002:808:808::1'].map(answer)).toEqual([
         false,
         true,
         true,
     ]);
     expect(answer('2001:0:c058:630a::3fa7:9cf5')).toBe(false);
+    expect(['::8.8.8.8', '::1.2.3.4', '::127.0.0.1', '::2', '::1:0'].map(answer)).toEqual([
+        false,
+        false,
+        false,
+        false,
+        false,
+    ]);
     expect(
         ['2000::5efe:192.168.0.1', '2000::5efe:192.88.99.10', 'fd00::5efe:192.88.99.10'].map(
             answer,

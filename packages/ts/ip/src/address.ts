@@ -187,21 +187,27 @@ export class Address {
     /**
      * Whether the address is public: no registry of IANA's says it is not out on the internet, and,
      * where it carries an IPv4 address, that address is public too, as the Rust crate's `public`
-     * answers.
+     * answers. No IPv4-compatible address is public.
      *
      * A block of the special-purpose registries that holds it and says it is not globally reachable
      * refuses it, whatever a narrower block says. IPv4's multicast is not public, nor is IPv6
      * outside `2000::/3`, the one block addresses on the internet are handed out from, nor
      * `3ff0::/12` around the retired 6bone. An IPv6 address that carries an IPv4 one is judged by
-     * that address, as a connection to it ends there; Teredo, which lies in `2001::/23`, is judged
-     * as itself, and ISATAP by both its prefix and the IPv4 address it carries.
+     * that address, as a connection to it ends there; Teredo, which lies in `2001::/23`, and
+     * IPv4-compatible, which lies outside `2000::/3` (RFC 4291 deprecates it and nothing routes
+     * it), are judged as themselves, and ISATAP by both its prefix and the IPv4 address it carries.
      */
     public(): boolean {
         if (this.#bytes.length === 4) {
             return reachable(this) && !listed(MULTICAST_V4, this);
         }
         const carried = this.carried();
-        if (carried === undefined || carried.form === 'teredo' || carried.form === 'isatap') {
+        if (
+            carried === undefined ||
+            carried.form === 'teredo' ||
+            carried.form === 'compatible' ||
+            carried.form === 'isatap'
+        ) {
             return (
                 (carried?.form !== 'isatap' || carried.ipv4.public()) &&
                 listed(GLOBAL_V6, this) &&
