@@ -1,23 +1,13 @@
 //! The `poll/read/` cases: a listing read back by one poll, page by page,
 //! as the head of `vectors.rs` describes them.
 
-use lunarlight_http::{After, Cursor, Headers, Method, ReadBack, Request, Response};
-use lunarlight_http::{Stamped, Validators};
+use lunarlight_http::{After, Headers, Method, ReadBack, Request, Response, Stamped};
 use lunarlight_secret::SecretText;
+use lunarlight_testkit::vectors::PollCursor;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
 use crate::runner::Input;
-
-/// What the poll before a read left, as a vector writes it.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct Before {
-    pub(crate) etag: Option<String>,
-    pub(crate) last_modified: Option<String>,
-    pub(crate) mark: Option<String>,
-    pub(crate) seen: Vec<String>,
-}
 
 /// One page a listing answers a read with.
 #[derive(Deserialize)]
@@ -32,12 +22,7 @@ pub(crate) struct Page {
 /// The answer to a vector below `poll/read/`.
 pub(crate) fn answer(input: &Input) -> Json {
     let before = input.cursor.as_ref().expect("the vector names a cursor");
-    let mark = before.mark.as_deref().map(|mark| {
-        mark.parse::<jiff::Timestamp>()
-            .expect("the vector's mark is a timestamp")
-    });
-    let validators = Validators::given(before.etag.as_deref(), before.last_modified.as_deref());
-    let cursor = Cursor::new(validators, mark, before.seen.clone());
+    let cursor = before.cursor();
     let most = input.most_pages.expect("the vector names the most pages");
     let pages = input.pages.as_deref().expect("the vector names pages");
     let mut read = ReadBack::new(cursor, most);
@@ -82,11 +67,6 @@ pub(crate) fn answer(input: &Input) -> Json {
         "changed": read.changed(),
         "cut": read.cut(),
         "newest": nanos(read.newest()),
-        "cursor": {
-            "etag": cursor.validators().etag(),
-            "last_modified": cursor.validators().last_modified(),
-            "mark": nanos(cursor.mark()),
-            "seen": cursor.seen(),
-        },
+        "cursor": PollCursor::written(&cursor),
     } })
 }

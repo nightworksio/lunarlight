@@ -343,7 +343,7 @@ mod runner {
         pub(crate) scheme: Option<String>,
         pub(crate) authority: Option<String>,
         pub(crate) page: Option<String>,
-        pub(crate) cursor: Option<crate::poll::Before>,
+        pub(crate) cursor: Option<lunarlight_testkit::vectors::PollCursor>,
         pub(crate) most_pages: Option<usize>,
         pub(crate) remembered: Option<usize>,
         pub(crate) pages: Option<Vec<crate::poll::Page>>,
