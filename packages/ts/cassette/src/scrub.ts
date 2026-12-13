@@ -43,7 +43,7 @@ export const MOST_BODY_BYTES: number = 1 << 20;
 
 /**
  * The fewest characters a value the rules take out of a request's URL has for it to be looked for
- * in the rest of its exchange.
+ * in the rest of the recording.
  *
  * Every value the rules take out of a URL is a credential to them, but a short one is also a word, a
  * number or an id that a body holds for other reasons: `?code=12` would take every `12` out of the
@@ -204,23 +204,13 @@ export class Scrub {
             (secret) => trimmedWhite(secret) !== '',
         );
         const rules: Options = { ...this.#redact, marker: REDACTED };
-        const [gate, redactor] = knowing(rules, secrets);
-        const redact = new Redact(redactor);
-        // An exchange whose URL a secret is taken out of looks for it in the rest of the exchange
-        // too, by a redactor and a gate of its own.
-        const gates: Gate[] = [];
-        const redacted = each(recording, (exchange) => {
-            const found = fromUrl(redactor, exchange.request.url);
-            if (found.length === 0) {
-                gates.push(gate);
-                return this.#redacted(exchange, redact, gate);
-            }
-            const [own, by] = knowing(rules, [...secrets, ...found]);
-            gates.push(own);
-            return this.#redacted(exchange, new Redact(by), own);
-        });
-        const gateOf = (index: number): Gate => gates[index] ?? gate;
-        passes(gateOf, redacted);
+        // What the rules take out of a request's URL is looked for in every exchange: an answer
+        // before it may have handed the URL out.
+        secrets.push(...fromUrls(knowing(rules, secrets), recording));
+        const gate = ruled(() => new Gate(secrets.map((secret) => new Secret(secret))));
+        const redact = new Redact(knowing(rules, secrets));
+        const redacted = each(recording, (exchange) => this.#redacted(exchange, redact, gate));
+        passes(gate, redacted);
         const replace = new Replace(
             this.#replace,
             this.#ids === undefined
@@ -231,7 +221,7 @@ export class Scrub {
                   ),
         );
         const replaced = each(redacted, (exchange) => rewritten(exchange, replace));
-        passes(gateOf, replaced);
+        passes(gate, replaced);
         return replaced;
     }
 
@@ -279,35 +269,40 @@ export class Scrub {
 
 inspectedAs(Scrub, 'Scrub', (scrub) => scrub.toJSON());
 
-/** Throws where the gate of an exchange, which `gateOf` hands out by its index, finds a credential. */
-function passes(gateOf: (index: number) => Gate, recording: Recording): void {
-    const places = leaks(gateOf, recording);
+/** Throws where `gate` finds a credential in `recording`. */
+function passes(gate: Gate, recording: Recording): void {
+    const places = leaks(gate, recording);
     if (places.length > 0) {
         throw Refused.leak(places);
     }
 }
 
-/**
- * A gate of `secrets`, and a redactor of `rules` that also removes each of them as it may be written
- * in a text, in each of redact's spellings. What is written in another way is for the gate to find.
- */
-function knowing(rules: Options, secrets: readonly string[]): [Gate, Redactor] {
+/** What `make` makes, where the rules it is made of can be kept. */
+function ruled<Made>(make: () => Made): Made {
     try {
-        return [
-            new Gate(secrets.map((secret) => new Secret(secret))),
-            new Redactor({ ...rules, known: secrets.flatMap(spelled).map((value) => ({ value })) }),
-        ];
+        return make();
     } catch (error) {
         throw new Refused('rules', (error as RuleError).message);
     }
 }
 
 /**
- * What `redactor` takes out of `url`, around the markers in it, of {@link SHORTEST_FROM_URL}
- * characters or more, each once.
+ * A redactor of `rules` that also removes each of `secrets` as it may be written in a text, in each
+ * of redact's spellings. What is written in another way is for the gate to find.
  */
-function fromUrl(redactor: Redactor, url: string): string[] {
-    const taken = new Marked(url).around.flatMap((piece) => redactor.taken(piece));
+function knowing(rules: Options, secrets: readonly string[]): Redactor {
+    const known = secrets.flatMap(spelled).map((value) => ({ value }));
+    return ruled(() => new Redactor({ ...rules, known }));
+}
+
+/**
+ * What `redactor` takes out of the URL of each request of `recording`, around the markers in it, of
+ * {@link SHORTEST_FROM_URL} characters or more, each once.
+ */
+function fromUrls(redactor: Redactor, recording: Recording): string[] {
+    const taken = recording.exchanges.flatMap(({ request }) =>
+        new Marked(request.url).around.flatMap((piece) => redactor.taken(piece)),
+    );
     const long = taken
         .map((secret) => secret.expose())
         .filter((value) => Array.from(value).length >= SHORTEST_FROM_URL);

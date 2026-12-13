@@ -13,14 +13,12 @@ import { carries, masked } from './credentials.ts';
 import { type Rewrite, rewritten } from './json.ts';
 
 /**
- * Each place in `recording` that holds one of the secrets the gate of its exchange looks for, which
- * `gateOf` hands out by the exchange's index, or a credential in the clear. It says where, and never
- * what.
+ * Each place in `recording` that holds one of the secrets `gate` looks for, or a credential in the
+ * clear. It says where, and never what.
  */
-export function leaks(gateOf: (index: number) => Gate, recording: Recording): string[] {
+export function leaks(gate: Gate, recording: Recording): string[] {
     const found: string[] = [];
     recording.exchanges.forEach(({ request, answer }, index) => {
-        const gate = gateOf(index);
         if (gate.finds(utf8(request.url))) {
             found.push(`exchange ${index}, in the URL`);
         }

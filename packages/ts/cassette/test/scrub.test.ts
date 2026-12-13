@@ -111,29 +111,29 @@ test('each place is named and nothing is quoted', () => {
     });
     const quiet = exchange(asked(URL), answered(200, '[1]'));
     const recording: Recording = { exchanges: [quiet, exchange(request, response)] };
-    expect(leaks(gate, recording)).toEqual([
+    expect(leaks(gate(), recording)).toEqual([
         'exchange 1, in the URL',
         'exchange 1, in a header of the request: Authorization',
         'exchange 1, in a header of the response: X-Echo',
         'exchange 1, in the body of the response',
     ]);
-    expect(leaks(gate, { exchanges: [quiet, { request: asked(URL), answer: 'broken' }] })).toEqual(
-        [],
-    );
     expect(
-        leaks(gate, { exchanges: [quiet, exchange(asked(URL), answered(200, SECRET))] }),
+        leaks(gate(), { exchanges: [quiet, { request: asked(URL), answer: 'broken' }] }),
+    ).toEqual([]);
+    expect(
+        leaks(gate(), { exchanges: [quiet, exchange(asked(URL), answered(200, SECRET))] }),
     ).toEqual(['exchange 1, in the body of the response']);
     const sent = askedWith(asked(URL), { body: new Held(utf8(SECRET)) });
-    expect(leaks(gate, { exchanges: [{ request: sent, answer: 'broken' }] })).toEqual([
+    expect(leaks(gate(), { exchanges: [{ request: sent, answer: 'broken' }] })).toEqual([
         'exchange 0, in the body of the request',
     ]);
     expect(
-        leaks(gate, {
+        leaks(gate(), {
             exchanges: [exchange(asked(URL, headers('Cookie: [REDACTED]')), answered(200, ''))],
         }),
     ).toEqual([]);
     expect(
-        leaks(gate, {
+        leaks(gate(), {
             exchanges: [
                 exchange(
                     asked(URL),
@@ -367,27 +367,28 @@ function bodyOf(answer: Exchange['answer'] | undefined): string {
 
 const TOKEN = 'f3a9c2e17b4d8a06';
 
-test('what is taken from a URL is taken from its exchange', () => {
+// A mail API's answer hands the reset link out before the reset is asked for, under a name no rule
+// reads.
+test('what is taken from a URL is taken from every exchange', () => {
+    const sent = exchange(asked(URL), answered(200, `{"preview":"Reset: ${URL}r?t=${TOKEN}"}`));
     const request = asked(`${URL}password/reset/${TOKEN}?email=a`, headers(`X-Reset: ${TOKEN}`));
     const response = answered(
         200,
         `<input type="hidden" name="t" value="${TOKEN}"> ${JSON.stringify(TOKEN)}`,
         headers(`Location: /done?from=${TOKEN}`),
     );
-    // Another exchange is not this one's: what it holds is its own.
-    const other = exchange(asked(URL), answered(200, TOKEN));
     const [first, second] = resetting().scrubbed(
-        new Cassette([exchange(request, response), other]),
+        new Cassette([sent, exchange(request, response)]),
     ).exchanges;
-    expect(first?.request.url).toBe(`${URL}password/reset/[REDACTED]?email=a`);
-    expect(first?.request.headers).toEqual(headers('X-Reset: [REDACTED]'));
-    expect(bodyOf(first?.answer)).toBe(
+    expect(bodyOf(first?.answer)).toBe(`{"preview":"Reset: ${URL}r?t=[REDACTED]"}`);
+    expect(second?.request.url).toBe(`${URL}password/reset/[REDACTED]?email=a`);
+    expect(second?.request.headers).toEqual(headers('X-Reset: [REDACTED]'));
+    expect(bodyOf(second?.answer)).toBe(
         '<input type="hidden" name="t" value="[REDACTED]"> "[REDACTED]"',
     );
-    expect(typeof first?.answer === 'object' && first.answer.headers).toEqual(
+    expect(typeof second?.answer === 'object' && second.answer.headers).toEqual(
         headers('Location: /done?from=[REDACTED]'),
     );
-    expect(bodyOf(second?.answer)).toBe(TOKEN);
 });
 
 test('a short value is taken from the URL alone', () => {
