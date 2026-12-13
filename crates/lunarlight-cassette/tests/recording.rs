@@ -33,7 +33,7 @@ mod tests {
     }
 
     /// A clock that moves while the answer is waited for.
-    struct Slow<'c>(ScriptedHttp, &'c FakeClock);
+    struct Slow<'c>(&'c ScriptedHttp, &'c FakeClock);
 
     impl Http for Slow<'_> {
         async fn send(&self, request: Request) -> Result<Response, HttpError> {
@@ -47,7 +47,7 @@ mod tests {
         let http = ScriptedHttp::default()
             .answering(Method::Get, NOTES, answer(&format!("[\"{KEY}\"]")))
             .failing(Method::Get, NOTES, UnansweredKind::TimedOut);
-        let recorder = Recorder::new(http, clock());
+        let recorder = Recorder::new(&http, clock());
         assert!(answered(recorder.send(asking())).unwrap().is_ok());
         assert!(answered(recorder.send(asking())).unwrap().is_err());
         let made = recorder.cassette().unwrap();
@@ -77,7 +77,7 @@ mod tests {
     fn a_name_and_a_time_are_written_where_that_was_asked_for() {
         let clock = clock();
         let http = ScriptedHttp::default().answering(Method::Get, NOTES, answer(""));
-        let recorder = Recorder::new(Slow(http, &clock), clock.clone())
+        let recorder = Recorder::new(Slow(&http, &clock), clock.clone())
             .naming()
             .timing();
         answered(recorder.send(asking())).unwrap().unwrap();
@@ -90,25 +90,27 @@ mod tests {
                 "Bearer [REDACTED:API_TOKEN]".to_owned()
             )]
         );
+        assert_eq!(http.finish(), Ok(()));
     }
 
     #[test]
     fn a_secret_that_survives_is_not_handed_over() {
         let echoed = KEY.replace('-', "&#45;");
         let http = ScriptedHttp::default().answering(Method::Get, NOTES, answer(&echoed));
-        let recorder = Recorder::new(http, clock());
+        let recorder = Recorder::new(&http, clock());
         answered(recorder.send(asking())).unwrap().unwrap();
         let Err(Refused::Leak(leaks)) = recorder.cassette() else {
             panic!("the secret is in the recording");
         };
         assert_eq!(leaks.places(), ["exchange 0, in the body of the response"]);
         assert!(!format!("{recorder:?}").contains(KEY));
+        assert_eq!(http.finish(), Ok(()));
     }
 
     #[test]
     fn a_body_that_is_a_secret_or_was_not_read_is_left_out() {
         let http = ScriptedHttp::default().answering(Method::Post, NOTES, answer("long"));
-        let recorder = Recorder::new(http, clock());
+        let recorder = Recorder::new(&http, clock());
         let request = Request::new(Method::Post, NOTES.into())
             .sealed_body("a=b")
             .at_most(3);
@@ -117,6 +119,7 @@ mod tests {
         assert_eq!(exchange.request.body, Body::Omitted(OmittedKind::Secret));
         let body = exchange.answer.unwrap().body;
         assert_eq!(body, Body::Omitted(OmittedKind::TooLong));
+        assert_eq!(http.finish(), Ok(()));
     }
 
     #[test]
@@ -124,7 +127,7 @@ mod tests {
         let http = ScriptedHttp::default()
             .failing(Method::Get, NOTES, UnansweredKind::Unsendable)
             .answering(Method::Get, NOTES, answer("[]"));
-        let recorder = Recorder::new(http, clock());
+        let recorder = Recorder::new(&http, clock());
         let mut held = asking();
         held.addresses = Some(vec![]);
         let refused = answered(recorder.send(held.clone())).unwrap().unwrap_err();
@@ -140,6 +143,7 @@ mod tests {
         let made = recorder.cassette().unwrap();
         assert_eq!(made.exchanges.len(), 1);
         assert!(made.exchanges[0].answer.is_ok());
+        assert_eq!(http.finish(), Ok(()));
     }
 
     /// The format names no way to go unanswered for a request that is
@@ -147,17 +151,19 @@ mod tests {
     #[test]
     fn a_cassette_holding_a_request_no_client_sends_is_not_written() {
         let http = ScriptedHttp::default().failing(Method::Get, NOTES, UnansweredKind::Broken);
-        let recorder = Recorder::new(http, clock());
+        let recorder = Recorder::new(&http, clock());
         answered(recorder.send(asking())).unwrap().unwrap_err();
         let mut made = recorder.cassette().unwrap();
         assert!(made.to_json().is_ok());
         made.exchanges[0].answer = Err(UnansweredKind::Unsendable);
         assert!(made.to_json().is_err());
+        assert_eq!(http.finish(), Ok(()));
     }
 
     #[test]
     fn a_request_nobody_waited_for_is_not_recorded() {
-        let recorder = Recorder::new(ScriptedHttp::default(), clock());
+        let http = ScriptedHttp::default();
+        let recorder = Recorder::new(&http, clock());
         drop(recorder.send(asking()));
         let empty = recorder.cassette().unwrap();
         assert_eq!(empty.exchanges, []);
@@ -165,6 +171,7 @@ mod tests {
             empty.recorded_at.unwrap().to_string(),
             "2027-01-15T08:00:00Z"
         );
+        assert_eq!(http.finish(), Ok(()));
     }
 
     /// A request is recorded where it was made, not where it was answered.
@@ -206,11 +213,12 @@ mod tests {
     fn what_no_reader_takes_is_refused() {
         let url = "ftp://api.example/";
         let http = ScriptedHttp::default().answering(Method::Get, url, answer(""));
-        let recorder = Recorder::new(http, clock()).scrubbing(Scrub::default().at_most(0));
+        let recorder = Recorder::new(&http, clock()).scrubbing(Scrub::default().at_most(0));
         answered(recorder.send(Request::new(Method::Get, url.into())))
             .unwrap()
             .unwrap();
         assert!(matches!(recorder.cassette(), Err(Refused::Format(_))));
+        assert_eq!(http.finish(), Ok(()));
     }
 
     /// A login that cannot be left out so that every reader finds the one
@@ -223,7 +231,7 @@ mod tests {
             "https://reader@api.example\\x/",
         ] {
             let http = ScriptedHttp::default().answering(Method::Get, url, answer(""));
-            let recorder = Recorder::new(http, clock());
+            let recorder = Recorder::new(&http, clock());
             answered(recorder.send(Request::new(Method::Get, url.into())))
                 .unwrap()
                 .unwrap();
@@ -233,6 +241,7 @@ mod tests {
                 !format!("{refused} {refused:?}").contains("reader"),
                 "{url}"
             );
+            assert_eq!(http.finish(), Ok(()), "{url}");
         }
     }
 
@@ -265,7 +274,7 @@ mod tests {
         let scrub = names
             .iter()
             .fold(Scrub::default(), |scrub, name| scrub.keeping(name));
-        let recorder = Recorder::new(http, clock()).scrubbing(scrub);
+        let recorder = Recorder::new(&http, clock()).scrubbing(scrub);
         let mut asked = Request::new(Method::Get, NOTES.into());
         asked.headers = Headers::received([("Content-Type", "a/b "), ("Date", "\0")]);
         // Refused as every client refuses it, and never sent, so not recorded.
@@ -293,6 +302,7 @@ mod tests {
         );
         let file = made.to_json().unwrap();
         assert_eq!(Cassette::from_json(&file, Limits::new()), Ok(made));
+        assert_eq!(http.finish(), Ok(()));
     }
 
     #[test]
@@ -348,7 +358,7 @@ mod tests {
         let mut shapes = Shape::standard().unwrap();
         shapes.push(Shape::segment_after("reset", "/password/reset/").unwrap());
         let scrub = Scrub::default().redacting(Redactor::builder().shapes(shapes));
-        let recorder = Recorder::new(http, clock()).scrubbing(scrub);
+        let recorder = Recorder::new(&http, clock()).scrubbing(scrub);
         let sent = |method, url: &str| Request::new(method, url.into()).body("{}");
         answered(recorder.send(sent(Method::Post, &posted)))
             .unwrap()
