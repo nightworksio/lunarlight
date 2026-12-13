@@ -127,27 +127,30 @@ class Defined implements Zone {
     }
 
     instant(wall: number): number | undefined {
-        // An offset is less than a day, so a change more than two days from the clock offers none
-        // the clock could be read with: the changes near it are those tried, which saves trying
-        // every one, and changes no answer.
-        // Stryker disable next-line MethodExpression: trying every change's offsets gives the same instant, as said above.
-        const offsets = this.#transitions
-            // Stryker disable next-line ConditionalExpression,EqualityOperator: as said above, more changes tried, or a change exactly two days off, give the same instant; trying none is the fold's test to tell.
-            .filter((transition) => Math.abs(transition.at - wall) <= 2 * DAY)
-            .flatMap((transition) => [transition.from, transition.to]);
-        offsets.push(this.#offset(wall));
-        const found = offsets
-            .map((offset) => wall - offset)
-            .filter((at) => wall - this.#offset(at) === at);
+        // Each change's offset is in force from it to the next change, and the first one's offset
+        // before it until it. The clock is read with each offset, and holds for an instant in the
+        // time that offset is in force; one that holds for none is in a gap, where one change's
+        // clocks before and after it both pass it by. Each change is looked at once.
+        const [first] = this.#transitions;
+        const spans: readonly Transition[] = [
+            { at: Number.NEGATIVE_INFINITY, from: first.from, to: first.from },
+            ...this.#transitions,
+        ];
+        const found: number[] = [];
+        let gap: Transition | undefined;
+        for (const [index, change] of spans.entries()) {
+            const at = wall - change.to;
+            const after = at >= change.at;
+            if (after && at < (spans[index + 1]?.at ?? Number.POSITIVE_INFINITY)) {
+                found.push(at);
+            }
+            if (!after && wall - change.from >= change.at) {
+                gap ??= change;
+            }
+        }
         if (found.length > 0) {
             return held(Math.min(...found));
         }
-        const gap = this.#transitions.find(
-            (transition) =>
-                wall >= transition.at + transition.from &&
-                // Stryker disable next-line EqualityOperator: a clock at the end of a gap is its change's own instant read with the offset after it, found above, so none reaches here.
-                wall < transition.at + transition.to,
-        );
         return gap === undefined ? undefined : held(wall - gap.from);
     }
 
