@@ -77,9 +77,11 @@ one past it.
 A shape with a `checksum` fires only where what its pattern finds starts
 with a value that holds to it, and what is removed is that value. `iban` is
 an IBAN in capitals, written electronically or in groups of four with a
-space between them, as long as the crate's table `IBAN_LENGTHS` says for its
+space between them, as long as `ident`'s table `IBAN_LENGTHS` says for its
 country, with two digits for its check digits and 1 left over modulo 97, and
-followed by a space or by nothing. `bsn` is nine digits, not all of them
+followed by a space or by nothing. Check digits of `00`, `01` and `99`,
+which no bank gives out and `ident` refuses, are removed where the sum
+holds, as `97`, `98` and `02` are. `bsn` is nine digits, not all of them
 zero, that pass the 11-test.
 
 The errors are the kinds a redactor is refused with, `marker` and `pattern`,
