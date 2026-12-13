@@ -109,12 +109,13 @@ export class Pointer {
 export function pointed(document: Document, pointer: Pointer): Node | undefined {
     let node: Node | undefined = document.root();
     for (const token of pointer.tokens()) {
-        node =
-            node?.kind === 'object'
-                ? node.children.findLast((member) => member.name() === token)
-                : node?.kind === 'array' && /^(?:0|[1-9]\d*)$/.test(token)
-                  ? node.children[Number(token)]
-                  : undefined;
+        if (node?.kind === 'object') {
+            node = node.children.findLast((member) => member.name() === token);
+        } else if (node?.kind === 'array' && /^(?:0|[1-9]\d*)$/.test(token)) {
+            node = node.children[Number(token)];
+        } else {
+            return undefined;
+        }
     }
     return node;
 }
