@@ -188,6 +188,18 @@ fn failed(reason: FilesErrorKind, path: &Below, detail: impl std::fmt::Display) 
     FilesError::new(reason, path, detail)
 }
 
+/// The directory a read or a removal reached, or nothing where a step on
+/// the way is not there, which is no file there either: each platform's
+/// walk refuses a missing step as absent, and a read or a removal answers
+/// it as nothing to read or remove.
+fn found<T>(walked: Result<T, FilesError>) -> Result<Option<T>, FilesError> {
+    match walked {
+        Ok(here) => Ok(Some(here)),
+        Err(error) if error.reason() == FilesErrorKind::Absent => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
 /// Whether `length` bytes are more than a read of at most `most` takes.
 fn larger(length: usize, most: u64) -> bool {
     u64::try_from(length).map_or(true, |length| length > most)

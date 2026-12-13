@@ -60,10 +60,6 @@ crates/lunarlight-feed/src/xml/tests.rs:shown
 crates/lunarlight-feed/src/read.rs:valid
 crates/lunarlight-hls/src/read.rs:prefix
 
-# Not in Q13: files-std reads an absent file as none in two modules.
-crates/lunarlight-files-std/src/looked.rs:found
-crates/lunarlight-files-std/src/unix.rs:found
-
 # Q13.9: an in-memory files fake is written in files' tests beside testkit's.
 crates/lunarlight-files/src/port/tests.rs:<Memory as Files>::remove
 crates/lunarlight-testkit/src/conformance/files/tests.rs:<Flat as Files>::remove

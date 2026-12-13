@@ -12,7 +12,7 @@ use rustix::fs::{
 };
 use rustix::io::Errno;
 
-use crate::{ATTEMPTS, Directory, failed, larger, staging};
+use crate::{ATTEMPTS, Directory, failed, found, larger, staging};
 
 /// How every directory on the way is opened: as a directory, to be read and
 /// not written, never waiting on a pipe put where one was, and never left
@@ -199,16 +199,6 @@ pub(crate) fn remove(
         Ok(()) => Ok(true),
         Err(Errno::NOENT) => Ok(false),
         Err(error) => Err(refused(path, error)),
-    }
-}
-
-/// The directory a read or a removal reached, or nothing where a step on
-/// the way is not there, which is no file there either.
-fn found(walked: Result<OwnedFd, FilesError>) -> Result<Option<OwnedFd>, FilesError> {
-    match walked {
-        Ok(here) => Ok(Some(here)),
-        Err(error) if error.reason() == FilesErrorKind::Absent => Ok(None),
-        Err(error) => Err(error),
     }
 }
 

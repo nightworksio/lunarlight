@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept};
 
-use crate::{ATTEMPTS, Directory, failed, larger, staging};
+use crate::{ATTEMPTS, Directory, failed, found, larger, staging};
 
 /// What Windows is asked to open a name as the link standing at it, rather
 /// than what the link points at: `FILE_FLAG_OPEN_REPARSE_POINT`.
@@ -140,16 +140,6 @@ pub(crate) fn remove(
         Ok(()) => Ok(true),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
         Err(error) => Err(failed(FilesErrorKind::Refused, path, error)),
-    }
-}
-
-/// The directory a read or a removal reached, or nothing where a step on
-/// the way is not there.
-fn found(walked: Result<PathBuf, FilesError>) -> Result<Option<PathBuf>, FilesError> {
-    match walked {
-        Ok(here) => Ok(Some(here)),
-        Err(error) if error.reason() == FilesErrorKind::Absent => Ok(None),
-        Err(error) => Err(error),
     }
 }
 
