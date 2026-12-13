@@ -26,6 +26,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // its line, and the host's source of random bytes.
     // Raised to hold what the packages share.
     bytes: 4_650,
+    // A date as the days from 1970 and back, by Howard Hinnant's algorithms, and the days of a
+    // month.
+    calendar: 400,
     // The reader of CTAP2's canonical CBOR, each item asked as the crate asks it, with an integer
     // held whole as a bigint; UTF-8 and the order of bytes are `bytes`'.
     cbor: 2_300,

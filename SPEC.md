@@ -327,6 +327,7 @@ answer is asked through its question loop.
 | `named` | package | no | no | A tool refuses a name it does not know with the name that was meant, once for each mistake, which crossing into a binding costs more than. The macro that finds a name in a closed set is Rust's alone. |
 | `cbor` | package | no | no | A passkey's key, an attestation or an extension is a few kilobytes read once for each ceremony, which crossing into a binding costs more than. |
 | `bytes` | package | no | no | A structure's bytes read big-endian are a few bytes read once for each structure, which crossing into a binding costs more than. The package of that name is what the other packages share, internal to them, and reads a structure with `ByteReader`, which refuses through the caller's own refusal. |
+| `calendar` | package | no | no | A date is three numbers, counted once for each date read, checked or stepped through, which crossing into a binding costs more than. |
 | `units` | package | no | no | A size, a length of time or a rate is a number and a unit, a few bytes read or written for each limit or each figure shown, which crossing into a binding costs more than. |
 | `csv` | package | no | no | A file a person uploads or downloads, read once or written a row at a time, which crossing into a binding costs more than. |
 | `ident` | package | no | no | An identifier is a few dozen characters a form or a file hands over, read once for each field, which crossing into a binding costs more than. |
