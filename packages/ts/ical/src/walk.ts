@@ -166,8 +166,8 @@ function orElse(named: readonly number[], fallback: readonly number[]): number[]
 function positioned(positions: readonly number[], count: number): number[] {
     const places = new Set<number>();
     for (const position of positions) {
-        // Stryker disable next-line EqualityOperator: no position is 0, the one place `>` and `>=` part.
-        const place = position > 0 ? position - 1 : count + position;
+        // A position from the start is 1 or more, and one from the end -1 or less.
+        const place = position >= 1 ? position - 1 : count + position;
         if (place >= 0 && place < count) {
             places.add(place);
         }
