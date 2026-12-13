@@ -28,7 +28,7 @@
 use std::fmt;
 
 use jiff::Timestamp;
-use lunarlight_http::base::{LED, led};
+use lunarlight_http::base::{LED, has_login, led};
 use lunarlight_http::{
     After, Cursor, Flow, HttpError, Method, Polled, ReadBack, Request, Response, Stamped, Step,
     UnansweredKind, status,
@@ -212,16 +212,13 @@ impl Poll {
         let Some(next) = next else {
             return After::End;
         };
-        let origin = |url: &str| {
-            Url::parse(url.trim()).ok().map(|url| {
-                (
-                    url.username().is_empty() && url.password().is_none(),
-                    url.origin(),
-                )
-            })
-        };
+        let origin = |url: &str| Url::parse(url.trim()).ok().map(|url| url.origin());
+        // A login is sent on as a credential of its own, so a page with one
+        // is followed to no origin.
         match (origin(next), origin(&self.address.expose())) {
-            (Some((true, there)), Some((_, here))) if there == here => After::Page(led(next, LED)),
+            (Some(there), Some(here)) if there == here && !has_login(next) => {
+                After::Page(led(next, LED))
+            }
             _ => After::Unfollowed,
         }
     }
