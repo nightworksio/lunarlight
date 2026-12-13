@@ -40,8 +40,10 @@ def names(text):
     """Each name of the registry, in lower case, without its root's dot or a mark such as
     `(DEPRECATED)` after it: a name the registry deprecated is still no name on the internet."""
     for row in csv.DictReader(io.StringIO(text)):
-        name = re.sub(r"\s*\(.*\)$", "", row["Name"].strip()).lower()
-        yield name.removesuffix(".")
+        name = row["Name"].strip()
+        if name.endswith(")") and "(" in name:
+            name = name[: name.index("(")].rstrip()
+        yield name.lower().removesuffix(".")
 
 
 def main():
