@@ -22,6 +22,12 @@ const MOST_READ = 4096;
 export type CallKind = 'status' | 'too_long' | 'not_json';
 
 /** The answer to a JSON call is not the JSON it should be: why, its status, and what a refusal said. */
+/** What a refusal of each kind but `status` says, which says the status and what the body said. */
+const CALL_SAYS: Readonly<Record<Exclude<CallKind, 'status'>, string>> = {
+    too_long: 'the answer is longer than the request reads',
+    not_json: 'the answer is not JSON',
+};
+
 export class CallError extends Error {
     override readonly name = 'CallError';
     /** The kind's name, the same in every language. */
@@ -34,13 +40,8 @@ export class CallError extends Error {
     /** @internal */
     constructor(kind: CallKind, status: number, body?: Uint8Array | string | null) {
         const said = body === undefined || body === null ? undefined : excerptOf(body);
-        super(
-            kind === 'status'
-                ? `the service answered ${status}${said === undefined ? '' : `: ${said}`}`
-                : kind === 'too_long'
-                  ? 'the answer is longer than the request reads'
-                  : 'the answer is not JSON',
-        );
+        const detail = said === undefined ? '' : `: ${said}`;
+        super(kind === 'status' ? `the service answered ${status}${detail}` : CALL_SAYS[kind]);
         this.kind = kind;
         this.status = status;
         this.said = said;

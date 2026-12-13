@@ -320,9 +320,9 @@ function read(text: string, rule: Rule): Link[] {
         let link: Link;
         try {
             link = new Reader(element).link(rule !== 'as_written');
-        } catch (refused) {
-            if (rule === 'strict' || !(refused instanceof LinkError)) {
-                throw refused;
+        } catch (error) {
+            if (rule === 'strict' || !(error instanceof LinkError)) {
+                throw error;
             }
             continue;
         }

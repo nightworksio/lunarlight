@@ -99,30 +99,11 @@ export class MediaType {
             if (parameters.length === MediaType.MOST_PARAMETERS) {
                 return undefined;
             }
-            const named = tokenAt(text, at);
-            if (named === undefined) {
+            const end = parameterAt(text, at, lenient, parameters);
+            if (end === undefined) {
                 return undefined;
             }
-            let after = lenient ? space(text, named[1]) : named[1];
-            if (lenient && (after === text.length || text[after] === ';')) {
-                at = after;
-                continue;
-            }
-            if (text[after] !== '=') {
-                return undefined;
-            }
-            after = lenient ? space(text, after + 1) : after + 1;
-            const value =
-                text[after] === '"'
-                    ? quotedAt(text, after + 1)
-                    : lenient
-                      ? loose(text, after)
-                      : tokenAt(text, after);
-            if (value === undefined) {
-                return undefined;
-            }
-            parameters.push([lower(named[0]), value[0]]);
-            at = value[1];
+            at = end;
         }
     }
 
@@ -176,11 +157,57 @@ export class MediaType {
     /** The media type as a `Content-Type` writes it, each value quoted where it is no token. */
     written(): string {
         return this.#parameters.reduce(
-            (written, [name, value]) =>
-                `${written}; ${name}=${isToken(value) ? value : `"${value.replace(/["\\]/g, '\\$&')}"`}`,
+            (written, [name, value]) => `${written}; ${name}=${parameterValue(value)}`,
             this.essence(),
         );
     }
+}
+
+/**
+ * Reads the parameter at `at` of `text` into `parameters`, its name in lower case, as `lenient`
+ * says, and answers where it ends; a lenient reading passes over a name with no `=`. Nothing where
+ * no parameter is there.
+ */
+function parameterAt(
+    text: string,
+    at: number,
+    lenient: boolean,
+    parameters: (readonly [string, string])[],
+): number | undefined {
+    const named = tokenAt(text, at);
+    if (named === undefined) {
+        return undefined;
+    }
+    const after = lenient ? space(text, named[1]) : named[1];
+    if (lenient && (after === text.length || text[after] === ';')) {
+        return after;
+    }
+    if (text[after] !== '=') {
+        return undefined;
+    }
+    const value = valueAt(text, lenient ? space(text, after + 1) : after + 1, lenient);
+    if (value === undefined) {
+        return undefined;
+    }
+    parameters.push([lower(named[0]), value[0]]);
+    return value[1];
+}
+
+/** The value at `at` of `text`: quoted, a token, or, read leniently, what runs to the next `;`. */
+function valueAt(
+    text: string,
+    at: number,
+    lenient: boolean,
+): readonly [string, number] | undefined {
+    if (text[at] === '"') {
+        return quotedAt(text, at + 1);
+    }
+    return lenient ? loose(text, at) : tokenAt(text, at);
+}
+
+/** `value` as a parameter writes it: a token as it is, anything else quoted, `"` and `\` escaped. */
+function parameterValue(value: string): string {
+    return isToken(value) ? value : `"${value.replace(/["\\]/g, String.raw`\$&`)}"`;
 }
 
 /**

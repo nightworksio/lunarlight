@@ -50,7 +50,7 @@ export class HeaderError extends RefusedAt<HeaderKind> {
 export function unwritable(name: string, value: string): HeaderError | undefined {
     // The leftmost of a space or a tab first, a character that is neither printable ASCII nor a
     // space or a tab, or a space or a tab last.
-    return faultOf(name, value, /^[ \t]|[^\t\x20-\x7e]|[ \t]$/);
+    return faultOf(name, value, /(?:^[ \t])|[^\t\x20-\x7e]|(?:[ \t]$)/);
 }
 
 /**
@@ -66,7 +66,7 @@ export function unwritable(name: string, value: string): HeaderError | undefined
 export function malformed(name: string, value: string): HeaderError | undefined {
     // The leftmost of a space or a tab first, a control character but a tab, or a space or a tab
     // last.
-    return faultOf(name, value, /^[ \t]|[\0-\x08\x0a-\x1f\x7f]|[ \t]$/);
+    return faultOf(name, value, /(?:^[ \t])|[\0-\x08\x0a-\x1f\x7f]|(?:[ \t]$)/);
 }
 
 /**

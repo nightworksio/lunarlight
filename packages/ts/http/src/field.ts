@@ -26,7 +26,7 @@ export function isToken(text: string): boolean {
  * first that is refused is one byte, so its place is its byte.
  */
 export function unwrittenAt(value: string): number | undefined {
-    return /^ |[^ -~]| $/.exec(value)?.index;
+    return /(?:^ )|[^ -~]|(?: $)/.exec(value)?.index;
 }
 
 /**
