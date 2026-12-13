@@ -77,9 +77,10 @@ const sent = api.read(await send(request));
 
 - `Api.postmark` and `Api.resend` send the message's parts as JSON;
   `Api.mailgun` sends it whole as a file of a form; `Api.graph` and
-  `Api.graphMe` send it whole in base64 with the caller's OAuth token; and
-  `Api.ses` writes Amazon SES's `SendEmail` with the message whole, for the
-  caller to sign with SigV4. Each credential is a `Secret`, and no request
+  `Api.graphMe` send it whole in base64 with the caller's OAuth token;
+  `Api.gmail` and `Api.gmailMe` send it whole as Gmail's upload, with the
+  user's OAuth token; and `Api.ses` writes Amazon SES's `SendEmail` with
+  the message whole, for the caller to sign with SigV4. Each credential is a `Secret`, and no request
   or API shows one.
 - What a provider cannot carry is refused before anything is sent: an
   address beyond ASCII where it does not say it takes one, more recipients
@@ -91,6 +92,13 @@ const sent = api.read(await send(request));
   limit with the wait asked for, a message too large, a credential
   refused, a provider that is down and any other refusal apart, with the
   provider's own code and an excerpt of what it said, withheld.
+- `inTurn(apis, message)` sends through a list of providers in turn: each
+  `Waiting` step holds the request for the next provider that can carry
+  the message, and takes its answer (`answered`) or how far it got
+  without one (`unanswered`). A provider is passed over where it refuses
+  for a reason another may not share; a refused recipient, and a request
+  that may have been taken unless `riskingTwice`, end the turn, and the
+  `Outcome` keeps each refusal in turn.
 
 Lengths are in bytes of UTF-8, as the Rust crate counts them, and a text
 holding half a character is read with U+FFFD in its place. Nothing here
