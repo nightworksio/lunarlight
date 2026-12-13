@@ -346,7 +346,7 @@ export class Range {
         const address = Address.read(text.slice(0, slash));
         const written = text.slice(slash + 1);
         const prefix = Number(written);
-        if (!/^(?:0|[1-9][0-9]{0,2})$/.test(written) || prefix > bits(address)) {
+        if (!/^(?:0|[1-9]\d{0,2})$/.test(written) || prefix > bits(address)) {
             throw new IpError('prefix');
         }
         const range = new Range(masked(address, prefix), prefix);
@@ -462,6 +462,12 @@ interface Block {
     readonly special: Special;
 }
 
+/** What a registry's flag says: `t` true, `f` false, and anything else that it says nothing. */
+const FLAGS: ReadonlyMap<string, boolean> = new Map([
+    ['t', true],
+    ['f', false],
+]);
+
 let read: Block[] | undefined;
 
 /** Every block of the registries, read once. */
@@ -473,8 +479,7 @@ function blocks(): Block[] {
             if (name.length === 0) {
                 continue;
             }
-            const flag = (at: number): boolean | undefined =>
-                flags[at] === 't' ? true : flags[at] === 'f' ? false : undefined;
+            const flag = (at: number): boolean | undefined => FLAGS.get(flags.charAt(at));
             read.push({
                 range: Range.read(written),
                 special: {

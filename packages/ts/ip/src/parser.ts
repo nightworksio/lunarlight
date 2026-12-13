@@ -119,7 +119,7 @@ class Parser {
             }
             // The `::` stands for at least one group of zeros.
             const [tail] = this.groups(8 - (head.length + 1));
-            return [...head, ...Array<number>(8 - head.length - tail.length).fill(0), ...tail];
+            return [...head, ...new Array<number>(8 - head.length - tail.length).fill(0), ...tail];
         });
     }
 }
@@ -129,7 +129,7 @@ function digitOf(char: string | undefined, radix: number): number | undefined {
     if (char === undefined || !/^[0-9a-fA-F]$/.test(char)) {
         return undefined;
     }
-    const value = parseInt(char, 16);
+    const value = Number.parseInt(char, 16);
     return value < radix ? value : undefined;
 }
 
