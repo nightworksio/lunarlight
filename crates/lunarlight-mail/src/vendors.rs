@@ -203,8 +203,19 @@ impl Provider {
     /// does (<https://documentation.mailgun.com/docs/mailgun/user-manual/sending-messages/send-http>,
     /// RFC 6531 among the syntaxes it checks), Amazon SES says it does not
     /// (<https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_Destination.html>),
-    /// and the others' references say nothing of one, Gmail's among them,
+    /// and the references of Postmark, Resend and Graph say nothing of one,
     /// so none is sent through them.
+    ///
+    /// Gmail is among those that say nothing. Its mail takes such addresses
+    /// (<https://blog.google/products/gmail/a-first-step-toward-more-global-email/>)
+    /// and its SMTP server offers SMTPUTF8, but the API is a door of its
+    /// own, reading the message itself before it sends it, and its guide asks
+    /// for a message "compliant with RFC 2822"
+    /// (<https://developers.google.com/workspace/gmail/api/guides/sending>),
+    /// whose addresses are ASCII, with no word of RFC 6532 there, in the
+    /// upload guide or in the reference of `messages.send`. Nothing Google
+    /// publishes says the API sends one, so it is refused here, where the
+    /// caller hears why, rather than sent to an answer nobody has pinned.
     const fn takes_utf8(self) -> bool {
         matches!(self, Self::Mailgun)
     }
