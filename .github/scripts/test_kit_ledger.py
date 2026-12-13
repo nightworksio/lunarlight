@@ -503,7 +503,8 @@ class Workflows(unittest.TestCase):
         whole = self.read("workflows/whole.yml")
         self.assertIn("          name: rust-mutants-ledger-proven\n", whole)
         self.assertIn("          pattern: mutants-*\n", whole)
-        self.assertIn("        name: mutants-${{ inputs.shard }}\n", self.read("actions/mutants/action.yml"))
+        self.assertIn("        name: ${{ inputs.artifact }}-${{ inputs.shard }}\n", self.read("actions/mutants/action.yml"))
+        self.assertIn("          artifact: mutants\n", whole)
 
 
 if __name__ == "__main__":

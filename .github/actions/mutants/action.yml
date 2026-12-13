@@ -1,16 +1,32 @@
-# One shard of the workspace's mutants, for whole.yml's mutants-whole. A
-# public repository's hosted runner has 14 GB of disk free, and one that
+# One shard of a night's mutants, for whole.yml's mutants-whole, which
+# mutates the workspace, and extension-whole, which mutates ext-lunarlight.
+# A public repository's hosted runner has 14 GB of disk free, and one that
 # runs out of it stops answering and leaves nothing, so the shard builds and
 # tests one mutant at a time, in place, in the one target directory, on a
 # disk cleared of the toolchains no step here uses (free-disk). The run is
 # ended after `minutes`, well before the job is, so that what it found is
 # uploaded either way, and any missed mutant, or one whose tests time out,
-# fails it (mutants.sh). Each test runs under a bound of memory
-# (bounded.sh), so a mutant that allocates without end fails its own test
-# rather than starve the runner, which would leave the shard unreported.
+# fails it (kit-mutants.sh, which mutants.sh runs). Each test runs under a
+# bound of memory (bounded.sh), so a mutant that allocates without end
+# fails its own test rather than starve the runner, which would leave the
+# shard unreported.
+#
+# The command is the caller's, a line of bash run in `working-directory`
+# with SHARD, SHARDS, EVENT and BASE in its environment, so that each
+# workspace deals its mutants with its own script, and the flags a shard
+# runs with are written in the workflow that runs it.
 name: mutants
-description: One shard of the workspace's mutants, tested in place and kept as an artifact
+description: One shard of a workspace's mutants, tested in place and kept as an artifact
 inputs:
+  working-directory:
+    description: The directory the command runs in, whose mutants.out is kept
+    default: "."
+  command:
+    description: The cargo-mutants run, a line of bash that deals its mutants by SHARD and SHARDS
+    required: true
+  artifact:
+    description: The artifact's name, which the shard's index ends
+    required: true
   shard:
     description: The shard's index
     required: true
@@ -35,16 +51,18 @@ runs:
     - shell: bash
       run: .github/scripts/install-tool.sh cargo-mutants
     - shell: bash
+      working-directory: ${{ inputs.working-directory }}
       env:
+        COMMAND: ${{ inputs.command }}
         EVENT: ${{ inputs.event }}
         BASE: ${{ inputs.base }}
         SHARD: ${{ inputs.shard }}
         SHARDS: ${{ inputs.shards }}
         MINUTES: ${{ inputs.minutes }}
-      run: timeout --kill-after=60 "${MINUTES}m" .github/scripts/mutants.sh --in-place --shard "${SHARD}/${SHARDS}" --sharding round-robin
+      run: timeout --kill-after=60 "${MINUTES}m" bash -c "$COMMAND"
     - if: always()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: mutants-${{ inputs.shard }}
-        path: mutants.out
+        name: ${{ inputs.artifact }}-${{ inputs.shard }}
+        path: ${{ inputs.working-directory }}/mutants.out
         retention-days: 7

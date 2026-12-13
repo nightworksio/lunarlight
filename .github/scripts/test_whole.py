@@ -17,6 +17,14 @@ import whole
 WORKFLOW = (whole.ROOT / ".github/workflows/whole.yml").read_text()
 
 
+def job(name: str) -> str:
+    """The lines whole.yml gives `name`, up to the next job."""
+    found = re.search(rf"(?ms)^  {name}:\n(.*?)(?=^  \S|\Z)", WORKFLOW)
+    if found is None:
+        raise AssertionError(f"whole.yml has no job {name}")
+    return found.group(1)
+
+
 def parallel(job: str) -> int:
     """The max-parallel whole.yml gives `job`."""
     found = re.search(rf"^  {job}:\n(?:    .*\n|\n)*?      max-parallel: (\d+)$", WORKFLOW, re.M)
@@ -51,6 +59,28 @@ class Nights(unittest.TestCase):
             with self.subTest(day=day):
                 self.assertLessEqual(len(night["shards"]), parallel("mutants-whole"))
                 self.assertLessEqual(len(night["extension"]), parallel("extension-whole"))
+
+
+class Shards(unittest.TestCase):
+    # Each whole-run job is the mutants action, given the artifact its
+    # proven job downloads, and repeats none of the action's steps.
+    JOBS = {"mutants-whole": ("mutants", "proven"), "extension-whole": ("extension-mutants", "extension-proven")}
+
+    def test_each_whole_run_job_calls_the_mutants_action(self):
+        for name, (artifact, proven) in self.JOBS.items():
+            steps = job(name)
+            with self.subTest(job=name):
+                self.assertEqual(steps.count("uses: ./.github/actions/mutants "), 1)
+                self.assertIn(f"          artifact: {artifact}\n", steps)
+                self.assertIn(f"          pattern: {artifact}-*\n", job(proven))
+                for repeated in ["free-disk", "install-tool.sh", "upload-artifact", "timeout "]:
+                    self.assertNotIn(repeated, steps)
+
+    def test_the_extension_s_shard_runs_in_its_own_workspace(self):
+        steps = job("extension-whole")
+        self.assertIn("          working-directory: bindings/php\n", steps)
+        self.assertIn("          shards: ${{ needs.plan.outputs.extension-total }}\n", steps)
+        self.assertIn("          shards: ${{ needs.plan.outputs.total }}\n", job("mutants-whole"))
 
 
 class Main(unittest.TestCase):

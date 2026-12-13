@@ -86,6 +86,8 @@ jobs:
           target: ""
       - uses: ./.github/actions/mutants # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
+          command: .github/scripts/mutants.sh --in-place --shard "${SHARD}/${SHARDS}" --sharding round-robin
+          artifact: mutants
           shard: ${{ matrix.shard }}
           shards: ${{ needs.plan.outputs.total }}
           minutes: 340
@@ -121,12 +123,9 @@ jobs:
   # Every mutant of ext-lunarlight, about a thousand, each the library built
   # again and the PHP suite run with it (bindings/php/tests/suite.rs), so
   # about half a minute each. They are dealt over seven shards, one a night
-  # (whole.py). A shard builds and tests one mutant at a time, in place, on
-  # a disk cleared of what no step uses, under a bound of memory for each
-  # test, which the PHP the test starts is held to as well (kit-mutants.sh,
-  # bounded.sh), and its run is ended well before the job is, so what it
-  # found is kept either way. Any missed mutant, or one whose tests time
-  # out, fails it.
+  # (whole.py). A shard is the mutants action run in bindings/php, with the
+  # PHP the suite starts, which the bound of memory on each test holds as
+  # well (bounded.sh), and any missed mutant fails it.
   extension-whole:
     name: extension whole ${{ matrix.shard }}
     needs: plan
@@ -143,23 +142,18 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: ./.github/actions/free-disk # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           extension: "true"
           tools: bindings/php/tests
-      - run: .github/scripts/install-tool.sh cargo-mutants
-      - working-directory: bindings/php
-        env:
-          SHARD: ${{ matrix.shard }}
-          SHARDS: ${{ needs.plan.outputs.extension-total }}
-        run: timeout --kill-after=60 340m ../../.github/scripts/kit-mutants.sh cargo mutants --in-place --no-shuffle --shard "${SHARD}/${SHARDS}" --sharding round-robin
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: ./.github/actions/mutants # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          name: extension-mutants-${{ matrix.shard }}
-          path: bindings/php/mutants.out
-          retention-days: 7
+          working-directory: bindings/php
+          command: ../../.github/scripts/kit-mutants.sh cargo mutants --in-place --no-shuffle --shard "${SHARD}/${SHARDS}" --sharding round-robin
+          artifact: extension-mutants
+          shard: ${{ matrix.shard }}
+          shards: ${{ needs.plan.outputs.extension-total }}
+          minutes: 340
 
   # What the night proved of the extension, kept for php.yml's pushes as
   # `proven` keeps the workspace's: the next push's ledger drops each of
