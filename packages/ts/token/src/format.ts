@@ -28,7 +28,7 @@ const NAME = /^[A-Za-z0-9_-]{1,64}$/;
 const VERSIONED = new RegExp(`^${VERSION_PREFIX}[0-9]+$`);
 
 /** A second in decimal, with no sign and no leading zero, of at most eleven digits. */
-const SECOND = /^(?:0|[1-9][0-9]{0,10})$/;
+const SECOND = /^(?:0|[1-9]\d{0,10})$/;
 
 /** The parts of a token that was read, before anything it says is believed. */
 export interface Parts {
