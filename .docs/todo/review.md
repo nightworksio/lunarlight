@@ -713,6 +713,12 @@ taken until they do.
       store-postgres refuses an answer bound of zero; the extension's
       `registered`, which turns any pointer into a reference, is an
       `unsafe fn` whose callers each say why their pointer is sound.
+- [ ] **Q19.6 A zero statement timeout is no timeout.** (S)
+      store-postgres sends `Options::statement` as the server's
+      `statement_timeout`, and Postgres reads zero as none, so
+      `statement: Duration::ZERO` lets a statement run without end; a zero
+      connect timeout asks the same question. Change: each is held as the
+      answer bound is, by a type that refuses zero when it is made.
 
 Not taken: `Columns::IntegersAndText` checking a statement's columns
 before it runs. It refuses a column as a row brings it, as the consumer's
