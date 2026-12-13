@@ -41,6 +41,7 @@ lunarlight-gateway = { path = "../crates/lunarlight-gateway" }
 lunarlight-glob = { path = "../crates/lunarlight-glob" }
 lunarlight-hls = { path = "../crates/lunarlight-hls" }
 lunarlight-ical = { path = "../crates/lunarlight-ical" }
+lunarlight-ident = { path = "../crates/lunarlight-ident" }
 lunarlight-llm = { path = "../crates/lunarlight-llm" }
 lunarlight-http = { path = "../crates/lunarlight-http" }
 lunarlight-ip = { path = "../crates/lunarlight-ip" }
@@ -630,6 +631,16 @@ bench = false
 [[bin]]
 name = "xml_read"
 path = "fuzz_targets/xml_read.rs"
+test = false
+doc = false
+bench = false
+
+# `ident::Phone::read_in` over any text under any plan of dialling: every
+# number within E.164's bound, read again as itself, and every refusal by
+# the kind its text calls for.
+[[bin]]
+name = "ident_phone"
+path = "fuzz_targets/ident_phone.rs"
 test = false
 doc = false
 bench = false

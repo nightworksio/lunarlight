@@ -878,6 +878,7 @@ dependencies = [
  "lunarlight-hls",
  "lunarlight-http",
  "lunarlight-ical",
+ "lunarlight-ident",
  "lunarlight-ip",
  "lunarlight-json",
  "lunarlight-lines",

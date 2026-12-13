@@ -571,6 +571,9 @@ lunarlight/
   vendor of the catalogue in one target, `egress::outward::literal`,
   `ip_read` (any text read as an address and as a range, each written back
   and read as itself, and every range around an address holding it),
+  `ident_phone` (any text read as a phone number under any plan of
+  dialling, every number within E.164's bound and read again as itself,
+  and every refusal by the kind its text calls for),
   `lines_decode` (any bytes read as text with each of `lines`' choices,
   the text the bytes in the encoding it names and each refusal at a byte
   within them), `csv_read` (any bytes read with each of `csv`'s choices,
