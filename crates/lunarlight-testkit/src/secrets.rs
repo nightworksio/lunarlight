@@ -26,6 +26,31 @@ impl FakeSecrets {
     }
 }
 
+/// A secret's value with a sign of every way of writing a text that escapes
+/// one: a slash, a plus, an ampersand, a quote, a letter outside ASCII, a
+/// space, an angle bracket, an apostrophe, a backslash, a line feed and an
+/// equals sign. A check that finds it however a format writes it, escaped,
+/// encoded or quoted, finds any secret so written. It is assembled, so no
+/// value that reads as a credential sits in a source.
+#[must_use]
+pub fn escaping_secret() -> String {
+    ["hunt/er+2&", "\"\u{e9} <'\\\n=x"].concat()
+}
+
+/// A secret's value of 36 letters, plain and long: what a check finds
+/// within a longer text, and in an encoding that breaks it over lines.
+#[must_use]
+pub fn long_secret() -> String {
+    "long".repeat(9)
+}
+
+/// The [`escaping_secret`] and the [`long_secret`], each a secret with no
+/// name: what a check for a leak of either is built over.
+#[must_use]
+pub fn kept_secrets() -> [Secret<String>; 2] {
+    [Secret::new(escaping_secret()), Secret::new(long_secret())]
+}
+
 impl Secrets for FakeSecrets {
     fn get(&self, name: &str) -> impl Future<Output = Result<Secret<String>, SecretError>> + Send {
         let missing = || SecretError::Missing {
@@ -58,5 +83,16 @@ mod tests {
             })
         );
         assert!(!format!("{secrets:?}").contains("tok-4f9a"));
+    }
+
+    #[test]
+    fn the_kept_secrets_are_one_that_escapes_and_one_that_is_long() {
+        let escaping = escaping_secret();
+        assert_eq!(escaping, "hunt/er+2&\"\u{e9} <'\\\n=x");
+        assert_eq!(long_secret(), "long".repeat(9));
+        let [first, second] = kept_secrets();
+        assert_eq!(first.expose(), &escaping);
+        assert_eq!(second.expose(), &long_secret());
+        assert_eq!((first.name(), second.name()), (None, None));
     }
 }
