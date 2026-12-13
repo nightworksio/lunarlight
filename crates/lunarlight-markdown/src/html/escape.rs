@@ -30,6 +30,11 @@ const HEXADECIMAL: usize = 6;
 /// does. One that text written later ends as a reference, `a &` and
 /// `copy;` with an element that adds nothing between them, is escaped once
 /// that text is written ([`Writer::text`](super::Writer::text)).
+///
+/// It follows `CommonMark`: its backslash escapes, its character
+/// references and where a block starts. The escapes of ci, xml, yaml, TOML,
+/// codegen and shown look alike and each follows the definition of its own
+/// reader, so none is shared with another.
 pub(super) fn escaped(text: &str, fresh: bool) -> String {
     let mut out = String::with_capacity(text.len());
     let digits = text.chars().take_while(char::is_ascii_digit).count();
