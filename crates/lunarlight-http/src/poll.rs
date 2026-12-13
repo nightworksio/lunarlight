@@ -150,7 +150,11 @@ impl Validators {
 
 /// One item a page of a listing lists, as a poll weighs it: its id, and
 /// when it was made or last changed, where the page says.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Its `Debug` shows its time and not its id, as a [`Cursor`]'s shows no
+/// id: a feed's entry with no identifier is told apart by its link, and a
+/// private feed's link carries its credential.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Stamped {
     id: String,
     at: Option<Timestamp>,
@@ -268,6 +272,15 @@ impl Cursor {
     #[must_use]
     pub const fn reads_back(&self) -> bool {
         self.mark.is_some() || !self.seen.is_empty()
+    }
+}
+
+impl fmt::Debug for Stamped {
+    /// Its time, and not its id.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Stamped")
+            .field("at", &self.at)
+            .finish_non_exhaustive()
     }
 }
 
