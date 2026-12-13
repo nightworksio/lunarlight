@@ -1,0 +1,53 @@
+{
+  "component": "http",
+  "case": "poll/read/a-whole-read-asks-with-no-validators",
+  "input": {
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": "Thu, 01 Jan 2026 00:00:00 GMT",
+      "mark": null,
+      "seen": [
+        "v1.0"
+      ]
+    },
+    "most_pages": 4,
+    "remembered": 500,
+    "whole": true,
+    "pages": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "etag",
+            "\"2\""
+          ]
+        ],
+        "items": [
+          [
+            "v1.0",
+            null
+          ]
+        ],
+        "after": "end"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [],
+      "pages": 1,
+      "changed": true,
+      "cut": false,
+      "newest": null,
+      "found": [],
+      "cursor": {
+        "etag": "\"2\"",
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "v1.0"
+        ]
+      }
+    }
+  }
+}

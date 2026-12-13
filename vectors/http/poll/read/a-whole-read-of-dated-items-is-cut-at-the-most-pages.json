@@ -1,6 +1,6 @@
 {
   "component": "http",
-  "case": "poll/read/a-read-to-the-end-reads-past-what-was-read",
+  "case": "poll/read/a-whole-read-of-dated-items-is-cut-at-the-most-pages",
   "input": {
     "cursor": {
       "etag": null,
@@ -10,9 +10,9 @@
         "01-02"
       ]
     },
-    "most_pages": 4,
+    "most_pages": 2,
     "remembered": 500,
-    "to_the_end": true,
+    "whole": true,
     "pages": [
       {
         "status": 200,
@@ -51,9 +51,9 @@
   "expect": {
     "ok": {
       "asked": [],
-      "pages": 3,
+      "pages": 2,
       "changed": true,
-      "cut": false,
+      "cut": true,
       "newest": "1767484800000000000",
       "found": [
         "01-04",

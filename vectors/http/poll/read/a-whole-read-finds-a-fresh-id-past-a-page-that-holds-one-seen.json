@@ -1,30 +1,31 @@
 {
   "component": "http",
-  "case": "poll/read/a-read-to-the-end-is-cut-at-the-most-pages",
+  "case": "poll/read/a-whole-read-finds-a-fresh-id-past-a-page-that-holds-one-seen",
   "input": {
     "cursor": {
       "etag": null,
       "last_modified": null,
-      "mark": "2026-01-02T00:00:00Z",
+      "mark": null,
       "seen": [
-        "01-02"
+        "v1.0",
+        "v0.9"
       ]
     },
-    "most_pages": 2,
+    "most_pages": 4,
     "remembered": 500,
-    "to_the_end": true,
+    "whole": true,
     "pages": [
       {
         "status": 200,
         "headers": [],
         "items": [
           [
-            "01-02",
-            "2026-01-02T00:00:00Z"
+            "v0.9",
+            null
           ],
           [
-            "01-04",
-            "2026-01-04T00:00:00Z"
+            "v1.0",
+            null
           ]
         ],
         "after": "page"
@@ -34,16 +35,10 @@
         "headers": [],
         "items": [
           [
-            "01-03",
-            "2026-01-03T00:00:00Z"
+            "v1.1",
+            null
           ]
         ],
-        "after": "page"
-      },
-      {
-        "status": 200,
-        "headers": [],
-        "items": [],
         "after": "end"
       }
     ]
@@ -53,20 +48,19 @@
       "asked": [],
       "pages": 2,
       "changed": true,
-      "cut": true,
-      "newest": "1767484800000000000",
+      "cut": false,
+      "newest": null,
       "found": [
-        "01-04",
-        "01-03"
+        "v1.1"
       ],
       "cursor": {
         "etag": null,
         "last_modified": null,
-        "mark": "1767484800000000000",
+        "mark": null,
         "seen": [
-          "01-04",
-          "01-02",
-          "01-03"
+          "v0.9",
+          "v1.0",
+          "v1.1"
         ]
       }
     }

@@ -239,27 +239,27 @@
 //! the order `TargetKind` lists them, and the byte that breaks it.
 //!
 //! A case of `poll/read/` is a listing read back by one poll. `input` has
-//! `cursor`, what the poll before left: `{ "etag", "last_modified",
-//! "mark", "seen" }`, each validator `null` where there is none, the mark
-//! an RFC 3339 timestamp or `null`, and the ids seen, newest first. It has
+//! `cursor`, what the poll before left: `{ "etag", "last_modified", "mark",
+//! "seen" }`, each validator `null` where there is none, the mark an RFC
+//! 3339 timestamp or `null`, and the ids seen, newest first. It has
 //! `most_pages`, the most pages the poll reads, `remembered`, the most ids
-//! the cursor keeps, `to_the_end`, where it is `true`, that the read goes
-//! on to the listing's end, and `pages`, each page the listing answers in
-//! turn: `{ "status", "headers", "items", "after" }`, its items each an id
-//! and the time it was made or last changed as the page writes it, `null`
-//! where it writes none, and `after`, the page after it: `page`, the next
-//! in the list, `unfollowed`, one the caller does not follow, or `end`.
-//! The first page is weighed, and where it is a success each item it lists
-//! is asked whether it is fresh to the poll; while one says to read on,
-//! the page after it is named, and the read goes on to the page asked for,
-//! if any. `expect` is `{ "ok": { "asked", "pages", "changed", "cut",
+//! the cursor keeps, `whole`, where it is `true`, that the read is whole:
+//! it reads on whatever a page holds, a first poll's too, and asks for the
+//! first page with no validators; and `pages`, each page the listing
+//! answers in turn: `{ "status", "headers", "items", "after" }`, its items
+//! each an id and the time it was made or last changed as the page writes
+//! it, `null` where it writes none, and `after`, the page after it: `page`,
+//! the next in the list, `unfollowed`, one the caller does not follow, or
+//! `end`. The first page is weighed, and where it is a success each item it
+//! lists is asked whether it is fresh to the poll; while one says to read
+//! on, the page after it is named, and the read goes on to the page asked
+//! for, if any. `expect` is `{ "ok": { "asked", "pages", "changed", "cut",
 //! "newest", "found", "cursor" } }`: the headers the first page is asked
 //! with, in order, how many pages were weighed, whether the listing
 //! changed, whether the read was cut, the newest time an item read says,
 //! the ids of the items fresh to the poll, in the order the pages listed
-//! them, and the cursor the next poll reads with, as `cursor` writes one;
-//! a time in `expect` is its nanoseconds since 1970 in decimal, or
-//! `null`.
+//! them, and the cursor the next poll reads with, as `cursor` writes one; a
+//! time in `expect` is its nanoseconds since 1970 in decimal, or `null`.
 //!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
@@ -350,7 +350,7 @@ mod runner {
         pub(crate) cursor: Option<lunarlight_testkit::vectors::PollCursor>,
         pub(crate) most_pages: Option<usize>,
         pub(crate) remembered: Option<usize>,
-        pub(crate) to_the_end: Option<bool>,
+        pub(crate) whole: Option<bool>,
         pub(crate) pages: Option<Vec<crate::poll::Page>>,
     }
 

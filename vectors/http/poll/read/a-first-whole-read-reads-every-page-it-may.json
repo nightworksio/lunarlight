@@ -1,0 +1,61 @@
+{
+  "component": "http",
+  "case": "poll/read/a-first-whole-read-reads-every-page-it-may",
+  "input": {
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": []
+    },
+    "most_pages": 4,
+    "remembered": 500,
+    "whole": true,
+    "pages": [
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "v1.0",
+            null
+          ]
+        ],
+        "after": "page"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "v1.1",
+            null
+          ]
+        ],
+        "after": "end"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [],
+      "pages": 2,
+      "changed": true,
+      "cut": false,
+      "newest": null,
+      "found": [
+        "v1.0",
+        "v1.1"
+      ],
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "v1.0",
+          "v1.1"
+        ]
+      }
+    }
+  }
+}
