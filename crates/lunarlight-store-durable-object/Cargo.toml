@@ -23,8 +23,11 @@ js-sys.workspace = true
 send_wrapper.workspace = true
 wasm-bindgen.workspace = true
 
-[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dev-dependencies]
+# The suite, inside workerd, and the test that runs it there.
+[dev-dependencies]
 lunarlight-testkit.workspace = true
+
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dev-dependencies]
 wasm-bindgen-futures.workspace = true
 
 # Not where the worker is built, which has no C compiler.
