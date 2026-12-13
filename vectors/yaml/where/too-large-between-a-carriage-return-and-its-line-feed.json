@@ -1,0 +1,19 @@
+{
+  "component": "yaml",
+  "case": "where/too-large-between-a-carriage-return-and-its-line-feed",
+  "input": {
+    "text": "a: 1\r\nb: 2\r\n",
+    "limits": {
+      "bytes": 5,
+      "depth": 64,
+      "values": 100000
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "too_large",
+      "at": 5,
+      "line": 1
+    }
+  }
+}
