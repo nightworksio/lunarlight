@@ -16,9 +16,13 @@ export class ByteReader {
         this.#refused = refused;
     }
 
-    /** The next `length` bytes. */
+    /**
+     * The next `length` bytes. A length that is not a whole number of at least zero is refused as
+     * one too long: no structure holds it, as the crate's `usize` holds none, and `subarray` would
+     * read a negative one from the end and cut a fraction down.
+     */
     take(length: number): Uint8Array<ArrayBuffer> {
-        if (length > this.#rest.length) {
+        if (!Number.isInteger(length) || length < 0 || length > this.#rest.length) {
             return this.refuse();
         }
         const taken = this.#rest.subarray(0, length);

@@ -73,6 +73,15 @@ test('a read past the end is refused, whatever the buffer holds beyond the bytes
     expect(reader(Uint8Array.of(0, 0)).countedU16()).toEqual(new Uint8Array());
 });
 
+test('a length no structure holds is refused, and takes nothing', () => {
+    const read = reader(Uint8Array.of(1, 2, 3));
+    for (const length of [-1, -3, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(refused(() => read.take(length))).toBe(true);
+    }
+    expect(read.left()).toEqual(Uint8Array.of(1, 2, 3));
+    expect(read.take(3)).toEqual(Uint8Array.of(1, 2, 3));
+});
+
 test('a field one byte counts is its length and that many', () => {
     const read = reader(Uint8Array.of(2, 5, 6, 3));
     expect(read.countedU8()).toEqual(Uint8Array.of(5, 6));
