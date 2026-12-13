@@ -39,6 +39,13 @@ What is here:
   `Commit`s and `Release`s, page by page, as `Listed`; `Get` of
   one of them; and `Create`, which opens a `NewIssue` or a
   `NewPull`, publishes a `NewRelease`, or writes a `Comment`.
+- A listing a service polls: `List::read_back` makes a `Poll` of
+  any `Pollable` listing, which reads it back to where the poll that
+  left a `Cursor` stopped, through `lunarlight_http`'s
+  `ReadBack`, up to the most pages the
+  caller reads, and finds them `Polled`: the items made or changed
+  since, the next cursor, and whether the read was cut. A cursor is kept
+  by its parts, its `Validators`, its mark and the ids it has seen.
 - Files on a branch: `ReadFile` reads a `File` with the
   `Revision` a write names to replace it, and `Committing` writes a
   `Change` of one file or several as one commit, each file made only

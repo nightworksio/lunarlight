@@ -10,8 +10,8 @@ use crate::account::{Account, HubLabel, HubUser, LabUser};
 use crate::answer::{at, at_any, json, number};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
-use crate::issue::blank;
-use crate::list::List;
+use crate::issue::{blank, changed};
+use crate::list::{List, Weighed};
 use crate::repository::{Repository, numbered};
 use crate::single::{Create, Get};
 use crate::state::{State, Which};
@@ -325,20 +325,25 @@ pub(crate) fn lab_state(said: &str) -> Result<State, Error> {
     }
 }
 
-/// The pull requests one page of `forge`'s lists, and how many it lists.
-pub(crate) fn page(forge: Forge, body: &[u8]) -> Result<(Vec<PullRequest>, usize), Error> {
-    let read: Vec<PullRequest> = match forge {
+/// The pull requests one page of `forge`'s lists, each weighed as a poll
+/// does.
+pub(crate) fn page(forge: Forge, body: &[u8]) -> Result<Vec<Weighed<PullRequest>>, Error> {
+    match forge {
         Forge::GitLab => json::<Vec<LabPull>>(body)?
             .into_iter()
-            .map(LabPull::read)
-            .collect::<Result<_, _>>()?,
+            .map(|pull| {
+                let stamp = changed(pull.iid, &pull.created_at, pull.updated_at.as_deref());
+                Ok((stamp, Some(pull.read()?)))
+            })
+            .collect(),
         Forge::GitHub | Forge::Forgejo => json::<Vec<HubPull>>(body)?
             .into_iter()
-            .map(|pull| pull.read(forge))
-            .collect::<Result<_, _>>()?,
-    };
-    let listed = read.len();
-    Ok((read, listed))
+            .map(|pull| {
+                let stamp = changed(pull.number, &pull.created_at, pull.updated_at.as_deref());
+                Ok((stamp, Some(pull.read(forge)?)))
+            })
+            .collect(),
+    }
 }
 
 /// The pull request `forge` answered with.
@@ -366,7 +371,7 @@ impl Repository {
             ),
             Forge::Forgejo => format!("/pulls?state={state}&sort=recentupdate&limit={size}"),
         };
-        List::new(self, &tail, page)
+        List::stamped(self, &tail, page)
     }
 
     /// The flow that reads the pull request `number`: it, or nothing where

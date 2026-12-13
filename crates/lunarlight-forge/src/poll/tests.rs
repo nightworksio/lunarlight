@@ -1,0 +1,314 @@
+use lunarlight_testkit::exchange::response;
+
+use lunarlight_http::Validators;
+
+use super::*;
+use crate::api::{Api, Limits};
+use crate::error::Kind;
+use crate::repository::Repository;
+use crate::state::Which;
+
+fn github(limits: Limits) -> Repository {
+    Api::github().limits(limits).repository("a/b").unwrap()
+}
+
+/// A GitHub issue numbered `number`, last changed `updated`, or a pull
+/// request where `pull`.
+fn issue(number: u64, updated: &str, pull: bool) -> String {
+    let pull = if pull { r#","pull_request":{}"# } else { "" };
+    format!(
+        r#"{{"number":{number},"title":"t","html_url":"https://github.com/a/b/issues/{number}","state":"open","created_at":"2026-01-01T00:00:00Z","updated_at":"{updated}"{pull}}}"#
+    )
+}
+
+fn issues(listed: &[String]) -> String {
+    format!("[{}]", listed.join(","))
+}
+
+/// The page of `listed` issues, linking to the page numbered `next` where
+/// there is one, and to the first page alone where there is none, as
+/// GitHub's last page does.
+fn page(listed: &[String], next: Option<u32>) -> Response {
+    let link = match next {
+        Some(next) => {
+            format!(r#"<https://api.github.com/repos/a/b/issues?page={next}>; rel="next""#)
+        }
+        None => r#"<https://api.github.com/repos/a/b/issues?page=1>; rel="first""#.to_owned(),
+    };
+    response(200, &[("Link", link.as_str())], issues(listed))
+}
+
+fn at(text: &str) -> jiff::Timestamp {
+    text.parse().unwrap()
+}
+
+/// A cursor whose poll read up to `mark`, and the ids `seen`.
+fn read_to(mark: &str, seen: &[&str]) -> Cursor {
+    let seen = seen.iter().map(|id| (*id).to_owned()).collect();
+    Cursor::new(Validators::given(Some("\"1\""), None), Some(at(mark)), seen)
+}
+
+fn url(request: &Request) -> String {
+    request.url.expose().to_string()
+}
+
+/// What `poll` finds in `answers`, and the URL of each page it asks for.
+fn polled<T>(mut poll: Poll<T>, answers: Vec<Response>) -> (Option<Polled<T>>, Vec<String>) {
+    let mut asked = vec![url(&poll.start())];
+    for answer in answers {
+        match poll.answer(answer).unwrap() {
+            Step::Send(next) => asked.push(url(&next)),
+            Step::Done(found) => return (found, asked),
+        }
+    }
+    panic!("the poll asked for more pages than were given: {asked:?}");
+}
+
+fn numbers(found: &Polled<Issue>) -> Vec<u64> {
+    found.items().iter().map(Issue::number).collect()
+}
+
+#[test]
+fn a_first_poll_reads_the_first_page_alone_and_keeps_where_it_stopped() {
+    let mut poll = github(Limits::default())
+        .issues(Which::All)
+        .read_back(Cursor::default(), 4);
+    let first = poll.start();
+    assert_eq!(first.headers.get("If-None-Match"), None);
+    let listed = [
+        issue(3, "2026-01-03T00:00:00Z", false),
+        issue(2, "2026-01-02T00:00:00Z", true),
+    ];
+    let answer = response(200, &[("ETag", "\"7\"")], issues(&listed));
+    let Step::Done(Some(found)) = poll.answer(answer).unwrap() else {
+        panic!("a first poll reads one page");
+    };
+    // The pull request is weighed, and not found.
+    assert_eq!(numbers(&found), [3]);
+    assert!(found.changed());
+    assert!(!found.cut());
+    let cursor = found.cursor();
+    assert_eq!(cursor.validators().etag(), Some("\"7\""));
+    assert_eq!(cursor.mark(), Some(at("2026-01-03T00:00:00Z")));
+    assert_eq!(cursor.seen(), ["3", "2"]);
+}
+
+#[test]
+fn a_poll_reads_back_to_what_the_poll_before_had_read_and_finds_what_it_had_not() {
+    let poll = github(Limits::default())
+        .issues(Which::All)
+        .read_back(read_to("2026-01-02T00:00:00Z", &["2"]), 4);
+    let first = [
+        issue(5, "2026-01-05T00:00:00Z", false),
+        issue(4, "2026-01-04T00:00:00Z", false),
+    ];
+    // The issue that moved to the second page while they were read is found
+    // once, and the one the poll before had read is not found.
+    let second = [
+        issue(4, "2026-01-04T00:00:00Z", false),
+        issue(2, "2026-01-02T00:00:00Z", false),
+        issue(1, "2026-01-01T00:00:00Z", false),
+    ];
+    let (found, asked) = polled(poll, vec![page(&first, Some(2)), page(&second, Some(3))]);
+    let found = found.unwrap();
+    assert_eq!(numbers(&found), [5, 4]);
+    assert!(!found.cut());
+    assert_eq!(found.cursor().seen(), ["5", "4", "2", "1"]);
+    assert_eq!(found.into_items().len(), 2);
+    assert_eq!(
+        asked,
+        [
+            "https://api.github.com/repos/a/b/issues?state=all&sort=updated&direction=desc&per_page=100",
+            "https://api.github.com/repos/a/b/issues?page=2"
+        ]
+    );
+}
+
+#[test]
+fn the_first_page_is_asked_only_for_a_change_and_an_answer_of_none_finds_nothing() {
+    let before = read_to("2026-01-02T00:00:00Z", &["2"]);
+    let mut poll = github(Limits::default())
+        .issues(Which::All)
+        .read_back(before.clone(), 4);
+    let first = poll.start();
+    let etag = first.headers.get("If-None-Match").unwrap();
+    assert_eq!(etag.expose().as_str(), "\"1\"");
+    let Step::Done(Some(found)) = poll.answer(response(304, &[], "")).unwrap() else {
+        panic!("an answer that nothing changed ends the poll");
+    };
+    assert_eq!(found.items().len(), 0);
+    assert!(!found.changed());
+    assert!(!found.cut());
+    assert_eq!(found.cursor(), &before);
+}
+
+#[test]
+fn a_repository_that_is_not_there_finds_nothing_and_a_later_page_not_there_is_refused() {
+    let list = github(Limits::default()).issues(Which::All);
+    let (found, _) = polled(
+        list.read_back(Cursor::default(), 4),
+        vec![response(404, &[], "{}")],
+    );
+    assert_eq!(found, None);
+    let mut poll = github(Limits::default())
+        .issues(Which::All)
+        .read_back(read_to("2026-01-02T00:00:00Z", &[]), 4);
+    poll.start();
+    let first = [issue(5, "2026-01-05T00:00:00Z", false)];
+    assert!(matches!(
+        poll.answer(page(&first, Some(2))).unwrap(),
+        Step::Send(_)
+    ));
+    // Only the first page answers that nothing changed.
+    for later in [404, 304] {
+        let mut again = github(Limits::default())
+            .issues(Which::All)
+            .read_back(read_to("2026-01-02T00:00:00Z", &[]), 4);
+        again.start();
+        again.answer(page(&first, Some(2))).unwrap();
+        let refused = again.answer(response(later, &[], "")).unwrap_err();
+        assert_ne!(refused.reason(), Kind::Elsewhere, "{later}");
+    }
+}
+
+#[test]
+fn a_poll_stops_at_its_most_pages_and_is_cut() {
+    let poll = github(Limits::default())
+        .issues(Which::All)
+        .read_back(read_to("2026-01-01T00:00:00Z", &[]), 2);
+    let pages = vec![
+        page(&[issue(5, "2026-01-05T00:00:00Z", false)], Some(2)),
+        page(&[issue(4, "2026-01-04T00:00:00Z", false)], Some(3)),
+    ];
+    let (found, asked) = polled(poll, pages);
+    let found = found.unwrap();
+    assert_eq!(numbers(&found), [5, 4]);
+    assert!(found.cut());
+    assert_eq!(asked.len(), 2);
+    // It reads one page where it is asked for none.
+    let poll = github(Limits::default())
+        .issues(Which::All)
+        .read_back(read_to("2026-01-01T00:00:00Z", &[]), 0);
+    let pages = vec![page(&[issue(5, "2026-01-05T00:00:00Z", false)], Some(2))];
+    let (found, asked) = polled(poll, pages);
+    assert!(found.unwrap().cut());
+    assert_eq!(asked.len(), 1);
+}
+
+#[test]
+fn a_page_of_what_the_listing_leaves_out_is_weighed_all_the_same() {
+    let poll = github(Limits::default())
+        .issues(Which::All)
+        .read_back(read_to("2026-01-02T00:00:00Z", &[]), 4);
+    let first = [issue(5, "2026-01-05T00:00:00Z", true)];
+    let second = [issue(1, "2026-01-01T00:00:00Z", true)];
+    let (found, asked) = polled(poll, vec![page(&first, Some(2)), page(&second, Some(3))]);
+    assert_eq!(found.unwrap().items().len(), 0);
+    assert_eq!(asked.len(), 2);
+}
+
+#[test]
+fn a_page_that_lists_nothing_ends_the_read_whatever_its_link_says() {
+    let poll = github(Limits::default())
+        .issues(Which::All)
+        .read_back(read_to("2026-01-02T00:00:00Z", &[]), 4);
+    let (found, asked) = polled(poll, vec![page(&[], Some(2))]);
+    let found = found.unwrap();
+    assert!(!found.cut());
+    assert_eq!(found.items().len(), 0);
+    assert_eq!(asked.len(), 1);
+}
+
+#[test]
+fn the_next_cursor_remembers_as_many_ids_as_a_page_lists() {
+    let poll = github(Limits::default().page(2))
+        .issues(Which::All)
+        .read_back(read_to("2026-01-01T00:00:00Z", &[]), 4);
+    let listed = [
+        issue(4, "2026-01-04T00:00:00Z", false),
+        issue(3, "2026-01-03T00:00:00Z", false),
+        issue(2, "2026-01-02T00:00:00Z", false),
+    ];
+    let (found, _) = polled(poll, vec![page(&listed, None)]);
+    assert_eq!(found.unwrap().cursor().seen(), ["4", "3"]);
+}
+
+#[test]
+fn starting_again_reads_from_the_first_page_afresh() {
+    let mut poll = github(Limits::default())
+        .issues(Which::All)
+        .read_back(read_to("2026-01-02T00:00:00Z", &[]), 4);
+    poll.start();
+    let first = [issue(5, "2026-01-05T00:00:00Z", false)];
+    poll.answer(page(&first, Some(2))).unwrap();
+    let again = url(&poll.start());
+    assert!(again.ends_with("per_page=100"), "{again}");
+    let listed = [
+        issue(3, "2026-01-03T00:00:00Z", false),
+        issue(1, "2026-01-01T00:00:00Z", false),
+    ];
+    let Step::Done(Some(found)) = poll.answer(page(&listed, Some(2))).unwrap() else {
+        panic!("the page holds what was read");
+    };
+    assert_eq!(numbers(&found), [3]);
+    assert!(!found.cut());
+}
+
+#[test]
+fn commits_are_read_back_by_their_sha_and_releases_by_when_they_were_published() {
+    let commit = |sha: &str| {
+        format!(
+            r#"{{"sha":"{sha}","html_url":"https://github.com/a/b/commit/{sha}","commit":{{"message":"m","author":{{"name":"n","email":"e","date":"2020-01-01T00:00:00Z"}}}},"parents":[]}}"#
+        )
+    };
+    let before = Cursor::new(Validators::none(), None, vec!["b".to_owned()]);
+    let poll = github(Limits::default())
+        .commits(None)
+        .unwrap()
+        .read_back(before, 4);
+    let listed = format!("[{},{}]", commit("c"), commit("b"));
+    let (found, _) = polled(poll, vec![response(200, &[], &listed)]);
+    let found = found.unwrap();
+    let shas: Vec<&str> = found.items().iter().map(Commit::sha).collect();
+    assert_eq!(shas, ["c"]);
+    assert_eq!(found.cursor().mark(), None);
+    // A draft made before the mark and published since is read as new.
+    let release = |tag: &str, published: &str| {
+        format!(
+            r#"{{"tag_name":"{tag}","html_url":"https://github.com/a/b/releases/{tag}","created_at":"2026-01-01T00:00:00Z","published_at":{published}}}"#
+        )
+    };
+    let poll = github(Limits::default())
+        .releases()
+        .read_back(read_to("2026-01-02T00:00:00Z", &[]), 4);
+    let listed = format!(
+        "[{},{}]",
+        release("v2", r#""2026-01-03T00:00:00Z""#),
+        release("v1", "null")
+    );
+    let (found, _) = polled(poll, vec![response(200, &[], &listed)]);
+    let found = found.unwrap();
+    let tags: Vec<&str> = found.items().iter().map(Release::tag).collect();
+    assert_eq!(tags, ["v2"]);
+}
+
+#[test]
+fn pull_requests_are_read_back_by_when_they_last_changed() {
+    let pull = |number: u64, updated: &str| {
+        format!(
+            r#"{{"number":{number},"title":"t","html_url":"https://github.com/a/b/pull/{number}","state":"open","created_at":"2026-01-01T00:00:00Z","updated_at":"{updated}","base":{{"ref":"main"}},"head":{{"ref":"x","sha":"s"}}}}"#
+        )
+    };
+    let pulls = github(Limits::default())
+        .pulls(Which::All)
+        .read_back(read_to("2026-01-02T00:00:00Z", &["1"]), 4);
+    let listed = format!(
+        "[{},{}]",
+        pull(2, "2026-01-03T00:00:00Z"),
+        pull(1, "2026-01-02T00:00:00Z")
+    );
+    let (found, _) = polled(pulls, vec![response(200, &[], &listed)]);
+    let found = found.unwrap();
+    let numbers: Vec<u64> = found.items().iter().map(PullRequest::number).collect();
+    assert_eq!(numbers, [2]);
+}

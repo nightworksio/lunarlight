@@ -1,13 +1,14 @@
 //! A repository's commits: listed from a branch, and read one at a time.
 
 use jiff::Timestamp;
+use lunarlight_http::Stamped;
 use serde::Deserialize;
 
 use crate::account::HubUser;
 use crate::answer::{at_any, json};
 use crate::api::Forge;
 use crate::error::Error;
-use crate::list::List;
+use crate::list::{List, Weighed};
 use crate::repository::{Repository, queried, segment};
 use crate::single::Get;
 
@@ -208,8 +209,11 @@ impl LabCommit {
     }
 }
 
-/// The commits one page of `forge`'s lists, and how many it lists.
-pub(crate) fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Commit>, usize), Error> {
+/// The commits one page of `forge`'s lists, each weighed as a poll does:
+/// by its sha alone. A commit never changes, and its sha names it whole,
+/// where its dates are what its author's clock wrote: a commit rebased
+/// onto the branch after a poll can be dated before what that poll read.
+pub(crate) fn page(forge: Forge, body: &[u8]) -> Result<Vec<Weighed<Commit>>, Error> {
     let read: Vec<Commit> = match forge {
         Forge::GitLab => json::<Vec<LabCommit>>(body)?
             .into_iter()
@@ -220,8 +224,8 @@ pub(crate) fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Commit>, usize), Er
             .map(HubCommit::read)
             .collect::<Result<_, _>>()?,
     };
-    let listed = read.len();
-    Ok((read, listed))
+    let weighed = |commit: Commit| (Stamped::new(commit.sha.clone(), None), Some(commit));
+    Ok(read.into_iter().map(weighed).collect())
 }
 
 /// The commit `forge` answered with.
@@ -252,7 +256,7 @@ impl Repository {
                 format!("/commits?limit={size}&stat=false&verification=false&files=false")
             }
         };
-        let list = List::new(self, &tail, page);
+        let list = List::stamped(self, &tail, page);
         let Some(reference) = reference else {
             return Ok(list);
         };

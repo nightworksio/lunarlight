@@ -289,6 +289,20 @@ whose work is another service's requests and answers; the others are in
   issue by id, and a GitLab release says whether it is upcoming. A forge
   that has no word for something says nothing of it, and a request it has
   no way to take is refused before it is sent.
+- A listing of issues, pull requests, commits or releases is read back by
+  a poll with `List::read_back`, a `Flow` through `http`'s `ReadBack`, as
+  every listing a service polls is read: its first page asked only for
+  what changed since the `Cursor`'s validators (a `304` finds nothing and
+  keeps the cursor, a `404` is `None`), then each next page while the
+  last held no item read before, up to the most pages the caller reads.
+  It finds `Polled`: the items the poll before had not read, each once,
+  the next cursor, which remembers a page of ids, and whether the read was
+  cut. An issue or a pull request is weighed by its number and when it
+  last changed, a release by its tag and when it was published, and a
+  commit by its sha alone, its dates being its author's to write; a pull
+  request GitHub lists among issues is weighed but not found. A later
+  page refused is an error, and the cursor is the caller's as it was.
+  `vectors/forge/poll/`.
 - A listing follows each page's `Link` only below the API it was asked of,
   where its token may go; a link anywhere else is refused as `Elsewhere`.
   A rate limit reached is told from a token refused, as `http`'s

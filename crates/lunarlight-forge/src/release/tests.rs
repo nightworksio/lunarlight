@@ -2,7 +2,7 @@ use serde_json::json;
 
 use super::*;
 use crate::api::Api;
-use crate::testing::{answered, shown};
+use crate::testing::{answered, shown, split};
 use lunarlight_http::Flow;
 
 const GITHUB_RELEASE: &str = r#"{
@@ -93,8 +93,18 @@ fn a_release_that_is_not_as_described_is_refused() {
     for forge in [Forge::GitHub, Forge::GitLab] {
         assert_eq!(page(forge, b"{}").unwrap_err().reason(), Kind::Malformed);
     }
-    let (releases, listed) = page(Forge::GitLab, format!("[{GITLAB_RELEASE}]").as_bytes()).unwrap();
+    let (releases, listed, stamps) =
+        split(page(Forge::GitLab, format!("[{GITLAB_RELEASE}]").as_bytes()).unwrap());
     assert_eq!((releases.len(), listed), (1, 1));
+    let published = releases[0].published().map(|at| at.to_string());
+    assert_eq!(stamps, [(releases[0].tag().to_owned(), published)]);
+    // One not published yet is weighed by when it was made.
+    let unpublished = GITLAB_RELEASE.replace("released_at", "unreleased");
+    let (releases, _, stamps) =
+        split(page(Forge::GitLab, format!("[{unpublished}]").as_bytes()).unwrap());
+    let created = releases[0].created().map(|at| at.to_string());
+    assert!(created.is_some());
+    assert_eq!(stamps, [(releases[0].tag().to_owned(), created)]);
 }
 
 #[test]

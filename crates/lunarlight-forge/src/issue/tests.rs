@@ -2,7 +2,7 @@ use lunarlight_testkit::exchange::response;
 
 use super::*;
 use crate::api::{Api, Limits};
-use crate::testing::{found, shown};
+use crate::testing::{found, shown, split};
 use lunarlight_http::Flow;
 
 const GITHUB_ISSUE: &str = r#"{
@@ -71,15 +71,25 @@ fn a_pull_request_among_issues_is_left_out_but_counted() {
     let page_text = format!(
         r#"[{GITHUB_ISSUE}, {{"number": 8, "title": "PR", "html_url": "u", "state": "open", "created_at": "2026-01-01T00:00:00Z", "pull_request": {{"url": "x"}}}}]"#
     );
-    let (issues, listed) = page(Forge::GitHub, page_text.as_bytes()).unwrap();
+    let (issues, listed, stamps) = split(page(Forge::GitHub, page_text.as_bytes()).unwrap());
     assert_eq!(issues.len(), 1);
     assert_eq!(listed, 2);
+    // The pull request is weighed all the same, by when it was made where
+    // it says no change.
+    assert_eq!(
+        stamps.last(),
+        Some(&("8".to_owned(), Some("2026-01-01T00:00:00Z".to_owned())))
+    );
     let pull = r#"{"number": 8, "title": "PR", "html_url": "u", "state": "open", "created_at": "2026-01-01T00:00:00Z", "pull_request": null}"#;
     assert!(one(Forge::Forgejo, pull.as_bytes()).unwrap().is_some());
     let pull = pull.replace("null", "{}");
     assert_eq!(one(Forge::Forgejo, pull.as_bytes()).unwrap(), None);
-    let (issues, listed) = page(Forge::GitLab, format!("[{GITLAB_ISSUE}]").as_bytes()).unwrap();
+    let (issues, listed, stamps) =
+        split(page(Forge::GitLab, format!("[{GITLAB_ISSUE}]").as_bytes()).unwrap());
     assert_eq!((issues.len(), listed), (1, 1));
+    let made = issues[0].created().to_string();
+    assert_eq!(issues[0].updated(), None);
+    assert_eq!(stamps, [(issues[0].number().to_string(), Some(made))]);
 }
 
 #[test]

@@ -5,6 +5,22 @@ use lunarlight_testkit::exchange::{done, response};
 use serde_json::Value;
 
 use crate::Error;
+use crate::list::Weighed;
+
+/// The id and the time, written, that an item listed is weighed by.
+pub(crate) type Stamp = (String, Option<String>);
+
+/// The items a page asks for, of those `weighed`, and how many it lists,
+/// with the id and the time each is weighed by.
+pub(crate) fn split<T>(weighed: Vec<Weighed<T>>) -> (Vec<T>, usize, Vec<Stamp>) {
+    let listed = weighed.len();
+    let stamps = weighed
+        .iter()
+        .map(|(stamp, _)| (stamp.id().to_owned(), stamp.at().map(|at| at.to_string())))
+        .collect();
+    let items = weighed.into_iter().filter_map(|(_, item)| item).collect();
+    (items, listed, stamps)
+}
 
 /// The URL a request is sent to, and its body read as JSON, which is the
 /// same whatever order its keys are written in; `null` where it has none.

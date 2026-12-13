@@ -1,7 +1,7 @@
 //! A repository's issues: listed, read one at a time, and opened.
 
 use jiff::Timestamp;
-use lunarlight_http::Method;
+use lunarlight_http::{Method, Stamped};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::{Map, Value};
@@ -10,7 +10,7 @@ use crate::account::{Account, HubLabel, HubUser, LabUser};
 use crate::answer::{at, at_any, json, number};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
-use crate::list::List;
+use crate::list::{List, Weighed};
 use crate::repository::{Repository, numbered};
 use crate::single::{Create, Get};
 use crate::state::{State, Which};
@@ -249,21 +249,34 @@ impl LabIssue {
     }
 }
 
-/// The issues one page of `forge`'s lists, and how many items it lists in
-/// all, pull requests among them.
-pub(crate) fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Issue>, usize), Error> {
-    let read: Vec<Option<Issue>> = match forge {
+/// Every item one page of `forge`'s issues lists, pull requests among
+/// them, each weighed as a poll does, with the issue where it is one.
+pub(crate) fn page(forge: Forge, body: &[u8]) -> Result<Vec<Weighed<Issue>>, Error> {
+    match forge {
         Forge::GitLab => json::<Vec<LabIssue>>(body)?
             .into_iter()
-            .map(LabIssue::read)
-            .collect::<Result<_, _>>()?,
+            .map(|issue| {
+                let stamp = changed(issue.iid, &issue.created_at, issue.updated_at.as_deref());
+                Ok((stamp, issue.read()?))
+            })
+            .collect(),
         Forge::GitHub | Forge::Forgejo => json::<Vec<HubIssue>>(body)?
             .into_iter()
-            .map(HubIssue::read)
-            .collect::<Result<_, _>>()?,
-    };
-    let listed = read.len();
-    Ok((read.into_iter().flatten().collect(), listed))
+            .map(|issue| {
+                let stamp = changed(issue.number, &issue.created_at, issue.updated_at.as_deref());
+                Ok((stamp, issue.read()?))
+            })
+            .collect(),
+    }
+}
+
+/// The item numbered `number` as a poll weighs it, made at `created` and
+/// last changed at `updated`, where the forge says: by when it last
+/// changed, which the forge lists issues and pull requests by, or else by
+/// when it was made. A time that cannot be read leaves it weighed by its
+/// number, and the item is refused as it is read where it is asked for.
+pub(crate) fn changed(number: u64, created: &str, updated: Option<&str>) -> Stamped {
+    Stamped::written(number.to_string(), updated.unwrap_or(created))
 }
 
 /// The issue `forge` answered with, or nothing where it is a pull request.
@@ -311,7 +324,7 @@ impl Repository {
             }
             Forge::Forgejo => format!("/issues?state={state}&type=issues&limit={size}"),
         };
-        List::new(self, &tail, page)
+        List::stamped(self, &tail, page)
     }
 
     /// The flow that reads the issue `number`: it, or nothing where there

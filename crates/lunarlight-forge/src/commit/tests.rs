@@ -1,7 +1,7 @@
 use super::*;
 use crate::api::Api;
 use crate::error::Kind;
-use crate::testing::answered;
+use crate::testing::{answered, split};
 use lunarlight_http::Flow;
 
 const GITHUB_COMMIT: &str = r#"{
@@ -113,13 +113,18 @@ fn a_commit_that_is_not_as_described_is_refused() {
     for forge in [Forge::GitHub, Forge::GitLab] {
         assert_eq!(page(forge, b"{}").unwrap_err().reason(), Kind::Malformed);
     }
-    let (commits, listed) = page(Forge::GitLab, format!("[{GITLAB_COMMIT}]").as_bytes()).unwrap();
+    let (commits, listed, stamps) =
+        split(page(Forge::GitLab, format!("[{GITLAB_COMMIT}]").as_bytes()).unwrap());
     assert_eq!((commits.len(), listed), (1, 1));
-    let (commits, listed) = page(
-        Forge::GitHub,
-        format!("[{GITHUB_COMMIT},{GITHUB_COMMIT}]").as_bytes(),
-    )
-    .unwrap();
+    // A commit is weighed by its sha alone, whatever its dates.
+    assert_eq!(stamps, [(commits[0].sha().to_owned(), None)]);
+    let (commits, listed, _) = split(
+        page(
+            Forge::GitHub,
+            format!("[{GITHUB_COMMIT},{GITHUB_COMMIT}]").as_bytes(),
+        )
+        .unwrap(),
+    );
     assert_eq!((commits.len(), listed), (2, 2));
 }
 

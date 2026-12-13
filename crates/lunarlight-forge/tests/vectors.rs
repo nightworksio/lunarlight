@@ -36,6 +36,19 @@
 //!   the repository is not there; whether that is all the forge lists, or
 //!   `null` where the repository is not there; and
 //!   the URL of every page asked for.
+//! - `poll/…`: a listing read back by a poll. `input` adds `call`, a
+//!   listing's, `cursor`, what the poll before left: `{ "etag",
+//!   "last_modified", "mark", "seen" }`, each validator `null` where there
+//!   is none, the mark an RFC 3339 time or `null`, and the ids seen, newest
+//!   first, `most_pages`, the most pages the poll reads, and `answers`, as
+//!   in `pages/…`, each with any `headers` too. `expect` is `{ "ok": {
+//!   "found", "cut", "changed", "cursor", "asked", "conditional" } }`: what
+//!   the poll before had not read, written as in `pages/…`, whether the
+//!   read was cut, whether the listing changed, and the cursor the next
+//!   poll reads with, its mark in nanoseconds since 1970 in decimal, each
+//!   but `asked` and `conditional` `null` where the repository is not
+//!   there; the URL of every page asked for; and the headers the first page
+//!   is asked only for a change with, `[name, value]` pairs.
 //! - `flow/…`: `input` adds `call`, and `answers`, each `{ "status",
 //!   "headers", "body" }`, `headers` as in `answer/…`, handed to the call's
 //!   requests in turn. `expect` is `{ "ok": { "found", "asked" } }`: what
@@ -159,6 +172,10 @@ mod event;
 mod item;
 
 #[cfg(test)]
+#[path = "vectors/poll.rs"]
+mod poll;
+
+#[cfg(test)]
 mod runner {
     use lunarlight_forge::{Api, Error, Forge, Limits, Repository, Token};
     use lunarlight_http::{Headers, Response};
@@ -192,6 +209,8 @@ mod runner {
         pub(crate) headers: Vec<(String, String)>,
         pub(crate) body: Option<String>,
         answers: Option<Vec<Page>>,
+        cursor: Option<crate::poll::Before>,
+        most_pages: Option<usize>,
         pub(crate) bytes: Option<usize>,
         pub(crate) commits: Option<usize>,
         pub(crate) github_pushed: Option<usize>,
@@ -222,6 +241,19 @@ mod runner {
         #[serde(default)]
         headers: Vec<(String, String)>,
         body: Option<String>,
+    }
+
+    /// The answers of a listing's pages: each with its `Link`, where it
+    /// has one, after its other headers.
+    fn linked(answers: Vec<Page>) -> Vec<Response> {
+        answers
+            .into_iter()
+            .map(|page| {
+                let mut headers = page.headers;
+                headers.extend(page.link.map(|link| ("Link".to_owned(), link)));
+                Response::new(page.status, Headers::received(headers), page.body.unwrap())
+            })
+            .collect()
     }
 
     fn api(input: &Input) -> Result<Api, Error> {
@@ -316,19 +348,7 @@ mod runner {
             }
             Some("pages") => {
                 let repository = repository(&input)?;
-                let answers = input
-                    .answers
-                    .unwrap()
-                    .into_iter()
-                    .map(|page| {
-                        let link: Vec<(String, String)> = page
-                            .link
-                            .map(|link| ("Link".to_owned(), link))
-                            .into_iter()
-                            .collect();
-                        Response::new(page.status, Headers::received(link), page.body.unwrap())
-                    })
-                    .collect();
+                let answers = linked(input.answers.unwrap());
                 let (found, asked) = flow(&repository, input.call.unwrap())?.driven(answers);
                 let mut found = found?;
                 found["asked"] = json!(asked.iter().map(url).collect::<Vec<_>>());
@@ -352,6 +372,19 @@ mod runner {
                 Ok(
                     json!({ "found": found?, "asked": asked.iter().map(asked_json).collect::<Vec<_>>() }),
                 )
+            }
+            Some("poll") => {
+                let repository = repository(&input)?;
+                let answers = linked(input.answers.unwrap());
+                let before = input.cursor.as_ref().unwrap();
+                let call = input.call.unwrap();
+                Ok(crate::poll::answer(
+                    &repository,
+                    call,
+                    before,
+                    input.most_pages.unwrap(),
+                    answers,
+                )?)
             }
             Some("event") => Ok(event(input)?),
             _ => panic!("{case}: no such kind of case"),

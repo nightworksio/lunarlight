@@ -4,7 +4,7 @@ use serde_json::json;
 
 use super::*;
 use crate::api::Api;
-use crate::testing::{found, shown};
+use crate::testing::{found, shown, split};
 use lunarlight_http::Flow;
 
 const GITHUB_PULL: &str = r#"{
@@ -127,7 +127,8 @@ fn a_merge_request_is_read_as_gitlab_describes_it() {
         ("closed", State::Closed),
     ] {
         let body = GITLAB_PULL.replace(r#""state": "merged""#, &format!(r#""state": "{state}""#));
-        let (pulls, listed) = page(Forge::GitLab, format!("[{body}]").as_bytes()).unwrap();
+        let (pulls, listed, _) =
+            split(page(Forge::GitLab, format!("[{body}]").as_bytes()).unwrap());
         assert_eq!((pulls[0].state(), listed), (read, 1));
     }
     let bad = GITLAB_PULL.replace(r#""state": "merged""#, r#""state": "open""#);
@@ -144,8 +145,11 @@ fn a_merge_request_is_read_as_gitlab_describes_it() {
         page(Forge::GitHub, b"{}").unwrap_err().reason(),
         Kind::Malformed
     );
-    let (pulls, listed) = page(Forge::GitHub, format!("[{GITHUB_PULL}]").as_bytes()).unwrap();
+    let (pulls, listed, stamps) =
+        split(page(Forge::GitHub, format!("[{GITHUB_PULL}]").as_bytes()).unwrap());
     assert_eq!((pulls.len(), listed), (1, 1));
+    let changed = pulls[0].updated().map(|at| at.to_string());
+    assert_eq!(stamps, [(pulls[0].number().to_string(), changed)]);
 }
 
 #[test]

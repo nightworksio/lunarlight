@@ -1,7 +1,7 @@
 //! A repository's releases: listed, read by their tag, and published.
 
 use jiff::Timestamp;
-use lunarlight_http::Method;
+use lunarlight_http::{Method, Stamped};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -9,7 +9,7 @@ use crate::answer::{at_any, json};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
 use crate::issue::blank;
-use crate::list::List;
+use crate::list::{List, Weighed};
 use crate::repository::{Repository, segment};
 use crate::single::{Create, Get};
 
@@ -218,8 +218,10 @@ impl LabRelease {
     }
 }
 
-/// The releases one page of `forge`'s lists, and how many it lists.
-pub(crate) fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Release>, usize), Error> {
+/// The releases one page of `forge`'s lists, each weighed as a poll does:
+/// by its tag, and by when it was published, or else made, so that a draft
+/// published since the poll before is read as new where it is listed.
+pub(crate) fn page(forge: Forge, body: &[u8]) -> Result<Vec<Weighed<Release>>, Error> {
     let read: Vec<Release> = match forge {
         Forge::GitLab => json::<Vec<LabRelease>>(body)?
             .into_iter()
@@ -230,8 +232,11 @@ pub(crate) fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Release>, usize), E
             .map(HubRelease::read)
             .collect::<Result<_, _>>()?,
     };
-    let listed = read.len();
-    Ok((read, listed))
+    let weighed = |release: Release| {
+        let at = release.published.or(release.created);
+        (Stamped::new(release.tag.clone(), at), Some(release))
+    };
+    Ok(read.into_iter().map(weighed).collect())
 }
 
 /// The release `forge` answered with.
@@ -249,7 +254,7 @@ impl Repository {
     pub fn releases(&self) -> List<Release> {
         let forge = self.forge();
         let size = self.api().read_within().page_on(forge);
-        List::new(self, &format!("/releases?{}={size}", forge.sized()), page)
+        List::stamped(self, &format!("/releases?{}={size}", forge.sized()), page)
     }
 
     /// The flow that reads the release of the tag `tag`: it, or nothing
