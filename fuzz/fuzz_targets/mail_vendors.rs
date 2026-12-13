@@ -5,11 +5,12 @@
 //! `Retry-After` and an `X-Amzn-ErrorType`; the second picks the status
 //! from those the providers answer with; the rest is the body. A message
 //! taken is a `2xx`, with an id of printable ASCII within its bound and
-//! none from Microsoft Graph. A refusal is any other status, its code a
-//! word within its bound, its wait asked for only where it is one to send
-//! again, and its excerpt within its bound and what withholding its cut
-//! again adds: a cut that leaves a value alone, as `token: a` of
-//! `token: a b`, puts the marker in its place, of one character at least.
+//! none from Microsoft Graph, and a thread of the same only from Gmail. A
+//! refusal is any other status, its code a word within its bound, its wait
+//! asked for only where it is one to send again, and its excerpt within
+//! its bound and what withholding its cut again adds: a cut that leaves a
+//! value alone, as `token: a` of `token: a b`, puts the marker in its
+//! place, of one character at least.
 
 #![no_main]
 
@@ -62,6 +63,11 @@ fuzz_target!(|data: &[u8]| {
                 assert!(api.provider() != Provider::Graph);
                 assert!(!id.is_empty() && id.len() <= MOST_ID);
                 assert!(id.bytes().all(|byte| byte.is_ascii_graphic()));
+            }
+            if let Some(thread) = sent.thread() {
+                assert_eq!(api.provider(), Provider::Gmail);
+                assert!(!thread.is_empty() && thread.len() <= MOST_ID);
+                assert!(thread.bytes().all(|byte| byte.is_ascii_graphic()));
             }
         }
         Err(error) => {
