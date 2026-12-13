@@ -5,6 +5,7 @@ import { Secret } from '@nightworksio/lunarlight-secret';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
+import { all } from '../src/delivery.ts';
 import { type Delivery, type Kind, type Vendor, Refused, vendors, verify } from '../src/index.ts';
 import { KINDS, TIMING_NAMES, type Timing } from '../src/refused.ts';
 
@@ -347,4 +348,15 @@ test('Forgejo and Gitea are refused by the header that was read', async () => {
         const verified = await sent([[header, await signature(body)]]);
         expect(verified.id).toMatch(/^forgejo_gitea:[0-9a-f]{64}$/);
     }
+});
+
+test('a header is named in any case of ASCII, and only of ASCII', () => {
+    const headers: [string, string][] = [
+        ['X-Hub-Signature', 'a'],
+        ['x-hub-signature', 'b'],
+        ['\u212a-Signature', 'c'],
+    ];
+    expect(all(headers, 'x-HUB-signature')).toEqual(['a', 'b']);
+    // A Kelvin sign is no `k`, which JavaScript's own case would make it.
+    expect(all(headers, 'k-signature')).toEqual([]);
 });
