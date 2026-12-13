@@ -149,10 +149,7 @@ pub fn armour(label: &str, der: &[u8]) -> Result<String, PemError> {
 pub fn armour_private(der: &Secret<Vec<u8>>) -> Secret<String> {
     let mut block = armour_held(der.expose(), PRIVATE_KEY);
     let block = std::mem::take(&mut *block);
-    match der.name() {
-        Some(name) => Secret::named(name, block),
-        None => Secret::new(block),
-    }
+    crate::private::secret(der.name(), block)
 }
 
 /// The one PEM block that is the whole of `text`, with only whitespace

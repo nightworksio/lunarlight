@@ -15,7 +15,7 @@ use std::fmt;
 use lunarlight_secret::Secret;
 use zeroize::Zeroizing;
 
-use crate::agreement::{AgreementPublicKey, named};
+use crate::agreement::AgreementPublicKey;
 use crate::base64url::decode_base64url;
 use crate::error::{KeyError, Reason};
 
@@ -62,7 +62,7 @@ impl AuthSecret {
             .as_slice()
             .try_into()
             .map_err(|_| KeyError::new(Reason::Invalid).named(secret.name()))?;
-        Ok(Self(named(secret.name(), bytes)))
+        Ok(Self(crate::private::secret(secret.name(), bytes)))
     }
 
     /// The secret `secret` writes in base64url without padding, as a
@@ -81,7 +81,7 @@ impl AuthSecret {
             .as_slice()
             .try_into()
             .map_err(|_| KeyError::new(Reason::Invalid).named(secret.name()))?;
-        Ok(Self(named(secret.name(), bytes)))
+        Ok(Self(crate::private::secret(secret.name(), bytes)))
     }
 
     /// The name of the secret it was read from, where it has one.

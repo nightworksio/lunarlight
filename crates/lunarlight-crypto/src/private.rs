@@ -4,7 +4,7 @@
 use std::fmt;
 
 use lunarlight_secret::Secret;
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::algorithm::{Algorithm, Curve, KeyKind};
 use crate::der::{
@@ -418,11 +418,13 @@ impl<'a> From<&'a PublicKey> for VerifyingKey<'a> {
     }
 }
 
-/// `bytes` as a secret named `name`, moved and not copied.
-pub(crate) fn secret(name: Option<&str>, bytes: Vec<u8>) -> Secret<Vec<u8>> {
+/// `value` as a secret named `name`, where there is one, moved and not
+/// copied: a key read from a named secret keeps its name, so whatever shows
+/// it names the secret it came from.
+pub(crate) fn secret<T: Zeroize>(name: Option<&str>, value: T) -> Secret<T> {
     match name {
-        Some(name) => Secret::named(name, bytes),
-        None => Secret::new(bytes),
+        Some(name) => Secret::named(name, value),
+        None => Secret::new(value),
     }
 }
 

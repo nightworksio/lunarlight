@@ -117,7 +117,7 @@ impl AgreementPrivateKey {
             .as_slice()
             .try_into()
             .map_err(|_| KeyError::new(Reason::Invalid).named(secret.name()))?;
-        Ok(Self(named(secret.name(), bytes)))
+        Ok(Self(crate::private::secret(secret.name(), bytes)))
     }
 
     /// The key whose scalar `secret` writes in base64url without padding.
@@ -135,7 +135,7 @@ impl AgreementPrivateKey {
             .as_slice()
             .try_into()
             .map_err(|_| KeyError::new(Reason::Invalid).named(secret.name()))?;
-        Ok(Self(named(secret.name(), bytes)))
+        Ok(Self(crate::private::secret(secret.name(), bytes)))
     }
 
     /// The name of the secret the key was read from, where it has one.
@@ -162,14 +162,6 @@ impl fmt::Debug for AgreementPrivateKey {
 impl fmt::Display for AgreementPrivateKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(&self.0, f)
-    }
-}
-
-/// `bytes` as a secret named `name`, where there is one.
-pub(crate) fn named<const N: usize>(name: Option<&str>, bytes: [u8; N]) -> Secret<[u8; N]> {
-    match name {
-        Some(name) => Secret::named(name, bytes),
-        None => Secret::new(bytes),
     }
 }
 

@@ -22,11 +22,6 @@ crates/lunarlight-forge/src/api.rs:Forge::name
 crates/lunarlight-crypto-rustcrypto/src/testing.rs:base64
 crates/lunarlight-crypto/src/testing.rs:base64
 
-# Not in Q13: crypto names a secret the same way for an agreement key and a
-# private key; one helper in the crate.
-crates/lunarlight-crypto/src/agreement.rs:named
-crates/lunarlight-crypto/src/private.rs:secret
-
 # Q13.9: doctor's and shown's vector runners hold a quote the same way.
 crates/lunarlight-doctor/tests/vectors.rs:a_character_outside_ascii_is_shown_as_a_vector_writes_it
 crates/lunarlight-shown/tests/vectors.rs:a_character_outside_ascii_is_shown_as_a_vector_writes_it

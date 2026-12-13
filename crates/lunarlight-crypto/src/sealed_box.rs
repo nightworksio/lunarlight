@@ -80,10 +80,7 @@ impl BoxPrivateKey {
             .as_slice()
             .try_into()
             .map_err(|_| KeyError::new(Reason::Invalid).named(secret.name()))?;
-        Ok(Self(match secret.name() {
-            Some(name) => Secret::named(name, bytes),
-            None => Secret::new(bytes),
-        }))
+        Ok(Self(crate::private::secret(secret.name(), bytes)))
     }
 
     /// The name of the secret the key was read from, where it has one.
