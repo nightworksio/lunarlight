@@ -1,3 +1,5 @@
+use lunarlight_testkit::Seeded;
+
 use super::*;
 
 fn text(value: &str) -> Bare {
@@ -521,78 +523,64 @@ fn an_error_says_why_and_where_and_never_what_the_field_holds() {
     );
 }
 
-/// A generator that is the same on every run, so a case that fails fails
-/// again.
-struct Draw(u64);
-
-impl Draw {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0
+/// A bare item of any type, drawn from `draw`, which is the same on every
+/// run, so a case that fails fails again.
+fn drawn_bare(draw: &mut Seeded) -> Bare {
+    let printable: Vec<char> = (' '..='~').collect();
+    match draw.below(8) {
+        0 => Bare::Integer(
+            i64::try_from(draw.number() % 1_999_999_999_999_999)
+                .unwrap()
+                .saturating_sub(MOST_INTEGER),
+        ),
+        1 => decimal(
+            i64::try_from(draw.number() % 1_999_999_999_999_999)
+                .unwrap()
+                .saturating_sub(999_999_999_999_999),
+        ),
+        2 => text(
+            &(0..draw.below(12))
+                .map(|_| printable[draw.below(95)])
+                .collect::<String>(),
+        ),
+        3 => token(&format!("t{}", draw.below(1000))),
+        4 => Bare::Bytes(
+            (0..draw.below(9))
+                .map(|_| u8::try_from(draw.below(256)).unwrap())
+                .collect(),
+        ),
+        5 => Bare::Boolean(draw.below(2) == 0),
+        6 => Bare::Date(i64::try_from(draw.number() % 1_000_000_000_000).unwrap()),
+        _ => Bare::DisplayString(
+            (0..draw.below(6))
+                .filter_map(|_| char::from_u32(u32::try_from(draw.below(0x1_0000)).unwrap()))
+                .collect(),
+        ),
     }
+}
 
-    fn below(&mut self, bound: u64) -> usize {
-        usize::try_from(self.next().checked_rem(bound).unwrap()).unwrap()
-    }
-
-    fn bare(&mut self) -> Bare {
-        let printable: Vec<char> = (' '..='~').collect();
-        match self.below(8) {
-            0 => Bare::Integer(
-                i64::try_from(self.next() % 1_999_999_999_999_999)
-                    .unwrap()
-                    .saturating_sub(MOST_INTEGER),
-            ),
-            1 => decimal(
-                i64::try_from(self.next() % 1_999_999_999_999_999)
-                    .unwrap()
-                    .saturating_sub(999_999_999_999_999),
-            ),
-            2 => text(
-                &(0..self.below(12))
-                    .map(|_| printable[self.below(95)])
-                    .collect::<String>(),
-            ),
-            3 => token(&format!("t{}", self.below(1000))),
-            4 => Bare::Bytes(
-                (0..self.below(9))
-                    .map(|_| u8::try_from(self.below(256)).unwrap())
-                    .collect(),
-            ),
-            5 => Bare::Boolean(self.below(2) == 0),
-            6 => Bare::Date(i64::try_from(self.next() % 1_000_000_000_000).unwrap()),
-            _ => Bare::DisplayString(
-                (0..self.below(6))
-                    .filter_map(|_| char::from_u32(u32::try_from(self.below(0x1_0000)).unwrap()))
-                    .collect(),
-            ),
-        }
-    }
-
-    fn item(&mut self) -> Item {
-        let bare = self.bare();
-        let parameters = (0..self.below(3))
-            .map(|at| (format!("p{at}"), self.bare()))
-            .collect();
-        Item { bare, parameters }
-    }
+/// An item with up to two parameters, drawn as [`drawn_bare`] draws.
+fn drawn_item(draw: &mut Seeded) -> Item {
+    let bare = drawn_bare(draw);
+    let parameters = (0..draw.below(3))
+        .map(|at| (format!("p{at}"), drawn_bare(draw)))
+        .collect();
+    Item { bare, parameters }
 }
 
 #[test]
 fn every_value_written_reads_back_as_itself() {
-    let mut draw = Draw(0x2545_f491_4f6c_dd1d);
+    let mut draw = Seeded::new(0x2545_f491_4f6c_dd1d);
     for _ in 0..2000 {
         let dictionary: Dictionary = (0..draw.below(4))
             .map(|at| {
                 let member = if draw.below(3) == 0 {
                     Member::InnerList(InnerList {
-                        items: (0..draw.below(3)).map(|_| draw.item()).collect(),
-                        parameters: draw.item().parameters,
+                        items: (0..draw.below(3)).map(|_| drawn_item(&mut draw)).collect(),
+                        parameters: drawn_item(&mut draw).parameters,
                     })
                 } else {
-                    Member::Item(draw.item())
+                    Member::Item(drawn_item(&mut draw))
                 };
                 (format!("k{at}"), member)
             })

@@ -2,6 +2,7 @@ use std::future::ready;
 use std::sync::Arc;
 
 use lunarlight_secret::SecretText;
+use lunarlight_testkit::sendable;
 
 use super::*;
 use crate::error::UnansweredKind;
@@ -86,9 +87,6 @@ fn a_borrowed_an_owned_and_a_shared_client_are_the_client() {
 
 #[test]
 fn a_client_and_its_future_cross_threads() {
-    fn sendable<T: Send>(value: T) -> T {
-        value
-    }
     let shared: Arc<dyn DynHttp + Send> = sendable(Arc::new(Echo));
     let response = now(sendable(shared.send(to("https://t.example"))));
     assert_eq!(response, Echo::answer(&to("https://t.example")));

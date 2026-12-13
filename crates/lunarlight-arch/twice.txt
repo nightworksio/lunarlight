@@ -145,10 +145,6 @@ crates/lunarlight-http/src/link.rs:LinkError::kind
 crates/lunarlight-http/src/challenge/tests.rs:parameter
 crates/lunarlight-http/src/link/tests.rs:parameter
 
-# Q13.9: xorshift, written in each crate's tests.
-crates/lunarlight-http/src/structured/tests.rs:Draw::next
-crates/lunarlight-json/src/canonical/tests.rs:Draw::next
-
 # Q13.9: redact's tests expose a list of secrets the same way.
 crates/lunarlight-redact/src/spelling/tests.rs:texts
 crates/lunarlight-redact/tests/vectors.rs:runner::exposed
