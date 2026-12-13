@@ -233,13 +233,13 @@ test("a new item at the mark's time is read, and the ids at the newest time are 
     expect(newer.cursor(0).seen).toEqual(['y', 'x']);
 });
 
-test('a count that is no whole number of none or more is refused, as the Rust crate cannot be given one', () => {
+test('a number that is no count is refused, as the Rust crate cannot be given one', () => {
     for (const count of [-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
         expect(() => new ReadBack(new Cursor(), count)).toThrow(
-            new RangeError('the most pages is a whole number of none or more'),
+            new RangeError(`the most pages is a count, not ${String(count)}`),
         );
         expect(() => new ReadBack(new Cursor(), 4).cursor(count)).toThrow(
-            new RangeError('the ids remembered are a whole number of none or more'),
+            new RangeError(`the number of ids remembered is a count, not ${String(count)}`),
         );
     }
     expect(new ReadBack(new Cursor(), 0).cursor(0).seen).toEqual([]);
