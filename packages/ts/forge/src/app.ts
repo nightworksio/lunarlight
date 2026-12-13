@@ -411,7 +411,11 @@ export class Narrowing {
             throw new ForgeError('bad_name');
         }
         const names = permissions.map(([name]) => name);
-        if ([repositories.map(lower), repositoryIds, names].some((listed) => twice(listed))) {
+        if (
+            [repositories.map((name) => lower(name)), repositoryIds, names].some((listed) =>
+                twice(listed),
+            )
+        ) {
             throw new ForgeError('too_many');
         }
         if (this.whole()) {
@@ -554,7 +558,7 @@ export class InstallationToken {
                 asked.every((wanted) => held.some((pair) => same(pair, wanted))));
         const reached = this.#repositories;
         const narrowed = repositories.length + repositoryIds.length > 0;
-        const named = repositories.map(lower);
+        const named = repositories.map((name) => lower(name));
         const reaching =
             !narrowed ||
             (reached !== undefined &&
