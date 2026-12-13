@@ -771,6 +771,49 @@ the architecture table lands with the crate.
       time. `Cursor::knows` says that an item changed after the mark is
       new whatever its id, so a caller that announces an item once for
       each of its states keeps its own record of what it announced.
+- [ ] **P9.56 `oci`: a session's credentials, and who answered.**
+      (agent: `lunarlight-extractor`, M) Asked 2026-12-13. A token a
+      session mints and a Link page's URL are named secrets, after the
+      credential or as the registry's token, so a caller that refuses an
+      unnamed secret can send them. A token is asked with the challenge's
+      scope where the caller chooses it, and with no `Accept`. An error
+      says which party answered: a token service's failure carries its
+      origin, and a Basic challenge with no credentials is told from a
+      refusal; a 401 with no challenge that can be read is handed back
+      where the caller asks. A caller can choose not to fetch a new token
+      on a 403. A realm that carries a login is refused, as a next page's
+      is.
+- [ ] **P9.57 `oci`: what a read follows and keeps.** (agent:
+      `lunarlight-extractor`, M) Asked 2026-12-13. A blob redirect is
+      followed to the registry's own origin with the credential, to a
+      named blob origin without it, and answered as `Redirected(origin)`
+      anywhere else; Docker Hub's blob origins are Cloudflare's and
+      CloudFront's. `Fetched` keeps the answer's `Date`, and `Tags` and
+      `Catalog` the first page's. `Limits::page_bytes` bounds a page, and
+      a manifest's bound can be raised. A listing can be paged by `last=`
+      alone, a Link saying only that there is more, and its first page
+      can be read alone with a given `n`, for a probe. A manifest's
+      entries that are not followed are read leniently: no
+      `schemaVersion`, `mediaType` or `size` asked of them, and a digest
+      not supported is no error.
+- [ ] **P9.58 `oci`: names and bases.** (agent: `lunarlight-extractor`,
+      S) Asked 2026-12-13. `Registry::under(base)` takes a registry whose
+      base URL has a path. `repository_written` is public. `version`
+      makes a tag's longest length public, for a refusal to name it.
+- [ ] **P9.59 Postgres's silence, and validators a header can carry.**
+      (agent: `lunarlight-extractor`, S) Asked 2026-12-13. A question
+      that goes unanswered past the answer bound fails with
+      `Closing::Silent { waited }`, as the reconnect after it does.
+      `Request::conditional` sends only a validator a header can carry,
+      as `Validators::of` keeps only those, so a cursor made again from a
+      stored value never makes a request that cannot be sent.
+- [ ] **P9.60 What a poll hands back with its items.** (agent:
+      `lunarlight-extractor`, M) Asked 2026-12-13. feed's `Poll` hands
+      back the feed's own fields, its title at least, and the first
+      page's `Date`, beside what it found. forge's `Poll` can hand back
+      every item the pages it read listed, each with whether it is fresh,
+      for a caller that sorts them by its own record. A poll of GitLab's
+      issues can ask for those that are not confidential alone.
 
 Not now, each with what would change that:
 
@@ -779,6 +822,11 @@ Not now, each with what would change that:
   recovers, so `Retry` keeps retrying it; a caller of that view says so
   in a `Decision` of its own, run by `Retrying::deciding`, which sees a
   body left unread as `None`.
+- **A repository name in upper case.** Asked 2026-12-13. The OCI
+  distribution spec's grammar writes a repository name in lower case,
+  and a registry refuses one that is not, so reading one leniently moves
+  the refusal from the client to the registry. Taken if a registry
+  serves a repository whose name it writes in upper case.
 - **A poll that knows an item changed after the mark by its id.** Asked
   2026-12-13. An item keeps its id when it changes, so a cursor that
   knew one after the mark by its id would hold every id ever announced,
