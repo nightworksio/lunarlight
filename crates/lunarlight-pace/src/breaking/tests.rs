@@ -2,13 +2,13 @@ use std::time::Duration;
 
 use lunarlight_backoff::Backoff;
 use lunarlight_http::{DynHttp, Headers, Method};
-use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp};
+use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp, sendable};
 
 use super::*;
 use crate::Retry;
 use crate::kept::{DynKept, Held};
 use crate::retrying::Retrying;
-use crate::testing::{NOTES, answered, answering, ran, sendable, status, time};
+use crate::testing::{NOTES, answered, answering, status, time};
 
 /// Two failures, a pause of 10 s doubling to 40 s, not jittered, and a
 /// trial held for 5 s.
@@ -304,7 +304,7 @@ fn inside_retrying_a_refused_request_is_not_sent_again() {
     let held = Held::default();
     let breaking = Breaking::new(&http, &clock, &held, TRIP);
     let retrying = Retrying::new(&breaking, &clock, &timer, Retry::STANDARD);
-    let answer = ran(&timer, retrying.send(get()));
+    let answer = timer.ran(retrying.send(get())).unwrap();
     assert_eq!(answer.unwrap_err().unanswered(), UnansweredKind::Refused);
     assert_eq!(http.sent().len(), 2);
     http.finish().unwrap();

@@ -3,10 +3,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::Poll;
 
 use lunarlight_http::{DynHttp, Headers, Method};
-use lunarlight_testkit::poll_once;
+use lunarlight_testkit::conformance::together;
+use lunarlight_testkit::{poll_once, sendable};
 
 use super::*;
-use crate::testing::{all, ran, sendable, time};
+use crate::testing::time;
 
 const NOTES: &str = "https://api.example/notes";
 
@@ -53,8 +54,8 @@ impl Http for Counting {
 fn under_way(cap: usize, count: usize) -> usize {
     let capped = AtOnce::new(Counting::default(), most(cap));
     let (_, timer) = time();
-    let sends = (0..count).map(|_| capped.send(get())).collect();
-    let answers = ran(&timer, all(sends));
+    let sends = (0..count).map(|_| capped.send(get()));
+    let answers = timer.ran(together(sends)).unwrap();
     assert!(
         answers
             .iter()
@@ -93,8 +94,8 @@ fn a_capped_client_is_a_client_a_trait_object_and_a_future_another_thread_may_ta
     let capped = AtOnce::new(Counting::default(), most(1));
     let (_, timer) = time();
     let erased: &dyn DynHttp = &capped;
-    assert!(ran(&timer, erased.send_boxed(get())).is_ok());
-    assert!(ran(&timer, sendable(capped.send(get()))).is_ok());
+    assert!(timer.ran(erased.send_boxed(get())).unwrap().is_ok());
+    assert!(timer.ran(sendable(capped.send(get()))).unwrap().is_ok());
     let shown = format!("{:?}", AtOnce::new((), most(3)));
     assert!(
         shown.starts_with("AtOnce { client: (), gate: Gate { most: 3"),

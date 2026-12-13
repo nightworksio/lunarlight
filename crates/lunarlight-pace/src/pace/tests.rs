@@ -1,9 +1,10 @@
 use lunarlight_http::{DynHttp, Headers, Method};
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_testkit::{ScriptedHttp, poll_once};
+use lunarlight_testkit::conformance::together;
+use lunarlight_testkit::{ScriptedHttp, poll_once, sendable};
 
 use super::*;
-use crate::testing::{all, ran, sendable, time};
+use crate::testing::time;
 
 const SECOND: Duration = Duration::from_secs(1);
 const NOTES: &str = "https://api.example/notes";
@@ -35,7 +36,7 @@ fn a_full_bucket_lets_its_burst_go_at_once_and_then_one_each_interval() {
         Budget::UNLIMITED,
     );
     for _ in 0..5 {
-        assert_eq!(ran(&timer, pace.send(get(NOTES))), Ok(answer("[]")));
+        assert_eq!(timer.ran(pace.send(get(NOTES))).unwrap(), Ok(answer("[]")));
     }
     assert_eq!(timer.waits(), [SECOND, SECOND]);
     assert_eq!(clock.now().as_second(), 2);
@@ -56,10 +57,10 @@ fn a_request_no_client_sends_takes_no_turn_and_spends_nothing() {
     );
     let mut held = get(NOTES);
     held.addresses = Some(Vec::new());
-    let refused = ran(&timer, pace.send(held.clone())).unwrap_err();
+    let refused = timer.ran(pace.send(held.clone())).unwrap().unwrap_err();
     assert_eq!(Some(refused), held.unsendable());
     assert_eq!(pace.sent(), 0);
-    assert_eq!(ran(&timer, pace.send(get(NOTES))), Ok(answer("[]")));
+    assert_eq!(timer.ran(pace.send(get(NOTES))).unwrap(), Ok(answer("[]")));
     assert_eq!(timer.waits(), []);
     assert_eq!(http.finish(), Ok(()));
 }
@@ -80,7 +81,7 @@ fn requests_that_arrive_together_take_their_turns_in_the_order_they_came() {
         Budget::UNLIMITED,
     );
     let sends = ["/a", "/b", "/c"].map(|path| pace.send(get(&format!("{NOTES}{path}"))));
-    let answers = ran(&timer, all(sends.into()));
+    let answers = timer.ran(together(sends)).unwrap();
     assert_eq!(
         answers,
         [Ok(answer("/a")), Ok(answer("/b")), Ok(answer("/c"))]
@@ -110,12 +111,12 @@ fn a_quiet_spell_fills_the_bucket_up_to_its_burst_and_no_further() {
         Budget::UNLIMITED,
     );
     for _ in 0..2 {
-        assert!(ran(&timer, pace.send(get(NOTES))).is_ok());
+        assert!(timer.ran(pace.send(get(NOTES))).unwrap().is_ok());
     }
     assert_eq!(timer.waits(), []);
     clock.advance(SECOND * 10);
     for _ in 0..3 {
-        assert!(ran(&timer, pace.send(get(NOTES))).is_ok());
+        assert!(timer.ran(pace.send(get(NOTES))).unwrap().is_ok());
     }
     assert_eq!(timer.waits(), [SECOND]);
 }
@@ -128,9 +129,9 @@ fn a_clock_set_back_counts_as_no_time_and_holds_no_request_up_for_the_step() {
     let start = Timestamp::from_second(1_700_000_000).unwrap();
     clock.set(start);
     let pace = Pace::new(&http, &clock, &timer, Rate::every(every), Budget::UNLIMITED);
-    assert!(ran(&timer, pace.send(get(NOTES))).is_ok());
+    assert!(timer.ran(pace.send(get(NOTES))).unwrap().is_ok());
     clock.set(Timestamp::from_second(1_700_000_000 - 3600).unwrap());
-    assert!(ran(&timer, pace.send(get(NOTES))).is_ok());
+    assert!(timer.ran(pace.send(get(NOTES))).unwrap().is_ok());
     assert_eq!(timer.waits(), [every]);
     // A step forward is time that passed, as far as the bucket can tell,
     // and fills it no further than its burst.
@@ -139,9 +140,9 @@ fn a_clock_set_back_counts_as_no_time_and_holds_no_request_up_for_the_step() {
             .checked_add(jiff::SignedDuration::from_hours(1))
             .unwrap(),
     );
-    assert!(ran(&timer, pace.send(get(NOTES))).is_ok());
+    assert!(timer.ran(pace.send(get(NOTES))).unwrap().is_ok());
     assert_eq!(timer.waits(), [every]);
-    assert!(ran(&timer, pace.send(get(NOTES))).is_ok());
+    assert!(timer.ran(pace.send(get(NOTES))).unwrap().is_ok());
     assert_eq!(timer.waits(), [every, every]);
 }
 
@@ -150,8 +151,8 @@ fn an_unpaced_pace_never_asks_the_timer_to_wait() {
     let http = answering(3, "[]");
     let (clock, timer) = time();
     let pace = Pace::new(&http, &clock, &timer, Rate::UNPACED, Budget::UNLIMITED);
-    let sends = (0..3).map(|_| pace.send(get(NOTES))).collect();
-    let answers = ran(&timer, all(sends));
+    let sends = (0..3).map(|_| pace.send(get(NOTES)));
+    let answers = timer.ran(together(sends)).unwrap();
     assert!(answers.iter().all(Result::is_ok));
     assert_eq!(timer.waits(), []);
     assert_eq!(clock.now().as_second(), 0);
@@ -170,10 +171,10 @@ fn past_its_budget_of_requests_a_request_is_refused_and_not_sent() {
     );
     assert_eq!((pace.sent(), pace.read(), pace.spent()), (0, 0, None));
     for _ in 0..2 {
-        assert!(ran(&timer, pace.send(get(NOTES))).is_ok());
+        assert!(timer.ran(pace.send(get(NOTES))).unwrap().is_ok());
     }
     assert_eq!(pace.spent(), Some(Spent::Requests(2)));
-    let refused = ran(&timer, pace.send(get(NOTES))).unwrap_err();
+    let refused = timer.ran(pace.send(get(NOTES))).unwrap().unwrap_err();
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
     assert_eq!(refused.reason(), "the budget of 2 requests is spent");
     assert_eq!(
@@ -199,11 +200,14 @@ fn past_its_budget_of_bytes_a_request_is_refused_and_the_answer_that_crossed_is_
         Rate::UNPACED,
         Budget::UNLIMITED.bytes(5),
     );
-    assert_eq!(ran(&timer, pace.send(get(NOTES))), Ok(answer("abc")));
+    assert_eq!(timer.ran(pace.send(get(NOTES))).unwrap(), Ok(answer("abc")));
     assert_eq!((pace.read(), pace.spent()), (3, None));
-    assert_eq!(ran(&timer, pace.send(get(NOTES))), Ok(answer("defgh")));
+    assert_eq!(
+        timer.ran(pace.send(get(NOTES))).unwrap(),
+        Ok(answer("defgh"))
+    );
     assert_eq!((pace.read(), pace.spent()), (8, Some(Spent::Bytes(5))));
-    let refused = ran(&timer, pace.send(get(NOTES))).unwrap_err();
+    let refused = timer.ran(pace.send(get(NOTES))).unwrap().unwrap_err();
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
     assert_eq!(refused.reason(), "the budget of 5 bytes is spent");
     assert_eq!(pace.sent(), 2);
@@ -223,9 +227,9 @@ fn an_answer_without_a_body_reads_nothing_and_a_request_nothing_answered_still_c
         Rate::UNPACED,
         Budget::UNLIMITED.requests(2).bytes(1),
     );
-    let answered = ran(&timer, pace.send(get(NOTES))).unwrap();
+    let answered = timer.ran(pace.send(get(NOTES))).unwrap().unwrap();
     assert_eq!(answered.body, None);
-    let unanswered = ran(&timer, pace.send(get(NOTES))).unwrap_err();
+    let unanswered = timer.ran(pace.send(get(NOTES))).unwrap().unwrap_err();
     assert_eq!(unanswered.unanswered(), UnansweredKind::TimedOut);
     assert_eq!((pace.sent(), pace.read()), (2, 0));
     assert_eq!(pace.spent(), Some(Spent::Requests(2)));
@@ -242,9 +246,9 @@ fn a_request_given_up_while_it_waits_keeps_its_turn_and_its_count() {
         Rate::every(SECOND),
         Budget::UNLIMITED,
     );
-    assert!(ran(&timer, pace.send(get(NOTES))).is_ok());
+    assert!(timer.ran(pace.send(get(NOTES))).unwrap().is_ok());
     assert!(poll_once(pace.send(get(NOTES))).is_pending(), "given up");
-    assert!(ran(&timer, pace.send(get(NOTES))).is_ok());
+    assert!(timer.ran(pace.send(get(NOTES))).unwrap().is_ok());
     assert_eq!(timer.waits(), [SECOND, SECOND * 2]);
     assert_eq!(pace.sent(), 3);
     assert_eq!(http.sent().len(), 2);
@@ -263,7 +267,10 @@ fn a_refusal_prints_no_secret_of_the_request() {
     );
     let url = SecretText::plain("https://api.example/notes?key=")
         .then_secret(Secret::new("hunter2-secret-key".to_owned()));
-    let refused = ran(&timer, pace.send(Request::new(Method::Get, url))).unwrap_err();
+    let refused = timer
+        .ran(pace.send(Request::new(Method::Get, url)))
+        .unwrap()
+        .unwrap_err();
     for shown in [
         refused.to_string(),
         format!("{refused:?}"),
@@ -280,7 +287,7 @@ fn a_pace_is_a_client_a_trait_object_and_a_future_another_thread_may_take() {
     let (clock, timer) = time();
     let pace = Pace::new(&http, &clock, &timer, Rate::UNPACED, Budget::UNLIMITED);
     let erased: &dyn DynHttp = &pace;
-    assert!(ran(&timer, erased.send_boxed(get(NOTES))).is_ok());
-    assert!(ran(&timer, sendable(pace.send(get(NOTES)))).is_ok());
+    assert!(timer.ran(erased.send_boxed(get(NOTES))).unwrap().is_ok());
+    assert!(timer.ran(sendable(pace.send(get(NOTES)))).unwrap().is_ok());
     assert_eq!(http.finish(), Ok(()));
 }

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use lunarlight_http::{DynHttp, Headers, Method, UnansweredKind};
-use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedHttp};
+use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedHttp, sendable};
 
 use super::*;
 use crate::Jitter;
@@ -12,7 +12,7 @@ use crate::hint::Hint;
 use crate::pace::Pace;
 use crate::rate::Rate;
 use crate::retry::Decision;
-use crate::testing::{NOTES, answering, ran, sendable, status, time};
+use crate::testing::{NOTES, answering, status, time};
 
 const SECOND: Duration = Duration::from_secs(1);
 const QUERY: &str = "https://api.example/graphql";
@@ -27,7 +27,10 @@ fn sent<H: Http>(
     timer: &FakeTimer,
     request: Request,
 ) -> Result<u16, HttpError> {
-    ran(timer, retrying.send(request)).map(|response| response.status)
+    timer
+        .ran(retrying.send(request))
+        .unwrap()
+        .map(|response| response.status)
 }
 
 #[test]
@@ -380,8 +383,8 @@ fn a_retrying_client_is_a_client_a_trait_object_and_a_future_another_thread_may_
     let (clock, timer) = time();
     let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD);
     let erased: &dyn DynHttp = &retrying;
-    assert!(ran(&timer, erased.send_boxed(get())).is_ok());
-    assert!(ran(&timer, sendable(retrying.send(get()))).is_ok());
+    assert!(timer.ran(erased.send_boxed(get())).unwrap().is_ok());
+    assert!(timer.ran(sendable(retrying.send(get()))).unwrap().is_ok());
     let shown = format!("{retrying:?}");
     assert!(shown.starts_with("Retrying { client: "), "{shown}");
     assert!(shown.contains("hints: [], deadline: None"), "{shown}");
@@ -490,7 +493,10 @@ fn a_decision_of_the_caller_s_is_asked_of_every_sending_in_place_of_a_retry() {
     let asked = Arc::new(AtomicU32::new(0));
     let decision = ReadAnswers(Arc::clone(&asked));
     let retrying = Retrying::deciding(&http, &clock, &timer, decision);
-    let answer = ran(&timer, retrying.send(get())).map(|response| response.body);
+    let answer = timer
+        .ran(retrying.send(get()))
+        .unwrap()
+        .map(|response| response.body);
     assert_eq!(answer, Ok(None));
     assert_eq!(timer.waits(), [SECOND]);
     assert_eq!(asked.load(Ordering::Relaxed), 2);
@@ -499,10 +505,9 @@ fn a_decision_of_the_caller_s_is_asked_of_every_sending_in_place_of_a_retry() {
     let post = ScriptedHttp::default().answering(Method::Post, NOTES, status(503));
     let asked = Arc::new(AtomicU32::new(0));
     let retrying = Retrying::deciding(&post, &clock, &timer, ReadAnswers(Arc::clone(&asked)));
-    let once = ran(
-        &timer,
-        retrying.send(Request::new(Method::Post, NOTES.into())),
-    );
+    let once = timer
+        .ran(retrying.send(Request::new(Method::Post, NOTES.into())))
+        .unwrap();
     assert_eq!(once.map(|response| response.status), Ok(503));
     assert_eq!(asked.load(Ordering::Relaxed), 0);
     assert_eq!(post.finish(), Ok(()));
@@ -583,10 +588,10 @@ fn a_retrying_client_with_no_clock_waits_through_its_timer_and_sends_again_as_on
         ] {
             let answer = if with_clock {
                 let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD);
-                ran(&timer, retrying.send(request))
+                timer.ran(retrying.send(request)).unwrap()
             } else {
                 let retrying = Retrying::without_clock(&http, &timer, Retry::STANDARD);
-                ran(&timer, retrying.send(request))
+                timer.ran(retrying.send(request)).unwrap()
             };
             let answer = answer
                 .map(|response| response.status)
@@ -623,7 +628,10 @@ fn a_retrying_client_with_no_clock_reads_hints_and_moves_its_waits() {
     let retrying = Retrying::without_clock(&http, &timer, Retry::STANDARD)
         .hinted(Hint::seconds(["retry_after"]))
         .jittered(Jitter::TENTH, FakeRandom::of([0x00, 0x00]));
-    let answer = ran(&timer, retrying.send(get())).map(|response| response.status);
+    let answer = timer
+        .ran(retrying.send(get()))
+        .unwrap()
+        .map(|response| response.status);
     assert_eq!(answer, Ok(200));
     // The named three seconds, then two less a tenth, by the one draw.
     assert_eq!(timer.waits(), [SECOND * 3, Duration::from_millis(1_800)]);
@@ -651,7 +659,10 @@ fn a_decision_of_the_caller_s_with_no_clock_waits_as_one_with_a_clock_does() {
     let http = answering(&[503, 503, 200]);
     let retrying = Retrying::deciding(&http, &clock, &timer, waits());
     assert_eq!(
-        ran(&timer, retrying.send(get())).map(|response| response.status),
+        timer
+            .ran(retrying.send(get()))
+            .unwrap()
+            .map(|response| response.status),
         Ok(200)
     );
     let with_clock = timer.waits();
@@ -659,7 +670,10 @@ fn a_decision_of_the_caller_s_with_no_clock_waits_as_one_with_a_clock_does() {
     let http = answering(&[503, 503, 200]);
     let retrying = Retrying::deciding_without_clock(&http, &timer, waits());
     assert_eq!(
-        ran(&timer, retrying.send(get())).map(|response| response.status),
+        timer
+            .ran(retrying.send(get()))
+            .unwrap()
+            .map(|response| response.status),
         Ok(200)
     );
     assert_eq!(timer.waits(), with_clock);

@@ -67,9 +67,6 @@
 
 #[cfg(test)]
 mod runner {
-    use std::future::Future;
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
     use std::time::Duration;
 
     use jiff::{SignedDuration, Timestamp};
@@ -225,18 +222,6 @@ mod runner {
         json!({ "ok": { "wait_ms": wait.map(millis) } })
     }
 
-    /// What `work` answers, with every wait in it let pass on fake time.
-    fn ran<F: Future>(timer: &FakeTimer, work: F) -> F::Output {
-        let mut work = pin!(timer.run(work));
-        let mut context = Context::from_waker(Waker::noop());
-        for _ in 0..1000 {
-            if let Poll::Ready(answer) = work.as_mut().poll(&mut context) {
-                return answer;
-            }
-        }
-        panic!("the work never ended")
-    }
-
     fn send(input: Json) -> Json {
         let input: Send = serde_json::from_value(input).unwrap();
         let method = match input.method.as_deref().unwrap_or("GET") {
@@ -300,7 +285,7 @@ mod runner {
         if input.repeatable {
             request = request.repeatable();
         }
-        let answered = match ran(&timer, retrying.send(request)) {
+        let answered = match timer.ran(retrying.send(request)).unwrap() {
             Ok(response) => json!({ "status": response.status }),
             Err(error) => json!({
                 "unanswered": error.unanswered().name(),
