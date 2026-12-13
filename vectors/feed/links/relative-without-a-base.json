@@ -9,6 +9,7 @@
       "format": "rss",
       "title": null,
       "link": null,
+      "next": null,
       "entries": [
         {
           "id": "1",

@@ -12,6 +12,7 @@
         "value": "Old"
       },
       "link": "http://old.example/",
+      "next": null,
       "entries": [
         {
           "id": null,

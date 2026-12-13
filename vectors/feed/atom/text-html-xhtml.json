@@ -12,6 +12,7 @@
         "value": "Field Notes"
       },
       "link": "https://notes.example/",
+      "next": null,
       "entries": [
         {
           "id": "tag:notes.example,2026:1",

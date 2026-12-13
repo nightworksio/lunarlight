@@ -12,6 +12,7 @@
         "value": "Project News"
       },
       "link": "https://news.example/",
+      "next": null,
       "entries": [
         {
           "id": "https://news.example/2026/0912",

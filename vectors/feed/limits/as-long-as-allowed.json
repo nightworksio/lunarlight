@@ -13,6 +13,7 @@
       "format": "rss",
       "title": null,
       "link": null,
+      "next": null,
       "entries": []
     }
   }

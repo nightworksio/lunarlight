@@ -1,0 +1,31 @@
+{
+  "component": "feed",
+  "case": "json/next-url",
+  "input": {
+    "text": "{\"version\": \"https://jsonfeed.org/version/1.1\", \"title\": \"Notes\", \"next_url\": \"feed.json?page=2\", \"items\": [{\"id\": \"a\"}]}\n",
+    "address": "https://notes.example/feeds/feed.json"
+  },
+  "expect": {
+    "ok": {
+      "format": "json",
+      "title": {
+        "markup": "plain",
+        "value": "Notes"
+      },
+      "link": null,
+      "next": "https://notes.example/feeds/feed.json?page=2",
+      "entries": [
+        {
+          "id": "a",
+          "link": null,
+          "written_link": null,
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ]
+    }
+  }
+}

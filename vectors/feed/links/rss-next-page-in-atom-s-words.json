@@ -1,0 +1,30 @@
+{
+  "component": "feed",
+  "case": "links/rss-next-page-in-atom-s-words",
+  "input": {
+    "text": "<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\"><channel><title>Notes</title>\n<atom:link rel=\"http://www.iana.org/assignments/relation/next\" href=\"https://notes.example/rss?page=2\"/>\n<item><guid>a</guid></item>\n</channel></rss>\n"
+  },
+  "expect": {
+    "ok": {
+      "format": "rss",
+      "title": {
+        "markup": "plain",
+        "value": "Notes"
+      },
+      "link": null,
+      "next": "https://notes.example/rss?page=2",
+      "entries": [
+        {
+          "id": "a",
+          "link": null,
+          "written_link": null,
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ]
+    }
+  }
+}

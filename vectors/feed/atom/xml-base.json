@@ -9,6 +9,7 @@
       "format": "atom",
       "title": null,
       "link": "https://notes.example/blog/",
+      "next": null,
       "entries": [
         {
           "id": "a",
