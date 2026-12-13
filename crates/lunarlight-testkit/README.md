@@ -46,10 +46,11 @@ What is here:
   of what the flow asked.
 - `answered` and `poll_once`, which poll a future once with a waker
   that does nothing: a future made of fakes answers at once, so a test needs
-  no runtime.
+  no runtime. And `sendable`, which lets a future through only where it
+  may move to another thread, as a port's futures may.
 - `vectors`, which reads a component's shared vectors when its test
   runs, answers every case, and fails once, naming each that was answered
-  otherwise.
+  otherwise, and reads and writes bytes in hex as a vector writes them.
 - `Seeded`, numbers that are the same in every run, for a test that
   tries many inputs.
 - `Scratch`, a directory of one test's own, under a name drawn for it

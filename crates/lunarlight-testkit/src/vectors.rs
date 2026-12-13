@@ -135,6 +135,26 @@ pub fn unhex(hex: &str) -> Option<Vec<u8>> {
         .collect()
 }
 
+/// `bytes` in hex, two lowercase digits for each, as a vector writes the
+/// bytes it expects, so an answer is compared with it as text.
+///
+/// ```
+/// use lunarlight_testkit::vectors::{hex, unhex};
+///
+/// assert_eq!(hex(&[0, 255, 127, 160]), "00ff7fa0");
+/// assert_eq!(unhex(&hex(b"any bytes")), Some(b"any bytes".to_vec()));
+/// ```
+#[must_use]
+pub fn hex(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    let mut written = String::with_capacity(bytes.len().saturating_mul(2));
+    for byte in bytes {
+        // Writing into a `String` does not fail.
+        let _ = write!(written, "{byte:02x}");
+    }
+    written
+}
+
 /// The file that marks a directory of vectors the crate alone answers, and
 /// says why: a binding or a twin passes over every vector below it.
 pub const CRATE_ONLY: &str = "CRATE-ONLY.md";
@@ -299,6 +319,16 @@ mod tests {
         for wrong in ["0", "abc", "zz", "+1", "-1", "0g", " 1"] {
             assert_eq!(unhex(wrong), None, "{wrong}");
         }
+    }
+
+    #[test]
+    fn bytes_are_written_in_lowercase_hex_and_read_back() {
+        assert_eq!(hex(&[]), "");
+        assert_eq!(hex(&[0x00, 0x0f, 0xf0, 0xff, 0x7f, 0xa0]), "000ff0ff7fa0");
+        let every: Vec<u8> = (0..=u8::MAX).collect();
+        let written = hex(&every);
+        assert_eq!(written.len(), 512);
+        assert_eq!(unhex(&written), Some(every));
     }
 
     use super::*;
