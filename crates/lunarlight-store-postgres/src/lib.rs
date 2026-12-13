@@ -9,7 +9,9 @@
 //! to the longest statement timeout Postgres holds by a type of its own, so
 //! [`Options`] cannot be given one the server refuses at every login. One
 //! of no time, or past that, is refused as `lunarlight_clock`'s
-//! [`NoTimeout`], which with the `problem` feature explains itself.
+//! [`NoTimeout`], which `lunarlight-problem` explains with its `clock`
+//! feature: this crate has no error of its own to explain, and a store's
+//! are explained by `lunarlight-store`'s `problem`.
 
 #![forbid(unsafe_code)]
 

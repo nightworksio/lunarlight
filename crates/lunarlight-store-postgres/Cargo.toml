@@ -9,20 +9,12 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
-[features]
-# `NoTimeout` converts into a `lunarlight_problem::Problem`, through that
-# crate's `clock`, as a store's errors do with `lunarlight-store`'s own
-# `problem`. Off by default, so that taking this crate never brings in the
-# error model.
-problem = ["dep:lunarlight-problem", "lunarlight-problem/clock"]
-
 [dependencies]
 bytes.workspace = true
 # The timeout every wait is held to, under the ceiling Postgres holds.
 lunarlight-clock.workspace = true
 # The TLS every native adapter speaks.
 lunarlight-native.workspace = true
-lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 lunarlight-store.workspace = true
 rustls.workspace = true
