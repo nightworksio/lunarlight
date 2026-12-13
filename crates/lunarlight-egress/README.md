@@ -37,7 +37,8 @@ What is here:
 - `Unkept` and `NoResolver`, for a host that looks names up itself,
   and so keeps less of a policy, with what every adapter for such a host
   says alike: `held_to_addresses`, the request or the connection it
-  cannot make, and `counted`, a limit in the unit the host counts in.
+  cannot make, `counted`, a limit in the unit the host counts in, and
+  `timer_millis`, a timeout as a JavaScript timer takes it.
 - `outward`, the check on its own, for an application that judges an
   address before it stores it.
 - `Resolver`, the port a name is looked up through, with

@@ -10,6 +10,8 @@ use std::fmt;
 use std::future::{Future, ready};
 use std::net::IpAddr;
 
+use lunarlight_clock::Timeout;
+
 use crate::policy::{Outward, Policy, Proxy, SpecialUse};
 use crate::resolver::{Resolver, Unresolved};
 
@@ -133,8 +135,20 @@ pub fn counted<T: TryFrom<u128>>(units: u128, longest: T) -> T {
     T::try_from(units).unwrap_or(longest)
 }
 
+/// `timeout` in the milliseconds a JavaScript timer takes, as `fetch`'s
+/// signal and a Worker's wait are each set: rounded up, as one shorter than
+/// a millisecond would otherwise be a timer of none, which goes off at
+/// once, and the longest timer there is, 2³¹ − 1 milliseconds or about 24
+/// days, where it is longer, as one past that goes off at once too.
+#[must_use]
+pub fn timer_millis(timeout: Timeout) -> i32 {
+    counted(timeout.ceil_millis(), i32::MAX)
+}
+
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use lunarlight_secret::{Secret, SecretText};
 
     use super::*;
@@ -208,6 +222,18 @@ mod tests {
         assert_eq!(counted(u128::from(u64::MAX), 0_u64), u64::MAX);
         assert_eq!(counted(u128::MAX, u64::MAX), u64::MAX);
         assert_eq!(counted(0, 9_u8), 0);
+    }
+
+    #[test]
+    fn a_timer_is_whole_milliseconds_rounded_up_and_no_longer_than_one_goes() {
+        let timer = |timeout| timer_millis(Timeout::new(timeout).unwrap());
+        assert_eq!(timer(Duration::from_micros(500)), 1);
+        assert_eq!(timer(Duration::from_nanos(1)), 1);
+        assert_eq!(timer(Duration::from_micros(1_001)), 2);
+        assert_eq!(timer(Duration::from_secs(30)), 30_000);
+        assert_eq!(timer(Duration::from_millis(2_147_483_647)), i32::MAX);
+        assert_eq!(timer(Duration::from_millis(2_147_483_648)), i32::MAX);
+        assert_eq!(timer(Duration::MAX), i32::MAX);
     }
 
     #[test]
