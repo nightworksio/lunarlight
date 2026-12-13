@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
+use DateTimeImmutable;
 use Exception;
+use Lunarlight\Clock\StoppedClock;
+use Lunarlight\Clock\SystemClock;
 use Lunarlight\Locale\Fault;
 use Lunarlight\Locale\TagError;
 use Lunarlight\Native\Locale\AcceptLanguage;
@@ -83,6 +86,12 @@ final class NothingPrintsTest extends TestCase
         $token = self::idToken();
 
         return [
+            // clock
+            SystemClock::class => [static fn(): object => new SystemClock(), self::SHOWN],
+            StoppedClock::class => [
+                static fn(): object => new StoppedClock(new DateTimeImmutable('2027-01-15T08:00:00Z')),
+                self::SHOWN,
+            ],
             // locale
             TagError::class => [static fn(): object => new TagError(Fault::Malformed, 'x'), self::SHOWN],
             Tag::class => [static fn(): object => Tag::parse('en-US'), self::SHOWN],

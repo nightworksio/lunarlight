@@ -11,6 +11,8 @@ use ext_php_rs::prelude::*;
 #[php_module]
 pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = module.name("lunarlight").startup_function(startup);
+    #[cfg(feature = "clock")]
+    let module = crate::clock::register(module);
     #[cfg(feature = "locale")]
     let module = crate::locale::register(module);
     #[cfg(feature = "messageformat")]

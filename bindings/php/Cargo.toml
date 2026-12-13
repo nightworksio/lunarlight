@@ -21,6 +21,7 @@ publish = false
 # them, so the two lockfiles agree on every crate they share.
 [workspace.dependencies]
 lunarlight-bridge = { path = "../bridge", default-features = false }
+lunarlight-clock = { path = "../../crates/lunarlight-clock" }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 
 # Without default features: `runtime` loads libclang at build time through
@@ -66,9 +67,11 @@ doctest = false
 # `just ext redact,webhook` or `just ext engines`.
 [features]
 default = ["base", "engines", "values", "webhook-sign"]
-base = ["secret"]
+base = ["clock", "secret"]
 values = ["locale"]
 engines = ["messageformat", "redact", "statement", "webhook"]
+# A clock's instants, read and written as PHP's dates.
+clock = ["dep:lunarlight-clock", "dep:jiff"]
 locale = ["lunarlight-bridge/locale", "dep:serde", "dep:serde_json"]
 # How every locale writes numbers, lists and dates, so that no message the
 # vectors write is passed over: an extension is installed once, and its size
@@ -107,6 +110,7 @@ jiff = { workspace = true, optional = true }
 # The surface every engine is reached through, with the components each
 # feature turns on.
 lunarlight-bridge.workspace = true
+lunarlight-clock = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }

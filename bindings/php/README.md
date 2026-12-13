@@ -7,32 +7,33 @@ beside it (SPEC 2.3).
 
 It is glue over `lunarlight-bridge`, the surface of JSON and bytes every
 binding is a layer over: each class turns PHP's values into what the bridge
-reads, and what it answers into PHP's, and names no engine. A component
-the extension alone carries, as `secret`, is glue over its crate instead. Where an engine
-asks something only PHP can answer, an application's functions as a
-message is written or the store a delivery is accepted once by, the bridge
-asks it through its question loop, and the extension puts each question
-to the callable or the object it was handed.
+reads, and what it answers into PHP's, and names no engine. A component the
+extension alone carries, as `secret` or `clock`, is glue over its crate
+instead. Where an engine asks something only PHP can answer, an
+application's functions as a message is written or the store a delivery is
+accepted once by, the bridge asks it through its question loop, and the
+extension puts each question to the callable or the object it was handed.
 
 ## What it carries
 
 Each component is a Cargo feature of its own name, every one by default,
 and each layer is one that turns on the components of that layer it
-carries: `base` is `secret`, `values` is `locale`, and `engines` is
-`redact`, `webhook`, `statement` and `messageformat`. It registers each
-component's version as `LUNARLIGHT_<COMPONENT>_VERSION`.
+carries: `base` is `secret` and `clock`, `values` is `locale`, and
+`engines` is `redact`, `webhook`, `statement` and `messageformat`. It
+registers each component's version as `LUNARLIGHT_<COMPONENT>_VERSION`.
 
-The classes of `secret`, the enums and exceptions of `redact`, `webhook`
-and `locale`, and the interfaces an application implements, are under
-their final names, `Lunarlight\<Component>\`, and are the extension's
+The classes of `secret` and `clock`, the enums and exceptions of `redact`,
+`webhook` and `locale`, and the interfaces an application implements, are
+under their final names, `Lunarlight\<Component>\`, and are the extension's
 own: no package is loaded beside it. The other classes are under
-`Lunarlight\Native\<Component>\`. A plain value an object holds
-is a read-only property, written `$name` below, which a getter of the
-extension serves; what may hold a credential is behind a method.
+`Lunarlight\Native\<Component>\`. A plain value an object holds is a
+read-only property, written `$name` below, which a getter of the extension
+serves; what may hold a credential is behind a method.
 
 | Component | Under its final name | Under `Native\` |
 |-----------|----------------------|------------------|
 | `secret` | `Secret` (`$name`), `SecretText`, `Withholder` (`$marker`), the interface `HoldsSecret` | |
+| `clock` | `SystemClock`, `StoppedClock`, the interface `Clock` | |
 | `redact` | `TooMany`, `InvalidRule` (`$kind`), `Leak`, `Checked` (`$text`), the enum `Checksum` | `Keys`, `Shape` (`$name`), `Redactor`, `Stream` (`$report`), `Report`, `Gate`, `Alike`, `Spelling` |
 | `webhook` | the enums `Vendor`, `Hash`, `Encoding`, `Proof`, `Timing`, `Reason` and `UnsignedReason`; `Refused` (`$reason`, `$what`, `$timing`), `Unsigned` (`$reason`), the interface `Seen` | `Key` (`$id`), `Sent` (`$method`), `Scheme` (`$name`), `Verifier`, `Verified` (`$proof`, `$id`, `$until`), `OpenId`, `Jwks`, `IdTokenRules`, `Screened` (`$issuer`, `$keyId`), `IdToken` (`$issuer`, `$verified`), and with `webhook-sign`, `PrivateKey` (`$id`) and `Signer` |
 | `locale` | the enums `Fault` and `Spelling`, `TagError` (`$fault`, `$subtag`) | `Tag`, `Range`, `Languages`, `AcceptLanguage` |

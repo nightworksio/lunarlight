@@ -323,7 +323,8 @@ wraps a crate, called as the crate calls its port.
 | `messageformat` | package | yes | no | An engine: two syntaxes, one validator and CLDR's plural rules. In TypeScript the package is the engine on its own, and the module carries no glue for it. The `placeholder` module is Rust alone, so its vectors (`placeholder/`) are the crate's only. |
 | `locale` | package | yes | no | The registry's and CLDR's data, read one way. In TypeScript it is small and fast on its own, and crossing into the module would cost more than the work. |
 | `secret` | package | yes | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. |
-| `codegen`, `schedule`, `problem`, `shown`, `backoff`, `crypto` (+ `crypto-rustcrypto`), `http`, `json`, `clock` | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
+| `clock` | package | yes | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and its `Clock` is asked as PSR-20's is, so one class of an application's can be both. |
+| `codegen`, `schedule`, `problem`, `shown`, `backoff`, `crypto` (+ `crypto-rustcrypto`), `http`, `json` | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
 | `activitypub`, `forge`, `gateway`, `mail`, `oauth` | package | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
 | `cassette`, `doctor` | package | no | no | Formats a test or a tool in any language writes and reads. |
 | `config`, `sse`, `yaml` | package | no | no | Text read where the application is: a configuration a person wrote, read once or edited a value at a time, or an event stream, read a chunk at a time. Each package answers the vectors with its own code, and neither binding carries them. |
@@ -359,10 +360,11 @@ Each feature of the module has a size budget, gzipped, and
 #### PHP: `bindings/php`
 
 - `ext-lunarlight`, built with `ext-php-rs`. Cargo features pick the
-  components compiled in (`secret`, `redact`, `webhook`, `statement`,
-  `locale`, `messageformat`) and the parts of one (`webhook-sign`), with
-  one per layer (`base`, `values`, `engines`) that turns on the components
-  of that layer it carries; the default is all of them. PHP ^8.4.
+  components compiled in (`secret`, `clock`, `redact`, `webhook`,
+  `statement`, `locale`, `messageformat`) and the parts of one
+  (`webhook-sign`), with one per layer (`base`, `values`, `engines`) that
+  turns on the components of that layer it carries; the default is all of
+  them. PHP ^8.4.
 - It is a Cargo workspace of its own, as `fuzz/` is. It builds against a
   PHP with `php-config` and against libclang, and ext-php-rs's build brings
   crates the main `deny.toml` refuses, which its own `deny.toml` names. So

@@ -7,9 +7,11 @@ use jiff::Timestamp;
 
 use crate::{failure, php};
 
+#[cfg(feature = "webhook")]
 /// The clock of PSR-20, which a caller hands over where it tells the time.
 const CLOCK: &str = "Psr\\Clock\\ClockInterface";
 
+#[cfg(feature = "webhook")]
 /// The instant `clock` tells, a PSR-20 `ClockInterface`, by its `now()`, or
 /// this moment where it is left out, as PHP's clock tells it.
 ///

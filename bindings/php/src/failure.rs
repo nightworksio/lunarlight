@@ -8,9 +8,15 @@
 
 #[cfg(any(feature = "messageformat", feature = "statement"))]
 use ext_php_rs::builders::{ClassBuilder, ClassProperty};
-#[cfg(any(feature = "messageformat", feature = "statement", feature = "webhook"))]
+#[cfg(any(
+    feature = "clock",
+    feature = "messageformat",
+    feature = "statement",
+    feature = "webhook"
+))]
 use ext_php_rs::convert::IntoZval;
 #[cfg(any(
+    feature = "clock",
     feature = "messageformat",
     feature = "redact",
     feature = "statement",
@@ -22,13 +28,19 @@ use ext_php_rs::exception::PhpException;
 use ext_php_rs::exception::PhpResult;
 #[cfg(any(feature = "messageformat", feature = "statement"))]
 use ext_php_rs::flags::{ClassFlags, PropertyFlags};
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(any(feature = "clock", feature = "redact", feature = "webhook"))]
 use ext_php_rs::types::ZendCallable;
-#[cfg(any(feature = "messageformat", feature = "statement", feature = "webhook"))]
+#[cfg(any(
+    feature = "clock",
+    feature = "messageformat",
+    feature = "statement",
+    feature = "webhook"
+))]
 use ext_php_rs::types::ZendObject;
 #[cfg(any(feature = "messageformat", feature = "statement"))]
 use ext_php_rs::types::ZendStr;
 #[cfg(any(
+    feature = "clock",
     feature = "messageformat",
     feature = "redact",
     feature = "statement",
@@ -36,7 +48,12 @@ use ext_php_rs::types::ZendStr;
 ))]
 use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ce;
-#[cfg(any(feature = "messageformat", feature = "statement", feature = "webhook"))]
+#[cfg(any(
+    feature = "clock",
+    feature = "messageformat",
+    feature = "statement",
+    feature = "webhook"
+))]
 use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
 #[cfg(any(
     feature = "locale",
@@ -47,7 +64,7 @@ use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
 ))]
 use lunarlight_bridge::Failure;
 
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(any(feature = "clock", feature = "redact", feature = "webhook"))]
 /// What `method`, a static method written as `Class::method`, answers for
 /// `arguments`.
 ///
@@ -62,7 +79,12 @@ pub(crate) fn call(method: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zva
     callable.try_call(arguments).map_err(|_| thrown())
 }
 
-#[cfg(any(feature = "messageformat", feature = "statement", feature = "webhook"))]
+#[cfg(any(
+    feature = "clock",
+    feature = "messageformat",
+    feature = "statement",
+    feature = "webhook"
+))]
 /// `new class(...arguments)`.
 ///
 /// # Errors
@@ -97,6 +119,7 @@ pub(crate) fn thrown_or(made: Result<Zval, PhpException>) -> PhpException {
 }
 
 #[cfg(any(
+    feature = "clock",
     feature = "messageformat",
     feature = "redact",
     feature = "secret",
@@ -111,6 +134,7 @@ pub(crate) fn thrown() -> PhpException {
 }
 
 #[cfg(any(
+    feature = "clock",
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
@@ -126,6 +150,7 @@ pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
 }
 
 #[cfg(any(
+    feature = "clock",
     feature = "messageformat",
     feature = "redact",
     feature = "statement",
@@ -136,6 +161,7 @@ pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
 const MISSING: &str = "PHP has no such class or function";
 
 #[cfg(any(
+    feature = "clock",
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
@@ -148,6 +174,7 @@ pub(crate) fn type_error(message: impl Into<String>) -> PhpException {
 }
 
 #[cfg(any(
+    feature = "clock",
     feature = "messageformat",
     feature = "redact",
     feature = "secret",

@@ -9,14 +9,14 @@ use ext_php_rs::types::Zval;
 
 use crate::failure;
 
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(any(feature = "clock", feature = "redact", feature = "webhook"))]
 /// The bytes of `value`, which is a string: PHP's strings are bytes, and
 /// need not be UTF-8.
 pub(crate) fn bytes(value: &Zval) -> Option<&[u8]> {
     value.zend_str().map(ext_php_rs::types::ZendStr::as_bytes)
 }
 
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(any(feature = "clock", feature = "redact", feature = "webhook"))]
 /// `value` as PHP's `(string)` writes it, by PHP's own conversion, so that
 /// what it accepts and what it refuses are PHP's.
 ///
