@@ -55,6 +55,16 @@
 //! written without its brackets, from a country whose numbers keep their
 //! zero, is not told: a zero is kept as it is written.
 //!
+//! # The sums
+//!
+//! Two of the sums the identifiers are checked by are open to a caller
+//! that checks a value of its own by one, as a scanner does of a run of
+//! characters it finds: [`eleven_test`], the 11-test of a Dutch citizen
+//! service number and of a company's RSIN, and [`mod_97_10`], ISO 7064's
+//! MOD 97-10 of an IBAN and of a creditor's reference. Each answers the
+//! sum alone: a length, a country and check digits that are given out are
+//! the reader's to check.
+//!
 //! # What is not checked
 //!
 //! A number that passes is one its issuer could have given out. Whether it
@@ -112,5 +122,5 @@ pub use iban::{IBAN_LENGTHS, Iban};
 pub use kvk::Kvk;
 pub use phone::{Dialling, MOST_PREFIX_DIGITS, PHONE_SEPARATORS, Phone, TRUNK_DIGIT};
 pub use postcode::{POSTCODE_UNISSUED, Postcode};
-pub use text::{MOST_BYTES, SEPARATORS, SPACES};
+pub use text::{MOST_BYTES, SEPARATORS, SPACES, eleven_test, mod_97_10};
 pub use vat::{Country, Vat};

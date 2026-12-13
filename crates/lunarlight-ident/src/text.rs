@@ -134,6 +134,44 @@ pub(crate) fn mod_11_10(bytes: &[u8]) -> bool {
     carry == 1
 }
 
+/// The weights of the 11-test, from the first of the nine digits to the
+/// last. The last digit's weight is -1, written as 10, which is the same
+/// modulo 11 and keeps the sum from going below nothing.
+const ELEVEN_TEST: [u32; 9] = [9, 8, 7, 6, 5, 4, 3, 2, 10];
+
+/// Whether `digits` are nine ASCII digits that pass the 11-test: the first
+/// eight weighed from 9 down to 2 and the last by -1, to a sum that divides
+/// by eleven.
+///
+/// It is the check of a Dutch citizen service number (BSN) and of a
+/// company's RSIN, which a Dutch VAT number given out before 2020 is made
+/// of, and about one in eleven runs of nine digits passes it. Nine zeros
+/// pass the sum, and are no number anyone is given: a caller that tells a
+/// number from a run of digits refuses them as well.
+#[must_use]
+pub fn eleven_test(digits: &[u8]) -> bool {
+    digits.len() == ELEVEN_TEST.len()
+        && digits.iter().all(u8::is_ascii_digit)
+        && weighted(digits, &ELEVEN_TEST).is_multiple_of(11)
+}
+
+/// What is left modulo 97 of `characters` read as ISO 7064's MOD 97-10
+/// reads them, a digit as itself and a capital as the two digits of its
+/// place after the digits, `A` as 10 and `Z` as 35; nothing where one is
+/// neither.
+///
+/// It is the check of an IBAN, whose remainder is 1 with its first four
+/// characters moved to its end, of a Dutch sole trader's VAT number, with
+/// `NL` before it, and of a creditor's reference. It is read in capitals,
+/// as each of them is written once its spaces are left out.
+#[must_use]
+pub fn mod_97_10(characters: &[u8]) -> Option<u32> {
+    characters
+        .iter()
+        .all(|character| character.is_ascii_digit() || character.is_ascii_uppercase())
+        .then(|| mod_97(characters.iter()))
+}
+
 /// What is left modulo 97 of the characters read as ISO 7064's MOD 97-10
 /// reads them: a digit as itself and a letter as the two digits of its
 /// place after the digits, `A` as 10 and `Z` as 35.
@@ -229,6 +267,37 @@ mod tests {
         assert_eq!(mod_97(b"3214282912345698765432161182".iter()), 1);
         assert_eq!(mod_97(b"A".iter()), 10);
         assert_eq!(mod_97(b"Z9".iter()), 359 % 97);
+        assert_eq!(mod_97_10(b"3214282912345698765432161182"), Some(1));
+        assert_eq!(mod_97_10(b"Z9"), Some(359 % 97));
+        assert_eq!(mod_97_10(b""), Some(0));
+        for refused in [&b"z9"[..], b"1 2", b"12-3", b"\xc3\xa9"] {
+            assert_eq!(mod_97_10(refused), None, "{refused:?}");
+        }
+    }
+
+    #[test]
+    fn the_eleven_test_is_nine_digits_weighed_to_a_multiple_of_eleven() {
+        for passes in [
+            &b"111222333"[..],
+            b"123456782",
+            b"999999990",
+            b"000000012",
+            b"000000000",
+        ] {
+            assert!(eleven_test(passes), "{passes:?}");
+        }
+        for fails in [
+            &b"123456789"[..],
+            b"123456781",
+            b"12345678",
+            b"1234567820",
+            b"0123456782",
+            b"12345678a",
+            b"1234.5678",
+            b"",
+        ] {
+            assert!(!eleven_test(fails), "{fails:?}");
+        }
     }
 
     #[test]

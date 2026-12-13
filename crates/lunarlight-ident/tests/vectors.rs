@@ -3,8 +3,9 @@
 //! # The shape of a vector
 //!
 //! A case's kind is its first directory, the identifier it reads, and
-//! `input` holds `text`, what is read, but in `dialling/`. Every answer
-//! names `written`, the identifier in its normal form.
+//! `input` holds `text`, what is read, but in `dialling/`. Every answer of
+//! an identifier names `written`, the identifier in its normal form; a sum
+//! answers what it comes to.
 //!
 //! - `gtin/…`: `expect` is `{ "ok": { "written", "fourteen", "restricted"
 //!   } }`: the digits at their own length, the 14 GS1 keeps them in, and
@@ -33,12 +34,21 @@
 //!   or `{ "ok": null }` for one that is none: a code outside 1 to 999, or
 //!   a prefix that is not digits, longer than four, or an empty exit.
 //!
+//! - `eleven/…`: `{ "ok": true }` where the text is nine digits that pass
+//!   the 11-test, and `false` where not.
+//! - `mod97/…`: `{ "ok": 1 }`, what is left of the text modulo 97 by MOD
+//!   97-10, or `{ "ok": null }` where a character is neither a digit nor a
+//!   capital.
+//!
 //! An error is its kind: `too_long`, `character`, `empty`, `country`,
 //! `length`, `form`, `unissued`, `check` or `national`.
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_ident::{Country, Dialling, Gtin, Iban, Kvk, Phone, Postcode, Restricted, Vat};
+    use lunarlight_ident::{
+        Country, Dialling, Gtin, Iban, Kvk, Phone, Postcode, Restricted, Vat, eleven_test,
+        mod_97_10,
+    };
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -87,6 +97,8 @@ mod runner {
         }
         let text = input.text.as_deref().expect("the vector names its text");
         let read = match kind {
+            "eleven" => return json!({ "ok": eleven_test(text.as_bytes()) }),
+            "mod97" => return json!({ "ok": mod_97_10(text.as_bytes()) }),
             "gtin" => Gtin::read(text).map(|gtin| {
                 json!({
                     "written": gtin.as_str(),

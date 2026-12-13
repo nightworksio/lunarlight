@@ -8,7 +8,9 @@
 //! out, and the check digits.
 
 use crate::Kind;
-use crate::text::{decimal, digits, luhn, mod_11_10, mod_97, modulo, values, weighted};
+use crate::text::{
+    decimal, digits, eleven_test, luhn, mod_11_10, mod_97, modulo, values, weighted,
+};
 
 use super::Country;
 
@@ -414,9 +416,7 @@ fn netherlands(number: &[u8]) -> Checked {
     so(digits(nine) && letter == b"B" && digits(branch), Kind::Form)?;
     so(nine.iter().any(|digit| *digit != b'0'), Kind::Unissued)?;
     so(branch != b"00", Kind::Unissued)?;
-    // The weight of -1 is written as 10, the same modulo 11, so the sum
-    // never goes below nothing.
-    let eleven = weighted(nine, &[9, 8, 7, 6, 5, 4, 3, 2, 10]).is_multiple_of(11);
+    let eleven = eleven_test(nine);
     let ninety_seven = mod_97(b"NL".iter().chain(number)) == 1;
     so(eleven || ninety_seven, Kind::Check)
 }
