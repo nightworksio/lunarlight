@@ -32,18 +32,6 @@ crates/lunarlight-slack/src/lib.rs:is_code
 crates/lunarlight-hls/src/variables.rs:is_name_byte
 crates/lunarlight-secret/src/withheld/jwt.rs:is_base64url
 
-# Q13.9: the fuzz harness copies glob's reference matcher.
-crates/lunarlight-glob/src/glob/reference.rs:reference
-fuzz/fuzz_targets/glob_match.rs:reference
-
-# Q13.9: the fuzz harness copies glob's reference matcher.
-crates/lunarlight-glob/src/glob/reference.rs:reference::segment
-fuzz/fuzz_targets/glob_match.rs:reference::segment
-
-# Q13.9: the fuzz harness copies glob's reference matcher.
-crates/lunarlight-glob/src/glob/reference.rs:reference::walk
-fuzz/fuzz_targets/glob_match.rs:reference::walk
-
 
 # Kept apart: http's challenge and link errors refuse two fields for the
 # same three reasons, named with the same three words in every language.

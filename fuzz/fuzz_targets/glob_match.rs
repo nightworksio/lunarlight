@@ -21,6 +21,12 @@
 use libfuzzer_sys::fuzz_target;
 use lunarlight_glob::{Glob, MOST_BYTES, Options, stays_below};
 
+/// The slow matcher, which glob's own tests hold it to as well.
+#[path = "../../crates/lunarlight-glob/src/glob/reference.rs"]
+mod reference;
+
+use reference::reference;
+
 /// The longest glob and path the slow matcher is asked about: it tries
 /// every split, which grows quickly with the stars.
 const SMALL: usize = 12;
@@ -70,7 +76,10 @@ fuzz_target!(|data: &[u8]| {
     }
     for path in paths {
         let matched = glob.matches(path);
-        if let Some(other) = other.as_ref().filter(|other| matched && other.matches(path)) {
+        if let Some(other) = other
+            .as_ref()
+            .filter(|other| matched && other.matches(path))
+        {
             assert!(glob.overlaps(other), "{written:?} {other:?} {path:?}");
         }
         if glob.is_literal() {
@@ -104,7 +113,10 @@ fuzz_target!(|data: &[u8]| {
             assert_eq!(path.split('/').count(), depth, "{written:?} {path:?}");
         }
         if small {
-            assert!(checked(written, path, deep, segments), "{written:?} {path:?}");
+            assert!(
+                checked(written, path, deep, segments),
+                "{written:?} {path:?}"
+            );
         }
     }
 });
@@ -118,34 +130,4 @@ fn checked(glob: &str, path: &str, deep: bool, segments: bool) -> bool {
     }
     let apart = |text: &str| text.replace('/', "\u{e000}");
     reference(&apart(glob), &apart(path), false)
-}
-
-/// Whether `path` matches `glob`, worked out from the definition one
-/// segment at a time and by trying every split.
-fn reference(glob: &str, path: &str, deep: bool) -> bool {
-    fn segment(glob: &[char], text: &[char]) -> bool {
-        match glob.split_first() {
-            None => text.is_empty(),
-            Some(('*', rest)) => (0..=text.len()).any(|at| segment(rest, &text[at..])),
-            Some(('?', rest)) => !text.is_empty() && segment(rest, &text[1..]),
-            Some((wanted, rest)) => text.first() == Some(wanted) && segment(rest, &text[1..]),
-        }
-    }
-    fn walk(globs: &[&str], paths: &[&str], deep: bool) -> bool {
-        match globs.split_first() {
-            None => paths.is_empty(),
-            Some((&"**", [])) if deep => !paths.is_empty(),
-            Some((&"**", rest)) if deep => {
-                (0..=paths.len()).any(|at| walk(rest, &paths[at..], deep))
-            }
-            Some((first, rest)) => paths.split_first().is_some_and(|(path, after)| {
-                let glob: Vec<char> = first.chars().collect();
-                let text: Vec<char> = path.chars().collect();
-                segment(&glob, &text) && walk(rest, after, deep)
-            }),
-        }
-    }
-    let globs: Vec<&str> = glob.split('/').collect();
-    let paths: Vec<&str> = path.split('/').collect();
-    walk(&globs, &paths, deep)
 }
