@@ -3,7 +3,8 @@
 use lunarlight_problem::file::{self, Held, SPLIT, UNCHANGED, UNREAD};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind, Toml};
+use crate::toml::Reason;
+use crate::{Error, Kind};
 
 /// What it means that a file passes a limit: as it is read, and as a
 /// change would write it.
@@ -62,26 +63,28 @@ impl Explain for Error {
 
 /// What a TOML reader's refusal means: the program read none of its
 /// settings, and the file's author fixes the one at the error's place, as
-/// the reason's own [`fix`](Toml::fix) says.
-const fn toml(reason: Toml) -> (&'static str, &'static str, &'static str) {
+/// the reason's own [`fix`](Reason::fix) says.
+const fn toml(reason: Reason) -> (&'static str, &'static str, &'static str) {
     let what = match reason {
-        Toml::DuplicateKey => "A key is written twice in one table.",
-        Toml::UnknownField => "The file names a setting this application does not read.",
-        Toml::MissingField => "A setting this application needs is missing.",
-        Toml::DuplicateField => "A setting is given twice.",
-        Toml::InvalidType => "A setting's value is not of the type this application reads.",
-        Toml::InvalidValue => "A setting's value is not one this application takes.",
-        Toml::InvalidLength => "A setting holds more or fewer items than this application takes.",
-        Toml::UnknownVariant => "A setting's value is not one of the names this application takes.",
-        Toml::Refused => "The file is not TOML as this application reads it.",
-        Toml::RefusedSetting => {
+        Reason::DuplicateKey => "A key is written twice in one table.",
+        Reason::UnknownField => "The file names a setting this application does not read.",
+        Reason::MissingField => "A setting this application needs is missing.",
+        Reason::DuplicateField => "A setting is given twice.",
+        Reason::InvalidType => "A setting's value is not of the type this application reads.",
+        Reason::InvalidValue => "A setting's value is not one this application takes.",
+        Reason::InvalidLength => "A setting holds more or fewer items than this application takes.",
+        Reason::UnknownVariant => {
+            "A setting's value is not one of the names this application takes."
+        }
+        Reason::Refused => "The file is not TOML as this application reads it.",
+        Reason::RefusedSetting => {
             "This application refuses a setting in the file by a check of its own."
         }
     };
     // The file was read, and the program's own check refuses what one
     // setting says: none of them is taken while it does.
     let means = match reason {
-        Toml::RefusedSetting => {
+        Reason::RefusedSetting => {
             "The application takes none of the file's settings while one is refused."
         }
         _ => UNREAD,

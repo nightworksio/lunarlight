@@ -186,81 +186,84 @@ fn the_reader_s_own_refusals_are_read_where_it_stops() {
 #[test]
 fn a_reason_is_told_by_the_words_its_message_starts_with() {
     let said = [
-        ("duplicate key", Toml::DuplicateKey),
-        ("unknown field `a`, expected `b` or `c`", Toml::UnknownField),
-        ("missing field `a`", Toml::MissingField),
-        ("duplicate field `a`", Toml::DuplicateField),
+        ("duplicate key", Reason::DuplicateKey),
+        (
+            "unknown field `a`, expected `b` or `c`",
+            Reason::UnknownField,
+        ),
+        ("missing field `a`", Reason::MissingField),
+        ("duplicate field `a`", Reason::DuplicateField),
         (
             "invalid type: string \"a\", expected u16",
-            Toml::InvalidType,
+            Reason::InvalidType,
         ),
         (
             "invalid value: integer `7`, expected u8",
-            Toml::InvalidValue,
+            Reason::InvalidValue,
         ),
-        ("invalid length 1, expected 2", Toml::InvalidLength),
-        ("unknown variant `a`, expected `b`", Toml::UnknownVariant),
+        ("invalid length 1, expected 2", Reason::InvalidLength),
+        ("unknown variant `a`, expected `b`", Reason::UnknownVariant),
         // The reader's syntax, and a program's own words.
-        ("invalid value, expected `=`", Toml::Refused),
-        ("string values must be quoted", Toml::Refused),
-        ("the port is taken", Toml::Refused),
+        ("invalid value, expected `=`", Reason::Refused),
+        ("string values must be quoted", Reason::Refused),
+        ("the port is taken", Reason::Refused),
         // A program's refusal of a setting is asked by its path, never read
         // from words.
-        ("refused_setting", Toml::Refused),
-        ("the program refuses the setting", Toml::Refused),
-        ("", Toml::Refused),
+        ("refused_setting", Reason::Refused),
+        ("the program refuses the setting", Reason::Refused),
+        ("", Reason::Refused),
     ];
     for (message, reason) in said {
-        assert_eq!(Toml::of(message), reason, "{message:?}");
+        assert_eq!(Reason::of(message), reason, "{message:?}");
     }
 }
 
 #[test]
 fn every_reason_has_its_name_and_says_what_it_means() {
     let reasons = [
-        (Toml::Refused, "toml", "the TOML reader refuses the file"),
+        (Reason::Refused, "toml", "the TOML reader refuses the file"),
         (
-            Toml::RefusedSetting,
+            Reason::RefusedSetting,
             "refused_setting",
             "the program refuses the setting",
         ),
         (
-            Toml::DuplicateKey,
+            Reason::DuplicateKey,
             "duplicate_key",
             "a key is written twice",
         ),
         (
-            Toml::UnknownField,
+            Reason::UnknownField,
             "unknown_field",
             "a setting is not one that is read",
         ),
         (
-            Toml::MissingField,
+            Reason::MissingField,
             "missing_field",
             "a setting that is needed is missing",
         ),
         (
-            Toml::DuplicateField,
+            Reason::DuplicateField,
             "duplicate_field",
             "a setting is given twice",
         ),
         (
-            Toml::InvalidType,
+            Reason::InvalidType,
             "invalid_type",
             "a value is not of the type its setting takes",
         ),
         (
-            Toml::InvalidValue,
+            Reason::InvalidValue,
             "invalid_value",
             "a value is not one its setting takes",
         ),
         (
-            Toml::InvalidLength,
+            Reason::InvalidLength,
             "invalid_length",
             "a value holds more or fewer items than its setting takes",
         ),
         (
-            Toml::UnknownVariant,
+            Reason::UnknownVariant,
             "unknown_variant",
             "a value is not one of the names its setting takes",
         ),
@@ -277,37 +280,37 @@ fn every_reason_has_its_name_and_says_what_it_means() {
 fn every_reason_says_how_to_put_it_right_and_its_error_carries_it() {
     let fixes = [
         (
-            Toml::Refused,
+            Reason::Refused,
             "Correct the file at that place, as TOML writes it.",
         ),
         (
-            Toml::RefusedSetting,
+            Reason::RefusedSetting,
             "Change the setting at that place to one this application takes.",
         ),
         (
-            Toml::DuplicateKey,
+            Reason::DuplicateKey,
             "Keep one of the two, or move one into the table it belongs in.",
         ),
         (
-            Toml::UnknownField,
+            Reason::UnknownField,
             "Take the setting out, or correct its name.",
         ),
         (
-            Toml::MissingField,
+            Reason::MissingField,
             "Add the setting to the table it belongs in.",
         ),
-        (Toml::DuplicateField, "Keep one of the two."),
+        (Reason::DuplicateField, "Keep one of the two."),
         (
-            Toml::InvalidType,
+            Reason::InvalidType,
             "Write the value as the type the setting takes, such as text in quotes.",
         ),
-        (Toml::InvalidValue, "Write a value the setting takes."),
+        (Reason::InvalidValue, "Write a value the setting takes."),
         (
-            Toml::InvalidLength,
+            Reason::InvalidLength,
             "Give the setting as many items as it takes.",
         ),
         (
-            Toml::UnknownVariant,
+            Reason::UnknownVariant,
             "Write one of the names the setting takes.",
         ),
     ];
@@ -317,12 +320,12 @@ fn every_reason_says_how_to_put_it_right_and_its_error_carries_it() {
     // Each error carries its reason's, placed or not, and a program's
     // refusal of a setting its own.
     let messages = [
-        ("invalid basic string", Toml::Refused),
-        ("duplicate key", Toml::DuplicateKey),
-        ("missing field `b`", Toml::MissingField),
+        ("invalid basic string", Reason::Refused),
+        ("duplicate key", Reason::DuplicateKey),
+        ("missing field `b`", Reason::MissingField),
         (
             "invalid type: integer `1`, expected a string",
-            Toml::InvalidType,
+            Reason::InvalidType,
         ),
     ];
     for (message, reason) in messages {
@@ -332,7 +335,7 @@ fn every_reason_says_how_to_put_it_right_and_its_error_carries_it() {
         assert_eq!(unplaced.fix(), Some(reason.fix()), "{message}");
     }
     let refused = Error::toml_setting("a = 1\n", &["a"]);
-    assert_eq!(refused.fix(), Some(Toml::RefusedSetting.fix()));
+    assert_eq!(refused.fix(), Some(Reason::RefusedSetting.fix()));
     // The fix is said apart from the message, which keeps its own words.
     assert_eq!(
         Error::toml("a = 1\n", Some(4..5), "duplicate key").to_string(),
@@ -343,7 +346,7 @@ fn every_reason_says_how_to_put_it_right_and_its_error_carries_it() {
 #[test]
 fn a_refusal_with_no_span_has_no_place_and_no_path() {
     let error = Error::toml("a = 1\n", None, "missing field `b`");
-    assert_eq!(error.reason(), Kind::Toml(Toml::MissingField));
+    assert_eq!(error.reason(), Kind::Toml(Reason::MissingField));
     assert_eq!(
         (error.at(), error.line(), error.column(), error.path()),
         (None, None, None, None)
@@ -835,7 +838,7 @@ fn a_step_is_the_sought_one_only_after_the_steps_before_it() {
 fn a_refused_setting_names_its_path_whole_and_neither_message_nor_debug_does() {
     let text = "[server]\ntoken = \"hunter2\"\n";
     let error = Error::toml_setting(text, &["server", "token"]);
-    assert_eq!(error.reason(), Kind::Toml(Toml::RefusedSetting));
+    assert_eq!(error.reason(), Kind::Toml(Reason::RefusedSetting));
     assert_eq!(error.kind(), "refused_setting");
     assert_eq!(
         error.to_string(),

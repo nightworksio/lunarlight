@@ -30,7 +30,7 @@
 //! - [`Error::toml`] reads a TOML reader's refusal of a program's own
 //!   settings, `toml`'s, `toml_edit`'s or the program's check of a value it
 //!   holds the span of, into the line, the column and the key path of the
-//!   setting it is at, and its message into a [`Toml`] reason: so a program
+//!   setting it is at, and its message into a [`toml::Reason`]: so a program
 //!   that reads its settings from TOML says where they are wrong as this
 //!   crate says it of the files it edits. [`Error::toml_setting`] goes the
 //!   other way, for a setting the program refuses by a check of its own
@@ -111,7 +111,7 @@ mod problem;
 mod region;
 #[cfg(test)]
 mod tables;
-mod toml;
+pub mod toml;
 
 pub use dotenv::Dotenv;
 pub use error::{Error, Kind};
@@ -120,4 +120,3 @@ pub use limits::Limits;
 pub use ours::{Marker, Standing};
 pub use path::Format;
 pub use region::Regions;
-pub use toml::Toml;

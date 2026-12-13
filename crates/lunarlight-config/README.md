@@ -32,7 +32,7 @@ and written back unchanged is the same bytes.
 - `Error::toml` reads a TOML reader's refusal of a program's own
   settings, `toml`'s, `toml_edit`'s or the program's check of a value it
   holds the span of, into the line, the column and the key path of the
-  setting it is at, and its message into a `Toml` reason: so a program
+  setting it is at, and its message into a `toml::Reason`: so a program
   that reads its settings from TOML says where they are wrong as this
   crate says it of the files it edits. `Error::toml_setting` goes the
   other way, for a setting the program refuses by a check of its own

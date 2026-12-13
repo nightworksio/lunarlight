@@ -53,14 +53,14 @@ pub enum Kind {
     Yaml(lunarlight_yaml::Kind),
     /// A TOML reader refused the file, for the reason its message says, as
     /// [`Error::toml`] reads it.
-    Toml(crate::Toml),
+    Toml(crate::toml::Reason),
 }
 
 impl Kind {
     /// The kind's name, in `snake_case`: what a caller logs and matches on,
     /// and what a vector expects. A refusal of the YAML is named as
     /// `lunarlight-yaml` names it, and one of a TOML reader by its
-    /// [`Toml`](crate::Toml) reason.
+    /// [`Reason`](crate::toml::Reason).
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -178,7 +178,7 @@ impl Error {
 
     /// How to put it right, for the file's author to read beside the
     /// message: a TOML reader's refusal and a program's of a setting carry
-    /// their reason's [`fix`](crate::Toml::fix). Nothing for any other
+    /// their reason's [`fix`](crate::toml::Reason::fix). Nothing for any other
     /// error: what to do about one is the caller's to say, or the `problem`
     /// feature's explanation's.
     #[must_use]

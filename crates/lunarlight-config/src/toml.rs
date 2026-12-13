@@ -7,7 +7,7 @@
 //! person fixes the file in an editor, so the span is read here into the
 //! line and the column the editor shows and into the key path of the
 //! setting there, `vendor.1.surface.0.base`; and the message, serde's or
-//! the reader's own, into a [`Toml`] reason. Neither the message nor the
+//! the reader's own, into a [`Reason`]. Neither the message nor the
 //! key path is kept in the error's own message: the reader's message
 //! quotes the file, a value it holds among it, and the key path names a
 //! setting of the file.
@@ -46,7 +46,7 @@ use crate::{Error, Kind};
 /// which no message is read as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum Toml {
+pub enum Reason {
     /// The reader refuses the file for a reason of its own: what TOML's
     /// syntax allows, or a check the program makes that serde has no word
     /// for.
@@ -83,18 +83,18 @@ pub enum Toml {
 
 /// The first words of each message a reason is told by, as serde and the
 /// TOML readers write them.
-const SAID: [(&str, Toml); 8] = [
-    ("duplicate key", Toml::DuplicateKey),
-    ("unknown field `", Toml::UnknownField),
-    ("missing field `", Toml::MissingField),
-    ("duplicate field `", Toml::DuplicateField),
-    ("invalid type: ", Toml::InvalidType),
-    ("invalid value: ", Toml::InvalidValue),
-    ("invalid length ", Toml::InvalidLength),
-    ("unknown variant `", Toml::UnknownVariant),
+const SAID: [(&str, Reason); 8] = [
+    ("duplicate key", Reason::DuplicateKey),
+    ("unknown field `", Reason::UnknownField),
+    ("missing field `", Reason::MissingField),
+    ("duplicate field `", Reason::DuplicateField),
+    ("invalid type: ", Reason::InvalidType),
+    ("invalid value: ", Reason::InvalidValue),
+    ("invalid length ", Reason::InvalidLength),
+    ("unknown variant `", Reason::UnknownVariant),
 ];
 
-impl Toml {
+impl Reason {
     /// The reason's name, in `snake_case`: what a caller logs and matches
     /// on, and what a vector expects.
     #[must_use]
@@ -149,7 +149,7 @@ impl Toml {
     }
 }
 
-impl fmt::Display for Toml {
+impl fmt::Display for Reason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Refused => "the TOML reader refuses the file",
@@ -169,7 +169,7 @@ impl fmt::Display for Toml {
 impl Error {
     /// A TOML reader's refusal of `text`, read at the byte its `span`
     /// starts at into the line, the column and the key path of the setting
-    /// there, and its `message` into a [`Toml`] reason: `Error::toml(text,
+    /// there, and its `message` into a [`Reason`]: `Error::toml(text,
     /// error.span(), error.message())` for a `toml` or a `toml_edit` error,
     /// or a `Spanned` value's span for a program's own check.
     ///
@@ -178,7 +178,7 @@ impl Error {
     /// the table that key names; a key and a value of a line, through each
     /// array, by the item's index from `0`, and each inline table; and in
     /// what is between them, the table or the array that holds it. A
-    /// [`Toml::MissingField`] adds the key the message names to the table's.
+    /// [`Reason::MissingField`] adds the key the message names to the table's.
     /// A byte of the file's own table names no setting, and has no path;
     /// nor does the empty span at the start of the file, which a reader
     /// gives that table.
@@ -188,18 +188,19 @@ impl Error {
     /// may quote the file, and the caller holds it already.
     ///
     /// ```
-    /// use lunarlight_config::{Error, Kind, Toml};
+    /// use lunarlight_config::toml::Reason;
+    /// use lunarlight_config::{Error, Kind};
     ///
     /// let text = "[server]\nport = \"eighty\"\n";
     /// let error = Error::toml(text, Some(16..24), "invalid type: string \"eighty\", expected u16");
-    /// assert_eq!(error.reason(), Kind::Toml(Toml::InvalidType));
+    /// assert_eq!(error.reason(), Kind::Toml(Reason::InvalidType));
     /// assert_eq!((error.line(), error.column()), (Some(2), Some(8)));
     /// assert_eq!(error.path(), Some(["server".to_owned(), "port".to_owned()].as_slice()));
     /// assert_eq!(error.to_string(), "line 2, column 8: a value is not of the type its setting takes");
     /// ```
     #[must_use]
     pub fn toml(text: &str, span: Option<Range<usize>>, message: &str) -> Self {
-        let reason = Toml::of(message);
+        let reason = Reason::of(message);
         let Some(span) = span else {
             return Self::asked(Kind::Toml(reason));
         };
@@ -229,7 +230,7 @@ impl Error {
 
     /// A program's refusal of the setting at the key path `steps` of the
     /// TOML `text`, by a check of its own after the reader took it, read at
-    /// the place the setting is written: [`Toml::RefusedSetting`], about
+    /// the place the setting is written: [`Reason::RefusedSetting`], about
     /// that setting, at its line and its column.
     ///
     /// The steps are those [`Error::path`] holds, an item of an array its
@@ -250,11 +251,12 @@ impl Error {
     /// table, at its start, and names no setting.
     ///
     /// ```
-    /// use lunarlight_config::{Error, Kind, Toml};
+    /// use lunarlight_config::toml::Reason;
+    /// use lunarlight_config::{Error, Kind};
     ///
     /// let text = "[server]\nport = 80\n\n[[vendor]]\nid = \"a\"\n[[vendor]]\nid = \"a\"\n";
     /// let error = Error::toml_setting(text, &["vendor", "1", "id"]);
-    /// assert_eq!(error.reason(), Kind::Toml(Toml::RefusedSetting));
+    /// assert_eq!(error.reason(), Kind::Toml(Reason::RefusedSetting));
     /// assert_eq!((error.line(), error.column()), (Some(7), Some(1)));
     /// assert_eq!(
     ///     error.with_path().to_string(),
@@ -267,7 +269,11 @@ impl Error {
     #[must_use]
     pub fn toml_setting<S: AsRef<str>>(text: &str, steps: &[S]) -> Self {
         let sought: Vec<&str> = steps.iter().map(AsRef::as_ref).collect();
-        let error = Self::new(Kind::Toml(Toml::RefusedSetting), text, place(text, &sought));
+        let error = Self::new(
+            Kind::Toml(Reason::RefusedSetting),
+            text,
+            place(text, &sought),
+        );
         if steps.is_empty() {
             error
         } else {
