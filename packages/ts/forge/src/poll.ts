@@ -20,6 +20,11 @@
 // before. So a read of commits is cut where a commit it found names a parent it neither listed nor
 // had read before, as nothing then proves it reached what the poll before had read. A parent older
 // than the ids a cursor remembers cuts it too, though nothing may be missing.
+//
+// A caller that keeps a record of its own of what it has announced, by an identity of its own,
+// reads a poll `every` way: it hands back each item the pages it read listed, `Judged` fresh or not
+// by the cursor, as often as they listed it, and the caller sorts them by its record. It reads the
+// same pages, and leaves the same cursor, as the poll that hands back the fresh ones alone.
 
 import {
     type Cursor,
@@ -39,6 +44,26 @@ import type { Weighed } from './account.ts';
 import type { Forge } from './forge.ts';
 import { Commit } from './items.ts';
 import type { Listing } from './listing.ts';
+
+/**
+ * An item a page of a poll's listing listed, and whether it is fresh: one the poll before had not
+ * read, as the cursor it read with knows.
+ */
+export class Judged<T> {
+    /** The item. */
+    readonly item: T;
+    /**
+     * Whether the poll before had not read it, as its cursor knows: made or changed past the
+     * cursor's mark, or at it with an id the cursor had not seen.
+     */
+    readonly fresh: boolean;
+
+    /** @internal */
+    constructor(item: T, fresh: boolean) {
+        this.item = item;
+        this.fresh = fresh;
+    }
+}
 
 /**
  * The flow of a listing read back by a poll: the items made or changed since the poll that left
@@ -74,7 +99,7 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
     readonly #conditional: boolean;
     #read: ReadBack;
     #url: SecretText;
-    #found: T[] = [];
+    #found: Judged<T>[] = [];
 
     /**
      * @internal
@@ -98,6 +123,14 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
         this.#url = listing.first();
     }
 
+    /**
+     * The same poll, handing back every item the pages it read listed, each judged fresh or not by
+     * the cursor, for a caller that sorts them by a record of its own, as {@link Every} says.
+     */
+    every(): Every<T> {
+        return new Every(this);
+    }
+
     start(): HttpRequest {
         this.#read = this.#reading();
         this.#url = this.#listing.first();
@@ -114,13 +147,29 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
      *   listing, or names a next page that cannot be read or is outside its API
      */
     answer(response: HttpResponse): Step<Polled<T> | undefined> {
+        return this.step(response, false, (judged) => judged.item);
+    }
+
+    /**
+     * What `response` comes to: each item it lists kept where it is fresh, or kept judged where
+     * `every` item is, and then the next page asked for, or what was found, each item as `hand`
+     * makes it.
+     *
+     * @internal
+     * @throws {ForgeError} as {@link Poll.answer} says
+     */
+    step<U>(
+        response: HttpResponse,
+        every: boolean,
+        hand: (judged: Judged<T>) => U,
+    ): Step<Polled<U> | undefined> {
         if (this.#read.pages === 0) {
             if (response.status === 404) {
                 return { act: 'done', found: undefined };
             }
             if (response.status === 304) {
                 this.#read.page(response, []);
-                return this.#done();
+                return this.#done(hand);
             }
         }
         const body = this.#listing.body(response);
@@ -130,18 +179,25 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
             weighed.map(([stamp]) => stamp),
         );
         for (const [stamp, item] of weighed) {
-            // An item the forge listed on two pages, as it moved while they were read, is found once.
-            if (item !== undefined && this.#read.fresh(stamp)) {
-                this.#found.push(item);
+            if (item === undefined) {
+                continue;
+            }
+            if (every) {
+                // Judged by the cursor alone, each time it is listed.
+                this.#found.push(new Judged(item, !this.#before.knows(stamp)));
+            } else if (this.#read.fresh(stamp)) {
+                // An item the forge listed on two pages, as it moved while they were read, is found
+                // once.
+                this.#found.push(new Judged(item, true));
             }
         }
         if (!onward) {
-            return this.#done();
+            return this.#done(hand);
         }
         const next = this.#listing.next(response, weighed.length, this.#url, this.#read.pages);
         const page = this.#read.onward(next === undefined ? 'end' : { page: next });
         if (page === undefined) {
-            return this.#done();
+            return this.#done(hand);
         }
         this.#url = page;
         return { act: 'send', request: this.#listing.request(page) };
@@ -159,21 +215,56 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
     }
 
     /**
-     * What was found: cut where an item found follows one the read neither listed nor had read
-     * before, as nothing proves it reached what the poll before had read. A first poll has nothing
-     * to reach.
+     * What was found, each item as `hand` makes it: cut where a fresh item follows one the read
+     * neither listed nor had read before, as nothing proves it reached what the poll before had
+     * read. A first poll has nothing to reach.
      */
-    #done(): Step<Polled<T> | undefined> {
+    #done<U>(hand: (judged: Judged<T>) => U): Step<Polled<U> | undefined> {
         const read = this.#read;
         const before = this.#before;
         const unread = (id: string): boolean =>
             !read.listed(id) && !before.knows(new Stamped(id, undefined));
-        if (before.readsBack() && this.#found.flatMap(followed).some(unread)) {
+        const fresh = this.#found.filter((judged) => judged.fresh);
+        if (before.readsBack() && fresh.flatMap((judged) => followed(judged.item)).some(unread)) {
             read.cutShort();
         }
-        const found = this.#read.polled(this.#found, this.#listing.pageSize());
+        const found = this.#read.polled(this.#found.map(hand), this.#listing.pageSize());
         this.#found = [];
         return { act: 'done', found };
+    }
+}
+
+/**
+ * The flow of a listing read back by a poll that hands back every item the pages it read listed,
+ * each {@link Judged} fresh or not, as {@link Poll.every} makes it.
+ *
+ * It reads the pages the {@link Poll} it was made from reads, and leaves the same cursor, cut where
+ * that is. What it finds is the http package's `Polled` of those items: in the order the forge
+ * listed them, an item the forge listed on two pages, as it moved while they were read, as often as
+ * it listed it, each judged by the cursor alone, so a caller that tells them apart by an identity of
+ * its own keeps whichever it likes. An item the listing leaves out, as GitHub's issues leave out its
+ * pull requests, is weighed and not handed back. Nothing where the forge has no such repository, or
+ * shows none to the token.
+ */
+export class Every<T> implements Flow<Polled<Judged<T>> | undefined> {
+    readonly #poll: Poll<T>;
+
+    /** @internal */
+    constructor(poll: Poll<T>) {
+        this.#poll = poll;
+    }
+
+    start(): HttpRequest {
+        return this.#poll.start();
+    }
+
+    /** @throws {ForgeError} as {@link Poll.answer} says */
+    answer(response: HttpResponse): Step<Polled<Judged<T>> | undefined> {
+        return this.#poll.step(response, true, (judged) => judged);
+    }
+
+    run(send: Send): Promise<Polled<Judged<T>> | undefined> {
+        return run(this, send);
     }
 }
 

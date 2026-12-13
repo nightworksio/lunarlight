@@ -23,8 +23,9 @@
  *   issues, pull requests, commits or releases, which reads it back to where the poll that left a
  *   {@link Cursor} stopped, through the http package's `ReadBack`, up to the most pages the caller
  *   reads, and finds them {@link Polled}: the items made or changed since, the next cursor, and
- *   whether the read was cut. A cursor is kept by its parts, its {@link Validators}, its mark and
- *   the ids it has seen. Any other listing refuses to be polled as `unsupported`.
+ *   whether the read was cut, or with {@link Poll.every} each item the pages listed,
+ *   {@link Judged} fresh or not, for a caller that sorts them by a record of its own. A cursor is
+ *   kept by its parts, its {@link Validators}, its mark and the ids it has seen. Any other listing refuses to be polled as `unsupported`.
  * - {@link Repository.file} reads a {@link File} on a branch with the {@link Revision} a write
  *   names to replace it, and {@link Repository.commitFiles} writes a {@link Change} of one file or
  *   several as one commit, each file made only where none is and replaced or removed only at the
@@ -170,5 +171,5 @@ export { Account, Person } from './account.ts';
 export { Comment, Commit, Issue, Release } from './items.ts';
 export { PullRequest } from './pull.ts';
 export { Listed, Listing } from './listing.ts';
-export { Poll } from './poll.ts';
+export { Every, Judged, Poll } from './poll.ts';
 export { Moment } from './moment.ts';

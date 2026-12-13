@@ -62,8 +62,11 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   poll before had not read, each once, the next cursor, and whether the read
   was cut. An issue or a pull request is weighed by its number and when it
   last changed, a release by its tag and when it was published, and a commit
-  by its sha alone. Any other listing refuses to be polled as
-  `unsupported`.
+  by its sha alone. `poll.every()` reads the same pages and leaves the same
+  cursor, and hands back each item the pages listed, as often as they
+  listed it, a `Judged` with whether the cursor holds it fresh, for a
+  caller that sorts them by a record of its own. Any other listing refuses
+  to be polled as `unsupported`.
 - What is made is asked as each forge takes it: a GitLab merge request's
   `source_branch`, a Forgejo issue's labels by their ids, a draft marked in
   the title where the forge has no drafts of its own. What a forge cannot do

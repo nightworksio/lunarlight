@@ -255,3 +255,111 @@ describe('a listing read back by a poll', () => {
         expect(found?.changed()).toBe(true);
     });
 });
+
+describe('a poll of every item listed', () => {
+    const before = (): Cursor =>
+        new Cursor(new Validators('"1"'), Moment.parse('2026-01-02T00:00:00Z')?.epochNanoseconds, [
+            '2',
+        ]);
+    const pages = (): HttpResponse[] => [
+        page(
+            [
+                issue(5, '2026-01-05T00:00:00Z'),
+                JSON.stringify({
+                    ...JSON.parse(issue(6, '2026-01-04T00:00:00Z')),
+                    pull_request: {},
+                }),
+                issue(4, '2026-01-04T00:00:00Z'),
+            ],
+            SECOND,
+        ),
+        page([issue(4, '2026-01-04T00:00:00Z'), issue(2, '2026-01-02T00:00:00Z')]),
+    ];
+
+    test('hands each back judged, as often as it was listed, and reads as the poll of the fresh', () => {
+        const every = repository.issues('all').readBack(before(), 4).every();
+        const fresh = repository.issues('all').readBack(before(), 4);
+        const asked = [every.start().url.expose()];
+        expect(headerIn(fresh.start(), 'If-None-Match')?.expose()).toBe('"1"');
+        const [first, second] = pages();
+        if (first === undefined || second === undefined) {
+            throw new Error('two pages');
+        }
+        const next = every.answer(first);
+        expect(next.act === 'send' && next.request.url.expose()).toBe(SECOND);
+        fresh.answer(first);
+        const judged = every.answer(second);
+        const found = fresh.answer(second);
+        if (judged.act !== 'done' || judged.found === undefined) {
+            throw new Error('the listing ends');
+        }
+        if (found.act !== 'done' || found.found === undefined) {
+            throw new Error('the listing ends');
+        }
+        // The pull request is weighed and not handed back; the one read before is not fresh.
+        expect(judged.found.items().map((one) => [one.item.number(), one.fresh])).toEqual([
+            [5, true],
+            [4, true],
+            [4, true],
+            [2, false],
+        ]);
+        expect(found.found.items().map((one) => one.number())).toEqual([5, 4]);
+        expect(judged.found.cursor()).toEqual(found.found.cursor());
+        expect([judged.found.cut(), judged.found.changed()]).toEqual([false, true]);
+        expect(asked[0]).toContain('&since=2026-01-02T00:00:00Z');
+    });
+
+    test('finds nothing where nothing is there, and runs through any client', async () => {
+        const every = repository.issues('all').readBack(before(), 4).every();
+        every.start();
+        expect(every.answer({ status: 404, headers: [], body: '{}' })).toEqual({
+            act: 'done',
+            found: undefined,
+        });
+        every.start();
+        const unchanged = every.answer({ status: 304, headers: [], body: '' });
+        expect(unchanged.act === 'done' && unchanged.found?.changed()).toBe(false);
+        const [first, second] = pages();
+        const answers = [first, second];
+        const run = await every.run(() => {
+            const answer = answers.shift();
+            if (answer === undefined) {
+                throw new Error('asked for more than was answered');
+            }
+            return Promise.resolve(answer);
+        });
+        expect(run?.items().length).toBe(4);
+    });
+
+    test('a read of commits is cut by the parents of the fresh alone', () => {
+        const commit = (sha: string, parents: readonly string[]): string =>
+            JSON.stringify({
+                sha,
+                html_url: `https://github.com/acme/app/commit/${sha}`,
+                commit: { message: 'm' },
+                parents: parents.map((parent) => ({ sha: parent })),
+            });
+        const polled = (listed: readonly string[]) => {
+            const poll = repository
+                .commits()
+                .readBack(new Cursor(new Validators(), undefined, ['h']), 4)
+                .every();
+            poll.start();
+            const done = poll.answer(
+                page(listed, 'https://api.github.com/repos/acme/app/commits?page=2'),
+            );
+            if (done.act !== 'done' || done.found === undefined) {
+                throw new Error('the page holds what was read');
+            }
+            return done.found;
+        };
+        // The head read before names a parent the read did not reach; it was read.
+        const read = polled([commit('n', ['h']), commit('h', ['g'])]);
+        expect(read.items().map((one) => [one.item.sha(), one.fresh])).toEqual([
+            ['n', true],
+            ['h', false],
+        ]);
+        expect(read.cut()).toBe(false);
+        expect(polled([commit('m', ['h', 'f']), commit('h', ['g'])]).cut()).toBe(true);
+    });
+});

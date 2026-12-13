@@ -29,6 +29,7 @@ import {
     InstallationToken,
     type Installed,
     Issue,
+    type Judged,
     Kept,
     Limits,
     Listed,
@@ -40,6 +41,7 @@ import {
     NewRelease,
     On,
     type Person,
+    type Polled,
     PullEvent,
     PullRequest,
     Push,
@@ -108,6 +110,7 @@ const INPUTS = [
     'answers',
     'cursor',
     'most_pages',
+    'every',
     'bytes',
     'commits',
     'github_pushed',
@@ -484,10 +487,28 @@ function polled(input: Fields): unknown {
     if (!(listing instanceof Listing)) {
         throw new TypeError('a poll reads back a listing');
     }
-    const poll = (listing as Listing<unknown>).readBack(
+    const reading = (listing as Listing<unknown>).readBack(
         cursorOf(input['cursor']),
         number(input['most_pages']),
     );
+    // Where it hands back every item, each is written as `[item, fresh]`.
+    const every = input['every'] === true;
+    const poll: Flow<Polled<unknown> | undefined> = every ? reading.every() : reading;
+    const keyed = (items: readonly unknown[]): unknown[] => {
+        if (!every) {
+            return (written(new Listed(items, true)) as Fields)['found'] as unknown[];
+        }
+        const judged = items as readonly Judged<unknown>[];
+        const keys = (
+            written(
+                new Listed(
+                    judged.map((one) => one.item),
+                    true,
+                ),
+            ) as Fields
+        )['found'] as unknown[];
+        return keys.map((key, at) => [key, judged[at]?.fresh]);
+    };
     const responses = list(input['answers']).map((page): HttpResponse => {
         const { status, link, headers, body } = fields(page, ['status', 'link', 'headers', 'body']);
         const named = optional(link);
@@ -515,10 +536,7 @@ function polled(input: Fields): unknown {
         const found = step.found;
         const cursor = found?.cursor();
         return {
-            found:
-                found === undefined
-                    ? null
-                    : (written(new Listed(found.items(), true)) as Fields)['found'],
+            found: found === undefined ? null : keyed(found.items()),
             cut: found?.cut() ?? null,
             changed: found?.changed() ?? null,
             cursor:
