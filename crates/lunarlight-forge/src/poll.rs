@@ -10,11 +10,13 @@
 //! [`Polled`] holds it.
 //!
 //! A listing of issues is asked for what changed since the cursor's mark
-//! alone, as each forge can ask, and read to its end: Forgejo lists issues
-//! by when each was made, not by when it last changed, so an issue made
-//! long ago and changed since is listed past ones the poll before had
-//! read. GitHub and GitLab list them by when each last changed, where the
-//! read to the end costs at most a page more.
+//! alone, as each forge can ask, and read [whole](ReadBack::whole):
+//! Forgejo lists issues by when each was made, not by when it last
+//! changed, so an issue made long ago and changed since is listed past
+//! ones the poll before had read. GitHub and GitLab list them by when each
+//! last changed, where the read whole costs at most a page more. Its first
+//! page is asked with the cursor's validators all the same, as every
+//! listing's is.
 //!
 //! A listing of commits is by their dates, which their authors' clocks
 //! wrote: a merge of commits dated before the head the poll before read
@@ -110,11 +112,14 @@ impl<T: Pollable> List<T> {
 }
 
 /// The read of a listing after the poll that left `before`, reading at
-/// most `most` pages, to the listing's end where it is held to what
-/// changed `since` the cursor's mark.
+/// most `most` pages, whole where it is held to what changed `since` the
+/// cursor's mark.
 fn reading(before: &Cursor, most: usize, since: bool) -> ReadBack {
-    let read = ReadBack::new(before.clone(), most);
-    if since { read.to_the_end() } else { read }
+    if since {
+        ReadBack::whole(before.clone(), most)
+    } else {
+        ReadBack::new(before.clone(), most)
+    }
 }
 
 /// The flow of a listing read back by a poll: the items made or changed
@@ -126,9 +131,9 @@ fn reading(before: &Cursor, most: usize, since: bool) -> ReadBack {
 /// validators, and a `304` to it finds nothing, the cursor kept. Each page
 /// after is the one the listing names next, as [`List`] finds it, read
 /// while the last held nothing the poll before had read, or, for issues,
-/// to the listing's end. An item the
-/// listing leaves out, as GitHub's issues leave out its pull requests, is
-/// weighed all the same. A read of commits is cut where a commit found
+/// to the listing's end, as a read whole goes. An item the listing leaves
+/// out, as GitHub's issues leave out its pull requests, is weighed all the
+/// same. A read of commits is cut where a commit found
 /// names a parent the read neither listed nor had read before. A page the
 /// forge refuses is refused as the listing refuses it, and the caller
 /// polls again with the cursor it had.
@@ -142,7 +147,7 @@ pub struct Poll<T> {
     before: Cursor,
     most: usize,
     /// Whether the listing is held to what changed since the cursor's
-    /// mark, and read to its end.
+    /// mark, and read whole.
     since: bool,
     read: ReadBack,
     found: Vec<T>,
@@ -175,7 +180,9 @@ impl<T: Pollable> Flow for Poll<T> {
     fn start(&mut self) -> Request {
         self.read = reading(&self.before, self.most, self.since);
         self.found.clear();
-        self.read.asked(self.list.start())
+        // A read whole asks with no validators of its own, and a listing
+        // of issues is asked with them all the same.
+        self.before.asked(self.list.start())
     }
 
     /// # Errors
