@@ -598,7 +598,9 @@ impl<'t> Scan<'t> {
         self.advance(self.run(|byte| matches!(byte, b' ' | b'\t')));
     }
 
-    /// Past the white space, the line ends and the comments at the cursor.
+    /// Past the white space, the line ends and the comments at the cursor:
+    /// up to a byte that is none of them, where the cursor stays and the
+    /// loop ends.
     fn blank(&mut self) {
         let mut from = None;
         while from != Some(self.i) {
@@ -606,7 +608,7 @@ impl<'t> Scan<'t> {
             match self.byte() {
                 Some(b' ' | b'\t' | b'\r' | b'\n') => self.advance(1),
                 Some(b'#') => self.advance(self.run(|byte| byte != b'\n')),
-                _ => return,
+                _ => {}
             }
         }
     }
@@ -766,8 +768,8 @@ impl<'t> Scan<'t> {
                 _ => self.scalar(),
             }
             // Once what was read holds the byte asked about, the path is the
-            // value's, or that of the frame a bracket opened: this is the
-            // one place reading stops at it.
+            // value's, or that of the frame a bracket opened, and reading
+            // stops; `next` stops where what follows a value holds it.
             if self.passed() {
                 return;
             }
@@ -779,10 +781,10 @@ impl<'t> Scan<'t> {
 
     /// Past what comes after a value in the innermost of `frames`, the
     /// brackets that close frames on the way among it, up to the next
-    /// value, the trail left its path; or up to the byte asked about, where
-    /// it is passed first, the trail left the path of what holds it. Either
-    /// way the reader reads on, and `value` stops at that byte. False where
-    /// the last frame closes first.
+    /// value, the trail left its path: whether there is one to read. False
+    /// where the last frame closes first, or where the byte asked about is
+    /// passed first, the trail left the path of what holds it, and reading
+    /// stops there.
     fn next(&mut self, frames: &mut Vec<Frame>) -> bool {
         let mut from = None;
         while from != Some(self.i) {
@@ -793,7 +795,7 @@ impl<'t> Scan<'t> {
             self.trail.truncate(frame.depth());
             self.blank();
             let Some(byte) = self.byte().filter(|_| !self.passed()) else {
-                return true;
+                break;
             };
             let closes = match frame {
                 Frame::Array { .. } => b']',
@@ -803,7 +805,7 @@ impl<'t> Scan<'t> {
                 self.advance(1);
                 // The bracket that closes a frame is the frame's own.
                 if self.passed() {
-                    return true;
+                    break;
                 }
                 frames.pop();
             } else if byte == b',' {
