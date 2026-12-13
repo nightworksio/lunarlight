@@ -23,13 +23,14 @@ use lunarlight_secret::Secret;
 const STATUSES: [u16; 12] = [200, 202, 301, 400, 401, 403, 408, 413, 420, 422, 429, 503];
 
 /// The API of each provider, which the first byte picks from.
-fn apis() -> [Api; 5] {
+fn apis() -> [Api; 6] {
     let key = || Secret::new("key".to_owned());
     [
         Api::postmark(key()).expect("a token a header carries"),
         Api::resend(key()).expect("a key a header carries"),
         Api::mailgun("mg.example.org", &key()).expect("a host name and a key Basic carries"),
         Api::graph_me(key()).expect("a token a header carries"),
+        Api::gmail_me(key()).expect("a token a header carries"),
         Api::ses("https://email.us-east-1.amazonaws.com").expect("an https base"),
     ]
 }
@@ -39,7 +40,7 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let apis = apis();
-    let api = &apis[usize::from(first % 5)];
+    let api = &apis[usize::from(first % 0x40) % apis.len()];
     let status = STATUSES[usize::from(*second) % STATUSES.len()];
     let mut headers = Headers::new();
     if first & 0x80 != 0 {
