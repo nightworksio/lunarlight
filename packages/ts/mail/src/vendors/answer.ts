@@ -98,9 +98,15 @@ function member(object: JsonObject | undefined, path: readonly string[]): string
     return typeof value === 'string' ? value : undefined;
 }
 
+/** The member a provider's success names the message's id by, where it is not `id`. */
+const ID_NAMES: Partial<Readonly<Record<Provider, string>>> = {
+    postmark: 'MessageID',
+    ses: 'MessageId',
+};
+
 /** The provider's id for the message a success names, where it is kept. */
 function identified(provider: Provider, document: JsonObject | undefined): string | undefined {
-    const name = provider === 'postmark' ? 'MessageID' : provider === 'ses' ? 'MessageId' : 'id';
+    const name = ID_NAMES[provider] ?? 'id';
     const id = member(document, [name]);
     return id !== undefined && id.length <= MOST_ID && /^[!-~]+$/u.test(id) ? id : undefined;
 }
@@ -120,7 +126,7 @@ function coded(
         case 'postmark': {
             const number = document?.member('ErrorCode');
             named =
-                number instanceof JsonNumber && /^[0-9]+$/u.test(number.written)
+                number instanceof JsonNumber && /^\d+$/u.test(number.written)
                     ? number.written
                     : undefined;
             break;
@@ -142,7 +148,7 @@ function coded(
         case 'mailgun':
             break;
     }
-    return named !== undefined && /^[A-Za-z0-9_]+$/u.test(named) && named.length <= MOST_CODE
+    return named !== undefined && /^\w+$/u.test(named) && named.length <= MOST_CODE
         ? named
         : undefined;
 }

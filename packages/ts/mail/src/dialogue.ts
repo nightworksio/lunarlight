@@ -254,7 +254,7 @@ export class Dialogue {
         if (reply.code !== 250) {
             return failed(reply, 'hello');
         }
-        this.#offered = reply.lines.slice(1).map(upper);
+        this.#offered = reply.lines.slice(1).map((line) => upper(line));
         if (this.#opening === 'starttls') {
             if (!this.#offers('STARTTLS')) {
                 return { next: 'quit', outcome: new MailError('no_starttls', { stage: 'hello' }) };

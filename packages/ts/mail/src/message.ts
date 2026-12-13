@@ -189,7 +189,12 @@ export interface Parts {
  * as that provider takes them. It is set by {@link Message} itself, and is no part of the package's
  * entry.
  */
-export let partsOf: (message: Message) => Parts;
+export function partsOf(message: Message): Parts {
+    return partsWithin(message);
+}
+
+/** {@link partsOf}, which only {@link Message} can read, and sets as it is made. */
+let partsWithin: (message: Message) => Parts;
 
 /**
  * A message to write: who sends it, whom it goes to, what it says and how it threads.
@@ -203,7 +208,7 @@ export class Message {
     readonly #parts: Parts;
 
     static {
-        partsOf = (message: Message): Parts => message.#parts;
+        partsWithin = (message: Message): Parts => message.#parts;
     }
 
     private constructor(parts: Parts) {
