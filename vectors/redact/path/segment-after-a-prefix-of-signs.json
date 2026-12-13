@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "path/segment-after-a-prefix-of-signs",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "signs",
+          "after": "/v1.0/(a|b)+[c]{d}^$*?\\/"
+        }
+      ]
+    },
+    "text": "/v1.0/(a|b)+[c]{d}^$*?\\/x and /v1x0/(a|b)+[c]{d}^$*?\\/y and /v1.0/a/z"
+  },
+  "expect": {
+    "ok": {
+      "text": "/v1.0/(a|b)+[c]{d}^$*?\\/[REDACTED] and /v1x0/(a|b)+[c]{d}^$*?\\/y and /v1.0/a/z",
+      "report": {
+        "shape:signs": 1
+      }
+    }
+  }
+}

@@ -23,7 +23,7 @@ its keys. What is left out is what the component ships.
 |-----|---------------|
 | `marker` | What is written in place of a credential. |
 | `keys` | An object. `sets` lists sets that ship: `credentials`, `private_content`, `settings`. `named`, `holding` and `ending` list entries of its own, which match a whole key, a part of one, and its end. They are looked for in text as well as in a `value`. |
-| `shapes` | A list of `name`, `pattern` and, for some, `proof` and `checksum`, which is `iban` or `bsn`. An empty list is no shapes. |
+| `shapes` | A list of `name`, `pattern` and, for some, `proof` and `checksum`, which is `iban` or `bsn`; or of `name` and `after`, a prefix, for the segment of a URL's path that follows it. An empty list is no shapes. |
 | `known` | A list of `value` and, for some, `name`. |
 
 Beside `rules` there is one of these, which says what is redacted:
@@ -83,6 +83,16 @@ followed by a space or by nothing. Check digits of `00`, `01` and `99`,
 which no bank gives out and `ident` refuses, are removed where the sum
 holds, as `97`, `98` and `02` are. `bsn` is nine digits, not all of them
 zero, that pass the 11-test.
+
+A shape of `after` removes the segment that begins right after the prefix:
+the run of ASCII letters and digits, `-`, `.`, `_`, `~`, `!`, `$`, `*`, `+`,
+`=`, `:`, `@`, and `%` with two hexadecimal digits other than `%2F` and
+`%2f`, that follows it. A `/` of the prefix also matches `\/`,
+as JSON may write one, and `%2F` and `%2f`, as a URL in a query writes one.
+The rest of the prefix matches as it is written, case and all. A prefix that
+is empty, holds a space, a control or a character past ASCII, or is too
+long to read as a pattern, is refused as `pattern`. The shapes that ship
+find the `/` of a URL's path the same three ways.
 
 The errors are the kinds a redactor is refused with, `marker` and `pattern`,
 and the kind a value is refused with, `too_many`.

@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "path/as-json-and-a-query-write-a-slash",
+  "input": {
+    "text": "{\"hook\":\"https:\\/\\/hooks.sl<>ack.com\\/services\\/T0ABCDEFG\\/B0ABCDEFG\\/n0tAr3al<>Sec4etF0rAnyW3bh\"}\n{\"bot\":\"https:\\/\\/api.tele<>gram.org\\/bot123456789:AAn0tAr3al<>T3l3gr4mB0tT0k3nAbCdEf\\/sendMessage\"}\nhttps://app.example/settings?hook=https%3A%2F%2Fhooks.sl<>ack.com%2Fservices%2FT0ABCDEFG%2FB0ABCDEFG%2Fn0tAr3al<>Sec4etF0rAnyW3bh&save=1\nhttps://app.example/settings?bot=https%3A%2F%2Fapi.tele<>gram.org%2Fbot123456789%3AAAn0tAr3al<>T3l3gr4mB0tT0k3nAbCdEf%2FsendMessage&save=1"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"hook\":\"https:\\/\\/hooks.sl<>ack.com\\/services\\/T0ABCDEFG\\/B0ABCDEFG\\/[REDACTED]\"}\n{\"bot\":\"https:\\/\\/api.tele<>gram.org\\/bot[REDACTED]\\/sendMessage\"}\nhttps://app.example/settings?hook=https%3A%2F%2Fhooks.sl<>ack.com%2Fservices%2FT0ABCDEFG%2FB0ABCDEFG%2F[REDACTED]&save=1\nhttps://app.example/settings?bot=https%3A%2F%2Fapi.tele<>gram.org%2Fbot[REDACTED]%2FsendMessage&save=1",
+      "report": {
+        "shape:slack_webhook": 2,
+        "shape:telegram_bot": 2
+      }
+    }
+  }
+}

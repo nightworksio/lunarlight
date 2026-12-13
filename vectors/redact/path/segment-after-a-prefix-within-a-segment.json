@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "path/segment-after-a-prefix-within-a-segment",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "bot",
+          "after": "bots.example/bot"
+        }
+      ]
+    },
+    "text": "https://bots.example/bot12:ab-CD/send and https://bots.example/botany and https://bots.example/bot/"
+  },
+  "expect": {
+    "ok": {
+      "text": "https://bots.example/bot[REDACTED]/send and https://bots.example/bot[REDACTED] and https://bots.example/bot/",
+      "report": {
+        "shape:bot": 2
+      }
+    }
+  }
+}

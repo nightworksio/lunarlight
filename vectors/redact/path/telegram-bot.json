@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "path/telegram-bot",
+  "input": {
+    "text": "GET https://api.tele<>gram.org/bot123456789:AAn0tAr3al<>T3l3gr4mB0tT0k3nAbCdEf/getMe\nGET https://api.tele<>gram.org/file/bot123456789:AAn0tAr3al<>T3l3gr4mB0tT0k3nAbCdEf/photos/a.jpg\nGET http://bot-api.internal:8081/bot123456789:AAn0tAr3al<>T3l3gr4mB0tT0k3nAbCdEf/getUpdates?offset=1"
+  },
+  "expect": {
+    "ok": {
+      "text": "GET https://api.tele<>gram.org/bot[REDACTED]/getMe\nGET https://api.tele<>gram.org/file/bot[REDACTED]/photos/a.jpg\nGET http://bot-api.internal:8081/bot[REDACTED]/getUpdates?offset=1",
+      "report": {
+        "shape:telegram_bot": 3
+      }
+    }
+  }
+}

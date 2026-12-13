@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "path/discord-webhook",
+  "input": {
+    "text": "https://disc<>ord.com/api/webhooks/123456789012345678/n0tAr3al<>Disc0rdW3bh00kT0k3nF0rAnyT3stOfTh1sK1ndAtAllN0tAr3alOn3Xy\nhttps://canary.disc<>ordapp.com/api/v10/webhooks/123456789012345678/n0tAr3al<>Disc0rdW3bh00kT0k3nF0rAnyT3stOfTh1sK1ndAtAllN0tAr3alOn3Xy?wait=true\nhttps://disc<>ord.com/api/webhooks/123456789012345678/n0tAr3al<>Disc0rdW3bh00kT0k3nF0rAnyT3stOfTh1sK1ndAtAllN0tAr3alOn3Xy/messages/@original"
+  },
+  "expect": {
+    "ok": {
+      "text": "https://disc<>ord.com/api/webhooks/123456789012345678/[REDACTED]\nhttps://canary.disc<>ordapp.com/api/v10/webhooks/123456789012345678/[REDACTED]?wait=true\nhttps://disc<>ord.com/api/webhooks/123456789012345678/[REDACTED]/messages/@original",
+      "report": {
+        "shape:discord_webhook": 3
+      }
+    }
+  }
+}

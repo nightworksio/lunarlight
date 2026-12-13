@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "path/segment-after-a-prefix-with-a-space",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "ours",
+          "after": "/a b/"
+        }
+      ]
+    },
+    "text": "/a b/c"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

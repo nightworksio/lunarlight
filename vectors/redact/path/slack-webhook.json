@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "path/slack-webhook",
+  "input": {
+    "text": "POST https://hooks.sl<>ack.com/services/T0ABCDEFG/B0ABCDEFG/n0tAr3al<>Sec4etF0rAnyW3bh 200\nPOST https://hooks.sl<>ack.com/workflows/T0ABCDEFG/A0ABCDEFG/123456789012345678/n0tAr3al<>Sec4etF0rAnyW3bh\nPOST https://hooks.sl<>ack.com/triggers/T0ABCDEFG/123456789012/n0tAr3al<>Sec4etF0rAnyW3bh\nPOST https://hooks.sl<>ack-gov.com/services/T0ABCDEFG/B0ABCDEFG/n0tAr3al<>Sec4etF0rAnyW3bh"
+  },
+  "expect": {
+    "ok": {
+      "text": "POST https://hooks.sl<>ack.com/services/T0ABCDEFG/B0ABCDEFG/[REDACTED] 200\nPOST https://hooks.sl<>ack.com/workflows/T0ABCDEFG/A0ABCDEFG/123456789012345678/[REDACTED]\nPOST https://hooks.sl<>ack.com/triggers/T0ABCDEFG/123456789012/[REDACTED]\nPOST https://hooks.sl<>ack-gov.com/services/T0ABCDEFG/B0ABCDEFG/[REDACTED]",
+      "report": {
+        "shape:slack_webhook": 4
+      }
+    }
+  }
+}

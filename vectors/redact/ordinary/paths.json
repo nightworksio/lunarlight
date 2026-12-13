@@ -1,0 +1,24 @@
+{
+  "component": "redact",
+  "case": "ordinary/paths",
+  "input": {
+    "lines": [
+      "POST https://hooks.sl<>ack.com/services/T000/B000/XXXX",
+      "see https://api.sl<>ack.com/methods/chat.postMessage",
+      "POST https://disc<>ord.com/api/webhooks/{webhook.id}/{webhook.token}",
+      "GET https://disc<>ord.com/api/channels/123456789012345678/messages",
+      "GET https://api.tele<>gram.org/bot<token>/getMe",
+      "GET https://api.tele<>gram.org/bot123456:ABC-DEF/getMe",
+      "/bot/help and /robots.txt",
+      "POST /oauth/token/revoke",
+      "GET /settings/api-key/rotate-every-ninety-days",
+      "GET /v1/keys/production-signing-keys-list",
+      "GET /monkey/n0tAr3alK3yF0rAnyThing",
+      "GET /webhooks/123456789012345678/delivery-attempts-for-review",
+      "the token/key pair was rotated, see /docs/token/rotation-and-expiry"
+    ]
+  },
+  "expect": {
+    "ok": []
+  }
+}

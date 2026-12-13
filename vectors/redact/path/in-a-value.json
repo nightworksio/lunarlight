@@ -1,0 +1,28 @@
+{
+  "component": "redact",
+  "case": "path/in-a-value",
+  "input": {
+    "value": {
+      "notify": [
+        "https://hooks.sl<>ack.com/services/T0ABCDEFG/B0ABCDEFG/n0tAr3al<>Sec4etF0rAnyW3bh",
+        "https://disc<>ord.com/api/webhooks/123456789012345678/n0tAr3al<>Disc0rdW3bh00kT0k3nF0rAnyT3stOfTh1sK1ndAtAllN0tAr3alOn3Xy"
+      ],
+      "home": "https://app.example/"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "notify": [
+          "https://hooks.sl<>ack.com/services/T0ABCDEFG/B0ABCDEFG/[REDACTED]",
+          "https://disc<>ord.com/api/webhooks/123456789012345678/[REDACTED]"
+        ],
+        "home": "https://app.example/"
+      },
+      "report": {
+        "shape:discord_webhook": 1,
+        "shape:slack_webhook": 1
+      }
+    }
+  }
+}

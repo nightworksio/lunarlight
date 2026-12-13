@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "path/key-in-a-path",
+  "input": {
+    "text": "POST https://maker.if<>ttt.com/trigger/door_opened/with/key/bn0tAr3al<>IfT4tK3yXyZ\nPOST https://maker.if<>ttt.com/trigger/door_opened/json/with/key/bn0tAr3al<>IfT4tK3yXyZ\nGET https://api.example/v1/apiKey/bn0tAr3al<>IfT4tK3yXyZ/items\nGET https://api.example/v1/access_token/bn0tAr3al<>IfT4tK3yXyZ"
+  },
+  "expect": {
+    "ok": {
+      "text": "POST https://maker.if<>ttt.com/trigger/door_opened/with/key/[REDACTED]\nPOST https://maker.if<>ttt.com/trigger/door_opened/json/with/key/[REDACTED]\nGET https://api.example/v1/apiKey/[REDACTED]/items\nGET https://api.example/v1/access_token/[REDACTED]",
+      "report": {
+        "shape:path_key": 4
+      }
+    }
+  }
+}

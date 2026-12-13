@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "path/segment-after-a-prefix",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "reset",
+          "after": "/password/reset/"
+        }
+      ]
+    },
+    "text": "GET /password/reset/3f9a<>c2e1b7d04a68?email=a%40x.example 200\nGET https://app.example/password/reset/word#top\nGET https://app.example/password/reset/a%3Db%2Fmore\n{\"link\":\"https:\\/\\/app.example\\/password\\/reset\\/3f9a<>c2e1b7d04a68\\/x\"}\nGET https://app.example/password/reset/ and /password/reset?x and /old/password/reset/x'y\nGET /Password/Reset/3f9ac2e1 and /password/resets/3f9ac2e1"
+  },
+  "expect": {
+    "ok": {
+      "text": "GET /password/reset/[REDACTED]?email=a%40x.example 200\nGET https://app.example/password/reset/[REDACTED]#top\nGET https://app.example/password/reset/[REDACTED]%2Fmore\n{\"link\":\"https:\\/\\/app.example\\/password\\/reset\\/[REDACTED]\\/x\"}\nGET https://app.example/password/reset/ and /password/reset?x and /old/password/reset/[REDACTED]'y\nGET /Password/Reset/3f9ac2e1 and /password/resets/3f9ac2e1",
+      "report": {
+        "shape:reset": 5
+      }
+    }
+  }
+}

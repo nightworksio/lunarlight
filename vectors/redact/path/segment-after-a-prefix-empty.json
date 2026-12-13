@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "path/segment-after-a-prefix-empty",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "ours",
+          "after": ""
+        }
+      ]
+    },
+    "text": "/a b/c"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}
