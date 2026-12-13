@@ -28,12 +28,16 @@
 //! answers in turn, `{ "status", "headers", "body" }`, `headers` `[name,
 //! value]` pairs, which may be left out, and `body` `null` where it is
 //! longer than the request reads. `expect` is `{ "ok": { "found", "cut",
-//! "changed", "cursor", "asked", "conditional" } }`: each entry found as
-//! `[id, written_link]`, whether the read was cut, whether the feed
-//! changed, the cursor the next poll reads with, its mark in nanoseconds
-//! since 1970 in decimal, the URL of every page asked for, and the headers
-//! the address is asked only for a change with, `[name, value]` pairs. An
-//! error is the kind of a page that is no feed, or `refused`.
+//! "changed", "cursor", "head", "date", "asked", "conditional" } }`: each
+//! entry found as `[id, written_link]`, whether the read was cut, whether
+//! the feed changed, the cursor the next poll reads with, its mark in
+//! nanoseconds since 1970 in decimal, what the first page says of the feed
+//! as `{ "format", "title", "link" }`, read as a feed's are, or `null`
+//! where it answered that nothing changed, when the first page was
+//! answered by its `Date`, a time as above or `null`, the URL of every
+//! page asked for, and the headers the address is asked only for a change
+//! with, `[name, value]` pairs. An error is the kind of a page that is no
+//! feed, or `refused`.
 
 #[cfg(test)]
 #[path = "vectors/poll.rs"]
@@ -105,7 +109,8 @@ mod runner {
         })
     }
 
-    fn text(text: Option<&Text>) -> Json {
+    /// A text of a feed, as a case writes it, or `null` where there is none.
+    pub(crate) fn text(text: Option<&Text>) -> Json {
         text.map_or(
             Json::Null,
             |text| json!({ "markup": text.markup().name(), "value": text.as_str() }),

@@ -32,8 +32,9 @@ last held no entry read before, up to the most pages the caller reads.
 It finds the entries the poll before had not read, `lunarlight_http`'s
 `Polled` with the next cursor and whether the read was cut, each entry told by its
 identifier or its link as written, never by its times, which its author
-writes. A feed is a stranger's text, so `Limits` bound its size and its
-depth, `Options::entries` how many entries it holds, and no entity a
+writes; and beside them, as a `Found`, the feed's `Head`, its title
+and link as its first page says them, and the first page's `Date`. A
+feed is a stranger's text, so `Limits` bound its size and its depth, `Options::entries` how many entries it holds, and no entity a
 document declares is ever expanded. HTML's named references, which feeds
 write as if XML had them, read as HTML reads them.
 

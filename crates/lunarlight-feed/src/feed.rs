@@ -293,6 +293,61 @@ impl Feed {
     pub fn into_entries(self) -> Vec<Entry> {
         self.entries
     }
+
+    /// What it says of itself: its format, its title and its link, without
+    /// its entries or its next page.
+    #[must_use]
+    pub fn head(&self) -> Head {
+        Head {
+            format: self.format,
+            title: self.title.clone(),
+            link: self.link.clone(),
+        }
+    }
+}
+
+/// What a feed says of itself, beside its entries: its format, its title
+/// and the address of its site, as [`Feed`] reads them. A reader names what
+/// it tells of a feed's entries by the feed's title, and a poll hands it
+/// over from the feed's first page, which is the feed's own: a later page
+/// of a feed paged as RFC 5005 pages one may carry a title of its own.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Head {
+    format: Format,
+    title: Option<Text>,
+    link: Option<String>,
+}
+
+impl Head {
+    /// The format the feed is written in.
+    #[must_use]
+    pub const fn format(&self) -> Format {
+        self.format
+    }
+
+    /// Its title.
+    #[must_use]
+    pub const fn title(&self) -> Option<&Text> {
+        self.title.as_ref()
+    }
+
+    /// The address of the site it is the feed of, as [`Feed::link`] gives
+    /// it.
+    #[must_use]
+    pub fn link(&self) -> Option<&str> {
+        self.link.as_deref()
+    }
+}
+
+impl fmt::Debug for Head {
+    /// Its format and its title as that prints, and not its link, which
+    /// carries a private feed's credential.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Head")
+            .field("format", &self.format)
+            .field("title", &self.title)
+            .finish_non_exhaustive()
+    }
 }
 
 impl fmt::Debug for Feed {

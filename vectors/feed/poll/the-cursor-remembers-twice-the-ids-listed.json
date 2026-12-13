@@ -43,6 +43,15 @@
           "o2"
         ]
       },
+      "head": {
+        "format": "atom",
+        "link": null,
+        "title": {
+          "markup": "plain",
+          "value": "Notes"
+        }
+      },
+      "date": null,
       "asked": [
         "https://notes.example/feed"
       ],

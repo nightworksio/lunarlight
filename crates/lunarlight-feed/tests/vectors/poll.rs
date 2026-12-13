@@ -1,11 +1,13 @@
 //! The `poll/` cases: a feed read back by a poll, as the head of
 //! `vectors.rs` describes them.
 
-use lunarlight_feed::{Entry, Options, Poll, PollError, Polled};
+use lunarlight_feed::{Entry, Found, Head, Options, Poll, PollError};
 use lunarlight_http::{Flow, Headers, Request, Response, Step};
 use lunarlight_testkit::vectors::{PollCursor, conditional_headers};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
+
+use crate::runner::text;
 
 /// One page a feed's server answers with: `body` `null` where it is
 /// longer than the request reads.
@@ -35,14 +37,24 @@ fn url(request: &Request) -> String {
 }
 
 /// What a poll found, as a case writes it: each entry by its identifier
-/// and its link as written.
-fn written(found: &Polled<Entry>) -> Json {
+/// and its link as written, the feed's head and the first page's date.
+fn written(found: &Found) -> Json {
     let entry = |entry: &Entry| json!([entry.id(), entry.written_link()]);
+    let head = |head: &Head| {
+        json!({
+            "format": head.format().name(),
+            "title": text(head.title()),
+            "link": head.link(),
+        })
+    };
+    let polled = found.polled();
     json!({
-        "found": found.items().iter().map(entry).collect::<Vec<_>>(),
-        "cut": found.cut(),
-        "changed": found.changed(),
-        "cursor": PollCursor::written(found.cursor()),
+        "found": polled.items().iter().map(entry).collect::<Vec<_>>(),
+        "cut": polled.cut(),
+        "changed": polled.changed(),
+        "cursor": PollCursor::written(polled.cursor()),
+        "head": found.head().map(head),
+        "date": found.date().map(|date| date.to_string()),
     })
 }
 

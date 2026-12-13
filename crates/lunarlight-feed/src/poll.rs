@@ -15,14 +15,19 @@
 //! nothing, and is found at every poll, as how to tell it apart is the
 //! caller's.
 //!
-//! What a poll finds is `lunarlight_http`'s [`Polled`]: the entries the
-//! poll before had not read, in the order the pages wrote them, each once,
-//! the next cursor, and how the read went. Its cursor's `Debug` shows how
+//! What a poll finds is [`Found`]: `lunarlight_http`'s [`Polled`], the
+//! entries the poll before had not read, in the order the pages wrote
+//! them, each once, the next cursor, and how the read went; beside it what
+//! the feed's first page says of itself, its [`Head`], and when the server
+//! answered it, by its `Date`. A reader names what it tells of the entries
+//! by the feed's title, and dates a first poll, whose cursor has no time,
+//! by the server's clock and not its own. The cursor's `Debug` shows how
 //! many ids it has seen and not the ids, which are a private feed's links
 //! as often as not.
 
 use std::fmt;
 
+use jiff::Timestamp;
 use lunarlight_http::base::led;
 use lunarlight_http::{
     After, Cursor, Flow, HttpError, Method, Polled, ReadBack, Request, Response, Stamped, Step,
@@ -32,7 +37,7 @@ use lunarlight_secret::SecretText;
 use url::Url;
 
 use crate::error::{Error, Kind};
-use crate::feed::Entry;
+use crate::feed::{Entry, Head};
 use crate::options::Options;
 use crate::read::read;
 
@@ -84,10 +89,53 @@ impl From<HttpError> for PollError {
     }
 }
 
+/// What a poll of a feed found: the entries the poll before had not read,
+/// with the next cursor and how the read went, as [`Polled`] holds them;
+/// what the feed's first page says of itself; and when the server answered
+/// that page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Found {
+    polled: Polled<Entry>,
+    head: Option<Head>,
+    date: Option<Timestamp>,
+}
+
+impl Found {
+    /// The entries the poll before had not read, the next cursor and how
+    /// the read went.
+    #[must_use]
+    pub const fn polled(&self) -> &Polled<Entry> {
+        &self.polled
+    }
+
+    /// The same, taken.
+    #[must_use]
+    pub fn into_polled(self) -> Polled<Entry> {
+        self.polled
+    }
+
+    /// What the feed's first page says of itself: its format, its title and
+    /// its link. Nothing where the server answered that nothing changed,
+    /// which sends no feed.
+    #[must_use]
+    pub const fn head(&self) -> Option<&Head> {
+        self.head.as_ref()
+    }
+
+    /// When the server answered the first page, as its `Date` names it, an
+    /// answer that nothing changed as well: nothing where it names none, or
+    /// none that reads as an HTTP date.
+    #[must_use]
+    pub const fn date(&self) -> Option<Timestamp> {
+        self.date
+    }
+}
+
 /// The flow of a poll of a feed: the entries it holds that the poll which
 /// left its cursor had not read, and whether the read was cut, at the most
 /// pages it reads or at a next page on another host, which is not
-/// followed.
+/// followed; and what its first page says of the feed, and when it was
+/// answered, as [`Found`] holds them.
 ///
 /// Its first request asks the feed's address only for what changed since
 /// the cursor's validators, and a `304` finds nothing, the cursor kept.
@@ -117,6 +165,10 @@ pub struct Poll {
     page: SecretText,
     listed: usize,
     found: Vec<Entry>,
+    /// What the first page says of the feed, once it is read.
+    head: Option<Head>,
+    /// When the first page was answered.
+    date: Option<Timestamp>,
 }
 
 impl Poll {
@@ -135,6 +187,8 @@ impl Poll {
             most: most_pages,
             listed: 0,
             found: Vec::new(),
+            head: None,
+            date: None,
         }
     }
 
@@ -173,9 +227,13 @@ impl Poll {
     }
 
     /// What was found.
-    fn done(&mut self) -> Step<Polled<Entry>> {
+    fn done(&mut self) -> Step<Found> {
         let found = std::mem::take(&mut self.found);
-        Step::Done(self.read.polled(found, self.remembered()))
+        Step::Done(Found {
+            polled: self.read.polled(found, self.remembered()),
+            head: self.head.take(),
+            date: self.date,
+        })
     }
 }
 
@@ -214,7 +272,7 @@ fn identity(entry: &Entry) -> Option<&str> {
 }
 
 impl Flow for Poll {
-    type Output = Polled<Entry>;
+    type Output = Found;
     type Error = PollError;
 
     fn start(&mut self) -> Request {
@@ -222,6 +280,8 @@ impl Flow for Poll {
         self.page = self.address.clone();
         self.listed = 0;
         self.found.clear();
+        self.head = None;
+        self.date = None;
         self.read.asked(self.asking(self.address.clone()))
     }
 
@@ -230,8 +290,12 @@ impl Flow for Poll {
     /// [`PollError::Refused`] where the server answers a page with no
     /// success, and [`PollError::Unread`] where a page is no feed read
     /// within the options, or is longer than they let one be.
-    fn answer(&mut self, response: Response) -> Result<Step<Polled<Entry>>, PollError> {
-        if self.read.pages() == 0 && response.status == status::NOT_MODIFIED {
+    fn answer(&mut self, response: Response) -> Result<Step<Found>, PollError> {
+        let first = self.read.pages() == 0;
+        if first {
+            self.date = response.date();
+        }
+        if first && response.status == status::NOT_MODIFIED {
             self.read.page(&response, &[]);
             return Ok(self.done());
         }
@@ -248,6 +312,9 @@ impl Flow for Poll {
         };
         let options = self.options.clone().address(self.page.clone());
         let feed = read(body, &options).map_err(PollError::Unread)?;
+        if first {
+            self.head = Some(feed.head());
+        }
         let next = feed.next().map(ToOwned::to_owned);
         let stamps: Vec<Stamped> = feed
             .entries()

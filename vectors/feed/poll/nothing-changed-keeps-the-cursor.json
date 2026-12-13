@@ -38,6 +38,8 @@
           "a"
         ]
       },
+      "head": null,
+      "date": null,
       "asked": [
         "https://notes.example/feed"
       ],

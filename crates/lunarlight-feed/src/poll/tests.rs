@@ -3,6 +3,7 @@ use lunarlight_testkit::exchange::response;
 
 use super::*;
 use crate::Limits;
+use crate::feed::{Format, Text};
 
 const ADDRESS: &str = "https://notes.example/feed";
 
@@ -44,7 +45,7 @@ fn polled(
         match poll.answer(answer) {
             Err(error) => return (Err(error), asked),
             Ok(Step::Send(next)) => asked.push(url(&next)),
-            Ok(Step::Done(found)) => return (Ok(found), asked),
+            Ok(Step::Done(found)) => return (Ok(found.into_polled()), asked),
         }
     }
     panic!("the poll asked for more pages than were given: {asked:?}");
@@ -75,6 +76,14 @@ fn a_first_poll_asks_for_the_feed_and_finds_every_entry() {
     let Step::Done(found) = poll.answer(answer).unwrap() else {
         panic!("a first poll reads one page");
     };
+    // The feed names nothing of itself, and the server no time.
+    let head = found.head().unwrap();
+    assert_eq!(
+        (head.format(), head.title(), head.link()),
+        (Format::Rss, None, None)
+    );
+    assert_eq!(found.date(), None);
+    let found = found.polled().clone();
     assert_eq!(found.items().len(), 3);
     assert!(found.changed());
     assert!(!found.cut());
@@ -285,8 +294,70 @@ fn starting_again_reads_from_the_address_afresh() {
     let Step::Done(found) = poll.answer(ok(&atom(&["d", "x"], None))).unwrap() else {
         panic!("the page holds what was read");
     };
+    let found = found.into_polled();
     assert_eq!(ids(&found), ["d"]);
     assert_eq!(found.cursor().seen(), ["d", "x"]);
+}
+
+/// An answer of `status` dated `date`, of `body`.
+fn dated(status: u16, date: &str, body: &str) -> Response {
+    response(status, &[("Date", date)], body)
+}
+
+#[test]
+fn a_poll_hands_back_what_the_first_page_says_of_the_feed_and_when_it_was_answered() {
+    let first = "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Notes</title>\
+         <link rel=\"alternate\" href=\"/\"/><link rel=\"next\" href=\"?page=2\"/>\
+         <entry><id>c</id></entry></feed>";
+    let second = "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Notes, page 2</title>\
+         <entry><id>x</id></entry></feed>";
+    let mut poll = Poll::new(ADDRESS, seen(&["x"]), 4);
+    poll.start();
+    let page = dated(200, "Sun, 06 Dec 2026 10:00:00 GMT", first);
+    assert!(matches!(poll.answer(page), Ok(Step::Send(_))));
+    let page = dated(200, "Sun, 06 Dec 2026 10:00:09 GMT", second);
+    let Ok(Step::Done(found)) = poll.answer(page) else {
+        panic!("the second page holds what was read");
+    };
+    // The first page's, and not the second's.
+    let head = found.head().unwrap();
+    assert_eq!(head.format(), Format::Atom);
+    assert_eq!(head.title().map(Text::as_str), Some("Notes"));
+    assert_eq!(head.link(), Some("https://notes.example/"));
+    let date: Timestamp = "2026-12-06T10:00:00Z".parse().unwrap();
+    assert_eq!(found.date(), Some(date));
+    assert_eq!(ids(found.polled()), ["c"]);
+    // Started again, it hands back what the new read's first page says.
+    poll.start();
+    let page = response(200, &[("Date", "yesterday")], atom(&["x"], None));
+    let Ok(Step::Done(found)) = poll.answer(page) else {
+        panic!("the page holds what was read");
+    };
+    assert_eq!(found.head().map(|head| head.title()), Some(None));
+    assert_eq!(found.date(), None);
+}
+
+#[test]
+fn an_answer_that_nothing_changed_is_dated_and_says_nothing_of_the_feed() {
+    let mut poll = Poll::new(ADDRESS, seen(&["x"]), 4);
+    poll.start();
+    let page = dated(304, "Sun, 06 Dec 2026 10:00:00 GMT", "");
+    let Ok(Step::Done(found)) = poll.answer(page) else {
+        panic!("nothing changed");
+    };
+    assert_eq!(found.head(), None);
+    let date: Timestamp = "2026-12-06T10:00:00Z".parse().unwrap();
+    assert_eq!(found.date(), Some(date));
+    assert!(!found.polled().changed());
+    // A refusal finds nothing, and a poll started again dates its own.
+    poll.start();
+    let refused = poll.answer(dated(503, "Sun, 06 Dec 2026 10:00:00 GMT", ""));
+    assert!(matches!(refused, Err(PollError::Refused(503))));
+    poll.start();
+    let Ok(Step::Done(found)) = poll.answer(response(304, &[], "")) else {
+        panic!("nothing changed");
+    };
+    assert_eq!(found.date(), None);
 }
 
 #[test]
@@ -302,4 +373,19 @@ fn neither_a_poll_nor_what_it_found_shows_an_address_or_an_id() {
     let shown = format!("{found:?}");
     assert!(!shown.contains("hunter"), "{shown}");
     assert!(shown.contains("seen: 2"), "{shown}");
+    // Nor does the feed's link, as it tells its head.
+    let private = "<rss><channel><title>Mine</title>\
+         <link>https://notes.example/?token=hunter4</link></channel></rss>";
+    poll.start();
+    let Step::Done(found) = poll.answer(ok(private)).unwrap() else {
+        panic!("a page without a next one ends the read");
+    };
+    let head = found.head().unwrap();
+    assert_eq!(head.link(), Some("https://notes.example/?token=hunter4"));
+    let shown = format!("{found:?}");
+    assert!(!shown.contains("hunter"), "{shown}");
+    assert!(
+        shown.contains("Head { format: Rss, title: Some(Text"),
+        "{shown}"
+    );
 }

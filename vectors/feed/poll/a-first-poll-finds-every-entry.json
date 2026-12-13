@@ -50,6 +50,12 @@
           "/b"
         ]
       },
+      "head": {
+        "format": "rss",
+        "link": null,
+        "title": null
+      },
+      "date": null,
       "asked": [
         "https://notes.example/feed"
       ],
