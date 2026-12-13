@@ -29,7 +29,8 @@ pub enum Reason {
     /// types its specification gives them; or the parameters a browser was
     /// sent back with repeat one, or hold no code.
     Malformed,
-    /// The answer succeeded and holds no token that can be sent.
+    /// The answer succeeded and holds no token, or no device code, that can
+    /// be sent.
     Tokenless,
     /// The answer names another issuer than the one asked.
     Issuer,
@@ -71,7 +72,7 @@ impl Reason {
             Self::Busy => "the service asked to be asked again later",
             Self::TooLarge => "the answer is longer than is read",
             Self::Malformed => "the answer is not written as its specification writes it",
-            Self::Tokenless => "the answer holds no token that can be sent",
+            Self::Tokenless => "the answer holds no token or code that can be sent",
             Self::Issuer => "the answer names another issuer than the one asked",
             Self::State => "the browser came back with another state than it was sent with",
             Self::Unsigned => "the assertion could not be signed",

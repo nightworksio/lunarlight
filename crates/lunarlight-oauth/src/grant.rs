@@ -14,6 +14,10 @@ use crate::sending::Sending;
 /// The grant a JWT is presented as (RFC 7523, section 2.1).
 pub const JWT_BEARER: &str = "urn:ietf:params:oauth:grant-type:jwt-bearer";
 
+/// The grant a device is given a token by once its user approved it (RFC
+/// 8628, section 3.4).
+pub const DEVICE_CODE: &str = "urn:ietf:params:oauth:grant-type:device_code";
+
 /// The grant one token is exchanged for another by (RFC 8693, section
 /// 2.1).
 pub const TOKEN_EXCHANGE: &str = "urn:ietf:params:oauth:grant-type:token-exchange";
@@ -150,6 +154,16 @@ impl Grant {
         Self::of("authorization_code", &fields)
     }
 
+    /// The device code a device authorization answered with, presented
+    /// once its user approved it (RFC 8628, section 3.4), as
+    /// [`Device::grant`](crate::Device::grant) presents it. Until then the
+    /// token endpoint answers that it is pending, which
+    /// [`Polling::read`](crate::Polling::read) reads.
+    #[must_use]
+    pub fn device_code(code: Secret<String>) -> Self {
+        Self::of(DEVICE_CODE, &[("device_code", Value::Secret(code))])
+    }
+
     /// A token exchange (RFC 8693, section 2.1).
     #[must_use]
     pub fn token_exchange(exchange: Exchange) -> Self {
@@ -159,8 +173,9 @@ impl Grant {
         }
     }
 
-    /// A grant of a type no constructor here names, such as a device code
-    /// (RFC 8628), its parameters added with [`with`](Self::with).
+    /// A grant of a type no constructor here names, such as a SAML 2.0
+    /// assertion (RFC 7522), its parameters added with
+    /// [`with`](Self::with).
     #[must_use]
     pub fn extension(grant_type: &str) -> Self {
         Self::of(grant_type, &[])

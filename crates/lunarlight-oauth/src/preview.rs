@@ -1,16 +1,18 @@
-//! A token request as it would be written, with every credential left
-//! empty, for a caller that shows what it would send.
+//! A request as it would be written, with every credential left empty,
+//! for a caller that shows what it would send.
 
 use lunarlight_http::{Method, Request};
 
-/// A token request as [`Grant::request`](crate::Grant::request) writes it,
-/// with every credential it carries left empty: for a caller that shows
-/// what it would send, as a dry run does, holding no credential or not
-/// showing one.
+/// A request as [`Grant::request`](crate::Grant::request) or
+/// [`DeviceAuthorization::request`](crate::DeviceAuthorization::request)
+/// writes it, with every credential it carries left empty: for a caller
+/// that shows what it would send, as a dry run does, holding no credential
+/// or not showing one.
 ///
 /// Each credential is written as an empty value in its place: a refresh
-/// token, an assertion, a code and its verifier, a token exchanged, a
-/// client's secret or assertion in the body, and its secret in HTTP Basic,
+/// token, an assertion, a code and its verifier, a device code, a token
+/// exchanged, a client's secret or assertion in the body, and its secret
+/// in HTTP Basic,
 /// which carries the client's id and an empty password. Everything else is
 /// as the request writes it, header by header and the body byte for byte.
 ///
@@ -71,13 +73,13 @@ impl Preview {
         }
     }
 
-    /// Its method: `POST`, as every token request's.
+    /// Its method: `POST`, as every request's here.
     #[must_use]
     pub const fn method(&self) -> Method {
         self.method
     }
 
-    /// The token endpoint it is for.
+    /// The endpoint it is for.
     #[must_use]
     pub fn url(&self) -> &str {
         &self.url

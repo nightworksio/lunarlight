@@ -66,19 +66,35 @@ whose work is another service's requests and answers; the others are in
 
 - OAuth 2.0 token requests as `http::Request` values, and their answers
   read: client credentials, a refresh token, a JWT presented as the grant
-  (RFC 7523), a token `Exchange` (RFC 8693), and the authorization code
-  with its PKCE verifier (RFC 7636). A `Client` proves itself by its
-  secret in Basic or in the body, or by a JWT a federated credential
-  trusts in place of a secret; a secret Basic cannot carry is refused as
-  a setting, never sent without. An `Assertion` is written and signed
-  through `crypto::jws`, by `crypto`'s `Signer`, its claims in the order
-  RFC 7523 lists them or in one the caller names (`Assertion::order`).
+  (RFC 7523), a token `Exchange` (RFC 8693), the authorization code
+  with its PKCE verifier (RFC 7636), and a device's code (RFC 8628). A
+  `Client` proves itself by its secret in Basic or in the body, or by a
+  JWT a federated credential trusts in place of a secret; a secret Basic
+  cannot carry is refused as a setting, never sent without. An
+  `Assertion` is written and signed through `crypto::jws`, by `crypto`'s
+  `Signer`, its claims in the order RFC 7523 lists them or in one the
+  caller names (`Assertion::order`).
 - A request's body is written in the order RFC 6749 lists its parameters
   in and as the URL Standard writes a form, unless the caller names an
   order (`Grant::order`) or RFC 3986's unreserved characters
   (`Encoding::Unreserved`). The caller may narrow the bound its answer is
   read within (`Grant::within`) and name its `User-Agent`
   (`Grant::identified`).
+- A device's grant (RFC 8628): `DeviceAuthorization` asks for the
+  codes, its body the client's parameters and then the `scope`, as the
+  RFC lists them, and `Device` reads them, the device code, the user code
+  and the URI that carries it each a `Secret`, the verification URIs held
+  as an endpoint is, and a `verification_url` read where there is no
+  `verification_uri`, as some services name it. `Polling` reads each
+  answer of the token endpoint as the token, or as none, and the device
+  waits its interval, five seconds unless the service said: a pending
+  answer keeps it, `slow_down` lengthens it and every one after by five
+  seconds, or to the interval the answer states where that is longer, a
+  request with no answer doubles it, and every other refusal ends the
+  polling, named by its code. It reads no clock: the caller waits.
+- `DeviceAuthorization` is written as a `Grant` is, and takes the same
+  settings: an order, an encoding, a bound, an agent, plain `http`
+  allowed, and a `preview`.
 - `Grant::preview` writes a grant's request with every credential it
   carries left empty, whatever each holds: the refreshing request, the
   asserting one and every other, as a `Preview` of its method, URL,
@@ -99,6 +115,7 @@ whose work is another service's requests and answers; the others are in
 - Every URL a credential is sent to is held to `http`'s `Base`: `https`,
   or `http` to this machine alone, unless the caller allows plain
   `http` to any host (`Grant::allowing_http`,
+  `DeviceAuthorization::allowing_http`, `Device::read_allowing_http`,
   `Authorization::allowing_http`, `WellKnown::url_allowing_http`,
   `Metadata::read_allowing_http`), for a service on a network it trusts
   that serves no TLS.

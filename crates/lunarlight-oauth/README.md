@@ -18,7 +18,7 @@ What is here:
 - `Grant`, the grant a token is asked for with: client credentials,
   a refresh token, a JWT presented as the grant (RFC 7523), a token
   `Exchange` (RFC 8693), the authorization code with its PKCE
-  verifier, or a grant of another type. `Grant::request` writes it as
+  verifier, a device's code (RFC 8628), or a grant of another type. `Grant::request` writes it as
   a `Request` for the endpoint the caller
   names: its body in the order RFC 6749 lists the parameters in and the
   URL Standard's `Encoding`, or in an order and an encoding the caller
@@ -41,6 +41,11 @@ What is here:
 - `Authorization`, the URL a browser is sent to for a code, with its
   `State` and the challenge of its PKCE `Verifier` (RFC 7636), and
   `callback`, the code it comes back with.
+- `DeviceAuthorization`, the request a device that has no browser
+  makes for a code its user enters on another device, and `Device`,
+  the codes it is answered (RFC 8628). `Polling` reads each answer of
+  the token endpoint until the user has answered, and how long the
+  device waits before it asks again, longer where the service asks.
 - `WellKnown` and `Metadata`: where a service publishes what it
   is, and that read for the issuer that was asked (`OpenID` Connect
   Discovery 1.0, RFC 8414).
@@ -50,7 +55,8 @@ What is here:
 
 Every URL a credential is sent to is `https`, or `http` to this machine
 alone, unless the caller allows plain `http` to any host:
-`Grant::allowing_http`, `Authorization::allowing_http`,
+`Grant::allowing_http`, `DeviceAuthorization::allowing_http`,
+`Device::read_allowing_http`, `Authorization::allowing_http`,
 `WellKnown::url_allowing_http` and `Metadata::read_allowing_http`,
 for a service on a network the caller trusts that serves no TLS. With the `problem` feature, which is off by default, an
 `Error` explains itself as a `lunarlight_problem::Problem`.

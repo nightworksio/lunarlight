@@ -112,7 +112,7 @@ fn every_reason_reads_as_the_end_of_a_sentence() {
         ),
         (
             Reason::Tokenless,
-            "the answer holds no token that can be sent",
+            "the answer holds no token or code that can be sent",
         ),
         (
             Reason::Issuer,

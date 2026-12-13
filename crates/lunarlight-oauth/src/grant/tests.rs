@@ -221,16 +221,40 @@ fn the_code_of_rfc_6749_section_4_1_3_with_the_verifier_of_rfc_7636() {
 }
 
 #[test]
-fn another_grant_takes_its_own_parameters() {
-    let request = Grant::extension("urn:ietf:params:oauth:grant-type:device_code")
-        .with("device_code", "GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS")
-        .with_secret("extra", secret("hidden"))
-        .request("https://server.example.com/token", &Client::public("app"))
+fn the_device_code_of_rfc_8628_section_3_4() {
+    let request = Grant::device_code(secret("GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS"))
+        .request(
+            "https://server.example.com/token",
+            &Client::public("1406020730"),
+        )
         .unwrap();
     assert_eq!(
         body(&request),
         "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code\
-         &device_code=GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS&extra=hidden&client_id=app"
+         &device_code=GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS&client_id=1406020730"
+    );
+    assert_eq!(DEVICE_CODE, "urn:ietf:params:oauth:grant-type:device_code");
+    let empty = Grant::device_code(secret(""));
+    assert_eq!(
+        empty
+            .request("https://server.example.com/token", &Client::public("app"))
+            .unwrap_err()
+            .reason(),
+        Reason::Setting
+    );
+}
+
+#[test]
+fn another_grant_takes_its_own_parameters() {
+    let request = Grant::extension("urn:ietf:params:oauth:grant-type:saml2-bearer")
+        .with("realm", "example")
+        .with_secret("assertion", secret("PHNhbWxwOl..."))
+        .request("https://server.example.com/token", &Client::public("app"))
+        .unwrap();
+    assert_eq!(
+        body(&request),
+        "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Asaml2-bearer\
+         &realm=example&assertion=PHNhbWxwOl...&client_id=app"
     );
 }
 
