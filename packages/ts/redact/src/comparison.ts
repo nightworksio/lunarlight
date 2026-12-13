@@ -1,6 +1,7 @@
 // The package's own comparison by shape, for a host that has no module, or a module of another
 // version, and for a value the module does not read.
 
+import { realDate } from '@nightworksio/lunarlight-ident';
 import { Pointer } from '@nightworksio/lunarlight-json';
 
 /**
@@ -233,22 +234,11 @@ function isMoment(text: string): boolean {
     const number = (group: number): number => Number(written[group] ?? 0);
     const [year, month, day] = [number(1), number(2), number(3)];
     return (
-        month >= 1 &&
-        month <= 12 &&
-        day >= 1 &&
-        day <= days(year, month) &&
+        realDate(year, month, day) &&
         number(4) < 24 &&
         number(5) < 60 &&
         number(6) <= 60 &&
         number(7) < 24 &&
         number(8) < 60
     );
-}
-
-/** How many days `month` of `year` has. */
-function days(year: number, month: number): number {
-    if (month === 2) {
-        return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28;
-    }
-    return [4, 6, 9, 11].includes(month) ? 30 : 31;
 }
