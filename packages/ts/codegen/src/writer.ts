@@ -1,5 +1,7 @@
 // Lines of code, indented, with doc comments and comments in the form of each language.
 
+import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
+
 import { characters, hidden, type Language, shown, spell } from './escape.ts';
 
 /** What one level of indentation is: a number of spaces, from 0 to 255 as in Rust, or one tab. */
@@ -172,7 +174,7 @@ export class Writer {
     /** `line` of a comment, its white space at the end dropped and each character shown. */
     #shown(line: string): string {
         let said = '';
-        for (const [character, point] of characters(trimmed(line))) {
+        for (const [character, point] of characters(trimmedEnd(line, ' \t'))) {
             said += shown(this.#language, character, point);
         }
         return said;
@@ -206,15 +208,6 @@ export class Writer {
     }
 }
 
-/** `line` without the spaces and tabs at its end. */
-function trimmed(line: string): string {
-    let end = line.length;
-    while (end > 0 && (line[end - 1] === ' ' || line[end - 1] === '\t')) {
-        end--;
-    }
-    return line.slice(0, end);
-}
-
 /**
  * The lines of `text`, each without its end: `\n`, `\r\n` or `\r`. An end at the end of the text
  * ends its last line and starts no other, and a text with nothing in it is one empty line.
@@ -231,7 +224,7 @@ function lines(text: string): string[] {
  * Python's escape of it.
  */
 function docstring(line: string, last: boolean): string {
-    const read = [...characters(trimmed(line))];
+    const read = [...characters(trimmedEnd(line, ' \t'))];
     let written = '';
     let before: string | undefined;
     for (const [at, [character, point]] of read.entries()) {

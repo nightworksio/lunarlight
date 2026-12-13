@@ -4,8 +4,8 @@ What a code generator writes for each language, as the Rust crate
 `lunarlight-codegen` writes it: names cased and kept clear of reserved words,
 string literals that say exactly their text, and indented lines with doc
 comments, for Rust, TypeScript, PHP and Python. It needs
-`@nightworksio/lunarlight-shown` and nothing of Node's: it runs in a Worker as
-it does in Node.
+`@nightworksio/lunarlight-bytes` and `-shown`, and nothing of Node's: it runs
+in a Worker as it does in Node.
 
 ```ts
 import { identifier, literal, Writer } from '@nightworksio/lunarlight-codegen';

@@ -341,6 +341,9 @@ importers:
 
   codegen:
     dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
       '@nightworksio/lunarlight-shown':
         specifier: workspace:^
         version: link:../shown
