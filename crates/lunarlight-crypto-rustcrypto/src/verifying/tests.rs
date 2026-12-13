@@ -302,8 +302,9 @@ mod ml_dsa {
     use lunarlight_crypto::{KeyKind, PublicKey};
     use serde_json::Value;
 
+    use lunarlight_testkit::vectors::unhex;
+
     use super::*;
-    use crate::testing::unhex;
 
     #[test]
     fn a_signature_of_ml_dsa_holds_through_the_port_by_a_key_of_its_parameter_set() {
@@ -320,7 +321,7 @@ mod ml_dsa {
             (Algorithm::MlDsa87, KeyKind::MlDsa87),
         ];
         for (case, (algorithm, kind)) in made.zip(sets) {
-            let bytes = |name: &str| unhex(case[name].as_str().unwrap());
+            let bytes = |name: &str| unhex(case[name].as_str().unwrap()).unwrap();
             let key = PublicKey::ml_dsa(kind, &bytes("key")).unwrap();
             let (message, signature) = (bytes("message"), bytes("signature"));
             assert_eq!(

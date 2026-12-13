@@ -1,7 +1,7 @@
+use lunarlight_testkit::vectors::unhex;
 use serde_json::Value;
 
 use super::*;
-use crate::testing::unhex;
 
 /// Signatures of FIPS 204's own vectors (NIST's ACVP, the external, pure
 /// interface), and OpenSSL's with an empty context.
@@ -25,7 +25,7 @@ fn cases() -> Vec<Value> {
 }
 
 fn bytes(case: &Value, name: &str) -> Vec<u8> {
-    unhex(case[name].as_str().unwrap())
+    unhex(case[name].as_str().unwrap()).unwrap()
 }
 
 #[test]

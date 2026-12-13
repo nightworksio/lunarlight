@@ -1,7 +1,8 @@
+use lunarlight_testkit::vectors::{hex, unhex};
 use lunarlight_testkit::{FakeRandom, answered};
 
 use super::*;
-use crate::testing::{hex, pure, unhex};
+use crate::testing::pure;
 
 /// Bob's private key of RFC 7748, section 6.1.
 const BOB: &str = "5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb";
@@ -22,16 +23,16 @@ const SEALED_BY_LIBSODIUM: &str = concat!(
 );
 
 fn bob() -> BoxPrivateKey {
-    BoxPrivateKey::new(&Secret::named("BOB", unhex(BOB))).unwrap()
+    BoxPrivateKey::new(&Secret::named("BOB", unhex(BOB).unwrap())).unwrap()
 }
 
 fn bob_public() -> BoxPublicKey {
-    BoxPublicKey::new(&unhex(BOB_PUBLIC)).unwrap()
+    BoxPublicKey::new(&unhex(BOB_PUBLIC).unwrap()).unwrap()
 }
 
 /// An implementation that draws Alice's key and nothing more.
 fn alice() -> RustCrypto<FakeRandom> {
-    RustCrypto::new(FakeRandom::of(unhex(ALICE)))
+    RustCrypto::new(FakeRandom::of(unhex(ALICE).unwrap()))
 }
 
 #[test]
@@ -42,7 +43,7 @@ fn a_box_is_sealed_as_libsodium_seals_it_and_one_it_sealed_opens_here() {
     assert_eq!(hex(&sealed), SEALED_BY_LIBSODIUM);
     assert_eq!(sealed.capacity(), sealed.len());
     let opened = RustCrypto::verifying()
-        .opened_box(&bob(), &unhex(SEALED_BY_LIBSODIUM))
+        .opened_box(&bob(), &unhex(SEALED_BY_LIBSODIUM).unwrap())
         .unwrap();
     assert_eq!(
         opened.expose().as_slice(),
@@ -73,7 +74,7 @@ fn a_box_opens_under_its_private_half_alone_and_each_seal_is_new() {
 
 #[test]
 fn a_box_changed_anywhere_or_cut_short_does_not_open() {
-    let sealed = unhex(SEALED_BY_LIBSODIUM);
+    let sealed = unhex(SEALED_BY_LIBSODIUM).unwrap();
     let refused = Err(CryptoError::Unsealed {
         name: Some("BOB".to_owned()),
     });
@@ -139,7 +140,7 @@ fn a_public_half_is_the_one_rfc_7748_prints() {
         hex(RustCrypto::verifying().box_public_half(&bob()).as_bytes()),
         BOB_PUBLIC
     );
-    let alice = BoxPrivateKey::new(&Secret::new(unhex(ALICE))).unwrap();
+    let alice = BoxPrivateKey::new(&Secret::new(unhex(ALICE).unwrap())).unwrap();
     assert_eq!(
         hex(RustCrypto::verifying().box_public_half(&alice).as_bytes()),
         ALICE_PUBLIC

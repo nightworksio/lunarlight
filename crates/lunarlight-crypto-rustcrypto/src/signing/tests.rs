@@ -1,9 +1,10 @@
 use lunarlight_crypto::SharedKey;
 use lunarlight_secret::Secret;
+use lunarlight_testkit::vectors::hex;
 
 use super::*;
 use crate::scheme::Hash;
-use crate::testing::{hex, pure};
+use crate::testing::pure;
 
 fn sign(algorithm: Algorithm, key: SigningKey<'_>, message: &[u8]) -> Result<Vec<u8>, CryptoError> {
     pure().signed(algorithm, key, message)

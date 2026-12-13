@@ -7,6 +7,8 @@ use base64::engine::general_purpose::STANDARD;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use lunarlight_crypto::Jwk;
 use lunarlight_testkit::FakeRandom;
+#[cfg(feature = "ecdsa")]
+use lunarlight_testkit::vectors::unhex;
 use serde_json::Value;
 
 use crate::RustCrypto;
@@ -94,7 +96,7 @@ pub fn rfc6979(wide: bool) -> Jwk {
             "7903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299",
         )
     };
-    let member = |hex: &str| URL_SAFE_NO_PAD.encode(unhex(hex));
+    let member = |hex: &str| URL_SAFE_NO_PAD.encode(unhex(hex).unwrap());
     let jwk = serde_json::json!({
         "kty": "EC", "crv": curve, "d": member(private), "x": member(x), "y": member(y),
     });
@@ -122,29 +124,4 @@ pub fn base64(body: &str) -> Vec<u8> {
 pub fn private(name: &str, body: &str) -> lunarlight_crypto::PrivateKey {
     lunarlight_crypto::PrivateKey::from_pkcs8(lunarlight_secret::Secret::named(name, base64(body)))
         .unwrap()
-}
-
-/// The bytes of hexadecimal, written across lines.
-#[cfg(any(
-    feature = "ecdsa",
-    feature = "ed25519",
-    feature = "ml-dsa",
-    feature = "seal",
-    feature = "sealed-box"
-))]
-pub fn unhex(text: &str) -> Vec<u8> {
-    let digits: Vec<u8> = text.bytes().filter(u8::is_ascii_hexdigit).collect();
-    digits
-        .chunks(2)
-        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
-        .collect()
-}
-
-/// `bytes` in hexadecimal.
-pub fn hex(bytes: &[u8]) -> String {
-    use std::fmt::Write as _;
-    bytes.iter().fold(String::new(), |mut out, byte| {
-        write!(out, "{byte:02x}").unwrap();
-        out
-    })
 }

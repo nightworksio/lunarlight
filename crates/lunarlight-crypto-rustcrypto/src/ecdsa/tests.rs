@@ -1,6 +1,8 @@
+use lunarlight_testkit::vectors::unhex;
+
 use super::*;
 use crate::scheme::Hash;
-use crate::testing::{rfc6979, unhex};
+use crate::testing::rfc6979;
 
 /// What RFC 6979 signs `sample` as on P-256 over SHA-256 (appendix A.2.5).
 const P256_SAMPLE: &str = "efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716\
@@ -62,7 +64,7 @@ fn a_signature_is_the_one_rfc_6979_prints_and_holds_under_the_key_s_public_half(
         let key = rfc6979(wide);
         let der = key.private().unwrap().pkcs8_der().expose();
         let signature = signed(der, hash, b"sample").unwrap();
-        assert_eq!(signature, unhex(sample), "{wide} {hash:?}");
+        assert_eq!(signature, unhex(sample).unwrap(), "{wide} {hash:?}");
         let point = half(der).unwrap();
         let lunarlight_crypto::Material::Ec {
             point: published, ..

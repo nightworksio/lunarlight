@@ -1,5 +1,6 @@
+use lunarlight_testkit::vectors::unhex;
+
 use super::*;
-use crate::testing::unhex;
 
 /// The key of RFC 8032's first test, what it signs here, and its signature.
 const KEY: &str = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
@@ -91,12 +92,12 @@ const LENIENT: [(&str, &str, &str, &str); 11] = [
 ];
 
 fn key(hex: &str) -> [u8; ED25519_LENGTH] {
-    unhex(hex).try_into().unwrap()
+    unhex(hex).unwrap().try_into().unwrap()
 }
 
 #[test]
 fn a_signature_holds_over_its_message_under_its_key_and_no_other() {
-    let signature = unhex(SIGNATURE);
+    let signature = unhex(SIGNATURE).unwrap();
     assert!(holds(&key(KEY), MESSAGE, &signature));
     assert!(!holds(&key(KEY), b"the massage", &signature));
     let mut other = key(KEY);
@@ -111,7 +112,7 @@ fn a_signature_holds_over_its_message_under_its_key_and_no_other() {
 
 #[test]
 fn a_signature_of_another_length_is_none() {
-    let signature = unhex(SIGNATURE);
+    let signature = unhex(SIGNATURE).unwrap();
     assert!(!holds(&key(KEY), MESSAGE, &signature[..63]));
     assert!(!holds(&key(KEY), MESSAGE, &[&signature[..], &[0]].concat()));
     assert!(!holds(&key(KEY), MESSAGE, &[]));
@@ -121,7 +122,11 @@ fn a_signature_of_another_length_is_none() {
 fn what_a_lenient_verifier_takes_is_refused() {
     for (name, public, message, signature) in LENIENT {
         assert!(
-            !holds(&key(public), &unhex(message), &unhex(signature)),
+            !holds(
+                &key(public),
+                &unhex(message).unwrap(),
+                &unhex(signature).unwrap()
+            ),
             "{name}"
         );
     }

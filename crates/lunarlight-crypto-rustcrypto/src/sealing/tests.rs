@@ -1,8 +1,9 @@
 use lunarlight_secret::Secret;
+use lunarlight_testkit::vectors::{hex, unhex};
 use lunarlight_testkit::{FakeRandom, answered};
 
 use super::*;
-use crate::testing::{hex, pure, unhex};
+use crate::testing::pure;
 
 fn key(text: &str) -> SharedKey {
     SharedKey::from_text(&Secret::named("APP", text.to_owned())).unwrap()
@@ -67,7 +68,7 @@ fn a_value_is_sealed_as_web_crypto_seals_it_and_one_it_sealed_opens_here() {
     let sealed = chosen.sealed(&key, token, b"ghs_minted").unwrap();
     assert_eq!(hex(&sealed), SEALED_ON_THE_WEB);
     let opened = chosen
-        .opened(&key, token, &unhex(SEALED_ON_THE_WEB))
+        .opened(&key, token, &unhex(SEALED_ON_THE_WEB).unwrap())
         .unwrap();
     assert_eq!(opened.expose().as_slice(), b"ghs_minted");
 }
