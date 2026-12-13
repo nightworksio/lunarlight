@@ -59,6 +59,8 @@ pub enum Vendor {
     Pipedrive,
     #[php(value = "plug_and_pay")]
     PlugAndPay,
+    #[php(value = "resos")]
+    Resos,
     #[php(value = "shopify")]
     Shopify,
     #[php(value = "slack")]
