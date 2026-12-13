@@ -1,0 +1,33 @@
+{
+  "component": "json",
+  "case": "indented/nested",
+  "input": {
+    "value": {
+      "object": [
+        [
+          "a",
+          [
+            {
+              "number": "1"
+            },
+            {
+              "object": [
+                [
+                  "b",
+                  null
+                ]
+              ]
+            }
+          ]
+        ],
+        [
+          "c",
+          "d"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": "{\n  \"a\": [\n    1,\n    {\n      \"b\": null\n    }\n  ],\n  \"c\": \"d\"\n}"
+  }
+}

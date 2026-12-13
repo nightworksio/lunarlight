@@ -1,0 +1,20 @@
+{
+  "component": "json",
+  "case": "indented/number-and-raw-as-given",
+  "input": {
+    "value": [
+      {
+        "number": "1.50"
+      },
+      {
+        "number": "-0"
+      },
+      {
+        "raw": "{\"k\" : [\n 1 ]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "[\n  1.50,\n  -0,\n  {\"k\" : [\n 1 ]}\n]"
+  }
+}

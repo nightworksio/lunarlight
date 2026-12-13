@@ -1,0 +1,22 @@
+{
+  "component": "json",
+  "case": "indented/tab-and-crlf",
+  "input": {
+    "value": {
+      "object": [
+        [
+          "a",
+          [
+            true,
+            false
+          ]
+        ]
+      ]
+    },
+    "indent": "tab",
+    "line_end": "crlf"
+  },
+  "expect": {
+    "ok": "{\r\n\t\"a\": [\r\n\t\ttrue,\r\n\t\tfalse\r\n\t]\r\n}"
+  }
+}

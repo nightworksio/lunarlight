@@ -1,0 +1,23 @@
+{
+  "component": "json",
+  "case": "indented/empty-array-and-object-stay-on-their-line",
+  "input": {
+    "value": {
+      "object": [
+        [
+          "list",
+          []
+        ],
+        [
+          "map",
+          {
+            "object": []
+          }
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": "{\n  \"list\": [],\n  \"map\": {}\n}"
+  }
+}

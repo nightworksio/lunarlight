@@ -1,0 +1,20 @@
+{
+  "component": "json",
+  "case": "indented/no-indent",
+  "input": {
+    "value": {
+      "object": [
+        [
+          "a",
+          [
+            null
+          ]
+        ]
+      ]
+    },
+    "indent": 0
+  },
+  "expect": {
+    "ok": "{\n\"a\": [\nnull\n]\n}"
+  }
+}

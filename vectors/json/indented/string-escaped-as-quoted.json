@@ -1,0 +1,17 @@
+{
+  "component": "json",
+  "case": "indented/string-escaped-as-quoted",
+  "input": {
+    "value": {
+      "object": [
+        [
+          "k\u0001\n",
+          "a\"b\\c\n\r\t\b\f\u0001\u001f/é 😀"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": "{\n  \"k\\u0001\\n\": \"a\\\"b\\\\c\\n\\r\\t\\b\\f\\u0001\\u001f/é 😀\"\n}"
+  }
+}

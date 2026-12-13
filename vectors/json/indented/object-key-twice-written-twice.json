@@ -1,0 +1,25 @@
+{
+  "component": "json",
+  "case": "indented/object-key-twice-written-twice",
+  "input": {
+    "value": {
+      "object": [
+        [
+          "a",
+          {
+            "number": "1"
+          }
+        ],
+        [
+          "a",
+          {
+            "number": "2"
+          }
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": "{\n  \"a\": 1,\n  \"a\": 2\n}"
+  }
+}
