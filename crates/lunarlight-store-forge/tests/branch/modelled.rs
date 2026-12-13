@@ -6,7 +6,7 @@ use lunarlight_secret::Secret;
 use lunarlight_store::{FailedKind, Kv as _, StoreError, Versionstamp};
 use lunarlight_store_forge::BranchKv;
 use lunarlight_testkit::FakeRandom;
-use lunarlight_testkit::conformance::{kv_conformance, lease_conformance};
+use lunarlight_testkit::conformance::{kv_conformance, lease_conformance, limit_conformance};
 
 use crate::model::{BRANCH, Failing, Model};
 
@@ -59,6 +59,7 @@ async fn a_branch_on_each_forge_passes_the_suites() {
         let kv = store(&model, repository);
         kv_conformance().run(&kv).await.unwrap();
         lease_conformance().run(&kv).await.unwrap();
+        limit_conformance().run(&kv).await.unwrap();
         assert_eq!(model.strays(), Vec::<String>::new(), "{forge:?}");
         assert!(model.asked().len() > 100, "{forge:?}");
     }

@@ -20,7 +20,7 @@ lunarlight-store.workspace = true
 [dev-dependencies]
 base64.workspace = true
 lunarlight-secret.workspace = true
-lunarlight-testkit = { workspace = true, features = ["lease", "rand"] }
+lunarlight-testkit = { workspace = true, features = ["lease", "limit", "rand"] }
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 url.workspace = true
