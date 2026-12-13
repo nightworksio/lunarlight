@@ -99,12 +99,17 @@ crate::suite! {
         a_coding_the_header_cannot_write_is_uncodable,
 }
 
-/// The private keys RFC 7515's appendices A.2 (RSA of 2048 bits) and A.3
-/// (EC on P-256) and RFC 8037's appendix A (Ed25519) publish, as the base64
-/// of their PKCS#8. They are read from crypto's fixtures, where every key a
-/// scanner of secrets would take for a leaked one is kept and named.
+// The private keys are read from crypto's fixtures, which keep every
+// published key a scanner of secrets would take for a leaked one, as the
+// base64 of its PKCS#8.
+
+/// The private RSA key of 2048 bits of RFC 7515, appendix A.2.
 const RSA: &str = include_str!("../../../lunarlight-crypto/fixtures/rfc7515-a2-pkcs8.b64");
+
+/// The private EC key on P-256 of RFC 7515, appendix A.3.
 const EC: &str = include_str!("../../../lunarlight-crypto/fixtures/rfc7515-a3-pkcs8.b64");
+
+/// The private Ed25519 key of RFC 8037, appendix A.
 const ED25519: &str = include_str!("../../../lunarlight-crypto/fixtures/rfc8037-a-pkcs8.b64");
 
 /// The browser's and the sender's private keys of RFC 8291, section 5.
