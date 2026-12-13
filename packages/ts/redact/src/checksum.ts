@@ -1,4 +1,10 @@
-// The sums a value's characters hold to, which a number in prose rarely does.
+// The sums a value's characters hold to, which a number in prose rarely does. Each sum, and the
+// length of each country's IBAN, is `@nightworksio/lunarlight-ident`'s, which reads these
+// identifiers. What is here is how much of a run of text one of them is: an IBAN in capitals,
+// electronically or in groups of four, and a BSN of nine digits on its own.
+
+import { lossy } from '@nightworksio/lunarlight-bytes';
+import { IBAN_LENGTHS, elevenTest, mod97And10 } from '@nightworksio/lunarlight-ident';
 
 /**
  * A sum the characters of a value hold to, asked of what a shape's pattern finds before it is
@@ -23,109 +29,6 @@ export type Checksum = 'iban' | 'bsn';
 /** Every checksum, in the order of their names. */
 export const CHECKSUMS: readonly Checksum[] = ['bsn', 'iban'];
 
-/**
- * The length of an IBAN in each country that has one, by the country's code of ISO 3166-1: SWIFT's
- * IBAN Registry, release 101. SWIFT keeps the registry for ISO 13616, and a code it does not list
- * has no IBAN. They are the Rust crate's, and a test holds them to it.
- */
-export const IBAN_LENGTHS: Readonly<Record<string, number>> = {
-    AD: 24,
-    AE: 23,
-    AL: 28,
-    AT: 20,
-    AZ: 28,
-    BA: 20,
-    BE: 16,
-    BG: 22,
-    BH: 22,
-    BI: 27,
-    BR: 29,
-    BY: 28,
-    CH: 21,
-    CR: 22,
-    CY: 28,
-    CZ: 24,
-    DE: 22,
-    DJ: 27,
-    DK: 18,
-    DO: 28,
-    EE: 20,
-    EG: 29,
-    ES: 24,
-    FI: 18,
-    FK: 18,
-    FO: 18,
-    FR: 27,
-    GB: 22,
-    GE: 22,
-    GI: 23,
-    GL: 18,
-    GR: 27,
-    GT: 28,
-    HN: 28,
-    HR: 21,
-    HU: 28,
-    IE: 22,
-    IL: 23,
-    IQ: 23,
-    IS: 26,
-    IT: 27,
-    JO: 30,
-    KW: 30,
-    KZ: 20,
-    LB: 28,
-    LC: 32,
-    LI: 21,
-    LT: 20,
-    LU: 20,
-    LV: 21,
-    LY: 25,
-    MC: 27,
-    MD: 24,
-    ME: 22,
-    MK: 19,
-    MN: 20,
-    MR: 27,
-    MT: 31,
-    MU: 30,
-    NI: 28,
-    NL: 18,
-    NO: 15,
-    OM: 23,
-    PK: 24,
-    PL: 28,
-    PS: 29,
-    PT: 25,
-    QA: 29,
-    RO: 24,
-    RS: 22,
-    RU: 33,
-    SA: 24,
-    SC: 31,
-    SD: 18,
-    SE: 24,
-    SI: 19,
-    SK: 24,
-    SM: 27,
-    SO: 23,
-    ST: 25,
-    SV: 28,
-    TL: 23,
-    TN: 24,
-    TR: 26,
-    UA: 29,
-    VA: 22,
-    VG: 24,
-    XK: 20,
-    YE: 30,
-};
-
-/**
- * The weights of the 11-test, from the first digit of a BSN to its last. The last digit's weight is
- * -1, written as 10, which is the same modulo 11.
- */
-const BSN_WEIGHTS = [9, 8, 7, 6, 5, 4, 3, 2, 10] as const;
-
 const SPACE = 0x20;
 
 /** Whether `byte` is a digit or a capital, and so a character of an IBAN. */
@@ -145,7 +48,8 @@ export function kept(checksum: Checksum, found: Uint8Array): number | undefined 
 
 /** How long the IBAN at the start of `found` is, written with its spaces, if one is there. */
 function iban(found: Uint8Array): number | undefined {
-    const length = IBAN_LENGTHS[String.fromCharCode(...found.subarray(0, 2))];
+    const country = String.fromCharCode(...found.subarray(0, 2));
+    const length = IBAN_LENGTHS.find(([code]) => code === country)?.[1];
     if (length === undefined) {
         return undefined;
     }
@@ -170,28 +74,20 @@ function iban(found: Uint8Array): number | undefined {
     }
     const ends = end === found.length || found[end] === SPACE;
     const digits = value.slice(2, 4).every((byte) => byte >= 0x30 && byte <= 0x39);
-    return value.length === length && ends && digits && mod97(value) === 1 ? end : undefined;
+    // The country and the check digits moved to the end, as MOD 97-10 reads an IBAN. Check digits
+    // that are never given out, `00`, `01` and `99`, pass where `97`, `98` and `02` do, and a value
+    // with them is removed as one with those is: what holds to the sum is removed, whether a bank
+    // gave it out or not.
+    const moved = String.fromCharCode(...value.slice(4), ...value.slice(0, 4));
+    return value.length === length && ends && digits && mod97And10(moved) === 1 ? end : undefined;
 }
 
 /**
- * What is left of `value` modulo 97, with its first four characters moved to its end and each letter
- * read as the two digits of its place after the digits: `A` is 10.
+ * Nine, where `found` is nine digits that pass the 11-test and are not all zeros, which pass the sum
+ * and are no one's number.
  */
-function mod97(value: readonly number[]): number {
-    return [...value.slice(4), ...value.slice(0, 4)].reduce((left, byte) => {
-        const digit = Number.parseInt(String.fromCharCode(byte), 36);
-        return (left * (digit < 10 ? 10 : 100) + digit) % 97;
-    }, 0);
-}
-
-/** Nine, where `found` is nine digits that pass the 11-test. */
 function bsn(found: Uint8Array): number | undefined {
-    if (
-        found.length !== BSN_WEIGHTS.length ||
-        !found.every((byte) => byte >= 0x30 && byte <= 0x39)
-    ) {
-        return undefined;
-    }
-    const sum = found.reduce((sum, byte, at) => sum + (byte - 0x30) * Number(BSN_WEIGHTS[at]), 0);
-    return sum % 11 === 0 && found.some((byte) => byte !== 0x30) ? found.length : undefined;
+    return elevenTest(lossy(found)) && found.some((byte) => byte !== 0x30)
+        ? found.length
+        : undefined;
 }

@@ -2,7 +2,9 @@
 // the 11-test.
 import { expect, test } from 'vitest';
 
-import { CHECKSUMS, type Checksum, IBAN_LENGTHS, kept } from '../src/checksum.ts';
+import { IBAN_LENGTHS, Iban } from '@nightworksio/lunarlight-ident';
+
+import { CHECKSUMS, type Checksum, kept } from '../src/checksum.ts';
 import { utf8 } from './texts.ts';
 
 /**
@@ -110,9 +112,11 @@ function held(checksum: Checksum, found: string): string | undefined {
 const printed = (iban: string) => iban.match(/.{1,4}/g)?.join(' ') ?? '';
 
 test('each country has its example and its length', () => {
-    expect(EXAMPLES.map((example) => example.slice(0, 2))).toEqual(Object.keys(IBAN_LENGTHS));
-    for (const example of EXAMPLES) {
-        expect(example.length, example).toBe(IBAN_LENGTHS[example.slice(0, 2)]);
+    expect(EXAMPLES.map((example) => example.slice(0, 2))).toEqual(
+        IBAN_LENGTHS.map(([country]) => country),
+    );
+    for (const [at, example] of EXAMPLES.entries()) {
+        expect(example.length, example).toBe(IBAN_LENGTHS[at]?.[1]);
         expect(held('iban', example)).toBe(example);
         expect(held('iban', printed(example))).toBe(printed(example));
     }
@@ -129,6 +133,20 @@ test('an IBAN with a character changed or two swapped is none', () => {
             const swapped = `${example.slice(0, 2)}${example[3]}${example[2]}${example.slice(4)}`;
             expect(held('iban', swapped), example).toBeUndefined();
         }
+    }
+});
+
+test('check digits that are never given out are removed where the sum holds', () => {
+    // Each passes MOD 97-10 where `02`, `98` and `97` do, which ident reads as no IBAN, and is still
+    // a value that holds to the sum.
+    for (const [given, never] of [
+        ['NL02ABNA0417164350', 'NL99ABNA0417164350'],
+        ['NL98ABNA0417164368', 'NL01ABNA0417164368'],
+        ['NL97ABNA0417164386', 'NL00ABNA0417164386'],
+    ] as const) {
+        expect(held('iban', given)).toBe(given);
+        expect(held('iban', never)).toBe(never);
+        expect(() => Iban.read(never), never).toThrow();
     }
 });
 
@@ -182,8 +200,10 @@ test('a BSN is nine digits that pass the 11-test', () => {
         '1234.56.782',
         '',
         '12345678 ',
+        '12345678\u00e9',
+        '1'.repeat(1_000_000),
     ]) {
-        expect(held('bsn', near), near).toBeUndefined();
+        expect(held('bsn', near), near.slice(0, 20)).toBeUndefined();
     }
 });
 

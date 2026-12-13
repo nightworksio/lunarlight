@@ -136,8 +136,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // With `Retry`, whose waits are `backoff`'s; the withholder it re-exports is `secret`'s.
     problem: 2_100,
     // With what it hands the wasm module, how it puts the module's answers back together, its own
-    // code for each part, which answers where no module is, the values learned, and the length of
-    // each country's IBAN with the sums an IBAN and a BSN are checked by.
+    // code for each part, which answers where no module is, the values learned, and how much of a
+    // run of text an IBAN or a BSN is; the length of each country's IBAN and the sums are `ident`'s.
     redact: 18_700,
     // Cron and quiet hours, the calendar as numbers, and each zone read through `Intl`, which
     // answers offsets alone, so the instant a skipped time jumps to is searched for, and a wall

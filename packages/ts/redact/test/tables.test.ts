@@ -3,7 +3,6 @@
 import { expect, test } from 'vitest';
 
 import * as block from '../src/block.ts';
-import { IBAN_LENGTHS } from '../src/checksum.ts';
 import * as fields from '../src/fields.ts';
 import * as flags from '../src/flags.ts';
 import * as keys from '../src/keys.ts';
@@ -67,7 +66,6 @@ test.each([
     ['READINGS', READINGS],
     ['LONGEST', LONGEST],
     ['LONGEST_EDGE', block.LONGEST_EDGE],
-    ['IBAN_LENGTHS', IBAN_LENGTHS],
 ])('the Rust crate has the same %s', (name, value) => {
     expect(value).toEqual(rust[name]);
 });
