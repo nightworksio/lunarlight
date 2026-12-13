@@ -233,15 +233,18 @@ whose work is another service's requests and answers; the others are in
   its kind, the stage, the server's codes and a recipient's place, never
   the server's words. Vectors under `vectors/mail/`.
 - The `vendors` feature writes the HTTP request for Postmark, Resend,
-  Mailgun, Microsoft Graph and Amazon SES from a message `mail` builds,
-  and reads each answer into the provider's id or a typed refusal (a
-  refused recipient, a rate limit with its wait, a refused key, a
-  provider down, a message too large). Amazon SES is signed by its caller
-  with `aws` (`SES_SERVICE`). A Mailgun key HTTP Basic cannot carry (a
-  control character in it) is refused when it is given
-  (`bad_credentials`), never sent without. Every bound is a public
-  `MOST_*`. The
-  TypeScript package carries it as its `vendors` entry.
+  Mailgun, Microsoft Graph, Gmail and Amazon SES from a message `mail`
+  builds, and reads each answer into the provider's id or a typed refusal
+  (a refused recipient, a rate limit with its wait, a refused key, a
+  provider down, a message too large). Gmail takes the message whole as
+  an upload, `message/rfc822`, for `me` or a user by address, and its
+  refusal is named by the reason of its first error. Amazon SES is signed
+  by its caller with `aws` (`SES_SERVICE`). A Mailgun key HTTP Basic
+  cannot carry (a control character in it) is refused when it is given
+  (`bad_credentials`), never sent without, and so is a message that holds
+  the boundary of Mailgun's form (`holds_boundary`). Every bound is a
+  public `MOST_*`. The TypeScript package carries it as its `vendors`
+  entry.
 - The TypeScript package is pure, with no wasm: mail is string work and a
   session that waits on its network, which the module would not make
   faster, and the package stays within 9 kB gzipped where a wasm module
