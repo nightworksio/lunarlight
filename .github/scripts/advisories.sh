@@ -81,6 +81,10 @@ read_one() {
     pnpm) pnpm --dir "$directory" audit "--${3:-prod}" ;;
     npm) (cd "$directory" && npm audit --package-lock-only) ;;
     composer) composer audit --locked --working-dir "$directory" ;;
+    *)
+      echo "advisories: no reading is written for ${kind}" >&2
+      return 1
+      ;;
   esac
 }
 

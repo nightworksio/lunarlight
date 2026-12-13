@@ -50,7 +50,8 @@ fetch() {
 }
 
 held() {
-  git cat-file -e "${1}^{commit}" 2>/dev/null && git merge-base --is-ancestor "$1" HEAD
+  local commit="$1"
+  git cat-file -e "${commit}^{commit}" 2>/dev/null && git merge-base --is-ancestor "$commit" HEAD
 }
 
 base="" made=""

@@ -157,8 +157,9 @@ fi
 # made, as on a fresh runner, where `find` fails and pipefail would end the
 # run with no word said.
 found() {
-  if [[ -d "fuzz/artifacts/$1" ]]; then
-    find "fuzz/artifacts/$1" -type f | wc -l
+  local target="$1"
+  if [[ -d "fuzz/artifacts/${target}" ]]; then
+    find "fuzz/artifacts/${target}" -type f | wc -l
   else
     echo 0
   fi

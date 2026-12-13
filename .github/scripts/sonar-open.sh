@@ -79,8 +79,9 @@ if [[ -n "${PULL_REQUEST:-}" ]]; then
 fi
 
 github() {
+  local path="$1"
   curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer ${GH_TOKEN:?GH_TOKEN reads the runs}" \
-    "https://api.github.com/repos/${GITHUB_REPOSITORY:?}/$1"
+    "https://api.github.com/repos/${GITHUB_REPOSITORY:?}/${path}"
 }
 since=$(github "actions/workflows/sonar.yml/runs?branch=main&event=push&status=success&per_page=1" \
   | jq -r '.workflow_runs[0].updated_at // empty')
