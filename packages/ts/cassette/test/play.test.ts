@@ -119,7 +119,7 @@ test("a secret in a URL's path is not written, and the request still replays", a
     ]);
     expect(made.toJson()).not.toContain(token);
     const replay = new Replay(made);
-    const other = ['an0ther', 'Sec4etF0rAnyW3bh'].join('');
+    const other = ['s3cond', 'Sec4etF0rAnyW3bh'].join('');
     expect((await replay.fetch(`${hook}${other}`, { method: 'POST', body: '{}' })).status).toBe(
         200,
     );
