@@ -3,7 +3,7 @@
 // with `stringToVariant`, and `variantToString` with `iniEscapedString` and `iniEscapedStringList`.
 // A JavaScript string is UTF-16, as the text Qt works on is, so a value is read a unit at a time.
 
-import { trimmedWhite } from '@nightworksio/lunarlight-bytes';
+import { trimmedEnd, trimmedWhite } from '@nightworksio/lunarlight-bytes';
 
 /** What an {@link IniValue} is. */
 export type IniKind = 'text' | 'list' | 'bytes' | 'rect' | 'size' | 'point' | 'invalid' | 'kept';
@@ -279,11 +279,7 @@ function skipSpaces(raw: string, at: number): number {
 
 /** `item` with the spaces and tabs at its end gone, back to `keep` units, what an escape gave. */
 function chop(item: string, keep: number): string {
-    let end = item.length;
-    while (end > keep && (item[end - 1] === ' ' || item[end - 1] === '\t')) {
-        end -= 1;
-    }
-    return item.slice(0, end);
+    return item.slice(0, keep) + trimmedEnd(item.slice(keep), ' \t');
 }
 
 /** The value the item `text` is, as `stringToVariant` reads it. */

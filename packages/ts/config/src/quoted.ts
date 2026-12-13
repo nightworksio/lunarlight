@@ -9,6 +9,8 @@
 // Either may go on over several lines, up to its closing quote. An unquoted value ends at ` #` and
 // loses the white space before it, and `$$` stands for one `$` there too.
 
+import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
+
 import { DotenvValue } from './value.ts';
 
 const ESCAPES: Readonly<Record<string, string>> = {
@@ -81,13 +83,7 @@ export function unquoted(raw: string): DotenvValue {
         return new DotenvValue(text, false);
     }
     const cut = text.indexOf(' #');
-    // The run at the end is tried only where a run starts, as in `dotenv.ts`. The vertical tab is
-    // written by its code point: Stryker's regex mutator reads `\v` as a class and negates it to
-    // `\V`, which a `u` pattern refuses, and the module would not load.
-    const value = (cut < 0 ? text : text.slice(0, cut)).replace(
-        /(?<![ \t\r\u000b\f])[ \t\r\u000b\f]+$/u,
-        '',
-    );
+    const value = trimmedEnd(cut < 0 ? text : text.slice(0, cut), ' \t\r\v\f');
     return new DotenvValue(value.replaceAll('$$', '$'), refers(value));
 }
 

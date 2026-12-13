@@ -1,7 +1,7 @@
 // An environment file, read and written as Docker Compose reads it, without disturbing it, as the
 // Rust crate's `Dotenv` does.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { trimmed, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { ConfigError, placed } from './error.ts';
 import { Limits } from './limits.ts';
@@ -182,11 +182,9 @@ function entry(
     if (equals < 0) {
         return undefined;
     }
-    // The run at the end is tried only where a run starts: tried at every character, a long run
-    // inside the key is read again from each of its characters.
-    let key = body.slice(0, equals).replace(/^[ \t]+|(?<![ \t])[ \t]+$/gu, '');
+    let key = trimmed(body.slice(0, equals), ' \t');
     if (/^export[ \t]/u.test(key)) {
-        key = key.slice(6).replace(/^[ \t]+/u, '');
+        key = trimmed(key.slice(6), ' \t');
     }
     if (!isKey(key)) {
         return undefined;

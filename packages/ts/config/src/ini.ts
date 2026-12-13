@@ -1,40 +1,15 @@
 // An INI file, read and written as Qt's settings read and write it, without disturbing it, as the
 // Rust crate's `Ini` does after Qt 6's `qsettings.cpp`.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { trimmed, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { ConfigError, placed } from './error.ts';
 import { Limits } from './limits.ts';
 import { breaks, lineEnd, lineStart, linesOf, removedFrom } from './lines.ts';
 import { escaped, escapedKey, IniValue, unescaped, unescapedKey } from './qt.ts';
 
-/**
- * A character Qt trims from a key and a section's name. The vertical tab is written by its code
- * point: Stryker's regex mutator reads `\v` as a class and negates it to `\V`, which a `u` pattern
- * refuses, and the module would not load.
- */
-const BLANK = /[ \t\n\u000b\f\r]/u;
-
-/**
- * `text` without the characters `one` matches at its edges, a character at a time from each end,
- * where a pattern anchored at the end would be tried again from every character of a long run.
- */
-function trimmed(text: string, one: RegExp): string {
-    let start = 0;
-    while (one.test(text.charAt(start))) {
-        start += 1;
-    }
-    return trimmedEnd(text.slice(start), one);
-}
-
-/** `text` without the characters `one` matches at its end, read as {@link trimmed} reads them. */
-function trimmedEnd(text: string, one: RegExp): string {
-    let end = text.length;
-    while (one.test(text.charAt(end - 1))) {
-        end -= 1;
-    }
-    return text.slice(0, end);
-}
+/** What Qt trims from a key and a section's name: ASCII's white space and a vertical tab. */
+const BLANK = ' \t\n\v\f\r';
 
 /** A section's header: its name, `undefined` for `General`, and where the line after it starts. */
 interface Header {
@@ -257,11 +232,7 @@ export class Ini {
         if (first === undefined) {
             return undefined;
         }
-        let end = first.end;
-        while (end > 0 && (this.#text[end - 1] === '\n' || this.#text[end - 1] === '\r')) {
-            end -= 1;
-        }
-        return lineStart(this.#text, end);
+        return lineStart(this.#text, trimmedEnd(this.#text.slice(0, first.end), '\r\n').length);
     }
 
     /** What a new setting of `section` writes between its key and its value. */
@@ -381,7 +352,7 @@ function entry(
         start: lineStart(text, start),
         keyEnd: start + trimmedEnd(before, BLANK).length,
         raw,
-        rawEnd: Math.max(raw, equals + 1 + trimmedEnd(after, /[ \t]/u).length),
+        rawEnd: Math.max(raw, equals + 1 + trimmedEnd(after, ' \t').length),
         end: afterLine(text, end),
     };
 }
