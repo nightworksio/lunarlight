@@ -61,10 +61,10 @@ pub fn read<'t>(bytes: &'t [u8], options: &Options) -> Result<Playlist<'t>, Erro
     if bytes.len() > limits.most_bytes() {
         let read = bytes.get(..limits.most_bytes()).unwrap_or_default();
         let limit = limits.most_bytes();
-        return Err(Error::new(Kind::TooLarge { limit }, prefix(read), limit));
+        return Err(Error::in_bytes(Kind::TooLarge { limit }, read, limit));
     }
     let text = std::str::from_utf8(bytes)
-        .map_err(|error| Error::new(Kind::Encoding, prefix(bytes), error.valid_up_to()))?;
+        .map_err(|error| Error::in_bytes(Kind::Encoding, bytes, error.valid_up_to()))?;
     if text.starts_with('\u{feff}') {
         return Err(Error::new(Kind::ByteOrderMark, text, 0));
     }
@@ -112,17 +112,6 @@ pub fn read<'t>(bytes: &'t [u8], options: &Options) -> Result<Playlist<'t>, Erro
         reader.line(line.number, line.content)?;
     }
     reader.finish(limits)
-}
-
-/// The longest start of `bytes` that is UTF-8, which a place is counted in.
-fn prefix(bytes: &[u8]) -> &str {
-    match std::str::from_utf8(bytes) {
-        Ok(text) => text,
-        Err(error) => bytes
-            .get(..error.valid_up_to())
-            .and_then(|valid| std::str::from_utf8(valid).ok())
-            .unwrap_or_default(),
-    }
 }
 
 /// Where the first control character of `text` is that is not a line end:

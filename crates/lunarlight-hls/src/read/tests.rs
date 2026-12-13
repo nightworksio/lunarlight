@@ -524,12 +524,6 @@ fn a_tag_answers_its_parts() {
 }
 
 #[test]
-fn a_prefix_of_bytes_is_their_utf_8_start() {
-    assert_eq!(prefix(b"ab\xffcd"), "ab");
-    assert_eq!(prefix(b"abc"), "abc");
-}
-
-#[test]
 fn a_tag_s_form_is_checked_whatever_its_value() {
     assert!(formed(Form::Bare, None));
     assert!(!formed(Form::Attributes, None));
