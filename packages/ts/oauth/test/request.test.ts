@@ -2,6 +2,7 @@ import { type HttpRequest, exposedBody } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
+import { kindOf } from '../../tools/thrown.ts';
 import {
     CLIENT_ASSERTION_TYPE,
     Client,
@@ -13,15 +14,6 @@ import {
 } from '../src/index.ts';
 import { secure, withQuery } from '../src/address.ts';
 import { Form, order } from '../src/form.ts';
-
-const kind = (made: () => unknown): unknown => {
-    try {
-        made();
-    } catch (failed) {
-        return (failed as { kind?: unknown }).kind;
-    }
-    return undefined;
-};
 
 describe('an address', () => {
     test('is https, or http to this machine', () => {
@@ -58,10 +50,10 @@ describe('an address', () => {
             'https://[]/token',
             'https://login.example/é',
         ]) {
-            expect([url, kind(() => secure(url, false, true))]).toEqual([url, 'bad_url']);
+            expect([url, kindOf(() => secure(url, false, true))]).toEqual([url, 'bad_url']);
         }
-        expect(kind(() => secure('https://login.example/?a', true, false))).toBe('bad_url');
-        expect(kind(() => secure('http://login.example/token', false, false))).toBe('bad_url');
+        expect(kindOf(() => secure('https://login.example/?a', true, false))).toBe('bad_url');
+        expect(kindOf(() => secure('http://login.example/token', false, false))).toBe('bad_url');
         expect(secure('https://[::1]', false, false)).toBe('https://[::1]');
     });
 
@@ -89,21 +81,21 @@ describe('a form', () => {
         const form = new Form().add('a', '1').again('b', '2').add('c', '3').again('b', '4');
         expect(form.ordered(order(['c', 'b', 'z'])).written('form')).toBe('c=3&b=2&b=4&a=1');
         expect(form.ordered([]).written('form')).toBe(form.written('form'));
-        expect(kind(() => order(['a', 'b', 'a']))).toBe('bad_setting');
+        expect(kindOf(() => order(['a', 'b', 'a']))).toBe('bad_setting');
     });
 
     test('names each parameter once, and none empty', () => {
         const form = new Form().add('a', '1').add('b', Secret.of('2'));
         expect(form.written('form')).toBe('a=1&b=2');
-        expect(kind(() => form.add('a', '3'))).toBe('bad_setting');
-        expect(kind(() => form.add('', '3'))).toBe('bad_setting');
-        expect(kind(() => form.add('c', Secret.of('')).with('sent'))).toBe('bad_setting');
+        expect(kindOf(() => form.add('a', '3'))).toBe('bad_setting');
+        expect(kindOf(() => form.add('', '3'))).toBe('bad_setting');
+        expect(kindOf(() => form.add('c', Secret.of('')).with('sent'))).toBe('bad_setting');
         expect(form.add('c', Secret.of('')).with('emptied').written('form')).toBe('a=1&b=&c=');
         expect(form.with('sent').written('form')).toBe('a=1&b=2');
         expect(form.again('a', '3').written('form')).toBe('a=1&b=2&a=3');
-        expect(kind(() => form.again('a', ''))).toBe('bad_setting');
+        expect(kindOf(() => form.again('a', ''))).toBe('bad_setting');
         expect(form.followedBy(new Form().add('c', '3')).written('form')).toBe('a=1&b=2&c=3');
-        expect(kind(() => form.followedBy(new Form().add('b', '3')))).toBe('bad_setting');
+        expect(kindOf(() => form.followedBy(new Form().add('b', '3')))).toBe('bad_setting');
     });
 });
 
@@ -141,10 +133,10 @@ describe('a client', () => {
     });
 
     test('is refused where Basic would carry nothing', () => {
-        expect(kind(() => Client.basic('', secret).authorization('form', 'sent'))).toBe(
+        expect(kindOf(() => Client.basic('', secret).authorization('form', 'sent'))).toBe(
             'bad_setting',
         );
-        expect(kind(() => Client.basic('app', Secret.of('')).authorization('form', 'sent'))).toBe(
+        expect(kindOf(() => Client.basic('app', Secret.of('')).authorization('form', 'sent'))).toBe(
             'bad_setting',
         );
     });
@@ -211,46 +203,48 @@ describe('a grant', () => {
 
     test('answers the first thing wrong with it when it is written', () => {
         const unnamed = Client.unnamed();
-        expect(kind(() => Grant.refresh(Secret.of('')).scope('').request(endpoint, unnamed))).toBe(
-            'bad_setting',
-        );
         expect(
-            kind(() => Grant.clientCredentials().scope('a').scope('b').request(endpoint, unnamed)),
+            kindOf(() => Grant.refresh(Secret.of('')).scope('').request(endpoint, unnamed)),
         ).toBe('bad_setting');
         expect(
-            kind(() =>
+            kindOf(() =>
+                Grant.clientCredentials().scope('a').scope('b').request(endpoint, unnamed),
+            ),
+        ).toBe('bad_setting');
+        expect(
+            kindOf(() =>
                 Grant.clientCredentials().with('grant_type', 'x').request(endpoint, unnamed),
             ),
         ).toBe('bad_setting');
         expect(
-            kind(() =>
+            kindOf(() =>
                 Grant.clientCredentials().request(endpoint, Client.basic('', Secret.of('s'))),
             ),
         ).toBe('bad_setting');
         const empty = new Exchange(Secret.of(''), tokenType.JWT);
         // An empty credential is refused where it is written to be sent.
-        expect(kind(() => empty.form().with('sent'))).toBe('bad_setting');
+        expect(kindOf(() => empty.form().with('sent'))).toBe('bad_setting');
         const acted = empty.actor(Secret.of('a'), tokenType.JWT);
-        expect(kind(() => acted.form().with('sent'))).toBe('bad_setting');
-        expect(kind(() => new Exchange(Secret.of('s'), '').form())).toBe('bad_setting');
+        expect(kindOf(() => acted.form().with('sent'))).toBe('bad_setting');
+        expect(kindOf(() => new Exchange(Secret.of('s'), '').form())).toBe('bad_setting');
         // An exchange refused for its subject is refused for it whatever actor it is given.
         expect(
-            kind(() =>
+            kindOf(() =>
                 new Exchange(Secret.of('s'), '').actor(Secret.of('a'), tokenType.JWT).form(),
             ),
         ).toBe('bad_setting');
-        expect(kind(() => Grant.tokenExchange(empty).request(endpoint, unnamed))).toBe(
+        expect(kindOf(() => Grant.tokenExchange(empty).request(endpoint, unnamed))).toBe(
             'bad_setting',
         );
         expect(
-            kind(() =>
+            kindOf(() =>
                 Grant.tokenExchange(new Exchange(Secret.of('s'), tokenType.JWT))
                     .with('subject_token', 'x')
                     .request(endpoint, unnamed),
             ),
         ).toBe('bad_setting');
         expect(
-            kind(() =>
+            kindOf(() =>
                 Grant.clientCredentials()
                     .with('client_id', 'x')
                     .request(endpoint, Client.public('a')),
@@ -260,14 +254,14 @@ describe('a grant', () => {
 
     test('goes over plain http elsewhere only where it is allowed to', () => {
         const plain = 'http://login.example/token';
-        expect(kind(() => Grant.clientCredentials().request(plain, Client.unnamed()))).toBe(
+        expect(kindOf(() => Grant.clientCredentials().request(plain, Client.unnamed()))).toBe(
             'bad_url',
         );
         expect(
             Grant.clientCredentials().allowingHttp().request(plain, Client.unnamed()).url.expose(),
         ).toBe(plain);
         expect(
-            kind(() =>
+            kindOf(() =>
                 Grant.clientCredentials().request('http://localhost:1/token', Client.unnamed()),
             ),
         ).toBeUndefined();
@@ -284,7 +278,7 @@ describe('a grant', () => {
             'grant_type=refresh_token&client_id=app&refresh_token=r',
         );
         expect(
-            kind(() =>
+            kindOf(() =>
                 Grant.clientCredentials()
                     .order(['scope', 'grant_type', 'scope'])
                     .request(endpoint, Client.public('app')),
@@ -328,7 +322,7 @@ describe('a grant', () => {
             'app\t',
         ]) {
             expect(
-                kind(() =>
+                kindOf(() =>
                     Grant.clientCredentials()
                         .identified(agent)
                         .request(endpoint, Client.public('a')),
@@ -348,8 +342,8 @@ describe('a grant', () => {
         ).toBe(0);
         for (const bytes of [Number.NaN, -1, 1.5, Infinity, 2 ** 53]) {
             const refused = Grant.clientCredentials().within(bytes);
-            expect(kind(() => refused.request(endpoint, Client.public('a')))).toBe('bad_setting');
-            expect(kind(() => refused.within(16_384).request(endpoint, Client.public('a')))).toBe(
+            expect(kindOf(() => refused.request(endpoint, Client.public('a')))).toBe('bad_setting');
+            expect(kindOf(() => refused.within(16_384).request(endpoint, Client.public('a')))).toBe(
                 'bad_setting',
             );
         }
@@ -363,10 +357,10 @@ describe('a grant', () => {
             .identified('app')
             .order(['client_id'])
             .within(1);
-        expect(kind(() => kept.request(endpoint, Client.public('a')))).toBe('bad_setting');
+        expect(kindOf(() => kept.request(endpoint, Client.public('a')))).toBe('bad_setting');
         const anything = Grant.prototype as unknown as { identified(agent: unknown): Grant };
         const named = anything.identified.call(Grant.clientCredentials(), 1);
-        expect(kind(() => named.request(endpoint, Client.public('a')))).toBe('bad_setting');
+        expect(kindOf(() => named.request(endpoint, Client.public('a')))).toBe('bad_setting');
     });
 });
 
@@ -457,18 +451,20 @@ describe("a grant's preview", () => {
             ),
             Grant.clientCredentials().withSecret('extra', Secret.of('')),
         ]) {
-            expect(kind(() => grant.request(endpoint, client))).toBe('bad_setting');
-            expect(kind(() => grant.preview(endpoint, client))).toBeUndefined();
+            expect(kindOf(() => grant.request(endpoint, client))).toBe('bad_setting');
+            expect(kindOf(() => grant.preview(endpoint, client))).toBeUndefined();
         }
         for (const empty of [
             Client.post('app', Secret.of('')),
             Client.basic('app', Secret.of('')),
             Client.assertion(undefined, Secret.of('')),
         ]) {
-            expect(kind(() => Grant.clientCredentials().request(endpoint, empty))).toBe(
+            expect(kindOf(() => Grant.clientCredentials().request(endpoint, empty))).toBe(
                 'bad_setting',
             );
-            expect(kind(() => Grant.clientCredentials().preview(endpoint, empty))).toBeUndefined();
+            expect(
+                kindOf(() => Grant.clientCredentials().preview(endpoint, empty)),
+            ).toBeUndefined();
         }
         for (const grant of [
             Grant.extension(''),
@@ -477,15 +473,15 @@ describe("a grant's preview", () => {
             Grant.clientCredentials().order(['a', 'a']),
             Grant.clientCredentials().identified(''),
         ]) {
-            expect(kind(() => grant.preview(endpoint, client))).toBe('bad_setting');
+            expect(kindOf(() => grant.preview(endpoint, client))).toBe('bad_setting');
         }
         expect(
-            kind(() =>
+            kindOf(() =>
                 Grant.clientCredentials().preview(endpoint, Client.basic('', Secret.of('s'))),
             ),
         ).toBe('bad_setting');
         expect(
-            kind(() => Grant.clientCredentials().preview('http://login.example/token', client)),
+            kindOf(() => Grant.clientCredentials().preview('http://login.example/token', client)),
         ).toBe('bad_url');
     });
 });

@@ -1,15 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
+import { kindOf } from '../../tools/thrown.ts';
 import { ENDPOINTS, LISTS, Metadata, WellKnown } from '../src/index.ts';
-
-const kind = (made: () => unknown): unknown => {
-    try {
-        made();
-    } catch (failed) {
-        return (failed as { kind?: unknown }).kind;
-    }
-    return undefined;
-};
 
 const answered = (body: string) => ({ status: 200, headers: [], body });
 
@@ -33,8 +25,8 @@ describe('where metadata is published', () => {
         expect(server.url('https://i.example/')).toBe(
             'https://i.example/.well-known/oauth-authorization-server',
         );
-        expect(kind(() => open.url('https://i.example/?a'))).toBe('bad_url');
-        expect(kind(() => open.url('http://i.example'))).toBe('bad_url');
+        expect(kindOf(() => open.url('https://i.example/?a'))).toBe('bad_url');
+        expect(kindOf(() => open.url('http://i.example'))).toBe('bad_url');
         expect(open.urlAllowingHttp('http://i.example')).toBe(
             'http://i.example/.well-known/openid-configuration',
         );
@@ -54,7 +46,7 @@ describe('where metadata is published', () => {
         expect(
             WellKnown.OPENID_CONFIGURATION.requestAllowingHttp('http://i.example').url.expose(),
         ).toBe('http://i.example/.well-known/openid-configuration');
-        expect(kind(() => WellKnown.OPENID_CONFIGURATION.request('http://i.example'))).toBe(
+        expect(kindOf(() => WellKnown.OPENID_CONFIGURATION.request('http://i.example'))).toBe(
             'bad_url',
         );
     });
@@ -107,7 +99,7 @@ describe('metadata', () => {
 
     test('is refused where it is not what was asked', () => {
         const read = (members: Record<string, unknown>) =>
-            kind(() => Metadata.read(answered(JSON.stringify(members)), issuer));
+            kindOf(() => Metadata.read(answered(JSON.stringify(members)), issuer));
         expect(read({ issuer: `${issuer}/` })).toBe('wrong_issuer');
         expect(read({})).toBe('wrong_issuer');
         expect(read({ issuer: 1 })).toBe('malformed');
@@ -118,7 +110,7 @@ describe('metadata', () => {
         expect(read({ issuer, authorization_response_iss_parameter_supported: 'yes' })).toBe(
             'malformed',
         );
-        expect(kind(() => Metadata.read({ status: 404, headers: [], body: '' }, issuer))).toBe(
+        expect(kindOf(() => Metadata.read({ status: 404, headers: [], body: '' }, issuer))).toBe(
             'refused',
         );
     });
@@ -126,7 +118,7 @@ describe('metadata', () => {
     test('takes plain http elsewhere only where it is allowed to', () => {
         const plain = 'http://i.example';
         const body = answered(JSON.stringify({ issuer: plain, token_endpoint: `${plain}/token` }));
-        expect(kind(() => Metadata.read(body, plain))).toBe('bad_url');
+        expect(kindOf(() => Metadata.read(body, plain))).toBe('bad_url');
         expect(Metadata.readAllowingHttp(body, plain).tokenEndpoint()).toBe(`${plain}/token`);
     });
 });

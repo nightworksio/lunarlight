@@ -3,6 +3,7 @@ import { inspect } from 'node:util';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
+import { kindOf } from '../../tools/thrown.ts';
 import {
     Authorization,
     DRAWN_BYTES,
@@ -12,15 +13,6 @@ import {
     Verifier,
     callback,
 } from '../src/index.ts';
-
-const kind = (made: () => unknown): unknown => {
-    try {
-        made();
-    } catch (failed) {
-        return (failed as { kind?: unknown }).kind;
-    }
-    return undefined;
-};
 
 /** The verifier of RFC 7636, appendix B, and its challenge. */
 const VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
@@ -39,15 +31,15 @@ describe('a verifier', () => {
     });
 
     test('is refused where it is not one', () => {
-        expect(kind(() => Verifier.fromBytes(new Uint8Array(31)))).toBe('bad_setting');
-        expect(kind(() => Verifier.of(Secret.of('a'.repeat(42))))).toBe('bad_setting');
-        expect(kind(() => Verifier.of(Secret.of('a'.repeat(129))))).toBe('bad_setting');
-        expect(kind(() => Verifier.of(Secret.of(`${'a'.repeat(42)}+`)))).toBe('bad_setting');
+        expect(kindOf(() => Verifier.fromBytes(new Uint8Array(31)))).toBe('bad_setting');
+        expect(kindOf(() => Verifier.of(Secret.of('a'.repeat(42))))).toBe('bad_setting');
+        expect(kindOf(() => Verifier.of(Secret.of('a'.repeat(129))))).toBe('bad_setting');
+        expect(kindOf(() => Verifier.of(Secret.of(`${'a'.repeat(42)}+`)))).toBe('bad_setting');
         const empty = () => {
             throw new Error('no randomness');
         };
-        expect(kind(() => Verifier.drawn(empty))).toBe('unrandom');
-        expect(kind(() => State.drawn(empty))).toBe('unrandom');
+        expect(kindOf(() => Verifier.drawn(empty))).toBe('unrandom');
+        expect(kindOf(() => State.drawn(empty))).toBe('unrandom');
     });
 
     test('is shown as a secret', () => {
@@ -79,10 +71,10 @@ describe('a state', () => {
     });
 
     test('is refused where it is not one', () => {
-        expect(kind(() => State.of(Secret.of('')))).toBe('bad_setting');
-        expect(kind(() => State.of(Secret.of('x'.repeat(513))))).toBe('bad_setting');
-        expect(kind(() => State.of(Secret.of('é')))).toBe('bad_setting');
-        expect(kind(() => State.fromBytes(new Uint8Array(33)))).toBe('bad_setting');
+        expect(kindOf(() => State.of(Secret.of('')))).toBe('bad_setting');
+        expect(kindOf(() => State.of(Secret.of('x'.repeat(513))))).toBe('bad_setting');
+        expect(kindOf(() => State.of(Secret.of('é')))).toBe('bad_setting');
+        expect(kindOf(() => State.fromBytes(new Uint8Array(33)))).toBe('bad_setting');
     });
 });
 
@@ -110,20 +102,22 @@ describe('an authorization request', () => {
 
     test('answers the first thing wrong with it', () => {
         const made = Authorization.of('app', state, verifier);
-        expect(kind(() => made.redirectUri('https://app.example/back#x').url(endpoint))).toBe(
+        expect(kindOf(() => made.redirectUri('https://app.example/back#x').url(endpoint))).toBe(
             'bad_setting',
         );
-        expect(kind(() => made.scope('').scope('a').url(endpoint))).toBe('bad_setting');
-        expect(kind(() => made.with('state', 'x').url(endpoint))).toBe('bad_setting');
-        expect(kind(() => made.with('code_challenge', 'x').url(endpoint))).toBe('bad_setting');
-        expect(kind(() => made.with('a', '').with('b', 'c').url(endpoint))).toBe('bad_setting');
-        expect(kind(() => Authorization.of('', state, verifier).url(endpoint))).toBe('bad_setting');
-        expect(kind(() => made.redirectUri('#').url('ftp://x'))).toBe('bad_url');
+        expect(kindOf(() => made.scope('').scope('a').url(endpoint))).toBe('bad_setting');
+        expect(kindOf(() => made.with('state', 'x').url(endpoint))).toBe('bad_setting');
+        expect(kindOf(() => made.with('code_challenge', 'x').url(endpoint))).toBe('bad_setting');
+        expect(kindOf(() => made.with('a', '').with('b', 'c').url(endpoint))).toBe('bad_setting');
+        expect(kindOf(() => Authorization.of('', state, verifier).url(endpoint))).toBe(
+            'bad_setting',
+        );
+        expect(kindOf(() => made.redirectUri('#').url('ftp://x'))).toBe('bad_url');
     });
 
     test('goes over plain http elsewhere only where it is allowed to', () => {
         const made = Authorization.of('app', state, verifier);
-        expect(kind(() => made.url('http://login.example/authorize'))).toBe('bad_url');
+        expect(kindOf(() => made.url('http://login.example/authorize'))).toBe('bad_url');
         expect(made.allowingHttp().url('http://login.example/authorize').expose()).toMatch(
             /^http:\/\/login/,
         );
@@ -143,15 +137,15 @@ describe('a callback', () => {
     });
 
     test('is refused as it says', () => {
-        expect(kind(() => callback('https://app.example/back', state))).toBe('wrong_state');
-        expect(kind(() => callback('?state=other&code=c', state))).toBe('wrong_state');
-        expect(kind(() => callback('?state=st&state=st&code=c', state))).toBe('malformed');
-        expect(kind(() => callback('?state=st&code=c', state, 'https://i'))).toBe('wrong_issuer');
-        expect(kind(() => callback('?state=st&code=c&iss=https://j', state, 'https://i'))).toBe(
+        expect(kindOf(() => callback('https://app.example/back', state))).toBe('wrong_state');
+        expect(kindOf(() => callback('?state=other&code=c', state))).toBe('wrong_state');
+        expect(kindOf(() => callback('?state=st&state=st&code=c', state))).toBe('malformed');
+        expect(kindOf(() => callback('?state=st&code=c', state, 'https://i'))).toBe('wrong_issuer');
+        expect(kindOf(() => callback('?state=st&code=c&iss=https://j', state, 'https://i'))).toBe(
             'wrong_issuer',
         );
-        expect(kind(() => callback('?state=st', state))).toBe('malformed');
-        expect(kind(() => callback('?state=st&code=', state))).toBe('malformed');
+        expect(kindOf(() => callback('?state=st', state))).toBe('malformed');
+        expect(kindOf(() => callback('?state=st&code=', state))).toBe('malformed');
         let failed: unknown;
         try {
             callback('?state=st&error=access_denied&error_description=no', state);

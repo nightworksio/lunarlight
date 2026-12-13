@@ -4,6 +4,7 @@ import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
+import { kindOf } from '../../tools/thrown.ts';
 import { Held, LONGEST, MARGIN, MOST_ANSWER_BYTES, Token } from '../src/index.ts';
 import { count, isCode } from '../src/answer.ts';
 
@@ -16,15 +17,6 @@ const answered = (
     headers,
     body,
 });
-
-const kind = (made: () => unknown): unknown => {
-    try {
-        made();
-    } catch (failed) {
-        return (failed as { kind?: unknown }).kind;
-    }
-    return undefined;
-};
 
 describe('an answer', () => {
     test('names a refusal by a code OAuth would write', () => {
@@ -86,7 +78,7 @@ describe('a token', () => {
         expect(lasts('-5')).toBe(0);
         expect(lasts('99999999999999999999')).toBe(Number.MAX_SAFE_INTEGER);
         for (const written of ['1.5', '1e3', '"1.5"', '"-5"', '""', 'true']) {
-            expect([written, kind(() => lasts(written))]).toEqual([written, 'malformed']);
+            expect([written, kindOf(() => lasts(written))]).toEqual([written, 'malformed']);
         }
         expect(
             Token.read(answered('{"access_token":"a","refresh_token":"","id_token":null}'))
@@ -95,34 +87,34 @@ describe('a token', () => {
     });
 
     test('is refused as the answer says', () => {
-        expect(kind(() => Token.read(answered('{}')))).toBe('tokenless');
-        expect(kind(() => Token.read(answered('{"access_token":""}')))).toBe('tokenless');
+        expect(kindOf(() => Token.read(answered('{}')))).toBe('tokenless');
+        expect(kindOf(() => Token.read(answered('{"access_token":""}')))).toBe('tokenless');
         for (const access of ['a b', 'a ', 'a\\tb', 'a\\u007f', '\\u00e9']) {
-            expect(kind(() => Token.read(answered(`{"access_token":"${access}"}`)))).toBe(
+            expect(kindOf(() => Token.read(answered(`{"access_token":"${access}"}`)))).toBe(
                 'tokenless',
             );
         }
-        expect(kind(() => Token.read(answered('{"access_token":1}')))).toBe('malformed');
-        expect(kind(() => Token.read(answered('[]')))).toBe('malformed');
-        expect(kind(() => Token.read(answered('{"access_token":"a","access_token":"b"}')))).toBe(
+        expect(kindOf(() => Token.read(answered('{"access_token":1}')))).toBe('malformed');
+        expect(kindOf(() => Token.read(answered('[]')))).toBe('malformed');
+        expect(kindOf(() => Token.read(answered('{"access_token":"a","access_token":"b"}')))).toBe(
             'malformed',
         );
         expect(
-            kind(() =>
+            kindOf(() =>
                 Token.read(answered(`{"access_token":"a","x":${'['.repeat(16)}${']'.repeat(16)}}`)),
             ),
         ).toBe('malformed');
         expect(
-            kind(() =>
+            kindOf(() =>
                 Token.read(answered(`{"access_token":"a","x":${'['.repeat(15)}${']'.repeat(15)}}`)),
             ),
         ).toBeUndefined();
-        expect(kind(() => Token.read(answered(new Uint8Array([0xff]))))).toBe('malformed');
-        expect(kind(() => Token.read(answered(null)))).toBe('too_large');
-        expect(kind(() => Token.read(answered(' '.repeat(MOST_ANSWER_BYTES + 1))))).toBe(
+        expect(kindOf(() => Token.read(answered(new Uint8Array([0xff]))))).toBe('malformed');
+        expect(kindOf(() => Token.read(answered(null)))).toBe('too_large');
+        expect(kindOf(() => Token.read(answered(' '.repeat(MOST_ANSWER_BYTES + 1))))).toBe(
             'too_large',
         );
-        expect(kind(() => Token.read(answered('{"error":1}')))).toBe('malformed');
+        expect(kindOf(() => Token.read(answered('{"error":1}')))).toBe('malformed');
         let failed: unknown;
         try {
             Token.read(answered('{"error":"Bad Thing"}'));
@@ -165,7 +157,7 @@ describe('a token', () => {
             failed = thrown;
         }
         expect(failed).toMatchObject({ kind: 'busy', status: 429, retryAfter: undefined });
-        expect(kind(() => Token.read(answered('{"access_token":"a"}', 199)))).toBe('refused');
+        expect(kindOf(() => Token.read(answered('{"access_token":"a"}', 199)))).toBe('refused');
     });
 });
 
