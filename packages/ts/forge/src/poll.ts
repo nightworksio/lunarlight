@@ -100,6 +100,8 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
     #read: ReadBack;
     #url: SecretText;
     #found: Judged<T>[] = [];
+    /** Whether {@link Poll.every} took the poll over, which then reads no page itself. */
+    #taken = false;
 
     /**
      * @internal
@@ -126,12 +128,50 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
     /**
      * The same poll, handing back every item the pages it read listed, each judged fresh or not by
      * the cursor, for a caller that sorts them by a record of its own, as {@link Every} says.
+     *
+     * The poll is taken over: it reads nothing itself after, so no two flows read each other's
+     * pages.
+     *
+     * @throws {TypeError} where the poll was taken over before
      */
     every(): Every<T> {
-        return new Every(this);
+        this.#held();
+        this.#taken = true;
+        return new Every(
+            () => this.#start(),
+            (response) => this.#step(response, true, (judged) => judged),
+        );
     }
 
+    /** @throws {TypeError} where {@link Poll.every} took the poll over */
     start(): HttpRequest {
+        this.#held();
+        return this.#start();
+    }
+
+    /**
+     * @throws {ForgeError} where the forge refuses a page, answers one that is too long or not a
+     *   listing, or names a next page that cannot be read or is outside its API
+     * @throws {TypeError} where {@link Poll.every} took the poll over
+     */
+    answer(response: HttpResponse): Step<Polled<T> | undefined> {
+        this.#held();
+        return this.#step(response, false, (judged) => judged.item);
+    }
+
+    run(send: Send): Promise<Polled<T> | undefined> {
+        return run(this, send);
+    }
+
+    /** Refuses a poll {@link Poll.every} took over. */
+    #held(): void {
+        if (this.#taken) {
+            throw new TypeError('the poll was taken over by every()');
+        }
+    }
+
+    /** The request for the first page, the read begun again. */
+    #start(): HttpRequest {
         this.#read = this.#reading();
         this.#url = this.#listing.first();
         this.#found = [];
@@ -143,22 +183,13 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
     }
 
     /**
-     * @throws {ForgeError} where the forge refuses a page, answers one that is too long or not a
-     *   listing, or names a next page that cannot be read or is outside its API
-     */
-    answer(response: HttpResponse): Step<Polled<T> | undefined> {
-        return this.step(response, false, (judged) => judged.item);
-    }
-
-    /**
      * What `response` comes to: each item it lists kept where it is fresh, or kept judged where
      * `every` item is, and then the next page asked for, or what was found, each item as `hand`
      * makes it.
      *
-     * @internal
      * @throws {ForgeError} as {@link Poll.answer} says
      */
-    step<U>(
+    #step<U>(
         response: HttpResponse,
         every: boolean,
         hand: (judged: Judged<T>) => U,
@@ -203,10 +234,6 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
         return { act: 'send', request: this.#listing.request(page) };
     }
 
-    run(send: Send): Promise<Polled<T> | undefined> {
-        return run(this, send);
-    }
-
     /** The read of the listing, and of every page where it is read whole. */
     #reading(): ReadBack {
         return this.#whole
@@ -247,20 +274,25 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
  * shows none to the token.
  */
 export class Every<T> implements Flow<Polled<Judged<T>> | undefined> {
-    readonly #poll: Poll<T>;
+    readonly #start: () => HttpRequest;
+    readonly #answer: (response: HttpResponse) => Step<Polled<Judged<T>> | undefined>;
 
     /** @internal */
-    constructor(poll: Poll<T>) {
-        this.#poll = poll;
+    constructor(
+        start: () => HttpRequest,
+        answer: (response: HttpResponse) => Step<Polled<Judged<T>> | undefined>,
+    ) {
+        this.#start = start;
+        this.#answer = answer;
     }
 
     start(): HttpRequest {
-        return this.#poll.start();
+        return this.#start();
     }
 
     /** @throws {ForgeError} as {@link Poll.answer} says */
     answer(response: HttpResponse): Step<Polled<Judged<T>> | undefined> {
-        return this.#poll.step(response, true, (judged) => judged);
+        return this.#answer(response);
     }
 
     run(send: Send): Promise<Polled<Judged<T>> | undefined> {

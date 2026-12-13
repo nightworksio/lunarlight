@@ -323,6 +323,19 @@ describe('a poll of every item listed', () => {
         expect(asked[0]).toContain('&since=2026-01-02T00:00:00Z');
     });
 
+    test('takes the poll it came from over', () => {
+        const poll = repository.issues('all').readBack(before(), 4);
+        const every = poll.every();
+        expect(() => poll.start()).toThrow(TypeError);
+        expect(() => poll.answer({ status: 404, headers: [], body: '{}' })).toThrow(TypeError);
+        expect(() => poll.every()).toThrow(TypeError);
+        every.start();
+        expect(every.answer({ status: 404, headers: [], body: '{}' })).toEqual({
+            act: 'done',
+            found: undefined,
+        });
+    });
+
     test('finds nothing where nothing is there, and runs through any client', async () => {
         const every = repository.issues('all').readBack(before(), 4).every();
         every.start();
