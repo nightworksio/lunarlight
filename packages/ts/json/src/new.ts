@@ -1,9 +1,21 @@
 // A value a caller writes as JSON, as the Rust crate's `New` is, and written as compact JSON as
-// `New::compact` writes it.
+// `New::compact` writes it, or over lines as `New::indented` does.
 
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { quoted } from './write.ts';
+
+/**
+ * What each level of a value written over lines is indented by, as the Rust crate's `Indent` is:
+ * a whole number of spaces, or a tab.
+ */
+export type Indent = number | 'tab';
+
+/** How each line of a value written over lines ends, as the Rust crate's `LineEnd` says. */
+export type LineEnd = 'lf' | 'crlf';
+
+/** A part of a value still to be written: text as it is, or a value with what is before it. */
+type Part = string | readonly [NewValue, string];
 
 /** What a {@link NewValue} holds, by its kind. */
 type Held =
@@ -89,6 +101,64 @@ export class NewValue {
             }
         }
         return written;
+    }
+
+    /**
+     * The value laid out over lines, as the Rust crate's `New::indented` writes it, as most tools
+     * write a JSON file and `JSON.stringify(value, null, 2)` writes it: each member and element on
+     * a line of its own, ended by `lineEnd` and indented by `indent` for each level, `": "` after
+     * each key, `[]` and `{}` for an array and an object with nothing in them, and strings as
+     * {@link quoted} writes them. No line end follows the value, and a number and a raw value are
+     * written as they are given, unread.
+     *
+     * The values are walked with a list of their own, as {@link compact} walks them, so no depth
+     * reaches the stack.
+     */
+    indented(indent: Indent = 2, lineEnd: LineEnd = 'lf'): string {
+        const step = indent === 'tab' ? '\t' : ' '.repeat(indent);
+        let written = '';
+        // What is still to be written, its next part last.
+        const left: Part[] = [[this, lineEnd === 'crlf' ? '\r\n' : '\n']];
+        for (let next = left.pop(); next !== undefined; next = left.pop()) {
+            if (typeof next === 'string') {
+                written += next;
+            } else {
+                const [value, lead] = next;
+                for (const part of value.#laidOut(lead, lead + step).reverse()) {
+                    left.push(part);
+                }
+            }
+        }
+        return written;
+    }
+
+    /**
+     * What it is written as over lines, in order, where `lead` is before it and `inside` before
+     * each of its members and elements.
+     */
+    #laidOut(lead: string, inside: string): Part[] {
+        const held = this.#held;
+        if (held.kind === 'array' && held.items.length > 0) {
+            return [
+                '[',
+                ...held.items.flatMap((item, at): Part[] => [
+                    at > 0 ? `,${inside}` : inside,
+                    [item, inside],
+                ]),
+                `${lead}]`,
+            ];
+        }
+        if (held.kind === 'object' && held.members.length > 0) {
+            return [
+                '{',
+                ...held.members.flatMap(([key, value], at): Part[] => [
+                    `${at > 0 ? ',' : ''}${inside}${quoted(key)}: `,
+                    [value, inside],
+                ]),
+                `${lead}}`,
+            ];
+        }
+        return [this.compact()];
     }
 
     /** What it is written as, in order: text, and the values it holds, each still to be written. */

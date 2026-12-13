@@ -113,9 +113,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // under a plan of dialling; the bytes of UTF-8 a text is and ASCII's capitals are `bytes`'.
     ident: 5_700,
     // The whole reader, each value with its span and each key written twice, the limits it reads
-    // within, JSON Pointer read, written and resolved, the compact writer, which keeps a stack of
-    // its own, and a number read as a span of time in decimal; its bytes are read as text by
-    // `bytes`.
+    // within, JSON Pointer read, written and resolved, the compact writer and the one over lines,
+    // which keep a stack of their own, and a number read as a span of time in decimal; its bytes
+    // are read as text by `bytes`.
     json: 3_800,
     // The five files every implementation reads, whole: IANA's subtag registry, and CLDR's likely
     // subtags, aliases, and names of languages with the table a name is folded by. They are near

@@ -1,11 +1,13 @@
 // What this package answers for a vector of `vectors/json/parse/`, `quoted/`, `pointer/`,
-// `compact/` and `duration/`, here and inside workerd, as the Rust crate's `tests/vectors.rs`
-// describes them.
+// `compact/`, `indented/` and `duration/`, here and inside workerd, as the Rust crate's
+// `tests/vectors.rs` describes them.
 
 import { readTimeUnit } from '@nightworksio/lunarlight-units';
 
-import { type Fields, fields, list, text } from '../../tools/vectors.ts';
+import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import {
+    type Indent,
+    type LineEnd,
     Limits,
     NewValue,
     type Node,
@@ -18,6 +20,12 @@ import {
 
 /** What this package answers for `input`. */
 export function answer(input: Fields): unknown {
+    if ('indent' in input) {
+        fields(input, ['value', 'indent', 'line_end']);
+        const indent: Indent = input['indent'] === 'tab' ? 'tab' : number(input['indent']);
+        const lineEnd = (optional(input['line_end']) ?? 'lf') as LineEnd;
+        return written(input['value']).indented(indent, lineEnd);
+    }
     if ('value' in input) {
         fields(input, ['value']);
         return written(input['value']).compact();

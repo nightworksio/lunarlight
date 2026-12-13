@@ -34,7 +34,7 @@ export {
     type Node,
 } from './document.ts';
 export { JsonError, type Reason } from './error.ts';
-export { NewValue } from './new.ts';
+export { type Indent, type LineEnd, NewValue } from './new.ts';
 export { BYTES, DEPTH, Limits, parse, read } from './parse.ts';
 export { Pointer, PointerError, type PointerKind, pointed, pointerOf } from './pointer.ts';
 export { quoted } from './write.ts';
