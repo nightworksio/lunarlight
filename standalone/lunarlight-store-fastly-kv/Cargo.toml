@@ -55,7 +55,7 @@ fastly = { version = "=0.13.3", default-features = false }
 # The host's generator, which the tests and the example draw versionstamps
 # from, as an application would.
 lunarlight-rand = { path = "../../crates/lunarlight-rand", features = ["system"] }
-lunarlight-testkit = { path = "../../crates/lunarlight-testkit", default-features = false, features = ["lease", "store"] }
+lunarlight-testkit = { path = "../../crates/lunarlight-testkit", default-features = false, features = ["lease", "limit", "store"] }
 
 [lints]
 workspace = true

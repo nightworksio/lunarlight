@@ -3,7 +3,7 @@ use std::sync::Mutex;
 
 use lunarlight_rand::{RandomError, SystemRandom};
 use lunarlight_store::FailedKind;
-use lunarlight_testkit::conformance::{kv_conformance, lease_conformance};
+use lunarlight_testkit::conformance::{kv_conformance, lease_conformance, limit_conformance};
 
 use super::*;
 use crate::layout::Names;
@@ -96,6 +96,11 @@ fn a_lease_over_the_logic_passes_its_suite() {
     done(lease_conformance().run(&over(&Memory::default()))).unwrap();
 }
 
+#[test]
+fn limits_over_the_logic_pass_their_suite() {
+    done(limit_conformance().run(&over(&Memory::default()))).unwrap();
+}
+
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 #[test]
 fn a_store_of_fastly_passes_the_suite() {
@@ -103,6 +108,7 @@ fn a_store_of_fastly_passes_the_suite() {
     let kv = FastlyKv::overwrite_protection_unproven(store, SystemRandom);
     done(kv_conformance().run(&kv)).unwrap();
     done(lease_conformance().run(&kv)).unwrap();
+    done(limit_conformance().run(&kv)).unwrap();
     let made = done(kv.set_if(&key(), b"1".to_vec(), None)).unwrap();
     assert!(made.is_some());
     let all = done(kv.list(&[])).unwrap();
@@ -224,6 +230,7 @@ fn laid_out(memory: &Memory) -> FastlyKv<&Memory, SystemRandom> {
 fn the_logic_passes_the_suite_in_another_layout() {
     done(kv_conformance().run(&laid_out(&Memory::default()))).unwrap();
     done(lease_conformance().run(&laid_out(&Memory::default()))).unwrap();
+    done(limit_conformance().run(&laid_out(&Memory::default()))).unwrap();
 }
 
 #[test]
@@ -347,6 +354,7 @@ fn by_generation(memory: &Memory) -> FastlyKv<&Memory, Undrawn> {
 fn a_store_of_generations_needs_no_generator_and_passes_the_suite() {
     done(kv_conformance().run(&by_generation(&Memory::default()))).unwrap();
     done(lease_conformance().run(&by_generation(&Memory::default()))).unwrap();
+    done(limit_conformance().run(&by_generation(&Memory::default()))).unwrap();
     let theirs = |memory| by_generation(memory).laid_out(theirs()).unwrap();
     done(kv_conformance().run(&theirs(&Memory::default()))).unwrap();
 }

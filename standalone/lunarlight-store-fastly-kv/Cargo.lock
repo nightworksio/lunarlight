@@ -414,6 +414,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lunarlight-backoff"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "serde",
+]
+
+[[package]]
 name = "lunarlight-clock"
 version = "0.0.0"
 dependencies = [
@@ -447,9 +455,11 @@ name = "lunarlight-store"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-backoff",
  "lunarlight-clock",
  "lunarlight-port",
  "lunarlight-secret",
+ "serde_json",
 ]
 
 [[package]]
