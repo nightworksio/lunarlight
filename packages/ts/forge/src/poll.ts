@@ -3,7 +3,12 @@
 // can ask, and read whole: Forgejo lists issues by when each was made, not by when it last changed,
 // so an issue made long ago and changed since is listed past ones the poll before had read. GitHub
 // and GitLab list them by when each last changed, where the read whole costs at most a page more.
-// Its first page is asked with the cursor's validators all the same, as every listing's is.
+//
+// A first page that did not change says nothing past it did only where the listing is by when each
+// item last changed, newest first. So a listing of issues held to what changed since the mark is
+// asked for with the cursor's validators on GitHub and GitLab, whose answer that nothing changed
+// ends the poll, and with none on Forgejo: where more than a page changed at the mark or since, an
+// issue made long ago and changed since sits past a first page that did not change.
 //
 // A listing of commits is by their dates, which their authors' clocks wrote: a merge of commits
 // dated before the head the poll before read lists them past that head, on a page the read may stop
@@ -36,7 +41,8 @@ import type { Listing } from './listing.ts';
  * repository, or shows none to the token.
  *
  * Its first page asks only for what changed since the cursor's validators, and a `304` to it finds
- * nothing, the cursor kept. Each page after is the one the listing names next, as {@link Listing}
+ * nothing, the cursor kept; a Forgejo listing of issues held to what changed since the mark is asked
+ * with none, as the module comment says. Each page after is the one the listing names next, as {@link Listing}
  * finds it, read while the last held nothing the poll before had read, or, for issues, to the
  * listing's end. An item the listing leaves out, as GitHub's issues leave out its pull requests, is
  * weighed all the same. A read of commits is cut where a commit found names a parent the read
@@ -53,6 +59,11 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
     readonly #most: number;
     /** Whether the listing is held to what changed since the cursor's mark, and read whole. */
     readonly #since: boolean;
+    /**
+     * Whether the first page is asked with the cursor's validators: not where Forgejo lists issues
+     * held to what changed since the mark, by when each was made.
+     */
+    readonly #conditional: boolean;
     #read: ReadBack;
     #url: SecretText;
     #found: T[] = [];
@@ -73,6 +84,7 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
         this.#before = before;
         this.#most = mostPages;
         this.#since = since;
+        this.#conditional = !since || listing.forge() !== 'forgejo';
         this.#read = this.#reading();
         this.#url = listing.first();
     }
@@ -81,9 +93,10 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
         this.#read = this.#reading();
         this.#url = this.#listing.first();
         this.#found = [];
-        // A read whole asks with no validators of its own, and a listing of issues is asked with them
-        // all the same.
-        return this.#before.asked(this.#listing.request(this.#url));
+        // A read whole asks with no validators of its own, and a listing of issues by when each last
+        // changed is asked with them all the same.
+        const first = this.#listing.request(this.#url);
+        return this.#conditional ? this.#before.asked(first) : first;
     }
 
     /**

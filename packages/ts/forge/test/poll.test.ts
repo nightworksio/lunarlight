@@ -1,6 +1,15 @@
 import { describe, expect, test } from 'vitest';
 
-import { Api, Cursor, type HttpResponse, Issue, Moment, Validators } from '../src/index.ts';
+import {
+    Api,
+    Cursor,
+    type HttpRequest,
+    type HttpResponse,
+    Issue,
+    Moment,
+    Validators,
+    headerIn,
+} from '../src/index.ts';
 import { kindOf } from './thrown.ts';
 
 const repository = Api.github().repository('acme/app');
@@ -141,6 +150,21 @@ describe('a listing read back by a poll', () => {
         // Nor is one whose cursor has no mark.
         const unmarked = repository.issues('all').readBack(new Cursor(), 4);
         expect(unmarked.start().url.expose()).not.toContain('since');
+    });
+
+    test('a Forgejo issue poll since the mark asks with no validators', () => {
+        const mark = Moment.parse('2026-01-02T00:00:00Z')?.epochNanoseconds;
+        const codeberg = Api.codeberg().repository('acme/app');
+        const etag = (poll: { start(): HttpRequest }): string | undefined =>
+            headerIn(poll.start(), 'If-None-Match')?.expose();
+        const before = new Cursor(new Validators('"1"'), mark, ['9']);
+        expect(etag(codeberg.issues('all').readBack(before, 4))).toBeUndefined();
+        expect(etag(repository.issues('all').readBack(before, 4))).toBe('"1"');
+        // A first poll has no mark to ask since, and asks with what it has.
+        const unmarked = new Cursor(new Validators('"1"'));
+        expect(etag(codeberg.issues('all').readBack(unmarked, 4))).toBe('"1"');
+        // A listing not held to what changed since the mark is asked with them.
+        expect(etag(codeberg.pulls('all').readBack(before, 4))).toBe('"1"');
     });
 
     test('a read of commits is cut where a commit found names a parent it did not reach', () => {
