@@ -18,14 +18,13 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // With SHA-256, which a package that needs a digest at once takes from here, ASCII's case both
     // ways, where bytes stop being UTF-8, and JSON somebody else wrote read as serde_json reads it,
     // its integers exact where asked, a text cut after its first characters, the bytes of UTF-8 a
-    // character takes, the bytes and the depth every reader's limits hold, a date as days from 1970
-    // and back and the days of a month, the moments a timestamp holds and a date's seconds within
-    // them, an instant to the nanosecond cut to its seconds and to a date, a binary structure read
-    // big-endian, a UUID as text and back, Unicode's white space and any characters named trimmed a
-    // character at a time, a text cut at its first separator, a reader's refusal at a byte and on
-    // its line, and the host's source of random bytes.
+    // character takes, the bytes and the depth every reader's limits hold, the moments a timestamp
+    // holds and a date's seconds within them, an instant to the nanosecond cut to its seconds and
+    // to a date, a binary structure read big-endian, a UUID as text and back, Unicode's white space
+    // and any characters named trimmed a character at a time, a text cut at its first separator, a
+    // reader's refusal at a byte and on its line, and the host's source of random bytes.
     // Raised to hold what the packages share.
-    bytes: 4_650,
+    bytes: 4_400,
     // A date as the days from 1970 and back, by Howard Hinnant's algorithms, and the days of a
     // month.
     calendar: 400,

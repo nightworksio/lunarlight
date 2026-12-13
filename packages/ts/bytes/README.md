@@ -31,11 +31,6 @@ the Rust crates do:
   pattern anchored at the end would read a long run again from each of its
   characters; `trimmedWhite`, `trimmedWhiteStart`, `trimmedWhiteEnd` and
   `trimmedAscii` take off white space as Rust's `trim` and `trim_ascii` do.
-- `days` and `civil`: the days from 1 January 1970 to a date of the
-  proleptic Gregorian calendar, negative before it, and the date a count of
-  days is, for any year and in whole numbers. `daysIn` is the days of a
-  month in a year, and 0 for a month there is not: the one leap-year rule
-  every package holds a date to.
 - `epochNanos`, `nanosAt`, `asSecond`, `secondIn`, `nanosPast`,
   `secondBefore` and `dateAt`: an instant to the nanosecond, as the
   nanoseconds since 1970 in a `bigint`, as `Temporal.Instant` holds it, made
