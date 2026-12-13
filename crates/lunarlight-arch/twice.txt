@@ -18,10 +18,6 @@ crates/lunarlight-store-durable-object/tests/workerd.rs:a_durable_object_passes_
 crates/lunarlight-egress-spin/examples/spin_component.rs:component::answer
 crates/lunarlight-store-spin/examples/spin_component.rs:component::answer
 
-# Q13.9: forge's and oci's flow tests end a replay the same way.
-crates/lunarlight-forge/tests/flows.rs:replay::Conversation::finish
-crates/lunarlight-oci/tests/flows.rs:replay::Conversation::finish
-
 # Two vocabularies that happen to share a shape: oauth's codes are the
 # ones OAuth's error registry writes, slack's those Slack's API answers,
 # and either may change without the other, so neither crate takes the

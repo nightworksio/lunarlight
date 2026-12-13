@@ -59,9 +59,7 @@ mod replay {
         }
 
         fn finish(self) {
-            if let Err(strayed) = self.replay.finish() {
-                panic!("{}: {strayed}", self.name);
-            }
+            self.replay.finish().expect(&self.name);
         }
     }
 
