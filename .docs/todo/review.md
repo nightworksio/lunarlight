@@ -919,3 +919,10 @@ reader it matches does (P9.52).
       Spin examples, fastly-kv's `race` example and the hidden lines of
       pace's, token's and testkit's doc tests. Change: each goes, or its
       group's reason in `twice.txt` says why it stays.
+- [ ] **Q23.5 Every crate asks `http` whether a URL carries a login.**
+      (S) `http`'s `has_login` reads a login as both RFC 3986 and the
+      WHATWG reading do, and oci, egress and feed ask it; `activitypub`'s
+      `id.rs` and `webfinger.rs`, `gateway`'s `address.rs` and
+      `cassette`'s `address` and `is_address` still ask the `url` crate.
+      Change: each asks `http`, with vectors; cassette's recorded bytes
+      unchanged, its format being frozen.
