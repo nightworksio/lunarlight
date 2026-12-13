@@ -27,14 +27,16 @@ def script(name: str, *arguments: str, cwd: pathlib.Path, stdin: str = "", **env
                           text=True, check=False, env={**os.environ, **ISOLATED, **env})
 
 
+def outputs(root: pathlib.Path) -> dict[str, str]:
+    """What a script wrote to the step's outputs, `outputs` in `root`."""
+    path = root / "outputs"
+    lines = path.read_text().splitlines() if path.exists() else []
+    return dict(line.split("=", 1) for line in lines)
+
+
 class Scratch(unittest.TestCase):
     def setUp(self):
         self.root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
-
-    def outputs(self) -> dict[str, str]:
-        path = self.root / "outputs"
-        lines = path.read_text().splitlines() if path.exists() else []
-        return dict(line.split("=", 1) for line in lines)
 
 
 KITS = ["kit-rust.yml", "kit-ts.yml", "kit-php.yml"]
@@ -77,20 +79,20 @@ class Where(Scratch):
                 other = {"path": "acme/app/.github/workflows/build.yml@refs/heads/main", "sha": "c0ffee"}
                 run = self.where(workflow, [other, listed, listed])
                 self.assertEqual(run.returncode, 0, run.stderr)
-                self.assertEqual(self.outputs(), {"repository": REPOSITORY, "commit": "abc123"})
+                self.assertEqual(outputs(self.root), {"repository": REPOSITORY, "commit": "abc123"})
                 (self.root / "outputs").unlink()
 
     def test_a_kit_called_from_its_own_repository_unlisted_is_the_run_s_own(self):
         run = self.where("kit-rust.yml", [])
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(self.outputs(), {"repository": "acme/app", "commit": "c0ffee"})
+        self.assertEqual(outputs(self.root), {"repository": "acme/app", "commit": "c0ffee"})
 
     def test_a_kit_called_at_two_commits_is_refused(self):
         run = self.where("kit-ts.yml", [
             {"path": f"{REPOSITORY}/.github/workflows/kit-ts.yml@{sha}", "sha": sha} for sha in ["abc", "def"]])
         self.assertEqual(run.returncode, 1)
         self.assertIn("calls kit-ts.yml at more than one commit", run.stdout)
-        self.assertEqual(self.outputs(), {})
+        self.assertEqual(outputs(self.root), {})
 
     def test_the_three_kits_find_themselves_alike(self):
         self.assertEqual(len({kit_job(workflow) for workflow in KITS}), 1)
@@ -172,24 +174,24 @@ class Verdict(Scratch):
     def test_a_tier_whose_checks_all_passed_or_were_skipped_passes(self):
         run = self.verdict({"checks": {"outcome": "success"}, "run": {"outcome": "skipped"}})
         self.assertEqual(run.returncode, 0)
-        self.assertEqual(self.outputs(), {"outcome": "success", "failed": ""})
+        self.assertEqual(outputs(self.root), {"outcome": "success", "failed": ""})
 
     def test_a_tier_with_a_failed_check_fails_naming_it(self):
         run = self.verdict({"run": {"outcome": "failure"}, "checks": {"outcome": "failure"}})
         self.assertEqual(run.returncode, 1)
         self.assertIn("::error::kit: checks run failed", run.stdout)
-        self.assertEqual(self.outputs(), {"outcome": "failure", "failed": "checks run"})
+        self.assertEqual(outputs(self.root), {"outcome": "failure", "failed": "checks run"})
 
     def test_a_soft_tier_passes_and_says_which_checks_failed_and_why(self):
         run = self.verdict({"run": {"outcome": "failure"}}, soft="true", DETAIL="missed+carried")
         self.assertEqual(run.returncode, 0)
-        self.assertEqual(self.outputs(), {"outcome": "failure", "failed": "run:missed+carried"})
+        self.assertEqual(outputs(self.root), {"outcome": "failure", "failed": "run:missed+carried"})
 
     def test_a_step_that_is_no_check_fails_even_a_soft_tier(self):
         run = self.verdict({"run": {"outcome": "failure"}, "setup": {"outcome": "failure"}}, soft="true")
         self.assertEqual(run.returncode, 1)
         self.assertIn("::error::kit: setup failed, which is no check of the tier", run.stdout)
-        self.assertEqual(self.outputs(), {"outcome": "failure", "failed": "run setup"})
+        self.assertEqual(outputs(self.root), {"outcome": "failure", "failed": "run setup"})
         self.assertEqual(self.verdict({"setup": {"outcome": "failure"}}, soft="true", CHECKS="setup").returncode, 0)
 
 
@@ -219,14 +221,14 @@ class Base(History):
 
     def test_a_pull_request_is_held_against_its_base(self):
         self.base("pull_request", BASE=self.commits[0])
-        self.assertEqual(self.outputs(), {"mutants": self.commits[0]})
+        self.assertEqual(outputs(self.root), {"mutants": self.commits[0]})
 
     def test_any_other_run_and_one_asked_for_everything_take_everything(self):
         self.base("schedule", BASE=self.commits[0])
-        self.assertEqual(self.outputs(), {"mutants": ""})
+        self.assertEqual(outputs(self.root), {"mutants": ""})
         (self.root / "outputs").unlink()
         self.base("pull_request", BASE=self.commits[0], EVERYTHING="true")
-        self.assertEqual(self.outputs(), {"mutants": ""})
+        self.assertEqual(outputs(self.root), {"mutants": ""})
 
     def test_a_push_is_held_against_the_green_run_of_its_caller_s_workflow(self):
         a, b, _ = self.commits
@@ -245,7 +247,7 @@ class Base(History):
                         GREEN_BASE_API=f"{sys.executable} {self.root / 'fake.py'}",
                         WORKFLOW_REF=f"{REPOSITORY}/.github/workflows/ci.yml@refs/heads/main")
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(self.outputs(), {"mutants": a})
+        self.assertEqual(outputs(self.root), {"mutants": a})
 
 
 class Diff(History):
