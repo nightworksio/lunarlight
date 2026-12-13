@@ -991,3 +991,8 @@ reader it matches does (P9.52).
       `Said`) is written in store-sqlite, store-js's `integer()` and
       store-spin's `rows()`. Change (the owner, 2026-12-14): one
       constructor in `lunarlight_store::sqlite`, and every caller takes it.
+- [ ] **Q23.17 TS http tells a path segment's value.** (S) TS mail's
+      Graph and Gmail check a user's path segment against `''`, `'.'`
+      and `'..'` by hand; Rust takes http's `is_segment_value`. Change
+      (the owner, 2026-12-14): `isSegmentValue` in TS http, held to
+      Rust's by a vector, and both callers take it.
