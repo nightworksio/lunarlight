@@ -83,13 +83,17 @@ pub(super) fn czechia(number: &[u8]) -> Checked {
 /// multiple of 11, or leaves 10 with a last digit of 0.
 fn birth_number(number: &[u8]) -> Checked {
     let ten = number.len() == 10;
-    let mut year = two(number, 0).saturating_add(1900);
-    if !ten && year >= 1980 {
-        year = year.saturating_sub(100);
-    }
-    if ten && year < 1954 {
-        year = year.saturating_add(100);
-    }
+    // Nine digits were given out until 1954, so ten whose year is below 54
+    // are of this century, and nine from 80 of the 1800s. The century
+    // tells a date apart only on 29 February, which 2000 has and 1900 does
+    // not.
+    let year = two(number, 0);
+    let century = match (ten, year) {
+        (true, ..54) => 2000,
+        (false, 80..) => 1800,
+        _ => 1900,
+    };
+    let year = year.saturating_add(century);
     so(ten || year <= 1953, Kind::Unissued)?;
     let month = two(number, 2) % 50 % 20;
     so(real_date(year, month, two(number, 4)), Kind::Unissued)?;
