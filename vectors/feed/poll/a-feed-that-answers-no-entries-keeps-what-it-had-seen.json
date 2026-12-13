@@ -1,0 +1,45 @@
+{
+  "component": "feed",
+  "case": "poll/a-feed-that-answers-no-entries-keeps-what-it-had-seen",
+  "input": {
+    "address": "https://notes.example/feed",
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "c",
+        "b",
+        "a"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "body": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Notes</title></feed>\n"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "c",
+          "b",
+          "a"
+        ]
+      },
+      "asked": [
+        "https://notes.example/feed"
+      ],
+      "conditional": []
+    }
+  }
+}
