@@ -169,7 +169,13 @@ export interface Kept {
 }
 
 /** The keys of a kept breaker. */
-const KEPT: readonly string[] = ['failures', 'trips', 'open_until_ms', 'trial_until_ms', 'target'];
+const KEPT: ReadonlySet<string> = new Set([
+    'failures',
+    'trips',
+    'open_until_ms',
+    'trial_until_ms',
+    'target',
+]);
 
 /**
  * Whether to ask a service that has been failing, and what its answers say of it: a circuit
@@ -231,7 +237,7 @@ export class Breaker {
             throw new UnreadableBreaker('a kept breaker is an object');
         }
         const fields = kept as Readonly<Record<string, unknown>>;
-        const unknown = Object.keys(fields).filter((key) => !KEPT.includes(key));
+        const unknown = Object.keys(fields).filter((key) => !KEPT.has(key));
         if (unknown.length > 0) {
             throw new UnreadableBreaker(`a kept breaker holds no ${unknown.join(', ')}`);
         }
