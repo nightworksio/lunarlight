@@ -71,6 +71,12 @@ mod redact {
             self.0.text(text)
         }
 
+        /// What `text` takes out of a text, as a JSON list of texts.
+        #[must_use]
+        pub fn taken(&self, text: &str) -> String {
+            self.0.taken(text)
+        }
+
         /// `{ "value", "report" }`, as JSON, of the JSON `value`.
         ///
         /// # Errors
