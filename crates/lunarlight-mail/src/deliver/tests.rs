@@ -1,7 +1,7 @@
 use std::future::pending;
 
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedDialer, ScriptedStream};
+use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedDialer, ScriptedStream, sendable};
 
 use super::*;
 use crate::address::Address;
@@ -705,11 +705,10 @@ fn the_waits_are_rfc_5321s_and_lowered_together() {
 
 #[test]
 fn a_delivery_can_be_handed_to_another_thread() {
-    fn sendable(_: impl Future + Send) {}
     let clock = FakeClock::default();
     let timer = FakeTimer::new(&clock);
     let dialer = ScriptedDialer::default();
-    sendable(deliver(
+    drop(sendable(deliver(
         &dialer,
         HOST,
         25,
@@ -717,9 +716,9 @@ fn a_delivery_can_be_handed_to_another_thread() {
         Waits::new(),
         &clock,
         &timer,
-    ));
+    )));
     let dynamic: &dyn lunarlight_socket::DynDialer = &dialer;
-    sendable(deliver(
+    drop(sendable(deliver(
         dynamic,
         HOST,
         25,
@@ -727,5 +726,5 @@ fn a_delivery_can_be_handed_to_another_thread() {
         Waits::new(),
         &clock,
         &timer,
-    ));
+    )));
 }
