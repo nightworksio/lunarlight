@@ -37,6 +37,9 @@ units = ["dep:lunarlight-units"]
 # `lunarlight_bytes::Error` converts into a `Problem`, for the same reason
 # and off by default the same way.
 bytes = ["dep:lunarlight-bytes"]
+# `lunarlight_clock::NoTimeout` converts into a `Problem`, for the same
+# reason and off by default the same way.
+clock = ["dep:lunarlight-clock"]
 
 [[bin]]
 name = "lunarlight-problem-index"
@@ -48,6 +51,7 @@ required-features = ["index"]
 lunarlight-backoff.workspace = true
 lunarlight-bytes = { workspace = true, optional = true }
 lunarlight-cbor = { workspace = true, optional = true }
+lunarlight-clock = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
 lunarlight-lines = { workspace = true, optional = true }

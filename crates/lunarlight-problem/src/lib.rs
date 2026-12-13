@@ -28,8 +28,9 @@
 //!   feature, `lunarlight_ip::Error` with the `ip` feature,
 //!   `lunarlight_cbor::Error` with the `cbor` feature,
 //!   `lunarlight_units::Error` and `lunarlight_units::time::Error` with the
-//!   `units` feature and `lunarlight_bytes::Error` with the `bytes`
-//!   feature, each off by default.
+//!   `units` feature, `lunarlight_bytes::Error` with the `bytes` feature
+//!   and `lunarlight_clock::NoTimeout` with the `clock` feature, each off
+//!   by default.
 //! - What every problem's wording passes through: [`withheld`], which keeps a
 //!   credential out of it, [`still_failing`], for a failure that survived
 //!   being tried again, and [`plural`], for a count in a sentence.
@@ -49,6 +50,8 @@
 mod bytes;
 #[cfg(feature = "cbor")]
 mod cbor;
+#[cfg(feature = "clock")]
+mod clock;
 mod code;
 pub mod file;
 mod folded;

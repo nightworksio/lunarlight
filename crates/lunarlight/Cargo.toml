@@ -198,6 +198,7 @@ problem = [
   "lunarlight-problem/index",
   "lunarlight-problem/bytes",
   "lunarlight-problem/cbor",
+  "lunarlight-problem/clock",
   "lunarlight-problem/glob",
   "lunarlight-problem/ip",
   "lunarlight-problem/lines",
