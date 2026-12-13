@@ -39,7 +39,8 @@
 //!   canonical form write it, for a writer that needs nothing more, and
 //!   [`New::compact`] a whole value so, its members in the order given:
 //!   a document a writer serves, hashes or signs is then the same bytes in
-//!   every build and every language.
+//!   every build and every language. [`New::indented`] lays the same value
+//!   out over lines, as a file kept beside code is written.
 //!
 //! Only JSON is read: no comments, no comma after the last member, no
 //! quotes but `"`. [`Limits`] bound the size and the depth of what is read,

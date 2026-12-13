@@ -2,8 +2,8 @@
 
 use std::fmt;
 
-use crate::scan;
 use crate::style::Style;
+use crate::{Indent, LineEnd, scan};
 
 /// A value to write into a document, in the document's own style, or on
 /// its own as compact JSON with [`compact`](Self::compact).
@@ -114,6 +114,39 @@ impl New<'_> {
     pub fn compact(&self) -> String {
         let mut out = String::new();
         Style::compact().spell(self, "", &mut out);
+        out
+    }
+
+    /// The value laid out over lines, as most tools write a JSON file,
+    /// `JSON.stringify(value, null, 2)` writes it, and `serde_json`'s
+    /// `to_string_pretty`: each member and element on a line of its own,
+    /// ended by `line_end` and indented by `indent` for each level, `": "`
+    /// after each key, `[]` and `{}` for an array and an object with
+    /// nothing in them, and strings escaped as [`quoted`](crate::quoted)
+    /// escapes them. A file written so is the same bytes in every language,
+    /// and reads as its author would have written it.
+    ///
+    /// No line end follows the value. A number and a raw value are written
+    /// as they are given, unread, as [`compact`](Self::compact) writes
+    /// them.
+    ///
+    /// ```
+    /// use lunarlight_json::{Indent, LineEnd, New};
+    ///
+    /// let value = New::Object(vec![
+    ///     ("a", New::Array(vec![New::from("x\n"), New::Number("1")])),
+    ///     ("b", New::Array(vec![])),
+    /// ]);
+    /// assert_eq!(
+    ///     value.indented(Indent::default(), LineEnd::Lf),
+    ///     "{\n  \"a\": [\n    \"x\\n\",\n    1\n  ],\n  \"b\": []\n}"
+    /// );
+    /// ```
+    #[must_use]
+    pub fn indented(&self, indent: Indent, line_end: LineEnd) -> String {
+        let style = Style::indented(indent, line_end);
+        let mut out = String::new();
+        style.spell(self, &style.lead, &mut out);
         out
     }
 }

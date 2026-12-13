@@ -158,6 +158,78 @@ fn a_value_that_nests_very_deep_is_written_compact_without_a_call_for_each_level
 }
 
 #[test]
+fn a_value_is_indented_with_each_member_and_element_on_a_line_of_its_own() {
+    let value = New::Object(vec![
+        ("z", New::from("last \"first\"\n\u{1}/\u{e9}\u{2028}\u{7f}")),
+        ("m", New::Array(vec![New::from("x"), New::Number("1.50")])),
+        ("b", New::Array(vec![])),
+        ("c", New::Object(vec![])),
+        (
+            "o",
+            New::Object(vec![("t", New::from(true)), ("n", New::Null)]),
+        ),
+        ("r", New::Raw("{\"k\" : [ 1 ]}")),
+        ("z", New::Number("-0")),
+    ]);
+    assert_eq!(
+        value.indented(Indent::default(), LineEnd::Lf),
+        "{\n  \"z\": \"last \\\"first\\\"\\n\\u0001/\u{e9}\u{2028}\u{7f}\",\n  \"m\": [\n    \"x\",\n    \
+         1.50\n  ],\n  \"b\": [],\n  \"c\": {},\n  \"o\": {\n    \"t\": true,\n    \"n\": null\n  },\n  \
+         \"r\": {\"k\" : [ 1 ]},\n  \"z\": -0\n}"
+    );
+    let list = New::Array(vec![New::Array(vec![New::Null]), New::from(false)]);
+    assert_eq!(
+        list.indented(Indent::Tab, LineEnd::CrLf),
+        "[\r\n\t[\r\n\t\tnull\r\n\t],\r\n\tfalse\r\n]"
+    );
+    assert_eq!(
+        list.indented(Indent::Spaces(0), LineEnd::Lf),
+        "[\n[\nnull\n],\nfalse\n]"
+    );
+    assert_eq!(New::Null.indented(Indent::Spaces(4), LineEnd::CrLf), "null");
+    assert_eq!(New::Array(vec![]).indented(Indent::Tab, LineEnd::Lf), "[]");
+    assert_eq!(New::Raw(" 1 ").indented(Indent::Tab, LineEnd::Lf), " 1 ");
+}
+
+#[test]
+fn a_value_is_indented_as_serde_json_writes_it_pretty() {
+    let text: String = (0..=0x80_u8)
+        .map(char::from)
+        .chain(['\u{2028}', '\u{1f600}'])
+        .collect();
+    // In the order of their keys, which is the order `serde_json` keeps an
+    // object's members in.
+    let value = New::Object(vec![
+        (text.as_str(), New::from(text.as_str())),
+        ("empty", New::Array(vec![])),
+        ("list", New::strings(&["a: b", "c\r\n"])),
+        ("nested", New::Object(vec![("deeper", New::Object(vec![]))])),
+        ("version", New::Number("1")),
+    ]);
+    let read: serde_json::Value = serde_json::from_str(&value.compact()).unwrap();
+    assert_eq!(
+        value.indented(Indent::default(), LineEnd::Lf),
+        serde_json::to_string_pretty(&read).unwrap()
+    );
+}
+
+#[test]
+fn a_value_that_nests_very_deep_is_indented_without_a_call_for_each_level() {
+    let mut value = New::Raw("0");
+    for _ in 0..100_000 {
+        value = New::Array(vec![value]);
+    }
+    let written = value.indented(Indent::Spaces(0), LineEnd::Lf);
+    while let New::Array(mut items) = value {
+        value = items.pop().unwrap_or(New::Null);
+    }
+    assert_eq!(
+        written,
+        "[\n".repeat(100_000) + "0" + &"\n]".repeat(100_000)
+    );
+}
+
+#[test]
 fn strings_are_an_array_of_each_in_its_order() {
     let owned = ["b".to_owned(), "a".to_owned()];
     assert_eq!(

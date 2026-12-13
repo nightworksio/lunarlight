@@ -30,6 +30,11 @@
 //! - `compact/…`: `input` is `{ "value" }`, a new value, and `expect` is
 //!   `{ "ok": "<the value written as compact JSON>" }`, as `New::compact`
 //!   writes it.
+//! - `indented/…`: `input` is `{ "value", "indent", "line_end" }`, a new
+//!   value and the layout it is written in, as for `edit/…`; `indent` and
+//!   `line_end` may be left out, for two spaces and `\n`. `expect` is
+//!   `{ "ok": "<the value laid out over lines>" }`, as `New::indented`
+//!   writes it.
 //! - `pointer/read/…`: `input` is `{ "pointer", "limits" }`, and `limits`
 //!   may be left out. `expect` is `{ "ok": { "tokens", "written" } }`, the
 //!   tokens as they read and the pointer written back, or
@@ -93,22 +98,30 @@ mod runner {
         }
 
         fn options(&self) -> Options {
-            let mut options = Options::new().limits(self.bounds());
+            Options::new()
+                .limits(self.bounds())
+                .indent(self.indent())
+                .line_end(self.line_end())
+        }
+
+        fn indent(&self) -> Indent {
             match &self.indent {
-                None => {}
-                Some(Json::String(tab)) if tab == "tab" => options = options.indent(Indent::Tab),
+                None => Indent::default(),
+                Some(Json::String(tab)) if tab == "tab" => Indent::Tab,
                 Some(Json::Number(spaces)) => {
                     let spaces = spaces.as_u64().expect("a number of spaces");
-                    options = options.indent(Indent::Spaces(spaces.try_into().unwrap()));
+                    Indent::Spaces(spaces.try_into().unwrap())
                 }
                 Some(other) => panic!("{other} is no indent"),
             }
+        }
+
+        fn line_end(&self) -> LineEnd {
             match self.line_end.as_deref() {
-                None | Some("lf") => {}
-                Some("crlf") => options = options.line_end(LineEnd::CrLf),
+                None | Some("lf") => LineEnd::Lf,
+                Some("crlf") => LineEnd::CrLf,
                 Some(other) => panic!("{other} is no line end"),
             }
-            options
         }
 
         fn integers(&self) -> Integers {
@@ -180,6 +193,9 @@ mod runner {
             Ok(Json::String(lunarlight_json::quoted(text)))
         } else if case.starts_with("compact/") {
             Ok(Json::String(input.value().compact()))
+        } else if case.starts_with("indented/") {
+            let written = input.value().indented(input.indent(), input.line_end());
+            Ok(Json::String(written))
         } else if case.starts_with("pointer/") {
             Ok(pointer(case, input))
         } else if case.starts_with("duration/") {

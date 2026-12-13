@@ -1,16 +1,17 @@
-//! How a document is written, for what is added to it, and how compact
-//! JSON is.
+//! How a document is written, for what is added to it, and how a value of
+//! its own is written, compact or over lines.
 //!
 //! A value added to a file kept by hand should look as if its author had
 //! written it: on its own line where the members are, indented as theirs
 //! are, with the colon spaced as theirs is, and with the characters its
 //! strings escape escaped. Each of these is read from the file, and the
 //! caller's [`Options`] are used only where the file shows nothing. A value
-//! written on its own is written in one style, [`Style::compact`].
+//! written on its own is written in one of two styles: [`Style::compact`],
+//! or [`Style::indented`] over lines.
 
-use crate::Options;
 use crate::document::{Slot, What};
 use crate::new::New;
+use crate::{Indent, LineEnd, Options};
 
 /// What a document shows of how it writes its strings, gathered as it is
 /// read.
@@ -186,6 +187,21 @@ impl Style {
             escape: 0,
             short_slash: false,
             upper: false,
+        }
+    }
+
+    /// The style of JSON laid out over lines, as most tools write a file and
+    /// `JSON.stringify` writes it with a space: each member and element on
+    /// a line of its own that ends in `line_end`, `indent` for each level,
+    /// `": "` after a key, and strings escaped as compact JSON escapes them.
+    /// [`lead`](Self::lead) is what is before the members of the value
+    /// written.
+    pub(crate) fn indented(indent: Indent, line_end: LineEnd) -> Self {
+        Self {
+            lead: line_end.text().to_owned(),
+            indent: indent.text(),
+            colon: ": ".to_owned(),
+            ..Self::compact()
         }
     }
 
