@@ -71,6 +71,20 @@ impl Scratch {
     pub fn path(&self) -> &Path {
         &self.path
     }
+
+    /// Writes `contents` to the file at `path` below it, and makes the
+    /// directories `path` names first: a test lays out a tree by the files
+    /// it holds, and a directory is there because a file is in it.
+    ///
+    /// # Errors
+    ///
+    /// Where a directory or the file cannot be made, as where a file stands
+    /// at a directory's name.
+    pub fn write(&self, path: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> io::Result<()> {
+        let path = self.path.join(path);
+        path.parent().map_or(Ok(()), std::fs::create_dir_all)?;
+        std::fs::write(path, contents)
+    }
 }
 
 impl Deref for Scratch {
@@ -146,6 +160,25 @@ mod tests {
         let error = Scratch::drawn_by(stem, &mut || held).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
         assert!(error.to_string().contains("16 names"), "{error}");
+    }
+
+    #[test]
+    fn a_file_is_written_with_the_directories_it_is_in() {
+        let made = Scratch::new("lunarlight-testkit-scratch").unwrap();
+        made.write("a/b/c.txt", "deep").unwrap();
+        made.write("top.txt", b"top").unwrap();
+        assert_eq!(
+            std::fs::read(made.join("a/b/c.txt")).unwrap(),
+            b"deep"
+        );
+        assert_eq!(std::fs::read(made.join("top.txt")).unwrap(), b"top");
+        made.write("a/b/c.txt", "again").unwrap();
+        assert_eq!(
+            std::fs::read(made.join("a/b/c.txt")).unwrap(),
+            b"again"
+        );
+        assert!(made.write("top.txt/below.txt", "").is_err());
+        assert!(!made.join("top.txt/below.txt").exists());
     }
 
     #[test]
