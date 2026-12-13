@@ -197,7 +197,7 @@ while a reader of a header never refuses for its bytes but skips the entry.
 L0 base      secret · clock · rand · lines · glob · port · shown · backoff
              named · ip · cbor · units · slack · bytes
 L1 values    http · socket · problem · locale · xml · json · yaml · sse
-             version · codegen · schedule · csv
+             version · codegen · schedule · csv · ident
              crypto (+ crypto-rustcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws · feed · signature · oauth · codeowners · hls · ci · oci
@@ -231,8 +231,8 @@ or a higher one, with eight exceptions:
    the adapter over. `testkit`'s row lists `store-spin`, whose `Bucket`
    its fake bucket is written against, behind its `store-spin` feature.
 2. `http`, `socket`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`,
-   `schedule`, `csv` and `crypto` use `problem`, in their own layer,
-   behind their `problem` feature.
+   `schedule`, `csv`, `ident` and `crypto` use `problem`, in their own
+   layer, behind their `problem` feature.
 3. `secret`, `clock` and `rand` may use `port`, in their own layer, to
    write their ports, and `clock` and `rand` do: `port` names nothing, so
    no circle can close through it.
@@ -290,7 +290,7 @@ Each layer's components are described in a file of their own:
   `bytes`.
 - [L1 values](.docs/spec/l1.md): `http`, `socket`, `problem`, `locale`,
   `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`,
-  `crypto` and `crypto-rustcrypto`.
+  `ident`, `crypto` and `crypto-rustcrypto`.
 - [L2 engines](.docs/spec/l2.md), and [those that speak to
   services](.docs/spec/l2-services.md): `redact`, `webhook`, `statement`,
   `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`,
@@ -466,7 +466,7 @@ lunarlight/
     lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -shown/
     lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/
     lunarlight-schedule/ -config/ -named/ -ip/ -csv/ -units/ -cbor/
-    lunarlight-bytes/
+    lunarlight-bytes/ -ident/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a

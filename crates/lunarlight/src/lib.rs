@@ -104,6 +104,9 @@ pub use lunarlight_csv as csv;
 #[cfg(feature = "http")]
 pub use lunarlight_http as http;
 
+#[cfg(feature = "ident")]
+pub use lunarlight_ident as ident;
+
 #[cfg(feature = "json")]
 pub use lunarlight_json as json;
 

@@ -44,6 +44,7 @@
     "hls": "Engines",
     "http": "Values",
     "ical": "Engines",
+    "ident": "Values",
     "ip": "Base",
     "json": "Values",
     "lines": "Base",
@@ -103,6 +104,9 @@
       "problem"
     ],
     "http": [
+      "problem"
+    ],
+    "ident": [
       "problem"
     ],
     "json": [

@@ -108,6 +108,12 @@ pub(super) const ROWS: &[Component] = &[
         ..core("lunarlight-xml", Layer::Values)
     },
     Component {
+        // `ident` converts its error in the same way, behind the same
+        // feature, and names nothing else.
+        siblings: &[PROBLEM],
+        ..core("lunarlight-ident", Layer::Values)
+    },
+    Component {
         // `csv` converts its error in the same way, behind the same feature,
         // and reads its bytes through `lines`, below it.
         siblings: &[PROBLEM],

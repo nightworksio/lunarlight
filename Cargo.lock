@@ -1592,6 +1592,7 @@ dependencies = [
  "lunarlight-hls",
  "lunarlight-http",
  "lunarlight-ical",
+ "lunarlight-ident",
  "lunarlight-ip",
  "lunarlight-json",
  "lunarlight-lines",
@@ -2186,6 +2187,16 @@ dependencies = [
  "jiff",
  "lunarlight-problem",
  "lunarlight-schedule",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-ident"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-problem",
  "lunarlight-testkit",
  "serde",
  "serde_json",

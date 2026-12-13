@@ -27,11 +27,11 @@ pub enum Layer {
     /// `secret`, `clock`, `shown` and `backoff` also exist in TypeScript.
     Base,
     /// L1: `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
-    /// `sse`, `version`, `schedule`, `codegen`, `csv`, and the adapter of
-    /// `crypto`. `http`, `problem`, `locale`, `json`, `yaml`, `sse`,
-    /// `schedule`, `codegen` and `crypto` also exist in TypeScript, and
-    /// so does the adapter, which signs and checks Ed25519, agrees keys on
-    /// P-256 and seals push messages there.
+    /// `sse`, `version`, `schedule`, `codegen`, `csv`, `ident`, and the
+    /// adapter of `crypto`. `http`, `problem`, `locale`, `json`, `yaml`,
+    /// `sse`, `schedule`, `codegen` and `crypto` also exist in TypeScript,
+    /// and so does the adapter, which signs and checks Ed25519, agrees keys
+    /// on P-256 and seals push messages there.
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
