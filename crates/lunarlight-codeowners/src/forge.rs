@@ -7,6 +7,11 @@ use std::fmt;
 ///
 /// The three read the same file name in three dialects, and a file read in
 /// the wrong one gives other owners, or none, without an error.
+///
+/// `lunarlight-forge` has a `Forge` of its own, for the forges whose API it
+/// asks. Both crates are in L2, where neither may use the other, so each
+/// keeps its own; they name a forge alike, and
+/// `lunarlight_forge::Forge::named(forge.name())` converts this one to that.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Forge {
     /// GitHub: gitignore-style patterns, the last matching line deciding a
