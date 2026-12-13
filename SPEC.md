@@ -335,7 +335,7 @@ answer is asked through its question loop.
 | `token` | package | no | no | A token is a few hundred bytes, made or read once for each request, which crossing into a binding costs more than; the package signs and checks with its `crypto`, as the crate does. |
 | `webpush` | package | no | no | A push is one request, written once for each message, which crossing into a binding costs more than; the package signs and seals with its `crypto-rustcrypto`, as the crate does through its ports. |
 | `ical` | package | no | no | A calendar file is read once or written once for each feed or invitation, from a few hundred bytes to a few megabytes, which crossing into a binding costs more than. |
-| `version` | package | no | no | What a dependency bot's pull request proposes, read from its title (`Bump`) and its commit message (`Bumps`), a few hundred bytes or a few hundred kilobytes read once for each pull request, which crossing into a binding costs more than; the package carries the titles and the messages (`bump/` and `message/`), and reading, ordering and stepping versions are the crate's. |
+| `version` | package | no | no | What a dependency bot's pull request proposes, read from its title (`Bump`) and its commit message (`Bumps`), a few hundred bytes or a few hundred kilobytes read once for each pull request, which crossing into a binding costs more than; the package carries the titles, the patterns a configuration writes for them and the messages (`bump/`, `pattern/` and `message/`), and reading, ordering and stepping versions are the crate's. |
 | `webauthn` | package | no | no | A registration or a sign-in is a few kilobytes read once, which crossing into a binding costs more than; the TypeScript package checks its signatures with its `crypto-rustcrypto`, as the crate does through its port. |
 | `ci` | package | no | no | Its parts are carried apart. The run's ID token (`id_token`): the TypeScript package, as a job in any language asks for it in one request. What a job's variables say of its run, what it writes to its log and summary, a workflow or an action's `action.yml` read (`workflow`), and GitHub Actions' results service: Rust alone. Each is a few kilobytes read once, which crossing into a binding costs more than, and the package answers the vectors of the part it carries (`id-token/`) and passes over the rest. |
 | every other component | no | no | no | Rust only (ADR-0007). |
@@ -625,8 +625,8 @@ lunarlight/
   server sends read as WebSocket frames the same however they are cut, no
   message past its bound and nothing after a close or a fault, and a frame
   written read back as itself), `version_read` (its order is an
-  order, and a bump read from any title is read again from it written
-  back), `schedule_read` (an expression and a window read from any
+  order, a bump read from any title is read again from it written back,
+  and what any pattern takes out of any title is runs of it), `schedule_read` (an expression and a window read from any
   text, with their instants and stretches, on zones whose clocks
   change), `feed::read`, `hls_read` (any playlist read, its addresses
   where they say, and every rewrite read back), every key reader of
