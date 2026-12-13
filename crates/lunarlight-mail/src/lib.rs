@@ -88,14 +88,15 @@
 //! connection SMTP needs: Postmark and Resend take its parts as JSON,
 //! Mailgun takes it whole as a file of a form, Microsoft Graph takes it
 //! whole in base64, Gmail takes it whole as an upload, and Amazon SES takes
-//! it whole in a request the caller signs with `lunarlight_aws`. Each provider's bounds on recipients and
-//! size are kept before a request is written, and each answer is read as
-//! the message sent, with the provider's id for it, or as a refusal of a
-//! known kind: a rejected recipient, a rate limit with the wait asked for,
-//! a message too large, a credential refused, a provider that is down. A
-//! list of providers is asked in turn, the next where one refuses the
-//! message for a reason another may not share, each step handing out the
-//! request to send. It is apart from the rest, which names no provider.
+//! it whole in a request the caller signs with `lunarlight_aws`. Each
+//! provider's bounds on recipients and size are kept before a request is
+//! written, and each answer is read as the message sent, with the
+//! provider's id for it, or as a refusal of a known kind: a rejected
+//! recipient, a rate limit with the wait asked for, a message too large, a
+//! credential refused, a provider that is down. A list of providers is
+//! asked in turn, the next where one refuses the message for a reason
+//! another may not share, each step handing out the request to send. It is
+//! apart from the rest, which names no provider.
 //!
 //! With the `problem` feature, which is off by default, an [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`, and so does a
