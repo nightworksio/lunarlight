@@ -297,15 +297,18 @@ whose work is another service's requests and answers; the others are in
   last held no item read before, up to the most pages the caller reads.
   A poll of issues asks for those changed since the cursor's mark alone
   (`since`, or GitLab's `updated_after`) and reads that listing `whole`,
-  as Forgejo lists issues by when each was made; there it asks with no
-  validators, as a first page that did not change says nothing of an
-  issue changed since past it, while GitHub and GitLab, which list issues
-  by when each last changed, are asked with them. A read of commits is cut
-  where a commit found names a parent the read neither listed nor had read
-  before, as a merge of older commits lists them past the head read. A
-  release is found where the forge lists it ahead of one read before:
-  GitHub and Forgejo list releases by when each was made, so one published
-  long after it was made, past the page the read stops at, is not found.
+  as Forgejo lists issues by when each was made. There a first poll, with
+  no mark to ask since, reads whole too, so the mark it leaves is the
+  newest change in the repository and not on the first page, and every
+  poll asks with no validators, as a first page that did not change says
+  nothing of an issue changed since past it, while GitHub and GitLab,
+  which list issues by when each last changed, are asked with them. A
+  read of commits is cut where a commit found names a parent the read
+  neither listed nor had read before, as a merge of older commits lists
+  them past the head read. A release is found where the forge lists it
+  ahead of one read before: GitHub and Forgejo list releases by when each
+  was made, so one published long after it was made, past the page the
+  read stops at, is not found.
   It finds http's `Polled`: the items the poll before had not read, each once,
   the next cursor, which remembers a page of ids, and whether the read was
   cut. An issue or a pull request is weighed by its number and when it
