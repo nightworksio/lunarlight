@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "iban/length/one-letter",
+  "input": {
+    "text": "N"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/ro/a-check-of-4",
+  "input": {
+    "text": "RO12345674"
+  },
+  "expect": {
+    "ok": {
+      "written": "RO12345674",
+      "country": "RO",
+      "iso": "RO",
+      "number": "12345674"
+    }
+  }
+}

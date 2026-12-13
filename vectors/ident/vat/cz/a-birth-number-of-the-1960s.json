@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/cz/a-birth-number-of-the-1960s",
+  "input": {
+    "text": "CZ6503150005"
+  },
+  "expect": {
+    "ok": {
+      "written": "CZ6503150005",
+      "country": "CZ",
+      "iso": "CZ",
+      "number": "6503150005"
+    }
+  }
+}

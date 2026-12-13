@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/refused/two-letters-of-no-country",
+  "input": {
+    "text": "QQ"
+  },
+  "expect": {
+    "error": "country"
+  }
+}

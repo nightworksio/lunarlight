@@ -1,0 +1,11 @@
+{
+  "component": "ident",
+  "case": "vat/in/es-starting-with-gr",
+  "input": {
+    "text": "GR1234567",
+    "country": "ES"
+  },
+  "expect": {
+    "error": "form"
+  }
+}

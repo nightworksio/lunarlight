@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/es/a-foreigners-nie-of-z",
+  "input": {
+    "text": "ESZ1234567R"
+  },
+  "expect": {
+    "ok": {
+      "written": "ESZ1234567R",
+      "country": "ES",
+      "iso": "ES",
+      "number": "Z1234567R"
+    }
+  }
+}

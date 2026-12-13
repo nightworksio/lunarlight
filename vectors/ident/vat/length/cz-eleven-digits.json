@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/length/cz-eleven-digits",
+  "input": {
+    "text": "CZ12345678901"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

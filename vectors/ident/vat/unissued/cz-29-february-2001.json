@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/cz-29-february-2001",
+  "input": {
+    "text": "CZ0102290001"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

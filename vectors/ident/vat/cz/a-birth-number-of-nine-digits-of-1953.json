@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/cz/a-birth-number-of-nine-digits-of-1953",
+  "input": {
+    "text": "CZ530101123"
+  },
+  "expect": {
+    "ok": {
+      "written": "CZ530101123",
+      "country": "CZ",
+      "iso": "CZ",
+      "number": "530101123"
+    }
+  }
+}

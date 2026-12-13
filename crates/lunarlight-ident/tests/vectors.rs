@@ -200,6 +200,6 @@ mod runner {
             },
         )
         .unwrap();
-        assert!(answered >= 410, "{answered}");
+        assert!(answered >= 446, "{answered}");
     }
 }

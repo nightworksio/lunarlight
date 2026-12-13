@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/lt/a-first-check-of-ten",
+  "input": {
+    "text": "LT000000512"
+  },
+  "expect": {
+    "ok": {
+      "written": "LT000000512",
+      "country": "LT",
+      "iso": "LT",
+      "number": "000000512"
+    }
+  }
+}

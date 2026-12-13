@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/bg/a-citizen-born-in-january-2005",
+  "input": {
+    "text": "BG0541151014"
+  },
+  "expect": {
+    "ok": {
+      "written": "BG0541151014",
+      "country": "BG",
+      "iso": "BG",
+      "number": "0541151014"
+    }
+  }
+}

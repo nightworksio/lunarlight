@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/cz-nine-digits-of-29-february-1900",
+  "input": {
+    "text": "CZ000229123"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

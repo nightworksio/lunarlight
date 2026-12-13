@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "iban/form/four-digits",
+  "input": {
+    "text": "1234"
+  },
+  "expect": {
+    "error": "form"
+  }
+}

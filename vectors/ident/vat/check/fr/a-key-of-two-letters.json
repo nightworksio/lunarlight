@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/check/fr/a-key-of-two-letters",
+  "input": {
+    "text": "FRAB303265045"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

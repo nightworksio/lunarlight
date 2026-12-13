@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/si/a-sum-below-eleven",
+  "input": {
+    "text": "SI10000003"
+  },
+  "expect": {
+    "ok": {
+      "written": "SI10000003",
+      "country": "SI",
+      "iso": "SI",
+      "number": "10000003"
+    }
+  }
+}

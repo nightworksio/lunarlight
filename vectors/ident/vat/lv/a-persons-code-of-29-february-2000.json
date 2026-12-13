@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/lv/a-persons-code-of-29-february-2000",
+  "input": {
+    "text": "LV29020021001"
+  },
+  "expect": {
+    "ok": {
+      "written": "LV29020021001",
+      "country": "LV",
+      "iso": "LV",
+      "number": "29020021001"
+    }
+  }
+}

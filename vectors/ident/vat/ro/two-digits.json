@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/ro/two-digits",
+  "input": {
+    "text": "RO19"
+  },
+  "expect": {
+    "ok": {
+      "written": "RO19",
+      "country": "RO",
+      "iso": "RO",
+      "number": "19"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/ro/ten-digits",
+  "input": {
+    "text": "RO1234567897"
+  },
+  "expect": {
+    "ok": {
+      "written": "RO1234567897",
+      "country": "RO",
+      "iso": "RO",
+      "number": "1234567897"
+    }
+  }
+}

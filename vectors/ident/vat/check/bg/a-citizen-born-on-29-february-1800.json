@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/check/bg/a-citizen-born-on-29-february-1800",
+  "input": {
+    "text": "BG0022291002"
+  },
+  "expect": {
+    "error": "check"
+  }
+}

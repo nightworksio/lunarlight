@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/sk/a-company-ending-in-0",
+  "input": {
+    "text": "SK2020000070"
+  },
+  "expect": {
+    "ok": {
+      "written": "SK2020000070",
+      "country": "SK",
+      "iso": "SK",
+      "number": "2020000070"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/form/fr-an-o-second",
+  "input": {
+    "text": "FR0O303265045"
+  },
+  "expect": {
+    "error": "form"
+  }
+}
