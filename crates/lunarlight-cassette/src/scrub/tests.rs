@@ -266,9 +266,15 @@ fn body_of(answer: &Result<Answered, lunarlight_http::UnansweredKind>) -> &str {
     std::str::from_utf8(bytes).unwrap()
 }
 
+/// A mail API's answer hands the reset link out before the reset is asked
+/// for, under a name no rule reads.
 #[test]
-fn what_is_taken_from_a_url_is_taken_from_its_exchange() {
+fn what_is_taken_from_a_url_is_taken_from_every_exchange() {
     let token = "f3a9c2e17b4d8a06";
+    let sent = exchange(
+        asked(URL),
+        answered(200, &format!(r#"{{"preview":"Reset: {URL}r?t={token}"}}"#)),
+    );
     let mut request = asked(&format!("{URL}password/reset/{token}?email=a"));
     request.headers = headers(&[&format!("X-Reset: {token}")]);
     let mut response = answered(
@@ -276,28 +282,29 @@ fn what_is_taken_from_a_url_is_taken_from_its_exchange() {
         &format!(r#"<input type="hidden" name="t" value="{token}"> {token:?}"#),
     );
     response.headers = headers(&[&format!("Location: /done?from={token}")]);
-    // Another exchange is not this one's: what it holds is its own.
-    let other = exchange(asked(URL), answered(200, token));
     let made = resetting()
-        .scrubbed(&cassette(vec![exchange(request, response), other]))
+        .scrubbed(&cassette(vec![sent, exchange(request, response)]))
         .unwrap();
     let [first, second] = &made.exchanges[..] else {
         panic!("two exchanges");
     };
     assert_eq!(
-        first.request.url,
+        body_of(&first.answer),
+        format!(r#"{{"preview":"Reset: {URL}r?t=[REDACTED]"}}"#)
+    );
+    assert_eq!(
+        second.request.url,
         format!("{URL}password/reset/[REDACTED]?email=a")
     );
-    assert_eq!(first.request.headers, headers(&["X-Reset: [REDACTED]"]));
+    assert_eq!(second.request.headers, headers(&["X-Reset: [REDACTED]"]));
     assert_eq!(
-        body_of(&first.answer),
+        body_of(&second.answer),
         r#"<input type="hidden" name="t" value="[REDACTED]"> "[REDACTED]""#
     );
     assert_eq!(
-        first.answer.as_ref().unwrap().headers,
+        second.answer.as_ref().unwrap().headers,
         headers(&["Location: /done?from=[REDACTED]"])
     );
-    assert_eq!(body_of(&second.answer), token);
 }
 
 #[test]

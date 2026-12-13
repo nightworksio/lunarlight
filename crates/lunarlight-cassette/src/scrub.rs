@@ -38,7 +38,7 @@ pub(crate) const KEPT: &[&str] = &[
 pub(crate) const MOST_BODY_BYTES: usize = 1 << 20;
 
 /// The fewest characters a value the rules take out of a request's URL has
-/// for it to be looked for in the rest of its exchange.
+/// for it to be looked for in the rest of the recording.
 ///
 /// Every value the rules take out of a URL is a credential to them, but a
 /// short one is also a word, a number or an id that a body holds for other
@@ -176,32 +176,17 @@ impl Scrub {
         secrets.extend(credentials_in(cassette));
         // A blank one is in every text.
         secrets.retain(|secret| !secret.expose().trim().is_empty());
-        let gate = Gate::new(&secrets).map_err(Refused::Rules)?;
         let rules = self.redact.clone().marker(REDACTED);
+        // What the rules take out of a request's URL is looked for in every
+        // exchange: an answer before it may have handed the URL out.
+        let found = from_urls(&knowing(&rules, &secrets)?, cassette);
+        secrets.extend(found);
+        let gate = Gate::new(&secrets).map_err(Refused::Rules)?;
         let mut redact = Redact::new(knowing(&rules, &secrets)?);
-        // An exchange whose URL a secret is taken out of looks for it in the
-        // rest of the exchange too, by a redactor and a gate of its own.
-        let mut own = Vec::with_capacity(cassette.exchanges.len());
-        let mut exchanges = Vec::with_capacity(cassette.exchanges.len());
-        for exchange in &cassette.exchanges {
-            let found = from_url(&redact.redactor, &exchange.request.url);
-            if found.is_empty() {
-                exchanges.push(self.redacted(exchange, &mut redact, &gate));
-                own.push(None);
-            } else {
-                let all = [secrets.as_slice(), found.as_slice()].concat();
-                let gate = Gate::new(&all).map_err(Refused::Rules)?;
-                let mut by = Redact::new(knowing(&rules, &all)?);
-                exchanges.push(self.redacted(exchange, &mut by, &gate));
-                own.push(Some(gate));
-            }
-        }
-        let gates = |index: usize| own.get(index).and_then(Option::as_ref).unwrap_or(&gate);
-        let redacted = Cassette {
-            recorded_at: cassette.recorded_at,
-            exchanges,
-        };
-        leak::check(gates, &redacted).map_err(Refused::Leak)?;
+        let redacted = each(cassette, |exchange| {
+            self.redacted(exchange, &mut redact, &gate)
+        });
+        leak::check(&gate, &redacted).map_err(Refused::Leak)?;
         let mut replace = Replace {
             pairs: &self.replace,
             ids: self.ids.as_ref().map(|ids| {
@@ -213,7 +198,7 @@ impl Scrub {
         };
         let replaced = each(&redacted, |exchange| rewritten(exchange, &mut replace));
         if replaced != redacted {
-            leak::check(gates, &replaced).map_err(Refused::Leak)?;
+            leak::check(&gate, &replaced).map_err(Refused::Leak)?;
         }
         Ok(replaced)
     }
@@ -269,11 +254,16 @@ fn knowing(rules: &Builder, secrets: &[Secret<String>]) -> Result<Redactor, Refu
     rules.clone().known(spelled).build().map_err(Refused::Rules)
 }
 
-/// What `redactor` takes out of `url`, around the markers in it, of
-/// [`SHORTEST_FROM_URL`] characters or more, each once.
-fn from_url(redactor: &Redactor, url: &str) -> Vec<Secret<String>> {
+/// What `redactor` takes out of the URL of each request of `cassette`,
+/// around the markers in it, of [`SHORTEST_FROM_URL`] characters or more,
+/// each once.
+fn from_urls(redactor: &Redactor, cassette: &Cassette) -> Vec<Secret<String>> {
     let mut found: Vec<Secret<String>> = Vec::new();
-    let pieces = Marked::new(url).around.into_iter();
+    let urls = cassette
+        .exchanges
+        .iter()
+        .map(|exchange| &exchange.request.url);
+    let pieces = urls.flat_map(|url| Marked::new(url).around);
     for value in pieces.flat_map(|piece| redactor.taken(piece)) {
         let long = value.expose().chars().count() >= SHORTEST_FROM_URL;
         if long && !found.iter().any(|held| held.expose() == value.expose()) {

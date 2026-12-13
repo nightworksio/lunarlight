@@ -28,16 +28,11 @@ impl fmt::Display for Leaks {
     }
 }
 
-/// Nothing, where `cassette` holds none of the secrets the gate of each
-/// exchange looks for, which `gates` hands out by its index, and no
+/// Nothing, where `cassette` holds none of the secrets `gate` looks for and no
 /// credential in the clear.
-pub(crate) fn check<'g>(
-    gates: impl Fn(usize) -> &'g Gate,
-    cassette: &Cassette,
-) -> Result<(), Leaks> {
+pub(crate) fn check(gate: &Gate, cassette: &Cassette) -> Result<(), Leaks> {
     let mut found = Vec::new();
     for (index, exchange) in cassette.exchanges.iter().enumerate() {
-        let gate = gates(index);
         let Exchange {
             request, answer, ..
         } = exchange;
@@ -118,8 +113,7 @@ mod tests {
         response.headers = vec![("X-Echo".to_owned(), escaped(&secret()))];
         let quiet = exchange(asked("https://api.example/"), answered(200, "[1]"));
         let mut found = cassette(vec![quiet.clone(), exchange(request, response)]);
-        let gate = gate();
-        let leaks = check(|_| &gate, &found).unwrap_err();
+        let leaks = check(&gate(), &found).unwrap_err();
         assert_eq!(
             leaks.places(),
             [
@@ -135,13 +129,13 @@ mod tests {
                 .starts_with("the cassette would hold a credential:\n- exchange 1, in the URL\n- ")
         );
         found.exchanges = vec![quiet];
-        assert_eq!(check(|_| &gate, &found), Ok(()));
+        assert_eq!(check(&gate(), &found), Ok(()));
         found.exchanges.push(exchange(
             asked("https://api.example/"),
             answered(200, &secret()),
         ));
         assert_eq!(
-            check(|_| &gate, &found).unwrap_err().places(),
+            check(&gate(), &found).unwrap_err().places(),
             ["exchange 1, in the body of the response"]
         );
     }
