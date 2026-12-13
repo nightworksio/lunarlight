@@ -476,6 +476,8 @@ fn each_byte_a_reader_s_lexer_turns_on_is_read_as_it_reads_it() {
         ("a = [1\tx, 2]", "2", "a.1"),
         ("a = [1  ", " ", "a"),
         ("a = { b.c = 1 }", "b", "a.b"),
+        ("a = { b = }", "=", "a.b"),
+        ("a = [[1], 2]", "], 2", "a.0"),
         ("a = 1\n# end", "d", ""),
         ("[t]\na = 1 # x", "", "t.a"),
         ("[t]\na = 1\n", "", "t"),

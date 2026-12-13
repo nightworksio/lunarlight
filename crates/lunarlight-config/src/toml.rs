@@ -569,8 +569,6 @@ impl Scan<'_> {
         let mut here = path.to_vec();
         loop {
             match self.byte() {
-                // Where the bracket holds the byte asked about, the next of
-                // the frame it opens finds it, at the frame's path.
                 Some(bracket @ (b'[' | b'{')) => {
                     self.advance(1);
                     let depth = here.len();
@@ -582,110 +580,87 @@ impl Scan<'_> {
                 }
                 Some(quote @ (b'"' | b'\'')) => {
                     self.string(quote);
-                    if self.passed() {
-                        return Some(here);
-                    }
                 }
-                _ => {
-                    self.scalar();
-                    if self.passed() {
-                        return Some(here);
-                    }
-                }
+                _ => self.scalar(),
             }
-            match self.next(&mut frames, &mut here) {
-                Next::Found => return Some(here),
-                Next::Value => {}
-                Next::Closed => return None,
+            // Once what was read holds the byte asked about, the path is the
+            // value's, or that of the frame a bracket opened: this is the
+            // one place reading stops at it.
+            if self.passed() {
+                return Some(here);
+            }
+            if !self.next(&mut frames, &mut here) {
+                return None;
             }
         }
     }
 
-    /// What comes after a value in the innermost of `frames`: the next
-    /// value, past the brackets that close frames on the way; the byte
-    /// asked about, where it is passed first; or the end of the last frame.
-    /// `here` is left the path of the value or of the byte.
-    fn next(&mut self, frames: &mut Vec<Frame>, here: &mut Vec<String>) -> Next {
-        loop {
-            let Some(frame) = frames.last_mut() else {
-                return Next::Closed;
-            };
+    /// Past what comes after a value in the innermost of `frames`, the
+    /// brackets that close frames on the way among it, up to the next
+    /// value, `here` left its path; or up to the byte asked about, where it
+    /// is passed first, `here` left the path of what holds it. Either way
+    /// the reader reads on, and `value` stops at that byte. False where the
+    /// last frame closes first.
+    fn next(&mut self, frames: &mut Vec<Frame>, here: &mut Vec<String>) -> bool {
+        while let Some(frame) = frames.last_mut() {
             here.truncate(frame.depth());
             self.blank();
             let Some(byte) = self.byte().filter(|_| !self.passed()) else {
-                return Next::Found;
+                return true;
             };
-            match frame {
-                Frame::Array { items, .. } => match byte {
-                    b']' | b',' => {
-                        self.advance(1);
-                        if self.passed() {
-                            return Next::Found;
-                        }
-                        if byte == b']' {
-                            frames.pop();
-                        }
-                    }
-                    _ => {
-                        // Each value is the array's next item, with a comma
-                        // before it or none, as the author counts them.
-                        here.push(items.to_string());
-                        *items = items.saturating_add(1);
-                        return Next::Value;
-                    }
-                },
-                Frame::Table { .. } => match byte {
-                    b'}' | b',' => {
-                        self.advance(1);
-                        if self.passed() {
-                            return Next::Found;
-                        }
-                        if byte == b'}' {
-                            frames.pop();
-                        }
-                    }
-                    _ => {
-                        let steps = self.keys();
-                        if self.passed() {
-                            let held = steps.get(..through(&steps, self.at)).unwrap_or(&[]);
-                            here.extend(held.iter().map(|step| step.key.clone()));
-                            return Next::Found;
-                        }
-                        if steps.is_empty() && self.byte() != Some(b'=') {
-                            // What no reader takes as a key is the table's:
-                            // an ASCII byte, as a key starts at any other.
-                            self.advance(1);
-                            if self.passed() {
-                                return Next::Found;
-                            }
-                            continue;
-                        }
-                        here.extend(steps.into_iter().map(|step| step.key));
-                        if self.byte() == Some(b'=') {
-                            self.advance(1);
-                            self.spaces();
-                            if self.passed() {
-                                return Next::Found;
-                            }
-                        }
-                        if self.byte().is_some_and(starts_value) {
-                            return Next::Value;
-                        }
-                    }
-                },
+            let closes = match frame {
+                Frame::Array { .. } => b']',
+                Frame::Table { .. } => b'}',
+            };
+            if byte == closes {
+                self.advance(1);
+                // The bracket that closes a frame is the frame's own.
+                if self.passed() {
+                    return true;
+                }
+                frames.pop();
+            } else if byte == b',' {
+                self.advance(1);
+            } else if let Frame::Array { items, .. } = frame {
+                // Each value is the array's next item, with a comma before
+                // it or none, as the author counts them.
+                here.push(items.to_string());
+                *items = items.saturating_add(1);
+                return true;
+            } else if self.entry(here) {
+                return true;
             }
         }
+        false
     }
-}
 
-/// What comes after a value within an array or an inline table.
-enum Next {
-    /// The byte asked about.
-    Found,
-    /// The next value.
-    Value,
-    /// The array or the table the value began closes.
-    Closed,
+    /// Past the keys of an entry of an inline table at the cursor, added to
+    /// `here`, and its `=`: whether the reader reads on, to the entry's
+    /// value or to the byte asked about where it is among them. False where
+    /// what follows is the table's.
+    fn entry(&mut self, here: &mut Vec<String>) -> bool {
+        let steps = self.keys();
+        if self.passed() {
+            let held = steps.get(..through(&steps, self.at)).unwrap_or(&[]);
+            here.extend(held.iter().map(|step| step.key.clone()));
+            return true;
+        }
+        if steps.is_empty() && self.byte() != Some(b'=') {
+            // What no reader takes as a key is the table's: an ASCII byte,
+            // as a key starts at any other.
+            self.advance(1);
+            return false;
+        }
+        here.extend(steps.into_iter().map(|step| step.key));
+        if self.byte() == Some(b'=') {
+            self.advance(1);
+            self.spaces();
+            if self.passed() {
+                return true;
+            }
+        }
+        self.byte().is_some_and(starts_value)
+    }
 }
 
 /// A basic string's text, its escapes read as a TOML reader reads them: a
