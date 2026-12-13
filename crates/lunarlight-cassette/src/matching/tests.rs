@@ -27,7 +27,7 @@ fn a_named_secret_is_matched_by_its_name() {
     }
     let mut recorded = asked(&format!("{URL}bot[REDACTED:READER]"));
     for (name, matches) in [("READER", true), ("WRITER", false)] {
-        let url = SecretText::plain(format!("{URL}bot")).then_secret(Secret::named(name, "a"));
+        let url = SecretText::plain(format!("{URL}bot")).and_secret(Secret::named(name, "a"));
         let request = Request::new(Method::Get, url);
         assert_eq!(Matching::default().matches(&recorded, &request), matches);
     }
@@ -46,9 +46,9 @@ fn a_name_the_request_has_no_secret_of_is_matched_by_it_alone() {
     ]);
     let signed = |key: Secret<String>| {
         let value = SecretText::plain("AWS4-HMAC-SHA256 Credential=")
-            .then_secret(key)
-            .then("/20270115/us-east-1/s3/aws4_request, SignedHeaders=host, Signature=")
-            .then_secret(Secret::named("X-Amz-Signature", "0f".repeat(32)));
+            .and_secret(key)
+            .and("/20270115/us-east-1/s3/aws4_request, SignedHeaders=host, Signature=")
+            .and_secret(Secret::named("X-Amz-Signature", "0f".repeat(32)));
         get().header("Authorization", value)
     };
     let matching = Matching::default().header("authorization");

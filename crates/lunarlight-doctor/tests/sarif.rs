@@ -57,7 +57,7 @@ fn every_shape() -> Report {
             .at(Location::at_column("config/app.toml", 9, 3))
             .shown(
                 "cache.url",
-                SecretText::plain("memcached://").then_secret(Secret::named("PASSWORD", "hunter2")),
+                SecretText::plain("memcached://").and_secret(Secret::named("PASSWORD", "hunter2")),
             )
             .withheld("TOKEN"),
     );

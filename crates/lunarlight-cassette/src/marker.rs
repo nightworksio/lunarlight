@@ -168,8 +168,8 @@ mod tests {
     #[test]
     fn a_secret_is_named_where_that_was_asked_for() {
         let text = SecretText::plain("Bearer ")
-            .then_secret(Secret::named("KEY", "a"))
-            .then_secret(Secret::new("b"));
+            .and_secret(Secret::named("KEY", "a"))
+            .and_secret(Secret::new("b"));
         assert_eq!(marked(&text, true), "Bearer [REDACTED:KEY][REDACTED]");
         assert_eq!(marked(&text, false), "Bearer [REDACTED][REDACTED]");
     }

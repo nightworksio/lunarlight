@@ -189,7 +189,7 @@ impl Authorization {
             Some(name) => Secret::named(name, encoded),
             None => Secret::new(encoded),
         };
-        Some(SecretText::plain("Basic ").then_secret(held))
+        Some(SecretText::plain("Basic ").and_secret(held))
     }
 
     /// The user and the password of credentials of the `Basic` scheme, in

@@ -109,8 +109,8 @@ pub(crate) mod testing {
             .shown(
                 "cache.url",
                 SecretText::plain("memcached://")
-                    .then_secret(Secret::named("CACHE_PASSWORD", SPECIMEN_KEY))
-                    .then("@cache.example"),
+                    .and_secret(Secret::named("CACHE_PASSWORD", SPECIMEN_KEY))
+                    .and("@cache.example"),
             )
             .withheld("CACHE_TOKEN"),
         );

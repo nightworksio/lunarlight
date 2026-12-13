@@ -275,7 +275,7 @@ mod tests {
     fn what_strayed_is_shown_without_its_credentials() {
         let file = include_str!("recording/notes.cassette");
         let replay = Replay::new(Cassette::from_json(file, Limits::new()).unwrap());
-        let signed = SecretText::plain(format!("{NOTES}/")).then_secret(Secret::new(KEY));
+        let signed = SecretText::plain(format!("{NOTES}/")).and_secret(Secret::new(KEY));
         let refused = answered(replay.send(Request::new(Method::Put, signed)))
             .unwrap()
             .unwrap_err();

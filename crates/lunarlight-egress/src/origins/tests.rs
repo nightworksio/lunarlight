@@ -210,7 +210,7 @@ fn a_redirect_leads_to_its_own_origin_or_a_listed_one() {
     assert!(!lead("https://other.example/"));
     assert!(!lead("http://api.example/"));
     assert!(!lead("not a url"));
-    let hidden = SecretText::plain("https://cdn.example").then_secret(Secret::new("/signed"));
+    let hidden = SecretText::plain("https://cdn.example").and_secret(Secret::new("/signed"));
     assert!(origins.lead(own, &hidden));
     assert!(!origins.lead("", &SecretText::plain("https://api.example/")));
 }

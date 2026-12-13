@@ -115,8 +115,8 @@ impl Auth {
                 value.push(0);
                 value.extend_from_slice(self.credential.expose().as_bytes());
                 SecretText::plain("AUTH PLAIN ")
-                    .then_secret(self.encoded(&value))
-                    .then("\r\n")
+                    .and_secret(self.encoded(&value))
+                    .and("\r\n")
             }
             Mechanism::Login => SecretText::plain("AUTH LOGIN\r\n"),
             Mechanism::Xoauth2 => {
@@ -126,8 +126,8 @@ impl Auth {
                     self.credential.expose()
                 ));
                 SecretText::plain("AUTH XOAUTH2 ")
-                    .then_secret(self.encoded(value.as_bytes()))
-                    .then("\r\n")
+                    .and_secret(self.encoded(value.as_bytes()))
+                    .and("\r\n")
             }
         }
     }
@@ -139,7 +139,7 @@ impl Auth {
 
     /// The password in base64, which `LOGIN` sends when asked.
     pub(crate) fn password_line(&self) -> SecretText {
-        SecretText::secret(self.encoded(self.credential.expose().as_bytes())).then("\r\n")
+        SecretText::secret(self.encoded(self.credential.expose().as_bytes())).and("\r\n")
     }
 
     /// A secret holding `value` in base64, named as the credential is.

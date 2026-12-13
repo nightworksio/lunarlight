@@ -212,8 +212,8 @@ mod tests {
         assert!(named.is_withheld());
         assert_eq!(named.printed(), "[REDACTED:CACHE_KEY]");
         let two = SecretText::secret(Secret::new(KEY))
-            .then("")
-            .then_secret(Secret::new(KEY));
+            .and("")
+            .and_secret(Secret::new(KEY));
         let pair = Evidence::shown("pair", two);
         assert!(pair.is_withheld());
         assert_eq!(pair.printed(), "[REDACTED][REDACTED]");
@@ -225,8 +225,8 @@ mod tests {
     #[test]
     fn a_value_that_is_partly_secret_keeps_its_plain_text() {
         let url = SecretText::plain("redis://cache:")
-            .then_secret(Secret::named("CACHE_PASSWORD", KEY))
-            .then("@cache.example:6379");
+            .and_secret(Secret::named("CACHE_PASSWORD", KEY))
+            .and("@cache.example:6379");
         let shown = Evidence::shown("cache.url", url);
         assert!(!shown.is_withheld());
         assert_eq!(

@@ -388,12 +388,12 @@ impl Signer {
         let mut query = request
             .url
             .clone()
-            .then(separator)
-            .then(format!("X-Amz-Algorithm={ALGORITHM}&X-Amz-Credential="))
-            .then_secret(Secret::new(encoded(
+            .and(separator)
+            .and(format!("X-Amz-Algorithm={ALGORITHM}&X-Amz-Credential="))
+            .and_secret(Secret::new(encoded(
                 self.keys.access_key_id.expose().as_bytes(),
             )))
-            .then(format!(
+            .and(format!(
                 "{}&X-Amz-Date={}&X-Amz-Expires={}",
                 encoded(format!("/{}", signature.scope).as_bytes()),
                 signature.date,
@@ -401,19 +401,19 @@ impl Signer {
             ));
         if let Some(token) = token.filter(|_| self.rules.session == TokenPlace::Signed) {
             query = query
-                .then("&X-Amz-Security-Token=")
-                .then_secret(Secret::new(encoded(token.expose().as_bytes())));
+                .and("&X-Amz-Security-Token=")
+                .and_secret(Secret::new(encoded(token.expose().as_bytes())));
         }
         query = query
-            .then(format!(
+            .and(format!(
                 "&X-Amz-SignedHeaders={}&X-Amz-Signature=",
                 encoded(signature.signed_headers.as_bytes())
             ))
-            .then_secret(signature.value.clone());
+            .and_secret(signature.value.clone());
         if let Some(token) = token.filter(|_| self.rules.session == TokenPlace::Added) {
             query = query
-                .then("&X-Amz-Security-Token=")
-                .then_secret(Secret::new(encoded(token.expose().as_bytes())));
+                .and("&X-Amz-Security-Token=")
+                .and_secret(Secret::new(encoded(token.expose().as_bytes())));
         }
         drop(url);
         let mut request = request;
@@ -654,12 +654,12 @@ impl Signature {
     #[must_use]
     pub fn authorization(&self) -> SecretText {
         SecretText::plain(format!("{ALGORITHM} Credential="))
-            .then_secret(self.access_key_id.clone())
-            .then(format!(
+            .and_secret(self.access_key_id.clone())
+            .and(format!(
                 "/{}, SignedHeaders={}, Signature=",
                 self.scope, self.signed_headers
             ))
-            .then_secret(self.value.clone())
+            .and_secret(self.value.clone())
     }
 }
 

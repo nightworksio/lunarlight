@@ -91,7 +91,7 @@ impl Credential {
     /// own word, written in its code.
     #[must_use]
     pub fn under(&self, scheme: &'static str) -> SecretText {
-        SecretText::plain(format!("{scheme} ")).then_secret(self.0.clone())
+        SecretText::plain(format!("{scheme} ")).and_secret(self.0.clone())
     }
 
     /// The credential, for the caller that sends it otherwise than in a

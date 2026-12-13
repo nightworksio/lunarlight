@@ -408,8 +408,8 @@ async fn signed<S: Signer + ?Sized>(
 #[must_use]
 pub fn authorization(token: &Secret<String>, key: &VapidKey) -> SecretText {
     SecretText::plain("vapid t=")
-        .then_secret(token.clone())
-        .then(format!(", k={}", key.application_server_key()))
+        .and_secret(token.clone())
+        .and(format!(", k={}", key.application_server_key()))
 }
 
 /// The host at the start of `rest`, the text after `https://`: up to the

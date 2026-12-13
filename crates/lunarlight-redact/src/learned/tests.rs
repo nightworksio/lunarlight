@@ -42,7 +42,7 @@ fn text(learned: &Learned, text: &str) -> String {
 }
 
 fn sending(value: &str) -> SecretText {
-    SecretText::plain("Bearer ").then_secret(Secret::named("minted", value))
+    SecretText::plain("Bearer ").and_secret(Secret::named("minted", value))
 }
 
 fn hours(hours: u64) -> Duration {
@@ -112,7 +112,7 @@ fn a_value_a_text_carries_is_removed_by_every_clone() {
     let learned = learned(8);
     let value = token("Pk7");
     let hook = token("w2W");
-    let url = SecretText::plain("https://hooks.example/").then_secret(Secret::new(hook.as_str()));
+    let url = SecretText::plain("https://hooks.example/").and_secret(Secret::new(hook.as_str()));
     let clone = learned.clone();
     clone.sent(&sending(&value));
     clone.sent(&url);

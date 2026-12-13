@@ -78,7 +78,7 @@ fn now<T>(future: impl Future<Output = T>) -> T {
 }
 
 fn login() -> SecretText {
-    SecretText::plain("AUTH PLAIN ").then_secret(Secret::new("hunter2"))
+    SecretText::plain("AUTH PLAIN ").and_secret(Secret::new("hunter2"))
 }
 
 #[test]
@@ -123,8 +123,8 @@ fn a_stream_whose_dial_allows_cleartext_writes_a_secret_plain() {
 fn a_socket_sends_a_secret_over_wss_alone_unless_cleartext_is_allowed() {
     let identify = || {
         SecretText::plain("{\"token\":\"")
-            .then_secret(Secret::new("tok"))
-            .then("\"}")
+            .and_secret(Secret::new("tok"))
+            .and("\"}")
     };
     let plain = Handshake::new("ws://gateway.example/");
     let mut guarded = Guarded::socket(Kept::default(), &plain);

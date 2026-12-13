@@ -14,8 +14,8 @@ fn submission() -> Dial {
 
 fn login() -> SecretText {
     SecretText::plain("AUTH PLAIN ")
-        .then_secret(Secret::new("hunter2"))
-        .then("\r\n")
+        .and_secret(Secret::new("hunter2"))
+        .and("\r\n")
 }
 
 fn read(stream: &mut dyn DynStream, most: usize) -> Result<Vec<u8>, HttpError> {

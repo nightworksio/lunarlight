@@ -82,8 +82,8 @@ fn an_error_keeps_what_the_client_said_and_how_often_it_was_tried() {
 #[test]
 fn a_secret_in_the_url_reaches_neither_the_url_nor_the_reason() {
     let url = SecretText::plain("https://api.example/bot")
-        .then_secret(Secret::named("BOT_TOKEN", a_credential()))
-        .then("/send");
+        .and_secret(Secret::named("BOT_TOKEN", a_credential()))
+        .and("/send");
     let quoted = format!("error sending request for {}", *url.expose());
     let error = HttpError::new(UnansweredKind::Broken, &url, quoted);
     assert_eq!(error.url(), "https://api.example/bot[REDACTED]/send");
@@ -98,10 +98,10 @@ fn a_secret_in_the_url_reaches_neither_the_url_nor_the_reason() {
 fn a_secret_holding_another_is_taken_out_whole() {
     let longer = format!("{}-longer", a_credential());
     let url = SecretText::plain("https://api.example/")
-        .then_secret(Secret::new(a_credential()))
-        .then("/")
-        .then_secret(Secret::new(longer.clone()))
-        .then_secret(Secret::new(""));
+        .and_secret(Secret::new(a_credential()))
+        .and("/")
+        .and_secret(Secret::new(longer.clone()))
+        .and_secret(Secret::new(""));
     let error = HttpError::new(
         UnansweredKind::Broken,
         &url,

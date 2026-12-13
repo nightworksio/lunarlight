@@ -168,8 +168,8 @@ async fn a_connection_turned_to_tls_says_so_and_turns_once<P: StreamPeer>(
         "a connection was turned to TLS twice",
     )?;
     let login = SecretText::plain("AUTH ")
-        .then_secret(Secret::new("hunter2"))
-        .then("\r\n");
+        .and_secret(Secret::new("hunter2"))
+        .and("\r\n");
     stream.write(login).await?;
     reads(&mut stream, "235\r\n").await?;
     stream.close().await;
@@ -200,7 +200,7 @@ async fn tls_that_fails_to_begin_secures_nothing<P: StreamPeer>(peer: &P) -> Res
         !(failed_as_it_began && stream.secured()),
         "a connection whose TLS failed says it is secured",
     )?;
-    let secret = SecretText::secret(Secret::new("hunter2")).then("\r\n");
+    let secret = SecretText::secret(Secret::new("hunter2")).and("\r\n");
     let written = stream.write(secret).await;
     let unwritten = match written {
         Ok(()) => false,
@@ -297,7 +297,7 @@ async fn no_secret_is_written_before_the_stream_is_secured<P: StreamPeer>(
         Said::Hears(bytes("hunter2\r\n")),
         Said::Closes,
     ];
-    let secret = || SecretText::secret(Secret::new("hunter2")).then("\r\n");
+    let secret = || SecretText::secret(Secret::new("hunter2")).and("\r\n");
     let (dial, served) = peer.serve(script.clone(), false);
     let mut stream = peer.dialer().dial(dial).await?;
     reads(&mut stream, "ready\r\n").await?;

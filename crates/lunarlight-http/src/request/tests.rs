@@ -116,7 +116,7 @@ fn a_conditional_request_leaves_out_a_validator_no_header_can_carry() {
 
 #[test]
 fn a_request_displays_with_its_secrets_redacted_and_its_body_where_asked() {
-    let url = SecretText::plain("https://example.org/hook/").then_secret(token().secret().clone());
+    let url = SecretText::plain("https://example.org/hook/").and_secret(token().secret().clone());
     let request = Request::new(Method::Post, url)
         .header("Content-Type", SecretText::plain(media::JSON))
         .body(r#"{"content":"hi"}"#);

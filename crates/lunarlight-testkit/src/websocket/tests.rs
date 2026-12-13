@@ -27,8 +27,8 @@ fn a_socket_speaks_as_it_was_scripted_and_is_kept() {
         Ok(Received::Text("{\"op\":10}".to_owned()))
     );
     let identify = SecretText::plain("{\"token\":\"")
-        .then_secret(Secret::new("tok"))
-        .then("\"}");
+        .and_secret(Secret::new("tok"))
+        .and("\"}");
     finished(socket.send(identify)).unwrap();
     finished(socket.send_binary(vec![1, 2])).unwrap();
     assert_eq!(finished(socket.receive()), Ok(Received::Heard));

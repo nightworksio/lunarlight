@@ -282,27 +282,27 @@ impl RequestPayload {
         let mut out = SecretText::plain(format!(
             "{{\"version\":\"{VERSION}\",\"routeKey\":\"{DEFAULT}\",\"rawPath\":"
         ))
-        .then_secret(quoted_secret(&self.path))
-        .then(",\"rawQueryString\":")
-        .then_secret(quoted_secret(&self.query));
+        .and_secret(quoted_secret(&self.path))
+        .and(",\"rawQueryString\":")
+        .and_secret(quoted_secret(&self.query));
         out = written_cookies(out, &cookies);
-        out = written_headers(out.then(",\"headers\":"), &self.headers, "cookie");
-        out = out.then(format!(
+        out = written_headers(out.and(",\"headers\":"), &self.headers, "cookie");
+        out = out.and(format!(
             ",\"requestContext\":{{\"http\":{{\"method\":{},\"path\":",
             quoted(&self.method)
         ));
-        out = out.then_secret(quoted_secret(&self.path));
+        out = out.and_secret(quoted_secret(&self.path));
         if let Some(address) = self.source_ip {
-            out = out.then(format!(",\"sourceIp\":\"{address}\""));
+            out = out.and(format!(",\"sourceIp\":\"{address}\""));
         }
-        out = out.then("}");
+        out = out.and("}");
         if let Some(id) = &self.request_id {
-            out = out.then(format!(",\"requestId\":{}", quoted(id)));
+            out = out.and(format!(",\"requestId\":{}", quoted(id)));
         }
-        out = out.then(format!(
+        out = out.and(format!(
             ",\"routeKey\":\"{DEFAULT}\",\"stage\":\"{DEFAULT}\"}}"
         ));
-        written_body(out, &self.body).then("}")
+        written_body(out, &self.body).and("}")
     }
 }
 
@@ -357,7 +357,7 @@ pub fn response(response: &Response) -> Result<SecretText, PayloadError> {
     let out = written_headers(out, &response.headers, "set-cookie");
     let out = written_cookies(out, &cookies);
     let body = response.body.as_deref().unwrap_or_default();
-    Ok(written_body(out, body).then("}"))
+    Ok(written_body(out, body).and("}"))
 }
 
 /// The text of the member `name` of `node`, where it has one.
@@ -411,14 +411,14 @@ fn written_cookies(out: SecretText, cookies: &[Secret<String>]) -> SecretText {
     if cookies.is_empty() {
         return out;
     }
-    let mut out = out.then(",\"cookies\":[");
+    let mut out = out.and(",\"cookies\":[");
     for (at, cookie) in cookies.iter().enumerate() {
         if at > 0 {
-            out = out.then(",");
+            out = out.and(",");
         }
-        out = out.then_secret(quoted_secret(cookie.expose()));
+        out = out.and_secret(quoted_secret(cookie.expose()));
     }
-    out.then("]")
+    out.and("]")
 }
 
 /// `out`, then `headers` as one JSON object, but the header `left_out`:
@@ -432,10 +432,10 @@ fn written_headers(out: SecretText, headers: &Headers, left_out: &str) -> Secret
             names.push(lower);
         }
     }
-    let mut out = out.then("{");
+    let mut out = out.and("{");
     for (at, name) in names.iter().enumerate() {
         let comma = if at > 0 { "," } else { "" };
-        out = out.then(format!("{comma}{}:", quoted(name)));
+        out = out.and(format!("{comma}{}:", quoted(name)));
         let values: Vec<&SecretText> = headers.all(name).collect();
         let secret = values.iter().any(|value| value.holds_secret());
         let mut joined = Zeroizing::new(String::new());
@@ -446,12 +446,12 @@ fn written_headers(out: SecretText, headers: &Headers, left_out: &str) -> Secret
             joined.push_str(&value.expose());
         }
         out = if secret {
-            out.then_secret(quoted_secret(&joined))
+            out.and_secret(quoted_secret(&joined))
         } else {
-            out.then(quoted(&joined))
+            out.and(quoted(&joined))
         };
     }
-    out.then("}")
+    out.and("}")
 }
 
 /// `out`, then the members `body` and `isBase64Encoded` of `body`: as text
@@ -466,9 +466,9 @@ fn written_body(out: SecretText, body: &[u8]) -> SecretText {
         STANDARD.encode_string(body, &mut written);
         (written, true)
     };
-    out.then(",\"body\":")
-        .then_secret(quoted_secret(&text))
-        .then(format!(",\"isBase64Encoded\":{encoded}"))
+    out.and(",\"body\":")
+        .and_secret(quoted_secret(&text))
+        .and(format!(",\"isBase64Encoded\":{encoded}"))
 }
 
 /// Why an event was not read as a request, or a response not written.

@@ -285,7 +285,7 @@ async fn a_host_that_cannot_be_reached_says_why_without_its_url() {
     let port = listener.local_addr().unwrap().port();
     drop(listener);
     let url = SecretText::plain(format!("http://127.0.0.1:{port}/"))
-        .then_secret(token(["hunter ", "two"]));
+        .and_secret(token(["hunter ", "two"]));
     let request = Request::new(Method::Get, url);
     let error = internal().send(request).await.unwrap_err();
     assert_eq!(error.unanswered(), UnansweredKind::Unconnected);
@@ -381,8 +381,8 @@ fn a_proxy_is_refused_where_internal_addresses_are() {
 #[test]
 fn a_proxy_that_is_no_url_is_refused_without_being_shown() {
     let url = SecretText::plain("http://ana:")
-        .then_secret(token(["hunter", "2"]))
-        .then("@exa mple:3128");
+        .and_secret(token(["hunter", "2"]))
+        .and("@exa mple:3128");
     let error = ReqwestHttp::new(through(Proxy::At(url))).unwrap_err();
     assert!(matches!(error, BuildError::Proxy { .. }), "{error}");
     assert!(!error.to_string().contains("hunter"), "{error}");
@@ -391,14 +391,14 @@ fn a_proxy_that_is_no_url_is_refused_without_being_shown() {
 #[test]
 fn a_user_is_told_to_a_proxy_over_https_alone() {
     let clear = SecretText::plain("http://ana:")
-        .then_secret(token(["hunter", "2"]))
-        .then("@proxy.example:3128");
+        .and_secret(token(["hunter", "2"]))
+        .and("@proxy.example:3128");
     let error = ReqwestHttp::new(through(Proxy::At(clear))).unwrap_err();
     assert_eq!(error.kind(), "proxy");
     assert!(!error.to_string().contains("hunter"), "{error}");
     let secured = SecretText::plain("https://ana:")
-        .then_secret(token(["hunter", "2"]))
-        .then("@proxy.example:3128");
+        .and_secret(token(["hunter", "2"]))
+        .and("@proxy.example:3128");
     assert!(ReqwestHttp::new(through(Proxy::At(secured))).is_ok());
     let anonymous = SecretText::plain("http://proxy.example:3128");
     assert!(ReqwestHttp::new(through(Proxy::At(anonymous))).is_ok());

@@ -821,7 +821,7 @@ fn base(api: &str) -> String {
 fn ticketed(address: &str) -> SecretText {
     match address.split_once('?') {
         Some((before, query)) => {
-            SecretText::plain(format!("{before}?")).then_secret(Secret::new(query))
+            SecretText::plain(format!("{before}?")).and_secret(Secret::new(query))
         }
         None => SecretText::plain(address),
     }

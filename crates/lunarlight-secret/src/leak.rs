@@ -49,9 +49,9 @@ fn every_showing(value: &str) -> Vec<(&'static str, Vec<String>)> {
     let unnamed = Secret::<String>::new(value);
     let bytes = Secret::<Vec<u8>>::named("KEY", value.as_bytes());
     let text = SecretText::plain("Bearer ")
-        .then_secret(named.clone())
-        .then("&")
-        .then_secret(unnamed.clone());
+        .and_secret(named.clone())
+        .and("&")
+        .and_secret(unnamed.clone());
     let segment = Segment::Secret(named.clone());
     let environment = EnvSecrets::from_vars([
         ("TOKEN".to_owned(), value.to_owned()),

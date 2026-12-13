@@ -113,7 +113,7 @@ fn a_redirect_to_another_origin_takes_no_credential_along() {
     }
     let secret = Request::new(Method::Get, SecretText::plain(HERE)).header(
         "User-Agent",
-        SecretText::plain("acme/1 ").then_secret(token()),
+        SecretText::plain("acme/1 ").and_secret(token()),
     );
     let next = next(&secret, &moved(302, "https://cdn.example/")).unwrap();
     assert_eq!(next.headers, Headers::new());

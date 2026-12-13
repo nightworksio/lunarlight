@@ -147,11 +147,11 @@ fn a_presigned_preview_is_the_presigned_url_with_every_credential_left_empty() {
 
 #[test]
 fn a_secret_the_request_holds_is_written_empty_too() {
-    let url = SecretText::plain("https://example.amazonaws.com/?Token=")
-        .then_secret(Secret::new("t0ken"));
+    let url =
+        SecretText::plain("https://example.amazonaws.com/?Token=").and_secret(Secret::new("t0ken"));
     let request = Request::new(Method::Get, url).header(
         "X-Note",
-        SecretText::plain("a ").then_secret(Secret::new("hidden")),
+        SecretText::plain("a ").and_secret(Secret::new("hidden")),
     );
     let preview = Unkeyed::new("us-east-1", "service")
         .unwrap()

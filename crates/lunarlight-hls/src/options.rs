@@ -189,7 +189,7 @@ mod tests {
     #[test]
     fn an_address_or_a_variable_with_a_secret_in_it_is_never_shown() {
         let address =
-            SecretText::plain("https://a.example/p.m3u8?token=").then_secret(Secret::new("hush"));
+            SecretText::plain("https://a.example/p.m3u8?token=").and_secret(Secret::new("hush"));
         let imported = Variables::new().with("token", "quiet").unwrap();
         let shown = format!("{:?}", Options::new().address(address).imported(imported));
         assert!(!shown.contains("hush"), "{shown}");

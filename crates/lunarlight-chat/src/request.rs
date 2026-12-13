@@ -156,7 +156,7 @@ impl Target {
 /// its origin shown and the rest held.
 fn waited(url: &Secret<String>) -> SecretText {
     let joint = if url.expose().contains('?') { '&' } else { '?' };
-    led(url.expose(), LED).then(format!("{joint}wait=true"))
+    led(url.expose(), LED).and(format!("{joint}wait=true"))
 }
 
 #[cfg(test)]

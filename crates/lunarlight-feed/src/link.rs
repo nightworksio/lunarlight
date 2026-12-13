@@ -249,10 +249,10 @@ mod tests {
     #[test]
     fn no_credential_of_the_address_is_carried_into_a_link() {
         let address = SecretText::plain("https://reader:")
-            .then_secret(Secret::new("pass"))
-            .then("@example.org/feed?token=")
-            .then_secret(Secret::new("hush"))
-            .then("#top");
+            .and_secret(Secret::new("pass"))
+            .and("@example.org/feed?token=")
+            .and_secret(Secret::new("hush"))
+            .and("#top");
         let base = document(Some(&address), None);
         assert_eq!(
             base.as_ref().map(Url::as_str),

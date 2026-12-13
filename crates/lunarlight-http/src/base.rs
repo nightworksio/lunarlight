@@ -364,7 +364,7 @@ pub fn origin_of(url: &str) -> Option<String> {
 pub fn led(url: &str, name: &str) -> SecretText {
     let shown = origin_of(url).and_then(|origin| {
         let rest = url.strip_prefix(&origin)?;
-        Some(SecretText::plain(origin).then_secret(Secret::named(name, rest)))
+        Some(SecretText::plain(origin).and_secret(Secret::named(name, rest)))
     });
     shown.unwrap_or_else(|| SecretText::secret(Secret::named(name, url)))
 }

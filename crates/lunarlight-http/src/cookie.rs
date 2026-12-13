@@ -333,8 +333,8 @@ impl SetCookie {
             attributes.push_str(same_site.written());
         }
         SecretText::plain(format!("{}=", self.name))
-            .then_secret(self.value.clone())
-            .then(attributes)
+            .and_secret(self.value.clone())
+            .and(attributes)
     }
 }
 
@@ -385,8 +385,8 @@ where
         }
         let before = if at == 0 { "" } else { "; " };
         header = header
-            .then(format!("{before}{name}="))
-            .then_secret(value.clone());
+            .and(format!("{before}{name}="))
+            .and_secret(value.clone());
     }
     Ok(header)
 }

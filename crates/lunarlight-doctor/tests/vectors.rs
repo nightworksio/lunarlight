@@ -147,12 +147,12 @@ fn evidence(seen: &Seen) -> Evidence {
     let mut value = SecretText::default();
     for piece in pieces {
         value = match piece {
-            Piece::Plain { plain } => value.then(plain),
+            Piece::Plain { plain } => value.and(plain),
             Piece::Secret {
                 secret,
                 name: Some(name),
-            } => value.then_secret(Secret::named(name, secret.as_str())),
-            Piece::Secret { secret, name: None } => value.then_secret(Secret::new(secret.as_str())),
+            } => value.and_secret(Secret::named(name, secret.as_str())),
+            Piece::Secret { secret, name: None } => value.and_secret(Secret::new(secret.as_str())),
         };
     }
     Evidence::shown(&seen.name, value)

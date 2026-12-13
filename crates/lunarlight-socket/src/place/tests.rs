@@ -108,7 +108,7 @@ fn each_refusal_reads_as_a_sentence_and_names_its_kind() {
 #[test]
 fn a_place_shows_where_it_leads_and_nothing_it_asks_for() {
     let ticket =
-        SecretText::plain("wss://push.example/live?ticket=").then_secret(Secret::new("t-1"));
+        SecretText::plain("wss://push.example/live?ticket=").and_secret(Secret::new("t-1"));
     let place = Handshake::new(ticket).place().unwrap();
     assert_eq!(place.target(), "/live?ticket=t-1");
     assert_eq!(
@@ -121,8 +121,8 @@ fn a_place_shows_where_it_leads_and_nothing_it_asks_for() {
 #[test]
 fn a_socket_s_url_is_the_web_url_it_shares_a_host_with_its_secrets_where_they_were() {
     let ticket = SecretText::plain("WSS://push.example/?ticket=")
-        .then_secret(Secret::new("t-1"))
-        .then("&v=2");
+        .and_secret(Secret::new("t-1"))
+        .and("&v=2");
     let web = Handshake::new(ticket).web().unwrap();
     assert_eq!(
         web.expose().as_str(),
@@ -159,7 +159,7 @@ fn no_web_url_is_given_for_a_url_no_socket_is_opened_to() {
     ] {
         assert_eq!(Handshake::new(url).web().err(), Some(why), "{url}");
     }
-    let split = SecretText::plain("w").then("ss://gateway.example/");
+    let split = SecretText::plain("w").and("ss://gateway.example/");
     assert_eq!(Handshake::new(split).web().err(), Some(NotASocket::Scheme));
     assert_eq!(
         Handshake::new(SecretText::default()).web().err(),
@@ -172,7 +172,7 @@ fn a_handshake_is_sent_to_the_socket_url_a_web_url_spells() {
     let handshake = Handshake::new("WSS://API.example:443")
         .header("authorization", SecretText::secret(Secret::new("tok")))
         .at_most(1 << 10);
-    let judged = SecretText::plain("https://api.example/?ticket=").then_secret(Secret::new("t-1"));
+    let judged = SecretText::plain("https://api.example/?ticket=").and_secret(Secret::new("t-1"));
     let sent = handshake.clone().at_web(&judged).unwrap();
     assert_eq!(sent.url.expose().as_str(), "wss://api.example/?ticket=t-1");
     assert_eq!(sent.url.redacted(), "wss://api.example/?ticket=[REDACTED]");

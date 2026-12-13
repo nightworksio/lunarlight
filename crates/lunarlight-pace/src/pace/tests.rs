@@ -266,7 +266,7 @@ fn a_refusal_prints_no_secret_of_the_request() {
         Budget::UNLIMITED.requests(0),
     );
     let url = SecretText::plain("https://api.example/notes?key=")
-        .then_secret(Secret::new("hunter2-secret-key".to_owned()));
+        .and_secret(Secret::new("hunter2-secret-key".to_owned()));
     let refused = timer
         .ran(pace.send(Request::new(Method::Get, url)))
         .unwrap()

@@ -289,7 +289,7 @@ struct Url {
 
 impl From<Url> for SecretText {
     fn from(url: Url) -> Self {
-        Self::secret(url.secret).then(url.added)
+        Self::secret(url.secret).and(url.added)
     }
 }
 

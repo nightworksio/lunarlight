@@ -390,8 +390,8 @@ impl<C: Clock> Jar<C> {
             kept.used = tick;
             let before = if at == 0 { "" } else { "; " };
             header = header
-                .then(format!("{before}{}=", kept.name))
-                .then_secret(kept.value.clone());
+                .and(format!("{before}{}=", kept.name))
+                .and_secret(kept.value.clone());
         }
         Some(header)
     }

@@ -697,8 +697,8 @@ impl Learned {
         let text = pieces
             .into_iter()
             .fold(SecretText::default(), |text, piece| match piece {
-                Piece::Plain(plain) => text.then(plain),
-                Piece::Secret(secret) => text.then_secret(secret.into()),
+                Piece::Plain(plain) => text.and(plain),
+                Piece::Secret(secret) => text.and_secret(secret.into()),
             });
         self.0.sent(&text);
         Ok(())

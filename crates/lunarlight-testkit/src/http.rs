@@ -241,15 +241,15 @@ mod tests {
     #[test]
     fn what_strayed_is_shown_without_its_secrets() {
         let token = "tok-4f9a";
-        let signed = SecretText::plain("https://api.example/bot").then_secret(Secret::new(token));
+        let signed = SecretText::plain("https://api.example/bot").and_secret(Secret::new(token));
         let http = ScriptedHttp::default()
-            .answering(Method::Put, signed.clone().then("/unused"), answer(""))
+            .answering(Method::Put, signed.clone().and("/unused"), answer(""))
             .answering(
                 Method::Get,
                 format!("{NOTES}?page=2&api_key={token}"),
                 answer(""),
             );
-        finished(http.send(Request::new(Method::Put, signed.then("/asked")))).unwrap_err();
+        finished(http.send(Request::new(Method::Put, signed.and("/asked")))).unwrap_err();
         let strayed = http.finish().unwrap_err();
         assert_eq!(strayed.kind(), "strayed");
         assert_eq!(

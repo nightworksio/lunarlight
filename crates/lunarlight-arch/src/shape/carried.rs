@@ -17,7 +17,7 @@
 //! is the first of the arguments of a call to `header`, `replacing`, `add`
 //! or `set`, or the first of a tuple, as a list of headers holds it. Its
 //! value is built from a raw secret where it holds `SecretText::secret`,
-//! `then_secret`, `Secret::new`, `Secret::named` or `Secret::from`, a call
+//! `and_secret`, `Secret::new`, `Secret::named` or `Secret::from`, a call
 //! of an `expose…` method, or `format!`, outside what a
 //! `Credential::<function>(…)` is handed to check, or is a name a `let`
 //! before it in the same body bound to such a value.
@@ -155,7 +155,7 @@ fn builds(tokens: &[TokenTree]) -> bool {
                     && is_punct(tokens.get(at + 2), ':')
                     && items.iter().any(|item| is_ident(tokens.get(at + 3), item))
             };
-            name == "then_secret"
+            name == "and_secret"
                 || name.starts_with("expose")
                 || (name == "format" && is_punct(tokens.get(at + 1), '!'))
                 || path("SecretText", &["secret"])

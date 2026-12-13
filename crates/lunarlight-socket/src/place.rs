@@ -156,8 +156,8 @@ fn rescheme(url: &SecretText, schemes: &[(&str, &str)]) -> Option<SecretText> {
     };
     for segment in rest {
         rewritten = match segment {
-            Segment::Plain(text) => rewritten.then(text.as_str()),
-            Segment::Secret(secret) => rewritten.then_secret(secret.clone()),
+            Segment::Plain(text) => rewritten.and(text.as_str()),
+            Segment::Secret(secret) => rewritten.and_secret(secret.clone()),
         };
     }
     Some(rewritten)

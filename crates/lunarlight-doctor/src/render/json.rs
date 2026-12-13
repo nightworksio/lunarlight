@@ -179,7 +179,7 @@ mod tests {
                 .shown("whole", Secret::new(SPECIMEN_KEY))
                 .shown(
                     "part",
-                    SecretText::plain("Bearer ").then_secret(Secret::new(SPECIMEN_KEY)),
+                    SecretText::plain("Bearer ").and_secret(Secret::new(SPECIMEN_KEY)),
                 ),
         );
         let line = report.json().to_string();

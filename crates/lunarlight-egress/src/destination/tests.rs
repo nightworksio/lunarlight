@@ -19,14 +19,14 @@ fn a_url_whose_host_is_plainly_written_is_kept_with_its_secrets_where_they_were(
         "https://[2000::7]/",
         "https://api.example/a b|\u{fc}/",
     ] {
-        let given = SecretText::plain(opening).then_secret(token()).then("/x");
+        let given = SecretText::plain(opening).and_secret(token()).and("/x");
         assert_eq!(spelled(&given), given, "{opening}");
     }
 }
 
 #[test]
 fn a_url_spelled_another_way_is_replaced_and_still_shows_no_secret() {
-    let given = SecretText::plain("https://api.example:443/").then_secret(token());
+    let given = SecretText::plain("https://api.example:443/").and_secret(token());
     let spelled = spelled(&given);
     assert_eq!(spelled.redacted(), "[REDACTED]");
     assert_eq!(

@@ -54,7 +54,7 @@ fn only_a_wss_url_is_secured() {
 fn a_secret_in_the_url_or_a_header_is_one_the_handshake_holds() {
     let plain = Handshake::new("wss://gateway.example/").header("user-agent", "bot");
     assert!(!plain.holds_secret());
-    let ticket = SecretText::plain("wss://push.example/?ticket=").then_secret(Secret::new("t-1"));
+    let ticket = SecretText::plain("wss://push.example/?ticket=").and_secret(Secret::new("t-1"));
     assert!(Handshake::new(ticket).holds_secret());
     let signed = plain.header("authorization", SecretText::secret(Secret::new("tok")));
     assert!(signed.holds_secret());
@@ -178,11 +178,11 @@ fn a_server_chooses_one_sub_protocol_of_those_offered_or_none_where_none_was() {
 #[test]
 fn a_secret_is_unsendable_over_a_socket_that_is_not_secured_unless_allowed() {
     let why = "it is not secured, so no secret is sent in its handshake";
-    let token = || SecretText::plain("Bot ").then_secret(Secret::new("t-1"));
+    let token = || SecretText::plain("Bot ").and_secret(Secret::new("t-1"));
     let signed = Handshake::new("ws://gateway.example/").header("authorization", token());
     assert!(signed.exposes_secret());
     assert_eq!(signed.unsendable().as_deref(), Some(why));
-    let ticket = SecretText::plain("ws://push.example/?ticket=").then_secret(Secret::new("t-1"));
+    let ticket = SecretText::plain("ws://push.example/?ticket=").and_secret(Secret::new("t-1"));
     assert_eq!(Handshake::new(ticket).unsendable().as_deref(), Some(why));
     for sendable in [
         signed.clone().cleartext_allowed(),

@@ -43,14 +43,14 @@ impl SecretText {
 
     /// The text followed by the plain `text`.
     #[must_use]
-    pub fn then(mut self, text: impl Into<String>) -> Self {
+    pub fn and(mut self, text: impl Into<String>) -> Self {
         self.0.push(Segment::Plain(text.into()));
         self
     }
 
     /// The text followed by `secret`.
     #[must_use]
-    pub fn then_secret(mut self, secret: Secret<String>) -> Self {
+    pub fn and_secret(mut self, secret: Secret<String>) -> Self {
         self.0.push(Segment::Secret(secret));
         self
     }

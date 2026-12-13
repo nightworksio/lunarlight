@@ -20,7 +20,7 @@ fn asked(handshake: &Handshake) -> Result<String, String> {
 
 #[test]
 fn the_request_carries_the_protocol_s_headers_then_the_caller_s() {
-    let token = SecretText::plain("Bot ").then_secret(lunarlight_secret::Secret::new("t-1"));
+    let token = SecretText::plain("Bot ").and_secret(lunarlight_secret::Secret::new("t-1"));
     let handshake = handshake()
         .protocol("v1.chat")
         .protocol("v2.chat")
@@ -37,7 +37,7 @@ fn the_request_carries_the_protocol_s_headers_then_the_caller_s() {
 
 #[test]
 fn a_request_is_refused_where_the_handshake_says_it_cannot_be_sent() {
-    let token = || SecretText::plain("Bot ").then_secret(lunarlight_secret::Secret::new("t-1"));
+    let token = || SecretText::plain("Bot ").and_secret(lunarlight_secret::Secret::new("t-1"));
     for refused in [
         handshake().header("x-a", "1\r\nhost: elsewhere"),
         handshake().header("HOST", "elsewhere"),

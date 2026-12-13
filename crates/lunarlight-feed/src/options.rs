@@ -119,7 +119,7 @@ mod tests {
     #[test]
     fn an_address_with_a_secret_in_it_is_never_shown() {
         let address =
-            SecretText::plain("https://example.org/feed?token=").then_secret(Secret::new("hush"));
+            SecretText::plain("https://example.org/feed?token=").and_secret(Secret::new("hush"));
         let shown = format!("{:?}", Options::new().address(address));
         assert!(!shown.contains("hush"), "{shown}");
         assert!(shown.contains("[REDACTED]"), "{shown}");

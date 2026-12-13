@@ -112,7 +112,7 @@ mod tests {
             assert_eq!(asking(url).as_deref(), Ok(web), "{url}");
         }
         let ticket =
-            SecretText::plain("wss://push.example/?ticket=").then_secret(Secret::new("t-1"));
+            SecretText::plain("wss://push.example/?ticket=").and_secret(Secret::new("t-1"));
         assert_eq!(
             asking(ticket).as_deref(),
             Ok("https://push.example/?ticket=t-1")
@@ -147,7 +147,7 @@ mod tests {
 
     #[test]
     fn a_secret_is_not_asked_for_over_a_socket_that_is_not_secured() {
-        let token = || SecretText::plain("Bot ").then_secret(Secret::new("t-1"));
+        let token = || SecretText::plain("Bot ").and_secret(Secret::new("t-1"));
         let signed = Handshake::new("ws://gateway.example/").header("authorization", token());
         assert_eq!(
             asked(&signed).map(|_| ()),

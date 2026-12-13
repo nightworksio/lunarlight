@@ -761,10 +761,10 @@ impl<R: Random> Session<R> {
         let resuming = std::mem::take(&mut self.resuming);
         if let (true, Some(session), Some(sequence)) = (resuming, &self.id, self.sequence) {
             return SecretText::plain(format!("{{\"op\":{RESUME},\"d\":{{\"token\":"))
-                .then_secret(Secret::new(quoted_secret(self.token.expose()).as_str()))
-                .then(",\"session_id\":")
-                .then_secret(Secret::new(quoted_secret(session.expose()).as_str()))
-                .then(format!(",\"seq\":{sequence}}}}}"));
+                .and_secret(Secret::new(quoted_secret(self.token.expose()).as_str()))
+                .and(",\"session_id\":")
+                .and_secret(Secret::new(quoted_secret(session.expose()).as_str()))
+                .and(format!(",\"seq\":{sequence}}}}}"));
         }
         self.id = None;
         self.sequence = None;
@@ -775,8 +775,8 @@ impl<R: Random> Session<R> {
             .map(|[id, count]| format!(",\"shard\":[{id},{count}]"))
             .unwrap_or_default();
         SecretText::plain(format!("{{\"op\":{IDENTIFY},\"d\":{{\"token\":"))
-            .then_secret(Secret::new(quoted_secret(self.token.expose()).as_str()))
-            .then(format!(
+            .and_secret(Secret::new(quoted_secret(self.token.expose()).as_str()))
+            .and(format!(
                 ",\"intents\":{},\"properties\":{{\"os\":{},\"browser\":{},\"device\":{}}}{shard}}}}}",
                 identify.intents,
                 quoted(&identify.os),

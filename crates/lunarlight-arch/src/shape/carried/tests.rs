@@ -27,7 +27,7 @@ fn a_credential_s_header_built_from_a_raw_secret_is_named() {
             request\n\
         }\n\
         fn c(key: Secret<String>) -> Option<(&'static str, SecretText)> {\n\
-            Some((\"X-Api-Key\", SecretText::plain(\"k=\").then_secret(key)))\n\
+            Some((\"X-Api-Key\", SecretText::plain(\"k=\").and_secret(key)))\n\
         }\n\
         fn d(headers: &mut Headers, key: &Secret<String>) {\n\
             headers.add(\"JOB-TOKEN\", SecretText::plain(key.expose().clone()));\n\
@@ -43,7 +43,7 @@ fn a_credential_s_header_built_from_a_raw_secret_is_named() {
             request.header(\"X-Token\", kept)\n\
         }\n\
         fn g(t: Secret<String>, u: Secret<String>) -> Result<Handshake, CredentialError> {\n\
-            Ok(handshake.header(\"authorization\", Credential::new(t)?.under(\"Bot\").then_secret(u)))\n\
+            Ok(handshake.header(\"authorization\", Credential::new(t)?.under(\"Bot\").and_secret(u)))\n\
         }\n";
     assert_eq!(carried_in(text), [2, 7, 12, 15, 16, 20, 25, 28]);
 }

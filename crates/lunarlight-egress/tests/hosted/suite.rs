@@ -193,7 +193,7 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
         // Nothing listens there. The secret is one a URL spells
         // percent-encoded, which no search for it would find in a message.
         let secret = Secret::new(["hunter ", "two"].concat());
-        let url = SecretText::plain("http://127.0.0.1:1/").then_secret(secret);
+        let url = SecretText::plain("http://127.0.0.1:1/").and_secret(secret);
         let answered = client.send(Request::new(Method::Get, url)).await;
         let said = came(&answered);
         let failed = ["unconnected", "broken"].contains(&said.as_str());

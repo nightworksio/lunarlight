@@ -27,8 +27,8 @@ fn held(mut dial: Dial, addresses: &[&str]) -> Dial {
 /// A password, as a protocol older than SASL sends one.
 fn password() -> SecretText {
     SecretText::plain("PASS ")
-        .then_secret(Secret::new("hunter2"))
-        .then("\r\n")
+        .and_secret(Secret::new("hunter2"))
+        .and("\r\n")
 }
 
 /// What `policy` makes of `dial`, with names looked up through `resolver`.
@@ -169,7 +169,7 @@ fn opened(
 fn a_handshake_is_judged_as_a_request_to_its_web_url_and_spelled_back() {
     let resolver = at(&[OUT_V4]);
     let ticket =
-        SecretText::plain("WSS://api.out-there/socket?ticket=").then_secret(Secret::new("t-1"));
+        SecretText::plain("WSS://api.out-there/socket?ticket=").and_secret(Secret::new("t-1"));
     let handshake = opened(Policy::STANDARD, &resolver, Handshake::new(ticket)).unwrap();
     assert_eq!(
         handshake.url.expose().as_str(),
@@ -234,8 +234,8 @@ fn a_socket_that_is_not_secured_carries_no_secret_unless_it_allows_cleartext() {
     let mut socket = answered(egress.open(Handshake::new(url))).unwrap().unwrap();
     answered(socket.send("{}".into())).unwrap().unwrap();
     let identify = SecretText::plain("{\"token\":\"")
-        .then_secret(Secret::new("tok"))
-        .then("\"}");
+        .and_secret(Secret::new("tok"))
+        .and("\"}");
     let refused = answered(socket.send(identify)).unwrap().unwrap_err();
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
     assert_eq!(answered(socket.receive()).unwrap(), Ok(Received::Heard));

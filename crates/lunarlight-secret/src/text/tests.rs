@@ -6,7 +6,7 @@ fn token() -> Secret<String> {
 
 #[test]
 fn a_text_exposes_its_secrets_only_when_asked() {
-    let text = SecretText::plain("Bot ").then_secret(token()).then("!");
+    let text = SecretText::plain("Bot ").and_secret(token()).and("!");
     assert_eq!(*text.expose(), "Bot hunter2!");
     assert_eq!(text.redacted(), "Bot [REDACTED:DISCORD_TOKEN]!");
     assert_eq!(text.to_string(), "Bot [REDACTED:DISCORD_TOKEN]!");
@@ -34,9 +34,9 @@ fn a_secret_alone_is_a_text() {
 #[test]
 fn a_text_writes_what_its_caller_asks_for_in_place_of_each_secret() {
     let text = SecretText::plain("Bot ")
-        .then_secret(token())
-        .then("!")
-        .then_secret(Secret::new("x"));
+        .and_secret(token())
+        .and("!")
+        .and_secret(Secret::new("x"));
     assert_eq!(
         text.redacted_with(|_| crate::REDACTED),
         "Bot [REDACTED]![REDACTED]"
@@ -67,7 +67,7 @@ fn a_plain_text_is_shown_as_it_is() {
 
 #[test]
 fn the_exposed_text_is_built_in_a_buffer_of_its_whole_length() {
-    let text = SecretText::plain("Bot ").then_secret(token()).then("!");
+    let text = SecretText::plain("Bot ").and_secret(token()).and("!");
     let exposed = text.expose();
     assert_eq!(exposed.len(), 12);
     assert_eq!(exposed.capacity(), 12);
@@ -75,18 +75,18 @@ fn the_exposed_text_is_built_in_a_buffer_of_its_whole_length() {
 
 #[test]
 fn texts_are_equal_by_their_pieces() {
-    let text = SecretText::plain("Bot ").then_secret(token());
+    let text = SecretText::plain("Bot ").and_secret(token());
     assert_eq!(text, text.clone());
     assert_ne!(
         text,
-        SecretText::plain("Bot ").then_secret(Secret::named("DISCORD_TOKEN", "hunter3"))
+        SecretText::plain("Bot ").and_secret(Secret::named("DISCORD_TOKEN", "hunter3"))
     );
     assert_ne!(text, SecretText::plain("Bot hunter2"));
 }
 
 #[test]
 fn a_text_serialises_as_one_redacted_string() {
-    let text = SecretText::plain("Bot ").then_secret(token());
+    let text = SecretText::plain("Bot ").and_secret(token());
     assert_eq!(
         serde_json::to_string(&text).unwrap(),
         "\"Bot [REDACTED:DISCORD_TOKEN]\""
@@ -101,16 +101,12 @@ fn a_text_serialises_as_one_redacted_string() {
 fn a_text_says_whether_it_holds_a_secret_and_which() {
     let empty = Secret::new("");
     assert!(!SecretText::default().holds_secret());
-    assert!(!SecretText::plain("Bot ").then("!").holds_secret());
-    assert!(
-        SecretText::plain("Bot ")
-            .then_secret(token())
-            .holds_secret()
-    );
+    assert!(!SecretText::plain("Bot ").and("!").holds_secret());
+    assert!(SecretText::plain("Bot ").and_secret(token()).holds_secret());
     assert!(SecretText::secret(empty.clone()).holds_secret());
     let text = SecretText::secret(empty.clone())
-        .then("/")
-        .then_secret(token());
+        .and("/")
+        .and_secret(token());
     assert_eq!(text.secrets().collect::<Vec<_>>(), [&empty, &token()]);
     assert_eq!(SecretText::plain("a").secrets().count(), 0);
 }
@@ -149,7 +145,7 @@ fn an_empty_secret_is_passed_over_and_a_text_without_any_is_kept() {
     assert_eq!((kept.as_str(), asked), ("abc", 0));
     assert_eq!(without_secrets("abc", [], |_| "#"), "abc");
     assert_eq!(without_secrets("", [&token()], |_| "#"), "");
-    let text = SecretText::plain("u:").then_secret(token());
+    let text = SecretText::plain("u:").and_secret(token());
     assert_eq!(
         without_secrets("hunter2 hunter2", text.secrets(), |_| "#"),
         "# #"

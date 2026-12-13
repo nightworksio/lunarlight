@@ -247,7 +247,7 @@ fn every_report_this_crate_writes_is_valid() {
             .shown("whole", Secret::named("KEY", "hunter2-hunter2"))
             .shown(
                 "part",
-                SecretText::plain("Bearer ").then_secret(Secret::new("hunter2-hunter2")),
+                SecretText::plain("Bearer ").and_secret(Secret::new("hunter2-hunter2")),
             ),
     );
     for report in [Report::new("doctor"), Report::new(""), specimen(), each] {

@@ -196,8 +196,8 @@ mod runner {
                     let text = given.as_array().unwrap().iter().fold(
                         SecretText::default(),
                         |text, piece| match piece.get("plain") {
-                            Some(plain) => text.then(plain.as_str().unwrap()),
-                            None => text.then_secret(known(&piece["secret"])),
+                            Some(plain) => text.and(plain.as_str().unwrap()),
+                            None => text.and_secret(known(&piece["secret"])),
                         },
                     );
                     learned.sent(&text);
