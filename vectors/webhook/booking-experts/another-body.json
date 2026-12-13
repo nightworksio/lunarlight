@@ -1,0 +1,23 @@
+{
+  "component": "webhook",
+  "case": "booking-experts/another-body",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "booking_experts",
+    "headers": [
+      [
+        "X-BE-Signature",
+        "sha256=4aa0bd11fe7a6dfb5c85749499e45a16afba585ea87b7085a54a02120230ac87"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "wrong_signature"
+  }
+}
