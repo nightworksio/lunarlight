@@ -24,10 +24,6 @@ use crate::tree::{Component, Param, Property};
 use crate::value::{Period, When, number};
 use crate::walk::{Ends, walk};
 
-/// Two days, in seconds: past any zone's offset, and how far either side
-/// of a wall clock the changes that may bear on it are looked for.
-const TWO_DAYS: u64 = 172_800;
-
 /// Three days, in seconds: past any offset, and past the most two offsets
 /// differ by, which is the longest the clocks skip.
 const THREE_DAYS: i64 = 259_200;
@@ -76,28 +72,36 @@ impl Zone {
             Self::Database(zone) => return instant(zone, wall, Gap::Shift),
             Self::Defined(transitions) => transitions,
         };
+        // Each change's offset is in force from it to the next change, and
+        // the first one's offset before it until it. The clock is read with
+        // each offset, and holds for an instant in the time that offset is
+        // in force; one that holds for none is in a gap, where one change's
+        // clocks before and after it both pass it by. Each change is looked
+        // at once.
         let local = of_wall(wall);
-        let near = |transition: &&Transition| transition.at.abs_diff(local) <= TWO_DAYS;
-        let mut offsets: Vec<i64> = transitions
+        let first = transitions.first().map_or(0, |first| first.from);
+        let before = Transition {
+            at: i64::MIN,
+            from: first,
+            to: first,
+        };
+        let ends = transitions
             .iter()
-            .filter(near)
-            .flat_map(|transition| [transition.from, transition.to])
-            .collect();
-        offsets.push(Self::offset(transitions, local));
-        let found = offsets
-            .iter()
-            .map(|offset| local.saturating_sub(*offset))
-            .filter(|at| local.saturating_sub(Self::offset(transitions, *at)) == *at)
-            .min()
-            .or_else(|| {
-                transitions
-                    .iter()
-                    .find(|transition| {
-                        local >= transition.at.saturating_add(transition.from)
-                            && local < transition.at.saturating_add(transition.to)
-                    })
-                    .map(|gap| local.saturating_sub(gap.from))
-            })?;
+            .map(|next| Some(next.at))
+            .chain(std::iter::once(None));
+        let mut found: Option<i64> = None;
+        let mut gap: Option<&Transition> = None;
+        for (change, end) in std::iter::once(&before).chain(transitions.iter()).zip(ends) {
+            let at = local.saturating_sub(change.to);
+            let after = at >= change.at;
+            if after && end.is_none_or(|end| at < end) {
+                found = Some(found.map_or(at, |found| found.min(at)));
+            }
+            if !after && local.saturating_sub(change.from) >= change.at {
+                gap = gap.or(Some(change));
+            }
+        }
+        let found = found.or_else(|| gap.map(|gap| local.saturating_sub(gap.from)))?;
         Timestamp::from_second(found).ok()
     }
 

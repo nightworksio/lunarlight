@@ -66,18 +66,158 @@ fn a_defined_zone_reads_a_gap_shifted_and_a_fold_the_first_time() {
     assert_eq!(zone.instant(wall(1, 30)), Some(at("2026-03-29T00:30:00Z")));
     assert_eq!(zone.instant(wall(2, 30)), Some(at("2026-03-29T01:30:00Z")));
     assert_eq!(zone.instant(wall(3, 30)), Some(at("2026-03-29T01:30:00Z")));
+    // The edges of the gap: its first second is shifted, the one after it
+    // is the clock's own.
+    assert_eq!(zone.instant(wall(2, 0)), Some(at("2026-03-29T01:00:00Z")));
+    assert_eq!(zone.instant(wall(3, 0)), Some(at("2026-03-29T01:00:00Z")));
+    assert_eq!(
+        zone.instant(date(2026, 3, 29).at(1, 59, 59, 0)),
+        Some(at("2026-03-29T00:59:59Z"))
+    );
     let fold = date(2026, 10, 25).at(2, 30, 0, 0);
     assert_eq!(zone.instant(fold), Some(at("2026-10-25T00:30:00Z")));
+    assert_eq!(zone.wall(at("2026-10-25T00:30:00Z")), Some(fold));
     assert_eq!(zone.wall(at("2026-10-25T01:30:00Z")), Some(fold));
+    // The edges of the fold: its first second is the first time, the one
+    // after it the clock's own.
+    let autumn = |hour, minute, second| date(2026, 10, 25).at(hour, minute, second, 0);
+    assert_eq!(
+        zone.instant(autumn(2, 0, 0)),
+        Some(at("2026-10-25T00:00:00Z"))
+    );
+    assert_eq!(
+        zone.instant(autumn(3, 0, 0)),
+        Some(at("2026-10-25T02:00:00Z"))
+    );
+    assert_eq!(zone.wall(at("2026-10-25T01:00:00Z")), Some(autumn(2, 0, 0)));
+    assert_eq!(
+        zone.wall(at("2026-10-25T00:59:59Z")),
+        Some(autumn(2, 59, 59))
+    );
+    // A change more than two days from a clock is no offset it is read
+    // with.
+    assert_eq!(
+        zone.instant(date(2026, 3, 31).at(12, 0, 0, 0)),
+        Some(at("2026-03-31T10:00:00Z"))
+    );
+    assert_eq!(
+        zone.instant(date(2026, 10, 27).at(12, 0, 0, 0)),
+        Some(at("2026-10-27T11:00:00Z"))
+    );
     // Before its first change, a zone is at the offset that change is from.
     assert_eq!(
         zone.instant(date(2020, 1, 1).at(0, 0, 0, 0)),
         Some(at("2019-12-31T23:00:00Z"))
     );
+    assert_eq!(
+        zone.wall(at("2019-12-31T23:00:00Z")),
+        Some(date(2020, 1, 1).at(0, 0, 0, 0))
+    );
     let database = Zone::Database(TimeZone::UTC);
     assert_eq!(
         database.wall(at("2026-01-01T00:00:00Z")),
         Some(date(2026, 1, 1).at(0, 0, 0, 0))
+    );
+}
+
+/// A zone of the changes, each an instant, the offset it is from and the
+/// one it is to, in hours.
+fn changes(changes: &[(&str, i64, i64)]) -> Zone {
+    Zone::Defined(
+        changes
+            .iter()
+            .map(|&(text, from, to)| Transition {
+                at: at(text).as_second(),
+                from: from.saturating_mul(3600),
+                to: to.saturating_mul(3600),
+            })
+            .collect(),
+    )
+}
+
+#[test]
+fn a_fold_and_a_gap_of_two_hours_are_read_as_those_of_one() {
+    // A zone that goes from three hours ahead to one hour ahead and back a
+    // day later: a fold of two hours, then a gap of two.
+    let zone = changes(&[
+        ("2024-12-31T21:00:00Z", 3, 3),
+        ("2026-03-01T00:00:00Z", 3, 1),
+        ("2026-03-02T00:00:00Z", 1, 3),
+    ]);
+    let wall = |day, hour, minute| date(2026, 3, day).at(hour, minute, 0, 0);
+    assert_eq!(
+        zone.instant(wall(1, 2, 0)),
+        Some(at("2026-02-28T23:00:00Z"))
+    );
+    assert_eq!(
+        zone.instant(wall(1, 1, 30)),
+        Some(at("2026-02-28T22:30:00Z"))
+    );
+    assert_eq!(
+        zone.instant(wall(2, 2, 0)),
+        Some(at("2026-03-02T01:00:00Z"))
+    );
+    assert_eq!(
+        zone.instant(wall(2, 3, 0)),
+        Some(at("2026-03-02T00:00:00Z"))
+    );
+}
+
+#[test]
+fn a_fold_is_read_by_the_offset_of_the_change_it_follows_whatever_the_changes_far_off_are() {
+    // The fold of the first change, from one to three on the first of
+    // March, is read with the offset the zone is at before it, which no
+    // later change goes to or from.
+    let zone = changes(&[
+        ("2026-03-01T00:00:00Z", 3, 1),
+        ("2026-06-01T00:00:00Z", 1, 5),
+    ]);
+    assert_eq!(
+        zone.instant(date(2026, 3, 1).at(2, 0, 0, 0)),
+        Some(at("2026-02-28T23:00:00Z"))
+    );
+}
+
+#[test]
+fn a_clock_the_changes_pass_over_is_read_in_the_gap_both_of_whose_ends_hold_it_or_is_none() {
+    // Changes that do not follow on from each other: the one of the first
+    // of May goes from five hours ahead while the zone is two ahead, and
+    // the next from one ahead.
+    let zone = changes(&[
+        ("2026-04-19T22:00:00Z", 2, 2),
+        ("2026-05-01T00:00:00Z", 5, 6),
+        ("2026-05-01T01:00:00Z", 1, 3),
+    ]);
+    assert_eq!(
+        zone.instant(date(2026, 5, 1).at(2, 30, 0, 0)),
+        Some(at("2026-05-01T01:30:00Z"))
+    );
+    // A change from three hours ahead while the zone is one ahead skips
+    // the clocks from one to three, which are of no gap of its own.
+    let skipped = changes(&[
+        ("2025-01-01T00:00:00Z", 1, 1),
+        ("2026-06-01T00:00:00Z", 3, 5),
+    ]);
+    assert_eq!(skipped.instant(date(2026, 6, 1).at(2, 0, 0, 0)), None);
+    // From three on, the clock is in the change's own gap.
+    assert_eq!(
+        skipped.instant(date(2026, 6, 1).at(3, 0, 0, 0)),
+        Some(at("2026-06-01T00:00:00Z"))
+    );
+    // A clock in the gaps of two changes is read in the first's: an hour
+    // and three quarters past midnight, with the offset of none.
+    let twice = changes(&[
+        ("2026-07-01T00:00:00Z", 0, 2),
+        ("2026-07-01T00:30:00Z", 1, 3),
+    ]);
+    assert_eq!(
+        twice.instant(date(2026, 7, 1).at(1, 45, 0, 0)),
+        Some(at("2026-07-01T01:45:00Z"))
+    );
+    // A zone of no changes is UTC.
+    assert_eq!(
+        changes(&[]).instant(date(2026, 6, 1).at(2, 0, 0, 0)),
+        Some(at("2026-06-01T02:00:00Z"))
     );
 }
 
