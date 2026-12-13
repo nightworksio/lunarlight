@@ -113,6 +113,7 @@ pub mod golden;
     feature = "store"
 ))]
 mod held;
+mod key;
 #[cfg(feature = "http")]
 mod http;
 #[cfg(feature = "pace")]
@@ -168,6 +169,7 @@ pub use http::ScriptedHttp;
 pub use kept::FakeKept;
 #[cfg(feature = "store")]
 pub use kv::FakeKv;
+pub use key::key;
 pub use mix::Seeded;
 pub use polled::{StillWaiting, answered, poll_once};
 #[cfg(feature = "rand")]
