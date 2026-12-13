@@ -26,7 +26,7 @@ use crate::gate::Gate;
 /// use lunarlight_pace::AtOnce;
 /// use lunarlight_testkit::ScriptedHttp;
 ///
-/// # let mut test = std::pin::pin!(async {
+/// # lunarlight_testkit::FakeTimer::default().ran(async {
 /// let notes = "https://api.example/notes";
 /// let http = ScriptedHttp::default()
 ///     .answering(Method::Get, notes, Response::new(200, Headers::new(), "[]"));
@@ -36,9 +36,7 @@ use crate::gate::Gate;
 /// // What the client it holds sent is read through it.
 /// assert_eq!(capped.client().sent().len(), 1);
 /// assert!(http.finish().is_ok());
-/// # });
-/// # let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-/// # while test.as_mut().poll(&mut context).is_pending() {}
+/// # }).unwrap();
 /// ```
 #[derive(Debug)]
 pub struct AtOnce<H> {

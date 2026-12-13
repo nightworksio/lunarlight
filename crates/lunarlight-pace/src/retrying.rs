@@ -80,7 +80,7 @@ use crate::retry::{Decision, Retry, Wait};
 /// use lunarlight_pace::{Retry, Retrying};
 /// use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
 ///
-/// # let mut test = std::pin::pin!(async {
+/// # lunarlight_testkit::FakeTimer::default().ran(async {
 /// let notes = "https://api.example/notes";
 /// let http = ScriptedHttp::default()
 ///     .failing(Method::Get, notes, UnansweredKind::Unconnected)
@@ -96,9 +96,7 @@ use crate::retry::{Decision, Retry, Wait};
 /// // A second, then two, before each time it was sent again.
 /// assert_eq!(timer.waits(), [Duration::from_secs(1), Duration::from_secs(2)]);
 /// assert!(http.finish().is_ok());
-/// # });
-/// # let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-/// # while test.as_mut().poll(&mut context).is_pending() {}
+/// # }).unwrap();
 /// ```
 #[derive(Debug)]
 pub struct Retrying<H, C, T> {
@@ -260,7 +258,7 @@ impl<H, C, T> Retrying<H, C, T> {
     ///     }
     /// }
     ///
-    /// # let mut test = std::pin::pin!(async {
+    /// # lunarlight_testkit::FakeTimer::default().ran(async {
     /// let notes = "https://api.example/notes";
     /// let busy = Response::new(503, Headers::new(), "a page of apology");
     /// let http = ScriptedHttp::default()
@@ -275,9 +273,7 @@ impl<H, C, T> Retrying<H, C, T> {
     /// assert_eq!(answer.map(|response| response.body), Ok(None));
     /// assert_eq!(timer.waits(), [Duration::from_secs(1)]);
     /// assert!(http.finish().is_ok());
-    /// # });
-    /// # let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-    /// # while test.as_mut().poll(&mut context).is_pending() {}
+    /// # }).unwrap();
     /// ```
     #[must_use]
     pub fn deciding(
@@ -313,7 +309,7 @@ impl<H, C, T> Retrying<H, C, T> {
     /// use lunarlight_pace::{Retry, Retrying};
     /// use lunarlight_testkit::{FakeClock, ScriptedHttp};
     ///
-    /// # let mut test = std::pin::pin!(async {
+    /// # lunarlight_testkit::FakeTimer::default().ran(async {
     /// let notes = "https://api.example/notes";
     /// let http = ScriptedHttp::default()
     ///     .answering(Method::Get, notes, Response::new(503, Headers::new(), ""));
@@ -327,9 +323,7 @@ impl<H, C, T> Retrying<H, C, T> {
     /// let answer = retrying.send(Request::new(Method::Get, notes.into())).await;
     /// assert_eq!(answer.map(|response| response.status), Ok(503));
     /// assert!(http.finish().is_ok());
-    /// # });
-    /// # let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-    /// # while test.as_mut().poll(&mut context).is_pending() {}
+    /// # }).unwrap();
     /// ```
     #[must_use]
     pub const fn once(client: H) -> Self {
@@ -399,7 +393,7 @@ impl<H, T> Retrying<H, NoClock, T> {
     /// use lunarlight_pace::{Retry, Retrying};
     /// use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
     ///
-    /// # let mut test = std::pin::pin!(async {
+    /// # lunarlight_testkit::FakeTimer::default().ran(async {
     /// let notes = "https://api.example/notes";
     /// let http = ScriptedHttp::default()
     ///     .answering(Method::Get, notes, Response::new(503, Headers::new(), ""))
@@ -412,9 +406,7 @@ impl<H, T> Retrying<H, NoClock, T> {
     /// assert_eq!(answer.map(|response| response.status), Ok(200));
     /// assert_eq!(timer.waits(), [Duration::from_secs(1)]);
     /// assert!(http.finish().is_ok());
-    /// # });
-    /// # let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-    /// # while test.as_mut().poll(&mut context).is_pending() {}
+    /// # }).unwrap();
     /// ```
     ///
     /// A deadline is refused where the code is built:
@@ -491,7 +483,7 @@ impl<H, C: Clock, T> Retrying<H, C, T> {
     /// use lunarlight_pace::{Retry, Retrying};
     /// use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
     ///
-    /// # let mut test = std::pin::pin!(async {
+    /// # lunarlight_testkit::FakeTimer::default().ran(async {
     /// let notes = "https://api.example/notes";
     /// let busy = || Response::new(503, Headers::new(), "");
     /// let http = ScriptedHttp::default()
@@ -514,9 +506,7 @@ impl<H, C: Clock, T> Retrying<H, C, T> {
     /// assert_eq!(answer.map(|response| response.status), Ok(503));
     /// assert_eq!(timer.waits(), [Duration::from_secs(1)]);
     /// assert!(http.finish().is_ok());
-    /// # });
-    /// # let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-    /// # while test.as_mut().poll(&mut context).is_pending() {}
+    /// # }).unwrap();
     /// ```
     #[must_use]
     pub fn until_read(

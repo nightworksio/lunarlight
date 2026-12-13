@@ -71,7 +71,7 @@ const TRIES: usize = 8;
 /// use lunarlight_pace::{Breaking, Held};
 /// use lunarlight_testkit::{FakeClock, ScriptedHttp};
 ///
-/// # let mut test = std::pin::pin!(async {
+/// # lunarlight_testkit::FakeTimer::default().ran(async {
 /// let notes = "https://api.example/notes";
 /// let http = ScriptedHttp::default()
 ///     .answering(Method::Get, notes, Response::new(503, Headers::new(), ""))
@@ -87,9 +87,7 @@ const TRIES: usize = 8;
 /// let refused = breaking.send(get()).await.unwrap_err();
 /// assert_eq!(refused.unanswered(), UnansweredKind::Refused);
 /// assert!(http.finish().is_ok());
-/// # });
-/// # let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-/// # while test.as_mut().poll(&mut context).is_pending() {}
+/// # }).unwrap();
 /// ```
 pub struct Breaking<H, C, K> {
     client: H,

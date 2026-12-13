@@ -75,7 +75,7 @@
 //! use lunarlight_pace::{Budget, Pace, Rate, Spent};
 //! use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
 //!
-//! # let mut test = std::pin::pin!(async {
+//! # lunarlight_testkit::FakeTimer::default().ran(async {
 //! let notes = "https://api.example/notes";
 //! let answer = || Response::new(200, Headers::new(), "[]");
 //! let http = ScriptedHttp::default()
@@ -99,9 +99,7 @@
 //! assert_eq!(timer.waits(), [Duration::from_secs(1)]);
 //! assert_eq!(pace.spent(), Some(Spent::Requests(2)));
 //! assert!(http.finish().is_ok());
-//! # });
-//! # let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-//! # while test.as_mut().poll(&mut context).is_pending() {}
+//! # }).unwrap();
 //! ```
 
 #![forbid(unsafe_code)]
