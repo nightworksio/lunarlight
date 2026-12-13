@@ -16,9 +16,9 @@
 
 use lunarlight_crypto::{
     AGREED_LENGTH, AgreementPrivateKey, AgreementPublicKey, Algorithm, AuthSecret, BOX_SEAL_BYTES,
-    BoxPrivateKey, BoxSealer, Coding, CryptoError, Jwk, KeyAgreement, MOST_PUSH_BYTES,
-    NONCE_LENGTH, PUSH_RECORD_SIZE, PrivateKey, PushSealer, SALT_LENGTH, Sealer, Sealing,
-    SharedKey, Signer, SigningKey, Subscription, TAG_LENGTH, Verifier, VerifyingKey,
+    BoxPrivateKey, BoxSealer, Coding, CryptoError, KeyAgreement, MOST_PUSH_BYTES, NONCE_LENGTH,
+    PUSH_RECORD_SIZE, PrivateKey, PushSealer, SALT_LENGTH, Sealer, Sealing, SharedKey, Signer,
+    SigningKey, Subscription, TAG_LENGTH, Verifier, VerifyingKey,
 };
 use lunarlight_secret::Secret;
 
@@ -99,37 +99,13 @@ crate::suite! {
         a_coding_the_header_cannot_write_is_uncodable,
 }
 
-/// The private RSA key of 2048 bits of RFC 7515, appendix A.2.
-const RSA: &str = concat!(
-    r#"{"kty":"RSA","e":"AQAB","n":"ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-"#,
-    r#"yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2Cap"#,
-    r#"Hg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ","#,
-    r#""d":"Eq5xpGnNCivDflJsRQBXHx1hdR1k6Ulwe2JZD50LpXyWPEAeP88vLNO97IjlA7_GQ5sLKMgvfTeXZx9SE-7YwVol2NXOoAJe46sui395IW_GO-pWJ1O0BkTGoV"#,
-    r#"En2bKVRUCgu-GjBVaYLU6f3l9kJfFNS3E0QbVdxzubSu3Mkqzjkn439X0M_V51gfpRLI9JYanrC4D4qAdGcopV_0ZHHzQlBjudU2QvXt4ehNYTCBr6XCLQUShb1j"#,
-    r#"uUO1ZdiYoFaFQT5Tw8bGUl_x_jTj3ccPDVZFD9pIuhLhBOneufuBiB4cS98l2SR_RQyGWSeWjnczT0QU91p1DhOVRuOopznQ","#,
-    r#""p":"4BzEEOtIpmVdVEZNCqS7baC4crd0pqnRH_5IB3jw3bcxGn6QLvnEtfdUdiYrqBdss1l58BQ3KhooKeQTa9AB0Hw_Py5PJdTJNPY8cQn7ouZ2KKDcmnPGBY5t7y"#,
-    r#"Lc1QlQ5xHdwW1VhvKn-nXqhJTBgIPgtldC-KDV5z-y2XDwGUc","#,
-    r#""q":"uQPEfgmVtjL0Uyyx88GZFF1fOunH3-7cepKmtH4pxhtCoHqpWmT8YAmZxaewHgHAjLYsp1ZSe7zFYHj7C6ul7TjeLQeZD_YwD66t62wDmpe_HlB-TnBA-njbgl"#,
-    r#"fIsRLtXlnDzQkv5dTltRJ11BKBBypeeF6689rjcJIDEz9RWdc","#,
-    r#""dp":"BwKfV3Akq5_MFZDFZCnW-wzl-CCo83WoZvnLQwCTeDv8uzluRSnm71I3QCLdhrqE2e9YkxvuxdBfpT_PI7Yz-FOKnu1R6HsJeDCjn12Sk3vmAktV2zb34MCdy7"#,
-    r#"cpdTh_YVr7tss2u6vneTwrA86rZtu5Mbr1C1XsmvkxHQAdYo0","#,
-    r#""dq":"h_96-mK1R_7glhsum81dZxjTnYynPbZpHziZjeeHcXYsXaaMwkOlODsWa7I9xXDoRwbKgB719rrmI2oKr6N3Do9U0ajaHF-NKJnwgjMd2w9cjz3_-kyNlxAr2v"#,
-    r#"4IKhGNpmM5iIgOS1VZnOZ68m6_pbLBSp3nssTdlqvd0tIiTHU","#,
-    r#""qi":"IYd7DHOhrWvxkwPQsRM2tOgrjbcrfvtQJipd-DlcxyVuuM9sQLdgjVk2oy26F0EmpScGLq2MowX7fhd_QJQ3ydy5cY7YIBi87w93IKLEdfnbJtoOPLUW0ITrJR"#,
-    r#"eOgo1cq9SbsxYawBgfp_gh6A5603k2-ZQwVK0JKSHuLFkuQ3U"}"#,
-);
-
-/// The private EC key on P-256 of RFC 7515, appendix A.3.
-const EC: &str = concat!(
-    r#"{"kty":"EC","crv":"P-256","x":"f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU","#,
-    r#""y":"x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0","d":"jpsQnnGQmL-YBIffH1136cspYG6-0iY7X1fCE9-E9LI"}"#,
-);
-
-/// The private Ed25519 key of RFC 8037, appendix A.
-const ED25519: &str = concat!(
-    r#"{"kty":"OKP","crv":"Ed25519","d":"nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A","#,
-    r#""x":"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"}"#,
-);
+/// The private keys RFC 7515's appendices A.2 (RSA of 2048 bits) and A.3
+/// (EC on P-256) and RFC 8037's appendix A (Ed25519) publish, as the base64
+/// of their PKCS#8. They are read from crypto's fixtures, where every key a
+/// scanner of secrets would take for a leaked one is kept and named.
+const RSA: &str = include_str!("../../../lunarlight-crypto/fixtures/rfc7515-a2-pkcs8.b64");
+const EC: &str = include_str!("../../../lunarlight-crypto/fixtures/rfc7515-a3-pkcs8.b64");
+const ED25519: &str = include_str!("../../../lunarlight-crypto/fixtures/rfc8037-a-pkcs8.b64");
 
 /// The browser's and the sender's private keys of RFC 8291, section 5.
 const RECEIVER: &str = "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94";
@@ -187,14 +163,14 @@ fn shared(name: &str, bytes: &[u8]) -> Result<SharedKey, Failure> {
     Ok(SharedKey::new(Secret::named(name, bytes.to_vec()))?)
 }
 
-/// The JWK `text`, which holds a private key.
-fn jwk(text: &str) -> Result<Jwk, Failure> {
-    Ok(Jwk::read_secret(&Secret::new(text.to_owned()))?)
-}
-
-fn private(jwk: &Jwk) -> Result<&PrivateKey, Failure> {
-    jwk.private()
-        .ok_or_else(|| Failure::new("a published private key was read as no private key"))
+/// The private key whose PKCS#8 is the base64 `body`, in the armour the
+/// fixture leaves out.
+fn private(body: &str) -> Result<PrivateKey, Failure> {
+    let block = format!(
+        "-----BEGIN PRIVATE KEY-----\n{}\n-----END PRIVATE KEY-----\n",
+        body.trim()
+    );
+    Ok(PrivateKey::from_pem(&Secret::new(block))?)
 }
 
 fn agreement_key(name: &str, base64url: &str) -> Result<AgreementPrivateKey, Failure> {
@@ -290,11 +266,10 @@ async fn a_signature_by_a_private_key_holds_under_its_public_half_alone<C: Signe
     crypto: &C,
 ) -> Result<(), Failure> {
     for (algorithm, text, _) in PRIVATE {
-        let jwk = jwk(text)?;
-        let key = private(&jwk)?;
-        let public = crypto.public(key).await?;
+        let key = private(text)?;
+        let public = crypto.public(&key).await?;
         let signature = crypto
-            .sign(algorithm, SigningKey::Private(key), MESSAGE)
+            .sign(algorithm, SigningKey::Private(&key), MESSAGE)
             .await?;
         let holds = async |message: &[u8], signature: &[u8]| {
             crypto
@@ -332,9 +307,9 @@ async fn a_signature_is_as_long_as_its_algorithm_writes_it<C: Signer + Verifier>
         )?;
     }
     for (algorithm, text, length) in PRIVATE {
-        let jwk = jwk(text)?;
+        let key = private(text)?;
         let signature = crypto
-            .sign(algorithm, SigningKey::Private(private(&jwk)?), MESSAGE)
+            .sign(algorithm, SigningKey::Private(&key), MESSAGE)
             .await?;
         ensure(
             signature.len() == length,
@@ -351,14 +326,11 @@ async fn a_signature_that_draws_nothing_is_the_same_each_time<C: Signer + Verifi
 ) -> Result<(), Failure> {
     let key = shared("HMAC_KEY", b"lunarlight-conformance-key")?;
     let hmac = SigningKey::Shared(&key);
-    let (rsa, ed25519) = (jwk(RSA)?, jwk(ED25519)?);
+    let (rsa, ed25519) = (private(RSA)?, private(ED25519)?);
     for (algorithm, key) in [
         (Algorithm::HmacSha256, hmac),
-        (
-            Algorithm::RsaPkcs1Sha256,
-            SigningKey::Private(private(&rsa)?),
-        ),
-        (Algorithm::Ed25519, SigningKey::Private(private(&ed25519)?)),
+        (Algorithm::RsaPkcs1Sha256, SigningKey::Private(&rsa)),
+        (Algorithm::Ed25519, SigningKey::Private(&ed25519)),
     ] {
         let once = crypto.sign(algorithm, key, MESSAGE).await?;
         let again = crypto.sign(algorithm, key, MESSAGE).await?;
@@ -371,7 +343,7 @@ async fn a_key_of_another_kind_than_the_algorithm_takes_is_a_wrong_key<C: Signer
     crypto: &C,
 ) -> Result<(), Failure> {
     let key = shared("HMAC_KEY", b"lunarlight-conformance-key")?;
-    let (rsa, ed25519) = (jwk(RSA)?, jwk(ED25519)?);
+    let (rsa, ed25519) = (private(RSA)?, private(ED25519)?);
     let wrong = |algorithm: Algorithm, name: &str| CryptoError::WrongKey {
         algorithm,
         name: Some(name.to_owned()),
@@ -384,7 +356,7 @@ async fn a_key_of_another_kind_than_the_algorithm_takes_is_a_wrong_key<C: Signer
         crypto
             .sign(
                 Algorithm::HmacSha256,
-                SigningKey::Private(private(&ed25519)?),
+                SigningKey::Private(&ed25519),
                 MESSAGE,
             )
             .await,
@@ -402,7 +374,7 @@ async fn a_key_of_another_kind_than_the_algorithm_takes_is_a_wrong_key<C: Signer
         crypto
             .sign(
                 Algorithm::EcdsaP256Sha256,
-                SigningKey::Private(private(&rsa)?),
+                SigningKey::Private(&rsa),
                 MESSAGE,
             )
             .await,
@@ -421,7 +393,7 @@ async fn a_key_of_another_kind_than_the_algorithm_takes_is_a_wrong_key<C: Signer
         &wrong(Algorithm::RsaPkcs1Sha256, "HMAC_KEY"),
         "a shared key checked a signature under RSA",
     )?;
-    let public = crypto.public(private(&ed25519)?).await?;
+    let public = crypto.public(&ed25519).await?;
     refused(
         crypto
             .verify(
@@ -441,14 +413,10 @@ async fn a_key_of_another_kind_than_the_algorithm_takes_is_a_wrong_key<C: Signer
 async fn an_algorithm_that_is_checked_and_never_made_is_not_signed_with<C: Signer + Verifier>(
     crypto: &C,
 ) -> Result<(), Failure> {
-    let rsa = jwk(RSA)?;
+    let rsa = private(RSA)?;
     refused(
         crypto
-            .sign(
-                Algorithm::RsaPkcs1Sha1,
-                SigningKey::Private(private(&rsa)?),
-                MESSAGE,
-            )
+            .sign(Algorithm::RsaPkcs1Sha1, SigningKey::Private(&rsa), MESSAGE)
             .await,
         &CryptoError::Unsupported {
             algorithm: Algorithm::RsaPkcs1Sha1,
@@ -474,8 +442,7 @@ async fn a_signature_that_cannot_be_read_does_not_hold<C: Signer + Verifier>(
             "a signature that cannot be read holds",
         )?;
         for (algorithm, text, _) in PRIVATE {
-            let jwk = jwk(text)?;
-            let public = crypto.public(private(&jwk)?).await?;
+            let public = crypto.public(&private(text)?).await?;
             ensure(
                 !crypto
                     .verify(algorithm, VerifyingKey::Public(&public), MESSAGE, signature)
