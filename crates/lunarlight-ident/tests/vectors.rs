@@ -55,25 +55,45 @@ mod runner {
     };
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
+    use serde::de::DeserializeOwned;
     use serde_json::{Value as Json, json};
 
-    /// What a vector reads: the fields each kind of case uses.
+    /// What a case of most kinds reads: its text alone.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    struct Input {
-        text: Option<String>,
-        country: Option<String>,
-        plan: Option<Plan>,
-        from: Option<Plan>,
-        code: Option<u16>,
-        trunk: Option<String>,
-        exit: Option<String>,
-        year: Option<u32>,
-        month: Option<u32>,
-        day: Option<u32>,
+    struct Plain {
+        text: String,
     }
 
-    /// How a vector says numbers are dialled.
+    /// What a `vat/` case reads: its text, and the country it is read in.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct VatText {
+        text: String,
+        country: Option<String>,
+    }
+
+    /// What a `phone/` case reads: its text, the plan it is read in and
+    /// the plan it is dialled from.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PhoneText {
+        text: String,
+        plan: Option<Plan>,
+        from: Option<Plan>,
+    }
+
+    /// What a `date/` case reads.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Date {
+        year: u32,
+        month: u32,
+        day: u32,
+    }
+
+    /// How a vector says numbers are dialled, which a `dialling/` case
+    /// reads whole.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Plan {
@@ -96,31 +116,41 @@ mod runner {
         }
     }
 
+    /// `input` read as the fields of its kind of case, which refuses a
+    /// field the kind does not read, as the runners of the twins do.
+    fn fields<T: DeserializeOwned>(case: &str, input: &Json) -> T {
+        serde_json::from_value(input.clone())
+            .unwrap_or_else(|error| panic!("{case} holds the fields of its kind: {error}"))
+    }
+
     /// The answer to a vector of `case`, as a vector holds it.
-    fn answer(case: &str, input: &Input) -> Json {
+    fn answer(case: &str, input: &Json) -> Json {
         let kind = case.split('/').next().unwrap_or_default();
-        if kind == "dialling" {
-            return dialling(input);
+        match kind {
+            "dialling" => return dialling(&fields(case, input)),
+            "date" => {
+                let Date { year, month, day } = fields(case, input);
+                return json!({ "ok": real_date(year, month, day) });
+            }
+            "vat" => {
+                let VatText { text, country } = fields(case, input);
+                return vat(&text, country.as_deref());
+            }
+            "phone" => return phone(&fields(case, input)),
+            _ => {}
         }
-        if kind == "date" {
-            let given = (input.year, input.month, input.day);
-            let (Some(year), Some(month), Some(day)) = given else {
-                panic!("{case} names its year, month and day");
-            };
-            return json!({ "ok": real_date(year, month, day) });
-        }
-        let text = input.text.as_deref().expect("the vector names its text");
+        let Plain { text } = fields(case, input);
         let read = match kind {
             "eleven" => return json!({ "ok": eleven_test(text.as_bytes()) }),
             "mod97" => return json!({ "ok": mod_97_10(text.as_bytes()) }),
-            "gtin" => Gtin::read(text).map(|gtin| {
+            "gtin" => Gtin::read(&text).map(|gtin| {
                 json!({
                     "written": gtin.as_str(),
                     "fourteen": gtin.fourteen(),
                     "restricted": gtin.restricted().map(Restricted::name),
                 })
             }),
-            "iban" => Iban::read(text).map(|iban| {
+            "iban" => Iban::read(&text).map(|iban| {
                 json!({
                     "written": iban.as_str(),
                     "printed": iban.printed(),
@@ -128,16 +158,14 @@ mod runner {
                     "bban": iban.bban(),
                 })
             }),
-            "vat" => return vat(text, input.country.as_deref()),
-            "kvk" => Kvk::read(text).map(|kvk| json!({ "written": kvk.as_str() })),
-            "postcode" => Postcode::read(text).map(|postcode| {
+            "kvk" => Kvk::read(&text).map(|kvk| json!({ "written": kvk.as_str() })),
+            "postcode" => Postcode::read(&text).map(|postcode| {
                 json!({
                     "written": postcode.as_str(),
                     "digits": postcode.digits(),
                     "letters": postcode.letters(),
                 })
             }),
-            "phone" => return phone(text, input),
             _ => panic!("{case} is no kind of case this runner knows"),
         };
         match read {
@@ -167,9 +195,10 @@ mod runner {
         }
     }
 
-    /// The phone number `text` writes, as the vector's plan reads it.
-    fn phone(text: &str, input: &Input) -> Json {
+    /// The phone number the case writes, as its plan reads it.
+    fn phone(input: &PhoneText) -> Json {
         let plan = |plan: &Plan| plan.dialling().expect("the vector's plan is one");
+        let text = input.text.as_str();
         let read = match &input.plan {
             None => Phone::read(text),
             Some(given) => Phone::read_in(text, &plan(given)),
@@ -187,12 +216,7 @@ mod runner {
     }
 
     /// The plan the vector names, as it is held, or `null`.
-    fn dialling(input: &Input) -> Json {
-        let plan = Plan {
-            code: input.code.expect("the vector names its code"),
-            trunk: input.trunk.clone(),
-            exit: input.exit.clone(),
-        };
+    fn dialling(plan: &Plan) -> Json {
         let held = plan.dialling().map(|plan| {
             json!({
                 "code": plan.code(),
@@ -204,11 +228,35 @@ mod runner {
     }
 
     #[test]
+    #[should_panic(expected = "holds the fields of its kind")]
+    fn a_field_another_kind_reads_is_refused() {
+        answer("kvk/stray", &json!({ "text": "12345678", "country": "NL" }));
+    }
+
+    #[test]
+    #[should_panic(expected = "holds the fields of its kind")]
+    fn a_plan_beside_a_vat_number_is_refused() {
+        answer(
+            "vat/stray",
+            &json!({ "text": "NL123456782B01", "plan": { "code": 31 } }),
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "holds the fields of its kind")]
+    fn a_plan_to_dial_from_beside_a_date_is_refused() {
+        answer(
+            "date/stray",
+            &json!({ "year": 2024, "month": 2, "day": 29, "from": { "code": 31 } }),
+        );
+    }
+
+    #[test]
     fn every_vector_is_answered_as_it_expects() {
         let answered = lunarlight_testkit::vectors::answer_vectors(
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/ident"),
             "ident",
-            |vector: Vector<Input>| {
+            |vector: Vector<Json>| {
                 let answer = answer(&vector.case, &vector.input);
                 (vector.expect, answer)
             },
