@@ -16,7 +16,7 @@ mod runner {
     use lunarlight_crypto::Jwk;
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::vectors::{self, Vector};
     use lunarlight_testkit::{FakeClock, FakeRandom, answered};
     use lunarlight_token::{Error, Expect, Hash, Keys, Mint, Signing, Token};
     use serde_json::{Value, json};
@@ -30,11 +30,7 @@ mod runner {
     }
 
     fn unhex(value: &Value) -> Vec<u8> {
-        let text = text(value);
-        (0..text.len())
-            .step_by(2)
-            .map(|at| u8::from_str_radix(&text[at..at + 2], 16).unwrap())
-            .collect()
+        vectors::unhex(text(value)).unwrap()
     }
 
     fn time(value: &Value) -> Timestamp {
