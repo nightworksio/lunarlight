@@ -2,7 +2,8 @@
 
 use hmac::digest::CtOutput;
 use hmac::{Hmac, KeyInit as _, Mac as _};
-use jiff::{SignedDuration, Timestamp};
+use jiff::SignedDuration;
+use lunarlight_clock::Clock;
 use lunarlight_crypto::{PublicKey, SharedKey, Verifier, VerifyingKey};
 use lunarlight_http::Headers;
 use sha1::Sha1;
@@ -17,8 +18,11 @@ use crate::verified::{ProofKind, Verified};
 /// Whether a delivery is from the vendor `scheme` describes.
 ///
 /// `body` is the body as it was received, byte for byte. One that a framework
-/// parsed and wrote out again is another body, and is refused. `now` is the
-/// time the delivery was received, which is not the time a queue got to it.
+/// parsed and wrote out again is another body, and is refused. `clock` tells
+/// the time a signed time is judged against, and is read once a signature
+/// holds, and only where the scheme signs a time. A delivery a queue gets to
+/// later is judged by a clock that tells when it was received, such as one
+/// stopped at that time.
 ///
 /// What was proven is in the answer, and it is not the same for every vendor:
 /// see [`ProofKind`].
@@ -38,9 +42,9 @@ pub fn verify(
     headers: &Headers,
     body: &[u8],
     keys: &Keys,
-    now: Timestamp,
+    clock: &impl Clock,
 ) -> impl Future<Output = Result<Verified, Refused>> + Send {
-    check(verifier, scheme, None, headers, body, keys, now)
+    check(verifier, scheme, None, headers, body, keys, clock)
 }
 
 /// [`verify`], for a vendor that signs the address it sends to as well.
@@ -58,9 +62,9 @@ pub fn verify_sent(
     headers: &Headers,
     body: &[u8],
     keys: &Keys,
-    now: Timestamp,
+    clock: &impl Clock,
 ) -> impl Future<Output = Result<Verified, Refused>> + Send {
-    check(verifier, scheme, Some(sent), headers, body, keys, now)
+    check(verifier, scheme, Some(sent), headers, body, keys, clock)
 }
 
 /// What [`verify`] and [`verify_sent`] answer. The delivery is put together
@@ -73,7 +77,7 @@ async fn check(
     headers: &Headers,
     body: &[u8],
     keys: &Keys,
-    now: Timestamp,
+    clock: &impl Clock,
 ) -> Result<Verified, Refused> {
     let delivery = Delivery {
         sent,
@@ -111,7 +115,7 @@ async fn check(
         // refusal for it always means a clock or a replay.
         let tolerance = SignedDuration::from_secs(scheme.time.map_or(0, |time| time.tolerance));
         if let Some(at) = claim.at {
-            let since = now.duration_since(at);
+            let since = clock.now().duration_since(at);
             if since.abs() > tolerance {
                 let timing = if since.is_negative() {
                     Timing::IssuedAhead

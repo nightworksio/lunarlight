@@ -76,6 +76,7 @@ fuzz_target!(|delivery: Delivery| {
     };
     let keys: Keys = [key].into_iter().collect();
     let now = Timestamp::from_second(delivery.now).unwrap_or(Timestamp::UNIX_EPOCH);
+    let clock = FakeClock::at(now);
     let verifier = RustCrypto::verifying();
     for scheme in vendors::ALL {
         let answer = match &delivery.sent {
@@ -86,7 +87,7 @@ fuzz_target!(|delivery: Delivery| {
                 &headers,
                 &delivery.body,
                 &keys,
-                now,
+                &clock,
             )),
             None => at_once(verify(
                 &verifier,
@@ -94,7 +95,7 @@ fuzz_target!(|delivery: Delivery| {
                 &headers,
                 &delivery.body,
                 &keys,
-                now,
+                &clock,
             )),
         };
         match answer {
@@ -107,11 +108,11 @@ fuzz_target!(|delivery: Delivery| {
             Err(refused) => drop((refused.kind(), refused.to_string())),
         }
     }
-    token(&delivery, now);
+    token(&delivery, &clock);
 });
 
 /// The token the fuzzer wrote, screened and checked with the keys it wrote.
-fn token(delivery: &Delivery, now: Timestamp) {
+fn token(delivery: &Delivery, clock: &FakeClock) {
     let (issuer, audience) = ("https://token.actions.example", "https://hooks.example");
     let rules = if delivery.jwt {
         Rules::jwt(issuer, audience)
@@ -119,8 +120,7 @@ fn token(delivery: &Delivery, now: Timestamp) {
         Rules::new(issuer, audience)
     };
     let rules = rules.fewest_rsa_bits(usize::from(delivery.fewest_rsa_bits));
-    let clock = FakeClock::at(now);
-    match rules.screen(&delivery.compact, &clock) {
+    match rules.screen(&delivery.compact, clock) {
         Ok(screened) => drop((screened.issuer().len(), format!("{screened:?}"))),
         Err(refused) => drop((refused.kind(), refused.to_string())),
     }
@@ -128,7 +128,7 @@ fn token(delivery: &Delivery, now: Timestamp) {
         return;
     };
     let verifier = RustCrypto::verifying();
-    match at_once(rules.check(&verifier, &delivery.compact, &keys, &clock)) {
+    match at_once(rules.check(&verifier, &delivery.compact, &keys, clock)) {
         Ok(_) => panic!("a token nobody signed was taken"),
         Err(refused) => drop((refused.kind(), refused.to_string())),
     }

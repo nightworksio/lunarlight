@@ -25,7 +25,6 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use jiff::Timestamp;
-use lunarlight_clock::Clock;
 use lunarlight_crypto::{Algorithm, JwkSet};
 use lunarlight_secret::Secret;
 use lunarlight_webhook::Refused;
@@ -33,7 +32,7 @@ use lunarlight_webhook::openid::{ALGORITHMS, Rules};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{Verified, at_once, refusal, verifier};
+use super::{At, Verified, at_once, refusal, verifier};
 use crate::failure::{Failure, read, written};
 
 /// An ID token and the rules it is held to, as JSON describes them.
@@ -73,15 +72,6 @@ enum Profile {
 #[must_use]
 pub fn is_token_algorithm(name: &str) -> bool {
     Algorithm::from_jws(name).is_some_and(|named| ALGORITHMS.contains(&named))
-}
-
-/// The instant the request names, as the check reads the time.
-struct At(Timestamp);
-
-impl Clock for At {
-    fn now(&self) -> Timestamp {
-        self.0
-    }
 }
 
 /// What a request states, read: the token, its issuer's keys, the rules it

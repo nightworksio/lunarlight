@@ -1,13 +1,17 @@
 use std::future::ready;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use jiff::Timestamp;
 use lunarlight_crypto::CryptoError;
+use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_secret::Secret;
-use lunarlight_testkit::answered;
+use lunarlight_testkit::{FakeClock, answered};
 use serde_json::json;
 
 use super::*;
+use crate::scheme::Encoding;
 use crate::{openid, vendors};
 
 /// A verifier that refuses every key, as one does that does not check the
@@ -26,13 +30,13 @@ impl Verifier for Refusing {
     }
 }
 
-fn at() -> Timestamp {
-    Timestamp::from_second(1_800_000_000).unwrap()
+fn at() -> FakeClock {
+    FakeClock::at(Timestamp::from_second(1_800_000_000).unwrap())
 }
 
 fn refused(scheme: &Scheme<'_>, headers: &[(&str, &str)], keys: &Keys) -> Option<Refused> {
     let headers = Headers::received(headers.iter().copied());
-    answered(verify(&Refusing, scheme, &headers, b"{}", keys, at()))
+    answered(verify(&Refusing, scheme, &headers, b"{}", keys, &at()))
         .unwrap()
         .err()
 }
@@ -85,9 +89,47 @@ fn a_token_whose_key_the_verifier_refuses_cannot_be_used() {
     let keys = lunarlight_crypto::JwkSet::read(jwks.to_string().as_bytes()).unwrap();
     let headers = Headers::received([("authorization", format!("Bearer {token}"))]);
     let expected = openid::Expected::google("https://hooks.example", "push@example.com");
-    let verified = openid::verify(&Refusing, &headers, &keys, &expected, at());
+    let clock = Counting::default();
+    let verified = openid::verify(&Refusing, &headers, &keys, &expected, &clock);
     assert_eq!(
         answered(verified).unwrap().err(),
         Some(Refused::UnusableKey)
     );
+    // The time is read once the signature holds, and it did not.
+    assert_eq!(clock.0.load(Ordering::Relaxed), 0);
+}
+
+/// A clock that counts how often it is read.
+#[derive(Default)]
+struct Counting(AtomicUsize);
+
+impl Clock for Counting {
+    fn now(&self) -> Timestamp {
+        self.0.fetch_add(1, Ordering::Relaxed);
+        Timestamp::from_second(1_800_000_000).unwrap()
+    }
+}
+
+#[test]
+fn the_clock_is_read_once_a_signature_holds_and_only_for_a_signed_time() {
+    let secret = "an invented signing secret";
+    let keys = Keys::from(Secret::new(secret));
+    let hmac = |content: &[u8]| {
+        let mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).unwrap();
+        base16ct::lower::encode_string(&mac.chain_update(content).finalize().into_bytes())
+    };
+    let read = |scheme: &Scheme<'_>, value: &str| {
+        let clock = Counting::default();
+        let headers = Headers::received([("x-signature", value)]);
+        let verifier = RustCrypto::verifying();
+        let answer = answered(verify(&verifier, scheme, &headers, b"{}", &keys, &clock)).unwrap();
+        (answer.is_ok(), clock.0.load(Ordering::Relaxed))
+    };
+    let stamped = Scheme::stamped("x-signature");
+    let signed = format!("t=1800000000,v1={}", hmac(b"1800000000.{}"));
+    assert_eq!(read(&stamped, &signed), (true, 1));
+    let forged = format!("t=1800000000,v1={}", "00".repeat(32));
+    assert_eq!(read(&stamped, &forged), (false, 0));
+    let body = Scheme::body("x-signature", "", Hash::Sha256, Encoding::Hex);
+    assert_eq!(read(&body, &hmac(b"{}")), (true, 0));
 }

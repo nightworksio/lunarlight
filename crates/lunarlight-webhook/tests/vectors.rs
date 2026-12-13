@@ -22,7 +22,7 @@ mod runner {
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::{Vector, described, without_seams};
-    use lunarlight_testkit::{FakeSeen, answered};
+    use lunarlight_testkit::{FakeClock, FakeSeen, answered};
     use lunarlight_webhook::{
         Encoding, Hash, Key, Keys, Refused, Scheme, Seen, Sent, Verified, openid, vendors, verify,
         verify_sent,
@@ -175,7 +175,15 @@ mod runner {
             let keys = JwkSet::read(given["jwks"].to_string().as_bytes())?;
             let given = |name: &str| given[name].as_str().unwrap();
             let expected = openid::Expected::google(given("audience"), given("email"));
-            return answered(openid::verify(&verifier(), &headers, &keys, &expected, now)).unwrap();
+            let clock = FakeClock::at(now);
+            return answered(openid::verify(
+                &verifier(),
+                &headers,
+                &keys,
+                &expected,
+                &clock,
+            ))
+            .unwrap();
         }
         #[cfg(feature = "id-token")]
         if let Some(given) = input.get("id_token") {
@@ -192,15 +200,15 @@ mod runner {
             })
             .collect();
         let scheme = scheme(input);
-        let crypto = verifier();
+        let (crypto, clock) = (verifier(), FakeClock::at(now));
         let verified = match text("method").zip(text("url")) {
             Some((method, url)) => {
                 let sent = Sent::new(method, url);
                 answered(verify_sent(
-                    &crypto, &scheme, sent, &headers, body, &keys, now,
+                    &crypto, &scheme, sent, &headers, body, &keys, &clock,
                 ))
             }
-            None => answered(verify(&crypto, &scheme, &headers, body, &keys, now)),
+            None => answered(verify(&crypto, &scheme, &headers, body, &keys, &clock)),
         }
         .unwrap()?;
         once(input, verified, now)

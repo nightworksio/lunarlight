@@ -40,8 +40,7 @@
 //! takes no key here that would be refused, and one that takes more refuses
 //! the keys between as [`Refused::UnusableKey`].
 
-use jiff::Timestamp;
-use lunarlight_clock::whole_second;
+use lunarlight_clock::{Clock, whole_second};
 use lunarlight_crypto::jws::{Compact, JwsError};
 use lunarlight_crypto::{Algorithm, JwkSet, Verifier};
 use lunarlight_http::{Authorization, Headers};
@@ -163,6 +162,8 @@ async fn signed(
 /// is [`ProofKind::Presented`], and the same token comes with many deliveries. A
 /// message is known by the id in its body.
 ///
+/// Its times are judged at the time `clock` tells once the signature holds.
+///
 /// # Errors
 ///
 /// Why the delivery is refused. A key the verifier refuses is
@@ -172,9 +173,9 @@ pub fn verify(
     headers: &Headers,
     keys: &JwkSet,
     expected: &Expected<'_>,
-    now: Timestamp,
+    clock: &impl Clock,
 ) -> impl Future<Output = Result<Verified, Refused>> + Send {
-    pushed(verifier, headers, keys, expected, now)
+    pushed(verifier, headers, keys, expected, clock)
 }
 
 /// What [`verify`] answers, as a future of a type nobody names, which
@@ -184,7 +185,7 @@ async fn pushed(
     headers: &Headers,
     keys: &JwkSet,
     expected: &Expected<'_>,
-    now: Timestamp,
+    clock: &impl Clock,
 ) -> Result<Verified, Refused> {
     let malformed = || Refused::Malformed {
         what: HEADER.to_owned(),
@@ -201,7 +202,7 @@ async fn pushed(
         return Err(Refused::UnknownKey);
     }
     signed(verifier, &token, keys, (algorithm, FEWEST_RSA_BITS), HEADER).await?;
-    believed(&claims, expected, now)?;
+    believed(&claims, expected, clock.now())?;
     Ok(Verified {
         proof: ProofKind::Presented,
         id: None,
@@ -210,7 +211,7 @@ async fn pushed(
 }
 
 /// Whether what the token says is what was expected.
-fn believed(claims: &Value, expected: &Expected<'_>, now: Timestamp) -> Result<(), Refused> {
+fn believed(claims: &Value, expected: &Expected<'_>, now: jiff::Timestamp) -> Result<(), Refused> {
     if !claims
         .get("iss")
         .and_then(Value::as_str)

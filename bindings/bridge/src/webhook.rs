@@ -66,6 +66,7 @@ use std::sync::Arc;
 use std::task::Poll;
 
 use jiff::Timestamp;
+use lunarlight_clock::Clock;
 use lunarlight_crypto::JwkSet;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
@@ -85,6 +86,16 @@ use crate::task::{Answer, Desk, Step, suspended};
 /// engine takes one.
 pub(crate) fn verifier() -> RustCrypto<()> {
     RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS)
+}
+
+/// The instant a request names, as a check reads the time: a host hands
+/// over the time it read from its own clock.
+pub(crate) struct At(pub(crate) Timestamp);
+
+impl Clock for At {
+    fn now(&self) -> Timestamp {
+        self.0
+    }
 }
 
 /// What `future` answers when it is polled once, its refusal told as
@@ -205,17 +216,17 @@ pub fn verify(request: &str, body: &[u8]) -> Result<Verified, Failure> {
             }
         })
         .collect();
-    let crypto = verifier();
+    let (crypto, clock) = (verifier(), At(delivery.now));
     let verified = match delivery.method.as_deref().zip(delivery.url.as_deref()) {
         Some((method, url)) => {
             let sent = Sent::new(method, url);
             at_once(
-                verify_sent(&crypto, &scheme, sent, &headers, body, &keys, delivery.now),
+                verify_sent(&crypto, &scheme, sent, &headers, body, &keys, &clock),
                 |refused| refusal(&refused),
             )
         }
         None => at_once(
-            lunarlight_webhook::verify(&crypto, &scheme, &headers, body, &keys, delivery.now),
+            lunarlight_webhook::verify(&crypto, &scheme, &headers, body, &keys, &clock),
             |refused| refusal(&refused),
         ),
     };
@@ -291,9 +302,9 @@ pub fn verify_token(request: &str) -> Result<Verified, Failure> {
     if pushed.issuers.is_some() {
         expected.issuers = &issuers;
     }
-    let crypto = verifier();
+    let (crypto, clock) = (verifier(), At(pushed.now));
     at_once(
-        openid::verify(&crypto, &headers, &keys, &expected, pushed.now),
+        openid::verify(&crypto, &headers, &keys, &expected, &clock),
         |refused| refusal(&refused),
     )
     .map(Verified)

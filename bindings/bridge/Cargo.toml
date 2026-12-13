@@ -48,6 +48,8 @@ webhook = [
   "dep:jiff",
   # The instants a request names are read straight into jiff's types.
   "jiff/serde",
+  # The instant a request names, as a check reads the time.
+  "dep:lunarlight-clock",
   # The keys a token is checked with, read as a JWK set, and the algorithms
   # an ID token's rules name.
   "dep:lunarlight-crypto",
@@ -66,8 +68,6 @@ webhook = [
 # and carries no rules, no claim patterns and no reader of them.
 webhook-id-token = [
   "webhook",
-  # The instant a request names, as the check reads the time.
-  "dep:lunarlight-clock",
   "lunarlight-webhook/id-token",
 ]
 # The sending side of webhook, so a sender signs with the engine as a
