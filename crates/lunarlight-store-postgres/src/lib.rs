@@ -7,11 +7,11 @@
 
 #![forbid(unsafe_code)]
 
-mod bound;
 mod connection;
 mod error;
 #[cfg(feature = "problem")]
 mod problem;
+mod timeout;
 mod tls;
 mod value;
 
@@ -30,16 +30,20 @@ use crate::error::{unconnected, unread, unrun};
 use crate::tls::Tls;
 use crate::value::{Bound, values};
 
-pub use crate::bound::{AnswerBound, NoAnswer};
+pub use crate::timeout::{NoTime, Timeout};
 pub use crate::value::Columns;
 
 /// How a database is reached.
+///
+/// Every wait is a [`Timeout`], which is more than no time, so none of them
+/// can be set to wait without end or to give up at once.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Options {
     /// How long making a connection may take. Ten seconds unless it is set.
-    pub connect: Duration,
+    pub connect: Timeout,
     /// How long one statement may run before the database cancels it. Thirty
-    /// seconds unless it is set.
+    /// seconds unless it is set. The database is told it in whole
+    /// milliseconds, rounded up.
     ///
     /// Any answer of the database is waited for this long and `connect` more,
     /// unless `answer` says otherwise. A database that has not answered by
@@ -50,19 +54,18 @@ pub struct Options {
     /// [`closing`](StoreError::closing) is
     /// [`Silent`](lunarlight_store::Closing::Silent) with that time: as it is
     /// for an idle connection whose check goes unanswered within `connect`.
-    pub statement: Duration,
-    /// How long any answer of the database is waited for, where it is not
-    /// `statement` and `connect` together: as long as the caller likes, for
-    /// one whose statements are waited on longer than the database lets one
-    /// run, or that would rather give a silent connection up sooner. Past it
-    /// the connection is given up as it is past the two timeouts, and its
-    /// reason names this bound. The database still cancels a statement at
-    /// `statement`, and a connection is still made and checked within
-    /// `connect`. No answer is waited for without a bound, since one that
-    /// never comes would be waited for until the operating system gives up
-    /// on the socket, which takes hours, and none for no time, which
-    /// [`AnswerBound`] refuses as it is made.
-    pub answer: Option<AnswerBound>,
+    pub statement: Timeout,
+    /// The answer bound: how long any answer of the database is waited for,
+    /// where it is not `statement` and `connect` together. As long as the
+    /// caller likes, for one whose statements are waited on longer than the
+    /// database lets one run, or that would rather give a silent connection
+    /// up sooner. Past it the connection is given up as it is past the two
+    /// timeouts, and its reason names this bound. The database still cancels
+    /// a statement at `statement`, and a connection is still made and
+    /// checked within `connect`. No answer is waited for without a bound,
+    /// since one that never comes would be waited for until the operating
+    /// system gives up on the socket, which takes hours.
+    pub answer: Option<Timeout>,
     /// Which columns of an answer are read. [`Columns::Every`] unless it is
     /// set.
     pub columns: Columns,
@@ -74,8 +77,8 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
-            connect: Duration::from_secs(10),
-            statement: Duration::from_secs(30),
+            connect: timeout::CONNECT,
+            statement: timeout::STATEMENT,
             answer: None,
             columns: Columns::Every,
             roots: None,
@@ -121,16 +124,17 @@ impl Postgres {
         if config.get_ssl_mode() == SslMode::Prefer {
             config.ssl_mode(SslMode::Require);
         }
-        config.connect_timeout(options.connect);
-        let limit = format!("-c statement_timeout={}", options.statement.as_millis());
+        let connect = options.connect.get();
+        config.connect_timeout(connect);
+        let limit = format!("-c statement_timeout={}", options.statement.millis());
         let set = config.get_options().unwrap_or_default();
         config.options(format!("{set} {limit}"));
         let tls = Tls::trusting(options.roots.as_deref())?;
-        let connection = Connection::made(&config, &tls, options.connect).await?;
+        let connection = Connection::made(&config, &tls, connect).await?;
         Ok(Self {
             config,
             tls,
-            connect: options.connect,
+            connect,
             answer: Answering::of(options),
             columns: options.columns,
             connection: Mutex::new(connection),

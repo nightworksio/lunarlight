@@ -7,7 +7,7 @@ use lunarlight_store::{
     Answer, Closing, Column, Dialect, FailedKind, Sql as _, Statement, StoreError, Unreadable,
     Value,
 };
-use lunarlight_store_postgres::{AnswerBound, Columns, Options, Postgres};
+use lunarlight_store_postgres::{Columns, Options, Postgres, Timeout};
 
 use crate::server::{Door, Reply, Sent, When, certified, serve, serving};
 
@@ -31,11 +31,16 @@ async fn connected_with(at: &str, options: &Options) -> Result<Postgres, StoreEr
     Postgres::connect(&address, options).await
 }
 
+/// A timeout of `millis` milliseconds.
+fn millis(millis: u64) -> Timeout {
+    Timeout::new(Duration::from_millis(millis)).unwrap()
+}
+
 /// Limits short enough for a test to wait them out.
 fn brief() -> Options {
     Options {
-        connect: Duration::from_millis(300),
-        statement: Duration::from_millis(200),
+        connect: millis(300),
+        statement: millis(200),
         ..Options::default()
     }
 }
@@ -81,6 +86,22 @@ async fn a_transaction_is_sent_whole_with_its_values_beside_the_text() {
             "COMMIT"
         ]
     );
+}
+
+/// Postgres reads a statement timeout of zero as none, so one shorter than
+/// the millisecond it is told in is rounded up rather than down.
+#[tokio::test]
+async fn a_statement_timeout_shorter_than_a_millisecond_is_told_as_one() {
+    let (port, sent) = serve(Door::Plain, vec![]).await;
+    let options = Options {
+        statement: Timeout::new(Duration::from_nanos(1)).unwrap(),
+        ..Options::default()
+    };
+    let at = format!("127.0.0.1:{port}/notes?sslmode=disable");
+    let sql = connected_with(&at, &options).await.unwrap();
+    sql.transaction(vec![]).await.unwrap();
+    let login = sent.lock().unwrap()[0].clone();
+    assert!(login.contains(" statement_timeout=1 "), "{login}");
 }
 
 #[tokio::test]
@@ -718,7 +739,7 @@ async fn an_answer_is_waited_for_as_long_as_the_bound_the_caller_set() {
         let (port, sent, refusing) = serving(Door::Plain, vec![("SILENT", silent)]).await;
         let at = format!("127.0.0.1:{port}/notes?sslmode=disable");
         let options = Options {
-            answer: Some(AnswerBound::new(Duration::from_millis(bound)).unwrap()),
+            answer: Some(millis(bound)),
             ..brief()
         };
         let sql = connected_with(&at, &options).await.unwrap();

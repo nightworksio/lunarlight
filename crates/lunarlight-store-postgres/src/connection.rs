@@ -37,7 +37,12 @@ impl Answering {
     pub(crate) fn of(options: &Options) -> Self {
         match options.answer {
             Some(bound) => Self::Bound(bound.get()),
-            None => Self::Timeouts(options.statement.saturating_add(options.connect)),
+            None => Self::Timeouts(
+                options
+                    .statement
+                    .get()
+                    .saturating_add(options.connect.get()),
+            ),
         }
     }
 

@@ -3,17 +3,17 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::bound::NoAnswer;
+use crate::timeout::NoTime;
 
-/// An answer bound is the program's own choice, so the fault is its to
-/// change; no bound was made, so no database was reached with it.
-impl Explain for NoAnswer {
+/// A timeout is the program's own choice, so the fault is its to change;
+/// no timeout was made, so no database was reached with it.
+impl Explain for NoTime {
     fn explain(&self, code: Code) -> Problem {
         Problem::new(
             code,
-            "An answer bound could not be made for the time given.",
+            "A timeout could not be made for the time given.",
             "No database was reached, so nothing was written.",
-            "Give the answer bound more than no time, or leave it unset to wait as the timeouts say.",
+            "Give the timeout more than no time; an answer bound left unset waits as the statement and connect timeouts say.",
         )
         .with_detail(&self.to_string())
     }
@@ -29,12 +29,12 @@ mod tests {
     }
 
     #[test]
-    fn no_answer_says_what_a_bound_is() {
-        let problem = NoAnswer.explain(DATABASE);
+    fn no_time_says_what_a_timeout_is() {
+        let problem = NoTime.explain(DATABASE);
         assert_eq!(problem.code(), DATABASE);
         assert_eq!(
             problem.what(),
-            "An answer bound could not be made for the time given."
+            "A timeout could not be made for the time given."
         );
         assert_eq!(
             problem.means(),
@@ -42,11 +42,8 @@ mod tests {
         );
         assert_eq!(
             problem.todo(),
-            "Give the answer bound more than no time, or leave it unset to wait as the timeouts say."
+            "Give the timeout more than no time; an answer bound left unset waits as the statement and connect timeouts say."
         );
-        assert_eq!(
-            problem.detail(),
-            Some("an answer is waited for more than no time")
-        );
+        assert_eq!(problem.detail(), Some("a timeout is more than no time"));
     }
 }
