@@ -1,16 +1,13 @@
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use lunarlight_secret::Secret;
 
+use lunarlight_testkit::{escaping_secret as secret, kept_secrets, long_secret};
+
 use super::*;
 use crate::spelling::Spelling;
 
-/// Assembled, and with every sign that some way of writing escapes.
-fn secret() -> String {
-    ["hunt/er+2&", "\"é <'\\\n=x"].concat()
-}
-
 fn gate() -> Gate {
-    Gate::new(&[Secret::new(secret()), Secret::new("long".repeat(9))]).unwrap()
+    Gate::new(&kept_secrets()).unwrap()
 }
 
 fn escaped(text: &str) -> String {
@@ -121,14 +118,14 @@ fn a_checked_text_is_the_text_and_a_leak_says_nothing_of_the_secret() {
 #[test]
 fn a_text_is_redacted_before_it_is_checked() {
     let redactor = Redactor::builder()
-        .known(vec![Secret::new("long".repeat(9))])
+        .known(vec![Secret::new(long_secret())])
         .build()
         .unwrap();
-    let text = format!("a {} b", "long".repeat(9));
+    let text = format!("a {} b", long_secret());
     assert_eq!(
         gate().redacted(&redactor, &text).unwrap().as_str(),
         "a [REDACTED] b"
     );
-    let encoded = format!("a {} b", STANDARD.encode("long".repeat(9)));
+    let encoded = format!("a {} b", STANDARD.encode(long_secret()));
     assert_eq!(gate().redacted(&redactor, &encoded), Err(Leak));
 }
