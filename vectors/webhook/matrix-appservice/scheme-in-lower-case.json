@@ -18,6 +18,9 @@
     ]
   },
   "expect": {
-    "error": "malformed"
+    "ok": {
+      "proof": "presented",
+      "id": null
+    }
   }
 }

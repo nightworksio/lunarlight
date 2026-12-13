@@ -7,7 +7,7 @@
     "headers": [
       [
         "Authorization",
-        "Bearer an-invented-homeserver-token "
+        "Bearer an-invented-homeserver-tokens"
       ]
     ],
     "body": "{\"events\":[{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"sender\":\"@alice:example.org\",\"event_id\":\"$event\",\"content\":{\"msgtype\":\"m.text\",\"body\":\"Zoë\"}}]}",
