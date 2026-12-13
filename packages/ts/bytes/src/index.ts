@@ -1,7 +1,7 @@
 /**
- * Text as bytes, bytes as text, Base64, SHA-256, JSON as serde_json reads it, the bounds a reader's
- * limits hold, a date as days from 1970, the moments a timestamp holds, an instant to the nanosecond,
- * a structure's bytes read big-endian, a UUID as text, and a source of random bytes.
+ * Text as bytes, bytes as text, Base64, SHA-256, JSON as serde_json reads it, a count and the bounds
+ * a reader's limits hold, a date as days from 1970, the moments a timestamp holds, an instant to the
+ * nanosecond, a structure's bytes read big-endian, a UUID as text, and a source of random bytes.
  *
  * Internal to the Lunarlight packages. Every implementation reads a text as its bytes of UTF-8,
  * so a length, half a character and a byte order mark mean the same in each of them: this is the
@@ -9,7 +9,7 @@
  */
 
 export { base64, fromBase64, fromLenientBase64 } from './base64.ts';
-export { counts } from './bounds.ts';
+export { counted, counts } from './bounds.ts';
 export { civil, days } from './calendar.ts';
 export { JSON_DEPTH, jsonMembers, jsonObject, jsonTree } from './json.ts';
 export { Limits } from './limits.ts';

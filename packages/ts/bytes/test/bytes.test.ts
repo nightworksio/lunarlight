@@ -4,6 +4,7 @@ import { failures } from '../../tools/vectors.ts';
 import {
     base64,
     bytewise,
+    counted,
     counts,
     debugQuoted,
     decoderOf,
@@ -334,6 +335,21 @@ test('a bound is a count: a whole number, and not negative', () => {
         expect(() => {
             counts(1, bound);
         }).toThrow(new RangeError(`a limit is a count, not ${written}`));
+    }
+});
+
+test('a count is a whole number, and not negative, refused in the words of what it counts', () => {
+    expect(counted(0, 'the pages')).toBe(0);
+    expect(counted(Number.MAX_SAFE_INTEGER, 'the pages')).toBe(Number.MAX_SAFE_INTEGER);
+    for (const [value, written] of [
+        [-1, '-1'],
+        [0.5, '0.5'],
+        [Number.NaN, 'NaN'],
+        [Number.MAX_SAFE_INTEGER + 1, '9007199254740992'],
+    ] as const) {
+        expect(() => counted(value, 'the pages')).toThrow(
+            new RangeError(`the pages is a count, not ${written}`),
+        );
     }
 });
 
