@@ -1814,6 +1814,7 @@ dependencies = [
  "jiff",
  "js-sys",
  "lunarlight-port",
+ "lunarlight-testkit",
 ]
 
 [[package]]

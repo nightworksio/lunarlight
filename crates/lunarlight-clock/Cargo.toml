@@ -24,5 +24,10 @@ lunarlight-port.workspace = true
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 js-sys = { workspace = true, optional = true }
 
+[dev-dependencies]
+# How a test polls a timer's wait once, and asks that a future may move to
+# another thread.
+lunarlight-testkit.workspace = true
+
 [lints]
 workspace = true

@@ -49,10 +49,11 @@ lunarlight_port::port! {
 #[cfg(test)]
 mod tests {
     use std::future::{Future, pending, ready};
-    use std::pin::pin;
     use std::sync::Arc;
     use std::sync::Mutex;
-    use std::task::{Context, Poll, Waker};
+    use std::task::Poll;
+
+    use lunarlight_testkit::{poll_once, sendable};
 
     use super::*;
 
@@ -82,22 +83,9 @@ mod tests {
         }
     }
 
-    /// Polls `future` once, with no executor: these timers answer at once
-    /// or never.
-    fn polled<F: Future>(future: F) -> Poll<F::Output> {
-        let mut future = pin!(future);
-        future
-            .as_mut()
-            .poll(&mut Context::from_waker(Waker::noop()))
-    }
-
     /// A component as one is written: generic over the port.
     async fn pause(timer: &impl Timer, duration: Duration) {
         timer.sleep(duration).await;
-    }
-
-    fn sendable<T: Send>(value: T) -> T {
-        value
     }
 
     const HEARTBEAT: Duration = Duration::from_secs(30);
@@ -105,25 +93,25 @@ mod tests {
     #[test]
     fn a_timer_is_asked_for_the_wait_it_was_given() {
         let timer = Noted::default();
-        assert_eq!(polled(pause(&timer, HEARTBEAT)), Poll::Ready(()));
-        assert_eq!(polled(pause(&timer, Duration::ZERO)), Poll::Ready(()));
+        assert_eq!(poll_once(pause(&timer, HEARTBEAT)), Poll::Ready(()));
+        assert_eq!(poll_once(pause(&timer, Duration::ZERO)), Poll::Ready(()));
         assert_eq!(timer.asked(), [HEARTBEAT, Duration::ZERO]);
     }
 
     #[test]
     fn a_wait_is_not_over_until_the_timer_says_so() {
-        assert_eq!(polled(pause(&Never, HEARTBEAT)), Poll::Pending);
+        assert_eq!(poll_once(pause(&Never, HEARTBEAT)), Poll::Pending);
         let erased: &dyn DynTimer = &Never;
-        assert_eq!(polled(pause(&erased, HEARTBEAT)), Poll::Pending);
+        assert_eq!(poll_once(pause(&erased, HEARTBEAT)), Poll::Pending);
     }
 
     #[test]
     fn an_erased_timer_waits_as_the_timer_it_erases() {
         let timer = Noted::default();
         let erased: &dyn DynTimer = &timer;
-        assert_eq!(polled(erased.sleep_boxed(HEARTBEAT)), Poll::Ready(()));
-        assert_eq!(polled(erased.sleep(HEARTBEAT * 2)), Poll::Ready(()));
-        assert_eq!(polled(pause(&erased, HEARTBEAT * 3)), Poll::Ready(()));
+        assert_eq!(poll_once(erased.sleep_boxed(HEARTBEAT)), Poll::Ready(()));
+        assert_eq!(poll_once(erased.sleep(HEARTBEAT * 2)), Poll::Ready(()));
+        assert_eq!(poll_once(pause(&erased, HEARTBEAT * 3)), Poll::Ready(()));
         assert_eq!(timer.asked(), [HEARTBEAT, HEARTBEAT * 2, HEARTBEAT * 3]);
     }
 
@@ -131,12 +119,12 @@ mod tests {
     fn an_owned_timer_waits_as_the_timer_it_owns() {
         let timer = Arc::new(Noted::default());
         let boxed: Box<dyn DynTimer + '_> = Box::new(&*timer);
-        assert_eq!(polled(pause(&boxed, HEARTBEAT)), Poll::Ready(()));
+        assert_eq!(poll_once(pause(&boxed, HEARTBEAT)), Poll::Ready(()));
         let sendable: Box<dyn DynTimer + Send + '_> = Box::new(&*timer);
-        assert_eq!(polled(pause(&sendable, HEARTBEAT * 2)), Poll::Ready(()));
+        assert_eq!(poll_once(pause(&sendable, HEARTBEAT * 2)), Poll::Ready(()));
         let shared: Arc<dyn DynTimer + Send> = Arc::clone(&timer) as _;
-        assert_eq!(polled(pause(&shared, HEARTBEAT * 3)), Poll::Ready(()));
-        assert_eq!(polled(pause(&timer, HEARTBEAT * 4)), Poll::Ready(()));
+        assert_eq!(poll_once(pause(&shared, HEARTBEAT * 3)), Poll::Ready(()));
+        assert_eq!(poll_once(pause(&timer, HEARTBEAT * 4)), Poll::Ready(()));
         assert_eq!(
             timer.asked(),
             [HEARTBEAT, HEARTBEAT * 2, HEARTBEAT * 3, HEARTBEAT * 4]
@@ -148,9 +136,12 @@ mod tests {
         // What `+ Send` on the port's future buys: a host that spawns its
         // work across threads can wait inside it, through a trait object too.
         let timer = Noted::default();
-        assert_eq!(polled(sendable(pause(&timer, HEARTBEAT))), Poll::Ready(()));
+        assert_eq!(
+            poll_once(sendable(pause(&timer, HEARTBEAT))),
+            Poll::Ready(())
+        );
         let shared: Arc<dyn DynTimer + Send> = Arc::new(Noted::default());
         let owned = sendable(async move { shared.sleep(HEARTBEAT).await });
-        assert_eq!(polled(owned), Poll::Ready(()));
+        assert_eq!(poll_once(owned), Poll::Ready(()));
     }
 }
