@@ -3,14 +3,17 @@
 //! # The shape of a vector
 //!
 //! - `match/…`: `input` is `{ "glob", "deep", "confined", "classes",
-//!   "escapes", "segments", "strict", "most_bytes", "paths" }`. `deep` says
-//!   whether a `**` segment crosses directories, and `segments` whether the
-//!   glob is read over paths parted by `/` or over a name, in which `/` is
-//!   a character like any other, each `true` where it is left out;
-//!   `confined` whether the glob is kept below its root, `classes` whether
-//!   `[...]` is a class, `escapes` whether `\` escapes and `strict` whether
-//!   a class written wrongly is refused, each `false` where it is left out;
-//!   and `most_bytes` the most bytes of a glob, 4096 where it is left out.
+//!   "escapes", "segments", "strict", "slots", "most_bytes", "most_slot",
+//!   "paths" }`. `deep` says whether a `**` segment crosses directories,
+//!   and `segments` whether the glob is read over paths parted by `/` or
+//!   over a name, in which `/` is a character like any other, each `true`
+//!   where it is left out; `confined` whether the glob is kept below its
+//!   root, `classes` whether `[...]` is a class, `escapes` whether `\`
+//!   escapes, `strict` whether a class written wrongly is refused and
+//!   `slots` whether `{name}` is a named slot, each `false` where it is
+//!   left out; `most_bytes` the most bytes of a glob, 4096 where it is left
+//!   out, and `most_slot` the most bytes of a path a slot takes, 255 where
+//!   it is left out.
 //!   `expect` is `{ "ok": { "base", "depth", "literal", "matched" } }`:
 //!   the glob's base, the number of segments of every path it matches or
 //!   `null` where that is not fixed, whether it holds no wildcard, and
@@ -29,6 +32,18 @@
 //!   same answer either way round.
 //! - `below/…`: `input` is `{ "path" }`. `expect` is `{ "ok": null }` where
 //!   the path stays below its root.
+//! - `captures/…`: `input` is `{ "glob", "paths", "accepts" }` and the
+//!   options of `match/`. `accepts` names, for a slot's name, the texts a
+//!   slot of that name may take: a slot whose name it leaves out, or a
+//!   vector without it, takes any text a `*` would. `expect` is
+//!   `{ "ok": { "<path>": … } }`, for each of `paths`: `null` where the
+//!   glob does not match it, and otherwise what each wildcard took, in the
+//!   order the glob writes them, each `{ "wildcard", "text" }`, with
+//!   `"name"` beside a slot's. `wildcard` is `star` for `*` and for `**`
+//!   where it is no deep segment, `one` for `?`, `class`, `deep` for a deep
+//!   segment, whose text for `**/` holds the `/` after each segment it
+//!   took, and `slot`. Each wildcard, the first first, takes as little as
+//!   the rest of the glob lets it.
 //!
 //! An error is its kind: `too_long`, `absolute`, `parent` or `backslash`,
 //! and, read strictly, `unclosed` for a class that never closes and
@@ -36,7 +51,12 @@
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_glob::{Error, Glob, Limits, MOST_BYTES, MOST_PRODUCT, Options, stays_below};
+    use std::collections::BTreeMap;
+
+    use lunarlight_glob::{
+        Captures, Error, Glob, Limits, MOST_BYTES, MOST_PRODUCT, MOST_SLOT, Options, Wildcard,
+        stays_below,
+    };
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -52,7 +72,10 @@ mod runner {
         escapes: Option<bool>,
         segments: Option<bool>,
         strict: Option<bool>,
+        slots: Option<bool>,
         most_bytes: Option<usize>,
+        most_slot: Option<usize>,
+        accepts: Option<BTreeMap<String, Vec<String>>>,
         most_product: Option<usize>,
         paths: Option<Vec<String>>,
         globs: Option<Vec<String>>,
@@ -68,10 +91,12 @@ mod runner {
             .escapes(input.escapes.unwrap_or(false))
             .segments(input.segments.unwrap_or(true))
             .strict(input.strict.unwrap_or(false))
+            .slots(input.slots.unwrap_or(false))
             .limits(
                 Limits::new()
                     .bytes(input.most_bytes.unwrap_or(MOST_BYTES))
-                    .product(input.most_product.unwrap_or(MOST_PRODUCT)),
+                    .product(input.most_product.unwrap_or(MOST_PRODUCT))
+                    .slot(input.most_slot.unwrap_or(MOST_SLOT)),
             )
     }
 
@@ -88,6 +113,49 @@ mod runner {
         );
         assert_eq!(one.overlaps(&other), other.overlaps(&one));
         Ok(json!(one.overlaps(&other)))
+    }
+
+    /// What each wildcard of a glob took of each path, under the path.
+    fn captures(input: &Input) -> Result<Json, Error> {
+        let text = input.glob.as_deref().expect("the vector names a glob");
+        let glob = Glob::with(text, options(input))?;
+        let accepts = |name: &str, text: &str| {
+            let accepted = input.accepts.as_ref().and_then(|accepts| accepts.get(name));
+            accepted.is_none_or(|texts| texts.iter().any(|accepted| accepted == text))
+        };
+        let paths = input.paths.iter().flatten();
+        let taken = paths.map(|path| {
+            let captures = glob.captures_with(path, accepts);
+            // A path the predicate lets match is one the glob matches, and
+            // without a predicate the two are the same paths.
+            let matched = glob.matches(path);
+            assert!(captures.is_none() || matched, "{path}");
+            assert!(
+                input.accepts.is_some() || captures.is_some() == matched,
+                "{path}"
+            );
+            (
+                path.clone(),
+                captures.map_or(Json::Null, |found| taken(&found)),
+            )
+        });
+        Ok(Json::Object(taken.collect()))
+    }
+
+    /// What each wildcard took, as a vector writes it.
+    fn taken(captures: &Captures<'_>) -> Json {
+        let each = captures.iter().map(|capture| {
+            let text = capture.as_str();
+            match capture.wildcard() {
+                Wildcard::Star => json!({ "wildcard": "star", "text": text }),
+                Wildcard::One => json!({ "wildcard": "one", "text": text }),
+                Wildcard::Class => json!({ "wildcard": "class", "text": text }),
+                Wildcard::Deep => json!({ "wildcard": "deep", "text": text }),
+                Wildcard::Slot(name) => json!({ "wildcard": "slot", "name": name, "text": text }),
+                other => panic!("{other:?} has no word in a vector"),
+            }
+        });
+        Json::Array(each.collect())
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -109,6 +177,8 @@ mod runner {
             Glob::with(text, options(input)).map(|glob| json!(glob.literal_characters()))
         } else if case.starts_with("overlap/") {
             overlap(input)
+        } else if case.starts_with("captures/") {
+            captures(input)
         } else if case.starts_with("below/") {
             let path = input.path.as_deref().expect("the vector names a path");
             stays_below(path).map(|()| Json::Null)

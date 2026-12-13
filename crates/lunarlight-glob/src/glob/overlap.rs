@@ -99,7 +99,7 @@ impl Glob {
             .iter()
             .map(|token| match *token {
                 Token::Char(character) => vec![(u32::from(character), u32::from(character))],
-                Token::One | Token::Star => wild(),
+                Token::One | Token::Star | Token::Slot(_) => wild(),
                 Token::Rest => any(),
                 Token::Skip(_) => Vec::new(),
                 Token::Class(at) => self
@@ -115,7 +115,7 @@ impl Glob {
     /// character: past a token that may take nothing.
     fn empty(&self, at: usize) -> impl Iterator<Item = usize> {
         let (next, leap) = match self.tokens.get(at) {
-            Some(Token::Star | Token::Rest) => (Some(at.saturating_add(1)), None),
+            Some(Token::Star | Token::Rest | Token::Slot(_)) => (Some(at.saturating_add(1)), None),
             Some(Token::Skip(past)) => (Some(at.saturating_add(1)), Some(*past)),
             _ => (None, None),
         };
@@ -223,7 +223,7 @@ fn ahead_of(rows: &mut VecDeque<Row>, at: usize, below: usize, on: usize) {
 /// for a token that takes any run, and the next place otherwise.
 const fn after(token: Token, at: usize) -> usize {
     match token {
-        Token::Star | Token::Rest => at,
+        Token::Star | Token::Rest | Token::Slot(_) => at,
         Token::Char(_) | Token::One | Token::Class(_) | Token::Skip(_) => at.saturating_add(1),
     }
 }

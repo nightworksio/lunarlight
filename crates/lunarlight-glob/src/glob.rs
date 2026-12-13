@@ -17,6 +17,13 @@ pub const MOST_BYTES: usize = 4096;
 /// globs the reader's own limits take are compared exactly.
 pub const MOST_PRODUCT: usize = 16_785_409;
 
+/// The most bytes a named slot takes of a path, unless the caller's
+/// [`Limits`] say otherwise: the longest name most file systems give a file,
+/// as a slot is part of one segment. The predicate a caller asks of a slot
+/// is asked of every text it may take, so the bound keeps that to a number
+/// for each character of the path.
+pub const MOST_SLOT: usize = 255;
+
 /// What stands for any run of characters within one segment.
 const STAR: char = '*';
 /// What stands for any one character of a segment.
@@ -31,6 +38,10 @@ const OPEN: char = '[';
 const CLOSE: char = ']';
 /// What takes the next character as itself, with [`Options::escapes`].
 const ESCAPE: char = '\\';
+/// What opens a named slot, with [`Options::slots`].
+const SLOT_OPEN: char = '{';
+/// What closes a named slot.
+const SLOT_CLOSE: char = '}';
 
 /// How long a glob may be, and how long two may be that are compared.
 ///
@@ -46,21 +57,28 @@ const ESCAPE: char = '\\';
 /// a caller that keeps rules apart by it, which then refuses the two as it
 /// refuses two that do overlap. Two globs read with different limits are
 /// held to the lower bound of the two.
+///
+/// A named slot ([`Options::slots`]) takes no more than its own bound of a
+/// path: what the caller's predicate is asked of is a text the slot may take,
+/// so a path is matched in time that grows with the bound as well.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Limits {
     bytes: usize,
     product: usize,
+    slot: usize,
 }
 
 impl Limits {
     /// The reader's own limits: a glob of at most [`MOST_BYTES`], compared
     /// with another where the product of their lengths, each one more, is
-    /// at most [`MOST_PRODUCT`].
+    /// at most [`MOST_PRODUCT`], whose named slots take at most
+    /// [`MOST_SLOT`] bytes each.
     #[must_use]
     pub const fn new() -> Self {
         Self {
             bytes: MOST_BYTES,
             product: MOST_PRODUCT,
+            slot: MOST_SLOT,
         }
     }
 
@@ -79,10 +97,24 @@ impl Limits {
         self
     }
 
+    /// The same limits, a named slot taking at most `bytes` bytes of a
+    /// path.
+    #[must_use]
+    pub const fn slot(mut self, bytes: usize) -> Self {
+        self.slot = bytes;
+        self
+    }
+
     /// The most bytes of a glob.
     #[must_use]
     pub const fn most_bytes(self) -> usize {
         self.bytes
+    }
+
+    /// The most bytes of a path a named slot takes.
+    #[must_use]
+    pub const fn most_slot(self) -> usize {
+        self.slot
     }
 
     /// The largest product of two globs' lengths, each one more, that are
@@ -114,10 +146,18 @@ pub struct Options {
 /// What a glob's characters may say beyond its wildcards.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct Syntax {
-    /// Whether `[...]` is a class.
-    classes: bool,
+    classes: Classes,
     /// Whether `\\` takes the next character as itself.
     escapes: bool,
+    /// Whether `{name}` is a named slot.
+    slots: bool,
+}
+
+/// How a glob's classes are read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct Classes {
+    /// Whether `[...]` is a class.
+    read: bool,
     /// Whether a class written wrongly is refused.
     strict: bool,
 }
@@ -132,9 +172,12 @@ impl Options {
             confined: false,
             segments: true,
             syntax: Syntax {
-                classes: false,
+                classes: Classes {
+                    read: false,
+                    strict: false,
+                },
                 escapes: false,
-                strict: false,
+                slots: false,
             },
             limits: Limits::new(),
         }
@@ -174,7 +217,7 @@ impl Options {
     /// files are, is read as `fnmatch` reads it.
     #[must_use]
     pub const fn strict(mut self, strict: bool) -> Self {
-        self.syntax.strict = strict;
+        self.syntax.classes.strict = strict;
         self
     }
 
@@ -207,7 +250,7 @@ impl Options {
     /// name with brackets in it is matched as it is written.
     #[must_use]
     pub const fn classes(mut self, classes: bool) -> Self {
-        self.syntax.classes = classes;
+        self.syntax.classes.read = classes;
         self
     }
 
@@ -220,6 +263,27 @@ impl Options {
     #[must_use]
     pub const fn escapes(mut self, escapes: bool) -> Self {
         self.syntax.escapes = escapes;
+        self
+    }
+
+    /// Whether `{name}` is a named slot: any run of characters within one
+    /// segment, as a `*` is, which the caller names, so that a match says
+    /// what it took by that name and a predicate the caller gives is asked
+    /// whether the slot may take it ([`Glob::captures_with`]): a `{locale}`
+    /// that takes only a language the caller has, as in
+    /// `lang/{locale}/*.php`.
+    ///
+    /// A name is one or more ASCII letters, digits and `_`, and a `{` that
+    /// opens no such name and its `}` stands for itself, so a choice such
+    /// as `{a,b}` is never read. Two slots may have one name, and each is
+    /// asked of on its own. A slot takes at most [`Limits::most_slot`]
+    /// bytes. With [`escapes`](Self::escapes), `\{` is a brace. Off by
+    /// default, so that a glob means the same to every reader that does not
+    /// ask for slots, and a name with braces in it is matched as it is
+    /// written.
+    #[must_use]
+    pub const fn slots(mut self, slots: bool) -> Self {
+        self.syntax.slots = slots;
         self
     }
 }
@@ -252,6 +316,9 @@ enum Token {
     /// Any one character, but `/` over paths, that the class of this place in
     /// [`Glob`]'s classes takes.
     Class(usize),
+    /// A run of characters, as [`Token::Star`] takes it, named by the slot
+    /// of this place in [`Glob`]'s slots.
+    Slot(usize),
 }
 
 /// A class, `[a-z]` or `[!.]`: the characters it is written with, each a
@@ -389,8 +456,31 @@ fn without(from: &[(u32, u32)], taken: &[(u32, u32)]) -> Vec<(u32, u32)> {
     left
 }
 
+/// The classes and the names of the slots of a glob, each named by its
+/// place among them.
+#[derive(Default)]
+struct Parts {
+    classes: Vec<Class>,
+    slots: Vec<String>,
+}
+
+/// The name of the slot `characters` hold after its `{`, up to its `}`, and
+/// the characters after it; `None` where they hold no name and its `}`.
+fn slot(mut characters: Chars<'_>) -> Option<(String, Chars<'_>)> {
+    let mut name = String::new();
+    loop {
+        match characters.next()? {
+            SLOT_CLOSE if !name.is_empty() => return Some((name, characters)),
+            character if character.is_ascii_alphanumeric() || character == '_' => {
+                name.push(character);
+            }
+            _ => return None,
+        }
+    }
+}
+
 /// The tokens of one segment, read as `options` say, added to `tokens`,
-/// each class added to `classes`.
+/// each class and slot added to `parts`.
 ///
 /// # Errors
 ///
@@ -400,7 +490,7 @@ fn segment(
     text: &str,
     options: Options,
     tokens: &mut Vec<Token>,
-    classes: &mut Vec<Class>,
+    parts: &mut Parts,
 ) -> Result<(), Error> {
     let mut characters = text.chars();
     while let Some(written) = characters.next() {
@@ -408,21 +498,29 @@ fn segment(
             STAR => Token::Star,
             ONE => Token::One,
             ESCAPE if options.syntax.escapes => Token::Char(characters.next().unwrap_or(ESCAPE)),
-            OPEN if options.syntax.classes => {
+            OPEN if options.syntax.classes.read => {
                 match Class::read(characters.clone(), options.syntax.escapes) {
                     Some((class, after)) => {
                         let backward = class.ranges.iter().any(|(low, high)| low > high);
-                        if options.syntax.strict && backward {
+                        if options.syntax.classes.strict && backward {
                             return Err(Error::Backward);
                         }
                         characters = after;
-                        classes.push(class);
-                        Token::Class(classes.len().saturating_sub(1))
+                        parts.classes.push(class);
+                        Token::Class(parts.classes.len().saturating_sub(1))
                     }
-                    None if options.syntax.strict => return Err(Error::Unclosed),
+                    None if options.syntax.classes.strict => return Err(Error::Unclosed),
                     None => Token::Char(OPEN),
                 }
             }
+            SLOT_OPEN if options.syntax.slots => match slot(characters.clone()) {
+                Some((name, after)) => {
+                    characters = after;
+                    parts.slots.push(name);
+                    Token::Slot(parts.slots.len().saturating_sub(1))
+                }
+                None => Token::Char(SLOT_OPEN),
+            },
             other => Token::Char(other),
         };
         // A run of stars is one star: both take the same runs.
@@ -440,8 +538,9 @@ fn segment(
 /// A path is matched whole, as it is written: segments are parted by `/`,
 /// case counts, and nothing is normalised, so `./a` is not `a`. Every
 /// other character, `[`, `]`, `\`, `!` and `{` among them, stands for
-/// itself, unless [`Options::classes`] reads `[...]` as a class or
-/// [`Options::escapes`] reads `\` as an escape. A leading `.` is a
+/// itself, unless [`Options::classes`] reads `[...]` as a class,
+/// [`Options::escapes`] reads `\` as an escape or [`Options::slots`] reads
+/// `{name}` as a named slot. A leading `.` is a
 /// character like any other, so `*` and a class take `.env`.
 ///
 /// `**` is a deep segment only where it is a whole segment, and only with
@@ -460,13 +559,20 @@ fn segment(
 /// reached, so it takes time in proportion to the glob's length times the
 /// path's, whatever the glob holds: a class is asked about each of its
 /// members, and its members are part of the glob's length. A run of `**`
-/// segments costs no more than one.
+/// segments costs no more than one. A named slot keeps a place for each
+/// byte it may have started at, so it costs as many times more as
+/// [`Limits::most_slot`] says.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Glob {
     written: String,
     tokens: Vec<Token>,
     /// The classes its [`Token::Class`]es name, in the order written.
     classes: Vec<Class>,
+    /// The names of its slots, which its [`Token::Slot`]s name, in the
+    /// order written.
+    slots: Vec<String>,
+    /// The most bytes of a path a slot takes.
+    slot: usize,
     /// Its leading segments that hold no wildcard, as the characters they
     /// stand for.
     base: String,
@@ -515,7 +621,7 @@ impl Glob {
         let segments: Vec<&str> = text.split(SLASH).collect();
         let last = segments.len().saturating_sub(1);
         let mut tokens = Vec::with_capacity(text.len());
-        let mut classes = Vec::new();
+        let mut parts = Parts::default();
         let mut literal = Vec::new();
         let mut wild = false;
         let mut deep = false;
@@ -540,7 +646,7 @@ impl Glob {
                 continue;
             }
             let from = tokens.len();
-            segment(written, options, &mut tokens, &mut classes)?;
+            segment(written, options, &mut tokens, &mut parts)?;
             let read = tokens.get(from..).unwrap_or_default();
             let characters = read.iter().map_while(|token| match *token {
                 Token::Char(character) => Some(character),
@@ -555,7 +661,9 @@ impl Glob {
         Ok(Self {
             written: text.to_owned(),
             tokens,
-            classes,
+            classes: parts.classes,
+            slots: parts.slots,
+            slot: options.limits.most_slot(),
             base: literal.join("/"),
             depth: (!deep).then_some(segments.len()),
             confined: options.confined,
@@ -568,8 +676,8 @@ impl Glob {
     /// any other and `**` is a `*`.
     fn over_a_name(text: &str, options: Options) -> Result<Self, Error> {
         let mut tokens = Vec::with_capacity(text.len());
-        let mut classes = Vec::new();
-        segment(text, options, &mut tokens, &mut classes)?;
+        let mut parts = Parts::default();
+        segment(text, options, &mut tokens, &mut parts)?;
         let base = tokens
             .iter()
             .map_while(|token| match *token {
@@ -580,7 +688,9 @@ impl Glob {
         Ok(Self {
             written: text.to_owned(),
             tokens,
-            classes,
+            classes: parts.classes,
+            slots: parts.slots,
+            slot: options.limits.most_slot(),
             base,
             depth: None,
             confined: options.confined,
@@ -639,8 +749,10 @@ impl Glob {
     ///
     /// It judges by what each glob's wildcards and classes take: two
     /// [`confined`](Options::confined) globs that would share only a path
-    /// that leaves their root are said to overlap, and a glob read over a
-    /// name is compared with one read over segments as each reads a `/`.
+    /// that leaves their root are said to overlap, a named slot is a `*`,
+    /// whatever a predicate would refuse and however long its text, and a
+    /// glob read over a name is compared with one read over segments as each
+    /// reads a `/`.
     ///
     /// Where the product of their lengths in bytes, each one more, is past
     /// the lower of their [`Limits::most_product`], they are said to
@@ -678,11 +790,17 @@ impl Glob {
     /// Whether the whole of `path` matches it.
     ///
     /// A confined glob matches no path that leaves its root, as
-    /// [`stays_below`] says, so `*/x` never takes `../x`.
+    /// [`stays_below`] says, so `*/x` never takes `../x`. A named slot
+    /// takes any text a `*` would, of at most [`Limits::most_slot`] bytes.
     #[must_use]
     pub fn matches(&self, path: &str) -> bool {
         if self.confined && stays_below(path).is_err() {
             return false;
+        }
+        // A slot's bound is kept by where it started, which only the walk
+        // that captures holds.
+        if !self.slots.is_empty() {
+            return self.captures(path).is_some();
         }
         // Every place in the glob the path so far can have reached. The
         // place past the last token is the end.
@@ -706,7 +824,7 @@ impl Glob {
                             .get(at)
                             .is_some_and(|class| class.takes(character, self.segments)),
                     ),
-                    Token::Star => (!self.segments || character != SLASH, false),
+                    Token::Star | Token::Slot(_) => (!self.segments || character != SLASH, false),
                     Token::Skip(_) => (false, false),
                     Token::Rest => (true, false),
                 };
@@ -735,7 +853,7 @@ impl Glob {
             }
             let leap = match *token {
                 Token::Skip(past) => Some(past),
-                Token::Star | Token::Rest => None,
+                Token::Star | Token::Rest | Token::Slot(_) => None,
                 Token::Char(_) | Token::One | Token::Class(_) => continue,
             };
             for place in [Some(at.saturating_add(1)), leap].into_iter().flatten() {
@@ -798,7 +916,10 @@ pub fn stays_below(path: &str) -> Result<(), Error> {
     Ok(())
 }
 
+mod captures;
 mod overlap;
+
+pub use captures::{Capture, Captures, Wildcard};
 #[cfg(test)]
 mod reference;
 #[cfg(test)]

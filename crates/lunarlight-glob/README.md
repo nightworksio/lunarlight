@@ -17,8 +17,8 @@ that grows exponentially with its stars. They are answered here once.
   (`Glob::depth`), where a walk starts and stops.
 - `Options` say how a glob is read: whether `**` crosses directories,
   which a pattern over a claim does not want, whether the glob is kept
-  below its root, whether it reads classes and escapes, and whether a
-  class written wrongly is refused. `Options::segments` reads a glob
+  below its root, whether it reads classes, escapes and named slots, and
+  whether a class written wrongly is refused. `Options::segments` reads a glob
   over a name, a branch or a version, in which `/` is a character like
   any other, and `Limits` raise or lower how long a glob may be, and
   how long two may be that are compared.
@@ -27,6 +27,12 @@ that grows exponentially with its stars. They are answered here once.
   says they do, the cautious answer; and `Glob::literal_characters`
   how many characters every path a glob matches holds as it writes
   them: with `Glob::is_literal`, how narrow a glob is.
+- `Glob::captures` says what each wildcard took of a path it matches,
+  each taking as little as the rest of the glob lets it, the first
+  first, and `Glob::captures_with` holds each named slot, such as the
+  `{locale}` of `lang/{locale}/*.php`, to a predicate the caller gives:
+  a file is found where it is, and its place with another language is
+  written from what its wildcards took.
 - `stays_below` says whether a path read from a directory stays in it:
   relative, parted by `/`, and climbing through no `..`.
 
@@ -34,16 +40,18 @@ that grows exponentially with its stars. They are answered here once.
 
 `*`, `?` and `**` are the wildcards, and by default nothing else is:
 `[`, `]`, `{`, `!` and `\` each stand for themselves, so a class, a
-choice, a negation and an escape are not read. Two options read more, for
+choice, a negation and an escape are not read. Three options read more, for
 the formats that need them, and are off unless asked for, so a glob
 keeps its meaning whoever reads it: `Options::classes` reads `[a-z]` and
-`[!.]` as `fnmatch` does, and `Options::escapes` reads `\*` as a star.
-A choice, `{a,b}`, is never read. A path is matched whole and as it is
+`[!.]` as `fnmatch` does, `Options::escapes` reads `\*` as a star, and
+`Options::slots` reads `{locale}` as a run the caller names. A choice,
+`{a,b}`, is never read. A path is matched whole and as it is
 written: segments are parted by `/`, case counts, a leading `.` is a
 character like any other, and nothing is normalised. A glob holds at most
 `MOST_BYTES` unless the caller's `Limits` say otherwise, and matching
 takes time in proportion to the glob's length times the path's, whatever
-the glob holds.
+the glob holds, and for each named slot as many times more as the most
+bytes the slot takes.
 
 ## Credentials
 
@@ -62,6 +70,12 @@ assert_eq!(rust.base(), "src");
 let claim = Glob::with("org/*", Options::new().deep(false))?;
 assert!(claim.matches("org/repo"));
 assert!(!claim.matches("org/repo/fork"));
+
+let lang = Glob::with("lang/{locale}/*.php", Options::new().slots(true))?;
+let known = |_: &str, locale: &str| ["en", "nl"].contains(&locale);
+let found = lang.captures_with("lang/nl/auth.php", known);
+assert_eq!(found.as_ref().and_then(|found| found.named("locale")), Some("nl"));
+assert!(lang.captures_with("lang/vendor/auth.php", known).is_none());
 ```
 
 ## Lunarlight
