@@ -22,7 +22,7 @@
 // may read what that page held. A cursor that has read nothing yet reads the first page alone.
 
 import { counted } from '@nightworksio/lunarlight-bytes';
-import { SecretText } from '@nightworksio/lunarlight-secret';
+import { SecretText, inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { type HttpRequest, withHeader } from './flow.ts';
 import { unwritable } from './header.ts';
@@ -105,6 +105,10 @@ export class Stamped {
  * item it listed was made or last changed, and the ids it has seen, the newest first. One made with
  * nothing has read nothing; a caller keeps one for each listing it polls, by the parts it is made
  * of, and makes it again from them.
+ *
+ * What Node's inspector prints of one is how many ids it has seen, and not the ids: an id is
+ * whatever tells an item apart, which a feed's entry with no identifier is told apart by its link,
+ * and a private feed's link carries its credential.
  */
 export class Cursor {
     /** The validators the server last answered with. */
@@ -152,6 +156,12 @@ export class Cursor {
         return this.mark !== undefined || this.seen.length > 0;
     }
 }
+
+inspectedAs(Cursor, 'Cursor', (cursor) => ({
+    validators: cursor.validators,
+    mark: cursor.mark,
+    seen: cursor.seen.length,
+}));
 
 /**
  * The page after one a listing read, as that page names it: one the caller asks for by `page`, one

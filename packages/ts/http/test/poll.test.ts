@@ -1,3 +1,5 @@
+import { inspect } from 'node:util';
+
 import { SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
@@ -309,4 +311,15 @@ test('the newest item is found wherever a page lists it, and nothing is asked be
     expect(read.onward({ page: 1 })).toBeUndefined();
     expect(read.page(ok(), listing('2026-01-03T00:00:00Z', '2026-01-05T00:00:00Z'))).toBe(true);
     expect(read.newest).toBe(at('2026-01-05T00:00:00Z'));
+});
+
+test('what the inspector prints of a cursor is how many ids it has seen, and not the ids', () => {
+    const link = 'https://notes.example/post?token=hush';
+    const cursor = new Cursor(new Validators('"v1"'), 5n, [link, 'b']);
+    expect(inspect(cursor, { breakLength: Infinity })).toBe(
+        'Cursor { validators: Validators { etag: \'"v1"\', lastModified: undefined }, mark: 5n, seen: 2 }',
+    );
+    const read = new ReadBack(cursor, 4);
+    read.page(ok(), [Stamped.written(link, '2026-01-02T00:00:00Z')]);
+    expect(inspect(read, { depth: 9 })).not.toContain('hush');
 });
