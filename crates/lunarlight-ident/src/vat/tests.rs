@@ -263,6 +263,22 @@ fn a_number_read_in_its_country_may_leave_its_prefix_out() {
 }
 
 #[test]
+fn a_french_number_whose_key_is_fr_is_read_whole_without_its_prefix() {
+    // FR is a key of two letters, which 732829338 takes: read as the
+    // prefix, it leaves nine digits, which are no French number.
+    let read_in = |text| Vat::read_in(Country::France, text).map(|vat| vat.to_string());
+    assert_eq!(read_in("FR732829338").as_deref(), Ok("FRFR732829338"));
+    assert_eq!(read_in("FRFR732829338").as_deref(), Ok("FRFR732829338"));
+    assert_eq!(read("FRFR732829338").as_deref(), Ok("FRFR732829338"));
+    // Where neither reading is a number, the one without the prefix says
+    // why: eleven digits that fail their check, not thirteen characters.
+    assert_eq!(
+        read_in("FR12345678901").map_err(|error| error.reason()),
+        Err(Kind::Check)
+    );
+}
+
+#[test]
 fn a_part_never_given_out_and_a_wrong_form_are_named_as_such() {
     for (number, kind) in [
         ("", Kind::Empty),

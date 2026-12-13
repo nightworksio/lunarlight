@@ -237,11 +237,17 @@ impl Vat {
     /// without it: what a form that asks for the country beside the number
     /// is given. A Greek one may start with `EL` or `GR`.
     ///
+    /// A number may itself start with its prefix's letters, as a French
+    /// one whose key is `FR` does: where the text is no number once they
+    /// are read as the prefix, it is read whole.
+    ///
     /// # Errors
     ///
     /// As [`read`](Self::read) refuses one, but for its prefix: a text
     /// that starts with another country's is refused by `country`'s own
-    /// form, as it is no number of `country`.
+    /// form, as it is no number of `country`. A text that starts with the
+    /// prefix and is no number either way is refused as it is without the
+    /// prefix.
     pub fn read_in(country: Country, text: &str) -> Result<Self, Error> {
         let text = compact(text, Scheme::Vat, Takes::Vat)?;
         let own = text.strip_prefix(country.prefix());
@@ -249,7 +255,11 @@ impl Vat {
             Country::Greece => text.strip_prefix(Country::Greece.iso()),
             _ => None,
         };
-        Self::checked(country, own.or(greek).unwrap_or(&text))
+        match own.or(greek) {
+            Some(number) => Self::checked(country, number)
+                .or_else(|refused| Self::checked(country, &text).map_err(|_| refused)),
+            None => Self::checked(country, &text),
+        }
     }
 
     /// The number of `country` written `number`, without its prefix, once
