@@ -241,6 +241,7 @@ problem = [
   "lunarlight-sse?/problem",
   "lunarlight-statement?/problem",
   "lunarlight-store?/problem",
+  "lunarlight-store-postgres?/problem",
   "lunarlight-token?/problem",
   "lunarlight-version?/problem",
   "lunarlight-webauthn?/problem",
