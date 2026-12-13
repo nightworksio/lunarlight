@@ -51,11 +51,6 @@ crates/lunarlight-egress/tests/ports/following.rs:moved
 crates/lunarlight-feed/src/json/tests.rs:shown
 crates/lunarlight-feed/src/xml/tests.rs:shown
 
-# Not in Q13: feed and hls each take the valid UTF-8 prefix of their bytes;
-# one function below both.
-crates/lunarlight-feed/src/read.rs:valid
-crates/lunarlight-hls/src/read.rs:prefix
-
 # Q13.9: an in-memory files fake is written in files' tests beside testkit's.
 crates/lunarlight-files/src/port/tests.rs:<Memory as Files>::remove
 crates/lunarlight-testkit/src/conformance/files/tests.rs:<Flat as Files>::remove

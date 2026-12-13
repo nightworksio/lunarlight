@@ -25,14 +25,10 @@ pub fn read(bytes: &[u8], options: &Options) -> Result<Feed, Error> {
     let most = options.limits.most_bytes();
     if bytes.len() > most {
         let read = bytes.get(..most).unwrap_or(bytes);
-        return Err(Error::new(
-            Kind::TooLarge { limit: most },
-            valid(read),
-            most,
-        ));
+        return Err(Error::in_bytes(Kind::TooLarge { limit: most }, read, most));
     }
     let text = std::str::from_utf8(bytes)
-        .map_err(|error| Error::new(Kind::Encoding, valid(bytes), error.valid_up_to()))?;
+        .map_err(|error| Error::in_bytes(Kind::Encoding, bytes, error.valid_up_to()))?;
     let start = text.trim_start_matches('\u{feff}').trim_start();
     match start.chars().next() {
         Some('<') => xml::read(text, options),
@@ -43,18 +39,6 @@ pub fn read(bytes: &[u8], options: &Options) -> Result<Feed, Error> {
             text,
             text.len().saturating_sub(start.len()),
         )),
-    }
-}
-
-/// The longest start of `bytes` that is UTF-8, which the line of an error
-/// is counted in.
-fn valid(bytes: &[u8]) -> &str {
-    match std::str::from_utf8(bytes) {
-        Ok(text) => text,
-        Err(error) => bytes
-            .get(..error.valid_up_to())
-            .and_then(|valid| std::str::from_utf8(valid).ok())
-            .unwrap_or_default(),
     }
 }
 
@@ -114,11 +98,5 @@ mod tests {
         );
         let exact = Options::new().limits(Limits::default().bytes(22).depth(8));
         assert!(read(b"<rss>\n<channel/></rss>", &exact).is_ok());
-    }
-
-    #[test]
-    fn the_valid_start_of_bytes_is_what_is_utf_8() {
-        assert_eq!(valid(b"ab"), "ab");
-        assert_eq!(valid(b"a\nb\xffc"), "a\nb");
     }
 }
