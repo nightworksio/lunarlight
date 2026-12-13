@@ -1,0 +1,74 @@
+{
+  "component": "http",
+  "case": "poll/read/a-read-to-the-end-is-cut-at-the-most-pages",
+  "input": {
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": "2026-01-02T00:00:00Z",
+      "seen": [
+        "01-02"
+      ]
+    },
+    "most_pages": 2,
+    "remembered": 500,
+    "to_the_end": true,
+    "pages": [
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "01-02",
+            "2026-01-02T00:00:00Z"
+          ],
+          [
+            "01-04",
+            "2026-01-04T00:00:00Z"
+          ]
+        ],
+        "after": "page"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "01-03",
+            "2026-01-03T00:00:00Z"
+          ]
+        ],
+        "after": "page"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "items": [],
+        "after": "end"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [],
+      "pages": 2,
+      "changed": true,
+      "cut": true,
+      "newest": "1767484800000000000",
+      "found": [
+        "01-04",
+        "01-03"
+      ],
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": "1767484800000000000",
+        "seen": [
+          "01-04",
+          "01-02",
+          "01-03"
+        ]
+      }
+    }
+  }
+}

@@ -61,6 +61,10 @@
       "changed": true,
       "cut": false,
       "newest": "1767571200000000000",
+      "found": [
+        "01-05",
+        "01-01"
+      ],
       "cursor": {
         "etag": "\"1\"",
         "last_modified": "Mon, 05 Jan 2026 00:00:00 GMT",

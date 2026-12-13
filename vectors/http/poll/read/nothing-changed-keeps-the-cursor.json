@@ -42,6 +42,7 @@
       "changed": false,
       "cut": false,
       "newest": null,
+      "found": [],
       "cursor": {
         "etag": "\"1\"",
         "last_modified": "Thu, 01 Jan 2026 00:00:00 GMT",

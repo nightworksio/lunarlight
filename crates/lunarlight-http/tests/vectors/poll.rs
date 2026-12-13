@@ -26,6 +26,9 @@ pub(crate) fn answer(input: &Input) -> Json {
     let most = input.most_pages.expect("the vector names the most pages");
     let pages = input.pages.as_deref().expect("the vector names pages");
     let mut read = ReadBack::new(cursor, most);
+    if input.to_the_end == Some(true) {
+        read = read.to_the_end();
+    }
     let asked = read.asked(Request::new(
         Method::Get,
         SecretText::plain("https://api.example/items"),
@@ -33,6 +36,7 @@ pub(crate) fn answer(input: &Input) -> Json {
     let asked = asked.headers.iter();
     let asked = asked.map(|(name, value)| json!([name, value.expose().as_str()]));
     let asked: Vec<Json> = asked.collect();
+    let mut found = Vec::new();
     let mut at = 0;
     loop {
         let page = pages.get(at).expect("the vector names the page asked for");
@@ -42,7 +46,13 @@ pub(crate) fn answer(input: &Input) -> Json {
             None => Stamped::new(id, None),
         });
         let items: Vec<Stamped> = items.collect();
-        if !read.page(&Response::new(page.status, headers, ""), &items) {
+        let response = Response::new(page.status, headers, "");
+        let onward = read.page(&response, &items);
+        if response.succeeded() {
+            let fresh = items.iter().filter(|item| read.fresh(item));
+            found.extend(fresh.map(|item| item.id().to_owned()).collect::<Vec<_>>());
+        }
+        if !onward {
             break;
         }
         let after = match page.after.as_str() {
@@ -67,6 +77,7 @@ pub(crate) fn answer(input: &Input) -> Json {
         "changed": read.changed(),
         "cut": read.cut(),
         "newest": nanos(read.newest()),
+        "found": found,
         "cursor": PollCursor::written(&cursor),
     } })
 }

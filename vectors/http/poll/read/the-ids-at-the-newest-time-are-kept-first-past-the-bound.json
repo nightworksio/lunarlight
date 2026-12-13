@@ -39,6 +39,11 @@
       "changed": true,
       "cut": false,
       "newest": "1767398400000000000",
+      "found": [
+        "x",
+        "y",
+        "w"
+      ],
       "cursor": {
         "etag": null,
         "last_modified": null,

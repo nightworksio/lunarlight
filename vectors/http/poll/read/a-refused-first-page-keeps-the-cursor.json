@@ -43,6 +43,7 @@
       "changed": true,
       "cut": false,
       "newest": null,
+      "found": [],
       "cursor": {
         "etag": "\"1\"",
         "last_modified": null,

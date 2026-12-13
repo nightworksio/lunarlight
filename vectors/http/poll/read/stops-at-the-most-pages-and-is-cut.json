@@ -53,6 +53,10 @@
       "changed": true,
       "cut": true,
       "newest": "1767571200000000000",
+      "found": [
+        "01-05",
+        "01-04"
+      ],
       "cursor": {
         "etag": null,
         "last_modified": null,

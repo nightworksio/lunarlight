@@ -44,6 +44,10 @@
       "changed": true,
       "cut": false,
       "newest": "1767571200000000000",
+      "found": [
+        "issue-7",
+        "01-02"
+      ],
       "cursor": {
         "etag": null,
         "last_modified": null,

@@ -46,6 +46,11 @@
       "changed": true,
       "cut": false,
       "newest": "1767225600600000000",
+      "found": [
+        "a",
+        "b",
+        "c"
+      ],
       "cursor": {
         "etag": null,
         "last_modified": null,

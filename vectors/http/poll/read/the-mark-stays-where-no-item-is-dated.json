@@ -42,6 +42,9 @@
       "changed": true,
       "cut": false,
       "newest": null,
+      "found": [
+        "v2"
+      ],
       "cursor": {
         "etag": "\"2\"",
         "last_modified": null,
