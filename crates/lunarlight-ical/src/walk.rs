@@ -38,10 +38,9 @@
 //! of, as the 30th of February, is walked to that bound and no further.
 
 use jiff::civil::DateTime;
+use lunarlight_bytes::calendar;
 
-use crate::days::{
-    CYCLE, DAY, civil, from_civil, month_length, of_wall, to_wall, weekday, year_length,
-};
+use crate::days::{CYCLE, DAY, of_wall, to_wall, weekday, year_length};
 use crate::rule::{Frequency, Rule};
 
 /// The most times one walk names before it is cut short.
@@ -124,7 +123,7 @@ struct Filter {
 
 impl Filter {
     fn new(rule: &Rule, start_day: i64) -> Self {
-        let (_, start_month, start_date) = civil(start_day);
+        let (_, start_month, start_date) = calendar::civil(start_day);
         let widen = |values: &[i8]| values.iter().map(|value| i64::from(*value)).collect();
         let mut filter = Self {
             frequency: rule.frequency(),
@@ -170,10 +169,11 @@ impl Filter {
 
     /// Whether the day `day` passes every part.
     fn passes(&self, day: i64) -> bool {
-        let (year, month, date) = civil(day);
-        let month_first = from_civil(year, month, 1);
-        let month_last = month_first.saturating_add(month_length(year, month).saturating_sub(1));
-        let year_first = from_civil(year, 1, 1);
+        let (year, month, date) = calendar::civil(day);
+        let month_first = calendar::days(year, month, 1);
+        let month_last =
+            month_first.saturating_add(calendar::days_in(year, month).saturating_sub(1));
+        let year_first = calendar::days(year, 1, 1);
         let year_day = day.saturating_sub(year_first).saturating_add(1);
         let from_end = |at: i64, length: i64| at.saturating_sub(length).saturating_sub(1);
         if !self.months.is_empty() && !self.months.contains(&month) {
@@ -194,7 +194,7 @@ impl Filter {
             && !self.month_days.contains(&date)
             && !self
                 .month_days
-                .contains(&from_end(date, month_length(year, month)))
+                .contains(&from_end(date, calendar::days_in(year, month)))
         {
             return false;
         }
@@ -224,7 +224,7 @@ impl Filter {
     /// the week that holds the 4th of January, so that it has at least four
     /// days of the year.
     fn week_one(&self, year: i64) -> i64 {
-        let fourth = from_civil(year, 1, 4);
+        let fourth = calendar::days(year, 1, 4);
         fourth.saturating_sub(
             weekday(fourth)
                 .saturating_sub(self.week_start)
@@ -536,10 +536,13 @@ impl<'a> Walk<'a> {
     /// it has, and those of them that pass the rule's parts about days.
     fn period(&self, index: i64) -> (i64, i64, Vec<i64>) {
         let (first, length) = match self.rule.frequency() {
-            Frequency::Yearly => (from_civil(index, 1, 1), year_length(index)),
+            Frequency::Yearly => (calendar::days(index, 1, 1), year_length(index)),
             Frequency::Monthly => {
                 let (year, month) = (index.div_euclid(12), index.rem_euclid(12).saturating_add(1));
-                (from_civil(year, month, 1), month_length(year, month))
+                (
+                    calendar::days(year, month, 1),
+                    calendar::days_in(year, month),
+                )
             }
             Frequency::Weekly => (
                 index.saturating_mul(7).saturating_add(self.week_offset()),
@@ -562,7 +565,7 @@ impl<'a> Walk<'a> {
 
     /// The index of the period that holds the day `day`.
     fn index_of(&self, day: i64) -> i64 {
-        let (year, month, _) = civil(day);
+        let (year, month, _) = calendar::civil(day);
         match self.rule.frequency() {
             Frequency::Yearly => year,
             Frequency::Monthly => year

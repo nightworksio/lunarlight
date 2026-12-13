@@ -17,6 +17,8 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 # Days, wall-clock times and moments, which an event is placed by.
 jiff.workspace = true
+# A date counted in days from 1970 and back, and a month's days.
+lunarlight-bytes.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # A wall-clock time placed in a zone, the times the clocks skip read as RFC
 # 5545 reads them.
