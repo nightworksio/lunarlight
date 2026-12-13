@@ -549,7 +549,7 @@ test.each([
     '%s: a short body is compared where it is a helper',
     (_, first, one, second, other, paired) => {
         const found = copies([...functionsOf(first, one), ...functionsOf(second, other)]);
-        expect(found.length).toBe(paired ? 1 : 0);
+        expect(found).toHaveLength(paired ? 1 : 0);
     },
 );
 

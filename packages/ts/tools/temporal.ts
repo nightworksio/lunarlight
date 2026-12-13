@@ -25,11 +25,11 @@ if (files.length === 0) {
 const directory = mkdtempSync(join(tmpdir(), 'temporal-'));
 const written = join(directory, 'report.json');
 try {
+    // Node itself runs vitest's entry, so no program is looked for along PATH.
     const run = spawnSync(
-        'pnpm',
+        process.execPath,
         [
-            'exec',
-            'vitest',
+            join(here, 'node_modules/vitest/vitest.mjs'),
             'run',
             '--reporter=default',
             '--reporter=json',
