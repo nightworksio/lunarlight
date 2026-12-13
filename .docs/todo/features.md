@@ -162,6 +162,18 @@ the architecture table lands with the crate.
       written. The hard part: the copies disagree on which group applies
       (the RFC's one named group, or Google's merge of them) and on `$`
       and wildcards, and a hostile file is matched within a bound of work.
+      Decided (2026-12-13): the RFC's one named group is the default
+      (groups that name the same agent merge), and Google's merge with
+      `*` is an opt-in; the longest match wins and allow wins a tie; a 429
+      reads as unreachable, like a 5xx, so it disallows everything; with
+      several crawl delays the largest holds. The matcher keeps one
+      backtrack point, so a rule costs at most its length times the
+      path's, under caps on rules, rule length, wildcards, path length and
+      steps (a spent budget disallows). Copies to read: three robots.txt
+      readers (one merges groups as Google does and ignores `$`, one
+      holds the one-backtrack matcher and good test cases, one reads the
+      RFC's group but builds an unbounded pattern), a sitemap writer and
+      two sitemap readers that use patterns rather than XML.
 - [ ] **P9.9 `jsonld`: JSON-LD in HTML.** (agent: `lunarlight-extractor`,
       then `lunarlight-bindings`, M) A new L2 component with PHP and TS
       twins: JSON-LD script blocks found through `xml`'s HTML reader
@@ -173,6 +185,16 @@ the architecture table lands with the crate.
       stays with the caller. The hard part: the copies cap the depth
       differently or not at all, and one compares `@type` to a string and
       misses every array.
+      Decided (2026-12-13): a block ends where a browser ends it, at the
+      first `</script`, read through `xml`'s HTML reader, so a block that
+      a `</script` in a string breaks is skipped; a block's text has its
+      HTML entities decoded and raw CR, LF and tab inside its strings are
+      taken, as the copies do. Found: one copy caps depth at 6, walks into
+      nested property values such as `mainEntity` and matches `@type` as a
+      string or an array; one has no cap and flattens only arrays and
+      `@graph`; one takes only a top-level object whose `@type` is exactly
+      one name; none reads a full IRI; one reads only `PT#H#M#S` durations
+      and drops the seconds.
 - [ ] **P9.10 `ident`: standard identifiers.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, M) A new L1
       component with PHP and TS twins: GTIN with GS1's restricted
