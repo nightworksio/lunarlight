@@ -7,7 +7,7 @@ use std::task::Poll;
 
 use js_sys::Uint8Array;
 use lunarlight_http::{HttpError, UnansweredKind};
-use lunarlight_port::{Raced, first};
+use lunarlight_port::{Raced, first, poll_once};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{Dial, Stream};
 use send_wrapper::SendWrapper;
@@ -175,8 +175,7 @@ impl Open {
             return Some(AHEAD);
         }
         let pending = self.pending.as_mut()?;
-        let waker = std::task::Waker::noop();
-        let answered = Pin::new(pending).poll(&mut std::task::Context::from_waker(waker));
+        let answered = poll_once(Pin::new(pending));
         match answered {
             Poll::Ready(Ok(part)) => {
                 self.pending = None;
