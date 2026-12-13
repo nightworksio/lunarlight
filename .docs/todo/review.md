@@ -902,6 +902,10 @@ reader it matches does (P9.52).
 - [ ] **Q23.2 A test's stray request is refused.** (S) testkit's HTTP
       fake answers a request no expectation names. Change: by default it
       refuses one, and a test that wants otherwise says so.
+      Decided (the owner, 2026-12-13): an arch rule holds every test
+      that makes a `ScriptedHttp` or a `Replay` to end it with
+      `finish()`, unless it is built with `.strays_answered()`, which
+      says so; testkit's `src` keeps its no-panic rule.
 - [ ] **Q23.3 No mutant is skipped.** (M) The TS packages hold 69
       `Stryker disable` lines, each calling a mutant one no test can
       kill, and `mutants.test.ts` checks each has a reason. Rust skips
