@@ -1,0 +1,26 @@
+{
+  "component": "webhook",
+  "case": "webinargeek/published",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "webinargeek",
+    "headers": [
+      [
+        "Signature",
+        "sha256=a6353e505082e0614d4f1760c1d25e523ee34141bd2d2e5ef1e4648fc1ed128b"
+      ]
+    ],
+    "body": "\"Hello World!\"",
+    "keys": [
+      {
+        "secret": "It's a secret"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "proof": "signed",
+      "id": "webinargeek:86933b0b147ac4c010266b99004158fa17937db89a03dd7bb2ca5ef7f43c325a"
+    }
+  }
+}
