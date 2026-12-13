@@ -115,7 +115,7 @@ pub(crate) fn luhn(bytes: &[u8]) -> u32 {
             let doubled = digit.saturating_mul(2);
             let value = match at % 2 {
                 0 => digit,
-                _ if doubled > 9 => doubled.saturating_sub(9),
+                _ if doubled >= 10 => doubled.saturating_sub(9),
                 _ => doubled,
             };
             sum.saturating_add(value)
