@@ -23,6 +23,13 @@
 # and puts them back when it ends, so nothing else may read or commit a
 # manifest meanwhile. The lockfile is not held to `--locked`: without the
 # dev-dependencies it names crates no manifest asks for.
+#
+# testkit is the crate every other takes as a dev-dependency with a few of
+# its features, so on the host its own tests are built with each feature
+# too, and its doctests run: a test that reads what one feature brings is
+# held to it, and fails a build with fewer where it is not. These builds
+# keep the dev-dependencies, which only the tests use and none of which
+# turns a feature of testkit on.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -90,6 +97,12 @@ for place in "${places[@]}"; do
     checked=$((checked + 1))
     cargo hack clippy --each-feature --no-dev-deps -p "$crate" ${target[@]+"${target[@]}"} -- -D warnings ||
       failed+=("${crate} on ${place}")
+    if [[ "$crate" == lunarlight-testkit && "$place" == host ]]; then
+      cargo hack clippy --each-feature --tests -p "$crate" -- -D warnings ||
+        failed+=("${crate}'s tests on ${place}")
+      cargo hack test --doc --each-feature -p "$crate" ||
+        failed+=("${crate}'s doctests on ${place}")
+    fi
   done
 done
 
