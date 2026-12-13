@@ -35,10 +35,7 @@ use ValueError;
  */
 final class WebhookClassesTest extends TestCase
 {
-    /** RFC 8032's first key, as PKCS#8, and its public half. */
-    private const string PEM = "-----BEGIN PRIVATE KEY-----\n"
-        . "MC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g\n-----END PRIVATE KEY-----\n";
-
+    /** The public half of RFC 8032's first key, whose PKCS#8 `pem()` reads. */
     private const string PUBLIC = 'd75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a';
 
     private const string AT = '2026-01-01T00:00:00Z';
@@ -127,9 +124,9 @@ final class WebhookClassesTest extends TestCase
 
     public function testADeliverySignedWithAPrivateKeyIsVerifiedWithItsPublicHalf(): void
     {
-        $key = new PrivateKey(self::PEM, 'k1');
+        $key = new PrivateKey(self::pem(), 'k1');
         self::assertSame('k1', $key->id);
-        self::assertNull(new PrivateKey(self::PEM)->id);
+        self::assertNull(new PrivateKey(self::pem())->id);
         $at = new DateTimeImmutable(self::AT);
         $headers = new Signer(Vendor::Discord, $key)->sign('a', $at);
         self::assertSame(['x-signature-ed25519', 'x-signature-timestamp'], array_keys($headers));
@@ -238,5 +235,16 @@ final class WebhookClassesTest extends TestCase
     private static function vector(string $case): Input
     {
         return Vector::read(Files::repository("vectors/webhook/{$case}.json"))->input;
+    }
+
+    /**
+     * RFC 8032's first key as PKCS#8 in its armour, from crypto's fixtures, which keep every published key a
+     * scanner of secrets would take for a leaked one.
+     */
+    private static function pem(): string
+    {
+        $body = trim(Files::read(Files::repository('crates/lunarlight-crypto/fixtures/rfc8037-a-pkcs8.b64')));
+
+        return "-----BEGIN PRIVATE KEY-----\n{$body}\n-----END PRIVATE KEY-----\n";
     }
 }
