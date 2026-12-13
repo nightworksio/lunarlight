@@ -49,6 +49,13 @@
 //! while its work goes on, and releases it, and a lease its holder left past
 //! its time is taken over. Its time is read through `lunarlight-clock`.
 //!
+//! With the `limit` feature, off by default too, [`Limiter`] holds requests
+//! coming in to chained [`Limit`]s, each a token bucket of
+//! `lunarlight-backoff`'s per subject kept at a key of a [`Kv`], so the
+//! isolates of one service that share no memory share each count. A
+//! request goes where every limit lets it, and one refused costs nothing;
+//! the [`Verdict`] says how many are left and how long to wait.
+//!
 //! With the `pieces` feature, off by default as well, [`Pieced`] is a [`Kv`]
 //! over another whose values are small: each value is kept over numbered
 //! keys of that one, no more than a piece's bytes at each, behind a head that
@@ -70,6 +77,8 @@ mod error;
 mod kv;
 #[cfg(feature = "lease")]
 mod lease;
+#[cfg(feature = "limit")]
+mod limit;
 mod migrate;
 pub mod names;
 #[cfg(feature = "pieces")]
@@ -90,6 +99,12 @@ pub use error::{Closing, FailedKind, StoreError};
 pub use kv::{DynKv, Kv, Pair, Stamped, Versionstamp};
 #[cfg(feature = "lease")]
 pub use lease::{Held, Lease, NoLifetime, Taken};
+#[cfg(feature = "limit")]
+pub use limit::{Limit, Limiter, Verdict};
+/// The rate a [`Limit`] holds each subject to, as a caller names it from
+/// the crate it configures; it is `lunarlight-backoff`'s, as the bucket is.
+#[cfg(feature = "limit")]
+pub use lunarlight_backoff::Rate;
 pub use lunarlight_port::Boxed;
 pub use migrate::{MigrateError, Migration, migrate};
 #[cfg(feature = "pieces")]

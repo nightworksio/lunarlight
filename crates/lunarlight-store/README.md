@@ -51,6 +51,13 @@ a while at one key of a `Kv`: one runner holds it at a time, renews it
 while its work goes on, and releases it, and a lease its holder left past
 its time is taken over. Its time is read through `lunarlight-clock`.
 
+With the `limit` feature, off by default too, `Limiter` holds requests
+coming in to chained `Limit`s, each a token bucket of
+`lunarlight-backoff`'s per subject kept at a key of a `Kv`, so the
+isolates of one service that share no memory share each count. A
+request goes where every limit lets it, and one refused costs nothing;
+the `Verdict` says how many are left and how long to wait.
+
 With the `pieces` feature, off by default as well, `Pieced` is a `Kv`
 over another whose values are small: each value is kept over numbered
 keys of that one, no more than a piece's bytes at each, behind a head that

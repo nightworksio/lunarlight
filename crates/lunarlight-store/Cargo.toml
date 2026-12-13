@@ -21,6 +21,10 @@ seal = ["dep:lunarlight-crypto"]
 # read through the `Clock` port. Off by default, so that a store that leases
 # nothing builds no clock.
 lease = ["dep:jiff", "dep:lunarlight-clock"]
+# `Limiter`, limits on requests coming in, each a token bucket per subject
+# kept through `Kv`'s conditional write, its time read through the `Clock`
+# port. Off by default, so that a store that limits nothing builds no bucket.
+limit = ["dep:jiff", "dep:lunarlight-backoff", "dep:lunarlight-clock", "dep:serde_json"]
 # `Pieced`, a key-value store whose values are kept over numbered keys of
 # another whose values are small, each generation of pieces drawn through
 # the `Random` port. Off by default, so that a store whose values fit draws
@@ -30,6 +34,8 @@ pieces = ["dep:lunarlight-bytes", "dep:lunarlight-rand"]
 [dependencies]
 # The instant a lease holds until.
 jiff = { workspace = true, optional = true }
+# The token bucket each limit keeps for a subject, with its rate.
+lunarlight-backoff = { workspace = true, optional = true }
 # The head of a value kept in pieces, read as a byte, a u64 and a u32.
 lunarlight-bytes = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
@@ -38,6 +44,8 @@ lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
+# A bucket kept as the JSON every language keeps it as.
+serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The key-value store in memory that the records are held to, and the sealer
@@ -58,6 +66,10 @@ required-features = ["lease"]
 [[test]]
 name = "pieced"
 required-features = ["pieces"]
+
+[[test]]
+name = "limit"
+required-features = ["limit"]
 
 [lints]
 workspace = true

@@ -2593,6 +2593,7 @@ name = "lunarlight-store"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-backoff",
  "lunarlight-bytes",
  "lunarlight-clock",
  "lunarlight-crypto",
@@ -2601,6 +2602,7 @@ dependencies = [
  "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-testkit",
+ "serde_json",
 ]
 
 [[package]]
