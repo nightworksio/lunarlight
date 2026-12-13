@@ -282,6 +282,27 @@ test('a tag or a metadata entry a provider does not take is refused', () => {
     expect(dashed.method).toBe('POST');
 });
 
+test('no field of the caller’s own is read as the form’s delimiter', () => {
+    const api = Api.mailgun('mg.example.org', key());
+    const plain = (): Message => letter(['ops@example.org']);
+    const delimiter = plain().field('--=_form', '');
+    expect(delimiter.written(Number.MAX_SAFE_INTEGER).text).toContain('\r\n--=_form:\r\n');
+    for (const written of [
+        delimiter,
+        plain().field('X-Note', 'see =_form: here'),
+        plain().subject('--=_form:--'),
+    ]) {
+        const error = refused(() => api.request(written));
+        expect([error.kind, error.provider]).toEqual(['holds_boundary', 'mailgun']);
+    }
+    for (const near of [
+        plain().field('--=_form-x', ''),
+        plain().field('X-Note', '=_form -- =_form'),
+    ]) {
+        expect(api.request(near).method).toBe('POST');
+    }
+});
+
 test('a name stays one quoted string, and none that could close it reaches a request', () => {
     const written = letter(['"Ops, Team" <team@example.org>']);
     const body = JSON.parse(String(Api.postmark(key()).request(written).body)) as { To: string };
