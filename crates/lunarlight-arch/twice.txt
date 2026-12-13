@@ -86,7 +86,6 @@ crates/lunarlight-facts/src/script/vue.rs:Reader::next
 # one `Debug` for an error with a `Place`, beside `Place`.
 crates/lunarlight-feed/src/error.rs:<Error as Debug>::fmt
 crates/lunarlight-hls/src/error.rs:<Error as Debug>::fmt
-crates/lunarlight-json/src/error.rs:<Error as Debug>::fmt
 crates/lunarlight-xml/src/error.rs:<Error as Debug>::fmt
 crates/lunarlight-yaml/src/error.rs:<Error as Debug>::fmt
 
@@ -94,10 +93,6 @@ crates/lunarlight-yaml/src/error.rs:<Error as Debug>::fmt
 crates/lunarlight-feed/src/error.rs:Error::new
 crates/lunarlight-hls/src/error.rs:Error::new
 crates/lunarlight-xml/src/error.rs:Error::new
-
-# Not in Q13: the same error with a place whose lines end at any ending.
-crates/lunarlight-json/src/error.rs:Error::new
-crates/lunarlight-yaml/src/error.rs:Error::new
 
 # Q13.9: feed's JSON and XML tests show an entry the same way.
 crates/lunarlight-feed/src/json/tests.rs:shown

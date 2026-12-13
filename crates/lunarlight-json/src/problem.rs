@@ -4,7 +4,7 @@
 use lunarlight_problem::file::{self, Held, REPAIR, SPLIT, UNCHANGED, UNREAD};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind, PointerError, PointerKind};
+use crate::{Kind, PointerError, PointerKind};
 
 /// What it means that a document, or an edit, passes a limit: an edit is
 /// held to the limits too.
@@ -18,9 +18,12 @@ const UNCANONICAL: &str = "The JSON has no canonical form.";
 /// would.
 const UNSIGNED: &str = "Nothing was hashed or signed.";
 
-impl Explain for Error {
+/// A text refused for this reason, explained without the place: an
+/// [`Error`](crate::Error) is explained so, with the line it names as the
+/// detail.
+impl Explain for Kind {
     fn explain(&self, code: Code) -> Problem {
-        let (what, means, todo) = match self.reason() {
+        let (what, means, todo) = match self {
             Kind::End
             | Kind::Unexpected
             | Kind::Number
@@ -100,7 +103,7 @@ impl Explain for PointerError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Edits, Integers, Limits, New, Options, Pointer, Step, parse};
+    use crate::{Edits, Error, Integers, Limits, New, Options, Pointer, Step, parse};
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
