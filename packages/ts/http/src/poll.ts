@@ -88,6 +88,10 @@ export class Validators {
 /**
  * One item a page of a listing lists, as a poll weighs it: its id, and when it was made or last
  * changed, in nanoseconds since 1970, where the page says.
+ *
+ * What Node's inspector prints of one is its time, and not its id, as a {@link Cursor} prints no id:
+ * a feed's entry with no identifier is told apart by its link, and a private feed's link carries its
+ * credential.
  */
 export class Stamped {
     /** Its id. */
@@ -110,6 +114,8 @@ export class Stamped {
         return new Stamped(id, timestamp(at));
     }
 }
+
+inspectedAs(Stamped, 'Stamped', (stamped) => ({ at: stamped.at }));
 
 /**
  * How far a poll read a listing: the validators the server last answered with, when the newest

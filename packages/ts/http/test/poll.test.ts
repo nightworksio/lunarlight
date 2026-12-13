@@ -313,13 +313,16 @@ test('the newest item is found wherever a page lists it, and nothing is asked be
     expect(read.newest).toBe(at('2026-01-05T00:00:00Z'));
 });
 
-test('what the inspector prints of a cursor is how many ids it has seen, and not the ids', () => {
+test('what the inspector prints of a cursor, a stamped item and a read shows no id', () => {
     const link = 'https://notes.example/post?token=hush';
     const cursor = new Cursor(new Validators('"v1"'), 5n, [link, 'b']);
     expect(inspect(cursor, { breakLength: Infinity })).toBe(
         'Cursor { validators: Validators { etag: \'"v1"\', lastModified: undefined }, mark: 5n, seen: 2 }',
     );
     const read = new ReadBack(cursor, 4);
+    const stamped = new Stamped(link, 5n);
+    expect(inspect(stamped)).toBe('Stamped { at: 5n }');
+    expect(inspect([stamped, new Stamped(link, undefined)], { depth: 9 })).not.toContain('hush');
     read.page(ok(), [Stamped.written(link, '2026-01-02T00:00:00Z')]);
     expect(inspect(read, { depth: 9 })).not.toContain('hush');
 });
