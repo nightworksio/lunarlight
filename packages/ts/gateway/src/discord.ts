@@ -762,15 +762,15 @@ export class Session {
         this.#resuming = false;
         if (resuming && this.#id !== undefined && this.#sequence !== undefined) {
             return SecretText.of(`{"op":${RESUME},"d":{"token":`)
-                .thenSecret(quotedSecret(this.#token))
-                .then(',"session_id":')
-                .thenSecret(quotedSecret(this.#id))
-                .then(`,"seq":${this.#sequence}}}`);
+                .andSecret(quotedSecret(this.#token))
+                .and(',"session_id":')
+                .andSecret(quotedSecret(this.#id))
+                .and(`,"seq":${this.#sequence}}}`);
         }
         this.#forget();
         return SecretText.of(`{"op":${IDENTIFY},"d":{"token":`)
-            .thenSecret(quotedSecret(this.#token))
-            .then(written(this.#identify));
+            .andSecret(quotedSecret(this.#token))
+            .and(written(this.#identify));
     }
 
     /** An event Discord dispatched, read where it takes the session up. */

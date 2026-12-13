@@ -337,7 +337,7 @@ export function originOf(url: string): string | undefined {
 export function led(url: string, name: string): SecretText {
     const origin = originOf(url);
     return origin !== undefined && url.startsWith(origin)
-        ? SecretText.of(origin).thenSecret(Secret.named(name, url.slice(origin.length)))
+        ? SecretText.of(origin).andSecret(Secret.named(name, url.slice(origin.length)))
         : SecretText.of(Secret.named(name, url));
 }
 

@@ -92,7 +92,7 @@ export class Credential {
 
     /** The header value of the credential under `scheme`, such as `Bearer`, and a space. */
     under(scheme: string): SecretText {
-        return SecretText.of(`${scheme} `).thenSecret(this.#secret);
+        return SecretText.of(`${scheme} `).andSecret(this.#secret);
     }
 
     /** The credential, for the caller that sends it otherwise than in a header. */

@@ -148,7 +148,7 @@ export class Authorization {
             return undefined;
         }
         const encoded = base64(utf8(`${user}:${password.expose()}`));
-        return SecretText.of('Basic ').thenSecret(new Secret(encoded, password.name));
+        return SecretText.of('Basic ').andSecret(new Secret(encoded, password.name));
     }
 
     /**

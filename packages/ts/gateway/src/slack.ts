@@ -757,5 +757,5 @@ function ticketed(address: string): SecretText {
     const mark = address.indexOf('?');
     return mark < 0
         ? SecretText.of(address)
-        : SecretText.of(address.slice(0, mark + 1)).thenSecret(Secret.of(address.slice(mark + 1)));
+        : SecretText.of(address.slice(0, mark + 1)).andSecret(Secret.of(address.slice(mark + 1)));
 }

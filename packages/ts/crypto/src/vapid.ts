@@ -263,7 +263,7 @@ export function vapidToken(signer: Sign, key: VapidKey, claims: Claims): Promise
  * which server signed.
  */
 export function vapidAuthorization(token: Secret, key: VapidKey): SecretText {
-    return SecretText.of('vapid t=').thenSecret(token).then(`, k=${key.applicationServerKey()}`);
+    return SecretText.of('vapid t=').andSecret(token).and(`, k=${key.applicationServerKey()}`);
 }
 
 /** The host at the start of `rest`, up to a path, query or fragment, where there is one and it holds no login. */

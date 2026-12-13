@@ -68,16 +68,16 @@ export class Auth {
         switch (this.mechanism) {
             case 'PLAIN':
                 return SecretText.of('AUTH PLAIN ')
-                    .thenSecret(this.#encoded(`\0${this.username}\0${credential}`))
-                    .then('\r\n');
+                    .andSecret(this.#encoded(`\0${this.username}\0${credential}`))
+                    .and('\r\n');
             case 'LOGIN':
                 return SecretText.of('AUTH LOGIN\r\n');
             case 'XOAUTH2':
                 return SecretText.of('AUTH XOAUTH2 ')
-                    .thenSecret(
+                    .andSecret(
                         this.#encoded(`user=${this.username}\x01auth=Bearer ${credential}\x01\x01`),
                     )
-                    .then('\r\n');
+                    .and('\r\n');
         }
     }
 
@@ -88,7 +88,7 @@ export class Auth {
 
     /** @internal The password in base64, which `LOGIN` sends when asked. */
     passwordLine(): SecretText {
-        return SecretText.of(this.#encoded(this.#credential.expose())).then('\r\n');
+        return SecretText.of(this.#encoded(this.#credential.expose())).and('\r\n');
     }
 
     /** The mechanism, the user name and the credential's redaction. */

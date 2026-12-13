@@ -32,13 +32,18 @@ export class SecretText {
         return value instanceof SecretText ? value : new SecretText([value]);
     }
 
-    /** The text followed by the plain `text`. */
-    then(text: string): SecretText {
+    /**
+     * The text followed by the plain `text`.
+     *
+     * It is not named `then`: an object with a `then` method is taken for a promise, and an `await`
+     * of one waits for an answer it never gives.
+     */
+    and(text: string): SecretText {
         return new SecretText([...this.segments, text]);
     }
 
     /** The text followed by `secret`. */
-    thenSecret(secret: Secret): SecretText {
+    andSecret(secret: Secret): SecretText {
         return new SecretText([...this.segments, secret]);
     }
 

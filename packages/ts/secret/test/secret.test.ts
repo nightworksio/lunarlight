@@ -86,7 +86,7 @@ test('secrets are the same by their name and their whole value', () => {
 test('a text keeps its secrets apart from its plain pieces and redacts only those', () => {
     const secret = Secret.of(VALUE);
     const empty = SecretText.empty();
-    const text = SecretText.of('redis://cache:').thenSecret(secret).then('@cache');
+    const text = SecretText.of('redis://cache:').andSecret(secret).and('@cache');
     expect(empty.segments).toEqual([]);
     expect(text.segments).toEqual(['redis://cache:', secret, '@cache']);
     expect(Object.isFrozen(text.segments)).toBe(true);
@@ -104,15 +104,15 @@ test('a text keeps its secrets apart from its plain pieces and redacts only thos
     expect(SecretText.empty().expose()).toBe('');
     expect(
         SecretText.of('Bot ')
-            .thenSecret(Secret.named('A', 'x'))
-            .thenSecret(Secret.of('y'))
+            .andSecret(Secret.named('A', 'x'))
+            .andSecret(Secret.of('y'))
             .redacted(),
     ).toBe('Bot [REDACTED:A][REDACTED]');
 });
 
 test('a text writes what its caller asks for in place of each secret', () => {
     const [named, unnamed] = [Secret.named('A', VALUE), Secret.of('x')];
-    const text = SecretText.of('Bot ').thenSecret(named).then('!').thenSecret(unnamed);
+    const text = SecretText.of('Bot ').andSecret(named).and('!').andSecret(unnamed);
     expect(text.redactedWith(() => REDACTED)).toBe('Bot [REDACTED]![REDACTED]');
     expect(text.redactedWith(() => '')).toBe('Bot !');
     const asked: Secret[] = [];
@@ -130,10 +130,10 @@ test('a text says whether it holds a secret, and which', () => {
     const empty = Secret.of('');
     const token = Secret.named('TOKEN', VALUE);
     expect(SecretText.empty().holdsSecret()).toBe(false);
-    expect(SecretText.of('Bot ').then('!').holdsSecret()).toBe(false);
-    expect(SecretText.of('Bot ').thenSecret(token).holdsSecret()).toBe(true);
+    expect(SecretText.of('Bot ').and('!').holdsSecret()).toBe(false);
+    expect(SecretText.of('Bot ').andSecret(token).holdsSecret()).toBe(true);
     expect(SecretText.of(empty).holdsSecret()).toBe(true);
-    const text = SecretText.of(empty).then('/').thenSecret(token);
+    const text = SecretText.of(empty).and('/').andSecret(token);
     const secrets = text.secrets();
     expect([secrets.length, secrets[0] === empty, secrets[1] === token]).toEqual([2, true, true]);
     expect(SecretText.of('a').secrets()).toEqual([]);
@@ -164,7 +164,7 @@ test('an empty secret is passed over, and what stands in is written as it is', (
     expect(withoutSecrets('abc', [], () => '#')).toBe('abc');
     expect(withoutSecrets('', [Secret.of(VALUE)], () => '#')).toBe('');
     expect(withoutSecrets('a b a', [Secret.of('a')], () => '$&$1')).toBe('$&$1 b $&$1');
-    const text = SecretText.of('u:').thenSecret(Secret.of(VALUE));
+    const text = SecretText.of('u:').andSecret(Secret.of(VALUE));
     expect(withoutSecrets(`${VALUE} ${VALUE}`, text.secrets(), () => '#')).toBe('# #');
 });
 
@@ -172,16 +172,22 @@ test('adding to a text leaves the text it was made from', () => {
     const pieces = ['a'];
     const text = new SecretText(pieces);
     pieces.push(VALUE);
-    text.then('plain');
-    text.thenSecret(Secret.of(VALUE));
+    text.and('plain');
+    text.andSecret(Secret.of(VALUE));
     expect(text.segments).toEqual(['a']);
+});
+
+test('a text resolved as a promise is the text, and is not taken for a promise', async () => {
+    const text = SecretText.of('Bot ').andSecret(Secret.of(VALUE));
+    expect('then' in text).toBe(false);
+    await expect(Promise.resolve(text)).resolves.toBe(text);
 });
 
 /** Every holder of a secret a program has, each showing the value nowhere. */
 function holders(): unknown[] {
     const named = Secret.named('API_TOKEN', VALUE);
     const unnamed = Secret.of(VALUE);
-    const text = SecretText.of('redis://cache:').thenSecret(named).then('@cache');
+    const text = SecretText.of('redis://cache:').andSecret(named).and('@cache');
     return [named, unnamed, text, { named, unnamed, text }, [named, text], new Map([[1, text]])];
 }
 
@@ -216,7 +222,7 @@ test('no showing a program has shows the value', () => {
 
 test('a secret is inspected as its redaction, and as its name where the class is passed over', () => {
     const named = Secret.named('A', VALUE);
-    const text = SecretText.of('x').thenSecret(named);
+    const text = SecretText.of('x').andSecret(named);
     expect([inspect(named), inspect(text), inspect({ named })]).toEqual([
         '[REDACTED:A]',
         'x[REDACTED:A]',

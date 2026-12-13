@@ -8,7 +8,7 @@ and in a Cloudflare Worker.
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 const password = Secret.named('CACHE_PASSWORD', process.env.CACHE_PASSWORD ?? '');
-const url = SecretText.of('redis://cache:').thenSecret(password).then('@cache.example');
+const url = SecretText.of('redis://cache:').andSecret(password).and('@cache.example');
 
 console.log(`${url}`); // redis://cache:[REDACTED:CACHE_PASSWORD]@cache.example
 await connect(url.expose()); // the one place the password is written out

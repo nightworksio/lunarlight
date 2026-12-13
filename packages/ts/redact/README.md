@@ -51,7 +51,7 @@ spellings(token); // as written, for a URL, a form, a JSON string and Base64
 
 const learned = new Learned(8, { marker: '[REDACTED]' }).timed({ now: () => new Date() });
 learned.keepUntil(token, expires);
-learned.sent(SecretText.of('Bearer ').thenSecret(token));
+learned.sent(SecretText.of('Bearer ').andSecret(token));
 learned.redactor().text(line);
 
 new Alike().difference(recorded, taken)?.pointers; // ['/body/id'], or nothing

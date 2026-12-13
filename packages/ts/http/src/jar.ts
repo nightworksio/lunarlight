@@ -289,7 +289,7 @@ export class Jar {
         }
         return sent.reduce((header, kept, at) => {
             kept.used = tick;
-            return header.then(`${at === 0 ? '' : '; '}${kept.name}=`).thenSecret(kept.value);
+            return header.and(`${at === 0 ? '' : '; '}${kept.name}=`).andSecret(kept.value);
         }, SecretText.empty());
     }
 

@@ -333,8 +333,8 @@ function learning(input: Fields): unknown {
                     list(held).reduce<SecretText>((sent, piece) => {
                         const { plain, secret } = fields(piece, ['plain', 'secret']);
                         return plain === undefined
-                            ? sent.thenSecret(secretOf(secret))
-                            : sent.then(text(plain));
+                            ? sent.andSecret(secretOf(secret))
+                            : sent.and(text(plain));
                     }, SecretText.empty()),
                 );
                 return null;

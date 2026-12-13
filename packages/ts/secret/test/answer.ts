@@ -38,7 +38,7 @@ function shown({ value, name, around }: Fields): unknown {
     const named = optional(name);
     const secret = named === undefined ? Secret.of(given) : Secret.named(named, given);
     const [before = '', after = ''] = list(around).map(text);
-    const held = SecretText.of(before).thenSecret(secret).then(after);
+    const held = SecretText.of(before).andSecret(secret).and(after);
     const shown = [
         ...[secret, held].flatMap((one) => [String(one), templated(one)]),
         ...[secret, held, { secret, held }].flatMap((one) => [

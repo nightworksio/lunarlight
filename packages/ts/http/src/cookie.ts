@@ -237,7 +237,7 @@ export class SetCookie {
             httpOnly ? '; HttpOnly' : '',
             sameSite === undefined ? '' : `; SameSite=${sameSite}`,
         ].join('');
-        return SecretText.of(`${this.#name}=`).thenSecret(this.#value).then(attributes);
+        return SecretText.of(`${this.#name}=`).andSecret(this.#value).and(attributes);
     }
 
     #with(changed: Partial<Attributes>): SetCookie {
@@ -270,7 +270,7 @@ export function cookiesOf(header: string): (readonly [string, Secret])[] {
 export function cookieHeader(pairs: readonly (readonly [string, Secret])[]): SecretText {
     return pairs.reduce((header, [name, value], at) => {
         check(name, value);
-        return header.then(`${at === 0 ? '' : '; '}${name}=`).thenSecret(value);
+        return header.and(`${at === 0 ? '' : '; '}${name}=`).andSecret(value);
     }, SecretText.empty());
 }
 

@@ -73,7 +73,7 @@ test('a time before the first there is holds a value for as long as the process 
 test('a value is let go after its time, and then no longer crowds', () => {
     const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
     const learned = new Learned(8).timed(clock).retained(1).crowdedPast(1);
-    learned.sent(SecretText.of('Bearer ').thenSecret(new Secret(SECRET)));
+    learned.sent(SecretText.of('Bearer ').andSecret(new Secret(SECRET)));
     learned.keep(new Secret('another value'));
     learned.keepUntil(new Secret('a third value'), new Date('1970-01-01T00:00:00Z'));
     expect(learned.crowded()).toBe(3);

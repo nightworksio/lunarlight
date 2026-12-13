@@ -71,7 +71,7 @@ test('a request is a value whose headers show nothing they carry', () => {
         method: 'POST',
         url: SecretText.of('https://api.example/a'),
         headers: [
-            ['Authorization', SecretText.of('Bearer ').thenSecret(Secret.of('t'))],
+            ['Authorization', SecretText.of('Bearer ').andSecret(Secret.of('t'))],
             ['authorization', SecretText.of('x')],
         ],
         body: '{}',
@@ -93,7 +93,7 @@ test('a request is made with its headers given in order, each held to the header
         url,
         headers: [
             ['Accept', SecretText.of('application/json')],
-            ['Authorization', SecretText.of('Bearer ').thenSecret(Secret.of('t'))],
+            ['Authorization', SecretText.of('Bearer ').andSecret(Secret.of('t'))],
         ],
         body: '{}',
         mostBytes: 10,
@@ -165,12 +165,12 @@ test('a body of bytes is sent as the bytes it is', () => {
 
 test('a request whose URL carries a token shows none of it', () => {
     const url = SecretText.of('https://api.telegram.example/bot')
-        .thenSecret(Secret.of('123:hunter2'))
-        .then('/send');
+        .andSecret(Secret.of('123:hunter2'))
+        .and('/send');
     const request: HttpRequest = {
         ...get('https://api.example'),
         url,
-        headers: [['Authorization', SecretText.of('Bearer ').thenSecret(Secret.of('t0k'))]],
+        headers: [['Authorization', SecretText.of('Bearer ').andSecret(Secret.of('t0k'))]],
     };
     expect(request.url.expose()).toBe('https://api.telegram.example/bot123:hunter2/send');
     const shown = `${JSON.stringify(request)}${inspect(request, { depth: 9 })}${String(request.url)}`;

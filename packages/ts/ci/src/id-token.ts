@@ -201,7 +201,7 @@ function withParameter(url: Url, name: string, value: string): Url {
 
 /** `url` as a request carries it: the secret, and what is added after it, which may be nothing. */
 function textOf(url: Url): SecretText {
-    return SecretText.of(url.secret).then(url.added);
+    return SecretText.of(url.secret).and(url.added);
 }
 
 /**

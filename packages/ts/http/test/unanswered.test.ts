@@ -59,22 +59,22 @@ test('an error tried again keeps what it said, and withholds a password', () => 
 test('a URL held as a secret text is shown without its secrets, in the URL and in the reason', () => {
     const token = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw';
     const url = SecretText.of('https://api.telegram.org/bot')
-        .thenSecret(Secret.of(token))
-        .then('/getMe');
+        .andSecret(Secret.of(token))
+        .and('/getMe');
     const error = new HttpError('timed_out', url, `GET ${url.expose()} timed out`);
     expect(error.url).toBe('https://api.telegram.org/bot[REDACTED]/getMe');
     expect(error.message).not.toContain(token);
     expect(error.reason).toBe('GET https://api.telegram.org/bot[REDACTED]/getMe timed out');
     const nested = SecretText.of('https://a.example/')
-        .thenSecret(Secret.of('ab'))
-        .then('/')
-        .thenSecret(Secret.of('abcd'))
-        .thenSecret(Secret.of(''));
+        .andSecret(Secret.of('ab'))
+        .and('/')
+        .andSecret(Secret.of('abcd'))
+        .andSecret(Secret.of(''));
     expect(new HttpError('broken', nested, 'abcd and ab').reason).toBe('[REDACTED] and [REDACTED]');
     // A secret is shown by no name, which would read as announcing the segment after it.
     const named = SecretText.of('https://api.example/v1/')
-        .thenSecret(Secret.named('API_TOKEN', 'abc123'))
-        .then('/items');
+        .andSecret(Secret.named('API_TOKEN', 'abc123'))
+        .and('/items');
     expect(new HttpError('broken', named, 'reset').url).toBe(
         'https://api.example/v1/[REDACTED]/items',
     );
