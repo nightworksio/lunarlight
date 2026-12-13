@@ -185,10 +185,17 @@ pub(crate) fn mod_97<'a>(characters: impl Iterator<Item = &'a u8>) -> u32 {
     })
 }
 
-/// Whether the day of the month is one of the Gregorian calendar's, as the
-/// personal numbers some countries give a VAT number from begin with a
-/// birth date.
-pub(crate) const fn real_date(year: u32, month: u32, day: u32) -> bool {
+/// Whether `day` of `month`, from 1 to 12, in `year` is a day of the
+/// Gregorian calendar, run back past the year it was taken up in: 29
+/// February is one in a year that is a multiple of 4 and not of 100, or of
+/// 400.
+///
+/// The personal numbers some countries give a VAT number from begin with
+/// a birth date, which is held to it, and a caller that reads a date of
+/// its own, as a scanner does of a timestamp, holds that date to the same
+/// calendar.
+#[must_use]
+pub const fn real_date(year: u32, month: u32, day: u32) -> bool {
     let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
     let days = match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,

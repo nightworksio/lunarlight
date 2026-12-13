@@ -65,7 +65,9 @@ characters it finds: `eleven_test`, the 11-test of a Dutch citizen
 service number and of a company's RSIN, and `mod_97_10`, ISO 7064's
 MOD 97-10 of an IBAN and of a creditor's reference. Each answers the
 sum alone: a length, a country and check digits that are given out are
-the reader's to check.
+the reader's to check. `real_date` is open as well: whether a day is
+one of the Gregorian calendar's, which the birth date a personal number
+begins with is held to, and a timestamp a scanner reads may be.
 
 ## What is not checked
 
