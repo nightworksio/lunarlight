@@ -274,6 +274,15 @@ final class NothingPrintsTest extends TestCase
         }
     }
 
+    public function testWhatARedactorTookOutOfATextIsASecretThatPrintsNothing(): void
+    {
+        $taken = new Redactor(known: ['token' => self::SECRET])->taken('sent with ' . self::SECRET);
+        self::assertCount(1, $taken);
+        foreach (self::printed($taken[0]) as $printer => $printed) {
+            self::assertStringNotContainsString(self::SHOWN, $printed, $printer);
+        }
+    }
+
     /** @return array<string, array{Closure(): mixed}> */
     public static function refusals(): array
     {

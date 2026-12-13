@@ -11,6 +11,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{Fired, Keys, Report, Shape, invalid, value};
+use crate::secret::Secret;
 use crate::{failure, json, php};
 
 /// What stands in place of what is removed, unless another is given: the
@@ -128,6 +129,10 @@ impl Redactor {
     /// stands for, in the order of the markers. A marker that was in `text`
     /// already is none of them.
     ///
+    /// Each is a `Secret` with no name, as the crate answers it: what was
+    /// taken out of a text is what nobody may print, so it is shown as its
+    /// redaction and leaves only through `expose()`.
+    ///
     /// The engine reads text, so bytes that are no part of a character are
     /// read as U+FFFD, and a value that holds one is written with it.
     ///
@@ -135,9 +140,13 @@ impl Redactor {
     ///
     /// None in practice: the bridge answers JSON of the shape it writes.
     #[php(sensitive(text))]
-    pub fn taken(&self, text: BinarySlice<u8>) -> PhpResult<Vec<String>> {
+    pub fn taken(&self, text: BinarySlice<u8>) -> PhpResult<Vec<Secret>> {
         let text: &[u8] = text.into();
-        json::typed(self.engine.taken(&String::from_utf8_lossy(text)))
+        let taken: Vec<String> = json::typed(self.engine.taken(&String::from_utf8_lossy(text)))?;
+        Ok(taken
+            .iter()
+            .map(|value| Secret::made(value.as_bytes(), None))
+            .collect())
     }
 
     /// `value` without whatever is under one of the keys, at any depth, and

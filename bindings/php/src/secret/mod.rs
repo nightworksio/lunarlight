@@ -152,7 +152,7 @@ impl Secret {
 
 impl Secret {
     /// The secret whose value is `value`, named `name` where it has one.
-    fn made(value: &[u8], name: Option<String>) -> Self {
+    pub(crate) fn made(value: &[u8], name: Option<String>) -> Self {
         Self(match name {
             Some(name) => lunarlight_secret::Secret::named(name, value),
             None => lunarlight_secret::Secret::new(value),

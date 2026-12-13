@@ -81,7 +81,8 @@ messageformat = [
   "dep:serde",
   "dep:serde_json",
 ]
-redact = ["lunarlight-bridge/redact", "dep:serde", "dep:serde_json"]
+# What a redactor took out of a text is a `Secret`.
+redact = ["lunarlight-bridge/redact", "dep:serde", "dep:serde_json", "secret"]
 secret = ["dep:lunarlight-secret"]
 statement = ["lunarlight-bridge/statement", "dep:serde", "dep:serde_json"]
 webhook = [

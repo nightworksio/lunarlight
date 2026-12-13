@@ -62,6 +62,8 @@ namespace Lunarlight\Redact {
 }
 
 namespace Lunarlight\Native\Redact {
+    use Lunarlight\Secret\Secret;
+
     final class Keys
     {
         public static function none(): self {}
@@ -127,7 +129,7 @@ namespace Lunarlight\Native\Redact {
 
         public function text(#[\SensitiveParameter] string $text, ?Report $report = null): string {}
 
-        /** @return list<string> */
+        /** @return list<Secret> */
         public function taken(#[\SensitiveParameter] string $text): array {}
 
         public function value(#[\SensitiveParameter] mixed $value, ?Report $report = null): mixed {}

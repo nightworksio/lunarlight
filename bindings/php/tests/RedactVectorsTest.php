@@ -14,6 +14,7 @@ use Lunarlight\Native\Redact\Spelling;
 use Lunarlight\Native\Redact\Stream;
 use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\TooMany;
+use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\Vector;
 use Lunarlight\Tests\Support\VectorsTestCase;
@@ -151,7 +152,10 @@ final class RedactVectorsTest extends VectorsTestCase
         try {
             return ['ok' => match (true) {
                 $text !== null => self::text($redactor, $text),
-                $taken !== null => ['text' => $redactor->text($taken), 'taken' => $redactor->taken($taken)],
+                $taken !== null => [
+                    'text' => $redactor->text($taken),
+                    'taken' => self::exposed($redactor->taken($taken)),
+                ],
                 $input->has('value') => self::value($redactor, $value),
                 $input->has('nested') => self::nested($redactor, $input->object('nested')),
                 $input->has('repeated') => self::repeated($redactor, $input->object('repeated')),
@@ -165,6 +169,18 @@ final class RedactVectorsTest extends VectorsTestCase
         } catch (TooMany) {
             return ['error' => TooMany::KIND];
         }
+    }
+
+    /**
+     * The values of what a redactor took out of a text, which it answers as secrets.
+     *
+     * @param list<Secret> $taken
+     *
+     * @return list<string>
+     */
+    private static function exposed(array $taken): array
+    {
+        return array_map(static fn(Secret $secret): string => $secret->expose(), $taken);
     }
 
     /**

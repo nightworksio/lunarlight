@@ -13,6 +13,7 @@ use Lunarlight\Native\Redact\Keys;
 use Lunarlight\Native\Redact\Redactor;
 use Lunarlight\Native\Redact\Report;
 use Lunarlight\Native\Redact\Shape;
+use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -148,7 +149,12 @@ final class RedactClassesTest extends TestCase
     public function testWhatIsTakenIsReadAsTextAndAMarkerThatWasThereIsNoneOfIt(): void
     {
         $redactor = new Redactor('[X]', known: ['hunter2', "h\u{FFFD}2"]);
-        self::assertSame(['hunter2', "h\u{FFFD}2"], $redactor->taken("[X] hunter2 h\xFF2"));
+        $taken = $redactor->taken("[X] hunter2 h\xFF2");
+        $exposed = array_map(static fn(Secret $secret): string => $secret->expose(), $taken);
+        self::assertSame(['hunter2', "h\u{FFFD}2"], $exposed);
+        self::assertSame([null, null], array_map(static fn(Secret $secret): ?string => $secret->name, $taken));
+        self::assertSame('["[REDACTED]","[REDACTED]"]', json_encode($taken));
+        self::assertStringNotContainsString('hunter2', print_r($taken, true) . var_export($taken, true));
         self::assertSame([], $redactor->taken('an ordinary line'));
     }
 
