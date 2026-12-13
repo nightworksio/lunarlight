@@ -35,10 +35,19 @@
 //! cursor that has read nothing yet reads the first page alone: with
 //! nothing to reach, a first poll would otherwise read every page it may.
 //!
+//! A listing the server holds to what changed since the mark, as a
+//! request asks with a `since` at it, holds nothing older, so a page that
+//! holds an item the poll before had read says nothing of the items listed
+//! after it where the server lists them in an order other than by time.
+//! Such a read goes on to the listing's end, and is cut where it stops
+//! before it.
+//!
 //! [`ReadBack`] is the read of one poll, held as values: the caller asks
 //! for each page, hands it each answer with the items it lists, and names
 //! the page after it where the read goes on; it sends nothing itself, so it
-//! fits inside any [`Flow`](crate::Flow).
+//! fits inside any [`Flow`](crate::Flow). It tells the caller which items
+//! are [fresh](ReadBack::fresh) to this poll, and makes what the poll
+//! found [`Polled`]: those items, the next cursor, and how the read went.
 //!
 //! ```
 //! use lunarlight_http::{After, Cursor, Headers, ReadBack, Response, Stamped};
@@ -290,6 +299,15 @@ enum First {
     Listed,
 }
 
+/// Where a read stops reading on, short of the most pages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Until {
+    /// At a page that holds an item the poll before had read.
+    Reached,
+    /// At the listing's end.
+    End,
+}
+
 /// The read of a listing by one poll, a page at a time, held as values.
 ///
 /// The caller asks for the first page as [`asked`](Self::asked) writes it,
@@ -314,7 +332,11 @@ pub struct ReadBack {
     at_newest: Vec<String>,
     ids: Vec<String>,
     held: BTreeSet<String>,
+    /// The ids of the items found fresh to this poll.
+    found: BTreeSet<String>,
     onward: bool,
+    /// Where it stops reading on.
+    until: Until,
     cut: bool,
     /// Whether a later page was no success, which leaves what lies past it
     /// unread.
@@ -336,10 +358,27 @@ impl ReadBack {
             at_newest: Vec::new(),
             ids: Vec::new(),
             held: BTreeSet::new(),
+            found: BTreeSet::new(),
             onward: false,
+            until: Until::Reached,
             cut: false,
             failed: false,
         }
+    }
+
+    /// The same read, of a listing the server holds to what changed since
+    /// the cursor's mark, as a request asks with a `since` at it: it reads
+    /// on to the listing's end, up to the most pages, whatever a page
+    /// holds. A server that lists such a listing in an order other than by
+    /// the time an item last changed, as Forgejo lists its issues by when
+    /// each was made, lists an item the poll before had read ahead of one
+    /// it had not, so an item read says nothing of those after it. Where
+    /// the order is by time the read costs at most a page more, and finds
+    /// an item at the mark's time listed past one at it that was read.
+    #[must_use]
+    pub const fn to_the_end(mut self) -> Self {
+        self.until = Until::End;
+        self
     }
 
     /// `request` for the first page, asking only for what changed since the
@@ -351,7 +390,8 @@ impl ReadBack {
 
     /// Weighs the page `response` answered, which lists `items`, and says
     /// whether to read the page after it: where the poll before read
-    /// something, while no item the page lists is one it had read.
+    /// something, while no item the page lists is one it had read, or
+    /// whatever the page lists where the read goes on to the listing's end.
     ///
     /// A first page that answers that nothing changed ends the read, the
     /// cursor kept as it was. A page that is no success ends it too, its
@@ -387,8 +427,35 @@ impl ReadBack {
             }
         }
         let reached = items.iter().any(|item| self.before.knows(item));
-        self.onward = self.before.reads_back() && !reached;
+        let on = match self.until {
+            Until::Reached => !reached,
+            Until::End => true,
+        };
+        self.onward = self.before.reads_back() && on;
         self.onward
+    }
+
+    /// Whether `item`, which a page this read weighed lists, is fresh to
+    /// this poll: one the poll before had not read, and the first time
+    /// this read is asked of it. An item that moved from one page to the
+    /// next while they were read is listed twice, and is fresh once.
+    pub fn fresh(&mut self, item: &Stamped) -> bool {
+        !self.before.knows(item) && self.found.insert(item.id.clone())
+    }
+
+    /// Whether a page this read weighed listed an item of the id `id`.
+    #[must_use]
+    pub fn listed(&self, id: &str) -> bool {
+        self.held.contains(id)
+    }
+
+    /// Cuts the read, where the caller finds that nothing proves it reached
+    /// what the poll before had read, though a page held an item it had:
+    /// a commit found that names a parent the read neither listed nor had
+    /// read before, as a merge of commits dated before the head read names
+    /// one, where a forge lists commits by their dates.
+    pub const fn cut_short(&mut self) {
+        self.cut = true;
     }
 
     /// Keeps `item`'s time where it is the newest read, and its id where it
@@ -444,7 +511,9 @@ impl ReadBack {
     /// Whether it stopped before it reached what the poll before had read:
     /// at the most pages it reads, or at a next page the caller does not
     /// follow, while the last page it read held nothing the poll before had
-    /// read; or at a later page that was no success.
+    /// read, or before the listing's end where it reads to it; at a later
+    /// page that was no success; or where the caller
+    /// [cut it short](Self::cut_short).
     #[must_use]
     pub const fn cut(&self) -> bool {
         self.cut
@@ -495,6 +564,68 @@ impl ReadBack {
             seen,
         }
     }
+
+    /// What the poll found: `items`, the next cursor, remembering the
+    /// newest `remembered` ids as [`cursor`](Self::cursor) does, and how
+    /// the read went.
+    #[must_use]
+    pub fn polled<T>(&self, items: Vec<T>, remembered: usize) -> Polled<T> {
+        Polled {
+            items,
+            cursor: self.cursor(remembered),
+            cut: self.cut,
+            changed: self.changed(),
+        }
+    }
+}
+
+/// What a poll of a listing found: the items the poll before had not read,
+/// the cursor the next poll reads with, and how the read went, as a
+/// [`ReadBack`] makes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Polled<T> {
+    items: Vec<T>,
+    cursor: Cursor,
+    cut: bool,
+    changed: bool,
+}
+
+impl<T> Polled<T> {
+    /// The items the poll before had not read, in the order the pages
+    /// listed them, each once.
+    #[must_use]
+    pub fn items(&self) -> &[T] {
+        &self.items
+    }
+
+    /// The items, taken.
+    #[must_use]
+    pub fn into_items(self) -> Vec<T> {
+        self.items
+    }
+
+    /// The cursor the next poll reads with, which the caller keeps by its
+    /// parts.
+    #[must_use]
+    pub const fn cursor(&self) -> &Cursor {
+        &self.cursor
+    }
+
+    /// Whether the read stopped before it reached what the poll before had
+    /// read, as [`ReadBack::cut`] says: items made or changed between the
+    /// two were not read, and the next poll does not read them either,
+    /// unless a later page was no success, which keeps the cursor.
+    #[must_use]
+    pub const fn cut(&self) -> bool {
+        self.cut
+    }
+
+    /// Whether the listing changed since the poll before: not where its
+    /// first page answered that nothing did.
+    #[must_use]
+    pub const fn changed(&self) -> bool {
+        self.changed
+    }
 }
 
 impl fmt::Debug for ReadBack {
@@ -509,7 +640,9 @@ impl fmt::Debug for ReadBack {
             .field("newest", &self.newest)
             .field("at_newest", &self.at_newest.len())
             .field("listed", &self.ids.len())
+            .field("found", &self.found.len())
             .field("onward", &self.onward)
+            .field("until", &self.until)
             .field("cut", &self.cut)
             .field("failed", &self.failed)
             .finish_non_exhaustive()

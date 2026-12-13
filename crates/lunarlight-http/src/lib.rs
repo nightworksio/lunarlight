@@ -94,7 +94,8 @@
 //!   server last answered with, when the newest item it listed was made
 //!   or last changed and the ids it has seen, and a [`ReadBack`] weighs
 //!   each page by the [`Stamped`] items it lists, stops at the most pages
-//!   a poll reads, and says whether it was cut short there.
+//!   a poll reads, says whether it was cut short there, and makes what the
+//!   poll found [`Polled`].
 //! - A [`Flow`], a conversation with a service of several requests held as
 //!   values, which [`run`] sends through any client and a caller may
 //!   drive by hand.
@@ -169,7 +170,7 @@ pub use link::{Link, LinkError, NextPage, NextPageError, Untaken, WrittenLink};
 pub use media::{MediaReading, MediaType};
 pub use method::Method;
 pub use percent::{Kept, PercentError, PercentKind};
-pub use poll::{After, Cursor, ReadBack, Stamped, Validators};
+pub use poll::{After, Cursor, Polled, ReadBack, Stamped, Validators};
 pub use port::{Boxed, DynHttp, Http};
 pub use request::{Request, WithBody};
 pub use response::Response;

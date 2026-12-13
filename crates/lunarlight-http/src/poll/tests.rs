@@ -410,3 +410,63 @@ fn a_cursor_and_a_read_show_how_many_ids_they_hold_and_not_the_ids() {
     assert!(shown.contains("listed: 1"), "{shown}");
     assert!(shown.contains("pages: 1"), "{shown}");
 }
+
+#[test]
+fn an_item_is_fresh_where_the_poll_before_had_not_read_it_and_once() {
+    let mut read = ReadBack::new(marked("2026-01-02T00:00:00Z"), 4);
+    let new = Stamped::written("n", "2026-01-03T00:00:00Z");
+    let old = Stamped::written("o", "2026-01-01T00:00:00Z");
+    read.page(&ok(), &[new.clone(), old.clone()]);
+    assert!(read.fresh(&new));
+    assert!(!read.fresh(&new));
+    assert!(!read.fresh(&old));
+    assert!(read.listed("n"));
+    assert!(read.listed("o"));
+    assert!(!read.listed("x"));
+}
+
+#[test]
+fn a_read_to_the_end_reads_past_a_page_that_holds_what_was_read() {
+    let pages = [
+        (listing(&["2026-01-02T00:00:00Z"]), After::Page(1)),
+        (listing(&["2026-01-03T00:00:00Z"]), After::Page(2)),
+        (Vec::new(), After::End),
+    ];
+    let read = read_through(marked("2026-01-02T00:00:00Z"), 4, &pages);
+    assert_eq!(read.pages(), 1);
+    let mut read = ReadBack::new(marked("2026-01-02T00:00:00Z"), 4).to_the_end();
+    assert!(read.page(&ok(), &pages[0].0));
+    assert_eq!(read.onward(After::Page(())), Some(()));
+    assert!(read.page(&ok(), &pages[1].0));
+    assert_eq!(read.onward(After::<()>::End), None);
+    assert!(!read.cut());
+    // It is cut where it stops at the most pages before the end.
+    let mut read = ReadBack::new(marked("2026-01-02T00:00:00Z"), 1).to_the_end();
+    assert!(read.page(&ok(), &pages[0].0));
+    assert_eq!(read.onward(After::Page(())), None);
+    assert!(read.cut());
+    // A first poll reads the first page alone all the same.
+    let mut read = ReadBack::new(Cursor::default(), 4).to_the_end();
+    assert!(!read.page(&ok(), &pages[0].0));
+}
+
+#[test]
+fn what_a_poll_found_is_its_items_its_next_cursor_and_how_the_read_went() {
+    let mut read = ReadBack::new(marked("2026-01-02T00:00:00Z"), 4);
+    read.page(
+        &validated("\"2\"", "then"),
+        &listing(&["2026-01-03T00:00:00Z"]),
+    );
+    let polled = read.polled(vec![3], 500);
+    assert_eq!(polled.items(), [3]);
+    assert_eq!(polled.cursor(), &read.cursor(500));
+    assert!(polled.changed());
+    assert!(!polled.cut());
+    assert_eq!(polled.clone().into_items(), [3]);
+    read.cut_short();
+    assert!(read.cut());
+    assert!(read.polled(Vec::<u8>::new(), 500).cut());
+    let mut unchanged = ReadBack::new(marked("2026-01-02T00:00:00Z"), 4);
+    unchanged.page(&answer(304, None), &[]);
+    assert!(!unchanged.polled(Vec::<u8>::new(), 500).changed());
+}
