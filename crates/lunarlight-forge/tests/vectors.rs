@@ -40,10 +40,13 @@
 //!   listing's, `cursor`, what the poll before left: `{ "etag",
 //!   "last_modified", "mark", "seen" }`, each validator `null` where there
 //!   is none, the mark an RFC 3339 time or `null`, and the ids seen, newest
-//!   first, `most_pages`, the most pages the poll reads, and `answers`, as
-//!   in `pages/…`, each with any `headers` too. `expect` is `{ "ok": {
-//!   "found", "cut", "changed", "cursor", "asked", "conditional" } }`: what
-//!   the poll before had not read, written as in `pages/…`, whether the
+//!   first, `most_pages`, the most pages the poll reads, `every`, which may
+//!   be left out, `true` where the poll hands back every item the pages it
+//!   read listed, and `answers`, as in `pages/…`, each with any `headers`
+//!   too. `expect` is `{ "ok": { "found", "cut", "changed", "cursor",
+//!   "asked", "conditional" } }`: what the poll before had not read,
+//!   written as in `pages/…`, or where `every`, each item listed as
+//!   `[item, fresh]`, as often as it was listed, whether the
 //!   read was cut, whether the listing changed, and the cursor the next
 //!   poll reads with, its mark in nanoseconds since 1970 in decimal, each
 //!   but `asked` and `conditional` `null` where the repository is not
@@ -64,8 +67,10 @@
 //!
 //! A `call` is an object of one key:
 //!
-//! - `issues` `{ "which", "since" }`, `pulls` `{ "which" }`, `which`
-//!   `open` or `all` and `since` a time; `commits` `{ "reference" }`;
+//! - `issues` `{ "which", "since", "without_confidential" }`, `pulls` `{
+//!   "which" }`, `which` `open` or `all`, `since` a time and
+//!   `without_confidential` `true` where GitLab's confidential issues are
+//!   left out; `commits` `{ "reference" }`;
 //!   `releases` `{}`. Each key inside may be left out.
 //! - `issue`, `pull`: a number. `commit`: a sha. `release`: a tag.
 //! - `open_issue` `{ "title", "body", "labels", "label_ids" }`; `open_pull` `{ "title",
@@ -211,6 +216,8 @@ mod runner {
         answers: Option<Vec<Page>>,
         cursor: Option<lunarlight_testkit::vectors::PollCursor>,
         most_pages: Option<usize>,
+        #[serde(default)]
+        every: bool,
         pub(crate) bytes: Option<usize>,
         pub(crate) commits: Option<usize>,
         pub(crate) github_pushed: Option<usize>,
@@ -378,13 +385,12 @@ mod runner {
                 let answers = linked(input.answers.unwrap());
                 let before = input.cursor.as_ref().unwrap();
                 let call = input.call.unwrap();
-                Ok(crate::poll::answer(
-                    &repository,
-                    call,
+                let reading = crate::poll::Reading {
                     before,
-                    input.most_pages.unwrap(),
-                    answers,
-                )?)
+                    most: input.most_pages.unwrap(),
+                    every: input.every,
+                };
+                Ok(crate::poll::answer(&repository, call, &reading, answers)?)
             }
             Some("event") => Ok(event(input)?),
             _ => panic!("{case}: no such kind of case"),

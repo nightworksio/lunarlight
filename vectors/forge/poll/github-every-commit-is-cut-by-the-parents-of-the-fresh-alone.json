@@ -1,0 +1,56 @@
+{
+  "component": "forge",
+  "case": "poll/github-every-commit-is-cut-by-the-parents-of-the-fresh-alone",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commits": {}
+    },
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "h"
+      ]
+    },
+    "most_pages": 4,
+    "every": true,
+    "answers": [
+      {
+        "status": 200,
+        "link": "<https://api.github.com/repos/acme/app/commits?per_page=100&page=2>; rel=\"next\"",
+        "body": "[{\"sha\": \"n\", \"html_url\": \"https://github.com/acme/app/commit/n\", \"commit\": {\"message\": \"m\", \"author\": {\"name\": \"n\", \"email\": \"e\", \"date\": \"2026-01-05T00:00:00Z\"}}, \"parents\": [{\"sha\": \"h\"}]}, {\"sha\": \"h\", \"html_url\": \"https://github.com/acme/app/commit/h\", \"commit\": {\"message\": \"m\", \"author\": {\"name\": \"n\", \"email\": \"e\", \"date\": \"2026-01-04T00:00:00Z\"}}, \"parents\": [{\"sha\": \"g\"}]}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        [
+          "n",
+          true
+        ],
+        [
+          "h",
+          false
+        ]
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "n",
+          "h"
+        ]
+      },
+      "asked": [
+        "https://api.github.com/repos/acme/app/commits?per_page=100"
+      ],
+      "conditional": []
+    }
+  }
+}

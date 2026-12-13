@@ -23,6 +23,8 @@ pub(crate) struct Listing {
     which: Option<String>,
     since: Option<String>,
     reference: Option<String>,
+    #[serde(default)]
+    without_confidential: bool,
 }
 
 #[derive(Deserialize)]
@@ -186,7 +188,10 @@ pub(crate) fn which(listing: &Listing) -> Which {
 pub(crate) fn flow(repository: &Repository, call: Call) -> Result<Flowing, Error> {
     Ok(match call {
         Call::Issues(listing) => {
-            let list = repository.issues(which(&listing));
+            let mut list = repository.issues(which(&listing));
+            if listing.without_confidential {
+                list = list.without_confidential();
+            }
             Flowing::Issues(match &listing.since {
                 Some(since) => list.since(since.parse::<Timestamp>().unwrap()),
                 None => list,

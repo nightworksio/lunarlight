@@ -1,0 +1,49 @@
+{
+  "component": "forge",
+  "case": "poll/gitlab-issues-without-confidential-since-the-mark",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "issues": {
+        "without_confidential": true
+      }
+    },
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": "2026-01-03T00:00:00Z",
+      "seen": [
+        "7"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 910, \"iid\": 10, \"title\": \"t\", \"description\": null, \"state\": \"opened\", \"web_url\": \"https://gitlab.com/acme/app/-/issues/10\", \"author\": {\"username\": \"ada\"}, \"labels\": [], \"confidential\": false, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-06T00:00:00Z\", \"closed_at\": null}, {\"id\": 907, \"iid\": 7, \"title\": \"t\", \"description\": null, \"state\": \"opened\", \"web_url\": \"https://gitlab.com/acme/app/-/issues/7\", \"author\": {\"username\": \"ada\"}, \"labels\": [], \"confidential\": false, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-03T00:00:00Z\", \"closed_at\": null}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        10
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": "1767657600000000000",
+        "seen": [
+          "10",
+          "7"
+        ]
+      },
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/issues?state=all&order_by=updated_at&sort=desc&per_page=100&confidential=false&updated_after=2026-01-03T00:00:00Z"
+      ],
+      "conditional": []
+    }
+  }
+}

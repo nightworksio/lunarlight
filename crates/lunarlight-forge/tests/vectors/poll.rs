@@ -2,7 +2,8 @@
 //! `vectors.rs` describes them.
 
 use lunarlight_forge::{
-    Commit, Error, Flow, Issue, List, Pollable, Polled, PullRequest, Release, Repository, Step,
+    Commit, Error, Flow, Issue, Judged, List, Pollable, Polled, PullRequest, Release, Repository,
+    Step,
 };
 use lunarlight_http::{Request, Response};
 use lunarlight_testkit::vectors::{PollCursor, conditional_headers};
@@ -10,16 +11,41 @@ use serde_json::{Value as Json, json};
 
 use crate::call::{Call, Flowing, flow, url};
 
-/// What `list`, read back from `before` up to `most` pages, finds in
-/// `answers`, each item written by `key`.
+/// How a case reads a listing back: up to `most` pages after the poll that
+/// left `before`, handing back `every` item listed, or the fresh alone.
+pub(crate) struct Reading<'a> {
+    pub(crate) before: &'a PollCursor,
+    pub(crate) most: usize,
+    pub(crate) every: bool,
+}
+
+/// What `list`, read back as `reading` says, finds in `answers`, each item
+/// written by `key`: where it hands back every item, each as `[key,
+/// fresh]`.
 fn read_back<T: Pollable>(
     list: List<T>,
-    before: &PollCursor,
-    most: usize,
+    reading: &Reading<'_>,
     answers: Vec<Response>,
     key: fn(&T) -> Json,
 ) -> Result<Json, Error> {
-    let mut poll = list.read_back(before.cursor(), most);
+    let poll = list.read_back(reading.before.cursor(), reading.most);
+    if reading.every {
+        let judged = |judged: &Judged<T>| json!([key(judged.item()), judged.fresh()]);
+        let key: &dyn Fn(&Judged<T>) -> Json = &judged;
+        return polled(poll.every(), answers, key);
+    }
+    polled(poll, answers, &key)
+}
+
+/// What `poll` finds in `answers`, each item written by `key`.
+fn polled<T, F>(
+    mut poll: F,
+    answers: Vec<Response>,
+    key: &dyn Fn(&T) -> Json,
+) -> Result<Json, Error>
+where
+    F: Flow<Output = Option<Polled<T>>, Error = Error>,
+{
     let first = poll.start();
     let conditional = conditional_headers(&first);
     let mut asked: Vec<Request> = vec![first];
@@ -39,7 +65,7 @@ fn read_back<T: Pollable>(
 }
 
 /// What a poll found, as a case writes it.
-fn written<T>(found: Option<&Polled<T>>, key: fn(&T) -> Json) -> Json {
+fn written<T>(found: Option<&Polled<T>>, key: &dyn Fn(&T) -> Json) -> Json {
     let Some(found) = found else {
         return json!({ "found": null, "cut": null, "changed": null, "cursor": null });
     };
@@ -55,23 +81,16 @@ fn written<T>(found: Option<&Polled<T>>, key: fn(&T) -> Json) -> Json {
 pub(crate) fn answer(
     repository: &Repository,
     call: Call,
-    before: &PollCursor,
-    most: usize,
+    reading: &Reading<'_>,
     answers: Vec<Response>,
 ) -> Result<Json, Error> {
     match flow(repository, call)? {
-        Flowing::Issues(list) => {
-            read_back(list, before, most, answers, |i: &Issue| json!(i.number()))
+        Flowing::Issues(list) => read_back(list, reading, answers, |i: &Issue| json!(i.number())),
+        Flowing::Pulls(list) => {
+            read_back(list, reading, answers, |p: &PullRequest| json!(p.number()))
         }
-        Flowing::Pulls(list) => read_back(list, before, most, answers, |p: &PullRequest| {
-            json!(p.number())
-        }),
-        Flowing::Commits(list) => {
-            read_back(list, before, most, answers, |c: &Commit| json!(c.sha()))
-        }
-        Flowing::Releases(list) => {
-            read_back(list, before, most, answers, |r: &Release| json!(r.tag()))
-        }
+        Flowing::Commits(list) => read_back(list, reading, answers, |c: &Commit| json!(c.sha())),
+        Flowing::Releases(list) => read_back(list, reading, answers, |r: &Release| json!(r.tag())),
         _ => panic!("a poll reads back issues, pull requests, commits or releases"),
     }
 }
