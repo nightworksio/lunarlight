@@ -464,6 +464,12 @@ impl Frame {
 }
 
 /// A reader of a TOML file's structure, up to the byte asked about.
+///
+/// Each loop of the reader takes another turn only where the one before
+/// read a byte, and a run of bytes of one kind is counted, not read a byte
+/// a turn. Every turn reads one byte at least, so this ends no loop early;
+/// it bounds each loop by the bytes it reads, so one whose reading goes
+/// wrong ends at once rather than turning on the same byte for ever.
 struct Scan<'t> {
     text: &'t str,
     /// The next byte to read.
@@ -494,7 +500,9 @@ impl<'t> Scan<'t> {
         let mut tables = Tables::default();
         // How many steps of the trail are the table's the last header opened.
         let mut table = 0;
-        loop {
+        let mut from = None;
+        while from != Some(self.i) {
+            from = Some(self.i);
             self.blank();
             if self.passed() {
                 return;
@@ -564,6 +572,19 @@ impl<'t> Scan<'t> {
         self.i = self.i.saturating_add(by).min(self.text.len());
     }
 
+    /// How many bytes from the cursor on `holds` holds for, up to the
+    /// first it does not: a run read by counting, which ends at the end of
+    /// the text.
+    fn run(&self, holds: impl Fn(u8) -> bool) -> usize {
+        self.text
+            .as_bytes()
+            .get(self.i..)
+            .unwrap_or_default()
+            .iter()
+            .take_while(|&&byte| holds(byte))
+            .count()
+    }
+
     /// Whether what was read holds the byte asked about: it is behind the
     /// cursor, or the cursor is at the end of the text, where a byte past
     /// it is taken to be.
@@ -573,21 +594,17 @@ impl<'t> Scan<'t> {
 
     /// Past the spaces and tabs at the cursor.
     fn spaces(&mut self) {
-        while matches!(self.byte(), Some(b' ' | b'\t')) {
-            self.advance(1);
-        }
+        self.advance(self.run(|byte| matches!(byte, b' ' | b'\t')));
     }
 
     /// Past the white space, the line ends and the comments at the cursor.
     fn blank(&mut self) {
-        loop {
+        let mut from = None;
+        while from != Some(self.i) {
+            from = Some(self.i);
             match self.byte() {
                 Some(b' ' | b'\t' | b'\r' | b'\n') => self.advance(1),
-                Some(b'#') => {
-                    while self.byte().is_some_and(|byte| byte != b'\n') {
-                        self.advance(1);
-                    }
-                }
+                Some(b'#') => self.advance(self.run(|byte| byte != b'\n')),
                 _ => return,
             }
         }
@@ -596,20 +613,15 @@ impl<'t> Scan<'t> {
     /// Past the rest of the line, its line end among it. Whether there was
     /// one, or the text ended first.
     fn line(&mut self) -> bool {
-        while let Some(byte) = self.byte() {
-            self.advance(1);
-            if byte == b'\n' {
-                return true;
-            }
-        }
-        false
+        self.advance(self.run(|byte| byte != b'\n'));
+        let ends = self.byte() == Some(b'\n');
+        self.advance(1);
+        ends
     }
 
     /// Past a word: up to a byte that ends one.
     fn word(&mut self) {
-        while self.byte().is_some_and(|byte| !TOKEN_ENDS.contains(&byte)) {
-            self.advance(1);
-        }
+        self.advance(self.run(|byte| !TOKEN_ENDS.contains(&byte)));
     }
 
     /// Past the string at the cursor, which `quote`, a `"` or a `'`, opens,
@@ -622,9 +634,10 @@ impl<'t> Scan<'t> {
         let opens = if triple { 3 } else { 1 };
         self.advance(opens);
         let start = self.i;
-        loop {
+        let mut from = None;
+        while from != Some(self.i) {
+            from = Some(self.i);
             match self.byte() {
-                None => return start..self.i,
                 // A `\` passes a `\` or a `"` after it: in a basic string an
                 // escape, and in a literal one neither ends the string, so
                 // passing it is the same as reading it.
@@ -634,7 +647,7 @@ impl<'t> Scan<'t> {
                         self.advance(1);
                     }
                 }
-                Some(b'\n') if !triple => return start..self.i,
+                Some(b'\n') if !triple => break,
                 Some(byte)
                     if byte == quote
                         && (!triple
@@ -653,9 +666,11 @@ impl<'t> Scan<'t> {
                     }
                     return start..end;
                 }
-                Some(_) => self.advance(1),
+                // At the end of the text the cursor stays where it is.
+                _ => self.advance(1),
             }
         }
+        start..self.i
     }
 
     /// The keys of a dotted key at the cursor, each with the byte it starts
@@ -664,7 +679,9 @@ impl<'t> Scan<'t> {
     /// the spaces after them.
     fn keys(&mut self) -> Vec<Step> {
         let mut steps = Vec::new();
-        loop {
+        let mut from = None;
+        while from != Some(self.i) {
+            from = Some(self.i);
             self.spaces();
             let start = self.i;
             let key = match self.byte() {
@@ -681,15 +698,16 @@ impl<'t> Scan<'t> {
                     self.word();
                     self.text.get(start..self.i).unwrap_or_default().to_owned()
                 }
-                _ => return steps,
+                _ => break,
             };
             steps.push(Step { key, start });
             self.spaces();
             if self.byte() != Some(b'.') {
-                return steps;
+                break;
             }
             self.advance(1);
         }
+        steps
     }
 
     /// Past a value that is no string and no collection, as a reader joins
@@ -698,19 +716,18 @@ impl<'t> Scan<'t> {
     /// a byte that ends a word or a quote.
     fn scalar(&mut self) {
         let start = self.i;
-        loop {
+        let mut from = None;
+        while from != Some(self.i) {
+            from = Some(self.i);
             match self.byte() {
                 Some(b'.') => self.advance(1),
                 Some(byte) if starts_word(byte) => self.word(),
                 // A word after spaces is the value's too; any other byte, a
                 // space before anything else among them, ends it.
                 _ => {
-                    let mut after = self.i;
-                    while matches!(self.text.as_bytes().get(after), Some(b' ' | b'\t')) {
-                        after = after.saturating_add(1);
-                    }
-                    match self.text.as_bytes().get(after) {
-                        Some(&byte) if starts_word(byte) => self.i = after,
+                    let spaces = self.run(|byte| matches!(byte, b' ' | b'\t'));
+                    match self.byte_at(spaces) {
+                        Some(byte) if starts_word(byte) => self.advance(spaces),
                         _ => break,
                     }
                 }
@@ -729,7 +746,9 @@ impl<'t> Scan<'t> {
     /// call stack.
     fn value(&mut self) -> bool {
         let mut frames: Vec<Frame> = Vec::new();
-        loop {
+        let mut from = None;
+        while from != Some(self.i) {
+            from = Some(self.i);
             match self.byte() {
                 Some(bracket @ (b'[' | b'{')) => {
                     self.advance(1);
@@ -749,12 +768,13 @@ impl<'t> Scan<'t> {
             // value's, or that of the frame a bracket opened: this is the
             // one place reading stops at it.
             if self.passed() {
-                return true;
+                break;
             }
             if !self.next(&mut frames) {
                 return false;
             }
         }
+        true
     }
 
     /// Past what comes after a value in the innermost of `frames`, the
@@ -764,7 +784,12 @@ impl<'t> Scan<'t> {
     /// way the reader reads on, and `value` stops at that byte. False where
     /// the last frame closes first.
     fn next(&mut self, frames: &mut Vec<Frame>) -> bool {
-        while let Some(frame) = frames.last_mut() {
+        let mut from = None;
+        while from != Some(self.i) {
+            from = Some(self.i);
+            let Some(frame) = frames.last_mut() else {
+                break;
+            };
             self.trail.truncate(frame.depth());
             self.blank();
             let Some(byte) = self.byte().filter(|_| !self.passed()) else {
