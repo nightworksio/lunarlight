@@ -29,7 +29,7 @@ export type Hash = keyof typeof HASHES;
 export type Unnamed = Extract<Reason, `digest_${string}`>;
 
 /** The digest of `body` by `hash`. */
-export async function digest(hash: Hash, body: Bytes): Promise<Bytes> {
+export function digest(hash: Hash, body: Bytes): Promise<Bytes> {
     return digestBy(HASHES[hash], body);
 }
 
