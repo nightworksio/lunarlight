@@ -153,6 +153,18 @@ export class Cursor {
  */
 export type After<T> = { readonly page: T } | 'unfollowed' | 'end';
 
+/**
+ * `count`, where it is a whole number of none or more, as the Rust crate's `usize` is.
+ *
+ * @throws {RangeError} where it is not
+ */
+function counted(count: number, what: string): number {
+    if (!Number.isSafeInteger(count) || count < 0) {
+        throw new RangeError(`${what} a whole number of none or more`);
+    }
+    return count;
+}
+
 /** What the first page of a read answered: not read yet, nothing changed, no success, or the listing. */
 type First = 'unread' | 'unchanged' | 'refused' | 'listed';
 
@@ -179,10 +191,15 @@ export class ReadBack {
     /** Whether a later page was no success, which leaves what lies past it unread. */
     #failed = false;
 
-    /** The read of a listing after the poll that left `before`, reading at most `mostPages`: one where it is none. */
+    /**
+     * The read of a listing after the poll that left `before`, reading at most `mostPages`: one
+     * where it is none.
+     *
+     * @throws {RangeError} where `mostPages` is no whole number of none or more
+     */
     constructor(before: Cursor, mostPages: number) {
         this.#before = before;
-        this.#most = Math.max(mostPages, 1);
+        this.#most = Math.max(counted(mostPages, 'the most pages is'), 1);
     }
 
     /** `request` for the first page, asking only for what changed since the poll before. */
@@ -305,8 +322,11 @@ export class ReadBack {
      * answer that nothing changed, the newest time would say they were read, and the ids read would
      * stop the next read at the pages this one read, before the one that failed. The next poll reads
      * those pages again, and gets on as far as the service lets it.
+     *
+     * @throws {RangeError} where `remembered` is no whole number of none or more
      */
     cursor(remembered: number): Cursor {
+        counted(remembered, 'the ids remembered are');
         if (this.#first !== 'listed' || this.#failed) {
             return this.#before;
         }
