@@ -29,6 +29,8 @@
       "rBR",
       "posix",
       "vendor",
+      "pt-rBRX",
+      "pt-xrBR",
       "C",
       "POSIX",
       "C.UTF-8",
@@ -38,6 +40,8 @@
       "zh_Hant@latin",
       "pt-rB1",
       "pt-rBR-night",
+      "pt-rBé",
+      "pt-rB\n",
       "car-rGB",
       "b+pt_BR",
       "pt_BR-x",
@@ -180,6 +184,16 @@
         "spelling": "bcp47",
         "written": "vendor"
       },
+      "pt-rBRX": {
+        "tag": "pt-Rbrx",
+        "spelling": "bcp47",
+        "written": "pt-Rbrx"
+      },
+      "pt-xrBR": {
+        "tag": "pt-Xrbr",
+        "spelling": "bcp47",
+        "written": "pt-Xrbr"
+      },
       "C": {
         "error": "unspellable"
       },
@@ -205,6 +219,12 @@
         "error": "malformed"
       },
       "pt-rBR-night": {
+        "error": "malformed"
+      },
+      "pt-rBé": {
+        "error": "malformed"
+      },
+      "pt-rB\n": {
         "error": "malformed"
       },
       "car-rGB": {
