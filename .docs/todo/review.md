@@ -934,3 +934,13 @@ reader it matches does (P9.52).
 - [ ] **Q23.7 TS webhook's README says WebCrypto checks Ed25519.** (S)
       Its line 164 says so; the code checks it with `crypto-rustcrypto`.
       Change: the README says what the code does.
+- [ ] **Q23.8 PHP's ID-token check takes a clock.** (S) Rust and TS
+      webhook take the time through the Clock port; the extension's check
+      takes `?DateTimeInterface $now`. Change (the owner, 2026-12-13): it
+      takes a PSR-20 `ClockInterface`, as the Composer package requires
+      `psr/clock`, with the stubs and tests following.
+- [ ] **Q23.9 An ID token held to its hashes.** (S) A token without
+      `at_hash` or `c_hash` passes where the rules name an access token or
+      a code, as OIDC Core allows. Change (the owner, 2026-12-13): a rule,
+      `require_hashes`, refuses one that lacks the hash of what the rules
+      name, in Rust, the bridge, TS and PHP, with vectors.
