@@ -9,7 +9,7 @@
 import { bytewise, jsonTree, LATEST_TIMESTAMP_MILLIS, utf8 } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { type Algorithm, type Compact } from '@nightworksio/lunarlight-crypto';
-import type { Secret } from '@nightworksio/lunarlight-secret';
+import { REDACTED, type Secret } from '@nightworksio/lunarlight-secret';
 
 import { hex } from './bytes.ts';
 import { secondAt } from './clock.ts';
@@ -119,7 +119,6 @@ export interface Rules {
 /** What a refusal of a token that is not in its form names. */
 const WHAT = 'id_token';
 const LEEWAY = 60;
-const REDACTED = '[REDACTED]';
 
 /**
  * An ID token that was checked, and what it says.
