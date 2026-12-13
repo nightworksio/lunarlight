@@ -886,8 +886,8 @@ the architecture table lands with the crate.
 - [ ] **P9.71 `crypto`: codecs, a key set written, and two backends.**
       (agent: `lunarlight-extractor`, M) Standard base64 and hex beside
       base64url; a `JwkSet` written as well as read; and backends on
-      ring and on WebCrypto beside `crypto-rustcrypto`, each passing the
-      same suite and vectors.
+      ring, on aws-lc-rs and on WebCrypto beside `crypto-rustcrypto`, each
+      passing the same suite and vectors.
 - [ ] **P9.72 `store-spin`: SQL.** (agent: `lunarlight-extractor`, S–M)
       Spin's SQLite reached through the `Sql` port beside its key-value
       store, with the conformance suite.
@@ -931,6 +931,52 @@ the architecture table lands with the crate.
       names (tokens, characters, requests, bytes), and a length is
       measured as a limit counts it (bytes, UTF-16 units, code points or
       graphemes), in the crate and its TS twin, with vectors.
+- [ ] **P9.82 `crypto`: secrets sealed at rest.** (agent:
+      `lunarlight-extractor`, S) ChaCha20-Poly1305 beside AES-GCM, for a
+      value kept sealed on disk under a key and its own nonce, in every
+      backend, with vectors.
+- [ ] **P9.83 `crypto`: password hashes other programs read.** (agent:
+      `lunarlight-extractor`, S–M) Argon2id and bcrypt in their PHC and
+      modular-crypt strings, and Qt's PBKDF2-SHA512 form, made and
+      checked, for a program that writes another program's configuration,
+      in the crate and its TS twin, with vectors.
+- [ ] **P9.84 `crypto`: certificates made.** (agent:
+      `lunarlight-extractor`, M) A self-signed X.509 certificate made for
+      names and addresses, and a PKCS#12 bundle of it and its key, beside
+      the X.509 `crypto` reads, with vectors.
+- [ ] **P9.85 `webauthn`: App Attest and a revoked Android key.**
+      (agent: `lunarlight-extractor`, M) Apple's App Attest attestation
+      and assertion, and Android key attestation's revocation status list
+      read and applied, beside `android-key`, in the crate and its TS
+      twin, with vectors.
+- [ ] **P9.86 `http`: ranges.** (agent: `lunarlight-extractor`, S)
+      `Range` and `Content-Range` read and written, and a 206 answer's
+      part of a whole of known length, in the crate and its TS twin, with
+      vectors.
+- [ ] **P9.87 `http`: forwarded and hop-by-hop headers.** (agent:
+      `lunarlight-extractor`, S) `Forwarded` and `X-Forwarded-For` read
+      against the proxies a caller trusts, and the hop-by-hop headers a
+      proxy drops, `Connection`'s list among them, in the crate and its TS
+      twin, with vectors.
+- [ ] **P9.88 `egress`: a CONNECT tunnel accepted.** (agent:
+      `lunarlight-extractor`, S–M) An HTTP `CONNECT` request read,
+      judged by the policy, and answered, sans-IO, with vectors.
+- [ ] **P9.89 `http`: a local API's guard.** (agent:
+      `lunarlight-extractor`, S) An inbound request's `Host` and `Origin`
+      checked against the names a local API answers to, so a page that
+      rebinds a name to it is refused, in the crate and its TS twin, with
+      vectors.
+- [ ] **P9.90 `http`: a session signed in again.** (agent:
+      `lunarlight-extractor`, S–M) A flow that signs in, keeps the
+      session's cookie or token, and signs in once more when a request is
+      refused for it (a 401, or a 409 that hands a new session id), sans-IO
+      over the cookie jar, in the crate and its TS twin, with vectors.
+- [ ] **P9.91 JSON-RPC.** (agent: `lunarlight-extractor`, S) JSON-RPC
+      2.0 and 1.0 requests, answers and errors, in a module of `json` or
+      `http`, in the crate and its TS twin, with vectors.
+- [ ] **P9.92 `chat`: ntfy and Gotify.** (agent: `lunarlight-extractor`,
+      S) Their messages beside the other services', in the crate and its
+      TS twin, with vectors.
 
 Not now, each with what would change that:
 
