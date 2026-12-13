@@ -3,6 +3,7 @@ import { type HttpRequest, exposedBody, headerIn } from '@nightworksio/lunarligh
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
+import { kindOf } from '../../tools/thrown.ts';
 import {
     BOUNDS,
     COVERED,
@@ -257,24 +258,14 @@ test('a document is taken from an answer only where it succeeded as ActivityPub 
     );
 });
 
-/** Why `run` throws, or `ok`. */
-function why(run: () => unknown): string {
-    try {
-        run();
-        return 'ok';
-    } catch (error) {
-        return (error as { kind: string }).kind;
-    }
-}
-
 /** The signature the one `Signature` header `value` writes. */
 const presented = (value: string): Presented => Presented.find([['Signature', value]], BOUNDS);
 
 test('a Signature header is read only where it is a list of parameters, once, in its form', () => {
     const signed = 'keyId="k",signature="AQ=="';
-    expect(why(() => Presented.find([], BOUNDS))).toBe('unsigned');
+    expect(kindOf(() => Presented.find([], BOUNDS))).toBe('unsigned');
     expect(
-        why(() =>
+        kindOf(() =>
             Presented.find(
                 [
                     ['Signature', signed],
@@ -306,7 +297,7 @@ test('a Signature header is read only where it is a list of parameters, once, in
         [`${signed},headers="a/b"`, 'malformed'],
     ] as const) {
         expect(
-            why(() => presented(wrong)),
+            kindOf(() => presented(wrong)),
             wrong,
         ).toBe(kind);
     }
@@ -326,13 +317,13 @@ test('a signature meets what is demanded only when it was made, and until it exp
     const timed = presented(
         'keyId="k",signature="AQ==",created=100,expires=200,headers="(created) (expires)"',
     );
-    const meets = (one: Presented, now: number, request = target): string =>
-        why(() => {
+    const meets = (one: Presented, now: number, request = target): unknown =>
+        kindOf(() => {
             one.meets([], 0, Infinity, request, now);
         });
     expect(meets(timed, 50_000)).toBe('early');
     expect(meets(timed, 300_000)).toBe('expired');
-    expect(meets(timed, 150_000)).toBe('ok');
+    expect(meets(timed, 150_000)).toBeUndefined();
     expect(timed.signingString(target)).toBe('(created): 100\n(expires): 200');
     expect(meets(presented('keyId="k",signature="AQ==",headers="host"'), 0)).toBe('undated');
     const dated = presented('keyId="k",signature="AQ=="');
@@ -340,7 +331,7 @@ test('a signature meets what is demanded only when it was made, and until it exp
     const at = Date.UTC(2027, 0, 15, 8);
     expect(meets(dated, at)).toBe('missing');
     expect(meets(dated, at, on('nonsense'))).toBe('malformed');
-    expect(meets(dated, at, on('Fri, 15 Jan 2027 08:00:00 GMT'))).toBe('ok');
+    expect(meets(dated, at, on('Fri, 15 Jan 2027 08:00:00 GMT'))).toBeUndefined();
 });
 
 test('a signing string is made only of what is there, on one line, for a target it can name', () => {
@@ -351,21 +342,21 @@ test('a signing string is made only of what is there, on one line, for a target 
     };
     const string = (value: string, request = target): string =>
         presented(`keyId="k",signature="AQ==",${value}`).signingString(request);
-    expect(why(() => string('algorithm="rsa-sha256",created=1,headers="(created)"'))).toBe(
+    expect(kindOf(() => string('algorithm="rsa-sha256",created=1,headers="(created)"'))).toBe(
         'legacy',
     );
-    expect(why(() => string('headers="(expires)"'))).toBe('missing');
+    expect(kindOf(() => string('headers="(expires)"'))).toBe('missing');
     expect(string('headers="(request-target)"')).toBe('(request-target): post /');
-    expect(why(() => string('headers="(request-target)"', { ...target, target: 'inbox' }))).toBe(
+    expect(kindOf(() => string('headers="(request-target)"', { ...target, target: 'inbox' }))).toBe(
         'target',
     );
     const valued = (value: string): string =>
         string('headers="x-a"', { ...target, headers: [['X-A', value]] });
     expect(valued('a \r\n\t b')).toBe('x-a: a b');
-    expect(why(() => valued('a\nb'))).toBe('broken');
-    expect(why(() => valued('a\rb'))).toBe('broken');
+    expect(kindOf(() => valued('a\nb'))).toBe('broken');
+    expect(kindOf(() => valued('a\rb'))).toBe('broken');
     expect(
-        why(() => new Presented('k', undefined, [], new Uint8Array([1])).signingString(target)),
+        kindOf(() => new Presented('k', undefined, [], new Uint8Array([1])).signingString(target)),
     ).toBe('nothing');
 });
 

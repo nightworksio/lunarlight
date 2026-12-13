@@ -1,6 +1,7 @@
 import { headerIn } from '@nightworksio/lunarlight-http';
 import { expect, test } from 'vitest';
 
+import { kindOf } from '../../tools/thrown.ts';
 import {
     Actor,
     Claimed,
@@ -15,15 +16,6 @@ import {
     webfinger,
 } from '../src/index.ts';
 import { rfc2822, written } from '../src/date.ts';
-
-const kind = (run: () => unknown): string => {
-    try {
-        run();
-        return 'ok';
-    } catch (error) {
-        return (error as { kind: string }).kind;
-    }
-};
 
 test('an account is a user at a host name, and a resource an account or a URL on a host name', () => {
     const account = webfinger.Account.parse('@Ana@Social.Example:8443');
@@ -42,7 +34,7 @@ test('an account is a user at a host name, and a resource an account or a URL on
         'a@'.padEnd(2100, 'x'),
     ]) {
         expect(
-            kind(() => webfinger.Account.parse(wrong)),
+            kindOf(() => webfinger.Account.parse(wrong)),
             wrong,
         ).toBe('bad_resource');
     }
@@ -61,7 +53,7 @@ test('an account is a user at a host name, and a resource an account or a URL on
         'x'.repeat(2049),
     ]) {
         expect(
-            kind(() => webfinger.Resource.parse(wrong)),
+            kindOf(() => webfinger.Resource.parse(wrong)),
             wrong,
         ).toBe('bad_resource');
     }
@@ -90,8 +82,8 @@ test('a WebFinger request asks for its resource and relations, and a query is re
         ['a b/\u00e9', '%zz%'],
     ]);
     expect(webfinger.asked('resource=acct:ana@x.example&rel=%FF').rels).toEqual(['\ufffd']);
-    expect(kind(() => webfinger.asked('rel=self'))).toBe('missing');
-    expect(kind(() => webfinger.asked('resource=a@x.example&resource=a@x.example'))).toBe(
+    expect(kindOf(() => webfinger.asked('rel=self'))).toBe('missing');
+    expect(kindOf(() => webfinger.asked('resource=a@x.example&resource=a@x.example'))).toBe(
         'bad_resource',
     );
 });
@@ -114,10 +106,12 @@ test('a JRD is read, asked for its actor and what it names, and written with its
     expect(new webfinger.Jrd().toJson()).toBe('{"links":[]}');
     expect(webfinger.Jrd.read(jrd.toJson())).toEqual(jrd);
     expect(
-        kind(() => new webfinger.Jrd(undefined, [], [new webfinger.Link('self').to('x')]).actor()),
+        kindOf(() =>
+            new webfinger.Jrd(undefined, [], [new webfinger.Link('self').to('x')]).actor(),
+        ),
     ).toBe('no_actor');
     expect(
-        kind(() =>
+        kindOf(() =>
             new webfinger.Jrd(
                 undefined,
                 [],
@@ -133,7 +127,7 @@ test('a JRD is read, asked for its actor and what it names, and written with its
         [],
         [new webfinger.Link('self').typed(unquoted).to('x')],
     );
-    expect(kind(() => loose.actor())).toBe('no_actor');
+    expect(kindOf(() => loose.actor())).toBe('no_actor');
     expect(loose.actor('lenient')).toBe('x');
     for (const wrong of [
         '{"links":{}}',
@@ -144,9 +138,9 @@ test('a JRD is read, asked for its actor and what it names, and written with its
         '{"subject":1}',
     ]) {
         expect(
-            kind(() => webfinger.Jrd.read(wrong)),
+            kindOf(() => webfinger.Jrd.read(wrong)),
             wrong,
-        ).not.toBe('ok');
+        ).not.toBeUndefined();
     }
     expect([webfinger.WELL_KNOWN, webfinger.SELF, webfinger.MOST_RESOURCE]).toEqual([
         '/.well-known/webfinger',
@@ -189,7 +183,7 @@ test('NodeInfo is discovered, read and written', () => {
         ['{"links":[{"rel":"other","href":"x"}]}', 'no_schema'],
     ] as const) {
         expect(
-            kind(() => nodeinfo.Located.read(wrong)),
+            kindOf(() => nodeinfo.Located.read(wrong)),
             wrong,
         ).toBe(why);
     }
@@ -210,7 +204,7 @@ test('NodeInfo is discovered, read and written', () => {
         '{"version":"2.1","software":{"name":"x"},"protocols":1}',
     ]) {
         expect(
-            kind(() => nodeinfo.NodeInfo.read(wrong)),
+            kindOf(() => nodeinfo.NodeInfo.read(wrong)),
             wrong,
         ).toBe('shape');
     }
@@ -218,7 +212,7 @@ test('NodeInfo is discovered, read and written', () => {
 });
 
 test('a document is read as JSON within its limits, as the Rust crate reads it', () => {
-    expect(kind(() => webfinger.Jrd.read('\ufeff{"links":[]}'))).toBe('ok');
+    expect(kindOf(() => webfinger.Jrd.read('\ufeff{"links":[]}'))).toBeUndefined();
     for (const wrong of [
         '',
         '{',
@@ -231,24 +225,26 @@ test('a document is read as JSON within its limits, as the Rust crate reads it',
         '{} x',
     ]) {
         expect(
-            kind(() => webfinger.Jrd.read(wrong)),
+            kindOf(() => webfinger.Jrd.read(wrong)),
             wrong,
         ).toBe('not_json');
     }
-    expect(kind(() => webfinger.Jrd.read(Uint8Array.from([0x7b, 0xff, 0x7d])))).toBe('not_json');
-    expect(kind(() => webfinger.Jrd.read('{"links":[],"links":[]}'))).toBe('repeated');
-    expect(kind(() => webfinger.Jrd.read('[]'))).toBe('not_object');
+    expect(kindOf(() => webfinger.Jrd.read(Uint8Array.from([0x7b, 0xff, 0x7d])))).toBe('not_json');
+    expect(kindOf(() => webfinger.Jrd.read('{"links":[],"links":[]}'))).toBe('repeated');
+    expect(kindOf(() => webfinger.Jrd.read('[]'))).toBe('not_object');
     const shallow = new Limits().depth(2);
-    expect(kind(() => webfinger.Jrd.read('{"a":[[]]}', shallow))).toBe('too_deep');
-    expect(kind(() => webfinger.Jrd.read('{"a":[]}', shallow))).toBe('ok');
-    expect(kind(() => webfinger.Jrd.read('{}', new Limits().depth(0)))).toBe('too_deep');
-    expect(kind(() => webfinger.Jrd.read('{}', new Limits().bytes(1)))).toBe('too_large');
-    expect(kind(() => webfinger.Jrd.read('{}', new Limits().bytes(2)))).toBe('ok');
-    expect(kind(() => webfinger.Jrd.read('{}', new Limits().bytes(0)))).toBe('too_large');
-    expect(kind(() => webfinger.Jrd.read('{"a":"\u00e9"}', new Limits().bytes(9)))).toBe(
+    expect(kindOf(() => webfinger.Jrd.read('{"a":[[]]}', shallow))).toBe('too_deep');
+    expect(kindOf(() => webfinger.Jrd.read('{"a":[]}', shallow))).toBeUndefined();
+    expect(kindOf(() => webfinger.Jrd.read('{}', new Limits().depth(0)))).toBe('too_deep');
+    expect(kindOf(() => webfinger.Jrd.read('{}', new Limits().bytes(1)))).toBe('too_large');
+    expect(kindOf(() => webfinger.Jrd.read('{}', new Limits().bytes(2)))).toBeUndefined();
+    expect(kindOf(() => webfinger.Jrd.read('{}', new Limits().bytes(0)))).toBe('too_large');
+    expect(kindOf(() => webfinger.Jrd.read('{"a":"\u00e9"}', new Limits().bytes(9)))).toBe(
         'too_large',
     );
-    expect(kind(() => webfinger.Jrd.read('{"a":"\u00e9"}', new Limits().bytes(10)))).toBe('ok');
+    expect(
+        kindOf(() => webfinger.Jrd.read('{"a":"\u00e9"}', new Limits().bytes(10))),
+    ).toBeUndefined();
     for (const wrong of [-1, 0.5]) {
         expect(() => new Limits().bytes(wrong)).toThrow(
             new RangeError(`a limit is a count, not ${String(wrong)}`),
@@ -320,7 +316,7 @@ test('an id is taken only as the URL parser writes it, and a host only as a name
     expect(webfinger.Resource.parse('https://%41.example:0443/').host).toBe('a.example');
     expect(webfinger.Resource.parse('http://a.example:8080').host).toBe('a.example:8080');
     expect(webfinger.Account.parse('ana@a-b.example.').host).toBe('a-b.example.');
-    expect(kind(() => webfinger.Account.parse('ana@a.123'))).toBe('bad_resource');
+    expect(kindOf(() => webfinger.Account.parse('ana@a.123'))).toBe('bad_resource');
 });
 
 test('a date is read with its day, year and zone written each way, and refused where it breaks', () => {
@@ -370,7 +366,7 @@ test('an actor lists only the keys that are objects with an id and a PEM', () =>
     const actor = Actor.read(actorOf(['https://social.example/key', listed]), ANA, rules());
     expect(actor.keys.map((one) => one.id)).toEqual([KEY_ID]);
     expect(actor.keys[0]?.publicKey().kind()).toBe('ed25519');
-    expect(kind(() => Actor.read(actorOf([], { outbox: 5 }), ANA, rules()))).toBe('shape');
+    expect(kindOf(() => Actor.read(actorOf([], { outbox: 5 }), ANA, rules()))).toBe('shape');
     const found = key(actorOf(['https://social.example/key', listed]), KEY_ID, rules());
     expect(found).toEqual(new Owned(KEY_ID, ANA, PublicKey.fromPem(PEM)));
     const claimed = new Claimed(KEY_ID, ANA, PublicKey.fromPem(PEM));
@@ -383,7 +379,7 @@ test('an actor lists only the keys that are objects with an id and a PEM', () =>
 test('a count or a reference that is not one is refused, and protocols may be listed one way', () => {
     const software = '"version":"2.1","software":{"name":"x"}';
     expect(
-        kind(() => nodeinfo.NodeInfo.read(`{${software},"usage":{"users":{"total":"1"}}}`)),
+        kindOf(() => nodeinfo.NodeInfo.read(`{${software},"usage":{"users":{"total":"1"}}}`)),
     ).toBe('shape');
     const inbound = nodeinfo.NodeInfo.read(`{${software},"protocols":{"inbound":["a"]}}`);
     expect(inbound.protocols).toEqual(['a']);
