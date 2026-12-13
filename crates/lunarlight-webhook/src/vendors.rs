@@ -346,6 +346,13 @@ pub const BOOKING_EXPERTS: Scheme<'static> = Scheme {
     ..Scheme::body("x-be-signature", "sha256=", Hash::Sha256, Encoding::Hex)
 };
 
+/// Plug&Pay's webhooks, for a rule that was given a webhook key. A rule
+/// without one signs nothing, and its deliveries have no row.
+pub const PLUG_AND_PAY: Scheme<'static> = Scheme {
+    name: "plug_and_pay",
+    ..Scheme::body("x-signature", "", Hash::Sha256, Encoding::Hex)
+};
+
 /// Zapier's connection webhooks.
 pub const ZAPIER: Scheme<'static> = Scheme {
     name: "zapier",
@@ -370,6 +377,7 @@ pub const ALL: &[Scheme<'static>] = &[
     META,
     MOLLIE,
     PIPEDRIVE,
+    PLUG_AND_PAY,
     SHOPIFY,
     SLACK,
     STANDARD_WEBHOOKS,
