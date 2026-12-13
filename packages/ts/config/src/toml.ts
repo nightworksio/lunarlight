@@ -96,14 +96,24 @@ const [OPEN_ARRAY, CLOSE_ARRAY, OPEN_TABLE, CLOSE_TABLE] = [0x5b, 0x5d, 0x7b, 0x
 
 /**
  * Whether `byte` starts a word a TOML reader's lexer reads as one, a bare key or a value that is no
- * string: neither what ends one nor a quote, which starts a string.
+ * string: neither what ends one nor a quote, which starts a string, nor the end of the text.
  */
-function startsWord(byte: number): boolean {
-    return !TOKEN_ENDS.has(byte) && byte !== QUOTE && byte !== APOSTROPHE;
+function startsWord(byte: number | undefined): boolean {
+    return byte !== undefined && !TOKEN_ENDS.has(byte) && byte !== QUOTE && byte !== APOSTROPHE;
+}
+
+/** Whether `byte` is a space or a tab. */
+function space(byte: number): boolean {
+    return byte === SPACE || byte === TAB;
+}
+
+/** Whether `byte` is any but a line end: what a comment and the rest of a line run over. */
+function inLine(byte: number): boolean {
+    return byte !== NEWLINE;
 }
 
 /** Whether `byte` starts a value: a string, an array, an inline table, or a word, a `.` among them. */
-function startsValue(byte: number): boolean {
+function startsValue(byte: number | undefined): boolean {
     return (
         byte === QUOTE ||
         byte === APOSTROPHE ||
@@ -228,7 +238,14 @@ type Frame =
     | { readonly array: true; readonly depth: number; items: number }
     | { readonly array: false; readonly depth: number };
 
-/** A reader of a TOML file's structure, up to the byte asked about. */
+/**
+ * A reader of a TOML file's structure, up to the byte asked about.
+ *
+ * Each loop of the reader takes another turn only where the one before read a byte, and a run of
+ * bytes of one kind is counted, not read a byte a turn. Every turn reads one byte at least, so this
+ * ends no loop early; it bounds each loop by the bytes it reads, so one whose reading goes wrong
+ * ends at once rather than turning on the same byte for ever.
+ */
 class Scan {
     readonly #bytes: Bytes;
     readonly #at: number;
@@ -252,7 +269,9 @@ class Scan {
         const root = node();
         // How many steps of the trail are the table's the last header opened.
         let table = 0;
-        for (;;) {
+        let from: number | undefined;
+        while (from !== this.i) {
+            from = this.i;
             this.blank();
             if (this.passed()) {
                 return;
@@ -286,8 +305,7 @@ class Scan {
             if (this.byte() === EQUALS) {
                 this.advance(1);
                 this.spaces();
-                const byte = this.byte();
-                if (byte !== undefined && startsValue(byte) && this.value()) {
+                if (startsValue(this.byte()) && this.value()) {
                     return;
                 }
             }
@@ -310,6 +328,21 @@ class Scan {
     }
 
     /**
+     * How many bytes from the cursor on `holds` holds for, up to the first it does not: a run read
+     * by counting, which ends at the end of the text.
+     */
+    run(holds: (byte: number) => boolean): number {
+        let count = 0;
+        for (const byte of this.#bytes.subarray(this.i)) {
+            if (!holds(byte)) {
+                break;
+            }
+            count += 1;
+        }
+        return count;
+    }
+
+    /**
      * Whether what was read holds the byte asked about: it is behind the cursor, or the cursor is at
      * the end of the text, where a byte past it is taken to be.
      */
@@ -319,21 +352,19 @@ class Scan {
 
     /** Past the spaces and tabs at the cursor. */
     spaces(): void {
-        while (this.byte() === SPACE || this.byte() === TAB) {
-            this.advance(1);
-        }
+        this.advance(this.run(space));
     }
 
     /** Past the white space, the line ends and the comments at the cursor. */
     blank(): void {
-        for (;;) {
+        let from: number | undefined;
+        while (from !== this.i) {
+            from = this.i;
             const byte = this.byte();
             if (byte === SPACE || byte === TAB || byte === RETURN || byte === NEWLINE) {
                 this.advance(1);
             } else if (byte === HASH) {
-                while (this.byte() !== undefined && this.byte() !== NEWLINE) {
-                    this.advance(1);
-                }
+                this.advance(this.run(inLine));
             } else {
                 return;
             }
@@ -342,24 +373,15 @@ class Scan {
 
     /** Past the rest of the line, its line end among it. Whether there was one. */
     line(): boolean {
-        for (let byte = this.byte(); byte !== undefined; byte = this.byte()) {
-            this.advance(1);
-            if (byte === NEWLINE) {
-                return true;
-            }
-        }
-        return false;
+        this.advance(this.run(inLine));
+        const ends = this.byte() === NEWLINE;
+        this.advance(1);
+        return ends;
     }
 
     /** Past a word: up to a byte that ends one. */
     word(): void {
-        for (
-            let byte = this.byte();
-            byte !== undefined && !TOKEN_ENDS.has(byte);
-            byte = this.byte()
-        ) {
-            this.advance(1);
-        }
+        this.advance(this.run((byte) => !TOKEN_ENDS.has(byte)));
     }
 
     /**
@@ -373,10 +395,12 @@ class Scan {
         const opens = triple ? 3 : 1;
         this.advance(opens);
         const start = this.i;
-        for (;;) {
+        let from: number | undefined;
+        while (from !== this.i) {
+            from = this.i;
             const byte = this.byte();
-            if (byte === undefined || (byte === NEWLINE && !triple)) {
-                return [start, this.i];
+            if (byte === NEWLINE && !triple) {
+                break;
             }
             // A `\` passes a `\` or a `"` after it: in a basic string an escape, and in a literal
             // one neither ends the string, so passing it is the same as reading it.
@@ -400,9 +424,11 @@ class Scan {
                 }
                 return [start, end];
             } else {
+                // At the end of the text the cursor stays where it is.
                 this.advance(1);
             }
         }
+        return [start, this.i];
     }
 
     /**
@@ -412,7 +438,9 @@ class Scan {
      */
     keys(): Step[] {
         const steps: Step[] = [];
-        for (;;) {
+        let from: number | undefined;
+        while (from !== this.i) {
+            from = this.i;
             this.spaces();
             const start = this.i;
             const byte = this.byte();
@@ -421,19 +449,20 @@ class Scan {
                 const [from, to] = this.string(byte);
                 const written = lossy(this.#bytes.subarray(from, to));
                 key = byte === QUOTE ? unescaped(written) : written;
-            } else if (byte !== undefined && startsWord(byte)) {
+            } else if (startsWord(byte)) {
                 this.word();
                 key = lossy(this.#bytes.subarray(start, this.i));
             } else {
-                return steps;
+                break;
             }
             steps.push({ key, start });
             this.spaces();
             if (this.byte() !== DOT) {
-                return steps;
+                break;
             }
             this.advance(1);
         }
+        return steps;
     }
 
     /**
@@ -443,7 +472,10 @@ class Scan {
      */
     scalar(): void {
         const start = this.i;
-        for (let byte = this.byte(); byte !== undefined; byte = this.byte()) {
+        let from: number | undefined;
+        while (from !== this.i) {
+            from = this.i;
+            const byte = this.byte();
             if (byte === DOT) {
                 this.advance(1);
             } else if (startsWord(byte)) {
@@ -451,15 +483,11 @@ class Scan {
             } else {
                 // A word after spaces is the value's too; any other byte, a space before anything
                 // else among them, ends it.
-                let after = this.i;
-                while (this.#bytes[after] === SPACE || this.#bytes[after] === TAB) {
-                    after += 1;
-                }
-                const next = this.#bytes[after];
-                if (next === undefined || !startsWord(next)) {
+                const spaces = this.run(space);
+                if (!startsWord(this.byte(spaces))) {
                     break;
                 }
-                this.i = after;
+                this.advance(spaces);
             }
         }
         if (this.i === start) {
@@ -475,7 +503,9 @@ class Scan {
      */
     value(): boolean {
         const frames: Frame[] = [];
-        for (;;) {
+        let from: number | undefined;
+        while (from !== this.i) {
+            from = this.i;
             const byte = this.byte();
             if (byte === OPEN_ARRAY || byte === OPEN_TABLE) {
                 this.advance(1);
@@ -493,12 +523,13 @@ class Scan {
             // Once what was read holds the byte asked about, the path is the value's, or that of
             // the frame a bracket opened: this is the one place reading stops at it.
             if (this.passed()) {
-                return true;
+                break;
             }
             if (!this.next(frames)) {
                 return false;
             }
         }
+        return true;
     }
 
     /**
@@ -508,7 +539,13 @@ class Scan {
      * reader reads on, and `value` stops at that byte. False where the last frame closes first.
      */
     next(frames: Frame[]): boolean {
-        for (let frame = frames.at(-1); frame !== undefined; frame = frames.at(-1)) {
+        let from: number | undefined;
+        while (from !== this.i) {
+            from = this.i;
+            const frame = frames.at(-1);
+            if (frame === undefined) {
+                break;
+            }
             this.trail.truncate(frame.depth);
             this.blank();
             if (this.passed()) {
@@ -565,8 +602,7 @@ class Scan {
                 return true;
             }
         }
-        const byte = this.byte();
-        return byte !== undefined && startsValue(byte);
+        return startsValue(this.byte());
     }
 }
 
