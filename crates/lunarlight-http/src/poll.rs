@@ -622,8 +622,8 @@ impl ReadBack {
     }
 }
 
-/// What a poll of a listing found: the items the poll before had not read,
-/// the cursor the next poll reads with, and how the read went, as a
+/// What a poll of a listing found: the items the flow that read it hands
+/// back, the cursor the next poll reads with, and how the read went, as a
 /// [`ReadBack`] makes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Polled<T> {
@@ -634,8 +634,9 @@ pub struct Polled<T> {
 }
 
 impl<T> Polled<T> {
-    /// The items the poll before had not read, in the order the pages
-    /// listed them, each once.
+    /// The items, as the flow that made it chose them: those the poll
+    /// before had not read, each once, or every item the pages listed,
+    /// as that flow says.
     #[must_use]
     pub fn items(&self) -> &[T] {
         &self.items
