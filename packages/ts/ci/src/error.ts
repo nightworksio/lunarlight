@@ -137,8 +137,16 @@ function says(
             return `${Credential.REFUSED}, so no ID token is asked of ${named}`;
         case 'address':
             return `${named} names an address for ID tokens that is not https, nor plain http to this machine`;
-        case 'refused':
-            return `${named} refused the request for an ID token${status === undefined ? '' : ` with ${status}`}${said === undefined || said === '' ? '' : `: ${said}`}`;
+        case 'refused': {
+            let refused = `${named} refused the request for an ID token`;
+            if (status !== undefined) {
+                refused += ` with ${status}`;
+            }
+            if (said !== undefined && said !== '') {
+                refused += `: ${said}`;
+            }
+            return refused;
+        }
         case 'too_long':
             return `${named} answered the request for an ID token with more than ${MOST_ID_TOKEN_ANSWER_BYTES} bytes`;
         case 'unanswered':
