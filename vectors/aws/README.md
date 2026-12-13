@@ -194,10 +194,11 @@ The kind is `bad_status`, for a status below 100 or past 599.
 under the Apache License 2.0, whose text and notice are beside it. Each case
 is its `request.txt` and `context.json` as an input, with the URL made of its
 `Host` header and request line, and its header-signed results as the answer.
-The suite escapes a path once, so its cases do. Its two cases that sign a
-session token, `get-vanilla-with-session-token` and `post-sts-header-before`,
-are not taken: whole, each token reads as a credential to a scanner of
-secrets, so the crate's unit tests hold them in parts.
+The suite escapes a path once, so its cases do. Every case of the suite is
+taken, the two that sign a session token, `get-vanilla-with-session-token`
+and `post-sts-header-before`, among them. Whole, each token reads as a
+credential to a scanner of secrets, and gitleaks (`.gitleaks.toml`) leaves
+these cases out as it leaves out every vector.
 
 `presign/suite/` is the same suite's presigned, query-string results for the
 same cases, under the same licence, written by `convert.py` beside them from
