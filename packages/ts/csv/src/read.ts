@@ -275,7 +275,7 @@ export function oldText(bytes: Uint8Array): string {
         text +=
             byte >= 0x80 && byte < 0xa0
                 ? WINDOWS_1252.charAt(byte - 0x80)
-                : String.fromCharCode(byte);
+                : String.fromCodePoint(byte);
     }
     return text;
 }
@@ -310,12 +310,12 @@ function walked(bytes: Uint8Array, low: boolean): string {
         const first = unit(at);
         const second = at + 3 < bytes.length ? unit(at + 2) : 0;
         if (first >= 0xd800 && first < 0xdc00 && second >= 0xdc00 && second < 0xe000) {
-            parts.push(String.fromCharCode(first, second));
+            parts.push(String.fromCodePoint(0x10000 + ((first & 0x3ff) << 10) + (second & 0x3ff)));
             at += 2;
         } else if (first >= 0xd800 && first < 0xe000) {
             throw notText(parts.join(''), at);
         } else {
-            parts.push(String.fromCharCode(first));
+            parts.push(String.fromCodePoint(first));
         }
     }
     if (bytes.length % 2 === 1) {
@@ -338,89 +338,152 @@ function notText(before: string, at: number): CsvError {
  * comes it is held aside, and a `\r` that no `\n` follows is a character of its cell after all.
  */
 function cut(text: string, delimiter: string, limits: Limits, first: boolean): Row[] {
-    const found: Row[] = [];
-    // The line the row starts on, and its cells so far.
-    let [starts, cells]: [number, string[]] = [1, []];
-    let cell = '';
-    // Whether the reader is inside quotes, whether this cell opened with one, and whether the cell
-    // ends in a `\r` outside quotes, which a `\n` would make the row's line end.
-    let [quoted, opened, ending] = [false, false, false];
-    // The line, the bytes of the row and of the cell so far, and the cells of the rows before.
-    let [line, length, held, done] = [1, 0, 0, 0];
-    /** Refuses what is read so far where it passes a limit, a `\r` held aside not counted. */
-    const check = (): void => {
-        const aside = ending ? 1 : 0;
-        if (found.length > limits.mostRows()) {
-            throw new CsvError('too_many_rows', { most: limits.mostRows() });
-        }
-        if (length - aside > limits.mostRowBytes()) {
-            throw new CsvError('row_too_long', { line: starts, most: limits.mostRowBytes() });
-        }
-        if (held - aside > limits.mostCellBytes()) {
-            throw new CsvError('cell_too_long', { line: starts, most: limits.mostCellBytes() });
-        }
-        if (cells.length > limits.mostCells()) {
-            throw new CsvError('too_many_cells', { line: starts, most: limits.mostCells() });
-        }
-        if (done + cells.length > limits.mostFileCells()) {
-            throw new CsvError('too_many_file_cells', { most: limits.mostFileCells() });
-        }
+    const state: Cutting = {
+        found: [],
+        starts: 1,
+        cells: [],
+        cell: '',
+        quoted: false,
+        opened: false,
+        ending: false,
+        line: 1,
+        length: 0,
+        held: 0,
+        done: 0,
     };
     for (let at = 0; at < text.length;) {
         const point = Number(text.codePointAt(at));
         const glyph = String.fromCodePoint(point);
         const width = widthOf(point);
         at += glyph.length;
-        length += width;
-        line += glyph === '\n' ? 1 : 0;
-        if (quoted) {
-            if (glyph === '"' && text[at] === '"') {
-                // The second quote is taken with the first, and counts toward no row.
-                [cell, held, at] = [`${cell}"`, held + 1, at + 1];
-            } else if (glyph === '"') {
-                quoted = false;
-            } else {
-                [cell, held] = [cell + glyph, held + width];
-            }
-            ending = false;
-        } else if (glyph === '"' && cell === '' && !opened) {
-            [quoted, opened] = [true, true];
+        state.length += width;
+        if (glyph === '\n') {
+            state.line += 1;
+        }
+        if (state.quoted) {
+            at += quotedTaken(state, glyph, text[at], width);
+        } else if (glyph === '"' && state.cell === '' && !state.opened) {
+            [state.quoted, state.opened] = [true, true];
         } else if (glyph === delimiter || glyph === '\n') {
-            if (glyph === '\n' && ending) {
-                cell = cell.slice(0, -1);
-            }
-            cells.push(cell);
-            [cell, held, opened, ending] = ['', 0, false, false];
-            if (glyph === '\n') {
-                // The line end counts toward no row: the row it ends is held to its cells.
-                length = 0;
-                check();
-                done += cells.length;
-                found.push(new Row(starts, cells));
-                if (first) {
-                    return found;
-                }
-                [starts, cells] = [line, []];
+            if (cellEnded(state, glyph, limits) && first) {
+                return state.found;
             }
         } else {
-            [cell, held, ending] = [cell + glyph, held + width, glyph === '\r'];
+            [state.cell, state.held, state.ending] = [
+                state.cell + glyph,
+                state.held + width,
+                glyph === '\r',
+            ];
         }
-        check();
+        checked(state, limits);
     }
-    if (quoted) {
-        throw new CsvError('unclosed', { line: starts });
-    }
-    // A `\r` that ends the text is a character of its cell.
-    ending = false;
-    check();
-    if (cell !== '' || cells.length > 0 || opened) {
-        cells.push(cell);
-        held = 0;
-        check();
-        found.push(new Row(starts, cells));
-    }
-    if (found.length > limits.mostRows()) {
+    return lastTaken(state, limits);
+}
+
+/** Where a {@link cut} is. */
+interface Cutting {
+    /** The rows found. */
+    readonly found: Row[];
+    /** The line the row starts on, and its cells so far. */
+    starts: number;
+    cells: string[];
+    /** The cell so far. */
+    cell: string;
+    /**
+     * Whether the reader is inside quotes, whether this cell opened with one, and whether the cell
+     * ends in a `\r` outside quotes, which a `\n` would make the row's line end.
+     */
+    quoted: boolean;
+    opened: boolean;
+    ending: boolean;
+    /** The line, the bytes of the row and of the cell so far, and the cells of the rows before. */
+    line: number;
+    length: number;
+    held: number;
+    done: number;
+}
+
+/** Refuses what `state` read so far where it passes a limit, a `\r` held aside not counted. */
+function checked(state: Cutting, limits: Limits): void {
+    const aside = state.ending ? 1 : 0;
+    const { starts: line, cells } = state;
+    if (state.found.length > limits.mostRows()) {
         throw new CsvError('too_many_rows', { most: limits.mostRows() });
     }
-    return found;
+    if (state.length - aside > limits.mostRowBytes()) {
+        throw new CsvError('row_too_long', { line, most: limits.mostRowBytes() });
+    }
+    if (state.held - aside > limits.mostCellBytes()) {
+        throw new CsvError('cell_too_long', { line, most: limits.mostCellBytes() });
+    }
+    if (cells.length > limits.mostCells()) {
+        throw new CsvError('too_many_cells', { line, most: limits.mostCells() });
+    }
+    if (state.done + cells.length > limits.mostFileCells()) {
+        throw new CsvError('too_many_file_cells', { most: limits.mostFileCells() });
+    }
+}
+
+/**
+ * Takes `glyph`, `width` bytes inside quotes, into the cell, `next` the character after it: the
+ * code units past `next` it takes with it, one where it is a doubled quote.
+ */
+function quotedTaken(
+    state: Cutting,
+    glyph: string,
+    next: string | undefined,
+    width: number,
+): number {
+    state.ending = false;
+    if (glyph !== '"') {
+        [state.cell, state.held] = [state.cell + glyph, state.held + width];
+        return 0;
+    }
+    if (next === '"') {
+        // The second quote is taken with the first, and counts toward no row.
+        [state.cell, state.held] = [`${state.cell}"`, state.held + 1];
+        return 1;
+    }
+    state.quoted = false;
+    return 0;
+}
+
+/**
+ * Ends the cell at `glyph`, the delimiter or a line end outside quotes, and at a line end its row:
+ * whether a row was found.
+ */
+function cellEnded(state: Cutting, glyph: string, limits: Limits): boolean {
+    const row = glyph === '\n';
+    state.cells.push(row && state.ending ? state.cell.slice(0, -1) : state.cell);
+    [state.cell, state.held, state.opened, state.ending] = ['', 0, false, false];
+    if (!row) {
+        return false;
+    }
+    // The line end counts toward no row: the row it ends is held to its cells.
+    state.length = 0;
+    checked(state, limits);
+    state.done += state.cells.length;
+    state.found.push(new Row(state.starts, state.cells));
+    [state.starts, state.cells] = [state.line, []];
+    return true;
+}
+
+/** The rows `state` found, with the row the text ends in, which no line end ends. */
+function lastTaken(state: Cutting, limits: Limits): Row[] {
+    if (state.quoted) {
+        throw new CsvError('unclosed', { line: state.starts });
+    }
+    // A `\r` that ends the text is a character of its cell.
+    state.ending = false;
+    checked(state, limits);
+    if (state.cell !== '' || state.cells.length > 0 || state.opened) {
+        state.cells.push(state.cell);
+        state.held = 0;
+        checked(state, limits);
+        state.found.push(new Row(state.starts, state.cells));
+    }
+    if (state.found.length > limits.mostRows()) {
+        throw new CsvError('too_many_rows', { most: limits.mostRows() });
+    }
+    return state.found;
 }

@@ -35,6 +35,13 @@ export function says(reason: Reason): string {
     return WORDS[reason];
 }
 
+/** What a limit a reason names counts, where it is not bytes. */
+const UNITS: Partial<Readonly<Record<Reason, string>>> = {
+    too_many_rows: 'rows',
+    too_many_cells: 'cells',
+    too_many_file_cells: 'cells',
+};
+
 /** Where a refusal is, and the limit it passed. */
 export interface Place {
     /** The line it is on, counted from one at `\n`, for what is about a row or a byte. */
@@ -63,12 +70,7 @@ export class CsvError extends Error {
     /** @internal */
     constructor(kind: Reason, place: Place = {}) {
         const { line, at, most } = place;
-        const unit =
-            kind === 'too_many_rows'
-                ? 'rows'
-                : kind === 'too_many_cells' || kind === 'too_many_file_cells'
-                  ? 'cells'
-                  : 'bytes';
+        const unit = UNITS[kind] ?? 'bytes';
         super(
             (line === undefined ? '' : `line ${String(line)}: `) +
                 says(kind) +

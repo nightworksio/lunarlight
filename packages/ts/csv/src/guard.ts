@@ -26,7 +26,7 @@ const GUARDS = /^'*/;
  * digits. A spreadsheet reads it as a number and runs nothing, and guarded it would be text, so a
  * column of amounts would no longer add up.
  */
-const NUMBER = /^[+-]?[0-9]+(?:\.[0-9]+)?$/;
+const NUMBER = /^[+-]?\d+(?:\.\d+)?$/;
 
 /**
  * Whether a spreadsheet would run `cell`: it starts with a tab or a carriage return, which OWASP
