@@ -117,7 +117,6 @@ fn an_internal_address_is_refused_however_the_url_spells_it() {
         "http:///127.0.0.1/",
         " http://127.0.0.1/",
         "HTTP://127.0.0.1:8080/",
-        "https://127.0.0.1\\@api.out-there/",
         "https://127.0.0.1?@api.out-there/",
         "https://127.0.0.1#@api.out-there/",
         "http://[::1]/",
@@ -161,31 +160,36 @@ fn a_request_naming_no_host_is_not_checked_and_not_sent() {
     assert_eq!(resolver.asked(), Vec::<String>::new());
 }
 
+/// A login is refused where any reader of the URL finds one: the client
+/// reads it as the WHATWG URL standard does and a hand reading, or another
+/// client, as RFC 3986 splits it, and a backslash before the `@` is a login
+/// to the one and the end of the host to the other. So a URL the two read
+/// apart is refused for its login, rather than sent to the host one of them
+/// finds.
 #[test]
 fn a_url_naming_a_user_is_refused() {
     for url in [
         "https://ana@api.out-there/",
         "https://ana:@api.out-there/",
         "https://:word@api.out-there/",
+        "https://@api.out-there/",
         "https://good.out-there@api.out-there/",
         "https://good.out-there%2f@api.out-there/",
         "https://a:b@c@api.out-there?x",
+        "https:ana@api.out-there/",
+        "https://127.0.0.1\\@api.out-there/",
+        "https://evil.out-there\\@good.out-there/x",
     ] {
         assert_eq!(judged(url), Err(Inward::Addressed), "{url}");
     }
 }
 
-/// The host checked is the one the request is sent to, even where a hand
-/// reading of the URL finds another: a backslash ends the host, so the name
-/// after the `@` is path.
+/// The host checked is the one the request is sent to, spelled so that
+/// every reader of the URL finds it: a name in another script in its ASCII
+/// form, a port of the scheme's own left out, and an encoded dot decoded.
 #[test]
 fn the_host_checked_is_the_one_the_request_names_from_then_on() {
     for (url, host, spelled) in [
-        (
-            "https://evil.out-there\\@good.out-there/x",
-            "evil.out-there",
-            "https://evil.out-there/@good.out-there/x",
-        ),
         (
             "https://b\u{fc}cher.out-there/x",
             "xn--bcher-kva.out-there",
