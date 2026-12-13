@@ -301,22 +301,7 @@ fn walk(tokens: &[TokenTree], within: &[String], level: Level, test: bool, readi
             continue;
         }
         let next = at + 1;
-        if is_ident(Some(tree), "fn")
-            && let Some(TokenTree::Ident(name)) = tokens.get(next)
-        {
-            let (parameters, body, end) = signature(tokens, next + 1);
-            if let Some(body) = body {
-                let name = qualified(within, &name.to_string());
-                reading.found.push(Found {
-                    name: name.clone(),
-                    line: line(tree),
-                    parameters,
-                    body: body.clone(),
-                    method: level == Level::Owner,
-                    test,
-                });
-                walk(&body, &[name], Level::Body, test, reading);
-            }
+        if let Some(end) = function(tokens, at, within, level, test, reading) {
             at = end;
             continue;
         }
@@ -357,6 +342,41 @@ fn walk(tokens: &[TokenTree], within: &[String], level: Level, test: bool, readi
         }
         at = next;
     }
+}
+
+/// Reads the function whose `fn` is at `at` into `reading`, with what its
+/// body holds, and answers the index after it; `None` where no function
+/// starts at `at`. A function with no body, as a trait's may be, is passed
+/// over and not read.
+fn function(
+    tokens: &[TokenTree],
+    at: usize,
+    within: &[String],
+    level: Level,
+    test: bool,
+    reading: &mut Reading,
+) -> Option<usize> {
+    let tree = tokens.get(at)?;
+    let Some(TokenTree::Ident(name)) = tokens.get(at + 1) else {
+        return None;
+    };
+    if !is_ident(Some(tree), "fn") {
+        return None;
+    }
+    let (parameters, body, end) = signature(tokens, at + 2);
+    if let Some(body) = body {
+        let name = qualified(within, &name.to_string());
+        reading.found.push(Found {
+            name: name.clone(),
+            line: line(tree),
+            parameters,
+            body: body.clone(),
+            method: level == Level::Owner,
+            test,
+        });
+        walk(&body, &[name], Level::Body, test, reading);
+    }
+    Some(end)
 }
 
 /// The name of a constant whose `const` or `static` is just before `from`,
