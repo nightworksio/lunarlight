@@ -13,9 +13,9 @@
 
 use std::net::IpAddr;
 
-use lunarlight_http::{Method, Request};
+use lunarlight_http::{Headers, Method, Request, Response};
 use lunarlight_secret::SecretText;
-use lunarlight_testkit::FakeResolver;
+use lunarlight_testkit::{FakeResolver, ScriptedHttp};
 
 /// An IPv4 address that is out on the internet.
 pub(crate) const OUT_V4: &str = "192.88.99.10";
@@ -31,6 +31,25 @@ pub(crate) fn ip(written: &str) -> IpAddr {
 pub(crate) fn at(addresses: &[&str]) -> FakeResolver {
     let addresses = addresses.iter().map(|written| ip(written));
     FakeResolver::default().with("api.out-there", addresses)
+}
+
+/// An answer of `200 OK`, and a body.
+pub(crate) fn ok() -> Response {
+    Response::new(200, Headers::new(), "done")
+}
+
+/// A redirect to `location`.
+pub(crate) fn moved(location: &str) -> Response {
+    Response::new(302, Headers::received([("Location", location)]), "")
+}
+
+/// A client that answers a GET of each URL with what is beside it.
+pub(crate) fn answering<const N: usize>(answers: [(&str, Response); N]) -> ScriptedHttp {
+    answers
+        .into_iter()
+        .fold(ScriptedHttp::default(), |http, (url, response)| {
+            http.answering(Method::Get, url, response)
+        })
 }
 
 pub(crate) fn get(url: &str) -> Request {

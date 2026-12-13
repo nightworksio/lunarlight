@@ -1,28 +1,11 @@
 //! What is sent, and where it may lead.
 
 use lunarlight_egress::{Egress, Hosts, NoResolver, Pin, Policy, Unkept};
-use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
+use lunarlight_http::{Http, Method, Request, UnansweredKind};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_testkit::{FakeResolver, ScriptedHttp, answered};
 
-use crate::shared::{OUT_V4, OUT_V6, at, get, ip};
-
-fn ok() -> Response {
-    Response::new(200, Headers::new(), "done")
-}
-
-fn moved(location: &str) -> Response {
-    Response::new(302, Headers::received([("Location", location)]), "")
-}
-
-/// A client that answers a request to each URL with what is beside it.
-fn answering<const N: usize>(answers: [(&str, Response); N]) -> ScriptedHttp {
-    answers
-        .into_iter()
-        .fold(ScriptedHttp::default(), |http, (url, response)| {
-            http.answering(Method::Get, url, response)
-        })
-}
+use crate::shared::{OUT_V4, OUT_V6, answering, at, get, ip, moved, ok};
 
 fn following(redirects: u8) -> Policy {
     Policy {

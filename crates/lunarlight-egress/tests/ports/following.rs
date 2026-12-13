@@ -1,31 +1,14 @@
 //! One request let follow redirects to the origins named for it.
 
 use lunarlight_egress::{Egress, Hosts, Origins, Pin, Policy};
-use lunarlight_http::{Credential, Headers, Http, Method, Request, Response, UnansweredKind};
+use lunarlight_http::{Credential, Headers, Http, Method, Request, UnansweredKind};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_testkit::{FakeResolver, ScriptedHttp, answered};
 
-use crate::shared::{OUT_V4, OUT_V6, at, get, ip};
+use crate::shared::{OUT_V4, OUT_V6, answering, at, get, ip, moved, ok};
 
 const API: &str = "https://api.out-there/blob";
 const CDN: &str = "https://cdn.out-there/signed";
-
-fn ok() -> Response {
-    Response::new(200, Headers::new(), "done")
-}
-
-fn moved(location: &str) -> Response {
-    Response::new(302, Headers::received([("Location", location)]), "")
-}
-
-/// A client that answers a request to each URL with what is beside it.
-fn answering<const N: usize>(answers: [(&str, Response); N]) -> ScriptedHttp {
-    answers
-        .into_iter()
-        .fold(ScriptedHttp::default(), |http, (url, response)| {
-            http.answering(Method::Get, url, response)
-        })
-}
 
 /// Where `api.out-there` and `cdn.out-there` are, both out on the internet.
 fn resolver() -> FakeResolver {
