@@ -147,6 +147,141 @@ in [quality.md](quality.md).
       `select`, both under `MOST_CALLS`), TS, and the PHP extension's
       `FunctionError` and `MessageFunction`, with the vectors' runners,
       the README's `:test:` functions as selection, and new cases.
+- [x] **Twins for json's canonical form, structured fields and
+      signatures.** (agent: `lunarlight-bindings`, L) Structured fields
+      have their twins, held by the same vectors. The canonical form and
+      signatures are Rust's, as SPEC l1 says, and a twin hands them to
+      Rust through the extension or the wasm build.
+
+- [x] **egress `Origins` are held to `HostName`.** (agent:
+      `lunarlight-extractor`, S) `origins.rs` reads an origin's host as a
+      URL parser does, so it takes Unicode, `_` and empty labels where
+      `hosts.rs` refuses them. Its names are held to `http`'s `HostName`
+      as the hosts list's are, so the two read an entry one way.
+- [x] **egress `NotAHost` carries the host name's fault.** (agent:
+      `lunarlight-extractor`, S) Where a list entry is refused as a name,
+      `NotAHost` carries the `HostNameError`'s kind and byte, so a caller
+      can say which character of which entry is wrong.
+- [x] **Strict address entries in egress lists.** (agent:
+      `lunarlight-extractor`, S) An address on a list is written as an
+      address is, dotted decimal or bracketed IPv6. The spellings a URL
+      parser also reads as one (`127.1`, `0x7f000001`, fullwidth digits)
+      are refused in a list, as a name a URL parser alone takes is. In the
+      tree, with IPv6 text as RFC 4291 writes it, bracketed or not.
+- [x] **`FakeFiles` in testkit.** (agent: `lunarlight-extractor`, S) An
+      in-memory `Files` that keeps `files`' promises, so a caller tests
+      what it writes without a disk.
+- [x] **`http` sends `HEAD` and resolves references.** (agent:
+      `lunarlight-extractor`, M) `Method::Head`, whose answer has no body;
+      `resolve`, RFC 3986 §5.2, goes from `hls` into `http`, for every
+      crate that resolves an address against another. Then `oci` asks
+      whether a blob exists, mounts a blob from another repository, and
+      keeps a token until shortly before its `expires_in`, read through
+      `Clock`, asking again only after that or on a 401. In the tree.
+- [x] **oauth: a vendors module.** (agent: `lunarlight-extractor`, S) A
+      module beside the engine with Microsoft's and Google's token and
+      discovery addresses, so a caller need not copy them; the engine
+      itself names none.
+- [x] **oauth: PHP and TS twins.** (agent: `lunarlight-bindings`, M) They
+      write the same requests and read the same answers, held by
+      `vectors/oauth/`.
+- [x] **redact: PHP and TS twins of the leak gate.** (agent:
+      `lunarlight-bindings`, L) `Gate` with `Checked` and `Leak`,
+      `spellings` and `spellings_in_either_case`, `Learned` and `Alike`, in
+      both languages, handing off to Rust where it loads, until the 76
+      vectors under `vectors/redact/{gate,spelling,learned,alike}/` pass
+      in every implementation. With it, the PHP `Refused` of `problem`
+      gains `reason()`. In the tree.
+- [x] **PHP edge cases become vectors.** (agent: `lunarlight-bindings`,
+      M) What the PHP `messageformat` and `statement` packages test on
+      their own, where PHP and Rust already agree, moves into
+      `vectors/messageformat/` and `vectors/statement/`, so every twin is
+      held to it: `{$n :number}` of `-0.0`; the check verdicts `unchecked`
+      for currencies and for an amount out of range; XML character
+      references of every width, line ends in attributes, text and CDATA,
+      and each malformed form (bad references, `]]>`, tags, attributes,
+      text before the root, a second root) and a document of no format;
+      MT940 `:61:` lines short of a part, past 34 characters or with a bad
+      date, bad opening balances, `?2` subfields and a purpose of keywords
+      alone; CODA blank lines, an empty file, structure `2`, repeated
+      headers and balances, articles 24, 32, 33 and 34, a trailer count
+      with letters, a balance with no account, a non-ASCII amount and a
+      total of the wrong kind; CSV bad amounts and dates, rounding past
+      the largest amount, 17 digits, three- and four-decimal currencies,
+      too many lines and a field too long; PayPal blank events, ISO and
+      short dates, net minus gross past the largest amount, and a wallet
+      currency only another payment shows.
+- [x] **The PHP binding keeps a model's order and Rust's quoting.**
+      (agent: `lunarlight-bindings`, S) `json::php` keeps keys in the order
+      they were inserted (serde_json's `preserve_order`), so a native
+      `toArray` is in model order and a `"0"` key can be read; Rust's
+      `{:?}` quoting is one helper in `lunarlight-bytes`, which
+      messageformat's refused count uses, with a vector of a control
+      character in it. In the tree.
+- [x] **`Shown` is a crate of its own.** (agent: `lunarlight-extractor`,
+      S) `Shown` and `ShownLines` move from `ci` into an L0 crate, which
+      `ci` and `doctor` use; and doctor's GitHub annotations drop control
+      characters as `ci`'s `Annotation` does, in a commit of its own,
+      because it changes doctor's output. In the tree, with one list of the
+      characters that show as nothing, and PHP and TS packages.
+- [x] **Five behaviours the owner changed.** (agent:
+      `lunarlight-extractor`, S) Each with its vectors, in the tree:
+      - `oauth`: plain `http` to a host that is not this machine only by
+        an opt-in, such as `allowing_http`, for discovery metadata and
+        for the endpoints a caller names alike;
+      - `pace`: an answer whose body says it refused for the rate limit,
+        such as GitHub's GraphQL answer of 200 with errors, is read as one
+        through a `Hint::rate_limited` the caller names;
+      - `files-std`: a file with more than one name is refused by
+        default;
+      - `codeowners`: a `problem` feature, off by default;
+      - `webhook`: a stamped scheme's label (`v1=`) is a parameter of the
+        scheme, so a sender that names its signatures by their hash
+        (`sha256=`) is signed and verified too.
+- [x] **What fuzzing found, as the owner decided.** (agent:
+      `lunarlight-extractor`, M) The nightly fuzz run's first findings:
+      - `redact`: a private key whose body is found only on a later
+        reading, as after a known value glued to it is taken out, is
+        redacted on into the lines after it, by the stream as by the
+        one-shot redactor. The stream holds back what may still be such
+        a body until it knows, within its limits, so the two agree by
+        both redacting more, wherever the input is cut. In Rust, PHP and
+        TS, with vectors.
+      - `markdown`: preformatted HTML whose fenced block would not read
+        back is written as a code span per line, ended by hard breaks;
+        the loose-underline guard stays as it is.
+- [x] **`redact` reads a PEM key's headers.** (agent:
+      `lunarlight-extractor`, S) The private-key pattern's branch for
+      `Proc-Type`, `DEK-Info`, `Version` and `Comment` came after the
+      body's, which took the header's name first, so an encrypted key
+      written on one line was redacted only up to `Proc`. The header
+      branch comes first and a key stops before the next key's dashes, in
+      Rust, PHP and TS, with vectors; taken as the owner chose for the
+      stream, to redact more and never less, and put to the owner.
+- [x] **Random bytes and a withheld key are written once in PHP and TS.**
+      (agent: `lunarlight-bindings`, S) The TS callback that draws random
+      bytes is written in `gateway`, `oauth` and `crypto-rustcrypto`, and
+      PHP has no source of them to share: a `rand` twin, or a type in
+      `-bytes`, holds it. The redaction of a key that holds a secret
+      (`__debugInfo`, the refusals to serialise, the TS inspector hook)
+      is repeated on `SharedKey`, `PrivateKey`, `AgreementPrivateKey` and
+      `AuthSecret` in both languages, and is written once beside `Secret`.
+- [x] **The json twins keep what they read behind methods.** (agent:
+      `lunarlight-bindings`, M) PHP json's public readonly properties
+      (`Node::$said`, `Key::$name`, `JsonNumber::$written`,
+      `Document::$values`) show values to `var_export`, `(array)` and
+      `json_encode`, and TS `inspect` with `customInspect: false` shows the
+      fields. The owner's choice: as yaml's twins do, values in private
+      fields behind methods, and activitypub, forge, gateway and oauth
+      follow. PHP mail's `Message` and `Written` are held the same way:
+      `var_export` and `(array)` show the private subject and body, and
+      `json_encode` writes `Written::$text` whole, where TS writes
+      `{bytes, envelope}`. The inspector hook that shows a value as its `toJSON`
+      (cassette's `inspectedAs`, oauth's `shownAsJson`, json's `shown.ts`,
+      and copies in forge, mail and gateway) is written once, beside
+      `Secret`. Published content (forge's bodies, ActivityPub objects,
+      markdown documents) prints, and what routinely carries a credential
+      does not, as the owner chose.
 - [ ] **A future is polled once in one place.** (agent:
       `lunarlight-extractor`, S) `bindings/bridge` polls a future once with
       a waker of its own in `webhook.rs` (`at_once`) and in
