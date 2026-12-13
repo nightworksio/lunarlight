@@ -783,28 +783,28 @@ reader it matches does (P9.52).
 
 ## Q21 The review of 2026-12-13, of `2febce01..30f6de70`
 
-- [ ] **Q21.1 A Forgejo issue poll's first read sets the wrong mark.**
+- [x] **Q21.1 A Forgejo issue poll's first read sets the wrong mark.**
       (S) A poll with no mark reads its first page alone, and Forgejo
       lists issues by when each was made, so the mark is the newest
       change on that page and not in the repository. The next poll asks
       since it and finds as fresh an older issue changed before the first
       poll. Change: a first Forgejo issue poll is read whole, in Rust and
       TS, with a vector.
-- [ ] **Q21.2 A stamped item prints its id.** (S) `Stamped` derives
+- [x] **Q21.2 A stamped item prints its id.** (S) `Stamped` derives
       `Debug`, and a feed poll stamps an entry by its link where it has
       no id, so a private feed's credential prints, as `Cursor` hid it.
       Change: `Stamped` writes its `Debug` and Node's inspector by hand,
       with its time and no id.
-- [ ] **Q21.3 An egress timeout under a millisecond is none.** (S) The
+- [x] **Q21.3 An egress timeout under a millisecond is none.** (S) The
       fetch and Workers adapters write a timeout in whole milliseconds by
       truncating, so 500µs is a timer of 0 that fails every request.
       Change: each rounds up, as store-postgres does.
-- [ ] **Q21.4 One timeout type.** (S) egress's and store-postgres's
+- [x] **Q21.4 One timeout type.** (S) egress's and store-postgres's
       `Timeout` and `NoTimeout` are the same type twice. Change: one
       `Timeout`, refusing zero and written in milliseconds rounded up,
       held in `lunarlight-clock`, below both; store-postgres holds its
       ceiling over it.
-- [ ] **Q21.5 The answer bound is held to the same ceiling.** (S)
+- [x] **Q21.5 The answer bound is held to the same ceiling.** (S)
       store-postgres's crate doc says the answer bound is as long as the
       caller likes, but it is a `Timeout`, held to 2³¹−1 milliseconds.
       Change: the doc says so.
