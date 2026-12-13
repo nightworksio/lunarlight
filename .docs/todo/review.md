@@ -908,3 +908,14 @@ reader it matches does (P9.52).
       none. Change (the owner, 2026-12-13): every one goes, each mutant
       killed by a test or the code rewritten so it cannot arise, package
       by package, and `mutants.test.ts` fails on any disable.
+- [ ] **Q23.4 The rest of what testkit should hold.** (S each) Q13.9's
+      named copies are gone; `twice.txt` still lists more under it: the
+      cassette and redact gate, `Room`, crypto's `base64`, doctor's and
+      shown's `held` and quote, workerd's start, egress's `answering` and
+      `moved`, feed's `shown`, files' `Memory`, forge's and oci's
+      `finish`, http's `parameter`, redact's `texts`, the stores' `key`s
+      and glob's `reference`; the hex helpers of webhook's and http's
+      vector runners; a future polled once with a waker of its own in the
+      Spin examples, fastly-kv's `race` example and the hidden lines of
+      pace's, token's and testkit's doc tests. Change: each goes, or its
+      group's reason in `twice.txt` says why it stays.
