@@ -296,8 +296,11 @@ whose work is another service's requests and answers; the others are in
   keeps the cursor, a `404` is `None`), then each next page while the
   last held no item read before, up to the most pages the caller reads.
   A poll of issues asks for those changed since the cursor's mark alone
-  (`since`, or GitLab's `updated_after`) and reads that listing to its end,
-  as Forgejo lists issues by when each was made. A read of commits is cut
+  (`since`, or GitLab's `updated_after`) and reads that listing `whole`,
+  as Forgejo lists issues by when each was made; there it asks with no
+  validators, as a first page that did not change says nothing of an
+  issue changed since past it, while GitHub and GitLab, which list issues
+  by when each last changed, are asked with them. A read of commits is cut
   where a commit found names a parent the read neither listed nor had read
   before, as a merge of older commits lists them past the head read. A
   release is found where the forge lists it ahead of one read before:
