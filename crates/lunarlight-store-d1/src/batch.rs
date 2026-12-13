@@ -1,6 +1,7 @@
 //! A transaction as the batch D1 runs, and its results as answers.
 
-use lunarlight_store::{Answer, Answers, Statement, StoreError, Value};
+use lunarlight_store::{Answer, Answers, Statement, StoreError, Value, sqlite};
+use lunarlight_store_js::at;
 
 /// What D1 says of one statement of a batch.
 pub(crate) struct Ran {
@@ -37,16 +38,14 @@ pub(crate) fn answers(statements: &[Statement], ran: Vec<Ran>) -> Result<Vec<Ans
     let answers = (1..).zip(statements).map(|(place, statement)| {
         let one = next(&mut ran)?;
         match statement.answers {
-            Answers::Rows => lunarlight_store_js::at(place, one.rows).map(Answer::rows),
+            Answers::Rows => at(place, one.rows).map(Answer::rows),
             Answers::Changes => {
                 let counted = next(&mut ran)?.rows?;
-                // SQLite keeps the count of the last statement that had one, so it
-                // is this one's only where rows were changed.
-                let counted = match counted.first().map(Vec::as_slice) {
-                    Some([Value::Integer(counted)]) if one.changes => *counted,
-                    _ => 0,
-                };
-                Ok(Answer::changed(counted.unsigned_abs()))
+                let counted = counted.first().and_then(|row| row.first());
+                // D1 says whether any row was changed, which is whether
+                // SQLite's total moved.
+                let counted = sqlite::changed(one.changes, counted.unwrap_or(&Value::Null));
+                at(place, counted).map(Answer::changed)
             }
         }
     });
@@ -160,6 +159,24 @@ mod tests {
             answers(query, vec![unsaid]),
             Err(StoreError::unavailable(kept))
         );
+    }
+
+    #[test]
+    fn a_count_that_is_not_an_integer_is_no_count() {
+        let uncounted = "statement 1: the database did not answer how many rows were changed";
+        for count in [vec![], vec![vec![]], vec![vec![Value::Null]]] {
+            let answered = answers(
+                &statements()[..1],
+                vec![ran(vec![], false), ran(count, false)],
+            );
+            assert_eq!(answered, Err(StoreError::unavailable(uncounted)));
+        }
+        let kept = format!("the transaction was kept, and {uncounted}");
+        let answered = answers(
+            &statements()[..1],
+            vec![ran(vec![], true), ran(vec![], false)],
+        );
+        assert_eq!(answered, Err(StoreError::unavailable(kept)));
     }
 
     #[test]
