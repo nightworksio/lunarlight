@@ -590,10 +590,9 @@ Every **(owner)** item below is decided; take it as written here.
       the others; every other issue is fixed in the code, and where a rule
       is wrong for code that is deliberate, the owner deactivates that
       rule in the profile, from a list with the reason for each. No
-      `NOSONAR`, for the reason there is no `#[allow]` in `src/`. These
-      are the defaults taken while the owner's answer is out; the profile
-      is the owner's to change. The rules the code is right to break,
-      for the owner to deactivate:
+      `NOSONAR`, for the reason there is no `#[allow]` in `src/`. The owner approved
+      (2026-12-13) these rules the code is right to break, and deactivates
+      them in the profile:
       - php:S1808: the layout is `@PER-CS`'s, `for (;;)` among it.
       - php:S101: a class is named as its standard spells it (`Base64`,
         `Ed25519`, `Mt940`, `Utf8`, `Mf1`, `U64`), several of them public
@@ -628,13 +627,14 @@ Every **(owner)** item below is decided; take it as written here.
       - typescript:S7739, `then` on `SecretText` in `secret/src/text.ts`,
         is not on this list: it is the name the Rust and PHP twins use,
         and it makes a `SecretText` look like a promise, so
-        `await secret` never settles. Its name is the owner's to choose;
-        the recommendation is another name in all three languages.
+        `await secret` never settles. The owner chose
+      (2026-12-13) `and` and `and_secret` (`andSecret` in TS) in every
+      language.
       - S8786's end-anchored trims are a short loop copied into each TS
         package that has one, since `bytes`, where one copy would live,
-        has 11 bytes of its budget left. The recommendation, for the owner
-        to choose: raise the `bytes` budget by the loop's size and share
-        it from there.
+        has 11 bytes of its budget left. The owner chose (2026-12-13): the `bytes`
+      budget rises by the loop's size and every package shares it from
+      there.
 
 ## Q12 The review of 2026-12-09
 
