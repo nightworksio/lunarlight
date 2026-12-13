@@ -2,19 +2,16 @@
 
 use jiff::Timestamp;
 use jiff::civil::DateTime;
-use jiff::fmt::rfc2822::DateTimeParser;
 use jiff::tz::TimeZone;
+use lunarlight_http::mail_date;
 
-/// RFC 2822's reader, which reads a date whose day of the week is wrong by
-/// its date: a feed's writer gets the day wrong more often than the date,
-/// and the date is what is meant.
-static RFC2822: DateTimeParser = DateTimeParser::new().relaxed_weekday(true);
-
-/// The instant `text` writes: in RFC 3339, as Atom and JSON Feed write it,
-/// in RFC 2822, as RSS writes it, with the names of zones it allows such as
-/// `GMT` and `EST`, or as a date, or a date and a time, with no offset, as
-/// some RSS 1.0 feeds write Dublin Core's `dc:date`, which is read as UTC.
-/// Anything else is no time.
+/// The instant `text` writes: in RFC 3339, as Atom and JSON Feed write it;
+/// in RFC 2822, as RSS writes it, read as `http` reads a date of mail, with
+/// the names of zones it allows such as `GMT` and `EST`, and a day of the
+/// week that is wrong by its date, as a feed's writer gets the day wrong
+/// more often than the date; or as a date, or a date and a time, with no
+/// offset, as some RSS 1.0 feeds write Dublin Core's `dc:date`, which is
+/// read as UTC. Anything else is no time.
 pub(crate) fn when(text: &str) -> Option<Timestamp> {
     let text = text.trim();
     let civil = || {
@@ -26,7 +23,7 @@ pub(crate) fn when(text: &str) -> Option<Timestamp> {
     };
     text.parse::<Timestamp>()
         .ok()
-        .or_else(|| RFC2822.parse_timestamp(text).ok())
+        .or_else(|| mail_date(text))
         .or_else(civil)
 }
 
