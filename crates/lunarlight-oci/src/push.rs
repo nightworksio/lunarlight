@@ -168,7 +168,7 @@ fn put_to(
         .ok_or_else(|| Error::new(Kind::NoLocation))?;
     let mut at = joined(url, &location.expose()).ok_or_else(|| Error::new(Kind::NoLocation))?;
     let origin = origin_of(at.as_str());
-    if origin.as_deref() != Some(session.registry().base()) {
+    if origin.as_deref() != Some(session.registry().origin()) {
         return Err(Error::at(Kind::Elsewhere, origin));
     }
     at.query_pairs_mut()

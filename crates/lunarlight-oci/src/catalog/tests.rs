@@ -120,6 +120,33 @@ fn a_catalog_of_as_many_repositories_as_are_read_is_read_whole() {
 }
 
 #[test]
+fn a_catalog_under_a_path_is_asked_below_it_and_paged_at_its_origin() {
+    let under = Registry::under("https://proxy.example/registry").unwrap();
+    let (found, asked) = driven(
+        under.catalog(),
+        vec![
+            response(
+                200,
+                &[(
+                    "Link",
+                    r#"</registry/v2/_catalog?n=1000&last=a>; rel="next""#,
+                )],
+                catalog(&["a"]),
+            ),
+            response(200, &[], catalog(&[])),
+        ],
+    );
+    assert_eq!(names(found), Ok(Some(vec!["a".to_owned()])));
+    assert_eq!(
+        asked,
+        [
+            "https://proxy.example/registry/v2/_catalog?n=1000",
+            "https://proxy.example/registry/v2/_catalog?n=1000&last=a",
+        ]
+    );
+}
+
+#[test]
 fn a_catalog_keeps_its_first_page_s_date() {
     let (found, _) = driven(
         registry(Limits::default().page(1)).catalog(),

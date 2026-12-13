@@ -528,7 +528,7 @@ impl Following {
             .filter(|led| led.username().is_empty() && led.password().is_none());
         let origin = unlogged.and_then(|led| origin_of(led.as_str()));
         let registry = session.registry();
-        let own = origin.as_deref() == Some(registry.base());
+        let own = origin.as_deref() == Some(registry.origin());
         let stored = origin
             .as_ref()
             .is_some_and(|origin| registry.redirects().contains(origin));

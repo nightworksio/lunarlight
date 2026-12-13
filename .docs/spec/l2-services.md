@@ -121,7 +121,11 @@ whose work is another service's requests and answers; the others are in
   each request it needs sent and reads each answer, so it runs over any
   `Http` (`run`), in any runtime and against a recording.
 - An image reference read as Docker reads one, Docker Hub's defaults
-  filled in; tags, and the repositories of the registry's catalog, each
+  filled in, a repository's name held to the grammar by
+  `repository_written`, upper case refused as every registry refuses it,
+  and a tag to `version`'s `MOST_TAG_BYTES`; a registry at its origin
+  (`Registry::at`) or under a path of it (`Registry::under`), its pages,
+  uploads and redirects held to its origin; tags, and the repositories of the registry's catalog, each
   listed page by page, by `Link` or, where the registry is paged by
   `PageBy::Last`, by the last entry alone, a `Link` saying only that
   there is more, or the first page alone with a given `n` (`first_page`),

@@ -442,6 +442,7 @@ impl Credentials {
 #[derive(Debug, Clone)]
 pub struct Registry {
     base: String,
+    origin: String,
     issuers: Vec<String>,
     redirects: Vec<String>,
     account: Option<Credentials>,
@@ -491,18 +492,11 @@ impl Registry {
             ),
             registry => (format!("https://{registry}"), Vec::new(), Vec::new()),
         };
+        let base = origin_of(&base).unwrap_or(base);
         Self {
-            base: origin_of(&base).unwrap_or(base),
             issuers,
             redirects,
-            account: None,
-            agent: None,
-            limits: Limits::new(),
-            media: MediaReading::Strict,
-            entries: EntryReading::Strict,
-            paging: PageBy::Link,
-            answering: Answering::new(),
-            clock: None,
+            ..Self::below(base.clone(), base)
         }
     }
 
@@ -515,8 +509,38 @@ impl Registry {
     /// `http` or `https` URL with a host, or one with a user, a path, a
     /// query or a fragment.
     pub fn at(base: &str) -> Result<Self, Error> {
-        Ok(Self {
-            base: bare_origin(base)?,
+        let origin = bare_origin(base)?;
+        Ok(Self::below(origin.clone(), origin))
+    }
+
+    /// The registry whose API is under `base`, a URL over HTTP or HTTPS
+    /// that may have a path, such as `https://proxy.example/registry`, its
+    /// requests sent to `<base>/v2/…`, and its client sent nowhere else.
+    /// Its origin is what a page, an upload and a redirect are held to, as
+    /// a registry's credential is the origin's.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where `base` is not an `http` or `https` URL with a
+    /// host, has a user, a query or a fragment, or has a path a client
+    /// would not send as it is written: one with a `\`, a byte that is not
+    /// printable ASCII or a dot segment.
+    pub fn under(base: &str) -> Result<Self, Error> {
+        let read = Base::new(base, Plain::Allowed).map_err(|_| Error::new(Kind::BadUrl))?;
+        let origin = read.origin();
+        let under = format!("{origin}{}", read.path().trim_end_matches('/'));
+        if !read.holds(&format!("{under}/v2/")) {
+            return Err(Error::new(Kind::BadUrl));
+        }
+        Ok(Self::below(under, origin))
+    }
+
+    /// The registry under `base`, at `origin`, sending its client nowhere
+    /// else.
+    fn below(base: String, origin: String) -> Self {
+        Self {
+            base,
+            origin,
             issuers: Vec::new(),
             redirects: Vec::new(),
             account: None,
@@ -527,7 +551,7 @@ impl Registry {
             paging: PageBy::Link,
             answering: Answering::new(),
             clock: None,
-        })
+        }
     }
 
     /// The same registry, which may also send its client for a token to
@@ -634,11 +658,21 @@ impl Registry {
         self
     }
 
-    /// Its origin, which every request but a token's and a redirected
-    /// blob's is sent to: `https://ghcr.io`.
+    /// Where its API is: its origin, or the URL it is
+    /// [`under`](Self::under), its `/` at the end left out, such as
+    /// `https://ghcr.io`. Every request but a token's and a redirected
+    /// blob's is sent below it, to `<base>/v2/…`.
     #[must_use]
     pub fn base(&self) -> &str {
         &self.base
+    }
+
+    /// Its origin, such as `https://ghcr.io`: what a listing's next page,
+    /// an upload and a blob's redirect are held to, and where it hands out
+    /// its own tokens.
+    #[must_use]
+    pub fn origin(&self) -> &str {
+        &self.origin
     }
 
     /// The origins beside its own it may send its client to for a token.
@@ -700,7 +734,7 @@ impl Registry {
     /// Whether `origin` may hand out its tokens: its own, or one it was
     /// given.
     pub(crate) fn hands_out_tokens(&self, origin: &str) -> bool {
-        origin == self.base || self.issuers.iter().any(|token| token == origin)
+        origin == self.origin || self.issuers.iter().any(|token| token == origin)
     }
 }
 
@@ -785,6 +819,50 @@ mod tests {
                 "{refused}"
             );
         }
+    }
+
+    #[test]
+    fn a_registry_under_a_path_is_asked_below_it_and_held_to_its_origin() {
+        let under = Registry::under("https://Proxy.Example:443/registry/").unwrap();
+        assert_eq!(under.base(), "https://proxy.example/registry");
+        assert_eq!(under.origin(), "https://proxy.example");
+        assert!(under.hands_out_tokens("https://proxy.example"));
+        assert!(!under.hands_out_tokens("https://proxy.example/registry"));
+        let session = crate::Session::pull(&under, "acme/app").unwrap();
+        assert_eq!(
+            session.url("/tags/list"),
+            "https://proxy.example/registry/v2/acme/app/tags/list"
+        );
+        let deep = Registry::under("http://localhost:5000/a/b").unwrap();
+        assert_eq!(deep.base(), "http://localhost:5000/a/b");
+        assert_eq!(deep.origin(), "http://localhost:5000");
+        // An origin alone is under nothing, as `at` reads it.
+        let bare = Registry::under("https://registry.example").unwrap();
+        assert_eq!(bare.base(), "https://registry.example");
+        assert_eq!(bare.origin(), bare.base());
+        for refused in [
+            "registry.example/v2",
+            "ftp://registry.example/a",
+            "https://user@registry.example/a",
+            "https://registry.example/a?b",
+            "https://registry.example/a#b",
+            "https://registry.example/a/../b",
+            "https://registry.example/a/%2e%2e/b",
+            "https://registry.example/a\\b",
+            "https://registry.example/a b",
+        ] {
+            assert_eq!(
+                Registry::under(refused)
+                    .map(|_| ())
+                    .map_err(|error| error.reason()),
+                Err(Kind::BadUrl),
+                "{refused}"
+            );
+        }
+        // `at` still takes an origin alone.
+        assert!(Registry::at("https://registry.example/registry").is_err());
+        let at = Registry::at("https://registry.example").unwrap();
+        assert_eq!(at.origin(), at.base());
     }
 
     #[test]

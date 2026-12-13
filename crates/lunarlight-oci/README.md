@@ -25,8 +25,10 @@ let image = session.image(&reference.target(), Platform::parse("linux/arm64")?)?
 What is here:
 
 - `Reference`, an image reference read as Docker reads one, Docker
-  Hub's defaults filled in, and `Digest`, the digest of content.
-- `Registry`, where a registry is asked, with `Credentials`,
+  Hub's defaults filled in, `repository_written`, whether a name is
+  one a registry takes, and `Digest`, the digest of content.
+- `Registry`, where a registry is asked, at its origin or under a path
+  of it, with `Credentials`,
   `Limits`, the `MediaReading` a manifest's `Content-Type` is read
   by and the `EntryReading` an index's entries are, each strict by
   default, and how its listings are paged, by `PageBy`; and

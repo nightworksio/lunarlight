@@ -25,8 +25,10 @@
 //! What is here:
 //!
 //! - [`Reference`], an image reference read as Docker reads one, Docker
-//!   Hub's defaults filled in, and [`Digest`], the digest of content.
-//! - [`Registry`], where a registry is asked, with [`Credentials`],
+//!   Hub's defaults filled in, [`repository_written`], whether a name is
+//!   one a registry takes, and [`Digest`], the digest of content.
+//! - [`Registry`], where a registry is asked, at its origin or under a path
+//!   of it, with [`Credentials`],
 //!   [`Limits`], the [`MediaReading`] a manifest's `Content-Type` is read
 //!   by and the [`EntryReading`] an index's entries are, each strict by
 //!   default, and how its listings are paged, by [`PageBy`]; and
@@ -119,13 +121,13 @@ pub use digest::{Algorithm, Digest, MOST_DIGEST};
 pub use error::{Error, Kind};
 pub use listing::Listing;
 pub use lunarlight_http::{Flow, MediaReading, Step, run};
-pub use lunarlight_version::Tag;
+pub use lunarlight_version::{MOST_TAG_BYTES, Tag};
 pub use manifest::{Artifact, Descriptor, Image, Index, MOST_MANIFEST, Manifest};
 pub use media::Form;
 pub use platform::{MOST_PLATFORM, Platform};
 pub use push::{Mount, MountOrUpload, Pushed, Put, Upload};
 pub use read::{Blob, Exists, Fetch, Fetched, Resolve, Resolved, Tags};
-pub use reference::{DOCKER_HUB, LATEST, MOST_NAME, MOST_REFERENCE, Reference};
+pub use reference::{DOCKER_HUB, LATEST, MOST_NAME, MOST_REFERENCE, Reference, repository_written};
 pub use referrers::Referrers;
 pub use registry::{
     Answering, Credentials, DOCKER_HUB_API, DOCKER_HUB_AUTH, DOCKER_HUB_BLOBS, EntryReading, GHCR,

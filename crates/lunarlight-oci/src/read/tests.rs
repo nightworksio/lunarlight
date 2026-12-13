@@ -823,6 +823,25 @@ fn a_blob_s_storage_answers_for_itself_and_is_followed_on_a_few_times() {
 }
 
 #[test]
+fn a_blob_under_a_path_follows_a_redirect_to_its_origin_with_its_credential() {
+    let under = Registry::under("https://proxy.example/registry").unwrap();
+    let mut session = Session::pull(&under, "acme/app").unwrap();
+    let digest = Artifact::config().digest().clone();
+    let mut flow = session.blob(&digest, Some(2)).unwrap();
+    assert_eq!(
+        url(&flow.start()),
+        format!("https://proxy.example/registry/v2/acme/app/blobs/{digest}")
+    );
+    let moved = sent(
+        flow.answer(response(307, &[("Location", "/elsewhere/blob")], b""))
+            .unwrap(),
+    );
+    assert_eq!(url(&moved), "https://proxy.example/elsewhere/blob");
+    let (found, _) = driven(flow, vec![response(200, &[], b"{}")]);
+    assert_eq!(found, Ok(Some(b"{}".to_vec())));
+}
+
+#[test]
 fn a_blob_is_asked_after_with_a_head_and_found_by_its_length() {
     let digest = Artifact::config().digest().clone();
     let named = digest.to_string();

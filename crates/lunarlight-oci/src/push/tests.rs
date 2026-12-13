@@ -400,3 +400,42 @@ fn a_mount_is_carried_on_only_with_the_bytes_it_names() {
     assert_eq!(pushed.descriptor().size(), 5);
     assert_eq!(pushed.descriptor().media_type(), "t");
 }
+
+#[test]
+fn an_upload_under_a_path_is_put_where_its_origin_says() {
+    let under = Registry::under("https://proxy.example/registry").unwrap();
+    let mut session = Session::push(&under, "acme/app").unwrap();
+    let mut flow = session.upload("application/octet-stream", b"notes".to_vec());
+    assert_eq!(
+        flow.start().url.expose().as_str(),
+        "https://proxy.example/registry/v2/acme/app/blobs/uploads/"
+    );
+    let put = sent(
+        flow.answer(answer(202, &[("Location", "/uploads/u1?_state=s3cr3t")]))
+            .unwrap(),
+    );
+    let digest = Digest::sha256(b"notes");
+    assert_eq!(
+        put.url.expose().as_str(),
+        format!(
+            "https://proxy.example/uploads/u1?_state=s3cr3t&digest={}",
+            digest.to_string().replace(':', "%3A")
+        )
+    );
+    assert_eq!(
+        put.url.redacted(),
+        "https://proxy.example[REDACTED:a URL the registry led to]"
+    );
+    let mut elsewhere = session.upload("application/octet-stream", b"notes".to_vec());
+    elsewhere.start();
+    let refused = elsewhere
+        .answer(answer(
+            202,
+            &[("Location", "https://other.example/registry/uploads/u1")],
+        ))
+        .unwrap_err();
+    assert_eq!(
+        (refused.reason(), refused.origin()),
+        (Kind::Elsewhere, Some("https://other.example"))
+    );
+}

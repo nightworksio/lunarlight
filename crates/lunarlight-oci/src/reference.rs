@@ -5,7 +5,7 @@ use std::fmt;
 use std::net::Ipv6Addr;
 
 use lunarlight_http::base::{bracketed, host_and_port};
-use lunarlight_version::{Limits as TagLimits, Tag};
+use lunarlight_version::{Limits as TagLimits, MOST_TAG_BYTES, Tag};
 
 use crate::digest::Digest;
 use crate::error::{Error, Kind};
@@ -20,10 +20,6 @@ pub const MOST_NAME: usize = 255;
 /// with their separators. A reference is checked against this before it is
 /// read.
 pub const MOST_REFERENCE: usize = 1024;
-
-/// The most bytes a tag has, which the registry grammar bounds at 128
-/// characters of ASCII.
-const MOST_TAG: usize = 128;
 
 /// Docker Hub, as a reference names it: an image named without a registry
 /// is on it.
@@ -174,9 +170,11 @@ impl fmt::Display for Reference {
     }
 }
 
-/// `text` read as a tag.
+/// `text` read as a tag, read no further than the [`MOST_TAG_BYTES`] bytes of
+/// ASCII the registry grammar bounds one at.
 pub(crate) fn tag_of(text: &str) -> Result<Tag, Error> {
-    Tag::read(text, &TagLimits::default().length(MOST_TAG)).map_err(|_| Error::new(Kind::BadTag))
+    Tag::read(text, &TagLimits::default().length(MOST_TAG_BYTES))
+        .map_err(|_| Error::new(Kind::BadTag))
 }
 
 /// What a manifest is asked for by: a digest where `text` has a `:`, as no
@@ -257,8 +255,24 @@ fn label(part: &str) -> bool {
 
 /// Whether `path` is a repository as a registry names one: components
 /// joined by `/`, each lower-case letters and digits parted by `.`, `_`,
-/// `__` or one or more `-`.
-pub(crate) fn repository_written(path: &str) -> bool {
+/// `__` or one or more `-`, as the distribution specification's grammar
+/// writes it.
+///
+/// A name in upper case is refused, as every registry refuses it: reading
+/// one would move the refusal from here to the registry. A caller that
+/// checks a name before it starts a [`Session`](crate::Session) asks this,
+/// and the session asks the same.
+///
+/// ```
+/// use lunarlight_oci::repository_written;
+///
+/// assert!(repository_written("library/alpine"));
+/// assert!(repository_written("acme/app__x.y-z"));
+/// assert!(!repository_written("Acme/app"));
+/// assert!(!repository_written("acme//app"));
+/// ```
+#[must_use]
+pub fn repository_written(path: &str) -> bool {
     !path.is_empty() && path.split('/').all(component)
 }
 
