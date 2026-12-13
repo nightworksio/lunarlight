@@ -12,6 +12,7 @@
 //! - where the rules name a nonce, an access token or a code, a token it
 //!   takes carries the nonce, and its `at_hash` and `c_hash`, where it
 //!   carries them, are the left half of their SHA-512, as Ed25519 hashes;
+//!   where the rules require the hashes, it carries each of what they name;
 //! - the screen with no key takes every token the check takes;
 //! - the same token checked against another key of the same name is
 //!   refused, since that key signed nothing.
@@ -153,6 +154,11 @@ impl Carried {
 }
 
 /// The left half of the hash of `text` by `hash`, in base64url.
+/// A text the fuzzer chose, or none, held as a secret.
+fn secret(u: &mut arbitrary::Unstructured<'_>) -> arbitrary::Result<Option<Secret<String>>> {
+    Ok(Option::<String>::arbitrary(u)?.map(Secret::new))
+}
+
 fn half(hash: Hash, text: &str) -> String {
     let digest = hash.digest(text.as_bytes());
     URL_SAFE_NO_PAD.encode(&digest[..digest.len() / 2])
@@ -198,14 +204,19 @@ struct Token {
     asked: Asked,
 }
 
-/// The rules the fuzzer states, beside the issuer and the audience.
+/// The rules the fuzzer states, beside the issuer and the audience. What
+/// the rules hold as a secret is held as one here too.
 #[derive(Debug, Arbitrary)]
 struct Asked {
     jwt: bool,
     party: Option<String>,
-    nonce: Option<String>,
-    access_token: Option<String>,
-    code: Option<String>,
+    #[arbitrary(with = secret)]
+    nonce: Option<Secret<String>>,
+    #[arbitrary(with = secret)]
+    access_token: Option<Secret<String>>,
+    #[arbitrary(with = secret)]
+    code: Option<Secret<String>>,
+    require_hashes: bool,
     algorithms: Option<Vec<u8>>,
     leeway: u16,
     max_age: Option<u32>,
@@ -228,13 +239,16 @@ impl Asked {
             rules = rules.party(party.as_str());
         }
         if let Some(nonce) = &self.nonce {
-            rules = rules.nonce(Secret::new(nonce.clone()));
+            rules = rules.nonce(nonce.clone());
         }
         if let Some(access_token) = &self.access_token {
-            rules = rules.access_token(Secret::new(access_token.clone()));
+            rules = rules.access_token(access_token.clone());
         }
         if let Some(code) = &self.code {
-            rules = rules.code(Secret::new(code.clone()));
+            rules = rules.code(code.clone());
+        }
+        if self.require_hashes {
+            rules = rules.require_hashes();
         }
         if let Some(algorithms) = self.algorithms() {
             rules = rules.algorithms(&algorithms);
@@ -390,7 +404,7 @@ fuzz_target!(|token: Token| {
     if let Some(nonce) = &token.asked.nonce {
         assert_eq!(
             claims.get("nonce"),
-            Some(&json!(nonce)),
+            Some(&json!(nonce.expose())),
             "a token was taken with another nonce"
         );
     }
@@ -398,12 +412,19 @@ fuzz_target!(|token: Token| {
         ("at_hash", &token.asked.access_token),
         ("c_hash", &token.asked.code),
     ] {
-        if let (Some(issued), Some(carried)) = (issued, claims.get(name)) {
-            assert_eq!(
+        let Some(issued) = issued else {
+            continue;
+        };
+        match claims.get(name) {
+            Some(carried) => assert_eq!(
                 carried,
-                &json!(half(Hash::Sha512, issued)),
+                &json!(half(Hash::Sha512, issued.expose())),
                 "a token was taken whose {name} names something else"
-            );
+            ),
+            None => assert!(
+                !token.asked.require_hashes,
+                "a token was taken without the {name} the rules require"
+            ),
         }
     }
     drop((checked.subject(), format!("{checked:?}")));
