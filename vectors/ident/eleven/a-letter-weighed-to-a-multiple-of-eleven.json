@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "eleven/a-letter-weighed-to-a-multiple-of-eleven",
+  "input": {
+    "text": "12345678S"
+  },
+  "expect": {
+    "ok": false
+  }
+}
