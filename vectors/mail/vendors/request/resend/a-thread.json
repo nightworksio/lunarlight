@@ -1,0 +1,21 @@
+{
+  "component": "mail",
+  "case": "vendors/request/resend/a-thread",
+  "input": {
+    "provider": "resend",
+    "thread": "18c2f1e0a1b2c3d4",
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "ops@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

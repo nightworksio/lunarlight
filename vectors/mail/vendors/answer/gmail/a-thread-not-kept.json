@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/gmail/a-thread-not-kept",
+  "input": {
+    "provider": "gmail",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json; charset=UTF-8"
+      ]
+    ],
+    "body": "{\"id\": \"18c2f1e0a1b2c3d5\", \"threadId\": \"18c2f1e0 a1b2c3d4\", \"labelIds\": [\"SENT\"]}"
+  },
+  "expect": {
+    "ok": {
+      "id": "18c2f1e0a1b2c3d5"
+    }
+  }
+}

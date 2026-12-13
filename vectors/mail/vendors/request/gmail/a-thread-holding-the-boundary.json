@@ -1,0 +1,22 @@
+{
+  "component": "mail",
+  "case": "vendors/request/gmail/a-thread-holding-the-boundary",
+  "input": {
+    "provider": "gmail",
+    "credential": "ACCESS_TOKEN",
+    "thread": "18c2f1e0=_form:a1b2c3d4",
+    "message": {
+      "from": "gduser2@workspacesamples.dev",
+      "to": [
+        "gduser1@workspacesamples.dev"
+      ],
+      "subject": "Automated draft",
+      "text": "This is automated draft mail",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z"
+    }
+  },
+  "expect": {
+    "error": "bad_thread"
+  }
+}
