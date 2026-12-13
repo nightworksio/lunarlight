@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "taken/known-values-that-overlap",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "abcd"
+        },
+        {
+          "value": "cdef"
+        }
+      ]
+    },
+    "taken": "x abcdef y abcd"
+  },
+  "expect": {
+    "ok": {
+      "text": "x [REDACTED] y [REDACTED]",
+      "taken": [
+        "abcdef",
+        "abcd"
+      ]
+    }
+  }
+}

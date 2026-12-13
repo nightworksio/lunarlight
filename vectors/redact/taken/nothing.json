@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "taken/nothing",
+  "input": {
+    "taken": "an ordinary line"
+  },
+  "expect": {
+    "ok": {
+      "text": "an ordinary line",
+      "taken": []
+    }
+  }
+}

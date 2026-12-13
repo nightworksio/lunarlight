@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "taken/by-each-reading",
+  "input": {
+    "rules": {
+      "keys": {},
+      "shapes": [
+        {
+          "name": "end",
+          "pattern": "x$"
+        }
+      ]
+    },
+    "taken": "ok\naxx\nok"
+  },
+  "expect": {
+    "ok": {
+      "text": "ok\na[REDACTED][REDACTED]\nok",
+      "taken": [
+        "x",
+        "x"
+      ]
+    }
+  }
+}

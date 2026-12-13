@@ -220,7 +220,7 @@ validator, and is written from the row.
 | `oci` | the head of `crates/lunarlight-oci/tests/vectors.rs` | the directory: `reference/`, `digest/`, `platform/`, `manifest/`, `challenge/`, `credentials/`, `tags/`, `catalog/`, `referrers/`, `exists/`, `blob/`, `mount/` or `renewal/` |
 | `pace` | the head of `crates/lunarlight-pace/tests/vectors.rs` | the directory: `again/`, `send/`, `outcome/` or `allowance/` |
 | `problem` | the head of `crates/lunarlight-problem/tests/vectors.rs` | the directory: `document/`, `folded/`, `declared/` or `retry/` |
-| `redact` | [`redact/README.md`](redact/README.md) | the key beside `rules`: `text`, `value`, `nested`, `repeated`, `pieces`, `lines`, `spell`, `gate`, `alike` or `learned` |
+| `redact` | [`redact/README.md`](redact/README.md) | the key beside `rules`: `text`, `taken`, `value`, `nested`, `repeated`, `pieces`, `lines`, `spell`, `gate`, `alike` or `learned` |
 | `registry` | the head of `crates/lunarlight-registry/tests/vectors.rs` | the directory: `normalized/`, `package/`, `request/`, `versions/` or `namespace/` |
 | `schedule` | the head of `crates/lunarlight-schedule/tests/vectors.rs` | the directory: `cron/`, `fires/`, `quiet/`, `weekly/` or `instant/` |
 | `secret` | the head of `crates/lunarlight-secret/tests/vectors.rs` | the directory: `setting/`, `withheld/`, `excerpt/` or `without-secrets/` |

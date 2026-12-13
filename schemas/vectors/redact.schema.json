@@ -20,6 +20,11 @@
         },
         {
           "required": [
+            "taken"
+          ]
+        },
+        {
+          "required": [
             "value"
           ]
         },

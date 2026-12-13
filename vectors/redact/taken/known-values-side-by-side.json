@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "taken/known-values-side-by-side",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "ab12"
+        },
+        {
+          "value": "cd34"
+        }
+      ]
+    },
+    "taken": "ab12cd34"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED][REDACTED]",
+      "taken": [
+        "ab12",
+        "cd34"
+      ]
+    }
+  }
+}

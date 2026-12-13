@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "taken/of-many-bytes",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "pässwört9"
+        }
+      ]
+    },
+    "taken": "🔒 café pässwört9 🔒"
+  },
+  "expect": {
+    "ok": {
+      "text": "🔒 café [REDACTED] 🔒",
+      "taken": [
+        "pässwört9"
+      ]
+    }
+  }
+}

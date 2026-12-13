@@ -1,0 +1,24 @@
+{
+  "component": "redact",
+  "case": "taken/by-the-last-reading-as-a-line",
+  "input": {
+    "rules": {
+      "keys": {},
+      "shapes": [
+        {
+          "name": "end",
+          "pattern": "x$"
+        }
+      ]
+    },
+    "taken": "ok\naxxxxxxxxx\nok"
+  },
+  "expect": {
+    "ok": {
+      "text": "ok\n[REDACTED]\nok",
+      "taken": [
+        "axxxxxxxxx"
+      ]
+    }
+  }
+}

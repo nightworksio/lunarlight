@@ -31,6 +31,7 @@ Beside `rules` there is one of these, which says what is redacted:
 | Key | What it holds | `expect.ok` |
 |-----|---------------|-------------|
 | `text` | A text. | `text`, redacted, and the `report`. |
+| `taken` | A text. | `text`, redacted, and `taken`: the text each marker that was written stands for, in the order of the markers, as the text was given. A marker that was in the text already is none of them. |
 | `value` | Any JSON value. | `value`, redacted, and the `report`. |
 | `nested` | A value too deep to write out, described: see below. | `nested`, the redacted value described the same way, and the `report`. |
 | `repeated` | A value too large to write out, described: see below. | `repeated`, the redacted value described the same way, and the `report`. |

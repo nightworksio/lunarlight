@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "taken/not-a-marker-that-was-there",
+  "input": {
+    "taken": "[REDACTED] password: hunter2"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED] password: [REDACTED]",
+      "taken": [
+        "hunter2"
+      ]
+    }
+  }
+}

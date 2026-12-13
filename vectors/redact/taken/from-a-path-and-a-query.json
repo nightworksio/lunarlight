@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "taken/from-a-path-and-a-query",
+  "input": {
+    "taken": "GET https://api.example/v1/token/Zq3vR8kT2pW<>5nY7mB4x/revoke?access_token=s3cr3tValue&page=2"
+  },
+  "expect": {
+    "ok": {
+      "text": "GET https://api.example/v1/token/[REDACTED]/revoke?access_token=[REDACTED]&page=2",
+      "taken": [
+        "Zq3vR8kT2pW<>5nY7mB4x",
+        "s3cr3tValue"
+      ]
+    }
+  }
+}
