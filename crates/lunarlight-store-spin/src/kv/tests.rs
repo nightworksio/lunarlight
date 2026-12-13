@@ -5,7 +5,7 @@ use std::thread;
 use lunarlight_rand::SystemRandom;
 use lunarlight_store::FailedKind;
 use lunarlight_testkit::FakeRandom;
-use lunarlight_testkit::conformance::{kv_conformance, lease_conformance};
+use lunarlight_testkit::conformance::{kv_conformance, lease_conformance, limit_conformance};
 
 use super::*;
 
@@ -199,6 +199,11 @@ fn the_logic_passes_the_suite() {
 #[test]
 fn a_lease_over_the_logic_passes_its_suite() {
     done(lease_conformance().run(&over(&Memory::default()))).unwrap();
+}
+
+#[test]
+fn limits_over_the_logic_pass_their_suite() {
+    done(limit_conformance().run(&over(&Memory::default()))).unwrap();
 }
 
 #[test]
