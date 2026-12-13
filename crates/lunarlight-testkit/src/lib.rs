@@ -127,6 +127,7 @@ mod polled;
 mod random;
 #[cfg(feature = "egress")]
 mod resolver;
+mod room;
 mod round_trip;
 mod scratch;
 #[cfg(any(feature = "http", feature = "store"))]
@@ -173,6 +174,7 @@ pub use polled::{StillWaiting, answered, poll_once};
 pub use random::FakeRandom;
 #[cfg(feature = "egress")]
 pub use resolver::FakeResolver;
+pub use room::fits;
 pub use round_trip::{RoundTrip, round_trip};
 pub use scratch::Scratch;
 #[cfg(any(feature = "http", feature = "store"))]
