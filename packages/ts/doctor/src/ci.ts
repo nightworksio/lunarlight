@@ -1,6 +1,6 @@
 // A report for a CI: the Markdown of a step's summary, a SARIF log and GitLab's Code Quality
 // report. What a report says is the same as in its text and its JSON: only who reads it differs.
-import { byteLength } from '@nightworksio/lunarlight-bytes';
+import { byteLength, trimmed } from '@nightworksio/lunarlight-bytes';
 import { Parts } from '@nightworksio/lunarlight-crypto';
 import { percentEncode } from '@nightworksio/lunarlight-http';
 import { shownLines } from '@nightworksio/lunarlight-shown';
@@ -140,24 +140,8 @@ const ROOT = '%SRCROOT%';
  * against: each part as a file is written, with a drive's `:` kept, and a `/` at the end.
  */
 function rooted(directory: string): string {
-    const path = withoutSlashes(directory.replaceAll('\\', '/'));
+    const path = trimmed(directory.replaceAll('\\', '/'), '/');
     return path === '' ? 'file:///' : `file:///${percentEncode(path, '/:')}/`;
-}
-
-/**
- * `path` without the slashes at either end, each end read a character at a time, where a pattern
- * anchored at the end would be tried again from every slash of a long run.
- */
-function withoutSlashes(path: string): string {
-    let start = 0;
-    while (path.charAt(start) === '/') {
-        start += 1;
-    }
-    let end = path.length;
-    while (path.charAt(end - 1) === '/') {
-        end -= 1;
-    }
-    return path.slice(start, end);
 }
 
 /** `file` as a URI reference: every byte outside RFC 3986's unreserved characters and `/` as `%XX`. */
