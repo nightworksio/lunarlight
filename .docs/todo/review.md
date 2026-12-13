@@ -759,3 +759,17 @@ reader it matches does (P9.52).
       and gateway's Slack and Discord checks repeat bytes' `counts`.
       Change: bytes exports the one check, with the caller's words, and
       each calls it.
+- [ ] **Q20.7 A timeout Postgres cannot hold.** (S) Postgres refuses a
+      `statement_timeout` past `INT_MAX` milliseconds, about 24.8 days,
+      so `Timeout::new(Duration::MAX)` as `statement` is taken and then
+      fails at login. Change: the bound a `Timeout` can hold is refused
+      when it is made, or each field says what it does with one past it.
+- [ ] **Q20.8 What a zero egress timeout means.** (S)
+      `lunarlight-egress`'s `Policy.connect` and `Policy.total` are plain
+      `Duration`s. Change: find what zero does there, and hold each as
+      store-postgres's `Timeout` is where zero is no bound.
+- [ ] **Q20.9 testkit's tests build with its features alone.** (S)
+      testkit's integration tests and `conformance/tests.rs` name what
+      only its default features bring, so a test build with fewer fails.
+      Change: each is gated on the features it needs, and the feature
+      check builds them.
