@@ -212,6 +212,29 @@ mod tests {
         assert!(matches!(recorder.cassette(), Err(Refused::Format(_))));
     }
 
+    /// A login that cannot be left out so that every reader finds the one
+    /// host after it is kept, and the recording that would hold it is
+    /// refused, without the login in the refusal.
+    #[test]
+    fn a_login_that_cannot_be_left_out_is_not_written() {
+        for url in [
+            "https:reader@api.example/",
+            "https://reader@api.example\\x/",
+        ] {
+            let http = ScriptedHttp::default().answering(Method::Get, url, answer(""));
+            let recorder = Recorder::new(http, clock());
+            answered(recorder.send(Request::new(Method::Get, url.into())))
+                .unwrap()
+                .unwrap();
+            let refused = recorder.cassette().unwrap_err();
+            assert!(matches!(refused, Refused::Format(_)), "{url}");
+            assert!(
+                !format!("{refused} {refused:?}").contains("reader"),
+                "{url}"
+            );
+        }
+    }
+
     /// A server's header with a space at its end, or one the reader of a
     /// recording refuses as it is, leaves the recording one it reads back.
     #[test]

@@ -5,6 +5,7 @@ use std::fmt;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use lunarlight_http::base::has_login;
 use lunarlight_http::{Headers, UnansweredKind};
 use lunarlight_named::{Budget, nearest};
 use serde_json::{Map, Value};
@@ -293,13 +294,15 @@ fn method(text: &str) -> Option<String> {
         .then(|| text.to_owned())
 }
 
+/// Whether `url` is an `https` or `http` URL with a host, and with no login,
+/// as `lunarlight-http` finds one, and no fragment or space.
 fn is_address(url: &str) -> bool {
     let rest = url
         .strip_prefix("https://")
         .or_else(|| url.strip_prefix("http://"))
         .unwrap_or_default();
     let host = rest.split(['/', '?']).next().unwrap_or_default();
-    !host.is_empty() && !host.contains('@') && !rest.contains(|c: char| c <= ' ' || c == '#')
+    !host.is_empty() && !has_login(url) && !rest.contains(|c: char| c <= ' ' || c == '#')
 }
 
 type Message = (Vec<(String, String)>, Body);

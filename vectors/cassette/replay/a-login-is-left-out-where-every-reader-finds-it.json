@@ -1,0 +1,68 @@
+{
+  "component": "cassette",
+  "case": "replay/a-login-is-left-out-where-every-reader-finds-it",
+  "input": {
+    "cassette": {
+      "version": 1,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/s",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "x"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "repeating": true,
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://@api.example/s",
+        "headers": [],
+        "body": ""
+      },
+      {
+        "method": "GET",
+        "url": "https://u:p@w@api.example/s#top",
+        "headers": [],
+        "body": ""
+      },
+      {
+        "method": "GET",
+        "url": "https:u@api.example/s",
+        "headers": [],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "status": 200,
+          "body": "x"
+        },
+        {
+          "status": 200,
+          "body": "x"
+        },
+        null
+      ],
+      "unmatched": 1,
+      "unused": []
+    }
+  }
+}

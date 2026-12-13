@@ -4,6 +4,7 @@ use std::fmt;
 
 use jiff::Timestamp;
 use lunarlight_http::UnansweredKind;
+use lunarlight_http::base::without_login;
 use lunarlight_secret::withheld::without_credentials;
 
 use crate::body::Body;
@@ -132,14 +133,15 @@ impl fmt::Debug for Answered {
 
 /// `url` as a cassette holds it: without a login, which is a credential, and
 /// without a fragment, which is not sent.
+///
+/// The login is the one `lunarlight-http` finds in either reading of a URL,
+/// and it is left out as it leaves one out. Where it cannot be, so that
+/// every reader finds the one host after it, the URL keeps it: no cassette
+/// holds an address with a login, so a recording of it is refused, and a
+/// request for it matches nothing recorded.
 pub(crate) fn address(url: &str) -> String {
     let url = url.split_once('#').map_or(url, |(url, _)| url);
-    let Some((scheme, rest)) = url.split_once("://") else {
-        return url.to_owned();
-    };
-    let (host, path) = rest.split_at(rest.find(['/', '?']).unwrap_or(rest.len()));
-    let host = host.rsplit_once('@').map_or(host, |(_, host)| host);
-    format!("{scheme}://{host}{path}")
+    without_login(url).unwrap_or_else(|| url.to_owned())
 }
 
 #[cfg(test)]
@@ -165,7 +167,7 @@ mod tests {
     }
 
     #[test]
-    fn an_address_has_no_login_and_no_fragment() {
+    fn an_address_has_no_fragment_and_no_login_that_can_be_left_out() {
         for (url, address_of) in [
             ("https://a.example", "https://a.example"),
             (
@@ -173,7 +175,10 @@ mod tests {
                 "https://a.example/@me?x=@",
             ),
             ("https://u@a.example?q=/", "https://a.example?q=/"),
+            ("https://@a.example/", "https://a.example/"),
             ("/relative", "/relative"),
+            ("https:u@a.example/#top", "https:u@a.example/"),
+            ("https://u@a.example\\x/", "https://u@a.example\\x/"),
         ] {
             assert_eq!(address(url), address_of);
         }
