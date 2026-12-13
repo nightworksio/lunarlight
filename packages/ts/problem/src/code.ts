@@ -1,4 +1,4 @@
-import { debugQuoted, trimmedAscii } from '@nightworksio/lunarlight-bytes';
+import { debugQuoted, lower, trimmedAscii } from '@nightworksio/lunarlight-bytes';
 
 /**
  * How much a problem matters.
@@ -61,7 +61,7 @@ export interface Declaration {
  * explains the problem.
  */
 export function uri({ index, code }: Declaration): string {
-    return `${index}#${code.replace(/[A-Z]+/g, (letters) => letters.toLowerCase())}`;
+    return `${index}#${lower(code)}`;
 }
 
 /**
