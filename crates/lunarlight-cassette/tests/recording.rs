@@ -313,6 +313,7 @@ mod tests {
              - recorded, and not asked: GET https://api.example/notes (exchange 0)\n\
              - recorded, and not asked: GET https://api.example/notes (exchange 1)"
         );
+        assert_eq!(format!("{strayed:?}"), strayed.to_string());
     }
 
     /// A request with a header no client writes is refused as every client

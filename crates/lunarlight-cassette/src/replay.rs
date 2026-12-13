@@ -40,7 +40,7 @@ struct Played {
 }
 
 /// Where what was asked and what the cassette holds differ.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Strayed {
     unmatched: Vec<String>,
     unused: Vec<(usize, String)>,
@@ -79,6 +79,13 @@ impl fmt::Display for Strayed {
         unmatched
             .chain(unused)
             .try_for_each(|line| write!(f, "\n- {line}"))
+    }
+}
+
+/// The list as it reads, for the test that unwraps it.
+impl fmt::Debug for Strayed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
     }
 }
 
