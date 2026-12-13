@@ -1,7 +1,6 @@
-import { hex, sha256 } from '@nightworksio/lunarlight-bytes';
+import { cut, hex, sha256 } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 
-import { cut } from './bytes.ts';
 import { instant } from './clock.ts';
 import { type Algorithm, type Row, type Scheme, type Vendor, row } from './catalogue.ts';
 import {

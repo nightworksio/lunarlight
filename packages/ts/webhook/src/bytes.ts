@@ -10,9 +10,3 @@ export function unhex(written: string): Bytes | undefined {
         Number.parseInt(written.slice(2 * at, 2 * at + 2), 16),
     );
 }
-
-/** What is before and after the first `separator` in `written`, if it has one. */
-export function cut(written: string, separator: string): [string, string] | undefined {
-    const at = written.indexOf(separator);
-    return at < 0 ? undefined : [written.slice(0, at), written.slice(at + separator.length)];
-}
