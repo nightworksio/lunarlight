@@ -1,12 +1,14 @@
 // What this package answers for a vector of `vectors/json/parse/`, `quoted/`, `pointer/`,
-// `compact/`, `indented/` and `duration/`, here and inside workerd, as the Rust crate's
-// `tests/vectors.rs` describes them.
+// `compact/`, `indented/`, `where/` and `duration/`, here and inside workerd, as the Rust crate's
+// `tests/vectors.rs` describes them. A `where/` case reads as a `parse/` one does, so `workerd.ts`
+// hands it over with its kind.
 
 import { readTimeUnit } from '@nightworksio/lunarlight-units';
 
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import {
     type Indent,
+    JsonError,
     type LineEnd,
     Limits,
     NewValue,
@@ -20,6 +22,10 @@ import {
 
 /** What this package answers for `input`. */
 export function answer(input: Fields): unknown {
+    if (input['kind'] === 'where') {
+        fields(input, ['kind', 'text', 'limits']);
+        return refusedAt(text(input['text']), limitsOf(input));
+    }
     if ('indent' in input) {
         fields(input, ['value', 'indent', 'line_end']);
         const indent: Indent = input['indent'] === 'tab' ? 'tab' : number(input['indent']);
@@ -40,12 +46,7 @@ export function answer(input: Fields): unknown {
         return parse(text(input['text'])).root().nanoseconds(unit)?.toString() ?? null;
     }
     fields(input, ['text', 'limits', 'pointer']);
-    const bounds =
-        input['limits'] === undefined
-            ? undefined
-            : (fields(input['limits'], ['bytes', 'depth']) as { bytes: number; depth: number });
-    const limits =
-        bounds === undefined ? new Limits() : new Limits().bytes(bounds.bytes).depth(bounds.depth);
+    const limits = limitsOf(input);
     if ('pointer' in input && !('text' in input)) {
         try {
             const pointer = Pointer.parse(text(input['pointer']), limits);
@@ -62,6 +63,28 @@ export function answer(input: Fields): unknown {
         return pointed(document, Pointer.parse(text(input['pointer'])))?.span ?? null;
     }
     return { duplicates: document.duplicates, values: document.values.map(shown) };
+}
+
+/** The limits `input` sets, or the default ones where it sets none. */
+function limitsOf(input: Fields): Limits {
+    if (input['limits'] === undefined) {
+        return new Limits();
+    }
+    const { bytes, depth } = fields(input['limits'], ['bytes', 'depth']);
+    return new Limits().bytes(number(bytes)).depth(number(depth));
+}
+
+/** Where `written` is refused, as its kind, its byte and its line, or `null` where it is read. */
+function refusedAt(written: string, limits: Limits): unknown {
+    try {
+        parse(written, limits);
+        return null;
+    } catch (refused) {
+        if (refused instanceof JsonError) {
+            return { error: refused.kind, at: refused.at, line: refused.line };
+        }
+        throw refused;
+    }
 }
 
 /**
