@@ -177,3 +177,20 @@ fn a_count_that_is_not_an_integer_is_no_count() {
         }
     }
 }
+
+#[test]
+fn a_fraction_is_refused_and_its_column_named() {
+    let why = "a column holds a fraction; cast it to text in the statement";
+    let error = fraction(2, "price");
+    assert_eq!(error.failed(), crate::FailedKind::Refused);
+    assert_eq!(error.reason(), why);
+    let said = error
+        .said()
+        .map(|said| (said.message().expose().to_owned(), said.column().cloned()));
+    let column = Column {
+        index: 2,
+        name: "price".to_owned(),
+        held: Unreadable::Fraction,
+    };
+    assert_eq!(said, Some((why.to_owned(), Some(column))));
+}

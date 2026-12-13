@@ -16,11 +16,12 @@
 //!
 //! What a backend asks SQLite for itself is written here too: how many rows
 //! a statement changed, which [`moved`] and [`changed`] read of SQLite's
-//! counts.
+//! counts, and the refusal of a column that holds a fraction, which
+//! [`fraction`] words alike for every backend.
 
 mod text;
 
-use crate::{Statement, StoreError, Value};
+use crate::{Column, Said, Statement, StoreError, Unreadable, Value};
 
 /// A result code of SQLite: its number, as the C library returns it, and
 /// its name, as SQLite's documentation and every binding write it.
@@ -252,6 +253,25 @@ pub fn changed(moved: bool, changes: &Value) -> Result<u64, StoreError> {
 /// What a backend answers where SQLite's counts could not be read.
 fn uncounted() -> StoreError {
     StoreError::unavailable("the database did not answer how many rows were changed")
+}
+
+/// What reading the column at `index` of a row, called `name`, that holds a
+/// fraction is refused with. No [`Value`] holds one: a database behind a
+/// JavaScript binding cannot tell `1.0` from `1`, so a statement casts a
+/// fraction to text, which every backend reads alike.
+///
+/// The reason names no column and no statement, which a backend tells
+/// before it; the error's [`Said`] names the column and what it held, for a
+/// caller that words it.
+#[must_use]
+pub fn fraction(index: usize, name: &str) -> StoreError {
+    let why = "a column holds a fraction; cast it to text in the statement";
+    let column = Column {
+        index,
+        name: name.to_owned(),
+        held: Unreadable::Fraction,
+    };
+    StoreError::refused(why).with_said(Said::new(why).with_column(column))
 }
 
 #[cfg(test)]
