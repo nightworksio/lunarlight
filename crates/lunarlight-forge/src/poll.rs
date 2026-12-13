@@ -8,6 +8,13 @@
 //! reads. What it finds is what the poll before had not read, the cursor
 //! the next poll reads with, and whether the read was cut, as http's
 //! [`Polled`] holds it.
+//!
+//! A listing of issues is asked for what changed since the cursor's mark
+//! alone, as each forge can ask, and read to its end: Forgejo lists issues
+//! by when each was made, not by when it last changed, so an issue made
+//! long ago and changed since is listed past ones the poll before had
+//! read. GitHub and GitLab list them by when each last changed, where the
+//! read to the end costs at most a page more.
 
 use lunarlight_http::{After, Cursor, Flow, Polled, ReadBack, Request, Response, Step, status};
 
@@ -20,8 +27,20 @@ use crate::release::Release;
 
 /// What keeps [`Pollable`] to the items here.
 mod sealed {
+    use jiff::Timestamp;
+
+    use crate::list::List;
+
     /// An item of this crate a poll reads back.
-    pub trait Sealed {}
+    pub trait Sealed: Sized {
+        /// The listing of these a poll reads after one that read up to
+        /// `mark`, and whether it is held to what changed since then: as it
+        /// is, and not, where the forge has no way to ask.
+        fn since(list: List<Self>, mark: Timestamp) -> (List<Self>, bool) {
+            let _ = mark;
+            (list, false)
+        }
+    }
 }
 
 /// An item a listing is read back by a poll of: an [`Issue`], a
@@ -31,7 +50,12 @@ mod sealed {
 /// was published.
 pub trait Pollable: sealed::Sealed {}
 
-impl sealed::Sealed for Issue {}
+impl sealed::Sealed for Issue {
+    /// The issues changed since `mark`, as [`List::since`] asks for them.
+    fn since(list: List<Self>, mark: jiff::Timestamp) -> (List<Self>, bool) {
+        (list.since(mark), true)
+    }
+}
 impl Pollable for Issue {}
 impl sealed::Sealed for PullRequest {}
 impl Pollable for PullRequest {}
@@ -44,17 +68,32 @@ impl<T: Pollable> List<T> {
     /// The same listing, read back by a poll to where the poll that left
     /// `cursor` stopped, reading at most `most_pages`, and one where it is
     /// none: in place of the most items and pages of the API's limits,
-    /// which bound a listing read whole.
+    /// which bound a listing read whole. A listing of issues is asked for
+    /// those changed since the cursor's mark alone, and read to its end.
     #[must_use]
     pub fn read_back(self, cursor: Cursor, most_pages: usize) -> Poll<T> {
+        let (list, since) = match cursor.mark() {
+            Some(mark) => T::since(self, mark),
+            None => (self, false),
+        };
+        let read = reading(&cursor, most_pages, since);
         Poll {
-            list: self,
-            read: ReadBack::new(cursor.clone(), most_pages),
+            list,
+            read,
             before: cursor,
             most: most_pages,
+            since,
             found: Vec::new(),
         }
     }
+}
+
+/// The read of a listing after the poll that left `before`, reading at
+/// most `most` pages, to the listing's end where it is held to what
+/// changed `since` the cursor's mark.
+fn reading(before: &Cursor, most: usize, since: bool) -> ReadBack {
+    let read = ReadBack::new(before.clone(), most);
+    if since { read.to_the_end() } else { read }
 }
 
 /// The flow of a listing read back by a poll: the items made or changed
@@ -65,7 +104,8 @@ impl<T: Pollable> List<T> {
 /// Its first page asks only for what changed since the cursor's
 /// validators, and a `304` to it finds nothing, the cursor kept. Each page
 /// after is the one the listing names next, as [`List`] finds it, read
-/// while the last held nothing the poll before had read. An item the
+/// while the last held nothing the poll before had read, or, for issues,
+/// to the listing's end. An item the
 /// listing leaves out, as GitHub's issues leave out its pull requests, is
 /// weighed all the same. A page the forge refuses is refused as the
 /// listing refuses it, and the caller polls again with the cursor it had.
@@ -78,6 +118,9 @@ pub struct Poll<T> {
     list: List<T>,
     before: Cursor,
     most: usize,
+    /// Whether the listing is held to what changed since the cursor's
+    /// mark, and read to its end.
+    since: bool,
     read: ReadBack,
     found: Vec<T>,
 }
@@ -95,7 +138,7 @@ impl<T> Flow for Poll<T> {
     type Error = Error;
 
     fn start(&mut self) -> Request {
-        self.read = ReadBack::new(self.before.clone(), self.most);
+        self.read = reading(&self.before, self.most, self.since);
         self.found.clear();
         self.read.asked(self.list.start())
     }

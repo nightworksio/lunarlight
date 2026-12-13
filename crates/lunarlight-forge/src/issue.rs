@@ -293,8 +293,9 @@ pub(crate) fn blank(text: &str) -> bool {
 }
 
 impl List<Issue> {
-    /// The same listing, of the issues changed since `moment` alone:
-    /// GitHub's and Forgejo's `since`, GitLab's `updated_after`.
+    /// The same listing, of the issues changed at `moment` or since alone:
+    /// GitHub's and Forgejo's `since`, GitLab's `updated_after`, each of
+    /// which lists an issue changed at the moment itself.
     #[must_use]
     pub fn since(self, moment: Timestamp) -> Self {
         let name = match self.forge() {
@@ -308,8 +309,10 @@ impl List<Issue> {
 impl Repository {
     /// The flow that lists the issues `which` names, the most recently
     /// changed first where the forge orders them: GitHub and GitLab by when
-    /// each last changed, Forgejo as it lists them, the newest first.
-    /// GitHub's and Forgejo's pull requests are left out.
+    /// each last changed, Forgejo as it lists them, the newest made first,
+    /// which it has no way to order by when each last changed. A poll
+    /// reads them back by [`since`](List::since). GitHub's and Forgejo's
+    /// pull requests are left out.
     #[must_use]
     pub fn issues(&self, which: Which) -> List<Issue> {
         let forge = self.forge();

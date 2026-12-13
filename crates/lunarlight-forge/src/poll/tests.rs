@@ -3,7 +3,7 @@ use lunarlight_testkit::exchange::response;
 use lunarlight_http::Validators;
 
 use super::*;
-use crate::api::Limits;
+use crate::api::{Api, Limits};
 use crate::error::Kind;
 use crate::state::Which;
 use crate::testing::github;
@@ -90,7 +90,7 @@ fn a_first_poll_reads_the_first_page_alone_and_keeps_where_it_stopped() {
 }
 
 #[test]
-fn a_poll_reads_back_to_what_the_poll_before_had_read_and_finds_what_it_had_not() {
+fn an_issue_poll_asks_for_what_changed_since_the_mark_and_reads_to_the_end() {
     let poll = github(Limits::default())
         .issues(Which::All)
         .read_back(read_to("2026-01-02T00:00:00Z", &["2"]), 4);
@@ -99,25 +99,78 @@ fn a_poll_reads_back_to_what_the_poll_before_had_read_and_finds_what_it_had_not(
         issue(4, "2026-01-04T00:00:00Z", false),
     ];
     // The issue that moved to the second page while they were read is found
-    // once, and the one the poll before had read is not found.
+    // once, and the one the poll before had read is not found; the read
+    // goes on past it to the listing's end.
     let second = [
         issue(4, "2026-01-04T00:00:00Z", false),
         issue(2, "2026-01-02T00:00:00Z", false),
-        issue(1, "2026-01-01T00:00:00Z", false),
     ];
-    let (found, asked) = polled(poll, vec![page(&first, Some(2)), page(&second, Some(3))]);
+    let third = [issue(3, "2026-01-03T00:00:00Z", false)];
+    let pages = vec![
+        page(&first, Some(2)),
+        page(&second, Some(3)),
+        page(&third, None),
+    ];
+    let (found, asked) = polled(poll, pages);
     let found = found.unwrap();
-    assert_eq!(numbers(&found), [5, 4]);
+    assert_eq!(numbers(&found), [5, 4, 3]);
     assert!(!found.cut());
-    assert_eq!(found.cursor().seen(), ["5", "4", "2", "1"]);
-    assert_eq!(found.into_items().len(), 2);
+    assert_eq!(found.cursor().seen(), ["5", "4", "2", "3"]);
+    assert_eq!(found.into_items().len(), 3);
     assert_eq!(
         asked,
         [
-            "https://api.github.com/repos/a/b/issues?state=all&sort=updated&direction=desc&per_page=100",
-            "https://api.github.com/repos/a/b/issues?page=2"
+            "https://api.github.com/repos/a/b/issues?state=all&sort=updated&direction=desc&per_page=100&since=2026-01-02T00:00:00Z",
+            "https://api.github.com/repos/a/b/issues?page=2",
+            "https://api.github.com/repos/a/b/issues?page=3"
         ]
     );
+}
+
+#[test]
+fn forgejo_s_issues_made_long_ago_and_changed_since_are_found_past_what_was_read() {
+    let repository = Api::codeberg().repository("a/b").unwrap();
+    let poll = repository
+        .issues(Which::All)
+        .read_back(read_to("2026-01-02T00:00:00Z", &["9"]), 4);
+    let made = |number: u64, updated: &str| {
+        format!(
+            r#"{{"number":{number},"title":"t","html_url":"https://codeberg.org/a/b/issues/{number}","state":"open","created_at":"2025-01-01T00:00:00Z","updated_at":"{updated}"}}"#
+        )
+    };
+    // Forgejo lists the newest made first: the issue read at the mark comes
+    // before an old one changed since, which a page of its own lists.
+    let first = format!(
+        "[{},{}]",
+        made(10, "2026-01-03T00:00:00Z"),
+        made(9, "2026-01-02T00:00:00Z")
+    );
+    let second = format!("[{}]", made(1, "2026-01-04T00:00:00Z"));
+    let answers = vec![
+        response(200, &[], first),
+        response(200, &[], second),
+        response(200, &[], "[]"),
+    ];
+    let (found, asked) = polled(poll, answers);
+    let found = found.unwrap();
+    assert_eq!(numbers(&found), [10, 1]);
+    assert!(!found.cut());
+    assert_eq!(found.cursor().mark(), Some(at("2026-01-04T00:00:00Z")));
+    assert_eq!(
+        asked[0],
+        "https://codeberg.org/api/v1/repos/a/b/issues?state=all&type=issues&limit=50&since=2026-01-02T00:00:00Z"
+    );
+    assert_eq!(asked.len(), 3);
+}
+
+#[test]
+fn a_listing_with_no_way_to_ask_since_the_mark_is_asked_as_it_is() {
+    let poll = github(Limits::default())
+        .pulls(Which::All)
+        .read_back(read_to("2026-01-02T00:00:00Z", &[]), 4);
+    let mut poll = poll;
+    let first = url(&poll.start());
+    assert!(!first.contains("since"), "{first}");
 }
 
 #[test]
@@ -197,10 +250,12 @@ fn a_page_of_what_the_listing_leaves_out_is_weighed_all_the_same() {
         .issues(Which::All)
         .read_back(read_to("2026-01-02T00:00:00Z", &[]), 4);
     let first = [issue(5, "2026-01-05T00:00:00Z", true)];
-    let second = [issue(1, "2026-01-01T00:00:00Z", true)];
-    let (found, asked) = polled(poll, vec![page(&first, Some(2)), page(&second, Some(3))]);
-    assert_eq!(found.unwrap().items().len(), 0);
-    assert_eq!(asked.len(), 2);
+    let (found, asked) = polled(poll, vec![page(&first, None)]);
+    let found = found.unwrap();
+    assert_eq!(found.items().len(), 0);
+    assert_eq!(found.cursor().mark(), Some(at("2026-01-05T00:00:00Z")));
+    assert_eq!(found.cursor().seen(), ["5"]);
+    assert_eq!(asked.len(), 1);
 }
 
 #[test]
@@ -238,13 +293,13 @@ fn starting_again_reads_from_the_first_page_afresh() {
     let first = [issue(5, "2026-01-05T00:00:00Z", false)];
     poll.answer(page(&first, Some(2))).unwrap();
     let again = url(&poll.start());
-    assert!(again.ends_with("per_page=100"), "{again}");
+    assert!(again.ends_with("&since=2026-01-02T00:00:00Z"), "{again}");
     let listed = [
         issue(3, "2026-01-03T00:00:00Z", false),
         issue(1, "2026-01-01T00:00:00Z", false),
     ];
-    let Step::Done(Some(found)) = poll.answer(page(&listed, Some(2))).unwrap() else {
-        panic!("the page holds what was read");
+    let Step::Done(Some(found)) = poll.answer(page(&listed, None)).unwrap() else {
+        panic!("the listing ends");
     };
     assert_eq!(numbers(&found), [3]);
     assert!(!found.cut());
