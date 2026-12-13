@@ -139,6 +139,14 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * API's limits, which bound a listing read whole. A listing of issues is asked for those
      * changed since the cursor's mark alone, and read to its end.
      *
+     * A poll weighs a release by when it was published, and finds one where the forge lists it
+     * ahead of a release the poll before had read. GitHub and Forgejo list releases by when each was
+     * made, so a release made long before it was published, as a draft is, sits past releases
+     * published since, and where that is past the page the read stops at, the poll does not find
+     * it, and the read is not cut for it: nothing in a page says whether a release past it was
+     * published since. GitLab lists releases by when each was released, which is the time a poll
+     * weighs.
+     *
      * @throws {ForgeError} `unsupported` where it is not a listing of issues, pull requests,
      *   commits or releases
      * @throws {RangeError} where `mostPages` is no whole number of none or more

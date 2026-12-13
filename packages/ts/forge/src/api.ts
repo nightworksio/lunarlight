@@ -522,9 +522,8 @@ export class Repository {
 
     /**
      * The flow that lists the issues `which` names, the most recently changed first where the
-     * forge orders them: GitHub and GitLab by when each last changed, Forgejo as it lists them, the
-     * newest made first, which it has no way to order by when each last changed. A poll reads them
-     * back by {@link Listing.since}. GitHub's and Forgejo's pull requests are left out.
+     * forge orders them: GitHub and GitLab by when each last changed, Forgejo by when each was made,
+     * which a poll reads back by {@link Listing.since}. Pull requests are left out.
      */
     issues(which: Which): Listing<Issue> {
         const forge = this.forge();
@@ -696,15 +695,7 @@ export class Repository {
 
     /**
      * The flow that lists the releases, the newest first. GitHub and Forgejo list drafts only to a
-     * token that may push.
-     *
-     * A poll weighs a release by when it was published, and finds one where the forge lists it
-     * ahead of a release the poll before had read. GitHub and Forgejo list releases by when each was
-     * made, so a release made long before it was published, as a draft is, sits past releases
-     * published since, and where that is past the page the read stops at, the poll does not find
-     * it, and the read is not cut for it: nothing in a page says whether a release past it was
-     * published since. GitLab lists releases by when each was released, which is the time a poll
-     * weighs.
+     * token that may push. What a poll of them finds is as {@link Listing.readBack} says.
      */
     releases(): Listing<Release> {
         const forge = this.forge();
