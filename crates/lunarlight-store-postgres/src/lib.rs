@@ -58,7 +58,8 @@ pub struct Options {
     pub statement: Timeout,
     /// The answer bound: how long any answer of the database is waited for,
     /// where it is not `statement` and `connect` together. As long as the
-    /// caller likes, for one whose statements are waited on longer than the
+    /// caller likes up to [`Timeout::MOST`], the ceiling every timeout here
+    /// is held to, for one whose statements are waited on longer than the
     /// database lets one run, or that would rather give a silent connection
     /// up sooner. Past it the connection is given up as it is past the two
     /// timeouts, and its reason names this bound. The database still cancels
