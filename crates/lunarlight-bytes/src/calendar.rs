@@ -1,0 +1,122 @@
+//! The proleptic Gregorian calendar as numbers: a date as the days from 1
+//! January 1970, by Howard Hinnant's algorithms, and the days of a month.
+//!
+//! The days are counted in eras of 400 years, each of the same length, from
+//! a year that starts in March, so that a leap day is the last of its year
+//! and the months before it never move. Each count takes any year and works
+//! in whole numbers, so a date far from 1970 is counted as exactly as one
+//! near it, and a date before it is a negative count. A date within the
+//! years a calendar holds comes nowhere near the bounds of an `i64`; each
+//! sum saturates rather than wraps all the same.
+
+/// The days of a 400-year era, after which the calendar's dates and
+/// weekdays repeat.
+const ERA: i64 = 146_097;
+
+/// The days from 1 March of the year 0 to 1 January 1970.
+const EPOCH: i64 = 719_468;
+
+/// The days from 1 January 1970 to `year`-`month`-`day`, negative before it.
+///
+/// ```rust
+/// use lunarlight_bytes::calendar::days;
+///
+/// assert_eq!(days(1970, 1, 1), 0);
+/// assert_eq!(days(2000, 3, 1), 11_017);
+/// assert_eq!(days(1969, 12, 31), -1);
+/// ```
+#[must_use]
+pub const fn days(year: i64, month: i64, day: i64) -> i64 {
+    let year = if month <= 2 {
+        year.saturating_sub(1)
+    } else {
+        year
+    };
+    let era = year.div_euclid(400);
+    let of_era = year.saturating_sub(era.saturating_mul(400));
+    let shifted = if month > 2 {
+        month.saturating_sub(3)
+    } else {
+        month.saturating_add(9)
+    };
+    let of_year = shifted
+        .saturating_mul(153)
+        .saturating_add(2)
+        .div_euclid(5)
+        .saturating_add(day)
+        .saturating_sub(1);
+    let of_cycle = of_era
+        .saturating_mul(365)
+        .saturating_add(of_era.div_euclid(4))
+        .saturating_sub(of_era.div_euclid(100))
+        .saturating_add(of_year);
+    era.saturating_mul(ERA)
+        .saturating_add(of_cycle)
+        .saturating_sub(EPOCH)
+}
+
+/// The year, the month and the day `days` from 1 January 1970.
+///
+/// ```rust
+/// use lunarlight_bytes::calendar::civil;
+///
+/// assert_eq!(civil(0), (1970, 1, 1));
+/// assert_eq!(civil(-1), (1969, 12, 31));
+/// ```
+#[must_use]
+pub const fn civil(days: i64) -> (i64, i64, i64) {
+    let days = days.saturating_add(EPOCH);
+    let era = days.div_euclid(ERA);
+    let of_cycle = days.saturating_sub(era.saturating_mul(ERA));
+    let of_era = of_cycle
+        .saturating_sub(of_cycle.div_euclid(1460))
+        .saturating_add(of_cycle.div_euclid(36_524))
+        .saturating_sub(of_cycle.div_euclid(ERA.saturating_sub(1)))
+        .div_euclid(365);
+    let of_year = of_cycle.saturating_sub(
+        of_era
+            .saturating_mul(365)
+            .saturating_add(of_era.div_euclid(4))
+            .saturating_sub(of_era.div_euclid(100)),
+    );
+    let shifted = of_year.saturating_mul(5).saturating_add(2).div_euclid(153);
+    let day = of_year
+        .saturating_sub(shifted.saturating_mul(153).saturating_add(2).div_euclid(5))
+        .saturating_add(1);
+    let month = if shifted < 10 {
+        shifted.saturating_add(3)
+    } else {
+        shifted.saturating_sub(9)
+    };
+    let year = of_era
+        .saturating_add(era.saturating_mul(400))
+        .saturating_add(if month <= 2 { 1 } else { 0 });
+    (year, month, day)
+}
+
+/// The days of `month`, from 1 to 12, in `year`, or 0 where there is no
+/// such month: February has 29 in a year that is a multiple of 4 and not
+/// of 100, or of 400, the year 0 among them. Each crate that holds a date
+/// to the calendar asks here, so that none counts a leap year apart.
+///
+/// ```rust
+/// use lunarlight_bytes::calendar::days_in;
+///
+/// assert_eq!(days_in(2024, 2), 29);
+/// assert_eq!(days_in(1900, 2), 28);
+/// assert_eq!(days_in(2024, 13), 0);
+/// ```
+#[must_use]
+pub const fn days_in(year: i64, month: i64) -> i64 {
+    let leap = year.rem_euclid(4) == 0 && (year.rem_euclid(100) != 0 || year.rem_euclid(400) == 0);
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => 0,
+    }
+}
+
+#[cfg(test)]
+mod tests;
