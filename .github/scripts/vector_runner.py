@@ -242,24 +242,26 @@ def kept(given) -> dict:
 STEP = {"at_ms", "event", "admission", "outcome", "target", "after_ms", "draw"}
 
 
-def stepped(given) -> dict:
-    """A breaker taken through its steps."""
-    if not isinstance(given, dict) or not {"trip", "steps"} <= set(given) <= {"trip", "breaker", "steps"}:
-        raise Unrunnable("the input is not an object of trip, breaker and steps")
-    failures_to_open, first, longest, jittered, trial = fields(
-        given["trip"], "failures", "first_ms", "longest_ms", "jitter", "trial_ms"
-    )
-    pause = {"first_ms": whole(first), "longest_ms": whole(longest), "jitter": jittered}
-    failures_to_open, trial = max(whole(failures_to_open), 1), max(whole(trial), 1)
-    held = given.get("breaker")
-    breaker = kept_breaker({"failures": 0, "trips": 0} if held is None else held)
-    admissions = {}
-    answers = []
+class Stepping:
+    """A breaker taken through its steps: what it admits, and what an
+    admission it settles does to it."""
 
-    def paused(trips: int, draw) -> int:
-        return wait({**pause, "failures": trips, "draw": draw})["wait_ms"]
+    def __init__(self, given):
+        if not isinstance(given, dict) or not {"trip", "steps"} <= set(given) <= {"trip", "breaker", "steps"}:
+            raise Unrunnable("the input is not an object of trip, breaker and steps")
+        failures_to_open, first, longest, jittered, trial = fields(
+            given["trip"], "failures", "first_ms", "longest_ms", "jitter", "trial_ms"
+        )
+        self.pause = {"first_ms": whole(first), "longest_ms": whole(longest), "jitter": jittered}
+        self.failures_to_open, self.trial = max(whole(failures_to_open), 1), max(whole(trial), 1)
+        held = given.get("breaker")
+        self.breaker = kept_breaker({"failures": 0, "trips": 0} if held is None else held)
 
-    def opened(now: int, pause_ms: int, trial_settled: bool) -> None:
+    def paused(self, trips: int, draw) -> int:
+        return wait({**self.pause, "failures": trips, "draw": draw})["wait_ms"]
+
+    def opened(self, now: int, pause_ms: int, trial_settled: bool) -> None:
+        breaker = self.breaker
         until = min(now + pause_ms, MOST_INSTANT)
         if trial_settled or breaker["open_until_ms"] is None:
             breaker["trial_until_ms"] = None
@@ -267,55 +269,82 @@ def stepped(given) -> dict:
         breaker["open_until_ms"] = until if was is None else max(was, until)
         breaker["trips"] = min(breaker["trips"] + 1, MOST_COUNT)
 
+    def admit(self, now: int) -> tuple:
+        """The kind of the admission at `now`, and until when it holds. An
+        open breaker past its pause admits one trial, and only one until
+        the trial's time is up."""
+        breaker = self.breaker
+        until = breaker["open_until_ms"]
+        if until is None:
+            return ("closed", None)
+        if now < until:
+            return ("open", until)
+        if breaker["trial_until_ms"] is not None and now < breaker["trial_until_ms"]:
+            return ("trying", breaker["trial_until_ms"])
+        breaker["trial_until_ms"] = min(now + self.trial, MOST_INSTANT)
+        return ("trial", breaker["trial_until_ms"])
+
+    def settle(self, now: int, step: dict, admission: tuple) -> None:
+        """What `step`'s outcome does to the breaker. An admission the
+        breaker refused, open or trying, was never sent, so its outcome
+        moves nothing."""
+        kind, until = admission
+        if kind in ("open", "trying"):
+            return
+        outcome, draw = step.get("outcome"), step.get("draw")
+        is_trial = kind == "trial" and self.breaker["trial_until_ms"] == until
+        if outcome == "answered":
+            self.breaker = kept_breaker({"failures": 0, "trips": 0})
+        elif outcome == "untold":
+            if is_trial:
+                self.breaker["trial_until_ms"] = None
+        elif outcome == "throttled":
+            named = step.get("after_ms")
+            limit = max(self.pause["first_ms"], self.pause["longest_ms"])
+            pause_ms = self.paused(self.breaker["trips"], draw) if named is None else min(whole(named), limit)
+            self.opened(now, pause_ms, is_trial)
+        elif outcome == "failed":
+            self.failed(now, step, draw, is_trial)
+        else:
+            raise Unrunnable(f"{outcome!r} is no outcome")
+
+    def failed(self, now: int, step: dict, draw, is_trial: bool) -> None:
+        """A failure counts towards opening, but not while the breaker is
+        open outside its trial, and not again for the target it last
+        failed for, which only ends a trial."""
+        breaker = self.breaker
+        about = None if step.get("target") is None else target_hash(step["target"])
+        if breaker["open_until_ms"] is not None and not is_trial:
+            return
+        if about is not None and about == breaker["target"]:
+            if is_trial:
+                breaker["trial_until_ms"] = None
+            return
+        breaker["failures"] = min(breaker["failures"] + 1, MOST_COUNT)
+        breaker["target"] = about
+        if is_trial or breaker["failures"] >= self.failures_to_open:
+            self.opened(now, self.paused(breaker["trips"], draw), is_trial)
+
+
+def stepped(given) -> dict:
+    """A breaker taken through its steps."""
+    stepping = Stepping(given)
+    admissions = {}
+    answers = []
     for number, step in enumerate(given["steps"]):
         if not isinstance(step, dict) or not {"at_ms", "event"} <= set(step) <= STEP:
             raise Unrunnable(f"step {number} is not a step")
         now = min(max(step["at_ms"], 0), MOST_INSTANT)
         if step["event"] == "admit":
-            until = breaker["open_until_ms"]
-            if until is None:
-                admission = ("closed", None)
-            elif now < until:
-                admission = ("open", until)
-            elif breaker["trial_until_ms"] is not None and now < breaker["trial_until_ms"]:
-                admission = ("trying", breaker["trial_until_ms"])
-            else:
-                breaker["trial_until_ms"] = min(now + trial, MOST_INSTANT)
-                admission = ("trial", breaker["trial_until_ms"])
+            admission = stepping.admit(now)
             admissions[number] = admission
-            answers.append({"admission": {"kind": admission[0], "until_ms": admission[1]}, "breaker": dict(breaker)})
+            answers.append({"admission": {"kind": admission[0], "until_ms": admission[1]},
+                            "breaker": dict(stepping.breaker)})
             continue
         if step["event"] != "settle" or step.get("admission") not in admissions:
             raise Unrunnable(f"step {number} settles no admission")
-        kind, until = admissions[step["admission"]]
-        outcome, draw = step.get("outcome"), step.get("draw")
-        is_trial = kind == "trial" and breaker["trial_until_ms"] == until
-        if kind in ("open", "trying"):
-            pass
-        elif outcome == "answered":
-            breaker = kept_breaker({"failures": 0, "trips": 0})
-        elif outcome == "untold":
-            if is_trial:
-                breaker["trial_until_ms"] = None
-        elif outcome == "throttled":
-            named = step.get("after_ms")
-            limit = max(pause["first_ms"], pause["longest_ms"])
-            opened(now, paused(breaker["trips"], draw) if named is None else min(whole(named), limit), is_trial)
-        elif outcome == "failed":
-            about = None if step.get("target") is None else target_hash(step["target"])
-            if breaker["open_until_ms"] is not None and not is_trial:
-                pass
-            elif about is not None and about == breaker["target"]:
-                if is_trial:
-                    breaker["trial_until_ms"] = None
-            else:
-                breaker["failures"] = min(breaker["failures"] + 1, MOST_COUNT)
-                breaker["target"] = about
-                if is_trial or breaker["failures"] >= failures_to_open:
-                    opened(now, paused(breaker["trips"], draw), is_trial)
-        else:
-            raise Unrunnable(f"{outcome!r} is no outcome")
-        answers.append({"breaker": dict(breaker)})
+        stepping.settle(now, step, admissions[step["admission"]])
+        answers.append({"breaker": dict(stepping.breaker)})
     return {"steps": answers}
 
 
