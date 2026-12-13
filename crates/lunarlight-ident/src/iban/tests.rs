@@ -6,7 +6,7 @@ fn refused(text: &str) -> Kind {
 }
 
 #[test]
-fn the_registrys_examples_are_read() {
+fn the_examples_of_the_registry_are_read() {
     // SWIFT's IBAN Registry gives one for each country; these run from the
     // shortest, Norway's 15, to the longest, Russia's 33.
     for text in [

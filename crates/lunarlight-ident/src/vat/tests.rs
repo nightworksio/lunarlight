@@ -87,7 +87,7 @@ fn a_number_of_every_country_is_read_by_its_own_check() {
 }
 
 #[test]
-fn a_mistyped_digit_is_refused_by_every_countrys_check() {
+fn a_mistyped_digit_is_refused_by_the_check_of_every_country() {
     for number in [
         "ATU13585626",
         "BE0431150351",
