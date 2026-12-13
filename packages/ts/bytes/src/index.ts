@@ -39,6 +39,7 @@ export {
     type Bytes,
     byteLength,
     bytewise,
+    cut,
     debugQuoted,
     decoderOf,
     first,

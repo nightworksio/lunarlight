@@ -111,6 +111,15 @@ export function trimmedEnd(text: string, characters: string): string {
 }
 
 /**
+ * What stands before and after the first `separator` in `text`, or nothing where it holds none, as
+ * Rust's `split_once` cuts a text.
+ */
+export function cut(text: string, separator: string): [string, string] | undefined {
+    const at = text.indexOf(separator);
+    return at < 0 ? undefined : [text.slice(0, at), text.slice(at + separator.length)];
+}
+
+/**
  * Unicode's white space, as Rust's `char::is_whitespace` takes it and its `trim` takes it off:
  * JavaScript's `trim` and `\s` take the byte order mark too, and leave U+0085. Each is one code
  * unit.
