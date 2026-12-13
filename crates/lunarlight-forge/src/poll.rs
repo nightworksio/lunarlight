@@ -15,8 +15,18 @@
 //! long ago and changed since is listed past ones the poll before had
 //! read. GitHub and GitLab list them by when each last changed, where the
 //! read to the end costs at most a page more.
+//!
+//! A listing of commits is by their dates, which their authors' clocks
+//! wrote: a merge of commits dated before the head the poll before read
+//! lists them past that head, on a page the read may stop before. So a
+//! read of commits is cut where a commit it found names a parent it
+//! neither listed nor had read before, as nothing then proves it reached
+//! what the poll before had read. A parent older than the ids a cursor
+//! remembers cuts it too, though nothing may be missing.
 
-use lunarlight_http::{After, Cursor, Flow, Polled, ReadBack, Request, Response, Step, status};
+use lunarlight_http::{
+    After, Cursor, Flow, Polled, ReadBack, Request, Response, Stamped, Step, status,
+};
 
 use crate::commit::Commit;
 use crate::error::Error;
@@ -40,6 +50,12 @@ mod sealed {
             let _ = mark;
             (list, false)
         }
+
+        /// Adds to `ids` those of the items this one follows, each of which
+        /// a read that found it lists or had read before, where it reached
+        /// what the poll before had read: a commit's parents, and none of
+        /// any other item.
+        fn follows(&self, _ids: &mut Vec<String>) {}
     }
 }
 
@@ -59,7 +75,12 @@ impl sealed::Sealed for Issue {
 impl Pollable for Issue {}
 impl sealed::Sealed for PullRequest {}
 impl Pollable for PullRequest {}
-impl sealed::Sealed for Commit {}
+impl sealed::Sealed for Commit {
+    /// Its parents.
+    fn follows(&self, ids: &mut Vec<String>) {
+        ids.extend_from_slice(self.parents());
+    }
+}
 impl Pollable for Commit {}
 impl sealed::Sealed for Release {}
 impl Pollable for Release {}
@@ -107,8 +128,10 @@ fn reading(before: &Cursor, most: usize, since: bool) -> ReadBack {
 /// while the last held nothing the poll before had read, or, for issues,
 /// to the listing's end. An item the
 /// listing leaves out, as GitHub's issues leave out its pull requests, is
-/// weighed all the same. A page the forge refuses is refused as the
-/// listing refuses it, and the caller polls again with the cursor it had.
+/// weighed all the same. A read of commits is cut where a commit found
+/// names a parent the read neither listed nor had read before. A page the
+/// forge refuses is refused as the listing refuses it, and the caller
+/// polls again with the cursor it had.
 ///
 /// The next cursor remembers as many ids as a page lists: every item but a
 /// commit is weighed by its time, and a commit read back by its sha is
@@ -125,15 +148,27 @@ pub struct Poll<T> {
     found: Vec<T>,
 }
 
-impl<T> Poll<T> {
-    /// What was found.
+impl<T: Pollable> Poll<T> {
+    /// What was found: cut where an item found follows one the read
+    /// neither listed nor had read before, as nothing proves it reached
+    /// what the poll before had read. A first poll has nothing to reach.
     fn done(&mut self) -> Step<Option<Polled<T>>> {
+        let unread = |id: &String| {
+            !self.read.listed(id) && !self.before.knows(&Stamped::new(id.as_str(), None))
+        };
+        let mut follows = Vec::new();
+        for item in &self.found {
+            item.follows(&mut follows);
+        }
+        if self.before.reads_back() && follows.iter().any(unread) {
+            self.read.cut_short();
+        }
         let found = std::mem::take(&mut self.found);
         Step::Done(Some(self.read.polled(found, self.list.page_size())))
     }
 }
 
-impl<T> Flow for Poll<T> {
+impl<T: Pollable> Flow for Poll<T> {
     type Output = Option<Polled<T>>;
     type Error = Error;
 

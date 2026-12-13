@@ -49,7 +49,10 @@ fn url(request: &Request) -> String {
 }
 
 /// What `poll` finds in `answers`, and the URL of each page it asks for.
-fn polled<T>(mut poll: Poll<T>, answers: Vec<Response>) -> (Option<Polled<T>>, Vec<String>) {
+fn polled<T: Pollable>(
+    mut poll: Poll<T>,
+    answers: Vec<Response>,
+) -> (Option<Polled<T>>, Vec<String>) {
     let mut asked = vec![url(&poll.start())];
     for answer in answers {
         match poll.answer(answer).unwrap() {
@@ -341,6 +344,61 @@ fn commits_are_read_back_by_their_sha_and_releases_by_when_they_were_published()
     let found = found.unwrap();
     let tags: Vec<&str> = found.items().iter().map(Release::tag).collect();
     assert_eq!(tags, ["v2"]);
+}
+
+/// A GitHub commit `sha` whose parents are `parents`.
+fn commit(sha: &str, parents: &[&str]) -> String {
+    let parents: Vec<String> = parents
+        .iter()
+        .map(|parent| format!(r#"{{"sha":"{parent}"}}"#))
+        .collect();
+    format!(
+        r#"{{"sha":"{sha}","html_url":"https://github.com/a/b/commit/{sha}","commit":{{"message":"m"}},"parents":[{}]}}"#,
+        parents.join(",")
+    )
+}
+
+/// What a poll of the commits after one that read `seen` finds in the
+/// page that lists `listed`, which names a next page.
+fn commits_polled(seen: &[&str], listed: &[String]) -> Polled<Commit> {
+    let seen = seen.iter().map(|sha| (*sha).to_owned()).collect();
+    let poll = github(Limits::default())
+        .commits(None)
+        .unwrap()
+        .read_back(Cursor::new(Validators::none(), None, seen), 4);
+    let link = r#"<https://api.github.com/repos/a/b/commits?page=2>; rel="next""#;
+    let answer = response(200, &[("Link", link)], format!("[{}]", listed.join(",")));
+    polled(poll, vec![answer]).0.unwrap()
+}
+
+#[test]
+fn a_read_of_commits_is_cut_where_a_commit_found_names_a_parent_it_did_not_reach() {
+    // A merge of a branch dated before the head read: its commits are
+    // listed past the head, on a page the read stops before.
+    let found = commits_polled(&["h"], &[commit("m", &["h", "f"]), commit("h", &["g"])]);
+    let shas: Vec<&str> = found.items().iter().map(Commit::sha).collect();
+    assert_eq!(shas, ["m"]);
+    assert!(found.cut());
+    // A parent the read listed, or had read before, is reached.
+    let found = commits_polled(
+        &["h", "g"],
+        &[
+            commit("m", &["h", "f"]),
+            commit("f", &["g"]),
+            commit("h", &["g"]),
+        ],
+    );
+    assert!(!found.cut());
+    // A commit the poll before had read follows what it follows.
+    let found = commits_polled(&["h"], &[commit("n", &["h"]), commit("h", &["g"])]);
+    assert!(!found.cut());
+}
+
+#[test]
+fn a_first_read_of_commits_has_nothing_to_reach_and_is_not_cut() {
+    let found = commits_polled(&[], &[commit("h", &["g"])]);
+    assert_eq!(found.items().len(), 1);
+    assert!(!found.cut());
 }
 
 #[test]
