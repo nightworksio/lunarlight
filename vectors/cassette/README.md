@@ -61,6 +61,6 @@ rules that ship, the headers it keeps and the longest body it keeps, and
 is, so a secret in its path goes by the shapes that ship, by a segment a
 shape of `after` names, and by a secret it knows. What the redactor takes
 out of a request's URL, of 8 characters or more (`SHORTEST_FROM_URL` in
-the crate's `tables.json`), is a secret the scrub knows within that
-exchange, and in no other. A string of a body that held a secret is written
+the crate's `tables.json`), is a secret the scrub knows in every exchange
+of the recording. A string of a body that held a secret is written
 again as JSON writes it, so a `\/` in it is a `/`.
