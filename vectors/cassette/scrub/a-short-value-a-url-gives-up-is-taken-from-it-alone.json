@@ -1,0 +1,97 @@
+{
+  "component": "cassette",
+  "case": "scrub/a-short-value-a-url-gives-up-is-taken-from-it-alone",
+  "input": {
+    "cassette": {
+      "version": 1,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/v1/me?access_token=k7Qx2mP",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "k7Qx2mP"
+              ]
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/v1/me?access_token=k7Qx2mPz",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "k7Qx2mPz"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "scrub": {}
+  },
+  "expect": {
+    "ok": {
+      "recorded_at": null,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/v1/me?access_token=[REDACTED]",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": "k7Qx2mP",
+              "scrubbed": false
+            }
+          },
+          "latency_ms": null
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/v1/me?access_token=[REDACTED]",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": "[REDACTED]",
+              "scrubbed": true
+            }
+          },
+          "latency_ms": null
+        }
+      ]
+    }
+  }
+}

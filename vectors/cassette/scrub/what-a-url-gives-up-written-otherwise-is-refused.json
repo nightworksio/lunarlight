@@ -1,0 +1,43 @@
+{
+  "component": "cassette",
+  "case": "scrub/what-a-url-gives-up-written-otherwise-is-refused",
+  "input": {
+    "cassette": {
+      "version": 1,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://app.example/password/reset/3f9ac2e1b7d04a68",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [
+              "Content-Type: text/plain"
+            ],
+            "body": {
+              "text": [
+                "33663961633265316237643034613638"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "scrub": {
+      "shapes": [
+        {
+          "name": "reset",
+          "after": "/password/reset/"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "leak"
+  }
+}
