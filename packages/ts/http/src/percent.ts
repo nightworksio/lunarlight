@@ -50,7 +50,7 @@ export function percentEncode(
     const held = new Set(`${base}${kept}`.replace(/[^\0-$&-\x7f]/gu, ''));
     let encoded = '';
     for (const byte of typeof bytes === 'string' ? utf8(bytes) : bytes) {
-        const character = String.fromCharCode(byte);
+        const character = String.fromCodePoint(byte);
         encoded += held.has(character) ? character : `%${hex(byte)}`;
     }
     return encoded;

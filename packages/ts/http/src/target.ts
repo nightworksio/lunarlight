@@ -221,7 +221,7 @@ function escapeFault(raw: string, pathEnd: number): void {
             throw new TargetError('escape', at);
         }
         const code = Number.parseInt(digits, 16);
-        const named = String.fromCharCode(code);
+        const named = String.fromCodePoint(code);
         if (at < pathEnd && named === '\\') {
             throw new TargetError('segment', at);
         }

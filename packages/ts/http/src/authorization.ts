@@ -177,8 +177,8 @@ export class Authorization {
 /** Whether `text` holds one of ASCII's control characters, which RFC 7617 refuses in Basic. */
 function controlled(text: string): boolean {
     for (const character of text) {
-        const unit = character.charCodeAt(0);
-        if (unit < 0x20 || unit === 0x7f) {
+        const point = Number(character.codePointAt(0));
+        if (point < 0x20 || point === 0x7f) {
             return true;
         }
     }
