@@ -166,8 +166,10 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   most pages it reads, and says it was `cut` where it stopped there before
   it reached what was read, or at a later page that was no success, which
   keeps the cursor as it was; `cursor(remembered)` is the cursor the next
-  poll reads with, keeping the ids at its mark. A count that is no whole
-  number of none or more is a `RangeError`.
+  poll reads with, keeping the ids at its mark. A listing not ordered by
+  time, newest first, is read whole (`ReadBack.whole`): every page up to the
+  most, whatever a page holds, the first asked for with no validators. A
+  count that is no whole number of none or more is a `RangeError`.
 - A `Flow` is a conversation with a service, held as values: `start` is the
   first `HttpRequest`, and `answer` reads each `HttpResponse` to a `Step`,
   `{ act: 'send', request }` or `{ act: 'done', found }`. It sends nothing,

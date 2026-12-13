@@ -351,6 +351,45 @@ test('a read to the end reads past a page that holds what was read, and is cut a
     expect(new ReadBack(new Cursor(), 4).toTheEnd().page(ok(), first)).toBe(false);
 });
 
+test('a whole read reads past an id seen and asks with no validators', () => {
+    const before = new Cursor(new Validators('"1"', 'then'), undefined, ['v1']);
+    const read = ReadBack.whole(before, 2);
+    expect(sent(read.asked(request()))).toEqual([]);
+    // Tags listed by name: the one made since sorts behind one seen.
+    const first = [new Stamped('v1', undefined)];
+    const second = [new Stamped('v2', undefined)];
+    expect(
+        read.page(
+            answer(200, [
+                ['ETag', '"2"'],
+                ['Last-Modified', 'now'],
+            ]),
+            first,
+        ),
+    ).toBe(true);
+    expect(read.fresh(new Stamped('v1', undefined))).toBe(false);
+    expect(read.onward({ page: 1 })).toBe(1);
+    expect(read.page(ok(), second)).toBe(true);
+    expect(read.fresh(new Stamped('v2', undefined))).toBe(true);
+    // The listing goes on past the most pages, so the read is cut.
+    expect(read.onward({ page: 2 })).toBeUndefined();
+    expect(read.cut).toBe(true);
+    const next = read.cursor(500);
+    expect([next.validators.etag, next.validators.lastModified]).toEqual(['"2"', 'now']);
+    expect(next.seen).toEqual(['v1', 'v2']);
+    // A first poll reads on all the same, and is not cut at the end.
+    const firstPoll = ReadBack.whole(new Cursor(), 4);
+    expect(firstPoll.page(ok(), first)).toBe(true);
+    expect(firstPoll.onward('end')).toBeUndefined();
+    expect(firstPoll.cut).toBe(false);
+    // Where the caller asks with the cursor's validators, nothing changed ends the read.
+    const unchanged = ReadBack.whole(before, 4);
+    expect(unchanged.page(answer(304), [])).toBe(false);
+    expect(unchanged.changed).toBe(false);
+    expect(unchanged.cursor(500)).toBe(before);
+    expect(() => ReadBack.whole(before, -1)).toThrow(RangeError);
+});
+
 test('what a poll found is its items, its next cursor and how the read went', () => {
     const read = new ReadBack(marked('2026-01-02T00:00:00Z'), 4);
     read.page(answer(200, [['ETag', '"2"']]), listing('2026-01-03T00:00:00Z'));

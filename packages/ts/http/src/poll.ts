@@ -19,13 +19,18 @@
 // page the caller does not follow, before it reached what the poll before had read; the cursor
 // moves all the same, as one kept as it was would read the same pages at every poll. A later page
 // that is no success cuts the read too, and there the cursor stays as it was, since the next poll
-// may read what that page held. A cursor that has read nothing yet reads the first page alone.
+// may read what that page held. A cursor that has read nothing yet reads the first page alone, unless
+// it reads the listing whole.
 //
-// A listing the server holds to what changed since the mark, as a request asks with a `since` at
-// it, holds nothing older, so a page that holds an item the poll before had read says nothing of the
-// items listed after it where the server lists them in an order other than by time. Such a read goes
-// on to the listing's end, and is cut where it stops before it. A read tells the caller which items
-// are fresh to the poll, and makes what the poll found `Polled`.
+// A read stopped by an item the poll before had read holds a listing ordered by time, newest first:
+// only there does an item read say that those listed after it were read too, and only there does a
+// first page that nothing changed on say that nothing changed past it. A listing ordered otherwise
+// is read whole (`ReadBack.whole`): a forge's tags, listed by name, where a tag made today sorts
+// behind tags read long ago, or a listing held to what changed since the mark, as a request asks
+// with a `since` at it, that the server lists by when each item was made. Such a read asks for every
+// page up to the most pages, whatever a page holds, and is cut where it stops before the listing's
+// end. A read tells the caller which items are fresh to the poll, and makes what the poll found
+// `Polled`.
 
 import { counted } from '@nightworksio/lunarlight-bytes';
 import { SecretText, inspectedAs } from '@nightworksio/lunarlight-secret';
@@ -144,6 +149,9 @@ export class Cursor {
      * the mark with an id seen, as an item made in the second of the last one read is stamped alike
      * where a service writes whole seconds; or, where the item or the cursor has no time to compare,
      * its id is one seen.
+     *
+     * An item changed after the mark is new whatever its id, as a poll answers what changed: a caller
+     * that announces an item once for each of its states keeps its own record of what it announced.
      */
     knows(item: Stamped): boolean {
         if (item.at !== undefined && this.mark !== undefined) {
@@ -180,9 +188,9 @@ type First = 'unread' | 'unchanged' | 'refused' | 'listed';
 
 /**
  * Where a read stops reading on, short of the most pages: at a page that holds an item the poll
- * before had read, or at the listing's end.
+ * before had read, at the listing's end, or there whatever the cursor read, as the read is whole.
  */
-type Until = 'reached' | 'end';
+type Until = 'reached' | 'end' | 'whole';
 
 /**
  * What a poll of a listing found: the items the poll before had not read, the cursor the next poll
@@ -266,6 +274,33 @@ export class ReadBack {
     }
 
     /**
+     * The read of a listing in whatever order it is listed, after the poll that left `before`: every
+     * page, up to `mostPages`, the first among them and one where it is none, whatever a page holds.
+     *
+     * Where a listing is not ordered by time, newest first, an item the poll before had read says
+     * nothing of those listed after it, and a first page that nothing changed on says nothing of the
+     * pages after it. So the read goes on to the listing's end, and is cut where the most pages stop
+     * it before, and {@link asked} writes the first request with no validators. A listing held to
+     * what changed since the mark that is ordered by time after all costs at most a page more so, and
+     * an item at the mark's time listed past one at it that was read is found. A first poll reads
+     * every page it may as well: the next poll finds what is fresh on each by the ids this one read
+     * there, and would otherwise find every item past the first page fresh.
+     *
+     * The next cursor keeps the first page's validators all the same, as they are harmless to a read
+     * that never asks with them. A caller whose listing's first page does say whether anything
+     * changed, as a listing held to what changed since the mark says where it is ordered by time,
+     * asks for it with the cursor's own {@link Cursor.asked}, and an answer that nothing changed ends
+     * the read, as it ends any.
+     *
+     * @throws {RangeError} where `mostPages` is no count
+     */
+    static whole(before: Cursor, mostPages: number): ReadBack {
+        const read = new ReadBack(before, mostPages);
+        read.#until = 'whole';
+        return read;
+    }
+
+    /**
      * The same read, of a listing the server holds to what changed since the cursor's mark, as a
      * request asks with a `since` at it: it reads on to the listing's end, up to the most pages,
      * whatever a page holds. A server that lists such a listing in an order other than by the time
@@ -279,15 +314,20 @@ export class ReadBack {
         return this;
     }
 
-    /** `request` for the first page, asking only for what changed since the poll before. */
+    /**
+     * `request` for the first page, asking only for what changed since the poll before, or as it is
+     * where the read is whole.
+     */
     asked(request: HttpRequest): HttpRequest {
-        return this.#before.asked(request);
+        return this.#until === 'whole' ? request : this.#before.asked(request);
     }
 
     /**
      * Weighs the page `response` answered, which lists `items`, and says whether to read the page
      * after it: where the poll before read something, while no item the page lists is one it had
-     * read, or whatever the page lists where the read goes on to the listing's end. A first page that answers that nothing changed ends the read, the cursor kept as it was.
+     * read, or whatever the page lists where the read goes on to the listing's end; always where the
+     * read is whole. A first page that answers that nothing changed ends the read, the cursor kept as
+     * it was.
      * A page that is no success ends it too, its items passed over; a later one cuts it, as what lies
      * past it is left unread.
      */
@@ -318,8 +358,8 @@ export class ReadBack {
             // and kept once.
             this.#ids.add(id);
         }
-        const on = this.#until === 'end' || !items.some((item) => this.#before.knows(item));
-        this.#onward = this.#before.readsBack() && on;
+        const on = this.#until !== 'reached' || !items.some((item) => this.#before.knows(item));
+        this.#onward = this.#until === 'whole' || (this.#before.readsBack() && on);
         return this.#onward;
     }
 
@@ -399,8 +439,8 @@ export class ReadBack {
     /**
      * Whether it stopped before it reached what the poll before had read: at the most pages it
      * reads, or at a next page the caller does not follow, while the last page it read held nothing
-     * the poll before had read, or before the listing's end where it reads to it; at a later page
-     * that was no success; or where the caller cut it short.
+     * the poll before had read, or before the listing's end where it reads to it or is whole; at a
+     * later page that was no success; or where the caller cut it short.
      */
     get cut(): boolean {
         return this.#cut;
@@ -417,7 +457,9 @@ export class ReadBack {
      * where no item said one, and the ids of the items at that time, then each id listed, in the
      * order the pages listed them, then those seen before, each once. The ids at the newest time are
      * kept even past `remembered`, since an item made later in that time is told from them by its id
-     * alone.
+     * alone. A read whole of a listing whose items have no time tells what is fresh by the ids alone,
+     * so there `remembered` must cover the most pages times the items a page lists: an id dropped
+     * past it is found again.
      *
      * Where the listing did not change, or its first page was no listing, the cursor as it was. So
      * too where a later page was no success: the items on it and past it are unread, and the next
