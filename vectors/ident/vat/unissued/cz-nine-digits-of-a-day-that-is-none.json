@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/cz-nine-digits-of-a-day-that-is-none",
+  "input": {
+    "text": "CZ800132123"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

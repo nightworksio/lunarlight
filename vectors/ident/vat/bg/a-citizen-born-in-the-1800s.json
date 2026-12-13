@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/bg/a-citizen-born-in-the-1800s",
+  "input": {
+    "text": "BG8522150007"
+  },
+  "expect": {
+    "ok": {
+      "written": "BG8522150007",
+      "country": "BG",
+      "iso": "BG",
+      "number": "8522150007"
+    }
+  }
+}

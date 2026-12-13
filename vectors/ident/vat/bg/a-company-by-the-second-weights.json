@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/bg/a-company-by-the-second-weights",
+  "input": {
+    "text": "BG175074767"
+  },
+  "expect": {
+    "ok": {
+      "written": "BG175074767",
+      "country": "BG",
+      "iso": "BG",
+      "number": "175074767"
+    }
+  }
+}

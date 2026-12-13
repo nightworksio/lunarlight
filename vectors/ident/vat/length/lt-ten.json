@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/length/lt-ten",
+  "input": {
+    "text": "LT1195115150"
+  },
+  "expect": {
+    "error": "length"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/si/a-check-of-ten-written-as-zero",
+  "input": {
+    "text": "SI10000020"
+  },
+  "expect": {
+    "ok": {
+      "written": "SI10000020",
+      "country": "SI",
+      "iso": "SI",
+      "number": "10000020"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/length/fr-ten",
+  "input": {
+    "text": "FR4030326504"
+  },
+  "expect": {
+    "error": "length"
+  }
+}
