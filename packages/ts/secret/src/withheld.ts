@@ -1,11 +1,10 @@
-import { counts, first, trimmedWhite, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { counts, cut, first, trimmedWhite, wellFormed } from '@nightworksio/lunarlight-bytes';
 
 import { withoutJwts } from './jwt.ts';
 import { isSecret } from './names.ts';
 import { REDACTED } from './secret.ts';
 
 import {
-    cut,
     hidesTheLine,
     loginEnds,
     namesAField,

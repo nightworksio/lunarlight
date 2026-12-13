@@ -1,7 +1,7 @@
 // What a name says about the value after it, and where an address carries a credential. Whether a
 // setting's name holds a credential is `isSecret`, by its words.
 
-import { isWhite, upper } from '@nightworksio/lunarlight-bytes';
+import { cut, isWhite, upper } from '@nightworksio/lunarlight-bytes';
 
 import { CREDENTIAL_WORDS } from './names.ts';
 
@@ -72,12 +72,6 @@ export function readsAsSetting(name: string, value: string): boolean {
 export function namesAKey(segment: string): boolean {
     const raised = upper(segment);
     return CREDENTIAL_WORDS.some((marker) => raised.includes(marker));
-}
-
-/** `text` cut at the first `separator`, or nothing where it holds none. */
-export function cut(text: string, separator: string): [string, string] | undefined {
-    const at = text.indexOf(separator);
-    return at < 0 ? undefined : [text.slice(0, at), text.slice(at + separator.length)];
 }
 
 /** Where in `text` the first code unit `ends` takes is, or its length where there is none. */
