@@ -1,7 +1,7 @@
 // The fields of a certificate that are read alone, each to what it says or to nothing where it is
 // not written as RFC 5280 writes it, for `x509.ts` to refuse.
 
-import { type Bytes, days, lossy } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, days, daysIn, lossy } from '@nightworksio/lunarlight-bytes';
 
 import { BIT_STRING, GENERALIZED_TIME, Reader, SEQUENCE, UTC_TIME, whole } from '../der.ts';
 
@@ -14,9 +14,6 @@ export function validity(reader: Reader): [number, number] | undefined {
         ? undefined
         : [notBefore, notAfter];
 }
-
-/** The days of each month of a year that is not a leap year. */
-const DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 /**
  * The moment the next element of `reader` writes: a `UTCTime` of `YYMMDDHHMMSSZ`, whose years from
@@ -43,9 +40,7 @@ function moment(reader: Reader): number | undefined {
         number,
         number,
     ];
-    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-    const longest = (DAYS[month - 1] ?? 0) + (leap && month === 2 ? 1 : 0);
-    if (day < 1 || day > longest || hour > 23 || minute > 59 || second > 59) {
+    if (day < 1 || day > daysIn(year, month) || hour > 23 || minute > 59 || second > 59) {
         return undefined;
     }
     return days(year, month, day) * 86_400 + hour * 3600 + minute * 60 + second;
