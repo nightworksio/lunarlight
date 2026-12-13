@@ -127,6 +127,9 @@ namespace Lunarlight\Native\Redact {
 
         public function text(#[\SensitiveParameter] string $text, ?Report $report = null): string {}
 
+        /** @return list<string> */
+        public function taken(#[\SensitiveParameter] string $text): array {}
+
         public function value(#[\SensitiveParameter] mixed $value, ?Report $report = null): mixed {}
 
         public function stream(int $longest_line = 65536): Stream {}

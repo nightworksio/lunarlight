@@ -142,6 +142,7 @@ final class RedactVectorsTest extends VectorsTestCase
     private static function redacted(Input $input): array
     {
         $text = $input->maybe('text');
+        $taken = $input->maybe('taken');
         $value = $input->any('value');
         $pieces = $input->texts('pieces');
         $longest = $input->has('longest_line') ? $input->number('longest_line') : Redactor::LONGEST_LINE;
@@ -150,6 +151,7 @@ final class RedactVectorsTest extends VectorsTestCase
         try {
             return ['ok' => match (true) {
                 $text !== null => self::text($redactor, $text),
+                $taken !== null => ['text' => $redactor->text($taken), 'taken' => $redactor->taken($taken)],
                 $input->has('value') => self::value($redactor, $value),
                 $input->has('nested') => self::nested($redactor, $input->object('nested')),
                 $input->has('repeated') => self::repeated($redactor, $input->object('repeated')),

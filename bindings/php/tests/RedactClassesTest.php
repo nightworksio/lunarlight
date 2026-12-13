@@ -145,6 +145,13 @@ final class RedactClassesTest extends TestCase
         self::assertSame(1, $report->count('known'));
     }
 
+    public function testWhatIsTakenIsReadAsTextAndAMarkerThatWasThereIsNoneOfIt(): void
+    {
+        $redactor = new Redactor('[X]', known: ['hunter2', "h\u{FFFD}2"]);
+        self::assertSame(['hunter2', "h\u{FFFD}2"], $redactor->taken("[X] hunter2 h\xFF2"));
+        self::assertSame([], $redactor->taken('an ordinary line'));
+    }
+
     public function testValuesAreComparedAsPhpHoldsThemAndNoDeeperThanTheEngineReads(): void
     {
         $alike = new Alike(false, [], false);

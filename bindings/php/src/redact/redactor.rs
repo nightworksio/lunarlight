@@ -124,6 +124,22 @@ impl Redactor {
         Ok(Binary::from(redacted))
     }
 
+    /// What `text` takes out of `text`: the text each marker it writes
+    /// stands for, in the order of the markers. A marker that was in `text`
+    /// already is none of them.
+    ///
+    /// The engine reads text, so bytes that are no part of a character are
+    /// read as U+FFFD, and a value that holds one is written with it.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: the bridge answers JSON of the shape it writes.
+    #[php(sensitive(text))]
+    pub fn taken(&self, text: BinarySlice<u8>) -> PhpResult<Vec<String>> {
+        let text: &[u8] = text.into();
+        json::typed(self.engine.taken(&String::from_utf8_lossy(text)))
+    }
+
     /// `value` without whatever is under one of the keys, at any depth, and
     /// without what the rules over text match in every other string, as the
     /// crate's `Redactor::value` answers it.
