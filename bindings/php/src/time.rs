@@ -71,12 +71,19 @@ pub(crate) fn instant(when: Option<&Zval>) -> Result<Timestamp, PhpException> {
 /// `instant` as a `DateTimeImmutable` in UTC, as
 /// `DateTimeImmutable::createFromTimestamp` makes one.
 ///
+/// PHP reads `U.u` as the whole second and then a fraction after it, so an
+/// instant before 1970 is written from the second before it: the instant's
+/// own parts are both below zero there, and `-0.-250000` is no date.
+///
 /// # Errors
 ///
 /// Whatever PHP throws for it.
 pub(crate) fn date(instant: Timestamp) -> Result<Zval, PhpException> {
-    let seconds = instant.as_second();
-    let micros = instant.subsec_microsecond();
+    let (mut seconds, mut micros) = (instant.as_second(), instant.subsec_microsecond());
+    if micros < 0 {
+        seconds = seconds.saturating_sub(1);
+        micros = micros.saturating_add(1_000_000);
+    }
     if micros == 0 {
         failure::call("DateTimeImmutable::createFromTimestamp", vec![&seconds])
     } else {
