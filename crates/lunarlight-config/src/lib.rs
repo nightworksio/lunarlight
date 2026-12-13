@@ -27,6 +27,12 @@
 //! - [`Marker`] is the first line of a file the caller writes whole, which
 //!   carries the SHA-256 of the rest, so that a file somebody changed is
 //!   told from one nobody did.
+//! - [`Error::toml`] reads a TOML reader's refusal of a program's own
+//!   settings, `toml`'s, `toml_edit`'s or the program's check of a value it
+//!   holds the span of, into the line, the column and the key path of the
+//!   setting it is at, and its message into a [`Toml`] reason: so a program
+//!   that reads its settings from TOML says where they are wrong as this
+//!   crate says it of the files it edits.
 //! - [`Limits`] bound the bytes and the lines of a file a reader reads,
 //!   and what a YAML file is read within.
 //! - An [`Error`] says what is wrong and, where the file is the reason,
@@ -101,6 +107,7 @@ mod problem;
 mod region;
 #[cfg(test)]
 mod tables;
+mod toml;
 
 pub use dotenv::Dotenv;
 pub use error::{Error, Kind};
@@ -109,3 +116,4 @@ pub use limits::Limits;
 pub use ours::{Marker, Standing};
 pub use path::Format;
 pub use region::Regions;
+pub use toml::Toml;

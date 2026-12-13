@@ -1,9 +1,9 @@
 //! A file that was not read or not changed, explained.
 
-use lunarlight_problem::file::{self, Held, SPLIT, UNCHANGED};
+use lunarlight_problem::file::{self, Held, SPLIT, UNCHANGED, UNREAD};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
+use crate::{Error, Kind, Toml};
 
 /// What it means that a file passes a limit: as it is read, and as a
 /// change would write it.
@@ -49,6 +49,7 @@ impl Explain for Error {
                 UNCHANGED,
                 "Write the list's items as a list of text, or each under a key of its own.",
             ),
+            Kind::Toml(reason) => toml(reason),
             Kind::Unclosed => (
                 "A setting in the file opens a quote that nothing closes.",
                 UNCHANGED,
@@ -59,12 +60,59 @@ impl Explain for Error {
     }
 }
 
+/// What a TOML reader's refusal means: the program read none of its
+/// settings, and the file's author fixes the one at the error's place.
+const fn toml(reason: Toml) -> (&'static str, &'static str, &'static str) {
+    match reason {
+        Toml::DuplicateKey => (
+            "A key is written twice in one table.",
+            UNREAD,
+            "Keep one of the two, or move one into the table it belongs in.",
+        ),
+        Toml::UnknownField => (
+            "The file names a setting this application does not read.",
+            UNREAD,
+            "Take the setting out, or correct its name.",
+        ),
+        Toml::MissingField => (
+            "A setting this application needs is missing.",
+            UNREAD,
+            "Add the setting to the table it belongs in.",
+        ),
+        Toml::DuplicateField => ("A setting is given twice.", UNREAD, "Keep one of the two."),
+        Toml::InvalidType => (
+            "A setting's value is not of the type this application reads.",
+            UNREAD,
+            "Write the value as the type the setting takes, such as text in quotes.",
+        ),
+        Toml::InvalidValue => (
+            "A setting's value is not one this application takes.",
+            UNREAD,
+            "Write a value the setting takes.",
+        ),
+        Toml::InvalidLength => (
+            "A setting holds more or fewer items than this application takes.",
+            UNREAD,
+            "Give the setting as many items as it takes.",
+        ),
+        Toml::UnknownVariant => (
+            "A setting's value is not one of the names this application takes.",
+            UNREAD,
+            "Write one of the names the setting takes.",
+        ),
+        Toml::Refused => (
+            "The file is not TOML as this application reads it.",
+            UNREAD,
+            "Correct the file at that place, as TOML writes it.",
+        ),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::ini::Value;
     use crate::{Dotenv, Format, Ini, Limits, Regions, path};
-    use lunarlight_problem::file::UNREAD;
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -142,5 +190,52 @@ mod tests {
                 ("A list within a list has no place in the file.", UNCHANGED),
             ]
         );
+    }
+
+    #[test]
+    fn every_refusal_of_a_toml_reader_says_the_file_was_not_read_and_what_to_fix() {
+        let said = [
+            ("duplicate key", "A key is written twice in one table."),
+            (
+                "unknown field `a`",
+                "The file names a setting this application does not read.",
+            ),
+            (
+                "missing field `a`",
+                "A setting this application needs is missing.",
+            ),
+            ("duplicate field `a`", "A setting is given twice."),
+            (
+                "invalid type: integer `1`, expected a string",
+                "A setting's value is not of the type this application reads.",
+            ),
+            (
+                "invalid value: integer `300`, expected u8",
+                "A setting's value is not one this application takes.",
+            ),
+            (
+                "invalid length 1, expected 2",
+                "A setting holds more or fewer items than this application takes.",
+            ),
+            (
+                "unknown variant `a`, expected `b`",
+                "A setting's value is not one of the names this application takes.",
+            ),
+            (
+                "invalid basic string",
+                "The file is not TOML as this application reads it.",
+            ),
+        ];
+        let mut todos = std::collections::BTreeSet::new();
+        for (message, what) in said {
+            let error = Error::toml("a = 1\n", Some(4..5), message);
+            let problem = error.explain(NOT_SET);
+            assert_eq!(problem.what(), what, "{message}");
+            assert_eq!(problem.means(), UNREAD);
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            todos.insert(problem.todo().to_owned());
+        }
+        // Each says what to do of its own.
+        assert_eq!(todos.len(), 9);
     }
 }

@@ -51,12 +51,16 @@ pub enum Kind {
     Unclosed,
     /// The YAML is refused, for the reason `lunarlight-yaml` names.
     Yaml(lunarlight_yaml::Kind),
+    /// A TOML reader refused the file, for the reason its message says, as
+    /// [`Error::toml`] reads it.
+    Toml(crate::Toml),
 }
 
 impl Kind {
     /// The kind's name, in `snake_case`: what a caller logs and matches on,
     /// and what a vector expects. A refusal of the YAML is named as
-    /// `lunarlight-yaml` names it.
+    /// `lunarlight-yaml` names it, and one of a TOML reader by its
+    /// [`Toml`](crate::Toml) reason.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -70,6 +74,7 @@ impl Kind {
             Self::Unclosed => "unclosed",
             Self::Nested => "nested",
             Self::Yaml(kind) => kind.name(),
+            Self::Toml(reason) => reason.name(),
         }
     }
 }
@@ -87,6 +92,7 @@ impl fmt::Display for Kind {
             Self::Unclosed => f.write_str("a quote nothing closes would take the value written"),
             Self::Nested => f.write_str("a list within a list has no place in an INI file"),
             Self::Yaml(kind) => kind.fmt(f),
+            Self::Toml(reason) => reason.fmt(f),
         }
     }
 }
@@ -171,8 +177,9 @@ impl Error {
     }
 
     /// Where it is, in bytes from the start of the file: where the file
-    /// passes a bound, or what the YAML reader names. Nothing where what
-    /// was asked is the reason, such as a key no file can hold.
+    /// passes a bound, or what the YAML or the TOML reader names. Nothing
+    /// where what was asked is the reason, such as a key no file can hold,
+    /// or where the TOML reader named no place.
     #[must_use]
     pub fn at(&self) -> Option<usize> {
         self.place.map(Place::offset)
@@ -194,10 +201,11 @@ impl Error {
 
     /// The key path of the setting the error is about, as the steps
     /// [`path::get`](crate::path::get) reaches it by, where it is about
-    /// one: the setting whose quote is open, or the key that was asked to
-    /// be set or reached. A key in a section of an INI file is its section
-    /// and then its groups; a key in no section is one step, which may
-    /// hold `/`.
+    /// one: the setting whose quote is open, the key that was asked to be
+    /// set or reached, or the setting a TOML reader's refusal is at. A key
+    /// in a section of an INI file is its section and then its groups; a
+    /// key in no section is one step, which may hold `/`. A TOML file's
+    /// path holds the index of an item of an array, from `0`, as a step.
     #[must_use]
     pub fn path(&self) -> Option<&[String]> {
         self.path.as_deref()
