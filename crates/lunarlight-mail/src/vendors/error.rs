@@ -4,7 +4,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::Credential;
+use lunarlight_http::{Credential, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
 use super::Provider;
@@ -70,6 +70,10 @@ pub enum Kind {
     Transient,
     /// The provider refused the request.
     Refused,
+    /// The request got no answer: it was not sent, no connection was made,
+    /// or the connection broke off or fell silent, as
+    /// [`unanswered`](Error::unanswered) says.
+    Unanswered,
 }
 
 impl Kind {
@@ -96,6 +100,7 @@ impl Kind {
             Self::ProviderDown => "provider_down",
             Self::Transient => "transient",
             Self::Refused => "refused",
+            Self::Unanswered => "unanswered",
         }
     }
 }
@@ -131,6 +136,7 @@ impl fmt::Display for Kind {
             Self::ProviderDown => "the provider failed on its side",
             Self::Transient => "the provider asked to be asked again later",
             Self::Refused => "the provider refused the request",
+            Self::Unanswered => "the request got no answer",
         })
     }
 }
@@ -147,6 +153,7 @@ pub struct Error {
     retry_after: Option<Duration>,
     said: Option<Quoted>,
     sizes: Option<(usize, usize)>,
+    unanswered: Option<UnansweredKind>,
 }
 
 impl Error {
@@ -160,6 +167,15 @@ impl Error {
             retry_after: None,
             said: None,
             sizes: None,
+            unanswered: None,
+        }
+    }
+
+    /// That the request to `provider` went unanswered, as `how` says.
+    pub(crate) fn unanswered_as(provider: Provider, how: UnansweredKind) -> Self {
+        Self {
+            unanswered: Some(how),
+            ..Self::new(Kind::Unanswered, provider)
         }
     }
 
@@ -252,15 +268,49 @@ impl Error {
         self.sizes
     }
 
+    /// How far the request got where it went unanswered, as the caller's
+    /// client said.
+    #[must_use]
+    pub const fn unanswered(&self) -> Option<UnansweredKind> {
+        self.unanswered
+    }
+
     /// Whether the same request may pass if it is sent again later: the
     /// provider refused for its rate limit, failed on its side, or asked to
-    /// be asked again.
+    /// be asked again, or the request went unanswered for a reason other
+    /// than one that refuses it again, as `lunarlight_http` tells one.
     #[must_use]
     pub const fn transient(&self) -> bool {
-        matches!(
-            self.kind,
-            Kind::RateLimited | Kind::ProviderDown | Kind::Transient
-        )
+        match self.unanswered {
+            Some(how) => !how.refused_before_sending(),
+            None => matches!(
+                self.kind,
+                Kind::RateLimited | Kind::ProviderDown | Kind::Transient
+            ),
+        }
+    }
+
+    /// Whether another provider may take the message this one did not:
+    /// every reason is this provider's own, its bounds, its rules, its
+    /// credential, its rate or its state, but two. A recipient it refused
+    /// is refused for the recipient, an address that does not exist or one
+    /// that bounced or complained, which no other provider is to be made
+    /// to reach; and an inline part with no HTML to show it is refused by
+    /// every provider.
+    #[must_use]
+    pub const fn elsewhere(&self) -> bool {
+        !matches!(self.kind, Kind::RejectedRecipient | Kind::InlineWithoutHtml)
+    }
+
+    /// Whether the message may have reached the provider all the same: the
+    /// request went unanswered after its connection was made, so it may
+    /// have been taken, and sending it elsewhere may send it twice.
+    #[must_use]
+    pub const fn perhaps_taken(&self) -> bool {
+        match self.unanswered {
+            Some(how) => how.connected(),
+            None => false,
+        }
     }
 }
 
@@ -270,9 +320,10 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.provider, self.kind)?;
-        match (self.status, &self.code) {
-            (Some(status), Some(code)) => write!(f, " ({status} {code})")?,
-            (Some(status), None) => write!(f, " ({status})")?,
+        match (self.status, &self.code, self.unanswered) {
+            (Some(status), Some(code), _) => write!(f, " ({status} {code})")?,
+            (Some(status), None, _) => write!(f, " ({status})")?,
+            (None, _, Some(how)) => write!(f, " ({})", how.name())?,
             _ => {}
         }
         if let Some(wait) = self.retry_after {

@@ -78,6 +78,7 @@
       "too_large": "the message is larger than the provider takes",
       "too_many_recipients": "the message names more recipients than the provider takes",
       "transient": "the provider asked to be asked again later",
+      "unanswered": "the request got no answer",
       "unsupported": "the provider takes nothing of what is asked"
     },
     "MOST_ANSWER_BYTES": 65536,

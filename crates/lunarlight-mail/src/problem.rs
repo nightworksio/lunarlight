@@ -141,6 +141,16 @@ impl Explain for crate::vendors::Error {
                 UNTAKEN,
                 "Send the message again once the wait it asked for has passed.",
             ),
+            (Vendor::Unanswered, _) if self.perhaps_taken() => (
+                "The provider took the request and gave no answer.",
+                "The message may have been taken, and may reach its recipients.",
+                "Check whether it arrived before it is sent again, through this provider or another.",
+            ),
+            (Vendor::Unanswered, _) => (
+                "The provider could not be reached.",
+                UNASKED,
+                "Send it again once the provider can be reached, or through another provider.",
+            ),
             (Vendor::AuthFailed, _) => (
                 "The provider did not take the credential, or it may not send.",
                 UNTAKEN,
@@ -219,6 +229,7 @@ mod tests {
     #[test]
     fn each_kind_of_a_provider_says_what_it_means_and_what_to_do() {
         use crate::vendors::{Error as Refusal, Kind as Vendor, Provider};
+        use lunarlight_http::UnansweredKind;
 
         let unsent = |kind| Refusal::new(kind, Provider::Postmark);
         let answered = |kind| unsent(kind).answered(422, Some("300".to_owned()), None, None);
@@ -240,6 +251,14 @@ mod tests {
             (
                 answered(Vendor::Refused),
                 "The provider refused the request",
+            ),
+            (
+                Refusal::unanswered_as(Provider::Gmail, UnansweredKind::TimedOut),
+                "The provider took the request and gave no answer",
+            ),
+            (
+                Refusal::unanswered_as(Provider::Gmail, UnansweredKind::Unconnected),
+                "The provider could not be reached",
             ),
         ] {
             let problem = error.explain(MAIL);

@@ -23,6 +23,7 @@ pub(crate) const KINDS: &[(Kind, &str)] = &[
     (Kind::ProviderDown, "provider_down"),
     (Kind::Transient, "transient"),
     (Kind::Refused, "refused"),
+    (Kind::Unanswered, "unanswered"),
 ];
 
 #[test]
@@ -106,4 +107,42 @@ fn a_size_says_whether_it_counts_bytes_or_recipients() {
          recipients, and may be 50"
     );
     assert_eq!(large.status(), None);
+}
+
+#[test]
+fn a_request_that_went_unanswered_says_how_far_it_got() {
+    use lunarlight_http::UnansweredKind;
+
+    for how in UnansweredKind::ALL {
+        let error = Error::unanswered_as(Provider::Gmail, how);
+        assert_eq!(
+            (error.reason(), error.unanswered(), error.status()),
+            (Kind::Unanswered, Some(how), None)
+        );
+        assert_eq!(
+            error.to_string(),
+            format!("Gmail: the request got no answer ({})", how.name())
+        );
+        assert_eq!(error.transient(), !how.refused_before_sending(), "{how:?}");
+        assert_eq!(error.perhaps_taken(), how.connected(), "{how:?}");
+        assert!(error.elsewhere());
+    }
+    assert_eq!(
+        Error::new(Kind::Refused, Provider::Gmail).unanswered(),
+        None
+    );
+    assert!(!Error::new(Kind::ProviderDown, Provider::Gmail).perhaps_taken());
+}
+
+#[test]
+fn every_reason_but_a_recipient_s_and_an_unshown_inline_part_is_one_another_may_not_share() {
+    for &(kind, name) in KINDS {
+        let error = Error::new(kind, Provider::Postmark);
+        assert_eq!(
+            error.elsewhere(),
+            !matches!(kind, Kind::RejectedRecipient | Kind::InlineWithoutHtml),
+            "{name}"
+        );
+        assert!(!error.perhaps_taken(), "{name}");
+    }
 }

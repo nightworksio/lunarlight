@@ -30,6 +30,9 @@
 //!   message too large, a credential refused, a provider that is down and
 //!   any other refusal apart, with the provider's own code for it and an
 //!   excerpt of what it said, every credential withheld.
+//! - [`InTurn`] sends a message through a list of APIs in turn, the next
+//!   asked where one refuses it for a reason another may not share, each
+//!   step handing out the request to send and taking what came of it.
 //!
 //! Nothing here sends a request, reads a clock or holds an AWS key: an
 //! Amazon SES request is signed by its caller, with `lunarlight_aws`'s
@@ -41,6 +44,7 @@ mod answer;
 pub(crate) mod error;
 mod json;
 mod raw;
+mod turn;
 
 use lunarlight_http::{
     Authorization, Base, Credential, IdempotencyKey, Method, Plain, Request, is_segment_value,
@@ -49,6 +53,7 @@ use lunarlight_secret::{Secret, SecretText};
 
 pub use error::{Error, Kind};
 pub use raw::FORM_BOUNDARY;
+pub use turn::{InTurn, Next, Outcome, Waiting};
 
 use crate::address::host_name;
 use crate::message::Message;
