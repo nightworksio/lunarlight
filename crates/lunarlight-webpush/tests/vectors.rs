@@ -64,7 +64,7 @@ mod runner {
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
     use lunarlight_testkit::exchange::response;
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::vectors::{Vector, unhex};
     use lunarlight_testkit::{FakeClock, FakeRandom, answered};
     use lunarlight_webpush::{
         Answer, Endpoint, Error, Message, Sender, Subscription, Topic, Urgency,
@@ -115,13 +115,6 @@ mod runner {
         }))
     }
 
-    fn hex(text: &str) -> Vec<u8> {
-        (0..text.len())
-            .step_by(2)
-            .map(|at| u8::from_str_radix(&text[at..at + 2], 16).unwrap())
-            .collect()
-    }
-
     /// The texts the token signs, where its signature holds by `key`.
     fn token(token: &str, key: &VapidKey) -> Json {
         let read = Compact::read(token).unwrap();
@@ -152,7 +145,7 @@ mod runner {
         let now: Timestamp = text(&input["now"]).parse().unwrap();
         let mut sender = Sender::new(
             RustCrypto::new(FakeRandom::seeded(8291)),
-            RustCrypto::new(FakeRandom::of(hex(text(&input["drawn"])))),
+            RustCrypto::new(FakeRandom::of(unhex(text(&input["drawn"])).unwrap())),
             FakeClock::at(now),
             key.clone(),
             subject,
