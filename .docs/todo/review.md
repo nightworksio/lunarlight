@@ -944,3 +944,10 @@ reader it matches does (P9.52).
       a code, as OIDC Core allows. Change (the owner, 2026-12-13): a rule,
       `require_hashes`, refuses one that lacks the hash of what the rules
       name, in Rust, the bridge, TS and PHP, with vectors.
+- [ ] **Q23.10 Every PHP check that reads the time takes a clock.** (S)
+      `IdTokenRules` takes an optional PSR-20 `ClockInterface`;
+      `Verifier::verify` and `OpenId::verify` take `?DateTimeInterface
+      $now` where their Rust twins take a `Clock`. Change: both take
+      `?ClockInterface $clock` the same way. `Signer::sign`'s instant and
+      `Verified::once`'s and `Seen::insert`'s deadlines stay values, as
+      in Rust.
