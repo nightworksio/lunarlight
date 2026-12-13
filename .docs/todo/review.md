@@ -973,3 +973,11 @@ reader it matches does (P9.52).
       `lower` and `upper`. Change: each that folds a protocol's ASCII
       text folds it with bytes', as Rust does; each that folds a
       language's text says why it is Unicode's.
+- [ ] **Q23.14 A secret found in a URL is known for its exchange.** (M)
+      A cassette takes a secret out of a request's URL, path or query,
+      and records it again where the answer echoes it, as a reset token
+      in a hidden field. Change (the owner, 2026-12-14): redact says what
+      it took out, in every language, and a cassette holds each value it
+      took from the URL, of a length worth hunting, as a known secret of
+      that exchange: taken out of its headers and bodies, and refused by
+      the leak gate; the format unchanged.
