@@ -18,6 +18,11 @@
 //!   sets no deadline, and then a deadline cannot be set on it.
 //! - [`Rate`], a token bucket, and [`Budget`], the most a run may send and
 //!   read, with [`Spent`] for the limit a refused request met.
+//! - [`Allowance`], what a run may spend in a [`Unit`] the caller names,
+//!   tokens, characters, requests or bytes, reserved at an estimate before
+//!   a piece of work starts and settled to what it came to, with
+//!   [`Overdrawn`] for a piece of work it cannot pay for. A text is
+//!   counted in the [`Measure`] its limit counts in.
 //! - [`Retry`], how many attempts in all and after how long a request is sent,
 //!   [`Hint`], where a service names in its answer's body how long to
 //!   wait or that it refused for its rate limit, and [`Jitter`], how far a
@@ -36,8 +41,9 @@
 //!   answer is to it, and [`Tripped`] why it refused a request; a breaker
 //!   whose store fails refuses every request.
 //!
-//! With the `problem` feature, which is off by default, a [`Spent`] and a
-//! [`Tripped`] explain themselves as a `lunarlight_problem::Problem`.
+//! With the `problem` feature, which is off by default, a [`Spent`], an
+//! [`Overdrawn`] and a [`Tripped`] explain themselves as a
+//! `lunarlight_problem::Problem`.
 //!
 //! # With the egress policy
 //!
@@ -107,6 +113,7 @@
 // sum is checked or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod allowance;
 mod at_once;
 mod breaking;
 mod budget;
@@ -123,6 +130,7 @@ mod retrying;
 #[cfg(test)]
 mod testing;
 
+pub use allowance::{Allowance, Overdrawn, Reserved, Unit};
 pub use at_once::AtOnce;
 pub use breaking::{Breaking, Tripped, outcome};
 pub use budget::{Budget, Spent};
@@ -135,6 +143,9 @@ pub use lunarlight_backoff::Jitter;
 /// and what a request came to, as a caller names them from the crate it
 /// configures.
 pub use lunarlight_backoff::{Admission, AdmissionKind, Backoff, Breaker, Outcome, Target, Trip};
+/// How a text is counted, as a limit counts it, for a run whose allowance
+/// is in characters, so a caller names it from the crate it configures.
+pub use lunarlight_lines::Measure;
 pub use pace::Pace;
 pub use rate::Rate;
 pub use retry::{Decision, Heard, Retry, Wait};

@@ -24,6 +24,8 @@ lunarlight-clock.workspace = true
 lunarlight-http.workspace = true
 # The wait a service names in its answer's body, read where a hint says.
 lunarlight-json.workspace = true
+# How a text is counted, for an allowance in characters.
+lunarlight-lines.workspace = true
 # The twin and the forwards of `Kept`, written by its macro.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }

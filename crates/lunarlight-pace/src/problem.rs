@@ -1,7 +1,8 @@
-//! A spent budget and a tripped breaker, explained.
+//! A spent budget, an overdrawn allowance and a tripped breaker, explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
+use crate::allowance::Overdrawn;
 use crate::breaking::Tripped;
 use crate::budget::Spent;
 use crate::kept::KeptError;
@@ -24,6 +25,20 @@ impl Explain for Spent {
             format!("The request was not sent: {self}."),
             "Nothing was sent, so nothing was changed there, and no request of this run will be.",
             todo,
+        )
+    }
+}
+
+/// The work was refused before it started, so nothing was spent on it. The
+/// allowance is a limit the caller set, so what to do is to look at the run
+/// before raising it.
+impl Explain for Overdrawn {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            format!("The work was not started: {self}."),
+            "Nothing was spent on it, and what the run spent before stays spent.",
+            "Find out what spent so much, and raise the allowance if the run needs it.",
         )
     }
 }
@@ -126,6 +141,26 @@ mod tests {
         );
         assert_eq!(problem.todo(), "Check the store the breaker is kept in.");
         assert_eq!(problem.detail(), Some("the store is gone"));
+    }
+
+    #[test]
+    fn an_overdrawn_allowance_says_what_was_asked_and_what_to_do() {
+        let allowance = crate::Allowance::new(crate::Unit::TOKENS, 1_000);
+        let overdrawn = allowance.spend(1_001).unwrap_err();
+        let problem = overdrawn.explain(SPENT);
+        assert_eq!(problem.code(), SPENT);
+        assert_eq!(
+            problem.what(),
+            "The work was not started: the allowance of 1000 tokens cannot pay for 1001 more tokens: 1000 are left."
+        );
+        assert_eq!(
+            problem.means(),
+            "Nothing was spent on it, and what the run spent before stays spent."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Find out what spent so much, and raise the allowance if the run needs it."
+        );
     }
 
     #[test]
