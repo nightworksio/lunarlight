@@ -754,7 +754,7 @@ the architecture table lands with the crate.
       deadline cannot be set on it and the compiler says so. The
       TypeScript twin, where pace has one, does the same.
 
-- [ ] **P9.54 forge and feed poll through http's ReadBack.** (agent:
+- [x] **P9.54 forge and feed poll through http's ReadBack.** (agent:
       `lunarlight-extractor`, M) forge's `List` and feed's reads take a
       `Cursor` and the most pages, read back through
       `lunarlight_http::poll::ReadBack`, and answer the next cursor and

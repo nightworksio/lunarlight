@@ -659,7 +659,7 @@ taken until they do.
       crypto-rustcrypto alone, and no job runs clippy per feature.
       Change: `alone.sh` builds with `-D warnings`, the rule binds every
       closure parameter, and the per-feature build runs clippy.
-- [ ] **Q18.23 One mutants action for both workspaces.** (S) The
+- [x] **Q18.23 One mutants action for both workspaces.** (S) The
       `extension-whole` job in `whole.yml` repeats the steps of
       `.github/actions/mutants`, which runs the root workspace's
       `mutants.sh` alone. Change: the action takes a working directory
@@ -672,12 +672,12 @@ taken until they do.
       statement's `Unreadable` and gettext's `Unevaluable` each build their
       kind with `ZendStr::new`. Change: one helper for each in
       `failure.rs`, generic over the bridge component, that each calls.
-- [ ] **Q18.25 The readmes rule reads no PHP packages.** (S) `lunarlight-arch`'s
+- [x] **Q18.25 The readmes rule reads no PHP packages.** (S) `lunarlight-arch`'s
       `readmes.rs` (lines 9 and 259) and its tests still look under
       `packages/php`, which holds only the stubs package. Change: the rule
       reads the crates and the TypeScript packages, and the stubs package
       if it has a README to hold.
-- [ ] **Q18.26 Redact's patterns say why they are PCRE-safe.** (S) The
+- [x] **Q18.26 Redact's patterns say why they are PCRE-safe.** (S) The
       shapes' patterns in `shape.rs`, `shape/syntax.rs` and `block.rs` are
       written so Rust, PCRE and JavaScript read them alike, and the reason
       given was the PHP twins. They are published in `tables.json` as data
@@ -686,29 +686,29 @@ taken until they do.
 
 ## Q19 The review of 2026-12-13, of `f4afc97e..5a56fba7`
 
-- [ ] **Q19.1 A poll that fails on a later page skips what it held.** (S)
+- [x] **Q19.1 A poll that fails on a later page skips what it held.** (S)
       `poll.rs` and its TypeScript twin: a later page that is no success
       leaves the read uncut, and the cursor takes the first page's
       validators and newest time, so the items of the failed page are
       never read. Change: such a read is cut, and its cursor skips nothing
       unread; the two vectors that pinned the old answer say so.
-- [ ] **Q19.2 An item at the mark's time is asked of the seen ids.** (S)
+- [x] **Q19.2 An item at the mark's time is asked of the seen ids.** (S)
       `Cursor::knows` takes an item whose time equals the mark as read
       without asking `seen`, so with whole-second times an item made in
       the same second as the last one read is dropped. Change: an item at
       the mark is known only if its id was seen, with a vector of a new
       item at the mark.
-- [ ] **Q19.3 The TypeScript twins refuse what Rust's types cannot hold.**
+- [x] **Q19.3 The TypeScript twins refuse what Rust's types cannot hold.**
       (S) `ByteReader.take(-1)`, `ReadBack.cursor(-1)` and
       `cursor(NaN)`, and `new ReadBack(c, NaN)` answer where Rust cannot
       be asked. Change: a length or count that is no non-negative integer
       is refused.
-- [ ] **Q19.4 Base64url and byte structures through their components.**
+- [x] **Q19.4 Base64url and byte structures through their components.**
       (S) token (`format.rs`, `token.rs`, `mint.rs`) and oauth (`pkce.rs`)
       encode base64url by hand beside crypto's `encode_base64url`;
       store's `Pieced` head and testkit's aes128gcm header are read by
       hand beside bytes' `Reader`. Change: each calls the component.
-- [ ] **Q19.5 What the review asked of store and the extension.** (S)
+- [x] **Q19.5 What the review asked of store and the extension.** (S)
       `with_closed` is named `with_closing`, as `closing()` reads it;
       store-postgres refuses an answer bound of zero; the extension's
       `registered`, which turns any pointer into a reference, is an
