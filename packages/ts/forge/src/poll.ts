@@ -1,9 +1,9 @@
 // A listing read back by a poll to where the poll before stopped, as http's `Polled` holds what it
 // found. A listing of issues is asked for what changed since the cursor's mark alone, as each forge
-// can ask, and read to its end: Forgejo lists issues by when each was made, not by when it last
-// changed, so an issue made long ago and changed since is listed past ones the poll before had
-// read. GitHub and GitLab list them by when each last changed, where the read to the end costs at
-// most a page more.
+// can ask, and read whole: Forgejo lists issues by when each was made, not by when it last changed,
+// so an issue made long ago and changed since is listed past ones the poll before had read. GitHub
+// and GitLab list them by when each last changed, where the read whole costs at most a page more.
+// Its first page is asked with the cursor's validators all the same, as every listing's is.
 //
 // A listing of commits is by their dates, which their authors' clocks wrote: a merge of commits
 // dated before the head the poll before read lists them past that head, on a page the read may stop
@@ -51,7 +51,7 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
     readonly #weigh: (forge: Forge, body: string) => readonly Weighed<T>[];
     readonly #before: Cursor;
     readonly #most: number;
-    /** Whether the listing is held to what changed since the cursor's mark, and read to its end. */
+    /** Whether the listing is held to what changed since the cursor's mark, and read whole. */
     readonly #since: boolean;
     #read: ReadBack;
     #url: SecretText;
@@ -81,7 +81,9 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
         this.#read = this.#reading();
         this.#url = this.#listing.first();
         this.#found = [];
-        return this.#read.asked(this.#listing.request(this.#url));
+        // A read whole asks with no validators of its own, and a listing of issues is asked with them
+        // all the same.
+        return this.#before.asked(this.#listing.request(this.#url));
     }
 
     /**
@@ -126,10 +128,11 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
         return run(this, send);
     }
 
-    /** The read of the listing, to its end where it is held to what changed since the mark. */
+    /** The read of the listing, whole where it is held to what changed since the mark. */
     #reading(): ReadBack {
-        const read = new ReadBack(this.#before, this.#most);
-        return this.#since ? read.toTheEnd() : read;
+        return this.#since
+            ? ReadBack.whole(this.#before, this.#most)
+            : new ReadBack(this.#before, this.#most);
     }
 
     /**
