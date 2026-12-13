@@ -61,8 +61,10 @@ pub(crate) fn split(name: &str) -> (Option<&str>, &str) {
     }
 }
 
-/// Whether `char` is space as XML counts it. Unicode's other spaces are
-/// text.
+/// Whether `char` is space as XML counts it: the `S` of XML 1.0, section
+/// 2.3, which has no form feed. Unicode's other spaces are text. HTML's
+/// space (`html::lex::is_space`) looks alike and follows the HTML
+/// standard, which has the form feed, so the two are kept apart.
 pub(crate) const fn is_space(char: char) -> bool {
     matches!(char, ' ' | '\t' | '\n' | '\r')
 }

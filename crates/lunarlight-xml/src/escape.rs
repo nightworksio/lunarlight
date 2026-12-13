@@ -74,6 +74,11 @@ pub enum LineEnd {
 
 /// How text and values are escaped.
 ///
+/// It follows XML 1.0: the references of section 4.1 and the
+/// predefined entities of section 4.6. The escapes of ci, markdown, yaml,
+/// TOML, codegen and shown look alike and each follows the definition of
+/// its own reader, so none is shared with another.
+///
 /// What it writes reads back as given in HTML too, as text and as a value
 /// between quotes: every reference it writes is one HTML reads the same
 /// way. A value HTML has written without quotes is given quotes along with

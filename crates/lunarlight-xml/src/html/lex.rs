@@ -46,8 +46,11 @@ pub(super) enum Token<'t> {
     Eof,
 }
 
-/// Whether `byte` is space as HTML counts it. A form feed is space; a
-/// carriage return is, because a browser reads every one as a line feed.
+/// Whether `byte` is space as HTML counts it: the ASCII whitespace of the
+/// WHATWG Infra standard, which HTML's tokenizer reads. A form feed is
+/// space; a carriage return is, because a browser reads every one as a line
+/// feed. XML's space (`name::is_space`) looks alike and follows XML 1.0,
+/// which has no form feed, so the two are kept apart.
 pub(super) const fn is_space(byte: u8) -> bool {
     matches!(byte, b'\t' | b'\n' | b'\x0c' | b'\r' | b' ')
 }
