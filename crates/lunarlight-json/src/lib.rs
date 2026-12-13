@@ -20,6 +20,10 @@
 //!   line of its own where the members are, with their indentation, colon
 //!   and comma style, and with `\u` escapes, `\/` or upper-case hex where
 //!   the document uses them.
+//! - A [`Session`] makes several edits on one text, each planned on the
+//!   text as the ones before it left it: a key set after it was added, or
+//!   an object made and then filled. [`Session::edits`] answers them all as
+//!   byte ranges of the text it was given, every byte no edit touched kept.
 //!
 //! - [`Document::canonical`] and [`Node::canonical`] write a value as RFC
 //!   8785, the JSON Canonicalization Scheme, writes it, for a hash or a
@@ -104,6 +108,7 @@ mod pointer;
 #[cfg(feature = "problem")]
 mod problem;
 mod scan;
+mod session;
 #[cfg(feature = "serde")]
 pub mod strict;
 mod style;
@@ -121,3 +126,4 @@ pub use new::New;
 pub use options::{Indent, Limits, LineEnd, Options};
 pub use parse::parse;
 pub use pointer::{Pointer, PointerError, PointerKind};
+pub use session::Session;
