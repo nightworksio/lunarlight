@@ -42,6 +42,18 @@
 //! every file of it. Anything else is version 2. The TypeScript reader
 //! answers the vectors in `vectors/cassette/` as this crate does.
 //!
+//! # A secret in a URL
+//!
+//! A URL is scrubbed as a header's value is, by `lunarlight-redact`, around
+//! the markers a request already holds: a key in its query, a login before
+//! its host, and a secret in its path, where a webhook's URL carries its
+//! token. Slack's, Discord's and Telegram's are found by their shapes; a
+//! path of the caller's own is named by the segment's prefix with
+//! `lunarlight_redact::Shape::segment_after`, given to
+//! [`Scrub::redacting`] beside the shapes that ship. What is taken reads
+//! `[REDACTED]`, which a replay takes for any text, so the request with the
+//! secret in it still finds its exchange.
+//!
 //! # The leak gate
 //!
 //! Scrubbing looks for what it knows, and what it does not know stays. So a

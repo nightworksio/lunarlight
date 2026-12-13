@@ -16,9 +16,10 @@ mod runner {
 
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD;
-    use lunarlight_cassette::{Body, Cassette, Limits, Matching, Replay};
+    use lunarlight_cassette::{Body, Cassette, Limits, Matching, Replay, Scrub};
     use lunarlight_http::{Http, Method, PathTemplate, Request, Response};
-    use lunarlight_secret::SecretText;
+    use lunarlight_redact::{Redactor, Shape};
+    use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::answered;
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value, json};
@@ -119,6 +120,27 @@ mod runner {
         request
     }
 
+    /// What a scrub of the rules `given` makes of `cassette`: the shapes it
+    /// names beside those that ship, and the secrets it knows.
+    fn scrubbed(given: &Value, cassette: &Cassette) -> Value {
+        let mut shapes = Shape::standard().unwrap();
+        for shape in given["shapes"].as_array().into_iter().flatten() {
+            let name = shape["name"].as_str().unwrap();
+            shapes.push(match shape["after"].as_str() {
+                Some(prefix) => Shape::segment_after(name, prefix).unwrap(),
+                None => Shape::new(name, shape["pattern"].as_str().unwrap()).unwrap(),
+            });
+        }
+        let secrets = texts(&given["knowing"]).into_iter().map(Secret::new);
+        let scrub = Scrub::default()
+            .redacting(Redactor::builder().shapes(shapes))
+            .knowing(secrets);
+        match scrub.scrubbed(cassette) {
+            Ok(scrubbed) => json!({ "ok": read(&scrubbed) }),
+            Err(refused) => json!({ "error": refused.kind() }),
+        }
+    }
+
     fn replayed(input: &Value, cassette: Cassette) -> Value {
         let mut replay = Replay::new(cassette).matching(matching(input));
         if input["repeating"] == true {
@@ -180,6 +202,9 @@ mod runner {
                     },
                     Ok(cassette) if input["requests"].is_array() => {
                         json!({ "ok": replayed(input, cassette) })
+                    }
+                    Ok(cassette) if input["scrub"].is_object() => {
+                        scrubbed(&input["scrub"], &cassette)
                     }
                     Ok(cassette) => json!({ "ok": read(&cassette) }),
                 };

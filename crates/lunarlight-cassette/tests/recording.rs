@@ -12,6 +12,7 @@ mod tests {
     use lunarlight_http::{
         Credential, Headers, Http, HttpError, Method, Request, Response, UnansweredKind,
     };
+    use lunarlight_redact::{Redactor, Shape};
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::{FakeClock, ScriptedHttp, answered, poll_once};
 
@@ -331,6 +332,56 @@ mod tests {
             assert_eq!(Some(refused), unsent.unsendable(), "{unsent}");
         }
         assert_eq!(replay.finish(), Ok(()), "nothing was asked of it");
+    }
+
+    /// A webhook's URL is its credential, and a caller that holds it as a
+    /// plain text, with no secret in it, is still kept from writing it.
+    #[test]
+    fn a_secret_in_a_urls_path_is_not_written_and_still_replays() {
+        let hook = ["https://hooks", ".slack.com/services/T0ABCDEFG/B0ABCDEFG/"].concat();
+        let reset = "https://app.example/password/reset/";
+        let secret = ["n0tAr3al", "Sec4etF0rAnyW3bh"].concat();
+        let (posted, opened) = (format!("{hook}{secret}"), format!("{reset}{secret}"));
+        let http = ScriptedHttp::default()
+            .answering(Method::Post, posted.as_str(), answer("ok"))
+            .answering(Method::Get, opened.as_str(), answer("<form>"));
+        let mut shapes = Shape::standard().unwrap();
+        shapes.push(Shape::segment_after("reset", "/password/reset/").unwrap());
+        let scrub = Scrub::default().redacting(Redactor::builder().shapes(shapes));
+        let recorder = Recorder::new(http, clock()).scrubbing(scrub);
+        let sent = |method, url: &str| Request::new(method, url.into()).body("{}");
+        answered(recorder.send(sent(Method::Post, &posted)))
+            .unwrap()
+            .unwrap();
+        answered(recorder.send(sent(Method::Get, &opened)))
+            .unwrap()
+            .unwrap();
+        let made = recorder.cassette().unwrap();
+        let urls: Vec<&str> = made
+            .exchanges
+            .iter()
+            .map(|one| one.request.url.as_str())
+            .collect();
+        assert_eq!(
+            urls,
+            [format!("{hook}[REDACTED]"), format!("{reset}[REDACTED]")]
+        );
+        assert!(!made.to_json().unwrap().contains(&secret));
+
+        let replay = Replay::new(made);
+        let other = ["an0ther", "Sec4etF0rAnyW3bh"].concat();
+        let again = |method, url: String| answered(replay.send(sent(method, &url)));
+        assert!(
+            again(Method::Post, format!("{hook}{other}"))
+                .unwrap()
+                .is_ok()
+        );
+        assert!(
+            again(Method::Get, format!("{reset}{other}"))
+                .unwrap()
+                .is_ok()
+        );
+        assert_eq!(replay.finish(), Ok(()));
     }
 
     /// The port's promises about what a request says of itself.
