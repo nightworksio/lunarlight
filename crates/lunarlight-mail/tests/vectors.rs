@@ -671,8 +671,13 @@ mod runner {
 
     fn answer(case: &str, input: Json) -> Json {
         #[cfg(feature = "vendors")]
-        if case.starts_with("vendors/") {
-            return vendors::answer(case, input);
+        if let Some(kind) = case.strip_prefix("vendors/") {
+            return match kind.split('/').next() {
+                Some("request") => vendors::request_case(input),
+                Some("answer") => vendors::answer_case(input),
+                Some("turn") => vendors::turn_case(input),
+                _ => panic!("{case}: no such kind of case"),
+            };
         }
         let answer = match case.split('/').next() {
             Some("address") => address(input),

@@ -288,21 +288,30 @@ fn refused(error: &Error) -> Json {
     expected
 }
 
-pub(super) fn answer(case: &str, input: Json) -> Json {
-    let answer = match case.split('/').nth(1) {
-        // A message whose parts are refused is no request: its own kind is
-        // the answer, as a `message/` case's is.
-        Some("request") => match letter_of(input) {
-            (Ok(message), extras, setting) => request(&parsed(setting), &message, &extras),
-            (Err(refused), ..) => return json!({ "error": refused.kind() }),
-        },
-        Some("answer") => read(input).map_err(Refused::Crate),
-        Some("turn") => {
-            let (message, extras, turn) = letter_of(input);
-            Ok(turned(parsed(turn), &message.unwrap(), &extras))
-        }
-        _ => panic!("{case}: no such kind of case"),
-    };
+/// A `vendors/request/` case's answer: the request, or its refusal. A
+/// message whose parts are refused is no request: its own kind is the
+/// answer, as a `message/` case's is.
+pub(super) fn request_case(input: Json) -> Json {
+    match letter_of(input) {
+        (Ok(message), extras, setting) => finished(request(&parsed(setting), &message, &extras)),
+        (Err(refused), ..) => json!({ "error": refused.kind() }),
+    }
+}
+
+/// A `vendors/answer/` case's answer: what the provider's answer is read
+/// as.
+pub(super) fn answer_case(input: Json) -> Json {
+    finished(read(input).map_err(Refused::Crate))
+}
+
+/// A `vendors/turn/` case's answer: what came of the turn.
+pub(super) fn turn_case(input: Json) -> Json {
+    let (message, extras, turn) = letter_of(input);
+    finished(Ok(turned(parsed(turn), &message.unwrap(), &extras)))
+}
+
+/// `answer` as a vector expects it: `ok` and the answer, or the refusal.
+fn finished(answer: Result<Json, Refused>) -> Json {
     match answer {
         Ok(answer) => json!({ "ok": answer }),
         Err(refusal) => refusal.answer(|error| refused(&error)),
