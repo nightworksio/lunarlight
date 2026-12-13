@@ -64,7 +64,8 @@ HTTP fixtures, and `doctor` reports.
 ### 1.4 Non-goals
 
 - Not an application framework: no DI container, no router, no ORM, no config
-  loader that owns your config.
+  loader that owns your config. Moth, above the kit (2.4), is the framework,
+  and nothing in the kit names it.
 - No async runtime. Nothing in a core crate depends on tokio.
 - Not a general HTTP client. `egress` *wraps* reqwest / fetch / Spin, it does
   not replace them.
@@ -449,6 +450,19 @@ Each feature of the module has a size budget, gzipped, and
   and `problem` for its error answers.
 
 ---
+
+### 2.4 Moth, the framework above the kit
+
+Moth is an application framework made of the components: an application
+declared once, its routes, jobs, queues, webhooks, commands, ports and
+config, runs natively, on Cloudflare Workers, on Spin, on Fastly Compute
+and on AWS Lambda. It is optional, and written in Rust only. Its core and
+its feature crates keep the kit's rules, building for both wasm32 targets
+with no runtime; only its host crates name one. Each of its crates names
+in its row of the architecture table the outside crates it may use, and no
+crate of the kit, binding, harness or tool names a crate of Moth. Its
+design is in [.docs/spec/moth.md](.docs/spec/moth.md), and why it is so in
+[ADR-0012](.docs/adr/0012-moth-a-framework-above-the-kit.md).
 
 ## 3. Repository layout
 

@@ -1,0 +1,175 @@
+# Lunarlight — specification, Moth
+
+Part of [SPEC.md](../../SPEC.md), whose section 2.4 places Moth above the
+kit. [ADR-0012](../adr/0012-moth-a-framework-above-the-kit.md) says why it
+is shaped this way.
+
+## What Moth is
+
+Moth is an application framework built from Lunarlight's components. An
+application is declared once, its routes, jobs, queues, webhooks,
+commands, ports and config, and runs on any host Moth serves: a native
+process, Cloudflare Workers, Spin, Fastly Compute and AWS Lambda. What
+each host does differently, how a request arrives, where a row is kept,
+what a queue is, is the host's crate's to know, and the application names
+none of it.
+
+The kit under it stays what SPEC 1 says it is: components taken one at a
+time, none of which decides how an application is shaped. Moth is the one
+place that does decide, and nobody has to take it. No component of the
+kit names a crate of Moth.
+
+Moth is written in Rust only. An application in PHP or TypeScript keeps
+the framework of its language and takes the kit's components through the
+extension, the module and the twins.
+
+What Moth is not:
+
+- Not a container. Nothing is registered or looked up by type while the
+  application runs; every wire is checked by the compiler.
+- Not an ORM. SQL is written by hand, with its parameters typed.
+- No procedural macros. An application is plain Rust: builders, and
+  declarative macros as the kit's `port!` is one.
+
+## Crates
+
+| Crate | What it holds | May name |
+|-------|---------------|----------|
+| `moth` | the core: the router, the context and its extractors, the pipeline, the entry points | kit components, and the outside crates its row lists |
+| `moth-<feature>` | a part that an application may leave out: `moth-sql`, `moth-queue`, `moth-workflow`, `moth-auth`, `moth-otel`, `moth-contract`, `moth-cli` | `moth`, kit components, and the outside crates its row lists |
+| `moth-<host>` | a host: `moth-tokio`, `moth-workers`, `moth-spin`, `moth-fastly`, `moth-lambda` | `moth`, the feature crates whose ports it gives, the kit's adapters for its host, and the outside crates its row lists |
+
+Three rules hold the split, each enforced by `lunarlight-arch` as the
+kit's are:
+
+1. **Nothing below names Moth.** No component, adapter, binding, harness
+   or tool of the kit names a crate of Moth. Moth names the kit's
+   components and adapters, and not the `lunarlight` crate, which nothing
+   but the bindings and the harnesses uses.
+2. **The core is runtime-free.** `moth` and every feature crate build for
+   `wasm32-unknown-unknown` and `wasm32-wasip2`, and reach none of the
+   crates SPEC 2.1 principle 2 names. Only a host crate names `tokio`,
+   `hyper`, `worker`, `spin-sdk`, `fastly` or `lambda_runtime`.
+3. **An outside crate is listed.** Each crate's row in the architecture
+   table names the outside crates it may use, and the test fails one it
+   leaves out. Taking another is a reviewed change to that row.
+
+Handlers, jobs and ports return `impl Future + Send`, as the kit's ports
+do (ADR-0002). A host whose values are not `Send`, Workers' and Spin's,
+wraps them as `egress-workers` does.
+
+## Hosts
+
+| Host | Crate | A request arrives through | Store | SQL | Queue | Scheduled job | Connection held |
+|------|-------|---------------------------|-------|-----|-------|---------------|-----------------|
+| A native process | `moth-tokio` | `hyper` | `store-postgres`, `store-sqlite` | postgres, sqlite | a table in the SQL store | a timer | yes |
+| Cloudflare Workers | `moth-workers` | `worker` | `store-d1`, `store-durable-object` | D1 | Workers Queues | a cron trigger | in a Durable Object |
+| Spin | `moth-spin` | `spin-sdk`'s wasi-http | `store-spin` | Spin's SQLite | none; a scheduled job polls a table | Spin's cron trigger | where Spin holds one |
+| Fastly Compute | `moth-fastly` | `fastly` | `store-fastly-kv` | none | none | none | no |
+| AWS Lambda | `moth-lambda` | `lambda_runtime` | `store-dynamodb` | none | SQS | an EventBridge rule | no |
+
+A host gives the application what it has and says what it has not: an
+application that asks for a queue on Fastly fails to build, by a missing
+implementation of the port, not at its first message. Each host turns its
+own request into an `http` crate `Request` and a `Response` back into its
+own, through `lunarlight-http`'s conversion (P9.94), and does nothing else
+to it.
+
+## An application
+
+An application names a `Context` of its own: the ports and the config its
+handlers use. Each host builds it from what that host has, egress through
+the host's `egress` adapter, the store, the SQL database, the queue, the
+clock, randomness and files, and hands it to each handler. A handler asks
+for its parts by extractors, the context's ports among them, and the
+compiler checks that each is there.
+
+An application is built with `App::new(context)` and its builders:
+
+- **Routes.** A method and a template of `http`'s, and a handler. The
+  router is Moth's own, over `http` crate types, with no outside router in
+  the core.
+- **Scheduled jobs.** A schedule of `schedule`'s, and a handler; each host
+  maps it to its own trigger.
+- **Queues.** A queue's name, the type of its messages, and a handler;
+  a failed message is tried again by `backoff`'s and `pace`'s rules, and
+  set aside after its last try.
+- **Inbound webhooks.** A route whose request is verified by `webhook`'s
+  scheme before its handler sees it; one that fails answers as a problem
+  and reaches no handler.
+- **Commands.** The same application built as a command-line program, for
+  migrations, administration and a tool's own commands, with `clap` in
+  `moth-cli`.
+
+## The pipeline
+
+Each part is on by default, and an application takes out any it does not
+want:
+
+- **Problems.** Every error answers as an RFC 9457 problem through
+  `problem`, its code the application's.
+- **Request ids and logs.** Every request carries an id, and every line it
+  logs passes through `redact` first.
+- **Auth.** Bearer tokens checked by `token`; sign-in by OAuth and OpenID
+  Connect through `oauth` and `webhook`'s ID tokens; passkeys through
+  `webauthn`; sessions in a cookie of `http`'s, with a CSRF check on every
+  request that changes something.
+- **Guards.** CORS; an Origin and DNS-rebinding guard; an inbound rate
+  limit over the store (P9.96); a limit on each body.
+- **Streams and connections.** A response streamed as server-sent events
+  through `sse`, and a connection upgraded to a WebSocket through
+  `socket`, on a host that holds a connection.
+
+## Data
+
+- **The store.** The kit's `store` port, given the host's backend.
+- **SQL.** `moth-sql`: plain SQL with typed parameters over postgres,
+  sqlite, D1 and Spin's SQLite, and versioned migrations, run from a
+  command or as the application starts. No query is built for the
+  application.
+- **Workflows.** `moth-workflow`: steps that survive a restart, over the
+  store's lease (P9.97) on a host without workflows of its own, and over
+  Cloudflare's Workflows on Workers.
+- **Files.** The kit's `files` port: a directory natively, R2 on Workers,
+  S3 on Lambda.
+
+## Observing
+
+- **Health and `doctor`.** A liveness and a readiness answer, and
+  `doctor`'s report of the application's config and ports, behind an auth
+  guard.
+- **Tracing.** `moth-otel`: a span for each request and job, sent over
+  OTLP where the host lets it, each attribute through `redact`.
+- **Metrics.** Counters and histograms, as Prometheus text natively and
+  through Analytics Engine on Workers.
+- **An audit log.** Who did what to what, kept in the store.
+
+## The contract
+
+`moth-contract` reads each route's request and response types as a
+contract in the JSON Schema subset `schema` reads (P9.74), and writes from
+it an OpenAPI 3.1 document, a diff against the contract last released that
+fails a change that would break a client, and a client in Rust,
+TypeScript, PHP and Python through `codegen`'s emitters (P9.93).
+
+## Testing
+
+A test host runs the whole application in the test's own process, with
+`testkit`'s fakes and `cassette`'s recordings for its ports. The same
+suite runs in CI against each real host, natively, in `workerd`, in Spin,
+and in Fastly's and Lambda's local runtimes, so that an application
+running on every host is a thing tested, not hoped for. That suite stands
+where the kit's vectors stand: Moth has one language, and its promise is
+one answer on every host.
+
+## Quality
+
+Moth is held to the kit's whole bar (SPEC 4): every line covered, no
+mutant surviving and none passed over, the architecture tests, nothing
+that can print a secret, and no `unwrap`, `panic!` or `#[allow]` outside
+tests.
+
+## Versions
+
+Each crate of Moth has a version and a changelog of its own, as each
+component of the kit has, and is released on the same train.
