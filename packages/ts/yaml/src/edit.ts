@@ -253,13 +253,19 @@ class Walker {
             flow,
             member: frame?.mapping === true,
             tagged,
-            holder:
-                frame === undefined || frame.flow
-                    ? undefined
-                    : frame.mapping
-                      ? frame.column
-                      : dash(this.#chars, start),
+            holder: this.#holderOf(frame, start),
         };
+    }
+
+    /**
+     * The column of what holds the scalar at `start` in `frame`, a block: its mapping's keys' or
+     * its sequence's dash. Nothing in a flow collection or at the root.
+     */
+    #holderOf(frame: Frame | undefined, start: number): number | undefined {
+        if (frame === undefined || frame.flow) {
+            return undefined;
+        }
+        return frame.mapping ? frame.column : dash(this.#chars, start);
     }
 
     /** The mapping `frame` has the key `name`, which starts at `start`. */

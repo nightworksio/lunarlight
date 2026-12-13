@@ -18,7 +18,8 @@ export type Scalar = null | boolean | bigint | string;
  * The characters that stand in a line as themselves in every reader: what YAML prints, but for
  * `U+0085`, `U+2028` and `U+2029`, which end a line in YAML 1.1, and the byte order mark.
  */
-const STANDS = /^[\t -~ -‧‪-퟿-﻾＀-�\u{10000}-\u{10FFFF}]*$/u;
+const STANDS =
+    /^[\t -~\u00a0-\u2027\u202a-\ud7ff\ue000-\ufefe\uff00-\ufffd\u{10000}-\u{10FFFF}]*$/u;
 
 /** Whether every character of `text` stands as itself in a line. */
 export function stands(text: string): boolean {
@@ -30,17 +31,17 @@ const INDICATORS = '-?:,[]{}#&*!|>\'"%@` ';
 
 /** The escapes YAML writes for the characters it names. */
 const ESCAPES: Readonly<Record<string, string>> = {
-    '"': '\\"',
+    '"': String.raw`\"`,
     '\\': '\\\\',
-    '\0': '\\0',
-    '\u0007': '\\a',
-    '\b': '\\b',
-    '\t': '\\t',
-    '\n': '\\n',
-    '\v': '\\v',
-    '\f': '\\f',
-    '\r': '\\r',
-    '\u001B': '\\e',
+    '\0': String.raw`\0`,
+    '\u0007': String.raw`\a`,
+    '\b': String.raw`\b`,
+    '\t': String.raw`\t`,
+    '\n': String.raw`\n`,
+    '\v': String.raw`\v`,
+    '\f': String.raw`\f`,
+    '\r': String.raw`\r`,
+    '\u001B': String.raw`\e`,
 };
 
 /**
@@ -106,14 +107,18 @@ function single(text: string): string {
 function double(text: string): string {
     let written = '"';
     for (const character of text) {
-        const code = Number(character.codePointAt(0));
-        written +=
-            ESCAPES[character] ??
-            (STANDS.test(character)
-                ? character
-                : code <= 0x9f
-                  ? `\\x${code.toString(16).padStart(2, '0')}`
-                  : `\\u${code.toString(16).padStart(4, '0')}`);
+        written += ESCAPES[character] ?? (STANDS.test(character) ? character : escaped(character));
     }
     return `${written}"`;
+}
+
+/**
+ * YAML's escape of `character` by its number: `\x` and two digits up to U+009F, `\u` and four
+ * past it.
+ */
+function escaped(character: string): string {
+    const code = Number(character.codePointAt(0));
+    return code <= 0x9f
+        ? String.raw`\x` + code.toString(16).padStart(2, '0')
+        : String.raw`\u` + code.toString(16).padStart(4, '0');
 }

@@ -6,7 +6,7 @@
 export const BLANKS: readonly (string | undefined)[] = [' ', '\t', '\n', '\r'];
 
 /** What ends a tag or an anchor: white space, a line end, or a flow indicator. */
-const ENDS: readonly (string | undefined)[] = [...BLANKS, ',', '[', ']', '{', '}'];
+const ENDS: ReadonlySet<string | undefined> = new Set([...BLANKS, ',', '[', ']', '{', '}']);
 
 /** The properties that start somewhere: the tag among them as it is written, and where the last ends. */
 export interface Properties {
@@ -29,17 +29,7 @@ export function properties(text: ArrayLike<string>, at: number, most?: number): 
         if (first !== '!' && first !== '&') {
             break;
         }
-        let past = start;
-        if (first === '!' && text[start + 1] === '<') {
-            while (past < text.length && text[past] !== '>') {
-                past++;
-            }
-            past = Math.min(past + 1, text.length);
-        } else {
-            while (past < text.length && !ENDS.includes(text[past])) {
-                past++;
-            }
-        }
+        const past = propertyEnd(text, start);
         if (first === '!') {
             tag = Array.prototype.slice.call(text, start, past).join('');
         }
@@ -47,6 +37,24 @@ export function properties(text: ArrayLike<string>, at: number, most?: number): 
         start = blanks(text, past);
     }
     return { tag, end };
+}
+
+/**
+ * Where the tag or the anchor that starts at `start` of `text` ends: past a verbatim tag's `>`, or
+ * at what ends any other.
+ */
+function propertyEnd(text: ArrayLike<string>, start: number): number {
+    let past = start;
+    if (text[start] === '!' && text[start + 1] === '<') {
+        while (past < text.length && text[past] !== '>') {
+            past++;
+        }
+        return Math.min(past + 1, text.length);
+    }
+    while (past < text.length && !ENDS.has(text[past])) {
+        past++;
+    }
+    return past;
 }
 
 /**

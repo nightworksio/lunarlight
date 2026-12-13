@@ -21,12 +21,11 @@
     }
   },
   "counts": {
-    "text:S6389": 1,
     "typescript:S3358": 4,
     "typescript:S3776": 3,
     "typescript:S5906": 2,
     "typescript:S6353": 1,
-    "typescript:S7780": 21,
+    "typescript:S7780": 17,
     "typescript:S8786": 6
   }
 }

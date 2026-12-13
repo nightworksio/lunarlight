@@ -42,22 +42,12 @@ export function literal(
     if (holder === undefined || !stands(value.replaceAll('\n', ''))) {
         return undefined;
     }
-    // A header has two indicators at most, which the reader checked.
-    let header = mark + 1;
-    for (const character of chars.slice(mark + 1, mark + 3)) {
-        if (!INDICATORS.includes(character)) {
-            break;
-        }
-        header++;
-    }
+    const header = headerEnd(chars, mark);
     const digit = chars
         .slice(mark + 1, header)
         .find((character) => character !== '+' && character !== '-');
     let indent = digit === undefined ? undefined : Number(digit);
-    let line = header;
-    while (line < chars.length && chars[line] !== '\n' && chars[line] !== '\r') {
-        line++;
-    }
+    const line = lineEnd(chars, header);
     // A block of no lines says nothing of where its lines start.
     const column =
         indent === undefined ? (detected(chars, line, holder) ?? holder + STEP) : holder + indent;
@@ -74,11 +64,9 @@ export function literal(
     if ((breaks > 1 || (breaks === 1 && lines.length === 0)) && blankAfter(chars, end)) {
         return undefined;
     }
-    const chomping = breaks === 0 ? '-' : breaks === 1 && lines.length > 0 ? '' : '+';
-    let written = `|${indent ?? ''}${chomping}${chars.slice(header, line).join('')}`;
-    for (const each of lines) {
-        written += ending + (each === '' ? '' : ' '.repeat(column) + each);
-    }
+    const kept = chomping(breaks, lines.length);
+    let written = `|${indent ?? ''}${kept}${chars.slice(header, line).join('')}`;
+    written += indented(lines, column, ending);
     // The line end after the block's last line is the text's own, and is the text's last break; a
     // block of no lines has none of its own. At the end of the text, a reader counts the line end
     // the block's last line does not have, but not an empty line after it: the line end that would
@@ -86,6 +74,50 @@ export function literal(
     const extra = lines.length === 0 ? breaks : Math.max(0, breaks - 1);
     written += ending.repeat(extra + (end === chars.length && extra > 0 ? 1 : 0));
     return [end, written];
+}
+
+/**
+ * Where the header after the block's `|` at `mark` ends: past two indicators at most, which the
+ * reader checked.
+ */
+function headerEnd(chars: readonly string[], mark: number): number {
+    let header = mark + 1;
+    for (const character of chars.slice(mark + 1, mark + 3)) {
+        if (!INDICATORS.includes(character)) {
+            break;
+        }
+        header++;
+    }
+    return header;
+}
+
+/**
+ * The chomping indicator that keeps `breaks` line ends after a block of `count` lines: `-` strips
+ * every one, none clips them to one, and `+` keeps them all.
+ */
+function chomping(breaks: number, count: number): string {
+    if (breaks === 0) {
+        return '-';
+    }
+    return breaks === 1 && count > 0 ? '' : '+';
+}
+
+/** `lines` at `column`, each after `ending`, an empty one as its line end alone. */
+function indented(lines: readonly string[], column: number, ending: string): string {
+    let written = '';
+    for (const each of lines) {
+        written += ending + (each === '' ? '' : ' '.repeat(column) + each);
+    }
+    return written;
+}
+
+/** Where the line that `from` is on ends: at its line end, or at the end of `chars`. */
+function lineEnd(chars: readonly string[], from: number): number {
+    let at = from;
+    while (at < chars.length && chars[at] !== '\n' && chars[at] !== '\r') {
+        at++;
+    }
+    return at;
 }
 
 /** The lines from character `from`, a line end before each, with where each starts. */
@@ -97,10 +129,7 @@ function* lines(chars: readonly string[], from: number): Generator<readonly [num
             return;
         }
         const start = at + (pair ? 2 : 1);
-        at = start;
-        while (at < chars.length && chars[at] !== '\n' && chars[at] !== '\r') {
-            at++;
-        }
+        at = lineEnd(chars, start);
         yield [start, chars.slice(start, at).join('')];
     }
 }
@@ -144,8 +173,10 @@ function lastLine(chars: readonly string[], line: number, column: number): numbe
 
 /** Whether the line after the one that ends at `end` is blank, and so would join a kept text. */
 function blankAfter(chars: readonly string[], end: number): boolean {
-    for (const [start, each] of lines(chars, end)) {
-        return start < chars.length && /^[ \t]*$/u.test(each);
+    const after = lines(chars, end).next();
+    if (after.done === true) {
+        return false;
     }
-    return false;
+    const [start, each] = after.value;
+    return start < chars.length && /^[ \t]*$/u.test(each);
 }
