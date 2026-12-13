@@ -7,11 +7,6 @@ pub(crate) fn now<F: Future>(future: F) -> F::Output {
     lunarlight_testkit::answered(future).unwrap()
 }
 
-/// The bytes `text` writes in hexadecimal.
-pub(crate) fn unhex(text: &str) -> Vec<u8> {
-    base16ct::mixed::decode_vec(text).unwrap()
-}
-
 /// The key a fixture of `lunarlight-crypto` holds under `jwk`: a key an
 /// RFC publishes.
 fn published(fixture: &str) -> lunarlight_crypto::Jwk {

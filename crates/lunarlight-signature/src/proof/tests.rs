@@ -2,10 +2,10 @@
 //! cryptosuite and to documents written here.
 
 use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::vectors::unhex;
 use sha2::{Digest as _, Sha256};
 
 use super::*;
-use crate::testing::unhex;
 
 /// The W3C's example document, as its test vectors write it.
 pub(crate) const UNSIGNED: &str = r#"{
@@ -98,11 +98,11 @@ const EVENT: &str = r#"{"@context":["https://www.w3.org/ns/credentials/v2","http
 #[test]
 fn the_w3c_s_document_is_proved_over_the_bytes_the_w3c_signs() {
     let ready = unproved(UNSIGNED, &options(METHOD_ID), limits()).unwrap();
-    assert_eq!(ready.message(), unhex(COMBINED));
-    let proved = ready.proved(&unhex(SIGNATURE_HEX));
+    assert_eq!(ready.message(), unhex(COMBINED).unwrap());
+    let proved = ready.proved(&unhex(SIGNATURE_HEX).unwrap());
     let shown = shown(&proved, limits()).unwrap();
-    assert_eq!(shown.message(), unhex(COMBINED));
-    assert_eq!(shown.signature(), unhex(SIGNATURE_HEX));
+    assert_eq!(shown.message(), unhex(COMBINED).unwrap());
+    assert_eq!(shown.signature(), unhex(SIGNATURE_HEX).unwrap());
     assert!(proved.contains(
         r#""proofValue":"z2HnFSSPPBzR36zdDgK8PbEHeXbR56YF24jwMpt3R1eHXQzJDMWS93FCzpvJpwTWd3GAVFuUfjoJdcnTMuVor51aX"}"#
     ));
@@ -111,8 +111,8 @@ fn the_w3c_s_document_is_proved_over_the_bytes_the_w3c_signs() {
 #[test]
 fn the_w3c_s_proof_is_read_as_what_it_names_and_the_bytes_it_signs() {
     let shown = shown(SIGNED, limits()).unwrap();
-    assert_eq!(shown.message(), unhex(COMBINED));
-    assert_eq!(shown.signature(), unhex(SIGNATURE_HEX));
+    assert_eq!(shown.message(), unhex(COMBINED).unwrap());
+    assert_eq!(shown.signature(), unhex(SIGNATURE_HEX).unwrap());
     assert_eq!(shown.method(), METHOD_ID);
     assert_eq!(shown.purpose(), "assertionMethod");
     assert_eq!(shown.created(), Some("2023-02-24T23:36:38Z"));

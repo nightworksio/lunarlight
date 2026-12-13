@@ -7,11 +7,12 @@ use lunarlight_crypto::{Jwk, PrivateKey, PublicKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_json::Limits;
 use lunarlight_testkit::FakeRandom;
+use lunarlight_testkit::vectors::unhex;
 
 use super::*;
 use crate::proof::tests::{METHOD_ID, SIGNATURE_HEX, SIGNED, UNSIGNED, options};
 use crate::proof::{shown, unproved};
-use crate::testing::{now, unhex};
+use crate::testing::now;
 
 /// The key pair of the W3C's test vectors, which they write as Multikeys.
 fn pair() -> Jwk {
@@ -38,7 +39,7 @@ fn the_w3c_s_key_signs_the_w3c_s_document_as_the_w3c_does() {
         pair.signing().unwrap(),
     ))
     .unwrap();
-    assert_eq!(proved, ready.proved(&unhex(SIGNATURE_HEX)));
+    assert_eq!(proved, ready.proved(&unhex(SIGNATURE_HEX).unwrap()));
     let shown = shown(&proved, Limits::default()).unwrap();
     assert_eq!(
         now(shown.verify(&RustCrypto::new(FakeRandom::seeded(7)), pair.verifying())),

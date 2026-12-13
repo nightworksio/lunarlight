@@ -96,8 +96,6 @@
 
 #[cfg(test)]
 mod runner {
-    use std::fmt::Write as _;
-
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
     use jiff::{SignedDuration, Timestamp};
@@ -117,7 +115,7 @@ mod runner {
     use lunarlight_signature::proof;
     use lunarlight_testkit::FakeClock;
     use lunarlight_testkit::FakeRandom;
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::vectors::{Vector, hex, unhex};
     use serde_json::{Value, json};
 
     fn text(value: &Value) -> &str {
@@ -477,17 +475,6 @@ mod runner {
         Hash::from_key(name).unwrap_or_else(|| panic!("{name} is no algorithm"))
     }
 
-    fn hex(bytes: &[u8]) -> String {
-        bytes.iter().fold(String::new(), |mut out, byte| {
-            let _ = write!(out, "{byte:02x}");
-            out
-        })
-    }
-
-    fn unhex(text: &str) -> Vec<u8> {
-        base16ct::mixed::decode_vec(text).unwrap()
-    }
-
     /// The answer to a vector of `case`, as a vector holds it.
     fn answer(case: &str, input: &Value) -> Value {
         let most = || usize::try_from(input["most"].as_u64().unwrap()).unwrap();
@@ -520,7 +507,9 @@ mod runner {
                 hash(text(&input["hash"])).field(text(&input["body"]).as_bytes())
             ))
         } else if case.starts_with("multibase/encode/") {
-            Ok(json!(multibase::encode(&unhex(text(&input["hex"])))))
+            Ok(json!(multibase::encode(
+                &unhex(text(&input["hex"])).unwrap()
+            )))
         } else if case.starts_with("multibase/decode/") {
             multibase::decode(text(&input["text"]), most())
                 .map(|bytes| json!(hex(&bytes)))
