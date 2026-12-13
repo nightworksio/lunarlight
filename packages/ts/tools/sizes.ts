@@ -94,12 +94,13 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // header with the sentence and the problem a refused one is said in, which four packages above
     // it share, a header held to what can be written as one header and a request made with each of
     // its headers held so, its target held to its normal form, and the special-use names, IANA's
-    // registry among them, the length a response announces for its body, and a listing read back
-    // by a poll with the cursor it keeps, the ids at its newest time among them, the items fresh to
+    // registry among them, the length a response announces for its body, and a listing read back by
+    // a poll with the cursor it keeps, the ids at its newest time among them, the items fresh to
     // it, a listing read whole, and what it found, its validators held to what a header carries, a
-    // URL a service led to held as a named secret; its counts are checked by `bytes`, and its
-    // errors are `bytes`' `RefusedAt` each with a name of its own.
-    http: 17_650,
+    // URL a service led to held as a named secret, whether a URL carries a login and the URL
+    // without it, and an RFC 5322 date as mail writes it; its counts are checked by `bytes`, and
+    // its errors are `bytes`' `RefusedAt` each with a name of its own.
+    http: 17_950,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the
