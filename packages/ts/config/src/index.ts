@@ -10,6 +10,8 @@
  *   YAML, an INI or a `.env` file alike.
  * - {@link Regions} are blocks of another program's file the caller writes and owns.
  * - {@link Marker} is the first line of a file the caller writes whole, with the SHA-256 of the rest.
+ * - `ConfigError.toml` reads a TOML reader's refusal of a program's own settings into the line, the
+ *   column and the key path of the setting it is at, and its message into a {@link TomlReason}.
  * - A {@link ConfigError} names its reason by the word every language uses, and never quotes the
  *   file.
  */
@@ -22,4 +24,5 @@ export { BYTES, LINES, Limits } from './limits.ts';
 export { Marker, Standing } from './marker.ts';
 export { dotted, type Format, get, set } from './path.ts';
 export { Regions } from './regions.ts';
+export type { TomlReason } from './toml.ts';
 export { DotenvValue } from './value.ts';

@@ -3,12 +3,15 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import type { YamlError } from '@nightworksio/lunarlight-yaml';
 
+import { missingKey, TOML_SAYS, tomlPath, tomlReason } from './toml.ts';
+
 /**
  * Why a file is not read or not changed, by the name it has in every language: `too_large` and
  * `too_many_lines` for a file past its limits, `line_break`, `key`, `path`, `marks` and `body` for
  * what was asked, `nested` for a list within a list in an INI file, `unclosed` for a `.env` value a
- * quote left open would take, and `yaml` for a YAML file the yaml package refuses, whose own kind
- * the error carries.
+ * quote left open would take, `yaml` for a YAML file the yaml package refuses, whose own kind the
+ * error carries, and `toml` for a TOML reader's refusal, whose kind is the `TomlReason` its message
+ * says.
  */
 export type Reason =
     | 'too_large'
@@ -20,7 +23,8 @@ export type Reason =
     | 'body'
     | 'nested'
     | 'unclosed'
-    | 'yaml';
+    | 'yaml'
+    | 'toml';
 
 /** What each reason means, with the limit it went past where it has one. */
 const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
@@ -34,6 +38,7 @@ const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
     nested: () => 'a list within a list has no place in an INI file',
     unclosed: () => 'a quote nothing closes would take the value written',
     yaml: () => 'the YAML is refused',
+    toml: () => TOML_SAYS.toml,
 };
 
 /**
@@ -101,6 +106,47 @@ export class ConfigError extends Error {
             column: { value: column },
             message: { value: `line ${error.line}, column ${column}: ${yamlSays(error)}` },
             cause: { value: error },
+        });
+        return refused;
+    }
+
+    /**
+     * A TOML reader's refusal of `text`, read at the byte its `span` starts at, a byte of `text`'s
+     * UTF-8, into the line, the column and the key path of the setting there, and its `message` into
+     * the `TomlReason` that is its kind, as the Rust crate's `Error::toml` reads one.
+     *
+     * The key path is the setting the byte is in, as a TOML reader reads the file up to it: the
+     * table a header opens, and in a header's key the table that key names; a key and a value of a
+     * line, through each array, by the item's index from `0`, and each inline table; and in what is
+     * between them, the table or the array that holds it. A `missing_field` adds the key the message
+     * names to the table's. A byte of the file's own table names no setting, and has no path; nor
+     * does the empty span at the start of the file, which a reader gives that table.
+     *
+     * A refusal with no span has no place in the file, and no path. The message is read for its
+     * reason alone and not kept: it may quote the file, and the caller holds it already.
+     */
+    static toml(
+        text: string,
+        span: { readonly start: number; readonly end: number } | undefined,
+        message: string,
+    ): ConfigError {
+        const kind = tomlReason(message);
+        const steps = span === undefined || span.end === 0 ? [] : tomlPath(text, span.start);
+        const key = missingKey(message);
+        if (span !== undefined && key !== undefined) {
+            steps.push(key);
+        }
+        const place = span === undefined ? undefined : placed(utf8(text), span.start);
+        const refused = new ConfigError('toml', place, steps.length === 0 ? undefined : steps);
+        const says = TOML_SAYS[kind];
+        Object.defineProperties(refused, {
+            kind: { value: kind },
+            message: {
+                value:
+                    place === undefined
+                        ? says
+                        : `line ${place.line}, column ${place.column}: ${says}`,
+            },
         });
         return refused;
     }

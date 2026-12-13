@@ -3,7 +3,7 @@
 
 import { Options as YamlOptions } from '@nightworksio/lunarlight-yaml';
 
-import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
+import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import {
     ConfigError,
     dotted,
@@ -67,6 +67,8 @@ function answered(input: Fields): unknown {
             return region(how, rest, limits);
         case 'ours':
             return ours(how, rest);
+        case 'toml':
+            return toml(how, rest);
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
@@ -225,4 +227,20 @@ function ours(how: string | undefined, input: Fields): unknown {
     }
     const { standing, rest } = marker.check(file);
     return standing === 'ours' ? { standing, rest } : { standing };
+}
+
+/** A TOML reader's refusal, which is always answered as one. */
+function toml(how: string | undefined, input: Fields): never {
+    if (how !== 'refused') {
+        throw new TypeError(`no kind of TOML case ${String(how)}`);
+    }
+    const { text: written, span, message } = fields(input, ['text', 'span', 'message']);
+    const bytes = span === null || span === undefined ? undefined : fields(span, ['start', 'end']);
+    throw ConfigError.toml(
+        text(written),
+        bytes === undefined
+            ? undefined
+            : { start: number(bytes['start']), end: number(bytes['end']) },
+        text(message),
+    );
 }

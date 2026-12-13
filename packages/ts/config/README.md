@@ -62,11 +62,17 @@ marker.check(written.replace('value', 'mine')).standing; // 'changed'
   `key`, `path`, `marks`, `body`, `nested`, for a list within a list in an
   INI file, or `unclosed`, where a `.env` value would close a quote an
   earlier setting leaves open or an INI line left open would take a new
-  key, or the yaml package's own kind. It says the byte of UTF-8, `at`, the
+  key, the yaml package's own kind, or for a TOML reader's refusal the
+  `TomlReason` its message says. It says the byte of UTF-8, `at`, the
   `line` and the `column`, in characters on the lines the format reads, where
   the file is the reason, and the `path` of the setting it is about where it
   is about one, as `get` reaches it; and never quotes the file, that path
   included, which the caller shows where it chooses.
+- `ConfigError.toml(text, span, message)` reads a TOML reader's refusal of
+  a program's own settings, its span of UTF-8 bytes and its words, into
+  the line, the column and the key path of the setting there, through
+  headers, arrays of tables, dotted and quoted keys, arrays and inline
+  tables, as the Rust crate reads one; the package reads no TOML itself.
 
 A file of settings holds credentials: a `Dotenv`, an `Ini`, a value and a
 file found to be the caller's keep their text in private fields, which no
