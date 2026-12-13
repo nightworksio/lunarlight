@@ -61,6 +61,15 @@ mod replay {
         fn finish(self) {
             self.replay.finish().expect(&self.name);
         }
+
+        /// The conversation, which lets a request the cassette holds no
+        /// answer to be refused: for a test of what the flow makes of it.
+        fn strays_answered(self) -> Self {
+            Self {
+                replay: self.replay.strays_answered(),
+                ..self
+            }
+        }
     }
 
     fn token(name: &str, value: &str) -> Secret<String> {
@@ -175,7 +184,9 @@ mod replay {
 
     #[test]
     fn nothing_answered_is_said_as_the_client_says() {
-        let replay = Conversation::of("github-rate-limited.cassette");
+        // The cassette holds no answer for this repository: the request
+        // strays, and its refusal is the test.
+        let replay = Conversation::of("github-rate-limited.cassette").strays_answered();
         let repository = Api::github().repository("acme/other").unwrap();
         let error = replay.run(repository.releases()).unwrap_err();
         assert!(matches!(error.reason(), Kind::Unanswered(_)));
