@@ -192,6 +192,11 @@ fn printable(text: &str) -> String {
 ///
 /// It escapes and does nothing else; [`Annotation`] drops what a log
 /// should not show before it escapes.
+///
+/// It follows GitHub Actions' workflow commands, as the Actions toolkit
+/// escapes a command's data. The escapes of markdown, xml, yaml, TOML,
+/// codegen and shown look alike and each follows the definition of its own
+/// reader, so none is shared with another.
 #[must_use]
 pub fn escape_message(message: &str) -> String {
     message
