@@ -36,8 +36,10 @@ import {
     says,
 } from '../src/index.ts';
 import {
+    capitals,
     compact,
     decimal,
+    digits,
     luhn,
     mod11And10,
     mod97,
@@ -168,18 +170,32 @@ describe('text', () => {
     });
 
     test('a date is one the calendar has', () => {
-        expect(realDate(2000, 2, 29)).toBe(true);
-        expect(realDate(2024, 2, 29)).toBe(true);
-        expect(realDate(1900, 2, 29)).toBe(false);
-        expect(realDate(2023, 2, 29)).toBe(false);
-        expect(realDate(2023, 2, 28)).toBe(true);
-        expect(realDate(2023, 12, 31)).toBe(true);
-        expect(realDate(2023, 4, 31)).toBe(false);
-        expect(realDate(2023, 4, 30)).toBe(true);
-        expect(realDate(2023, 13, 1)).toBe(false);
-        expect(realDate(2023, 0, 1)).toBe(false);
-        expect(realDate(2023, 1, 0)).toBe(false);
-        expect(realDate(2023, 1, 1)).toBe(true);
+        // 29 February is in 2000 and not in 1900, in every fourth year, and in no other.
+        expect(realDate(true, 0, 2, 29)).toBe(true);
+        expect(realDate(false, 0, 2, 29)).toBe(false);
+        expect(realDate(false, 24, 2, 29)).toBe(true);
+        expect(realDate(true, 24, 2, 29)).toBe(true);
+        expect(realDate(true, 23, 2, 29)).toBe(false);
+        expect(realDate(false, 23, 2, 29)).toBe(false);
+        expect(realDate(false, 23, 2, 28)).toBe(true);
+        expect(realDate(false, 23, 12, 31)).toBe(true);
+        expect(realDate(false, 23, 4, 31)).toBe(false);
+        expect(realDate(false, 23, 4, 30)).toBe(true);
+        expect(realDate(false, 23, 13, 1)).toBe(false);
+        expect(realDate(false, 23, 0, 1)).toBe(false);
+        expect(realDate(false, 23, 1, 0)).toBe(false);
+        expect(realDate(false, 23, 1, 1)).toBe(true);
+    });
+
+    test('digits and capitals are all of a text, and one at least', () => {
+        expect(digits('0189')).toBe(true);
+        expect(capitals('AZ')).toBe(true);
+        for (const text of ['', 'A1', '1A', 'a', '/', ':']) {
+            expect(digits(text), text).toBe(false);
+        }
+        for (const text of ['', 'N1', '1N', 'a', '@', '[']) {
+            expect(capitals(text), text).toBe(false);
+        }
     });
 });
 

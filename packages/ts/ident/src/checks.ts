@@ -4,6 +4,7 @@
 import { type Checked, digitIs, digitsOf, so } from './checked.ts';
 import { bulgaria, czechia, latvia, slovakia } from './people.ts';
 import {
+    capitals,
     decimal,
     digits,
     elevenTest,
@@ -64,7 +65,7 @@ function cyprus(number: string): Checked {
         0,
     );
     return (
-        so(digits(eight) && /^[A-Z]$/.test(number.charAt(8)), 'form') ??
+        so(digits(eight) && capitals(number.charAt(8)), 'form') ??
         so(!eight.startsWith('12'), 'unissued') ??
         so(number.charAt(8) === LETTERS.charAt(sum % 26), 'check')
     );
@@ -98,6 +99,8 @@ function greece(number: string): Checked {
 
 const DNI = 'TRWAGMYFPDXBNJZSQVHLCKE';
 const CIF = 'JABCDEFGHI';
+// The letters a company's number starts with, each a kind of company.
+const CIF_KINDS = 'ABCDEFGHJNPQRSUVW';
 
 // Spain: nine characters. A resident's DNI is eight digits and a letter of their sum modulo 23;
 // a foreigner's NIE starts with X, Y or Z, read as 0, 1 and 2; K, L and M start the numbers of
@@ -114,17 +117,17 @@ function spain(number: string): Checked {
         return 'form';
     }
     const letter = (value: number) => DNI.charAt(value % 23);
-    if (/^[KLM]$/.test(first)) {
+    if ('KLM'.includes(first)) {
         return so(last === letter(decimal(seven)), 'check');
     }
-    if (/^[0-9]$/.test(first)) {
+    if (digits(first)) {
         return so(last === letter(decimal(number.slice(0, 8))), 'check');
     }
-    if (/^[XYZ]$/.test(first)) {
-        const lead = 'XYZ'.indexOf(first);
+    const lead = 'XYZ'.indexOf(first);
+    if (lead >= 0) {
         return so(last === letter(lead * 10_000_000 + decimal(seven)), 'check');
     }
-    if (/^[A-HJNP-SUVW]$/.test(first)) {
+    if (CIF_KINDS.includes(first)) {
         const digit = (10 - luhn(`${seven}0`)) % 10;
         return so(last === String(digit) || last === CIF.charAt(digit), 'check');
     }
@@ -198,7 +201,8 @@ function ireland(number: string): Checked {
     const newer = digits(head);
     const seven = newer ? head : `0${old}${head.charAt(0)}`;
     const second = newer ? Math.max(IRISH.indexOf(letters.charAt(1)), 0) : 0;
-    const sum = weighted(seven, [8, 7, 6, 5, 4, 3, 2]) + second * 9;
+    // The seven weighted 8 down to 2, and the second letter 9.
+    const sum = values(seven).reduce((sum, digit, at) => sum + digit * (8 - at), second * 9);
     return so(letters.startsWith(IRISH.charAt(sum % 23)), 'check');
 }
 
@@ -293,12 +297,13 @@ function romania(number: string): Checked {
         return 'length';
     }
     const last = number.length - 1;
-    // The digits stand at the right of nine, as if zeros were before them.
+    // The digits stand at the right of nine, as if zeros were before them, and the check digit
+    // past the last weight weighs nothing.
     const weights = ROMANIAN.slice(ROMANIAN.length - last);
     return (
         so(digits(number), 'form') ??
         so(!number.startsWith('0'), 'unissued') ??
-        digitIs(number, last, ((weighted(number.slice(0, last), weights) * 10) % 11) % 10)
+        digitIs(number, last, ((weighted(number, weights) * 10) % 11) % 10)
     );
 }
 
@@ -332,9 +337,9 @@ function northernIreland(number: string): Checked {
     if (number.length !== 9 && number.length !== 12) {
         return 'length';
     }
-    const nine = number.slice(0, 9);
-    const left = weighted(nine, [8, 7, 6, 5, 4, 3, 2, 10, 1]) % 97;
-    const newer = decimal(nine.slice(0, 3)) >= 100;
+    // A branch's three digits after the nine weigh nothing.
+    const left = weighted(number, [8, 7, 6, 5, 4, 3, 2, 10, 1]) % 97;
+    const newer = decimal(number.slice(0, 3)) >= 100;
     return (
         so(digits(number), 'form') ??
         so(left === 0 || (newer && (left === 42 || left === 55)), 'check')

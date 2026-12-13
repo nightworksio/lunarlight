@@ -18,28 +18,28 @@ export function bulgaria(number: string): Checked {
     if (!digits(number)) {
         return 'form';
     }
-    const first = number.slice(0, -1);
+    // Each sum weighs every digit but the last, the check digit, which is past its weights.
     if (number.length === 9) {
-        const check = weighted(first, [1, 2, 3, 4, 5, 6, 7, 8]) % 11;
+        const check = weighted(number, [1, 2, 3, 4, 5, 6, 7, 8]) % 11;
         return digitIs(
             number,
             8,
-            (check === 10 ? weighted(first, [3, 4, 5, 6, 7, 8, 9, 10]) % 11 : check) % 10,
+            (check === 10 ? weighted(number, [3, 4, 5, 6, 7, 8, 9, 10]) % 11 : check) % 10,
         );
     }
     const held = (expected: number) => digitIs(number, 9, expected) === undefined;
     // A citizen's EGN: a birth date, its month past 20 in the 1800s and past 40 from 2000, and a
-    // check of its own.
+    // check of its own. Of the three centuries, 2000 alone is a leap year.
     const month = two(number, 2);
-    const [year, born] =
-        month > 40 ? [2000, month - 40] : month > 20 ? [1800, month - 20] : [1900, month];
+    const [leaps, born]: readonly [boolean, number] =
+        month >= 41 ? [true, month - 40] : month >= 21 ? [false, month - 20] : [false, month];
     const egn =
-        realDate(two(number, 0) + year, born, two(number, 4)) &&
-        held((weighted(first, [2, 4, 8, 5, 10, 9, 7, 3, 6]) % 11) % 10);
+        realDate(leaps, two(number, 0), born, two(number, 4)) &&
+        held((weighted(number, [2, 4, 8, 5, 10, 9, 7, 3, 6]) % 11) % 10);
     // A foreigner's PNF.
-    const pnf = held(weighted(first, [21, 19, 17, 13, 11, 9, 7, 3, 1]) % 10);
+    const pnf = held(weighted(number, [21, 19, 17, 13, 11, 9, 7, 3, 1]) % 10);
     // Anyone else's: 11 less the weighted sum, modulo 11, where 10 is no digit and holds for none.
-    const other = held((11 - (weighted(first, [4, 3, 2, 7, 6, 5, 4, 3, 2]) % 11)) % 11);
+    const other = held((11 - (weighted(number, [4, 3, 2, 7, 6, 5, 4, 3, 2]) % 11)) % 11);
     return so(egn || pnf || other, 'check');
 }
 
@@ -55,10 +55,11 @@ export function czechia(number: string): Checked {
         return 'form';
     }
     if (number.length === 8) {
-        const check = (11 - (weighted(number.slice(0, 7), CZECH) % 11)) % 11;
+        // 11 less the sum of the seven before it, where 11 is written as 1 and 10 as 0: modulo 10,
+        // each of them.
         return (
             so(!number.startsWith('9'), 'unissued') ??
-            digitIs(number, 7, (check === 0 ? 1 : check) % 10)
+            digitIs(number, 7, (11 - (weighted(number, CZECH) % 11)) % 10)
         );
     }
     if (number.length === 9 && number.startsWith('6')) {
@@ -74,15 +75,14 @@ export function czechia(number: string): Checked {
 // multiple of 11 but for a last digit of 0 where the rest leave 10.
 function birthNumber(number: string): Checked {
     const ten = number.length === 10;
-    // Nine digits were given out until 1954, so ten run from 1954 to 2053, and nine from 80 are
-    // of the 1800s. The century tells a date apart only on 29 February, which 2000 has and 1900
-    // does not.
-    const written = two(number, 0);
-    const year = ten ? 1954 + ((written + 46) % 100) : written + (written >= 80 ? 1800 : 1900);
+    // Nine digits were given out until 1954, so nine from 54 to 79 are none, nine from 80 are of
+    // the 1800s, and ten run from 1954 to 2053. The century tells a date apart only on 29 February
+    // of its year 00, which 2000 has and 1900 does not: ten digits' 00 is 2000, and nine's 1900.
+    const year = two(number, 0);
     const month = (two(number, 2) % 50) % 20;
     return (
-        so(ten || year <= 1953, 'unissued') ??
-        so(realDate(year, month, two(number, 4)), 'unissued') ??
+        so(ten || year < 54 || year >= 80, 'unissued') ??
+        so(realDate(ten, year, month, two(number, 4)), 'unissued') ??
         (ten ? digitIs(number, 9, modulo(number.slice(0, 9), 11) % 10) : undefined)
     );
 }
@@ -99,12 +99,14 @@ export function latvia(number: string): Checked {
         return so(weighted(number, [9, 1, 4, 8, 3, 10, 2, 5, 7, 6, 1]) % 11 === 3, 'check');
     }
     if (!number.startsWith('32')) {
-        const year = decimal(number.charAt(6)) * 100 + 1800 + two(number, 4);
-        if (!realDate(year, two(number, 2), two(number, 0))) {
+        // The seventh digit is the century, from 0 for the 1800s: 2 is the 2000s, whose year 00
+        // is a leap year, as every fourth century's is.
+        const leaps = decimal(number.charAt(6)) % 4 === 2;
+        if (!realDate(leaps, two(number, 4), two(number, 2), two(number, 0))) {
             return 'unissued';
         }
     }
-    const sum = weighted(number.slice(0, 10), [10, 5, 8, 4, 2, 1, 6, 3, 7, 9]) + 1;
+    const sum = weighted(number, [10, 5, 8, 4, 2, 1, 6, 3, 7, 9]) + 1;
     return digitIs(number, 10, (sum % 11) % 10);
 }
 
@@ -116,7 +118,7 @@ export function slovakia(number: string): Checked {
         (birthNumber(number) === undefined
             ? undefined
             : (so(!number.startsWith('0'), 'unissued') ??
-              so(/^[234789]$/.test(number.charAt(2)), 'unissued') ??
+              so('234789'.includes(number.charAt(2)), 'unissued') ??
               so(modulo(number, 11) === 0, 'check')))
     );
 }

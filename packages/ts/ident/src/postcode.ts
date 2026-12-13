@@ -1,7 +1,7 @@
 // A Dutch postcode.
 
 import { IdentError } from './error.ts';
-import { compact } from './text.ts';
+import { capitals, compact, digits } from './text.ts';
 
 /** The pairs of letters the Dutch post never gives a postcode, for what they stood for in the Second World War. */
 export const POSTCODE_UNISSUED: readonly string[] = ['SA', 'SD', 'SS'];
@@ -30,7 +30,7 @@ export class Postcode {
         }
         const number = kept.slice(0, 4);
         const letters = kept.slice(4);
-        if (!/^[0-9]{4}[A-Z]{2}$/.test(kept)) {
+        if (!digits(number) || !capitals(letters)) {
             throw new IdentError('postcode', 'form');
         }
         if (number.startsWith('0') || POSTCODE_UNISSUED.includes(letters)) {

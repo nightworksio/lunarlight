@@ -1,7 +1,7 @@
 // An International Bank Account Number, by ISO 13616.
 
 import { IdentError } from './error.ts';
-import { compact, mod97 } from './text.ts';
+import { capitals, compact, digits, mod97 } from './text.ts';
 
 /**
  * The length of an IBAN in each country that has one, by the country's code of ISO 3166-1: SWIFT's
@@ -132,7 +132,7 @@ export class Iban {
         }
         const country = kept.slice(0, 2);
         const check = kept.slice(2, 4);
-        if (!/^[A-Z]{2}$/.test(country)) {
+        if (!capitals(country)) {
             throw new IdentError('iban', 'form');
         }
         const length = LENGTHS.get(country);
@@ -142,7 +142,7 @@ export class Iban {
         if (kept.length !== length) {
             throw new IdentError('iban', 'length');
         }
-        if (!/^[0-9]{2}$/.test(check)) {
+        if (!digits(check)) {
             throw new IdentError('iban', 'form');
         }
         // MOD 97-10 gives check digits from 02 to 98. 00, 01 and 99 pass the sum where 97, 98 and

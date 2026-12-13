@@ -25,11 +25,12 @@ export const SEPARATORS: readonly string[] = ['-', '.'];
 /** The characters an identifier is written with, beside spaces and separators. */
 export type Takes = 'digits' | 'alphanumeric' | 'vat';
 
+/** What each kind of identifier is written with, all of it, once its spaces are left out. */
 const TAKES: Readonly<Record<Takes, RegExp>> = {
-    digits: /^[0-9]$/,
-    alphanumeric: /^[0-9A-Za-z]$/,
+    digits: /^[0-9]*$/,
+    alphanumeric: /^[0-9A-Za-z]*$/,
     // An Irish number of the old form holds `+` or `*`.
-    vat: /^[0-9A-Za-z+*]$/,
+    vat: /^[0-9A-Za-z+*]*$/,
 };
 
 /**
@@ -42,13 +43,12 @@ export function compact(text: string, scheme: Scheme, takes: Takes): string {
     }
     let kept = '';
     for (const character of text) {
-        if (SPACES.includes(character) || SEPARATORS.includes(character)) {
-            continue;
+        if (!SPACES.includes(character) && !SEPARATORS.includes(character)) {
+            kept += character;
         }
-        if (!TAKES[takes].test(character)) {
-            throw new IdentError(scheme, 'character');
-        }
-        kept += character;
+    }
+    if (!TAKES[takes].test(kept)) {
+        throw new IdentError(scheme, 'character');
     }
     if (kept === '') {
         throw new IdentError(scheme, 'empty');
@@ -61,13 +61,17 @@ export function digits(text: string): boolean {
     return /^[0-9]+$/.test(text);
 }
 
-/** The value of the digit `digit`, or 0 for a character that is none. */
-function valueOf(digit: string): number {
-    const value = digit.charCodeAt(0) - 48;
-    return value >= 0 && value <= 9 ? value : 0;
+/** Whether `text` is one or more ASCII capitals. */
+export function capitals(text: string): boolean {
+    return /^[A-Z]+$/.test(text);
 }
 
-/** The value of each digit of `text`, a character that is none as 0. */
+/** The value of the digit `digit`: each caller has held its text to digits first. */
+function valueOf(digit: string): number {
+    return digit.charCodeAt(0) - 48;
+}
+
+/** The value of each digit of `text`. */
 export function values(text: string): number[] {
     return Array.from(text, valueOf);
 }
@@ -87,11 +91,12 @@ export function modulo(text: string, modulus: number): number {
         : values(text).reduce((left, digit) => (left * 10 + digit) % modulus, 0);
 }
 
-/** The sum of each digit times the weight in its place, from the first, as far as both go. */
+/**
+ * The sum of each digit times the weight in its place, from the first: a digit past the last
+ * weight weighs nothing, as a check digit does in the sum it is the check of.
+ */
 export function weighted(text: string, weights: readonly number[]): number {
-    return weights
-        .slice(0, text.length)
-        .reduce((sum, weight, at) => sum + valueOf(text.charAt(at)) * weight, 0);
+    return values(text).reduce((sum, digit, at) => sum + digit * (weights[at] ?? 0), 0);
 }
 
 /**
@@ -162,9 +167,15 @@ export function mod97(text: string): number {
     return left;
 }
 
-/** Whether the day of the month of the year is one the Gregorian calendar has. */
-export function realDate(year: number, month: number, day: number): boolean {
-    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+/**
+ * Whether the day of the month is one the Gregorian calendar has, in the year `year`, from 0 to 99,
+ * of a century whose own year, `00`, is a leap year where `centuryLeaps`: every fourth year is one,
+ * and a century's own only where it is a multiple of 400, as 2000 is and 1900 is not. A personal
+ * number writes two digits of its year, and its century tells a date apart only on 29 February of
+ * that year.
+ */
+export function realDate(centuryLeaps: boolean, year: number, month: number, day: number): boolean {
+    const leap = year === 0 ? centuryLeaps : year % 4 === 0;
     const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 0;
     return day >= 1 && day <= days;
 }

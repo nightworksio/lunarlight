@@ -85,8 +85,8 @@ export class Gtin {
  * a multiple of ten.
  */
 function holds(digits: string): boolean {
-    const sum = values(digits)
-        .reverse()
-        .reduce((sum, digit, at) => sum + digit * (at % 2 === 0 ? 1 : 3), 0);
-    return sum % 10 === 0;
+    const [check, ...rest] = values(digits).reverse();
+    // The digit before the check weighs 3, so the check is what takes the rest to a multiple of ten.
+    const sum = rest.reduce((sum, digit, at) => sum + digit * (at % 2 === 0 ? 3 : 1), 0);
+    return check === (10 - (sum % 10)) % 10;
 }

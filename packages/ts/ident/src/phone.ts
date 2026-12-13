@@ -3,7 +3,7 @@
 import { longerThan } from '@nightworksio/lunarlight-bytes';
 
 import { IdentError } from './error.ts';
-import { MOST_BYTES, SEPARATORS, SPACES } from './text.ts';
+import { MOST_BYTES, SEPARATORS, SPACES, digits as isDigit } from './text.ts';
 
 /**
  * What a person writes between the digits of a phone number, beside a space and `SEPARATORS`:
@@ -141,7 +141,7 @@ export class Phone {
         for (const [character] of text.matchAll(/\(0\)|./gsu)) {
             if (character === TRUNK_DIGIT) {
                 written.push(['0', true]);
-            } else if (/^[0-9]$/.test(character)) {
+            } else if (isDigit(character)) {
                 written.push([character, false]);
             } else if (character === '+') {
                 if (plus || written.length > 0) {
@@ -214,10 +214,9 @@ function national(written: readonly Written[], plan: Dialling | undefined): stri
     if (plan === undefined) {
         throw new IdentError('phone', 'national');
     }
-    if (written.length >= plan.exit.length) {
-        if (international(written.slice(0, plan.exit.length)) === plan.exit) {
-            return international(written.slice(plan.exit.length));
-        }
+    // Fewer digits than the exit prefix are no exit prefix, as what they are is shorter.
+    if (international(written.slice(0, plan.exit.length)) === plan.exit) {
+        return international(written.slice(plan.exit.length));
     }
     const all = written.map(([digit]) => digit).join('');
     if (!all.startsWith(plan.trunk)) {
