@@ -663,7 +663,7 @@ describe('a listing', () => {
         );
         // A page the forge led to is held as a secret but its origin, as it may be signed.
         expect(next.act === 'send' && next.request.url.redacted()).toBe(
-            'https://ghe.example[REDACTED]',
+            'https://ghe.example[REDACTED:a URL the service led to]',
         );
         expect(first.url.redacted()).toBe(first.url.expose());
         expect(kindOf(() => listing.answer(response(200, page, [['Link', 'next']])))).toBe(

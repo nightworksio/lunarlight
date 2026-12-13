@@ -248,7 +248,7 @@ test('the next page is resolved against the page and held to its origin', () => 
         { status: 200, headers: [['Link', '</x?sig=abc>; rel=next']], body: '' },
         page,
     );
-    expect(signed?.redacted()).toBe('https://r.example[REDACTED]');
+    expect(signed?.redacted()).toBe('https://r.example[REDACTED:a URL the service led to]');
     expect(() => next('<https://elsewhere.example/x>; rel=next')).toThrow(
         expect.objectContaining({
             name: 'NextPageError',
@@ -299,7 +299,9 @@ test('the next page as written is followed as the strict one is, a part that is 
         { status: 200, headers: [['Link', '</x?sig=abc>; rel=next']], body: '' },
         'https://r.example/',
     );
-    expect(signed?.next === 'at' && signed.url.redacted()).toBe('https://r.example[REDACTED]');
+    expect(signed?.next === 'at' && signed.url.redacted()).toBe(
+        'https://r.example[REDACTED:a URL the service led to]',
+    );
 });
 
 test('a next page as written it cannot take is handed back with why, unworded', () => {

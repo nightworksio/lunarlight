@@ -225,7 +225,7 @@ test('a port is 16 bits, with any zeros before it', () => {
 test('a URL led to shows its origin alone', () => {
     const shown = led('https://blobs.example/a?sig=s3cr3t');
     expect([shown.redacted(), shown.expose()]).toEqual([
-        'https://blobs.example[REDACTED]',
+        'https://blobs.example[REDACTED:a URL the service led to]',
         'https://blobs.example/a?sig=s3cr3t',
     ]);
     for (const whole of [
@@ -233,10 +233,13 @@ test('a URL led to shows its origin alone', () => {
         'https://u:p@blobs.example/a',
         'https://Blobs.example/a',
     ]) {
-        expect([led(whole).redacted(), led(whole).expose()]).toEqual(['[REDACTED]', whole]);
+        expect([led(whole).redacted(), led(whole).expose()]).toEqual([
+            '[REDACTED:a URL the service led to]',
+            whole,
+        ]);
     }
     expect(led('https://blobs.example:8443/').redacted()).toBe(
-        'https://blobs.example:8443[REDACTED]',
+        'https://blobs.example:8443[REDACTED:a URL the service led to]',
     );
 });
 
@@ -279,7 +282,9 @@ test('a URL two readers split apart has no origin', () => {
         'https://[::1\\]/',
     ]) {
         expect(originOf(url), JSON.stringify(url)).toBeUndefined();
-        expect(led(url).redacted(), JSON.stringify(url)).toBe('[REDACTED]');
+        expect(led(url).redacted(), JSON.stringify(url)).toBe(
+            '[REDACTED:a URL the service led to]',
+        );
     }
 });
 
