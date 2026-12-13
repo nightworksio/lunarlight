@@ -90,19 +90,14 @@ fn in_clear(body: &[u8]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_secret::Secret;
+    use lunarlight_testkit::{escaping_secret as secret, kept_secrets, long_secret};
 
     use super::*;
     use crate::body::{Body, OmittedKind};
     use crate::testing::{answered, asked, cassette, exchange, headers};
 
-    /// Assembled, and with every sign that some way of writing escapes.
-    fn secret() -> String {
-        ["hunt/er+2&", "\"é <'\\\n=x"].concat()
-    }
-
     fn gate() -> Gate {
-        Gate::new(&[Secret::new(secret()), Secret::new("long".repeat(9))]).unwrap()
+        Gate::new(&kept_secrets()).unwrap()
     }
 
     fn escaped(text: &str) -> String {
@@ -111,7 +106,7 @@ mod tests {
 
     #[test]
     fn each_place_is_named_and_nothing_is_quoted() {
-        let mut request = asked(&format!("https://api.example/?a={}", "long".repeat(9)));
+        let mut request = asked(&format!("https://api.example/?a={}", long_secret()));
         request.headers = headers(&["Authorization: Bearer token", "Accept: */*"]);
         request.body = Body::Omitted(OmittedKind::Secret);
         let mut response = answered(200, r#"[{"name":"Cookie","value":"a"}]"#);

@@ -36,7 +36,7 @@ serde_json.workspace = true
 [dev-dependencies]
 # The shared vectors, read when the test that runs them runs, and the
 # tables the twins read, written.
-lunarlight-testkit = { workspace = true, features = ["clock", "http", "tables", "vectors"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "secret", "tables", "vectors"] }
 # The patterns of the schema, in the test that holds the reader to it.
 regex.workspace = true
 
