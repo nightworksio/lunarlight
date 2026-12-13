@@ -2,10 +2,9 @@
 
 use std::fmt;
 use std::future::Future;
-use std::time::Duration;
 
 use js_sys::{Function, Object, Reflect};
-use lunarlight_egress::{Egress, NoResolver, Policy, Unkept, counted};
+use lunarlight_egress::{Egress, NoResolver, Policy, Timeout, Unkept, timer_millis};
 use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_port::{Raced, first};
 use lunarlight_socket::{Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, WebSockets};
@@ -25,7 +24,7 @@ use crate::stream::WorkersStream;
 /// held to but what the policy judged of the name as it is written.
 pub struct Workers {
     connect: SendWrapper<Function>,
-    within: Duration,
+    within: Timeout,
 }
 
 /// Connections that are made where `policy` allows, as far as a Worker
@@ -43,16 +42,17 @@ pub struct Workers {
 pub fn client(policy: Policy, connect: Function) -> Result<Egress<Workers, NoResolver>, Unkept> {
     let workers = Workers {
         connect: SendWrapper::new(connect),
-        within: policy.connect.get(),
+        within: policy.connect,
     };
     Egress::hosted(workers, policy)
 }
 
 impl Workers {
     /// How long a connection may take to open, in the milliseconds a
-    /// JavaScript timer takes, as long as one goes where it is longer.
+    /// JavaScript timer takes, rounded up, as long as one goes where it is
+    /// longer.
     fn within(&self) -> i32 {
-        counted(self.within.as_millis(), i32::MAX)
+        timer_millis(self.within)
     }
 }
 
