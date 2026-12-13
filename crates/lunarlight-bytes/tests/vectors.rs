@@ -95,7 +95,7 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {
-        vectors::answer_vectors(
+        lunarlight_testkit::vectors::answer_vectors(
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/bytes"),
             "bytes",
             |vector: Vector| (vector.expect, answer(vector.input)),
