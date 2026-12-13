@@ -360,8 +360,8 @@ describe('the place of a key path', () => {
     test('is the first byte that names it, however it is written', () => {
         const cases: [string, string, [number, number, string]][] = [
             // A key of a table a header opens, and the header's own keys.
-            ['[server]\nport = 1\n', 'server.port', [2, 1, 'por']],
-            ['[server]\nport = 1\n', 'server', [1, 2, 'ser']],
+            ['[app]\nport = 1\n', 'app.port', [2, 1, 'por']],
+            ['[app]\nport = 1\n', 'app', [1, 2, 'app']],
             ['[a.b]\nc = 1\n', 'a', [1, 2, 'a.b']],
             ['[a.b]\nc = 1\n', 'a.b', [1, 4, 'b]\n']],
             ['[ a . "b c" ]\nd = 1\n', 'a.b c.d', [2, 1, 'd =']],
@@ -395,8 +395,8 @@ describe('the place of a key path', () => {
 
     test('of a setting the file leaves out is the deepest table it writes', () => {
         const cases: [string, string, [number, number, string]][] = [
-            ['[server]\nport = 1\n', 'server.host', [1, 2, 'ser']],
-            ['[server]\nport = 1\n', 'server.tls.cert', [1, 2, 'ser']],
+            ['[app]\nport = 1\n', 'app.host', [1, 2, 'app']],
+            ['[app]\nport = 1\n', 'app.tls.cert', [1, 2, 'app']],
             ['a.b = 1\n', 'a.c', [1, 1, 'a.b']],
             ['a = { b = 1 }\n', 'a.c', [1, 1, 'a =']],
             ['a = [1, 2]\n', 'a.5', [1, 1, 'a =']],
