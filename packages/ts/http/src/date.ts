@@ -7,7 +7,7 @@
 // to be one, but it is not held against the date: it says nothing the date does not, and services
 // copy examples that name the wrong one.
 
-import { days, LATEST_TIMESTAMP, longerThan } from '@nightworksio/lunarlight-bytes';
+import { days, daysIn, LATEST_TIMESTAMP, longerThan } from '@nightworksio/lunarlight-bytes';
 
 import { trimmed } from './trim.ts';
 
@@ -105,7 +105,7 @@ function read(text: string): number | undefined {
     if (
         offset === undefined ||
         d < 1 ||
-        d > longestOf(year, months + 1) ||
+        d > daysIn(year, months + 1) ||
         h > 23 ||
         m > 59 ||
         s > 60
@@ -114,15 +114,6 @@ function read(text: string): number | undefined {
     }
     const at = days(year, months + 1, d) * 86_400 + h * 3600 + m * 60 + Math.min(s, 59) - offset;
     return at <= LATEST_TIMESTAMP ? at : undefined;
-}
-
-/**
- * How many days the month `month` of `year` has, or none where there is no such month. The year 0
- * is one, as the proleptic calendar has it.
- */
-export function longestOf(year: number, month: number): number {
-    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-    return [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 0;
 }
 
 /**

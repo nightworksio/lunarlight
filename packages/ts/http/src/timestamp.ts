@@ -5,12 +5,11 @@
 
 import {
     days,
+    daysIn,
     EARLIEST_TIMESTAMP,
     LATEST_TIMESTAMP,
     nanosAt,
 } from '@nightworksio/lunarlight-bytes';
-
-import { longestOf } from './date.ts';
 
 // The earliest moment that is read, -009999-01-02T01:59:59Z, and the last second, 9999-12-30T22:00:00Z,
 // are the bounds of the Rust crate's timestamps, held once in `bytes`.
@@ -98,7 +97,7 @@ export function timestamp(text: string): bigint | undefined {
         mo < 1 ||
         mo > 12 ||
         d < 1 ||
-        d > longestOf(y, mo) ||
+        d > daysIn(y, mo) ||
         h > 23 ||
         mi > 59 ||
         s > 60
