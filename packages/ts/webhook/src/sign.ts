@@ -142,8 +142,13 @@ export async function sign(
 ): Promise<SignedHeaders> {
     const [, vendor] = row(scheme);
     const body = bodyOf(outgoing.body);
-    // A token, and a key sent in a field of the body, are shown as they are, and sign nothing.
-    if (vendor.algorithm === 'token' || vendor.carried.as === 'field') {
+    // A token, a key sent in a field of the body and credentials are shown as they are, and sign
+    // nothing.
+    if (
+        vendor.algorithm === 'token' ||
+        vendor.carried.as === 'field' ||
+        vendor.carried.as === 'credentials'
+    ) {
         throw new Unsigned('presented');
     }
     const time = timeOf(vendor, outgoing.at);
@@ -277,7 +282,7 @@ function encoded(encoding: Row['encoding'], signature: Bytes): string {
 
 /** The headers `carried` writes `signature`, made at `time`, in. */
 function carrying(
-    carried: Exclude<Carried, { readonly as: 'field' }>,
+    carried: Exclude<Carried, { readonly as: 'field' | 'credentials' }>,
     time: string,
     signature: string,
 ): [string, string][] {

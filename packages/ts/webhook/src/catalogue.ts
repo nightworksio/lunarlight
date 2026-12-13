@@ -47,6 +47,11 @@ export type Carried =
     | { readonly as: 'stamped'; readonly header: string; readonly label: string }
     /** `<time>;<signature>`. */
     | { readonly as: 'paired'; readonly header: string }
+    /**
+     * The token68 of credentials of `scheme` in the one `Authorization`, read as `http` reads
+     * credentials: the scheme in any case (RFC 9110), and space around the whole passed over.
+     */
+    | { readonly as: 'credentials'; readonly header: 'authorization'; readonly scheme: string }
     /** A field of the body, which is JSON. */
     | { readonly as: 'field'; readonly header: string };
 
@@ -112,6 +117,11 @@ const FIVE_MINUTES = 300_000;
 const SENT_AT = { unit: 'seconds', tolerance: FIVE_MINUTES } as const;
 
 const whole = (header: string, prefix = ''): Carried => ({ as: 'whole', header, prefix });
+const credentials = (scheme: string): Carried => ({
+    as: 'credentials',
+    header: 'authorization',
+    scheme,
+});
 
 /** An HMAC-SHA256 of the body in hex, which most of the rows begin from. */
 const SIGNED = {
@@ -250,7 +260,7 @@ const CATALOGUE: Readonly<Record<Vendor, Row>> = {
      * nothing. The `access_token` in the query is not read: since version 1.4 of the
      * specification the header is required.
      */
-    matrix_appservice: { ...TOKEN, carried: whole('authorization', 'Bearer ') },
+    matrix_appservice: { ...TOKEN, carried: credentials('Bearer') },
     /** Facebook, Instagram and WhatsApp. The key is the app secret. */
     meta: github,
     /** With a signing secret. Classic webhooks, which carry an id alone, are not signed. */
@@ -261,7 +271,7 @@ const CATALOGUE: Readonly<Record<Vendor, Row>> = {
     /** It sends what it was given and signs nothing. The key is `<user name>:<password>`. */
     pipedrive: {
         ...TOKEN,
-        carried: whole('authorization', 'Basic '),
+        carried: credentials('Basic'),
         encoding: 'base64',
     },
     /** For a rule that was given a webhook key. A rule without one signs nothing. */

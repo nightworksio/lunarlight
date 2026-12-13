@@ -8,8 +8,8 @@ import {
     type SharedKey,
 } from '@nightworksio/lunarlight-crypto';
 import { verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
+import { Authorization } from '@nightworksio/lunarlight-http';
 
-import { cut } from './bytes.ts';
 import { secondAt } from './clock.ts';
 import { type Received, field, held, one } from './delivery.ts';
 import { Refused, type Timing, outside } from './refused.ts';
@@ -40,6 +40,7 @@ export interface TokenDelivery {
 }
 
 const GOOGLE = ['https://accounts.google.com', 'accounts.google.com'];
+/** The header the token is in, as a bearer token of any case, read as `http` reads credentials. */
 const HEADER = 'authorization';
 /** The one algorithm that is accepted. A list would let the token choose. */
 const ALGORITHM: Algorithm = 'RsaPkcs1Sha256';
@@ -63,11 +64,8 @@ export const FEWEST_RSA_BITS: number = 8 * 255 + 1;
  */
 export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
     const keys = setOf(delivery.jwks);
-    const authorization = one(Array.from(delivery.headers), HEADER);
-    const [scheme, written] = cut(authorization, ' ') ?? refused(new JwsError('malformed'), HEADER);
-    if (scheme.toLowerCase() !== 'bearer') {
-        refused(new JwsError('malformed'), HEADER);
-    }
+    const credentials = Authorization.parse(one(Array.from(delivery.headers), HEADER));
+    const written = credentials?.bearer()?.expose() ?? refused(new JwsError('malformed'), HEADER);
     const token = read(written, HEADER);
     const claims = jsonTree(token.payload())?.[0] ?? refused(new JwsError('malformed'), HEADER);
     // Before the key is looked for, so no token can choose how it is checked.

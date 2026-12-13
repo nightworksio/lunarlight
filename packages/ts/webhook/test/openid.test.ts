@@ -76,10 +76,10 @@ test('a token is of three parts, each of which has one spelling', async () => {
     }
 });
 
-test('a token is read up to a length', async () => {
+test('a token is read while its authorization is up to a length', async () => {
     const sized = async (size: number, kid: string) => {
         const given = await delivery({ more: 'x'.repeat(size) }, {}, { kid: 'one', kid2: kid });
-        return { given, length: (given.headers.get('authorization') ?? '').length - 7 };
+        return { given, length: (given.headers.get('authorization') ?? '').length };
     };
     const { length } = await sized(0, '');
     const most = 16 * 1024;

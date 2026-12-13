@@ -9,7 +9,7 @@ import {
     trimmedWhite,
     utf8,
 } from '@nightworksio/lunarlight-bytes';
-import { formFields } from '@nightworksio/lunarlight-http';
+import { Authorization, formFields } from '@nightworksio/lunarlight-http';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { cut, hex, unhex } from './bytes.ts';
@@ -136,6 +136,14 @@ function carried(carried: Carried, headers: Received, body: Uint8Array): [string
             ? [header, one([], `${header} or ${carried.or}`)]
             : [name, one(headers, name)];
     }
+    if (as === 'credentials') {
+        const token = Authorization.parse(one(headers, header));
+        return [
+            header,
+            (token?.is(carried.scheme) === true ? token.token68()?.expose() : undefined) ??
+                malformed(header),
+        ];
+    }
     if (as !== 'field') {
         return [header, one(headers, header)];
     }
@@ -160,7 +168,9 @@ function split(carried: Carried, text: string): { time?: string; written: string
             .filter((entry) => entry.startsWith(prefix))
             .map((entry) => entry.slice(prefix.length));
     switch (carried.as) {
+        // The credentials were read where they were found.
         case 'field':
+        case 'credentials':
             return { written: [text] };
         case 'whole':
         case 'either':
