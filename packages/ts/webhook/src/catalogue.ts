@@ -161,6 +161,7 @@ const standardWebhooks: Row = {
 
 /** The name of a vendor of the catalogue. */
 export type Vendor =
+    | 'booking_experts'
     | 'calendly'
     | 'discord'
     | 'forgejo_gitea'
@@ -190,6 +191,8 @@ export type Vendor =
     | 'zapier';
 
 const CATALOGUE: Readonly<Record<Vendor, Row>> = {
+    /** Webhooks and commands alike, as GitHub signs. The key is the app's client secret. */
+    booking_experts: signed('x-be-signature', 'sha256='),
     /** Its documentation gives a delivery three minutes. */
     calendly: {
         ...stamped('calendly-webhook-signature'),
