@@ -290,7 +290,7 @@ unsafe extern "C" {
 /// what to write through.
 pub(crate) fn json_serializable() -> &'static ClassEntry {
     // SAFETY: a static that ext/json sets when it starts, before this
-    // extension starts, and never after.
-    let entry = unsafe { php_json_serializable_ce };
-    registered(entry)
+    // extension starts, and never after. It points at the interface ext/json
+    // registered, which lives until PHP shuts down: `registered` asks that.
+    unsafe { registered(php_json_serializable_ce) }
 }
