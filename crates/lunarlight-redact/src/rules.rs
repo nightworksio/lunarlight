@@ -13,6 +13,7 @@ use crate::keys::Keys;
 use crate::report::Report;
 use crate::scan;
 use crate::shape::Shape;
+use crate::taken::{Mark, Places};
 
 /// The order of the rule for a line too long to be read whole. Before every
 /// other, so that where such a line begins nothing else is counted for it.
@@ -533,26 +534,32 @@ impl Rules {
         &self,
         text: &[u8],
         part: &Range<usize>,
-        mut spans: Vec<Span>,
+        spans: Vec<Span>,
         out: &mut Vec<u8>,
         report: &mut Report,
     ) -> usize {
-        spans.sort_by_key(|span| (span.range.start, span.order));
-        let mut written = part.start;
-        for Span {
-            range,
-            order,
-            joins,
-        } in spans
-        {
-            if range.start > written || (range.start == written && !joins) {
-                out.extend(text.get(written..range.start).unwrap_or_default());
-                self.mark(order, out, report);
-            }
-            written = written.max(range.end);
+        let marked = Marked::new(spans, part.start);
+        self.write_marks(text, part.end, &marked, out, report);
+        marked.covered.saturating_sub(part.end)
+    }
+
+    /// Writes `text` up to `end` to `out`, from where what is `marked` starts
+    /// to be written, with a marker in place of each of its marks.
+    fn write_marks(
+        &self,
+        text: &[u8],
+        end: usize,
+        marked: &Marked,
+        out: &mut Vec<u8>,
+        report: &mut Report,
+    ) {
+        let mut written = marked.from;
+        for mark in &marked.marks {
+            out.extend(text.get(written..mark.range.start).unwrap_or_default());
+            self.mark(mark.order, out, report);
+            written = mark.range.end;
         }
-        out.extend(text.get(written..part.end).unwrap_or_default());
-        written.saturating_sub(part.end)
+        out.extend(text.get(written..end).unwrap_or_default());
     }
 
     /// Writes one marker, for the rule of `order`.
@@ -581,9 +588,30 @@ impl Rules {
         before: usize,
         report: &mut Report,
     ) -> Option<Vec<u8>> {
-        let mut redacted = self.reading(text, before, report)?;
+        self.redacted_placed(text, before, report, None)
+    }
+
+    /// The ranges of `text` that each marker [`redacted`](Self::redacted)
+    /// writes in it stands for, in order, where a rule took them. A marker
+    /// that was there already is none of them.
+    pub(crate) fn taken(&self, text: &[u8]) -> Vec<Range<usize>> {
+        let mut places = Places::new(text.len());
+        self.redacted_placed(text, 0, &mut Report::default(), Some(&mut places));
+        places.taken()
+    }
+
+    /// As [`redacted`](Self::redacted), keeping `places` to where each part
+    /// of what is written came from.
+    fn redacted_placed(
+        &self,
+        text: &[u8],
+        before: usize,
+        report: &mut Report,
+        mut places: Option<&mut Places>,
+    ) -> Option<Vec<u8>> {
+        let mut redacted = self.reading(text, before, report, places.as_deref_mut())?;
         for before in before.saturating_add(1)..=READINGS {
-            match self.reading(&redacted, before, report) {
+            match self.reading(&redacted, before, report, places.as_deref_mut()) {
                 Some(again) => redacted = again,
                 None => break,
             }
@@ -593,8 +621,19 @@ impl Rules {
 
     /// `text` with each match replaced once, or the line it is in where it was
     /// read [`READINGS`] times `before`, or nothing where there is none.
-    fn reading(&self, text: &[u8], before: usize, report: &mut Report) -> Option<Vec<u8>> {
-        self.reading_on(text, before, &mut Carried::reading(before), report)
+    fn reading(
+        &self,
+        text: &[u8],
+        before: usize,
+        report: &mut Report,
+        places: Option<&mut Places>,
+    ) -> Option<Vec<u8>> {
+        let (out, marks) =
+            self.reading_marked(text, before, &mut Carried::reading(before), report)?;
+        if let Some(places) = places {
+            places.read(&marks, text.len(), self.marker.len());
+        }
+        Some(out)
     }
 
     /// As [`reading`](Self::reading), where `text` goes on from lines that
@@ -606,6 +645,19 @@ impl Rules {
         carried: &mut Carried,
         report: &mut Report,
     ) -> Option<Vec<u8>> {
+        self.reading_marked(text, before, carried, report)
+            .map(|(out, _)| out)
+    }
+
+    /// As [`reading_on`](Self::reading_on), with where each marker it wrote
+    /// stands in `text`.
+    fn reading_marked(
+        &self,
+        text: &[u8],
+        before: usize,
+        carried: &mut Carried,
+        report: &mut Report,
+    ) -> Option<(Vec<u8>, Vec<Mark>)> {
         let mut spans = self.spans(text, text.len(), carried, &[]);
         if spans.iter().all(|span| span.order == MARKER) {
             return None;
@@ -613,9 +665,62 @@ impl Rules {
         if before == READINGS {
             spans = whole_lines(text, spans);
         }
+        let marked = Marked::new(spans, 0);
         let mut out = Vec::with_capacity(text.len());
-        self.write(text, &(0..text.len()), spans, &mut out, report);
-        Some(out)
+        self.write_marks(text, text.len(), &marked, &mut out, report);
+        Some((out, marked.marks))
+    }
+}
+
+/// The markers that spans are written as.
+struct Marked {
+    /// Where the text starts to be written: past what a span that began
+    /// before the part covers, as a marker written earlier answers for it.
+    from: usize,
+    marks: Vec<Mark>,
+    /// How far the last mark, or a span before the part, stands for.
+    covered: usize,
+}
+
+impl Marked {
+    /// The markers `spans` are written as, in a part that starts at `from`.
+    /// Spans that overlap, or that join the one before, are one marker.
+    fn new(mut spans: Vec<Span>, from: usize) -> Self {
+        spans.sort_by_key(|span| (span.range.start, span.order));
+        let mut marked = Self {
+            from,
+            marks: Vec::new(),
+            covered: from,
+        };
+        for Span {
+            range,
+            order,
+            joins,
+        } in spans
+        {
+            let taken = order != MARKER;
+            let starts = range.start > marked.covered || (range.start == marked.covered && !joins);
+            if marked.marks.is_empty() && starts {
+                marked.from = marked.covered;
+            }
+            marked.covered = marked.covered.max(range.end);
+            match marked.marks.last_mut() {
+                Some(last) if !starts => {
+                    last.range.end = marked.covered;
+                    last.taken |= taken;
+                }
+                _ if starts => marked.marks.push(Mark {
+                    range: range.start..marked.covered,
+                    order,
+                    taken,
+                }),
+                _ => {}
+            }
+        }
+        if marked.marks.is_empty() {
+            marked.from = marked.covered;
+        }
+        marked
     }
 }
 

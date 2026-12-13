@@ -142,6 +142,29 @@ impl Redactor {
             })
     }
 
+    /// What [`Redactor::text`] takes out of `text`: the text each marker it
+    /// writes stands for, in the order of the markers. A marker that was in
+    /// `text` already stands for nothing taken, and is not among them.
+    ///
+    /// A caller that finds a secret where it is written plainly, as a path or
+    /// a query does, can then look for the same value where it is not: echoed
+    /// in a page, or in a header. The rules find it in one place, and the
+    /// value, made a known one, finds it in the others.
+    ///
+    /// Each value is written lossily, as the text is, since a caller's shape
+    /// may match half a character.
+    #[must_use]
+    pub fn taken(&self, text: &str) -> Vec<Secret<String>> {
+        let bytes = text.as_bytes();
+        let taken = self.rules.taken(bytes).into_iter();
+        taken
+            .map(|range| {
+                let value = bytes.get(range).unwrap_or_default();
+                Secret::new(String::from_utf8_lossy(value).into_owned())
+            })
+            .collect()
+    }
+
     /// Removes from `value` whatever is under one of its keys, as deep as a
     /// value is read, and what the rules over text match in every other
     /// string.

@@ -241,6 +241,13 @@ mod runner {
         answer
     }
 
+    /// The text redacted, and what each marker in it stands for.
+    fn taken(redactor: &Redactor, text: &str) -> Value {
+        let taken = redactor.taken(text).into_iter();
+        let taken: Vec<String> = taken.map(|value| value.expose().clone()).collect();
+        json!({ "text": redactor.text(text), "taken": taken })
+    }
+
     fn value(redactor: &Redactor, given: &Value) -> Result<Value, TooMany> {
         let mut value = given.clone();
         let mut report = Report::default();
@@ -302,6 +309,8 @@ mod runner {
             answer
         } else if let Some(given) = input["text"].as_str() {
             text(&redactor, given)
+        } else if let Some(given) = input["taken"].as_str() {
+            taken(&redactor, given)
         } else if input.get("pieces").is_some() {
             let stream = match input["longest_line"].as_u64() {
                 Some(longest) => redactor

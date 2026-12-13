@@ -596,3 +596,45 @@ fn the_marker_a_refusal_leaves_is_read_as_any_text() {
     assert_eq!(redactor.value(&mut value), Ok(()));
     assert_eq!(value, json!("[REDACTED]"));
 }
+
+fn taken(redactor: &Redactor, text: &str) -> Vec<String> {
+    let taken = redactor.taken(text).into_iter();
+    taken.map(|secret| secret.expose().clone()).collect()
+}
+
+#[test]
+fn what_is_taken_is_what_each_marker_stands_for() {
+    let text =
+        joined("GET /token/Zq3vR8kT2pW<>5nY7mB4x?token=s3cr3t&x=1 [REDACTED] password: hunter2");
+    assert_eq!(
+        taken(&standard(), &text),
+        ["Zq3vR8kT2pW5nY7mB4x", "s3cr3t", "hunter2"]
+    );
+    assert_eq!(
+        taken(&standard(), "an ordinary line [REDACTED]"),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn what_a_later_reading_takes_with_a_marker_is_taken_whole() {
+    let redactor = Redactor::builder()
+        .keys(Keys::none())
+        .shapes(vec![Shape::new("end", "x$").unwrap()])
+        .build()
+        .unwrap();
+    assert_eq!(taken(&redactor, "ok\naxx\nok"), ["x", "x"]);
+    assert_eq!(
+        taken(&redactor, &format!("ok\na{}\nok", "x".repeat(9))),
+        [format!("a{}", "x".repeat(9))]
+    );
+}
+
+#[test]
+fn a_known_value_that_overlaps_another_is_taken_with_it() {
+    let redactor = Redactor::builder()
+        .known(known(&["abcd", "cdef"]))
+        .build()
+        .unwrap();
+    assert_eq!(taken(&redactor, "x abcdef y abcd"), ["abcdef", "abcd"]);
+}

@@ -1,5 +1,5 @@
 use super::*;
-use crate::testing::{joined, known};
+use crate::testing::{joined, known, pairs};
 
 fn rules(values: &[&str], shapes: Vec<Shape>) -> Rules {
     Rules::new("[X]", &known(values), Keys::none(), shapes).unwrap()
@@ -235,4 +235,29 @@ fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
     );
     let none = rules(&[], Vec::new());
     assert_eq!(none.held_back(format!("{full}\n").as_bytes(), 65, None), 65);
+}
+
+/// Writing the marker in place of each range taken, in the text as it was
+/// given, writes what the rules do, whatever is in the text.
+#[test]
+fn the_text_with_a_marker_for_each_range_taken_is_the_redacted_text() {
+    let rules = Rules::new(
+        "[X]",
+        &known(&["hunter2", "[X]a"]),
+        Keys::credentials(),
+        Shape::standard().unwrap(),
+    )
+    .unwrap();
+    for part in pairs() {
+        let text = format!("{part} hunter2 [X]\n{part}");
+        let mut written = String::new();
+        let mut at = 0;
+        for range in rules.taken(text.as_bytes()) {
+            written.push_str(&text[at..range.start]);
+            written.push_str("[X]");
+            at = range.end;
+        }
+        written.push_str(&text[at..]);
+        assert_eq!(written, redacted(&rules, &text).0, "{part:?}");
+    }
 }

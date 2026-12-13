@@ -83,6 +83,10 @@ What it takes and need not:
 
 ## Beside the redactor
 
+- **What was taken** (`Redactor::taken`): the text each marker stands
+  for. A secret the rules find where it is written plainly, as in a URL's
+  path, is then known by its value where it is written otherwise: echoed
+  in a page, or in a header no rule reads.
 - **The gate** (`Gate`) checks a text once more, for the secrets the
   caller holds, before it is written, and hands back a `Checked` text:
   a type that holds its texts as `Checked` holds nothing that was not
