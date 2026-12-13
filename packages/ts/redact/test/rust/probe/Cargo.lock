@@ -65,6 +65,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lunarlight-bytes"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-clock"
 version = "0.0.0"
 dependencies = [
@@ -88,6 +92,9 @@ dependencies = [
 [[package]]
 name = "lunarlight-ident"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-bytes",
+]
 
 [[package]]
 name = "lunarlight-json"

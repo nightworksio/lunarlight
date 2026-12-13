@@ -1,6 +1,8 @@
 //! What every identifier is read with: its spaces and separators left out,
 //! its letters in capitals, and the sums its check digits hold to.
 
+use lunarlight_bytes::calendar::days_in;
+
 use crate::{Error, Kind, Scheme};
 
 /// The longest text read, in bytes. The longest identifier here is an IBAN
@@ -194,17 +196,12 @@ pub(crate) fn mod_97<'a>(characters: impl Iterator<Item = &'a u8>) -> u32 {
 /// a birth date, which is held to it, and a caller that reads a date of
 /// its own, as a scanner does of a timestamp, holds that date to the same
 /// calendar.
+///
+/// The days of each month are `lunarlight-bytes`' calendar's, the one
+/// leap-year rule every crate asks.
 #[must_use]
-pub const fn real_date(year: u32, month: u32, day: u32) -> bool {
-    let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
-    let days = match month {
-        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-        4 | 6 | 9 | 11 => 30,
-        2 if leap => 29,
-        2 => 28,
-        _ => 0,
-    };
-    day >= 1 && day <= days
+pub fn real_date(year: u32, month: u32, day: u32) -> bool {
+    day >= 1 && i64::from(day) <= days_in(i64::from(year), i64::from(month))
 }
 
 #[cfg(test)]
