@@ -6,7 +6,6 @@
 #![cfg(not(target_family = "wasm"))]
 
 use std::fs;
-use std::process::Command;
 
 use lunarlight_testkit::Scratch;
 use rcgen::{
@@ -39,13 +38,10 @@ fn workers_passes_the_suites_inside_workerd() {
         fs::write(&path, der).unwrap();
         path
     });
-    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/workerd.mjs");
-    let ran = Command::new("node").arg(script).args(&paths).output();
+    let [authority, served, key] = &paths;
+    let ran = lunarlight_testkit::conforms_in_node!("tests/workerd.mjs", authority, served, key);
     drop(made);
-    let ran = ran.unwrap();
-    let said = String::from_utf8_lossy(&ran.stdout);
-    let failed = String::from_utf8_lossy(&ran.stderr);
-    assert_eq!(said.trim(), "it conforms", "{failed}");
+    ran.unwrap();
 }
 
 /// A name of `common` alone.
