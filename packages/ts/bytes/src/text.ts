@@ -73,16 +73,29 @@ function endOf(text: string, taken: (unit: string) => boolean): number {
     return end;
 }
 
-/**
- * Where the run at the start of `text` of the code units `taken` takes ends. Past the end is `''`,
- * which `taken` does not take, as no white space is empty, so the walk stops there.
- */
+/** Where the run at the start of `text` of the code units `taken` takes ends. */
 function startOf(text: string, taken: (unit: string) => boolean): number {
     let start = 0;
-    while (taken(text.charAt(start))) {
+    while (start < text.length && taken(text.charAt(start))) {
         start += 1;
     }
     return start;
+}
+
+/** `text` without the run at either end of `text` that `taken` takes, its end read first. */
+function around(text: string, taken: (unit: string) => boolean): string {
+    const end = endOf(text, taken);
+    return text.slice(startOf(text.slice(0, end), taken), end);
+}
+
+/**
+ * `text` without the runs at either end of the code units `characters` holds, each read one at a
+ * time: `trimmed(text, ' \t')` takes the spaces and tabs off a header's value. Every package trims
+ * through here, as a pattern anchored at the end would read a long run again from each of its
+ * characters.
+ */
+export function trimmed(text: string, characters: string): string {
+    return around(text, (unit) => characters.includes(unit));
 }
 
 /**
@@ -123,7 +136,7 @@ export function trimmedWhiteStart(text: string): string {
 
 /** `text` without Unicode's white space at either end, as Rust's `trim`. */
 export function trimmedWhite(text: string): string {
-    return trimmedWhiteStart(trimmedWhiteEnd(text));
+    return around(text, isWhite);
 }
 
 /**
@@ -141,17 +154,13 @@ export function widthOf(point: number): number {
     return point < 0x10000 ? 3 : 4;
 }
 
-/** ASCII's white space as Rust's `trim_ascii` takes it: space, tab, line feed, form feed, return. */
-const ASCII_SPACE: ReadonlySet<string> = new Set(' \t\n\f\r');
-
 /**
- * `text` without ASCII white space at either end, as Rust's `trim_ascii`, which keeps a vertical
- * tab and every space past ASCII that `String.prototype.trim` would take off.
+ * `text` without ASCII white space at either end, as Rust's `trim_ascii`: space, tab, line feed,
+ * form feed and return. It keeps a vertical tab and every space past ASCII that
+ * `String.prototype.trim` would take off.
  */
 export function trimmedAscii(text: string): string {
-    const space = (unit: string): boolean => ASCII_SPACE.has(unit);
-    const end = endOf(text, space);
-    return text.slice(startOf(text.slice(0, end), space), end);
+    return trimmed(text, ' \t\n\f\r');
 }
 
 /**

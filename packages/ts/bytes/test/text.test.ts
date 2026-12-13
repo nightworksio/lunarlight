@@ -1,10 +1,11 @@
-// `trimmedEnd`, which every package takes a run of some characters off the end of a text with, the
-// trims of white space as Rust's `str` has them, and a text's length in bytes of UTF-8.
+// `trimmed` and `trimmedEnd`, which every package takes a run of some characters off a text with,
+// the trims of white space as Rust's `str` has them, and a text's length in bytes of UTF-8.
 import { expect, test } from 'vitest';
 
 import {
     byteLength,
     isWhite,
+    trimmed,
     trimmedAscii,
     trimmedEnd,
     trimmedWhite,
@@ -24,6 +25,20 @@ test('trimmedEnd takes off the characters named from the end alone, in time that
     const long = `${'.'.repeat(200_000)}x`;
     const started = performance.now();
     expect(trimmedEnd(long, '.')).toBe(long);
+    expect(performance.now() - started).toBeLessThan(1_000);
+});
+
+test('trimmed takes off the characters named from both ends, in time that grows with the text', () => {
+    expect(trimmed(' \t a b\t ', ' \t')).toBe('a b');
+    expect(trimmed('//a/b//', '/')).toBe('a/b');
+    expect(trimmed('  ', ' ')).toBe('');
+    expect(trimmed('', ' ')).toBe('');
+    expect(trimmed(' a ', '')).toBe(' a ');
+    expect(trimmed('.a.', ' ')).toBe('.a.');
+    const long = `${'.'.repeat(200_000)}x${'.'.repeat(200_000)}`;
+    const started = performance.now();
+    expect(trimmed(long, '.')).toBe('x');
+    expect(trimmed(`x${long}`, ' ')).toBe(`x${long}`);
     expect(performance.now() - started).toBeLessThan(1_000);
 });
 

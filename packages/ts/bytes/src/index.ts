@@ -49,6 +49,7 @@ export {
     lower,
     same,
     textOf,
+    trimmed,
     trimmedAscii,
     trimmedEnd,
     trimmedWhite,
