@@ -22,10 +22,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // and back and the days of a month, the moments a timestamp holds and a date's seconds within
     // them, an instant to the nanosecond cut to its seconds and to a date, a binary structure read
     // big-endian, a UUID as text and back, Unicode's white space and any characters named trimmed a
-    // character at a time, a text cut at its first separator, and the host's source of random
-    // bytes.
+    // character at a time, a text cut at its first separator, a reader's refusal at a byte and on
+    // its line, and the host's source of random bytes.
     // Raised to hold what the packages share.
-    bytes: 4_550,
+    bytes: 4_650,
     // The reader of CTAP2's canonical CBOR, each item asked as the crate asks it, with an integer
     // held whole as a bigint; UTF-8 and the order of bytes are `bytes`'.
     cbor: 2_300,

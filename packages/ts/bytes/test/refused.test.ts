@@ -1,0 +1,37 @@
+// The refusals every reader's error extends: at a byte, and at a byte on its line.
+import { expect, test } from 'vitest';
+
+import { RefusedAt, RefusedOnLine, utf8 } from '../src/index.ts';
+
+test('a refusal at a byte says its kind, the sentence and the byte', () => {
+    const refused = new RefusedAt('wrong', 'the text is wrong', 3);
+    expect([refused.kind, refused.at, refused.message]).toEqual([
+        'wrong',
+        3,
+        'the text is wrong, at byte 3',
+    ]);
+    expect(refused).toBeInstanceOf(Error);
+});
+
+test('a refusal on a line counts the line ends wholly before its byte', () => {
+    const on = (text: string, at: number): number =>
+        new RefusedOnLine('wrong', 'no', utf8(text), at).line;
+    expect([on('ab', 0), on('ab', 2), on('a\nb', 1), on('a\nb', 2)]).toEqual([1, 1, 1, 2]);
+    // A lone return ends a line, and so does a return and a line feed, once.
+    expect([on('a\rb', 2), on('a\r\nb', 3), on('\r\r\n\n', 4)]).toEqual([2, 2, 4]);
+    // A byte between the two halves of `\r\n` is not past the end they make.
+    expect(on('a\r\nb', 2)).toBe(1);
+    // A byte past the end is on the last line.
+    expect([on('a\nb', 10), on('a\n', 10)]).toEqual([2, 2]);
+});
+
+test('a refusal on a line says its kind, the byte and the line, and never the text', () => {
+    const refused = new RefusedOnLine('secret', 'the text holds a secret', utf8('a\nkey'), 3);
+    expect([refused.kind, refused.at, refused.line, refused.message]).toEqual([
+        'secret',
+        3,
+        2,
+        'line 2: the text holds a secret',
+    ]);
+    expect(refused).toBeInstanceOf(Error);
+});
