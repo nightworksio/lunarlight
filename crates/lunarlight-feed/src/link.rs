@@ -9,6 +9,7 @@
 //! it is written, with the base it is within, and made whole once the
 //! whole feed is read.
 
+use lunarlight_http::base::without_login;
 use lunarlight_secret::SecretText;
 use url::Url;
 
@@ -106,19 +107,20 @@ fn joined(base: Option<&Url>, href: &str) -> Option<Url> {
 /// The base of the whole feed: the address the caller fetched it from, or
 /// else the feed's own word for where it is, when that is a whole URL.
 ///
-/// Its user, password, query and fragment are left out. A link written as
-/// a fragment alone, or written empty, would carry them, and a private
-/// feed's address holds its credential in them more often than not.
+/// Its login, as `http` finds one, its query and its fragment are left
+/// out. A link written as a fragment alone, or written empty, would carry
+/// them, and a private feed's address holds its credential in them more
+/// often than not. A URL whose login cannot be left out, as the readers of
+/// a URL would end its authority apart, is no base.
 pub(crate) fn document(address: Option<&SecretText>, own: Option<&str>) -> Option<Url> {
-    let address = address.and_then(|address| Url::parse(address.expose().trim()).ok());
-    let mut base = address.or_else(|| own.and_then(|own| Url::parse(own.trim()).ok()))?;
-    // A base with no host, such as `mailto:`, has no user or password to
-    // leave out, and nothing relative can be read against it.
+    let read = |text: &str| without_login(text.trim()).and_then(|text| Url::parse(&text).ok());
+    let address = address.and_then(|address| read(&address.expose()));
+    let mut base = address.or_else(|| own.and_then(read))?;
+    // A base with no host, such as `mailto:`, has nothing relative read
+    // against it.
     if base.cannot_be_a_base() {
         return None;
     }
-    base.set_username("").ok();
-    base.set_password(None).ok();
     base.set_query(None);
     base.set_fragment(None);
     Some(base)
@@ -240,6 +242,8 @@ mod tests {
         assert_eq!(document(Some(&unread), Some("/relative")), None);
         assert_eq!(document(None, None), None);
         assert_eq!(document(None, Some("mailto:a@example.org")), None);
+        let misread = SecretText::plain("https:reader@example.org/feed");
+        assert_eq!(document(Some(&misread), None), None);
     }
 
     #[test]

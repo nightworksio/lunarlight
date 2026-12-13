@@ -1,0 +1,41 @@
+{
+  "component": "feed",
+  "case": "links/address-login-readers-split-apart-is-no-base",
+  "input": {
+    "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:atom=\"http://www.w3.org/2005/Atom\">\n<channel>\n<title>Field Notes</title>\n<link>https://notes.example/</link>\n<description>Notes from the field</description>\n<item><guid>1</guid><link>#comments</link></item>\n<item><guid>2</guid><link>?page=2</link></item>\n</channel>\n</rss>\n",
+    "address": "https:reader@notes.example/private/feed.xml"
+  },
+  "expect": {
+    "ok": {
+      "format": "rss",
+      "title": {
+        "markup": "plain",
+        "value": "Field Notes"
+      },
+      "link": "https://notes.example/",
+      "next": null,
+      "entries": [
+        {
+          "id": "1",
+          "link": null,
+          "written_link": "#comments",
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        },
+        {
+          "id": "2",
+          "link": null,
+          "written_link": "?page=2",
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ]
+    }
+  }
+}
