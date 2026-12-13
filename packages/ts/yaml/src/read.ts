@@ -251,11 +251,12 @@ class Reading {
         this.#tags = options.tags();
         // Each UTF-16 code unit is at least one byte of UTF-8, so a text of more units than the
         // bound is too large however it is written: it is refused before it is encoded, and only
-        // what reaches the bound is, for the line the error names.
+        // what reaches the bound is, and one unit past it, for the line the error names: a `\r`
+        // just before the bound ends no line where a `\n` follows it.
         if (text.length > this.#bytes) {
             throw new YamlError(
                 'too_large',
-                utf8(text.slice(0, this.#bytes)),
+                utf8(text.slice(0, this.#bytes + 1)),
                 this.#bytes,
                 this.#bytes,
             );
