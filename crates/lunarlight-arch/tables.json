@@ -23,6 +23,7 @@
     "aws": "Engines",
     "backoff": "Base",
     "bytes": "Base",
+    "calendar": "Base",
     "cassette": "Proof",
     "cbor": "Base",
     "chat": "Edges",

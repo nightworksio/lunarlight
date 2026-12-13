@@ -79,6 +79,10 @@ pub(super) const ROWS: &[Component] = &[
     // which `webauthn`, `crypto-rustcrypto` and `socket` read with. It names
     // nothing.
     core("lunarlight-bytes", Layer::Base),
+    // The proleptic Gregorian calendar as numbers, a date as the days from
+    // 1970 and the days of a month, which `ident` and `ical` count dates
+    // with. It names nothing.
+    core("lunarlight-calendar", Layer::Base),
     Component {
         // `http` converts its error into a `Problem` behind its `problem`
         // feature, a sideways edge SPEC 2.2 lists.

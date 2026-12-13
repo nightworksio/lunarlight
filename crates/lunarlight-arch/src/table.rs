@@ -23,8 +23,9 @@ mod rows;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Layer {
     /// L0: `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`,
-    /// `backoff`, `named`, `ip`, `cbor`, `units`, `slack`, `bytes`.
-    /// `secret`, `clock`, `shown` and `backoff` also exist in TypeScript.
+    /// `backoff`, `named`, `ip`, `cbor`, `units`, `slack`, `bytes`,
+    /// `calendar`. `secret`, `clock`, `shown`, `backoff` and `calendar` also
+    /// exist in TypeScript.
     Base,
     /// L1: `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
     /// `sse`, `version`, `schedule`, `codegen`, `csv`, `ident`, and the

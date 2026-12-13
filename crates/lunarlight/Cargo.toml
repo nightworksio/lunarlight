@@ -42,6 +42,7 @@ default = [
 base = [
   "backoff",
   "bytes",
+  "calendar",
   "cbor",
   "clock",
   "glob",
@@ -128,6 +129,7 @@ activitypub = ["dep:lunarlight-activitypub"]
 aws = ["dep:lunarlight-aws"]
 backoff = ["dep:lunarlight-backoff"]
 bytes = ["dep:lunarlight-bytes"]
+calendar = ["dep:lunarlight-calendar"]
 cassette = ["dep:lunarlight-cassette"]
 cbor = ["dep:lunarlight-cbor"]
 chat = ["dep:lunarlight-chat"]
@@ -296,6 +298,7 @@ lunarlight-activitypub = { workspace = true, optional = true }
 lunarlight-aws = { workspace = true, optional = true }
 lunarlight-backoff = { workspace = true, optional = true }
 lunarlight-bytes = { workspace = true, optional = true }
+lunarlight-calendar = { workspace = true, optional = true }
 lunarlight-cassette = { workspace = true, optional = true }
 lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-chat = { workspace = true, optional = true }

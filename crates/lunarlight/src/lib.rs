@@ -56,6 +56,9 @@ pub use lunarlight_backoff as backoff;
 #[cfg(feature = "bytes")]
 pub use lunarlight_bytes as bytes;
 
+#[cfg(feature = "calendar")]
+pub use lunarlight_calendar as calendar;
+
 #[cfg(feature = "cbor")]
 pub use lunarlight_cbor as cbor;
 

@@ -1,0 +1,19 @@
+[package]
+name = "lunarlight-calendar"
+description = "The proleptic Gregorian calendar as numbers: a date as the days from 1970 and back, and the days of a month"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+# Every vector answered, and every wrong answer named at once.
+lunarlight-testkit = { workspace = true, features = ["vectors"] }
+serde = { workspace = true, features = ["std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

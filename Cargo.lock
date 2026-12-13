@@ -1564,6 +1564,7 @@ dependencies = [
  "lunarlight-aws",
  "lunarlight-backoff",
  "lunarlight-bytes",
+ "lunarlight-calendar",
  "lunarlight-cassette",
  "lunarlight-cbor",
  "lunarlight-chat",
@@ -1726,6 +1727,15 @@ dependencies = [
 
 [[package]]
 name = "lunarlight-bytes"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-calendar"
 version = "0.0.0"
 dependencies = [
  "lunarlight-testkit",
