@@ -1,0 +1,27 @@
+{
+  "component": "ical",
+  "case": "expand/zones/a-change-a-leap-year-before-the-window-is-in-force",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VTIMEZONE\r\nTZID:Custom/Biennial\r\nBEGIN:DAYLIGHT\r\nDTSTART:20000101T000000\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0200\r\nRRULE:FREQ=YEARLY;INTERVAL=2\r\nEND:DAYLIGHT\r\nBEGIN:STANDARD\r\nDTSTART:20010101T000000\r\nTZOFFSETFROM:+0200\r\nTZOFFSETTO:+0100\r\nRRULE:FREQ=YEARLY;INTERVAL=2\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20240101T000000Z\r\nDTSTART;TZID=Custom/Biennial:20241231T120000\r\nDURATION:PT1H\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2024-12-31T10:00:00Z",
+    "until": "2024-12-31T10:30:00Z"
+  },
+  "expect": {
+    "ok": {
+      "occurrences": [
+        {
+          "start": {
+            "zoned": "2024-12-31T12:00:00",
+            "zone": "Custom/Biennial"
+          },
+          "end": {
+            "zoned": "2024-12-31T13:00:00",
+            "zone": "Custom/Biennial"
+          }
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}
