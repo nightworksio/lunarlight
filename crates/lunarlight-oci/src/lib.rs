@@ -28,11 +28,11 @@
 //!   Hub's defaults filled in, [`repository_written`], whether a name is
 //!   one a registry takes, and [`Digest`], the digest of content.
 //! - [`Registry`], where a registry is asked, at its origin or under a path
-//!   of it, with [`Credentials`],
-//!   [`Limits`], the [`MediaReading`] a manifest's `Content-Type` is read
-//!   by and the [`EntryReading`] an index's entries are, each strict by
-//!   default, and how its listings are paged, by [`PageBy`]; and
-//!   [`Session`], one repository's requests to it. A session answers the registry's `WWW-Authenticate` challenge, as
+//!   of it, with [`Credentials`], [`Limits`], the [`MediaReading`] a
+//!   manifest's `Content-Type` is read by and the [`EntryReading`] an
+//!   index's entries are, each strict by default, and how its listings are
+//!   paged, by [`PageBy`]; and [`Session`], one repository's requests to
+//!   it. A session answers the registry's `WWW-Authenticate` challenge, as
 //!   `http` reads it: a `Bearer` challenge with a token from its token
 //!   service, anonymous where no credentials were given, and a `Basic` one
 //!   with the credentials. A token is asked for again where the registry
