@@ -9,6 +9,7 @@ import {
     lower,
     same,
     trimmed,
+    upper,
 } from '@nightworksio/lunarlight-bytes';
 
 import { type DigestHash, digestBy } from '@nightworksio/lunarlight-crypto';
@@ -35,7 +36,7 @@ export function digest(hash: Hash, body: Bytes): Promise<Bytes> {
 
 /** The `Digest` header naming `body` by `hash`, such as `SHA-256=…`. */
 export async function digestField(hash: Hash, body: Bytes): Promise<string> {
-    return `${hash.toUpperCase()}=${base64(await digest(hash, body))}`;
+    return `${upper(hash)}=${base64(await digest(hash, body))}`;
 }
 
 /**
