@@ -163,8 +163,10 @@ describe('text', () => {
             '1234567820',
             '0123456782',
             '12345678a',
-            // A letter that weighs as a digit would, to a multiple of eleven.
+            // A letter, and a mark below the digits, that weigh as a digit would, to a multiple of
+            // eleven.
             '12345678S',
+            "12345678'",
             '1234.5678',
             '123456782\n',
             '',
