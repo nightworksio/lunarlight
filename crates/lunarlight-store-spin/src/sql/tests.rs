@@ -254,7 +254,7 @@ fn a_count_the_host_did_not_answer_is_no_count() {
         assert_eq!(error.failed(), FailedKind::Unavailable);
         assert_eq!(
             error.reason(),
-            "statement 1: the host did not answer how many rows were changed"
+            "statement 1: the database did not answer how many rows were changed"
         );
         assert_eq!(sql.database.asked().last().unwrap(), "ROLLBACK");
     }

@@ -127,33 +127,25 @@ fn milliseconds(busy: Duration) -> u128 {
     busy.as_nanos().div_ceil(1_000_000).min(most)
 }
 
-/// How many rows a statement changed itself, of the counts before and after
-/// it. SQLite keeps the count of the last statement that had one, so it is
-/// this one's only where the total moved.
+/// How many rows a statement changed itself, of the counts `before` and
+/// `after` it, as SQLite's rule for them says.
 ///
 /// # Errors
 ///
 /// Where the host answered the counts with other than integers, so no count
 /// can be told: the statement ran, and is rolled back with the rest.
 fn changed(before: &Answered, after: &Answered) -> Result<u64, StoreError> {
-    match (first(before), first(after)) {
-        (
-            Some([Stored::Integer(was)]),
-            Some([Stored::Integer(total), Stored::Integer(changed)]),
-        ) => Ok(if was == total {
-            0
-        } else {
-            changed.unsigned_abs()
-        }),
-        _ => Err(StoreError::unavailable(
-            "the host did not answer how many rows were changed",
-        )),
-    }
+    let moved = sqlite::moved(&count(before, 0), &count(after, 0))?;
+    sqlite::changed(moved, &count(after, 1))
 }
 
-/// The first row of `answered`, where it has one.
-fn first(answered: &Answered) -> Option<&[Stored]> {
-    answered.rows.first().map(Vec::as_slice)
+/// The count at `index` of the first row of `answered`, and null where the
+/// host answered none there or other than an integer.
+fn count(answered: &Answered, index: usize) -> Value {
+    match answered.rows.first().and_then(|row| row.get(index)) {
+        Some(Stored::Integer(count)) => Value::Integer(*count),
+        _ => Value::Null,
+    }
 }
 
 /// The rows the statement at `place` answered.
