@@ -697,6 +697,14 @@ export class Repository {
     /**
      * The flow that lists the releases, the newest first. GitHub and Forgejo list drafts only to a
      * token that may push.
+     *
+     * A poll weighs a release by when it was published, and finds one where the forge lists it
+     * ahead of a release the poll before had read. GitHub and Forgejo list releases by when each was
+     * made, so a release made long before it was published, as a draft is, sits past releases
+     * published since, and where that is past the page the read stops at, the poll does not find
+     * it, and the read is not cut for it: nothing in a page says whether a release past it was
+     * published since. GitLab lists releases by when each was released, which is the time a poll
+     * weighs.
      */
     releases(): Listing<Release> {
         const forge = this.forge();
