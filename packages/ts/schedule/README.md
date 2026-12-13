@@ -2,9 +2,10 @@
 
 Cron expressions and quiet hours read on the wall clock of a time zone, the
 nights the clocks change included, as the Rust crate `lunarlight-schedule`
-reads them. Pure TypeScript, with `@nightworksio/lunarlight-bytes` and
-`@nightworksio/lunarlight-clock`; a zone is its name in the IANA time zone
-database, read through `Intl`, which Workers have.
+reads them. Pure TypeScript, with `@nightworksio/lunarlight-bytes`,
+`@nightworksio/lunarlight-calendar` and `@nightworksio/lunarlight-clock`; a
+zone is its name in the IANA time zone database, read through `Intl`, which
+Workers have.
 
 ```ts
 import { systemClock } from '@nightworksio/lunarlight-clock';
@@ -51,5 +52,6 @@ instant it stands for in a zone, a skipped time read as a `Gap` says: `'jump'`,
 as above, or `'shift'`, RFC 5545's reading with the offset from before the
 gap, so half past two on the night the clocks go from two to three is half
 past three. A wall clock that is no time the calendar has is refused with a
-`RangeError`. `days`, `civil`, `weekday`, `daysIn` and `leap` count the
-calendar, and `wallOf` reads an instant on a zone's wall clock.
+`RangeError`. `weekday` and `leap` count the calendar, whose days from 1970
+and back and days of a month are `@nightworksio/lunarlight-calendar`'s, and
+`wallOf` reads an instant on a zone's wall clock.

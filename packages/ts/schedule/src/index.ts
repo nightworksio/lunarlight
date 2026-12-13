@@ -14,17 +14,15 @@
  * - {@link instant}, a {@link Wall} in a zone as the instant it stands for, a skipped time read as a
  *   {@link Gap} says: at the `jump`, as schedules and windows read it, or with RFC 5545's `shift` by
  *   the gap's length; and {@link wallOf}, an instant on a zone's wall clock.
- * - The calendar as numbers: {@link days} from 1970 and {@link civil} back, {@link weekday},
- *   {@link daysIn}, {@link leap}, and a wall clock as {@link seconds} and {@link fromSeconds}.
+ * - The calendar as numbers: {@link weekday} and {@link leap}, and a wall clock as {@link seconds}
+ *   and {@link fromSeconds}. A date as days from 1970 and back, and the days of a month, are
+ *   `@nightworksio/lunarlight-calendar`'s.
  */
 
 export {
     FIRST_YEAR,
     LAST_YEAR,
     type Wall,
-    civil,
-    days,
-    daysIn,
     fromSeconds,
     leap,
     seconds,

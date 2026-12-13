@@ -1,7 +1,7 @@
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { describe, expect, test } from 'vitest';
 
-import { civil, days, daysIn, fromSeconds, leap, weekday } from '../src/calendar.ts';
+import { fromSeconds, leap, seconds, weekday } from '../src/calendar.ts';
 import { Cron, MOST_BYTES, Quiet, Schedule, ScheduleError, Stretch } from '../src/index.ts';
 import { instant, wallOf } from '../src/zone.ts';
 
@@ -135,7 +135,7 @@ describe('Quiet', () => {
 });
 
 describe('the calendar and the zones', () => {
-    test('the calendar counts days both ways across every century', () => {
+    test('a wall clock is counted in seconds both ways across every century', () => {
         for (const [year, month, day, count] of [
             [1970, 1, 1, 0],
             [2000, 3, 1, 11_017],
@@ -143,27 +143,13 @@ describe('the calendar and the zones', () => {
             [-1, 12, 31, -719_529],
             [-9999, 1, 1, -4_371_587],
         ] as const) {
-            expect(days(year, month, day)).toBe(count);
-            expect(fromSeconds(count * 86_400)).toEqual({
-                year,
-                month,
-                day,
-                hour: 0,
-                minute: 0,
-                second: 0,
-            });
-            expect(civil(count)).toEqual([year, month, day]);
+            const wall = { year, month, day, hour: 0, minute: 0, second: 0 };
+            expect(seconds(wall)).toBe(count * 86_400);
+            expect(fromSeconds(count * 86_400)).toEqual(wall);
         }
         expect([weekday(1970, 1, 1), weekday(2032, 2, 29), weekday(-9999, 1, 1)]).toEqual([
             4, 0, 1,
         ]);
-        expect([
-            daysIn(2000, 2),
-            daysIn(2100, 2),
-            daysIn(2028, 2),
-            daysIn(2026, 4),
-            daysIn(2026, 12),
-        ]).toEqual([29, 28, 29, 30, 31]);
     });
 
     test('a wall clock is read before the common era and stays in the years jiff holds', () => {

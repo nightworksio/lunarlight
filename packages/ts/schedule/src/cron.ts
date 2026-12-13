@@ -2,8 +2,9 @@
 // wall-clock minutes it names.
 
 import { byteLength, trimmed } from '@nightworksio/lunarlight-bytes';
+import { daysIn } from '@nightworksio/lunarlight-calendar';
 
-import { LAST_YEAR, type Wall, daysIn, weekday } from './calendar.ts';
+import { LAST_YEAR, type Wall, weekday } from './calendar.ts';
 import { BOUNDS, type Field, ScheduleError } from './error.ts';
 
 /** The most bytes an expression may have, as UTF-8. */

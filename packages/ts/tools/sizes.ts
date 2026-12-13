@@ -146,7 +146,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     redact: 18_700,
     // Cron and quiet hours, the calendar as numbers, and each zone read through `Intl`, which
     // answers offsets alone, so the instant a skipped time jumps to is searched for, and a wall
-    // clock checked to be a time the calendar has; a date's days from 1970 are `bytes`'.
+    // clock checked to be a time the calendar has; a date's days from 1970 are `calendar`'s.
     schedule: 3_700,
     // With the withholder, which takes credentials and JWTs out of another service's words, the
     // JWT by the one rule the crate writes, and cuts an excerpt of them once they are withheld, and

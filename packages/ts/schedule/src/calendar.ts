@@ -1,11 +1,9 @@
 // The proleptic Gregorian calendar as numbers, and a time on a wall clock, as the Rust crate's
 // `jiff` holds them. Each count takes any year and works in whole numbers, so a date far from 1970
 // is counted as exactly as one near it. A date is counted in days from 1970, and back, and a month's
-// days are counted, by `bytes`, which every package that counts them shares.
+// days are counted, by `calendar`, which every package that counts them shares.
 
-import { civil, days, daysIn } from '@nightworksio/lunarlight-bytes';
-
-export { civil, days, daysIn };
+import { civil, days, daysIn } from '@nightworksio/lunarlight-calendar';
 
 /** The seconds in a day. */
 const DAY = 86_400;
