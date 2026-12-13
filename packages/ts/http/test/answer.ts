@@ -1,4 +1,4 @@
-// What this package answers for a vector of `vectors/http/date/`, `retry-after/`,
+// What this package answers for a vector of `vectors/http/date/`, `mail-date/`, `retry-after/`,
 // `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `poll/read/` and `token/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
@@ -46,6 +46,7 @@ import {
     TargetError,
     dictionary,
     httpDate,
+    mailDate,
     hasLogin,
     hostAndPort,
     isToken,
@@ -108,6 +109,10 @@ export function answer(input: Fields): unknown {
         return host(input);
     }
     const path = typeof input['case'] === 'string' ? input['case'] : '';
+    if (path.startsWith('mail-date/')) {
+        fields(input, ['case', 'text']);
+        return mailDate(text(input['text'])) ?? null;
+    }
     if (path.startsWith('base/')) {
         return base(input, path);
     }

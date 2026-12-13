@@ -1,7 +1,7 @@
-// HTTP read as the Rust crate `lunarlight-http` reads it: an HTTP date, the wait a `Retry-After`
-// asks for, whether a response refuses for a rate limit and for how long, the length a response
-// announces for its body, a structured field's
-// dictionary, a host name, a base a credential may be sent below, a reference resolved against a
+// HTTP read as the Rust crate `lunarlight-http` reads it: an HTTP date, a date of mail, the wait a
+// `Retry-After` asks for, whether a response refuses for a rate limit and for how long, the
+// length a response announces for its body, a structured field's dictionary, a host name, a base
+// a credential may be sent below, a reference resolved against a
 // base, the links a response points onward with and an RFC 3339 timestamp; the `Authorization` a
 // request carries, and a credential checked once so that a header carries it as it is written; a
 // header held to what can be written as one header; its target held to its normal form; cookies
@@ -39,7 +39,7 @@ export {
     cookiesOf,
 } from './cookie.ts';
 export { Credential, CredentialError, type CredentialKind } from './credential.ts';
-export { httpDate } from './date.ts';
+export { httpDate, mailDate } from './date.ts';
 export { isToken } from './field.ts';
 export {
     type Flow,

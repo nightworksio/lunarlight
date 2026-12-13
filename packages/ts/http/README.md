@@ -67,6 +67,8 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   obsolete name, seconds left out, a comment after the zone. The two obsolete
   forms of HTTP are not read. The weekday has to be one, but is not held
   against the date: services copy examples that name the wrong one.
+  `mailDate` reads a date as RFC 5322 writes it, as mail and RSS do: the
+  weekday left out, or written in any case and not held against the date.
 - `retryAfter` is the wait in nanoseconds, a `bigint`, as the crate's
   `Duration` holds it: the seconds it names, decimal digits with a fraction
   where a service writes one, or the time from the response's `Date` to the

@@ -1,5 +1,6 @@
 // The moment an HTTP date names (RFC 9110, section 5.6.7), as `Date` and `Retry-After` write it:
-// `Sun, 06 Nov 1994 08:49:37 GMT`, read as the Rust crate `lunarlight-http` reads it.
+// `Sun, 06 Nov 1994 08:49:37 GMT`, and the moment an RFC 5322 date names, as mail and RSS write
+// it, each read as the Rust crate `lunarlight-http` reads it.
 //
 // That form, IMF-fixdate, is read with what RFC 5322 also allows of it, such as a zone written as
 // `+0000`, an obsolete zone's name, seconds left out and a comment after the zone. The weekday has
@@ -15,6 +16,11 @@ const MOST = 64;
 
 /** The names a date may open with, as HTTP spells them. */
 const WEEKDAYS: ReadonlySet<string> = new Set(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+
+/** The names a date of mail may open with, in lower case, as they are read in any case. */
+const MAIL_WEEKDAYS: ReadonlySet<string> = new Set(
+    [...WEEKDAYS].map((weekday) => weekday.toLowerCase()),
+);
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
@@ -55,7 +61,25 @@ export function httpDate(text: string): number | undefined {
         }
         date = rest.replace(/^[ \t]+/, '');
     }
-    return read(date);
+    return mailDate(date);
+}
+
+/**
+ * The seconds since 1970 that `text` names as an RFC 5322 date, as mail and RSS write it, read
+ * leniently, or nothing where it is no date.
+ *
+ * The day of the week may be left out, and where it is written it has to be one, in any case,
+ * followed by a comma, but it is not held against the date: a writer gets the day wrong more often
+ * than the date, and the date is what is meant.
+ */
+export function mailDate(text: string): number | undefined {
+    const date = text.replace(/^[ \t\n\f\r]+/, '');
+    if (date === '' || /^\d/.test(date)) {
+        return read(date);
+    }
+    const weekday = date.slice(0, 3).replace(/[A-Z]/g, (capital) => capital.toLowerCase());
+    const rest = /^[ \t\n\f\r]*,([^]*)$/.exec(date.slice(3));
+    return MAIL_WEEKDAYS.has(weekday) && rest !== null ? read(rest[1] ?? '') : undefined;
 }
 
 function read(text: string): number | undefined {
