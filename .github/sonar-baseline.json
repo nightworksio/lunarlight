@@ -10,7 +10,15 @@
     "typescript:S4144": "Get and Create in forge are alike by design",
     "typescript:S6564": "Day names the YYYY-MM-DD form at each of its uses",
     "typescript:S5332": "NodeInfo's schema relation is an identifier written with http:, never fetched",
-    "pythonsecurity:S8707": "regenerate-cldr.py reads the CLDR directory its maintainer names"
+    "pythonsecurity:S8707": "regenerate-cldr.py reads the CLDR directory its maintainer names",
+    "rust:S4790": {
+      "reason": "SHA-1 where a format names it over bytes nobody chooses, and RFC 6455's Sec-WebSocket-Accept",
+      "at": ["crates/lunarlight-crypto/src/hash.rs", "crates/lunarlight-egress-tokio/src/socket.rs"]
+    },
+    "githubactions:S7631": {
+      "reason": "red checks out ref main, never the run's head, with no credentials kept, and leaves forks out",
+      "at": [".github/workflows/red.yml"]
+    }
   },
   "counts": {
     "text:S6389": 1,
