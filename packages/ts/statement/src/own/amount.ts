@@ -6,6 +6,8 @@
 // notation loses its comma and books a hundred times the money. The digits are counted into minor
 // units at the scale of the row's own currency, and a figure too wide is a refusal.
 
+import { cut } from '@nightworksio/lunarlight-bytes';
+
 import type { Money } from '../statement.ts';
 import { Flaw } from './refused.ts';
 import { MOST_MINOR, directed, exponent, money, negated } from './money.ts';
@@ -63,12 +65,6 @@ function ungrouped(whole: string, mark: string): string | undefined {
     }
     const joined = first + groups.join('');
     return digits(joined) ? joined : undefined;
-}
-
-/** The part of `text` before the first `mark` and after it, or nothing where there is none. */
-function cut(text: string, mark: string): [string, string] | undefined {
-    const at = text.indexOf(mark);
-    return at < 0 ? undefined : [text.slice(0, at), text.slice(at + mark.length)];
 }
 
 /**

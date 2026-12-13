@@ -50,11 +50,6 @@ packages/ts/oauth/test/pkce.test.ts:kind
 packages/ts/oauth/test/request.test.ts:kind
 packages/ts/oauth/test/token.test.ts:kind
 
-# Not in Q13: three packages cut a text at its first separator the same way;
-# bytes holds it, as PHP's does.
-packages/ts/statement/src/own/amount.ts:cut
-packages/ts/webhook/src/bytes.ts:cut
-
 # Q13.5: time and calendar arithmetic is written once, in bytes.
 packages/ts/schedule/src/calendar.ts:leap
 packages/ts/statement/src/own/date.ts:leap
