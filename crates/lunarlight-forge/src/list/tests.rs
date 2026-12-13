@@ -5,6 +5,7 @@ use crate::api::{Api, Limits};
 use crate::issue::Issue;
 use crate::release::Release;
 use crate::state::Which;
+use crate::testing::github;
 
 fn released(tags: &[&str]) -> String {
     let releases: Vec<String> = tags
@@ -49,10 +50,6 @@ fn read(
         }
     }
     panic!("the listing asked for more pages than were given: {asked:?}");
-}
-
-fn github(limits: Limits) -> Repository {
-    Api::github().limits(limits).repository("a/b").unwrap()
 }
 
 #[test]

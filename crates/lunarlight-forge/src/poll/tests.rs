@@ -3,14 +3,10 @@ use lunarlight_testkit::exchange::response;
 use lunarlight_http::Validators;
 
 use super::*;
-use crate::api::{Api, Limits};
+use crate::api::Limits;
 use crate::error::Kind;
-use crate::repository::Repository;
 use crate::state::Which;
-
-fn github(limits: Limits) -> Repository {
-    Api::github().limits(limits).repository("a/b").unwrap()
-}
+use crate::testing::github;
 
 /// A GitHub issue numbered `number`, last changed `updated`, or a pull
 /// request where `pull`.

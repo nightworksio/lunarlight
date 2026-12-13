@@ -5,7 +5,14 @@ use lunarlight_testkit::exchange::{done, response};
 use serde_json::Value;
 
 use crate::Error;
+use crate::api::{Api, Limits};
 use crate::list::Weighed;
+use crate::repository::Repository;
+
+/// The repository `a/b` on GitHub, listed within `limits`.
+pub(crate) fn github(limits: Limits) -> Repository {
+    Api::github().limits(limits).repository("a/b").unwrap()
+}
 
 /// The id and the time, written, that an item listed is weighed by.
 pub(crate) type Stamp = (String, Option<String>);
