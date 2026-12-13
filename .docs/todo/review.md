@@ -723,3 +723,39 @@ taken until they do.
 Not taken: `Columns::IntegersAndText` checking a statement's columns
 before it runs. It refuses a column as a row brings it, as the consumer's
 reader it matches does (P9.52).
+
+## Q20 The review of 2026-12-13, of `5a56fba7..2febce01`
+
+- [ ] **Q20.1 A poll's cursor prints a private feed's links.** (S)
+      `lunarlight_http::Cursor` and `ReadBack` derive `Debug`, and a feed
+      poll keeps an entry's link as its id where it has none, so
+      `format!("{:?}", polled.cursor())` prints `?token=…` that feed's own
+      `Polled` and `Entry` hide. Change: both write their `Debug` by hand,
+      with the count of ids in place of the ids, in Rust and TS alike.
+- [ ] **Q20.2 Forgejo's issues are read back by the time they were
+      made.** (S) The Forgejo listing asks for no order and lists the
+      newest made first, while the poll weighs an issue by when it last
+      changed, so an old issue changed on a later page is never found and
+      the read is not cut. Change: the listing a poll reads asks with
+      `since` at the cursor's mark, which `Issues::since` already writes,
+      wherever the forge cannot sort by the last change.
+- [ ] **Q20.3 A feed that answers no entries forgets what it had seen.**
+      (S) Feed's poll remembers twice the entries listed, so a feed that
+      answers none once keeps no id, and an entry without a time comes
+      back at the next poll. Change: it never remembers fewer than the
+      cursor before, within `Options::entries`.
+- [ ] **Q20.4 Commits and releases listed out of their order.** (S) A
+      merge of commits dated before the known head, or a release
+      published long after it was made, can sit past the first page,
+      which the read stops at. Change: the doc of each says the read
+      finds what the forge lists ahead of what was read, or the read is
+      cut where nothing proves it reached the mark.
+- [ ] **Q20.5 One shape of a poll's answer.** (M) forge's and feed's
+      `Polled`, its `done`, and the loop that keeps an item the poll
+      before did not know, once each, are written twice. Change: http
+      holds a generic `Polled<T>` and the check of an item fresh to this
+      poll, in Rust and TS, and forge and feed call them.
+- [ ] **Q20.6 One check of a count in TypeScript.** (S) http's `counted`
+      and gateway's Slack and Discord checks repeat bytes' `counts`.
+      Change: bytes exports the one check, with the caller's words, and
+      each calls it.
