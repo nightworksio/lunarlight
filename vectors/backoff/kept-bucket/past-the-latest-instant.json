@@ -1,0 +1,12 @@
+{
+  "component": "backoff",
+  "case": "kept-bucket/past-the-latest-instant",
+  "input": {
+    "kept": {
+      "full_at_ms": 9007199254740992
+    }
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

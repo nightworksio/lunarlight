@@ -1,0 +1,98 @@
+{
+  "component": "backoff",
+  "case": "bucket/one-at-a-time",
+  "input": {
+    "rate": {
+      "every_ms": 250,
+      "burst": 1
+    },
+    "steps": [
+      {
+        "at_ms": 1800000000000,
+        "event": "take",
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000000100,
+        "event": "take",
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000000250,
+        "event": "take",
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000000499,
+        "event": "take",
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000000500,
+        "event": "take",
+        "cost": 1
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "steps": [
+        {
+          "taken": {
+            "admitted": true,
+            "remaining": 0,
+            "wait_ms": 0,
+            "full_in_ms": 250
+          },
+          "bucket": {
+            "full_at_ms": 1800000000250
+          }
+        },
+        {
+          "taken": {
+            "admitted": false,
+            "remaining": 0,
+            "wait_ms": 150,
+            "full_in_ms": 150
+          },
+          "bucket": {
+            "full_at_ms": 1800000000250
+          }
+        },
+        {
+          "taken": {
+            "admitted": true,
+            "remaining": 0,
+            "wait_ms": 0,
+            "full_in_ms": 250
+          },
+          "bucket": {
+            "full_at_ms": 1800000000500
+          }
+        },
+        {
+          "taken": {
+            "admitted": false,
+            "remaining": 0,
+            "wait_ms": 1,
+            "full_in_ms": 1
+          },
+          "bucket": {
+            "full_at_ms": 1800000000500
+          }
+        },
+        {
+          "taken": {
+            "admitted": true,
+            "remaining": 0,
+            "wait_ms": 0,
+            "full_in_ms": 250
+          },
+          "bucket": {
+            "full_at_ms": 1800000000750
+          }
+        }
+      ]
+    }
+  }
+}

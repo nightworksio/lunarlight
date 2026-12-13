@@ -1,0 +1,16 @@
+{
+  "component": "backoff",
+  "case": "kept-bucket/a-full-bucket",
+  "input": {
+    "kept": {
+      "full_at_ms": 0
+    }
+  },
+  "expect": {
+    "ok": {
+      "bucket": {
+        "full_at_ms": 0
+      }
+    }
+  }
+}

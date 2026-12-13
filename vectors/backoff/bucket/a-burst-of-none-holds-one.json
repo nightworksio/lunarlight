@@ -1,0 +1,66 @@
+{
+  "component": "backoff",
+  "case": "bucket/a-burst-of-none-holds-one",
+  "input": {
+    "rate": {
+      "every_ms": 1000,
+      "burst": 0
+    },
+    "steps": [
+      {
+        "at_ms": 1800000000000,
+        "event": "take",
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "take",
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000001000,
+        "event": "take",
+        "cost": 1
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "steps": [
+        {
+          "taken": {
+            "admitted": true,
+            "remaining": 0,
+            "wait_ms": 0,
+            "full_in_ms": 1000
+          },
+          "bucket": {
+            "full_at_ms": 1800000001000
+          }
+        },
+        {
+          "taken": {
+            "admitted": false,
+            "remaining": 0,
+            "wait_ms": 1000,
+            "full_in_ms": 1000
+          },
+          "bucket": {
+            "full_at_ms": 1800000001000
+          }
+        },
+        {
+          "taken": {
+            "admitted": true,
+            "remaining": 0,
+            "wait_ms": 0,
+            "full_in_ms": 1000
+          },
+          "bucket": {
+            "full_at_ms": 1800000002000
+          }
+        }
+      ]
+    }
+  }
+}

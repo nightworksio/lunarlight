@@ -1,0 +1,13 @@
+{
+  "component": "backoff",
+  "case": "kept-bucket/another-key",
+  "input": {
+    "kept": {
+      "full_at_ms": 1,
+      "rate": 2
+    }
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

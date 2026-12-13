@@ -1,0 +1,12 @@
+{
+  "component": "backoff",
+  "case": "kept-bucket/a-fraction",
+  "input": {
+    "kept": {
+      "full_at_ms": 1.5
+    }
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

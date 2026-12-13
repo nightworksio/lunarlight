@@ -2,8 +2,9 @@
 //!
 //! They hold how long a doubling wait is, how far a jittered wait is moved
 //! for a given draw, what share of a wait a draw is, what a breaker lets
-//! through and becomes over a run of requests, how a kept one is read, and
-//! how a target is hashed.
+//! through and becomes over a run of requests, how a kept one is read, how
+//! a target is hashed, and what a token bucket lets through and becomes,
+//! and how a kept one is read.
 //!
 //! # The shapes
 //!
@@ -54,6 +55,35 @@
 //!   `{ "error": "unreadable" }` where it is none.
 //! - `target/…`: `input` is `{ "name" }`. `expect` is
 //!   `{ "ok": { "hash": <n> } }`, the 32-bit FNV-1a hash of its UTF-8.
+//!
+//! A bucket is written as it is kept, `{ "full_at_ms" }`, the instant it
+//! is full again in milliseconds since 1970, from 0 to 2^53 − 1. A rate is
+//! `{ "every_ms", "burst" }`, an interval in whole milliseconds and a
+//! count of 32 bits.
+//!
+//! - `bucket/…`: `input` is `{ "rate", "bucket", "steps" }`: `bucket`,
+//!   where there is one, the bucket it starts as, and a full one where it
+//!   is left out. Each step is `{ "at_ms", "event": "take", "cost" }`, a
+//!   cost taken from it, `{ "at_ms", "event": "peek", "cost" }`, the same
+//!   asked and not taken, or `{ "event": "give_back", "cost" }`, a cost
+//!   given back. `expect` is `{ "ok": { "steps": [...] } }`, one for each
+//!   step: `{ "taken": { "admitted", "remaining", "wait_ms",
+//!   "full_in_ms" }, "bucket" }` for a take or a peek, `wait_ms` `null`
+//!   where the cost never goes, and `{ "bucket" }` for a giving back, each
+//!   with the bucket after it. With `every = every_ms`, `held = burst`, or
+//!   1 where it is 0, `whole = every × held`, `start` the later of the
+//!   bucket's instant and `at_ms`, and `next = start + every × cost`, held
+//!   to 2^53 − 1: where `every` is 0 the cost goes, `remaining` is `held`
+//!   and nothing changes; otherwise the cost goes where `cost ≤ held` and
+//!   `next − at_ms ≤ whole`, the bucket then full at `next`, `remaining`
+//!   `(whole − (next − at_ms)) ÷ every` and `full_in_ms` `next − at_ms`;
+//!   and where it does not, `remaining` is `(whole − (start − at_ms)) ÷
+//!   every`, at least 0, `wait_ms` `next − at_ms − whole`, and
+//!   `full_in_ms` `start − at_ms`. A giving back moves the instant back by
+//!   `every × cost`, to 0 at the earliest.
+//! - `kept-bucket/…`: `input` is `{ "kept" }`, any JSON. `expect` is
+//!   `{ "ok": { "bucket" } }`, the bucket it is as it is written back, or
+//!   `{ "error": "unreadable" }` where it is none.
 
 #[cfg(test)]
 mod runner {
@@ -61,7 +91,8 @@ mod runner {
 
     use jiff::Timestamp;
     use lunarlight_backoff::{
-        Admission, AdmissionKind, Backoff, Breaker, Jitter, Outcome, Target, Trip, share,
+        Admission, AdmissionKind, Backoff, Breaker, Bucket, Jitter, Outcome, Rate, Target, Trip,
+        share,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
@@ -219,8 +250,72 @@ mod runner {
         json!({ "ok": { "hash": Target::of(&input.name).get() } })
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Rated {
+        every_ms: u64,
+        burst: u32,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Taking {
+        at_ms: Option<i64>,
+        event: String,
+        cost: u32,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Filled {
+        rate: Rated,
+        bucket: Option<Bucket>,
+        steps: Vec<Taking>,
+    }
+
+    fn filled(input: Json) -> Json {
+        let input: Filled = serde_json::from_value(input).unwrap();
+        let rate = Rate::every(Duration::from_millis(input.rate.every_ms)).burst(input.rate.burst);
+        let mut bucket = input.bucket.unwrap_or(Bucket::FULL);
+        let mut answers = Vec::new();
+        for step in input.steps {
+            if step.event == "give_back" {
+                assert_eq!(step.at_ms, None, "a giving back is at no time");
+                bucket.give_back(rate, step.cost);
+                answers.push(json!({ "bucket": bucket }));
+                continue;
+            }
+            let now = Timestamp::from_millisecond(step.at_ms.unwrap()).unwrap();
+            let taken = match step.event.as_str() {
+                "take" => bucket.take(rate, now, step.cost),
+                "peek" => bucket.peek(rate, now, step.cost),
+                event => panic!("no such event: {event}"),
+            };
+            answers.push(json!({
+                "taken": {
+                    "admitted": taken.admitted(),
+                    "remaining": taken.remaining(),
+                    "wait_ms": taken.wait().map(millis),
+                    "full_in_ms": millis(taken.full_in()),
+                },
+                "bucket": bucket,
+            }));
+        }
+        json!({ "ok": { "steps": answers } })
+    }
+
+    fn kept_bucket(input: Json) -> Json {
+        let input: Kept = serde_json::from_value(input).unwrap();
+        match serde_json::from_value::<Bucket>(input.kept) {
+            Ok(bucket) => json!({ "ok": { "bucket": bucket } }),
+            Err(_) => json!({ "error": "unreadable" }),
+        }
+    }
+
     fn answer_case(case: &str, input: Json) -> Json {
         match case.split('/').next() {
+            Some("bucket") => filled(input),
+            Some("kept-bucket") => kept_bucket(input),
             Some("wait") => wait(input),
             Some("jitter") => jitter(input),
             Some("share") => shared(input),

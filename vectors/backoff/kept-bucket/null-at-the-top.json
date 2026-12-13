@@ -1,0 +1,10 @@
+{
+  "component": "backoff",
+  "case": "kept-bucket/null-at-the-top",
+  "input": {
+    "kept": null
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "backoff",
+  "case": "kept-bucket/a-list",
+  "input": {
+    "kept": [
+      1
+    ]
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

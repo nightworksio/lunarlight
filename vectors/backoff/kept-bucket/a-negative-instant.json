@@ -1,0 +1,12 @@
+{
+  "component": "backoff",
+  "case": "kept-bucket/a-negative-instant",
+  "input": {
+    "kept": {
+      "full_at_ms": -1
+    }
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

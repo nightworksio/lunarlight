@@ -1,0 +1,16 @@
+{
+  "component": "backoff",
+  "case": "kept-bucket/the-latest-instant",
+  "input": {
+    "kept": {
+      "full_at_ms": 9007199254740991
+    }
+  },
+  "expect": {
+    "ok": {
+      "bucket": {
+        "full_at_ms": 9007199254740991
+      }
+    }
+  }
+}

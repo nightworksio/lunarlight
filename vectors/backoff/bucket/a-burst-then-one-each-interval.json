@@ -1,0 +1,146 @@
+{
+  "component": "backoff",
+  "case": "bucket/a-burst-then-one-each-interval",
+  "input": {
+    "rate": {
+      "every_ms": 1000,
+      "burst": 3
+    },
+    "steps": [
+      {
+        "at_ms": 1800000000000,
+        "event": "take",
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "take",
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "take",
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "take",
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000000999,
+        "event": "take",
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000001000,
+        "event": "take",
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000001000,
+        "event": "take",
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000002000,
+        "event": "take",
+        "cost": 1
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "steps": [
+        {
+          "taken": {
+            "admitted": true,
+            "remaining": 2,
+            "wait_ms": 0,
+            "full_in_ms": 1000
+          },
+          "bucket": {
+            "full_at_ms": 1800000001000
+          }
+        },
+        {
+          "taken": {
+            "admitted": true,
+            "remaining": 1,
+            "wait_ms": 0,
+            "full_in_ms": 2000
+          },
+          "bucket": {
+            "full_at_ms": 1800000002000
+          }
+        },
+        {
+          "taken": {
+            "admitted": true,
+            "remaining": 0,
+            "wait_ms": 0,
+            "full_in_ms": 3000
+          },
+          "bucket": {
+            "full_at_ms": 1800000003000
+          }
+        },
+        {
+          "taken": {
+            "admitted": false,
+            "remaining": 0,
+            "wait_ms": 1000,
+            "full_in_ms": 3000
+          },
+          "bucket": {
+            "full_at_ms": 1800000003000
+          }
+        },
+        {
+          "taken": {
+            "admitted": false,
+            "remaining": 0,
+            "wait_ms": 1,
+            "full_in_ms": 2001
+          },
+          "bucket": {
+            "full_at_ms": 1800000003000
+          }
+        },
+        {
+          "taken": {
+            "admitted": true,
+            "remaining": 0,
+            "wait_ms": 0,
+            "full_in_ms": 3000
+          },
+          "bucket": {
+            "full_at_ms": 1800000004000
+          }
+        },
+        {
+          "taken": {
+            "admitted": false,
+            "remaining": 0,
+            "wait_ms": 1000,
+            "full_in_ms": 3000
+          },
+          "bucket": {
+            "full_at_ms": 1800000004000
+          }
+        },
+        {
+          "taken": {
+            "admitted": true,
+            "remaining": 0,
+            "wait_ms": 0,
+            "full_in_ms": 3000
+          },
+          "bucket": {
+            "full_at_ms": 1800000005000
+          }
+        }
+      ]
+    }
+  }
+}
