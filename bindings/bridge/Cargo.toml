@@ -55,7 +55,8 @@ webhook = [
   # bridge hands it the pure implementation.
   "dep:lunarlight-crypto-rustcrypto",
   "dep:lunarlight-http",
-  # The future `once` keeps while the host's store answers.
+  # The future `once` keeps while the host's store answers, and how an
+  # engine's future is polled once.
   "dep:lunarlight-port",
   "dep:lunarlight-secret",
   "dep:lunarlight-webhook",

@@ -4,9 +4,9 @@
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::task::{Context, Poll, Waker};
+use std::task::{Context, Poll};
 
-use lunarlight_port::Boxed;
+use lunarlight_port::{Boxed, poll_once};
 
 use super::{Answer, Machine, Ran, Step, step};
 use crate::failure::Failure;
@@ -85,10 +85,7 @@ impl<T> Machine<T> for Suspended<T> {
         if let Some(answer) = answer {
             self.desk.held().answered = Some(answer);
         }
-        let polled = self
-            .running
-            .as_mut()
-            .poll(&mut Context::from_waker(Waker::noop()));
+        let polled = poll_once(self.running.as_mut());
         let mut held = self.desk.held();
         match polled {
             Poll::Ready(done) => Ran::Done(held.unreadable.take().map_or(done, Err)),

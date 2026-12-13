@@ -62,9 +62,8 @@ pub use id_token::{IdToken, check_id_token, is_token_algorithm, screen_id_token}
 pub use sign::{refused_to_sign, sign};
 
 use std::future::Future;
-use std::pin::pin;
 use std::sync::Arc;
-use std::task::{Context, Poll, Waker};
+use std::task::Poll;
 
 use jiff::Timestamp;
 use lunarlight_crypto::JwkSet;
@@ -101,7 +100,7 @@ pub(crate) fn at_once<T, E>(
     future: impl Future<Output = Result<T, E>>,
     refused: impl FnOnce(E) -> Failure,
 ) -> Result<T, Failure> {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
+    match lunarlight_port::poll_once(future) {
         Poll::Ready(answer) => answer.map_err(refused),
         Poll::Pending => Err(Failure::new(
             Failure::UNANSWERED,
