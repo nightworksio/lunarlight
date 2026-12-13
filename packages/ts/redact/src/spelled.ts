@@ -1,7 +1,7 @@
 // The package's own spellings of a value, for a host that has no module, or a module of another
 // version, and for a value with half of a pair of surrogates in it, which the module reads as U+FFFD.
 
-import { base64, utf8 } from '@nightworksio/lunarlight-bytes';
+import { base64, lower, upper, utf8 } from '@nightworksio/lunarlight-bytes';
 import { FORM_KEPT, percentEncode, percentForm } from '@nightworksio/lunarlight-http';
 
 import type { Spelling } from './spelling.ts';
@@ -71,13 +71,7 @@ export function written(value: string, spelling: Spelling): string {
  */
 export function texts(value: string, eitherCase: boolean): string[] {
     const cased = (text: string): readonly string[] =>
-        eitherCase
-            ? [
-                  text,
-                  text.replace(/[A-Z]/g, (letter) => letter.toLowerCase()),
-                  text.replace(/[a-z]/g, (letter) => letter.toUpperCase()),
-              ]
-            : [text];
+        eitherCase ? [text, lower(text), upper(text)] : [text];
     return Array.from(new Set(SPELLINGS.flatMap((spelling) => cased(written(value, spelling)))));
 }
 

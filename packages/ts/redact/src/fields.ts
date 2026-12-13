@@ -16,7 +16,7 @@
 //
 // It is read once, from the front, and `scan.ts` says what keeps that linear.
 
-import { lossy } from '@nightworksio/lunarlight-bytes';
+import { lossy, lower } from '@nightworksio/lunarlight-bytes';
 
 import { anyOf, has, members, noneOf } from './bytes.ts';
 import { Flags } from './flags.ts';
@@ -325,7 +325,7 @@ function wordAt(
  * as long as a password.
  */
 function isSentence(name: string, look: Uint8Array): boolean {
-    const key = name.toLowerCase();
+    const key = lower(name);
     if (key !== 'pass') {
         return WORDS.includes(key) && !isKey(look);
     }
@@ -431,9 +431,9 @@ function isField(name: string): boolean {
  * `first_pass: ` may begin a sentence, and `DB_PASS: ` does not.
  */
 function isSure(name: string): boolean {
-    return isAccount(name) || (isField(name) && !name.toLowerCase().endsWith('pass'));
+    return isAccount(name) || (isField(name) && !lower(name).endsWith('pass'));
 }
 
 function isAuthorization(name: string): boolean {
-    return name.toLowerCase().endsWith('authorization');
+    return lower(name).endsWith('authorization');
 }
