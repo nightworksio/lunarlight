@@ -42,6 +42,12 @@
 //!   refused `text` for: `span` is `{ "start", "end" }`, the bytes it
 //!   names, or `null` where it names none, and `message` its words. It is
 //!   always answered with a refusal, its kind the reason the message says.
+//! - `toml/setting/…`: `{ "text", "path" }`, a setting of `text` a program
+//!   refuses by a check of its own, `path` its key path as a list of
+//!   steps, an item of an array its index from `0`. It is always answered
+//!   with a refusal, `refused_setting`, at the place the setting is
+//!   written: where the file leaves it out, the deepest table or array on
+//!   its path the file writes, or the start of the file.
 //!
 //! A refusal is answered as `{ "ok": { "error", "at", "line" } }`: its
 //! kind, the byte from 0 and the line from 1 it is at, in the text that was
@@ -49,9 +55,10 @@
 //! `null` for both where what was asked is the reason or a TOML reader
 //! named no place. The kinds are `too_large`, `too_many_lines`,
 //! `line_break`, `key`, `path`, `marks`, `body`, `unclosed`, `nested`,
-//! those `lunarlight-yaml` names, and for a TOML reader's refusal `toml`,
+//! those `lunarlight-yaml` names, for a TOML reader's refusal `toml`,
 //! `duplicate_key`, `unknown_field`, `missing_field`, `duplicate_field`,
-//! `invalid_type`, `invalid_value`, `invalid_length` and `unknown_variant`.
+//! `invalid_type`, `invalid_value`, `invalid_length` and `unknown_variant`,
+//! and for a program's `refused_setting`.
 //!
 //! - `where/…`: a refusal, asked as the case named by the directories
 //!   after `where/` asks, `where/dotenv/set/…` as `dotenv/set/…`, and
@@ -371,6 +378,10 @@ mod runner {
                     &message,
                 ))
             }
+            ["toml", "setting"] => Err(Error::toml_setting(
+                input.text(),
+                &steps(input.path.as_ref().expect("the case has a path")),
+            )),
             _ => panic!("{case} is no kind of case this runner knows"),
         }
     }

@@ -34,7 +34,10 @@ and written back unchanged is the same bytes.
   holds the span of, into the line, the column and the key path of the
   setting it is at, and its message into a `Toml` reason: so a program
   that reads its settings from TOML says where they are wrong as this
-  crate says it of the files it edits.
+  crate says it of the files it edits. `Error::toml_setting` goes the
+  other way, for a setting the program refuses by a check of its own
+  after the reader took it: from its key path to the place it is
+  written.
 - `Limits` bound the bytes and the lines of a file a reader reads,
   and what a YAML file is read within.
 - An `Error` says what is wrong and, where the file is the reason,

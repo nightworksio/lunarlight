@@ -105,6 +105,13 @@ const fn toml(reason: Toml) -> (&'static str, &'static str, &'static str) {
             UNREAD,
             "Correct the file at that place, as TOML writes it.",
         ),
+        // The file was read, and the program's own check refuses what one
+        // setting says: none of them is taken while it does.
+        Toml::RefusedSetting => (
+            "This application refuses a setting in the file by a check of its own.",
+            "The application takes none of the file's settings while one is refused.",
+            "Change the setting at that place to one this application takes.",
+        ),
     }
 }
 
@@ -237,5 +244,23 @@ mod tests {
         }
         // Each says what to do of its own.
         assert_eq!(todos.len(), 9);
+    }
+
+    #[test]
+    fn a_setting_the_program_refuses_says_it_was_read_and_what_to_fix() {
+        let error = Error::toml_setting("[server]\nport = 1\n", &["server", "port"]);
+        let problem = error.explain(NOT_SET);
+        assert_eq!(
+            (problem.what(), problem.means(), problem.todo()),
+            (
+                "This application refuses a setting in the file by a check of its own.",
+                "The application takes none of the file's settings while one is refused.",
+                "Change the setting at that place to one this application takes.",
+            )
+        );
+        assert_eq!(
+            problem.detail(),
+            Some("line 2, column 1: the program refuses the setting")
+        );
     }
 }

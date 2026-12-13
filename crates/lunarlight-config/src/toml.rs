@@ -19,6 +19,14 @@
 //! table. Every TOML reader, `toml`, `toml_edit` and serde's spans alike,
 //! gives a span of the same bytes, so what is taken is the span and the
 //! message, never one crate's error type.
+//!
+//! A program also refuses a setting after the reader took it, by a check
+//! of its own: a port that is taken, two entries with one name. It knows
+//! the setting by its key path, and the place is found the other way, from
+//! the path to the byte the setting is written at, by the same reading of
+//! the file's structure: each step of the path being read is pushed with
+//! the byte it starts at, and the first byte the whole path is pushed at is
+//! the setting's place.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -32,7 +40,10 @@ use crate::{Error, Kind};
 ///
 /// Each is told from the message's first words, which serde writes one way
 /// in any program; a reader's own words, its syntax among them, and a
-/// program's own check are [`Refused`](Self::Refused).
+/// program's own check given as a span are [`Refused`](Self::Refused). A
+/// program's own check given as a key path, through
+/// [`Error::toml_setting`], is [`RefusedSetting`](Self::RefusedSetting),
+/// which no message is read as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Toml {
@@ -40,6 +51,9 @@ pub enum Toml {
     /// syntax allows, or a check the program makes that serde has no word
     /// for.
     Refused,
+    /// The program read the setting and refuses it by a check of its own,
+    /// naming it by its key path: [`Error::toml_setting`].
+    RefusedSetting,
     /// A key is written twice in one table, or a table twice: `duplicate
     /// key`.
     DuplicateKey,
@@ -87,6 +101,7 @@ impl Toml {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Refused => "toml",
+            Self::RefusedSetting => "refused_setting",
             Self::DuplicateKey => "duplicate_key",
             Self::UnknownField => "unknown_field",
             Self::MissingField => "missing_field",
@@ -111,6 +126,7 @@ impl fmt::Display for Toml {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Refused => "the TOML reader refuses the file",
+            Self::RefusedSetting => "the program refuses the setting",
             Self::DuplicateKey => "a key is written twice",
             Self::UnknownField => "a setting is not one that is read",
             Self::MissingField => "a setting that is needed is missing",
@@ -183,6 +199,54 @@ impl Error {
             error.about(&steps)
         }
     }
+
+    /// A program's refusal of the setting at the key path `steps` of the
+    /// TOML `text`, by a check of its own after the reader took it, read at
+    /// the place the setting is written: [`Toml::RefusedSetting`], about
+    /// that setting, at its line and its column.
+    ///
+    /// The steps are those [`Error::path`] holds, an item of an array its
+    /// index from `0`, and the place is the first byte that names the
+    /// whole path, as [`Error::toml`] reads that byte back into it: a key's
+    /// first byte, a quote where it is quoted, in a header, a line's dotted
+    /// key or an inline table alike; an item of an array its own first
+    /// byte; and an entry of an array of tables, `[[vendor]]`'s second as
+    /// `vendor`, `1`, the key that names it in its header. A key written in
+    /// several places, a table some of whose keys are dotted and others in
+    /// a header, is at the first.
+    ///
+    /// A setting the file leaves out, which the program missed, is at the
+    /// place of the deepest table or array on its path the file writes,
+    /// and one whose first step the file leaves out is at the start of the
+    /// file, where a TOML reader places the file's own table. The error
+    /// names the path whole either way. An empty path is the file's own
+    /// table, at its start, and names no setting.
+    ///
+    /// ```
+    /// use lunarlight_config::{Error, Kind, Toml};
+    ///
+    /// let text = "[server]\nport = 80\n\n[[vendor]]\nid = \"a\"\n[[vendor]]\nid = \"a\"\n";
+    /// let error = Error::toml_setting(text, &["vendor", "1", "id"]);
+    /// assert_eq!(error.reason(), Kind::Toml(Toml::RefusedSetting));
+    /// assert_eq!((error.line(), error.column()), (Some(7), Some(1)));
+    /// assert_eq!(
+    ///     error.with_path().to_string(),
+    ///     "line 7, column 1, setting vendor.1.id: the program refuses the setting",
+    /// );
+    /// // A setting the file leaves out is at its table's header.
+    /// let missing = Error::toml_setting(text, &["server", "host"]);
+    /// assert_eq!((missing.line(), missing.column()), (Some(1), Some(2)));
+    /// ```
+    #[must_use]
+    pub fn toml_setting<S: AsRef<str>>(text: &str, steps: &[S]) -> Self {
+        let sought: Vec<&str> = steps.iter().map(AsRef::as_ref).collect();
+        let error = Self::new(Kind::Toml(Toml::RefusedSetting), text, place(text, &sought));
+        if steps.is_empty() {
+            error
+        } else {
+            error.about(steps)
+        }
+    }
 }
 
 /// The bytes a TOML reader's lexer ends a bare key and any other word at.
@@ -215,68 +279,88 @@ fn through(steps: &[Step], at: usize) -> usize {
 /// The key path of the setting at byte `at` of the TOML `text`, as
 /// [`Error::toml`] names one.
 pub(crate) fn path(text: &str, at: usize) -> Vec<String> {
-    let mut scan = Scan { text, i: 0, at };
-    // A reader skips the byte order mark a file may start with.
-    if text.starts_with('\u{feff}') {
-        scan.advance('\u{feff}'.len_utf8());
-    }
-    let mut tables = Tables::default();
-    let mut table: Vec<String> = Vec::new();
-    loop {
-        scan.blank();
-        if scan.passed() {
-            return table;
-        }
-        let start = scan.i;
-        if scan.byte() == Some(b'[') {
-            let array = scan.byte_at(1) == Some(b'[');
-            scan.advance(if array { 2 } else { 1 });
-            let steps = scan.keys();
-            let (opened, lengths) = tables.open(&steps, array);
-            if !scan.line() || at < scan.i {
-                // A bracket is the whole table's, and a key the table it
-                // names.
-                let first = steps.first().map_or(start, |step| step.start);
-                if at < first {
-                    return opened;
-                }
-                let length = lengths
-                    .get(through(&steps, at).saturating_sub(1))
-                    .copied()
-                    .unwrap_or(opened.len());
-                return opened.get(..length).unwrap_or(&opened).to_vec();
-            }
-            table = opened;
-            continue;
-        }
-        let steps = scan.keys();
-        if scan.passed() {
-            return joined(&table, steps.get(..through(&steps, at)).unwrap_or(&[]));
-        }
-        let setting = joined(&table, &steps);
-        if scan.byte() == Some(b'=') {
-            scan.advance(1);
-            scan.spaces();
-            if scan.byte().is_some_and(starts_value)
-                && let Some(found) = scan.value(&setting)
-            {
-                return found;
-            }
-        }
-        // What is left of the line, a comment or what no reader takes, is
-        // the setting's, its line end with it, and so is the end of a text
-        // whose last line has none.
-        if !scan.line() || at < scan.i {
-            return setting;
-        }
-    }
+    let mut scan = Scan::new(text, at, &[]);
+    scan.read();
+    scan.trail.steps
 }
 
-/// `table`'s path, then each of `steps`.
-fn joined(table: &[String], steps: &[Step]) -> Vec<String> {
-    let mut path = table.to_vec();
-    path.extend(steps.iter().map(|step| step.key.clone()));
-    path
+/// The byte of the TOML `text` the key path `sought` is first written at,
+/// or that of the deepest of its leading steps the text writes, as
+/// [`Error::toml_setting`] places one: the start of the text where it
+/// writes none of them. No byte is asked about, so the file is read to its
+/// end, which costs no more than reading it once: a place found whole
+/// keeps its first byte.
+pub(crate) fn place(text: &str, sought: &[&str]) -> usize {
+    let mut scan = Scan::new(text, usize::MAX, sought);
+    scan.read();
+    scan.trail.found.at
+}
+
+/// The key path being read, each step pushed as the reader reaches it: so
+/// that a path is held once however many lines a table's header leads,
+/// and the steps of each line, each array and each inline table are pushed
+/// onto its table's and taken off again.
+///
+/// Where a path is sought, the trail counts how many of the steps it holds
+/// are the sought path's first, as they are pushed and taken off, and
+/// keeps the byte the deepest of them is first pushed at. A step pushed is
+/// compared alone, with the one step of the sought path after those
+/// counted, so the file is read in the time of its text however deep its
+/// paths are.
+struct Trail<'s> {
+    steps: Vec<String>,
+    /// The path whose place is sought, or none.
+    sought: &'s [&'s str],
+    /// How many of the steps held are the first steps of the sought path.
+    matched: usize,
+    /// The deepest of the sought path's leading steps pushed so far.
+    found: Found,
+}
+
+/// How many of a sought path's leading steps were found, and the byte
+/// the first of them that deep was pushed at.
+struct Found {
+    depth: usize,
+    at: usize,
+}
+
+impl<'s> Trail<'s> {
+    const fn new(sought: &'s [&'s str]) -> Self {
+        Self {
+            steps: Vec::new(),
+            sought,
+            matched: 0,
+            found: Found { depth: 0, at: 0 },
+        }
+    }
+
+    const fn len(&self) -> usize {
+        self.steps.len()
+    }
+
+    /// `step`, written at the byte `start`, after the steps held. A path
+    /// written again keeps its first place.
+    fn push(&mut self, step: String, start: usize) {
+        if self.matched == self.steps.len() && self.sought.get(self.matched) == Some(&step.as_str())
+        {
+            // The steps held are fewer than the sought path's, so one more
+            // is within its length.
+            self.matched = self.matched.saturating_add(1);
+            if self.matched > self.found.depth {
+                self.found = Found {
+                    depth: self.matched,
+                    at: start,
+                };
+            }
+        }
+        self.steps.push(step);
+    }
+
+    /// The first `length` steps alone.
+    fn truncate(&mut self, length: usize) {
+        self.steps.truncate(length);
+        self.matched = self.matched.min(length);
+    }
 }
 
 /// Whether `byte` starts a value: a string, an array, an inline table, or
@@ -320,11 +404,13 @@ impl Tables {
     }
 
     /// The path of the table a header of `steps` opens, `array` where it is
-    /// `[[…]]`, with the length of that path after each step: a step that
-    /// is an array of tables is followed by the index of its last item, and
-    /// the last step of `[[…]]` adds an item.
-    fn open(&mut self, steps: &[Step], array: bool) -> (Vec<String>, Vec<usize>) {
-        let mut path = Vec::new();
+    /// `[[…]]`, pushed onto `trail` in place of what it held, each step at
+    /// the byte its key starts at; and the length of that path after each
+    /// step: a step that is an array of tables is followed by the index of
+    /// its last item, at the same byte, and the last step of `[[…]]` adds
+    /// an item.
+    fn open(&mut self, steps: &[Step], array: bool, trail: &mut Trail<'_>) -> Vec<usize> {
+        trail.truncate(0);
         let mut lengths = Vec::new();
         let mut at = 0;
         for (index, step) in steps.iter().enumerate() {
@@ -338,7 +424,7 @@ impl Tables {
                 }
                 child
             });
-            path.push(step.key.clone());
+            trail.push(step.key.clone(), step.start);
             at = child;
             if array && index.saturating_add(1) == steps.len() {
                 let item = self.added();
@@ -349,12 +435,12 @@ impl Tables {
             if let Some(items) = self.node(child).and_then(|node| node.items.as_ref())
                 && let Some(&last) = items.last()
             {
-                path.push(items.len().saturating_sub(1).to_string());
+                trail.push(items.len().saturating_sub(1).to_string(), step.start);
                 at = last;
             }
-            lengths.push(path.len());
+            lengths.push(trail.len());
         }
-        (path, lengths)
+        lengths
     }
 }
 
@@ -384,9 +470,85 @@ struct Scan<'t> {
     i: usize,
     /// The byte asked about.
     at: usize,
+    /// The key path of what is being read.
+    trail: Trail<'t>,
 }
 
-impl Scan<'_> {
+impl<'t> Scan<'t> {
+    const fn new(text: &'t str, at: usize, sought: &'t [&'t str]) -> Self {
+        Self {
+            text,
+            i: 0,
+            at,
+            trail: Trail::new(sought),
+        }
+    }
+
+    /// Reads the file up to the byte asked about, the trail left its key
+    /// path.
+    fn read(&mut self) {
+        // A reader skips the byte order mark a file may start with.
+        if self.text.starts_with('\u{feff}') {
+            self.advance('\u{feff}'.len_utf8());
+        }
+        let mut tables = Tables::default();
+        // How many steps of the trail are the table's the last header opened.
+        let mut table = 0;
+        loop {
+            self.blank();
+            if self.passed() {
+                return;
+            }
+            let start = self.i;
+            if self.byte() == Some(b'[') {
+                let array = self.byte_at(1) == Some(b'[');
+                self.advance(if array { 2 } else { 1 });
+                let steps = self.keys();
+                let lengths = tables.open(&steps, array, &mut self.trail);
+                if !self.line() || self.at < self.i {
+                    // A bracket is the whole table's, and a key the table it
+                    // names.
+                    let first = steps.first().map_or(start, |step| step.start);
+                    if self.at >= first {
+                        let length = lengths
+                            .get(through(&steps, self.at).saturating_sub(1))
+                            .copied()
+                            .unwrap_or(self.trail.len());
+                        self.trail.truncate(length);
+                    }
+                    return;
+                }
+                table = self.trail.len();
+                continue;
+            }
+            let steps = self.keys();
+            let held = through(&steps, self.at);
+            for step in steps {
+                self.trail.push(step.key, step.start);
+            }
+            if self.passed() {
+                // A line's steps hold at most as many as the text has bytes.
+                self.trail.truncate(table.saturating_add(held));
+                return;
+            }
+            if self.byte() == Some(b'=') {
+                self.advance(1);
+                self.spaces();
+                if self.byte().is_some_and(starts_value) && self.value() {
+                    return;
+                }
+            }
+            // What is left of the line, a comment or what no reader takes, is
+            // the setting's, its line end with it, and so is the end of a text
+            // whose last line has none: a value that ends leaves the trail
+            // its setting's path.
+            if !self.line() || self.at < self.i {
+                return;
+            }
+            self.trail.truncate(table);
+        }
+    }
+
     fn byte(&self) -> Option<u8> {
         self.byte_at(0)
     }
@@ -405,7 +567,7 @@ impl Scan<'_> {
     /// Whether what was read holds the byte asked about: it is behind the
     /// cursor, or the cursor is at the end of the text, where a byte past
     /// it is taken to be.
-    fn passed(&self) -> bool {
+    const fn passed(&self) -> bool {
         self.at < self.i || self.i >= self.text.len()
     }
 
@@ -559,19 +721,19 @@ impl Scan<'_> {
         }
     }
 
-    /// The path of the byte asked about where the value at the cursor,
-    /// whose path is `path`, holds it, or nothing where the value ends
-    /// before it. The arrays and inline tables within are read on a stack
-    /// of their own, so a file nested deep is read in as much memory as its
-    /// text and no more of the call stack.
-    fn value(&mut self, path: &[String]) -> Option<Vec<String>> {
+    /// Whether the value at the cursor, whose path the trail holds, holds
+    /// the byte asked about, the trail left its path; false where the value
+    /// ends before it, the trail left the value's own. The arrays and
+    /// inline tables within are read on a stack of their own, so a file
+    /// nested deep is read in as much memory as its text and no more of the
+    /// call stack.
+    fn value(&mut self) -> bool {
         let mut frames: Vec<Frame> = Vec::new();
-        let mut here = path.to_vec();
         loop {
             match self.byte() {
                 Some(bracket @ (b'[' | b'{')) => {
                     self.advance(1);
-                    let depth = here.len();
+                    let depth = self.trail.len();
                     frames.push(if bracket == b'[' {
                         Frame::Array { depth, items: 0 }
                     } else {
@@ -587,23 +749,23 @@ impl Scan<'_> {
             // value's, or that of the frame a bracket opened: this is the
             // one place reading stops at it.
             if self.passed() {
-                return Some(here);
+                return true;
             }
-            if !self.next(&mut frames, &mut here) {
-                return None;
+            if !self.next(&mut frames) {
+                return false;
             }
         }
     }
 
     /// Past what comes after a value in the innermost of `frames`, the
     /// brackets that close frames on the way among it, up to the next
-    /// value, `here` left its path; or up to the byte asked about, where it
-    /// is passed first, `here` left the path of what holds it. Either way
-    /// the reader reads on, and `value` stops at that byte. False where the
-    /// last frame closes first.
-    fn next(&mut self, frames: &mut Vec<Frame>, here: &mut Vec<String>) -> bool {
+    /// value, the trail left its path; or up to the byte asked about, where
+    /// it is passed first, the trail left the path of what holds it. Either
+    /// way the reader reads on, and `value` stops at that byte. False where
+    /// the last frame closes first.
+    fn next(&mut self, frames: &mut Vec<Frame>) -> bool {
         while let Some(frame) = frames.last_mut() {
-            here.truncate(frame.depth());
+            self.trail.truncate(frame.depth());
             self.blank();
             let Some(byte) = self.byte().filter(|_| !self.passed()) else {
                 return true;
@@ -623,35 +785,40 @@ impl Scan<'_> {
                 self.advance(1);
             } else if let Frame::Array { items, .. } = frame {
                 // Each value is the array's next item, with a comma before
-                // it or none, as the author counts them.
-                here.push(items.to_string());
+                // it or none, as the author counts them, and starts here.
+                self.trail.push(items.to_string(), self.i);
                 *items = items.saturating_add(1);
                 return true;
-            } else if self.entry(here) {
+            } else if self.entry() {
                 return true;
             }
         }
         false
     }
 
-    /// Past the keys of an entry of an inline table at the cursor, added to
-    /// `here`, and its `=`: whether the reader reads on, to the entry's
-    /// value or to the byte asked about where it is among them. False where
-    /// what follows is the table's.
-    fn entry(&mut self, here: &mut Vec<String>) -> bool {
+    /// Past the keys of an entry of an inline table at the cursor, pushed
+    /// onto the trail, and its `=`: whether the reader reads on, to the
+    /// entry's value or to the byte asked about where it is among them.
+    /// False where what follows is the table's.
+    fn entry(&mut self) -> bool {
         let steps = self.keys();
+        let depth = self.trail.len();
+        let held = through(&steps, self.at);
+        let none = steps.is_empty();
+        for step in steps {
+            self.trail.push(step.key, step.start);
+        }
         if self.passed() {
-            let held = steps.get(..through(&steps, self.at)).unwrap_or(&[]);
-            here.extend(held.iter().map(|step| step.key.clone()));
+            // An entry's steps hold at most as many as the text has bytes.
+            self.trail.truncate(depth.saturating_add(held));
             return true;
         }
-        if steps.is_empty() && self.byte() != Some(b'=') {
+        if none && self.byte() != Some(b'=') {
             // What no reader takes as a key is the table's: an ASCII byte,
             // as a key starts at any other.
             self.advance(1);
             return false;
         }
-        here.extend(steps.into_iter().map(|step| step.key));
         if self.byte() == Some(b'=') {
             self.advance(1);
             self.spaces();

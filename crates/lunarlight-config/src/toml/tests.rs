@@ -204,6 +204,10 @@ fn a_reason_is_told_by_the_words_its_message_starts_with() {
         ("invalid value, expected `=`", Toml::Refused),
         ("string values must be quoted", Toml::Refused),
         ("the port is taken", Toml::Refused),
+        // A program's refusal of a setting is asked by its path, never read
+        // from words.
+        ("refused_setting", Toml::Refused),
+        ("the program refuses the setting", Toml::Refused),
         ("", Toml::Refused),
     ];
     for (message, reason) in said {
@@ -215,6 +219,11 @@ fn a_reason_is_told_by_the_words_its_message_starts_with() {
 fn every_reason_has_its_name_and_says_what_it_means() {
     let reasons = [
         (Toml::Refused, "toml", "the TOML reader refuses the file"),
+        (
+            Toml::RefusedSetting,
+            "refused_setting",
+            "the program refuses the setting",
+        ),
         (
             Toml::DuplicateKey,
             "duplicate_key",
@@ -599,4 +608,276 @@ fn every_key_and_value_is_at_the_path_the_reader_reads_it_at() {
             }
         }
     }
+}
+
+/// Where the setting at the dotted `path` of `text` is placed, as the
+/// line, the column and the text the place starts with. The path is read
+/// as [`crate::path::dotted`] reads one, a `.` within a step behind a `\`.
+fn placed(text: &str, path: &str) -> (Option<usize>, Option<usize>, String) {
+    let steps = crate::path::dotted(path).expect("a dotted path");
+    let error = Error::toml_setting(text, &steps);
+    let at = error.at().expect("a place");
+    let rest: String = text[at..].chars().take(3).collect();
+    (error.line(), error.column(), rest)
+}
+
+/// A file, a dotted key path, and the line, the column and the first
+/// characters of its place.
+type Placed = (&'static str, &'static str, (usize, usize, &'static str));
+
+#[test]
+fn a_setting_is_at_the_first_byte_that_names_it_however_it_is_written() {
+    let cases: [Placed; 22] = [
+        // A key of a table a header opens, and the header's own keys.
+        ("[server]\nport = 1\n", "server.port", (2, 1, "por")),
+        ("[server]\nport = 1\n", "server", (1, 2, "ser")),
+        ("[a.b]\nc = 1\n", "a", (1, 2, "a.b")),
+        ("[a.b]\nc = 1\n", "a.b", (1, 4, "b]\n")),
+        ("[ a . \"b c\" ]\nd = 1\n", "a.b c.d", (2, 1, "d =")),
+        ("[ a . \"b c\" ]\nd = 1\n", "a.b c", (1, 7, "\"b ")),
+        // A dotted key, each of its steps where it is written.
+        ("a.b.c = 1\n", "a.b.c", (1, 5, "c =")),
+        ("a.b.c = 1\n", "a.b", (1, 3, "b.c")),
+        ("x = 0\nsite.'b.c' = 1\n", "site.b\\.c", (2, 6, "'b.")),
+        ("[t]\nu.v = 1\n", "t.u.v", (2, 3, "v =")),
+        // An inline table's entries, and its own dotted keys.
+        (
+            "server = { port = 1, host = \"h\" }\n",
+            "server.host",
+            (1, 22, "hos"),
+        ),
+        ("a = { b.c = 1, d = { e = 2 } }\n", "a.b.c", (1, 9, "c =")),
+        ("a = { b.c = 1, d = { e = 2 } }\n", "a.d.e", (1, 22, "e =")),
+        // An array's items, by their index, in arrays and inline tables.
+        ("a = [1, 2, [3, 4]]\n", "a.1", (1, 9, "2, ")),
+        ("a = [1, 2, [3, 4]]\n", "a.2.1", (1, 16, "4]]")),
+        (
+            "a = [\n  { b = 1 },\n  { b = 2 },\n]\n",
+            "a.1",
+            (3, 3, "{ b"),
+        ),
+        (
+            "a = [\n  { b = 1 },\n  { b = 2 },\n]\n",
+            "a.1.b",
+            (3, 5, "b ="),
+        ),
+        // An entry of an array of tables is the key that names it in its
+        // header, the array itself its first; one within another's entry
+        // is counted within it.
+        ("[[v]]\nid = 1\n[[v]]\nid = 2\n", "v.1", (3, 3, "v]]")),
+        ("[[v]]\nid = 1\n[[v]]\nid = 2\n", "v.1.id", (4, 1, "id ")),
+        ("[[v]]\nid = 1\n[[v]]\nid = 2\n", "v", (1, 3, "v]]")),
+        (
+            "[[v]]\n[[v.s]]\n[[v]]\n[[v.s]]\n[[v.s]]\nb = 1\n",
+            "v.1.s.1.b",
+            (6, 1, "b ="),
+        ),
+        (
+            "[[v]]\n[[v.s]]\n[[v]]\n[[v.s]]\n[[v.s]]\nb = 1\n",
+            "v.1.s.1",
+            (5, 5, "s]]"),
+        ),
+    ];
+    for (text, path, (line, column, rest)) in cases {
+        assert_eq!(
+            placed(text, path),
+            (Some(line), Some(column), rest.to_owned()),
+            "{text:?} {path}"
+        );
+    }
+}
+
+#[test]
+fn a_setting_the_file_leaves_out_is_at_the_deepest_table_it_writes() {
+    let cases: [Placed; 7] = [
+        ("[server]\nport = 1\n", "server.host", (1, 2, "ser")),
+        ("[server]\nport = 1\n", "server.tls.cert", (1, 2, "ser")),
+        ("a.b = 1\n", "a.c", (1, 1, "a.b")),
+        ("a = { b = 1 }\n", "a.c", (1, 1, "a =")),
+        ("a = [1, 2]\n", "a.5", (1, 1, "a =")),
+        // Through a value that is no table, the value's key.
+        ("a = 1\n", "a.b", (1, 1, "a =")),
+        // A first step the file leaves out is the file's own table's, at
+        // its start, a byte order mark before it or not.
+        ("\u{feff}[a]\nb = 1\n", "c.d", (1, 1, "\u{feff}[a")),
+    ];
+    for (text, path, (line, column, rest)) in cases {
+        assert_eq!(
+            placed(text, path),
+            (Some(line), Some(column), rest.to_owned()),
+            "{text:?} {path}"
+        );
+    }
+    let error = Error::toml_setting("", &["a"]);
+    assert_eq!(
+        (error.at(), error.line(), error.column()),
+        (Some(0), Some(1), Some(1))
+    );
+}
+
+#[test]
+fn a_path_written_in_several_places_is_at_the_first() {
+    // A table some of whose keys are dotted and others in a header.
+    let text = "a.b = 1\n[a.c]\nd = 2\n[a.c.e]\n";
+    assert_eq!(placed(text, "a"), (Some(1), Some(1), "a.b".to_owned()));
+    assert_eq!(placed(text, "a.c"), (Some(2), Some(4), "c]\n".to_owned()));
+    // A header that opens a table after one within it names it.
+    let text = "[a.b]\nx = 1\n[a]\ny = 2\n";
+    assert_eq!(placed(text, "a"), (Some(1), Some(2), "a.b".to_owned()));
+    assert_eq!(placed(text, "a.y"), (Some(4), Some(1), "y =".to_owned()));
+    // The table a header opens is where its first header names it.
+    let text = "[a]\nx = 1\n[b]\n[a.c]\n";
+    assert_eq!(placed(text, "a.z"), (Some(1), Some(2), "a]\n".to_owned()));
+}
+
+#[test]
+fn a_step_is_the_sought_one_only_after_the_steps_before_it() {
+    // A key of the same name in another table is not the setting.
+    let text = "x.a = 1\na.a = 2\n";
+    assert_eq!(placed(text, "a.a"), (Some(2), Some(3), "a =".to_owned()));
+    // After a header, the steps of the table before it are no longer held.
+    let text = "[a]\n[c]\nb = 1\n";
+    assert_eq!(placed(text, "a.b"), (Some(1), Some(2), "a]\n".to_owned()));
+    // Nor after a line, or an array's item, or an inline table's entry.
+    let text = "a.x = 1\nb = 1\n";
+    assert_eq!(placed(text, "a.b"), (Some(1), Some(1), "a.x".to_owned()));
+    let text = "a = [[1], 2]\n";
+    assert_eq!(placed(text, "a.0.1"), (Some(1), Some(6), "[1]".to_owned()));
+    let text = "a = { x = { y = 1 }, y = 2 }\n";
+    assert_eq!(placed(text, "a.x.y"), (Some(1), Some(13), "y =".to_owned()));
+    assert_eq!(placed(text, "a.y"), (Some(1), Some(22), "y =".to_owned()));
+    // An index is a step written as the reader counts it, from `0`.
+    assert_eq!(
+        placed("a = [1, 2]\n", "a.01"),
+        (Some(1), Some(1), "a =".to_owned())
+    );
+    // A key that is written as a number is a key all the same.
+    let text = "[t]\n\"0\" = 1\n";
+    assert_eq!(placed(text, "t.0"), (Some(2), Some(1), "\"0\"".to_owned()));
+}
+
+#[test]
+fn a_refused_setting_names_its_path_whole_and_neither_message_nor_debug_does() {
+    let text = "[server]\ntoken = \"hunter2\"\n";
+    let error = Error::toml_setting(text, &["server", "token"]);
+    assert_eq!(error.reason(), Kind::Toml(Toml::RefusedSetting));
+    assert_eq!(error.kind(), "refused_setting");
+    assert_eq!(
+        error.to_string(),
+        "line 2, column 1: the program refuses the setting"
+    );
+    assert_eq!(
+        error.with_path().to_string(),
+        "line 2, column 1, setting server.token: the program refuses the setting"
+    );
+    let debug = format!("{error:?}");
+    assert!(
+        !debug.contains("token") && !debug.contains("hunter2"),
+        "{debug}"
+    );
+    // The path asked is the error's, the steps the file leaves out among it.
+    let steps = vec!["server".to_owned(), "tls".to_owned(), "cert".to_owned()];
+    let error = Error::toml_setting(text, &steps);
+    assert_eq!(error.path(), Some(steps.as_slice()));
+    assert_eq!((error.line(), error.column()), (Some(1), Some(2)));
+    // An empty path is the file's own table, which names no setting.
+    let error = Error::toml_setting(text, &[] as &[&str]);
+    assert_eq!(
+        (error.at(), error.line(), error.column(), error.path()),
+        (Some(0), Some(1), Some(1), None)
+    );
+}
+
+/// Each key of `table` that holds a value of its own, by the byte its key
+/// starts at, and each item of an array that is no table, by its own.
+fn named(table: &DeTable<'_>, path: &[String], found: &mut Vec<(usize, Vec<String>)>) {
+    for (key, value) in table {
+        let mut here = path.to_vec();
+        here.push(key.get_ref().to_string());
+        match value.get_ref() {
+            DeValue::Table(inner) => named(inner, &here, found),
+            DeValue::Array(items) => {
+                for (index, item) in items.iter().enumerate() {
+                    let mut at = here.clone();
+                    at.push(index.to_string());
+                    match item.get_ref() {
+                        DeValue::Table(inner) => named(inner, &at, found),
+                        DeValue::Array(_) => {}
+                        _ => found.push((item.span().start, at)),
+                    }
+                }
+            }
+            _ => found.push((key.span().start, here)),
+        }
+    }
+}
+
+/// The files of [`every_key_and_value_is_at_the_path_the_reader_reads_it_at`]
+/// and more, each TOML a reader takes.
+const FILES: [&str; 15] = [
+    "title = \"x\"\n[owner]\nname = \"Tom\"\ndob = 1979-05-27 07:32:00-08:00\n",
+    "[a.b.c]\nd = 1\n[a]\ne = 2\n[a.\"f.g\"]\nh = 3\n['i'.j]\nk = 4\n",
+    "[[fruits]]\nname = \"apple\"\n[fruits.physical]\ncolor = \"red\"\n[[fruits.varieties]]\nname = \"red delicious\"\n[[fruits.varieties]]\nname = \"granny smith\"\n[[fruits]]\nname = \"banana\"\n[[fruits.varieties]]\nname = \"plantain\"\n",
+    "a.b.c = 1\na.d = \"x\"\n\"q.r\".s = true\nsite.\"google.com\" = true\n",
+    "points = [ { x = 1, y = 2 }, { x = 7, y = 8, z = { w = [1, 2] } } ]\n",
+    "multi = [\n  1, # one\n  2,\n  # nothing\n  [3, 4],\n]\n",
+    "s1 = \"\"\"\n[not a table]\nx = 1\n\"\"\"\ns2 = '''\n# no comment ]\n'''\ns3 = \"a\\\"b\"\nafter = 1\n",
+    "inline = {\n  a = 1, # one\n  b = { c = [ \"x\", 'y' ] },\n}\n",
+    "\u{feff}bom = 1\n[t]\nv = 2\n",
+    "crlf = 1\r\n[t]\r\nv = [1,\r\n2]\r\n",
+    "\"é\" = 1\n[\"ü\".'ö']\n\"\\u00e9\\n\" = 2\n",
+    "f = [1.5, -0.0, inf, nan, 1e10, 0x1F, 1979-05-27, 07:32:00, 1979-05-27T07:32:00.999]\n",
+    "quote = \"\"\"a\"\"\"\"\"\nnext = '''b'''''\nlast = 1\n",
+    "x.a = 1\na.a = 2\n[b]\nc.d = 3\n[b.e]\nf = 4\n[[g]]\nh = [5, 6]\n[[g]]\nh = [7]\n",
+    "[[v]]\nid = 1\n[[v.s]]\nb = 1\n[[v]]\nid = 2\n[[v.s]]\nb = 2\n[[v.s]]\nb = 3\n[v.t]\nc = 4\n",
+];
+
+#[test]
+fn every_key_and_item_is_placed_where_the_reader_reads_it() {
+    for file in FILES {
+        let table = DeTable::parse(file).expect("the file is TOML");
+        let mut found = Vec::new();
+        named(table.get_ref(), &[], &mut found);
+        assert!(!found.is_empty(), "{file:?}");
+        for (start, steps) in found {
+            let sought: Vec<&str> = steps.iter().map(String::as_str).collect();
+            assert_eq!(place(file, &sought), start, "{file:?} {steps:?}");
+        }
+    }
+}
+
+#[test]
+fn the_path_of_every_byte_is_placed_where_that_path_is_read_back() {
+    for file in FILES {
+        for at in 0..=file.len() {
+            let steps = path(file, at);
+            // The file's own table names no setting, and is at the start.
+            if steps.is_empty() {
+                continue;
+            }
+            let sought: Vec<&str> = steps.iter().map(String::as_str).collect();
+            let found = place(file, &sought);
+            assert_eq!(
+                path(file, found),
+                steps,
+                "{file:?} at {at}, placed at {found}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_file_nested_deep_or_headed_deep_is_placed_in_the_time_of_its_text() {
+    let deep = format!("a = {}1{}", "[".repeat(100_000), "]".repeat(100_000));
+    let mut sought = vec!["a"];
+    sought.extend(std::iter::repeat_n("0", 100_000));
+    assert_eq!(place(&deep, &sought), 100_004);
+    // A header of many steps, then many lines under it: each line's steps
+    // are pushed onto the header's, not a copy of it.
+    let header = format!("[{}]\n", vec!["a"; 50_000].join("."));
+    let text = format!("{header}{}", "b = 1\n".repeat(50_000));
+    let mut sought = vec!["a"; 50_000];
+    sought.push("c");
+    assert_eq!(place(&text, &sought), header.len() - 3);
+    assert_eq!(path(&text, text.len() - 2).len(), 50_001);
 }
