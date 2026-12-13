@@ -1,7 +1,7 @@
 // A frame read as one JSON object, as the Rust crate reads one through `lunarlight-json`, and the
 // JSON a frame is written in.
 
-import { Limits as BytesLimits, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { Limits as BytesLimits, lossy, trimmed, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     type Document,
     JsonError,
@@ -113,21 +113,9 @@ export function count(node: Node | undefined): number | undefined {
     return Number.isSafeInteger(read) ? read : undefined;
 }
 
-/**
- * `text`, which is JSON, without the spaces JSON allows around a value. Each end is read a
- * character at a time, where a pattern anchored at the end would be tried again from every
- * character of a long run.
- */
+/** `text`, which is JSON, without the spaces JSON allows around a value. */
 export function unspaced(text: string): string {
-    let start = 0;
-    while (/[ \t\n\r]/.test(text.charAt(start))) {
-        start += 1;
-    }
-    let end = text.length;
-    while (/[ \t\n\r]/.test(text.charAt(end - 1))) {
-        end -= 1;
-    }
-    return text.slice(start, end);
+    return trimmed(text, ' \t\n\r');
 }
 
 /** What `node` says, where it is a string. */

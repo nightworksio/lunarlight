@@ -1,7 +1,7 @@
 // The WebSocket addresses a session connects to, read as a WebSocket client reads them, and the
 // host names it may connect under.
 
-import { debugQuoted } from '@nightworksio/lunarlight-bytes';
+import { debugQuoted, trimmedEnd } from '@nightworksio/lunarlight-bytes';
 import { HostName } from '@nightworksio/lunarlight-http';
 
 import { GatewayError } from './error.ts';
@@ -70,21 +70,9 @@ export function under(url: URL, domains: readonly string[]): boolean {
     if (hostname.startsWith('[') || /^\d+\.\d+\.\d+\.\d+$/.test(hostname)) {
         return false;
     }
-    const host = undotted(hostname);
+    const host = trimmedEnd(hostname, '.');
     return domains.some((domain) => {
-        const name = undotted(domain);
+        const name = trimmedEnd(domain, '.');
         return host === name || host.endsWith(`.${name}`);
     });
-}
-
-/**
- * `name` without the dots at its end, read a character at a time from the end, where a pattern
- * anchored at the end would be tried again from every dot of a long run.
- */
-function undotted(name: string): string {
-    let end = name.length;
-    while (name.charAt(end - 1) === '.') {
-        end -= 1;
-    }
-    return name.slice(0, end);
 }
