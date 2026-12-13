@@ -17,6 +17,8 @@
 // where blank lines after the block would join a text that keeps its last line ends. Such a text is
 // written as any other is.
 
+import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
+
 import { stands } from './spell.ts';
 
 /** How far a block of no lines writes its lines past what holds it. */
@@ -60,13 +62,8 @@ export function literal(
     const column =
         indent === undefined ? (detected(chars, line, holder) ?? holder + STEP) : holder + indent;
     const end = lastLine(chars, line, column) ?? line;
-    // Counted from the end: a pattern anchored there tries every run of line
-    // ends, in time that grows with the square of their number.
-    let breaks = 0;
-    while (value[value.length - 1 - breaks] === '\n') {
-        breaks++;
-    }
-    const body = value.slice(0, value.length - breaks);
+    const body = trimmedEnd(value, '\n');
+    const breaks = value.length - body.length;
     const lines = body === '' ? [] : body.split('\n');
     if (indent === undefined && lines.find((each) => each !== '')?.startsWith(' ') === true) {
         indent = column - holder;
