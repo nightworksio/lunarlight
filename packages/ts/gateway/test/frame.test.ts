@@ -100,6 +100,7 @@ describe('an address', () => {
             'wss://user:pass@gateway.discord.gg/',
             'wss://user@gateway.discord.gg/',
             'wss://:pass@gateway.discord.gg/',
+            'wss://@gateway.discord.gg/',
             'not a url',
         ]) {
             expect([text, refused(() => wss(text))]).toEqual([text, ['bad_url', undefined]]);

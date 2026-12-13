@@ -2,7 +2,7 @@
 // host names it may connect under.
 
 import { debugQuoted, trimmedEnd } from '@nightworksio/lunarlight-bytes';
-import { HostName } from '@nightworksio/lunarlight-http';
+import { HostName, hasLogin } from '@nightworksio/lunarlight-http';
 
 import { GatewayError } from './error.ts';
 
@@ -22,7 +22,11 @@ export function hostNames(names: readonly string[]): string[] {
     });
 }
 
-/** `text`, where it is a `wss` URL with a host and no login before it: `bad_url` otherwise. */
+/**
+ * `text`, where it is a `wss` URL with a host and no login before it, not even an empty one, as the
+ * http package finds a login in either reading of a URL: a WebSocket client sends a login it finds
+ * as a credential. `bad_url` otherwise.
+ */
 export function wss(text: string): URL {
     let url: URL;
     try {
@@ -30,12 +34,7 @@ export function wss(text: string): URL {
     } catch {
         throw new GatewayError('bad_url');
     }
-    if (
-        url.protocol !== 'wss:' ||
-        url.hostname === '' ||
-        url.username !== '' ||
-        url.password !== ''
-    ) {
+    if (url.protocol !== 'wss:' || url.hostname === '' || hasLogin(text)) {
         throw new GatewayError('bad_url');
     }
     return url;
