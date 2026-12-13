@@ -3,7 +3,7 @@
 use lunarlight_problem::file::{self, Held, REPAIR, SPLIT, UNREAD};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind, Unwritable};
+use crate::{Kind, Unwritable};
 
 /// What it means that a document asks for what is never done.
 const REFUSED: &str = "The file asks for something that is never done for a file from elsewhere, so nothing in it was read.";
@@ -11,9 +11,12 @@ const REFUSED: &str = "The file asks for something that is never done for a file
 /// What it means that a document passes a limit.
 const LARGER: &str = file::larger(Held::Read);
 
-impl Explain for Error {
+/// A text refused for this reason, explained without the place: an
+/// [`Error`](crate::Error) is explained so, with the line it names as the
+/// detail.
+impl Explain for Kind {
     fn explain(&self, code: Code) -> Problem {
-        let (means, todo) = match self.reason() {
+        let (means, todo) = match self {
             Kind::Doctype => (
                 REFUSED,
                 "Remove the document type from the file, and write out what its entities stand for.",
