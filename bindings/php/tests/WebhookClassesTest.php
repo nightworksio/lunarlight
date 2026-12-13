@@ -182,16 +182,16 @@ final class WebhookClassesTest extends TestCase
             self::assertIsString($value);
             $headers[$name] = $value;
         }
-        $now = new DateTimeImmutable($input->text('now'));
+        $clock = Stopped::at($input->text('now'));
         $given = $input->object('openid');
         $keys = Jwks::read(Vector::json($given->any('jwks')));
         [$audience, $email] = [$given->text('audience'), $given->text('email')];
         $google = new OpenId(['https://accounts.google.com'], $audience, $email);
         foreach ([OpenId::google($audience, $email), $google] as $expected) {
-            self::assertSame(Proof::Presented, $expected->verify($headers, $keys, $now)->proof);
+            self::assertSame(Proof::Presented, $expected->verify($headers, $keys, $clock)->proof);
         }
         try {
-            new OpenId(['https://issuer.example'], $audience, $email)->verify($headers, $keys, $now);
+            new OpenId(['https://issuer.example'], $audience, $email)->verify($headers, $keys, $clock);
             self::fail('a token of another issuer was taken');
         } catch (Refused $refused) {
             self::assertSame('wrong_issuer', $refused->reason->value);

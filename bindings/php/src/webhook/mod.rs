@@ -507,20 +507,24 @@ impl OpenId {
     }
 
     /// That the token a delivery carries is the expected one, signed by one
-    /// of `keys`.
+    /// of `keys`, at the time `clock`, a PSR-20 `ClockInterface`, tells:
+    /// PHP's own, where it is left out. The clock is asked once, before the
+    /// token is read.
     ///
     /// # Errors
     ///
-    /// A `Refused`, of why the delivery is refused.
+    /// A `Refused`, of why the delivery is refused; a `TypeError` where
+    /// `clock` is no `ClockInterface` or its `now()` answers no date; and
+    /// what its `now()` throws, as it is.
     #[php(sensitive(headers))]
     pub fn verify(
         &self,
         headers: &ZendHashTable,
         keys: &Jwks,
-        now: Option<&Zval>,
+        clock: Option<&Zval>,
     ) -> PhpResult<Verified> {
         let headers = received(headers)?;
-        let now = time::instant(now)?;
+        let now = time::told(clock)?;
         let mut request = json!({
             "headers": headers,
             "jwks": keys.0,

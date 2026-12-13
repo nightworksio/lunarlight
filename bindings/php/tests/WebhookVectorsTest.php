@@ -58,7 +58,7 @@ final class WebhookVectorsTest extends VectorsTestCase
         try {
             $verified = match (true) {
                 $input->has('id_token') => self::idToken($input->object('id_token'), new Stopped($now)),
-                $input->has('openid') => self::openId($input->object('openid'), $headers, $now),
+                $input->has('openid') => self::openId($input->object('openid'), $headers, new Stopped($now)),
                 default => self::signed($input, $headers, $body, new Stopped($now)),
             };
             if ($input->has('seen')) {
@@ -136,12 +136,12 @@ final class WebhookVectorsTest extends VectorsTestCase
     }
 
     /** @param array<string, list<string>> $headers */
-    private static function openId(Input $given, array $headers, DateTimeImmutable $now): Verified
+    private static function openId(Input $given, array $headers, Stopped $clock): Verified
     {
         // Made before the keys are read, which may refuse them before the token is asked about.
         $expected = OpenId::google($given->text('audience'), $given->text('email'));
 
-        return $expected->verify($headers, Jwks::read(Vector::json($given->any('jwks'))), $now);
+        return $expected->verify($headers, Jwks::read(Vector::json($given->any('jwks'))), $clock);
     }
 
     /**

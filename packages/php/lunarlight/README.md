@@ -23,10 +23,11 @@ final names, `Lunarlight\<Component>\`, and the other classes under
 a credential is behind a method, and every parameter that may carry one is
 a `SensitiveParameter`. The extension's README lists each class.
 
-A check of a delivery or of an ID token is told the time by a clock of
-PSR-20, `Psr\Clock\ClockInterface`, and PHP's own where none is given, so
-the package requires `psr/clock`, which declares it, and an analysis knows
-the type.
+Every check that reads the time, of a delivery, of the token it carries or
+of an ID token, is told it by a clock of PSR-20,
+`Psr\Clock\ClockInterface`, and by PHP's own where none is given, so the
+package requires `psr/clock`, which declares it, and an analysis knows the
+type.
 
 The stubs are never loaded, and nothing autoloads them: the extension
 defines these classes, and declaring one again is an error. A build of the

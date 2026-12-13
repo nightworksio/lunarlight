@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use Closure;
 use DateTimeImmutable;
 use Error;
 use Lunarlight\Native\MessageFormat\PluralForms;
@@ -11,6 +12,7 @@ use Lunarlight\Native\MessageFormat\Unevaluable;
 use Lunarlight\Native\Redact\Redactor;
 use Lunarlight\Native\Webhook\IdTokenRules;
 use Lunarlight\Native\Webhook\Jwks;
+use Lunarlight\Native\Webhook\OpenId;
 use Lunarlight\Native\Webhook\Scheme;
 use Lunarlight\Native\Webhook\Signer;
 use Lunarlight\Native\Webhook\Verifier;
@@ -134,37 +136,57 @@ final class FailuresTest extends TestCase
 
     public function testWhatAClockThrowsReachesTheCallerAsItIs(): void
     {
-        $verifier = new Verifier('stripe', 'whsec_' . 'n0t-a-real-one');
-        try {
-            $verifier->verify([], '', null, self::stopped());
-            self::fail('the time was read of a clock that threw');
-        } catch (RuntimeException $thrown) {
-            self::assertSame('the clock has stopped', $thrown->getMessage());
-            self::assertNull($thrown->getPrevious());
+        foreach (self::verifiers() as $asked => $verify) {
+            try {
+                $verify(self::stopped());
+                self::fail("{$asked} read the time of a clock that threw");
+            } catch (RuntimeException $thrown) {
+                self::assertSame('the clock has stopped', $thrown->getMessage(), $asked);
+                self::assertNull($thrown->getPrevious(), $asked);
+            }
         }
     }
 
     public function testWhatIsNoClockOrADateBeyondTheEnginesYearsIsRefused(): void
     {
-        $verifier = new Verifier('stripe', 'whsec_' . 'n0t-a-real-one');
         $noClock = 'a Psr\\Clock\\ClockInterface was expected';
         $beyond = 'the date is outside the years the engine reads';
-        foreach ([
-            ['2026-01-01T00:00:00Z', $noClock],
-            [new DateTimeImmutable('2026-01-01T00:00:00Z'), $noClock],
-            [new stdClass(), $noClock],
-            [new Stopped(new DateTimeImmutable('@0')->setDate(10_000, 1, 1)), $beyond],
-            [new Stopped(new DateTimeImmutable('@0')->setDate(-10_000, 1, 1)), $beyond],
-        ] as [$clock, $message]) {
-            try {
-                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-                $verifier->verify([], '', null, $clock);
-                self::fail('the time was read');
-                // @phpstan-ignore catch.neverThrown (a TypeError, which no @throws names)
-            } catch (TypeError $refused) {
-                self::assertSame($message, $refused->getMessage());
+        foreach (self::verifiers() as $asked => $verify) {
+            foreach ([
+                ['2026-01-01T00:00:00Z', $noClock],
+                [new DateTimeImmutable('2026-01-01T00:00:00Z'), $noClock],
+                [new stdClass(), $noClock],
+                [new Stopped(new DateTimeImmutable('@0')->setDate(10_000, 1, 1)), $beyond],
+                [new Stopped(new DateTimeImmutable('@0')->setDate(-10_000, 1, 1)), $beyond],
+            ] as [$clock, $message]) {
+                try {
+                    $verify($clock);
+                    self::fail("{$asked} read the time");
+                } catch (TypeError $refused) {
+                    self::assertSame($message, $refused->getMessage(), $asked);
+                }
             }
         }
+    }
+
+    /**
+     * A check of a delivery and of the token it carries, each by the name of its class, told the time by what
+     * it is handed.
+     *
+     * @return array<string, Closure(mixed): object>
+     */
+    private static function verifiers(): array
+    {
+        $verifier = new Verifier('stripe', 'whsec_' . 'n0t-a-real-one');
+        $keys = Jwks::read('{"keys":[]}');
+        $google = OpenId::google('https://hooks.example', 'pusher@example.iam.gserviceaccount.com');
+
+        return [
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+            'Verifier' => static fn(mixed $clock): object => $verifier->verify([], '', null, $clock),
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+            'OpenId' => static fn(mixed $clock): object => $google->verify([], $keys, $clock),
+        ];
     }
 
     /**

@@ -281,6 +281,9 @@ namespace Lunarlight\Native\Webhook {
         public static function google(string $audience, #[\SensitiveParameter] string $email): self {}
 
         /**
+         * That the token a delivery carries is the expected one, at the time `$clock` tells: PHP's own, where it
+         * is left out.
+         *
          * @param array<array<?string>|string|null> $headers
          *
          * @throws \Lunarlight\Webhook\Refused
@@ -289,7 +292,7 @@ namespace Lunarlight\Native\Webhook {
             #[\SensitiveParameter]
             array $headers,
             Jwks $keys,
-            ?\DateTimeInterface $now = null,
+            ?\Psr\Clock\ClockInterface $clock = null,
         ): Verified {}
     }
 
