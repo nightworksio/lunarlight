@@ -16,9 +16,9 @@
 //! - [`Pep440`]: a Python package's version, as PEP 440 writes it, every
 //!   alternative spelling it allows included.
 //! - [`Tag`]: an image tag, as registries write one, of at most
-//!   [`LONGEST_TAG`] characters, and a version where it reads as one:
-//!   digits joined by dots, an optional `v` before them and an optional
-//!   suffix after a hyphen.
+//!   [`MOST_TAG_BYTES`] characters of ASCII, and a version where it reads
+//!   as one: digits joined by dots, an optional `v` before them and an
+//!   optional suffix after a hyphen.
 //!
 //! # Cannot tell
 //!
@@ -108,7 +108,7 @@ pub use message::{Bumps, Evidence, MOST_FIELD_BYTES, MOST_MESSAGE_BYTES, MOST_UP
 pub use pep440::Pep440;
 pub use semver::SemVer;
 pub use standing::{Standing, Step};
-pub use tag::{LONGEST_TAG, Tag};
+pub use tag::{MOST_TAG_BYTES, Tag};
 pub use title::{Bump, MOST_TITLE_BYTES};
 pub use version::{Limits, Scheme, Version};
 

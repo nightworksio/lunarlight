@@ -6,10 +6,11 @@ use std::fmt;
 use crate::number::{UNSIGNED, digits, number};
 use crate::{Error, Limits, Standing, Step};
 
-/// The most characters a tag has, as the OCI distribution specification
-/// writes the grammar every registry takes: public, so that a caller that
-/// refuses a longer tag before it reads one names the same bound.
-pub const LONGEST_TAG: usize = 128;
+/// The most bytes a tag has, each a character of ASCII, as the OCI
+/// distribution specification writes the grammar every registry takes:
+/// public, so that a caller that refuses a longer tag before it reads one
+/// names the same bound.
+pub const MOST_TAG_BYTES: usize = 128;
 
 /// A container image's tag, as a registry takes one: a letter, a digit or
 /// `_`, then up to 127 of those, `.` and `-`.
@@ -40,7 +41,7 @@ impl Tag {
     ///
     /// [`Error::TooLong`] past `limits`, [`Error::Empty`] for no text, and
     /// [`Error::Syntax`] where it is not a tag a registry takes, which is
-    /// also where it is longer than [`LONGEST_TAG`] characters. A tag that is not a
+    /// also where it is longer than [`MOST_TAG_BYTES`]. A tag that is not a
     /// version is read, as a tag whose [`release`](Self::release) is
     /// `None`.
     pub fn read(text: &str, limits: &Limits) -> Result<Self, Error> {
@@ -57,8 +58,8 @@ impl Tag {
         if let Some(wrong) = text.bytes().position(|byte| !allowed(&byte)) {
             return Err(Error::Syntax { at: wrong });
         }
-        if text.len() > LONGEST_TAG {
-            return Err(Error::Syntax { at: LONGEST_TAG });
+        if text.len() > MOST_TAG_BYTES {
+            return Err(Error::Syntax { at: MOST_TAG_BYTES });
         }
         let (release, suffix) = match text.split_once('-') {
             Some((release, suffix)) => (release, Some(suffix.to_owned())),

@@ -18,9 +18,9 @@ two versions are ordered only where that scheme orders them:
 - `Pep440`: a Python package's version, as PEP 440 writes it, every
   alternative spelling it allows included.
 - `Tag`: an image tag, as registries write one, of at most
-  `LONGEST_TAG` characters, and a version where it reads as one:
-  digits joined by dots, an optional `v` before them and an optional
-  suffix after a hyphen.
+  `MOST_TAG_BYTES` characters of ASCII, and a version where it reads
+  as one: digits joined by dots, an optional `v` before them and an
+  optional suffix after a hyphen.
 
 ## Cannot tell
 
