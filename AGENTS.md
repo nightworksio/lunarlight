@@ -6,7 +6,7 @@ file holds only the rules that are true of this repository.
 ## What this repo is
 
 Independent Rust components (take one, a few or all of them) plus their PHP
-(extension + polyfills) and TypeScript (wasm + pure TS) twins. Code
+(the extension) and TypeScript (wasm + pure TS) twins. Code
 may be taken from the owner's other projects. Never change them from here, and
 never refer to them in code, comments, docs or commit messages. Their paths are
 an internal note in `.planning/internal/`, which git ignores.
