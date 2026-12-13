@@ -20,7 +20,9 @@
 //!   is secured. [`Egress::dialing`] and [`Egress::opening`] are those
 //!   checks alone, for an application that judges a place before it keeps
 //!   it.
-//! - [`Policy`], what a request may do, with [`Proxy`], [`Roots`], [`Pin`],
+//! - [`Policy`], what a request may do, with [`Timeout`], how long a
+//!   connection or a request is waited for, which is more than no time,
+//!   [`Proxy`], [`Roots`], [`Pin`],
 //!   [`Identity`], the certificate a client shows,
 //!   [`Hosts`], the only hosts it may lead to, and [`SpecialUse`], whether a
 //!   special-use name such as `printer.local` is refused unasked, as it is
@@ -39,8 +41,8 @@
 //!   [`DynResolver`] for the caller that needs it as a trait object.
 //!
 //! With the `problem` feature, which is off by default, an
-//! [`Inward`](outward::Inward), an [`Unresolved`], a [`NotAHost`] and a
-//! [`NotAnOrigin`] each explain themselves as a
+//! [`Inward`](outward::Inward), an [`Unresolved`], a [`NotAHost`], a
+//! [`NotAnOrigin`] and a [`NoTimeout`] each explain themselves as a
 //! `lunarlight_problem::Problem`.
 //!
 //! This crate decides, and neither sends nor connects. A runtime adapter
@@ -67,6 +69,7 @@ mod policy;
 mod problem;
 mod redirect;
 mod resolver;
+mod timeout;
 
 pub use egress::{Egress, Following};
 pub use hosted::{NoResolver, Unkept, counted, held_to_addresses};
@@ -77,3 +80,4 @@ pub use origins::{NotAnOrigin, Origins};
 pub use pin::Pin;
 pub use policy::{Outward, Policy, Proxy, Roots, SpecialUse};
 pub use resolver::{DynResolver, Resolver, Unresolved};
+pub use timeout::{NoTimeout, Timeout};

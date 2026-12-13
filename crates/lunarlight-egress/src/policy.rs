@@ -1,12 +1,11 @@
 //! What a request may do, and how it reaches what it may reach.
 
-use std::time::Duration;
-
 use lunarlight_secret::SecretText;
 
 use crate::hosts::Hosts;
 use crate::identity::Identity;
 use crate::pin::Pin;
+use crate::timeout::{self, Timeout};
 
 /// What every request an application sends is held to.
 ///
@@ -18,10 +17,10 @@ use crate::pin::Pin;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Policy {
     /// How long a connection may take to open, its TLS handshake included.
-    pub connect: Duration,
+    pub connect: Timeout,
     /// How long a request may take, from sending it to the end of its
     /// answer. A redirect that is followed is a request of its own.
-    pub total: Duration,
+    pub total: Timeout,
     /// The most bytes of a response's body that are read, and never more than
     /// [`MOST_BODY_BYTES`](Self::MOST_BODY_BYTES). A request may ask for less.
     pub body_most: usize,
@@ -70,8 +69,8 @@ impl Policy {
     /// The policy where nothing says otherwise: the internet alone, directly,
     /// on the word of the public authorities, with no redirect followed.
     pub const STANDARD: Self = Self {
-        connect: Duration::from_secs(10),
-        total: Duration::from_secs(30),
+        connect: timeout::CONNECT,
+        total: timeout::TOTAL,
         body_most: Self::BODY,
         proxy: Proxy::Direct,
         roots: None,
@@ -262,6 +261,8 @@ pub struct Roots {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
 
     #[test]
@@ -269,8 +270,8 @@ mod tests {
         assert_eq!(
             Policy::default(),
             Policy {
-                connect: Duration::from_secs(10),
-                total: Duration::from_secs(30),
+                connect: Timeout::new(Duration::from_secs(10)).unwrap(),
+                total: Timeout::new(Duration::from_secs(30)).unwrap(),
                 body_most: 33_554_432,
                 proxy: Proxy::Direct,
                 roots: None,

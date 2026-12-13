@@ -43,7 +43,7 @@ pub struct Workers {
 pub fn client(policy: Policy, connect: Function) -> Result<Egress<Workers, NoResolver>, Unkept> {
     let workers = Workers {
         connect: SendWrapper::new(connect),
-        within: policy.connect,
+        within: policy.connect.get(),
     };
     Egress::hosted(workers, policy)
 }

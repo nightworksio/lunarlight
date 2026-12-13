@@ -138,8 +138,8 @@ fn builder(policy: &Policy, tls: &ClientConfig) -> reqwest::ClientBuilder {
         .tls_backend_preconfigured(tls.clone())
         .https_only(policy.pins.is_some())
         .redirect(reqwest::redirect::Policy::none())
-        .connect_timeout(policy.connect)
-        .timeout(policy.total)
+        .connect_timeout(policy.connect.get())
+        .timeout(policy.total.get())
 }
 
 /// A resolver that answers every name with the addresses a request is held
@@ -176,7 +176,7 @@ impl Http for ReqwestHttp {
             // is, over the whole of it, its body read included.
             Some(via) => {
                 let sent = exchange(client, request, Some((&self.tunnels, via)));
-                let timed = tokio::time::timeout(self.policy.total, sent).await;
+                let timed = tokio::time::timeout(self.policy.total.get(), sent).await;
                 timed.unwrap_or_else(|_| {
                     let why = "it was not answered in the time the policy gives";
                     Err((UnansweredKind::TimedOut, why.to_owned()))

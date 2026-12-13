@@ -78,7 +78,7 @@ impl Native {
         let tls = lunarlight_native::client(&Accepting::of(policy))?;
         let proxy_tls = lunarlight_native::client(&Accepting::proxy_of(policy))?;
         Ok(Self {
-            connect: policy.connect,
+            connect: policy.connect.get(),
             checks: policy.outward != Outward::InternalAllowed,
             tls: TlsConnector::from(Arc::new(tls)),
             proxies,

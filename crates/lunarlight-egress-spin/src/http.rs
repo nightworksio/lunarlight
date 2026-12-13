@@ -45,8 +45,8 @@ pub struct SpinHttp {
 /// standard policy does, because it has names checked.
 pub fn client(policy: Policy) -> Result<Egress<SpinHttp, NoResolver>, Unkept> {
     let http = SpinHttp {
-        connect: policy.connect,
-        total: policy.total,
+        connect: policy.connect.get(),
+        total: policy.total.get(),
     };
     Egress::hosted(http, policy)
 }

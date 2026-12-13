@@ -4,7 +4,7 @@
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
 
-use lunarlight_egress::{Policy, Unkept};
+use lunarlight_egress::{Policy, Timeout, Unkept};
 use lunarlight_http::{Credential, Http, HttpError, Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 
@@ -56,6 +56,23 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
         if found != expected {
             self.failures
                 .push(format!("{what}: {found:.200}, not {expected:.200}"));
+        }
+    }
+
+    /// The policy that waits `total` for a request and reads as much as
+    /// any policy may, or none, named as a failure, where `total` is no
+    /// timeout.
+    fn within(&mut self, total: Duration) -> Option<Policy> {
+        match Timeout::new(total) {
+            Ok(total) => Some(Policy {
+                total,
+                body_most: Policy::MOST_BODY_BYTES,
+                ..Policy::STANDARD.internal_allowed()
+            }),
+            Err(refused) => {
+                self.failures.push(format!("{total:?}: {refused}"));
+                None
+            }
         }
     }
 
@@ -149,12 +166,10 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
         let much = endless.at_most(1 << 20);
         self.sent(client, much, "200 [too long]").await;
 
-        let within = |total| Policy {
-            total,
-            body_most: Policy::MOST_BODY_BYTES,
-            ..Policy::STANDARD.internal_allowed()
+        let Some(within) = self.within(BRIEF) else {
+            return Ok(());
         };
-        let brief = (self.client)(within(BRIEF))?;
+        let brief = (self.client)(within)?;
         for path in ["silent", "dripping", "stalled"] {
             self.sent(&brief, self.get(path), "timed_out").await;
         }
@@ -164,7 +179,10 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
         // It always has more to read, and is given up all the same. It comes
         // at a pace that cannot reach the ceiling within the time, so that
         // what ends it is the time, on a host of any speed.
-        let brief = (self.client)(within(BRIEF / 4))?;
+        let Some(within) = self.within(BRIEF / 4) else {
+            return Ok(());
+        };
+        let brief = (self.client)(within)?;
         let torrent = self.get("torrent").at_most(Policy::MOST_BODY_BYTES);
         self.sent(&brief, torrent, "timed_out").await;
         Ok(())

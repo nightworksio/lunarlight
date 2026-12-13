@@ -2,6 +2,7 @@ use std::net::Ipv4Addr;
 use std::process::Command;
 use std::time::Duration;
 
+use lunarlight_egress::Timeout;
 use lunarlight_http::{Credential, Method};
 use lunarlight_secret::{Secret, SecretText};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -317,8 +318,8 @@ async fn a_request_is_given_no_more_time_than_the_policy_gives() {
     let hour = Duration::from_secs(3600);
     let within = |connect, total| {
         http(Policy {
-            connect,
-            total,
+            connect: Timeout::new(connect).unwrap(),
+            total: Timeout::new(total).unwrap(),
             ..Policy::STANDARD.internal_allowed()
         })
     };

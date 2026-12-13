@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use lunarlight_egress::{Identity, Pin, Proxy, Roots};
+use lunarlight_egress::{Identity, Pin, Proxy, Roots, Timeout};
 use lunarlight_http::{Http as _, HttpError, Method, Request};
 use lunarlight_secret::SecretText;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -261,7 +261,7 @@ async fn a_tunnel_is_given_the_policy_s_time_to_open_and_its_request_the_policy_
     let silent = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = silent.local_addr().unwrap().port();
     let policy = Policy {
-        connect: Duration::from_millis(200),
+        connect: Timeout::new(Duration::from_millis(200)).unwrap(),
         ..through(port, &[&at])
     };
     let unopened = sent(policy, "https://service.example/").await.unwrap_err();
@@ -277,7 +277,7 @@ async fn a_tunnel_is_given_the_policy_s_time_to_open_and_its_request_the_policy_
     };
     let (port, _told) = proxy(at.acceptor(None), "200 OK", stalled).await;
     let policy = Policy {
-        total: Duration::from_millis(300),
+        total: Timeout::new(Duration::from_millis(300)).unwrap(),
         ..through(port, &[&at, &host])
     };
     let unfinished = sent(policy, "https://service.example/").await.unwrap_err();

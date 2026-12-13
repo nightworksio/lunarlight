@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use lunarlight_egress::Policy;
+use lunarlight_egress::{Policy, Timeout};
 use lunarlight_egress_tokio::Native;
 use lunarlight_http::UnansweredKind;
 use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket as _, WebSockets as _};
@@ -354,7 +354,7 @@ async fn a_handshake_not_answered_in_time_is_given_up_on() {
     let (handshake, held, native) = serving(
         |_| String::new(),
         |policy| Policy {
-            connect: Duration::from_millis(200),
+            connect: Timeout::new(Duration::from_millis(200)).unwrap(),
             ..policy
         },
         |tls| async move {

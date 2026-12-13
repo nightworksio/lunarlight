@@ -87,7 +87,7 @@ pub struct FetchHttp {
 /// standard policy does, because it has names checked.
 pub fn client(policy: Policy) -> Result<Egress<FetchHttp, NoResolver>, Unkept> {
     let http = FetchHttp {
-        total: policy.total,
+        total: policy.total.get(),
     };
     Egress::hosted(http, policy)
 }

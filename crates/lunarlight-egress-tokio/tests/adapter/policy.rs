@@ -4,7 +4,7 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::process::Command;
 use std::time::Duration;
 
-use lunarlight_egress::{Outward, Policy, Proxy};
+use lunarlight_egress::{Outward, Policy, Proxy, Timeout};
 use lunarlight_egress_tokio::{BuildError, Native, client};
 use lunarlight_http::UnansweredKind;
 use lunarlight_secret::SecretText;
@@ -151,7 +151,7 @@ async fn a_name_that_stands_for_nothing_is_unconnected() {
 #[tokio::test]
 async fn nothing_listening_is_unconnected_and_silence_runs_out_of_time() {
     let native = Native::new(&Policy {
-        connect: Duration::from_millis(200),
+        connect: Timeout::new(Duration::from_millis(200)).unwrap(),
         ..served().policy
     })
     .unwrap();

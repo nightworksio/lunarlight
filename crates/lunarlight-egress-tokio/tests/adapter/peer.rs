@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use futures_util::{SinkExt as _, StreamExt as _};
-use lunarlight_egress::{Pin, Policy};
+use lunarlight_egress::{Pin, Policy, Timeout};
 use lunarlight_egress_tokio::Native;
 use lunarlight_socket::Boxed;
 use lunarlight_socket::{Dial, Handshake, Received};
@@ -72,7 +72,7 @@ pub(crate) fn served() -> Served {
         acceptor: TlsAcceptor::from(Arc::new(config)),
         policy: Policy {
             pins: Some(vec![pin]),
-            connect: Duration::from_secs(5),
+            connect: Timeout::new(Duration::from_secs(5)).unwrap(),
             ..Policy::STANDARD
         },
     }

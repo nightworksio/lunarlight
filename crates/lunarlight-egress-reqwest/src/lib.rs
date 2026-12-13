@@ -46,7 +46,7 @@ pub use tls::pin;
 /// read, as [`BuildError`] says.
 pub fn client(policy: Policy) -> Result<Egress<ReqwestHttp, SystemResolver>, BuildError> {
     let http = ReqwestHttp::new(policy.clone())?;
-    let resolver = SystemResolver::within(policy.connect);
+    let resolver = SystemResolver::within(policy.connect.get());
     Ok(Egress::new(http, resolver, policy))
 }
 

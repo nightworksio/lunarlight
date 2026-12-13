@@ -48,7 +48,7 @@ impl Tunnels {
         Ok(Self {
             proxy: TlsConnector::from(Arc::new(proxy)),
             host: TlsConnector::from(Arc::new(host)),
-            connect: policy.connect,
+            connect: policy.connect.get(),
             pinned: policy.pins.is_some(),
         })
     }

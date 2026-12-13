@@ -92,6 +92,6 @@ pub use native::Native;
 /// proxy cannot be read, as [`BuildError`] says.
 pub fn client(policy: Policy) -> Result<Egress<Native, SystemResolver>, BuildError> {
     let native = Native::new(&policy)?;
-    let resolver = SystemResolver::within(policy.connect);
+    let resolver = SystemResolver::within(policy.connect.get());
     Ok(Egress::new(native, resolver, policy))
 }
