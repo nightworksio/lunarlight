@@ -322,4 +322,14 @@ mod tests {
         assert!(!real_date(2023, 1, 0));
         assert!(real_date(2023, 1, 1));
     }
+
+    #[test]
+    fn each_month_ends_on_its_own_last_day() {
+        let lengths = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+        for (month, last) in (1..).zip(lengths) {
+            assert!(real_date(2026, month, last), "{month}");
+            assert!(!real_date(2026, month, last + 1), "{month}");
+        }
+        assert!(!real_date(2100, 2, 29));
+    }
 }
