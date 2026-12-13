@@ -71,7 +71,7 @@ export async function register(
     }
     const signed: Signed = {
         authData: object.authData,
-        clientHash: sha256(response.clientData) as Uint8Array<ArrayBuffer>,
+        clientHash: sha256(response.clientData),
         rpIdHash: data.rpIdHash,
         id: attested.id,
         aaguid: attested.aaguid,
