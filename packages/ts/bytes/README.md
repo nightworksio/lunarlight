@@ -2,13 +2,13 @@
 
 **Internal.** This package is a part of the Lunarlight packages that read
 bytes, which are `@nightworksio/lunarlight-activitypub`, `-backoff`,
-`-cassette`, `-cbor`, `-ci`, `-config`, `-crypto`, `-crypto-rustcrypto`,
-`-csv`, `-doctor`, `-forge`, `-gateway`, `-http`, `-ical`, `-ip`, `-json`,
-`-locale`, `-mail`, `-messageformat`, `-named`, `-oauth`, `-problem`,
-`-redact`, `-schedule`, `-secret`, `-sse`, `-statement`, `-token`, `-units`,
-`-version`, `-webauthn`, `-webhook`, `-webpush` and `-yaml`. It is published
-because they depend on it, and it promises nothing to anyone else: its exports
-change with them, without notice.
+`-cassette`, `-cbor`, `-ci`, `-codegen`, `-config`, `-crypto`,
+`-crypto-rustcrypto`, `-csv`, `-doctor`, `-forge`, `-gateway`, `-http`,
+`-ical`, `-ip`, `-json`, `-locale`, `-mail`, `-messageformat`, `-named`,
+`-oauth`, `-problem`, `-redact`, `-schedule`, `-secret`, `-sse`, `-statement`,
+`-token`, `-units`, `-version`, `-webauthn`, `-webhook`, `-webpush` and
+`-yaml`. It is published because they depend on it, and it promises nothing to
+anyone else: its exports change with them, without notice.
 
 It holds the one copy of the helpers those packages share, each answering as
 the Rust crates do:
@@ -23,7 +23,14 @@ the Rust crates do:
   writes it, or as leniently as a secret may be hidden in it.
 - `sha256` and `hex`: the SHA-256 of bytes, worked out at once where the
   platform's digest is waited for, and bytes as lower-case hexadecimal.
-- `lower`: a text in the lower case of ASCII alone.
+- `lower` and `upper`: a text in the lower or the upper case of ASCII alone,
+  which is how every package folds a name: JavaScript's own case makes a
+  Kelvin sign a `k`.
+- `trimmed` and `trimmedEnd`: a text without the run at both ends, or at its
+  end, of the characters named, each read a character at a time, where a
+  pattern anchored at the end would read a long run again from each of its
+  characters; `trimmedWhite`, `trimmedWhiteStart`, `trimmedWhiteEnd` and
+  `trimmedAscii` take off white space as Rust's `trim` and `trim_ascii` do.
 - `days` and `civil`: the days from 1 January 1970 to a date of the
   proleptic Gregorian calendar, negative before it, and the date a count of
   days is, for any year and in whole numbers.
