@@ -5,17 +5,18 @@
 mod suite {
     use lunarlight_store::{Kv as _, StoreError, Versionstamp};
     use lunarlight_store_deno_kv::DenoKv;
-    use lunarlight_testkit::conformance::{kv_conformance, lease_conformance};
+    use lunarlight_testkit::conformance::{kv_conformance, lease_conformance, limit_conformance};
     use wasm_bindgen::prelude::*;
 
-    /// Runs the suite of a store over `opened`, and the suite of a lease
-    /// over it, and answers what failed.
+    /// Runs the suite of a store over `opened`, and the suites of a lease
+    /// and of limits over it, and answers what failed.
     #[wasm_bindgen]
     pub async fn conformance(opened: JsValue) -> String {
         let kv = DenoKv::new(opened);
         let failed: Vec<String> = [
             kv_conformance().run(&kv).await,
             lease_conformance().run(&kv).await,
+            limit_conformance().run(&kv).await,
         ]
         .into_iter()
         .filter_map(Result::err)

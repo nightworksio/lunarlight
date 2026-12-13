@@ -26,7 +26,7 @@ wasm-bindgen-futures.workspace = true
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dev-dependencies]
 # The suites of a store and of a lease over one, which the example runs in Deno.
-lunarlight-testkit = { workspace = true, features = ["lease"] }
+lunarlight-testkit = { workspace = true, features = ["lease", "limit"] }
 
 # wasm-bindgen writes each `async fn` of an imported JavaScript API as a
 # call through `wasm_bindgen_futures::JsFuture`, so the crate needs it
