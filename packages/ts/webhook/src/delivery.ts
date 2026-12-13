@@ -8,6 +8,7 @@ import {
     joined,
     jsonTree,
     LATEST_TIMESTAMP_MILLIS,
+    lower,
     trimmedWhite,
     utf8,
 } from '@nightworksio/lunarlight-bytes';
@@ -95,7 +96,7 @@ const DECODED = /%(?:3A|2F|3F|40|21|24|27|28|29|2A|2C|3B)/g;
 
 export function all(headers: Received, name: string): string[] {
     return Array.from(headers)
-        .filter(([held]) => held.toLowerCase() === name.toLowerCase())
+        .filter(([held]) => lower(held) === lower(name))
         .map(([, value]) => value);
 }
 

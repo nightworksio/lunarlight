@@ -1,4 +1,4 @@
-import { cut, hex, sha256 } from '@nightworksio/lunarlight-bytes';
+import { cut, hex, lower, sha256 } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 
 import { instant } from './clock.ts';
@@ -41,7 +41,7 @@ export async function verify(scheme: Vendor | Scheme, delivery: Delivery): Promi
     }
     const claim = claimed(vendor, received);
     const digest = vendor.content.includes('fields') ? bodyHash(delivery.sent) : undefined;
-    if (digest !== undefined && digest.toLowerCase() !== hex(sha256(received.body))) {
+    if (digest !== undefined && lower(digest) !== hex(sha256(received.body))) {
         throw new Refused('wrong_signature');
     }
     const [algorithm, keys] = chosen(vendor, received);
