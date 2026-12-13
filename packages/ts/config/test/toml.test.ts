@@ -298,7 +298,13 @@ describe('the key path of a byte', () => {
             ['[]\nb = 1', 1, ''],
             ['[ ]\n', 1, ''],
             [']\nb = 1', 0, ''],
-            ['﻿a = 1', 3, 'a'],
+            ['\uFEFFa = 1', 3, 'a'],
+            ['\uFEFF', 3, ''],
+            // A character whose UTF-8 has two of a byte order mark's three bytes where the mark has
+            // them is a key's, not a mark.
+            ['\uFEFEa = 1', 3, '\uFEFEa'],
+            ['\u1EFFa = 1', 3, '\u1EFFa'],
+            ['\uFF3Fa = 1', 3, '\uFF3Fa'],
             ['a = [1,', 99, 'a'],
             ['a = {', 99, 'a'],
             ['a =', 99, 'a'],
