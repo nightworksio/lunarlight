@@ -16,6 +16,11 @@ one that never sleeps should not need a host that can.
   either side of 1970, as a time written in whole seconds counts it, and
   `whole_seconds`, the whole seconds a duration lasts, as such a time
   adds them.
+- `Timeout`, how long something is waited for: more than no time, and
+  held to a ceiling where the one who waits has one, as `NoTimeout`
+  refuses it otherwise, and told in whole milliseconds rounded up, so a
+  timer or a setting is never told one of none. Each adapter that waits
+  holds its work to one; the wait itself is the adapter's.
 - `SystemClock`, the host's own clock. It is the one thing in this crate
   that reaches outside the process, which is why the crate carries a
   `clippy.toml` of its own.
