@@ -167,21 +167,73 @@ fn forgejo_s_issues_made_long_ago_and_changed_since_are_found_past_what_was_read
 }
 
 #[test]
-fn a_forgejo_issue_poll_since_the_mark_asks_with_no_validators() {
+fn a_forgejo_issue_poll_asks_with_no_validators() {
     let repository = Api::codeberg().repository("a/b").unwrap();
     let mut since = repository
         .issues(Which::All)
         .read_back(read_to("2026-01-02T00:00:00Z", &["9"]), 4);
     assert_eq!(since.start().headers.get("If-None-Match"), None);
-    // A first poll has no mark to ask since, and asks with what it has.
+    // A first poll has no mark to ask since, and asks with none all the
+    // same: its first page unchanged says nothing of the pages past it.
     let unmarked = Cursor::new(Validators::given(Some("\"1\""), None), None, Vec::new());
     let mut first = repository.issues(Which::All).read_back(unmarked, 4);
-    assert!(first.start().headers.get("If-None-Match").is_some());
+    assert_eq!(first.start().headers.get("If-None-Match"), None);
     // A listing not held to what changed since the mark is asked with them.
     let mut pulls = repository
         .pulls(Which::All)
         .read_back(read_to("2026-01-02T00:00:00Z", &["9"]), 4);
     assert!(pulls.start().headers.get("If-None-Match").is_some());
+}
+
+#[test]
+fn a_first_forgejo_issue_poll_is_read_whole_and_marks_the_newest_change() {
+    let repository = Api::codeberg().repository("a/b").unwrap();
+    let poll = repository
+        .issues(Which::All)
+        .read_back(Cursor::default(), 4);
+    let made = |number: u64, updated: &str| {
+        format!(
+            r#"{{"number":{number},"title":"t","html_url":"https://codeberg.org/a/b/issues/{number}","state":"open","created_at":"2025-01-01T00:00:00Z","updated_at":"{updated}"}}"#
+        )
+    };
+    // The first page holds the issues made last; one made before them and
+    // changed since is on the second.
+    let first = format!(
+        "[{},{}]",
+        made(10, "2026-01-03T00:00:00Z"),
+        made(9, "2026-01-02T00:00:00Z")
+    );
+    let second = format!("[{}]", made(1, "2026-01-04T00:00:00Z"));
+    let answers = vec![
+        response(200, &[("ETag", "\"2\"")], first),
+        response(200, &[], second),
+        response(200, &[], "[]"),
+    ];
+    let (found, asked) = polled(poll, answers);
+    let found = found.unwrap();
+    assert_eq!(numbers(&found), [10, 9, 1]);
+    assert!(!found.cut());
+    let cursor = found.cursor();
+    assert_eq!(cursor.mark(), Some(at("2026-01-04T00:00:00Z")));
+    assert_eq!(cursor.seen(), ["1", "10", "9"]);
+    assert_eq!(cursor.validators().etag(), Some("\"2\""));
+    assert_eq!(
+        asked,
+        [
+            "https://codeberg.org/api/v1/repos/a/b/issues?state=all&type=issues&limit=50",
+            "https://codeberg.org/api/v1/repos/a/b/issues?state=all&type=issues&limit=50&page=2",
+            "https://codeberg.org/api/v1/repos/a/b/issues?state=all&type=issues&limit=50&page=3"
+        ]
+    );
+    // GitHub lists issues by when each last changed, so its first poll
+    // reads the first page alone, whatever page it names next.
+    let github = github(Limits::default())
+        .issues(Which::All)
+        .read_back(Cursor::default(), 4);
+    let listed = [issue(3, "2026-01-03T00:00:00Z", false)];
+    let (found, asked) = polled(github, vec![page(&listed, Some(2))]);
+    assert_eq!(numbers(&found.unwrap()), [3]);
+    assert_eq!(asked.len(), 1);
 }
 
 #[test]

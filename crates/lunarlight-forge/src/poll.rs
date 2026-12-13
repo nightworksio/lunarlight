@@ -14,15 +14,21 @@
 //! Forgejo lists issues by when each was made, not by when it last
 //! changed, so an issue made long ago and changed since is listed past
 //! ones the poll before had read. GitHub and GitLab list them by when each
-//! last changed, where the read whole costs at most a page more.
+//! last changed, where the read whole costs at most a page more. A first
+//! poll of Forgejo's issues has no mark to ask since, and is read whole
+//! all the same: its first page holds the issues made last, not those
+//! changed last, so the mark it left would be the newest change on that
+//! page and not in the repository, and the next poll would find as fresh
+//! an issue that changed before the first.
 //!
 //! A first page that did not change says nothing past it did only where
 //! the listing is by when each item last changed, newest first. So a
 //! listing of issues held to what changed since the mark is asked for with
 //! the cursor's validators on GitHub and GitLab, whose answer that nothing
-//! changed ends the poll, and with none on Forgejo: where more than a page
-//! changed at the mark or since, an issue made long ago and changed since
-//! sits past a first page that did not change.
+//! changed ends the poll, and a listing of Forgejo's issues with none, at
+//! a first poll too: where more than a page changed at the mark or since,
+//! an issue made long ago and changed since sits past a first page that
+//! did not change.
 //!
 //! A listing of commits is by their dates, which their authors' clocks
 //! wrote: a merge of commits dated before the head the poll before read
@@ -48,6 +54,7 @@ use crate::release::Release;
 mod sealed {
     use jiff::Timestamp;
 
+    use crate::api::Forge;
     use crate::list::List;
 
     /// An item of this crate a poll reads back.
@@ -58,6 +65,16 @@ mod sealed {
         fn since(list: List<Self>, mark: Timestamp) -> (List<Self>, bool) {
             let _ = mark;
             (list, false)
+        }
+
+        /// Whether `forge` lists these by when each was made, where a poll
+        /// weighs them by when each last changed: there one made long ago
+        /// and changed since is listed past those the poll before had read,
+        /// so the listing is read whole, and a first page that did not
+        /// change says nothing of the pages past it, so it is asked with no
+        /// validators.
+        fn by_made(_forge: Forge) -> bool {
+            false
         }
 
         /// Adds to `ids` those of the items this one follows, each of which
@@ -80,6 +97,11 @@ impl sealed::Sealed for Issue {
     fn since(list: List<Self>, mark: jiff::Timestamp) -> (List<Self>, bool) {
         (list.since(mark), true)
     }
+
+    /// On Forgejo, which lists issues by when each was made.
+    fn by_made(forge: Forge) -> bool {
+        forge == Forge::Forgejo
+    }
 }
 impl Pollable for Issue {}
 impl sealed::Sealed for PullRequest {}
@@ -99,32 +121,32 @@ impl<T: Pollable> List<T> {
     /// `cursor` stopped, reading at most `most_pages`, and one where it is
     /// none: in place of the most items and pages of the API's limits,
     /// which bound a listing read whole. A listing of issues is asked for
-    /// those changed since the cursor's mark alone, and read to its end.
+    /// those changed since the cursor's mark alone, and read to its end,
+    /// as Forgejo's issues are at a first poll, with no mark to ask since.
     #[must_use]
     pub fn read_back(self, cursor: Cursor, most_pages: usize) -> Poll<T> {
+        let by_made = T::by_made(self.forge());
         let (list, since) = match cursor.mark() {
             Some(mark) => T::since(self, mark),
             None => (self, false),
         };
-        let read = reading(&cursor, most_pages, since);
-        let conditional = !since || list.forge() != Forge::Forgejo;
+        let whole = since || by_made;
         Poll {
             list,
-            read,
+            read: reading(&cursor, most_pages, whole),
             before: cursor,
             most: most_pages,
-            since,
-            conditional,
+            whole,
+            conditional: !by_made,
             found: Vec::new(),
         }
     }
 }
 
 /// The read of a listing after the poll that left `before`, reading at
-/// most `most` pages, whole where it is held to what changed `since` the
-/// cursor's mark.
-fn reading(before: &Cursor, most: usize, since: bool) -> ReadBack {
-    if since {
+/// most `most` pages, and every page where it is read `whole`.
+fn reading(before: &Cursor, most: usize, whole: bool) -> ReadBack {
+    if whole {
         ReadBack::whole(before.clone(), most)
     } else {
         ReadBack::new(before.clone(), most)
@@ -138,14 +160,14 @@ fn reading(before: &Cursor, most: usize, since: bool) -> ReadBack {
 ///
 /// Its first page asks only for what changed since the cursor's
 /// validators, and a `304` to it finds nothing, the cursor kept; a
-/// Forgejo listing of issues held to what changed since the mark is asked
-/// with none, as the module doc says. Each page
-/// after is the one the listing names next, as [`List`] finds it, read
-/// while the last held nothing the poll before had read, or, for issues,
-/// to the listing's end, as a read whole goes. An item the listing leaves
-/// out, as GitHub's issues leave out its pull requests, is weighed all the
-/// same. A read of commits is cut where a commit found
-/// names a parent the read neither listed nor had read before. A page the
+/// Forgejo listing of issues is asked with none, as the module doc says.
+/// Each page after is the one the listing names next, as [`List`] finds
+/// it, read while the last held nothing the poll before had read, or, for
+/// issues held to what changed since the mark and for Forgejo's at a first
+/// poll, to the listing's end, as a read whole goes. An item the listing
+/// leaves out, as GitHub's issues leave out its pull requests, is weighed
+/// all the same. A read of commits is cut where a commit found names a
+/// parent the read neither listed nor had read before. A page the
 /// forge refuses is refused as the listing refuses it, and the caller
 /// polls again with the cursor it had.
 ///
@@ -157,12 +179,11 @@ pub struct Poll<T> {
     list: List<T>,
     before: Cursor,
     most: usize,
-    /// Whether the listing is held to what changed since the cursor's
-    /// mark, and read whole.
-    since: bool,
+    /// Whether the listing is read whole: where it is held to what changed
+    /// since the cursor's mark, or listed by when each was made.
+    whole: bool,
     /// Whether the first page is asked with the cursor's validators: not
-    /// where Forgejo lists issues held to what changed since the mark, by
-    /// when each was made.
+    /// where the listing is by when each was made, as Forgejo lists issues.
     conditional: bool,
     read: ReadBack,
     found: Vec<T>,
@@ -193,11 +214,11 @@ impl<T: Pollable> Flow for Poll<T> {
     type Error = Error;
 
     fn start(&mut self) -> Request {
-        self.read = reading(&self.before, self.most, self.since);
+        self.read = reading(&self.before, self.most, self.whole);
         self.found.clear();
         // A read whole asks with no validators of its own, and a listing
         // of issues by when each last changed is asked with them all the
-        // same.
+        // same: where its first page did not change, nothing past it did.
         let first = self.list.start();
         if self.conditional {
             self.before.asked(first)
