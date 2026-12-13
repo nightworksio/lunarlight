@@ -12,7 +12,7 @@
 // the same certificates. Members of the list and of an entry that are not read here are passed
 // over, so a list Google adds to is read as it was.
 
-import { hex, jsonMembers, jsonObject, utf8 } from '@nightworksio/lunarlight-bytes';
+import { hex, jsonMembers, jsonObject, lower, utf8 } from '@nightworksio/lunarlight-bytes';
 import type { x509 } from '@nightworksio/lunarlight-crypto';
 
 import { MOST_CONFIGURATION_BYTES } from './bounds.ts';
@@ -81,5 +81,5 @@ export function written(text: string): string | undefined {
         return undefined;
     }
     const trimmed = digits.replace(/^0+/, '');
-    return `${sign}${trimmed === '' ? '0' : trimmed.toLowerCase()}`;
+    return `${sign}${trimmed === '' ? '0' : lower(trimmed)}`;
 }
