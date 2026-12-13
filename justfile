@@ -62,11 +62,14 @@ fmt:
 
 # Clippy, pedantic, with every warning an error, without and with features.
 # markdown reads HTML without its parser, the build its `html` feature
-# promises, so its tests build that way too.
+# promises, so its tests build that way too. Every fuzz target is built as
+# well, on the stable toolchain, so a change that breaks one fails here and
+# not at the night's fuzzing.
 clippy:
     cargo clippy --workspace --all-targets --locked -- -D warnings
     cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
     cargo clippy -p lunarlight-markdown --no-default-features --features html --all-targets --locked -- -D warnings
+    cargo check --manifest-path fuzz/Cargo.toml --target-dir target --bins --locked
 
 # nextest runs each test in a process of its own. It runs no doctest, so
 # cargo test runs those beside it: an example in a doc comment is a promise
