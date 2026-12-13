@@ -46,6 +46,7 @@ import {
     TargetError,
     dictionary,
     httpDate,
+    hasLogin,
     hostAndPort,
     isToken,
     NextPageError,
@@ -55,6 +56,7 @@ import {
     linksLenientOf,
     linksOf,
     originOf,
+    withoutLogin,
     percentDecode,
     percentDecodeText,
     FORM_KEPT,
@@ -295,8 +297,8 @@ function host(input: Fields): unknown {
 }
 
 /**
- * What a case below `base/` asks: how a text reads, whether a URL is below a base, an origin, or an
- * authority's host and port.
+ * What a case below `base/` asks: how a text reads, whether a URL is below a base, an origin, an
+ * authority's host and port, or whether a URL carries a login and what it is without it.
  */
 function base(input: Fields, path: string): unknown {
     if (path.startsWith('base/authority/')) {
@@ -308,6 +310,11 @@ function base(input: Fields, path: string): unknown {
     if (path.startsWith('base/origin/')) {
         fields(input, ['case', 'url']);
         return originOf(text(input['url'])) ?? null;
+    }
+    if (path.startsWith('base/login/')) {
+        fields(input, ['case', 'url']);
+        const url = text(input['url']);
+        return { login: hasLogin(url), without: withoutLogin(url) ?? null };
     }
     if (path.startsWith('base/below/')) {
         fields(input, ['case', 'base', 'url']);

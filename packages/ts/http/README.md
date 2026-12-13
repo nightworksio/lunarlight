@@ -119,7 +119,10 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   `hostAndPort` splits a URL's authority one way for every component that
   dials or matches a host: the host to its first `:`, or an address in
   brackets, and a port of decimal digits up to 65535; an `AuthorityError`
-  names the part that cannot be read, `host` or `port`.
+  names the part that cannot be read, `host` or `port`. `hasLogin` says
+  whether a URL carries a login, as RFC 3986 or the WHATWG URL standard
+  finds one, and `withoutLogin` leaves it out, or gives nothing where the
+  two would end the authority apart.
 - `linksOf` reads a response's `Link` fields as RFC 8288 writes them, all of
   them as one list, and `Link.parse` one field: each `Link` its target as
   written, unresolved, its `relations` from its first `rel`, and its

@@ -19,9 +19,11 @@ export {
     BaseError,
     type BaseFault,
     type Plain,
+    hasLogin,
     hostAndPort,
     led,
     originOf,
+    withoutLogin,
 } from './base.ts';
 export { CallError, type CallKind, MOST_SAID, jsonBodyOf, withJson } from './call.ts';
 export {

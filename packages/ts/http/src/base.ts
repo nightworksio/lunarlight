@@ -211,13 +211,89 @@ export class Base {
 }
 
 /**
- * Whether the authority of `url`, as RFC 3986 splits it, holds a login: a user, and perhaps a
- * password, before an `@`.
+ * Whether a reader of `url` finds a login in it: a user, and perhaps a password, before an `@` in
+ * its authority. A client sends a login on as a credential of its own, beside any it was given, so
+ * a URL a service led to that carries one is followed by none, and a URL a credential may be sent
+ * to has none.
  *
- * @internal
+ * It is read as RFC 3986 splits it and as the WHATWG URL standard reads it, as a client does, and a
+ * login either finds is one. The two differ: to WHATWG a `\` in an `http` or `https` URL ends the
+ * authority, any run of `/` and `\` after the scheme opens it, so `https:u@h/` has the login `u`,
+ * and a tab or a newline anywhere is dropped. A reference with no scheme is taken to be read
+ * against an `http` or `https` URL, where `//` or `\\` opens an authority. An empty login, as in
+ * `https://@h/`, is one all the same.
  */
 export function hasLogin(url: string): boolean {
-    return split(url).authority?.includes('@') === true;
+    return (
+        split(url).authority?.includes('@') === true || webAuthority(url)?.includes('@') === true
+    );
+}
+
+/**
+ * `url` with its login left out, as {@link hasLogin} finds one, and as it is where it has none: a
+ * URL that is read again, as a base links are read against, keeps no credential it was written
+ * with.
+ *
+ * Nothing where a login cannot be left out so that every reader finds the one host after: where
+ * the authority is not printable ASCII, holds a `\` or is not opened by `//` in both readings, so
+ * RFC 3986 and WHATWG's URL standard would each end it elsewhere. Nothing else of the URL is
+ * changed.
+ */
+export function withoutLogin(url: string): string | undefined {
+    if (!hasLogin(url)) {
+        return url;
+    }
+    const { scheme, authority } = split(url);
+    if (authority === undefined || !/^[!-[\]-~]*$/.test(authority)) {
+        return undefined;
+    }
+    const at = authority.lastIndexOf('@');
+    if (at < 0) {
+        return undefined;
+    }
+    // The authority follows the scheme and its `:`, where there is one, and the `//`.
+    const opening = (scheme === undefined ? 0 : scheme.length + 1) + 2;
+    const without =
+        url.slice(0, opening) + authority.slice(at + 1) + url.slice(opening + authority.length);
+    return hasLogin(without) ? undefined : without;
+}
+
+/**
+ * The schemes the WHATWG URL standard calls special, but `file`, whose authority holds no login:
+ * after one, any run of `/` and `\` opens the authority, and a `\` ends it as a `/` does.
+ */
+const SPECIAL: ReadonlySet<string> = new Set(['http', 'https', 'ws', 'wss', 'ftp']);
+
+/**
+ * The authority a WHATWG reader of `url` finds in it, where it finds one, with a reference that
+ * names no scheme read against a special one.
+ *
+ * The reader drops the space and the controls at either end and every tab and newline before it
+ * reads. A special scheme is followed by its authority after any run of `/` and `\`, none among
+ * them, and the authority ends at a `/`, `\`, `?` or `#`; a reference with no scheme opens one with
+ * two of `/` and `\`; any other scheme opens one with `//`, and ends it at a `/`, `?` or `#`.
+ */
+function webAuthority(url: string): string | undefined {
+    const text = url.replace(/^[\u0000- ]+|[\u0000- ]+$/g, '').replace(/[\t\n\r]/g, '');
+    const colon = text.indexOf(':');
+    const written = colon < 0 ? undefined : text.slice(0, colon);
+    const scheme =
+        written !== undefined && /^[A-Za-z][A-Za-z0-9+.-]*$/.test(written) ? written : undefined;
+    const rest = scheme === undefined ? text : text.slice(colon + 1);
+    const special = scheme === undefined || SPECIAL.has(lowered(scheme));
+    let after: string;
+    if (special) {
+        after = rest.replace(/^[/\\]+/, '');
+        if (scheme === undefined && rest.length - after.length < 2) {
+            return undefined;
+        }
+    } else if (rest.startsWith('//')) {
+        after = rest.slice(2);
+    } else {
+        return undefined;
+    }
+    const end = after.search(special ? /[/\\?#]/ : /[/?#]/);
+    return end < 0 ? after : after.slice(0, end);
 }
 
 /**
