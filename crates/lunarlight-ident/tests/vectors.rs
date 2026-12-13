@@ -188,6 +188,6 @@ mod runner {
             },
         )
         .unwrap();
-        assert!(answered >= 381, "{answered}");
+        assert!(answered >= 386, "{answered}");
     }
 }

@@ -1,0 +1,15 @@
+{
+  "component": "ident",
+  "case": "vat/fr/a-key-of-a-and-a-letter",
+  "input": {
+    "text": "FRAZ303265045"
+  },
+  "expect": {
+    "ok": {
+      "written": "FRAZ303265045",
+      "country": "FR",
+      "iso": "FR",
+      "number": "AZ303265045"
+    }
+  }
+}
