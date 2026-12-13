@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-bytes"
-description = "The bytes of a binary structure read from the front, big-endian, each read taking what it names or nothing, and a date of the calendar counted in days"
+description = "The bytes of a binary structure read from the front, big-endian, each read taking what it names or nothing"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

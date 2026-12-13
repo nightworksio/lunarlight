@@ -37,26 +37,12 @@
 //! is held to what is left before anything is taken. It names nothing. The
 //! answers are in `vectors/bytes/`, for every implementation that reads
 //! them.
-//!
-//! Beside it, [`calendar`] counts a date of the proleptic Gregorian
-//! calendar as the days from 1 January 1970 and back, and says how many
-//! days a month has: the one leap-year rule every crate that holds a date
-//! to the calendar asks, as the TypeScript packages ask theirs.
-//!
-//! ```rust
-//! use lunarlight_bytes::calendar::{civil, days, days_in};
-//!
-//! assert_eq!(days(2000, 3, 1), 11_017);
-//! assert_eq!(civil(11_017), (2000, 3, 1));
-//! assert_eq!(days_in(2100, 2), 28);
-//! ```
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
 // sum is checked or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
-pub mod calendar;
 mod error;
 mod reader;
 

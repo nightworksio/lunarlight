@@ -30,19 +30,3 @@ crates/lunarlight-secret/src/withheld/jwt.rs:is_base64url
 # the other is not, so neither error is the other's.
 crates/lunarlight-http/src/challenge.rs:ChallengeError::kind
 crates/lunarlight-http/src/link.rs:LinkError::kind
-
-# Moving (Q23.11): the calendar is lunarlight-calendar's, at L0. bytes'
-# copy goes, tests and all, once ident and ical count their dates with the
-# calendar crate.
-crates/lunarlight-bytes/src/calendar.rs:civil
-crates/lunarlight-bytes/src/calendar.rs:days
-crates/lunarlight-bytes/src/calendar.rs:days_in
-crates/lunarlight-bytes/src/calendar/tests.rs:a_months_days_are_the_gregorian_calendars_run_back_past_its_start
-crates/lunarlight-bytes/src/calendar/tests.rs:every_day_of_eight_centuries_is_the_day_after_the_one_before
-crates/lunarlight-bytes/src/calendar/tests.rs:the_calendar_counts_days_both_ways_across_every_century
-crates/lunarlight-calendar/src/lib.rs:civil
-crates/lunarlight-calendar/src/lib.rs:days
-crates/lunarlight-calendar/src/lib.rs:days_in
-crates/lunarlight-calendar/src/tests.rs:a_months_days_are_the_gregorian_calendars_run_back_past_its_start
-crates/lunarlight-calendar/src/tests.rs:every_day_of_eight_centuries_is_the_day_after_the_one_before
-crates/lunarlight-calendar/src/tests.rs:the_calendar_counts_days_both_ways_across_every_century

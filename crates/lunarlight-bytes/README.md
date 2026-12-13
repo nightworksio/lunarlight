@@ -40,19 +40,6 @@ is held to what is left before anything is taken. It names nothing. The
 answers are in `vectors/bytes/`, for every implementation that reads
 them.
 
-Beside it, `calendar` counts a date of the proleptic Gregorian
-calendar as the days from 1 January 1970 and back, and says how many
-days a month has: the one leap-year rule every crate that holds a date
-to the calendar asks, as the TypeScript packages ask theirs.
-
-```rust
-use lunarlight_bytes::calendar::{civil, days, days_in};
-
-assert_eq!(days(2000, 3, 1), 11_017);
-assert_eq!(civil(11_017), (2000, 3, 1));
-assert_eq!(days_in(2100, 2), 28);
-```
-
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,
