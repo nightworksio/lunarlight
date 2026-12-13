@@ -14,8 +14,10 @@
 //! - [`split`] walks the lines of a text and [`line_of`] finds the line of
 //!   one offset, both without an index, for a text asked about once.
 //! - [`Place`] is where a reader that refuses a text says the fault is: the
-//!   byte and its line, written `line 3`. [`Limits`] are the bytes and the
-//!   depth a reader takes on, with the reader's own defaults.
+//!   byte and its line, written `line 3`. A [`Refusal`] is the error each
+//!   such reader gives: a kind of the reader's own, a [`Reason`], and the
+//!   place. [`Limits`] are the bytes and the depth a reader takes on, with
+//!   the reader's own defaults.
 //! - [`Decoding`] reads bytes as text: UTF-8, UTF-16 in either byte order,
 //!   or Windows-1252 for old exports, within a bound of bytes, into a
 //!   [`Decoded`] text that knows the bytes each part was read from.
@@ -67,7 +69,8 @@
 //!
 //! A text may hold anything its author wrote, a credential included. The
 //! `Debug` of [`Lines`], [`Split`] and [`Decoded`] says how long the text is
-//! and never what it says, and everything else here is numbers.
+//! and never what it says, and everything else here is numbers, or a
+//! reader's kind of fault, which holds numbers at most.
 //!
 //! ```
 //! use lunarlight_lines::{Lines, Position, Unit};
@@ -92,6 +95,7 @@ mod error;
 mod lines;
 mod place;
 mod position;
+mod refusal;
 mod split;
 
 pub use decode::{DecodeError, DecodeKind, Decoded, Decoding, Encoding, windows_1252};
@@ -99,4 +103,5 @@ pub use error::Error;
 pub use lines::Lines;
 pub use place::{Limits, Place};
 pub use position::{Position, Unit};
+pub use refusal::{Reason, Refusal};
 pub use split::{Ends, Line, Split, line_of, split};
