@@ -126,12 +126,12 @@ fn rows(database: &Database, statement: &Statement) -> Result<Rows, StoreError> 
         .iter()
         .map(|name| name.as_string().unwrap_or_default())
         .collect();
-    let named = |index: usize| names.get(index).map_or("", String::as_str);
+    let called = |index: usize| names.get(index).map_or("", String::as_str);
     let rows = rows.iter().map(|row| {
         let values = Array::from(&row);
         let values = values.iter().enumerate();
         values
-            .map(|(index, value)| read(&value, index, named(index)))
+            .map(|(index, value)| read(&value, index, called(index)))
             .collect()
     });
     rows.collect()
