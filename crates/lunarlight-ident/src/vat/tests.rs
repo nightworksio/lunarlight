@@ -139,6 +139,18 @@ fn a_mistyped_digit_is_refused_by_the_check_of_every_country() {
 }
 
 #[test]
+fn a_belgian_check_is_97_less_the_rest_and_never_00_98_or_99() {
+    // 00000097 leaves nothing modulo 97, so its check is 97; 00, which
+    // makes the same sum, is none. 00000096 leaves 96, so its check is 1;
+    // 98 makes the same sum, and is none either.
+    assert_eq!(read("BE0000009797").as_deref(), Ok("BE0000009797"));
+    assert_eq!(read("BE0000009601").as_deref(), Ok("BE0000009601"));
+    for number in ["BE0000009700", "BE0000009698", "BE0000009599"] {
+        assert_eq!(read(number), Err(Kind::Check), "{number}");
+    }
+}
+
+#[test]
 fn a_dutch_number_holds_to_either_of_its_two_checks() {
     // The 11-test of an RSIN or a citizen service number, given out before
     // 2020: 123456782 is the example the government gives of one.

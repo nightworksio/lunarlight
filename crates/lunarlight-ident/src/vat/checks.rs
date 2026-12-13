@@ -93,16 +93,16 @@ fn austria(number: &[u8]) -> Checked {
 }
 
 /// Ten digits, the first a 0 or a 1, whose last two are 97 less what is
-/// left of the first eight modulo 97.
+/// left of the first eight modulo 97: from 01 to 97, so that eight digits
+/// that are a multiple of 97 take 97, and never 00, 98 or 99, which make
+/// the same sum modulo 97.
 fn belgium(number: &[u8]) -> Checked {
     digits_of(number, 10)?;
     so(matches!(number.first(), Some(b'0' | b'1')), Kind::Unissued)?;
     so(number.iter().any(|digit| *digit != b'0'), Kind::Unissued)?;
     let (eight, check) = number.split_at(8);
     so(
-        modulo(eight, 97)
-            .saturating_add(decimal(check))
-            .is_multiple_of(97),
+        decimal(check) == 97_u32.saturating_sub(modulo(eight, 97)),
         Kind::Check,
     )
 }
