@@ -70,6 +70,12 @@ PER_PATTERN = 100
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 # A terminal's escape sequence (ECMA-48 CSI), as a colour is written.
 ESCAPE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+# A commit as a ledger's `commit` file names it: its hash, in full or cut.
+COMMIT = re.compile(r"[0-9a-f]{7,64}")
+# Why a mutant is left unproven, as the log and the summary say it, and as
+# the step's `left` output names it, in the order they are counted.
+TIMED_OUT, NOT_REPORTED, CARRIED = "timed out", "not reported", "carried"
+LEFT = {"missed": "missed", TIMED_OUT: "timeout", NOT_REPORTED: "unreported", CARRIED: "carried"}
 
 
 class Unreadable(Exception):
@@ -139,9 +145,12 @@ def remap(listed: list[str], diff: str) -> list[str]:
 def diff(commit: str) -> str:
     # A project's mutants name its files from its own directory, which is
     # the one this runs in, so the diff names them from there too, and
-    # holds nothing outside it.
+    # holds nothing outside it. The commit is read from an artifact, so
+    # what is not a hash is refused, and git reads it as no option.
+    if not COMMIT.fullmatch(commit):
+        raise Unreadable(f"`{commit}` is not a commit's hash")
     run = subprocess.run(["git", "diff", "-U0", "--no-renames", "--no-color", "--src-prefix=a/", "--dst-prefix=b/",
-                          "--no-ext-diff", "--relative", commit, "HEAD"],
+                          "--no-ext-diff", "--relative", "--end-of-options", commit, "HEAD"],
                          capture_output=True, text=True, check=False)
     if run.returncode != 0:
         raise Unreadable(f"git cannot diff {commit} with HEAD: {run.stderr.strip()}")
@@ -202,18 +211,16 @@ def settle(selection: pathlib.Path, results: pathlib.Path, out: pathlib.Path) ->
     out.write_text("".join(f"{name}\n" for name in left))
 
     def why(name: str) -> str:
-        for kind, said in [("missed", "missed"), ("timeout", "timed out")]:
+        for kind, said in [("missed", "missed"), ("timeout", TIMED_OUT)]:
             if name in found[kind]:
                 return said
-        return "carried" if name in carried else "not reported"
+        return CARRIED if name in carried else NOT_REPORTED
 
-    counts = {said: sum(1 for name in left if why(name) == said)
-              for said in ["missed", "timed out", "not reported", "carried"]}
-    kinds = {"missed": "missed", "timed out": "timeout", "not reported": "unreported", "carried": "carried"}
+    counts = {said: sum(1 for name in left if why(name) == said) for said in LEFT}
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as file:
-            file.write(f"left={'+'.join(kinds[said] for said, count in counts.items() if count)}\n")
+            file.write(f"left={'+'.join(LEFT[said] for said, count in counts.items() if count)}\n")
     tested = sum(1 for name in selected if name in proven)
     line = (f"{tested} of {len(selected)} mutants taken were proven; {len(left)} are left unproven: "
             + ", ".join(f"{count} {said}" for said, count in counts.items()))
@@ -237,6 +244,20 @@ def regexes(listed: list[str]) -> list[str]:
             for at in range(0, len(listed), PER_PATTERN)]
 
 
+def runs(file: str, numbers: set[int], length: int) -> list[list[int]]:
+    """`numbers`, lines of `file`, which has `length` lines, in order and in
+    runs of neighbouring lines."""
+    found: list[list[int]] = []
+    for number in sorted(numbers):
+        if not 1 <= number <= length:
+            raise Unreadable(f"{file} has no line {number}")
+        if found and found[-1][-1] == number - 1:
+            found[-1].append(number)
+        else:
+            found.append([number])
+    return found
+
+
 def lines(listed: list[str]) -> str:
     """A diff that adds each line a name of `listed` is on, from a file
     without them to the file as it is, each run of neighbouring lines one
@@ -256,17 +277,9 @@ def lines(listed: list[str]) -> str:
         text = pathlib.Path(file).read_text(encoding="utf-8").split("\n")
         if text[-1] == "":
             text.pop()
-        runs: list[list[int]] = []
-        for number in sorted(numbers):
-            if not 1 <= number <= len(text):
-                raise Unreadable(f"{file} has no line {number}")
-            if runs and runs[-1][-1] == number - 1:
-                runs[-1].append(number)
-            else:
-                runs.append([number])
         found.append(f"--- a/{file}\n+++ b/{file}\n")
         added = 0
-        for run in runs:
+        for run in runs(file, numbers, len(text)):
             found.append(f"@@ -{run[0] - 1 - added},0 +{run[0]},{len(run)} @@\n")
             found.extend(f"+{text[number - 1]}\n" for number in run)
             added += len(run)

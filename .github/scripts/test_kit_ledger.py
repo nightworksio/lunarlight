@@ -193,6 +193,14 @@ class Plan(Scratch):
         (directory / "backlog/commit").write_text("0" * 40)
         self.assertEqual(ledger.main(["plan", str(directory), "own", "every", str(self.root / "out")]), 2)
 
+    def test_a_commit_that_is_no_hash_is_refused_before_git_reads_it(self):
+        directory = self.ledger_of(["src/b.rs:1:1: replace kept with 0"])
+        for written in ["--output=/tmp/x", "HEAD", "0" * 6, "0" * 65]:
+            with self.subTest(written=written):
+                (directory / "backlog/commit").write_text(written)
+                with self.assertRaisesRegex(ledger.Unreadable, "is not a commit's hash"):
+                    ledger.plan(directory, [], [], self.root / "out")
+
     def test_mutants_cap_none_takes_every_one(self):
         own = [f"src/a.rs:{line}:1: replace x with 0" for line in range(1, 4)]
         write(self.root / "own.txt", own)
