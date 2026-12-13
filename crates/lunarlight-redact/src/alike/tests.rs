@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::{Alike, days, moment};
+use super::{Alike, moment};
 
 fn alike(held: &Value, taken: &Value) -> bool {
     Alike::default().difference(held, taken).is_none()
@@ -268,13 +268,4 @@ fn a_moment_is_a_date_in_the_calendar_and_a_time_on_the_clock() {
     ] {
         assert!(!moment(text.as_bytes()), "{text}");
     }
-}
-
-#[test]
-fn each_month_has_its_days() {
-    let lengths: Vec<u32> = (1..=12).map(|month| days(2026, month)).collect();
-    assert_eq!(lengths, [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]);
-    assert_eq!(days(2024, 2), 29);
-    assert_eq!(days(2100, 2), 28);
-    assert_eq!(days(2000, 2), 29);
 }

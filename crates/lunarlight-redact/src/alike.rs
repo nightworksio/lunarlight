@@ -13,6 +13,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use lunarlight_http::idempotency::is_uuid;
+use lunarlight_ident::real_date;
 use lunarlight_json::Pointer;
 use serde_json::{Map, Number, Value};
 
@@ -374,23 +375,10 @@ fn moment(text: &[u8]) -> bool {
     };
     offset
         && matches!(t, b'T' | b't')
-        && (1..=12).contains(&month)
-        && (1..=days(year, month)).contains(&day)
+        && real_date(year, month, day)
         && hour < 24
         && minute < 60
         && second <= 60
-}
-
-/// How many days `month` of `year` has.
-fn days(year: u32, month: u32) -> u32 {
-    match month {
-        2 if year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400)) => {
-            29
-        }
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    }
 }
 
 #[cfg(test)]
