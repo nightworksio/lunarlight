@@ -1,17 +1,9 @@
 // An address, `local@domain`, a mailbox, an address with the name it is shown by, and a message's
 // id, each read from what a person or a configuration writes.
 
-import { byteLength, lower as lowered } from '@nightworksio/lunarlight-bytes';
+import { byteLength, lower as lowered, trimmedWhite } from '@nightworksio/lunarlight-bytes';
 
-import {
-    ascii,
-    control,
-    dotAtom,
-    hostName,
-    trimmed,
-    wellFormed,
-    whitespace,
-} from './characters.ts';
+import { ascii, control, dotAtom, hostName, wellFormed, whitespace } from './characters.ts';
 import { MOST_ADDRESS, MOST_LOCAL, MOST_MESSAGE_ID, MOST_NAME, MailError } from './error.ts';
 
 export { MOST_MESSAGE_ID };
@@ -111,7 +103,7 @@ export class Mailbox {
      * stand for an address.
      */
     static of(name: string | undefined, address: Address): Mailbox {
-        const shown = name === undefined ? '' : trimmed(wellFormed(name));
+        const shown = name === undefined ? '' : trimmedWhite(wellFormed(name));
         if (shown === '') {
             return new Mailbox(undefined, address);
         }
@@ -142,7 +134,7 @@ export class Mailbox {
         if (control(whole)) {
             throw new MailError('control');
         }
-        const text = trimmed(whole);
+        const text = trimmedWhite(whole);
         if (text === '') {
             throw new MailError('empty');
         }
@@ -158,7 +150,7 @@ export class Mailbox {
             throw new MailError('unaddressed');
         }
         const address = Address.parsedAs(angled.slice(at + 1), utf8);
-        let name = trimmed(angled.slice(0, at));
+        let name = trimmedWhite(angled.slice(0, at));
         if (name.length >= 2 && name.startsWith('"') && name.endsWith('"')) {
             name = name.slice(1, -1);
         }
