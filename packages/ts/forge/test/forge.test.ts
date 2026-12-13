@@ -503,9 +503,9 @@ describe('an answer', () => {
             ).toBe('malformed');
         }
         expect(kindOf(() => Issue.one('github', '[]'))).toBe('malformed');
-        expect(kindOf(() => Issue.page('github', '{}'))).toBe('malformed');
+        expect(kindOf(() => Issue.weighed('github', '{}'))).toBe('malformed');
         const nested = `${'['.repeat(127)}${']'.repeat(127)}`;
-        expect(kindOf(() => Issue.page('github', `[${nested}]`))).toBe('malformed');
+        expect(kindOf(() => Issue.weighed('github', `[${nested}]`))).toBe('malformed');
         const release = (members: string) =>
             Release.one('gitlab', `{"tag_name":"v1","_links":{"self":"u"}${members}}`);
         expect(release(',"upcoming_release":true').upcoming()).toBe(true);

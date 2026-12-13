@@ -2,6 +2,7 @@
 
 import {
     Base,
+    type Cursor,
     type Flow,
     type HttpRequest,
     type HttpResponse,
@@ -19,8 +20,9 @@ import type { Repository } from './api.ts';
 import { checked } from './answer.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
-import type { Page } from './account.ts';
+import type { Page, Weighed } from './account.ts';
 import { Moment } from './moment.ts';
+import { Poll } from './poll.ts';
 
 /** What a listing found: its items, and whether they are all the forge lists. */
 export class Listed<T> {
@@ -60,6 +62,9 @@ export type End = 'paged' | 'last' | 'cut';
 /** What reads one page of a listing, and where the listing stands after it, `paged` where it does not say. */
 type PageReader<T> = (forge: Forge, body: string) => Page<T> | readonly [readonly T[], number, End];
 
+/** What weighs each item one page of a listing lists, as a poll weighs it. */
+type Weigher<T> = (forge: Forge, body: string) => readonly Weighed<T>[];
+
 /**
  * The flow of a listing: every item, in the order the forge lists them, page by page, or nothing
  * where the forge has no such repository, or shows none to the token.
@@ -76,6 +81,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     readonly #first: string;
     readonly #read: PageReader<T>;
     readonly #since: string | undefined;
+    readonly #weigh: Weigher<T> | undefined;
     /**
      * The page last asked for: one the forge led to is held as `nextPageOf` gave it, its origin
      * shown and the rest a secret, since a forge may sign the links it pages with.
@@ -88,16 +94,59 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * The listing of `first`, the URL of its first page, each page read by `read`, which answers
      * the items it lists that are asked for, how many it lists in all, and where the listing stands
      * after it; `since` names the query
-     * parameter that asks for the items changed since a moment, where the listing has one.
+     * parameter that asks for the items changed since a moment, where the listing has one; and
+     * `weigh` weighs each item a page lists, where a poll can read the listing back.
      *
      * @internal
      */
-    constructor(repository: Repository, first: string, read: PageReader<T>, since?: string) {
+    constructor(
+        repository: Repository,
+        first: string,
+        read: PageReader<T>,
+        since?: string,
+        weigh?: Weigher<T>,
+    ) {
         this.#repository = repository;
         this.#first = first;
         this.#read = read;
         this.#since = since;
+        this.#weigh = weigh;
         this.#url = SecretText.of(first);
+    }
+
+    /**
+     * The listing of `first` that a poll can read back, each page weighed by `weigh`: its items
+     * those weighed with one, and all it weighs listed.
+     *
+     * @internal
+     */
+    static weighing<T>(
+        repository: Repository,
+        first: string,
+        weigh: Weigher<T>,
+        since?: string,
+    ): Listing<T> {
+        const read = (forge: Forge, body: string): Page<T> => {
+            const all = weigh(forge, body);
+            return [all.flatMap(([, item]) => (item === undefined ? [] : [item])), all.length];
+        };
+        return new Listing(repository, first, read, since, weigh);
+    }
+
+    /**
+     * The same listing, read back by a poll to where the poll that left `cursor` stopped, reading
+     * at most `mostPages`, and one where it is none: in place of the most items and pages of the
+     * API's limits, which bound a listing read whole.
+     *
+     * @throws {ForgeError} `unsupported` where it is not a listing of issues, pull requests,
+     *   commits or releases
+     * @throws {RangeError} where `mostPages` is no whole number of none or more
+     */
+    readBack(cursor: Cursor, mostPages: number): Poll<T> {
+        if (this.#weigh === undefined) {
+            throw new ForgeError('unsupported');
+        }
+        return new Poll(this, this.#weigh, cursor, mostPages);
     }
 
     /**
@@ -122,14 +171,14 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      */
     asking(name: string, value: string): Listing<T> {
         const first = `${this.#first}&${name}=${value}`;
-        return new Listing(this.#repository, first, this.#read, this.#since);
+        return new Listing(this.#repository, first, this.#read, this.#since, this.#weigh);
     }
 
     start(): HttpRequest {
         this.#pages = 1;
         this.#url = SecretText.of(this.#first);
         this.#found = [];
-        return this.#page(this.#url);
+        return this.request(this.#url);
     }
 
     /**
@@ -147,7 +196,8 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
             return { act: 'done', found: this.#done(false) };
         }
         const limits = this.#repository.api().readWithin();
-        const next = listed === 0 || end === 'last' ? undefined : this.#next(response, listed);
+        const next =
+            end === 'last' ? undefined : this.next(response, listed, this.#url, this.#pages);
         if (next === undefined) {
             return { act: 'done', found: this.#done(true) };
         }
@@ -156,23 +206,77 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         }
         this.#pages++;
         this.#url = next;
-        return { act: 'send', request: this.#page(next) };
+        return { act: 'send', request: this.request(next) };
     }
 
     run(send: Send): Promise<Listed<T> | undefined> {
         return run(this, send);
     }
 
-    /** A request for the page at `url`. */
-    #page(url: SecretText): HttpRequest {
+    /**
+     * The forge it lists from.
+     *
+     * @internal
+     */
+    forge(): Forge {
+        return this.#repository.forge();
+    }
+
+    /**
+     * The URL of the first page.
+     *
+     * @internal
+     */
+    first(): SecretText {
+        return SecretText.of(this.#first);
+    }
+
+    /**
+     * A request for the page at `url`.
+     *
+     * @internal
+     */
+    request(url: SecretText): HttpRequest {
         return this.#repository.api().request('GET', url);
     }
 
-    /** The page after the one `response` answered, which listed `listed` items in all. */
-    #next(response: HttpResponse, listed: number): SecretText | undefined {
+    /**
+     * The body of the page `response` answered, where the forge answered with one.
+     *
+     * @internal
+     * @throws {ForgeError} where the forge refused the page, or answered one too long
+     */
+    body(response: HttpResponse): string {
+        return checked(this.#repository.forge(), response);
+    }
+
+    /**
+     * How many items a full page lists: as many ids as a poll's next cursor remembers.
+     *
+     * @internal
+     */
+    pageSize(): number {
+        return this.#repository.api().readWithin().pageOn(this.#repository.forge());
+    }
+
+    /**
+     * The page after the one at `url` that `response` answered, the `pages`th read, which listed
+     * `listed` items in all: none after a page that listed none.
+     *
+     * @internal
+     */
+    next(
+        response: HttpResponse,
+        listed: number,
+        url: SecretText,
+        pages: number,
+    ): SecretText | undefined {
+        if (listed === 0) {
+            return undefined;
+        }
         let named: SecretText | undefined;
         try {
-            named = nextPageOf(response, this.#url.expose());
+            named = nextPageOf(response, url.expose());
         } catch (refused) {
             throw refused instanceof NextPageError
                 ? new ForgeError('elsewhere', { origin: refused.origin })
@@ -185,12 +289,10 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
             }
             return named;
         }
-        const forge = this.#repository.forge();
-        const limits = this.#repository.api().readWithin();
-        const full = forge === 'forgejo' || listed >= limits.pageOn(forge);
+        const full = this.#repository.forge() === 'forgejo' || listed >= this.pageSize();
         // The links were read whole to find no next page among them.
         return linksOf(response).length === 0 && full
-            ? SecretText.of(`${this.#first}&page=${String(this.#pages + 1)}`)
+            ? SecretText.of(`${this.#first}&page=${String(pages + 1)}`)
             : undefined;
     }
 

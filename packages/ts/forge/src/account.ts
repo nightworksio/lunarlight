@@ -1,6 +1,7 @@
 // Who the forges name: an account that opened, merged or commented, and someone git recorded; and
 // the page every listing of them is read from.
 
+import { Stamped } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 
 import type { Forge } from './forge.ts';
@@ -9,6 +10,15 @@ import { items, maybeText, members, root, text } from './read.ts';
 
 /** What one page of a listing holds: the items asked for, and how many it lists in all. */
 export type Page<T> = readonly [readonly T[], number];
+
+/**
+ * One item a page lists, as a poll weighs it, and the item, where it is one the listing asks for:
+ * GitHub lists its pull requests among its issues, and a page of them alone still says whether a
+ * poll reads on.
+ *
+ * @internal
+ */
+export type Weighed<T> = readonly [Stamped, T | undefined];
 
 /** The kind of account GitHub names a bot's or an app's. */
 const BOT = 'Bot';
@@ -105,12 +115,26 @@ export class Person {
     }
 }
 
-/** Each of the items of a page, read by `read`, and how many the page lists. */
-export function paged<T>(
+/**
+ * Each of the items of a page, weighed by `weigh`.
+ *
+ * @internal
+ */
+export function weighed<T>(
     forge: Forge,
     body: string,
-    read: (forge: Forge, node: Node) => T,
-): Page<T> {
-    const found = items(root(body)).map((item) => read(forge, item));
-    return [found, found.length];
+    weigh: (forge: Forge, node: Node) => Weighed<T>,
+): readonly Weighed<T>[] {
+    return items(root(body)).map((item) => weigh(forge, item));
+}
+
+/**
+ * An issue or a pull request as a poll weighs it: by its number, and when it last changed, else
+ * when it was opened, each as the forge writes it, so one whose time cannot be read is weighed by
+ * its number alone.
+ *
+ * @internal
+ */
+export function changed(number: number, created: string, updated: string | undefined): Stamped {
+    return Stamped.written(String(number), updated ?? created);
 }

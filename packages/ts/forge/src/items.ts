@@ -1,9 +1,10 @@
 // What the forges describe, each read from the JSON the forge writes it in: an issue, a commit, a
 // release and a comment. A pull request is read in `pull.ts`, and who wrote each in `account.ts`.
 
+import { Stamped } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 
-import { Account, type Page, Person, paged } from './account.ts';
+import { Account, Person, type Weighed, changed, weighed } from './account.ts';
 import type { Forge, State } from './forge.ts';
 import type { End } from './listing.ts';
 import type { Moment } from './moment.ts';
@@ -82,12 +83,13 @@ export class Issue {
     }
 
     /**
-     * The issue `node` describes as `forge` writes one, or nothing where it is a pull request:
-     * GitHub and Forgejo list pull requests among issues, and answer one asked for as an issue.
+     * The issue `node` describes as `forge` writes one, as a poll weighs it, and nothing for the
+     * issue where it is a pull request: GitHub and Forgejo list pull requests among issues, and
+     * answer one asked for as an issue.
      *
      * @internal
      */
-    static read(forge: Forge, node: Node): Issue | undefined {
+    static weigh(forge: Forge, node: Node): Weighed<Issue> {
         if (forge === 'gitlab') {
             const found = members(node, ISSUE_LAB);
             const fields = {
@@ -103,7 +105,7 @@ export class Issue {
                 labels: texts(found, 'labels'),
                 confidential: flag(found, 'confidential'),
             };
-            return new Issue({
+            const issue = new Issue({
                 ...fields,
                 state: issueState(fields.state, 'opened'),
                 created: at(fields.created),
@@ -111,6 +113,7 @@ export class Issue {
                 closed: atAny(fields.closed),
                 reason: undefined,
             });
+            return [changed(fields.number, fields.created, fields.updated), issue];
         }
         const found = members(node, ISSUE_HUB);
         const fields = {
@@ -126,10 +129,11 @@ export class Issue {
             updated: maybeText(found, 'updated_at'),
             labels: labels(found),
         };
+        const stamp = changed(fields.number, fields.created, fields.updated);
         if (maybe(found, 'pull_request') !== undefined) {
-            return undefined;
+            return [stamp, undefined];
         }
-        return new Issue({
+        const issue = new Issue({
             ...fields,
             state: issueState(fields.state, 'open'),
             created: at(fields.created),
@@ -137,17 +141,17 @@ export class Issue {
             closed: atAny(fields.closed),
             confidential: false,
         });
+        return [stamp, issue];
     }
 
     /**
-     * The issues one page of `forge`'s lists, pull requests left out, and how many items it lists
-     * in all, pull requests among them.
+     * Each item one page of `forge`'s issues lists, pull requests among them, as a poll weighs it,
+     * with the issue where it is one.
      *
      * @internal
      */
-    static page(forge: Forge, body: string): Page<Issue> {
-        const [found, listed] = paged(forge, body, (on, node) => Issue.read(on, node));
-        return [found.filter((issue) => issue !== undefined), listed];
+    static weighed(forge: Forge, body: string): readonly Weighed<Issue>[] {
+        return weighed(forge, body, (on, node) => Issue.weigh(on, node));
     }
 
     /**
@@ -156,7 +160,7 @@ export class Issue {
      * @internal
      */
     static one(forge: Forge, body: string): Issue | undefined {
-        return Issue.read(forge, root(body));
+        return Issue.weigh(forge, root(body))[1];
     }
 
     /** Its number in the repository: GitHub's and Forgejo's `number`, GitLab's `iid`, and never GitLab's `id`, which is the instance's. */
@@ -319,12 +323,17 @@ export class Commit {
     }
 
     /**
-     * The commits one page of `forge`'s lists, and how many it lists.
+     * Each commit one page of `forge`'s lists, as a poll weighs it: by its sha alone, since its
+     * dates are its author's and its committer's to write, and a rebase or a clock set wrong
+     * leaves them in any order.
      *
      * @internal
      */
-    static page(forge: Forge, body: string): Page<Commit> {
-        return paged(forge, body, (on, node) => Commit.read(on, node));
+    static weighed(forge: Forge, body: string): readonly Weighed<Commit>[] {
+        return weighed(forge, body, (on, node) => {
+            const commit = Commit.read(on, node);
+            return [new Stamped(commit.sha(), undefined), commit];
+        });
     }
 
     /**
@@ -494,12 +503,17 @@ export class Release {
     }
 
     /**
-     * The releases one page of `forge`'s lists, and how many it lists.
+     * Each release one page of `forge`'s lists, as a poll weighs it: by its tag, and when it was
+     * published, else made.
      *
      * @internal
      */
-    static page(forge: Forge, body: string): Page<Release> {
-        return paged(forge, body, (on, node) => Release.read(on, node));
+    static weighed(forge: Forge, body: string): readonly Weighed<Release>[] {
+        return weighed(forge, body, (on, node) => {
+            const release = Release.read(on, node);
+            const when = release.published() ?? release.created();
+            return [new Stamped(release.tag(), when?.epochNanoseconds), release];
+        });
     }
 
     /**

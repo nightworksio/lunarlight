@@ -54,6 +54,16 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   `elsewhere`. GitHub's and Forgejo's pull requests are left out of their
   issues. A single item the forge has not, or does not show the token, is
   `undefined`.
+- A listing of issues, pull requests, commits or releases a service polls is
+  read back with `readBack(cursor, mostPages)`, a `Poll` through the http
+  package's `ReadBack`: its first page asked only for what changed since the
+  `Cursor`'s `Validators`, then each next page while the last held nothing
+  read before, up to `mostPages`. It finds a `Polled` with the items the
+  poll before had not read, each once, the next cursor, and whether the read
+  was cut. An issue or a pull request is weighed by its number and when it
+  last changed, a release by its tag and when it was published, and a commit
+  by its sha alone. Any other listing refuses to be polled as
+  `unsupported`.
 - What is made is asked as each forge takes it: a GitLab merge request's
   `source_branch`, a Forgejo issue's labels by their ids, a draft marked in
   the title where the forge has no drafts of its own. What a forge cannot do

@@ -1,8 +1,9 @@
 // A pull request, or a GitLab merge request, read from the JSON the forge writes it in.
 
+import type { Stamped } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 
-import { Account, type Page, paged } from './account.ts';
+import { Account, type Weighed, changed, weighed } from './account.ts';
 import type { Forge, State } from './forge.ts';
 import type { Moment } from './moment.ts';
 import {
@@ -99,16 +100,25 @@ export class PullRequest {
      * @internal
      */
     static read(forge: Forge, node: Node): PullRequest {
+        return PullRequest.weigh(forge, node)[1];
+    }
+
+    /**
+     * The pull request `node` describes, as `forge` writes one, as a poll weighs it.
+     *
+     * @internal
+     */
+    static weigh(forge: Forge, node: Node): readonly [Stamped, PullRequest] {
         return forge === 'gitlab' ? lab(node) : hub(forge, node);
     }
 
     /**
-     * The pull requests one page of `forge`'s lists, and how many it lists.
+     * Each pull request one page of `forge`'s lists, as a poll weighs it.
      *
      * @internal
      */
-    static page(forge: Forge, body: string): Page<PullRequest> {
-        return paged(forge, body, (on, node) => PullRequest.read(on, node));
+    static weighed(forge: Forge, body: string): readonly Weighed<PullRequest>[] {
+        return weighed(forge, body, (on, node) => PullRequest.weigh(on, node));
     }
 
     /**
@@ -206,8 +216,8 @@ export class PullRequest {
     }
 }
 
-/** A pull request as GitHub and Forgejo write one. */
-function hub(forge: Forge, node: Node): PullRequest {
+/** A pull request as GitHub and Forgejo write one, as a poll weighs it. */
+function hub(forge: Forge, node: Node): readonly [Stamped, PullRequest] {
     const found = members(node, PULL_HUB);
     const base = branch(maybe(found, 'base'));
     const head = branch(maybe(found, 'head'));
@@ -239,7 +249,8 @@ function hub(forge: Forge, node: Node): PullRequest {
     }
     const upper = read.title.replace(/[a-z]+/g, (small) => small.toUpperCase());
     const marked = forge === 'forgejo' && FORGEJO_DRAFTS.some((mark) => upper.startsWith(mark));
-    return PullRequest.of({
+    const stamp = changed(read.number, read.created, read.updated);
+    const pull = PullRequest.of({
         number: read.number,
         title: read.title,
         body: read.body,
@@ -257,10 +268,11 @@ function hub(forge: Forge, node: Node): PullRequest {
         merged: atAny(read.mergedAt),
         closed: atAny(read.closed),
     });
+    return [stamp, pull];
 }
 
-/** A merge request as GitLab writes one. */
-function lab(node: Node): PullRequest {
+/** A merge request as GitLab writes one, as a poll weighs it. */
+function lab(node: Node): readonly [Stamped, PullRequest] {
     const found = members(node, PULL_LAB);
     const mergeUser = Account.maybe('gitlab', maybe(found, 'merge_user'));
     const mergedBy = Account.maybe('gitlab', maybe(found, 'merged_by'));
@@ -300,7 +312,8 @@ function lab(node: Node): PullRequest {
     }
     // `work_in_progress` is the name GitLab gave a draft before `draft`; `merge_user` is the name
     // it gives who merged, `merged_by` the one it gave before and still sends.
-    return PullRequest.of({
+    const stamp = changed(read.number, read.created, read.updated);
+    const pull = PullRequest.of({
         number: read.number,
         title: read.title,
         body: read.body,
@@ -318,6 +331,7 @@ function lab(node: Node): PullRequest {
         merged: atAny(read.mergedAt),
         closed: atAny(read.closed),
     });
+    return [stamp, pull];
 }
 
 /** The branch `node` names, and the commit at its tip, where it names one. */

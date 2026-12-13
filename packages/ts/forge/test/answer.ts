@@ -4,7 +4,7 @@
 
 import { base64, fromBase64 } from '@nightworksio/lunarlight-bytes';
 import { PrivateKey, type Sign } from '@nightworksio/lunarlight-crypto';
-import { type HttpRequest, exposedBody } from '@nightworksio/lunarlight-http';
+import { type HttpRequest, exposedBody, headerIn } from '@nightworksio/lunarlight-http';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
@@ -18,6 +18,7 @@ import {
     Comment,
     Commit,
     Committed,
+    Cursor,
     Delivery,
     Entry,
     EventLimits,
@@ -31,6 +32,7 @@ import {
     Kept,
     Limits,
     Listed,
+    Listing,
     Moment,
     Narrowing,
     NewIssue,
@@ -47,6 +49,7 @@ import {
     Required,
     Revision,
     Token,
+    Validators,
     type Which,
     WorkflowRun,
     forgeNamed,
@@ -67,6 +70,8 @@ export function answer(input: Fields): unknown {
             return answered(read);
         case 'pages':
             return pages(read);
+        case 'poll':
+            return polled(read);
         case 'flow':
             return flowed(read);
         case 'event':
@@ -101,6 +106,8 @@ const INPUTS = [
     'headers',
     'body',
     'answers',
+    'cursor',
+    'most_pages',
     'bytes',
     'commits',
     'github_pushed',
@@ -447,6 +454,87 @@ function pages(input: Fields): unknown {
         whole: listing['whole'] ?? null,
         asked: requests.map((request) => request.url.expose()),
     };
+}
+
+/** A text that may be `null`, or nothing. */
+function nullable(value: unknown): string | undefined {
+    return value === null ? undefined : optional(value);
+}
+
+/** The cursor `value` writes: `{ etag, last_modified, mark, seen }`, its mark an RFC 3339 time. */
+function cursorOf(value: unknown): Cursor {
+    const { etag, last_modified, mark, seen } = fields(value, [
+        'etag',
+        'last_modified',
+        'mark',
+        'seen',
+    ]);
+    const at = nullable(mark);
+    return new Cursor(
+        new Validators(nullable(etag), nullable(last_modified)),
+        at === undefined ? undefined : Moment.parse(at)?.epochNanoseconds,
+        list(seen).map(text),
+    );
+}
+
+/** What a poll of a listing finds in the pages the input holds, and what it asked. */
+function polled(input: Fields): unknown {
+    const asked = repository(input, 'repository');
+    const listing = flow(asked, input['call']);
+    if (!(listing instanceof Listing)) {
+        throw new TypeError('a poll reads back a listing');
+    }
+    const poll = (listing as Listing<unknown>).readBack(
+        cursorOf(input['cursor']),
+        number(input['most_pages']),
+    );
+    const responses = list(input['answers']).map((page): HttpResponse => {
+        const { status, link, headers, body } = fields(page, ['status', 'link', 'headers', 'body']);
+        const named = optional(link);
+        return {
+            status: number(status),
+            headers: [
+                ...headersOf(headers),
+                ...(named === undefined ? [] : [['Link', named] as const]),
+            ],
+            body: text(body),
+        };
+    });
+    const first = poll.start();
+    const requests = [first];
+    const conditional = ['If-None-Match', 'If-Modified-Since'].flatMap((name) => {
+        const value = headerIn(first, name);
+        return value === undefined ? [] : [[name, value.expose()]];
+    });
+    for (const response of responses) {
+        const step = poll.answer(response);
+        if (step.act === 'send') {
+            requests.push(step.request);
+            continue;
+        }
+        const found = step.found;
+        const cursor = found?.cursor();
+        return {
+            found:
+                found === undefined
+                    ? null
+                    : (written(new Listed(found.items(), true)) as Fields)['found'],
+            cut: found?.cut() ?? null,
+            changed: found?.changed() ?? null,
+            cursor:
+                cursor === undefined
+                    ? null
+                    : {
+                          etag: cursor.validators.etag ?? null,
+                          last_modified: cursor.validators.lastModified ?? null,
+                          mark: cursor.mark === undefined ? null : String(cursor.mark),
+                          seen: cursor.seen,
+                      },
+            asked: requests.map((request) => request.url.expose()),
+            conditional,
+        };
+    }
+    throw new Error('the poll asked for more than was answered');
 }
 
 /** What `flow` makes of `answers`, written as a vector writes it, and each request it asked for. */

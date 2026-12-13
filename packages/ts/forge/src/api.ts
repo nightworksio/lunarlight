@@ -535,7 +535,12 @@ export class Repository {
             forgejo: `/issues?state=${state}&type=issues&limit=${size}`,
         }[forge];
         const since = forge === 'gitlab' ? 'updated_after' : 'since';
-        return new Listing(this, this.#url + tail, (on, body) => Issue.page(on, body), since);
+        return Listing.weighing(
+            this,
+            this.#url + tail,
+            (on, body) => Issue.weighed(on, body),
+            since,
+        );
     }
 
     /**
@@ -598,7 +603,9 @@ export class Repository {
             gitlab: `/merge_requests?state=${state}&order_by=updated_at&sort=desc&per_page=${size}`,
             forgejo: `/pulls?state=${state}&sort=recentupdate&limit=${size}`,
         }[forge];
-        return new Listing(this, this.#url + tail, (on, body) => PullRequest.page(on, body));
+        return Listing.weighing(this, this.#url + tail, (on, body) =>
+            PullRequest.weighed(on, body),
+        );
     }
 
     /**
@@ -661,7 +668,9 @@ export class Repository {
             gitlab: `/repository/commits?per_page=${size}`,
             forgejo: `/commits?limit=${size}&stat=false&verification=false&files=false`,
         }[forge];
-        const listing = new Listing(this, this.#url + tail, (on, body) => Commit.page(on, body));
+        const listing = Listing.weighing(this, this.#url + tail, (on, body) =>
+            Commit.weighed(on, body),
+        );
         if (reference === undefined) {
             return listing;
         }
@@ -691,7 +700,7 @@ export class Repository {
     releases(): Listing<Release> {
         const forge = this.forge();
         const first = `${this.#url}/releases?${sizedBy(forge)}=${this.#size()}`;
-        return new Listing(this, first, (on, body) => Release.page(on, body));
+        return Listing.weighing(this, first, (on, body) => Release.weighed(on, body));
     }
 
     /**
