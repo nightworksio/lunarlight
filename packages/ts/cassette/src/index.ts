@@ -41,5 +41,5 @@ export { BYTES, Limits, ReadError, type ReadErrorKind, VERSION } from './read.ts
 export type { Clock } from '@nightworksio/lunarlight-clock';
 export { Recorder } from './recorder.ts';
 export { Replay, Strayed, Unanswered } from './replay.ts';
-export { Refused, type RefusedKind, Scrub } from './scrub.ts';
+export { Refused, type RefusedKind, SHORTEST_FROM_URL, Scrub } from './scrub.ts';
 export { type Fetch, Sent } from './sent.ts';

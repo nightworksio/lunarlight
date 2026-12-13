@@ -1,10 +1,20 @@
 import { textOf, utf8 } from '@nightworksio/lunarlight-bytes';
-import { Gate } from '@nightworksio/lunarlight-redact';
+import { Gate, segmentAfter, shapes } from '@nightworksio/lunarlight-redact';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { expect, test } from 'vitest';
 
-import { Cassette, Held, Ids, type Recording, Refused, Scrub } from '../src/index.ts';
+import {
+    Cassette,
+    type Exchange,
+    Held,
+    Ids,
+    type Recording,
+    Refused,
+    SHORTEST_FROM_URL,
+    Scrub,
+} from '../src/index.ts';
+import { thrown } from '../../tools/thrown.ts';
 import { type Rewrite, rewritten } from '../src/json.ts';
 import { leaks } from '../src/leak.ts';
 import { answered, answeredWith, asked, askedWith, exchange, exposed, headers } from './make.ts';
@@ -101,29 +111,29 @@ test('each place is named and nothing is quoted', () => {
     });
     const quiet = exchange(asked(URL), answered(200, '[1]'));
     const recording: Recording = { exchanges: [quiet, exchange(request, response)] };
-    expect(leaks(gate(), recording)).toEqual([
+    expect(leaks(gate, recording)).toEqual([
         'exchange 1, in the URL',
         'exchange 1, in a header of the request: Authorization',
         'exchange 1, in a header of the response: X-Echo',
         'exchange 1, in the body of the response',
     ]);
+    expect(leaks(gate, { exchanges: [quiet, { request: asked(URL), answer: 'broken' }] })).toEqual(
+        [],
+    );
     expect(
-        leaks(gate(), { exchanges: [quiet, { request: asked(URL), answer: 'broken' }] }),
-    ).toEqual([]);
-    expect(
-        leaks(gate(), { exchanges: [quiet, exchange(asked(URL), answered(200, SECRET))] }),
+        leaks(gate, { exchanges: [quiet, exchange(asked(URL), answered(200, SECRET))] }),
     ).toEqual(['exchange 1, in the body of the response']);
     const sent = askedWith(asked(URL), { body: new Held(utf8(SECRET)) });
-    expect(leaks(gate(), { exchanges: [{ request: sent, answer: 'broken' }] })).toEqual([
+    expect(leaks(gate, { exchanges: [{ request: sent, answer: 'broken' }] })).toEqual([
         'exchange 0, in the body of the request',
     ]);
     expect(
-        leaks(gate(), {
+        leaks(gate, {
             exchanges: [exchange(asked(URL, headers('Cookie: [REDACTED]')), answered(200, ''))],
         }),
     ).toEqual([]);
     expect(
-        leaks(gate(), {
+        leaks(gate, {
             exchanges: [
                 exchange(
                     asked(URL),
@@ -341,4 +351,80 @@ test("the rules are the caller's", () => {
     const refusal = refused(wrong, 'a');
     expect([refusal.kind, refusal.places]).toEqual(['rules', []]);
     expect(refusal.message).not.toBe('');
+});
+
+/** A scrub that takes the segment after `/password/reset/` out of a path. */
+const resetting = (): Scrub =>
+    new Scrub().redacting({ shapes: [...shapes, segmentAfter('reset', '/password/reset/')] });
+
+/** The text of the body of `answer`. */
+function bodyOf(answer: Exchange['answer'] | undefined): string {
+    if (typeof answer !== 'object' || !('bytes' in answer.body)) {
+        throw new Error('no body');
+    }
+    return textOf(answer.body.bytes) ?? '';
+}
+
+const TOKEN = 'f3a9c2e17b4d8a06';
+
+test('what is taken from a URL is taken from its exchange', () => {
+    const request = asked(`${URL}password/reset/${TOKEN}?email=a`, headers(`X-Reset: ${TOKEN}`));
+    const response = answered(
+        200,
+        `<input type="hidden" name="t" value="${TOKEN}"> ${JSON.stringify(TOKEN)}`,
+        headers(`Location: /done?from=${TOKEN}`),
+    );
+    // Another exchange is not this one's: what it holds is its own.
+    const other = exchange(asked(URL), answered(200, TOKEN));
+    const [first, second] = resetting().scrubbed(
+        new Cassette([exchange(request, response), other]),
+    ).exchanges;
+    expect(first?.request.url).toBe(`${URL}password/reset/[REDACTED]?email=a`);
+    expect(first?.request.headers).toEqual(headers('X-Reset: [REDACTED]'));
+    expect(bodyOf(first?.answer)).toBe(
+        '<input type="hidden" name="t" value="[REDACTED]"> "[REDACTED]"',
+    );
+    expect(typeof first?.answer === 'object' && first.answer.headers).toEqual(
+        headers('Location: /done?from=[REDACTED]'),
+    );
+    expect(bodyOf(second?.answer)).toBe(TOKEN);
+});
+
+test('a short value is taken from the URL alone', () => {
+    const short = 'a'.repeat(SHORTEST_FROM_URL - 1);
+    const long = 'a'.repeat(SHORTEST_FROM_URL);
+    for (const [value, body] of [
+        [short, short],
+        [long, '[REDACTED]'],
+    ] as const) {
+        const recorded = new Cassette([
+            exchange(asked(`${URL}?access_token=${value}`), answered(200, value)),
+        ]);
+        const made = new Scrub().scrubbed(recorded).exchanges[0];
+        expect(made?.request.url).toBe(`${URL}?access_token=[REDACTED]`);
+        expect(bodyOf(made?.answer)).toBe(body);
+    }
+});
+
+test('what is taken from a URL and written otherwise is refused', () => {
+    const hex = [...utf8(TOKEN)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    const recorded = new Cassette([
+        exchange(asked(`${URL}password/reset/${TOKEN}`), answered(200, hex)),
+    ]);
+    const refusal = thrown(() => resetting().scrubbed(recorded));
+    expect(refusal).toBeInstanceOf(Refused);
+    expect((refusal as Refused).places).toEqual(['exchange 0, in the body of the response']);
+});
+
+// The markers a request was recorded with stay, and what is around them is read on its own.
+test('what is taken from a URL is taken around its markers', () => {
+    const recorded = new Cassette([
+        exchange(
+            asked(`${URL}[REDACTED:KEY]/token/Zq3vR8kT2pW5nY7mB4x`),
+            answered(200, 'Zq3vR8kT2pW5nY7mB4x [REDACTED:KEY]'),
+        ),
+    ]);
+    const made = new Scrub().scrubbed(recorded).exchanges[0];
+    expect(made?.request.url).toBe(`${URL}[REDACTED:KEY]/token/[REDACTED]`);
+    expect(bodyOf(made?.answer)).toBe('[REDACTED] [REDACTED:KEY]');
 });

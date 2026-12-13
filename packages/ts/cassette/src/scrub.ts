@@ -15,7 +15,7 @@ import { Cassette } from './file.ts';
 import { Given, type Ids } from './ids.ts';
 import { type Rewrite, rewritten as rewrittenJson } from './json.ts';
 import { leaks } from './leak.ts';
-import { REDACTED, alone, outside } from './marker.ts';
+import { Marked, REDACTED, alone, outside } from './marker.ts';
 import { parsed } from './parse.ts';
 import { sameName } from './text.ts';
 
@@ -40,6 +40,18 @@ export const KEPT: readonly string[] = [
 
 /** The longest body that is kept, in bytes, unless a {@link Scrub} says otherwise. */
 export const MOST_BODY_BYTES: number = 1 << 20;
+
+/**
+ * The fewest characters a value the rules take out of a request's URL has for it to be looked for
+ * in the rest of its exchange.
+ *
+ * Every value the rules take out of a URL is a credential to them, but a short one is also a word, a
+ * number or an id that a body holds for other reasons: `?code=12` would take every `12` out of the
+ * answer, and the gate would refuse a recording for each `12` it still holds in any spelling. A
+ * password is told by how it reads from 8 characters on, and a token is longer than that, so 8 is
+ * where a value is worth looking for elsewhere. Shorter ones are still taken out of the URL itself.
+ */
+export const SHORTEST_FROM_URL = 8;
 
 /** Why a recording is not handed over, by the kind it has in every language. */
 export type RefusedKind = 'leak' | 'rules' | 'format';
@@ -191,21 +203,24 @@ export class Scrub {
         const secrets = [...this.#secrets, ...credentialsIn(recording)].filter(
             (secret) => trimmedWhite(secret) !== '',
         );
-        let gate: Gate;
-        let redactor: Redactor;
-        try {
-            gate = new Gate(secrets.map((secret) => new Secret(secret)));
-            redactor = new Redactor({
-                ...this.#redact,
-                marker: REDACTED,
-                known: secrets.flatMap(spelled).map((value) => ({ value })),
-            });
-        } catch (error) {
-            throw new Refused('rules', (error as RuleError).message);
-        }
+        const rules: Options = { ...this.#redact, marker: REDACTED };
+        const [gate, redactor] = knowing(rules, secrets);
         const redact = new Redact(redactor);
-        const redacted = each(recording, (exchange) => this.#redacted(exchange, redact, gate));
-        passes(gate, redacted);
+        // An exchange whose URL a secret is taken out of looks for it in the rest of the exchange
+        // too, by a redactor and a gate of its own.
+        const gates: Gate[] = [];
+        const redacted = each(recording, (exchange) => {
+            const found = fromUrl(redactor, exchange.request.url);
+            if (found.length === 0) {
+                gates.push(gate);
+                return this.#redacted(exchange, redact, gate);
+            }
+            const [own, by] = knowing(rules, [...secrets, ...found]);
+            gates.push(own);
+            return this.#redacted(exchange, new Redact(by), own);
+        });
+        const gateOf = (index: number): Gate => gates[index] ?? gate;
+        passes(gateOf, redacted);
         const replace = new Replace(
             this.#replace,
             this.#ids === undefined
@@ -216,7 +231,7 @@ export class Scrub {
                   ),
         );
         const replaced = each(redacted, (exchange) => rewritten(exchange, replace));
-        passes(gate, replaced);
+        passes(gateOf, replaced);
         return replaced;
     }
 
@@ -264,12 +279,39 @@ export class Scrub {
 
 inspectedAs(Scrub, 'Scrub', (scrub) => scrub.toJSON());
 
-/** Throws where `gate` finds a credential in `recording`. */
-function passes(gate: Gate, recording: Recording): void {
-    const places = leaks(gate, recording);
+/** Throws where the gate of an exchange, which `gateOf` hands out by its index, finds a credential. */
+function passes(gateOf: (index: number) => Gate, recording: Recording): void {
+    const places = leaks(gateOf, recording);
     if (places.length > 0) {
         throw Refused.leak(places);
     }
+}
+
+/**
+ * A gate of `secrets`, and a redactor of `rules` that also removes each of them as it may be written
+ * in a text, in each of redact's spellings. What is written in another way is for the gate to find.
+ */
+function knowing(rules: Options, secrets: readonly string[]): [Gate, Redactor] {
+    try {
+        return [
+            new Gate(secrets.map((secret) => new Secret(secret))),
+            new Redactor({ ...rules, known: secrets.flatMap(spelled).map((value) => ({ value })) }),
+        ];
+    } catch (error) {
+        throw new Refused('rules', (error as RuleError).message);
+    }
+}
+
+/**
+ * What `redactor` takes out of `url`, around the markers in it, of {@link SHORTEST_FROM_URL}
+ * characters or more, each once.
+ */
+function fromUrl(redactor: Redactor, url: string): string[] {
+    const taken = new Marked(url).around.flatMap((piece) => redactor.taken(piece));
+    const long = taken
+        .map((secret) => secret.expose())
+        .filter((value) => Array.from(value).length >= SHORTEST_FROM_URL);
+    return [...new Set(long)];
 }
 
 /** Whether a header says how long a body was, or how it was sent, and so nothing of the body. */

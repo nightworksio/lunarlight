@@ -8,7 +8,7 @@ import { HEADERS, TELLING } from '../src/credentials.ts';
 import { Limits, VERSION } from '../src/index.ts';
 import { NAMED, NAMING } from '../src/json.ts';
 import { MOST_MARKER_CHARS } from '../src/marker.ts';
-import { KEPT, MOST_BODY_BYTES } from '../src/scrub.ts';
+import { KEPT, MOST_BODY_BYTES, SHORTEST_FROM_URL } from '../src/scrub.ts';
 
 test('every list of words and every limit is the Rust crate’s', () => {
     expect({
@@ -20,6 +20,7 @@ test('every list of words and every limit is the Rust crate’s', () => {
         MOST_BODY_BYTES,
         NAMED,
         NAMING,
+        SHORTEST_FROM_URL,
         TELLING,
         VERSION,
     }).toEqual(tables('cassette'));
