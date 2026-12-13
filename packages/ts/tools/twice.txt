@@ -8,10 +8,6 @@
 packages/ts/activitypub/test/delivery.test.ts:why
 packages/ts/activitypub/test/documents.test.ts:kind
 
-# Q13.14: TS case folding beside `bytes.lower`.
-packages/ts/bytes/src/text.ts:lower
-packages/ts/http/src/retry.ts:lowered
-
 # Q13.5: the strict JSON reader in bytes asks whether a value is an object.
 packages/ts/cassette/src/matching.ts:isObject
 packages/ts/cassette/src/read.ts:isObject
@@ -21,11 +17,6 @@ packages/ts/webhook/src/id-token.ts:isObject
 # Q13.5: hex is read once, in bytes; the tests call it.
 packages/ts/crypto/test/answer.ts:unhex
 packages/ts/webhook/test/signed.ts:bytesOf
-
-# Q13.14: TS case folding beside `bytes.lower`.
-packages/ts/http/src/base.ts:lowered
-packages/ts/http/src/flow.ts:lowered
-packages/ts/http/src/link.ts:lowered
 
 # Q13.6: one percent-encoder in each language; mail writes its hex again.
 packages/ts/http/src/percent.ts:hex

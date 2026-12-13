@@ -1,7 +1,7 @@
 // The links a response points onward with (RFC 8288), read as the Rust crate `lunarlight-http`
 // reads them.
 
-import { longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower, utf8 } from '@nightworksio/lunarlight-bytes';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { parameterIn, quotedAt, tokenAt } from './field.ts';
@@ -159,8 +159,8 @@ export class Link {
      * one written as a URI alike.
      */
     is(relation: string): boolean {
-        const wanted = lowered(relation);
-        return this.#relations.some((held) => lowered(held) === wanted);
+        const wanted = lower(relation);
+        return this.#relations.some((held) => lower(held) === wanted);
     }
 
     /**
@@ -278,7 +278,7 @@ function linksRead<T>(headers: Headers, read: (text: string) => T[]): T[] {
     const links: T[] = [];
     let length = 0;
     for (const [name, value] of headers) {
-        if (lowered(name) !== 'link') {
+        if (lower(name) !== 'link') {
             continue;
         }
         length += utf8(value).length;
@@ -420,11 +420,6 @@ function pastSpace(text: string, at: number): number {
     return at;
 }
 
-/** `text` with the capitals of ASCII alone in lower case. */
-function lowered(text: string): string {
-    return text.replace(/[A-Z]+/g, (capitals) => capitals.toLowerCase());
-}
-
 /** One element of a `Link` field, read from its start. */
 class Reader {
     readonly #text: string;
@@ -493,7 +488,7 @@ class Reader {
     /** `name`, `name=token` or `name="quoted"`, after its `;`, its name in lower case. */
     #parameter(): readonly [string, SecretText] {
         this.#space();
-        const name = lowered(this.#token());
+        const name = lower(this.#token());
         this.#space();
         let value = '';
         if (this.#text[this.#at] === '=') {

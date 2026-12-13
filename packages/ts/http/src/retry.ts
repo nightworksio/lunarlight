@@ -1,6 +1,6 @@
 // The wait a response's `Retry-After` asks for, read as the Rust crate `lunarlight-http` reads it.
 
-import { trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
 import { readDecimalDuration } from '@nightworksio/lunarlight-units';
 
 import { httpDate } from './date.ts';
@@ -20,8 +20,8 @@ export const NANOS = 1_000_000_000n;
  * contradicting itself, not adding to what it said.
  */
 export function header(headers: Headers, name: string): string | undefined {
-    const wanted = lowered(name);
-    return headers.find(([named]) => lowered(named) === wanted)?.[1];
+    const wanted = lower(name);
+    return headers.find(([named]) => lower(named) === wanted)?.[1];
 }
 
 /**
@@ -54,9 +54,4 @@ export function retryAfter(headers: Headers): bigint | undefined {
     return at === undefined || date === undefined || at < date
         ? undefined
         : BigInt(at - date) * NANOS;
-}
-
-/** `name` in the lower case of ASCII alone, as a header's name is compared. */
-function lowered(name: string): string {
-    return name.replace(/[A-Z]/g, (capital) => capital.toLowerCase());
 }

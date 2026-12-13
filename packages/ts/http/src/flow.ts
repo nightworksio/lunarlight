@@ -7,6 +7,7 @@
 // through the caller's function, and a caller that sends in its own way calls `start` and then
 // `answer` with each response until it is done.
 
+import { lower } from '@nightworksio/lunarlight-bytes';
 import { Secret, type SecretText } from '@nightworksio/lunarlight-secret';
 
 import { unsendable, unwritable } from './header.ts';
@@ -57,8 +58,8 @@ export interface HttpRequest {
  * where it is sent more than once.
  */
 export function headerIn(request: HttpRequest, name: string): SecretText | undefined {
-    const wanted = lowered(name);
-    return request.headers.find(([held]) => lowered(held) === wanted)?.[1];
+    const wanted = lower(name);
+    return request.headers.find(([held]) => lower(held) === wanted)?.[1];
 }
 
 /**
@@ -125,8 +126,8 @@ export function httpRequest({
  */
 export function replacing(request: HttpRequest, name: string, value: SecretText): HttpRequest {
     refuse(name, value);
-    const wanted = lowered(name);
-    const kept = request.headers.filter(([held]) => lowered(held) !== wanted);
+    const wanted = lower(name);
+    const kept = request.headers.filter(([held]) => lower(held) !== wanted);
     return { ...request, headers: [...kept, [name, value]] };
 }
 
@@ -199,9 +200,4 @@ function refuse(name: string, value: SecretText): void {
     if (fault !== undefined) {
         throw fault;
     }
-}
-
-/** `text` with the capitals of ASCII alone in lower case. */
-function lowered(text: string): string {
-    return text.replace(/[A-Z]+/g, (capitals) => capitals.toLowerCase());
 }

@@ -18,7 +18,7 @@
 // to RFC 3986 and is sent to `evil.example`. A URL the two read differently where it matters is
 // given no origin and is below no base: what is judged here is where the request goes.
 
-import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmedEnd } from '@nightworksio/lunarlight-bytes';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { split } from './reference.ts';
@@ -141,7 +141,7 @@ export class Base {
         const reached =
             parts.scheme === 'https' ||
             plain === 'allowed' ||
-            (plain === 'loopback' && LOOPBACK.has(lowered(found[1])));
+            (plain === 'loopback' && LOOPBACK.has(lower(found[1])));
         if (!reached) {
             throw new BaseError('plain');
         }
@@ -280,7 +280,7 @@ function webAuthority(url: string): string | undefined {
     const scheme =
         written !== undefined && /^[A-Za-z][A-Za-z0-9+.-]*$/.test(written) ? written : undefined;
     const rest = scheme === undefined ? text : text.slice(colon + 1);
-    const special = scheme === undefined || SPECIAL.has(lowered(scheme));
+    const special = scheme === undefined || SPECIAL.has(lower(scheme));
     let after: string;
     if (special) {
         after = rest.replace(/^[/\\]+/, '');
@@ -320,7 +320,7 @@ export function originOf(url: string): string | undefined {
     const [scheme, host, port] = found;
     const own = scheme === 'https' ? 443 : 80;
     const shownPort = port === undefined || port === own ? '' : `:${port}`;
-    return `${scheme}://${lowered(host)}${shownPort}`;
+    return `${scheme}://${lower(host)}${shownPort}`;
 }
 
 /**
@@ -366,7 +366,7 @@ export function agreed(
     url: string,
 ): readonly [scheme: string, host: string, port: number | undefined] | undefined {
     const { scheme: written, authority } = split(url);
-    const scheme = lowered(written ?? '');
+    const scheme = lower(written ?? '');
     if (!OWN_PORTS.has(scheme) || authority === undefined || !READ_AS_WRITTEN.test(authority)) {
         return undefined;
     }
@@ -392,15 +392,10 @@ function sentAsWritten(path: string): boolean {
     return (
         READ_AS_WRITTEN.test(path) &&
         !path.split('/').some((segment) => {
-            const dots = lowered(segment).replaceAll('%2e', '.');
+            const dots = lower(segment).replaceAll('%2e', '.');
             return dots === '.' || dots === '..';
         })
     );
-}
-
-/** `text` with the capitals of ASCII alone in lower case, as a URL's scheme and host compare. */
-function lowered(text: string): string {
-    return text.replace(/[A-Z]+/g, (capitals) => capitals.toLowerCase());
 }
 
 /** Why an authority's host and port cannot be read, by its name in every language. */
