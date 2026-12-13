@@ -196,7 +196,8 @@ function opened(root: Node, steps: readonly Step[], array: boolean, trail: Trail
  */
 class Trail {
     readonly steps: string[] = [];
-    readonly #sought: readonly string[];
+    /** The path sought, where one is: a byte's path is read with none. */
+    readonly #sought: readonly string[] | undefined;
     /** How many of the steps held are the first steps of the sought path. */
     #matched = 0;
     /** How many of the sought path's leading steps were found. */
@@ -204,7 +205,7 @@ class Trail {
     /** The byte the first of them that deep was pushed at. */
     at = 0;
 
-    constructor(sought: readonly string[]) {
+    constructor(sought?: readonly string[]) {
         this.#sought = sought;
     }
 
@@ -213,7 +214,7 @@ class Trail {
      * first place.
      */
     push(step: string, start: number): void {
-        if (this.#matched === this.steps.length && this.#sought[this.#matched] === step) {
+        if (this.#matched === this.steps.length && this.#sought?.[this.#matched] === step) {
             this.#matched += 1;
             if (this.#matched > this.#depth) {
                 this.#depth = this.#matched;
@@ -250,22 +251,21 @@ class Scan {
     readonly #bytes: Bytes;
     readonly #at: number;
     /** The next byte to read. */
-    i = 0;
+    i: number;
     /** The key path of what is being read. */
     readonly trail: Trail;
 
-    constructor(bytes: Bytes, at: number, sought: readonly string[]) {
-        this.#bytes = bytes;
+    /** A reader of `text` up to the byte `at`, seeking the path `sought` where one is given. */
+    constructor(text: string, at: number, sought?: readonly string[]) {
+        this.#bytes = utf8(text);
         this.#at = at;
         this.trail = new Trail(sought);
+        // A reader skips the byte order mark a file may start with, three bytes of UTF-8.
+        this.i = text.startsWith('\uFEFF') ? 3 : 0;
     }
 
     /** Reads the file up to the byte asked about, the trail left its key path. */
     read(): void {
-        // A reader skips the byte order mark a file may start with.
-        if (this.#bytes[0] === 0xef && this.#bytes[1] === 0xbb && this.#bytes[2] === 0xbf) {
-            this.advance(3);
-        }
         const root = node();
         // How many steps of the trail are the table's the last header opened.
         let table = 0;
@@ -356,7 +356,10 @@ class Scan {
         this.advance(this.run(space));
     }
 
-    /** Past the white space, the line ends and the comments at the cursor. */
+    /**
+     * Past the white space, the line ends and the comments at the cursor: up to a byte that is
+     * none of them, where the cursor stays and the loop ends.
+     */
     blank(): void {
         let from: number | undefined;
         while (from !== this.i) {
@@ -366,8 +369,6 @@ class Scan {
                 this.advance(1);
             } else if (byte === HASH) {
                 this.advance(this.run(inLine));
-            } else {
-                return;
             }
         }
     }
@@ -522,7 +523,8 @@ class Scan {
                 this.scalar();
             }
             // Once what was read holds the byte asked about, the path is the value's, or that of
-            // the frame a bracket opened: this is the one place reading stops at it.
+            // the frame a bracket opened, and reading stops; `next` stops where what follows a
+            // value holds it.
             if (this.passed()) {
                 return;
             }
@@ -534,9 +536,9 @@ class Scan {
 
     /**
      * Past what comes after a value in the innermost of `frames`, the brackets that close frames on
-     * the way among it, up to the next value, the trail left its path; or up to the byte asked
-     * about, where it is passed first, the trail left the path of what holds it. Either way the
-     * reader reads on, and `value` stops at that byte. False where the last frame closes first.
+     * the way among it, up to the next value, the trail left its path: whether there is one to
+     * read. False where the last frame closes first, or where the byte asked about is passed first,
+     * the trail left the path of what holds it, and reading stops there.
      */
     next(frames: Frame[]): boolean {
         let from: number | undefined;
@@ -549,14 +551,14 @@ class Scan {
             this.trail.truncate(frame.depth);
             this.blank();
             if (this.passed()) {
-                return true;
+                break;
             }
             const byte = this.byte();
             if (byte === (frame.array ? CLOSE_ARRAY : CLOSE_TABLE)) {
                 this.advance(1);
                 // The bracket that closes a frame is the frame's own.
                 if (this.passed()) {
-                    return true;
+                    break;
                 }
                 frames.pop();
             } else if (byte === COMMA) {
@@ -611,7 +613,7 @@ class Scan {
  * names one: empty for a byte of the file's own table.
  */
 export function tomlPath(text: string, at: number): string[] {
-    const scan = new Scan(utf8(text), at, []);
+    const scan = new Scan(text, at);
     scan.read();
     return scan.trail.steps;
 }
@@ -623,7 +625,7 @@ export function tomlPath(text: string, at: number): string[] {
  * its end, which costs no more than reading it once: a place found whole keeps its first byte.
  */
 export function tomlPlace(text: string, sought: readonly string[]): number {
-    const scan = new Scan(utf8(text), Number.POSITIVE_INFINITY, sought);
+    const scan = new Scan(text, Number.POSITIVE_INFINITY, sought);
     scan.read();
     return scan.trail.at;
 }
