@@ -60,11 +60,13 @@ def fastly_kv(root: pathlib.Path) -> list[str]:
 def hack_features(root: pathlib.Path) -> list[str]:
     """The arguments php-ext.sh's features step passes cargo hack, up to the
     lints it hands clippy, with the manifest it names."""
-    text = (root / ".github/scripts/php-ext.sh").read_text()
-    called = re.search(r"^\s*features\) cargo hack (.*?) -- .* ;;$", text, re.M)
-    if called is None:
-        raise ValueError("php-ext.sh has no `features) cargo hack ... -- ... ;;` step")
-    return shlex.split(called.group(1).replace('"${manifest[@]}"', "--manifest-path bindings/php/Cargo.toml"))
+    for line in (root / ".github/scripts/php-ext.sh").read_text().splitlines():
+        step = line.strip()
+        given = step.removeprefix("features) cargo hack ")
+        if given != step and " -- " in given and given.endswith(" ;;"):
+            given = given.split(" -- ", 1)[0]
+            return shlex.split(given.replace('"${manifest[@]}"', "--manifest-path bindings/php/Cargo.toml"))
+    raise ValueError("php-ext.sh has no `features) cargo hack ... -- ... ;;` step")
 
 
 def handed(every: list[str]) -> list[str]:
@@ -84,6 +86,26 @@ def ask_mutants(argv: list[str], cwd: pathlib.Path, env: dict) -> str | None:
     return None if run.returncode == 0 else (run.stderr or run.stdout).strip()
 
 
+def sets_refused(mutants: str, env: dict, selected: pathlib.Path) -> list[str]:
+    """What cargo-mutants refuses of each set a workflow passes `mutants`,
+    mutants.sh: as the set is passed, and as a push's shard runs it, over
+    the mutants `selected` hands it by name (kit-mutants.sh)."""
+    problems = []
+    for name, argv in mutant_sets(ROOT):
+        listed = argv if "--list" in argv else [*argv, "--list"]
+        said = ask_mutants([mutants, *listed], ROOT, env)
+        print(f"flags: mutants.sh {' '.join(argv)} ({name}): {said or 'taken'}")
+        if said:
+            problems.append(f"cargo-mutants refuses mutants.sh {' '.join(argv)} from {name}: {said}")
+        if "--list" in argv:
+            continue
+        said = ask_mutants([mutants, *argv, "--list"], ROOT, {**env, "MUTANTS_SELECTED": str(selected)})
+        print(f"flags: mutants.sh {' '.join(argv)} by name ({name}): {said or 'taken'}")
+        if said:
+            problems.append(f"cargo-mutants refuses mutants.sh {' '.join(argv)} by name from {name}: {said}")
+    return problems
+
+
 def main() -> int:
     problems = []
     with tempfile.TemporaryDirectory() as temp:
@@ -101,20 +123,7 @@ def main() -> int:
                                capture_output=True, text=True, check=True).stdout.splitlines()
         selected = pathlib.Path(temp) / "selected.txt"
         selected.write_text("".join(f"{name}\n" for name in handed(every)))
-        for name, argv in mutant_sets(ROOT):
-            listed = argv if "--list" in argv else [*argv, "--list"]
-            said = ask_mutants([str(ROOT / ".github/scripts/mutants.sh"), *listed], ROOT, env)
-            print(f"flags: mutants.sh {' '.join(argv)} ({name}): {said or 'taken'}")
-            if said:
-                problems.append(f"cargo-mutants refuses mutants.sh {' '.join(argv)} from {name}: {said}")
-            # And as a push's shard runs it, over the mutants it is handed by
-            # name (kit-mutants.sh).
-            if "--list" not in argv:
-                said = ask_mutants([str(ROOT / ".github/scripts/mutants.sh"), *argv, "--list"], ROOT,
-                                   {**env, "MUTANTS_SELECTED": str(selected)})
-                print(f"flags: mutants.sh {' '.join(argv)} by name ({name}): {said or 'taken'}")
-                if said:
-                    problems.append(f"cargo-mutants refuses mutants.sh {' '.join(argv)} by name from {name}: {said}")
+        problems += sets_refused(mutants, env, selected)
         # A shard's names, and none of another shard's.
         listed = subprocess.run([mutants, "--list"], cwd=ROOT, env={**plain, "MUTANTS_SELECTED": str(selected)},
                                 capture_output=True, text=True, check=False)
