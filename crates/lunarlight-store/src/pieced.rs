@@ -33,6 +33,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use lunarlight_bytes::Reader;
 use lunarlight_rand::Random;
 
 use crate::error::StoreError;
@@ -68,12 +69,11 @@ enum Head<'a> {
 /// `most` pieces.
 fn read(value: &[u8], most: u32) -> Result<Head<'_>, StoreError> {
     let unread = || StoreError::refused("a head is not one this store writes");
-    match value.split_first() {
-        Some((&WHOLE, value)) => Ok(Head::Whole(value)),
-        Some((&SPLIT, rest)) => {
-            let (generation, count) = rest.split_first_chunk::<8>().ok_or_else(unread)?;
-            let count: [u8; 4] = count.try_into().map_err(|_| unread())?;
-            let count = u32::from_be_bytes(count);
+    let mut reader = Reader::new(value);
+    match reader.byte() {
+        Ok(WHOLE) => Ok(Head::Whole(reader.left())),
+        Ok(SPLIT) => {
+            let (generation, count) = split(&mut reader).map_err(|_| unread())?;
             if count == 0 {
                 return Err(unread());
             }
@@ -82,13 +82,19 @@ fn read(value: &[u8], most: u32) -> Result<Head<'_>, StoreError> {
                     "a value is kept in {count} pieces, and this store reads at most {most}"
                 )));
             }
-            Ok(Head::Split {
-                generation: u64::from_be_bytes(*generation),
-                count,
-            })
+            Ok(Head::Split { generation, count })
         }
         _ => Err(unread()),
     }
+}
+
+/// The generation and the count of a head that names its pieces, read
+/// after its first byte, with nothing after them.
+fn split(reader: &mut Reader<'_>) -> Result<(u64, u32), lunarlight_bytes::Error> {
+    let generation = reader.u64()?;
+    let count = reader.u32()?;
+    reader.end()?;
+    Ok((generation, count))
 }
 
 /// The key the head of the value at `key` is kept at.

@@ -25,11 +25,13 @@ lease = ["dep:jiff", "dep:lunarlight-clock"]
 # another whose values are small, each generation of pieces drawn through
 # the `Random` port. Off by default, so that a store whose values fit draws
 # nothing.
-pieces = ["dep:lunarlight-rand"]
+pieces = ["dep:lunarlight-bytes", "dep:lunarlight-rand"]
 
 [dependencies]
 # The instant a lease holds until.
 jiff = { workspace = true, optional = true }
+# The head of a value kept in pieces, read as a byte, a u64 and a u32.
+lunarlight-bytes = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-port.workspace = true
