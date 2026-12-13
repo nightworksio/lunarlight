@@ -1,7 +1,7 @@
 // A subscription's URL, read as a URL from a stranger that is posted to.
 
 import { longerThan } from '@nightworksio/lunarlight-bytes';
-import { Base, BaseError, led } from '@nightworksio/lunarlight-http';
+import { Base, BaseError, LED, led } from '@nightworksio/lunarlight-http';
 import type { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { MOST_ENDPOINT_BYTES } from './bounds.ts';
@@ -72,7 +72,7 @@ export class Endpoint {
      * it does not, as where its host is written in capitals.
      */
     url(): SecretText {
-        return led(this.expose());
+        return led(this.expose(), LED);
     }
 
     /** Its origin, and not the rest. */

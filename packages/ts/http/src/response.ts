@@ -3,7 +3,7 @@
 import { lower } from '@nightworksio/lunarlight-bytes';
 import type { SecretText } from '@nightworksio/lunarlight-secret';
 
-import { hasLogin, led, originOf } from './base.ts';
+import { LED, hasLogin, led, originOf } from './base.ts';
 import { SetCookie } from './cookie.ts';
 import {
     type Link,
@@ -300,7 +300,7 @@ function follow(
     if (url === undefined || origin === undefined || origin !== originOf(page)) {
         return { origin };
     }
-    return { url: led(url), origin };
+    return { url: led(url, LED), origin };
 }
 
 /**

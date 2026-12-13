@@ -8,6 +8,7 @@ import {
     type BaseFault,
     type Plain,
     hostAndPort,
+    LED,
     led,
     originOf,
     split,
@@ -223,7 +224,7 @@ test('a port is 16 bits, with any zeros before it', () => {
 });
 
 test('a URL led to shows its origin alone', () => {
-    const shown = led('https://blobs.example/a?sig=s3cr3t');
+    const shown = led('https://blobs.example/a?sig=s3cr3t', LED);
     expect([shown.redacted(), shown.expose()]).toEqual([
         'https://blobs.example[REDACTED:a URL the service led to]',
         'https://blobs.example/a?sig=s3cr3t',
@@ -233,13 +234,17 @@ test('a URL led to shows its origin alone', () => {
         'https://u:p@blobs.example/a',
         'https://Blobs.example/a',
     ]) {
-        expect([led(whole).redacted(), led(whole).expose()]).toEqual([
+        expect([led(whole, LED).redacted(), led(whole, LED).expose()]).toEqual([
             '[REDACTED:a URL the service led to]',
             whole,
         ]);
     }
-    expect(led('https://blobs.example:8443/').redacted()).toBe(
+    expect(led('https://blobs.example:8443/', LED).redacted()).toBe(
         'https://blobs.example:8443[REDACTED:a URL the service led to]',
+    );
+    // A caller with a word of its own names the secret so.
+    expect(led('https://blobs.example/a', 'a URL the registry led to').redacted()).toBe(
+        'https://blobs.example[REDACTED:a URL the registry led to]',
     );
 });
 
@@ -282,7 +287,7 @@ test('a URL two readers split apart has no origin', () => {
         'https://[::1\\]/',
     ]) {
         expect(originOf(url), JSON.stringify(url)).toBeUndefined();
-        expect(led(url).redacted(), JSON.stringify(url)).toBe(
+        expect(led(url, LED).redacted(), JSON.stringify(url)).toBe(
             '[REDACTED:a URL the service led to]',
         );
     }

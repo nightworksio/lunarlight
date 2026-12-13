@@ -18,6 +18,7 @@ export {
     Base,
     BaseError,
     type BaseFault,
+    LED,
     type Plain,
     hasLogin,
     hostAndPort,

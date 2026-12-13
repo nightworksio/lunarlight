@@ -326,23 +326,26 @@ export function originOf(url: string): string | undefined {
 /**
  * A URL a service led to, such as a redirect's or one it handed out: its origin shown, so that an
  * error says where it led, and the rest held as a secret, because a service signs the URLs it hands
- * out and a signature in a query is a credential. The secret is named `a URL the service led to`,
- * as the Rust crate names it, so that a caller that refuses a secret with no name to say what it is
- * takes each page a listing follows as it takes the first.
+ * out and a signature in a query is a credential. The secret is named `name`, so that a caller that
+ * refuses a secret with no name to say what it is takes each page a listing follows as it takes the
+ * first: {@link LED} where the caller has no word of its own for what led there.
  *
  * The origin is shown where `url` begins with it as {@link originOf} writes it, as a URL parser
  * writes a URL back. Anything else is held whole: a URL with a login in it, one written with an
  * upper-case scheme or host, and one that is not `http` or `https`.
  */
-export function led(url: string): SecretText {
+export function led(url: string, name: string): SecretText {
     const origin = originOf(url);
     return origin !== undefined && url.startsWith(origin)
-        ? SecretText.of(origin).thenSecret(Secret.named(LED, url.slice(origin.length)))
-        : SecretText.of(Secret.named(LED, url));
+        ? SecretText.of(origin).thenSecret(Secret.named(name, url.slice(origin.length)))
+        : SecretText.of(Secret.named(name, url));
 }
 
-/** What the secret part of a URL a service led to is named. */
-const LED = 'a URL the service led to';
+/**
+ * What the secret part of a URL a service led to is named where the caller has no word of its own
+ * for it, as {@link led} takes a name.
+ */
+export const LED = 'a URL the service led to';
 
 /**
  * The scheme in lower case, the host as written and the port of `url`, where it is an `http` or
