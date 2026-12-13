@@ -926,3 +926,8 @@ reader it matches does (P9.52).
       `cassette`'s `address` and `is_address` still ask the `url` crate.
       Change: each asks `http`, with vectors; cassette's recorded bytes
       unchanged, its format being frozen.
+- [ ] **Q23.6 One refusal on a line in TS.** (S) The crates share
+      `lines`' `Refusal`; TS's `JsonError` and `YamlError` repeat its
+      shape, and `lineOf` is listed twice in
+      `packages/ts/tools/twice.txt`. Change: one class in TS `bytes`,
+      beside `RefusedAt`, that xml, hls, feed, json and yaml's twins use.
