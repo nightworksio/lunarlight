@@ -102,6 +102,29 @@ impl<'a> Withholder<'a> {
             .join("\n")
     }
 
+    /// At most `most_characters` characters of `said`, withheld before it is cut, so
+    /// that a credential the excerpt holds part of is withheld whole: a URL's password
+    /// is known by the `@` after it, which a cut before it takes away. A character is a
+    /// Unicode scalar value.
+    ///
+    /// The cut is withheld again: what reads as a sentence whole, such as `token: a b`,
+    /// can read as a credential cut short, and is withheld as one, which may make the
+    /// excerpt longer than the cut.
+    ///
+    /// A credential that starts inside the excerpt ends within a few hundred characters
+    /// of it, so four times as many, and never fewer than 1024, are read and withheld
+    /// before the cut: the rest of a long text is never read.
+    #[must_use]
+    pub fn excerpt(&self, said: &str, most_characters: usize) -> String {
+        let read: String = said
+            .chars()
+            .take(most_characters.saturating_mul(4).max(1024))
+            .collect();
+        let withheld = self.withheld_text(&read);
+        let cut: String = withheld.chars().take(most_characters).collect();
+        self.withheld_text(&cut)
+    }
+
     /// One line as it is safe to show: a setting whose name is not vouched for keeps
     /// its name and loses its value.
     ///

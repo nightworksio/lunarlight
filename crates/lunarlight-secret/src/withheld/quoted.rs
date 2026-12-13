@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use super::withheld_text;
+use super::{Withholder, withheld_text};
 
 /// What another system said, with what reads as a credential withheld.
 ///
@@ -28,25 +28,12 @@ impl Quoted {
 
     /// At most `most_characters` characters of `said`, withheld before it
     /// is cut, so that a credential the excerpt holds part of is withheld
-    /// whole. A character is a Unicode scalar value.
+    /// whole, as [`Withholder::excerpt`] keeps them with [`REDACTED`].
     ///
-    /// The cut is withheld again: what reads as a sentence whole, such as
-    /// `token: a b`, can read as a credential cut short, and is withheld as
-    /// one, which may make the excerpt longer than the cut.
-    ///
-    /// A credential that starts inside the excerpt ends within a few
-    /// hundred characters of it, so four times as many, and never fewer
-    /// than 1024, are read and withheld before the cut: the rest of a long
-    /// text is never read.
+    /// [`REDACTED`]: crate::REDACTED
     #[must_use]
     pub fn excerpt(said: &str, most_characters: usize) -> Self {
-        let read: String = said
-            .chars()
-            .take(most_characters.saturating_mul(4).max(1024))
-            .collect();
-        let withheld = withheld_text(&read);
-        let cut: String = withheld.chars().take(most_characters).collect();
-        Self::new(cut)
+        Self(Withholder::default().excerpt(said, most_characters))
     }
 
     /// The words, as they were kept.
@@ -105,6 +92,20 @@ mod tests {
         assert_eq!(
             Quoted::excerpt("token: a b", 8).as_str(),
             format!("token: {REDACTED}")
+        );
+    }
+
+    #[test]
+    fn a_withholder_keeps_an_excerpt_with_its_own_marker() {
+        let worded = Withholder::new("(set, not shown)").unwrap();
+        assert_eq!(worded.excerpt("token: a b", 8), "token: (set, not shown)");
+        assert_eq!(
+            worded.excerpt("refused https://ana:x@host.example", 100),
+            "refused https://(set, not shown)@host.example"
+        );
+        assert_eq!(
+            Withholder::default().excerpt("token: a b", 8),
+            Quoted::excerpt("token: a b", 8).as_str()
         );
     }
 
