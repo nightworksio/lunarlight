@@ -908,6 +908,29 @@ the architecture table lands with the crate.
       config format read: sections, subsections, includes left to the
       caller, a remote's URL and the user's identity, in a crate or
       `config`'s module, with vectors.
+- [ ] **P9.77 `glob`: what each wildcard matched.** (agent:
+      `lunarlight-extractor`, S–M) A match hands back what each `*` and
+      `**` took, and a pattern can name a segment, such as `{locale}`,
+      that a predicate the caller gives must accept, in the crate and its
+      TS twin, with vectors.
+- [ ] **P9.78 `json`: several edits on one document.** (agent:
+      `lunarlight-extractor`, M) An editing session in which each edit
+      sees the ones before it: a key set after one just added, a nested
+      path made and then filled, with every other byte kept, in the
+      crate and its TS twin, with vectors.
+- [ ] **P9.79 `locale`: any spelling read.** (agent:
+      `lunarlight-extractor`, S) A tag read from whichever spelling it is
+      written in (`pt-BR`, `pt_BR`, `pt-rBR`, `b+pt+BR`) in one pass,
+      telling which it was, in the crate and its TS twin, with vectors.
+- [ ] **P9.80 `config`: a fix with each error.** (agent:
+      `lunarlight-extractor`, S) Each of `config`'s TOML errors carries a
+      short text that says how to put it right, beside its reason, in the
+      crate and its TS twin, with vectors.
+- [ ] **P9.81 `pace`: a budget in the caller's units.** (agent:
+      `lunarlight-extractor`, S) A `Budget` counts in a unit the caller
+      names (tokens, characters, requests, bytes), and a length is
+      measured as a limit counts it (bytes, UTF-16 units, code points or
+      graphemes), in the crate and its TS twin, with vectors.
 
 Not now, each with what would change that:
 
