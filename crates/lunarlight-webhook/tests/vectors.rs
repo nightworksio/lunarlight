@@ -120,6 +120,9 @@ mod runner {
             if let Some(code) = given["code"].as_str() {
                 rules = rules.code(Secret::new(code.to_owned()));
             }
+            if given["require_hashes"].as_bool() == Some(true) {
+                rules = rules.require_hashes();
+            }
             if given.get("algorithms").is_some() {
                 let named: Vec<Algorithm> = texts("algorithms")
                     .map(|name| Algorithm::from_jws(name).unwrap())

@@ -10,7 +10,9 @@
 //! the issuer, the audience and the authorized party, the times, how long
 //! ago the user signed in, the nonce, the access token and the code its
 //! `at_hash` and `c_hash` name (3.2.2.9 and 3.3.2.10), and last the claims
-//! the caller states patterns for.
+//! the caller states patterns for. A token need carry neither hash, as Core
+//! allows of one from the token endpoint, unless the caller asks for the
+//! hash of what it names with [`Rules::require_hashes`].
 //!
 //! The token and its claims are credentials: [`IdToken`] shows neither, and
 //! no refusal quotes a claim. A refusal names a claim only by the name the
@@ -103,6 +105,7 @@ pub struct Rules {
     nonce: Option<Secret<String>>,
     access_token: Option<Secret<String>>,
     code: Option<Secret<String>>,
+    hashes_required: bool,
     algorithms: Vec<Algorithm>,
     leeway: Duration,
     max_age: Option<Duration>,
@@ -145,6 +148,7 @@ impl Rules {
             nonce: None,
             access_token: None,
             code: None,
+            hashes_required: false,
             algorithms: ALGORITHMS.to_vec(),
             leeway: LEEWAY,
             max_age: None,
@@ -195,9 +199,10 @@ impl Rules {
     /// 3.2.2.9): the left half of the hash of the access token, in
     /// base64url, by the hash of the token's algorithm, and SHA-512 for
     /// Ed25519. A token that carries none is accepted, as one from the
-    /// token endpoint may; one that names another access token is
-    /// [`Refused::WrongClaim`] of `at_hash`. It is compared in time that
-    /// says nothing of where the two differ.
+    /// token endpoint may, unless [`Rules::require_hashes`] is stated; one
+    /// that names another access token is [`Refused::WrongClaim`] of
+    /// `at_hash`. It is compared in time that says nothing of where the two
+    /// differ.
     #[must_use]
     pub fn access_token(mut self, access_token: Secret<String>) -> Self {
         self.access_token = Some(access_token);
@@ -211,6 +216,20 @@ impl Rules {
     #[must_use]
     pub fn code(mut self, code: Secret<String>) -> Self {
         self.code = Some(code);
+        self
+    }
+
+    /// That a token carries the hash of what these rules name as issued
+    /// with it: its `at_hash` where [`Rules::access_token`] is stated, and
+    /// its `c_hash` where [`Rules::code`] is. Core asks for each of a token
+    /// from the authorization endpoint (3.2.2.10 and 3.3.2.11), and a
+    /// caller that knows its tokens come from there takes none that lacks
+    /// one. A token without the hash of what is named is
+    /// [`Refused::WrongClaim`] of that hash; a hash of what is not named is
+    /// still not asked.
+    #[must_use]
+    pub const fn require_hashes(mut self) -> Self {
+        self.hashes_required = true;
         self
     }
 
@@ -454,15 +473,20 @@ impl Rules {
             }
         }
         for (name, issued) in [("at_hash", &self.access_token), ("c_hash", &self.code)] {
-            if let Some((issued, carried)) = issued.as_ref().zip(claims.get(name)) {
-                let named = carried
-                    .as_str()
-                    .map(|carried| Secret::new(carried.to_owned()));
-                if named != Some(half_hash(algorithm, issued)) {
-                    return Err(Refused::WrongClaim {
-                        what: name.to_owned(),
-                    });
-                }
+            let Some(issued) = issued else {
+                continue;
+            };
+            let carried = claims.get(name);
+            if carried.is_none() && !self.hashes_required {
+                continue;
+            }
+            let named = carried
+                .and_then(Value::as_str)
+                .map(|carried| Secret::new(carried.to_owned()));
+            if named != Some(half_hash(algorithm, issued)) {
+                return Err(Refused::WrongClaim {
+                    what: name.to_owned(),
+                });
             }
         }
         match self.claims.iter().find(|(name, wanted)| {

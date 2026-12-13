@@ -932,3 +932,38 @@ fn an_access_token_and_a_code_are_held_to_the_hashes_a_token_carries() {
         );
     }
 }
+
+#[test]
+fn a_token_held_to_its_hashes_carries_the_hash_of_what_is_named() {
+    let named = |text: &str| Secret::new(text.to_owned());
+    let half = |text: &str| half_hash(Algorithm::Ed25519, &named(text)).expose().clone();
+    let access = rules()
+        .access_token(named("an-invented-access-token"))
+        .require_hashes();
+    let code = rules().code(named("an-invented-code")).require_hashes();
+    let both = access.clone().code(named("an-invented-code"));
+    let at_hash = json!({ "at_hash": half("an-invented-access-token") });
+    let c_hash = json!({ "c_hash": half("an-invented-code") });
+    let wrong = |name: &str| {
+        Some(Refused::WrongClaim {
+            what: name.to_owned(),
+        })
+    };
+    assert!(checked(&access, &signed(&with(&at_hash))).is_ok());
+    assert!(checked(&code, &signed(&with(&c_hash))).is_ok());
+    assert_eq!(refused(&access, &claims()), wrong("at_hash"));
+    assert_eq!(refused(&access, &with(&c_hash)), wrong("at_hash"));
+    assert_eq!(refused(&code, &claims()), wrong("c_hash"));
+    assert_eq!(refused(&code, &with(&at_hash)), wrong("c_hash"));
+    assert_eq!(refused(&both, &with(&at_hash)), wrong("c_hash"));
+    assert_eq!(refused(&both, &with(&c_hash)), wrong("at_hash"));
+    // A hash of what is not named is not asked, and nothing is asked where
+    // nothing is named.
+    let carried = with(&json!({
+        "at_hash": half("an-invented-access-token"),
+        "c_hash": half("an-invented-code"),
+    }));
+    assert!(checked(&both, &signed(&carried)).is_ok());
+    assert!(checked(&rules().require_hashes(), &signed(&carried)).is_ok());
+    assert!(checked(&rules().require_hashes(), &signed(&claims())).is_ok());
+}
