@@ -4,11 +4,6 @@
 # or why they stay apart. A copy that is taken out takes its line out with
 # it, and a new copy is never added here: call the one there is.
 
-# Q13.9: a test writer with room for a bound number of bytes.
-crates/lunarlight-ci/src/lib.rs:testing::<Room as Write>::write_str
-crates/lunarlight-doctor/src/render.rs:testing::<Room as Write>::write_str
-crates/lunarlight-shown/src/lib.rs:tests::<Room as Write>::write_str
-
 # Kept apart (Q13.16): the two `Forge` enums are both in L2, so neither can
 # use the other's; `named(other.name())` converts between them.
 crates/lunarlight-codeowners/src/forge.rs:Forge::name

@@ -91,28 +91,3 @@ pub use id_token::{
 pub use job::{Ci, Job, PullRequest, Variables};
 pub use log::{LogLine, continuing, inert};
 pub use summary::{Inline, LeftOut, STEP_SUMMARY, Summary};
-
-#[cfg(test)]
-pub(crate) mod testing {
-    //! What the tests of every writer here share.
-
-    use std::fmt::{self, Display, Write};
-
-    /// A writer with room for `left` more bytes, which fails past them.
-    struct Room {
-        left: usize,
-    }
-
-    impl Write for Room {
-        fn write_str(&mut self, text: &str) -> fmt::Result {
-            self.left = self.left.checked_sub(text.len()).ok_or(fmt::Error)?;
-            Ok(())
-        }
-    }
-
-    /// Whether `written` fits a writer with room for `room` bytes: a
-    /// writer here hands on the error of the writer it was given.
-    pub(crate) fn fits(written: &impl Display, room: usize) -> bool {
-        write!(Room { left: room }, "{written}").is_ok()
-    }
-}

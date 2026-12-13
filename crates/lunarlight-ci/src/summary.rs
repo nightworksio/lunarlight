@@ -209,7 +209,7 @@ impl<'a, S: AsRef<str>> Summary<'a, S> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::fits;
+    use lunarlight_testkit::fits;
 
     fn inert(text: &str) -> String {
         Inline(text).to_string()
