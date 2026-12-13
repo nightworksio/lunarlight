@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "base/login/several-ats",
+  "input": {
+    "url": "https://a@b:c@h.example/x"
+  },
+  "expect": {
+    "ok": {
+      "login": true,
+      "without": "https://h.example/x"
+    }
+  }
+}

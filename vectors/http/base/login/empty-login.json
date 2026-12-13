@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "base/login/empty-login",
+  "input": {
+    "url": "https://@h.example/"
+  },
+  "expect": {
+    "ok": {
+      "login": true,
+      "without": "https://h.example/"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "base/login/misread-newline-in-the-scheme",
+  "input": {
+    "url": "ht\ntps:user@h.example/"
+  },
+  "expect": {
+    "ok": {
+      "login": true,
+      "without": null
+    }
+  }
+}

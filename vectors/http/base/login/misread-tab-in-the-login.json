@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "base/login/misread-tab-in-the-login",
+  "input": {
+    "url": "https://us\ter@h.example/"
+  },
+  "expect": {
+    "ok": {
+      "login": true,
+      "without": null
+    }
+  }
+}

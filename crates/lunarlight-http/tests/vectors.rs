@@ -69,7 +69,10 @@
 //! `authority`, a URL's host and port, and `expect` is
 //! `{ "ok": { "host", "port" } }`, the host as written and the port as a
 //! number or `null` where none is written, or its kind where it is
-//! refused: `host` or `port`.
+//! refused: `host` or `port`. A case of `base/login/` has `url`, and
+//! `expect` is `{ "ok": { "login", "without" } }`: whether a reader finds
+//! a login in it, and the URL with the login left out, as it is where it
+//! has none, or `null` where the login cannot be left out.
 //!
 //! A case of `rate-limit/` has `status` and `headers` in its `input`, and
 //! `expect` is `{ "ok": { "limited", "wait" } }`: whether the response
@@ -280,7 +283,7 @@ mod cookie;
 mod runner {
     use std::collections::BTreeMap;
 
-    use lunarlight_http::base::{host_and_port, origin_of};
+    use lunarlight_http::base::{has_login, host_and_port, origin_of, without_login};
     use lunarlight_http::reference::resolve;
     use lunarlight_http::structured::{
         Bare, Item, Member, Parameters, StructuredError, parse_dictionary,
@@ -569,6 +572,10 @@ mod runner {
         if case.starts_with("base/origin/") {
             let url = input.url.as_deref().expect("the vector names a URL");
             return json!({ "ok": origin_of(url) });
+        }
+        if case.starts_with("base/login/") {
+            let url = input.url.as_deref().expect("the vector names a URL");
+            return json!({ "ok": { "login": has_login(url), "without": without_login(url) } });
         }
         if case.starts_with("base/below/") {
             let base = input.base.as_deref().expect("the vector names a base");

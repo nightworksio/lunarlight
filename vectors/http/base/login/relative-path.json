@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "base/login/relative-path",
+  "input": {
+    "url": "a/user@b"
+  },
+  "expect": {
+    "ok": {
+      "login": false,
+      "without": "a/user@b"
+    }
+  }
+}

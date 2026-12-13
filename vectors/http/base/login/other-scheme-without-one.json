@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "base/login/other-scheme-without-one",
+  "input": {
+    "url": "mailto:user@mail.example"
+  },
+  "expect": {
+    "ok": {
+      "login": false,
+      "without": "mailto:user@mail.example"
+    }
+  }
+}

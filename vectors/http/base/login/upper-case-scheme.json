@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "base/login/upper-case-scheme",
+  "input": {
+    "url": "HTTPS://user@H.example/"
+  },
+  "expect": {
+    "ok": {
+      "login": true,
+      "without": "HTTPS://H.example/"
+    }
+  }
+}

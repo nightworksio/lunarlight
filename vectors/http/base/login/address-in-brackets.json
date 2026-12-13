@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "base/login/address-in-brackets",
+  "input": {
+    "url": "http://u@[::1]:8080/x"
+  },
+  "expect": {
+    "ok": {
+      "login": true,
+      "without": "http://[::1]:8080/x"
+    }
+  }
+}

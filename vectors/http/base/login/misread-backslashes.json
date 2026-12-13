@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "base/login/misread-backslashes",
+  "input": {
+    "url": "https:\\\\user@h.example/x"
+  },
+  "expect": {
+    "ok": {
+      "login": true,
+      "without": null
+    }
+  }
+}

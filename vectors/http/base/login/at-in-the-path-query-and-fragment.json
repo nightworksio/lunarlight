@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "base/login/at-in-the-path-query-and-fragment",
+  "input": {
+    "url": "https://registry.example/v2/@me?to=a@b#c@d"
+  },
+  "expect": {
+    "ok": {
+      "login": false,
+      "without": "https://registry.example/v2/@me?to=a@b#c@d"
+    }
+  }
+}

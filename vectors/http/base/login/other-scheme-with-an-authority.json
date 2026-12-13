@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "base/login/other-scheme-with-an-authority",
+  "input": {
+    "url": "ssh://git@host.example/repo"
+  },
+  "expect": {
+    "ok": {
+      "login": true,
+      "without": "ssh://host.example/repo"
+    }
+  }
+}

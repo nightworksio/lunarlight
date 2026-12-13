@@ -88,7 +88,9 @@
 //!   is below it told by its origin, which [`origin_of`](base::origin_of)
 //!   writes one way for every URL, and a URL's host and port, which
 //!   [`host_and_port`](base::host_and_port) reads one way for every
-//!   component that dials or matches a host.
+//!   component that dials or matches a host. Whether a URL carries a
+//!   login, as any reader of it finds one, [`has_login`](base::has_login)
+//!   says, and [`without_login`](base::without_login) leaves it out.
 //! - A listing read back by a [`poll`], a page at a time, to where the
 //!   poll before stopped: a [`Cursor`] keeps the [`Validators`] the
 //!   server last answered with, when the newest item it listed was made

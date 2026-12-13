@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "base/login/none",
+  "input": {
+    "url": "https://registry.example/v2/"
+  },
+  "expect": {
+    "ok": {
+      "login": false,
+      "without": "https://registry.example/v2/"
+    }
+  }
+}

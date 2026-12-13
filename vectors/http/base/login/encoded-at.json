@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "base/login/encoded-at",
+  "input": {
+    "url": "https://user%40h.example/"
+  },
+  "expect": {
+    "ok": {
+      "login": false,
+      "without": "https://user%40h.example/"
+    }
+  }
+}
