@@ -1,5 +1,6 @@
 //! Where a request's URL leads, read once for everyone.
 
+use lunarlight_http::base::has_login;
 use lunarlight_secret::{Secret, SecretText};
 use url::{Host, Url};
 
@@ -29,7 +30,8 @@ impl Destination {
     /// `localhost。。` are read as `localhost..`, so it is refused here,
     /// before any check reads a name that is written past what it judges.
     pub(crate) fn of(text: &SecretText) -> Result<Self, Inward> {
-        let url = Url::parse(&text.expose()).map_err(|_| Inward::Nameless)?;
+        let written = text.expose();
+        let url = Url::parse(&written).map_err(|_| Inward::Nameless)?;
         let (Some(origin), Some(host)) = (origins::of(&url), url.host_str()) else {
             return Err(Inward::Nameless);
         };
@@ -38,7 +40,8 @@ impl Destination {
         {
             return Err(Inward::Nameless);
         }
-        if !url.username().is_empty() || url.password().is_some() {
+        // A login any reader of the text finds, the client's among them.
+        if has_login(&written) {
             return Err(Inward::Addressed);
         }
         let host = host.to_owned();
