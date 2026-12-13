@@ -1,0 +1,47 @@
+{
+  "component": "forge",
+  "case": "poll/github-a-listing-that-ends-at-the-most-pages-is-not-cut",
+  "input": {
+    "forge": "github",
+    "call": {
+      "releases": {}
+    },
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "gone"
+      ]
+    },
+    "most_pages": 1,
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"tag_name\": \"v2\", \"html_url\": \"https://example/v2\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        "v2"
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "v2",
+          "gone"
+        ]
+      },
+      "asked": [
+        "https://api.github.com/repos/acme/app/releases?per_page=100"
+      ],
+      "conditional": []
+    }
+  }
+}
