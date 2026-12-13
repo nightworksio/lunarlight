@@ -249,6 +249,30 @@ fn the_next_cursor_remembers_twice_the_ids_the_read_listed() {
 }
 
 #[test]
+fn a_feed_that_answers_no_entries_keeps_what_the_cursor_had_seen() {
+    let poll = Poll::new(ADDRESS, seen(&["c", "b", "a"]), 4);
+    let (found, _) = polled(poll, vec![ok(&atom(&[], None))]);
+    let found = found.unwrap();
+    assert_eq!(found.entries().len(), 0);
+    assert_eq!(found.cursor().seen(), ["c", "b", "a"]);
+    // So the entries it lists again are not found again.
+    let poll = Poll::new(ADDRESS, found.cursor().clone(), 4);
+    let (found, _) = polled(poll, vec![ok(&atom(&["c", "b"], None))]);
+    assert_eq!(found.unwrap().entries().len(), 0);
+}
+
+#[test]
+fn what_the_cursor_had_seen_is_kept_up_to_twice_the_most_entries_a_page_holds() {
+    let poll =
+        Poll::new(ADDRESS, seen(&["e", "d", "c", "b", "a"]), 4).options(Options::new().entries(2));
+    let (found, _) = polled(poll, vec![ok(&atom(&["f"], None))]);
+    assert_eq!(found.unwrap().cursor().seen(), ["f", "e", "d", "c"]);
+    let poll = Poll::new(ADDRESS, seen(&["c", "b", "a"]), 4).options(Options::new().entries(1));
+    let (found, _) = polled(poll, vec![ok(&atom(&["a"], None))]);
+    assert_eq!(found.unwrap().cursor().seen(), ["a", "c"]);
+}
+
+#[test]
 fn starting_again_reads_from_the_address_afresh() {
     let mut poll = Poll::new(ADDRESS, seen(&["x"]), 4);
     poll.start();

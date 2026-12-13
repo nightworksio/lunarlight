@@ -154,7 +154,13 @@ impl fmt::Debug for Polled {
 ///
 /// The next cursor remembers twice as many ids as the read listed: its
 /// own, and as many of those read before, for an entry that leaves the
-/// feed and comes back, as a feed of what is read most writes them.
+/// feed and comes back, as a feed of what is read most writes them. It
+/// never remembers fewer than the cursor before held, up to twice the most
+/// entries the options let a page hold: a feed that answers no entries
+/// once, or fewer than it held, would otherwise forget what it had seen,
+/// and each entry it then lists again would be found again. The bound
+/// keeps a cursor the caller made larger than any read leaves from being
+/// carried on whole, as each entry a page lists is looked up in it.
 pub struct Poll {
     address: SecretText,
     options: Options,
@@ -228,10 +234,24 @@ impl Poll {
     fn done(&mut self) -> Step<Polled> {
         Step::Done(Polled {
             entries: std::mem::take(&mut self.found),
-            cursor: self.read.cursor(self.listed.saturating_mul(2)),
+            cursor: self.read.cursor(self.remembered()),
             cut: self.read.cut(),
             changed: self.read.changed(),
         })
+    }
+}
+
+impl Poll {
+    /// How many ids the next cursor remembers: twice as many as the read
+    /// listed, and no fewer than the cursor before held, up to twice the
+    /// most entries a page may hold.
+    fn remembered(&self) -> usize {
+        let held = self
+            .before
+            .seen()
+            .len()
+            .min(self.options.entries.saturating_mul(2));
+        self.listed.saturating_mul(2).max(held)
     }
 }
 
