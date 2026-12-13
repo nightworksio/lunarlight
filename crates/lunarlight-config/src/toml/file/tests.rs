@@ -596,7 +596,10 @@ fn the_empty_key_is_a_key_like_any_other() {
     let error = file.set(&["", ""], &Value::Integer(2)).unwrap_err();
     assert_eq!((error.kind(), error.at()), ("path", Some(0)));
     file.set(&["u", "", "v"], &Value::Integer(3)).unwrap();
-    assert_eq!(file.text(), "\"\" = 1\n[t]\n\"\" = true\n\n[u.\"\"]\nv = 3\n");
+    assert_eq!(
+        file.text(),
+        "\"\" = 1\n[t]\n\"\" = true\n\n[u.\"\"]\nv = 3\n"
+    );
     assert_eq!(file.remove(&[""]), Ok(true));
     assert_eq!(file.text(), "[t]\n\"\" = true\n\n[u.\"\"]\nv = 3\n");
 }
