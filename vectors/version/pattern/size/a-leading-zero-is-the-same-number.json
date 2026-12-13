@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "pattern/size/a-leading-zero-is-the-same-number",
+  "input": {
+    "pattern": "{package} {from} {to}",
+    "title": "x 01.2 1.3"
+  },
+  "expect": {
+    "ok": {
+      "package": "x",
+      "from": "01.2",
+      "to": "1.3",
+      "size": "minor"
+    }
+  }
+}

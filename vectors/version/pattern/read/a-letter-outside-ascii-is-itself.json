@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "pattern/read/a-letter-outside-ascii-is-itself",
+  "input": {
+    "pattern": "é{package}",
+    "title": "Éx"
+  },
+  "expect": {
+    "ok": null
+  }
+}

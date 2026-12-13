@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "pattern/read/a-letter-outside-ascii-matches-itself",
+  "input": {
+    "pattern": "é{package}",
+    "title": "éx"
+  },
+  "expect": {
+    "ok": {
+      "package": "x",
+      "from": null,
+      "to": null,
+      "size": null
+    }
+  }
+}

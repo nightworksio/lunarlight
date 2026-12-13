@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "pattern/read/a-package-and-both-versions",
+  "input": {
+    "pattern": "deps: {package} {from} -> {to}",
+    "title": "deps: serde 1.0.1 -> v1.0.2"
+  },
+  "expect": {
+    "ok": {
+      "package": "serde",
+      "from": "1.0.1",
+      "to": "1.0.2",
+      "size": "patch"
+    }
+  }
+}

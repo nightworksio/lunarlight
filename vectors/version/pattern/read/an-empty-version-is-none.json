@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "pattern/read/an-empty-version-is-none",
+  "input": {
+    "pattern": "{package} -> {to}",
+    "title": "a -> "
+  },
+  "expect": {
+    "ok": null
+  }
+}

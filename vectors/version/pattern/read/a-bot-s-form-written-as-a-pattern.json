@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "pattern/read/a-bot-s-form-written-as-a-pattern",
+  "input": {
+    "pattern": "*bump {package} from {from} to {to}*",
+    "title": "build(deps): Bump crate-ci/typos from 1.52.1 to 1.52.2 in the actions group"
+  },
+  "expect": {
+    "ok": {
+      "package": "crate-ci/typos",
+      "from": "1.52.1",
+      "to": "1.52.2",
+      "size": "patch"
+    }
+  }
+}

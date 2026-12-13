@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "pattern/read/a-version-is-its-whole-run",
+  "input": {
+    "pattern": "{package} -> {to}",
+    "title": "a -> 1.2.3 now"
+  },
+  "expect": {
+    "ok": null
+  }
+}

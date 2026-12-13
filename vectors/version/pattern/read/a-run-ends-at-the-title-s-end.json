@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "pattern/read/a-run-ends-at-the-title-s-end",
+  "input": {
+    "pattern": "{package}@{from}..{to}",
+    "title": "a@1..2"
+  },
+  "expect": {
+    "ok": null
+  }
+}

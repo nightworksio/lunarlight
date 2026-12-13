@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "pattern/refused/empty",
+  "input": {
+    "pattern": "",
+    "title": ""
+  },
+  "expect": {
+    "error": "no_package"
+  }
+}

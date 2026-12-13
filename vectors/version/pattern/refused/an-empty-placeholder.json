@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "pattern/refused/an-empty-placeholder",
+  "input": {
+    "pattern": "{} {package}",
+    "title": "a"
+  },
+  "expect": {
+    "error": "unknown"
+  }
+}

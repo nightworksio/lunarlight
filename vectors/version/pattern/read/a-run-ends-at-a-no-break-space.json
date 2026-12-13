@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "pattern/read/a-run-ends-at-a-no-break-space",
+  "input": {
+    "pattern": "{package} -> {to}*",
+    "title": "a -> 1.2\u00a0now"
+  },
+  "expect": {
+    "ok": {
+      "package": "a",
+      "from": null,
+      "to": "1.2",
+      "size": null
+    }
+  }
+}

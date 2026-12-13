@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "pattern/refused/the-package-repeated",
+  "input": {
+    "pattern": "{package} {package}",
+    "title": "a b"
+  },
+  "expect": {
+    "error": "repeated"
+  }
+}

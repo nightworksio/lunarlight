@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "pattern/read/an-empty-package-is-none",
+  "input": {
+    "pattern": "Bump {package}",
+    "title": "Bump "
+  },
+  "expect": {
+    "ok": null
+  }
+}

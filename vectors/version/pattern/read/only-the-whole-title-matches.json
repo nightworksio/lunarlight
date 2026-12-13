@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "pattern/read/only-the-whole-title-matches",
+  "input": {
+    "pattern": "Bump {package} to {to}",
+    "title": "Bump a to 2 now"
+  },
+  "expect": {
+    "ok": null
+  }
+}

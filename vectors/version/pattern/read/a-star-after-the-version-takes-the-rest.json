@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "pattern/read/a-star-after-the-version-takes-the-rest",
+  "input": {
+    "pattern": "{package} to {to}*",
+    "title": "a to b to 3"
+  },
+  "expect": {
+    "ok": {
+      "package": "a",
+      "from": null,
+      "to": "b",
+      "size": null
+    }
+  }
+}

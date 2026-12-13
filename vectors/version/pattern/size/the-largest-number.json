@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "pattern/size/the-largest-number",
+  "input": {
+    "pattern": "{package} {from} {to}",
+    "title": "x 18446744073709551615 1"
+  },
+  "expect": {
+    "ok": {
+      "package": "x",
+      "from": "18446744073709551615",
+      "to": "1",
+      "size": "major"
+    }
+  }
+}

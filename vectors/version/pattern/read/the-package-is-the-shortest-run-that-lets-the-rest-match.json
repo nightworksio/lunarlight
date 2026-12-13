@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "pattern/read/the-package-is-the-shortest-run-that-lets-the-rest-match",
+  "input": {
+    "pattern": "{package} to {to}",
+    "title": "a to b to 3"
+  },
+  "expect": {
+    "ok": {
+      "package": "a to b",
+      "from": null,
+      "to": "3",
+      "size": null
+    }
+  }
+}

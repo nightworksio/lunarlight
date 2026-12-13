@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "pattern/refused/no-package",
+  "input": {
+    "pattern": "Bump {to}",
+    "title": "Bump 2"
+  },
+  "expect": {
+    "error": "no_package"
+  }
+}

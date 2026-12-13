@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "pattern/read/a-version-before-a-suffix",
+  "input": {
+    "pattern": "{package} -> {to} *",
+    "title": "a -> 1.2 (major)"
+  },
+  "expect": {
+    "ok": {
+      "package": "a",
+      "from": null,
+      "to": "1.2",
+      "size": null
+    }
+  }
+}

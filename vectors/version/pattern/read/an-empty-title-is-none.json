@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "pattern/read/an-empty-title-is-none",
+  "input": {
+    "pattern": "*{package}*",
+    "title": ""
+  },
+  "expect": {
+    "ok": null
+  }
+}

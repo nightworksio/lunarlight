@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "pattern/read/the-package-alone",
+  "input": {
+    "pattern": "deps: refresh {package}",
+    "title": "DEPS: Refresh lockfile"
+  },
+  "expect": {
+    "ok": {
+      "package": "lockfile",
+      "from": null,
+      "to": null,
+      "size": null
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "pattern/size/a-v-is-left-off-first",
+  "input": {
+    "pattern": "{package} {from} {to}",
+    "title": "x v1.9 2.0"
+  },
+  "expect": {
+    "ok": {
+      "package": "x",
+      "from": "1.9",
+      "to": "2.0",
+      "size": "major"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "pattern/size/nothing-moved",
+  "input": {
+    "pattern": "{package} {from} {to}",
+    "title": "x 1.2.3 1.2.3"
+  },
+  "expect": {
+    "ok": {
+      "package": "x",
+      "from": "1.2.3",
+      "to": "1.2.3",
+      "size": "same"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "pattern/read/a-v-is-left-off-only-before-a-digit",
+  "input": {
+    "pattern": "{package} {from} {to}",
+    "title": "a vnext v2"
+  },
+  "expect": {
+    "ok": {
+      "package": "a",
+      "from": "vnext",
+      "to": "2",
+      "size": null
+    }
+  }
+}

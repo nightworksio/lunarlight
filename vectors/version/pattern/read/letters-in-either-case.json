@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "pattern/read/letters-in-either-case",
+  "input": {
+    "pattern": "Bump {package} to {to}",
+    "title": "BUMP Serde TO V2"
+  },
+  "expect": {
+    "ok": {
+      "package": "Serde",
+      "from": null,
+      "to": "2",
+      "size": null
+    }
+  }
+}

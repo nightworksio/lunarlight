@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "pattern/read/a-space-in-a-pattern-is-only-a-space",
+  "input": {
+    "pattern": "{package} -> {to} *",
+    "title": "a -> 1.2\tnow"
+  },
+  "expect": {
+    "ok": null
+  }
+}

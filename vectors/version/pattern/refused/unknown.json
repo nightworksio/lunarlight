@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "pattern/refused/unknown",
+  "input": {
+    "pattern": "{package} {by}",
+    "title": "a b"
+  },
+  "expect": {
+    "error": "unknown"
+  }
+}

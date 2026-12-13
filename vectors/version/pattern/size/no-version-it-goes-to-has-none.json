@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "pattern/size/no-version-it-goes-to-has-none",
+  "input": {
+    "pattern": "{package} {from}",
+    "title": "x 1.2"
+  },
+  "expect": {
+    "ok": {
+      "package": "x",
+      "from": "1.2",
+      "to": null,
+      "size": null
+    }
+  }
+}

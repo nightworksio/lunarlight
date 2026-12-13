@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "pattern/size/the-minor-moved",
+  "input": {
+    "pattern": "{package} {from} {to}",
+    "title": "x 1.0.1 1.1.0"
+  },
+  "expect": {
+    "ok": {
+      "package": "x",
+      "from": "1.0.1",
+      "to": "1.1.0",
+      "size": "minor"
+    }
+  }
+}

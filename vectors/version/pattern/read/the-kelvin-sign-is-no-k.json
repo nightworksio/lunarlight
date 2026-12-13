@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "pattern/read/the-kelvin-sign-is-no-k",
+  "input": {
+    "pattern": "k{package}",
+    "title": "\u212ax"
+  },
+  "expect": {
+    "ok": null
+  }
+}

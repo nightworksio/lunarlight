@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "pattern/size/a-step-down-has-its-size",
+  "input": {
+    "pattern": "{package} {from} {to}",
+    "title": "x 2.0.0 1.0.0"
+  },
+  "expect": {
+    "ok": {
+      "package": "x",
+      "from": "2.0.0",
+      "to": "1.0.0",
+      "size": "major"
+    }
+  }
+}

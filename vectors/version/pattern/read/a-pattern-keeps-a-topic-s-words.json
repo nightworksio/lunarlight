@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "pattern/read/a-pattern-keeps-a-topic-s-words",
+  "input": {
+    "pattern": "*update {package} to {to}*",
+    "title": "Update actions/checkout action to v5 (major)"
+  },
+  "expect": {
+    "ok": {
+      "package": "actions/checkout action",
+      "from": null,
+      "to": "5",
+      "size": null
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "pattern/refused/unclosed-before-repeated",
+  "input": {
+    "pattern": "{package}{package}{x",
+    "title": "a"
+  },
+  "expect": {
+    "error": "unclosed"
+  }
+}

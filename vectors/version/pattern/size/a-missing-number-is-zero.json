@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "pattern/size/a-missing-number-is-zero",
+  "input": {
+    "pattern": "{package} {from} {to}",
+    "title": "x 0.3 0.3.1"
+  },
+  "expect": {
+    "ok": {
+      "package": "x",
+      "from": "0.3",
+      "to": "0.3.1",
+      "size": "patch"
+    }
+  }
+}
