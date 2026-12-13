@@ -553,14 +553,14 @@ fn an_index_read_leniently_resolves_past_an_entry_that_is_no_descriptor() {
     let resolved = found.unwrap().unwrap();
     assert_eq!(resolved.digest().to_string(), image);
     assert_eq!(resolved.index().unwrap().manifests().len(), 1);
-    // The entry chosen is read strictly.
+    // The entry chosen is read strictly, its digest first.
     let (found, _) = driven(
         session
             .image("3.20", Platform::parse("linux/arm64").unwrap())
             .unwrap(),
         vec![response(200, &[], index.as_bytes())],
     );
-    assert_eq!(found.map(|_| ()), Err(Kind::Malformed));
+    assert_eq!(found.map(|_| ()), Err(Kind::UnsupportedAlgorithm));
     // Read strictly, the index is refused.
     let mut strict = Session::pull(&registry(Limits::default()), "acme/app").unwrap();
     let (found, _) = driven(

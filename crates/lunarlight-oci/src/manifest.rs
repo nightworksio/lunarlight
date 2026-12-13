@@ -135,10 +135,13 @@ impl Descriptor {
             image: stands_for_image(&annotations, platform.as_ref()),
             platform: platform.clone(),
         };
+        // The digest is read first, so that an entry whose digest is not
+        // one is refused, as it is in a lenient reading too, whatever else
+        // it lacks.
+        let digest = digest.map_err(|error| refused(error.reason()))?;
         let (Some(media_type), Some(size)) = (written.media_type, written.size) else {
             return Err(refused(Kind::Malformed));
         };
-        let digest = digest.map_err(|error| refused(error.reason()))?;
         Ok(Self {
             media_type,
             digest,

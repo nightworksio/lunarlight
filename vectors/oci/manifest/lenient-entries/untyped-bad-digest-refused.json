@@ -1,0 +1,12 @@
+{
+  "component": "oci",
+  "case": "manifest/lenient-entries/untyped-bad-digest-refused",
+  "input": {
+    "body": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.index.v1+json\",\"manifests\":[{\"digest\":\"nonsense\"},{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:6ddf74dfb6187e856dab57d2bf87ab6ae10f093dd7ced7ec1f6d485eff7e7649\",\"size\":7,\"platform\":{\"os\":\"linux\",\"architecture\":\"amd64\"}}]}",
+    "entries": "lenient",
+    "platform": "linux/amd64"
+  },
+  "expect": {
+    "error": "bad_digest"
+  }
+}
