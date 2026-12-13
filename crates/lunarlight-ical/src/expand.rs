@@ -592,8 +592,14 @@ impl Expanding<'_> {
             if excluded.contains(&at) || replaced.contains(&at) {
                 continue;
             }
+            // The last override of this and the future at or before the
+            // time moves it, and the time it names is answered by the
+            // override itself.
+            let latest = futures.iter().rev().find(|(from, ..)| *from <= at);
+            if latest.is_some_and(|(from, ..)| *from == at) {
+                continue;
+            }
             let id = frame.form(at);
-            let latest = futures.iter().rev().find(|(from, ..)| *from < at);
             let occurrence = match latest {
                 Some((_, by, own_length, own_frame, each)) => {
                     let Ok(moved_to) = at.checked_add(by.seconds()) else {
@@ -609,9 +615,10 @@ impl Expanding<'_> {
     }
 
     /// Answers each of `overrides`, and says which times of the recurrence
-    /// read by `frame` they replace, by the instants those start at, and
-    /// for those that replace the later times too, how far they move them,
-    /// for how long, in which frame and as which event.
+    /// read by `frame` those of one time replace, by the instants those
+    /// start at, and for those of this and the future, which replace theirs
+    /// and the later ones, the instant they start from, how far they move
+    /// the later times, for how long, in which frame and as which event.
     fn overrides(
         &mut self,
         overrides: &[Override<'_>],
@@ -623,7 +630,6 @@ impl Expanding<'_> {
             let Some(at) = self.place(component, id, frame)? else {
                 continue;
             };
-            replaced.push(at);
             let start = each.start().unwrap_or(id);
             if range == Range::ThisAndFuture {
                 let own = self.frame(component, start)?;
@@ -633,6 +639,8 @@ impl Expanding<'_> {
                 });
                 let length = self.length(component, each, &own)?;
                 futures.push((at, by, length, own, Arc::clone(each)));
+            } else {
+                replaced.push(at);
             }
             self.single(component, each, start, Some(frame))?;
         }
