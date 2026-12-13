@@ -7,7 +7,9 @@
 //! added and taken away give each other back, and it is the first of its own
 //! fallbacks. A header holds no more ranges than it reads entries, and
 //! chooses only among the tags there are. A spelling that reads writes its
-//! tag back, and reads that as the same tag. A name names a language that is
+//! tag back, and reads that as the same tag; a name read in any spelling is
+//! read so by the system told, and what that system writes is told as some
+//! system's that reads it as the same tag. A name names a language that is
 //! named so again, a tag's names are of that language, and a code of ISO
 //! 639-1 is a language of two letters.
 
@@ -101,12 +103,24 @@ fuzz_target!(|data: &[u8]| {
     chosen(&available, lookup(accept.ranges(), &available));
     assert_eq!(AcceptLanguage::read(text), accept);
 
-    for spelling in [Spelling::Posix, Spelling::Android, Spelling::Underscored] {
+    let every = [
+        Spelling::Posix,
+        Spelling::Android,
+        Spelling::Underscored,
+        Spelling::Bcp47,
+    ];
+    for spelling in every {
         let Ok(read) = spelling.read(text).map_err(|error| said(&error)) else {
             continue;
         };
         let written = spelling.write(&read).expect("what was read is written");
         assert_eq!(spelling.read(&written).as_ref(), Ok(&read), "{written}");
+    }
+    if let Ok((read, spelling)) = Spelling::read_any(text).map_err(|error| said(&error)) {
+        assert_eq!(spelling.read(text).as_ref(), Ok(&read), "{text}");
+        let written = spelling.write(&read).expect("what was read is written");
+        let again = Spelling::read_any(&written).map(|(again, _)| again);
+        assert_eq!(again.as_ref(), Ok(&read), "{written}");
     }
 });
 
