@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use lunarlight_store::{
-    Answer, Answers, Column, Dialect, Said, Sql, Statement, StoreError, Unreadable, Value,
+    Answer, Answers, Column, Dialect, Said, Sql, Statement, StoreError, Unreadable, Value, sqlite,
 };
 use rusqlite::types::{ToSqlOutput, ValueRef};
 use rusqlite::{Connection, Row, Transaction, TransactionBehavior, params_from_iter};
@@ -183,28 +183,27 @@ fn bound(value: &Value) -> ToSqlOutput<'_> {
 /// One that no [`Value`] holds is refused. The reason names no column; the
 /// error's [`Said`] names it and what it held, for a caller that words it.
 fn read(row: &Row<'_>, index: usize, place: usize) -> Result<Value, StoreError> {
-    let holds = |held: Unreadable, why: &str| {
-        let reason = format!("statement {place}: a column holds {why}");
-        let name = row.as_ref().column_name(index).unwrap_or_default();
-        let column = Column {
-            index,
-            name: name.to_owned(),
-            held,
-        };
-        let said = Said::new(format!("a column holds {why}")).with_column(column);
-        Err(StoreError::refused(reason).with_said(said))
+    let name = || row.as_ref().column_name(index).unwrap_or_default();
+    let at = |error: StoreError| {
+        let reason = format!("statement {place}: {}", error.reason());
+        Err(error.with_reason(reason))
     };
     match row.get_ref(index).map_err(|error| unrun(place, error))? {
         ValueRef::Null => Ok(Value::Null),
         ValueRef::Integer(integer) => Ok(Value::Integer(integer)),
         ValueRef::Blob(bytes) => Ok(Value::Bytes(bytes.to_vec())),
-        ValueRef::Text(text) => match std::str::from_utf8(text) {
-            Ok(text) => Ok(Value::Text(text.to_owned())),
-            Err(_) => holds(Unreadable::TextNotUtf8, "text that is not UTF-8"),
-        },
-        ValueRef::Real(_) => holds(
-            Unreadable::Fraction,
-            "a fraction; cast it to text in the statement",
+        ValueRef::Text(text) => std::str::from_utf8(text).map_or_else(
+            |_| {
+                let why = "a column holds text that is not UTF-8";
+                let column = Column {
+                    index,
+                    name: name().to_owned(),
+                    held: Unreadable::TextNotUtf8,
+                };
+                at(StoreError::refused(why).with_said(Said::new(why).with_column(column)))
+            },
+            |text| Ok(Value::Text(text.to_owned())),
         ),
+        ValueRef::Real(_) => at(sqlite::fraction(index, name())),
     }
 }
