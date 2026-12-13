@@ -14,7 +14,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     activitypub: 11_200,
     // The breaker with its hash of a target, the JSON it is kept as and what refuses one that is
     // none, which quotes a kept text by its first characters; UTF-8 and the cut are `bytes`'.
-    backoff: 2_100,
+    // Raised for the token bucket and its rate, worked out in whole numbers past 2^53 as Rust's
+    // 64 bits are, and the JSON it is kept as.
+    backoff: 2_600,
     // With SHA-256, which a package that needs a digest at once takes from here, ASCII's case both
     // ways, where bytes stop being UTF-8, and JSON somebody else wrote read as serde_json reads it,
     // its integers exact where asked, a text cut after its first characters, the bytes of UTF-8 a

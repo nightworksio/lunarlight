@@ -19,6 +19,10 @@
  *   time through as a trial once a pause is over, each answered with its {@link Outcome}. A failure
  *   about the {@link Target} counted last is not counted again, and a refusal for a rate limit
  *   opens it at once. It reads no clock, and is kept as the same JSON as in Rust.
+ * - {@link Bucket}, a token bucket of a {@link Rate}: a plain value a store can hold, which lets a
+ *   burst of requests through at once and one more each interval, and says of a request it refuses
+ *   how long until it would go, as {@link Taken}. It is kept as one instant, when it is full again,
+ *   the same JSON as in Rust, so processes that share no memory share one bucket through a store.
  */
 
 export { Backoff, Jitter, MOST_FAILURES, MOST_WAIT, share } from './backoff.ts';
@@ -33,3 +37,4 @@ export {
     Trip,
     UnreadableBreaker,
 } from './breaker.ts';
+export { Bucket, type KeptBucket, Rate, type Taken, UnreadableBucket } from './bucket.ts';

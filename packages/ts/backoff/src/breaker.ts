@@ -408,10 +408,10 @@ function admission(kind: AdmissionKind, until: number | undefined, breaker: Brea
 }
 
 /**
- * `now`, a whole number of milliseconds since 1970, held to the instants a breaker holds: one before
- * 1970 is 1970.
+ * `now`, a whole number of milliseconds since 1970, held to the instants a breaker and a bucket
+ * hold: one before 1970 is 1970.
  */
-function instant(now: number): number {
+export function instant(now: number): number {
     if (!Number.isInteger(now)) {
         throw new RangeError(`the time is a whole number of milliseconds since 1970, not ${now}`);
     }

@@ -1,7 +1,8 @@
 # @nightworksio/lunarlight-backoff
 
 How long to wait before trying again, how a wait is spread at random,
-and when to stop asking a service that keeps failing.
+when to stop asking a service that keeps failing, and how fast requests
+may come.
 A client that tries again at once makes a failure worse, and clients that
 failed together try again together; waiting longer each time and moving
 each wait by a random share answers both. It works each wait out as the
@@ -58,6 +59,32 @@ const breaker = admitted.breaker.settle(trip, admitted, failed, Date.now(), draw
   rate limit opens it at once, and a request never sent says nothing.
   What is which is the caller's to say, who knows the service.
 - A kept breaker that is not one is an `UnreadableBreaker`, of kind
+  `unreadable`.
+
+`Bucket` is a token bucket of a `Rate`: `burst` requests at once, and
+one more each `every` milliseconds. It is kept as one instant, when it
+is full again, so it needs no refilling, and `toJSON()` and
+`Bucket.from()` keep it as `{ "full_at_ms" }`, the JSON the Rust crate
+keeps: a limit on requests coming in is shared by every isolate that
+reads the store. Like a breaker it never changes and reads no clock.
+
+```ts
+import { Bucket, Rate } from '@nightworksio/lunarlight-backoff';
+
+const rate = new Rate(1000, 20);
+const taken = Bucket.from(JSON.parse(stored)).take(rate, Date.now());
+if (!taken.admitted) {
+    // Refused: ask again in taken.wait milliseconds, or never where it is undefined.
+}
+// Keep taken.bucket where the store still holds what was read.
+```
+
+- A refused take changes nothing, a cost past the burst never goes, and
+  a rate whose `every` is 0 paces nothing. `peek()` answers as a take
+  would, and `giveBack()` returns what a later limit refused.
+- `remaining` and `fullIn` are what a rate limit's fields say: how many
+  requests it still holds, and how long until it is full.
+- A kept bucket that is not one is an `UnreadableBucket`, of kind
   `unreadable`.
 
 Every wait is worked out in whole milliseconds from a draw of 16 bits, so

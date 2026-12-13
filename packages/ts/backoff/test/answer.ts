@@ -7,8 +7,11 @@ import {
     type Admission,
     Backoff,
     Breaker,
+    Bucket,
     Jitter,
     type Outcome,
+    Rate,
+    type Taken,
     Target,
     Trip,
     share,
@@ -52,6 +55,13 @@ export function answer(input: Fields): unknown {
         case 'target': {
             const { name } = fields(rest, ['name']);
             return { hash: Target.of(text(name)).get() };
+        }
+        case 'bucket':
+            return filled(rest);
+        case 'kept-bucket': {
+            // A kept bucket that is not one throws an `UnreadableBucket`, whose kind is the error.
+            const { kept } = fields(rest, ['kept']);
+            return { bucket: Bucket.from(kept).toJSON() };
         }
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
@@ -103,6 +113,43 @@ function stepped(input: Fields): unknown {
             }
             breaker = breaker.settle(trip, admitted, outcome(event), now, maybe(draw));
             return { breaker: breaker.toJSON() };
+        }),
+    };
+}
+
+/** A bucket taken through its steps, each answered with the bucket after it. */
+function filled(input: Fields): unknown {
+    const { rate: given, bucket: kept, steps } = fields(input, ['rate', 'bucket', 'steps']);
+    const { every_ms, burst } = fields(given, ['every_ms', 'burst']);
+    const rate = new Rate(number(every_ms), number(burst));
+    let bucket = kept === undefined ? Bucket.FULL : Bucket.from(kept);
+    return {
+        steps: list(steps).map((step) => {
+            const { at_ms, event, cost } = fields(step, ['at_ms', 'event', 'cost']);
+            let taken: Taken;
+            switch (text(event)) {
+                case 'give_back':
+                    bucket = bucket.giveBack(rate, number(cost));
+                    return { bucket: bucket.toJSON() };
+                case 'take':
+                    taken = bucket.take(rate, number(at_ms), number(cost));
+                    break;
+                case 'peek':
+                    taken = bucket.peek(rate, number(at_ms), number(cost));
+                    break;
+                default:
+                    throw new TypeError(`no event ${String(event)}`);
+            }
+            bucket = taken.bucket;
+            return {
+                taken: {
+                    admitted: taken.admitted,
+                    remaining: taken.remaining,
+                    wait_ms: taken.wait ?? null,
+                    full_in_ms: taken.fullIn,
+                },
+                bucket: bucket.toJSON(),
+            };
         }),
     };
 }
