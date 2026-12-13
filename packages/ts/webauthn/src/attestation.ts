@@ -184,7 +184,7 @@ export function chain(item: Item): X5c | undefined {
     }
     const written = items.map((certificate) => certificate.bytes());
     const [own, ...above] = written;
-    if (own === undefined || above.some((certificate) => certificate === undefined)) {
+    if (own === undefined || above.includes(undefined)) {
         return undefined;
     }
     return { own, above: above as Uint8Array<ArrayBuffer>[] };

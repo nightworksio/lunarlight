@@ -211,7 +211,7 @@ export class CredentialRecord {
 }
 
 /** The integers a `u32` holds, which a signature counter is. */
-const U32: readonly [bigint, bigint] = [0n, 0xffff_ffffn];
+const U32: readonly [bigint, bigint] = [0n, 0xff_ff_ff_ffn];
 
 /**
  * The transports a record keeps: each a transport's name, none twice, at most

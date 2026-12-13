@@ -30,7 +30,7 @@ const ANDROID = 'android:apk-key-hash:';
 export function isDomain(text: string): boolean {
     return (
         text.length <= MOST_DOMAIN_BYTES &&
-        !/^[0-9]*$/u.test(text.slice(text.lastIndexOf('.') + 1)) &&
+        !/^\d*$/u.test(text.slice(text.lastIndexOf('.') + 1)) &&
         text.split('.').every((label) => LABEL.test(label))
     );
 }

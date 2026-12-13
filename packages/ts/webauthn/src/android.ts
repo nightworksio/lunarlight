@@ -191,14 +191,35 @@ export function level(content: Uint8Array<ArrayBuffer> | undefined): number | un
 export function readAuthorizations(
     content: Uint8Array<ArrayBuffer> | undefined,
 ): Authorizations | undefined {
-    if (content === undefined) {
+    const fields = content === undefined ? undefined : fieldsOf(content);
+    if (fields === undefined) {
         return undefined;
     }
+    const [purposed, all, originated] = [PURPOSE, ALL_APPLICATIONS, ORIGIN].map((number) =>
+        fields.get(number),
+    );
+    const purpose = purposed === undefined ? undefined : integers(purposed);
+    const origin = originated === undefined ? undefined : der.whole(originated, der.INTEGER);
+    if (
+        (purposed !== undefined && purpose === undefined) ||
+        (originated !== undefined && origin === undefined) ||
+        (all !== undefined && der.whole(all, der.NULL) === undefined)
+    ) {
+        return undefined;
+    }
+    return { purpose, origin, allApplications: all !== undefined };
+}
+
+/**
+ * The contents of the fields read here of an `AuthorizationList`'s `content`, by their tags'
+ * numbers: nothing where a field is not tagged in the context's class and constructed, or one read
+ * here is written twice.
+ */
+function fieldsOf(
+    content: Uint8Array<ArrayBuffer>,
+): Map<number, Uint8Array<ArrayBuffer>> | undefined {
     const list = new der.Reader(content);
-    let purpose: Uint8Array<ArrayBuffer>[] | undefined;
-    let origin: Uint8Array<ArrayBuffer> | undefined;
-    let allApplications = false;
-    const seen: number[] = [];
+    const read = new Map<number, Uint8Array<ArrayBuffer>>();
     while (!list.empty()) {
         const field = list.any();
         if (
@@ -210,29 +231,13 @@ export function readAuthorizations(
         }
         const number = der.tagNumber(field.tag);
         if ([PURPOSE, ALL_APPLICATIONS, ORIGIN].includes(number)) {
-            if (seen.includes(number)) {
+            if (read.has(number)) {
                 return undefined;
             }
-            seen.push(number);
-        }
-        if (number === PURPOSE) {
-            purpose = integers(field.content);
-            if (purpose === undefined) {
-                return undefined;
-            }
-        } else if (number === ALL_APPLICATIONS) {
-            if (der.whole(field.content, der.NULL) === undefined) {
-                return undefined;
-            }
-            allApplications = true;
-        } else if (number === ORIGIN) {
-            origin = der.whole(field.content, der.INTEGER);
-            if (origin === undefined) {
-                return undefined;
-            }
+            read.set(number, field.content);
         }
     }
-    return { purpose, origin, allApplications };
+    return read;
 }
 
 /** The contents of the integers of the `SET OF INTEGER` that is the whole of `bytes`. @internal */
