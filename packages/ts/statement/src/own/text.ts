@@ -2,23 +2,26 @@
 // is what the Rust crate counts: Unicode's, which has U+0085 and not the byte order mark that
 // JavaScript's `trim` takes off as well.
 
-import { trimmedWhite, trimmedWhiteEnd, trimmedWhiteStart } from '@nightworksio/lunarlight-bytes';
+import { trimmedWhite } from '@nightworksio/lunarlight-bytes';
 import { CsvError, Limits, Reading } from '@nightworksio/lunarlight-csv';
 
 import { notText } from './refused.ts';
 
 /**
- * The runs of Unicode's white space, which part words. The vertical tab is written by its code
- * point: Stryker's regex mutator reads `\v` as a class and negates it to `\V`, which a `u` pattern
- * refuses, and the module would not load.
+ * The runs of Unicode's white space, which part words: JavaScript's `\s` but for the byte order
+ * mark, which Unicode does not count, and with U+0085, which `\s` leaves out.
  */
-const RUNS = /[\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/u;
+const RUNS = /(?:[^\S\ufeff]|\u0085)+/u;
 
 /** The byte order mark some exports open with. It is not part of the first field. */
 const BOM = '\ufeff';
 
 // The white space at a text's edges is taken off by `bytes`, a character at a time.
-export { trimmedWhite as trim, trimmedWhiteEnd as trimEnd, trimmedWhiteStart as trimStart };
+export {
+    trimmedWhite as trim,
+    trimmedWhiteEnd as trimEnd,
+    trimmedWhiteStart as trimStart,
+} from '@nightworksio/lunarlight-bytes';
 
 /** The words of `text`, between its runs of white space. */
 export function words(text: string): string[] {
