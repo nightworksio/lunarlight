@@ -304,6 +304,21 @@ impl List<Issue> {
         };
         self.asking(name, &moment.to_string())
     }
+
+    /// The same listing, without the issues GitLab keeps confidential: its
+    /// `confidential=false`, so the forge leaves them out and they never
+    /// reach the caller, rather than the caller dropping them by
+    /// [`Issue::confidential`] once they have. On GitHub and Forgejo the
+    /// listing is as it was: neither keeps an issue confidential, so it
+    /// already holds none, and a caller that polls several forges asks the
+    /// same of each.
+    #[must_use]
+    pub fn without_confidential(self) -> Self {
+        match self.forge() {
+            Forge::GitLab => self.asking("confidential", "false"),
+            Forge::GitHub | Forge::Forgejo => self,
+        }
+    }
 }
 
 impl Repository {
@@ -312,7 +327,8 @@ impl Repository {
     /// each last changed, Forgejo as it lists them, the newest made first,
     /// which it has no way to order by when each last changed. A poll
     /// reads them back by [`since`](List::since). GitHub's and Forgejo's
-    /// pull requests are left out.
+    /// pull requests are left out, and GitLab's confidential issues where
+    /// it is asked [`without_confidential`](List::without_confidential).
     #[must_use]
     pub fn issues(&self, which: Which) -> List<Issue> {
         let forge = self.forge();

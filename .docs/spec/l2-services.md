@@ -349,6 +349,11 @@ whose work is another service's requests and answers; the others are in
   `Judged` fresh or not by the cursor alone, for a caller that sorts them
   by a record of its own; a read of commits is cut by the parents of the
   fresh ones alone. `vectors/forge/poll/`.
+- `List::without_confidential` asks GitLab's issues with
+  `confidential=false`, so the forge leaves out the ones it keeps
+  confidential; on GitHub and Forgejo, which keep no issue confidential,
+  the listing is as it was, so a caller that polls several forges asks
+  the same of each. `vectors/forge/pages/`.
 - A listing follows each page's `Link` only below the API it was asked of,
   where its token may go; a link anywhere else is refused as `Elsewhere`.
   A rate limit reached is told from a token refused, as `http`'s

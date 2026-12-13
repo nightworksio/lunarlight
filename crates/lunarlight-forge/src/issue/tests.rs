@@ -175,6 +175,30 @@ fn issues_are_listed_as_each_forge_takes_the_query() {
 }
 
 #[test]
+fn a_listing_without_confidential_issues_asks_gitlab_and_is_as_it_was_elsewhere() {
+    let at: Timestamp = "2026-02-03T04:05:06Z".parse().unwrap();
+    let gitlab = Api::gitlab().repository("a/b").unwrap();
+    let asked = shown(
+        &gitlab
+            .issues(Which::Open)
+            .without_confidential()
+            .since(at)
+            .start(),
+    )
+    .0;
+    assert_eq!(
+        asked,
+        "https://gitlab.com/api/v4/projects/a%2Fb/issues?state=opened&order_by=updated_at\
+         &sort=desc&per_page=100&confidential=false&updated_after=2026-02-03T04:05:06Z"
+    );
+    for api in [Api::github(), Api::codeberg()] {
+        let repository = api.repository("a/b").unwrap();
+        let without = shown(&repository.issues(Which::All).without_confidential().start());
+        assert_eq!(without, shown(&repository.issues(Which::All).start()));
+    }
+}
+
+#[test]
 fn one_issue_is_read_or_nothing_where_there_is_none() {
     let github = Api::github().repository("a/b").unwrap();
     assert_eq!(
