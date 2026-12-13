@@ -30,12 +30,29 @@ use crate::failure;
 pub(crate) fn register<T: RegisteredEnum + RegisteredClass>(
     methods: Vec<FunctionBuilder<'static>>,
 ) -> ext_php_rs::error::Result<()> {
+    register_with::<T>(methods, Vec::new())
+}
+
+/// Registers the enum `T`, with its cases, `methods`, each a method of its
+/// cases, and `statics`, each a static method of the enum, which reads no
+/// `$this`.
+///
+/// # Errors
+///
+/// Where PHP refuses the enum, which it does only for a name in use.
+pub(crate) fn register_with<T: RegisteredEnum + RegisteredClass>(
+    methods: Vec<FunctionBuilder<'static>>,
+    statics: Vec<FunctionBuilder<'static>>,
+) -> ext_php_rs::error::Result<()> {
     let mut builder = EnumBuilder::new(T::CLASS_NAME).docs(T::DOC_COMMENTS);
     for case in T::CASES {
         builder = builder.case(case);
     }
     for method in methods {
         builder = builder.method(method, MethodFlags::Public);
+    }
+    for method in statics {
+        builder = builder.method(method, MethodFlags::Public | MethodFlags::Static);
     }
     builder
         .registration(|entry, arguments| {

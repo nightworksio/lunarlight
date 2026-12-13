@@ -6,12 +6,14 @@
 //! writes a tag back. Writing a tag and reading the text gives the same
 //! tag. A tag holds parts a system has no place for, and a system has parts
 //! no tag holds: either is refused as `Fault::Unspellable`, rather than left
-//! out or read as something near it.
+//! out or read as something near it. `Spelling::readAny()` reads a text in
+//! whichever system wrote it, and answers the tag and that system's case.
 
 use ext_php_rs::args::Arg;
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::FunctionBuilder;
 use ext_php_rs::class::RegisteredClass;
+use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::DataType;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, Zval};
@@ -19,7 +21,7 @@ use ext_php_rs::zend::ExecuteData;
 use lunarlight_bridge::locale as bridge;
 
 use super::{Tag, refusal};
-use crate::cases;
+use crate::{cases, failure};
 
 /// A system that writes a language its own way.
 #[php_enum]
@@ -38,6 +40,10 @@ pub enum Spelling {
     /// spells every tag.
     #[php(value = "underscored")]
     Underscored,
+    /// The tag itself, as BCP 47 writes it, such as `zh-Hant-TW`. It spells
+    /// every tag.
+    #[php(value = "bcp47")]
+    Bcp47,
 }
 
 /// Registers `Spelling`, whose cases read and write, when PHP starts the
@@ -47,17 +53,24 @@ pub enum Spelling {
 ///
 /// Where PHP refuses it, which it does only for a name in use.
 pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
-    cases::register::<Spelling>(vec![
-        FunctionBuilder::new("read", read)
-            .arg(text_parameter())
-            .returns(DataType::object(Tag::CLASS_NAME), false, false),
-        FunctionBuilder::new("write", write)
-            .arg(tag_parameter())
-            .returns(DataType::String, false, false),
-    ])
+    cases::register_with::<Spelling>(
+        vec![
+            FunctionBuilder::new("read", read)
+                .arg(text_parameter())
+                .returns(DataType::object(Tag::CLASS_NAME), false, false),
+            FunctionBuilder::new("write", write)
+                .arg(tag_parameter())
+                .returns(DataType::String, false, false),
+        ],
+        vec![
+            FunctionBuilder::new("readAny", read_any)
+                .arg(text_parameter())
+                .returns(DataType::Array, false, false),
+        ],
+    )
 }
 
-/// The parameter of `Spelling::read()`.
+/// The parameter of `Spelling::read()` and `Spelling::readAny()`.
 fn text_parameter() -> Arg<'static> {
     Arg::new("text", DataType::String).sensitive()
 }
@@ -97,4 +110,23 @@ extern "C" fn write(call: &mut ExecuteData, answered: &mut Zval) {
         bridge::write_spelled(spelling.into(), &tag.0).map_err(refusal)
     });
     cases::answer(answered, written);
+}
+
+/// `Spelling::readAny()`: the language `text` spells in whichever system
+/// wrote it, told from the marks only that system makes, and that system's
+/// case, as the list `[$tag, $spelling]`.
+extern "C" fn read_any(call: &mut ExecuteData, answered: &mut Zval) {
+    let mut text = text_parameter();
+    if call.parser().arg(&mut text).parse().is_err() {
+        return;
+    }
+    let read = cases::given::<BinarySlice<u8>>(&mut text, "text").and_then(|text| {
+        let (tag, name) = bridge::read_any_spelled(text.into()).map_err(refusal)?;
+        // The bridge names a system by the word of its case, which the
+        // enum is declared from.
+        let told = Spelling::try_from(name)
+            .map_err(|_| failure::failed("a spelling", format_args!("no case is {name:?}")))?;
+        Ok(vec![Tag(tag).into_zval(false)?, told.into_zval(false)?])
+    });
+    cases::answer(answered, read);
 }

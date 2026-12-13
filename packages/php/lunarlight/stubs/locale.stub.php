@@ -39,9 +39,19 @@ namespace Lunarlight\Locale {
         case Posix = 'posix';
         case Android = 'android';
         case Underscored = 'underscored';
+        case Bcp47 = 'bcp47';
 
         /** @throws TagError */
         public function read(#[\SensitiveParameter] string $text): \Lunarlight\Native\Locale\Tag {}
+
+        /**
+         * The language `text` spells in whichever system wrote it, and that system.
+         *
+         * @return array{0: \Lunarlight\Native\Locale\Tag, 1: self}
+         *
+         * @throws TagError
+         */
+        public static function readAny(#[\SensitiveParameter] string $text): array {}
 
         /** @throws TagError */
         public function write(\Lunarlight\Native\Locale\Tag $tag): string {}

@@ -36,6 +36,9 @@ final class LocaleVectorsTest extends VectorsTestCase
                 return ['ok' => self::each($input->texts($asked), self::spelled($asked, $spelling), $bytes)];
             }
         }
+        if ($input->has('spelled')) {
+            return ['ok' => self::each($input->texts('spelled'), self::told(...), $bytes)];
+        }
         if ($input->has('likely')) {
             return ['ok' => self::each($input->texts('likely'), self::likely(...))];
         }
@@ -216,6 +219,20 @@ final class LocaleVectorsTest extends VectorsTestCase
         self::assertSame([$tag->extensions(), $tag->privateUse()], [$again->extensions(), $again->privateUse()]);
 
         return array_filter($parts, static fn(mixed $part): bool => $part !== null);
+    }
+
+    /**
+     * The tag a text spells in whichever system wrote it, that system, and the tag written back in
+     * it.
+     *
+     * @return array{tag: string, spelling: string, written: string}
+     */
+    private static function told(string $text): array
+    {
+        [$tag, $spelling] = Spelling::readAny($text);
+        self::assertSame((string) $tag, (string) $spelling->read($text), $text);
+
+        return ['tag' => (string) $tag, 'spelling' => $spelling->value, 'written' => $spelling->write($tag)];
     }
 
     /**

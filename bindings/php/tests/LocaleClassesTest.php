@@ -103,7 +103,7 @@ final class LocaleClassesTest extends TestCase
 
     public function testACaseOfSpellingReadsAndWritesItsSystemsSpelling(): void
     {
-        self::assertSame(['posix', 'android', 'underscored'], array_column(Spelling::cases(), 'value'));
+        self::assertSame(['posix', 'android', 'underscored', 'bcp47'], array_column(Spelling::cases(), 'value'));
         $tag = Tag::parse('pt-BR');
         self::assertSame('pt_BR', Spelling::Posix->write($tag));
         self::assertSame('pt-rBR', Spelling::Android->write($tag));
@@ -112,6 +112,24 @@ final class LocaleClassesTest extends TestCase
         self::assertSame('sr-Latn', (string) Spelling::Android->read('b+sr+Latn'));
         try {
             Spelling::Posix->read('de_DE@euro');
+            self::fail('a currency was read as a language');
+        } catch (TagError $error) {
+            self::assertSame(Fault::Unspellable, $error->fault);
+            self::assertSame('euro', $error->subtag);
+        }
+    }
+
+    public function testANameIsReadInWhicheverSystemWroteIt(): void
+    {
+        [$tag, $spelling] = Spelling::readAny('pt-rBR');
+        self::assertSame('pt-BR', (string) $tag);
+        self::assertSame(Spelling::Android, $spelling);
+        self::assertInstanceOf(Tag::class, $tag);
+        [$tag, $spelling] = Spelling::readAny('zh_Hant_TW');
+        self::assertSame(['zh-Hant-TW', Spelling::Underscored], [(string) $tag, $spelling]);
+        self::assertSame([0, 1], array_keys(Spelling::readAny('pt')));
+        try {
+            Spelling::readAny('de_DE@euro');
             self::fail('a currency was read as a language');
         } catch (TagError $error) {
             self::assertSame(Fault::Unspellable, $error->fault);
@@ -146,6 +164,10 @@ final class LocaleClassesTest extends TestCase
         yield 'a tag by its text' => [static fn(): string => Spelling::Posix->write('pt-BR'), TypeError::class];
         // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
         yield 'nothing to write' => [static fn(): string => Spelling::Posix->write(), ArgumentCountError::class];
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        yield 'a name that is none' => [static fn(): array => Spelling::readAny(1), TypeError::class];
+        // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
+        yield 'no name to read' => [static fn(): array => Spelling::readAny(), ArgumentCountError::class];
     }
 
     public function testATagOrARangeByItsTextIsRefusedByName(): void
