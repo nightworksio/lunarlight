@@ -5,12 +5,10 @@
 # it, and a new copy is never added here: call the one there is.
 
 # Q13.5: http exports its trims for the packages above it.
-packages/ts/activitypub/src/request.ts:trimmed
 packages/ts/config/src/ini.ts:trimmed
 packages/ts/http/src/trim.ts:trimmed
 
 # Q13.5: http exports its trims for the packages above it.
-packages/ts/activitypub/src/request.ts:trimmedEnd
 packages/ts/config/src/ini.ts:trimmedEnd
 packages/ts/http/src/trim.ts:trimmedEnd
 

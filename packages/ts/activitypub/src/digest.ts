@@ -8,13 +8,13 @@ import {
     longerThan,
     lower,
     same,
+    trimmed,
 } from '@nightworksio/lunarlight-bytes';
 
 import { type DigestHash, digestBy } from '@nightworksio/lunarlight-crypto';
 import { type Dictionary, dictionary } from '@nightworksio/lunarlight-http';
 
 import { type Reason } from './error.ts';
-import { trimmed } from './request.ts';
 
 /** An algorithm a digest an attacker may choose the body of is checked by: its key, and WebCrypto's name. */
 const HASHES: Readonly<Record<'sha-256' | 'sha-512', DigestHash>> = {
@@ -53,7 +53,7 @@ export async function checkDigest(
     }
     let checked = false;
     for (const written of field.split(',')) {
-        const entry = trimmed(written, /[ \t]/);
+        const entry = trimmed(written, ' \t');
         const at = entry.indexOf('=');
         if (at < 0) {
             return 'digest_malformed';

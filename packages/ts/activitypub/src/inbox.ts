@@ -21,7 +21,7 @@
 // more; it answers the `Signed` delivery, which names the key to fetch, and once the key is known,
 // `Signed.verify` holds the rest.
 
-import { type Bytes, lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, lower, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 
 import { Activity } from './activity.ts';
@@ -33,7 +33,7 @@ import { fetch } from './fetch.ts';
 import { type Body, type Rules, bytesOf } from './read.ts';
 import type { Headers, HttpRequest } from '@nightworksio/lunarlight-http';
 
-import { all, trim } from './request.ts';
+import { all } from './request.ts';
 
 /** The names every delivery's signature covers, beside a digest where it has a body. */
 export const COVERED: readonly string[] = ['(request-target)', 'host', 'date'];
@@ -124,7 +124,7 @@ export class Inbox {
         if (host === undefined) {
             throw refusal('missing');
         }
-        if (lower(trim(host)) !== lower(this.#host)) {
+        if (lower(trimmedWhite(host)) !== lower(this.#host)) {
             throw refused('misdirected');
         }
         if (bodied) {

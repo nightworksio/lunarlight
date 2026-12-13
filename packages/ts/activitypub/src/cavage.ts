@@ -10,13 +10,16 @@ import {
     longerThan,
     lower,
     LATEST_TIMESTAMP,
+    trimmed,
+    trimmedEnd,
+    trimmedWhite,
 } from '@nightworksio/lunarlight-bytes';
 
 import { rfc2822 } from './date.ts';
 import { ActivityPubError } from './error.ts';
 import type { Headers } from '@nightworksio/lunarlight-http';
 
-import { all, trim, trimmed, trimmedEnd } from './request.ts';
+import { all } from './request.ts';
 import { split } from '@nightworksio/lunarlight-http';
 
 const SENTENCES = {
@@ -172,7 +175,7 @@ function dated(headers: Headers): number {
     if (written === undefined) {
         throw refusal('missing');
     }
-    const at = rfc2822(trim(written));
+    const at = rfc2822(trimmedWhite(written));
     if (at === undefined) {
         throw refusal('malformed');
     }
@@ -180,7 +183,7 @@ function dated(headers: Headers): number {
 }
 
 /** The white space around a parameter and a header's value. */
-const SPACE = /[ \t]/;
+const SPACE = ' \t';
 
 /** The signature `value` writes, read within `bounds`. */
 function read(value: string, bounds: Bounds): Presented {
