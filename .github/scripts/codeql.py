@@ -20,7 +20,7 @@ CONFIG = ROOT / ".github/codeql/codeql-config.yml"
 
 def ignored(config: str) -> list[str]:
     """The paths-ignore of a CodeQL configuration, each a glob."""
-    listed = re.search(r"^paths-ignore:\n((?:  - .*\n)+)", config, re.M)
+    listed = re.search(r"^paths-ignore:\n((?: {2}- .*\n)+)", config, re.M)
     if listed is None:
         raise ValueError("the CodeQL configuration has no paths-ignore list")
     return [line.strip()[2:].strip().strip('"') for line in listed.group(1).splitlines()]
