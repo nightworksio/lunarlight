@@ -103,6 +103,18 @@
 //!   `null`, one longer than a request reads. `expect` is `{ "ok": { "id" }
 //!   }`, `null` where none is kept; a refusal names `status`, and `code`
 //!   and `wait_ms` where it has them.
+//! - `vendors/turn/…`: `input` is `{ "apis", "message", "answers" }`, each
+//!   API as a `vendors/request/` case sets one, `provider` among them, and
+//!   the message as a `message/` case's input; it may have the extras a
+//!   `vendors/request/` case has, and `risking_twice`. `answers` is what
+//!   came of each request handed out, in order: an answer as a
+//!   `vendors/answer/` case's input without `provider`, or `{ "unanswered"
+//!   }`, how far it got as `http`'s `unanswered/` vectors name it. `expect`
+//!   is `{ "ok": { "asked", "sent", "refusals", "perhaps_sent" } }`: the URL
+//!   of each request, in order; `{ "provider", "id" }` where one took the
+//!   message, `null` where none did; each refusal in turn as a refusal of
+//!   `vendors/` is written, with its `provider`, and `unanswered` where it
+//!   got no answer; and whether the message may have arrived all the same.
 //!
 //! An error is its kind, as `Kind::name` writes it, and for `vendors/` as
 //! `vendors::Kind::name` does. `vendors/` is answered where the `vendors`
@@ -681,193 +693,10 @@ mod runner {
         }
     }
 
-    /// The cases of `vendors/`: a provider's request, and its answer read.
+    /// The cases of `vendors/`: a provider's request, its answer read, and
+    /// a message sent through providers in turn.
     #[cfg(feature = "vendors")]
-    mod vendors {
-        use lunarlight_http::{Headers, IdempotencyKey, Response};
-        use lunarlight_mail::vendors::{Api, Error, Extras};
-        use lunarlight_secret::Secret;
-        use serde::Deserialize;
-        use serde_json::{Value as Json, json};
-
-        use lunarlight_mail::Message;
-
-        use super::{letter, parsed};
-
-        #[derive(Deserialize)]
-        #[serde(deny_unknown_fields)]
-        struct Asked {
-            provider: String,
-            credential: Option<String>,
-            base: Option<String>,
-            domain: Option<String>,
-            user: Option<String>,
-            agent: Option<String>,
-            most: Option<usize>,
-            stream: Option<String>,
-            configuration_set: Option<String>,
-            #[serde(default)]
-            require_tls: bool,
-            tracking: Option<bool>,
-            message: Json,
-            #[serde(default)]
-            tags: Vec<String>,
-            #[serde(default)]
-            metadata: Vec<(String, String)>,
-            idempotency_key: Option<String>,
-        }
-
-        #[derive(Deserialize)]
-        #[serde(deny_unknown_fields)]
-        struct Answered {
-            provider: String,
-            status: u16,
-            headers: Vec<(String, String)>,
-            body: Option<String>,
-        }
-
-        /// Why a request case is refused: by the crate, or for a header of
-        /// the request it made that no client sends.
-        type Refused = lunarlight_testkit::vectors::Refused<Error>;
-
-        /// The API of `provider`, with the options a request case may set.
-        fn api(
-            provider: &str,
-            credential: Option<&str>,
-            domain: Option<&str>,
-            user: Option<&str>,
-        ) -> Result<Api, Error> {
-            let key = || Secret::named("CREDENTIAL", credential.unwrap_or("test-key").to_owned());
-            match provider {
-                "postmark" => Api::postmark(key()),
-                "resend" => Api::resend(key()),
-                "mailgun" => Api::mailgun(domain.unwrap_or("mg.example.org"), &key()),
-                "graph" => match user {
-                    Some(user) => Api::graph(user, key()),
-                    None => Api::graph_me(key()),
-                },
-                "gmail" => match user {
-                    Some(user) => Api::gmail(user, key()),
-                    None => Api::gmail_me(key()),
-                },
-                "ses" => Api::ses("https://email.us-east-1.amazonaws.com"),
-                other => panic!("no provider {other}"),
-            }
-        }
-
-        fn request(input: &Asked, message: &Message) -> Result<Json, Refused> {
-            let mut api = api(
-                &input.provider,
-                input.credential.as_deref(),
-                input.domain.as_deref(),
-                input.user.as_deref(),
-            )?;
-            if let Some(base) = &input.base {
-                api = api.at(base)?;
-            }
-            if let Some(agent) = &input.agent {
-                api = api.identified(agent);
-            }
-            if let Some(most) = input.most {
-                api = api.most(most);
-            }
-            if let Some(stream) = &input.stream {
-                api = api.stream(stream);
-            }
-            if let Some(set) = &input.configuration_set {
-                api = api.configuration_set(set);
-            }
-            if input.require_tls {
-                api = api.requiring_tls();
-            }
-            if let Some(on) = input.tracking {
-                api = api.tracking(on);
-            }
-            let mut extras = Extras::new();
-            for tag in &input.tags {
-                extras = extras.tag(tag);
-            }
-            for (key, value) in &input.metadata {
-                extras = extras.metadata(key, value);
-            }
-            if let Some(key) = &input.idempotency_key {
-                extras = extras.idempotent(&IdempotencyKey::new(key).unwrap());
-            }
-            let request = Refused::sendable(api.request(message, &extras)?)?;
-            let headers: Vec<String> = request
-                .headers
-                .iter()
-                .map(|(name, value)| format!("{name}: {}", value.expose().as_str()))
-                .collect();
-            let json = request
-                .headers
-                .get("content-type")
-                .is_some_and(|kind| kind.expose().as_str() == "application/json");
-            let body = if json {
-                serde_json::from_slice(&request.body).unwrap()
-            } else {
-                json!(String::from_utf8(request.body.clone()).unwrap())
-            };
-            Ok(json!({
-                "method": request.method.as_str(),
-                "url": request.url.expose().as_str(),
-                "headers": headers,
-                "body": body,
-                "repeatable": request.repeatable,
-            }))
-        }
-
-        fn read(input: Json) -> Result<Json, Error> {
-            let input: Answered = parsed(input);
-            let response = Response {
-                status: input.status,
-                headers: Headers::received(input.headers),
-                body: input.body.map(String::into_bytes),
-            };
-            let sent = api(&input.provider, None, None, None)?.read(&response)?;
-            Ok(json!({ "id": sent.id() }))
-        }
-
-        /// An error as a vector expects it: its kind, and the places it
-        /// names.
-        fn refused(error: &Error) -> Json {
-            let mut expected = json!({ "error": error.kind() });
-            if let Some(status) = error.status() {
-                expected["status"] = json!(status);
-            }
-            if let Some(code) = error.code() {
-                expected["code"] = json!(code);
-            }
-            if let Some(wait) = error.retry_after() {
-                expected["wait_ms"] = json!(u64::try_from(wait.as_millis()).unwrap());
-            }
-            if let Some((count, most)) = error.sizes() {
-                expected["count"] = json!(count);
-                expected["most"] = json!(most);
-            }
-            expected
-        }
-
-        pub(super) fn answer(case: &str, input: Json) -> Json {
-            let answer = match case.split('/').nth(1) {
-                Some("request") => {
-                    let mut asked: Asked = parsed(input);
-                    // A message whose parts are refused is no request: its own
-                    // kind is the answer, as a `message/` case's is.
-                    match letter(parsed(asked.message.take())) {
-                        Ok(message) => request(&asked, &message),
-                        Err(refused) => return json!({ "error": refused.kind() }),
-                    }
-                }
-                Some("answer") => read(input).map_err(Refused::Crate),
-                _ => panic!("{case}: no such kind of case"),
-            };
-            match answer {
-                Ok(answer) => json!({ "ok": answer }),
-                Err(refusal) => refusal.answer(|error| refused(&error)),
-            }
-        }
-    }
+    mod vendors;
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {

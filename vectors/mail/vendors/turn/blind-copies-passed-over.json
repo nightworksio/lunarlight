@@ -1,0 +1,64 @@
+{
+  "component": "mail",
+  "case": "vendors/turn/blind-copies-passed-over",
+  "input": {
+    "apis": [
+      {
+        "provider": "graph"
+      },
+      {
+        "provider": "gmail"
+      },
+      {
+        "provider": "ses"
+      }
+    ],
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "ops@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z",
+      "bcc": [
+        "hidden@example.org"
+      ]
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"MessageId\": \"0100018c-example-000000\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [
+        "https://email.us-east-1.amazonaws.com/v2/email/outbound-emails"
+      ],
+      "perhaps_sent": false,
+      "refusals": [
+        {
+          "error": "blind_unwritten",
+          "provider": "graph"
+        },
+        {
+          "error": "blind_unwritten",
+          "provider": "gmail"
+        }
+      ],
+      "sent": {
+        "id": "0100018c-example-000000",
+        "provider": "ses"
+      }
+    }
+  }
+}

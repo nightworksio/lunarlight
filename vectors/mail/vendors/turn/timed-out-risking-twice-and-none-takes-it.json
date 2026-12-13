@@ -1,0 +1,62 @@
+{
+  "component": "mail",
+  "case": "vendors/turn/timed-out-risking-twice-and-none-takes-it",
+  "input": {
+    "apis": [
+      {
+        "provider": "postmark"
+      },
+      {
+        "provider": "resend"
+      }
+    ],
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "ops@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z"
+    },
+    "risking_twice": true,
+    "answers": [
+      {
+        "unanswered": "timed_out"
+      },
+      {
+        "status": 500,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [
+        "https://api.postmarkapp.com/email",
+        "https://api.resend.com/emails"
+      ],
+      "perhaps_sent": true,
+      "refusals": [
+        {
+          "error": "unanswered",
+          "provider": "postmark",
+          "unanswered": "timed_out"
+        },
+        {
+          "error": "provider_down",
+          "provider": "resend",
+          "status": 500
+        }
+      ],
+      "sent": null
+    }
+  }
+}

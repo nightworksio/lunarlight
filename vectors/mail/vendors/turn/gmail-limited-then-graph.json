@@ -1,0 +1,62 @@
+{
+  "component": "mail",
+  "case": "vendors/turn/gmail-limited-then-graph",
+  "input": {
+    "apis": [
+      {
+        "provider": "gmail"
+      },
+      {
+        "provider": "graph"
+      }
+    ],
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "ops@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z"
+    },
+    "answers": [
+      {
+        "status": 403,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"error\": {\"errors\": [{\"domain\": \"usageLimits\", \"reason\": \"userRateLimitExceeded\", \"message\": \"User Rate Limit Exceeded\"}], \"code\": 403, \"message\": \"User Rate Limit Exceeded\"}}"
+      },
+      {
+        "status": 202,
+        "headers": [],
+        "body": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [
+        "https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media",
+        "https://graph.microsoft.com/v1.0/me/sendMail"
+      ],
+      "perhaps_sent": false,
+      "refusals": [
+        {
+          "code": "userRateLimitExceeded",
+          "error": "rate_limited",
+          "provider": "gmail",
+          "status": 403
+        }
+      ],
+      "sent": {
+        "id": null,
+        "provider": "graph"
+      }
+    }
+  }
+}

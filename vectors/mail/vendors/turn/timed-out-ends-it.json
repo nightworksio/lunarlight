@@ -1,0 +1,45 @@
+{
+  "component": "mail",
+  "case": "vendors/turn/timed-out-ends-it",
+  "input": {
+    "apis": [
+      {
+        "provider": "postmark"
+      },
+      {
+        "provider": "resend"
+      }
+    ],
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "ops@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z"
+    },
+    "answers": [
+      {
+        "unanswered": "timed_out"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [
+        "https://api.postmarkapp.com/email"
+      ],
+      "perhaps_sent": true,
+      "refusals": [
+        {
+          "error": "unanswered",
+          "provider": "postmark",
+          "unanswered": "timed_out"
+        }
+      ],
+      "sent": null
+    }
+  }
+}

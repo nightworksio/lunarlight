@@ -6,6 +6,9 @@ language that answers them. The shapes of `input` and `expect` are written
 at the head of `crates/lunarlight-mail/tests/vectors.rs`, with the rest of
 `mail`'s. The cases run where the `vendors` feature is on.
 
+`turn/` sends a message through a list of providers in turn: each request
+is one `request/` holds a case of, and each answer one `answer/` does.
+
 `request/<provider>/documented-example` is the example the provider's own
 page sends, written as a message; `answer/<provider>/documented-success`
 is the answer that page shows. The refusals are the provider's own codes

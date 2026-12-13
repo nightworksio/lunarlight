@@ -1,0 +1,61 @@
+{
+  "component": "mail",
+  "case": "vendors/turn/cannot-carry-passed-over",
+  "input": {
+    "apis": [
+      {
+        "provider": "postmark"
+      },
+      {
+        "provider": "resend"
+      },
+      {
+        "provider": "mailgun"
+      }
+    ],
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "jöran@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"id\": \"<20261209100001.1.1@mg.example.org>\", \"message\": \"Queued. Thank you.\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [
+        "https://api.mailgun.net/v3/mg.example.org/messages.mime"
+      ],
+      "perhaps_sent": false,
+      "refusals": [
+        {
+          "error": "ascii_only",
+          "provider": "postmark"
+        },
+        {
+          "error": "ascii_only",
+          "provider": "resend"
+        }
+      ],
+      "sent": {
+        "id": "<20261209100001.1.1@mg.example.org>",
+        "provider": "mailgun"
+      }
+    }
+  }
+}

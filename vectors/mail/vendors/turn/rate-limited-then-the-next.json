@@ -1,0 +1,72 @@
+{
+  "component": "mail",
+  "case": "vendors/turn/rate-limited-then-the-next",
+  "input": {
+    "apis": [
+      {
+        "provider": "resend"
+      },
+      {
+        "provider": "mailgun"
+      }
+    ],
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "ops@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z"
+    },
+    "answers": [
+      {
+        "status": 429,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Retry-After",
+            "30"
+          ]
+        ],
+        "body": "{\"statusCode\": 429, \"name\": \"rate_limit_exceeded\", \"message\": \"Too many requests.\"}"
+      },
+      {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"id\": \"<20261209100001.1.1@mg.example.org>\", \"message\": \"Queued. Thank you.\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [
+        "https://api.resend.com/emails",
+        "https://api.mailgun.net/v3/mg.example.org/messages.mime"
+      ],
+      "perhaps_sent": false,
+      "refusals": [
+        {
+          "code": "rate_limit_exceeded",
+          "error": "rate_limited",
+          "provider": "resend",
+          "status": 429,
+          "wait_ms": 30000
+        }
+      ],
+      "sent": {
+        "id": "<20261209100001.1.1@mg.example.org>",
+        "provider": "mailgun"
+      }
+    }
+  }
+}

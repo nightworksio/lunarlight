@@ -1,0 +1,80 @@
+{
+  "component": "mail",
+  "case": "vendors/turn/every-provider-refuses",
+  "input": {
+    "apis": [
+      {
+        "provider": "postmark"
+      },
+      {
+        "provider": "resend"
+      },
+      {
+        "provider": "mailgun"
+      }
+    ],
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "ops@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z"
+    },
+    "answers": [
+      {
+        "status": 500,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{}"
+      },
+      {
+        "status": 429,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{}"
+      },
+      {
+        "unanswered": "unconnected"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [
+        "https://api.postmarkapp.com/email",
+        "https://api.resend.com/emails",
+        "https://api.mailgun.net/v3/mg.example.org/messages.mime"
+      ],
+      "perhaps_sent": false,
+      "refusals": [
+        {
+          "error": "provider_down",
+          "provider": "postmark",
+          "status": 500
+        },
+        {
+          "error": "rate_limited",
+          "provider": "resend",
+          "status": 429
+        },
+        {
+          "error": "unanswered",
+          "provider": "mailgun",
+          "unanswered": "unconnected"
+        }
+      ],
+      "sent": null
+    }
+  }
+}

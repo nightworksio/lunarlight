@@ -1,0 +1,26 @@
+{
+  "component": "mail",
+  "case": "vendors/turn/no-provider",
+  "input": {
+    "apis": [],
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "ops@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z"
+    },
+    "answers": []
+  },
+  "expect": {
+    "ok": {
+      "asked": [],
+      "perhaps_sent": false,
+      "refusals": [],
+      "sent": null
+    }
+  }
+}

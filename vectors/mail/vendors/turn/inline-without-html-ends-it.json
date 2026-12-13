@@ -1,0 +1,46 @@
+{
+  "component": "mail",
+  "case": "vendors/turn/inline-without-html-ends-it",
+  "input": {
+    "apis": [
+      {
+        "provider": "postmark"
+      },
+      {
+        "provider": "mailgun"
+      }
+    ],
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "ops@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z",
+      "attachments": [
+        {
+          "filename": "logo.png",
+          "type": "image/png",
+          "content_base64": "AQ==",
+          "content_id": "logo@example.org"
+        }
+      ]
+    },
+    "answers": []
+  },
+  "expect": {
+    "ok": {
+      "asked": [],
+      "perhaps_sent": false,
+      "refusals": [
+        {
+          "error": "inline_without_html",
+          "provider": "postmark"
+        }
+      ],
+      "sent": null
+    }
+  }
+}

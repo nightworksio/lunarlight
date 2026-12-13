@@ -1,0 +1,53 @@
+{
+  "component": "mail",
+  "case": "vendors/turn/recipient-refused-ends-it",
+  "input": {
+    "apis": [
+      {
+        "provider": "postmark"
+      },
+      {
+        "provider": "resend"
+      }
+    ],
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "ops@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z"
+    },
+    "answers": [
+      {
+        "status": 422,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"ErrorCode\": 406, \"Message\": \"You tried to send to recipient(s) that have been marked as inactive.\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [
+        "https://api.postmarkapp.com/email"
+      ],
+      "perhaps_sent": false,
+      "refusals": [
+        {
+          "code": "406",
+          "error": "rejected_recipient",
+          "provider": "postmark",
+          "status": 422
+        }
+      ],
+      "sent": null
+    }
+  }
+}

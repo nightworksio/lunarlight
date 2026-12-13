@@ -1,0 +1,59 @@
+{
+  "component": "mail",
+  "case": "vendors/turn/unsendable-then-the-next",
+  "input": {
+    "apis": [
+      {
+        "provider": "postmark"
+      },
+      {
+        "provider": "resend"
+      }
+    ],
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "ops@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z"
+    },
+    "answers": [
+      {
+        "unanswered": "unsendable"
+      },
+      {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"id\": \"49a3999c-0ce1-4ea6-ab68-afcd6dc2e794\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [
+        "https://api.postmarkapp.com/email",
+        "https://api.resend.com/emails"
+      ],
+      "perhaps_sent": false,
+      "refusals": [
+        {
+          "error": "unanswered",
+          "provider": "postmark",
+          "unanswered": "unsendable"
+        }
+      ],
+      "sent": {
+        "id": "49a3999c-0ce1-4ea6-ab68-afcd6dc2e794",
+        "provider": "resend"
+      }
+    }
+  }
+}
