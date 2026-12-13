@@ -810,6 +810,6 @@ reader it matches does (P9.52).
       Change: the doc says so.
 - [ ] **Q21.6 The mail vendors' fuzz target builds.** (S)
       `fuzz/fuzz_targets/mail_vendors.rs` calls `Api::postmark` as if it
-      could not fail and `Api::mailgun` without its secret, so it no
-      longer compiles, and nothing in a push's checks builds it. Change:
+      could not fail and `Api::mailgun` without its secret, so it does not
+      compile, and nothing in a push's checks builds it. Change:
       it calls them as they are, and a push builds every fuzz target.
