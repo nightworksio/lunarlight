@@ -61,58 +61,32 @@ impl Explain for Error {
 }
 
 /// What a TOML reader's refusal means: the program read none of its
-/// settings, and the file's author fixes the one at the error's place.
+/// settings, and the file's author fixes the one at the error's place, as
+/// the reason's own [`fix`](Toml::fix) says.
 const fn toml(reason: Toml) -> (&'static str, &'static str, &'static str) {
-    match reason {
-        Toml::DuplicateKey => (
-            "A key is written twice in one table.",
-            UNREAD,
-            "Keep one of the two, or move one into the table it belongs in.",
-        ),
-        Toml::UnknownField => (
-            "The file names a setting this application does not read.",
-            UNREAD,
-            "Take the setting out, or correct its name.",
-        ),
-        Toml::MissingField => (
-            "A setting this application needs is missing.",
-            UNREAD,
-            "Add the setting to the table it belongs in.",
-        ),
-        Toml::DuplicateField => ("A setting is given twice.", UNREAD, "Keep one of the two."),
-        Toml::InvalidType => (
-            "A setting's value is not of the type this application reads.",
-            UNREAD,
-            "Write the value as the type the setting takes, such as text in quotes.",
-        ),
-        Toml::InvalidValue => (
-            "A setting's value is not one this application takes.",
-            UNREAD,
-            "Write a value the setting takes.",
-        ),
-        Toml::InvalidLength => (
-            "A setting holds more or fewer items than this application takes.",
-            UNREAD,
-            "Give the setting as many items as it takes.",
-        ),
-        Toml::UnknownVariant => (
-            "A setting's value is not one of the names this application takes.",
-            UNREAD,
-            "Write one of the names the setting takes.",
-        ),
-        Toml::Refused => (
-            "The file is not TOML as this application reads it.",
-            UNREAD,
-            "Correct the file at that place, as TOML writes it.",
-        ),
-        // The file was read, and the program's own check refuses what one
-        // setting says: none of them is taken while it does.
-        Toml::RefusedSetting => (
-            "This application refuses a setting in the file by a check of its own.",
-            "The application takes none of the file's settings while one is refused.",
-            "Change the setting at that place to one this application takes.",
-        ),
-    }
+    let what = match reason {
+        Toml::DuplicateKey => "A key is written twice in one table.",
+        Toml::UnknownField => "The file names a setting this application does not read.",
+        Toml::MissingField => "A setting this application needs is missing.",
+        Toml::DuplicateField => "A setting is given twice.",
+        Toml::InvalidType => "A setting's value is not of the type this application reads.",
+        Toml::InvalidValue => "A setting's value is not one this application takes.",
+        Toml::InvalidLength => "A setting holds more or fewer items than this application takes.",
+        Toml::UnknownVariant => "A setting's value is not one of the names this application takes.",
+        Toml::Refused => "The file is not TOML as this application reads it.",
+        Toml::RefusedSetting => {
+            "This application refuses a setting in the file by a check of its own."
+        }
+    };
+    // The file was read, and the program's own check refuses what one
+    // setting says: none of them is taken while it does.
+    let means = match reason {
+        Toml::RefusedSetting => {
+            "The application takes none of the file's settings while one is refused."
+        }
+        _ => UNREAD,
+    };
+    (what, means, reason.fix())
 }
 
 #[cfg(test)]
@@ -240,6 +214,8 @@ mod tests {
             assert_eq!(problem.what(), what, "{message}");
             assert_eq!(problem.means(), UNREAD);
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            // What to do is the fix the error carries.
+            assert_eq!(Some(problem.todo()), error.fix(), "{message}");
             todos.insert(problem.todo().to_owned());
         }
         // Each says what to do of its own.
@@ -262,5 +238,6 @@ mod tests {
             problem.detail(),
             Some("line 2, column 1: the program refuses the setting")
         );
+        assert_eq!(error.fix(), Some(problem.todo()));
     }
 }

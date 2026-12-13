@@ -37,7 +37,8 @@ and written back unchanged is the same bytes.
   crate says it of the files it edits. `Error::toml_setting` goes the
   other way, for a setting the program refuses by a check of its own
   after the reader took it: from its key path to the place it is
-  written.
+  written. Each carries its reason's `fix`, a short
+  sentence that says how to put it right.
 - `Limits` bound the bytes and the lines of a file a reader reads,
   and what a YAML file is read within.
 - An `Error` says what is wrong and, where the file is the reason,

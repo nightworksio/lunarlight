@@ -274,6 +274,73 @@ fn every_reason_has_its_name_and_says_what_it_means() {
 }
 
 #[test]
+fn every_reason_says_how_to_put_it_right_and_its_error_carries_it() {
+    let fixes = [
+        (
+            Toml::Refused,
+            "Correct the file at that place, as TOML writes it.",
+        ),
+        (
+            Toml::RefusedSetting,
+            "Change the setting at that place to one this application takes.",
+        ),
+        (
+            Toml::DuplicateKey,
+            "Keep one of the two, or move one into the table it belongs in.",
+        ),
+        (
+            Toml::UnknownField,
+            "Take the setting out, or correct its name.",
+        ),
+        (
+            Toml::MissingField,
+            "Add the setting to the table it belongs in.",
+        ),
+        (Toml::DuplicateField, "Keep one of the two."),
+        (
+            Toml::InvalidType,
+            "Write the value as the type the setting takes, such as text in quotes.",
+        ),
+        (Toml::InvalidValue, "Write a value the setting takes."),
+        (
+            Toml::InvalidLength,
+            "Give the setting as many items as it takes.",
+        ),
+        (
+            Toml::UnknownVariant,
+            "Write one of the names the setting takes.",
+        ),
+    ];
+    for (reason, fix) in fixes {
+        assert_eq!(reason.fix(), fix, "{reason:?}");
+    }
+    // Each error carries its reason's, placed or not, and a program's
+    // refusal of a setting its own.
+    let messages = [
+        ("invalid basic string", Toml::Refused),
+        ("duplicate key", Toml::DuplicateKey),
+        ("missing field `b`", Toml::MissingField),
+        (
+            "invalid type: integer `1`, expected a string",
+            Toml::InvalidType,
+        ),
+    ];
+    for (message, reason) in messages {
+        let placed = Error::toml("a = 1\n", Some(4..5), message);
+        let unplaced = Error::toml("a = 1\n", None, message);
+        assert_eq!(placed.fix(), Some(reason.fix()), "{message}");
+        assert_eq!(unplaced.fix(), Some(reason.fix()), "{message}");
+    }
+    let refused = Error::toml_setting("a = 1\n", &["a"]);
+    assert_eq!(refused.fix(), Some(Toml::RefusedSetting.fix()));
+    // The fix is said apart from the message, which keeps its own words.
+    assert_eq!(
+        Error::toml("a = 1\n", Some(4..5), "duplicate key").to_string(),
+        "line 1, column 5: a key is written twice"
+    );
+}
+
+#[test]
 fn a_refusal_with_no_span_has_no_place_and_no_path() {
     let error = Error::toml("a = 1\n", None, "missing field `b`");
     assert_eq!(error.reason(), Kind::Toml(Toml::MissingField));

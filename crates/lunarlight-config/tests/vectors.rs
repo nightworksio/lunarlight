@@ -58,7 +58,9 @@
 //! those `lunarlight-yaml` names, for a TOML reader's refusal `toml`,
 //! `duplicate_key`, `unknown_field`, `missing_field`, `duplicate_field`,
 //! `invalid_type`, `invalid_value`, `invalid_length` and `unknown_variant`,
-//! and for a program's `refused_setting`.
+//! and for a program's `refused_setting`. A refusal of a TOML reader,
+//! and a program's of a setting, answers `fix` too: the sentence that
+//! says how to put it right, one for each of those kinds.
 //!
 //! - `where/…`: a refusal, asked as the case named by the directories
 //!   after `where/` asks, `where/dotenv/set/…` as `dotenv/set/…`, and
@@ -174,10 +176,20 @@ mod runner {
     fn answered(answer: Result<Json, Error>) -> Json {
         match answer {
             Ok(answer) => json!({ "ok": answer }),
-            Err(error) => {
-                json!({ "ok": { "error": error.kind(), "at": error.at(), "line": error.line() } })
-            }
+            Err(error) => refused(
+                &error,
+                json!({ "error": error.kind(), "at": error.at(), "line": error.line() }),
+            ),
         }
+    }
+
+    /// A refusal answered as `fields`, with the fix it carries where it
+    /// carries one.
+    fn refused(error: &Error, mut fields: Json) -> Json {
+        if let (Some(fix), Some(object)) = (error.fix(), fields.as_object_mut()) {
+            object.insert("fix".to_owned(), json!(fix));
+        }
+        json!({ "ok": fields })
     }
 
     /// An INI value, as a vector writes one.
@@ -259,10 +271,13 @@ mod runner {
         let kind: Vec<&str> = asked.splitn(3, '/').take(2).collect();
         match asking(&kind, case, input) {
             Ok(answer) => panic!("{case} asks for a refusal, and was answered {answer}"),
-            Err(error) => json!({ "ok": {
-                "error": error.kind(), "at": error.at(), "line": error.line(),
-                "column": error.column(), "path": error.path(),
-            } }),
+            Err(error) => refused(
+                &error,
+                json!({
+                    "error": error.kind(), "at": error.at(), "line": error.line(),
+                    "column": error.column(), "path": error.path(),
+                }),
+            ),
         }
     }
 

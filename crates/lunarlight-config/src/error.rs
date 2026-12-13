@@ -176,6 +176,19 @@ impl Error {
         self.kind.name()
     }
 
+    /// How to put it right, for the file's author to read beside the
+    /// message: a TOML reader's refusal and a program's of a setting carry
+    /// their reason's [`fix`](crate::Toml::fix). Nothing for any other
+    /// error: what to do about one is the caller's to say, or the `problem`
+    /// feature's explanation's.
+    #[must_use]
+    pub const fn fix(&self) -> Option<&'static str> {
+        match self.kind {
+            Kind::Toml(reason) => Some(reason.fix()),
+            _ => None,
+        }
+    }
+
     /// Where it is, in bytes from the start of the file: where the file
     /// passes a bound, or what the YAML or the TOML reader names. Nothing
     /// where what was asked is the reason, such as a key no file can hold,
@@ -387,6 +400,9 @@ mod tests {
             "the format cannot write the key or the section"
         );
         assert_eq!(asked.kind(), "key");
+        // What to do about an error of the files this crate edits is the
+        // caller's to say: only a TOML reader's refusal carries a fix.
+        assert_eq!((placed.fix(), asked.fix()), (None, None));
     }
 
     #[test]

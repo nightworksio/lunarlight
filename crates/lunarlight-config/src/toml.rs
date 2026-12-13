@@ -113,6 +113,33 @@ impl Toml {
         }
     }
 
+    /// How the file's author puts it right, in one short sentence, shown
+    /// beside the reason: the error says what is wrong and where, and a
+    /// person who reads it in a terminal or an editor fixes the file next.
+    ///
+    /// Like the reason it quotes nothing of the file, nor of the reader's
+    /// message, which may quote a value: what to write is said of the
+    /// setting at the error's place, which the author has in front of them.
+    #[must_use]
+    pub const fn fix(self) -> &'static str {
+        match self {
+            Self::Refused => "Correct the file at that place, as TOML writes it.",
+            Self::RefusedSetting => {
+                "Change the setting at that place to one this application takes."
+            }
+            Self::DuplicateKey => "Keep one of the two, or move one into the table it belongs in.",
+            Self::UnknownField => "Take the setting out, or correct its name.",
+            Self::MissingField => "Add the setting to the table it belongs in.",
+            Self::DuplicateField => "Keep one of the two.",
+            Self::InvalidType => {
+                "Write the value as the type the setting takes, such as text in quotes."
+            }
+            Self::InvalidValue => "Write a value the setting takes.",
+            Self::InvalidLength => "Give the setting as many items as it takes.",
+            Self::UnknownVariant => "Write one of the names the setting takes.",
+        }
+    }
+
     /// The reason a reader's `message` says. A syntax error reads `invalid
     /// value` with no `:` after it, so serde's is told by the colon.
     fn of(message: &str) -> Self {
