@@ -72,30 +72,11 @@ export function readBump(title: string): Bump | undefined {
         return undefined;
     }
     const [verb, shape] = opening;
-    const rest = form.slice(verb.length);
-    const fromAt = find(rest, ' from ');
-    let named: string;
-    let from: string | undefined;
-    let to: string;
-    if (fromAt !== undefined && shape !== 'to') {
-        named = rest.slice(0, fromAt);
-        const moved = rest.slice(fromAt + ' from '.length);
-        const toAt = find(moved, ' to ');
-        if (toAt === undefined) {
-            return undefined;
-        }
-        from = moved.slice(0, toAt);
-        to = moved.slice(toAt + ' to '.length);
-    } else if (fromAt === undefined && shape !== 'moved') {
-        const toAt = find(rest, ' to ');
-        if (toAt === undefined) {
-            return undefined;
-        }
-        named = rest.slice(0, toAt);
-        to = rest.slice(toAt + ' to '.length);
-    } else {
+    const moving = movement(form.slice(verb.length), shape);
+    if (moving === undefined) {
         return undefined;
     }
+    const { named, from, to } = moving;
     const requirement = named.length > REQUIREMENT.length && ends(named, REQUIREMENT);
     const pkg = requirement ? named.slice(0, -REQUIREMENT.length) : topicLeftOut(named);
     if (pkg === '' || pkg.includes(' ') || pkg.includes(',')) {
@@ -111,6 +92,39 @@ export function readBump(title: string): Bump | undefined {
         return undefined;
     }
     return { package: pkg, from: went, to: goes };
+}
+
+/** What a title names and its versions, as written. */
+interface Movement {
+    readonly named: string;
+    readonly from: string | undefined;
+    readonly to: string;
+}
+
+/**
+ * The name and the versions `rest`, a title after its verb, says in a form `shape` allows: `<name>
+ * from <version> to <version>` or `<name> to <version>`.
+ */
+function movement(rest: string, shape: Form): Movement | undefined {
+    const fromAt = find(rest, ' from ');
+    if (fromAt !== undefined && shape !== 'to') {
+        const moved = rest.slice(fromAt + ' from '.length);
+        const toAt = find(moved, ' to ');
+        return toAt === undefined
+            ? undefined
+            : {
+                  named: rest.slice(0, fromAt),
+                  from: moved.slice(0, toAt),
+                  to: moved.slice(toAt + ' to '.length),
+              };
+    }
+    if (fromAt === undefined && shape !== 'moved') {
+        const toAt = find(rest, ' to ');
+        return toAt === undefined
+            ? undefined
+            : { named: rest.slice(0, toAt), from: undefined, to: rest.slice(toAt + ' to '.length) };
+    }
+    return undefined;
 }
 
 /** `title` without the tags, the conventional commit's type and the gitmoji before a bot's form. */
@@ -166,10 +180,10 @@ function suffixLeftOut(to: string): string {
  */
 export function version(written: string, requirement: boolean): string | undefined {
     const trimmed = written.replace(/^ +|(?<! ) +$/g, '');
-    if (!/[0-9]/.test(trimmed) || (!requirement && trimmed.includes(' '))) {
+    if (!/\d/.test(trimmed) || (!requirement && trimmed.includes(' '))) {
         return undefined;
     }
-    return /^[vV][0-9]/.test(trimmed) ? trimmed.slice(1) : trimmed;
+    return /^[vV]\d/.test(trimmed) ? trimmed.slice(1) : trimmed;
 }
 
 /** Whether `text` starts with the ASCII `words`, in either case. */

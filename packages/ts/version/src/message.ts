@@ -98,25 +98,7 @@ export function readBumps(message: string): Bumps | undefined {
     if (subject === undefined) {
         return undefined;
     }
-    const texts: Bump[] = [];
-    let entries: Entry[] = [];
-    let at = 1;
-    const next = (): string | undefined => lines[at++];
-    for (let line = next(); line !== undefined; line = next()) {
-        if (line === '---' && trimmedWhiteEnd(lines[at] ?? '') === 'updated-dependencies:') {
-            at += 1;
-            entries = block(next);
-            continue;
-        }
-        const bump = sentence(line);
-        if (
-            bump !== undefined &&
-            !texts.some((text) => sameBump(text, bump)) &&
-            texts.length < MOST_UPDATES
-        ) {
-            texts.push(bump);
-        }
-    }
+    const { texts, entries } = bodyOf(lines);
     const read = subjectOf(subject, texts, entries);
     if (read === undefined) {
         return undefined;
@@ -145,6 +127,30 @@ export function readBumps(message: string): Bumps | undefined {
         declared: read.kind === 'group' ? read.declared : undefined,
         updates,
     };
+}
+
+/** The body's bumps, each once, in the lines after the subject, and the block's entries. */
+function bodyOf(lines: readonly string[]): { texts: Bump[]; entries: Entry[] } {
+    const texts: Bump[] = [];
+    let entries: Entry[] = [];
+    let at = 1;
+    const next = (): string | undefined => lines[at++];
+    for (let line = next(); line !== undefined; line = next()) {
+        if (line === '---' && trimmedWhiteEnd(lines[at] ?? '') === 'updated-dependencies:') {
+            at += 1;
+            entries = block(next);
+            continue;
+        }
+        const bump = sentence(line);
+        if (
+            bump !== undefined &&
+            !texts.some((text) => sameBump(text, bump)) &&
+            texts.length < MOST_UPDATES
+        ) {
+            texts.push(bump);
+        }
+    }
+    return { texts, entries };
 }
 
 /** Whether two bumps are the same package between the same versions. */
@@ -209,24 +215,9 @@ function subjectOf(
     if (form === undefined || verb === undefined) {
         return undefined;
     }
-    let rest = form.slice(verb.length);
+    const rest = form.slice(verb.length);
     if (starts(rest, 'the ')) {
-        rest = rest.slice('the '.length);
-        const end = find(rest, ' group');
-        const group = end === undefined ? undefined : rest.slice(0, end);
-        if (group === undefined || group === '' || group.includes(' ')) {
-            return undefined;
-        }
-        const withAt = find(rest, ' with ');
-        const count =
-            withAt === undefined ? undefined : rest.slice(withAt + ' with '.length).split(' ')[0];
-        const declared =
-            count !== undefined && /^\+?[0-9]+$/.test(count) ? Number(count) : undefined;
-        return {
-            kind: 'group',
-            group,
-            declared: declared !== undefined && declared <= MOST_DECLARED ? declared : undefined,
-        };
+        return groupOf(rest.slice('the '.length));
     }
     const inAt = find(rest, ' in ');
     const names = (inAt === undefined ? rest : rest.slice(0, inAt))
@@ -240,58 +231,31 @@ function subjectOf(
     return listed ? { kind: 'list' } : undefined;
 }
 
-/** The update a line of the body says, in a single update's sentence or a group's line. */
-function sentence(line: string): Bump | undefined {
-    const trimmed = trimmedWhiteEnd(line);
-    let named: string;
-    let rest: string;
-    let stop: boolean;
-    if (starts(trimmed, 'updates `')) {
-        const after = trimmed.slice('updates `'.length);
-        const end = after.indexOf('`');
-        if (end < 0) {
-            return undefined;
-        }
-        named = after.slice(0, end);
-        rest = after.slice(end + 1);
-        stop = false;
-    } else if (starts(trimmed, 'bumps ') && !starts(trimmed, 'bumps the ')) {
-        const after = trimmed.slice('bumps '.length);
-        let tail: string;
-        if (after.startsWith('[')) {
-            const end = after.indexOf('](');
-            const close = end < 0 ? -1 : after.indexOf(')', end + 2);
-            if (close < 0) {
-                return undefined;
-            }
-            named = after.slice(1, end);
-            tail = after.slice(close + 1);
-        } else if (after.startsWith('`')) {
-            const end = after.indexOf('`', 1);
-            if (end < 0) {
-                return undefined;
-            }
-            named = after.slice(1, end);
-            tail = after.slice(end + 1);
-        } else {
-            const end = after.indexOf(' ');
-            if (end < 0) {
-                return undefined;
-            }
-            named = after.slice(0, end);
-            tail = after.slice(end);
-        }
-        rest = tail;
-        stop = true;
-    } else {
+/** The group `rest`, a subject after its `the `, names, and how many updates it says it holds. */
+function groupOf(rest: string): Subject | undefined {
+    const end = find(rest, ' group');
+    const group = end === undefined ? undefined : rest.slice(0, end);
+    if (group === undefined || group === '' || group.includes(' ')) {
         return undefined;
     }
-    if (stop) {
-        if (!rest.endsWith('.')) {
-            return undefined;
-        }
-        rest = rest.slice(0, -1);
+    const withAt = find(rest, ' with ');
+    const count =
+        withAt === undefined ? undefined : rest.slice(withAt + ' with '.length).split(' ')[0];
+    const declared = count !== undefined && /^\+?\d+$/.test(count) ? Number(count) : undefined;
+    return {
+        kind: 'group',
+        group,
+        declared: declared !== undefined && declared <= MOST_DECLARED ? declared : undefined,
+    };
+}
+
+/** The update a line of the body says, in a single update's sentence or a group's line. */
+function sentence(line: string): Bump | undefined {
+    const said = sentenceParts(trimmedWhiteEnd(line));
+    if (said === undefined) {
+        return undefined;
     }
+    const { named, rest } = said;
     if (
         named === '' ||
         longerThan(named, MOST_FIELD_BYTES) ||
@@ -323,17 +287,53 @@ function sentence(line: string): Bump | undefined {
     return goes === undefined ? undefined : { package: named, from, to: goes };
 }
 
+/** A package a sentence names, and what follows the name. */
+interface Named {
+    readonly named: string;
+    readonly rest: string;
+}
+
+/**
+ * The package `trimmed` names and what follows it, in Dependabot's sentence ``Updates `<name>` ``
+ * or its ``Bumps <name>`` ended by a stop, which is left out.
+ */
+function sentenceParts(trimmed: string): Named | undefined {
+    if (starts(trimmed, 'updates `')) {
+        const after = trimmed.slice('updates `'.length);
+        const end = after.indexOf('`');
+        return end < 0 ? undefined : { named: after.slice(0, end), rest: after.slice(end + 1) };
+    }
+    if (!starts(trimmed, 'bumps ') || starts(trimmed, 'bumps the ')) {
+        return undefined;
+    }
+    const bumped = bumpsNamed(trimmed.slice('bumps '.length));
+    if (!bumped?.rest.endsWith('.')) {
+        return undefined;
+    }
+    return { named: bumped.named, rest: bumped.rest.slice(0, -1) };
+}
+
+/** The package `after`, a sentence after its `Bumps `, names, as a link, in backticks or bare. */
+function bumpsNamed(after: string): Named | undefined {
+    if (after.startsWith('[')) {
+        const end = after.indexOf('](');
+        const close = end < 0 ? -1 : after.indexOf(')', end + 2);
+        return close < 0 ? undefined : { named: after.slice(1, end), rest: after.slice(close + 1) };
+    }
+    if (after.startsWith('`')) {
+        const end = after.indexOf('`', 1);
+        return end < 0 ? undefined : { named: after.slice(1, end), rest: after.slice(end + 1) };
+    }
+    const end = after.indexOf(' ');
+    return end < 0 ? undefined : { named: after.slice(0, end), rest: after.slice(end) };
+}
+
 /** The entries of the block, up to its closing `...` line or the first line that is none of its. */
 function block(next: () => string | undefined): Entry[] {
     const entries: Entry[] = [];
     for (let line = next(); line !== undefined; line = next()) {
-        let field: string;
         const opens = line.startsWith('- ');
-        if (opens) {
-            field = line.slice(2);
-        } else if (line.startsWith(' ')) {
-            field = trimmedWhiteStart(line);
-        } else {
+        if (!opens && !line.startsWith(' ')) {
             break;
         }
         if (opens) {
@@ -349,39 +349,44 @@ function block(next: () => string | undefined): Entry[] {
                 used: false,
             });
         }
-        const entry = entries[entries.length - 1];
+        const entry = entries.at(-1);
         if (entry === undefined) {
             break;
         }
-        const colon = field.indexOf(':');
-        if (colon < 0) {
-            continue;
-        }
-        const written = unquoted(trimmedWhite(field.slice(colon + 1)));
-        if (longerThan(written, MOST_FIELD_BYTES)) {
-            continue;
-        }
-        const value = written === '' ? undefined : written;
-        switch (field.slice(0, colon)) {
-            case 'dependency-name':
-                entry.name = value ?? '';
-                break;
-            case 'dependency-version':
-                entry.version = value;
-                break;
-            case 'dependency-type':
-                entry.dependencyType = value;
-                break;
-            case 'update-type':
-                entry.updateType = value;
-                break;
-            case 'dependency-group':
-                entry.group = value;
-                break;
-            default:
-        }
+        filled(entry, opens ? line.slice(2) : trimmedWhiteStart(line));
     }
     return entries.filter((entry) => entry.name !== '');
+}
+
+/** `entry` with what `field`, a line of the block without its indent, says of it, where it is read. */
+function filled(entry: Entry, field: string): void {
+    const colon = field.indexOf(':');
+    if (colon < 0) {
+        return;
+    }
+    const written = unquoted(trimmedWhite(field.slice(colon + 1)));
+    if (longerThan(written, MOST_FIELD_BYTES)) {
+        return;
+    }
+    const value = written === '' ? undefined : written;
+    switch (field.slice(0, colon)) {
+        case 'dependency-name':
+            entry.name = value ?? '';
+            break;
+        case 'dependency-version':
+            entry.version = value;
+            break;
+        case 'dependency-type':
+            entry.dependencyType = value;
+            break;
+        case 'update-type':
+            entry.updateType = value;
+            break;
+        case 'dependency-group':
+            entry.group = value;
+            break;
+        default:
+    }
 }
 
 /** `value` without the quotes YAML may put around it. */
