@@ -288,7 +288,10 @@ class Expanding {
         this.keep(Expanding.occurrence(event, frame, starts, length, idForm));
     }
 
-    /** Answers each override, and says the times it replaces and those it moves with the later ones. */
+    /**
+     * Answers each override, and says the times those of one time replace, and the overrides of this
+     * and the future, which replace theirs and move the later ones.
+     */
     #overrides(overrides: readonly Override[], frame: Frame): [number[], Future[]] {
         const replaced: number[] = [];
         const futures: Future[] = [];
@@ -297,9 +300,10 @@ class Expanding {
             if (at === undefined) {
                 continue;
             }
-            replaced.push(at);
             const start = each.start() ?? id;
-            if (range === 'THISANDFUTURE') {
+            if (range !== 'THISANDFUTURE') {
+                replaced.push(at);
+            } else {
                 const own = this.frame(component, start);
                 const starts = this.place(component, start, own);
                 futures.push([
@@ -374,9 +378,13 @@ class Expanding {
             if (excluded.has(at) || replaced.includes(at)) {
                 continue;
             }
+            // The last override of this and the future at or before the time moves it, and the
+            // time it names is answered by the override itself.
+            const mover = futures.filter((future) => future[0] <= at).at(-1);
+            if (mover?.[0] === at) {
+                continue;
+            }
             const id = form(frame, at);
-            // Stryker disable next-line EqualityOperator: a future's own time is one it replaces, passed over above.
-            const mover = futures.filter((future) => future[0] < at).at(-1);
             // A time moved past the last instant ends past it too, and is none.
             this.keep(
                 mover === undefined
@@ -444,7 +452,6 @@ export function expand(
         const start = event.start();
         return start === undefined ? [] : [Math.floor(wallSeconds(start) / DAY)];
     });
-    // Stryker disable next-line ArithmeticOperator: a defined zone's changes are found from a year before this day, so two days either way change none of them read.
     const earliest = Math.min(byDays(window.from), ...starts) - 2;
     const zones = new Zones(calendar, lookup, earliest, byDays(window.until) + 3);
     const expanding = new Expanding(window, zones);
