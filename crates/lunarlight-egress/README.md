@@ -22,7 +22,9 @@ What is here:
   is secured. `Egress::dialing` and `Egress::opening` are those
   checks alone, for an application that judges a place before it keeps
   it.
-- `Policy`, what a request may do, with `Proxy`, `Roots`, `Pin`,
+- `Policy`, what a request may do, with `Timeout`, how long a
+  connection or a request is waited for, which is more than no time,
+  `Proxy`, `Roots`, `Pin`,
   `Identity`, the certificate a client shows,
   `Hosts`, the only hosts it may lead to, and `SpecialUse`, whether a
   special-use name such as `printer.local` is refused unasked, as it is
@@ -41,8 +43,8 @@ What is here:
   `DynResolver` for the caller that needs it as a trait object.
 
 With the `problem` feature, which is off by default, an
-`Inward`, an `Unresolved`, a `NotAHost` and a
-`NotAnOrigin` each explain themselves as a
+`Inward`, an `Unresolved`, a `NotAHost`, a
+`NotAnOrigin` and a `NoTimeout` each explain themselves as a
 `lunarlight_problem::Problem`.
 
 This crate decides, and neither sends nor connects. A runtime adapter
