@@ -55,12 +55,11 @@
 #[cfg(test)]
 mod runner {
     use std::collections::BTreeMap;
-    use std::fmt::Write as _;
 
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD;
     use lunarlight_hls::{Limits, Options, Playlist, Value, Variables, read};
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::vectors::{Vector, hex};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -239,12 +238,7 @@ mod runner {
         };
         let enumerated = value.as_enumerated();
         let text = |read: Option<f64>| read.and(enumerated);
-        let hex_bytes = value.as_hex_bytes().map(|bytes| {
-            bytes.iter().fold(String::new(), |mut hex, byte| {
-                write!(hex, "{byte:02x}").unwrap();
-                hex
-            })
-        });
+        let hex_bytes = value.as_hex_bytes().map(|bytes| hex(&bytes));
         json!({ "ok": {
             "quoted": value.as_quoted(),
             "list": value.as_list(),
