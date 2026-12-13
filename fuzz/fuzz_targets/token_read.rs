@@ -23,15 +23,27 @@ use std::time::Duration;
 use jiff::Timestamp;
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
-use lunarlight_crypto::{Jwk, SharedKey};
+use lunarlight_crypto::{PrivateKey, PublicKey, SharedKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_port::poll_once;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, FakeRandom};
 use lunarlight_token::{Expect, Hash, Keys, Mint, Signing};
 
-/// RFC 8037's Ed25519 key of appendix A.1, which is no credential.
-const ED25519: &str = r#"{"kty":"OKP","crv":"Ed25519","d":"nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A","x":"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"}"#;
+// RFC 8037's Ed25519 key of appendix A, which is no credential, is read from
+// crypto's fixtures, which keep every published key a scanner of secrets
+// would take for a leaked one.
+
+/// The key's private half: its PKCS#8 in the armour the fixture leaves out.
+const ED25519: &str = concat!(
+    "-----BEGIN PRIVATE KEY-----\n",
+    include_str!("../../crates/lunarlight-crypto/fixtures/rfc8037-a-pkcs8.b64"),
+    "-----END PRIVATE KEY-----\n",
+);
+
+/// The key's public half.
+const ED25519_PUBLIC: &str =
+    include_str!("../../crates/lunarlight-crypto/fixtures/rfc8037-a-spki.pem");
 
 #[derive(Debug, Arbitrary)]
 struct Case {
@@ -63,9 +75,9 @@ fn at_once<T>(future: impl Future<Output = T>) -> T {
 
 fuzz_target!(|case: Case| {
     let shared = SharedKey::new(Secret::new(vec![7; 32])).expect("32 bytes are a key");
-    let jwk = Jwk::read_secret(&Secret::new(ED25519.to_owned())).expect("RFC 8037's key reads");
-    let private = jwk.private().expect("the key is private").clone();
-    let public = jwk.public().expect("the key has a public half").clone();
+    let private =
+        PrivateKey::from_pem(&Secret::new(ED25519.to_owned())).expect("RFC 8037's key reads");
+    let public = PublicKey::from_pem(ED25519_PUBLIC).expect("its public half reads");
     let keys = Keys::new()
         .hmac("k1", shared.clone())
         .and_then(|keys| keys.ed25519("e1", public))
