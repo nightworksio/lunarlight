@@ -1,7 +1,7 @@
 use lunarlight_http::{Headers, Response, UnansweredKind};
 use lunarlight_secret::Secret;
 use lunarlight_store::FailedKind;
-use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp};
+use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp, key};
 
 use super::*;
 
@@ -66,10 +66,6 @@ fn sent<C, R>(store: &DynamoDb<ScriptedHttp, C, R>) -> Vec<(String, Value)> {
         (action, body)
     });
     sent.collect()
-}
-
-fn key(parts: &[&str]) -> Vec<String> {
-    parts.iter().map(|&part| part.to_owned()).collect()
 }
 
 fn stamp(text: &str) -> Versionstamp {

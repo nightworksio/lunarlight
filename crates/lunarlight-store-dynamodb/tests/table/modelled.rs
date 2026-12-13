@@ -4,7 +4,7 @@ use lunarlight_rand::{SystemRandom, Undrawn};
 use lunarlight_secret::Secret;
 use lunarlight_store::{FailedKind, Kv as _, StoreError};
 use lunarlight_store_dynamodb::{Credentials, DynamoDb, Table};
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::{FakeClock, key};
 use lunarlight_testkit::conformance::{kv_conformance, lease_conformance};
 
 use crate::model::Model;
@@ -41,10 +41,6 @@ fn store<'m>(
     };
     let clock = FakeClock::default();
     DynamoDb::new(table, credentials(secret), model, clock, SystemRandom).unwrap()
-}
-
-fn key(parts: &[&str]) -> Vec<String> {
-    parts.iter().map(|&part| part.to_owned()).collect()
 }
 
 #[tokio::test]

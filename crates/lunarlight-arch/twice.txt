@@ -52,8 +52,3 @@ fuzz/fuzz_targets/glob_match.rs:reference::walk
 # the other is not, so neither error is the other's.
 crates/lunarlight-http/src/challenge.rs:ChallengeError::kind
 crates/lunarlight-http/src/link.rs:LinkError::kind
-
-# Q13.9: the stores' tests make a key of parts the same way.
-crates/lunarlight-store-dynamodb/src/key.rs:tests::key
-crates/lunarlight-store-dynamodb/src/table/tests.rs:key
-crates/lunarlight-store-dynamodb/tests/table/modelled.rs:key

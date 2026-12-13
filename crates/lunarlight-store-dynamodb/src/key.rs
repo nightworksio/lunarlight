@@ -34,11 +34,9 @@ pub(crate) fn read(first: &str, rest: &str) -> Option<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use lunarlight_testkit::key;
 
-    fn key(parts: &[&str]) -> Vec<String> {
-        parts.iter().map(|&part| part.to_owned()).collect()
-    }
+    use super::*;
 
     #[test]
     fn a_key_is_written_and_read_back() {
