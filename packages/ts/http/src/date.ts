@@ -7,13 +7,8 @@
 // to be one, but it is not held against the date: it says nothing the date does not, and services
 // copy examples that name the wrong one.
 
-import {
-    days,
-    daysIn,
-    LATEST_TIMESTAMP,
-    longerThan,
-    trimmed,
-} from '@nightworksio/lunarlight-bytes';
+import { LATEST_TIMESTAMP, longerThan, trimmed } from '@nightworksio/lunarlight-bytes';
+import { days, daysIn } from '@nightworksio/lunarlight-calendar';
 
 /** The longest date read: the form a sender writes is 29 bytes, and anything far longer is not a date. */
 const MOST = 64;

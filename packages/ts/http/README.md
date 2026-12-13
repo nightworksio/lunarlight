@@ -7,8 +7,9 @@ credential may be sent below, a reference resolved against a base, the
 links a response points onward with and an RFC 3339 timestamp; a listing
 read back by a poll to where the poll before stopped; and a conversation
 with a service held as values, which sends nothing itself. It
-needs `@nightworksio/lunarlight-bytes`, `@nightworksio/lunarlight-clock` and
-`@nightworksio/lunarlight-secret`, and nothing of Node's: it runs in a Worker
+needs `@nightworksio/lunarlight-bytes`, `@nightworksio/lunarlight-calendar`,
+`@nightworksio/lunarlight-clock`, `@nightworksio/lunarlight-secret` and
+`@nightworksio/lunarlight-units`, and nothing of Node's: it runs in a Worker
 as it does in Node.
 
 ```ts
