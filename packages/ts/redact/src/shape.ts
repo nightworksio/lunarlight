@@ -36,6 +36,27 @@ export interface Shape {
 }
 
 /**
+ * What parts two segments of a URL's path: `/`, and `/` as JSON may write it, `\/`, and as a URL
+ * inside a query or a form writes it, `%2F`. PHP's `json_encode` escapes every `/` unless it is told
+ * not to, so a URL in a log of JSON is written with the second.
+ */
+export const SLASH: string = String.raw`(?:/|\\/|%2[Ff])`;
+
+/**
+ * A segment of a URL's path, as RFC 3986's `pchar` writes one, but for the `'`, `(`, `)`, `,`, `;`
+ * and `&` that end a URL in a sentence, a line of code or a query more often than they are in a
+ * secret, and for `%2F`, which is a {@link SLASH}. A `%` with two other digits is part of it, so a
+ * secret that is percent-encoded goes whole.
+ */
+export const SEGMENT = '(?:[A-Za-z0-9._~!$*+=:@-]|%(?:[013-9A-Fa-f][0-9A-Fa-f]|2[0-9A-Ea-e]))+';
+
+/**
+ * The characters of a prefix that a pattern reads as signs, written with a `\` before them so that
+ * it reads each as itself. Every other character of a prefix means itself to every engine.
+ */
+export const ESCAPED: string = String.raw`\.+*?()|[]{}^$`;
+
+/**
  * What a random value has and a word does not: a digit beside a letter, or capitals inside it
  * more than once. Once is how a product is spelled.
  */
@@ -95,6 +116,40 @@ export const shapes: readonly Shape[] = [
     {
         name: 'query',
         pattern: '(?:code|sig(?:nature)?)=([A-Za-z0-9._~%+/*-]{16,}=*)&',
+        proof: RANDOM,
+    },
+    // A webhook that a URL is the credential of carries its secret in the path, where no key names
+    // it. Each is anchored on the service's own host or its own form of path, and takes what only
+    // that service puts there; a `/` is also found as JSON and a URL in a query write it.
+    //
+    // Slack's incoming webhooks, `hooks.slack.com/services/` and the workspace's and the app's ids,
+    // and its workflows' and triggers' URLs, with one id more or one fewer, end in the secret. The
+    // ids are left, so a log still says which workspace and which app it posted to.
+    {
+        name: 'slack_webhook',
+        pattern: String.raw`hooks\.slack(?:-gov)?\.com${SLASH}(?:services|workflows|triggers)${SLASH}(?:[A-Za-z0-9]+${SLASH}){1,3}([A-Za-z0-9]{20,})`,
+    },
+    // Discord's webhooks, `discord.com/api/webhooks/` and the webhook's id, with or without a
+    // version of the API, end in its token, and so does the URL an interaction is answered at, with
+    // the application's id and the interaction's token. The id is left.
+    {
+        name: 'discord_webhook',
+        pattern: String.raw`discord(?:app)?\.com${SLASH}api${SLASH}(?:v[0-9]+${SLASH})?webhooks${SLASH}[0-9]+${SLASH}([A-Za-z0-9._-]{20,})`,
+    },
+    // Telegram's Bot API is asked at `/bot` and the bot's token, the bot's id, `:` and thirty-five
+    // characters, on Telegram's host and on a Bot API server a caller runs, so the token is taken by
+    // its own form after `/bot` on any host. The id goes with it: the two are one token.
+    {
+        name: 'telegram_bot',
+        pattern: `${SLASH}bot([0-9]+(?::|%3[Aa])[A-Za-z0-9_-]{30,})`,
+    },
+    // A key in a path, as a query writes it with `=` and a path with `/`: IFTTT's webhooks end in
+    // `/with/key/` and the key, and other services put an API key or a token after a segment of that
+    // name. `token` and `key` are words of a path too (`/oauth/token/revoke`), so the value is asked
+    // to read as a random one.
+    {
+        name: 'path_key',
+        pattern: `${SLASH}(?:key|api[_-]?[Kk]ey|token|access[_-]?token)${SLASH}([A-Za-z0-9._~-]{16,})`,
         proof: RANDOM,
     },
     {
@@ -188,6 +243,40 @@ export const shapes: readonly Shape[] = [
         checksum: 'bsn',
     },
 ];
+
+/**
+ * The shape `name`: the segment of a URL's path that follows `prefix`, for a secret the caller knows
+ * the place of and not the value, such as the token of a link that resets a password,
+ * `/password/reset/`, or the key a service of its own is asked with.
+ *
+ * The segment begins right after the prefix and is the run of letters, digits and signs of a path's
+ * segment that follows it, so it ends at the next `/`, `?`, `#`, space or quote: `/hooks/` names the
+ * segment after `/hooks`, and `/bot` what follows `bot` in a segment that begins with it. A `/` of the prefix is also found as JSON and a URL in a query write it, `\/` and `%2F`,
+ * as the shapes that ship find theirs. The prefix is matched as it is written, case and all; one that
+ * begins with `/` or a host is not found inside a longer name, as `/hooks/` is not in `/webhooks/`.
+ *
+ * What follows the prefix goes whatever it reads as: the caller named the place, and a value there
+ * that reads as a word is still the value.
+ *
+ * @throws {@link RuleError} of kind `pattern` where `prefix` is empty, or holds a space, a control or
+ * a character past ASCII, which no URL writes as it is. One too long to read as a pattern is refused
+ * as a pattern is, when a redactor is made with it.
+ */
+export function segmentAfter(name: string, prefix: string): Shape {
+    if (!/^[!-~]+$/u.test(prefix)) {
+        throw new RuleError(
+            'pattern',
+            `the pattern of the shape ${name} cannot be read: a prefix is one printable ASCII character or more, and no space`,
+        );
+    }
+    const written = Array.from(prefix, (character) => {
+        if (character === '/') {
+            return SLASH;
+        }
+        return ESCAPED.includes(character) ? `\\${character}` : character;
+    });
+    return { name, pattern: `${written.join('')}(${SEGMENT})` };
+}
 
 /** A shape whose patterns were read. */
 export class Compiled {

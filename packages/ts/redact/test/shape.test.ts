@@ -1,7 +1,9 @@
 // What each shape that ships takes, and what only starts like it and is left.
 import { expect, test } from 'vitest';
 
-import { Compiled, type Shape, shapes } from '../src/shape.ts';
+import { thrown } from '../../tools/thrown.ts';
+import { RuleError } from '../src/error.ts';
+import { Compiled, type Shape, segmentAfter, shapes } from '../src/shape.ts';
 import { utf8 } from './texts.ts';
 
 /** What `shape` finds in `line`, as texts. */
@@ -147,4 +149,113 @@ test('a checksum keeps its value and a proof is asked of it', () => {
     const proven: Shape = { ...checked, proof: '^NL' };
     expect(found(proven, 'account BE68 5390 0754 7034')).toEqual([]);
     expect(found(proven, 'account NL91 ABNA 0417 1643 00')).toEqual(['NL91 ABNA 0417 1643 00']);
+});
+
+/** A URL with a secret in its path, as a line of a log, as JSON writes it, and inside a query. */
+const writtenWays = (url: string): string[] => [
+    url,
+    `POST ${url} 200`,
+    `{"url":"${url.replaceAll('/', String.raw`\/`)}"}`,
+    `https://app.example/?hook=${url.replaceAll(':', '%3A').replaceAll('/', '%2F')}&a=b`,
+];
+
+const secret = `n0tAr3alSec4et${body(16)}`;
+const slack = ['hooks', 'slack'].join('.');
+const telegram = ['api', 'telegram'].join('.');
+
+test.each([
+    ['slack_webhook', `https://${slack}.com/services/T0ABCDEFG/B0ABCDEFG/${secret}`, secret],
+    [
+        'slack_webhook',
+        `https://${slack}.com/workflows/T0ABCDEFG/A0ABCDEFG/123456789/${secret}`,
+        secret,
+    ],
+    ['slack_webhook', `https://${slack}.com/triggers/T0ABCDEFG/123456789/${secret}`, secret],
+    ['slack_webhook', `https://${slack}-gov.com/services/T0ABCDEFG/B0ABCDEFG/${secret}`, secret],
+    ['discord_webhook', `https://discord.com/api/webhooks/123456789012345678/${secret}`, secret],
+    [
+        'discord_webhook',
+        `https://canary.discordapp.com/api/v10/webhooks/123456789012345678/${secret}?wait=true`,
+        secret,
+    ],
+    [
+        'telegram_bot',
+        `https://${telegram}.org/bot123456789:${secret}${body(3)}/getMe`,
+        `123456789:${secret}${body(3)}`,
+    ],
+    [
+        'telegram_bot',
+        `http://localhost:8081/file/bot123456789:${secret}${body(3)}/a.jpg`,
+        `123456789:${secret}${body(3)}`,
+    ],
+    ['path_key', `https://maker.ifttt.com/trigger/door/with/key/${secret}`, secret],
+    ['path_key', `https://api.example/v1/api_key/${secret}/items`, secret],
+])('the secret of %s is taken from its path: %s', (name, url, taken) => {
+    const shape = standard(name);
+    for (const line of writtenWays(url)) {
+        const encoded = line.includes('%2F') ? taken.replaceAll(':', '%3A') : taken;
+        expect(found(shape, line), line).toEqual([encoded]);
+    }
+});
+
+test.each([
+    ['slack_webhook', `https://${slack}.com/services/T000/B000/XXXX`],
+    ['slack_webhook', 'see https://api.slack.com/apps'],
+    ['discord_webhook', 'POST https://discord.com/api/webhooks/{webhook.id}/{webhook.token}'],
+    ['discord_webhook', `https://discord.com/api/channels/123456789012345678/${body(30)}`],
+    ['telegram_bot', `https://${telegram}.org/bot<token>/getMe`],
+    ['telegram_bot', '/bot/help and /robots.txt'],
+    ['telegram_bot', '/bot123:short'],
+    ['path_key', 'POST /oauth/token/revoke'],
+    ['path_key', 'GET /settings/api-key/rotate-every-ninety-days'],
+    ['path_key', `/keys/${body(30)}`],
+    ['path_key', `/monkey/${body(30)}`],
+])('what only looks like a webhook of %s is left: %s', (name, line) => {
+    expect(found(standard(name), line)).toEqual([]);
+});
+
+test.each([
+    ['https://chat.example/hooks/abc', ['abc']],
+    ['POST /hooks/abc?x=1 200', ['abc']],
+    ['/hooks/abc#top', ['abc']],
+    ['/hooks/abc/more', ['abc']],
+    ["'https://chat.example/hooks/abc', other", ['abc']],
+    [String.raw`{"url":"https:\/\/chat.example\/hooks\/abc\/more"}`, ['abc']],
+    ['?u=https%3A%2F%2Fchat.example%2Fhooks%2Fabc%2Fmore', ['abc']],
+    ['/hooks/a%3Db%2fc', ['a%3Db']],
+    ['/hooks/a=b:c@d!$*+~.-_', ['a=b:c@d!$*+~.-_']],
+    ['/hooks/a /hooks/b', ['a', 'b']],
+    ['/hooks/password', ['password']],
+    ['/hooks/', []],
+    ['/hooks/?x', []],
+    ['/webhooks/abc', []],
+    ['/HOOKS/abc', []],
+])('the segment after a prefix the caller names is taken: %s', (line, taken) => {
+    const hooks = segmentAfter('hooks', '/hooks/');
+    expect(hooks.name).toBe('hooks');
+    expect(found(hooks, line)).toEqual(taken);
+});
+
+test('a prefix may end inside a segment and hold the signs of a pattern', () => {
+    const glued = segmentAfter('bot', 'api.example/bot');
+    expect(found(glued, 'https://api.example/bot12:ab/getMe')).toEqual(['12:ab']);
+    expect(found(glued, 'https://api.example/bots/x')).toEqual(['s']);
+    const signs = segmentAfter('signs', String.raw`/v1.0/(a|b)+[c]{d}^$*?\/`);
+    expect(found(signs, String.raw`/v1.0/(a|b)+[c]{d}^$*?\/x`)).toEqual(['x']);
+    expect(found(signs, String.raw`/v1x0/(a|b)+[c]{d}^$*?\/x`)).toEqual([]);
+});
+
+test.each(['', '/a b/', '/a\tb/', '/é/', '/a\n'])(
+    'a prefix no URL writes is refused: %j',
+    (prefix) => {
+        const refused = thrown(() => segmentAfter('ours', prefix));
+        expect(refused).toBeInstanceOf(RuleError);
+        expect((refused as RuleError).kind).toBe('pattern');
+        expect((refused as RuleError).message).toContain('ours');
+        expect((refused as RuleError).message).toContain('prefix');
+    },
+);
+
+test('a prefix too long to read is refused as a pattern is', () => {
+    expect(() => new Compiled(segmentAfter('ours', '/a'.repeat(1000)))).toThrow(RuleError);
 });

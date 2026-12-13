@@ -8,7 +8,7 @@ import * as flags from '../src/flags.ts';
 import * as keys from '../src/keys.ts';
 import { READINGS } from '../src/rules.ts';
 import { LOOK } from '../src/scan.ts';
-import { RANDOM, shapes } from '../src/shape.ts';
+import { ESCAPED, RANDOM, SEGMENT, SLASH, shapes } from '../src/shape.ts';
 import { LONGEST } from '../src/stream.ts';
 import * as values from '../src/values.ts';
 import { tables } from '../../tools/files.ts';
@@ -35,6 +35,9 @@ test.each([
     ['NAME', block.PRIVATE_KEY.name],
     ['PATTERN', block.PRIVATE_KEY.pattern],
     ['RANDOM', RANDOM],
+    ['SLASH', SLASH],
+    ['SEGMENT', SEGMENT],
+    ['ESCAPED', ESCAPED],
     ['WITHIN', block.WITHIN],
     ['HEADER', block.HEADER],
     ['BODY', block.BODY],

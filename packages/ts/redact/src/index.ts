@@ -2,7 +2,9 @@
  * Removing credentials from text, JSON and streams.
  *
  * Three kinds of rule work together in a {@link Redactor}: by key, by shape and by known value. A
- * shape may also be an IBAN or a Dutch BSN whose {@link Checksum} holds. Four promises hold for every
+ * shape may also be an IBAN or a Dutch BSN whose {@link Checksum} holds, or a secret in a URL's path:
+ * Slack's, Discord's and Telegram's ship, with a key after a segment named for one, and
+ * {@link segmentAfter} names the segment after a prefix the caller knows. Four promises hold for every
  * one of them:
  *
  * - **The rules read the text as it arrived.** What any rule matched is removed, and where matches
@@ -51,6 +53,6 @@ export { Learned } from './learned.ts';
 export { Redactor } from './redactor.ts';
 export type { Report } from './report.ts';
 export type { Known } from './rules.ts';
-export { type Shape, shapes } from './shape.ts';
+export { type Shape, segmentAfter, shapes } from './shape.ts';
 export { SPELLINGS, type Spelling, spelled, spellings, spellingsInEitherCase } from './spelling.ts';
 export { useWasm, whyNot } from './wasm.ts';

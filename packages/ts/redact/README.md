@@ -28,6 +28,21 @@ that holds to it: `iban`, an IBAN by its country's length and mod 97, and
 `bsn`, a Dutch BSN by the 11-test. Both ship among `shapes`, as `iban` and
 `bsn`.
 
+A secret in a URL's path is a shape too. Slack's, Discord's and Telegram's
+webhook and bot URLs ship, as `slack_webhook`, `discord_webhook` and
+`telegram_bot`, with `path_key`, a key after a segment named `key` or
+`token`. `segmentAfter` names the segment after a prefix the caller knows the
+place of, such as the token of a link that resets a password:
+
+```ts
+import { Redactor, segmentAfter, shapes } from '@nightworksio/lunarlight-redact';
+
+const redactor = new Redactor({
+    shapes: [...shapes, segmentAfter('reset', '/password/reset/')],
+});
+redactor.text('GET /password/reset/3f9ac2e1?email=a'); // 'GET /password/reset/[REDACTED]?email=a'
+```
+
 ## Values
 
 `value()` takes what is JSON or becomes it, and gives back a new value. What

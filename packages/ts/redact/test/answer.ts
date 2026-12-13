@@ -15,6 +15,7 @@ import {
     Gate,
     Learned,
     Redactor,
+    segmentAfter,
     spellings,
     spellingsInEitherCase,
 } from '../src/index.ts';
@@ -213,6 +214,10 @@ function rules(given: Fields): Options {
 }
 
 function shape(given: unknown): Shape {
+    if (typeof given === 'object' && given !== null && 'after' in given) {
+        const { name, after } = fields(given, ['name', 'after']);
+        return segmentAfter(text(name), text(after));
+    }
     const { name, pattern, proof, checksum } = fields(given, [
         'name',
         'pattern',
