@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "text/iban-shorter-than-its-country-s-whose-sum-holds",
+  "input": {
+    "text": "IBAN NL58ABNA041716430 and NL58 ABNA 0417 1643 0"
+  },
+  "expect": {
+    "ok": {
+      "text": "IBAN NL58ABNA041716430 and NL58 ABNA 0417 1643 0",
+      "report": {}
+    }
+  }
+}
