@@ -199,6 +199,13 @@ test('a clock the changes pass over is read in the gap both of whose ends hold i
     expect(skipped.instant(wall(2026, 6, 1, 2))).toBeUndefined();
     // From three on, the clock is in the change's own gap.
     expect(skipped.instant(wall(2026, 6, 1, 3))).toBe(at('2026-06-01T00:00:00Z'));
+    // A clock in the gaps of two changes is read in the first's: an hour and three quarters past
+    // midnight, with the offset of none.
+    const twice = here([
+        ...observance('STANDARD', '20260701T000000', '+0000', '+0200'),
+        ...observance('DAYLIGHT', '20260701T013000', '+0100', '+0300'),
+    ]).zone;
+    expect(twice.instant(wall(2026, 7, 1, 1, 45))).toBe(at('2026-07-01T01:45:00Z'));
 });
 
 test('a zone is the file’s, then the caller’s, then none', () => {
