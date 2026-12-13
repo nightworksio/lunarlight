@@ -931,3 +931,6 @@ reader it matches does (P9.52).
       shape, and `lineOf` is listed twice in
       `packages/ts/tools/twice.txt`. Change: one class in TS `bytes`,
       beside `RefusedAt`, that xml, hls, feed, json and yaml's twins use.
+- [ ] **Q23.7 TS webhook's README says WebCrypto checks Ed25519.** (S)
+      Its line 164 says so; the code checks it with `crypto-rustcrypto`.
+      Change: the README says what the code does.
