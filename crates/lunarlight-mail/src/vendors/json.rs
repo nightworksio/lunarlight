@@ -74,13 +74,7 @@ pub(super) fn postmark(api: &Api, message: &Message, extras: &Extras) -> Result<
             members.push(("ReplyTo", New::String(reply_to)));
         }
         if !headers.is_empty() {
-            let pairs = headers.iter().map(|(name, value)| {
-                New::Object(vec![
-                    ("Name", New::String(name)),
-                    ("Value", New::String(value)),
-                ])
-            });
-            members.push(("Headers", New::Array(pairs.collect())));
+            members.push(("Headers", postmark_headers(&headers)));
         }
         if let Some(on) = api.tracking {
             let links = if on { "HtmlAndText" } else { "None" };
@@ -88,20 +82,8 @@ pub(super) fn postmark(api: &Api, message: &Message, extras: &Extras) -> Result<
             members.push(("TrackLinks", New::String(links)));
         }
         if !message.attachments.is_empty() {
-            let parts = message.attachments.iter().zip(&encoded).zip(&cids).map(
-                |((part, content), cid)| {
-                    let mut fields = vec![
-                        ("Name", New::String(part.filename())),
-                        ("Content", New::String(content)),
-                        ("ContentType", New::String(part.media_type())),
-                    ];
-                    if let Some(cid) = cid {
-                        fields.push(("ContentID", New::String(cid)));
-                    }
-                    New::Object(fields)
-                },
-            );
-            members.push(("Attachments", New::Array(parts.collect())));
+            let parts = postmark_attachments(&message.attachments, &encoded, &cids);
+            members.push(("Attachments", parts));
         }
         if !extras.metadata.is_empty() {
             let entries = extras
@@ -117,6 +99,44 @@ pub(super) fn postmark(api: &Api, message: &Message, extras: &Extras) -> Result<
     };
     let body = within(api, message, body)?;
     Ok(api.post("/email", lunarlight_http::media::JSON).body(body))
+}
+
+/// Postmark's `Headers`: each field as an object of its `Name` and its
+/// `Value`.
+fn postmark_headers(headers: &[(String, String)]) -> New<'_> {
+    let pairs = headers.iter().map(|(name, value)| {
+        New::Object(vec![
+            ("Name", New::String(name)),
+            ("Value", New::String(value)),
+        ])
+    });
+    New::Array(pairs.collect())
+}
+
+/// Postmark's `Attachments`: each part's name, its content as `encoded`
+/// writes it, its media type, and an inline part's `ContentID` as `cids`
+/// writes it.
+fn postmark_attachments<'a>(
+    attachments: &'a [Attachment],
+    encoded: &'a [String],
+    cids: &'a [Option<String>],
+) -> New<'a> {
+    let parts = attachments
+        .iter()
+        .zip(encoded)
+        .zip(cids)
+        .map(|((part, content), cid)| {
+            let mut fields = vec![
+                ("Name", New::String(part.filename())),
+                ("Content", New::String(content)),
+                ("ContentType", New::String(part.media_type())),
+            ];
+            if let Some(cid) = cid {
+                fields.push(("ContentID", New::String(cid)));
+            }
+            New::Object(fields)
+        });
+    New::Array(parts.collect())
 }
 
 /// The request sending `message` through Resend's `POST /emails`
