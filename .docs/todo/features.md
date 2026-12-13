@@ -896,10 +896,15 @@ the architecture table lands with the crate.
       dynamic backends, and an adapter that runs a handler under AWS
       Lambda's runtime API over P9.38's payload; each an adapter crate,
       never a dependency of a core crate.
-- [ ] **P9.74 `schema`: JSON Schema.** (agent: `lunarlight-extractor`, L)
-      A document checked against a JSON Schema (2020-12), with the
-      keyword set it takes stated and the rest refused, in the crate and
-      its TS twin, with the official test suite as vectors.
+- [ ] **P9.74 `schema`: JSON Schema.** (agent: `lunarlight-extractor`,
+      L–XL) A document checked against a JSON Schema (2020-12), with the
+      keyword set it takes stated and the rest refused, and the official
+      test suite as vectors. A stated subset (`$ref` relative to its file,
+      `oneOf` with `const`, nullable, `additionalProperties`) read into
+      one type model: struct, tagged and untagged union, alias, optional,
+      map, and a field left out told apart from one that is null. Two
+      contracts compared as a value: what was added, removed or changed,
+      and whether a change breaks a client. In the crate and its TS twin.
 - [ ] **P9.75 `config`: TOML edited in place.** (agent:
       `lunarlight-extractor`, M) A key set, added or removed in a TOML
       file with every other byte kept, as `config` edits .env and INI
@@ -977,6 +982,30 @@ the architecture table lands with the crate.
 - [ ] **P9.92 `chat`: ntfy and Gotify.** (agent: `lunarlight-extractor`,
       S) Their messages beside the other services', in the crate and its
       TS twin, with vectors.
+- [ ] **P9.93 `codegen`: an API's clients written.** (agent:
+      `lunarlight-extractor`, L) From P9.74's type model, the types of a
+      client in Rust (serde), TypeScript, PHP (classes with phpstan types)
+      and Python (dataclasses), by one generator, with a guard on a name
+      that clashes with one the generator uses, the output paged into
+      files, and every file it writes parsed back by the language's own
+      grammar before it is kept.
+- [ ] **P9.94 `http`: the `http` crate's types.** (agent:
+      `lunarlight-extractor`, S) Behind a feature, a `Request` and a
+      `Response` converted to and from the `http` crate's, so a server
+      built on it hands them through, with no runtime.
+- [ ] **P9.95 `mail`: vendors in turn.** (agent: `lunarlight-extractor`,
+      S–M) A message sent through a list of vendors, the next tried when
+      one refuses for a reason another may not, sans-IO, in the crate and
+      its TS twin, with vectors.
+- [ ] **P9.96 An inbound rate limit.** (agent: `lunarlight-extractor`, M)
+      Token buckets, and limits chained, for requests coming in, kept
+      through the `store` port beside `pace`'s outbound `Rate`, with a
+      conformance suite and vectors.
+- [ ] **P9.97 `store`: a lease for durable work.** (agent:
+      `lunarlight-extractor`, M–L) A port for work that outlives a
+      process: an atomic lease, its renewal and expiry, and the rules for
+      taking up work whose lease ran out, with a conformance suite every
+      backend that offers it passes; no engine.
 
 Not now, each with what would change that:
 
