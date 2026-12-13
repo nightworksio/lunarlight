@@ -9,7 +9,7 @@ use ext_php_rs::binary::Binary;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
-use super::json_serializable;
+use crate::thrown::json_serializable;
 use super::refused::made_by_factories;
 
 /// A text the gate found no secret in.

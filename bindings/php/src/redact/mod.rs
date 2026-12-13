@@ -30,14 +30,14 @@ use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, ZendObject};
-use ext_php_rs::zend::{ClassEntry, ce};
+use ext_php_rs::zend::ce;
 use lunarlight_bridge::Failure;
 use lunarlight_bridge::redact as bridge;
 use serde_json::{Map, Value, json};
 
 use crate::failure::refused;
 use crate::json;
-use crate::thrown::registered;
+use crate::thrown::json_serializable;
 
 pub(crate) use alike::Alike;
 pub(crate) use checked::Checked;
@@ -294,20 +294,4 @@ impl Report {
             }
         }
     }
-}
-
-// SAFETY: the declaration is the one ext/json exports, which is part of
-// every PHP this extension builds against: json cannot be left out of PHP 8.
-unsafe extern "C" {
-    static php_json_serializable_ce: *mut ClassEntry;
-}
-
-/// `JsonSerializable`, which ext/json registers before any extension that is
-/// loaded with `extension=` starts, and which `json_encode` asks a value for
-/// what to write through.
-pub(crate) fn json_serializable() -> &'static ClassEntry {
-    // SAFETY: a static that ext/json sets when it starts, before this
-    // extension starts, and never after. It points at the interface ext/json
-    // registered, which lives until PHP shuts down: `registered` asks that.
-    unsafe { registered(php_json_serializable_ce) }
 }

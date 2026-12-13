@@ -13,6 +13,9 @@
 //! its arguments, keeps the fields, and writes the message and the
 //! throwable before it in `Exception`'s scope, as `Exception::__construct`
 //! writes them. The extension makes its own refusals the same way.
+//!
+//! The classes of PHP's own its classes extend and implement are read here
+//! too: SPL's exceptions, and ext/json's `JsonSerializable`.
 
 use std::convert::identity;
 use std::ptr;
@@ -54,6 +57,17 @@ pub(crate) fn overflow_exception() -> &'static ClassEntry {
     unsafe { registered(spl_ce_OverflowException) }
 }
 
+#[cfg(feature = "redact")]
+/// `JsonSerializable`, which ext/json registers before any extension that is
+/// loaded with `extension=` starts, and which `json_encode` asks a value for
+/// what to write through.
+pub(crate) fn json_serializable() -> &'static ClassEntry {
+    // SAFETY: a static that ext/json sets when it starts, before this
+    // extension starts, and never after. It points at the interface ext/json
+    // registered, which lives until PHP shuts down: `registered` asks that.
+    unsafe { registered(php_json_serializable_ce) }
+}
+
 /// The class `entry` points at, which an extension PHP starts before this
 /// one registered and exports. Each caller reads its pointer from that
 /// extension's static, once the extension has written it.
@@ -71,7 +85,8 @@ pub(crate) unsafe fn registered(entry: *mut ClassEntry) -> &'static ClassEntry {
     unsafe { &*entry }
 }
 
-// The class entries SPL exports, as PHP's own extensions read them. A loaded
+// The class entries SPL and ext/json export, as PHP's own extensions read
+// them. A loaded
 // extension's undefined symbols are PHP's, found when it is loaded.
 unsafe extern "C" {
     #[cfg(any(feature = "redact", feature = "webhook"))]
@@ -80,6 +95,10 @@ unsafe extern "C" {
     static spl_ce_InvalidArgumentException: *mut ClassEntry;
     #[cfg(feature = "redact")]
     static spl_ce_OverflowException: *mut ClassEntry;
+    // ext/json's, which is part of every PHP this extension builds against:
+    // json cannot be left out of PHP 8.
+    #[cfg(feature = "redact")]
+    static php_json_serializable_ce: *mut ClassEntry;
 }
 
 /// An exception: its fields, its message, and the throwable before it.
