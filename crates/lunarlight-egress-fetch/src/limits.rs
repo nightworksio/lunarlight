@@ -1,8 +1,6 @@
 //! What `fetch` can be asked, and what it says of a failure.
 
-use std::time::Duration;
-
-use lunarlight_egress::{counted, held_to_addresses};
+use lunarlight_egress::held_to_addresses;
 use lunarlight_http::{HttpError, Method, Request, UnansweredKind};
 
 /// Why `request` cannot be sent with `fetch` as it is, or nothing where it can:
@@ -22,12 +20,6 @@ pub(crate) fn unsendable(request: &Request) -> Option<HttpError> {
     held_to_addresses(request.addresses.as_deref())
         .or(bodied)
         .map(|why| HttpError::new(UnansweredKind::Refused, &request.url, why))
-}
-
-/// `limit` in the milliseconds a JavaScript timer takes. One past the longest
-/// timer there is, 24 days, would go off at once, so it is given that.
-pub(crate) fn milliseconds(limit: Duration) -> i32 {
-    counted(limit.as_millis(), i32::MAX)
 }
 
 /// `message` without `url`, which is as the host spells it: a secret in it may
@@ -88,13 +80,6 @@ mod tests {
         ] {
             assert_eq!(unsendable(&unsent), unsent.unsendable(), "{unsent}");
         }
-    }
-
-    #[test]
-    fn a_limit_is_whole_milliseconds_and_no_more_than_a_timer_takes() {
-        assert_eq!(milliseconds(Duration::from_secs(30)), 30_000);
-        assert_eq!(milliseconds(Duration::from_millis(2_147_483_648)), i32::MAX);
-        assert_eq!(milliseconds(Duration::MAX), i32::MAX);
     }
 
     #[test]

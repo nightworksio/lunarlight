@@ -1,15 +1,14 @@
 //! Requests sent with `fetch`.
 
 use std::future::Future;
-use std::time::Duration;
 
 use js_sys::{Array, Error, Object, Reflect, Uint8Array};
-use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
+use lunarlight_egress::{Egress, NoResolver, Policy, Timeout, Unkept, timer_millis};
 use lunarlight_http::{Capped, Headers, Http, HttpError, Request, Response, UnansweredKind};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
-use crate::limits::{milliseconds, unsendable, without_url};
+use crate::limits::{unsendable, without_url};
 
 #[wasm_bindgen]
 extern "C" {
@@ -73,7 +72,7 @@ extern "C" {
 /// URL leads, and there is nothing on a request it could be held to.
 #[derive(Debug, Clone)]
 pub struct FetchHttp {
-    total: Duration,
+    total: Timeout,
 }
 
 /// A client that sends what `policy` allows, as far as `fetch` can keep it.
@@ -87,7 +86,7 @@ pub struct FetchHttp {
 /// standard policy does, because it has names checked.
 pub fn client(policy: Policy) -> Result<Egress<FetchHttp, NoResolver>, Unkept> {
     let http = FetchHttp {
-        total: policy.total.get(),
+        total: policy.total,
     };
     Egress::hosted(http, policy)
 }
@@ -97,7 +96,7 @@ impl Http for FetchHttp {
     /// only one there is. That makes it `Send`, as the port asks, although the
     /// JavaScript values in it are not.
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
-        let total = milliseconds(self.total);
+        let total = timer_millis(self.total);
         SendWrapper::new(async move {
             if let Some(refused) = unsendable(&request) {
                 return Err(refused);
