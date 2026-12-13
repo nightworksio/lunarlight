@@ -1,5 +1,7 @@
 // An amount in whole minor units of its currency, never a float.
 
+import { upper } from '@nightworksio/lunarlight-bytes';
+
 import type { Money } from '../statement.ts';
 
 /**
@@ -10,7 +12,7 @@ export const MOST_MINOR = 999_999_999_999_999;
 
 /** The currency `code` names in capitals, where it is three ASCII letters. */
 export function currency(code: string): string | undefined {
-    return /^[A-Za-z]{3}$/.test(code) ? code.toUpperCase() : undefined;
+    return /^[A-Za-z]{3}$/.test(code) ? upper(code) : undefined;
 }
 
 /** The currencies whose amounts do not have two decimals, as ISO 4217 says, and how many they have. */

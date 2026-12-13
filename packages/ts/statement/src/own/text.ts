@@ -2,7 +2,7 @@
 // is what the Rust crate counts: Unicode's, which has U+0085 and not the byte order mark that
 // JavaScript's `trim` takes off as well.
 
-import { trimmedWhite } from '@nightworksio/lunarlight-bytes';
+import { trimmedWhite, upper } from '@nightworksio/lunarlight-bytes';
 import { CsvError, Limits, Reading } from '@nightworksio/lunarlight-csv';
 
 import { notText } from './refused.ts';
@@ -126,10 +126,14 @@ export function lineOf(text: string, offset: number): number {
 /** What a bank writes in a reference field that carries no reference. */
 const NO_REFERENCE: ReadonlySet<string> = new Set(['NOTPROVIDED', 'NONREF']);
 
-/** `candidate` when it is a reference, and nothing when it is blank or a placeholder for none. */
+/**
+ * `candidate` when it is a reference, and nothing when it is blank or a placeholder for none, in
+ * any case of ASCII: the placeholders are a format's words, and Unicode's capitals would make a
+ * dotless `ı` an `I`.
+ */
 export function reference(candidate: string | undefined): string | undefined {
     const given = candidate === undefined ? undefined : stated(candidate);
-    return given === undefined || NO_REFERENCE.has(given.toUpperCase()) ? undefined : given;
+    return given === undefined || NO_REFERENCE.has(upper(given)) ? undefined : given;
 }
 
 /** Whether every character of `text` is an ASCII digit, which the empty text is. */

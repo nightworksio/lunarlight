@@ -58,7 +58,11 @@ export interface Named {
     readonly state: readonly [string, readonly string[]] | undefined;
 }
 
-/** A header as it is matched: without its white space, and in small letters. */
+/**
+ * A header as it is matched: without its white space, and in small letters. A bank names its
+ * columns in its customers' language, `Währung` or `Débit`, so the letters are Unicode's, as the
+ * Rust crate lowers them, and not ASCII's alone.
+ */
 function normal(header: string): string {
     return words(header).join('').toLowerCase();
 }
@@ -134,6 +138,7 @@ class Layout {
                 : {
                       amount: columns.index(amounts.amount),
                       indicator: columns.index(amounts.indicator),
+                      // The words a direction's cell is compared with, lowered as it is.
                       out: amounts.out.toLowerCase(),
                       into: amounts.into?.toLowerCase(),
                   };
@@ -159,6 +164,8 @@ class Layout {
         if ('signed' in figures) {
             return figure(figures.signed);
         }
+        // A bank writes the direction in its customers' language, so it is lowered as Unicode lowers
+        // it, as the Rust crate does.
         const says = trim(row.cell(figures.indicator)).toLowerCase();
         const out = says === figures.out;
         if (!out && figures.into !== undefined && says !== figures.into) {

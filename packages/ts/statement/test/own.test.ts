@@ -13,7 +13,7 @@ import { coded } from '../src/own/mt940/coded.ts';
 import { parse as line } from '../src/own/mt940/line.ts';
 import { parse as narrative } from '../src/own/mt940/narrative.ts';
 import { Flaw } from '../src/own/refused.ts';
-import { splitAtBytes } from '../src/own/text.ts';
+import { reference, splitAtBytes } from '../src/own/text.ts';
 
 const euro = (minor: number) => ({ minor, currency: 'EUR' });
 
@@ -45,6 +45,12 @@ describe('a day', () => {
 
 test('a text shorter than a cut is not cut', () => {
     expect(splitAtBytes('ab', 3)).toBeUndefined();
+});
+
+test('a placeholder for no reference is told in any case of ASCII alone', () => {
+    expect([reference(' NonRef '), reference('notprovided')]).toEqual([undefined, undefined]);
+    // Unicode's capitals would make the dotless `ı` an `I`, and the reference a placeholder.
+    expect(reference('notprov\u0131ded')).toBe('notprov\u0131ded');
 });
 
 test('a head is judged by its whole lines, and a CSV that cannot be read is none', () => {
