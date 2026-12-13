@@ -53,11 +53,9 @@
 //! testkit, so a vector added there is run with no list to add it to and
 //! no build to make first.
 
-use std::fmt::Write as _;
-
 use lunarlight_doctor::{Evidence, Finding, Location, Markdown, Report};
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_testkit::vectors::Vector;
+use lunarlight_testkit::vectors::{Vector, quoted};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -248,23 +246,6 @@ fn reports() -> Vec<(String, Input, Value)> {
         .collect()
 }
 
-/// `text` as the JSON string a vector holds it as, in printable ASCII as
-/// the files are written, so that a character nobody sees is seen where two answers
-/// differ.
-fn held(text: &str) -> String {
-    let mut held = String::new();
-    for character in Value::from(text).to_string().chars() {
-        if character.is_ascii() && !character.is_ascii_control() {
-            held.push(character);
-        } else {
-            for unit in character.encode_utf16(&mut [0; 2]) {
-                let _ = write!(held, "\\u{unit:04x}");
-            }
-        }
-    }
-    held
-}
-
 #[test]
 fn every_vector_is_answered_as_it_expects() {
     lunarlight_testkit::vectors::answer_vectors(VECTORS, "doctor", |vector: Vector<Input>| {
@@ -273,23 +254,14 @@ fn every_vector_is_answered_as_it_expects() {
         let mut expected = Vec::new();
         let mut answered = Vec::new();
         for (key, answer) in answers(&vector.input).unwrap() {
-            expected.push((key, held(expect[key].as_str().unwrap())));
-            answered.push((key, held(&answer)));
+            expected.push((key, quoted(expect[key].as_str().unwrap())));
+            answered.push((key, quoted(&answer)));
         }
         expected.sort();
         answered.sort();
         (json!(expected), json!(answered))
     })
     .unwrap();
-}
-
-#[test]
-fn a_character_outside_ascii_is_shown_as_a_vector_writes_it() {
-    assert_eq!(held("a\"b\n"), r#""a\"b\n""#);
-    assert_eq!(
-        held("é \u{202e} \u{1f469} \u{7f}"),
-        r#""\u00e9 \u202e \ud83d\udc69 \u007f""#
-    );
 }
 
 #[test]
