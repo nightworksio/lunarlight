@@ -1,3 +1,5 @@
+use lunarlight_testkit::Seeded;
+
 use super::*;
 use crate::{Limits, Options, Step, parse};
 
@@ -300,97 +302,82 @@ fn a_tree_deeper_than_the_stack_is_written_without_a_call_for_each_level() {
     assert_eq!(document.canonical(Integers::Exact), Ok(keyed));
 }
 
-/// A generator of numbers that are the same on every run, so a case that
-/// fails fails again.
-struct Draw(u64);
-
-impl Draw {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0
-    }
-
-    fn below(&mut self, bound: u64) -> u64 {
-        self.next().checked_rem(bound).unwrap()
-    }
-
-    fn string(&mut self, out: &mut String) {
-        let mut text = String::new();
-        for _ in 0..self.below(6) {
-            let character = match self.below(4) {
-                0 => char::from_u32(u32::try_from(self.below(0x80)).unwrap()),
-                1 => char::from_u32(u32::try_from(self.below(0x800)).unwrap()),
-                2 => char::from_u32(u32::try_from(self.below(0x11_0000)).unwrap()),
-                _ => {
-                    Some(['"', '\\', '\u{1f}', '\u{2028}'][usize::try_from(self.below(4)).unwrap()])
-                }
-            };
-            text.extend(character);
-        }
-        quote(out, &text);
-    }
-
-    fn value(&mut self, out: &mut String, depth: u32) {
-        let pick = if depth == 0 {
-            self.below(5)
-        } else {
-            self.below(7)
+/// A JSON string drawn from `draw`, which is the same on every run, so a
+/// case that fails fails again, quoted onto `out`.
+fn drawn_string(draw: &mut Seeded, out: &mut String) {
+    let mut text = String::new();
+    for _ in 0..draw.below(6) {
+        let character = match draw.below(4) {
+            0 => char::from_u32(u32::try_from(draw.below(0x80)).unwrap()),
+            1 => char::from_u32(u32::try_from(draw.below(0x800)).unwrap()),
+            2 => char::from_u32(u32::try_from(draw.below(0x11_0000)).unwrap()),
+            _ => Some(['"', '\\', '\u{1f}', '\u{2028}'][draw.below(4)]),
         };
-        match pick {
-            0 => out.push_str(["null", "true", "false"][usize::try_from(self.below(3)).unwrap()]),
-            1 => {
-                let integer = i64::try_from(self.below(1 << 54))
-                    .unwrap()
-                    .checked_sub(1 << 53)
-                    .unwrap();
-                out.push_str(&integer.to_string());
+        text.extend(character);
+    }
+    quote(out, &text);
+}
+
+/// A JSON value drawn as [`drawn_string`] draws, nested at most `depth`
+/// deep, written onto `out` with spaces its canonical form leaves out.
+fn drawn_value(draw: &mut Seeded, out: &mut String, depth: u32) {
+    let pick = if depth == 0 {
+        draw.below(5)
+    } else {
+        draw.below(7)
+    };
+    match pick {
+        0 => out.push_str(["null", "true", "false"][draw.below(3)]),
+        1 => {
+            let integer = i64::try_from(draw.number().checked_rem(1 << 54).unwrap())
+                .unwrap()
+                .checked_sub(1 << 53)
+                .unwrap();
+            out.push_str(&integer.to_string());
+        }
+        2 => {
+            let double = f64::from_bits(draw.number());
+            if double.is_finite() {
+                let _ = write!(out, "{double:e}");
+            } else {
+                out.push_str("0.5");
             }
-            2 => {
-                let double = f64::from_bits(self.next());
-                if double.is_finite() {
-                    let _ = write!(out, "{double:e}");
-                } else {
-                    out.push_str("0.5");
+        }
+        3 | 4 => drawn_string(draw, out),
+        5 => {
+            out.push('[');
+            for at in 0..draw.below(4) {
+                if at > 0 {
+                    out.push_str(" , ");
                 }
+                drawn_value(draw, out, depth.saturating_sub(1));
             }
-            3 | 4 => self.string(out),
-            5 => {
-                out.push('[');
-                for at in 0..self.below(4) {
-                    if at > 0 {
-                        out.push_str(" , ");
-                    }
-                    self.value(out, depth.saturating_sub(1));
+            out.push(']');
+        }
+        _ => {
+            out.push('{');
+            for at in 0..draw.below(4) {
+                if at > 0 {
+                    out.push(',');
                 }
-                out.push(']');
+                let _ = write!(out, "\"{at}");
+                let mut key = String::new();
+                drawn_string(draw, &mut key);
+                out.push_str(key.strip_prefix('"').unwrap_or(&key));
+                out.push_str(" :\n");
+                drawn_value(draw, out, depth.saturating_sub(1));
             }
-            _ => {
-                out.push('{');
-                for at in 0..self.below(4) {
-                    if at > 0 {
-                        out.push(',');
-                    }
-                    let _ = write!(out, "\"{at}");
-                    let mut key = String::new();
-                    self.string(&mut key);
-                    out.push_str(key.strip_prefix('"').unwrap_or(&key));
-                    out.push_str(" :\n");
-                    self.value(out, depth.saturating_sub(1));
-                }
-                out.push('}');
-            }
+            out.push('}');
         }
     }
 }
 
 #[test]
 fn a_canonical_text_is_its_own_canonical_form() {
-    let mut draw = Draw(0x9e37_79b9_7f4a_7c15);
+    let mut draw = Seeded::new(0x9e37_79b9_7f4a_7c15);
     for _ in 0..2000 {
         let mut text = String::new();
-        draw.value(&mut text, 3);
+        drawn_value(&mut draw, &mut text, 3);
         let once = written(&text);
         assert_eq!(written(&once), once, "{text}");
     }
