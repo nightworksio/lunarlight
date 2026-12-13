@@ -1,4 +1,4 @@
-import { counts, fromBase64, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
+import { counts, fromBase64, longerThan, lower, utf8 } from '@nightworksio/lunarlight-bytes';
 import { malformed } from '@nightworksio/lunarlight-http';
 import { nearest } from '@nightworksio/lunarlight-named';
 
@@ -299,7 +299,7 @@ function message(at: At): [Header[], Body] {
     const headers = at.field('headers');
     const lines = headers.list((line) => line.text('a header, as `Name: value`', header));
     const [body, text] = readBody(at.field('body'));
-    const has = (wanted: string) => lines.some(([name]) => name.toLowerCase() === wanted);
+    const has = (wanted: string) => lines.some(([name]) => lower(name) === wanted);
     const empty = 'bytes' in body && body.bytes.length === 0;
     if (has('content-length') && !empty) {
         headers.wrong('without `Content-Length`, which an empty body alone has');
@@ -318,9 +318,7 @@ function message(at: At): [Header[], Body] {
 function header(line: string): Header | undefined {
     const at = line.indexOf(': ');
     const [name, value] = [line.slice(0, at), line.slice(at + 2)];
-    return at >= 0 &&
-        malformed(name, value) === undefined &&
-        name.toLowerCase() !== 'transfer-encoding'
+    return at >= 0 && malformed(name, value) === undefined && lower(name) !== 'transfer-encoding'
         ? [name, value]
         : undefined;
 }

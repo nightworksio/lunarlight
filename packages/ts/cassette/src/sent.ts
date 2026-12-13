@@ -1,3 +1,4 @@
+import { upper } from '@nightworksio/lunarlight-bytes';
 import { withoutCredentials } from '@nightworksio/lunarlight-problem';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
@@ -9,10 +10,10 @@ export type Fetch = (input: string | URL | Request, init?: RequestInit) => Promi
 /** The methods `fetch` writes in capitals however they are given. */
 const STANDARD: ReadonlySet<string> = new Set(['DELETE', 'GET', 'HEAD', 'OPTIONS', 'POST', 'PUT']);
 
-/** `method` as `fetch` writes it. */
+/** `method` as `fetch` writes it, matching a standard one in the case of ASCII alone. */
 function normalised(method: string): string {
-    const upper = method.toUpperCase();
-    return STANDARD.has(upper) ? upper : method;
+    const capitals = upper(method);
+    return STANDARD.has(capitals) ? capitals : method;
 }
 
 /**
