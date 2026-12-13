@@ -152,7 +152,7 @@ describe('a listing read back by a poll', () => {
         expect(unmarked.start().url.expose()).not.toContain('since');
     });
 
-    test('a Forgejo issue poll since the mark asks with no validators', () => {
+    test('a Forgejo issue poll asks with no validators', () => {
         const mark = Moment.parse('2026-01-02T00:00:00Z')?.epochNanoseconds;
         const codeberg = Api.codeberg().repository('acme/app');
         const etag = (poll: { start(): HttpRequest }): string | undefined =>
@@ -160,11 +160,50 @@ describe('a listing read back by a poll', () => {
         const before = new Cursor(new Validators('"1"'), mark, ['9']);
         expect(etag(codeberg.issues('all').readBack(before, 4))).toBeUndefined();
         expect(etag(repository.issues('all').readBack(before, 4))).toBe('"1"');
-        // A first poll has no mark to ask since, and asks with what it has.
+        // A first poll has no mark to ask since, and asks with none all the same: its first page
+        // unchanged says nothing of the pages past it.
         const unmarked = new Cursor(new Validators('"1"'));
-        expect(etag(codeberg.issues('all').readBack(unmarked, 4))).toBe('"1"');
+        expect(etag(codeberg.issues('all').readBack(unmarked, 4))).toBeUndefined();
+        expect(etag(repository.issues('all').readBack(unmarked, 4))).toBe('"1"');
         // A listing not held to what changed since the mark is asked with them.
         expect(etag(codeberg.pulls('all').readBack(before, 4))).toBe('"1"');
+    });
+
+    test('a first Forgejo issue poll is read whole, and marks the newest change', () => {
+        const codeberg = Api.codeberg().repository('acme/app');
+        const poll = codeberg.issues('all').readBack(new Cursor(), 4);
+        const first =
+            'https://codeberg.org/api/v1/repos/acme/app/issues?state=all&type=issues&limit=50';
+        expect(poll.start().url.expose()).toBe(first);
+        const made = (number: number, updated: string): string =>
+            JSON.stringify({
+                number,
+                title: 't',
+                html_url: `https://codeberg.org/acme/app/issues/${String(number)}`,
+                state: 'open',
+                created_at: '2025-01-01T00:00:00Z',
+                updated_at: updated,
+            });
+        // The first page holds the issues made last; one made before them and changed since is on
+        // the second.
+        const second = poll.answer(
+            page([made(10, '2026-01-03T00:00:00Z'), made(9, '2026-01-02T00:00:00Z')]),
+        );
+        expect(second.act === 'send' && second.request.url.expose()).toBe(`${first}&page=2`);
+        expect(poll.answer(page([made(1, '2026-01-04T00:00:00Z')])).act).toBe('send');
+        const done = poll.answer(page([]));
+        expect(done.act === 'done' && done.found?.items().map((found) => found.number())).toEqual([
+            10, 9, 1,
+        ]);
+        const cursor = done.act === 'done' ? done.found?.cursor() : undefined;
+        expect(cursor?.mark).toBe(Moment.parse('2026-01-04T00:00:00Z')?.epochNanoseconds);
+        expect(cursor?.seen).toEqual(['1', '10', '9']);
+        // GitHub lists issues by when each last changed, so its first poll reads the first page
+        // alone, whatever page it names next.
+        const github = repository.issues('all').readBack(new Cursor(), 4);
+        github.start();
+        const once = github.answer(page([issue(3, '2026-01-03T00:00:00Z')], SECOND));
+        expect(once.act).toBe('done');
     });
 
     test('a read of commits is cut where a commit found names a parent it did not reach', () => {

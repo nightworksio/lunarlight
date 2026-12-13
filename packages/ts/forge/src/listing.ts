@@ -137,7 +137,8 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * The same listing, read back by a poll to where the poll that left `cursor` stopped, reading
      * at most `mostPages`, and one where it is none: in place of the most items and pages of the
      * API's limits, which bound a listing read whole. A listing of issues is asked for those
-     * changed since the cursor's mark alone, and read to its end.
+     * changed since the cursor's mark alone, and read to its end, as Forgejo's issues are at a first
+     * poll, with no mark to ask since.
      *
      * A poll weighs a release by when it was published, and finds one where the forge lists it
      * ahead of a release the poll before had read. GitHub and Forgejo list releases by when each was
@@ -155,12 +156,14 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         if (this.#weigh === undefined) {
             throw new ForgeError('unsupported');
         }
+        // Forgejo lists issues, the one listing with a `since`, by when each was made.
+        const byMade = this.#since !== undefined && this.forge() === 'forgejo';
         const mark = cursor.mark;
         if (this.#since === undefined || mark === undefined) {
-            return new Poll(this, this.#weigh, cursor, mostPages, false);
+            return new Poll(this, this.#weigh, cursor, mostPages, byMade, !byMade);
         }
         const since = this.asking(this.#since, Moment.at(mark).toString());
-        return new Poll(since, this.#weigh, cursor, mostPages, true);
+        return new Poll(since, this.#weigh, cursor, mostPages, true, !byMade);
     }
 
     /**
