@@ -17,14 +17,13 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 # A kept hash is written in lowercase hex, and read back only so.
 base16ct.workspace = true
-# The nonce, the subject and the signature are base64url without padding,
-# read back only as they are written.
-base64.workspace = true
 jiff.workspace = true
 lunarlight-clock.workspace = true
 # A token is signed and checked through the ports, so the library that
 # signs is the host's; the keys are read and checked there too. A token is
-# kept as its SHA-256, crypto's Digest.
+# kept as its SHA-256, crypto's Digest. The nonce, the subject and the
+# signature are written in crypto's base64url, the one spelling it reads
+# back.
 lunarlight-crypto.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand.workspace = true

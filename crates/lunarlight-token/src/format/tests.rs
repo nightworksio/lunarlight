@@ -62,7 +62,7 @@ fn a_subject_is_its_utf8_in_base64url() {
     assert_eq!(read(&token).unwrap().subject.as_deref(), Some("project-🐙"));
     let nonce = [0; 16];
     assert!(unsigned("k", "p", 0, 1, &nonce, Some("project-🐙")).ends_with(".cHJvamVjdC3wn5CZ"));
-    let longest = URL_SAFE_NO_PAD.encode([b'a'; MOST_SUBJECT_BYTES]);
+    let longest = encode_base64url(&[b'a'; MOST_SUBJECT_BYTES]);
     assert_eq!(
         read(&with(6, &longest))
             .unwrap()
@@ -73,12 +73,12 @@ fn a_subject_is_its_utf8_in_base64url() {
     assert_eq!(
         kind(&with(
             6,
-            &URL_SAFE_NO_PAD.encode([b'a'; MOST_SUBJECT_BYTES + 1])
+            &encode_base64url(&[b'a'; MOST_SUBJECT_BYTES + 1])
         )),
         Kind::Malformed
     );
     assert_eq!(
-        kind(&with(6, &URL_SAFE_NO_PAD.encode([0xff, 0xfe]))),
+        kind(&with(6, &encode_base64url(&[0xff, 0xfe]))),
         Kind::Malformed
     );
 }
@@ -90,8 +90,8 @@ fn the_longest_token_of_the_form_is_read() {
     parts[2] = "p".repeat(MOST_NAME_BYTES);
     parts[3] = "99999913600".to_owned();
     parts[4] = MOST_SECOND.to_string();
-    parts[6] = URL_SAFE_NO_PAD.encode([b'a'; MOST_SUBJECT_BYTES]);
-    parts[7] = URL_SAFE_NO_PAD.encode([0; ED25519_BYTES]);
+    parts[6] = encode_base64url(&[b'a'; MOST_SUBJECT_BYTES]);
+    parts[7] = encode_base64url(&[0; ED25519_BYTES]);
     let token = parts.join(".");
     assert_eq!(token.len(), 440);
     assert!(read(&token).is_ok());

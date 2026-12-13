@@ -3,11 +3,9 @@
 use std::fmt;
 use std::time::Duration;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, whole_second};
-use lunarlight_crypto::Signer;
+use lunarlight_crypto::{Signer, encode_base64url};
 use lunarlight_rand::Random;
 
 use crate::error::{Error, Kind};
@@ -170,7 +168,7 @@ impl Signing {
             .sign(algorithm, key, &signed(&unsigned))
             .await
             .map_err(Error::crypto)?;
-        let token = Token::new(format!("{unsigned}.{}", URL_SAFE_NO_PAD.encode(&signature)));
+        let token = Token::new(format!("{unsigned}.{}", encode_base64url(&signature)));
         Ok(Minted {
             hash: token.hash(),
             token,

@@ -7,9 +7,7 @@
 
 use std::time::Duration;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use lunarlight_crypto::decode_base64url;
+use lunarlight_crypto::{decode_base64url, encode_base64url};
 
 use crate::error::Kind;
 
@@ -156,10 +154,10 @@ pub(crate) fn unsigned(
     nonce: &[u8],
     subject: Option<&str>,
 ) -> String {
-    let subject = subject.map_or_else(String::new, |subject| URL_SAFE_NO_PAD.encode(subject));
+    let subject = subject.map_or_else(String::new, |subject| encode_base64url(subject.as_bytes()));
     format!(
         "{VERSION}.{key_id}.{purpose}.{issued}.{expires}.{}.{subject}",
-        URL_SAFE_NO_PAD.encode(nonce)
+        encode_base64url(nonce)
     )
 }
 
