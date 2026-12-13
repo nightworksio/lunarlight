@@ -47,10 +47,6 @@ export interface Alarms {
     readonly cutShort: boolean;
 }
 
-/** The repeat of an alarm that says none: it fires once. */
-// Stryker disable next-line BooleanLiteral: a length of nothing is never negative.
-const ONCE: readonly [number, Duration] = [0, new Duration(false, 0, 0)];
-
 /** A length's seconds, its days taken as 24 hours each, signed. */
 function secondsOf(length: Duration): number {
     return (length.negative ? -1 : 1) * (length.days * DAY + length.seconds);
@@ -88,7 +84,13 @@ class Found {
         first: number,
         zone: Zone,
     ): void {
-        const [count, every] = alarm.repeat() ?? ONCE;
+        const firing = { event, occurrence, alarm, index };
+        const repeat = alarm.repeat();
+        if (repeat === undefined) {
+            this.#keep(first, { ...firing, repeat: 0 });
+            return;
+        }
+        const [count, every] = repeat;
         const step = secondsOf(every);
         // The whole seconds from the first time it fires to the window.
         const gap = asSecond(this.#window.from) - first;
@@ -96,25 +98,37 @@ class Found {
         if (step !== 0) {
             // Seconds are exact, so the first repeat in the window is known; days on a clock are a
             // day give or take its changes, so they are counted from three days before it.
-            // Stryker disable next-line ConditionalExpression: counted from three days before, more repeats before the window are walked past, to the same answer.
             skipped = every.days === 0 ? Math.ceil(gap / step) : Math.floor((gap - SLACK) / step);
         }
-        for (let repeat = Math.max(skipped, 0); repeat <= count; repeat += 1) {
-            if (this.fired.length > MOST_FIRINGS) {
-                return;
-            }
-            const at = shifted(zone, first, every, repeat);
-            if (at === undefined || nanosAt(at) >= this.#window.until) {
-                return;
-            }
-            if (nanosAt(at) >= this.#window.from) {
-                const moment = new Date(at * 1000);
-                this.fired.push([at, { at: moment, event, occurrence, alarm, index, repeat }]);
-            } else if (step === 0) {
-                // Every repeat is at the same instant, before the window.
+        for (let each = Math.max(skipped, 0); each <= count; each += 1) {
+            const where = this.#keep(shifted(zone, first, every, each), {
+                ...firing,
+                repeat: each,
+            });
+            // Where every repeat is at the same instant, one before the window is all of them.
+            if (where === 'past' || (where === 'before' && step === 0)) {
                 return;
             }
         }
+    }
+
+    /**
+     * Keeps the firing at `at` where it is in the window, and says where it is: `before` the window,
+     * `in` it, or `past` its end or the most that are kept, which every later one is too.
+     */
+    #keep(at: number | undefined, firing: Omit<Firing, 'at'>): 'before' | 'in' | 'past' {
+        if (this.fired.length > MOST_FIRINGS || at === undefined) {
+            return 'past';
+        }
+        const nanos = nanosAt(at);
+        if (nanos >= this.#window.until) {
+            return 'past';
+        }
+        if (nanos < this.#window.from) {
+            return 'before';
+        }
+        this.fired.push([at, { ...firing, at: new Date(at * 1000) }]);
+        return 'in';
     }
 }
 
@@ -134,8 +148,9 @@ export function fired(
         const trigger = alarm.trigger();
         if ('offset' in trigger) {
             const offset = secondsOf(trigger.offset);
-            const [count, every] = alarm.repeat() ?? ONCE;
-            back = Math.max(back, offset + count * secondsOf(every));
+            const repeat = alarm.repeat();
+            const reach = repeat === undefined ? 0 : repeat[0] * secondsOf(repeat[1]);
+            back = Math.max(back, offset + reach);
             ahead = Math.max(ahead, -offset);
         }
     }
