@@ -1,7 +1,11 @@
-// Builds the suite into a component, serves it with Spin over a store of its own in
-// the directory it is given, and prints what the component says of the suite, or
-// which race did not have one winner: several requests at once make a key that never
-// was, replace its value, delete or replace it, and make it again.
+// Builds the suites into a component, serves it with Spin over a store and a database
+// of its own in the directory it is given, and prints what the component says of a
+// suite, or which race went wrong.
+//
+// Of the key-value store, several requests at once make a key that never was, replace
+// its value, delete or replace it, and make it again, and each race has one winner.
+// Of the SQL database, with `sql` after the directory, several requests at once each
+// count one more in a row, and none of the counts is lost.
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -11,6 +15,9 @@ import { join } from "node:path";
 const ROUNDS = 40;
 const RACERS = 8;
 
+// Which suite is run: the key-value store's, or with `sql` the SQL database's.
+const SQL = process.argv[3] === "sql";
+
 const built = execFileSync(
   "cargo",
   ["build", "--example", "spin_component", "--target", "wasm32-wasip2", "--message-format", "json"],
@@ -18,8 +25,8 @@ const built = execFileSync(
 );
 const wasm = JSON.parse(built.match(/"[^"]*spin_component\.wasm"/)[0]);
 
-// Spin keeps the store `default` in `.spin` beside the manifest, so an application in
-// a directory of its own starts with an empty one.
+// Spin keeps the store and the database `default` in `.spin` beside the manifest, so an
+// application in a directory of its own starts with empty ones.
 const home = mkdtempSync(join(process.argv[2], "spin-"));
 copyFileSync(wasm, join(home, "suite.wasm"));
 writeFileSync(
@@ -37,6 +44,7 @@ component = "suite"
 [component.suite]
 source = "suite.wasm"
 key_value_stores = ["default"]
+sqlite_databases = ["default"]
 `,
 );
 
@@ -63,7 +71,7 @@ try {
   const listening = async () => {
     for (let tried = 0; tried < 300; tried++) {
       try {
-        return await ask("");
+        return await ask(SQL ? "sql" : "");
       } catch {
         await new Promise((waited) => setTimeout(waited, 200));
       }
@@ -72,32 +80,44 @@ try {
   };
   const suite = await Promise.race([listening(), gone]);
 
-  // The versionstamp of the one of the writers sent at once that won, where one did
-  // and the key is then at what it wrote, or was deleted by it. Anything else is
-  // written down as a failure.
   const failures = [];
-  const raced = async (race, queries, deletes) => {
-    const answers = await Promise.all(queries.map(ask));
-    const other = answers.find((answer) => answer !== "lost" && !answer.startsWith("won "));
-    if (other !== undefined) throw new Error(`${race}: ${other}`);
-    const won = queries.filter((_, writer) => answers[writer] !== "lost");
-    const [name] = queries[0].split("=").slice(1);
-    const there = await ask(`read=${name}`);
-    const [, stamp] = (answers.find((answer) => answer !== "lost") ?? "").split(" ");
-    const kept = won.length === 1 && won[0].startsWith("delete=") ? "absent" : `at ${stamp}`;
-    if (won.length !== 1) failures.push(`${race}: ${won.length} of ${queries.length} writers won`);
-    else if (there !== kept) failures.push(`${race}: the key is ${there} and the winner left it ${kept}`);
-    return there.startsWith("at ") ? there.slice(3) : undefined;
-  };
-  const writers = (query) => Array.from({ length: RACERS }, () => query);
+  if (SQL) {
+    // Every request counts one more in a transaction of its own, and the count is
+    // then how many there were.
+    const made = await ask("sql=made");
+    if (made !== "made") failures.push(`the row that counts was not made: ${made}`);
+    const requests = ROUNDS * RACERS;
+    const counted = await Promise.all(Array.from({ length: requests }, () => ask("sql=counted")));
+    failures.push(...new Set(counted.filter((answer) => answer !== "counted")));
+    const count = await ask("sql=read");
+    if (count !== String(requests)) failures.push(`the count is ${count} after ${requests} requests that each counted one`);
+  } else {
+    // The versionstamp of the one of the writers sent at once that won, where one did
+    // and the key is then at what it wrote, or was deleted by it. Anything else is
+    // written down as a failure.
+    const raced = async (race, queries, deletes) => {
+      const answers = await Promise.all(queries.map(ask));
+      const other = answers.find((answer) => answer !== "lost" && !answer.startsWith("won "));
+      if (other !== undefined) throw new Error(`${race}: ${other}`);
+      const won = queries.filter((_, writer) => answers[writer] !== "lost");
+      const [name] = queries[0].split("=").slice(1);
+      const there = await ask(`read=${name}`);
+      const [, stamp] = (answers.find((answer) => answer !== "lost") ?? "").split(" ");
+      const kept = won.length === 1 && won[0].startsWith("delete=") ? "absent" : `at ${stamp}`;
+      if (won.length !== 1) failures.push(`${race}: ${won.length} of ${queries.length} writers won`);
+      else if (there !== kept) failures.push(`${race}: the key is ${there} and the winner left it ${kept}`);
+      return there.startsWith("at ") ? there.slice(3) : undefined;
+    };
+    const writers = (query) => Array.from({ length: RACERS }, () => query);
 
-  for (let round = 0; round < ROUNDS; round++) {
-    const made = await raced(`making key ${round}, which never was`, writers(`make=${round}`));
-    const replaced = await raced(`replacing key ${round}`, writers(`replace=${round}=${made}`));
-    const either = writers("").map((_, writer) => `${writer % 2 === 0 ? "delete" : "replace"}=${round}=${replaced}`);
-    const left = await raced(`deleting or replacing key ${round}`, either);
-    if (left !== undefined) await ask(`delete=${round}=${left}`);
-    await raced(`making key ${round} again`, writers(`make=${round}`));
+    for (let round = 0; round < ROUNDS; round++) {
+      const made = await raced(`making key ${round}, which never was`, writers(`make=${round}`));
+      const replaced = await raced(`replacing key ${round}`, writers(`replace=${round}=${made}`));
+      const either = writers("").map((_, writer) => `${writer % 2 === 0 ? "delete" : "replace"}=${round}=${replaced}`);
+      const left = await raced(`deleting or replacing key ${round}`, either);
+      if (left !== undefined) await ask(`delete=${round}=${left}`);
+      await raced(`making key ${round} again`, writers(`make=${round}`));
+    }
   }
   console.log(failures.length === 0 ? suite : failures.join("\n"));
 } finally {

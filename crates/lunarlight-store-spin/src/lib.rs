@@ -1,7 +1,9 @@
 //! Layer 3, edges, runtime adapter: the key-value port over the key-value store
-//! Spin gives a component.
+//! Spin gives a component, and the SQL port over its SQLite.
 //!
-//! # Which store it is for
+//! # The key-value port
+//!
+//! ## Which store it is for
 //!
 //! **Spin's built-in store**: the SQLite store a component has as `default` unless
 //! the runtime configuration says otherwise. There, of several writers that expect
@@ -19,7 +21,7 @@
 //! without protection. By the source of Spin 4.3.0 the one over Redis keeps a count
 //! as text. None of the three is run by the tests of this crate.
 //!
-//! # How a write is made
+//! ## How a write is made
 //!
 //! A key is two rows. Its **cell**, under the name of the key, is eight bytes: the
 //! versionstamp of its value, or zeros where it has none. Its **value** is a row of
@@ -44,7 +46,7 @@
 //! Spin starts a component for each request, and several run at once. Within one of
 //! them no call comes between two others.
 //!
-//! # What is here
+//! ## What is here
 //!
 //! [`SpinKv`] is the store, over anything that has a [`Bucket`]. `Spin`, which
 //! exists only on `wasm32-wasip2`, is a store of the host's, here with the host's
@@ -60,7 +62,7 @@
 //! has no write that depends on what was read and no count, so nothing here calls
 //! it. `wit/` describes the calls that are made.
 //!
-//! # What else is different about this store
+//! ## What else is different about this store
 //!
 //! - **A versionstamp is eight random bytes**, which is what a cell holds. One key
 //!   is written some billions of times before a versionstamp it had is as likely as
@@ -75,16 +77,68 @@
 //!   each key under the prefix by itself, deleted keys among them.
 //! - **What reads the store without this crate** finds the cells and the rows of the
 //!   values. A row under a name that is no key's is left alone.
+//!
+//! # The SQL port
+//!
+//! [`SpinSql`] is a [`Sql`](lunarlight_store::Sql) over anything that has a
+//! [`Database`]. `SpinSqlite`, which exists only on `wasm32-wasip2`, is a
+//! database of the host's, which a component's manifest names under
+//! `sqlite_databases`:
+//!
+//! ```ignore
+//! let sql = SpinSql::new(SpinSqlite::new("default"), Duration::from_secs(5));
+//! ```
+//!
+//! It asks the host through `spin:sqlite@3.1.0`, which Spin 4.3.0 has, and
+//! `wit/` describes the calls that are made. **Spin's own SQLite** is the one
+//! it is for, the database in a file that a component has as `default`, or
+//! that the runtime configuration names with `type = "spin"`. `tests/` runs
+//! the suite of every SQL database in Spin 4.3.0 over that one, and lets
+//! several requests at once change one row.
+//!
+//! - **A transaction is a connection of its own.** It is opened as the
+//!   transaction begins, takes the database's write lock with
+//!   `BEGIN IMMEDIATE`, and is closed as it ends, so a transaction that failed
+//!   leaves nothing open. Of two components that run at once, the second waits
+//!   for the first as long as the store was told to wait.
+//! - **Foreign keys are kept.** Each connection is told to keep them, as SQLite
+//!   does not unless it is told.
+//! - **Each statement is held to being one** before any is run: the host runs
+//!   the first statement of a text and passes over the rest.
+//! - **The host hands over SQLite's message, and not its code.** So an error is
+//!   told by SQLite's words: those of a failure that may work the next time,
+//!   which is unavailable; those that begin a constraint of the table, without
+//!   the columns after them, which a trigger could have written; and a message
+//!   that quotes the statement's own text. Every other message may quote a
+//!   value, and is refused in words of the store's own. All the host said is
+//!   kept in the error's `said`.
+//! - **A count of the rows a statement changed is asked of SQLite** as
+//!   `total_changes()` before and after it, two more calls of the host for
+//!   each statement that is asked what it changed.
+//! - **Not the databases Spin has over libSQL.** Those are reached over HTTP,
+//!   say what went wrong in other words, and are not run by the tests of this
+//!   crate.
+//! - **A database in memory is one for each connection**, so the runtime
+//!   configuration gives this crate one in a file.
+//! - **Text a column holds is UTF-8**, as Spin 4.3.0 stops where it is not.
 
 #![forbid(unsafe_code)]
 
 mod bucket;
 mod cell;
+mod database;
 mod kv;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod spin;
+mod sql;
+#[cfg(all(target_os = "wasi", target_env = "p2"))]
+mod sqlite;
 
 pub use bucket::Bucket;
+pub use database::{Answered, Database, Stored, Unanswered};
 pub use kv::SpinKv;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 pub use spin::Spin;
+pub use sql::SpinSql;
+#[cfg(all(target_os = "wasi", target_env = "p2"))]
+pub use sqlite::SpinSqlite;

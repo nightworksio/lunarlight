@@ -1,5 +1,5 @@
-//! The suite of every key-value store, as a component that serves it, which
-//! `component.rs` runs in Spin.
+//! The suites of every key-value store and of every SQL database, as a
+//! component that serves them, which `component.rs` runs in Spin.
 
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 #[path = "../../lunarlight-egress-spin/examples/component/answer.rs"]
@@ -7,10 +7,14 @@ mod answer;
 
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod component {
+    use std::time::Duration;
+
     use lunarlight_rand::SystemRandom;
-    use lunarlight_store::{FailedKind, Kv, Stamped, StoreError, Versionstamp};
-    use lunarlight_store_spin::{Bucket, Spin, SpinKv};
-    use lunarlight_testkit::conformance::kv_conformance;
+    use lunarlight_store::{
+        Answer, FailedKind, Kv, Sql, Stamped, Statement, StoreError, Value, Versionstamp,
+    };
+    use lunarlight_store_spin::{Bucket, Spin, SpinKv, SpinSql, SpinSqlite};
+    use lunarlight_testkit::conformance::{kv_conformance, sql_conformance};
     use wasip2::exports::http::incoming_handler::{Guest, IncomingRequest, ResponseOutparam};
 
     struct Component;
@@ -32,6 +36,9 @@ mod component {
     /// `delete=<name>=<versionstamp>`. `read=<name>` answers the versionstamp the
     /// key is at.
     async fn said(asked: &str) -> Result<String, StoreError> {
+        if let Some(asked) = asked.strip_prefix("sql") {
+            return sql(asked).await;
+        }
         let kv = SpinKv::new(Spin::open("default")?, SystemRandom);
         let mut asked = asked.split('=');
         let (what, name, stamp) = (asked.next(), asked.next(), asked.next());
@@ -78,6 +85,65 @@ mod component {
         Ok(match Spin::open("lunarlight-not-given") {
             Err(refused) if refused.failed() == FailedKind::Refused => "it conforms".to_owned(),
             other => format!("a store the component is not given was not refused: {other:?}"),
+        })
+    }
+
+    /// How long a transaction waits for the others that `spin.mjs` sends at
+    /// once.
+    const BUSY: Duration = Duration::from_secs(30);
+
+    /// Of the database `default`: without more, the suite. Otherwise what one of
+    /// the requests that `spin.mjs` sends at once does: `sql=made` makes a row
+    /// that counts, `sql=counted` counts one more in a transaction of its own,
+    /// and `sql=read` answers the count.
+    async fn sql(asked: &str) -> Result<String, StoreError> {
+        let sql = SpinSql::new(SpinSqlite::new("default"), BUSY);
+        let one = |sql: &str| vec![Statement::change(sql, vec![])];
+        match asked {
+            "=made" => {
+                let dropped = "DROP TABLE IF EXISTS lunarlight_race";
+                let made = "CREATE TABLE lunarlight_race (id BIGINT PRIMARY KEY, n BIGINT)";
+                let first = "INSERT INTO lunarlight_race (id, n) VALUES (1, 0)";
+                sql.transaction([one(dropped), one(made), one(first)].concat())
+                    .await?;
+                Ok("made".to_owned())
+            }
+            "=counted" => {
+                let counted = "UPDATE lunarlight_race SET n = n + 1 WHERE id = 1";
+                let answers = sql.transaction(one(counted)).await?;
+                Ok(if answers == [Answer::changed(1)] {
+                    "counted".to_owned()
+                } else {
+                    format!("a count changed other than one row: {answers:?}")
+                })
+            }
+            "=read" => {
+                let read = Statement::query("SELECT n FROM lunarlight_race", vec![]);
+                let answers = sql.transaction(vec![read]).await?;
+                let values: Vec<Value> = answers
+                    .into_iter()
+                    .flat_map(|answer| answer.rows)
+                    .flatten()
+                    .collect();
+                Ok(match values.as_slice() {
+                    [Value::Integer(n)] => n.to_string(),
+                    _ => format!("the count is not one integer: {values:?}"),
+                })
+            }
+            _ => sql_suite(&sql).await,
+        }
+    }
+
+    /// What failed of the suite, and of a database the manifest does not name.
+    async fn sql_suite(sql: &SpinSql<SpinSqlite>) -> Result<String, StoreError> {
+        if let Err(failures) = sql_conformance().run(sql).await {
+            return Ok(failures.to_string());
+        }
+        let not_given = SpinSql::new(SpinSqlite::new("lunarlight-not-given"), BUSY);
+        let read = Statement::query("SELECT 1", vec![]);
+        Ok(match not_given.transaction(vec![read]).await {
+            Err(refused) if refused.failed() == FailedKind::Refused => "it conforms".to_owned(),
+            other => format!("a database the component is not given was not refused: {other:?}"),
         })
     }
 

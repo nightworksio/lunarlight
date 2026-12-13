@@ -1,0 +1,52 @@
+/// The part of Spin's SQLite interface that this crate calls. A host that has the
+/// whole of it has this part, so what is not called is not written down.
+package spin:sqlite@3.1.0;
+
+interface sqlite {
+  /// A connection to a database the host has.
+  resource connection {
+    /// A connection to the database the host has as `database`. Spin's own is
+    /// `default`.
+    open: static func(database: string) -> result<connection, error>;
+
+    /// Runs one statement with `parameters` bound to it, and answers its columns
+    /// and its rows.
+    execute: func(statement: string, parameters: list<value>) -> result<query-result, error>;
+  }
+
+  /// Why the host did not do what it was asked.
+  variant error {
+    /// It has no database of that name.
+    no-such-database,
+    /// The component is not given the database.
+    access-denied,
+    /// It does not know the connection.
+    invalid-connection,
+    /// The database is full.
+    database-full,
+    /// Anything else, in the words of the host or of SQLite.
+    io(string)
+  }
+
+  /// What a statement answered.
+  record query-result {
+    /// The names of its columns.
+    columns: list<string>,
+    /// Its rows.
+    rows: list<row-result>,
+  }
+
+  /// The values of one row, a value for each column.
+  record row-result {
+    values: list<value>
+  }
+
+  /// A value as SQLite keeps it.
+  variant value {
+    integer(s64),
+    real(f64),
+    text(string),
+    blob(list<u8>),
+    null
+  }
+}

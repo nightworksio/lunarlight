@@ -1,7 +1,12 @@
 package lunarlight:store-spin;
 
-/// What this crate asks of the host of a component.
+/// What the key-value store asks of the host of a component.
 world bucket {
   import wasi:keyvalue/store@0.2.0-draft2;
   import wasi:keyvalue/atomics@0.2.0-draft2;
+}
+
+/// What the SQL database asks of the host of a component.
+world database {
+  import spin:sqlite/sqlite@3.1.0;
 }

@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-store-spin"
-description = "The key-value port over the key-value store Spin gives a component"
+description = "The key-value port over the key-value store Spin gives a component, and the SQL port over its SQLite"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,6 +17,8 @@ crate-type = ["cdylib"]
 [dependencies]
 base16ct.workspace = true
 lunarlight-rand.workspace = true
+# The marker a value of the database shows in its place.
+lunarlight-secret.workspace = true
 lunarlight-store.workspace = true
 
 [target.'cfg(all(target_os = "wasi", target_env = "p2"))'.dependencies]
@@ -27,6 +29,11 @@ wit-bindgen.workspace = true
 # versionstamps from, as an application would.
 lunarlight-rand = { workspace = true, features = ["system"] }
 lunarlight-testkit = { workspace = true, features = ["lease", "rand"] }
+
+# The SQLite the SQL port is held to, in a file, as Spin's own answers. Not
+# where the component is built, which has no C compiler.
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+rusqlite.workspace = true
 
 # What the component of the test is served through: the host's `wasi:http`.
 [target.'cfg(all(target_os = "wasi", target_env = "p2"))'.dev-dependencies]

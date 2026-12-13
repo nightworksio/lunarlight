@@ -2708,8 +2708,10 @@ version = "0.0.0"
 dependencies = [
  "base16ct",
  "lunarlight-rand",
+ "lunarlight-secret",
  "lunarlight-store",
  "lunarlight-testkit",
+ "rusqlite",
  "wasip2 2.0.2+wasi-0.2.12",
  "wit-bindgen 0.64.0",
 ]
