@@ -1,8 +1,6 @@
-use super::*;
+use lunarlight_testkit::vectors::hex;
 
-fn hex(hash: Hash, bytes: &[u8]) -> String {
-    base16ct::lower::encode_string(&hash.digest(bytes))
-}
+use super::*;
 
 #[test]
 fn each_hash_digests_abc_as_fips_180_gives_it() {
@@ -23,7 +21,7 @@ fn each_hash_digests_abc_as_fips_180_gives_it() {
              2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f",
         ),
     ] {
-        assert_eq!(hex(hash, b"abc"), digest, "{}", hash.name());
+        assert_eq!(hex(&hash.digest(b"abc")), digest, "{}", hash.name());
         assert_eq!(hash.digest(b"").len(), hash.length());
     }
 }

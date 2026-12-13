@@ -330,8 +330,6 @@
 
 #[cfg(test)]
 mod runner {
-    use std::fmt::Write as _;
-
     use base64::Engine as _;
     use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
     use lunarlight_crypto::jws::{self, Compact, JwsError, MOST_COMPACT_BYTES};
@@ -344,7 +342,7 @@ mod runner {
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
     use lunarlight_testkit::FakeRandom;
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::vectors::{self, Vector, hex};
     use serde_json::{Value, json};
 
     mod der;
@@ -360,18 +358,7 @@ mod runner {
     }
 
     fn unhex(value: &Value) -> Vec<u8> {
-        let text = text(value);
-        (0..text.len())
-            .step_by(2)
-            .map(|at| u8::from_str_radix(&text[at..at.saturating_add(2)], 16).unwrap())
-            .collect()
-    }
-
-    fn hex(bytes: &[u8]) -> String {
-        bytes.iter().fold(String::new(), |mut hex, byte| {
-            write!(hex, "{byte:02x}").unwrap();
-            hex
-        })
+        vectors::unhex(text(value)).unwrap()
     }
 
     /// The implementation of the ports, drawing the bytes `drawn` and no

@@ -1,3 +1,5 @@
+use lunarlight_testkit::vectors::unhex;
+
 use super::*;
 use crate::testing::{RFC8037, base64url, json};
 
@@ -65,13 +67,6 @@ fn cose(members: &[(i64, V)]) -> Vec<u8> {
     out
 }
 
-fn hex(text: &str) -> Vec<u8> {
-    (0..text.len())
-        .step_by(2)
-        .map(|at| u8::from_str_radix(&text[at..at.saturating_add(2)], 16).unwrap())
-        .collect()
-}
-
 /// RFC 9052's key of `meriadoc.brandybuck@buckland.example`, on P-256
 /// (appendix C.7.1).
 fn meriadoc() -> Vec<(i64, V)> {
@@ -81,15 +76,15 @@ fn meriadoc() -> Vec<(i64, V)> {
         (-1, V::Int(1)),
         (
             -2,
-            V::Bytes(hex(
-                "65eda5a12577c2bae829437fe338701a10aaa375e1bb5b5de108de439c08551d",
-            )),
+            V::Bytes(
+                unhex("65eda5a12577c2bae829437fe338701a10aaa375e1bb5b5de108de439c08551d").unwrap(),
+            ),
         ),
         (
             -3,
-            V::Bytes(hex(
-                "1e52ed75701163f7f9e40ddf9f341b3dc9ba860af7e0ca7ca7e9eecd0084d19c",
-            )),
+            V::Bytes(
+                unhex("1e52ed75701163f7f9e40ddf9f341b3dc9ba860af7e0ca7ca7e9eecd0084d19c").unwrap(),
+            ),
         ),
     ]
 }
@@ -118,8 +113,8 @@ fn an_ec2_key_on_p_256_is_read_with_its_algorithm_and_its_length() {
     assert_eq!(read.key().kind(), KeyKind::Ec(Curve::P256));
     let point = [
         vec![4],
-        hex("65eda5a12577c2bae829437fe338701a10aaa375e1bb5b5de108de439c08551d"),
-        hex("1e52ed75701163f7f9e40ddf9f341b3dc9ba860af7e0ca7ca7e9eecd0084d19c"),
+        unhex("65eda5a12577c2bae829437fe338701a10aaa375e1bb5b5de108de439c08551d").unwrap(),
+        unhex("1e52ed75701163f7f9e40ddf9f341b3dc9ba860af7e0ca7ca7e9eecd0084d19c").unwrap(),
     ]
     .concat();
     assert_eq!(read.into_key(), PublicKey::ec(Curve::P256, &point).unwrap());

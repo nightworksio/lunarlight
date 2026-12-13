@@ -1,8 +1,6 @@
 //! The published keys the tests read, and the helpers that read them.
 
 use std::future::{Future, Ready, ready as now};
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
@@ -111,11 +109,7 @@ pub fn der_of(text: &str) -> Vec<u8> {
 
 /// What `future` answers, polled once: every future here answers at once.
 pub fn ready<F: Future>(future: F) -> F::Output {
-    let mut answer = None;
-    let _: Poll<()> = pin!(future)
-        .poll(&mut Context::from_waker(Waker::noop()))
-        .map(|ready| answer = Some(ready));
-    answer.expect("the future did not answer at once")
+    lunarlight_testkit::answered(future).unwrap()
 }
 
 /// A port's refusal of the key named `name`, answered at once.
