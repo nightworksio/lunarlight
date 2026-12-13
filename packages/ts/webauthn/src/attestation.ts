@@ -220,10 +220,9 @@ export async function checked(
     let vouched: Attestation = 'none';
     for (const [named, item] of compound(root, settings)) {
         const attested = await single(verify, named, item, signed, trustOf(settings, named, now));
-        // Stryker disable next-line EqualityOperator: two of one strength are the same attestation.
-        if (STRENGTH.indexOf(attested) > STRENGTH.indexOf(vouched)) {
-            vouched = attested;
-        }
+        // Each strength is one attestation's, so the stronger of the two is the answer.
+        const strongest = Math.max(STRENGTH.indexOf(vouched), STRENGTH.indexOf(attested));
+        vouched = STRENGTH[strongest] ?? vouched;
     }
     return vouched;
 }
