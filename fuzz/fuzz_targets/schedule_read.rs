@@ -1,10 +1,12 @@
 //! Every reader of `lunarlight_schedule` never stops the process, and what
 //! it finds holds on every text the fuzzer writes: a text read as a cron
-//! expression and as a quiet window is read or refused with a kind; the
+//! expression, as a quiet window and as a weekly one is read or refused
+//! with a kind; the
 //! instants an expression fires at come one after another, each a minute it
 //! names or the instant the clocks jump over one; and the stretch of a
 //! window ends after the instant it was asked about, holding it exactly
-//! where the window does. The zones are POSIX rules whose clocks go forward
+//! where the window does, and a weekly window written back within the
+//! bound reads as the same window. The zones are POSIX rules whose clocks go forward
 //! and back, by an hour and by half of one, so no database is needed.
 
 #![no_main]
@@ -13,7 +15,7 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
-use lunarlight_schedule::{Cron, Quiet, Schedule};
+use lunarlight_schedule::{Cron, MOST_BYTES, Quiet, Schedule, Weekly};
 
 /// Zones whose clocks change in each way: never, by an hour in either
 /// hemisphere, and by half an hour.
@@ -54,11 +56,31 @@ fuzz_target!(|input: Input| {
         }
         Err(error) => assert!(!error.kind().is_empty()),
     }
-    match Quiet::parse(&input.text, zone) {
+    match Quiet::parse(&input.text, zone.clone()) {
         Ok(window) => {
             if let Some(stretch) = window.stretch(after) {
                 assert!(stretch.end() > after && stretch.start() < stretch.end());
                 assert_eq!(window.holds(after), stretch.holds(after));
+            }
+        }
+        Err(error) => assert!(!error.kind().is_empty()),
+    }
+    match Weekly::parse(&input.text, zone.clone()) {
+        Ok(window) => {
+            if let Some(stretch) = window.stretch(after) {
+                assert!(stretch.end() > after && stretch.start() < stretch.end());
+                assert_eq!(window.holds(after), stretch.holds(after));
+                assert_eq!(window.ends(after).is_some(), stretch.holds(after));
+            }
+            // A range is written as the days it names from Monday, which
+            // may be longer than it was read: past the bound it is refused.
+            let written = window.to_string();
+            if written.len() <= MOST_BYTES {
+                assert_eq!(
+                    Weekly::parse(&written, zone).as_ref(),
+                    Ok(&window),
+                    "{written}"
+                );
             }
         }
         Err(error) => assert!(!error.kind().is_empty()),
