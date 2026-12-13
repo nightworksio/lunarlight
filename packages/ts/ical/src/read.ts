@@ -227,6 +227,34 @@ function paramValue(rest: string): readonly [string, string] | undefined {
     return controlled(value) ? undefined : [value, after];
 }
 
+/** A content line as its physical lines are read: those so far, their bytes, and its first line's number. */
+interface Held {
+    readonly parts: Uint8Array[];
+    size: number;
+    readonly line: number;
+}
+
+/**
+ * Adds `line`, numbered `number`, which starts with a blank, to the content line `held` as its
+ * continuation, the blank dropped. A line of blanks alone where none is held is passed over, and
+ * any other such line is refused.
+ *
+ * @throws {IcalError} `syntax` where none is held, and `line_too_long` past `most` bytes
+ */
+function continued(held: Held | undefined, line: Uint8Array, number: number, most: number): void {
+    if (held === undefined) {
+        if (line.every((byte) => BLANKS.has(byte))) {
+            return;
+        }
+        throw new IcalError('syntax', number);
+    }
+    if (held.size + line.length - 1 > most) {
+        throw new IcalError('line_too_long', held.line, most);
+    }
+    held.parts.push(line.subarray(1));
+    held.size += line.length - 1;
+}
+
 /**
  * The components outside every other that `bytes` holds, each a `VCALENDAR`, read within `limits`.
  *
@@ -239,7 +267,7 @@ export function components(bytes: Uint8Array, limits: Limits): Component[] {
     const most = limits.mostLineBytes();
     const tree = new Tree(limits);
     const marked = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
-    let held: { parts: Uint8Array[]; size: number; line: number } | undefined;
+    let held: Held | undefined;
     let number = 0;
     const flush = (): void => {
         if (held !== undefined) {
@@ -253,17 +281,7 @@ export function components(bytes: Uint8Array, limits: Limits): Component[] {
         if (first === undefined) {
             flush();
         } else if (BLANKS.has(first)) {
-            if (held === undefined) {
-                if (line.every((byte) => BLANKS.has(byte))) {
-                    continue;
-                }
-                throw new IcalError('syntax', number);
-            }
-            if (held.size + line.length - 1 > most) {
-                throw new IcalError('line_too_long', held.line, most);
-            }
-            held.parts.push(line.subarray(1));
-            held.size += line.length - 1;
+            continued(held, line, number, most);
         } else {
             flush();
             if (line.length > most) {

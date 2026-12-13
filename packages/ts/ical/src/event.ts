@@ -203,86 +203,11 @@ export class Event {
      *   the property; after those, as {@link Alarm.read} for the first alarm that cannot be read
      */
     static read(component: Component): Event {
-        const texts: Record<string, string> = {};
-        const extra: Property[] = [];
-        let stamp: Date | undefined;
-        let sequence: number | undefined;
-        let start: When | undefined;
-        let end: When | undefined;
-        let duration: Duration | undefined;
-        let status: Status | undefined;
-        let transparency: Transparency | undefined;
-        const rules: Rule[] = [];
-        const rdates: Rdate[] = [];
-        const exdates: When[] = [];
-        let recurrenceId: [When, Range] | undefined;
+        const reading = new Reading();
         for (const property of component.properties()) {
-            const name = property.name();
-            const refused = (): never => {
-                throw new IcalError('value', property.line());
-            };
-            let typed = true;
-            if (name === 'DTSTART') {
-                start = start === undefined ? (readWhen(property) ?? refused()) : refused();
-            } else if (name === 'DTEND') {
-                end = end === undefined ? (readWhen(property) ?? refused()) : refused();
-            } else if (name === 'DURATION') {
-                duration =
-                    duration === undefined
-                        ? (Duration.parse(property.value()) ?? refused())
-                        : refused();
-            } else if (name === 'RRULE') {
-                try {
-                    rules.push(Rule.parse(property.value()));
-                } catch {
-                    refused();
-                }
-            } else if (name === 'RDATE' || name === 'EXDATE') {
-                const kind = property.findParam('VALUE')?.value();
-                const zone = property.findParam('TZID')?.value();
-                for (const value of property.value().split(',')) {
-                    if (name === 'EXDATE') {
-                        exdates.push(readValue(value, kind, zone) ?? refused());
-                    } else if (kind !== undefined && upper(kind) === 'PERIOD') {
-                        rdates.push(Period.read(value, zone) ?? refused());
-                    } else {
-                        rdates.push(readValue(value, kind, zone) ?? refused());
-                    }
-                }
-            } else if (name === 'RECURRENCE-ID') {
-                const said = property.findParam('RANGE')?.value();
-                const range = said === undefined ? undefined : upper(said);
-                if (
-                    recurrenceId !== undefined ||
-                    (range !== undefined && range !== 'THISANDFUTURE')
-                ) {
-                    refused();
-                }
-                recurrenceId = [
-                    readWhen(property) ?? refused(),
-                    range === undefined ? 'THIS' : 'THISANDFUTURE',
-                ];
-            } else if (TEXTS.has(name) && texts[name] === undefined) {
-                texts[name] = name === 'URL' ? property.value() : property.asText();
-            } else if (name === 'DTSTAMP' && stamp === undefined) {
-                stamp = readWhen(property)?.moment();
-                typed = stamp !== undefined;
-            } else if (name === 'SEQUENCE' && sequence === undefined) {
-                sequence = sequenceOf(property.value());
-                typed = sequence !== undefined;
-            } else if (name === 'STATUS' && status === undefined) {
-                status = worded(STATUSES, property.value());
-                typed = status !== undefined;
-            } else if (name === 'TRANSP' && transparency === undefined) {
-                transparency = worded(TRANSPARENCIES, property.value());
-                typed = transparency !== undefined;
-            } else {
-                typed = false;
-            }
-            if (!typed) {
-                extra.push(property);
-            }
+            reading.take(property);
         }
+        const { start, end, duration, rules, rdates, exdates, recurrenceId } = reading;
         recurrenceFits(component, start, rules, rdates, exdates, recurrenceId?.[0]);
         if (end !== undefined && duration !== undefined) {
             const lines = [...component.findAll('DTEND'), ...component.findAll('DURATION')]
@@ -294,19 +219,19 @@ export class Event {
             );
         }
         return new Event({
-            texts,
-            stamp,
-            sequence,
+            texts: reading.texts,
+            stamp: reading.stamp,
+            sequence: reading.sequence,
             start,
             end,
             duration,
-            status,
-            transparency,
+            status: reading.status,
+            transparency: reading.transparency,
             rules,
             rdates,
             exdates,
             recurrenceId,
-            extra,
+            extra: reading.extra,
             alarms: component
                 .components()
                 .filter((held) => held.name() === ALARM)
@@ -323,10 +248,16 @@ export class Event {
      * @throws {IcalError} `year` where a time, its alarms' among them, is outside the years 0 to 9999
      */
     toComponent(): Component {
-        const year = (): never => {
-            throw new IcalError('year');
-        };
-        const { texts, stamp, sequence, start, end, duration, status, transparency } = this.#parts;
+        return new Component(
+            EVENT,
+            [...this.#heading(), ...this.#timing(), ...this.#saying(), ...this.#parts.extra],
+            [...this.alarms().map((alarm) => alarm.toComponent()), ...this.#parts.components],
+        );
+    }
+
+    /** The properties that name it: `UID`, `SEQUENCE`, `DTSTAMP` and `RECURRENCE-ID`. */
+    #heading(): Property[] {
+        const { texts, stamp, sequence, recurrenceId } = this.#parts;
         const properties: Property[] = [];
         if (texts['UID'] !== undefined) {
             properties.push(Property.text('UID', texts['UID']));
@@ -335,23 +266,32 @@ export class Event {
             properties.push(Property.raw('SEQUENCE', String(sequence)));
         }
         if (stamp !== undefined) {
-            properties.push(Property.raw('DTSTAMP', writtenUtc(stamp) ?? year()));
+            properties.push(Property.raw('DTSTAMP', writtenUtc(stamp) ?? yearRefused()));
         }
-        const id = this.#parts.recurrenceId;
-        if (id !== undefined) {
-            const property = whenProperty(id[0], 'RECURRENCE-ID') ?? year();
+        if (recurrenceId !== undefined) {
+            const property = whenProperty(recurrenceId[0], 'RECURRENCE-ID') ?? yearRefused();
             properties.push(
-                id[1] === 'THISANDFUTURE'
+                recurrenceId[1] === 'THISANDFUTURE'
                     ? property.withParam('RANGE', ['THISANDFUTURE'])
                     : property,
             );
         }
+        return properties;
+    }
+
+    /**
+     * The properties that time it: `DTSTART`, `DTEND`, `DURATION`, and its `RRULE`s, `RDATE`s and
+     * `EXDATE`s.
+     */
+    #timing(): Property[] {
+        const { start, end, duration } = this.#parts;
+        const properties: Property[] = [];
         for (const [name, when] of [
             ['DTSTART', start],
             ['DTEND', end],
         ] as const) {
             if (when !== undefined) {
-                properties.push(whenProperty(when, name) ?? year());
+                properties.push(whenProperty(when, name) ?? yearRefused());
             }
         }
         if (duration !== undefined) {
@@ -361,20 +301,18 @@ export class Event {
             properties.push(Property.raw('RRULE', rule.toString()));
         }
         for (const rdate of this.rdates()) {
-            if (rdate instanceof When) {
-                properties.push(whenProperty(rdate, 'RDATE') ?? year());
-            } else {
-                const property = Property.raw('RDATE', rdate.written() ?? year()).withParam(
-                    'VALUE',
-                    ['PERIOD'],
-                );
-                const zone = rdate.start.zone();
-                properties.push(zone === undefined ? property : property.withParam('TZID', [zone]));
-            }
+            properties.push(rdateProperty(rdate));
         }
         for (const exdate of this.exdates()) {
-            properties.push(whenProperty(exdate, 'EXDATE') ?? year());
+            properties.push(whenProperty(exdate, 'EXDATE') ?? yearRefused());
         }
+        return properties;
+    }
+
+    /** The properties that say what it is: `SUMMARY`, `DESCRIPTION`, `LOCATION`, `URL`, `STATUS`, `TRANSP`. */
+    #saying(): Property[] {
+        const { texts, status, transparency } = this.#parts;
+        const properties: Property[] = [];
         for (const name of ['SUMMARY', 'DESCRIPTION', 'LOCATION']) {
             const text = texts[name];
             if (text !== undefined) {
@@ -390,11 +328,7 @@ export class Event {
         if (transparency !== undefined) {
             properties.push(Property.raw('TRANSP', transparency));
         }
-        return new Component(
-            EVENT,
-            [...properties, ...this.#parts.extra],
-            [...this.alarms().map((alarm) => alarm.toComponent()), ...this.#parts.components],
-        );
+        return properties;
     }
 
     /** Its identity, `UID`, unique in the world. */
@@ -534,5 +468,164 @@ function recurrenceFits(
     }
     if (recurrenceId !== undefined && !fits(recurrenceId)) {
         refuse('RECURRENCE-ID');
+    }
+}
+
+/** Refuses a time to be written outside the years 0 to 9999. */
+function yearRefused(): never {
+    throw new IcalError('year');
+}
+
+/** Refuses `property` as a value that cannot be read, on its first line. */
+function refusedAt(property: Property): never {
+    throw new IcalError('value', property.line());
+}
+
+/** The `RDATE` that writes `rdate`: a time, or a period with the zone of its start. */
+function rdateProperty(rdate: Rdate): Property {
+    if (rdate instanceof When) {
+        return whenProperty(rdate, 'RDATE') ?? yearRefused();
+    }
+    const property = Property.raw('RDATE', rdate.written() ?? yearRefused()).withParam('VALUE', [
+        'PERIOD',
+    ]);
+    const zone = rdate.start.zone();
+    return zone === undefined ? property : property.withParam('TZID', [zone]);
+}
+
+/**
+ * The value `read` finds in `property` where none was `held` for its name before; refused where one
+ * was, before it is read, or where it cannot be read.
+ */
+function only<T>(
+    property: Property,
+    held: T | undefined,
+    read: (property: Property) => T | undefined,
+): T {
+    const value = held === undefined ? read(property) : undefined;
+    return value ?? refusedAt(property);
+}
+
+/** The rule an `RRULE` `property` writes; refused where it cannot be read. */
+function ruleOf(property: Property): Rule {
+    try {
+        return Rule.parse(property.value());
+    } catch {
+        return refusedAt(property);
+    }
+}
+
+/**
+ * The time a `RECURRENCE-ID` `property` names and the range it replaces, where none was `held`
+ * before; refused where one was or where its `RANGE` is neither none nor `THISANDFUTURE`.
+ */
+function recurrenceOf(property: Property, held: [When, Range] | undefined): [When, Range] {
+    const said = property.findParam('RANGE')?.value();
+    const range = said === undefined ? undefined : upper(said);
+    if (held !== undefined || (range !== undefined && range !== 'THISANDFUTURE')) {
+        refusedAt(property);
+    }
+    return [
+        readWhen(property) ?? refusedAt(property),
+        range === undefined ? 'THIS' : 'THISANDFUTURE',
+    ];
+}
+
+/**
+ * An event's parts as its properties are read, one at a time in the order they are written: each
+ * property it is typed by read into its part, and every other one kept as it is.
+ */
+class Reading {
+    readonly texts: Record<string, string> = {};
+    readonly extra: Property[] = [];
+    stamp: Date | undefined;
+    sequence: number | undefined;
+    start: When | undefined;
+    end: When | undefined;
+    duration: Duration | undefined;
+    status: Status | undefined;
+    transparency: Transparency | undefined;
+    readonly rules: Rule[] = [];
+    readonly rdates: Rdate[] = [];
+    readonly exdates: When[] = [];
+    recurrenceId: [When, Range] | undefined;
+
+    /**
+     * Reads `property` into the part it types, or keeps it among the rest.
+     *
+     * @throws {IcalError} `value` where it times the event and cannot be read or is given twice
+     */
+    take(property: Property): void {
+        if (!this.#timed(property) && !this.#said(property)) {
+            this.extra.push(property);
+        }
+    }
+
+    /** Reads `property` where it times the event, and answers whether it does. */
+    #timed(property: Property): boolean {
+        const name = property.name();
+        if (name === 'DTSTART') {
+            this.start = only(property, this.start, readWhen);
+        } else if (name === 'DTEND') {
+            this.end = only(property, this.end, readWhen);
+        } else if (name === 'DURATION') {
+            this.duration = only(property, this.duration, (held) => Duration.parse(held.value()));
+        } else if (name === 'RRULE') {
+            this.rules.push(ruleOf(property));
+        } else if (name === 'RDATE' || name === 'EXDATE') {
+            this.#dated(property, name);
+        } else if (name === 'RECURRENCE-ID') {
+            this.recurrenceId = recurrenceOf(property, this.recurrenceId);
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    /** Reads each time an `RDATE` or an `EXDATE` `property` lists. */
+    #dated(property: Property, name: 'RDATE' | 'EXDATE'): void {
+        const kind = property.findParam('VALUE')?.value();
+        const zone = property.findParam('TZID')?.value();
+        const periods = kind !== undefined && upper(kind) === 'PERIOD';
+        for (const value of property.value().split(',')) {
+            if (name === 'EXDATE') {
+                this.exdates.push(readValue(value, kind, zone) ?? refusedAt(property));
+            } else {
+                const rdate = periods ? Period.read(value, zone) : readValue(value, kind, zone);
+                this.rdates.push(rdate ?? refusedAt(property));
+            }
+        }
+    }
+
+    /**
+     * Reads `property` where it says what the event is, the first of its name that can be read, and
+     * answers whether it does.
+     */
+    #said(property: Property): boolean {
+        const name = property.name();
+        if (TEXTS.has(name)) {
+            if (this.texts[name] !== undefined) {
+                return false;
+            }
+            this.texts[name] = name === 'URL' ? property.value() : property.asText();
+            return true;
+        }
+        if (name === 'DTSTAMP' && this.stamp === undefined) {
+            this.stamp = readWhen(property)?.moment();
+            return this.stamp !== undefined;
+        }
+        if (name === 'SEQUENCE' && this.sequence === undefined) {
+            this.sequence = sequenceOf(property.value());
+            return this.sequence !== undefined;
+        }
+        if (name === 'STATUS' && this.status === undefined) {
+            this.status = worded(STATUSES, property.value());
+            return this.status !== undefined;
+        }
+        if (name === 'TRANSP' && this.transparency === undefined) {
+            this.transparency = worded(TRANSPARENCIES, property.value());
+            return this.transparency !== undefined;
+        }
+        return false;
     }
 }

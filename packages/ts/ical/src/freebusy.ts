@@ -12,6 +12,31 @@ import { DAY } from './walk.ts';
 /** The name of a free/busy component. */
 export const FREE_BUSY = 'VFREEBUSY';
 
+/** The moment `property` holds, where no moment was `held` for it before; refused otherwise. */
+function onlyMoment(property: Property, held: Date | undefined): Date {
+    const moment = momentOf(property);
+    if (moment === undefined || held !== undefined) {
+        throw new IcalError('value', property.line());
+    }
+    return moment;
+}
+
+/** The stretches a `FREEBUSY` `property` lists, each of the type its `FBTYPE` names. */
+function periodsOf(property: Property): BusyPeriod[] {
+    const said = property.findParam('FBTYPE')?.value();
+    const kind = said === undefined ? 'BUSY' : busyTypeOf(said);
+    return property
+        .value()
+        .split(',')
+        .map((value) => {
+            const period = periodOf(kind, value);
+            if (period === undefined) {
+                throw new IcalError('value', property.line());
+            }
+            return period;
+        });
+}
+
 /** The moment `property` holds, where it is one in UTC. */
 function momentOf(property: Property): Date | undefined {
     return readWhen(property)?.moment();
@@ -120,21 +145,14 @@ export class FreeBusy {
         const periods: BusyPeriod[] = [];
         const extra: Property[] = [];
         for (const property of component.properties()) {
-            const refused = (): never => {
-                throw new IcalError('value', property.line());
-            };
             const name = property.name();
-            if (name === 'DTSTART' || name === 'DTEND') {
-                const moment = momentOf(property) ?? refused();
-                if ((name === 'DTSTART' ? start : end) !== undefined) {
-                    refused();
-                }
-                [start, end] = name === 'DTSTART' ? [moment, end] : [start, moment];
+            if (name === 'DTSTART') {
+                start = onlyMoment(property, start);
+            } else if (name === 'DTEND') {
+                end = onlyMoment(property, end);
             } else if (name === 'FREEBUSY') {
-                const said = property.findParam('FBTYPE')?.value();
-                const kind = said === undefined ? 'BUSY' : busyTypeOf(said);
-                for (const value of property.value().split(',')) {
-                    periods.push(periodOf(kind, value) ?? refused());
+                for (const period of periodsOf(property)) {
+                    periods.push(period);
                 }
             } else if (name === 'UID' && uid === undefined) {
                 uid = property.asText();

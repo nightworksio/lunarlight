@@ -36,6 +36,36 @@ interface Parts {
     readonly line?: number | undefined;
 }
 
+/** The length between an alarm's repeats that `property`, its `DURATION`, says: never less than none. */
+function everyOf(property: Property): Duration {
+    const length = Duration.parse(property.value());
+    if (length === undefined || length.negative) {
+        throw new IcalError('value', property.line());
+    }
+    return length;
+}
+
+/**
+ * An alarm's repeats, as its `REPEAT` and its `DURATION` say them together: both or neither, and a
+ * refusal at the other where one is written alone.
+ */
+function repeated(
+    component: Component,
+    repeat: number | undefined,
+    every: Duration | undefined,
+): readonly [number, Duration] | undefined {
+    if (repeat !== undefined && every !== undefined) {
+        return [repeat, every];
+    }
+    if (repeat === undefined && every === undefined) {
+        return undefined;
+    }
+    throw new IcalError(
+        'value',
+        component.find(repeat === undefined ? 'DURATION' : 'REPEAT')?.line(),
+    );
+}
+
 /**
  * The trigger `property` holds: a length, or with `VALUE=DATE-TIME` a moment in UTC; nothing where
  * it is neither, or where its `RELATED` is not `START` or `END`.
@@ -154,8 +184,7 @@ export class Alarm {
                 repeat = number(property.value()) ?? refused();
             } else if (name === 'DURATION') {
                 once(every);
-                const length = Duration.parse(property.value());
-                every = length === undefined || length.negative ? refused() : length;
+                every = everyOf(property);
             } else if (name === 'SUMMARY' && summary === undefined) {
                 summary = property.asText();
             } else if (name === 'DESCRIPTION' && description === undefined) {
@@ -167,16 +196,10 @@ export class Alarm {
         if (action === undefined || trigger === undefined) {
             throw new IcalError('value', component.line());
         }
-        if ((repeat === undefined) !== (every === undefined)) {
-            throw new IcalError(
-                'value',
-                component.find(repeat === undefined ? 'DURATION' : 'REPEAT')?.line(),
-            );
-        }
         return new Alarm({
             action,
             trigger,
-            repeat: repeat === undefined || every === undefined ? undefined : [repeat, every],
+            repeat: repeated(component, repeat, every),
             summary,
             description,
             extra,

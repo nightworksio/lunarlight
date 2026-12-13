@@ -467,11 +467,9 @@ function withinDays(
         if (stops(day, 1)) {
             return;
         }
-        if (filter.passes(day)) {
-            const aligned = buckets.get(place - dayPlace) ?? [];
-            if (offerAll(grid(aligned, dayPlace, unit, picked))) {
-                return;
-            }
+        const aligned = buckets.get(place - dayPlace) ?? [];
+        if (filter.passes(day) && offerAll(grid(aligned, dayPlace, unit, picked))) {
+            return;
         }
         day += 1;
     }
