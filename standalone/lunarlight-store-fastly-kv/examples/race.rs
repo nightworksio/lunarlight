@@ -3,13 +3,13 @@
 
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 mod service {
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
+    use std::task::Poll;
 
     use fastly::{Request, Response};
     use lunarlight_rand::SystemRandom;
     use lunarlight_store::{Kv as _, Versionstamp};
     use lunarlight_store_fastly_kv::{Fastly, FastlyKv};
+    use lunarlight_testkit::poll_once;
 
     /// `/<key>/<writer>` makes the key, and `/<key>/<writer>/<versionstamp>` replaces
     /// its value. The answer is `won` and the new versionstamp, `lost`, or the error.
@@ -20,8 +20,7 @@ mod service {
         let expected = path.next().map(Versionstamp);
         let set = Fastly::open("lunarlight-test").and_then(|store| {
             let kv = FastlyKv::overwrite_protection_unproven(store, SystemRandom);
-            let set = pin!(kv.set_if(&key, writer, expected));
-            match set.poll(&mut Context::from_waker(Waker::noop())) {
+            match poll_once(kv.set_if(&key, writer, expected)) {
                 Poll::Ready(set) => set,
                 Poll::Pending => Ok(None),
             }
