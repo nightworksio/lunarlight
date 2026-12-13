@@ -72,11 +72,9 @@
 
 #[cfg(test)]
 mod runner {
-    use std::fmt::Write as _;
-
     use lunarlight_config::ini::Value as IniValue;
     use lunarlight_config::{Dotenv, Error, Format, Ini, Limits, Marker, Regions, Standing, path};
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::vectors::{Vector, hex, unhex};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
     use std::ops::Range;
@@ -189,13 +187,7 @@ mod runner {
             IniValue::List(items) => {
                 json!({ "list": items.iter().map(ini_value).collect::<Vec<_>>() })
             }
-            IniValue::Bytes(bytes) => {
-                let hex: String = bytes.iter().fold(String::new(), |mut hex, byte| {
-                    let _ = write!(hex, "{byte:02x}");
-                    hex
-                });
-                json!({ "bytes_hex": hex })
-            }
+            IniValue::Bytes(bytes) => json!({ "bytes_hex": hex(bytes) }),
             IniValue::Rect(x, y, width, height) => json!({ "rect": [x, y, width, height] }),
             IniValue::Size(width, height) => json!({ "size": [width, height] }),
             IniValue::Point(x, y) => json!({ "point": [x, y] }),
@@ -231,15 +223,7 @@ mod runner {
                     .map(ini_typed)
                     .collect(),
             ),
-            ("bytes_hex", _) => {
-                let hex = said();
-                let pairs = (0..hex.len()).step_by(2);
-                IniValue::Bytes(
-                    pairs
-                        .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).expect("hex"))
-                        .collect(),
-                )
-            }
+            ("bytes_hex", _) => IniValue::Bytes(unhex(&said()).expect("hex")),
             ("rect", &[x, y, width, height]) => IniValue::Rect(x, y, width, height),
             ("size", &[width, height]) => IniValue::Size(width, height),
             ("point", &[x, y]) => IniValue::Point(x, y),
