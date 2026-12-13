@@ -1,7 +1,7 @@
 // What every identifier is read through: its spaces and separators left out, its letters made
 // capitals, and the sums its check digits are worked with.
 
-import { longerThan, upper } from '@nightworksio/lunarlight-bytes';
+import { daysIn, longerThan, upper } from '@nightworksio/lunarlight-bytes';
 
 import { IdentError, type Scheme } from './error.ts';
 
@@ -182,7 +182,5 @@ export function mod97(text: string): number {
  * date to the same calendar.
  */
 export function realDate(year: number, month: number, day: number): boolean {
-    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-    const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 0;
-    return day >= 1 && day <= days;
+    return day >= 1 && day <= daysIn(year, month);
 }
