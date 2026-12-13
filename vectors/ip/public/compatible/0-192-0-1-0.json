@@ -1,8 +1,8 @@
 {
   "component": "ip",
-  "case": "public/carried/0-192-0-0-255",
+  "case": "public/compatible/0-192-0-1-0",
   "input": {
-    "address": "::192.0.0.255"
+    "address": "::192.0.1.0"
   },
   "expect": {
     "ok": false

@@ -5,6 +5,6 @@
     "address": "::8.8.8.8"
   },
   "expect": {
-    "ok": true
+    "ok": false
   }
 }
