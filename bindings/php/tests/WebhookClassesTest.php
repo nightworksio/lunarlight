@@ -231,6 +231,33 @@ final class WebhookClassesTest extends TestCase
         self::assertEquals(new DateTimeImmutable('@1800000360'), $checked->verified->until);
     }
 
+    public function testRulesThatRequireHashesAreNewRulesAndTheOldAcceptWhatTheyRefuse(): void
+    {
+        $input = self::vector('id-token/access-token-without-an-at-hash');
+        $token = $input->object('id_token');
+        $now = new DateTimeImmutable($input->text('now'));
+        $keys = Jwks::read(Vector::json($token->any('jwks')));
+        $issued = new IdTokenRules(
+            $token->texts('issuers'),
+            $token->texts('audiences'),
+            null,
+            null,
+            ['ES384'],
+            [],
+            [],
+        )->withAccessToken($token->text('access_token'));
+        $required = $issued->withRequiredHashes();
+        self::assertNotSame($issued, $required);
+        self::assertSame(Proof::Presented, $issued->check($token->text('token'), $keys, $now)->verified->proof);
+        try {
+            $required->check($token->text('token'), $keys, $now);
+            self::fail('a token without an at_hash was taken where the hashes are required');
+        } catch (Refused $refused) {
+            self::assertSame('wrong_claim', $refused->reason->value);
+            self::assertSame('at_hash', $refused->what);
+        }
+    }
+
     /** The input of the webhook vector `case`. */
     private static function vector(string $case): Input
     {

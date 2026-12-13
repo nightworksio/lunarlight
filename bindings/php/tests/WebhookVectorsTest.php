@@ -177,6 +177,9 @@ final class WebhookVectorsTest extends VectorsTestCase
         if ($code !== null) {
             $rules = $rules->withCode($code);
         }
+        if ($given->any('require_hashes') === true) {
+            $rules = $rules->withRequiredHashes();
+        }
         $token = $given->text('token');
         // Read before the screen, which may refuse the token before any key is asked for.
         $jwks = Vector::json($given->any('jwks'));

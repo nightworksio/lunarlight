@@ -207,7 +207,7 @@ final class NothingPrintsTest extends TestCase
                     ['RS256'],
                     [],
                     ['sub' => self::SECRET],
-                )->withAccessToken(self::SECRET)->withCode(self::SECRET),
+                )->withAccessToken(self::SECRET)->withCode(self::SECRET)->withRequiredHashes(),
                 self::SHOWN,
             ],
             'Lunarlight\\Native\\Webhook\\Screened' => [

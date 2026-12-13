@@ -333,6 +333,12 @@ namespace Lunarlight\Native\Webhook {
          */
         public function withCode(#[\SensitiveParameter] string $code): self {}
 
+        /**
+         * These rules, and that the token carries the hash of what they name as issued with it: its `at_hash`
+         * where an access token is given, and its `c_hash` where a code is.
+         */
+        public function withRequiredHashes(): self {}
+
         /** @throws \Lunarlight\Webhook\Refused */
         public function check(
             #[\SensitiveParameter]

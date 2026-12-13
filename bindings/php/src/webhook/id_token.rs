@@ -135,6 +135,18 @@ impl IdTokenRules {
         }
     }
 
+    /// These rules, and that the token carries the hash of what they name
+    /// as issued with it: its `at_hash` where an access token is given, and
+    /// its `c_hash` where a code is. A token that lacks one is refused as
+    /// `wrong_claim` of it.
+    pub fn with_required_hashes(&self) -> Self {
+        let mut rules = self.clone();
+        rules
+            .rules
+            .insert("require_hashes".to_owned(), Value::Bool(true));
+        rules
+    }
+
     /// What `token` says, where it is signed by one of `keys` and keeps to
     /// the rules at `now`: this moment, where that is left out.
     ///
