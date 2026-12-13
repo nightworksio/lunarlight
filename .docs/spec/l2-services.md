@@ -259,12 +259,16 @@ whose work is another service's requests and answers; the others are in
   builds, and reads each answer into the provider's id or a typed refusal
   (a refused recipient, a rate limit with its wait, a refused key, a
   provider down, a message too large). Gmail takes the message whole as
-  an upload, `message/rfc822`, for `me` or a user by address, and its
-  refusal is named by the reason of its first error. Amazon SES is signed
+  an upload, `message/rfc822`, for `me` or a user by address, and into a
+  thread (`Extras::thread`, its `threadId`) as a multipart upload; its
+  success names the thread (`Sent::thread`), and its refusal the reason
+  of its first error. An address beyond ASCII goes through Mailgun alone,
+  the one provider that says it takes one. Amazon SES is signed
   by its caller with `aws` (`SES_SERVICE`). A Mailgun key HTTP Basic
   cannot carry (a control character in it) is refused when it is given
   (`bad_credentials`), never sent without, and so is a message that holds
-  the boundary of Mailgun's form (`holds_boundary`). Every bound is a
+  the boundary of Mailgun's form or Gmail's multipart upload
+  (`holds_boundary`). Every bound is a
   public `MOST_*`. The TypeScript package carries it as its `vendors`
   entry.
 - `vendors::InTurn` sends a message through a list of providers in turn,
@@ -272,11 +276,12 @@ whose work is another service's requests and answers; the others are in
   carry the message and takes its answer, or how far it got unanswered.
   A provider is passed over where it refuses for a reason another may not
   share (`Error::elsewhere`): its bounds, its rules, its key, its rate or
-  its state. A refused recipient and an inline part with no HTML end the
-  turn, and so does a request unanswered after it connected, which may
-  have been taken, unless the caller risks the message twice
-  (`risking_twice`). The `Outcome` keeps each refusal in turn and says
-  whether the message may have arrived. Vectors under
+  its state, and where it leaves the request unanswered, a broken or
+  timed-out connection among them. A refused recipient and an inline part
+  with no HTML end the turn, and so does a request unanswered after it
+  connected where the caller sends at most once (`at_most_once`). The
+  `Outcome` keeps each refusal in turn and names each provider that may
+  have sent the message without saying so (`perhaps_sent`). Vectors under
   `vectors/mail/vendors/turn/`; the TypeScript package carries it as
   `inTurn`.
 - The TypeScript package is pure, with no wasm: mail is string work and a
