@@ -4,7 +4,7 @@
 use lunarlight_problem::file::{self, Held, REPAIR, UNREAD};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
+use crate::Kind;
 
 /// What it means that a playlist passes a limit, read or written.
 const LARGER: &str = file::larger(Held::ReadAndWritten);
@@ -12,9 +12,12 @@ const LARGER: &str = file::larger(Held::ReadAndWritten);
 /// What it means that a rewrite was refused: nothing of it was written.
 const UNWRITTEN: &str = "The playlist was not rewritten, and nothing of it was served.";
 
-impl Explain for Error {
+/// A text refused for this reason, explained without the place: an
+/// [`Error`](crate::Error) is explained so, with the line it names as the
+/// detail.
+impl Explain for Kind {
     fn explain(&self, code: Code) -> Problem {
-        let (what, means, todo) = match self.reason() {
+        let (what, means, todo) = match self {
             Kind::TooLarge { .. } | Kind::TooManyLines { .. } | Kind::TooExpanded { .. } => (
                 "The playlist cannot be read.",
                 LARGER,
@@ -54,7 +57,7 @@ impl Explain for Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Limits, Options, read};
+    use crate::{Error, Limits, Options, read};
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",

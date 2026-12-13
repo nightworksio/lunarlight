@@ -3,14 +3,11 @@
 
 use std::fmt;
 
-use lunarlight_lines::{Ends, Place};
+use lunarlight_lines::{Ends, Reason, Refusal};
 
 /// What is wrong with a playlist, or with an address it was to be
-/// rewritten with.
-///
-/// None of them holds a part of the playlist. Its addresses often carry a
-/// token, and an error is the thing most often printed. [`Error::at`] says
-/// where to look instead.
+/// rewritten with. None of them holds a part of the playlist, as no
+/// [`Reason`] does: its addresses often carry a token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Kind {
@@ -170,72 +167,22 @@ impl fmt::Display for Kind {
     }
 }
 
-/// Why a text was refused, or an address not written, and where.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Error {
-    kind: Kind,
-    place: Place,
-}
+/// A line ends at `\n`.
+impl Reason for Kind {
+    const ENDS: Ends = Ends::Newline;
 
-impl Error {
-    /// The error of `kind` at byte `at` of `text`.
-    pub(crate) fn new(kind: Kind, text: &str, at: usize) -> Self {
-        Self {
-            kind,
-            place: Place::new(text, Ends::Newline, at),
-        }
-    }
-
-    /// What is wrong.
-    #[must_use]
-    pub const fn reason(&self) -> Kind {
-        self.kind
-    }
-
-    /// What is wrong, in `snake_case`: the [`name`](Kind::name) of the
-    /// [`reason`](Self::reason), the same in every language.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        self.kind.name()
-    }
-
-    /// Where it is, in bytes from the start of the text: the start of the
-    /// line, tag, value or reference that is wrong, where the text passes a
-    /// limit, or the first byte that is not UTF-8. A base that has no
-    /// scheme is at 0.
-    #[must_use]
-    pub const fn at(&self) -> usize {
-        self.place.offset()
-    }
-
-    /// The line [`at`](Self::at) is on, counted from one. A line ends at
-    /// `\n`.
-    #[must_use]
-    pub const fn line(&self) -> usize {
-        self.place.line()
+    fn name(self) -> &'static str {
+        Self::name(self)
     }
 }
 
+/// Why a text was refused, or an address not written, and where:
 /// `line 3: the address is empty`.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.place, self.kind)
-    }
-}
-
-/// The kind, the byte and the line, each a field of its own, as a log reads
-/// them.
-impl fmt::Debug for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Error")
-            .field("kind", &self.kind)
-            .field("at", &self.place.offset())
-            .field("line", &self.place.line())
-            .finish()
-    }
-}
-
-impl std::error::Error for Error {}
+///
+/// [`at`](Refusal::at) is the start of the line, tag, value or reference
+/// that is wrong, where the text passes a limit, or the first byte that is
+/// not UTF-8. A base that has no scheme is at 0.
+pub type Error = Refusal<Kind>;
 
 #[cfg(test)]
 mod tests;
