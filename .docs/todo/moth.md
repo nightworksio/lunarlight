@@ -6,7 +6,7 @@ are in [.docs/spec/moth.md](../spec/moth.md) and
 ranked with the feature boxes by who can adopt them (TODO.md's order); the
 first application is a forge bot that runs natively, on Workers and on
 Spin. Before P10.2: P9.94. Before P10.24: P9.74 and P9.93. Before P10.14:
-P9.96. Before P10.18: P9.97.
+P9.96 and P9.100. Before P10.18: P9.97.
 
 ## Skeleton
 
@@ -63,7 +63,10 @@ P9.96. Before P10.18: P9.97.
 ## The pipeline's parts
 
 - [ ] **P10.14 Guards.** (M) CORS, the Origin and DNS-rebinding guard, and
-      the inbound rate limit of P9.96.
+      the inbound rate limit of P9.96, on every host by P9.100. Whether a
+      limit lets a request through when its store fails is set per limit
+      in the app (the owner, 2026-12-14): closed for one that guards a
+      sign-in, open for one that is a courtesy; store stays neutral.
 - [ ] **P10.15 Auth.** (L) `moth-auth`: bearer tokens by `token`, OAuth
       and OpenID Connect sign-in by `oauth` and `webhook`'s ID tokens,
       passkeys by `webauthn`, and cookie sessions with a CSRF check.

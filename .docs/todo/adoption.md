@@ -173,3 +173,8 @@ which is taken when; each box earns its place by P8's rule.
       `docs/{locale}/**` takes `docs/en/a.md` to `docs/nl/a.md`,
       refusing what cannot be written back, in the crate and its TS
       twin, with vectors.
+- [ ] **P9.100 `store`: a key-value store over SQL.** (agent:
+      `lunarlight-extractor`, M) `Kv` over the `Sql` port, one table of
+      key, value and version, passing `kv_conformance()` on SQLite,
+      Postgres, D1, Durable Objects and Spin, so every backend holds a
+      lease and an inbound limit.

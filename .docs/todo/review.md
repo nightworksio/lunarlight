@@ -999,3 +999,11 @@ reader it matches does (P9.52).
       and `'..'` by hand; Rust takes http's `is_segment_value`. Change
       (the owner, 2026-12-14): `isSegmentValue` in TS http, held to
       Rust's by a vector, and both callers take it.
+- [ ] **Q23.18 forge reads a remote by gitconfig.** (S) `gitconfig`'s
+      `Remote::read` and forge each read where a remote's URL points.
+      Change (the owner, 2026-12-14): forge takes gitconfig's, and keeps
+      none of its own.
+- [ ] **Q23.19 An error and its line, in testkit.** (S) The vector
+      runners of line readers (ical, gitconfig, csv and others) each
+      write "an error's kind, and its line where it has one". Change (the
+      owner, 2026-12-14): one helper in testkit, every runner takes it.
