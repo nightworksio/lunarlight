@@ -13,3 +13,7 @@ packages/ts/webhook/src/id-token.ts:isObject
 # Q13.5: hex is read once, in bytes; the tests call it.
 packages/ts/crypto/test/answer.ts:unhex
 packages/ts/webhook/test/signed.ts:bytesOf
+
+# Q13.6: one percent-encoder in each language; mail writes its hex again.
+packages/ts/http/src/percent.ts:hex
+packages/ts/mail/src/head.ts:hex

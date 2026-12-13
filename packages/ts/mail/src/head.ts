@@ -2,7 +2,7 @@
 // folded before a token that would make it longer than RFC 5322 and RFC 2047 allow, and text that
 // is not plain ASCII written as RFC 2047 encoded-words.
 
-import { byteLength, utf8 } from '@nightworksio/lunarlight-bytes';
+import { byteLength, upper, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import type { Mailbox } from './address.ts';
 import { plain } from './characters.ts';
@@ -174,5 +174,5 @@ function qEncoded(character: string): string {
 
 /** `byte` as two upper-case hexadecimal digits. */
 export function hex(byte: number): string {
-    return byte.toString(16).toUpperCase().padStart(2, '0');
+    return upper(byte.toString(16)).padStart(2, '0');
 }

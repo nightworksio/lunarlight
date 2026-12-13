@@ -1,7 +1,7 @@
 // A provider's API at its base, and the request it writes for one message, as the Rust crate's
 // `vendors` module writes it.
 
-import { base64, byteLength, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
+import { base64, byteLength, lower, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     Authorization,
     Base,
@@ -80,11 +80,12 @@ export const MOST_SES_RECIPIENTS = 50;
 /**
  * The delimiter of the form a message is sent to Mailgun in. Every field of the form starts a
  * line, and no line may be read as the delimiter. It holds `=_`, which no quoted-printable body
- * and no base64 holds, and no line of a message starts with `--` but a boundary of its own, none
- * of which starts with this one. It holds `:`, which no address holds: a local part is a dot-atom
- * of RFC 5322's `atext`, never the quoted form, so no recipient's line starts with `--` and this
- * either. A tag or a metadata value may hold anything printable, so one that starts with `--` or
- * holds this is refused.
+ * and no base64 holds, and no boundary of a message's own starts with this one. It holds `:`,
+ * which no address holds: a local part is a dot-atom of RFC 5322's `atext`, never the quoted form,
+ * so no recipient's line starts with `--` and this either. A tag or a metadata value may hold
+ * anything printable, so one that starts with `--` or holds this is refused; and so is a message
+ * that holds it, which a field of the caller's own, its name or its value, may: a field named
+ * `--=_form` with nothing in it is a line that is the delimiter.
  */
 export const FORM_BOUNDARY = '=_form:';
 
@@ -308,8 +309,9 @@ export class Api {
     /**
      * The request sending `message` with `extras`. It throws a {@link VendorError} before anything
      * is written in base64: `ascii_only`, `too_many_recipients`, `blind_unwritten`,
-     * `inline_without_html`, `too_large`, `bad_tag` or `unsupported`; and http's `HeaderError`
-     * where the agent it was {@link Api.identified} by cannot be written as one header.
+     * `inline_without_html`, `too_large`, `bad_tag`, `holds_boundary` or `unsupported`; and http's
+     * `HeaderError` where the agent it was {@link Api.identified} by cannot be written as one
+     * header.
      */
     request(message: Message, extras: Extras = {}): HttpRequest {
         const settings = this.#settings;
@@ -493,15 +495,10 @@ function plain(text: string, most: number, empty: boolean): boolean {
 /** Whether no key of `metadata` is given twice, in any case of ASCII where `anyCase`. */
 function once(metadata: readonly (readonly [string, string])[], anyCase: boolean): boolean {
     const same = (one: string, other: string): boolean =>
-        anyCase ? asciiLower(one) === asciiLower(other) : one === other;
+        anyCase ? lower(one) === lower(other) : one === other;
     return metadata.every(
         ([key], at) => !metadata.slice(at + 1).some(([other]) => same(key, other)),
     );
-}
-
-/** `text` with ASCII's upper-case letters made lower-case, and nothing else changed. */
-function asciiLower(text: string): string {
-    return text.replace(/[A-Z]/gu, (letter) => letter.toLowerCase());
 }
 
 /** Whether `text` is ASCII letters, digits, `_` and `-` alone. */
@@ -707,7 +704,7 @@ function mailgun(settings: Settings, message: Message, extras: Extras): HttpRequ
                 tag.length <= MOST_MAILGUN_TAG &&
                 /^[ -~]*$/u.test(tag) &&
                 !bounding(tag) &&
-                !tags.slice(at + 1).some((other) => asciiLower(other) === asciiLower(tag)),
+                !tags.slice(at + 1).some((other) => lower(other) === lower(tag)),
         ) &&
         metadata.every(
             ([key, value]) => key !== '' && worded(key) && !control(value) && !bounding(value),
@@ -719,6 +716,9 @@ function mailgun(settings: Settings, message: Message, extras: Extras): HttpRequ
         throw new VendorError('bad_tag', 'mailgun');
     }
     const sent = whole(settings, message, partsOf(message));
+    if (sent.text.includes(FORM_BOUNDARY)) {
+        throw new VendorError('holds_boundary', 'mailgun');
+    }
     const formFields = [
         ...sent.envelope.to.map((address): [string, string] => ['to', address.toString()]),
         ...options,

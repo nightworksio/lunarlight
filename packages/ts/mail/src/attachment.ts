@@ -1,7 +1,7 @@
 // A file a message carries beside its text, or inside its HTML: its media type, its name as
 // RFC 2231 and RFC 2047 write one, its content id where the HTML shows it, and its bytes in base64.
 
-import { base64, byteLength } from '@nightworksio/lunarlight-bytes';
+import { base64, byteLength, lower } from '@nightworksio/lunarlight-bytes';
 import { percentEncode } from '@nightworksio/lunarlight-http';
 
 import { identified } from './address.ts';
@@ -94,11 +94,7 @@ export class Attachment {
         if (!TYPED.test(mediaType) || /^(multipart|message)\//i.test(mediaType)) {
             throw new MailError('bad_media_type');
         }
-        return new Attachment(
-            name,
-            mediaType.replace(/[A-Z]/g, (capital) => capital.toLowerCase()),
-            content,
-        );
+        return new Attachment(name, lower(mediaType), content);
     }
 
     /**
