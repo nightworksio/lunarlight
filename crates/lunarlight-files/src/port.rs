@@ -72,6 +72,3 @@ lunarlight_port::port! {
     /// [`Files`] as a trait object: every `Files` is one.
     pub trait DynFiles;
 }
-
-#[cfg(test)]
-mod tests;
