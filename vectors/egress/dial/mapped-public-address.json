@@ -1,0 +1,24 @@
+{
+  "component": "egress",
+  "case": "dial/mapped-public-address",
+  "input": {
+    "host": "::ffff:8.8.8.8",
+    "port": 443,
+    "tls": true,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {}
+  },
+  "expect": {
+    "ok": {
+      "host": "::ffff:8.8.8.8",
+      "addresses": [
+        "::ffff:8.8.8.8"
+      ]
+    }
+  }
+}

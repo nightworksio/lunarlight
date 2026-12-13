@@ -1,0 +1,19 @@
+{
+  "component": "egress",
+  "case": "dial/internal-compatible-carrying-a-public-address",
+  "input": {
+    "host": "::8.8.8.8",
+    "port": 443,
+    "tls": true,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {}
+  },
+  "expect": {
+    "error": "internal"
+  }
+}
