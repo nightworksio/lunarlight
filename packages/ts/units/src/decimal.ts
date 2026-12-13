@@ -11,7 +11,7 @@ import { type TimeUnit, millisecondsOf } from './time.ts';
 const PLACES_BELOW_A_MILLISECOND = 6;
 
 /** A number as JSON writes one, with zeros allowed before its digits. */
-const NUMBER = /^-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/u;
+const NUMBER = /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/u;
 
 /**
  * The longest length the Rust crate's `Duration` holds, in nanoseconds: 2^64 − 1 seconds and
@@ -121,7 +121,7 @@ function times(digits: string, shift: number, factor: number): bigint {
     let carry = 0;
     for (let at = digits.length - 1, place = shift; at >= 0 || carry > 0; at -= 1, place += 1) {
         // At most 9 × 604,800,000 and a carry below the factor: far within what a number holds.
-        const value = (at >= 0 ? (digits.charCodeAt(at) - 48) * factor : 0) + carry;
+        const value = (at >= 0 ? Number(digits[at]) * factor : 0) + carry;
         const digit = value % 10;
         carry = Math.floor(value / 10);
         if (place >= 0) {
@@ -131,6 +131,6 @@ function times(digits: string, shift: number, factor: number): bigint {
         }
     }
     const zeros = '0'.repeat(Math.max(shift, 0));
-    const head = above.reverse().join('') + zeros;
+    const head = above.toReversed().join('') + zeros;
     return (head === '' ? 0n : BigInt(head)) + (below ? 1n : 0n);
 }

@@ -98,7 +98,7 @@ export class TimeError extends Error {
 const NUMBER_END = /[A-Za-z \t\n\f\r]/;
 
 /** Decimal digits alone. */
-const DIGITS = /^[0-9]+$/;
+const DIGITS = /^\d+$/;
 
 /**
  * The unit `written` is the symbol of: refused as `ambiguous` where it is a symbol in another case,
@@ -116,7 +116,7 @@ export function readTimeUnit(written: string): TimeUnit {
         return unit;
     }
     // ASCII's letters alone are folded, as the crate folds them.
-    if (TIME_UNITS.some((symbol) => symbol === lower(written))) {
+    if ((TIME_UNITS as readonly string[]).includes(lower(written))) {
         throw new TimeError('ambiguous');
     }
     const meant = nearest(written, NEAREST);

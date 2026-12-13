@@ -127,8 +127,12 @@ export function rounded(top: bigint, bottom: bigint): bigint {
 
 /** `bytes` as a count of 64 bits; a `RangeError` where it is none. */
 function countOf(bytes: bigint | number): bigint {
-    const count =
-        typeof bytes === 'bigint' ? bytes : Number.isSafeInteger(bytes) ? BigInt(bytes) : -1n;
+    let count = -1n;
+    if (typeof bytes === 'bigint') {
+        count = bytes;
+    } else if (Number.isSafeInteger(bytes)) {
+        count = BigInt(bytes);
+    }
     if (count < 0n || count > MOST_COUNT) {
         throw new RangeError(`a size is a count of bytes of 64 bits, not ${String(bytes)}`);
     }

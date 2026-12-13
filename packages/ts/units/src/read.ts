@@ -36,7 +36,7 @@ export type Bare = 'refused' | System;
 const NUMBER_END = /[A-Za-z \t\n\f\r]/;
 
 /** Digits, with at most one point between two of them. */
-const NUMBER = /^([0-9]+)(?:\.([0-9]+))?$/;
+const NUMBER = /^(\d+)(?:\.(\d+))?$/;
 
 /** The letters a unit's prefix starts with, smallest first: kilo or kibi, mega or mebi, and so on. */
 const PREFIXES = 'kmgtpe';
