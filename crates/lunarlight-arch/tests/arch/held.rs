@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 
 use lunarlight_arch::table::{CARRIERS, SPEC, TABLE};
 use lunarlight_arch::{
-    Workspace, graph, manifests, readmes, runners, scratch, shape, source, spec, twice, umbrella,
-    vectors, versions, workspace,
+    Workspace, graph, manifests, readmes, runners, scratch, shape, source, spec, strays, twice,
+    umbrella, vectors, versions, workspace,
 };
 
 /// The root workspace, with the crates of every workspace the table lists
@@ -306,4 +306,15 @@ fn the_php_extension_s_dependencies_are_held_to_the_same_rules() {
             assert!(line.contains('@') && line.contains("reason = "), "{line}");
         }
     }
+}
+
+/// A test that makes a scripted HTTP fake ends it: code that carries on
+/// past a refused request leaves no trace of it but what `finish` says.
+#[test]
+fn every_test_ends_the_scripted_fake_it_makes() {
+    let broken = strays::findings(&workspace()).expect("every source can be read");
+    held(
+        "a test makes a scripted HTTP fake and does not end it",
+        &broken,
+    );
 }

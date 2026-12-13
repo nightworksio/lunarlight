@@ -452,7 +452,7 @@ fn signature(tokens: &[TokenTree], from: usize) -> (Vec<TokenTree>, Option<Vec<T
 /// body, and the index after it: `Type`, or `<Type as Trait>` for a
 /// trait's implementation. `None` when no body follows, as for an `impl
 /// Trait` in a type.
-fn owner_of(tokens: &[TokenTree], at: usize) -> Option<(String, Vec<TokenTree>, usize)> {
+pub(crate) fn owner_of(tokens: &[TokenTree], at: usize) -> Option<(String, Vec<TokenTree>, usize)> {
     let keyword = tokens.get(at)?;
     let mut depth = 0_usize;
     let mut bounds = false;

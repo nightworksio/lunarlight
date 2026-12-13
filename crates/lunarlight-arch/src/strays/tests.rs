@@ -1,0 +1,224 @@
+use std::path::Path;
+
+use super::*;
+
+fn test_file(file: &str, text: &str) -> Source {
+    Source {
+        file: file.to_owned(),
+        text: text.to_owned(),
+        test: true,
+    }
+}
+
+/// The names of the functions `unended` holds in `sources`.
+fn held(sources: &[Source]) -> Vec<String> {
+    unended(sources)
+        .into_iter()
+        .map(|sentence| {
+            let (_, after) = sentence.split_once('`').unwrap();
+            after.split_once('`').unwrap().0.to_owned()
+        })
+        .collect()
+}
+
+const PASSING: &str = r#"
+fn answering(count: usize) -> ScriptedHttp {
+    (0..count).fold(ScriptedHttp::default(), |http, _| http.answering(Method::Get, URL, ok()))
+}
+
+struct Conversation { replay: Replay }
+
+impl Conversation {
+    fn of(name: &str) -> Self {
+        Self { replay: Replay::new(cassette(name)) }
+    }
+
+    fn finish(self) {
+        self.replay.finish().unwrap();
+    }
+}
+
+fn ended(http: &ScriptedHttp) {
+    assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
+fn finished() {
+    let http = ScriptedHttp::default();
+    send(&http);
+    assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
+fn refused_on_purpose() {
+    let http = lunarlight_testkit::ScriptedHttp::default().strays_answered();
+    send(&http);
+}
+
+#[test]
+fn through_a_helper_and_ended_by_another() {
+    let http = answering(2);
+    send(&http);
+    ended(&http);
+}
+
+#[test]
+fn played_and_finished() {
+    let replay = Conversation::of("a");
+    replay.finish();
+}
+
+#[test]
+fn makes_none() {
+    let http = Echo;
+    send(&http);
+}
+"#;
+
+const FAILING: &str = r#"
+fn answering() -> ScriptedHttp {
+    ScriptedHttp::default()
+}
+
+struct Conversation { replay: Replay }
+
+impl Conversation {
+    fn of(name: &str) -> Self {
+        Self { replay: Replay::new(cassette(name)) }
+    }
+
+    fn again() -> Self {
+        Self::of("again")
+    }
+}
+
+#[test]
+fn unfinished() {
+    let http = ScriptedHttp::default();
+    send(&http);
+}
+
+#[test]
+fn through_a_helper() {
+    let http = helpers::answering();
+    send(&http);
+}
+
+#[test]
+fn played() {
+    let replay = Conversation::again();
+    replay.run();
+}
+
+#[test]
+fn ended_as_a_method_only() {
+    let http = ScriptedHttp::default();
+    http.ended();
+}
+"#;
+
+#[test]
+fn a_test_that_ends_what_it_makes_passes() {
+    assert_eq!(
+        held(&[test_file("tests/flows.rs", PASSING)]),
+        [] as [&str; 0]
+    );
+}
+
+#[test]
+fn a_test_that_does_not_end_what_it_makes_is_named() {
+    assert_eq!(
+        held(&[test_file("tests/flows.rs", FAILING)]),
+        [
+            "unfinished",
+            "through_a_helper",
+            "played",
+            "ended_as_a_method_only"
+        ]
+    );
+    let sentence = unended(&[test_file("tests/flows.rs", FAILING)]).remove(0);
+    assert_eq!(
+        sentence,
+        "tests/flows.rs:19: `unfinished` makes a scripted HTTP fake and does not end it, so a request it refused passes unseen; call its `finish()`, or build it with `.strays_answered()` where the refusal is what the test looks at"
+    );
+}
+
+#[test]
+fn a_helper_of_another_file_built_with_it_is_seen() {
+    let helper = test_file(
+        "tests/flows/shared.rs",
+        "pub(crate) fn answering() -> ScriptedHttp { ScriptedHttp::default() }\n",
+    );
+    let test = test_file(
+        "tests/flows.rs",
+        "#[test]\nfn uses() { let http = shared::answering(); send(&http); }\n",
+    );
+    assert_eq!(held(&[helper.clone(), test.clone()]), ["uses"]);
+    assert_eq!(held(&[test]), [] as [&str; 0]);
+}
+
+#[test]
+fn only_test_code_is_held() {
+    let text = "\
+pub fn shipped() { let http = ScriptedHttp::default(); send(&http); }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn unfinished() { let http = ScriptedHttp::default(); send(&http); }
+}
+
+#[cfg(test)]
+fn helper() { let replay = Replay::new(cassette()); }
+";
+    let shipped = Source {
+        test: false,
+        ..test_file("src/lib.rs", text)
+    };
+    assert_eq!(held(&[shipped]), ["unfinished", "helper"]);
+    assert_eq!(
+        held(&[test_file("src/lib.rs", "fn broken( {")]),
+        [] as [&str; 0]
+    );
+}
+
+#[test]
+fn what_only_reads_like_a_fake_is_not_one() {
+    let text = "\
+// ScriptedHttp::default() in a comment
+fn named(http: &ScriptedHttp) -> usize { http.sent().len() }
+fn said() -> &'static str { \"Replay::new(cassette)\" }
+fn kind() -> Replay { todo() }
+#[test]
+fn uses() { let replay = kind(); let typed: ScriptedHttp = make(); }
+";
+    assert_eq!(held(&[test_file("tests/a.rs", text)]), [] as [&str; 0]);
+}
+
+#[test]
+fn a_trait_s_impl_reaches_its_helpers_through_self() {
+    let text = "\
+impl Default for Conversation {
+    fn default() -> Self { Self { http: ScriptedHttp::default() } }
+}
+impl Conversation {
+    fn made() -> Self { <Self as Default>::default() }
+}
+#[test]
+fn uses() { let made = Conversation::default(); made.run(); }
+";
+    assert_eq!(held(&[test_file("tests/a.rs", text)]), ["uses"]);
+}
+
+#[test]
+fn what_is_built_together_is_read_together() {
+    let directory = Path::new("/w/crates/a");
+    let built = |path: &str| together(directory, &directory.join(path));
+    assert_eq!(built("src/lib.rs"), "src");
+    assert_eq!(built("src/table/tests.rs"), "src");
+    assert_eq!(built("build.rs"), "src");
+    assert_eq!(built("tests/table.rs"), "tests/table");
+    assert_eq!(built("tests/table/model.rs"), "tests/table");
+    assert_eq!(built("examples/race.rs"), "examples/race");
+    assert_eq!(together(directory, Path::new("/w/lib.rs")), "/w/lib.rs");
+}
