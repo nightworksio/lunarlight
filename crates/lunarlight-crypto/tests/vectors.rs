@@ -854,102 +854,87 @@ mod runner {
         ))
     }
 
-    /// What this crate answers to the vector `case`, as the vector writes
-    /// an answer.
-    fn answer(case: &str, input: &Value, expected: &Value) -> Value {
-        let nothing_or = |hex: Option<String>| Ok(hex.map_or(Value::Null, Value::String));
-        let answered = if case.starts_with("key/public/") {
-            public(input)
-        } else if case.starts_with("key/private/") {
-            private(input)
-        } else if case.starts_with("key/takes/") {
-            takes(input)
-        } else if case.starts_with("algorithm/") {
-            Ok(named(input))
-        } else if case.starts_with("der/") {
-            Ok(der::read(input))
-        } else if case.starts_with("der-write/") {
-            Ok(der::write(input))
-        } else if case.starts_with("der-tag/") {
-            Ok(der::tag(input))
-        } else if case.starts_with("pem/armour/")
-            || case.starts_with("pem/unarmour/")
-            || case.starts_with("pem/private/")
-        {
-            der::pem(case, input)
-        } else if case.starts_with("cose-key/") {
-            cose_key(input)
-        } else if case.starts_with("ecdsa/from-der/") {
+    /// What a runner answers a vector, or the kind of its refusal.
+    type Answered = Result<Value, &'static str>;
+
+    /// A hex string the vector expects, or `null` where there is none.
+    fn nothing_or(hex: Option<String>) -> Value {
+        hex.map_or(Value::Null, Value::String)
+    }
+
+    /// What answers a kind of case, handed the case's name, its input and
+    /// what it expects.
+    type Run = fn(&str, &Value, &Value) -> Answered;
+
+    /// Each kind of case, by the start of its name, and what answers it. No
+    /// start is the start of another, so the order is only the order of the
+    /// list.
+    const KINDS: &[(&str, Run)] = &[
+        ("key/public/", |_, input, _| public(input)),
+        ("key/private/", |_, input, _| private(input)),
+        ("key/takes/", |_, input, _| takes(input)),
+        ("algorithm/", |_, input, _| Ok(named(input))),
+        ("der/", |_, input, _| Ok(der::read(input))),
+        ("der-write/", |_, input, _| Ok(der::write(input))),
+        ("der-tag/", |_, input, _| Ok(der::tag(input))),
+        ("pem/armour/", |case, input, _| der::pem(case, input)),
+        ("pem/unarmour/", |case, input, _| der::pem(case, input)),
+        ("pem/private/", |case, input, _| der::pem(case, input)),
+        ("cose-key/", |_, input, _| cose_key(input)),
+        ("ecdsa/from-der/", |_, input, _| {
             let fixed = curve(&input["curve"]).signature_from_der(&unhex(&input["der"]));
-            nothing_or(fixed.map(|fixed| hex(&fixed)))
-        } else if case.starts_with("ecdsa/to-der/") {
+            Ok(nothing_or(fixed.map(|fixed| hex(&fixed))))
+        }),
+        ("ecdsa/to-der/", |_, input, _| {
             let der = curve(&input["curve"]).signature_to_der(&unhex(&input["fixed"]));
-            nothing_or(der.map(|der| hex(&der)))
-        } else if case.starts_with("sign/") {
-            sign(input, expected)
-        } else if case.starts_with("verify/") {
-            verify(input)
-        } else if case.starts_with("seal/") {
-            seal(input)
-        } else if case.starts_with("open/") {
-            open(input)
-        } else if case.starts_with("box-seal/") {
-            box_seal(input)
-        } else if case.starts_with("box-open/") {
-            box_open(input)
-        } else if case.starts_with("box-public/") {
-            box_public(input)
-        } else if case.starts_with("agree/") {
-            agree(input)
-        } else if case.starts_with("agreement-public/") {
-            agreement_public(input)
-        } else if case.starts_with("push-seal/") {
-            push_seal(input)
-        } else if case.starts_with("push-open/") {
-            push_open(input)
-        } else if case.starts_with("coded-seal/") {
-            coded_seal(input)
-        } else if case.starts_with("coded-open/") {
-            coded_open(input)
-        } else if case.starts_with("jwk-set/") {
-            jwk_set(input)
-        } else if case.starts_with("jws/") {
-            jws(input)
-        } else if case.starts_with("claims/") {
+            Ok(nothing_or(der.map(|der| hex(&der))))
+        }),
+        ("sign/", |_, input, expected| sign(input, expected)),
+        ("verify/", |_, input, _| verify(input)),
+        ("seal/", |_, input, _| seal(input)),
+        ("open/", |_, input, _| open(input)),
+        ("box-seal/", |_, input, _| box_seal(input)),
+        ("box-open/", |_, input, _| box_open(input)),
+        ("box-public/", |_, input, _| box_public(input)),
+        ("agree/", |_, input, _| agree(input)),
+        ("agreement-public/", |_, input, _| agreement_public(input)),
+        ("push-seal/", |_, input, _| push_seal(input)),
+        ("push-open/", |_, input, _| push_open(input)),
+        ("coded-seal/", |_, input, _| coded_seal(input)),
+        ("coded-open/", |_, input, _| coded_open(input)),
+        ("jwk-set/", |_, input, _| jwk_set(input)),
+        ("jws/", |_, input, _| jws(input)),
+        ("claims/", |_, input, _| {
             Compact::read(text(&input["token"]))
                 .and_then(|token| token.unverified_claims())
                 .map(Value::Object)
                 .map_err(JwsError::kind)
-        } else if case.starts_with("jwt/") {
-            Ok(jwt(input))
-        } else if case.starts_with("x509/read/") {
-            x509::read(input)
-        } else if case.starts_with("x509/chain/") {
-            x509::chain(input)
-        } else if case.starts_with("x5c/") {
-            x509::x5c(input)
-        } else if case.starts_with("vapid/key/") {
-            vapid_key(input)
-        } else if case.starts_with("vapid/subject/") {
+        }),
+        ("jwt/", |_, input, _| Ok(jwt(input))),
+        ("x509/read/", |_, input, _| x509::read(input)),
+        ("x509/chain/", |_, input, _| x509::chain(input)),
+        ("x5c/", |_, input, _| x509::x5c(input)),
+        ("vapid/key/", |_, input, _| vapid_key(input)),
+        ("vapid/subject/", |_, input, _| {
             Subject::new(text(&input["subject"]))
                 .map(|subject| json!(subject.as_str()))
                 .map_err(VapidError::kind)
-        } else if case.starts_with("vapid/token/") {
-            vapid_token(input)
-        } else if case.starts_with("parts/") {
-            Ok(digest::parts(input))
-        } else if case.starts_with("digest/") {
-            Ok(digest::of_bytes(input))
-        } else if case.starts_with("hash/") {
-            Ok(digest::hashed(input))
-        } else if case.starts_with("bucket/") {
-            Ok(in_bucket(input))
-        } else if case.starts_with("rollout/") {
-            Ok(reached(input))
-        } else {
+        }),
+        ("vapid/token/", |_, input, _| vapid_token(input)),
+        ("parts/", |_, input, _| Ok(digest::parts(input))),
+        ("digest/", |_, input, _| Ok(digest::of_bytes(input))),
+        ("hash/", |_, input, _| Ok(digest::hashed(input))),
+        ("bucket/", |_, input, _| Ok(in_bucket(input))),
+        ("rollout/", |_, input, _| Ok(reached(input))),
+    ];
+
+    /// What this crate answers to the vector `case`, as the vector writes
+    /// an answer.
+    fn answer(case: &str, input: &Value, expected: &Value) -> Value {
+        let Some((_, run)) = KINDS.iter().find(|(start, _)| case.starts_with(start)) else {
             panic!("{case} is no kind of case this runner knows");
         };
-        match answered {
+        match run(case, input, expected) {
             Ok(answer) => json!({ "ok": answer }),
             Err(kind) => json!({ "error": kind }),
         }
