@@ -353,6 +353,14 @@ pub const PLUG_AND_PAY: Scheme<'static> = Scheme {
     ..Scheme::body("x-signature", "", Hash::Sha256, Encoding::Hex)
 };
 
+/// `WebinarGeek`, for a webhook that was given a secret. The `ID` header it
+/// sends beside the signature is not signed, so it is not the delivery's
+/// id; the `id` in the body is signed with the rest of it.
+pub const WEBINARGEEK: Scheme<'static> = Scheme {
+    name: "webinargeek",
+    ..Scheme::body("signature", "sha256=", Hash::Sha256, Encoding::Hex)
+};
+
 /// Zapier's connection webhooks.
 pub const ZAPIER: Scheme<'static> = Scheme {
     name: "zapier",
@@ -387,6 +395,7 @@ pub const ALL: &[Scheme<'static>] = &[
     TRENGO,
     TWILIO,
     TYPEFORM,
+    WEBINARGEEK,
     WEEZTIX,
     WOOCOMMERCE,
     ZAPIER,
