@@ -677,6 +677,41 @@ fn no_recipient_s_line_is_read_as_the_form_s_delimiter() {
     assert_eq!(named, to);
 }
 
+/// A field of the caller's own is written as it is named, so one named
+/// `--=_form` with nothing in it is a line that is the form's delimiter,
+/// and one that holds the boundary anywhere is one a lax reader finds it
+/// in: each is refused, and a field that only comes near is sent.
+#[test]
+fn no_field_of_the_caller_s_own_is_read_as_the_form_s_delimiter() {
+    let api = Api::mailgun("mg.example.org", &key()).unwrap();
+    let plain = || letter(&["ops@example.org"], &[], &[]);
+    let delimiter = plain().field("--=_form", "").unwrap();
+    assert!(
+        delimiter
+            .written(usize::MAX)
+            .unwrap()
+            .text()
+            .contains("\r\n--=_form:\r\n")
+    );
+    for written in [
+        delimiter,
+        plain().field("X-Note", "see =_form: here").unwrap(),
+        plain().subject("--=_form:--"),
+    ] {
+        let error = api.request(&written, &Extras::new()).unwrap_err();
+        assert_eq!(
+            (error.reason(), error.provider()),
+            (Kind::HoldsBoundary, Provider::Mailgun)
+        );
+    }
+    for near in [
+        plain().field("--=_form-x", "").unwrap(),
+        plain().field("X-Note", "=_form -- =_form").unwrap(),
+    ] {
+        assert!(api.request(&near, &Extras::new()).is_ok());
+    }
+}
+
 #[test]
 fn graph_is_sent_the_message_whole_in_base64_from_its_user_or_from_me() {
     let written = message().bcc_written();

@@ -69,6 +69,7 @@
       "bad_url": "the base URL is not https, or plain http to this machine",
       "bad_user": "the sending user is empty, . or ..",
       "blind_unwritten": "the provider reads the recipients from the message's fields alone, and the message has blind copies and no Bcc field: write it with its Bcc field, or send each blind copy a message of its own",
+      "holds_boundary": "the message holds the boundary of the form it is sent in",
       "inline_without_html": "the message carries an inline part and no HTML to show it",
       "provider_down": "the provider failed on its side",
       "rate_limited": "the provider refused for its rate limit or its quota",

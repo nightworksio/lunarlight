@@ -18,12 +18,14 @@ use crate::message::{Message, Written};
 ///
 /// Every field of the form starts a line, and no line may be read as the
 /// delimiter. It holds `=_`, which no quoted-printable body and no base64
-/// holds, and no line of a message starts with `--` but a boundary of its
-/// own, none of which starts with this one. It holds `:`, which no address
-/// holds: an [`Address`](crate::Address)'s local part is a dot-atom of RFC
-/// 5322's `atext`, never the quoted form, so no recipient's line starts
-/// with `--` and this either. A tag or a metadata value may hold anything printable, so one
-/// that starts with `--` or holds this is refused.
+/// holds, and no boundary of a message's own starts with this one. It
+/// holds `:`, which no address holds: an [`Address`](crate::Address)'s
+/// local part is a dot-atom of RFC 5322's `atext`, never the quoted form,
+/// so no recipient's line starts with `--` and this either. A tag or a
+/// metadata value may hold anything printable, so one that starts with
+/// `--` or holds this is refused; and so is a message that holds it, which
+/// a field of the caller's own, its name or its value, may: a field named
+/// `--=_form` with nothing in it is a line that is the delimiter.
 pub const FORM_BOUNDARY: &str = "=_form:";
 /// `message` written within `api`'s bound, refused where it would be
 /// larger: the only way [`Message::written`] fails once the inline parts
@@ -59,6 +61,9 @@ pub(super) fn mailgun(api: &Api, message: &Message, extras: &Extras) -> Result<R
     }
     mailgun_labels(extras, &options)?;
     let written = whole(api, message)?;
+    if written.text().contains(FORM_BOUNDARY) {
+        return Err(Error::new(Kind::HoldsBoundary, Provider::Mailgun));
+    }
     let addresses = written.envelope().to().iter().map(ToString::to_string);
     let fields: String = addresses
         .map(|address| ("to".to_owned(), address))

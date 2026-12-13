@@ -49,6 +49,10 @@ pub enum Kind {
     /// A tag or a metadata entry is one the provider does not take: its
     /// characters, its length, how many there are, or a key given twice.
     BadTag,
+    /// The message holds the boundary of the form Mailgun takes it in,
+    /// [`FORM_BOUNDARY`](super::FORM_BOUNDARY), in a field of the caller's
+    /// own, which would end the message where the form reads it.
+    HoldsBoundary,
     /// The request asks for what the provider does not take: tags, metadata,
     /// tracking, an idempotency key, or an option of another provider.
     Unsupported,
@@ -84,6 +88,7 @@ impl Kind {
             Self::TooLarge => "too_large",
             Self::InlineWithoutHtml => "inline_without_html",
             Self::BadTag => "bad_tag",
+            Self::HoldsBoundary => "holds_boundary",
             Self::Unsupported => "unsupported",
             Self::RejectedRecipient => "rejected_recipient",
             Self::RateLimited => "rate_limited",
@@ -118,6 +123,7 @@ impl fmt::Display for Kind {
                 "a tag or a metadata entry holds characters the provider does not take, is longer \
                  than it takes or names a key twice, or there are more of them than it takes"
             }
+            Self::HoldsBoundary => "the message holds the boundary of the form it is sent in",
             Self::Unsupported => "the provider takes nothing of what is asked",
             Self::RejectedRecipient => "the provider refused a recipient",
             Self::RateLimited => "the provider refused for its rate limit or its quota",

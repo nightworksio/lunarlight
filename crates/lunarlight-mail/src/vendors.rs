@@ -547,7 +547,8 @@ impl Api {
     /// As [`Kind`] says, each before anything is written in base64:
     /// [`Kind::AsciiOnly`], [`Kind::TooManyRecipients`],
     /// [`Kind::BlindUnwritten`], [`Kind::InlineWithoutHtml`],
-    /// [`Kind::TooLarge`], [`Kind::BadTag`] and [`Kind::Unsupported`].
+    /// [`Kind::TooLarge`], [`Kind::BadTag`], [`Kind::HoldsBoundary`] and
+    /// [`Kind::Unsupported`].
     pub fn request(&self, message: &Message, extras: &Extras) -> Result<Request, Error> {
         let refused = |kind| Error::new(kind, self.provider);
         let mut addresses = std::iter::once(message.from.address())
