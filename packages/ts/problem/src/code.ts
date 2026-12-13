@@ -1,4 +1,4 @@
-import { debugQuoted } from '@nightworksio/lunarlight-bytes';
+import { debugQuoted, trimmedAscii } from '@nightworksio/lunarlight-bytes';
 
 /**
  * How much a problem matters.
@@ -74,26 +74,9 @@ export function explained(code: string, status: number, title: string, docs: str
         Number.isInteger(status) &&
         status >= 400 &&
         status <= 599 &&
-        blank(title) !== '' &&
-        blank(docs) !== ''
+        trimmedAscii(title) !== '' &&
+        trimmedAscii(docs) !== ''
     );
-}
-
-/**
- * `text` without the ASCII white space around it, which is what is asked of a title. Each end is
- * read a character at a time, where a pattern anchored at the end would be tried again from every
- * character of a long run.
- */
-function blank(text: string): string {
-    let start = 0;
-    while (/[\t\n\f\r ]/.test(text.charAt(start))) {
-        start += 1;
-    }
-    let end = text.length;
-    while (/[\t\n\f\r ]/.test(text.charAt(end - 1))) {
-        end -= 1;
-    }
-    return text.slice(start, end);
 }
 
 /**
