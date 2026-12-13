@@ -45,6 +45,12 @@
 //!   is `{ "ok": <the span of the value the pointer names> }`, or
 //!   `{ "ok": null }` where it names none. The cases of
 //!   `pointer/resolve/rfc6901/` are the examples of RFC 6901, section 5.
+//! - `where/…`: `input` is `{ "text", "limits" }`, a text that is refused,
+//!   and `limits` may be left out. `expect` is
+//!   `{ "ok": { "error", "at", "line" } }`: the kind, the byte from 0 and
+//!   the line from 1, a line ending at `\n`, `\r\n` or `\r`, and a byte
+//!   between a `\r` and its `\n` on the line they end. A text that is read
+//!   is `{ "ok": null }`.
 //! - `duration/…`: `input` is `{ "text", "unit" }`, `unit` being the symbol
 //!   of a unit of time as `units` writes it: `ms`, `s`, `m`, `h`, `d` or
 //!   `w`. `expect` is `{ "ok": "<nanoseconds>" }`, the span of time
@@ -199,6 +205,11 @@ mod runner {
             Ok(Json::String(written))
         } else if case.starts_with("pointer/") {
             Ok(pointer(case, input))
+        } else if case.starts_with("where/") {
+            Ok(parse(&input.text, &input.options()).err().map_or(
+                Json::Null,
+                |error| json!({ "error": error.kind(), "at": error.at(), "line": error.line() }),
+            ))
         } else if case.starts_with("duration/") {
             parse(&input.text, &input.options()).map(|document| {
                 let written = input.unit.as_deref().expect("the vector names a unit");

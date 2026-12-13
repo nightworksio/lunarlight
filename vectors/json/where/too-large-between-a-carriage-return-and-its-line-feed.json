@@ -1,0 +1,18 @@
+{
+  "component": "json",
+  "case": "where/too-large-between-a-carriage-return-and-its-line-feed",
+  "input": {
+    "text": "[1,\r\n2]",
+    "limits": {
+      "bytes": 4,
+      "depth": 64
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "too_large",
+      "at": 4,
+      "line": 1
+    }
+  }
+}

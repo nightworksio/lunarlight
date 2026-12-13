@@ -1,0 +1,14 @@
+{
+  "component": "json",
+  "case": "where/a-carriage-return-and-its-line-feed-are-one-end",
+  "input": {
+    "text": "[1,\r\n2,\r\n]"
+  },
+  "expect": {
+    "ok": {
+      "error": "unexpected",
+      "at": 9,
+      "line": 3
+    }
+  }
+}

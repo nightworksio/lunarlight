@@ -1,0 +1,14 @@
+{
+  "component": "json",
+  "case": "where/a-line-ends-at-a-line-feed",
+  "input": {
+    "text": "[1,\n2,\n]"
+  },
+  "expect": {
+    "ok": {
+      "error": "unexpected",
+      "at": 7,
+      "line": 3
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "json",
+  "case": "where/too-large-after-a-lone-carriage-return",
+  "input": {
+    "text": "[1,\r2,\r3]",
+    "limits": {
+      "bytes": 7,
+      "depth": 64
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "too_large",
+      "at": 7,
+      "line": 3
+    }
+  }
+}

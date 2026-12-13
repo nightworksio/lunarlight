@@ -1,0 +1,14 @@
+{
+  "component": "json",
+  "case": "where/the-end-of-the-text-is-on-its-last-line",
+  "input": {
+    "text": "[1,\n2"
+  },
+  "expect": {
+    "ok": {
+      "error": "end",
+      "at": 5,
+      "line": 2
+    }
+  }
+}

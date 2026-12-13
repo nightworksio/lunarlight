@@ -1,0 +1,14 @@
+{
+  "component": "json",
+  "case": "where/a-lone-carriage-return-ends-a-line",
+  "input": {
+    "text": "[1,\r2,\r]"
+  },
+  "expect": {
+    "ok": {
+      "error": "unexpected",
+      "at": 7,
+      "line": 3
+    }
+  }
+}
