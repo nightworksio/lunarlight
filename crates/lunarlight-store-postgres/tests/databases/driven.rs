@@ -7,7 +7,7 @@ use lunarlight_store::{
     Answer, Closing, Column, Dialect, FailedKind, Sql as _, Statement, StoreError, Unreadable,
     Value,
 };
-use lunarlight_store_postgres::{Columns, Options, Postgres};
+use lunarlight_store_postgres::{AnswerBound, Columns, Options, Postgres};
 
 use crate::server::{Door, Reply, Sent, When, certified, serve, serving};
 
@@ -718,7 +718,7 @@ async fn an_answer_is_waited_for_as_long_as_the_bound_the_caller_set() {
         let (port, sent, refusing) = serving(Door::Plain, vec![("SILENT", silent)]).await;
         let at = format!("127.0.0.1:{port}/notes?sslmode=disable");
         let options = Options {
-            answer: Some(Duration::from_millis(bound)),
+            answer: Some(AnswerBound::new(Duration::from_millis(bound)).unwrap()),
             ..brief()
         };
         let sql = connected_with(&at, &options).await.unwrap();

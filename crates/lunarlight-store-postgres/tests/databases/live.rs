@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use lunarlight_secret::Secret;
 use lunarlight_store::{Answer, Column, FailedKind, Sql, Statement, StoreError, Unreadable, Value};
-use lunarlight_store_postgres::{Columns, Options, Postgres};
+use lunarlight_store_postgres::{AnswerBound, Columns, Options, Postgres};
 use lunarlight_testkit::conformance::{Spread, sql_conformance};
 
 /// The address of the server.
@@ -229,7 +229,7 @@ async fn a_statement_runs_no_longer_than_it_was_given() {
 #[ignore = "needs a Postgres server"]
 async fn an_answer_is_waited_for_no_longer_than_the_bound_the_caller_set() {
     let options = Options {
-        answer: Some(Duration::from_secs(1)),
+        answer: Some(AnswerBound::new(Duration::from_secs(1)).unwrap()),
         ..Options::default()
     };
     let sql = connected("public", &options).await;

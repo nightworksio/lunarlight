@@ -7,8 +7,11 @@
 
 #![forbid(unsafe_code)]
 
+mod bound;
 mod connection;
 mod error;
+#[cfg(feature = "problem")]
+mod problem;
 mod tls;
 mod value;
 
@@ -27,6 +30,7 @@ use crate::error::{unconnected, unread, unrun};
 use crate::tls::Tls;
 use crate::value::{Bound, values};
 
+pub use crate::bound::{AnswerBound, NoAnswer};
 pub use crate::value::Columns;
 
 /// How a database is reached.
@@ -56,8 +60,9 @@ pub struct Options {
     /// `statement`, and a connection is still made and checked within
     /// `connect`. No answer is waited for without a bound, since one that
     /// never comes would be waited for until the operating system gives up
-    /// on the socket, which takes hours.
-    pub answer: Option<Duration>,
+    /// on the socket, which takes hours, and none for no time, which
+    /// [`AnswerBound`] refuses as it is made.
+    pub answer: Option<AnswerBound>,
     /// Which columns of an answer are read. [`Columns::Every`] unless it is
     /// set.
     pub columns: Columns,

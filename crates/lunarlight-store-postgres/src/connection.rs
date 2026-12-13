@@ -36,7 +36,7 @@ impl Answering {
     /// How long `options` waits for any answer.
     pub(crate) fn of(options: &Options) -> Self {
         match options.answer {
-            Some(bound) => Self::Bound(bound),
+            Some(bound) => Self::Bound(bound.get()),
             None => Self::Timeouts(options.statement.saturating_add(options.connect)),
         }
     }
