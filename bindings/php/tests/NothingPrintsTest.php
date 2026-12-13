@@ -311,9 +311,9 @@ final class NothingPrintsTest extends TestCase
             'a text with a secret in it' => [static fn(): mixed => new Gate([self::SECRET])->check(self::SECRET)],
             'a text that is not UTF-8' => [static fn(): mixed => new SecretText([self::SECRET, "\xFF"])],
             'a known secret of no Secret' => [
-                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
                 static fn(): mixed => SecretText::withoutSecrets(
                     self::SECRET,
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
                     [self::SECRET],
                     static fn(): string => '',
                 ),
