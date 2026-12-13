@@ -245,6 +245,18 @@ whose work is another service's requests and answers; the others are in
   the boundary of Mailgun's form (`holds_boundary`). Every bound is a
   public `MOST_*`. The TypeScript package carries it as its `vendors`
   entry.
+- `vendors::InTurn` sends a message through a list of providers in turn,
+  sans-IO: each step hands out the request for the next provider that can
+  carry the message and takes its answer, or how far it got unanswered.
+  A provider is passed over where it refuses for a reason another may not
+  share (`Error::elsewhere`): its bounds, its rules, its key, its rate or
+  its state. A refused recipient and an inline part with no HTML end the
+  turn, and so does a request unanswered after it connected, which may
+  have been taken, unless the caller risks the message twice
+  (`risking_twice`). The `Outcome` keeps each refusal in turn and says
+  whether the message may have arrived. Vectors under
+  `vectors/mail/vendors/turn/`; the TypeScript package carries it as
+  `inTurn`.
 - The TypeScript package is pure, with no wasm: mail is string work and a
   session that waits on its network, which the module would not make
   faster, and the package stays within 9 kB gzipped where a wasm module
