@@ -1,19 +1,13 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD};
 use lunarlight_secret::Secret;
+use lunarlight_testkit::exposed;
 
 use super::{Spelling, spellings, spellings_in_either_case};
 use crate::Redactor;
 
 /// A value with every sign some spelling writes otherwise.
 const VALUE: &str = "Ab/c+d=e f\"g*~\\\n\u{1}é";
-
-fn texts(secrets: &[Secret<String>]) -> Vec<String> {
-    secrets
-        .iter()
-        .map(|secret| secret.expose().clone())
-        .collect()
-}
 
 #[test]
 fn each_spelling_writes_the_value_as_its_carrier_does() {
@@ -70,7 +64,7 @@ fn each_spelling_has_a_name_of_its_own() {
 fn a_value_is_spelled_every_way_once_each_and_keeps_its_name() {
     let spelled = spellings(&Secret::named("API_KEY", "token"));
     assert_eq!(
-        texts(&spelled),
+        exposed(&spelled),
         ["token", "dG9rZW4=", "dG9rZW4"],
         "a value with no sign to escape is the same in four of them"
     );
@@ -81,7 +75,7 @@ fn a_value_is_spelled_every_way_once_each_and_keeps_its_name() {
     );
     let unnamed = spellings(&Secret::new("a b"));
     assert_eq!(
-        texts(&unnamed),
+        exposed(&unnamed),
         ["a b", "a%20b", "a+b", "YSBi"],
         "the padded and unpadded Base64 of three bytes are one text"
     );
@@ -98,7 +92,7 @@ fn a_blank_value_has_no_spellings() {
 #[test]
 fn either_case_follows_each_spelling_with_its_lower_and_upper_case() {
     assert_eq!(
-        texts(&spellings_in_either_case(&Secret::new("aB/é"))),
+        exposed(&spellings_in_either_case(&Secret::new("aB/é"))),
         [
             "aB/é",
             "ab/é",

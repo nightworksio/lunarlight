@@ -15,7 +15,7 @@ mod runner {
         TooMany, spellings, spellings_in_either_case,
     };
     use lunarlight_secret::{Secret, SecretText};
-    use lunarlight_testkit::FakeClock;
+    use lunarlight_testkit::{FakeClock, exposed};
     use lunarlight_testkit::vectors::{Vector, described, without_seams};
     use serde_json::{Map, Value, json};
 
@@ -79,13 +79,6 @@ mod runner {
             };
         }
         Ok(builder)
-    }
-
-    fn exposed(secrets: &[Secret<String>]) -> Vec<String> {
-        secrets
-            .iter()
-            .map(|secret| secret.expose().clone())
-            .collect()
     }
 
     /// Every spelling of a value, as it is and in either case.

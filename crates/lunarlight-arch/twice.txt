@@ -53,10 +53,6 @@ fuzz/fuzz_targets/glob_match.rs:reference::walk
 crates/lunarlight-http/src/challenge.rs:ChallengeError::kind
 crates/lunarlight-http/src/link.rs:LinkError::kind
 
-# Q13.9: redact's tests expose a list of secrets the same way.
-crates/lunarlight-redact/src/spelling/tests.rs:texts
-crates/lunarlight-redact/tests/vectors.rs:runner::exposed
-
 # Q13.9: the stores' tests make a key of parts the same way.
 crates/lunarlight-store-dynamodb/src/key.rs:tests::key
 crates/lunarlight-store-dynamodb/src/table/tests.rs:key
