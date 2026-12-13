@@ -1,8 +1,8 @@
 use super::*;
-use crate::testing::a_credential;
+use crate::testing::{a_credential, exposed};
 
 fn read(headers: &Headers, name: &str) -> Option<String> {
-    headers.get(name).map(|value| value.expose().to_string())
+    exposed(headers.get(name))
 }
 
 #[test]

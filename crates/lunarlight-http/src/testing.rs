@@ -2,6 +2,8 @@
 
 use std::future::Future;
 
+use lunarlight_secret::SecretText;
+
 /// What `future` answers, for a future that answers at once, as every fake
 /// in this crate's tests does: nothing waits, so no runtime is brought in to
 /// wait for it.
@@ -13,4 +15,9 @@ pub(crate) fn now<F: Future>(future: F) -> F::Output {
 /// value that reads as one sits in this source.
 pub(crate) fn a_credential() -> String {
     ["hunter", "2"].concat()
+}
+
+/// What a read value holds, where there is one, for a test to compare.
+pub(crate) fn exposed(value: Option<&SecretText>) -> Option<String> {
+    value.map(|value| value.expose().to_string())
 }

@@ -3,6 +3,7 @@ use lunarlight_secret::SecretText;
 use super::*;
 use crate::headers::Headers;
 use crate::method::Method;
+use crate::testing::exposed;
 
 fn at(text: &str) -> Timestamp {
     text.parse().unwrap()
@@ -72,12 +73,7 @@ fn an_answer_s_validators_are_its_etag_and_its_last_modified() {
     assert_eq!(read.etag(), Some("\"1\""));
     assert_eq!(read.last_modified(), Some("Tue, 30 Jun 2026 10:52:46 GMT"));
     let asked = read.asked(request());
-    let header = |name| {
-        asked
-            .headers
-            .get(name)
-            .map(|value| value.expose().to_string())
-    };
+    let header = |name| exposed(asked.headers.get(name));
     assert_eq!(header("If-None-Match").as_deref(), Some("\"1\""));
     assert_eq!(
         header("If-Modified-Since").as_deref(),
@@ -155,8 +151,7 @@ fn a_cursor_reads_back_where_it_has_a_mark_or_has_seen_an_id() {
     assert_eq!(cursor.mark(), Some(at("2026-01-01T00:00:00Z")));
     assert_eq!(cursor.seen(), ["a"]);
     let asked = ReadBack::new(cursor, 4).asked(request());
-    let header = asked.headers.get("If-Modified-Since");
-    let header = header.map(|value| value.expose().to_string());
+    let header = exposed(asked.headers.get("If-Modified-Since"));
     assert_eq!(header.as_deref(), Some("then"));
 }
 

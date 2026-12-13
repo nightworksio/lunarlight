@@ -1,4 +1,5 @@
 use super::*;
+use crate::testing::exposed;
 
 fn parsed(text: &str) -> Vec<Link> {
     Link::parse(text).unwrap()
@@ -13,7 +14,7 @@ fn relations(link: &Link) -> Vec<&str> {
 }
 
 fn parameter(link: &Link, name: &str) -> Option<String> {
-    link.parameter(name).map(|value| value.expose().to_string())
+    exposed(link.parameter(name))
 }
 
 /// The examples of RFC 8288, section 3.5.

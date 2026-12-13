@@ -99,13 +99,13 @@ crates/lunarlight-glob/src/glob/tests.rs:reference::walk
 fuzz/fuzz_targets/glob_match.rs:reference::walk
 
 
-# Not in Q13: http's challenge and link errors have the same three kinds.
+# Kept apart: http's challenge and link errors refuse two fields for the
+# same three reasons, named with the same three words in every language.
+# Each says in its own sentences, and explains as a problem, which field
+# could not be read, and either field may come to be refused for a reason
+# the other is not, so neither error is the other's.
 crates/lunarlight-http/src/challenge.rs:ChallengeError::kind
 crates/lunarlight-http/src/link.rs:LinkError::kind
-
-# Q13.9: http's challenge and link tests read a parameter the same way.
-crates/lunarlight-http/src/challenge/tests.rs:parameter
-crates/lunarlight-http/src/link/tests.rs:parameter
 
 # Q13.9: redact's tests expose a list of secrets the same way.
 crates/lunarlight-redact/src/spelling/tests.rs:texts

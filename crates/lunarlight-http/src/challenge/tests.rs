@@ -1,6 +1,7 @@
 use std::fmt::Write as _;
 
 use super::*;
+use crate::testing::exposed;
 
 fn parsed(text: &str) -> Vec<Challenge> {
     Challenge::parse(text).unwrap()
@@ -11,13 +12,11 @@ fn refused(text: &str) -> ChallengeError {
 }
 
 fn parameter(challenge: &Challenge, name: &str) -> Option<String> {
-    challenge
-        .parameter(name)
-        .map(|value| value.expose().to_string())
+    exposed(challenge.parameter(name))
 }
 
 fn token68(challenge: &Challenge) -> Option<String> {
-    challenge.token68().map(|value| value.expose().to_string())
+    exposed(challenge.token68())
 }
 
 /// Every challenge as `scheme` and its parameters in order, or `scheme`

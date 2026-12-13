@@ -785,10 +785,7 @@ mod runner {
     fn idempotency(case: &str, input: &Input) -> Json {
         if case.starts_with("idempotency/random/") {
             let hex = input.hex.as_deref().expect("the vector names bytes");
-            let bytes: Vec<u8> = (0..hex.len())
-                .step_by(2)
-                .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).expect("hex"))
-                .collect();
+            let bytes = lunarlight_testkit::vectors::unhex(hex).expect("hex");
             let bytes: [u8; 16] = bytes.try_into().expect("sixteen bytes");
             return json!({ "ok": IdempotencyKey::from_random(bytes).as_str() });
         }
