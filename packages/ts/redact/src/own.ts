@@ -88,11 +88,7 @@ export class Own implements Engine {
             let left: unknown = marker;
             // A setting's value goes whatever it says, as the withholder takes it; a key of
             // another set keeps a count or a result.
-            const otherwise =
-                !this.#rules.setting(matched) &&
-                (typeof value === 'number'
-                    ? isCount(name, value)
-                    : meansOtherwise(name, written(value)));
+            const otherwise = !this.#rules.setting(matched) && isOtherwise(name, value);
             if (rule === undefined || otherwise) {
                 left = this.#read(value, depth, report, another(reading));
             } else if (value !== marker) {
@@ -145,8 +141,14 @@ function another(reading: Reading): Reading {
     return reading;
 }
 
-/** `value` as text, where it is no list or object, and a string without its quotes. */
-function written(value: unknown): string {
-    // Stryker disable next-line StringLiteral: no list or object is a result or a path, whatever it is written as.
-    return typeof value === 'object' && value !== null ? '' : String(value);
+/**
+ * Whether `value` is no credential under `name`, which has another meaning: a count, or a result
+ * or a path written as text. A list or an object is written with a bracket first, which no result
+ * of a test and no path begins with.
+ */
+function isOtherwise(name: string, value: unknown): boolean {
+    if (typeof value === 'number') {
+        return isCount(name, value);
+    }
+    return (typeof value !== 'object' || value === null) && meansOtherwise(name, String(value));
 }
