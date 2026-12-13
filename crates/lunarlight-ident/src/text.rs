@@ -1,7 +1,7 @@
 //! What every identifier is read with: its spaces and separators left out,
 //! its letters in capitals, and the sums its check digits hold to.
 
-use lunarlight_bytes::calendar::days_in;
+use lunarlight_calendar::days_in;
 
 use crate::{Error, Kind, Scheme};
 

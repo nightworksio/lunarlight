@@ -715,6 +715,10 @@ name = "lunarlight-bytes"
 version = "0.0.0"
 
 [[package]]
+name = "lunarlight-calendar"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-cbor"
 version = "0.0.0"
 
@@ -969,7 +973,7 @@ dependencies = [
 name = "lunarlight-ident"
 version = "0.0.0"
 dependencies = [
- "lunarlight-bytes",
+ "lunarlight-calendar",
 ]
 
 [[package]]

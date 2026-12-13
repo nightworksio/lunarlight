@@ -16,7 +16,7 @@ problem = ["dep:lunarlight-problem"]
 
 [dependencies]
 # The days of a month, which a birth date in a personal number is held to.
-lunarlight-bytes.workspace = true
+lunarlight-calendar.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 
 [dev-dependencies]
