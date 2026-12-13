@@ -167,3 +167,9 @@ which is taken when; each box earns its place by P8's rule.
       M) Postgres reached through Spin's `spin:postgres` behind the same
       `Sql` port as P9.72's SQLite, a failure told by its SQLSTATE, with
       the conformance suite run inside Spin in CI.
+- [ ] **P9.99 `glob`: a path written back.** (agent:
+      `lunarlight-extractor`, S) A path written from what a glob
+      captured with some of its slots given new values, as
+      `docs/{locale}/**` takes `docs/en/a.md` to `docs/nl/a.md`,
+      refusing what cannot be written back, in the crate and its TS
+      twin, with vectors.
