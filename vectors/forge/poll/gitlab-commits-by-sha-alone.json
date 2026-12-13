@@ -1,0 +1,51 @@
+{
+  "component": "forge",
+  "case": "poll/gitlab-commits-by-sha-alone",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "commits": {
+        "reference": "main"
+      }
+    },
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "c2"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": \"c4\", \"message\": \"m\", \"committed_date\": \"2026-01-01T00:00:00Z\"}, {\"id\": \"c3\", \"message\": \"m\", \"committed_date\": \"2026-01-09T00:00:00Z\"}, {\"id\": \"c2\", \"message\": \"m\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        "c4",
+        "c3"
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "c4",
+          "c3",
+          "c2"
+        ]
+      },
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/commits?per_page=100&ref_name=main"
+      ],
+      "conditional": []
+    }
+  }
+}

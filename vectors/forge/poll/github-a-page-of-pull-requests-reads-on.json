@@ -1,0 +1,56 @@
+{
+  "component": "forge",
+  "case": "poll/github-a-page-of-pull-requests-reads-on",
+  "input": {
+    "forge": "github",
+    "call": {
+      "issues": {}
+    },
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": "2026-01-05T00:00:00Z",
+      "seen": [
+        "9"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "link": "<https://api.github.com/repos/acme/app/issues?state=all&page=2>; rel=\"next\"",
+        "body": "[{\"number\": 12, \"title\": \"t\", \"html_url\": \"https://github.com/acme/app/issues/12\", \"state\": \"open\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-09T00:00:00Z\", \"pull_request\": {\"url\": \"x\"}}, {\"number\": 11, \"title\": \"t\", \"html_url\": \"https://github.com/acme/app/issues/11\", \"state\": \"open\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-08T00:00:00Z\", \"pull_request\": {\"url\": \"x\"}}]"
+      },
+      {
+        "status": 200,
+        "link": "<https://api.github.com/repos/acme/app/issues?state=all&page=1>; rel=\"first\"",
+        "body": "[{\"number\": 10, \"title\": \"t\", \"html_url\": \"https://github.com/acme/app/issues/10\", \"state\": \"open\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-07T00:00:00Z\"}, {\"number\": 9, \"title\": \"t\", \"html_url\": \"https://github.com/acme/app/issues/9\", \"state\": \"open\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-05T00:00:00Z\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        10
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": "1767916800000000000",
+        "seen": [
+          "12",
+          "11",
+          "10",
+          "9"
+        ]
+      },
+      "asked": [
+        "https://api.github.com/repos/acme/app/issues?state=all&sort=updated&direction=desc&per_page=100",
+        "https://api.github.com/repos/acme/app/issues?state=all&page=2"
+      ],
+      "conditional": []
+    }
+  }
+}

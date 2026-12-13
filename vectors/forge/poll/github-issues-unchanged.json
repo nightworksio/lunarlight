@@ -1,0 +1,53 @@
+{
+  "component": "forge",
+  "case": "poll/github-issues-unchanged",
+  "input": {
+    "forge": "github",
+    "call": {
+      "issues": {}
+    },
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": "Sat, 03 Jan 2026 00:00:00 GMT",
+      "mark": "2026-01-03T00:00:00Z",
+      "seen": [
+        "7"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 304,
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [],
+      "cut": false,
+      "changed": false,
+      "cursor": {
+        "etag": "\"1\"",
+        "last_modified": "Sat, 03 Jan 2026 00:00:00 GMT",
+        "mark": "1767398400000000000",
+        "seen": [
+          "7"
+        ]
+      },
+      "asked": [
+        "https://api.github.com/repos/acme/app/issues?state=all&sort=updated&direction=desc&per_page=100"
+      ],
+      "conditional": [
+        [
+          "If-None-Match",
+          "\"1\""
+        ],
+        [
+          "If-Modified-Since",
+          "Sat, 03 Jan 2026 00:00:00 GMT"
+        ]
+      ]
+    }
+  }
+}

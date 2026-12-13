@@ -1,0 +1,37 @@
+{
+  "component": "forge",
+  "case": "poll/github-repository-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "issues": {}
+    },
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": "2026-01-03T00:00:00Z",
+      "seen": [
+        "7"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 404,
+        "body": "{\"message\": \"Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "cut": null,
+      "changed": null,
+      "cursor": null,
+      "asked": [
+        "https://api.github.com/repos/acme/app/issues?state=all&sort=updated&direction=desc&per_page=100"
+      ],
+      "conditional": []
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "component": "forge",
+  "case": "poll/github-a-later-page-refused-is-an-error",
+  "input": {
+    "forge": "github",
+    "call": {
+      "releases": {}
+    },
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "v0"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "link": "<https://api.github.com/repos/acme/app/releases?page=2>; rel=\"next\"",
+        "body": "[{\"tag_name\": \"v2\", \"html_url\": \"https://example/v2\", \"created_at\": \"2026-01-01T00:00:00Z\", \"published_at\": \"2026-01-02T00:00:00Z\"}]"
+      },
+      {
+        "status": 502,
+        "body": "bad gateway"
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered"
+  }
+}
