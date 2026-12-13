@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use lunarlight_store::FailedKind;
+use lunarlight_store::{Column, FailedKind, Unreadable};
 use lunarlight_testkit::Scratch;
 use lunarlight_testkit::conformance::sql_conformance;
 use rusqlite::types::{Value as Sqlite, ValueRef};

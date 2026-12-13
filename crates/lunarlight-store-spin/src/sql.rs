@@ -5,9 +5,7 @@ use std::future::{Future, poll_fn};
 use std::task::Poll;
 use std::time::Duration;
 
-use lunarlight_store::{
-    Answer, Answers, Column, Dialect, Said, Sql, Statement, StoreError, Unreadable, Value, sqlite,
-};
+use lunarlight_store::{Answer, Answers, Dialect, Said, Sql, Statement, StoreError, Value, sqlite};
 
 use crate::database::{Answered, Database, Stored, Unanswered};
 
@@ -160,14 +158,10 @@ fn rows(answered: Answered, place: usize) -> Result<Vec<Vec<Value>>, StoreError>
         Stored::Text(text) => Ok(Value::Text(text)),
         Stored::Blob(bytes) => Ok(Value::Bytes(bytes)),
         Stored::Real(_) => {
-            let why = "a column holds a fraction; cast it to text in the statement";
-            let column = Column {
-                index,
-                name: columns.get(index).cloned().unwrap_or_default(),
-                held: Unreadable::Fraction,
-            };
-            let said = Said::new(why).with_column(column);
-            Err(StoreError::refused(format_args!("statement {place}: {why}")).with_said(said))
+            let name = columns.get(index).map_or("", String::as_str);
+            let refused = sqlite::fraction(index, name);
+            let reason = format!("statement {place}: {}", refused.reason());
+            Err(refused.with_reason(reason))
         }
     };
     rows.into_iter()
