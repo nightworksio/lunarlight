@@ -19,10 +19,15 @@ const ZONES: ReadonlyMap<string, number> = new Map([
     ['pdt', -7],
 ]);
 
-/** Ends the reading of a text that is no date, which {@link rfc2822} answers with nothing. */
+/**
+ * What ends the reading of a text that is no date, which {@link rfc2822} answers with nothing. It
+ * never leaves the reading, so it says nothing more.
+ */
+class NotADate extends Error {}
+
+/** Ends the reading of a text that is no date. */
 function refuse(): never {
-    // Stryker disable next-line StringLiteral: the error is caught where the date is read, and its words are read by no one.
-    throw new RangeError('not a date as RFC 2822 writes one');
+    throw new NotADate();
 }
 
 /** A reader of a date, from its start, that throws where the text is not one. */
