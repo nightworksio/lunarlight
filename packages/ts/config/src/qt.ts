@@ -208,7 +208,7 @@ function itemsOf(raw: string): [string[] | undefined, string] {
                 at = skipSpaces(raw, at);
             }
         } else if (unit === ',' && !inQuotes) {
-            items.push(quoted ? item : chop(item, keep));
+            items.push(ended(item, quoted, keep));
             list = true;
             [item, quoted, keep] = ['', false, 0];
             at = skipSpaces(raw, at);
@@ -216,7 +216,12 @@ function itemsOf(raw: string): [string[] | undefined, string] {
             item += unit;
         }
     }
-    return [list ? items : undefined, quoted ? item : chop(item, keep)];
+    return [list ? items : undefined, ended(item, quoted, keep)];
+}
+
+/** The item `item` ends as: as it is where it was quoted, else chopped back to `keep`. */
+function ended(item: string, quoted: boolean, keep: number): string {
+    return quoted ? item : chop(item, keep);
 }
 
 const NAMED: Readonly<Record<string, string>> = {
@@ -359,7 +364,7 @@ function numbersOf(text: string): number[] {
 function number(item: string): number {
     // Unicode's white space, which `QChar::isSpace` takes as Rust's `trim` does.
     const said = trimmedWhite(item);
-    if (!/^[+-]?[0-9]+$/u.test(said)) {
+    if (!/^[+-]?\d+$/u.test(said)) {
         return 0;
     }
     // `-0` is 0, as an integer has no sign of its own for nothing.
@@ -410,15 +415,15 @@ function spelled(value: IniValue): string {
 }
 
 const ESCAPES: Readonly<Record<string, string>> = {
-    '\x07': '\\a',
-    '\b': '\\b',
-    '\f': '\\f',
-    '\n': '\\n',
-    '\r': '\\r',
-    '\t': '\\t',
-    '\v': '\\v',
-    '"': '\\"',
-    '\\': '\\\\',
+    '\x07': String.raw`\a`,
+    '\b': String.raw`\b`,
+    '\f': String.raw`\f`,
+    '\n': String.raw`\n`,
+    '\r': String.raw`\r`,
+    '\t': String.raw`\t`,
+    '\v': String.raw`\v`,
+    '"': String.raw`\"`,
+    '\\': String.raw`\\`,
 };
 
 /** `text` as `iniEscapedString` writes it. */
@@ -434,18 +439,18 @@ function escapedString(text: string): string {
         const unit = text.charCodeAt(at);
         const character = text.charAt(at);
         if (digitEscaped && /^[0-9a-fA-F]$/u.test(character)) {
-            out += `\\x${unit.toString(16)}`;
+            out += String.raw`\x` + unit.toString(16);
             continue;
         }
         digitEscaped = false;
         const named = ESCAPES[character];
         if (character === '\0') {
-            out += '\\0';
+            out += String.raw`\0`;
             digitEscaped = true;
         } else if (named !== undefined) {
             out += named;
         } else if (unit <= 0x1f || (unit >= 0x7f && !codec)) {
-            out += `\\x${unit.toString(16)}`;
+            out += String.raw`\x` + unit.toString(16);
             digitEscaped = true;
         } else {
             out += character;

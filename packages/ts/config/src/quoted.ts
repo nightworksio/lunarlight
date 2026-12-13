@@ -35,9 +35,9 @@ export function written(value: string): string {
         return value;
     }
     const escaped = value
-        .replace(/[\\"$]/gu, '\\$&')
-        .replaceAll('\n', '\\n')
-        .replaceAll('\r', '\\r');
+        .replace(/[\\"$]/gu, String.raw`\$&`)
+        .replaceAll('\n', String.raw`\n`)
+        .replaceAll('\r', String.raw`\r`);
     return `"${escaped}"`;
 }
 
@@ -55,11 +55,7 @@ export function closed(text: string, at: number): readonly [DotenvValue, number]
     for (let index = at + 1; index < text.length; index++) {
         const character = text.charAt(index);
         if (character === quote && !escaping) {
-            if (quote === "'") {
-                return [new DotenvValue(inside, false), index];
-            }
-            const escaped = escapes(inside);
-            return [new DotenvValue(escaped.replaceAll('$$', '$'), refers(escaped)), index];
+            return [quotedValue(quote, inside), index];
         }
         if (escaping) {
             escaping = false;
@@ -71,6 +67,18 @@ export function closed(text: string, at: number): readonly [DotenvValue, number]
         }
     }
     return undefined;
+}
+
+/**
+ * The value `inside` quotes `quote` holds: as it is written in single quotes, and with its escapes
+ * read in double ones.
+ */
+function quotedValue(quote: string, inside: string): DotenvValue {
+    if (quote === "'") {
+        return new DotenvValue(inside, false);
+    }
+    const escaped = escapes(inside);
+    return new DotenvValue(escaped.replaceAll('$$', '$'), refers(escaped));
 }
 
 /**

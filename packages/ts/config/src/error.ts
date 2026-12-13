@@ -191,7 +191,7 @@ export class ConfigError extends Error {
         if (this.path === undefined) {
             return this.message;
         }
-        const setting = `setting ${this.path.map((step) => step.replace(/[.\\]/gu, '\\$&')).join('.')}`;
+        const setting = `setting ${this.path.map((step) => step.replace(/[.\\]/gu, String.raw`\$&`)).join('.')}`;
         if (this.line === undefined) {
             return `${setting}: ${this.message}`;
         }

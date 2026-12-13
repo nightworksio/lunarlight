@@ -39,8 +39,12 @@ export function linesOf(text: string, limits: Limits): Line[] {
         }
         const found = text.indexOf('\n', start);
         const end = found < 0 ? text.length : found + 1;
-        const ended = found > start && text[found - 1] === '\r';
-        lines.push({ start, content: found < 0 ? text.length : ended ? found - 1 : found, end });
+        // A line's content ends before its `\r\n`, or at its `\n`, or with the text.
+        let content = found < 0 ? text.length : found;
+        if (found > start && text[found - 1] === '\r') {
+            content -= 1;
+        }
+        lines.push({ start, content, end });
         start = end;
     }
     return lines;

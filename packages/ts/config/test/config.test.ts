@@ -104,10 +104,10 @@ describe('an error', () => {
         const named = refusal(() => set('dotenv', 'A="open\nB=1\n', ['B'], 'a b'));
         expect(named.path).toEqual(['A']);
         expect(refusal(() => get('dotenv', 'A=1\n', ['A', 'B'])).path).toEqual(['A', 'B']);
-        expect(refusal(() => get('dotenv', 'A=1\n', ['A'], new Limits().bytes(2))).path).toBe(
-            undefined,
-        );
-        expect(refusal(() => set('yaml', '[', ['a'], 'x')).path).toBe(undefined);
+        expect(
+            refusal(() => get('dotenv', 'A=1\n', ['A'], new Limits().bytes(2))).path,
+        ).toBeUndefined();
+        expect(refusal(() => set('yaml', '[', ['a'], 'x')).path).toBeUndefined();
         expect(refusal(() => set('yaml', '[', ['a'], 'x')).kind).toBe('syntax');
     });
 

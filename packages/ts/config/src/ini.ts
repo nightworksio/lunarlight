@@ -287,21 +287,13 @@ function logical(text: string, at: number): Logical | undefined {
         if (character === '=' && !quoted && equals === undefined) {
             equals = index - 1;
         } else if (character === '\\') {
-            // The character after a `\` is its, a line end among them, and `\r\n` and `\n\r` are
-            // one line end.
-            const escaped = text[index];
-            index += escaped === undefined ? 0 : 1;
-            const pair = `${escaped ?? ''}${text[index] ?? ''}`;
-            index += pair === '\n\r' || pair === '\r\n' ? 1 : 0;
+            index = pastEscaped(text, index);
         } else if (character === '"') {
             quoted = !quoted;
         } else if (character === ';' && index === start + 1) {
             // A comment that starts a line takes the line, and the line after it is read in its
             // place.
-            while (index < text.length && text[index] !== '\n' && text[index] !== '\r') {
-                index += 1;
-            }
-            index = skipBlank(text, index);
+            index = skipBlank(text, lineStop(text, index));
             start = index;
         } else if ((character === '\n' || character === '\r' || character === ';') && !quoted) {
             // A line end ends a line outside quotes, and so does the `;` of a comment after it.
@@ -319,12 +311,31 @@ function skipBlank(text: string, at: number): number {
     return at;
 }
 
+/**
+ * Where the text goes on after the `\` before `at`: past the character after it, which is its, a
+ * line end among them, and `\r\n` and `\n\r` are one line end.
+ */
+function pastEscaped(text: string, at: number): number {
+    const escaped = text[at];
+    if (escaped === undefined) {
+        return at;
+    }
+    const pair = escaped + (text[at + 1] ?? '');
+    return at + (pair === '\n\r' || pair === '\r\n' ? 2 : 1);
+}
+
+/** Where the line `at` is on stops, before its line end or at the end of the text. */
+function lineStop(text: string, at: number): number {
+    let stop = at;
+    while (stop < text.length && text[stop] !== '\n' && text[stop] !== '\r') {
+        stop += 1;
+    }
+    return stop;
+}
+
 /** Where the line `end` is on ends, past its line end. */
 function afterLine(text: string, end: number): number {
-    let at = end;
-    while (at < text.length && text[at] !== '\n' && text[at] !== '\r') {
-        at += 1;
-    }
+    const at = lineStop(text, end);
     if (at >= text.length) {
         return text.length;
     }
