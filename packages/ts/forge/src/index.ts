@@ -25,7 +25,8 @@
  *   reads, and finds them {@link Polled}: the items made or changed since, the next cursor, and
  *   whether the read was cut, or with {@link Poll.every} each item the pages listed,
  *   {@link Judged} fresh or not, for a caller that sorts them by a record of its own. A cursor is
- *   kept by its parts, its {@link Validators}, its mark and the ids it has seen. Any other listing refuses to be polled as `unsupported`.
+ *   kept by its parts, its {@link Validators}, its mark and the ids it has seen. Any other listing
+ *   refuses to be polled as `unsupported`.
  * - {@link Repository.file} reads a {@link File} on a branch with the {@link Revision} a write
  *   names to replace it, and {@link Repository.commitFiles} writes a {@link Change} of one file or
  *   several as one commit, each file made only where none is and replaced or removed only at the
@@ -43,8 +44,8 @@
  *   marker, as an HTML comment, is edited in place or left as it is, and one is made where none is
  *   within the listing's limits. {@link Keeping.by} takes only a comment the caller's own account
  *   wrote, as anyone who may comment may write the marker too.
- * - {@link App} signs a GitHub App's JWT under RS256 through the crypto package's `Sign`; with it as
- *   the token, {@link Api.installation} looks the app's {@link Installation} up and
+ * - {@link App} signs a GitHub App's JWT under RS256 through the crypto package's `Sign`; with it
+ *   as the token, {@link Api.installation} looks the app's {@link Installation} up and
  *   {@link Api.installationToken} asks for an {@link InstallationToken}, narrowed by a
  *   {@link Narrowing}, which {@link InstallationToken.within} holds GitHub's answer to; and
  *   {@link Api.revokeInstallationToken} revokes the token with itself.
