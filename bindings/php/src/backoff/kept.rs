@@ -56,7 +56,10 @@ impl Members {
             };
             read.insert(name.to_owned(), number);
         }
-        serde_json::from_value(Value::Object(read)).map_err(|error| error.to_string())
+        // Made before it is known to be needed: each member is read as the
+        // crate writes it, so the crate reads what they make.
+        let unread = format!("a kept {what} is one the crate reads");
+        serde_json::from_value(Value::Object(read)).or(Err(unread))
     }
 }
 
@@ -107,9 +110,7 @@ pub(super) fn written(value: &impl Serialize) -> Result<Zval, PhpException> {
         "a kept value cannot be written",
         "it is no object of numbers",
     );
-    let Some(members) = numbers(value) else {
-        return Err(unwritten);
-    };
+    let members = numbers(value).ok_or(unwritten)?;
     let mut table = ZendHashTable::new();
     for (name, member) in members {
         table.insert(name.as_str(), member)?;
@@ -119,14 +120,13 @@ pub(super) fn written(value: &impl Serialize) -> Result<Zval, PhpException> {
 
 /// The members the crate writes of `value`, each a number or `null`.
 fn numbers(value: &impl Serialize) -> Option<Vec<(String, Option<i64>)>> {
-    let Value::Object(members) = serde_json::to_value(value).ok()? else {
-        return None;
-    };
-    members
-        .into_iter()
+    let written = serde_json::to_value(value).ok()?;
+    written
+        .as_object()?
+        .iter()
         .map(|(name, member)| match member {
-            Value::Null => Some((name, None)),
-            member => member.as_i64().map(|number| (name, Some(number))),
+            Value::Null => Some((name.clone(), None)),
+            member => member.as_i64().map(|number| (name.clone(), Some(number))),
         })
         .collect()
 }

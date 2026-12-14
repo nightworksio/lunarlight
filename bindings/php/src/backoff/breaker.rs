@@ -285,8 +285,15 @@ const KEPT: Members = Members(&[
 #[php(implements(ce = json_serializable, stub = "\\JsonSerializable"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Default)]
 pub struct Breaker(lunarlight_backoff::Breaker);
+
+/// A breaker that has seen nothing, closed: what `closed()` answers, and
+/// what the object holds that PHP makes before it refuses `new`.
+impl Default for Breaker {
+    fn default() -> Self {
+        Self::closed()
+    }
+}
 
 #[php_impl]
 impl Breaker {

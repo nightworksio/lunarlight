@@ -138,8 +138,15 @@ const KEPT: Members = Members(&[("full_at_ms", MOST, false)]);
 #[php(implements(ce = json_serializable, stub = "\\JsonSerializable"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Default)]
 pub struct Bucket(lunarlight_backoff::Bucket);
+
+/// A bucket that has let nothing through, full: what `full()` answers, and
+/// what the object holds that PHP makes before it refuses `new`.
+impl Default for Bucket {
+    fn default() -> Self {
+        Self::full()
+    }
+}
 
 #[php_impl]
 impl Bucket {
