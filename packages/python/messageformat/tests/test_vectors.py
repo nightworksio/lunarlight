@@ -6,7 +6,7 @@ application's callable does."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from lunarlight.messageformat import (
@@ -38,11 +38,11 @@ def under_texts(given: Any, answer: Callable[[str], Any]) -> dict[str, Any]:
     return {text: answer(text) for text in held}
 
 
-def errors(found: list[Any]) -> list[list[Any]]:
+def errors(found: Iterable[Any]) -> list[list[Any]]:
     return [[one.kind, one.start, one.end] for one in found]
 
 
-def findings(found: list[Any]) -> list[list[Any]]:
+def findings(found: Iterable[Any]) -> list[list[Any]]:
     # The category a slip of a key meant follows the place, where there is one.
     return [[one.kind, one.name, one.start, one.end] + ([] if one.meant is None else [one.meant]) for one in found]
 
