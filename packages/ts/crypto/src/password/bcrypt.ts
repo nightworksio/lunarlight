@@ -22,25 +22,29 @@ function arctangentOf(x: bigint, scale: bigint): bigint {
     return sum;
 }
 
-/** The words Blowfish starts from, once they are worked out. */
-let digits: DataView | undefined;
-
 /** The first {@link WORDS} words of π's fraction: π = 16·atan(1/5) − 4·atan(1/239). */
-function piWords(): DataView {
-    if (digits === undefined) {
-        const bits = BigInt(WORDS * 32);
-        const scale = 1n << (bits + GUARD);
-        const pi = 16n * arctangentOf(5n, scale) - 4n * arctangentOf(239n, scale);
-        const fraction = (pi - 3n * scale) >> GUARD;
-        const written = fraction.toString(16).padStart(WORDS * 8, '0');
-        const words = new DataView(new ArrayBuffer(WORDS * 4));
-        for (let word = 0; word < WORDS; word += 1) {
-            words.setUint32(4 * word, Number.parseInt(written.slice(8 * word, 8 * word + 8), 16));
-        }
-        digits = words;
+function worked(): DataView {
+    const bits = BigInt(WORDS * 32);
+    const scale = 1n << (bits + GUARD);
+    const pi = 16n * arctangentOf(5n, scale) - 4n * arctangentOf(239n, scale);
+    // The fraction starts 0x243f, so it is written in all of its digits.
+    const written = ((pi - 3n * scale) >> GUARD).toString(16);
+    const words = new DataView(new ArrayBuffer(WORDS * 4));
+    for (let word = 0; word < WORDS; word += 1) {
+        words.setUint32(4 * word, Number.parseInt(written.slice(8 * word, 8 * word + 8), 16));
     }
-    return digits;
+    return words;
 }
+
+/**
+ * The words Blowfish starts from: worked out the first time they are asked for, when this is
+ * replaced by what answers them at once.
+ */
+let piWords = (): DataView => {
+    const words = worked();
+    piWords = () => words;
+    return words;
+};
 
 /** Blowfish's state, its key schedule and its four tables, as one run of big-endian words. */
 class Blowfish {

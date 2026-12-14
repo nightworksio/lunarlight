@@ -29,7 +29,7 @@ function put(view: DataView, word: number, upper: number, lower: number): void {
 /** The word at `word` of `view` with the word `upper`:`lower` added, modulo 2^64. */
 function add(view: DataView, word: number, upper: number, lower: number): void {
     const sum = low(view, word) + lower;
-    put(view, word, high(view, word) + upper + (sum >= HALF ? 1 : 0), sum);
+    put(view, word, high(view, word) + upper + Math.floor(sum / HALF), sum);
 }
 
 /**
@@ -203,7 +203,7 @@ const KEPT = new DataView(new ArrayBuffer(BLOCK));
 function multiplied(view: DataView, into: number, from: number): void {
     const [upper, lower] = product(low(view, into), low(view, from));
     add(view, into, high(view, from), low(view, from));
-    add(view, into, upper * 2 + (lower >= 0x8000_0000 ? 1 : 0), (lower * 2) % HALF);
+    add(view, into, upper * 2 + Math.floor(lower / 0x8000_0000), (lower * 2) % HALF);
 }
 
 /**
@@ -263,14 +263,14 @@ function referenced(
 ): number {
     const { lane, segment } = filling;
     const passed = index === 0 ? -1 : 0;
+    // The first slice of the first pass refers to its own lane alone.
     const area =
         pass === 0
-            ? slice === 0
-                ? index - 1
-                : slice * segment + (sameLane ? index - 1 : passed)
+            ? slice * segment + (sameLane ? index - 1 : passed)
             : lane - segment + (sameLane ? index - 1 : passed);
     const relative = area - 1 - productHigh(area, productHigh(random, random));
-    const start = pass === 0 || slice === 3 ? 0 : (slice + 1) * segment;
+    // The slice after the last starts at the lane's length, which is its start modulo the lane.
+    const start = pass === 0 ? 0 : (slice + 1) * segment;
     return (start + relative) % lane;
 }
 
@@ -319,7 +319,8 @@ function fillSegment(filling: Filling, pass: number, slice: number, lane: number
             otherLane === lane,
         );
         const other = block(filling, otherLane, otherColumn);
-        compress(previous, other, block(filling, lane, column), pass > 0);
+        // The first pass finds the block still zeros, which XOR with it leaves as they are.
+        compress(previous, other, block(filling, lane, column), true);
     }
 }
 

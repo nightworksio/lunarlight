@@ -5,6 +5,8 @@ import { expect, test, vi } from 'vitest';
 
 import { password } from '../src/index.ts';
 import { blake2b } from '../src/password/argon2.ts';
+import { bcrypt } from '../src/password/bcrypt.ts';
+import { leftovers } from './leftovers.ts';
 import { quick } from '../../tools/quick.ts';
 
 // Held to the answers the Rust crate's unit tests hold it to; the shared vectors hold the rest.
@@ -117,6 +119,25 @@ test('what is no form or another variant is refused by name', async () => {
         [QT.replace(':', ''), 'malformed'],
         [QT.replace('==:', ':'), 'malformed'],
         ['@ByteArray(:)', 'invalid'],
+        // As many bytes as are read, of another variant.
+        [`$argon2i$${'x'.repeat(password.MOST_WRITTEN_BYTES - 9)}`, 'unsupported'],
+        // The parameters where the version stands, of another variant or among five fields.
+        [`$argon2x$m=64,t=1,p=1$${body}`, 'malformed'],
+        [`$argon2id$m=64,t=1,p=1$${body}$x`, 'malformed'],
+        [`$argon2x$v=19$m=64,t=1,p=1$${body}`, 'malformed'],
+        // A key id among parameters that are not all a key id or data.
+        [`$argon2id$v=19$m=64,t=1,p=1,keyid=AA,x=1$${body}`, 'malformed'],
+        // The largest number a parameter is, past what is taken.
+        [`$argon2id$v=19$m=4294967295,t=1,p=1$${body}`, 'too_costly'],
+        // A hash of 65 bytes, one more than is made.
+        [`$argon2id$v=19$m=64,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$${'A'.repeat(87)}`, 'invalid'],
+        // Three characters of hash too many, which would read as two more bytes.
+        [`${BCRYPT}...`, 'malformed'],
+        [`$2b$0x${BCRYPT.slice(6)}`, 'malformed'],
+        // No closing parenthesis, where the text without its last character is a form.
+        [`${QT.slice(0, -1)}x`, 'malformed'],
+        ['@ByteArray()', 'malformed'],
+        [`XXXXXXXXXXX${QT.slice('@ByteArray('.length)}`, 'malformed'],
     ];
     for (const [written, kind] of cases) {
         expect(await refusal(() => PasswordHash.read(written)), written).toBe(kind);
@@ -140,6 +161,15 @@ test('a caller moves each bound and the iterations of a Qt hash', async () => {
     });
     expect(PasswordHash.read(QT).hashing()).toEqual(password.QT_PBKDF2_SHA512);
     expect(QT_ITERATIONS).toBe(password.QT_PBKDF2_SHA512.iterations);
+    // A hash at each bound is taken.
+    const exact = new Limits(64, 1, 1, 4);
+    expect(PasswordHash.read(ARGON2ID, exact).hashing()).toEqual({
+        name: 'argon2id',
+        memory: 64,
+        passes: 1,
+        lanes: 1,
+    });
+    expect(PasswordHash.read(BCRYPT, exact).hashing()).toEqual({ name: 'bcrypt', cost: 4 });
     expect(await refusal(() => PasswordHash.read(QT, new Limits(), 0))).toBe('invalid');
     expect(await refusal(() => PasswordHash.read(QT, new Limits(), 1.5))).toBe('invalid');
 });
@@ -246,6 +276,64 @@ test('bcrypt makes no hash of a part of a password', async () => {
     expect(await refusal(() => PasswordHash.salted(password.BCRYPT, nul, salt))).toBe('nul_byte');
     const read = PasswordHash.read(BCRYPT);
     expect(await read.verifies(Secret.of('correct horse battery staple\0'))).toBe(false);
+    // bcrypt reads the password and its NUL again and again to 72 bytes, so these 72 bytes are
+    // what it reads of the password; a NUL stops it, and checks against no hash.
+    const again = 'correct horse battery staple\0'.repeat(3).slice(0, 72);
+    expect(await read.verifies(Secret.of(again))).toBe(false);
+    // The other forms read every byte, a NUL among them.
+    const argon2: password.Hashing = { name: 'argon2id', memory: 8, passes: 1, lanes: 1 };
+    const nulled = await PasswordHash.salted(argon2, Secret.of('pass\0word'), counting(16));
+    expect(await nulled.verifies(Secret.of('pass\0word'))).toBe(true);
+});
+
+test('a hash is the same as another made the same way, of the same salt and the same hash', () => {
+    const salt = 'AAECAwQFBgcICQoLDA0ODw';
+    const hash = ARGON2ID.slice(-43);
+    const at = (memory: number, salted = salt): password.PasswordHash =>
+        PasswordHash.read(`$argon2id$v=19$m=${memory},t=1,p=1$${salted}$${hash}`);
+    expect(at(64).sameAs(at(64))).toBe(true);
+    expect(at(64).sameAs(at(128))).toBe(false);
+    expect(at(64).sameAs(at(64, 'AQECAwQFBgcICQoLDA0ODw'))).toBe(false);
+    const other = PasswordHash.read(`$2a${BCRYPT.slice(3)}`);
+    expect(PasswordHash.read(BCRYPT).sameAs(other)).toBe(false);
+});
+
+test('the bytes a password is read into are wiped once it is hashed or checked, or refused', async () => {
+    const encode = vi.spyOn(TextEncoder.prototype, 'encode');
+    const salt = counting(16);
+    const qt: password.Hashing = { name: 'qt-pbkdf2-sha512', iterations: 1 };
+    const nul = Secret.of('pass\0word');
+    await PasswordHash.salted(password.BCRYPT, nul, salt).catch(() => undefined);
+    await PasswordHash.salted({ name: 'bcrypt', cost: 4 }, PASSWORD, salt);
+    await PasswordHash.salted(qt, PASSWORD, salt);
+    await PasswordHash.read(BCRYPT).verifies(nul);
+    await PasswordHash.read(QT, new Limits(), 1).verifies(PASSWORD);
+    // What else is read into bytes, such as a hash's form to be measured, is no password.
+    const passwords = [nul.expose(), PASSWORD.expose()];
+    const read = encode.mock.calls.flatMap(([text], at) =>
+        passwords.includes(String(text)) ? [encode.mock.results[at]?.value as Uint8Array] : [],
+    );
+    encode.mockRestore();
+    expect(read).toHaveLength(5);
+    expect(read.filter((bytes) => bytes.some((byte) => byte !== 0))).toEqual([]);
+});
+
+test('PBKDF2 is handed a copy of the password, which is wiped once it is derived', async () => {
+    const importKey = vi.spyOn(crypto.subtle, 'importKey');
+    const qt: password.Hashing = { name: 'qt-pbkdf2-sha512', iterations: 1 };
+    await PasswordHash.salted(qt, PASSWORD, counting(16));
+    const handed = importKey.mock.calls.map(([, data]) => new Uint8Array(data as ArrayBuffer));
+    importKey.mockRestore();
+    expect(handed).toEqual([new Uint8Array(utf8(PASSWORD.expose()).length)]);
+});
+
+test('bcrypt leaves the hash it makes and nothing else of what it worked in', () => {
+    const [salt, bytes] = [counting(16), utf8(PASSWORD.expose())];
+    const hashes: Uint8Array[] = [];
+    const left = leftovers(() => {
+        hashes.push(bcrypt(4, salt, bytes));
+    });
+    expect(left).toEqual(hashes.map((hash) => hex(hash)));
 });
 
 test('no hash is made with parameters or a salt its form does not take', async () => {

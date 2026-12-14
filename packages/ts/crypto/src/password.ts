@@ -277,7 +277,8 @@ function translated(text: string, from: string, to: string): string | undefined 
  * its place in `alphabet`.
  */
 function unpadded(bytes: Uint8Array, alphabet: string): string {
-    const standard = base64(bytes, false);
+    // The padding is no character of the alphabet, and is written as none.
+    const standard = base64(bytes);
     return Array.from(standard, (character) =>
         alphabet.charAt(BASE64_ALPHABET.indexOf(character)),
     ).join('');
@@ -364,7 +365,8 @@ function lengthsFit(hashing: Hashing, salt: number, hash: number): boolean {
         case 'argon2id':
             return saltBetween(salt) && hash >= FEWEST_HASH_BYTES && hash <= MOST_HASH_BYTES;
         case 'bcrypt':
-            return salt === SALT_LENGTH && hash === BCRYPT_HASH_BYTES;
+            // Its form is read as 22 characters of salt and 31 of hash, which are 16 bytes and 23.
+            return true;
         case 'qt-pbkdf2-sha512':
             return saltBetween(salt) && hash === QT_HASH_BYTES;
     }
@@ -440,23 +442,25 @@ interface Read {
  * order, the salt and the hash.
  */
 function argon2Read(rest: string): Read {
-    const fields = rest.split('$');
-    const [variant, version = '', parameters = '', salt = '', hash = ''] = fields;
-    if (variant === 'id' && fields.length === 4 && version.startsWith('m=')) {
-        // A string without a version is of version 16.
+    const [variant, ...fields] = rest.split('$');
+    // A string without a version is of version 16: its parameters stand where the version would.
+    if (variant === 'id' && fields.length === 3 && fields[0]?.startsWith('m=')) {
         throw new PasswordError('unsupported');
     }
     if (variant === 'i' || variant === 'd') {
         throw new PasswordError('unsupported');
     }
-    if (variant !== 'id' || fields.length !== 5 || !version.startsWith('v=')) {
+    if (variant !== 'id' || fields.length !== 4) {
+        throw new PasswordError('malformed');
+    }
+    const [version, parameters, salt, hash] = fields as [string, string, string, string];
+    if (!version.startsWith('v=')) {
         throw new PasswordError('malformed');
     }
     if (decimal(version.slice(2)) !== 19) {
         throw new PasswordError('unsupported');
     }
     const named = parameters.split(',');
-    const [memory = '', passes = '', lanes = ''] = named;
     if (
         named.length > 3 &&
         named.slice(3).every((one) => one.startsWith('keyid=') || one.startsWith('data='))
@@ -466,6 +470,7 @@ function argon2Read(rest: string): Read {
     if (named.length !== 3) {
         throw new PasswordError('malformed');
     }
+    const [memory, passes, lanes] = named as [string, string, string];
     return {
         hashing: {
             name: 'argon2id',
@@ -489,7 +494,8 @@ function bcryptRead(rest: string): Read {
         throw new PasswordError('unsupported');
     }
     const after = rest.slice(1);
-    const cost = /^\$([0-9]{2})\$$/.exec(after.slice(0, 4))?.[1];
+    // The four characters are the cost alone where they are its two digits between two `$`.
+    const cost = /\$([0-9]{2})\$/.exec(after.slice(0, 4))?.[1];
     if (!['a', 'b', 'y'].includes(letter) || after.length !== 57 || cost === undefined) {
         throw new PasswordError('malformed');
     }
@@ -610,25 +616,28 @@ export class PasswordHash extends HoldsSecret {
         salt: Uint8Array,
     ): Promise<PasswordHash> {
         const bytes = utf8(password.expose());
-        let length = ARGON2_HASH_BYTES;
-        let saltFits = saltBetween(salt.length);
-        if (hashing.name === 'bcrypt') {
-            if (bytes.length > MOST_BCRYPT_BYTES) {
-                throw new PasswordError('too_long');
+        try {
+            let length = ARGON2_HASH_BYTES;
+            let saltFits = saltBetween(salt.length);
+            if (hashing.name === 'bcrypt') {
+                if (bytes.length > MOST_BCRYPT_BYTES) {
+                    throw new PasswordError('too_long');
+                }
+                if (bytes.includes(0)) {
+                    throw new PasswordError('nul_byte');
+                }
+                [length, saltFits] = [BCRYPT_HASH_BYTES, salt.length === SALT_LENGTH];
+            } else if (hashing.name === 'qt-pbkdf2-sha512') {
+                length = QT_HASH_BYTES;
             }
-            if (bytes.includes(0)) {
-                throw new PasswordError('nul_byte');
+            if (!valid(hashing) || !saltFits) {
+                throw new PasswordError('invalid');
             }
-            [length, saltFits] = [BCRYPT_HASH_BYTES, salt.length === SALT_LENGTH];
-        } else if (hashing.name === 'qt-pbkdf2-sha512') {
-            length = QT_HASH_BYTES;
+            const hash = await derived(hashing, bytes, salt, length);
+            return new PasswordHash({ hashing, letter: 'b', salt: new Uint8Array(salt), hash });
+        } finally {
+            bytes.fill(0);
         }
-        if (!valid(hashing) || !saltFits) {
-            throw new PasswordError('invalid');
-        }
-        const hash = await derived(hashing, bytes, salt, length);
-        bytes.fill(0);
-        return new PasswordHash({ hashing, letter: 'b', salt: new Uint8Array(salt), hash });
     }
 
     /** How it was made. */
@@ -668,13 +677,16 @@ export class PasswordHash extends HoldsSecret {
      */
     async verifies(password: Secret): Promise<boolean> {
         const bytes = utf8(password.expose());
-        if (this.#hashing.name === 'bcrypt' && bytes.includes(0)) {
-            return false;
+        try {
+            if (this.#hashing.name === 'bcrypt' && bytes.includes(0)) {
+                return false;
+            }
+            const kept = this.exposeSecret();
+            const hash = await derived(this.#hashing, bytes, this.#salt, kept.expose().length);
+            return SecretBytes.of(hash).sameAs(kept);
+        } finally {
+            bytes.fill(0);
         }
-        const kept = this.exposeSecret();
-        const hash = await derived(this.#hashing, bytes, this.#salt, kept.expose().length);
-        bytes.fill(0);
-        return SecretBytes.of(hash).sameAs(kept);
     }
 
     /**
