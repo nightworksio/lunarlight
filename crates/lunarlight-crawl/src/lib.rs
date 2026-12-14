@@ -79,9 +79,7 @@ mod tables;
 
 pub use error::{Error, Kind, WriteError};
 pub use limits::Limits;
-pub use robots::{
-    Agent, Availability, Grouping, MOST_CRAWL_DELAY_SECONDS, Robots, Rule, Verdict,
-};
+pub use robots::{Agent, Availability, Grouping, MOST_CRAWL_DELAY_SECONDS, Robots, Rule, Verdict};
 pub use sitemap::{
     Entry, IMAGE_NAMESPACE, MOST_DEPTH, MOST_ENTRIES, MOST_IMAGES, MOST_SITEMAP_BYTES, NAMESPACE,
     Sitemap,

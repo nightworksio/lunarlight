@@ -15,10 +15,22 @@ fn matched(pattern: &str, path: &str) -> (bool, usize) {
 #[test]
 fn rfc_9309_s_paths_are_encoded_as_its_table_writes_them() {
     // Section 2.2.2: each path, and what it is matched as.
-    assert_eq!(encoded("/foo/bar?baz=quz", true, usize::MAX), "/foo/bar?baz=quz");
-    assert_eq!(encoded("/foo/bar/\u{30c4}", true, usize::MAX), "/foo/bar/%E3%83%84");
-    assert_eq!(encoded("/foo/bar/%E3%83%84", true, usize::MAX), "/foo/bar/%E3%83%84");
-    assert_eq!(encoded("/foo/bar/%62%61%7A", true, usize::MAX), "/foo/bar/baz");
+    assert_eq!(
+        encoded("/foo/bar?baz=quz", true, usize::MAX),
+        "/foo/bar?baz=quz"
+    );
+    assert_eq!(
+        encoded("/foo/bar/\u{30c4}", true, usize::MAX),
+        "/foo/bar/%E3%83%84"
+    );
+    assert_eq!(
+        encoded("/foo/bar/%E3%83%84", true, usize::MAX),
+        "/foo/bar/%E3%83%84"
+    );
+    assert_eq!(
+        encoded("/foo/bar/%62%61%7A", true, usize::MAX),
+        "/foo/bar/baz"
+    );
 }
 
 #[test]

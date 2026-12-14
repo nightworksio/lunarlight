@@ -126,7 +126,9 @@ mod tests {
 
     #[test]
     fn a_sitemap_not_written_says_what_to_do() {
-        let unwritable = Sitemap::urls(vec![Entry::new("\u{1}")]).write().unwrap_err();
+        let unwritable = Sitemap::urls(vec![Entry::new("\u{1}")])
+            .write()
+            .unwrap_err();
         let problem = unwritable.explain(NO_SITEMAP);
         assert!(problem.what().starts_with("An entry of the sitemap"));
         assert_eq!(problem.means(), UNWRITTEN);

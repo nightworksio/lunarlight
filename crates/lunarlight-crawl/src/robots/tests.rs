@@ -9,7 +9,12 @@ fn read(text: &str) -> Robots {
 
 /// What `robots` says of each path for `agent`, as the name of each
 /// verdict and whether it allows the path.
-fn said(robots: &Robots, agent: &str, grouping: Grouping, paths: &[&str]) -> Vec<(bool, &'static str)> {
+fn said(
+    robots: &Robots,
+    agent: &str,
+    grouping: Grouping,
+    paths: &[&str],
+) -> Vec<(bool, &'static str)> {
     let agent = robots.agent(agent, grouping);
     paths
         .iter()
@@ -47,7 +52,8 @@ fn rfc_9309_s_simple_example_is_read_as_it_says() {
 #[test]
 fn rfc_9309_s_longest_match_decides() {
     // Section 5.2.
-    let robots = read("User-Agent: foobot\nAllow: /example/page/\nDisallow: /example/page/disallowed.gif\n");
+    let robots =
+        read("User-Agent: foobot\nAllow: /example/page/\nDisallow: /example/page/disallowed.gif\n");
     assert!(robots.allows("foobot", "/example/page/"));
     assert!(robots.allows("foobot", "/example/page/allowed.gif"));
     assert!(!robots.allows("foobot", "/example/page/disallowed.gif"));
@@ -56,7 +62,9 @@ fn rfc_9309_s_longest_match_decides() {
 #[test]
 fn groups_that_name_one_crawler_are_merged() {
     // Section 2.2.1.
-    let robots = read("user-agent: ExampleBot\ndisallow: /foo\ndisallow: /bar\n\nuser-agent: ExampleBot\ndisallow: /baz\n");
+    let robots = read(
+        "user-agent: ExampleBot\ndisallow: /foo\ndisallow: /bar\n\nuser-agent: ExampleBot\ndisallow: /baz\n",
+    );
     for path in ["/foo", "/bar", "/baz"] {
         assert!(!robots.allows("ExampleBot", path), "{path}");
     }
@@ -93,14 +101,25 @@ fn the_most_octets_count_as_matched_with_their_wildcards() {
 
 #[test]
 fn the_rfc_s_named_group_is_all_a_named_crawler_is_told_unless_merged() {
-    let text = "User-agent: friendly\nAllow: /recipes/\n\nUser-agent: *\nDisallow: /\nCrawl-delay: 9\n";
+    let text =
+        "User-agent: friendly\nAllow: /recipes/\n\nUser-agent: *\nDisallow: /\nCrawl-delay: 9\n";
     let robots = read(text);
     assert_eq!(
-        said(&robots, "Friendly/1.0", Grouping::Named, &["/recipes/x", "/private/x"]),
+        said(
+            &robots,
+            "Friendly/1.0",
+            Grouping::Named,
+            &["/recipes/x", "/private/x"]
+        ),
         [(true, "matched"), (true, "unmatched")]
     );
     assert_eq!(
-        said(&robots, "Friendly/1.0", Grouping::Merged, &["/recipes/x", "/private/x"]),
+        said(
+            &robots,
+            "Friendly/1.0",
+            Grouping::Merged,
+            &["/recipes/x", "/private/x"]
+        ),
         [(true, "matched"), (false, "matched")]
     );
     // A crawler no group names reads the `*` group either way.
@@ -108,7 +127,10 @@ fn the_rfc_s_named_group_is_all_a_named_crawler_is_told_unless_merged() {
         said(&robots, "other", Grouping::Merged, &["/recipes/x"]),
         [(false, "matched")]
     );
-    assert_eq!(robots.agent("friendly", Grouping::Named).crawl_delay(), None);
+    assert_eq!(
+        robots.agent("friendly", Grouping::Named).crawl_delay(),
+        None
+    );
     assert_eq!(
         robots.agent("friendly", Grouping::Merged).crawl_delay(),
         Some(Duration::from_secs(9))
@@ -136,7 +158,8 @@ fn a_product_token_is_read_case_blind_and_up_to_its_first_other_character() {
 
 #[test]
 fn a_run_of_user_agent_lines_is_one_group_and_a_rule_ends_it() {
-    let robots = read("User-agent: a\n\nUser-agent: b\nDisallow: /x\nUser-agent: c\nDisallow: /y\n");
+    let robots =
+        read("User-agent: a\n\nUser-agent: b\nDisallow: /x\nUser-agent: c\nDisallow: /y\n");
     assert!(!robots.allows("a", "/x"));
     assert!(!robots.allows("b", "/x"));
     assert!(robots.allows("b", "/y"));
@@ -146,11 +169,15 @@ fn a_run_of_user_agent_lines_is_one_group_and_a_rule_ends_it() {
 
 #[test]
 fn a_crawl_delay_ends_a_run_and_a_sitemap_or_another_record_does_not() {
-    let robots = read("User-agent: rogerbot\nCrawl-delay: 30\n\nUser-agent: ahrefsbot\nCrawl-delay: 30\n\nUser-agent: *\nDisallow: /cart\n");
+    let robots = read(
+        "User-agent: rogerbot\nCrawl-delay: 30\n\nUser-agent: ahrefsbot\nCrawl-delay: 30\n\nUser-agent: *\nDisallow: /cart\n",
+    );
     assert!(robots.allows("rogerbot", "/cart"));
     assert!(!robots.allows("other", "/cart"));
     assert_eq!(robots.agent("other", Grouping::Named).crawl_delay(), None);
-    let robots = read("User-agent: a\nSitemap: https://example.com/s.xml\nContent-Signal: search=yes\nUser-agent: b\nDisallow: /x\n");
+    let robots = read(
+        "User-agent: a\nSitemap: https://example.com/s.xml\nContent-Signal: search=yes\nUser-agent: b\nDisallow: /x\n",
+    );
     assert!(!robots.allows("a", "/x"));
     assert_eq!(robots.sitemaps(), ["https://example.com/s.xml"]);
 }
@@ -175,7 +202,9 @@ fn an_empty_disallow_allows_and_still_makes_a_group() {
 
 #[test]
 fn comments_space_and_line_ends_are_read_as_the_rfc_writes_them() {
-    let robots = read("\u{feff}# a file\r\n USER-AGENT : * # all of them\rdisallow\t:\t/private # not this\n\nnot a record\nAllow /private/x\n");
+    let robots = read(
+        "\u{feff}# a file\r\n USER-AGENT : * # all of them\rdisallow\t:\t/private # not this\n\nnot a record\nAllow /private/x\n",
+    );
     assert!(!robots.allows("x", "/private/x"));
     assert!(robots.allows("x", "/public"));
     let rule = robots.agent("x", Grouping::Named).check("/private");
@@ -191,14 +220,21 @@ fn the_crawl_delay_is_read_to_the_millisecond_and_the_largest_holds() {
     assert_eq!(delay("1.2345"), Some(1234));
     assert_eq!(delay("2.05"), Some(2050));
     assert_eq!(delay("0"), Some(0));
-    for refused in ["", "-1", "+1", "1.", ".5", "1.2.3", "5s", "1e3", " 1", "\u{661}"] {
+    for refused in [
+        "", "-1", "+1", "1.", ".5", "1.2.3", "5s", "1e3", " 1", "\u{661}",
+    ] {
         assert_eq!(delay(refused), None, "{refused}");
     }
     assert_eq!(delay("999999999.25"), Some(999_999_999_250));
     assert_eq!(delay("1000000000.5"), Some(1_000_000_000_000));
-    assert_eq!(delay("123456789012345678901234567890"), Some(1_000_000_000_000));
+    assert_eq!(
+        delay("123456789012345678901234567890"),
+        Some(1_000_000_000_000)
+    );
     assert_eq!(delay("0000000000000000000005"), Some(5000));
-    let robots = read("User-agent: a\nCrawl-delay: 2\nCrawl-delay: 7\nCrawl-delay: x\n\nUser-agent: a\nCrawl-delay: 5\n");
+    let robots = read(
+        "User-agent: a\nCrawl-delay: 2\nCrawl-delay: 7\nCrawl-delay: x\n\nUser-agent: a\nCrawl-delay: 5\n",
+    );
     assert_eq!(
         robots.agent("a", Grouping::Named).crawl_delay(),
         Some(Duration::from_secs(7))
@@ -216,15 +252,27 @@ fn the_status_of_the_answer_says_what_a_missing_file_means() {
     for status in [300, 301, 399, 400, 403, 404, 410, 428, 430, 499] {
         let robots = Robots::answered(status, disallowing, Limits::new());
         assert_eq!(robots.availability(), Availability::Unavailable, "{status}");
-        assert_eq!(said(&robots, "x", Grouping::Named, &["/"]), [(true, "unavailable")]);
+        assert_eq!(
+            said(&robots, "x", Grouping::Named, &["/"]),
+            [(true, "unavailable")]
+        );
     }
     for status in [0, 100, 199, 429, 500, 503, 599, 600, 999] {
         let robots = Robots::answered(status, "", Limits::new());
         assert_eq!(robots.availability(), Availability::Unreachable, "{status}");
-        assert_eq!(said(&robots, "x", Grouping::Named, &["/robots.txt"]), [(false, "unreachable")]);
+        assert_eq!(
+            said(&robots, "x", Grouping::Named, &["/robots.txt"]),
+            [(false, "unreachable")]
+        );
     }
-    assert_eq!(Robots::unreachable().availability(), Availability::Unreachable);
-    assert_eq!(Robots::unavailable().availability(), Availability::Unavailable);
+    assert_eq!(
+        Robots::unreachable().availability(),
+        Availability::Unreachable
+    );
+    assert_eq!(
+        Robots::unavailable().availability(),
+        Availability::Unavailable
+    );
     assert_eq!(Availability::Read.name(), "read");
     assert_eq!(Availability::Unavailable.name(), "unavailable");
     assert_eq!(Availability::Unreachable.name(), "unreachable");
@@ -234,7 +282,12 @@ fn the_status_of_the_answer_says_what_a_missing_file_means() {
 fn robots_txt_itself_is_always_allowed_and_an_empty_path_is_the_root() {
     let robots = read("User-agent: *\nDisallow: /\n");
     assert_eq!(
-        said(&robots, "x", Grouping::Named, &["/robots.txt", "", "/robots.txt?x"]),
+        said(
+            &robots,
+            "x",
+            Grouping::Named,
+            &["/robots.txt", "", "/robots.txt?x"]
+        ),
         [(true, "robots_txt"), (false, "matched"), (false, "matched")]
     );
 }
@@ -257,7 +310,10 @@ fn a_text_past_its_bytes_is_read_to_its_last_whole_line() {
     let marked = Robots::read(&format!("\u{feff}{text}"), Limits::new().bytes(text.len()));
     assert!(!marked.cut());
     // A carriage return ends a line as well.
-    let returned = Robots::read("User-agent: *\rDisallow: /a\rDisallow: /b", Limits::new().bytes(27));
+    let returned = Robots::read(
+        "User-agent: *\rDisallow: /a\rDisallow: /b",
+        Limits::new().bytes(27),
+    );
     assert!(returned.cut());
     assert!(!returned.allows("x", "/a"));
     assert!(returned.allows("x", "/b"));
@@ -291,8 +347,17 @@ fn a_path_past_its_bytes_is_disallowed() {
     // far longer than the bound is refused as one just past it.
     let long = format!("/{}", "\u{e9}".repeat(100_000));
     assert_eq!(
-        said(&robots, "x", Grouping::Named, &["/robots.txt", "/robots.txtx", &long]),
-        [(true, "robots_txt"), (false, "too_long"), (false, "too_long")]
+        said(
+            &robots,
+            "x",
+            Grouping::Named,
+            &["/robots.txt", "/robots.txtx", &long]
+        ),
+        [
+            (true, "robots_txt"),
+            (false, "too_long"),
+            (false, "too_long")
+        ]
     );
     let none = Robots::read("User-agent: *\nAllow: /\n", Limits::new().path_bytes(0));
     assert_eq!(
@@ -333,9 +398,15 @@ fn a_hostile_file_is_answered_within_its_steps_and_then_disallows() {
     // An honest question of the same file takes two steps a rule: the `/`,
     // and the byte after it that no rule has.
     let honest = Robots::read(&text, Limits::new().steps(RULES * 2));
-    assert_eq!(said(&honest, "x", Grouping::Named, &["/b"]), [(true, "unmatched")]);
+    assert_eq!(
+        said(&honest, "x", Grouping::Named, &["/b"]),
+        [(true, "unmatched")]
+    );
     let short = Robots::read(&text, Limits::new().steps(RULES * 2 - 1));
-    assert_eq!(said(&short, "x", Grouping::Named, &["/b"]), [(false, "spent")]);
+    assert_eq!(
+        said(&short, "x", Grouping::Named, &["/b"]),
+        [(false, "spent")]
+    );
 }
 
 #[test]
@@ -344,9 +415,15 @@ fn the_steps_of_a_question_are_exactly_what_its_rules_take() {
     // `/a` against `/ab`: two steps and one more to see the rule has
     // ended; `/ab` against `/ab`: three.
     let enough = Robots::read(text, Limits::new().steps(6));
-    assert_eq!(said(&enough, "x", Grouping::Named, &["/ab"]), [(true, "matched")]);
+    assert_eq!(
+        said(&enough, "x", Grouping::Named, &["/ab"]),
+        [(true, "matched")]
+    );
     let short = Robots::read(text, Limits::new().steps(5));
-    assert_eq!(said(&short, "x", Grouping::Named, &["/ab"]), [(false, "spent")]);
+    assert_eq!(
+        said(&short, "x", Grouping::Named, &["/ab"]),
+        [(false, "spent")]
+    );
 }
 
 #[test]
@@ -371,10 +448,16 @@ fn each_verdict_says_whether_it_allows_and_its_name() {
 
 #[test]
 fn the_sitemaps_are_kept_in_order_and_an_empty_one_is_none() {
-    let robots = read("Sitemap: https://a.example/1.xml\nsitemap:https://a.example/2.xml # two\nSitemap:\nUser-agent: *\nSitemap: /3.xml\n");
+    let robots = read(
+        "Sitemap: https://a.example/1.xml\nsitemap:https://a.example/2.xml # two\nSitemap:\nUser-agent: *\nSitemap: /3.xml\n",
+    );
     assert_eq!(
         robots.sitemaps(),
-        ["https://a.example/1.xml", "https://a.example/2.xml", "/3.xml"]
+        [
+            "https://a.example/1.xml",
+            "https://a.example/2.xml",
+            "/3.xml"
+        ]
     );
 }
 

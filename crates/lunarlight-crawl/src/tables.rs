@@ -6,8 +6,8 @@ use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
 use crate::{
-    IMAGE_NAMESPACE, Kind, Limits, MOST_CRAWL_DELAY_SECONDS, MOST_DEPTH, MOST_ENTRIES,
-    MOST_IMAGES, MOST_SITEMAP_BYTES, NAMESPACE, WriteError,
+    IMAGE_NAMESPACE, Kind, Limits, MOST_CRAWL_DELAY_SECONDS, MOST_DEPTH, MOST_ENTRIES, MOST_IMAGES,
+    MOST_SITEMAP_BYTES, NAMESPACE, WriteError,
 };
 
 #[test]

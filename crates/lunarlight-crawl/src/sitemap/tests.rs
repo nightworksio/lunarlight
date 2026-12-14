@@ -56,7 +56,9 @@ fn an_index_is_read_as_its_sitemaps_and_nothing_of_a_page() {
 
 #[test]
 fn a_prefix_or_a_namespace_does_not_change_what_an_element_is() {
-    let sitemap = read("<s:urlset xmlns:s=\"urn:x\"><s:url><s:loc>https://e.example/</s:loc></s:url></s:urlset>");
+    let sitemap = read(
+        "<s:urlset xmlns:s=\"urn:x\"><s:url><s:loc>https://e.example/</s:loc></s:url></s:urlset>",
+    );
     assert_eq!(sitemap.entries(), [Entry::new("https://e.example/")]);
 }
 
@@ -70,16 +72,31 @@ fn what_is_no_sitemap_is_refused_by_what_it_is() {
         refused(b"<!DOCTYPE html><html></html>", limits),
         Kind::Xml(_)
     ));
-    assert!(matches!(refused(b"<urlset><url></urlset>", limits), Kind::Xml(_)));
-    assert!(matches!(refused(b"<urlset>&nbsp;</urlset>", limits), Kind::Xml(_)));
-    assert!(matches!(refused(b"<urlset/><urlset/>", limits), Kind::Xml(_)));
+    assert!(matches!(
+        refused(b"<urlset><url></urlset>", limits),
+        Kind::Xml(_)
+    ));
+    assert!(matches!(
+        refused(b"<urlset>&nbsp;</urlset>", limits),
+        Kind::Xml(_)
+    ));
+    assert!(matches!(
+        refused(b"<urlset/><urlset/>", limits),
+        Kind::Xml(_)
+    ));
     assert_eq!(refused(b"<urlset>\xff</urlset>", limits), Kind::Encoding);
-    let deep = format!("<urlset><url>{}</url></urlset>", "<a>".repeat(15) + &"</a>".repeat(15));
+    let deep = format!(
+        "<urlset><url>{}</url></urlset>",
+        "<a>".repeat(15) + &"</a>".repeat(15)
+    );
     assert_eq!(
         refused(deep.as_bytes(), limits),
         Kind::TooDeep { limit: MOST_DEPTH }
     );
-    let shallow = format!("<urlset><url>{}</url></urlset>", "<a>".repeat(14) + &"</a>".repeat(14));
+    let shallow = format!(
+        "<urlset><url>{}</url></urlset>",
+        "<a>".repeat(14) + &"</a>".repeat(14)
+    );
     assert!(Sitemap::read(shallow.as_bytes(), limits).is_ok());
 }
 
@@ -88,7 +105,12 @@ fn a_sitemap_past_its_limits_is_refused_whole() {
     let text = "<urlset><url><loc>/a</loc></url><url><loc>/b</loc></url></urlset>";
     let too_large = Sitemap::read(text.as_bytes(), Limits::new().sitemap_bytes(text.len() - 1));
     let error = too_large.unwrap_err();
-    assert_eq!(error.reason(), Kind::TooLarge { limit: text.len() - 1 });
+    assert_eq!(
+        error.reason(),
+        Kind::TooLarge {
+            limit: text.len() - 1
+        }
+    );
     assert_eq!(error.at(), text.len() - 1);
     assert!(Sitemap::read(text.as_bytes(), Limits::new().sitemap_bytes(text.len())).is_ok());
     let error = Sitemap::read(text.as_bytes(), Limits::new().entries(1)).unwrap_err();
@@ -155,11 +177,9 @@ fn an_index_writes_where_each_sitemap_is_and_when_it_changed() {
 
 #[test]
 fn a_page_s_images_are_written_once_each_and_their_namespace_only_where_one_is() {
-    let plain = Sitemap::urls(vec![
-        Entry::new("https://e.example/empty").with_image(""),
-    ])
-    .write()
-    .unwrap();
+    let plain = Sitemap::urls(vec![Entry::new("https://e.example/empty").with_image("")])
+        .write()
+        .unwrap();
     assert!(!plain.contains("image"), "{plain}");
     let pictured = Sitemap::urls(vec![
         Entry::new("https://e.example/about")
@@ -214,7 +234,9 @@ fn a_character_xml_cannot_hold_is_refused_with_its_entry() {
         Sitemap::urls(entries).write(),
         Err(WriteError::Unwritable { entry: 2 })
     );
-    let index = Sitemap::index(vec![Entry::new("https://e.example/b").with_image("\u{fffe}")]);
+    let index = Sitemap::index(vec![
+        Entry::new("https://e.example/b").with_image("\u{fffe}"),
+    ]);
     assert!(index.write().is_ok());
 }
 
