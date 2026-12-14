@@ -243,6 +243,17 @@ describe('a file of settings', () => {
         expect(inspect(ini)).not.toContain('secret');
     });
 
+    test('keeps the comment after a value it sets, and quotes one that would run on', () => {
+        const env = Dotenv.read('KEY=old # was\nA=\'x\'junk\nB="x" # note\n');
+        env.set('KEY', 'new');
+        env.set('A', 'y');
+        env.set('B', '');
+        expect(env.text).toBe('KEY=new # was\nA="y"junk\nB="" # note\n');
+        expect([env.get('A')?.text, env.get('B')?.text]).toEqual(['y', '']);
+        env.set('B', 'z');
+        expect(env.text).toBe('KEY=new # was\nA="y"junk\nB=z # note\n');
+    });
+
     test("is edited with json's edits, every line of a key at once", () => {
         const env = Dotenv.read('# a\nexport A = 1 # one\nB=2\nA=3\n');
         const missing = refusal(() => {

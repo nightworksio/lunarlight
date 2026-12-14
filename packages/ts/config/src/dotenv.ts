@@ -6,7 +6,7 @@ import { trimmed, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
 import { ConfigError, placed } from './error.ts';
 import { Limits } from './limits.ts';
 import { type Line, lineEnd, linesOf, taken } from './lines.ts';
-import { closed, unquoted, written } from './quoted.ts';
+import { bare, closed, unquoted, written, writtenBefore } from './quoted.ts';
 import type { DotenvValue } from './value.ts';
 
 /** One setting, and where it is written. */
@@ -17,7 +17,11 @@ interface Entry {
     readonly value: DotenvValue;
     /** Where its first line starts. */
     readonly start: number;
-    /** What follows its `=` and the white space after it, to the end of its last line's text. */
+    /**
+     * Its value as written: from after its `=` and the white space after it to its closing quote,
+     * or where it is unquoted to the comment after it and the white space before that; to the end
+     * of its line's text where it opens a quote nothing closes.
+     */
     readonly raw: number;
     readonly rawEnd: number;
     /** Where the line after its last starts. */
@@ -89,8 +93,10 @@ export class Dotenv {
 
     /**
      * Sets `key`, which the file sets, to `value`, written so that Compose reads back exactly
-     * `value` and expands nothing in it. What follows its `=` is rewritten but for the white space
-     * straight after it; where it is set more than once, the last, which Compose reads.
+     * `value` and expands nothing in it. Its value as written is rewritten, its quotes among them,
+     * and the white space straight after its `=` and a comment after it stay, which keeps it under
+     * the comment that explains it and beside the one that says what it is; where it is set more
+     * than once, the last, which Compose reads.
      *
      * @throws {ConfigError} `key` for a key Compose would not read, `no_path` for one the file does
      * not set, `unclosed` where a setting before it opens a quote nothing closes, which the value
@@ -100,7 +106,9 @@ export class Dotenv {
     set(key: string, value: string): void {
         const entry = this.#found(key);
         const text = this.#text;
-        const changed = text.slice(0, entry.raw) + written(value) + text.slice(entry.rawEnd);
+        const tail = /^[^\n\r]*/u.exec(text.slice(entry.rawEnd))?.[0] ?? '';
+        const changed =
+            text.slice(0, entry.raw) + writtenBefore(value, tail) + text.slice(entry.rawEnd);
         this.#written(key, value, changed);
     }
 
@@ -147,10 +155,12 @@ export class Dotenv {
         if (read.get(key)?.text !== value || read.#others(key) !== this.#others(key)) {
             // The setting that opens a quote nothing closes, and not one whose value, read, starts
             // with a quote, as `K="'"` does: nothing but such a quote changes how the settings
-            // after it read, so there is one.
-            const [opening] = this.#entries.filter((held) => held.open) as [Entry];
-            const at = utf8(text.slice(0, opening.start)).length;
-            throw new ConfigError('unclosed', placed(utf8(text), at), [opening.key]);
+            // after it read. Where none is found, the start of the file is the place, and no
+            // setting is named.
+            const opening = this.#entries.find((held) => held.open);
+            const at = opening === undefined ? 0 : utf8(text.slice(0, opening.start)).length;
+            const path = opening === undefined ? undefined : [opening.key];
+            throw new ConfigError('unclosed', placed(utf8(text), at), path);
         }
         this.#become(read);
     }
@@ -282,6 +292,8 @@ function entry(
         const value = unquoted(after);
         // A value that starts with a quote and is not closed opens one.
         const open = text[valueAt] === '"' || text[valueAt] === "'";
+        const kept = bare(text.slice(valueAt, line.content));
+        const rawEnd = open ? line.content : valueAt + kept.length;
         return [
             {
                 key,
@@ -289,7 +301,7 @@ function entry(
                 value,
                 start: line.start,
                 raw: valueAt,
-                rawEnd: line.content,
+                rawEnd,
                 end: line.end,
                 open,
             },
@@ -314,7 +326,7 @@ function entry(
             value,
             start: line.start,
             raw: valueAt,
-            rawEnd: last.content,
+            rawEnd: closing + 1,
             end: last.end,
             open: false,
         },

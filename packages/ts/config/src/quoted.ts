@@ -31,7 +31,7 @@ const ESCAPES: Readonly<Record<string, string>> = {
  * and `\r` written as their escapes so that the value stays on its line.
  */
 export function written(value: string): string {
-    if (/^[A-Za-z0-9_\-./:@+,=%~]*$/u.test(value)) {
+    if (plain(value)) {
         return value;
     }
     const escaped = value
@@ -39,6 +39,25 @@ export function written(value: string): string {
         .replaceAll('\n', String.raw`\n`)
         .replaceAll('\r', String.raw`\r`);
     return `"${escaped}"`;
+}
+
+/**
+ * The value as it is written before `tail`, what stays of its line after it: as {@link written}
+ * writes it, and in double quotes where it is plain and Compose would read `tail`, or a comment
+ * right after the `=`, as more of it. A quoted value ends at its quote, and whatever follows on the
+ * line is not read; a plain one runs on to ` #`.
+ */
+export function writtenBefore(value: string, tail: string): string {
+    const out = written(value);
+    if (!plain(value) || bare(`${out}${tail}`.replace(/^[ \t]+/u, '')) === out) {
+        return out;
+    }
+    return `"${value}"`;
+}
+
+/** Whether `value` is written as it is: it holds nothing but letters, digits and `_-./:@+,=%~`. */
+function plain(value: string): boolean {
+    return /^[A-Za-z0-9_\-./:@+,=%~]*$/u.test(value);
 }
 
 /**
@@ -90,9 +109,17 @@ export function unquoted(raw: string): DotenvValue {
     if (text.startsWith('"') || text.startsWith("'")) {
         return new DotenvValue(text, false);
     }
-    const cut = text.indexOf(' #');
-    const value = trimmedEnd(cut < 0 ? text : text.slice(0, cut), ' \t\r\v\f');
+    const value = bare(text);
     return new DotenvValue(value.replaceAll('$$', '$'), refers(value));
+}
+
+/**
+ * The value an unquoted `text` holds, from its first character: up to ` #`, and white space at its
+ * end gone. What follows is a comment, or white space before one, which is not the value's.
+ */
+export function bare(text: string): string {
+    const cut = text.indexOf(' #');
+    return trimmedEnd(cut < 0 ? text : text.slice(0, cut), ' \t\r\v\f');
 }
 
 /** The escapes a double-quoted value takes, with `\$` kept as the `$$` that stands for one `$`. */
