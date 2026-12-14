@@ -100,10 +100,7 @@ fn private(input: &Value) -> Value {
     use lunarlight_crypto::pem;
     use lunarlight_secret::Secret;
     let der = bytes(&input["der"]);
-    let der = match input.get("name") {
-        Some(name) => Secret::named(text(name), der),
-        None => Secret::new(der),
-    };
+    let der = Secret::named_if(input.get("name").map(text), der);
     let block = pem::armour_private(&der);
     let written = block.expose();
     let mut lines: Vec<&str> = written.lines().collect();
