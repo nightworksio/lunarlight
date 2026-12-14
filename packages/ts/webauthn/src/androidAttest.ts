@@ -403,8 +403,10 @@ function appOf(members: JsonObject): AndroidApp {
  */
 function holds(app: App): boolean {
     const { signatures } = app;
+    const parts = app.package.split('.');
     return (
-        /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/u.test(app.package) &&
+        parts.length >= 2 &&
+        parts.every((part) => /^[A-Za-z][A-Za-z0-9_]*$/u.test(part)) &&
         signatures.length > 0 &&
         signatures.every((signature) => signature.length === 32) &&
         signatures.every(

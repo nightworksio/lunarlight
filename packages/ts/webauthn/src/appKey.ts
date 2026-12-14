@@ -29,7 +29,8 @@ const U32: readonly [bigint, bigint] = [0n, 0xff_ff_ff_ffn];
 export function isAppId(appId: string): boolean {
     return (
         utf8(appId).length <= MOST_APP_ID_BYTES &&
-        /^[A-Z0-9]{10}\.[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*$/u.test(appId)
+        /^[A-Z0-9]{10}\.[A-Za-z0-9-](?:[A-Za-z0-9.-]*[A-Za-z0-9-])?$/u.test(appId) &&
+        !appId.includes('..')
     );
 }
 
