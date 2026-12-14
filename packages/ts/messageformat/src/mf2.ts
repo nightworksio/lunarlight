@@ -23,7 +23,8 @@ export function parseMf2(bytes: Uint8Array): [Declaration[], Pattern, MessageErr
     const reader = new Reader(bytes);
     const mf2 = new Mf2(reader);
     let start = 0;
-    while (start < bytes.length && blank(point(bytes, start))) {
+    // Past the end is a zero, which is no space.
+    while (blank(point(bytes, start))) {
         start += width(item(bytes, start, 0));
     }
     const first = bytes[start];
@@ -145,11 +146,10 @@ class Mf2 {
             try {
                 variants.push(this.variant());
             } catch (error) {
+                // The pattern of keys that cannot be read is read next, as a variant with none: a
+                // message with an error is not written, so no variant of it is ever chosen.
                 reader.fail(mistaken(error));
                 reader.resume(['{{']);
-                if (reader.eat('{{')) {
-                    this.pattern(true);
-                }
             }
             this.space();
             if (reader.peek() === undefined) {
@@ -291,7 +291,8 @@ class Mf2 {
         }
         let annotation = undefined;
         if (operand === undefined || this.afterSpace((code) => code === 0x3a)) {
-            reader.need(':', 'a function');
+            // The `:` is next, either way.
+            reader.next();
             const name = this.identifier();
             annotation = { name, options: this.options() };
         }
