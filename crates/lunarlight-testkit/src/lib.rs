@@ -11,9 +11,9 @@
 //!
 //! - A fake of every port of the layers below. [`FakeClock`], [`FakeTimer`],
 //!   [`FakeRandom`], [`FakeSecrets`], [`FakeResolver`], [`FakeSeen`],
-//!   [`FakeKv`], [`FakeBucket`], [`FakeFiles`] and [`FakeKept`] do what
-//!   their port says, in memory, and [`FakeKept`] can be told to fail or
-//!   to lose its writes to another process. [`FakeFunction`] and
+//!   [`FakeKv`], [`FakeBucket`], [`FakeFiles`], [`FakeObjects`] and
+//!   [`FakeKept`] do what their port says, in memory, and [`FakeKept`] can
+//!   be told to fail or to lose its writes to another process. [`FakeFunction`] and
 //!   [`FakeServe`] answer an invocation and a request as the test says,
 //!   and keep what they were handed. [`FakeCrypto`] signs, verifies, seals
 //!   and agrees keys with no cryptography in it, for the test of what
@@ -152,6 +152,8 @@ mod lambda;
 pub mod live;
 mod mix;
 pub mod mutate;
+#[cfg(feature = "files")]
+mod objects;
 mod polled;
 #[cfg(feature = "rand")]
 mod random;
@@ -206,6 +208,8 @@ pub use kv::FakeKv;
 #[cfg(feature = "aws-lambda")]
 pub use lambda::{FakeFunction, FakeServe};
 pub use mix::Seeded;
+#[cfg(feature = "files")]
+pub use objects::FakeObjects;
 pub use polled::{StillWaiting, answered, poll_once};
 #[cfg(feature = "rand")]
 pub use random::FakeRandom;

@@ -13,9 +13,9 @@ What is here:
 
 - A fake of every port of the layers below. `FakeClock`, `FakeTimer`,
   `FakeRandom`, `FakeSecrets`, `FakeResolver`, `FakeSeen`,
-  `FakeKv`, `FakeBucket`, `FakeFiles` and `FakeKept` do what
-  their port says, in memory, and `FakeKept` can be told to fail or
-  to lose its writes to another process. `FakeFunction` and
+  `FakeKv`, `FakeBucket`, `FakeFiles`, `FakeObjects` and
+  `FakeKept` do what their port says, in memory, and `FakeKept` can
+  be told to fail or to lose its writes to another process. `FakeFunction` and
   `FakeServe` answer an invocation and a request as the test says,
   and keep what they were handed. `FakeCrypto` signs, verifies, seals
   and agrees keys with no cryptography in it, for the test of what
