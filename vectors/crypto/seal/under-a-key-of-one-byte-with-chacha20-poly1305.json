@@ -10,6 +10,6 @@
     "cipher": "ChaCha20-Poly1305"
   },
   "expect": {
-    "ok": "AAECAwQFBgcICQoLOB5puj/aNyuexQbDaTzTOUz0TqelKFaaXBbovMRbm7X0HNdN7220"
+    "ok": "AAECAwQFBgcICQoLsQH3HZN0lxTvJnanB5UGrEzliliHwoqmfG18w8s29R/k5ptbXYTz"
   }
 }

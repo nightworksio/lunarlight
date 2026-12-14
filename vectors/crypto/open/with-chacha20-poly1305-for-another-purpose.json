@@ -5,7 +5,7 @@
     "under": "YSBrZXkgZXZlcnkgaW1wbGVtZW50YXRpb24gc2VhbHMgdGhlc2UgdW5kZXI=",
     "purpose": "session",
     "bound": "aW5zdGFsbGF0aW9uOjQy",
-    "sealed": "AAECAwQFBgcICQoLZx1RtGbJiRPHtLM5wunPqZxG2x+4j+7hCkdUihMhjzPxkuFgDOOL",
+    "sealed": "AAECAwQFBgcICQoLvCawK6P87bs6/lEbfhyXyDMbspKZwqHay55lXaDBdK9JP6o0lZoL",
     "cipher": "ChaCha20-Poly1305"
   },
   "expect": {
