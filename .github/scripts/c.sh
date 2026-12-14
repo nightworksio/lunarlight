@@ -23,14 +23,14 @@ header="${crate}/lunarlight.h"
 
 # The header as the pinned cbindgen writes it, into the file named.
 written() {
-  local pinned found
+  local into="$1" pinned found
   pinned="$(.github/scripts/install-tool.sh --version cbindgen)"
   found="$(cbindgen --version 2>/dev/null | awk '{ print $2 }' || true)"
   if [[ "$found" != "$pinned" ]]; then
     echo "c: the header is written by cbindgen ${pinned}, and the command on the PATH is ${found:-missing}; install-tool.sh cbindgen installs it" >&2
     exit 1
   fi
-  cbindgen --quiet --config "${crate}/cbindgen.toml" --crate lunarlight-c --output "$1" "$crate"
+  cbindgen --quiet --config "${crate}/cbindgen.toml" --crate lunarlight-c --output "$into" "$crate"
 }
 
 header() {
