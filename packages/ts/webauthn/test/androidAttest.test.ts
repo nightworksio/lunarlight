@@ -58,7 +58,11 @@ test('a made key is taken and answered', async () => {
 test('an unlocked or unverified phone is taken only where the check says so', async () => {
     const roots = [madeRoot()];
     const strict = AndroidAttest.of({ apps: [APP], roots });
-    const trusting = AndroidAttest.of({ apps: [APP], roots, trustUnlockedOrUnverifiedDevices: true });
+    const trusting = AndroidAttest.of({
+        apps: [APP],
+        roots,
+        trustUnlockedOrUnverifiedDevices: true,
+    });
     const software = AndroidAttest.of({ apps: [APP], roots, securityLevel: 'software' });
     for (const path of [
         'attestation/made/unlocked',

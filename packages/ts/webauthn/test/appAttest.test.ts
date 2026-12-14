@@ -79,7 +79,10 @@ test('Apple’s sample is refused by the first check it fails', async () => {
     const check = AppAttest.of({ appIds: [APP] });
     const id = bytes(SAMPLE, 'key_id');
     expect(await rejected(sample(check, id, undefined, 1_777_000_000))).toBe('chain');
-    const elsewhere = AppAttest.of({ appIds: [APP], roots: [x509.Certificate.read(fromHex(ROOT))] });
+    const elsewhere = AppAttest.of({
+        appIds: [APP],
+        roots: [x509.Certificate.read(fromHex(ROOT))],
+    });
     expect(await rejected(sample(elsewhere))).toBe('no_root');
     expect(await rejected(sample(check, id, utf8('another')))).toBe('nonce');
     expect(await rejected(sample(check, id.subarray(0, 31)))).toBe('key_id');
@@ -109,16 +112,10 @@ test('an attestation is an App Attest object with a chain and a receipt', async 
         );
     expect(await attest(object('a0'))).toBe('attestation_statement');
     // {"x5c": [h'00'], "receipt": h''}: read whole, then the data is short.
-    expect(await attest(object('a263783563814100677265636569707440'))).toBe(
-        'authenticator_data',
-    );
+    expect(await attest(object('a263783563814100677265636569707440'))).toBe('authenticator_data');
     // {"x5c": [h'00'], "receipt": h'ff'}
     const [x5c, receipt] = statement(hex('a263783563814100677265636569707441ff'));
-    expect([x5c.own, x5c.above, receipt]).toEqual([
-        Uint8Array.of(0),
-        [],
-        Uint8Array.of(0xff),
-    ]);
+    expect([x5c.own, x5c.above, receipt]).toEqual([Uint8Array.of(0), [], Uint8Array.of(0xff)]);
     for (const refused of [
         // No x5c, no receipt, an empty chain, a receipt of text, a certificate of text, a member
         // besides them, and a list.
@@ -130,7 +127,10 @@ test('an attestation is an App Attest object with a chain and a receipt', async 
         'a3637369674063783563814100677265636569707440',
         '80',
     ]) {
-        expect(thrown(() => statement(hex(refused))), refused).toBe('attestation_statement');
+        expect(
+            thrown(() => statement(hex(refused))),
+            refused,
+        ).toBe('attestation_statement');
     }
 });
 
@@ -148,7 +148,10 @@ test('an assertion is a map of its signature and its data alone', () => {
         '8241014102',
         '',
     ]) {
-        expect(thrown(() => readAssertion(hex(refused))), refused).toBe('assertion');
+        expect(
+            thrown(() => readAssertion(hex(refused))),
+            refused,
+        ).toBe('assertion');
     }
 });
 
@@ -165,9 +168,7 @@ test('an assertion counts up and holds to the key’s app and environment', asyn
     ]);
     // The key as the assertion left it takes it no more.
     expect(await rejected(check.assert(asserted.key, assertion, hash))).toBe('counter');
-    expect(await rejected(check.assert(key, assertion, utf8('another request')))).toBe(
-        'signature',
-    );
+    expect(await rejected(check.assert(key, assertion, utf8('another request')))).toBe('signature');
     const other = AppAttest.of({ appIds: ['ABCDE12345.org.example.other'], roots: check.roots() });
     expect(await rejected(other.assert(key, assertion, hash))).toBe('rp_id_hash');
     const developing = AppAttest.of({ appIds: [key.appId], environments: ['development'] });

@@ -74,11 +74,7 @@ const attested = await check.attest(keyId, attestation, clientDataHash, new Date
 store(attested.key.toJson());
 
 // Asserting: the key kept, brought up to date and kept in its place.
-const asserted = await check.assert(
-    AppKey.fromJson(lookUp(keyId)),
-    assertion,
-    clientDataHash,
-);
+const asserted = await check.assert(AppKey.fromJson(lookUp(keyId)), assertion, clientDataHash);
 store(asserted.key.toJson());
 ```
 

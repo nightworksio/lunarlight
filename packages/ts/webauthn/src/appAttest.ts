@@ -189,8 +189,7 @@ export class AppAttest {
         }
         const appIds = texts(members.list('app_ids'));
         const named = members.value('environments');
-        const environments =
-            named === undefined ? undefined : texts(named).map(environment);
+        const environments = named === undefined ? undefined : texts(named).map(environment);
         const written = members.value('roots');
         const roots = written === undefined ? undefined : texts(written).map(root);
         return AppAttest.of({
@@ -311,10 +310,7 @@ export class AppAttest {
         if (!(await holds(verify, 'EcdsaP256Sha256', key.publicKey, signed, signature))) {
             return refuse('signature');
         }
-        if (
-            !this.#appIds.includes(key.appId) ||
-            !same(data.rpIdHash, sha256(utf8(key.appId)))
-        ) {
+        if (!this.#appIds.includes(key.appId) || !same(data.rpIdHash, sha256(utf8(key.appId)))) {
             return refuse('rp_id_hash');
         }
         if (!this.#environments.includes(key.environment)) {

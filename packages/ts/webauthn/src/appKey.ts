@@ -106,8 +106,7 @@ export class AppKey {
         const appId = members.text('app_id');
         const counter = Number(members.integer('counter', U32));
         const environment =
-            ENVIRONMENTS.find((name) => name === members.text('environment')) ??
-            members.refuse();
+            ENVIRONMENTS.find((name) => name === members.text('environment')) ?? members.refuse();
         const point = members.bytes('key');
         const publicKey = readOr('app_key', () => PublicKey.ec('P-256', point));
         const keyId = members.bytes('key_id');

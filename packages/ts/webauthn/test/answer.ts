@@ -49,16 +49,16 @@ export async function answer(input: Fields): Promise<unknown> {
                 fields(rest, ['configuration', 'key_id', 'attestation', 'client_data_hash', 'now']),
             );
         case 'app-attest/assertion':
-            return assertion(fields(rest, ['configuration', 'key', 'assertion', 'client_data_hash']));
+            return assertion(
+                fields(rest, ['configuration', 'key', 'assertion', 'client_data_hash']),
+            );
         case 'app-attest/key':
             return AppKey.fromJson(text(fields(rest, ['key'])['key'])).toJson();
         case 'android-attest/configuration':
             AndroidAttest.fromJson(text(fields(rest, ['configuration'])['configuration']));
             return true;
         case 'android-attest/attestation':
-            return androidAttestation(
-                fields(rest, ['configuration', 'chain', 'challenge', 'now']),
-            );
+            return androidAttestation(fields(rest, ['configuration', 'chain', 'challenge', 'now']));
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }

@@ -26,7 +26,13 @@
 // read.
 
 import { same, utf8 } from '@nightworksio/lunarlight-bytes';
-import { type PublicKey, type Verify, der, fromBase64url, x509 } from '@nightworksio/lunarlight-crypto';
+import {
+    type PublicKey,
+    type Verify,
+    der,
+    fromBase64url,
+    x509,
+} from '@nightworksio/lunarlight-crypto';
 import { verify as verified } from '@nightworksio/lunarlight-crypto-rustcrypto';
 
 import {
@@ -214,7 +220,9 @@ export class AndroidAttest {
         if (members.names().some((name) => !MEMBERS.includes(name))) {
             return members.refuse();
         }
-        const apps = members.list('apps').map((value) => appOf(JsonObject.of(value, 'configuration')));
+        const apps = members
+            .list('apps')
+            .map((value) => appOf(JsonObject.of(value, 'configuration')));
         const level = members.value('security_level');
         const trusting = members.value(TRUSTING) === undefined ? undefined : members.flag(TRUSTING);
         const written = members.value('roots');

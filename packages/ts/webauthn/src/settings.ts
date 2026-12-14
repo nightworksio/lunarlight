@@ -194,9 +194,7 @@ export function built(configuration: Configuration): Settings {
         const roots = rootsOf(settings, format);
         return (
             roots.length > 0 &&
-            (!readsChains(format) ||
-                !settings.formats.includes(format) ||
-                !rootsOnce(roots))
+            (!readsChains(format) || !settings.formats.includes(format) || !rootsOnce(roots))
         );
     });
     const rootless = settings.formats.some(
