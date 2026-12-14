@@ -37,6 +37,10 @@ impl Notebook {
 }
 
 impl Journal for Notebook {
+    fn start(&self) -> &'static str {
+        "s1"
+    }
+
     async fn record(&self, step: &str, work: Work) -> Result<Vec<u8>, Stop> {
         let found = self.records.lock().unwrap().get(step).cloned();
         if let Some(found) = found {
@@ -94,7 +98,7 @@ fn a_step_does_its_work_once_and_a_replay_reads_its_record_back() {
     let value: String = answered(first.run("fetch", TRIES, counted(&tries)))
         .unwrap()
         .unwrap();
-    assert_eq!(value, "orders/o-1/fetch-1/1");
+    assert_eq!(value, "orders/o-1/s1/fetch-1/1");
     let replayed = steps(&notebook);
     let again: String = answered(replayed.run("fetch", TRIES, counted(&tries)))
         .unwrap()
@@ -121,12 +125,12 @@ fn each_step_of_one_name_in_a_loop_is_a_step_of_its_own() {
     assert_eq!(
         keys,
         [
-            "orders/o-1/item-1/1",
-            "orders/o-1/item-2/1",
-            "orders/o-1/item-3/1"
+            "orders/o-1/s1/item-1/1",
+            "orders/o-1/s1/item-2/1",
+            "orders/o-1/s1/item-3/1"
         ]
     );
-    assert_eq!(last, "orders/o-1/other-1/1");
+    assert_eq!(last, "orders/o-1/s1/other-1/1");
     assert_eq!(tries.load(Ordering::SeqCst), 4);
 }
 

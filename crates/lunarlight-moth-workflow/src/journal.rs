@@ -52,6 +52,15 @@ lunarlight_port::port! {
     /// of its turn among the steps of that name and the number of its try,
     /// so that no two steps of a run share one.
     pub trait Journal: Sync {
+        /// The start of the instance whose steps it records: a name each
+        /// start of an instance has of its own, kept by the host, which
+        /// each try's [`Attempt::key`](crate::Attempt::key) carries, so
+        /// that an instance forgotten and started again under its id
+        /// keys its work afresh. Empty where the host gives none.
+        fn start(&self) -> &str => start_erased {
+            ""
+        }
+
         /// The record kept under `step`, or else `work`'s, recorded first.
         ///
         /// # Errors

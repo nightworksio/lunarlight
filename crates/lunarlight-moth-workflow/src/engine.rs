@@ -480,6 +480,7 @@ where
                 leases: Arc::clone(&self.leases),
                 work: work.clone(),
                 steps: steps(workflow.as_str(), id.as_str(), &kept.start),
+                start: kept.start.clone(),
                 held: Mutex::new(Some(held)),
                 turn: Gate::new(NonZeroUsize::MIN),
             });
@@ -823,6 +824,8 @@ struct Ledger<K, C> {
     work: String,
     /// The prefix its steps are kept under.
     steps: Vec<String>,
+    /// The start of the instance it runs.
+    start: String,
     /// The lease as it was last taken or renewed, `None` once it was lost.
     held: Mutex<Option<Held>>,
     /// One renewal at a time. Steps run at once each renew the lease, and
@@ -887,6 +890,10 @@ impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Ledger<K, C> {
 }
 
 impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Journal for Ledger<K, C> {
+    fn start(&self) -> &str {
+        &self.start
+    }
+
     async fn record(&self, step: &str, work: Work) -> Result<Vec<u8>, Stop> {
         let key = self.key(step);
         if let Some(found) = self.kv.get(&key).await.map_err(Stop::unreached)? {

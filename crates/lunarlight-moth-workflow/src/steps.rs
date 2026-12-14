@@ -77,13 +77,17 @@ impl Attempt {
         self.number
     }
 
-    /// The try's key: the workflow's name, the instance's id, the step's
-    /// name and turn, and the try's number, each after a `/`.
+    /// The try's key: the workflow's name, the instance's id, the start
+    /// of the instance its journal gives, the step's name and turn, and
+    /// the try's number, each after a `/`.
     ///
     /// A try that stopped before it was recorded is made again, on its
     /// key, by the run that goes on from it: so a request a step sends
     /// carries the key as its `Idempotency-Key`, and a row it writes is
-    /// written under it, and the work is done once whatever the runs.
+    /// written under it, and the work is done once whatever the runs. An
+    /// instance forgotten and started again under its id is a start of its
+    /// own, so none of its keys is one an earlier start's work was done
+    /// under.
     #[must_use]
     pub fn key(&self) -> &str {
         &self.key
@@ -164,9 +168,11 @@ impl Steps {
         let mut number = 1;
         loop {
             let key = format!("{base}/{number}");
+            let (workflow, instance) = (&self.inner.workflow, &self.inner.instance);
+            let start = self.inner.journal.start_erased();
             let attempt = Attempt {
                 number,
-                key: format!("{}/{}/{key}", self.inner.workflow, self.inner.instance),
+                key: format!("{workflow}/{instance}/{start}/{key}"),
             };
             let (work, inner) = (Arc::clone(&work), Arc::clone(&self.inner));
             let begun = Work::new(move || -> Boxed<'static, Vec<u8>> {

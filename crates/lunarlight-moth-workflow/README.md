@@ -62,7 +62,11 @@ keeps why.
 A step's work is done at least once: a runner that stops after the
 work and before its record leaves the work to be done again by the run
 that goes on. So work that must not be done twice is keyed by its try's
-`Attempt::key`, as a request's `Idempotency-Key` or a row's key.
+`Attempt::key`, as a request's `Idempotency-Key` or a row's key. The
+key carries the instance's start, a name the host gives each start of
+an instance through `Journal::start`, so that an instance forgotten
+and started again under its id keys its work afresh, and a service
+does not answer it with what an earlier start's work came to.
 
 ## Hosts
 

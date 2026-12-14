@@ -489,6 +489,12 @@ fn a_runner_that_finds_the_instance_changed_once_it_holds_the_lease_leaves_it() 
     assert_eq!(*log.lock().unwrap(), ["charge 1", "ship 1"]);
 }
 
+/// The start of the open instance `of`, as its record keeps it.
+fn start_of(shared: &Shared, of: &str) -> String {
+    let record = kept_at(&shared.kv, &key("orders", "instances", of)).unwrap();
+    Kept::read(&record.value).unwrap().start
+}
+
 /// The tests' workflow of one step, the charge, whose work logs its try's
 /// key, moves the clock past the lease, and does what `meanwhile` does.
 fn slow(log: &Log, clock: &FakeClock, meanwhile: impl Fn() + Send + Sync + 'static) -> Workflows {
@@ -519,9 +525,11 @@ fn a_step_that_outlasts_the_lease_is_recorded_where_nobody_took_it_over() {
     let engine = shared.engine("a");
     started(&engine, "o-1");
     let slow = slow(&log, &shared.clock, || ());
+    let start = start_of(&shared, "o-1");
     let came = answered(engine.run(&slow, &name(), &id("o-1"))).unwrap();
     assert_eq!(came, Ok(Came::Done));
-    assert_eq!(*log.lock().unwrap(), ["charge orders/o-1/charge-1/1"]);
+    let key = format!("charge orders/o-1/{start}/charge-1/1");
+    assert_eq!(*log.lock().unwrap(), [key]);
     assert_eq!(shared.keys(), ["moth-workflow|orders|done|o-1"]);
 }
 
@@ -540,6 +548,7 @@ fn a_runner_whose_lease_was_taken_over_while_a_step_worked_records_nothing_and_a
         }
     };
     let slow = slow(&log, &shared.clock, taken);
+    let start = start_of(&shared, "o-1");
     let lost = answered(one.run(&slow, &name(), &id("o-1"))).unwrap();
     assert_eq!(lost, Ok(Came::Elsewhere));
     assert_eq!(
@@ -557,8 +566,8 @@ fn a_runner_whose_lease_was_taken_over_while_a_step_worked_records_nothing_and_a
         answered(other.run(&workflows, &name(), &id("o-1"))).unwrap(),
         Ok(Came::Done)
     );
-    let key = "charge orders/o-1/charge-1/1";
-    assert_eq!(*log.lock().unwrap(), [key, "charge 1", "ship 1"]);
+    let key = format!("charge orders/o-1/{start}/charge-1/1");
+    assert_eq!(*log.lock().unwrap(), [key.as_str(), "charge 1", "ship 1"]);
 }
 
 /// A future that is not ready the first time it is polled, and asks to be
@@ -1107,6 +1116,47 @@ fn a_runner_that_stopped_once_it_marked_its_instance_done_leaves_the_next_to_let
     assert_eq!(came, Ok(Came::Idle));
     assert_eq!(shared.keys(), ["moth-workflow|orders|done|o-1"]);
     assert_eq!(*log.lock().unwrap(), ["charge 1"]);
+}
+
+#[test]
+fn an_instance_forgotten_and_started_again_keys_its_work_afresh() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    // The charge logs its try's key, and is refused.
+    let keyed = {
+        let log = Arc::clone(&log);
+        let body = move |steps: Steps, _: String| {
+            let log = Arc::clone(&log);
+            async move {
+                let charge = move |attempt: Attempt| {
+                    log.lock().unwrap().push(attempt.key().to_owned());
+                    std::future::ready(Err::<String, Failure>(Failure::never("refused")))
+                };
+                steps.run("charge", TRIES, charge).await?;
+                Ok(())
+            }
+        };
+        Workflows::new()
+            .with(Workflow::new(Flow::new(name()), body))
+            .unwrap()
+    };
+    for _ in 0..2 {
+        started(&engine, "o-1");
+        let came = answered(engine.run(&keyed, &name(), &id("o-1"))).unwrap();
+        assert_eq!(came, Ok(Came::Failed));
+        assert!(
+            answered(engine.forget(&name(), &id("o-1")))
+                .unwrap()
+                .unwrap()
+        );
+    }
+    let keys = log.lock().unwrap().clone();
+    assert_eq!(keys.len(), 2);
+    assert_ne!(keys.first(), keys.last());
+    for key in &keys {
+        assert!(key.starts_with("orders/o-1/"), "{key}");
+        assert!(key.ends_with("/charge-1/1"), "{key}");
+    }
 }
 
 #[test]
