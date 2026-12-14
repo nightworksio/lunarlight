@@ -387,7 +387,8 @@ func value(redactor *redact.Redactor, given []byte) (map[string]any, error) {
 	return map[string]any{"value": read, "report": report}, nil
 }
 
-// redacted is what a redactor of the rules of given answers.
+// redacted is what a redactor of the rules of given answers, of the one
+// input given holds.
 func redacted(given map[string]any) (any, error) {
 	options, err := rules(given)
 	if err != nil {
@@ -406,71 +407,100 @@ func redacted(given map[string]any) (any, error) {
 		return value(redactor, written)
 	}
 	if held, ok := given["nested"].(map[string]any); ok {
-		written, ok := vectors.Nest(held)
-		if !ok {
-			return nil, fmt.Errorf("%v describes no nesting", held)
-		}
-		answer, err := value(redactor, written)
-		if err != nil {
-			return nil, err
-		}
-		described, ok := vectors.Described(held, answer["value"])
-		if !ok {
-			return nil, fmt.Errorf("the answer is not of the nesting given")
-		}
-		return map[string]any{"nested": described, "report": answer["report"]}, nil
+		return redactedNested(redactor, held)
 	}
 	if held, ok := given["repeated"].(map[string]any); ok {
-		written, ok := vectors.Repeat(held)
-		if !ok {
-			return nil, fmt.Errorf("%v describes no list", held)
-		}
-		answer, err := value(redactor, written)
-		if err != nil {
-			return nil, err
-		}
-		repeated, ok := vectors.Repeated(answer["value"])
-		if !ok {
-			return nil, fmt.Errorf("the answer is no list of equal items")
-		}
-		return map[string]any{"repeated": repeated, "report": answer["report"]}, nil
+		return redactedRepeated(redactor, held)
 	}
 	if held, ok := given["text"].(string); ok {
 		return text(redactor, held)
 	}
 	if held, ok := given["taken"].(string); ok {
-		once, err := redactor.Text(held, nil)
-		if err != nil {
-			return nil, err
-		}
-		taken, err := redactor.Taken(held)
-		values := make([]string, 0, len(taken))
-		for _, one := range taken {
-			values = append(values, one.Expose())
-		}
-		return map[string]any{"text": once, "taken": values}, err
+		return redactedTaken(redactor, held)
 	}
 	if _, ok := given["pieces"]; ok {
-		pieces, err := texts(given["pieces"])
-		if err != nil {
-			return nil, err
-		}
-		var stream *redact.Stream
-		if longest, ok := vectors.Int(given["longest_line"]); ok {
-			stream, err = redactor.StreamWithLongestLine(uint32(longest))
-		} else {
-			stream, err = redactor.Stream()
-		}
-		if err != nil {
-			return nil, err
-		}
-		raw := make([][]byte, 0, len(pieces))
-		for _, piece := range pieces {
-			raw = append(raw, []byte(piece))
-		}
-		return streamed(stream, raw)
+		return redactedPieces(redactor, given)
 	}
-	lines, err := texts(given["lines"])
+	return keptLines(redactor, given["lines"])
+}
+
+// redactedNested is the value held describes, nested, redacted, and the
+// answer described as held was.
+func redactedNested(redactor *redact.Redactor, held map[string]any) (any, error) {
+	written, ok := vectors.Nest(held)
+	if !ok {
+		return nil, fmt.Errorf("%v describes no nesting", held)
+	}
+	answer, err := value(redactor, written)
+	if err != nil {
+		return nil, err
+	}
+	described, ok := vectors.Described(held, answer["value"])
+	if !ok {
+		return nil, fmt.Errorf("the answer is not of the nesting given")
+	}
+	return map[string]any{"nested": described, "report": answer["report"]}, nil
+}
+
+// redactedRepeated is the list of equal items held describes, redacted,
+// and the answer described as held was.
+func redactedRepeated(redactor *redact.Redactor, held map[string]any) (any, error) {
+	written, ok := vectors.Repeat(held)
+	if !ok {
+		return nil, fmt.Errorf("%v describes no list", held)
+	}
+	answer, err := value(redactor, written)
+	if err != nil {
+		return nil, err
+	}
+	repeated, ok := vectors.Repeated(answer["value"])
+	if !ok {
+		return nil, fmt.Errorf("the answer is no list of equal items")
+	}
+	return map[string]any{"repeated": repeated, "report": answer["report"]}, nil
+}
+
+// redactedTaken is held redacted, and the values the redactor takes out of
+// it.
+func redactedTaken(redactor *redact.Redactor, held string) (any, error) {
+	once, err := redactor.Text(held, nil)
+	if err != nil {
+		return nil, err
+	}
+	taken, err := redactor.Taken(held)
+	values := make([]string, 0, len(taken))
+	for _, one := range taken {
+		values = append(values, one.Expose())
+	}
+	return map[string]any{"text": once, "taken": values}, err
+}
+
+// redactedPieces is the pieces given lists, redacted by a stream, cut at
+// its longest line where given names one.
+func redactedPieces(redactor *redact.Redactor, given map[string]any) (any, error) {
+	pieces, err := texts(given["pieces"])
+	if err != nil {
+		return nil, err
+	}
+	var stream *redact.Stream
+	if longest, ok := vectors.Int(given["longest_line"]); ok {
+		stream, err = redactor.StreamWithLongestLine(uint32(longest))
+	} else {
+		stream, err = redactor.Stream()
+	}
+	if err != nil {
+		return nil, err
+	}
+	raw := make([][]byte, 0, len(pieces))
+	for _, piece := range pieces {
+		raw = append(raw, []byte(piece))
+	}
+	return streamed(stream, raw)
+}
+
+// keptLines is every one of the lines listed that the redactor changes.
+func keptLines(redactor *redact.Redactor, listed any) (any, error) {
+	lines, err := texts(listed)
 	if err != nil || len(lines) == 0 {
 		return nil, fmt.Errorf("there is nothing to redact: %v", err)
 	}
