@@ -172,23 +172,11 @@ fn code(declared: Declared) -> Result<Code, Failure> {
     if let Some(held) = found {
         return Ok(Code::declared(held));
     }
-    if kept.declarations.len() >= MOST_CODES {
-        return Err(Failure::new(
-            Failure::REQUEST,
-            format_args!("the bridge keeps {MOST_CODES} codes, and every one is kept already"),
-        ));
-    }
     let words = [&declared.code, &declared.title, &declared.docs, &index]
         .iter()
         .map(|text| text.len())
         .fold(0_usize, usize::saturating_add);
-    let bytes = kept.bytes.saturating_add(words);
-    if bytes > MOST_DECLARED_BYTES {
-        return Err(Failure::new(
-            Failure::REQUEST,
-            format_args!("the words the bridge keeps would be past {MOST_DECLARED_BYTES} bytes"),
-        ));
-    }
+    let bytes = kept.room(words)?;
     let held: &'static Declaration = Box::leak(Box::new(Declaration {
         code: kept_for_good(declared.code),
         status: declared.status,
@@ -202,6 +190,34 @@ fn code(declared: Declared) -> Result<Code, Failure> {
     kept.declarations.push(held);
     kept.bytes = bytes;
     Ok(Code::declared(held))
+}
+
+impl Kept {
+    /// The bytes the words kept come to with a declaration of `words` bytes
+    /// more, where there is room for it.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of kind `request` where [`MOST_CODES`] are kept
+    /// already, or the words would be past [`MOST_DECLARED_BYTES`].
+    fn room(&self, words: usize) -> Result<usize, Failure> {
+        if self.declarations.len() >= MOST_CODES {
+            return Err(Failure::new(
+                Failure::REQUEST,
+                format_args!("the bridge keeps {MOST_CODES} codes, and every one is kept already"),
+            ));
+        }
+        let bytes = self.bytes.saturating_add(words);
+        if bytes > MOST_DECLARED_BYTES {
+            return Err(Failure::new(
+                Failure::REQUEST,
+                format_args!(
+                    "the words the bridge keeps would be past {MOST_DECLARED_BYTES} bytes"
+                ),
+            ));
+        }
+        Ok(bytes)
+    }
 }
 
 /// `text`, kept for as long as the process runs, as a declared code's
@@ -447,6 +463,34 @@ mod tests {
         );
         // The one refused is not kept, and a short one after it is.
         assert!(document(&problem("ACME_E0201", "x").to_string()).is_ok());
+    }
+
+    #[test]
+    fn past_the_most_codes_there_is_room_for_none() {
+        let held: &'static Declaration = Box::leak(Box::new(Declaration {
+            code: "ACME_E0300",
+            status: 409,
+            severity: Severity::Error,
+            exit: FAILURE,
+            title: "t",
+            docs: "d",
+            index: "https://acme.example/errors",
+            retired: None,
+        }));
+        let mut kept = Kept {
+            declarations: vec![held; MOST_CODES - 1],
+            bytes: 0,
+        };
+        assert_eq!(kept.room(4), Ok(4));
+        kept.declarations.push(held);
+        let refused = kept.room(4).unwrap_err();
+        assert_eq!(
+            (refused.kind, refused.message.as_str()),
+            (
+                "request",
+                "the bridge keeps 10000 codes, and every one is kept already"
+            )
+        );
     }
 
     #[test]
