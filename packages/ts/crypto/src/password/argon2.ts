@@ -5,7 +5,7 @@
 // its two halves in a `DataView`, little-endian as both write their bytes, and every sum carries
 // from the low half into the high one by hand. A word is named by its index in the view.
 
-import { type Bytes, joined } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, halves, joined, turned64 } from '@nightworksio/lunarlight-bytes';
 
 /** 2^32, past which a half carries. */
 const HALF = 0x1_0000_0000;
@@ -51,19 +51,9 @@ function product(one: number, other: number): [number, number] {
 function xorTurned(view: DataView, word: number, other: number, by: number): void {
     const upper = high(view, word) ^ high(view, other);
     const lower = low(view, word) ^ low(view, other);
-    // Past 32 bits, the halves change places first.
-    const [top, bottom] = by >= 32 ? [lower, upper] : [upper, lower];
-    const left = by % 32;
-    if (left === 0) {
-        put(view, word, top, bottom);
-    } else {
-        put(
-            view,
-            word,
-            (top >>> left) | (bottom << (32 - left)),
-            (bottom >>> left) | (top << (32 - left)),
-        );
-    }
+    // A turn right by `by` bits is one left by `64 - by`.
+    const [top, bottom] = turned64(upper, lower, 64 - by);
+    put(view, word, top, bottom);
 }
 
 /**
@@ -142,12 +132,8 @@ export function blake2b(bytes: Uint8Array, length: number): Bytes {
             put(state, word + 8, upper, lower);
         });
         // The count of bytes hashed, of which no message here reaches the high word.
-        put(
-            state,
-            12,
-            high(state, 12) ^ Math.floor(counted / HALF),
-            low(state, 12) ^ (counted % HALF),
-        );
+        const [countHigh, countLow] = halves(counted);
+        put(state, 12, high(state, 12) ^ countHigh, low(state, 12) ^ countLow);
         if (last) {
             put(state, 14, ~high(state, 14), ~low(state, 14));
         }

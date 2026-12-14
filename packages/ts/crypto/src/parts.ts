@@ -2,7 +2,7 @@
 // same bytes, and the buckets and rollouts read from one, as the Rust crate's `Parts`, `bucket` and
 // `rollout` take them.
 
-import { type Bytes, hex, Sha256, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, halves, hex, Sha256, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /**
  * How each part, the tag first, is written before it is hashed, by the name the Rust crate gives
@@ -28,9 +28,9 @@ function framed(framing: Framing, part: Uint8Array): Uint8Array[] {
     const length = new Uint8Array(8);
     const view = new DataView(length.buffer);
     const little = framing === 'little_endian';
-    // A length is below 2^53, so its high word is whole and its low word its remainder.
-    view.setUint32(little ? 4 : 0, Math.floor(part.length / WORDS), little);
-    view.setUint32(little ? 0 : 4, part.length % WORDS, little);
+    const [high, low] = halves(part.length);
+    view.setUint32(little ? 4 : 0, high, little);
+    view.setUint32(little ? 0 : 4, low, little);
     return [length, part];
 }
 
