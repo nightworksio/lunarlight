@@ -43,13 +43,17 @@ export function civil(count: number): readonly [number, number, number] {
 }
 
 /**
- * The days of `month`, from 1 to 12, in `year`, or 0 where there is no such month: February has 29
- * in a year that is a multiple of 4 and not of 100, or of 400, the year 0 among them. Each package
- * that holds a date to the calendar asks here, so that none counts a leap year apart.
+ * Whether `year` is a leap year, whose February has 29 days: a multiple of 4 and not of 100, or of
+ * 400, the year 0 among them. Each package that holds a date to the calendar asks here, so that
+ * none counts a leap year apart.
  */
+export function leap(year: number): boolean {
+    return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+}
+
+/** The days of `month`, from 1 to 12, in `year`, or 0 where there is no such month. */
 export function daysIn(year: number, month: number): number {
-    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-    return [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 0;
+    return [31, leap(year) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 0;
 }
 
 /**

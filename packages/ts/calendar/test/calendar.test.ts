@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { civil, days, daysIn, weekday } from '../src/index.ts';
+import { civil, days, daysIn, leap, weekday } from '../src/index.ts';
 
 /** The milliseconds of a day. */
 const DAY = 86_400_000;
@@ -63,7 +63,9 @@ test("a month's days are the Gregorian calendar's, run back past the year it was
         [1, 28],
     ] as const) {
         expect(daysIn(year, 2), String(year)).toBe(february);
+        expect(leap(year), String(year)).toBe(february === 29);
     }
+    expect([leap(2000), leap(2100), leap(2028), leap(2026)]).toEqual([true, false, true, false]);
     for (const month of [0, 13, -1, 1.5, Number.NaN]) {
         expect(daysIn(2024, month), String(month)).toBe(0);
     }
