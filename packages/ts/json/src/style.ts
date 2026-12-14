@@ -7,7 +7,7 @@
 // layout is used only where the file shows nothing. A value written on its own is written in one of
 // two styles: compact, or indented over lines.
 
-import { lossy } from '@nightworksio/lunarlight-bytes';
+import { lossy, upper } from '@nightworksio/lunarlight-bytes';
 
 import type { Source } from './document.ts';
 import { escapedOnly } from './marks.ts';
@@ -217,7 +217,7 @@ export class Style {
         let out = '';
         for (let at = 0; at < character.length; at += 1) {
             const hex = character.charCodeAt(at).toString(16).padStart(4, '0');
-            out += String.raw`\u${this.#upper ? hex.toUpperCase() : hex}`;
+            out += String.raw`\u${this.#upper ? upper(hex) : hex}`;
         }
         return out;
     }
