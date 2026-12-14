@@ -6,7 +6,7 @@
 //! session and opens no sign-in. Each record is a JSON object, written by
 //! `lunarlight-json` and read back with every key once.
 
-use lunarlight_json::{Document, Options, Value, parse_unique};
+use lunarlight_json::{Document, Options, Value, parse_object};
 use lunarlight_store::{Kv, Stamped, Versionstamp};
 use lunarlight_token::Hash;
 
@@ -136,8 +136,7 @@ impl<'t> Record<'t> {
     /// The record `text` holds, where it is one JSON object with each key
     /// once.
     pub(crate) fn read(text: &'t str) -> Option<Self> {
-        let document = parse_unique(text, &Options::new()).ok()?;
-        matches!(document.root().value(), Value::Object(_)).then_some(Self(document))
+        parse_object(text.as_bytes(), &Options::new()).ok().map(Self)
     }
 
     /// The value of `name`, as JSON writes it.
