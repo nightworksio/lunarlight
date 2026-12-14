@@ -14,6 +14,13 @@
  *   line it is at, and never quotes the text.
  * - {@link NewValue} is a value a caller writes, and {@link NewValue.compact} writes it as compact
  *   JSON, the same bytes the Rust crate's `New::compact` writes.
+ * - {@link Document.set}, {@link Document.put}, {@link Document.insert}, {@link Document.insertAt},
+ *   {@link Document.remove} and {@link Document.rename} plan an edit by path as the {@link Edits}
+ *   it makes, each the bytes it replaces: every other byte is kept, and what is added is written
+ *   in the document's own style, read from it, or as the {@link Layout} given to {@link parse}
+ *   says where it shows none. An edit that would pass the limits is refused.
+ * - {@link Session} makes several edits on one text, each planned on the text as the ones before
+ *   it left it, and answers them as changes to the text it was given.
  * - {@link Pointer} reads a JSON Pointer (RFC 6901) within the same limits and writes it back
  *   escaped; {@link pointed} resolves one and {@link pointerOf} names any value.
  * - {@link Node.nanoseconds} reads a number as a span of time in a {@link TimeUnit}, the unit of
@@ -33,8 +40,12 @@ export {
     type Kind,
     type Node,
 } from './document.ts';
+export type { Step } from './edit.ts';
+export { Edits, Replacement } from './edits.ts';
 export { JsonError, type Reason } from './error.ts';
 export { type Indent, type LineEnd, NewValue } from './new.ts';
 export { BYTES, DEPTH, Limits, parse, read } from './parse.ts';
 export { Pointer, PointerError, type PointerKind, pointed, pointerOf } from './pointer.ts';
+export { Session } from './session.ts';
+export type { Layout } from './style.ts';
 export { quoted } from './write.ts';

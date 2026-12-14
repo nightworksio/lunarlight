@@ -21,6 +21,15 @@ try {
 }
 ```
 
+```ts
+import { NewValue, Session } from '@nightworksio/lunarlight-json';
+
+const settings = new Session('{\n    "theme": "dark"\n}\n');
+settings.put(['editor', 'font'], NewValue.string('Iosevka'));
+settings.insert(['editor'], 'size', NewValue.number('13'));
+settings.text(); // "editor" made, then filled, each line indented by four as "theme" is
+```
+
 - `parse` reads a text into a `Document`: each value a `Node`, with its kind,
   its span in the bytes of its UTF-8, its path and the key it is the value of,
   and each key an object has twice, as the spans of the two.
@@ -30,8 +39,23 @@ try {
   first and others the last, so it says two things.
 - A `JsonError` names its reason, `kind`, by the word every language uses:
   `end`, `unexpected`, `number`, `escape`, `surrogate`, `control`,
-  `trailing`, `too_large`, `too_deep` or `repeated`, with the byte and the
-  line it is at. It never quotes the text.
+  `trailing`, `too_large`, `too_deep` or `repeated`, and for an edit
+  `no_path`, `mismatch`, `key_exists`, `duplicate_key`, `spelling` or
+  `range`, with the byte and the line it is at. It never quotes the text.
+- `Document.set`, `put`, `insert`, `insertAt`, `remove` and `rename` plan an
+  edit by path as the Rust crate's do, as `Edits`: each the bytes of UTF-8 it
+  replaces and what it puts there, every other byte kept. What is added is
+  written in the document's own style, read from it: its indent, its line
+  end, the space around its colons and commas, and the characters its
+  strings escape. Where it shows none, the `Layout` given to `parse` says.
+  An edit that would pass the limits is refused, so every edit gives a text
+  that reads again. `Edits.apply` makes them, and their JSON shows their
+  ranges and lengths, never what they put in.
+- A `Session` makes several edits on one text, each planned on the text as
+  the ones before it left it: a key set after it was added, a path made and
+  then filled. `edits()` answers what they did as changes to the text it was
+  given, as few and as small as they leave it, for an editor that keeps its
+  own positions.
 - `quoted` writes a string as JSON, as `JSON.stringify` and the Rust crate's
   canonical form write one: the quote, the backslash and the control
   characters escaped, the rest as it is.
@@ -55,9 +79,9 @@ double that loses what was written, and says where it stopped in words of its
 own. Only JSON is read: no comments, no comma after the last member, no quotes
 but `"`.
 
-The answers are those of `vectors/json/parse/`, `quoted/`, `pointer/`,
-`compact/`, `indented/` and `duration/`. Editing a
-document and its canonical form are the Rust crate's alone.
+The answers are those of `vectors/json/parse/`, `edit/`, `session/`,
+`quoted/`, `pointer/`, `compact/`, `indented/`, `where/` and `duration/`. A
+document's canonical form is the Rust crate's alone.
 
 ## Lunarlight
 

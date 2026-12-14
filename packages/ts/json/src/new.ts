@@ -3,7 +3,7 @@
 
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
-import { quoted } from './write.ts';
+import { Style } from './style.ts';
 
 /**
  * What each level of a value written over lines is indented by, as the Rust crate's `Indent` is:
@@ -14,11 +14,12 @@ export type Indent = number | 'tab';
 /** How each line of a value written over lines ends, as the Rust crate's `LineEnd` says. */
 export type LineEnd = 'lf' | 'crlf';
 
-/** A part of a value still to be written: text as it is, or a value with what is before it. */
-type Part = string | readonly [NewValue, string];
-
-/** What a {@link NewValue} holds, by its kind. */
-type Held =
+/**
+ * What a {@link NewValue} holds, by its kind.
+ *
+ * @internal
+ */
+export type Held =
     | { readonly kind: 'null' }
     | { readonly kind: 'bool'; readonly value: boolean }
     | { readonly kind: 'number' | 'string' | 'raw'; readonly text: string }
@@ -36,6 +37,15 @@ export class NewValue {
 
     private constructor(held: Held) {
         this.#held = held;
+    }
+
+    /**
+     * What `value` holds, for an edit that writes it in a document's own style.
+     *
+     * @internal
+     */
+    static held(value: NewValue): Held {
+        return value.#held;
     }
 
     /** `null`. */
@@ -80,7 +90,7 @@ export class NewValue {
 
     /**
      * The value written as compact JSON, as `JSON.stringify` writes it: on one line with no space,
-     * an object's members in the order given, and strings as {@link quoted} writes them. A number
+     * an object's members in the order given, and strings as `quoted` writes them. A number
      * and a raw value are written as they are given, unread.
      *
      * The values are walked with a list of their own, and not by a call for each, so that an array
@@ -88,19 +98,7 @@ export class NewValue {
      * stack.
      */
     compact(): string {
-        let written = '';
-        // What is still to be written, its next part last: a value, or text written as it is.
-        const left: (NewValue | string)[] = [this];
-        for (let next = left.pop(); next !== undefined; next = left.pop()) {
-            if (typeof next === 'string') {
-                written += next;
-            } else {
-                for (const part of next.#parts().reverse()) {
-                    left.push(part);
-                }
-            }
-        }
-        return written;
+        return Style.compact().spell(this, '');
     }
 
     /**
@@ -108,85 +106,15 @@ export class NewValue {
      * write a JSON file and `JSON.stringify(value, null, 2)` writes it: each member and element on
      * a line of its own, ended by `lineEnd` and indented by `indent` for each level, `": "` after
      * each key, `[]` and `{}` for an array and an object with nothing in them, and strings as
-     * {@link quoted} writes them. No line end follows the value, and a number and a raw value are
+     * `quoted` writes them. No line end follows the value, and a number and a raw value are
      * written as they are given, unread.
      *
      * The values are walked with a list of their own, as {@link compact} walks them, so no depth
      * reaches the stack.
      */
     indented(indent: Indent = 2, lineEnd: LineEnd = 'lf'): string {
-        const step = indent === 'tab' ? '\t' : ' '.repeat(indent);
-        let written = '';
-        // What is still to be written, its next part last.
-        const left: Part[] = [[this, lineEnd === 'crlf' ? '\r\n' : '\n']];
-        for (let next = left.pop(); next !== undefined; next = left.pop()) {
-            if (typeof next === 'string') {
-                written += next;
-            } else {
-                const [value, lead] = next;
-                for (const part of value.#laidOut(lead, lead + step).reverse()) {
-                    left.push(part);
-                }
-            }
-        }
-        return written;
-    }
-
-    /**
-     * What it is written as over lines, in order, where `lead` is before it and `inside` before
-     * each of its members and elements.
-     */
-    #laidOut(lead: string, inside: string): Part[] {
-        const held = this.#held;
-        if (held.kind === 'array' && held.items.length > 0) {
-            return [
-                '[',
-                ...held.items.flatMap((item, at): Part[] => [
-                    at > 0 ? `,${inside}` : inside,
-                    [item, inside],
-                ]),
-                `${lead}]`,
-            ];
-        }
-        if (held.kind === 'object' && held.members.length > 0) {
-            return [
-                '{',
-                ...held.members.flatMap(([key, value], at): Part[] => [
-                    `${at > 0 ? ',' : ''}${inside}${quoted(key)}: `,
-                    [value, inside],
-                ]),
-                `${lead}}`,
-            ];
-        }
-        return [this.compact()];
-    }
-
-    /** What it is written as, in order: text, and the values it holds, each still to be written. */
-    #parts(): (NewValue | string)[] {
-        const held = this.#held;
-        switch (held.kind) {
-            case 'null':
-                return ['null'];
-            case 'bool':
-                return [String(held.value)];
-            case 'string':
-                return [quoted(held.text)];
-            case 'number':
-            case 'raw':
-                return [held.text];
-            case 'array':
-                return listed(
-                    '[',
-                    held.items.map((item) => [item]),
-                    ']',
-                );
-            case 'object':
-                return listed(
-                    '{',
-                    held.members.map(([key, value]) => [`${quoted(key)}:`, value]),
-                    '}',
-                );
-        }
+        const style = Style.indented(indent, lineEnd);
+        return style.spell(this, style.lead);
     }
 
     /** Its kind alone. */
@@ -196,12 +124,3 @@ export class NewValue {
 }
 
 inspectedAs(NewValue, 'NewValue', (one) => one.toJSON());
-
-/** `entries` between `open` and `close`, with a comma between each two. */
-function listed(
-    open: string,
-    entries: (NewValue | string)[][],
-    close: string,
-): (NewValue | string)[] {
-    return [open, ...entries.flatMap((entry, at) => (at > 0 ? [',', ...entry] : entry)), close];
-}

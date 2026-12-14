@@ -1,0 +1,167 @@
+// Several edits on one text, each seeing the ones before it, as the Rust crate's own tests of its
+// `Session` have them.
+import { inspect } from 'node:util';
+
+import { describe, expect, test } from 'vitest';
+
+import { JsonError, Limits, NewValue, Session } from '../src/index.ts';
+
+/** The session's changes, each as its range and its text, checked to give its text. */
+function changes(session: Session): [number, number, string][] {
+    const edits = session.edits();
+    expect(edits.apply(session.original())).toBe(session.text());
+    return edits.replacements().map(({ range, text }) => [range[0], range[1], text]);
+}
+
+/** What `make` throws, as its reason, its byte and its line. */
+function refused(make: () => void): [string, number, number] {
+    try {
+        make();
+    } catch (wrong) {
+        if (wrong instanceof JsonError) {
+            return [wrong.kind, wrong.at, wrong.line];
+        }
+        throw wrong;
+    }
+    throw new Error('it was made');
+}
+
+describe('a session', () => {
+    test('sets a key after it was added', () => {
+        const edited = new Session('{\n  "a": 1\n}\n');
+        edited.put(['b'], NewValue.string('first'));
+        edited.set(['b'], NewValue.string('second'));
+        expect(edited.text()).toBe('{\n  "a": 1,\n  "b": "second"\n}\n');
+        expect(changes(edited)).toEqual([[10, 10, ',\n  "b": "second"']]);
+    });
+
+    test('makes a nested path and then fills it', () => {
+        const edited = new Session('{}');
+        edited.put(['menu', 'open'], NewValue.string('Open'));
+        edited.insert(['menu'], 'close', NewValue.string('Close'));
+        edited.insertAt(['menu'], 0, 'new', NewValue.string('New'));
+        expect(edited.text()).toBe(
+            '{\n  "menu": {\n    "new": "New",\n    "open": "Open",\n    "close": "Close"\n  }\n}',
+        );
+        expect(changes(edited)).toHaveLength(1);
+    });
+
+    test('writes each edit in the layout the ones before it left', () => {
+        const edited = new Session('{}', new Limits(), { indent: 4 });
+        edited.put(['a'], NewValue.null());
+        edited.put(['b'], NewValue.null());
+        expect(edited.text()).toBe('{\n    "a": null,\n    "b": null\n}');
+    });
+
+    test('answers changes far apart as two, and keeps every other byte', () => {
+        const text = '{ "a": [1, 2, 3], "b": "x", "c": true }';
+        const edited = new Session(text);
+        edited.set(['a', 0], NewValue.number('10'));
+        edited.set(['c'], NewValue.bool(false));
+        expect(edited.text()).toBe('{ "a": [10, 2, 3], "b": "x", "c": false }');
+        expect(changes(edited)).toEqual([
+            [8, 9, '10'],
+            [33, 37, 'false'],
+        ]);
+        expect(edited.original()).toBe(text);
+    });
+
+    test('answers a change within or across added text as one change', () => {
+        const edited = new Session('{"a": 1}');
+        edited.put(['b'], NewValue.number('2'));
+        expect(edited.text()).toBe('{"a": 1,"b": 2}');
+        edited.set(['b'], NewValue.number('20'));
+        expect(changes(edited)).toEqual([[7, 7, ',"b": 20']]);
+        edited.remove(['a']);
+        expect(edited.text()).toBe('{"b": 20}');
+        expect(changes(edited)).toEqual([[1, 7, '"b": 20']]);
+    });
+
+    test('leaves no change where an edit undoes one before it', () => {
+        const text = '{\n  "a": 1\n}';
+        const edited = new Session(text);
+        edited.insert([], 'b', NewValue.number('2'));
+        edited.remove(['b']);
+        expect(edited.text()).toBe(text);
+        expect(edited.edits().isEmpty()).toBe(true);
+        edited.rename(['a'], 'z');
+        expect(changes(edited)).toEqual([[5, 6, 'z']]);
+        edited.rename(['z'], 'a');
+        expect(edited.text()).toBe(text);
+        expect(edited.edits().isEmpty()).toBe(true);
+    });
+
+    test('changes nothing where a value is set to what it says', () => {
+        const edited = new Session('["b"]');
+        edited.set([0], NewValue.string('b'));
+        expect(edited.edits().isEmpty()).toBe(true);
+    });
+
+    test('changes nothing at a refused edit, and goes on', () => {
+        const edited = new Session('{}');
+        edited.put(['a'], NewValue.number('1'));
+        const before = edited.text();
+        expect(
+            refused(() => {
+                edited.insert([], 'a', NewValue.null());
+            }),
+        ).toEqual(['key_exists', 4, 2]);
+        expect(edited.text()).toBe(before);
+        expect(
+            refused(() => {
+                edited.remove(['missing']);
+            })[0],
+        ).toBe('no_path');
+        expect(
+            refused(() => {
+                edited.rename([], 'x');
+            })[0],
+        ).toBe('no_path');
+        expect(
+            refused(() => {
+                edited.insertAt([], 5, 'x', NewValue.null());
+            })[0],
+        ).toBe('no_path');
+        expect(
+            refused(() => {
+                edited.set(['a', 'b'], NewValue.null());
+            })[0],
+        ).toBe('mismatch');
+        edited.put(['b'], NewValue.number('2'));
+        expect(edited.text()).toBe('{\n  "a": 1,\n  "b": 2\n}');
+    });
+
+    test('refuses an edit past the limits, and keeps the text', () => {
+        const edited = new Session('{"a": 1}', new Limits(16));
+        edited.put(['b'], NewValue.number('2'));
+        const wrong = refused(() => {
+            edited.put(['c'], NewValue.number('3'));
+        });
+        expect(wrong[0]).toBe('too_large');
+        expect(edited.text()).toBe('{"a": 1,"b": 2}');
+    });
+
+    test('is not made on a text that is not JSON', () => {
+        expect(() => new Session('{')).toThrow(JsonError);
+        expect(refused(() => new Session(''))[0]).toBe('end');
+    });
+
+    test('shows its length and whether it changed, and not its text', () => {
+        const edited = new Session('{"token": "hunter2"}');
+        expect(JSON.stringify(edited)).toBe('{"bytes":20,"changed":false}');
+        edited.set(['token'], NewValue.string('swordfish'));
+        expect(JSON.stringify(edited)).toBe('{"bytes":22,"changed":true}');
+        expect(inspect(edited)).not.toContain('swordfish');
+        expect(inspect(edited.edits())).not.toContain('swordfish');
+        expect(JSON.stringify(edited.edits())).toBe(
+            '{"replacements":[{"range":[11,18],"bytes":9}]}',
+        );
+    });
+
+    test('counts its changes in bytes of UTF-8', () => {
+        const edited = new Session('{"é": "ü", "a": 1}');
+        edited.set(['a'], NewValue.string('ß'));
+        expect(changes(edited)).toEqual([[18, 19, '"ß"']]);
+        expect(edited.text()).toBe('{"é": "ü", "a": "ß"}');
+    });
+});

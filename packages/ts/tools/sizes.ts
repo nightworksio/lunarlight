@@ -125,8 +125,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The whole reader, each value with its span and each key written twice, the limits it reads
     // within, JSON Pointer read, written and resolved, the compact writer and the one over lines,
     // which keep a stack of their own, and a number read as a span of time in decimal; its bytes
-    // are read as text by `bytes`.
-    json: 3_800,
+    // are read as text by `bytes`. Raised for editing as the crate edits: the style of a document
+    // read as it is read, the six edits planned by path with their limits and their refusals, the
+    // changes they are made of, and a session of several, kept as pieces of the text it was given.
+    json: 7_800,
     // The five files every implementation reads, whole: IANA's subtag registry, and CLDR's likely
     // subtags, aliases, and names of languages with the table a name is folded by. They are near
     // 40,000 of it; the code that reads a tag is the rest.

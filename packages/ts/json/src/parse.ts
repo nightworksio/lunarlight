@@ -2,16 +2,11 @@
 
 import { Limits as BytesLimits, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
-import {
-    Document,
-    type Json,
-    type Key,
-    type Kind,
-    type Node,
-    ReadKey,
-    ReadNode,
-} from './document.ts';
+import { Document, type Json, type Key, type Kind, ReadKey, ReadNode } from './document.ts';
+import type { Step } from './edit.ts';
 import { JsonError, type Reason } from './error.ts';
+import { Marks } from './marks.ts';
+import type { Layout } from './style.ts';
 
 /** The most bytes a text may be by default: a megabyte, as in Rust. */
 export const BYTES: number = 1024 * 1024;
@@ -56,9 +51,6 @@ const WORDS: readonly (readonly [number, string, Kind, boolean | undefined])[] =
     [0x6e, 'null', 'null', undefined],
 ];
 
-/** A step of a path: a member's key, or an element's index. */
-type Step = string | number;
-
 /** What a scalar says: a string's text, a number as it is written, or a bool; nothing for the rest. */
 type Said = string | boolean | undefined;
 
@@ -73,6 +65,8 @@ interface Slot {
     readonly index: number;
     readonly children: Slot[];
     shadowed: boolean;
+    /** Where the space before it, or before its key, begins: just after the `[`, `{` or `,` before it. */
+    readonly gap: number;
 }
 
 const isDigit = (byte: number | undefined): boolean =>
@@ -81,9 +75,10 @@ const isDigit = (byte: number | undefined): boolean =>
 /**
  * `text` read as one JSON value, its spans counted in the bytes of its UTF-8. A byte order mark at
  * its start is passed over. It throws a {@link JsonError} where the text is longer or deeper than
- * `limits`, or is not JSON.
+ * `limits`, or is not JSON. What an edit adds where the text shows no layout of its own is laid out
+ * as `layout` says.
  */
-export function parse(text: string, limits: Limits = new Limits()): Document {
+export function parse(text: string, limits: Limits = new Limits(), layout: Layout = {}): Document {
     const most = limits.mostBytes();
     // Each UTF-16 code unit is at least one byte, so a text of more units than the bound is refused
     // before it is encoded; only what reaches the bound is, and one unit past it, for the line the
@@ -95,7 +90,7 @@ export function parse(text: string, limits: Limits = new Limits()): Document {
     if (bytes.length > most) {
         throw new JsonError('too_large', bytes, most, most);
     }
-    return new Reader(bytes, limits.mostDepth()).document();
+    return new Reader(bytes, limits, layout).document();
 }
 
 /**
@@ -109,20 +104,26 @@ export function read(text: string, limits: Limits = new Limits()): Json {
 class Reader {
     #at = 0;
     readonly #bytes: Uint8Array;
+    readonly #limits: Limits;
+    readonly #layout: Layout;
     readonly #depth: number;
     #count = 0;
     readonly #repeats: [Slot, Slot, readonly [number, number], readonly [number, number]][] = [];
+    /** What the strings show of how the document writes them. */
+    readonly #marks = new Marks();
 
-    constructor(bytes: Uint8Array, depth: number) {
+    constructor(bytes: Uint8Array, limits: Limits, layout: Layout) {
         this.#bytes = bytes;
-        this.#depth = depth;
+        this.#limits = limits;
+        this.#layout = layout;
+        this.#depth = limits.mostDepth();
     }
 
     document(): Document {
         if (this.#bytes[0] === 0xef && this.#bytes[1] === 0xbb && this.#bytes[2] === 0xbf) {
             this.#at = 3;
         }
-        const root = this.#value([], undefined, 0);
+        const root = this.#value([], undefined, 0, this.#at);
         this.#space();
         if (this.#at < this.#bytes.length) {
             throw this.#wrong('trailing', this.#at);
@@ -131,11 +132,17 @@ class Reader {
             earlier.shadowed = true;
         }
         this.#repeats.sort((one, other) => one[1].index - other[1].index);
-        const values: Node[] = [];
+        const values: ReadNode[] = [];
+        const frozen = freeze(root, values);
         return new Document(
-            this.#bytes,
-            freeze(root, values),
-            values,
+            {
+                bytes: this.#bytes,
+                root: frozen,
+                values,
+                limits: this.#limits,
+                layout: this.#layout,
+                marks: this.#marks,
+            },
             this.#repeats.map(([, , earlier, later]) => [earlier, later] as const),
         );
     }
@@ -163,8 +170,11 @@ class Reader {
         return this.#wrong(this.#at < this.#bytes.length ? 'unexpected' : 'end', this.#at);
     }
 
-    /** The value here, at `path`, the value of `key` where it is a member's, inside `open` arrays and objects. */
-    #value(path: readonly Step[], key: Key | undefined, open: number): Slot {
+    /**
+     * The value here, at `path`, the value of `key` where it is a member's, inside `open` arrays
+     * and objects, the space before it beginning at `gap`.
+     */
+    #value(path: readonly Step[], key: Key | undefined, open: number, gap: number): Slot {
         this.#space();
         const start = this.#at;
         const byte = this.#byte();
@@ -174,9 +184,7 @@ class Reader {
             }
             const slot = this.#slot(
                 byte === 0x7b ? 'object' : 'array',
-                start,
-                path,
-                key,
+                [start, path, key, gap],
                 undefined,
             );
             this.#at++;
@@ -197,16 +205,15 @@ class Reader {
         } else {
             [kind, said] = this.#word(byte);
         }
-        const slot = this.#slot(kind, start, path, key, said);
+        const slot = this.#slot(kind, [start, path, key, gap], said);
         slot.span[1] = this.#at;
         return slot;
     }
 
+    /** A slot of `kind` saying `said`, from where it starts, its path, its key and its gap. */
     #slot(
         kind: Kind,
-        start: number,
-        path: readonly Step[],
-        key: Key | undefined,
+        [start, path, key, gap]: readonly [number, readonly Step[], Key | undefined, number],
         said: Said,
     ): Slot {
         return {
@@ -218,6 +225,7 @@ class Reader {
             index: this.#count++,
             children: [],
             shadowed: false,
+            gap,
         };
     }
 
@@ -225,7 +233,7 @@ class Reader {
     #object(slot: Slot, path: readonly Step[], open: number): void {
         const seen = new Map<string, [Slot, readonly [number, number]]>();
         const { children } = slot;
-        while (this.#more(0x7d, children.length === 0)) {
+        for (let gap = this.#more(0x7d, true); gap !== undefined; gap = this.#more(0x7d, false)) {
             this.#space();
             if (this.#byte() !== 0x22) {
                 throw this.#unexpected();
@@ -238,7 +246,7 @@ class Reader {
                 throw this.#unexpected();
             }
             this.#at++;
-            const child = this.#value([...path, name], key, open);
+            const child = this.#value([...path, name], key, open, gap);
             children.push(child);
             const earlier = seen.get(name);
             if (earlier !== undefined) {
@@ -251,30 +259,32 @@ class Reader {
     /** The items of the array `slot`, whose bracket is passed. */
     #array(slot: Slot, path: readonly Step[], open: number): void {
         const { children } = slot;
-        while (this.#more(0x5d, children.length === 0)) {
-            children.push(this.#value([...path, children.length], undefined, open));
+        for (let gap = this.#more(0x5d, true); gap !== undefined; gap = this.#more(0x5d, false)) {
+            children.push(this.#value([...path, children.length], undefined, open, gap));
         }
     }
 
     /**
-     * Whether another member or item follows, after the comma it passes; or not, after the bracket
-     * `close` it passes. Before the first, no comma is wanted.
+     * Where the space before the next member or item begins, after the comma it passes; or
+     * nothing, after the bracket `close` it passes. Before the first, no comma is wanted, and its
+     * space begins just after the bracket that opened.
      */
-    #more(close: number, first: boolean): boolean {
+    #more(close: number, first: boolean): number | undefined {
+        const opened = this.#at;
         this.#space();
         const byte = this.#byte();
         if (byte === close) {
             this.#at++;
-            return false;
+            return undefined;
         }
         if (first) {
-            return true;
+            return opened;
         }
         if (byte !== 0x2c) {
             throw this.#unexpected();
         }
         this.#at++;
-        return true;
+        return this.#at;
     }
 
     /** `true`, `false` or `null`, which the byte `byte` here starts. */
@@ -347,6 +357,7 @@ class Reader {
             } else if (byte < 0x20) {
                 throw this.#wrong('control', this.#at);
             } else {
+                this.#marks.raw(byte);
                 this.#at++;
             }
         }
@@ -364,6 +375,9 @@ class Reader {
             if (plain === undefined) {
                 throw this.#wrong('escape', start);
             }
+            if (kind === 0x2f) {
+                this.#marks.escaped(kind, true);
+            }
             this.#at += 2;
             return plain;
         }
@@ -373,6 +387,7 @@ class Reader {
         }
         if (high < 0xd800 || high >= 0xdc00) {
             this.#at = start + 6;
+            this.#marks.escaped(high, false);
             return String.fromCodePoint(high);
         }
         if (this.#byte(start + 6) !== 0x5c || this.#byte(start + 7) !== 0x75) {
@@ -383,6 +398,8 @@ class Reader {
             throw this.#wrong('surrogate', start);
         }
         this.#at = start + 12;
+        // Of the pair, the first half is as far past ASCII as the character.
+        this.#marks.escaped(high, false);
         return String.fromCodePoint(high, low);
     }
 
@@ -398,6 +415,7 @@ class Reader {
             if (Number.isNaN(digit)) {
                 throw this.#wrong('escape', at);
             }
+            this.#marks.hex(byte);
             code = code * 16 + digit;
         }
         return code;
@@ -405,7 +423,7 @@ class Reader {
 }
 
 /** The node `slot` is, its children first, each put in `values` at its place. */
-function freeze(slot: Slot, values: Node[]): Node {
+function freeze(slot: Slot, values: ReadNode[]): ReadNode {
     const { children, index, ...rest } = slot;
     const node = new ReadNode({
         ...rest,

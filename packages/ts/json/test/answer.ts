@@ -1,14 +1,16 @@
-// What this package answers for a vector of `vectors/json/parse/`, `quoted/`, `pointer/`,
-// `compact/`, `indented/`, `where/` and `duration/`, here and inside workerd, as the Rust crate's
-// `tests/vectors.rs` describes them. A `where/` case reads as a `parse/` one does, so `workerd.ts`
-// hands it over with its kind.
+// What this package answers for a vector of `vectors/json/parse/`, `edit/`, `session/`, `quoted/`,
+// `pointer/`, `compact/`, `indented/`, `where/` and `duration/`, here and inside workerd, as the
+// Rust crate's `tests/vectors.rs` describes them. A `where/` case reads as a `parse/` one does, so
+// `workerd.ts` hands it over with its kind.
 
 import { readTimeUnit } from '@nightworksio/lunarlight-units';
 
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import {
+    type Edits,
     type Indent,
     JsonError,
+    type Layout,
     type LineEnd,
     Limits,
     NewValue,
@@ -18,13 +20,31 @@ import {
     parse,
     pointed,
     quoted,
+    Session,
+    type Step,
 } from '../src/index.ts';
+
+/** The fields an edit of `edit/` or of a session's `edits` names. */
+const ASKED = ['op', 'path', 'key', 'index', 'value'];
+
+/** The fields of the text an edit or a session is on. */
+const ON = ['text', 'limits', 'indent', 'line_end'];
 
 /** What this package answers for `input`. */
 export function answer(input: Fields): unknown {
     if (input['kind'] === 'where') {
         fields(input, ['kind', 'text', 'limits']);
         return refusedAt(text(input['text']), limitsOf(input));
+    }
+    if ('op' in input) {
+        fields(input, [...ON, ...ASKED]);
+        const document = parse(text(input['text']), limitsOf(input), layoutOf(input));
+        const edits = asked(input, document);
+        return { edits: replacements(edits), text: edits.apply(text(input['text'])) };
+    }
+    if ('edits' in input) {
+        fields(input, [...ON, 'edits']);
+        return session(input);
     }
     if ('indent' in input) {
         fields(input, ['value', 'indent', 'line_end']);
@@ -63,6 +83,80 @@ export function answer(input: Fields): unknown {
         return pointed(document, Pointer.parse(text(input['pointer'])))?.span ?? null;
     }
     return { duplicates: document.duplicates, values: document.values.map(shown) };
+}
+
+/** What edits a text: a document, which plans each edit, or a session, which makes it. */
+interface Editor<R> {
+    set(path: readonly Step[], value: NewValue): R;
+    put(path: readonly Step[], value: NewValue): R;
+    insert(path: readonly Step[], key: string, value: NewValue): R;
+    insertAt(path: readonly Step[], index: number, key: string, value: NewValue): R;
+    remove(path: readonly Step[]): R;
+    rename(path: readonly Step[], key: string): R;
+}
+
+/** The edit `edit` asks for, of `editor`. */
+function asked<R>(edit: Fields, editor: Editor<R>): R {
+    const path = list(edit['path']).map((step): Step =>
+        typeof step === 'number' ? step : text(step),
+    );
+    const value = edit['value'] === undefined ? NewValue.null() : written(edit['value']);
+    switch (edit['op']) {
+        case 'set':
+            return editor.set(path, value);
+        case 'put':
+            return editor.put(path, value);
+        case 'insert':
+            return editor.insert(path, text(edit['key']), value);
+        case 'insert_at':
+            return editor.insertAt(path, number(edit['index']), text(edit['key']), value);
+        case 'remove':
+            return editor.remove(path);
+        case 'rename':
+            return editor.rename(path, text(edit['key']));
+        default:
+            throw new Error(`${String(edit['op'])} is no op`);
+    }
+}
+
+/**
+ * What a session of the edits `input` asks for leaves: its text, its changes to the text it was
+ * given, and each refusal, with the place of the edit refused.
+ */
+function session(input: Fields): unknown {
+    const given = text(input['text']);
+    const made = new Session(given, limitsOf(input), layoutOf(input));
+    const refused: unknown[] = [];
+    for (const [place, edit] of list(input['edits']).entries()) {
+        try {
+            asked(fields(edit, ASKED), made);
+        } catch (wrong) {
+            if (!(wrong instanceof JsonError)) {
+                throw wrong;
+            }
+            refused.push({ edit: place, error: wrong.kind, at: wrong.at, line: wrong.line });
+        }
+    }
+    const edits = made.edits();
+    if (edits.apply(given) !== made.text()) {
+        throw new Error('the changes do not give the text');
+    }
+    return { text: made.text(), edits: replacements(edits), refused };
+}
+
+/** Each replacement of `edits` as `[start, end, "text"]`. */
+function replacements(edits: Edits): unknown[] {
+    return edits.replacements().map(({ range, text: put }) => [range[0], range[1], put]);
+}
+
+/** The layout `input` asks for of what is added where the text shows none. */
+function layoutOf(input: Fields): Layout {
+    const indent = input['indent'];
+    const lineEnd = optional(input['line_end']);
+    return {
+        ...(indent === undefined ? {} : { indent: indent === 'tab' ? 'tab' : number(indent) }),
+        ...(lineEnd === undefined ? {} : { lineEnd: lineEnd as LineEnd }),
+    };
 }
 
 /** The limits `input` sets, or the default ones where it sets none. */

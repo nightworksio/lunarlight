@@ -3,7 +3,13 @@
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 import { readDecimalDuration, type TimeUnit } from '@nightworksio/lunarlight-units';
 
+import { Planner, type Step } from './edit.ts';
+import type { Edits } from './edits.ts';
 import { JsonError } from './error.ts';
+import type { Marks } from './marks.ts';
+import type { NewValue } from './new.ts';
+import type { Limits } from './parse.ts';
+import { type Layout, Style } from './style.ts';
 
 /**
  * A number, as it is written: `3600`, `3.5` and `1e3` say different things to a reader that wants
@@ -130,11 +136,23 @@ export class ReadNode implements Node {
     readonly path: readonly (string | number)[];
     readonly key: Key | undefined;
     readonly said: string | boolean | undefined;
-    readonly children: readonly Node[];
+    readonly children: readonly ReadNode[];
     readonly shadowed: boolean;
+    /**
+     * Where the space before it, or before its key, begins: just after the `[`, `{` or `,` before
+     * it, and for the document's own value after a byte order mark.
+     *
+     * @internal
+     */
+    readonly gap: number;
 
     /** @internal */
-    constructor(node: Omit<Node, 'name' | 'nanoseconds'>) {
+    constructor(
+        node: Omit<Node, 'name' | 'nanoseconds' | 'children'> & {
+            readonly children: readonly ReadNode[];
+            readonly gap: number;
+        },
+    ) {
         this.kind = node.kind;
         this.span = node.span;
         this.path = node.path;
@@ -142,6 +160,16 @@ export class ReadNode implements Node {
         this.said = node.said;
         this.children = node.children;
         this.shadowed = node.shadowed;
+        this.gap = node.gap;
+    }
+
+    /**
+     * Where its member or element starts: at its key, where it has one.
+     *
+     * @internal
+     */
+    start(): number {
+        return this.key?.span[0] ?? this.span[0];
     }
 
     name(): string {
@@ -162,6 +190,21 @@ export class ReadNode implements Node {
 
 inspectedAs(ReadNode, 'Node', (one) => one.toJSON());
 
+/**
+ * What a document was read from and with: its bytes, its own value, the limits it was read within,
+ * the layout of what is added where it shows none, and how it writes its strings, which an edit
+ * planned on it reads.
+ */
+export interface Source {
+    readonly bytes: Uint8Array;
+    readonly root: ReadNode;
+    /** Every value, in the order it starts in the text. */
+    readonly values: readonly ReadNode[];
+    readonly limits: Limits;
+    readonly layout: Layout;
+    readonly marks: Marks;
+}
+
 /** A text read as JSON. */
 export class Document {
     /** Every value, in the order it starts in the text, the root first. */
@@ -171,25 +214,101 @@ export class Document {
         readonly [number, number],
         readonly [number, number],
     ])[];
-    readonly #bytes: Uint8Array;
-    readonly #root: Node;
+    /** @internal */
+    readonly source: Source;
+    #planner: Planner | undefined;
 
     /** @internal */
     constructor(
-        bytes: Uint8Array,
-        root: Node,
-        values: readonly Node[],
+        source: Source,
         duplicates: readonly (readonly [readonly [number, number], readonly [number, number]])[],
     ) {
-        this.#bytes = bytes;
-        this.#root = root;
-        this.values = values;
+        this.source = source;
+        this.values = source.values;
         this.duplicates = duplicates;
     }
 
     /** The value the text is. */
     root(): Node {
-        return this.#root;
+        return this.source.root;
+    }
+
+    /**
+     * Replaces the value `path` names with `value`, written as this document writes one. A string
+     * stays between its own quotes. A value that already says what `value` says, however it is
+     * written, is left as it is: `"b"` set to `b` changes nothing.
+     *
+     * @throws {JsonError} `no_path` or `mismatch` where the path leads nowhere, `spelling` for a
+     * number JSON does not spell so or a raw value that is not one JSON value, and `too_large` or
+     * `too_deep` where the text would pass the document's limits
+     */
+    set(path: readonly Step[], value: NewValue): Edits {
+        return this.#plan().set(path, value);
+    }
+
+    /**
+     * Sets the value `path` names, as {@link set} does, and adds the keys on the way that are
+     * missing, each as an object within the one before, in the place {@link insert} chooses.
+     *
+     * @throws {JsonError} as {@link set}; an index that is missing is `no_path`: no element is
+     * added to an array
+     */
+    put(path: readonly Step[], value: NewValue): Edits {
+        return this.#plan().put(path, value);
+    }
+
+    /**
+     * Adds a member of `key` and `value` to the object `path` names, in the object's own layout:
+     * on a line of its own where its members are, with their indentation and the space they have
+     * around their commas. Where the object has more than one member and their keys are in order,
+     * the member goes where its key belongs in that order, and otherwise last.
+     *
+     * @throws {JsonError} `no_path` or `mismatch` where the path leads to no object, `key_exists`
+     * where the object has the key, and as {@link set} for the value
+     */
+    insert(path: readonly Step[], key: string, value: NewValue): Edits {
+        return this.#plan().insert(path, key, value);
+    }
+
+    /**
+     * Adds a member as {@link insert} does, at `index` among the object's members: 0 for the
+     * first, and the number of members for after the last.
+     *
+     * @throws {JsonError} as {@link insert}, and `no_path` where `index` is past the last member
+     * @throws {RangeError} where `index` is not a whole number, or is negative
+     */
+    insertAt(path: readonly Step[], index: number, key: string, value: NewValue): Edits {
+        return this.#plan().insertAt(path, index, key, value);
+    }
+
+    /**
+     * Takes out the member or element `path` names, with one comma and the space between it and
+     * its neighbour. Every member of its object with the same key goes too, so that no value it hid
+     * comes back.
+     *
+     * @throws {JsonError} `no_path` or `mismatch` where the path leads nowhere, and `no_path` for
+     * the empty path: the document's own value is no member or element
+     */
+    remove(path: readonly Step[]): Edits {
+        return this.#plan().remove(path);
+    }
+
+    /**
+     * Gives the member `path` names the key `key`, written as this document writes one, between
+     * the key's own quotes.
+     *
+     * @throws {JsonError} `no_path` or `mismatch` where the path leads to no member, `key_exists`
+     * where another member of the object has `key`, and `duplicate_key` where another has the key
+     * it has: that one's value would be read in its place
+     */
+    rename(path: readonly Step[], key: string): Edits {
+        return this.#plan().rename(path, key);
+    }
+
+    /** What its edits are planned with, its style read once. */
+    #plan(): Planner {
+        this.#planner ??= new Planner(this.source, Style.of(this.source, this.source.layout));
+        return this.#planner;
     }
 
     /**
@@ -199,14 +318,14 @@ export class Document {
     value(): Json {
         const [first] = this.duplicates;
         if (first !== undefined) {
-            throw new JsonError('repeated', this.#bytes, first[1][0]);
+            throw new JsonError('repeated', this.source.bytes, first[1][0]);
         }
         return valueOf(this.root());
     }
 
     /** How long the text is and how many values it has, and not what they say. */
     toJSON(): { readonly bytes: number; readonly values: number } {
-        return { bytes: this.#bytes.length, values: this.values.length };
+        return { bytes: this.source.bytes.length, values: this.values.length };
     }
 }
 

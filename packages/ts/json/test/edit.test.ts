@@ -1,0 +1,437 @@
+// Edits planned on a document, the changes they are made of, and the style what they add is
+// written in, as the Rust crate's own tests of `edit`, `edits` and `style` have them. The vectors
+// of `edit/` pin the rest.
+import { inspect } from 'node:util';
+
+import { describe, expect, test } from 'vitest';
+
+import { punctuation } from '../src/marks.ts';
+import { line, Style } from '../src/style.ts';
+import {
+    Edits,
+    JsonError,
+    type Layout,
+    Limits,
+    NewValue,
+    parse,
+    read,
+    type Step,
+} from '../src/index.ts';
+
+/** The style `text` is written in, with `layout` where it shows none. */
+function style(text: string, layout: Layout = {}): Style {
+    return Style.of(parse(text, new Limits(), layout).source, layout);
+}
+
+/** What `make` throws, as its reason and its byte. */
+function refused(make: () => unknown): [string, number] {
+    try {
+        make();
+    } catch (wrong) {
+        if (wrong instanceof JsonError) {
+            return [wrong.kind, wrong.at];
+        }
+        throw wrong;
+    }
+    throw new Error('it was made');
+}
+
+/** `edits` made to `text`, checked to read again. */
+function applied(text: string, edits: Edits): string {
+    const written = edits.apply(text);
+    parse(written);
+    return written;
+}
+
+describe('edits', () => {
+    test('leave a text without any as it is', () => {
+        const edits = new Edits();
+        expect(edits.isEmpty()).toBe(true);
+        expect(edits.apply('één\r\n')).toBe('één\r\n');
+    });
+
+    test('are made where they belong, in any order', () => {
+        const edits = new Edits();
+        edits.replace(8, 11, '3');
+        edits.replace(4, 7, '');
+        edits.replace(4, 4, 'a');
+        edits.replace(4, 4, 'b');
+        edits.replace(11, 11, '!');
+        expect(edits.isEmpty()).toBe(false);
+        expect(edits.replacements().map(({ range }) => range)).toEqual([
+            [4, 4],
+            [4, 4],
+            [4, 7],
+            [8, 11],
+            [11, 11],
+        ]);
+        expect(edits.replacements().map(({ text }) => text)).toEqual(['a', 'b', '', '3', '!']);
+        expect(edits.apply('one two six')).toBe('one ab 3!');
+    });
+
+    test('of another list come after those at the same place', () => {
+        const edits = new Edits();
+        edits.replace(1, 1, 'a');
+        const other = new Edits();
+        other.replace(1, 1, 'b');
+        other.replace(0, 1, 'c');
+        edits.extend(other);
+        expect(edits.apply('xy')).toBe('caby');
+    });
+
+    test('refuse a replacement that does not fit the text', () => {
+        for (const [start, end] of [
+            [2, 3],
+            [1, 2],
+            [5, 6],
+            [3, 9],
+            [4, 1],
+            [0.5, 1],
+            [-1, 0],
+        ] as const) {
+            const edits = new Edits();
+            edits.replace(start, end, '');
+            expect(refused(() => edits.apply('aéb'))).toEqual(['range', start]);
+        }
+        const overlapping = new Edits();
+        overlapping.replace(0, 2, 'x');
+        overlapping.replace(1, 1, 'y');
+        expect(() => overlapping.apply('abc')).toThrow('a replacement does not fit the text');
+        // Ranges that touch do not overlap.
+        const touching = new Edits();
+        touching.replace(0, 1, 'x');
+        touching.replace(1, 2, 'y');
+        touching.replace(2, 2, 'z');
+        touching.replace(3, 3, '!');
+        expect(touching.apply('abc')).toBe('xyzc!');
+    });
+
+    test('count the length after in bytes, what goes and what comes', () => {
+        const edits = new Edits();
+        expect(edits.lengthAfter(5)).toBe(5);
+        edits.replace(0, 3, 'é');
+        edits.replace(3, 3, 'bcd');
+        expect(edits.lengthAfter(5)).toBe(7);
+    });
+
+    test('show their ranges and lengths, and not their text', () => {
+        const edits = new Edits();
+        edits.replace(1, 2, 'secret');
+        expect(JSON.stringify(edits)).toBe('{"replacements":[{"range":[1,2],"bytes":6}]}');
+        expect(inspect(edits)).not.toContain('secret');
+        expect(inspect(edits.replacements())).not.toContain('secret');
+    });
+});
+
+describe('the style of a document', () => {
+    test('lays out as the first member of its own value is laid out', () => {
+        for (const [text, lead, indent, colon] of [
+            ['{\n  "a": 1\n}', '\n', '  ', ': '],
+            ['{\r\n\t"a" :1}', '\r\n', '\t', ' :'],
+            ['{\n\n    "a":1}', '\n', '    ', ':'],
+            ['{"a": 1}', '', '', ': '],
+            ['{ "a"  :  1 }', '', ' ', '  :  '],
+            ['[\n 1,\n {"a":2}\n]', '\n', ' ', ':'],
+            ['[ 1 ]', '', ' ', ': '],
+            ['{}', '\n', '  ', ': '],
+            ['"a"', '\n', '  ', ': '],
+            ['{\r\n}', '\r\n', '  ', ': '],
+            ['[\n]', '\n', '  ', ': '],
+        ] as const) {
+            const shown = style(text);
+            expect([shown.lead, shown.indent, shown.colon], text).toEqual([lead, indent, colon]);
+        }
+    });
+
+    test('takes the caller’s layout where the document shows none', () => {
+        const layout: Layout = { indent: 4, lineEnd: 'crlf' };
+        expect([style('{}', layout).lead, style('{}', layout).indent]).toEqual(['\r\n', '    ']);
+        // A line end of the document's own wins.
+        expect([style('{}\n', layout).lead, style('{}\n', layout).indent]).toEqual(['\n', '    ']);
+        expect([style('{"a":1}', layout).lead, style('{"a":1}', layout).indent]).toEqual(['', '']);
+        expect(style('[]', { indent: 'tab' }).indent).toBe('\t');
+    });
+
+    test('follows the first comma on one line', () => {
+        for (const [text, comma] of [
+            ['[1, 2]', ' '],
+            ['[1,2]', ''],
+            ['[1,\n2, 3]', ' '],
+            ['[1,\n 2]', undefined],
+            ['{"a": [1]}', undefined],
+            ['{"a": 1,  "b": 2}', '  '],
+            ['\uFEFF[1]', undefined],
+        ] as const) {
+            expect(style(text).comma, text).toBe(comma);
+        }
+    });
+
+    test('escapes what the document escapes and never writes as it is', () => {
+        const quote = (text: string, value: string): string => style(text).quote(value);
+        expect(quote('["a"]', 'é/<')).toBe('"é/<"');
+        expect(quote('["\\u00e9"]', 'é😀')).toBe('"\\u00e9\\ud83d\\ude00"');
+        expect(quote('["\\u00E9"]', 'é')).toBe('"\\u00E9"');
+        expect(quote('["\\u00E9\\u00e9"]', 'é')).toBe('"\\u00e9"');
+        // A character beyond ASCII written as itself anywhere says it is not escaped.
+        expect(quote('["\\u00e9", "é"]', 'à')).toBe('"à"');
+        expect(quote('["\\ud83d\\ude00"]', 'é')).toBe('"\\u00e9"');
+        expect(quote('["\\/"]', 'a/b')).toBe('"a\\/b"');
+        expect(quote('["\\u002f"]', 'a/b')).toBe('"a\\u002fb"');
+        expect(quote('["\\/", "/"]', 'a/b')).toBe('"a/b"');
+        expect(quote('["\\u003c\\u003e\\u0026"]', '<a&b>')).toBe('"\\u003ca\\u0026b\\u003e"');
+        expect(quote('["\\u003c", "<"]', '<')).toBe('"<"');
+        // Neither an escaped letter nor an escaped control says anything.
+        expect(quote('["\\u0061\\u001b"]', 'aé')).toBe('"aé"');
+    });
+
+    test('always escapes what JSON asks to be escaped', () => {
+        const plain = style('[]');
+        expect(plain.quote('"\\\n\r\t\b\f\u0000\u001f\u007f')).toBe(
+            '"\\"\\\\\\n\\r\\t\\b\\f\\u0000\\u001f\u007f"',
+        );
+        expect(plain.quote(' ')).toBe('" "');
+        expect(plain.quote('/')).toBe('"/"');
+        expect(style('["\\u00AB"]').quote('\u001b')).toBe('"\\u001B"');
+        // Half of a pair of surrogates, which Rust's text cannot hold, is what its UTF-8 holds, so
+        // the document reads again; on its own, it is escaped as `JSON.stringify` escapes it.
+        expect(plain.quote('\ud83d')).toBe('"\ufffd"');
+        expect(style('["\\u00e9"]').quote('a\udc00')).toBe('"a\\ufffd"');
+        expect(Style.compact().quote('\ud83d😀')).toBe('"\\ud83d😀"');
+        const text = '{"a": 1}';
+        expect(read(applied(text, parse(text).set(['a'], NewValue.string('\udc00b'))))).toEqual(
+            read('{"a": "\ufffdb"}'),
+        );
+    });
+
+    test('writes a scalar as JSON writes it', () => {
+        const plain = style('[]');
+        for (const [value, written] of [
+            [NewValue.null(), 'null'],
+            [NewValue.bool(true), 'true'],
+            [NewValue.bool(false), 'false'],
+            [NewValue.number('-1.5e3'), '-1.5e3'],
+            [NewValue.string('a"b'), '"a\\"b"'],
+            [NewValue.array([]), '[]'],
+            [NewValue.object([]), '{}'],
+        ] as const) {
+            expect(plain.spell(value, '\n  ')).toBe(written);
+        }
+    });
+
+    test('lays out an array or object as the document lays out its own', () => {
+        const value = NewValue.object([
+            ['a', NewValue.array([NewValue.number('1'), NewValue.object([])])],
+            ['b', NewValue.object([['c', NewValue.null()]])],
+        ]);
+        expect(style('{\n  "x" : 1\n}').spell(value, '\n  ')).toBe(
+            '{\n    "a" : [\n      1,\n      {}\n    ],\n    "b" : {\n      "c" : null\n    }\n  }',
+        );
+        expect(style('{ "x":1 }').spell(value, ' ')).toBe('{ "a":[ 1, {} ], "b":{ "c":null } }');
+        expect(style('{"x": 1}').spell(value, '')).toBe('{"a": [1,{}],"b": {"c": null}}');
+    });
+
+    test('writes a value nested very deep without a call for each level', () => {
+        let value = NewValue.null();
+        for (let level = 0; level < 100_000; level += 1) {
+            value = NewValue.array([value]);
+        }
+        expect(style('[1]').spell(value, '')).toBe(
+            `${'['.repeat(100_000)}null${']'.repeat(100_000)}`,
+        );
+    });
+
+    test('puts each key of a chain within the one before', () => {
+        const pretty = style('{\n\t"x": 1\n}');
+        expect(pretty.chain(['a', 'b'], NewValue.string('c'), '\n\t')).toBe(
+            '{\n\t\t"a": {\n\t\t\t"b": "c"\n\t\t}\n\t}',
+        );
+        expect(pretty.chain([], NewValue.null(), '\n\t')).toBe('null');
+    });
+
+    test('follows the lead inside and at the end where it has a line end', () => {
+        const pretty = style('{\n  "x": 1\n}');
+        expect(pretty.inside('\n  ')).toBe('\n    ');
+        expect(pretty.end('\n  ')).toBe('\n  ');
+        expect(pretty.inside(' ')).toBe('  ');
+        expect(pretty.end(' ')).toBe('  ');
+    });
+
+    test('takes a line as what follows the last line end', () => {
+        for (const [space, last] of [
+            ['', ''],
+            ['  ', '  '],
+            ['\n', '\n'],
+            ['\n\n  ', '\n  '],
+            ['\r\n\r\n\t', '\r\n\t'],
+            ['\r\n', '\r\n'],
+            [' \n ', '\n '],
+            ['\r \n', '\n'],
+        ] as const) {
+            expect(line(space), JSON.stringify(space)).toBe(last);
+        }
+    });
+
+    test('knows ASCII punctuation but the quote and the backslash', () => {
+        expect(punctuation(0x2f)).toBe(0x2f);
+        expect(punctuation(0x7e)).toBe(0x7e);
+        for (const byte of [0x22, 0x5c, 0x61, 0x30, 0x20, 0x7f, 0xc3]) {
+            expect(punctuation(byte)).toBeUndefined();
+        }
+    });
+});
+
+describe('an edit', () => {
+    const keys = (...path: string[]): Step[] => path;
+
+    test('that would pass the limits is refused', () => {
+        const text = '{"a": [1]}';
+        const document = parse(text, new Limits(11, 2));
+        expect(refused(() => document.set(keys('a'), NewValue.string('abc')))).toEqual([
+            'too_large',
+            6,
+        ]);
+        expect(applied(text, document.set(keys('a'), NewValue.string('a')))).toBe('{"a": "a"}');
+        const deep = NewValue.array([NewValue.array([])]);
+        expect(refused(() => document.set(keys('a'), deep))).toEqual(['too_deep', 6]);
+        expect(refused(() => document.set(['a', 0], NewValue.array([])))).toEqual(['too_deep', 7]);
+        expect(refused(() => document.put(keys('b', 'c', 'd'), NewValue.null()))).toEqual([
+            'too_deep',
+            0,
+        ]);
+        expect(refused(() => document.insert([], 'bb', NewValue.null()))).toEqual(['too_large', 9]);
+        expect(refused(() => document.rename(keys('a'), 'abcd'))).toEqual(['too_large', 2]);
+        const empty = parse('{}', new Limits(4, 1));
+        expect(refused(() => empty.insert([], 'a', NewValue.null()))).toEqual(['too_large', 1]);
+        expect(() => document.set(keys('a'), deep)).toThrow('the text nests deeper than 2');
+        expect(() => empty.insert([], 'a', NewValue.null())).toThrow(
+            'the text is longer than 4 bytes',
+        );
+    });
+
+    test('puts a raw value in as it is written', () => {
+        const text = '{\n  "a": 1\n}';
+        const raw = NewValue.object([['b', NewValue.raw('{"c" : [1,2], "\\u00e9": null}')]]);
+        expect(applied(text, parse(text).set(keys('a'), raw))).toBe(
+            '{\n  "a": {\n    "b": {"c" : [1,2], "\\u00e9": null}\n  }\n}',
+        );
+        expect(applied(text, parse(text).set(keys('a'), NewValue.raw('1')))).toBe(text);
+    });
+
+    test('takes a raw value that is one JSON value and nothing around it', () => {
+        const text = '{"a": 1}';
+        for (const raw of [
+            '',
+            ' 1',
+            '1 ',
+            '01',
+            '[1,]',
+            '1 2',
+            '{"a"}',
+            "'a'",
+            '"\u0001"',
+            '\uFEFF1',
+        ]) {
+            expect(
+                refused(() => parse(text).set(keys('a'), NewValue.raw(raw))),
+                raw,
+            ).toEqual(['spelling', 6]);
+            // Refused where a number spelled wrong in its place is.
+            const within = (value: NewValue): NewValue => NewValue.array([value]);
+            expect(refused(() => parse(text).insert([], 'b', within(NewValue.raw(raw))))).toEqual(
+                refused(() => parse(text).insert([], 'b', within(NewValue.number('01')))),
+            );
+        }
+        for (const number of ['1.', '.5', '+1', '1e', '0x1', '1_0', '١']) {
+            expect(
+                refused(() => parse(text).set(keys('a'), NewValue.number(number))),
+                number,
+            ).toEqual(['spelling', 6]);
+        }
+    });
+
+    test('holds a raw value to the limits of its place', () => {
+        const text = '{"a": [1]}';
+        const document = parse(text, new Limits(16, 3));
+        const two = NewValue.raw('[[]]');
+        expect(applied(text, document.set(keys('a'), two))).toBe('{"a": [[]]}');
+        expect(refused(() => document.set(keys('a'), NewValue.array([two])))).toEqual([
+            'too_deep',
+            6,
+        ]);
+        expect(refused(() => document.set(['a', 0], two))).toEqual(['too_deep', 7]);
+        expect(refused(() => document.set(keys('a'), NewValue.raw('"a long string"')))).toEqual([
+            'too_large',
+            6,
+        ]);
+        const long = NewValue.raw(`"${'a'.repeat(20)}"`);
+        expect(refused(() => document.set(keys('a'), long))).toEqual(['too_large', 6]);
+    });
+
+    test('puts objects only so deep', () => {
+        const document = parse('{}');
+        const path = (depth: number): Step[] => Array.from({ length: depth }, () => 'a');
+        expect(refused(() => document.put(path(129), NewValue.string('b')))[0]).toBe('too_deep');
+        const written = applied('{}', document.put(path(128), NewValue.string('b')));
+        let found: unknown = read(written);
+        for (let level = 0; level < 128; level += 1) {
+            found = (found as { member(name: string): unknown }).member('a');
+        }
+        expect(found).toBe('b');
+    });
+
+    test('finds what an earlier one made', () => {
+        let text = '{}';
+        for (const [path, value] of [
+            [['a', 'b'], '1'],
+            [['a', 'c'], '2'],
+        ] as const) {
+            text = applied(text, parse(text).put(path, NewValue.string(value)));
+        }
+        text = applied(text, parse(text).remove(keys('a', 'b')));
+        expect(text).toBe('{\n  "a": {\n    "c": "2"\n  }\n}');
+    });
+
+    test('puts through an index it finds, and never adds one', () => {
+        const path: Step[] = ['a', 0, 'c'];
+        let text = '{"a": [{"b": 1}]}';
+        // The object has no comma of its own, and the document none to follow.
+        expect(applied(text, parse(text).put(path, NewValue.bool(true)))).toBe(
+            '{"a": [{"b": 1,"c": true}]}',
+        );
+        text = '{"a": [{"b": 1}], "d": 2}';
+        expect(applied(text, parse(text).put(path, NewValue.bool(true)))).toBe(
+            '{"a": [{"b": 1, "c": true}], "d": 2}',
+        );
+        text = '{"a": [{"b": 1}]}';
+        expect(refused(() => parse(text).put(['x', 0], NewValue.null()))).toEqual(['no_path', 0]);
+        expect(refused(() => parse(text).put(['a', 1], NewValue.null()))).toEqual(['no_path', 6]);
+        expect(refused(() => parse(text).put(['a', 'b'], NewValue.null()))).toEqual([
+            'mismatch',
+            6,
+        ]);
+        expect(applied(text, parse(text).put(['a', 0, 'b'], NewValue.number('2')))).toBe(
+            '{"a": [{"b": 2}]}',
+        );
+    });
+
+    test('inserts at a place that is a whole number, and none past the last member', () => {
+        const document = parse('{"a": 1}');
+        expect(() => document.insertAt([], -1, 'b', NewValue.null())).toThrow(RangeError);
+        expect(() => document.insertAt([], 0.5, 'b', NewValue.null())).toThrow(RangeError);
+        expect(refused(() => document.insertAt([], 2, 'b', NewValue.null()))).toEqual([
+            'no_path',
+            0,
+        ]);
+        expect(document.insertAt([], 1, 'b', NewValue.null()).apply('{"a": 1}')).toBe(
+            '{"a": 1,"b": null}',
+        );
+    });
+
+    test('keeps keys in the order of their UTF-8, as Rust orders them', () => {
+        // In UTF-16, the surrogates of 😀 come before ﬀ; in UTF-8 and in code points, after.
+        const text = '{"ﬀ": 1, "😀": 2}';
+        expect(applied(text, parse(text).insert([], '\uffff', NewValue.null()))).toBe(
+            '{"ﬀ": 1, "\uffff": null, "😀": 2}',
+        );
+    });
+});

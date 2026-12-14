@@ -1,11 +1,21 @@
-// The cases `tools/workerd.ts` runs inside workerd: the vectors of `vectors/json/parse/`, `quoted/`,
-// `pointer/`, `compact/`, `indented/`, `where/` and `duration/`. Editing a document and its
-// canonical form are the Rust crate's alone.
+// The cases `tools/workerd.ts` runs inside workerd: the vectors of `vectors/json/parse/`, `edit/`,
+// `session/`, `quoted/`, `pointer/`, `compact/`, `indented/`, `where/` and `duration/`. A
+// document's canonical form is the Rust crate's alone.
 import { vectorsOf } from '../../tools/files.ts';
 import type { Vector } from '../../tools/vectors.ts';
 
 /** The kinds of case this package answers, each by the directory it is in. */
-const ANSWERED = ['parse/', 'quoted/', 'pointer/', 'compact/', 'indented/', 'where/', 'duration/'];
+const ANSWERED = [
+    'parse/',
+    'edit/',
+    'session/',
+    'quoted/',
+    'pointer/',
+    'compact/',
+    'indented/',
+    'where/',
+    'duration/',
+];
 
 /**
  * Each vector this package answers. A `where/` case holds what a `parse/` one does, so it is handed
