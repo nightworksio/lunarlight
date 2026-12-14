@@ -215,3 +215,22 @@ fn a_tracer_and_its_tracing_show_no_credential() {
     ended(&tracer, "a");
     assert!(format!("{tracer:?}").contains("pending: 1"));
 }
+
+#[test]
+fn a_send_cut_before_the_collector_answered_counts_its_spans_as_failed() {
+    let (tracer, _) = started(
+        tracing().limits(Limits::new().batch(2)),
+        FakeRandom::seeded(8),
+    );
+    for name in ["a", "b", "c"] {
+        ended(&tracer, name);
+    }
+    let http = ScriptedHttp::default().silent(Method::Post, COLLECTOR);
+    let mut flushing = Box::pin(tracer.flush(&http));
+    assert!(lunarlight_testkit::poll_once(flushing.as_mut()).is_pending());
+    drop(flushing);
+    http.finish().unwrap();
+    let counts = tracer.counts();
+    assert_eq!((counts.failed, counts.sent), (2, 0));
+    assert_eq!(tracer.pending(), 1);
+}

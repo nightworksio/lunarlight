@@ -393,6 +393,10 @@ impl Tracer {
     /// was held as it was called is sent, and gives how many spans the
     /// collector took.
     ///
+    /// A send that is dropped before the collector answered, as a host
+    /// that stops cuts one, counts its spans as failed, as they are taken
+    /// from the queue for good.
+    ///
     /// # Errors
     ///
     /// [`ExportError`], as [`Tracer::settle`] says, at the first batch that
@@ -412,7 +416,12 @@ impl Tracer {
             {
                 rounds = rounds.saturating_sub(1);
                 let spans = export.spans();
+                let unsettled = Unsettled {
+                    tracer: self,
+                    spans,
+                };
                 let answer = http.send(export.into_request()).await;
+                unsettled.settled();
                 sent = sent.saturating_add(self.settle(spans, &answer)?);
             }
             Ok(sent)
@@ -422,6 +431,29 @@ impl Tracer {
     /// What the tracer shares with each span it begins.
     pub(crate) const fn inner(&self) -> &Arc<Inner> {
         &self.0
+    }
+}
+
+/// Spans taken from a tracer to be sent, which are counted as failed where
+/// the send is dropped before the collector answered: a flush cut short,
+/// as a host that stops cuts one, takes them from the queue for good.
+struct Unsettled<'t> {
+    tracer: &'t Tracer,
+    spans: usize,
+}
+
+impl Unsettled<'_> {
+    /// The send answered, so what came of it is counted by its answer.
+    fn settled(mut self) {
+        self.spans = 0;
+    }
+}
+
+impl Drop for Unsettled<'_> {
+    fn drop(&mut self) {
+        if self.spans > 0 {
+            self.tracer.0.batch().counts.cut(self.spans);
+        }
     }
 }
 

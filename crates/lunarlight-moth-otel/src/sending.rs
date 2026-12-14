@@ -49,8 +49,9 @@ impl<H: Http + Send + 'static> After for Sending<H> {
         let under_way = (!stops).then(|| UnderWay(Arc::clone(&self.busy)));
         let (tracer, http) = (self.tracer.clone(), Arc::clone(&self.http));
         Some(Box::pin(async move {
-            // What failed is counted in the tracer's counts, which is
-            // where a send's outcome is read.
+            // What failed, or was cut where the host stopped first, is
+            // counted in the tracer's counts, which is where a send's
+            // outcome is read.
             tracer.flush(&*http).await.ok();
             drop(under_way);
         }))

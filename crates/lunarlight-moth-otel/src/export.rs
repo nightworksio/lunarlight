@@ -86,7 +86,8 @@ pub struct Counts {
     /// Spans the collector answered that it did not take, of a request it
     /// took in part.
     pub rejected: u64,
-    /// Spans of a request the collector did not answer, or refused whole.
+    /// Spans of a request the collector did not answer, or refused whole,
+    /// or whose send was cut before it answered.
     pub failed: u64,
 }
 
@@ -102,6 +103,12 @@ impl Counts {
             }
             Err(_) => self.failed = self.failed.saturating_add(spans),
         }
+    }
+
+    /// Counts `spans` as failed: taken to be sent, and cut before the
+    /// collector answered.
+    pub(crate) fn cut(&mut self, spans: usize) {
+        self.failed = self.failed.saturating_add(count(spans));
     }
 }
 
