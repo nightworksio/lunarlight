@@ -55,7 +55,7 @@ async function delivery(
 }
 
 test('a token proves who sent a delivery and not what it says', async () => {
-    const proven = { proof: 'presented', id: null, until: null };
+    const proven = { scheme: 'openid', proof: 'presented', id: null, until: null };
     expect(await verifyToken(await delivery())).toEqual(proven);
     const given = await delivery({ iss: 'ours' }, { issuers: ['ours'] });
     expect(await verifyToken(given)).toEqual(proven);

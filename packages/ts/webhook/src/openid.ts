@@ -44,6 +44,8 @@ export interface TokenDelivery {
 const GOOGLE = ['https://accounts.google.com', 'accounts.google.com'];
 /** The header the token is in, as a bearer token of any case, read as `http` reads credentials. */
 const HEADER = 'authorization';
+/** The name of the scheme a token is checked under, and what the id of an ID token starts with. */
+export const SCHEME = 'openid';
 /** The one algorithm that is accepted. A list would let the token choose. */
 const ALGORITHM: Algorithm = 'RsaPkcs1Sha256';
 /** The most bytes a token is read from. */
@@ -75,7 +77,7 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
     }
     await signed(token, keys, algorithm, HEADER);
     believe(claims, delivery);
-    return { proof: 'presented', id: null, until: null };
+    return { scheme: SCHEME, proof: 'presented', id: null, until: null };
 }
 
 /**

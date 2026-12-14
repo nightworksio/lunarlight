@@ -117,7 +117,7 @@ async function proven(
             // one signed with two keys has two signatures, and sending the other would make
             // it a new delivery.
             const id = claim.id ?? (proof === 'signed' ? hex(sha256(signed)) : undefined);
-            return { proof, id: id === undefined ? null : `${name}:${id}`, until };
+            return { scheme: name, proof, id: id === undefined ? null : `${name}:${id}`, until };
         }
     }
     throw new Refused(usable ? 'wrong_signature' : 'unusable_key');

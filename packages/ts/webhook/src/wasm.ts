@@ -23,7 +23,7 @@ import {
     rulesOf,
     screenIdToken as ownScreen,
 } from './id-token.ts';
-import { type TokenDelivery, verifyToken as ownToken } from './openid.ts';
+import { SCHEME, type TokenDelivery, verifyToken as ownToken } from './openid.ts';
 import { KINDS, type Kind, Refused, TIMING_NAMES } from './refused.ts';
 import {
     type Outgoing,
@@ -157,7 +157,7 @@ export async function verify(scheme: Vendor | Scheme, delivery: Delivery): Promi
         return ownVerify(scheme, delivery);
     }
     // A name that is no vendor is refused as the package's own code refuses it.
-    row(scheme);
+    const [under] = row(scheme);
     const body = bytes(delivery.body);
     const request = {
         ...(typeof scheme === 'string' ? { vendor: scheme } : { scheme: described(scheme) }),
@@ -168,7 +168,7 @@ export async function verify(scheme: Vendor | Scheme, delivery: Delivery): Promi
         method: delivery.sent?.method,
         url: delivery.sent?.url,
     };
-    return kept(through(() => asked.verify(JSON.stringify(request), body)));
+    return kept(under, through(() => asked.verify(JSON.stringify(request), body)));
 }
 
 /**
@@ -242,7 +242,7 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
         issuers: delivery.issuers,
         now: told(delivery.clock),
     };
-    return kept(through(() => asked.verifyToken(JSON.stringify(request))));
+    return kept(SCHEME, through(() => asked.verifyToken(JSON.stringify(request))));
 }
 
 /**
@@ -311,7 +311,7 @@ function tokenOf(checked: Checked): IdToken {
     // A bearer token that names no one is written with a subject of null.
     const subject = said.subject ?? undefined;
     const claim = (name: string) => checked.claim(name) ?? undefined;
-    return new IdToken(issuer, subject, claim, kept(checked.verified()));
+    return new IdToken(issuer, subject, claim, kept(SCHEME, checked.verified()));
 }
 
 /**
@@ -455,14 +455,19 @@ function told(clock: Clock): string {
     return named(clock.now());
 }
 
-/** What `handle` proves, kept beside it for `once`. */
-function kept(handle: Handle): Verified {
+/** What `handle` proves of a delivery checked under `scheme`, kept beside it for `once`. */
+function kept(scheme: string, handle: Handle): Verified {
     const { proof, id, until } = JSON.parse(handle.proven()) as {
         readonly proof: Verified['proof'];
         readonly id: string | null;
         readonly until: string | null;
     };
-    const verified: Verified = { proof, id, until: until === null ? null : new Date(until) };
+    const verified: Verified = {
+        scheme,
+        proof,
+        id,
+        until: until === null ? null : new Date(until),
+    };
     handles.set(verified, handle);
     return verified;
 }

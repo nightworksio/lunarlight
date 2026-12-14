@@ -133,6 +133,7 @@ test('a token its issuer signed is taken with what it says', async () => {
     const content = new TextEncoder().encode(token.slice(0, token.lastIndexOf('.')));
     const digest = Buffer.from(await crypto.subtle.digest('SHA-256', content)).toString('hex');
     expect(taken.verified).toEqual({
+        scheme: 'openid',
         proof: 'presented',
         id: `openid:${digest}`,
         until: new Date((NOW + 360) * 1000),

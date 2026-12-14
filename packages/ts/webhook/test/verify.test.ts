@@ -44,6 +44,7 @@ afterEach(() => {
 test('a delivery is read from the headers a runtime has', async () => {
     const headers = new Headers({ 'x-sig': await signature(body) });
     expect(await verify(github, await delivery({ headers }))).toEqual({
+        scheme: 'X-Sig',
         proof: 'signed',
         id: expect.stringMatching(/^X-Sig:[0-9a-f]{64}$/) as string,
         until: null,
@@ -69,6 +70,7 @@ test('a body that was parsed is no body, also where an empty one was signed', as
 test('a body that is not text is not JSON', async () => {
     const given = (json: string) => delivery({ body: Buffer.from(json, 'latin1') });
     await expect(verify('google_ads', await given('{"google_key":"hunter2"}'))).resolves.toEqual({
+        scheme: 'google_ads',
         proof: 'presented',
         id: null,
         until: null,

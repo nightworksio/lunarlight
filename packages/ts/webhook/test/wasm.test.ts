@@ -151,6 +151,7 @@ test('a delivery is handed over as the module reads it', async () => {
         sent: { method: 'POST', url: 'https://a.example/' },
     });
     expect(verified).toEqual({
+        scheme: 'stripe',
         proof: 'signed',
         id: 'acme:1',
         until: new Date('2026-01-01T00:05:00Z'),
@@ -229,6 +230,7 @@ test('a token is handed over with its keys and its issuers', async () => {
         email: 'e',
     };
     expect(await verifyToken({ ...token, jwks: { keys: [] }, issuers: ['i'] })).toEqual({
+        scheme: 'openid',
         proof: 'presented',
         id: null,
         until: null,
@@ -286,7 +288,7 @@ test('an ID token is handed over with its keys and its rules, and read back', as
     expect(token.subject()).toBe('s');
     expect(token.claim('repository')).toBe('org/plugin');
     expect(token.claim('other')).toBeUndefined();
-    expect(token.verified).toEqual({ ...proven, until: new Date(proven.until) });
+    expect(token.verified).toEqual({ ...proven, scheme: 'openid', until: new Date(proven.until) });
     await checkIdToken({
         ...check,
         jwks: undefined,
@@ -524,7 +526,7 @@ test('once hands the module its own delivery, and accepts any other itself', asy
         '9999-12-30T22:00:00.999Z',
     ]);
     // A delivery the module did not verify, such as one written out by hand, is the package's own.
-    const own: Verified = { proof: 'signed', id: 'acme:2', until: null };
+    const own: Verified = { scheme: 'acme', proof: 'signed', id: 'acme:2', until: null };
     const before = asked.length;
     expect(await once(own, { insert: () => Promise.resolve(true) }, NOW)).toBe(own);
     expect(asked).toHaveLength(before);
@@ -534,7 +536,7 @@ test('once hands the module its own delivery, and accepts any other itself', asy
 });
 
 test('a delivery is remembered until a time, through a module or not', async () => {
-    const verified: Verified = { proof: 'signed', id: 'acme:1', until: null };
+    const verified: Verified = { scheme: 'acme', proof: 'signed', id: 'acme:1', until: null };
     const seen = { insert: () => Promise.resolve(true) };
     await expect(once(verified, seen, new Date(Number.NaN))).rejects.toThrow(TypeError);
     await useWasm(fake().module);
@@ -665,7 +667,7 @@ test('a Bot Framework delivery is handed over with its keys, its cloud and its b
     expect(token.issuer).toBe('i');
     expect(token.subject()).toBeUndefined();
     expect(token.claim('serviceurl')).toBe('https://s.example/');
-    expect(token.verified).toEqual({ ...proven, until: new Date(proven.until) });
+    expect(token.verified).toEqual({ ...proven, scheme: 'openid', until: new Date(proven.until) });
     await verifyBotFramework({ ...delivery, jwks: undefined, cloud: 'us_government' });
     // The module reads the whole set, and keeps the keys endorsed for the channel itself.
     expect(asked.map(({ request }) => request)).toEqual([

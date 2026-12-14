@@ -26,7 +26,16 @@ import { REDACTED, type Secret } from '@nightworksio/lunarlight-secret';
 
 import { secondAt } from './clock.ts';
 import { field, held } from './delivery.ts';
-import { FEWEST_RSA_BITS, asked, instant, read, setOf, signed, time } from './openid.ts';
+import {
+    FEWEST_RSA_BITS,
+    SCHEME,
+    asked,
+    instant,
+    read,
+    setOf,
+    signed,
+    time,
+} from './openid.ts';
 import { Refused, outside } from './refused.ts';
 import { uniqueValue } from './unique.ts';
 import type { Verified } from './verified.ts';
@@ -310,8 +319,9 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
         field(claims, 'sub'),
         (name) => claimed(claims, name),
         {
+            scheme: SCHEME,
             proof: 'presented',
-            id: `openid:${hex(sha256(input))}`,
+            id: `${SCHEME}:${hex(sha256(input))}`,
             until: new Date(at),
         },
     );

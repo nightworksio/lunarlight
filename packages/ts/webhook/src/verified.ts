@@ -6,6 +6,13 @@ import { Refused } from './refused.ts';
 /** A delivery that is its vendor's. */
 export interface Verified {
     /**
+     * The name of the scheme it was checked under: a vendor's of the catalogue, the header of a
+     * scheme the caller described, or `openid` for a token. A reader that takes one service's
+     * deliveries alone asks it: a delivery whose proof was presented names no id, and nothing else
+     * tells one service's credential from another's.
+     */
+    readonly scheme: string;
+    /**
      * What the vendor proved. `signed`: it signed the body, so it wrote what the delivery
      * says. `presented`: a credential came with the delivery, and nothing signs its body.
      * Anyone who has seen the credential can say anything with it, so ask the vendor whether

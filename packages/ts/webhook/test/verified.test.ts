@@ -7,6 +7,7 @@ import { type Seen, type Verified, once } from '../src/index.ts';
 const at = (second: number) => new Date(second * 1000);
 
 const delivery = (id: string | null, until: Date | null = null): Verified => ({
+    scheme: 'acme',
     proof: 'signed',
     id,
     until,
