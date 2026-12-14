@@ -277,9 +277,9 @@ describe('the calendar and the zones', () => {
         ).toBeUndefined();
         // A year past what a date of JavaScript holds is answered as one past the bounds.
         for (const year of [300_000, -300_000]) {
-            expect(instant('UTC', { year, month: 1, day: 1, hour: 0, minute: 0 }, 'jump')).toBe(
-                undefined,
-            );
+            expect(
+                instant('UTC', { year, month: 1, day: 1, hour: 0, minute: 0 }, 'jump'),
+            ).toBeUndefined();
         }
         expect(wallOf('UTC', utc('+010000-01-01T00:00:00Z'))).toBeUndefined();
         expect(fromSeconds(253_402_300_800)).toBeUndefined();

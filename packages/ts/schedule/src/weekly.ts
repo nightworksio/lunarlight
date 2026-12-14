@@ -299,16 +299,8 @@ export class Weekly {
             const day = fromSeconds(midnight + count * 86_400);
             const found = day === undefined ? [] : this.runsOn(day).map((run) => this.on(day, run));
             for (const next of found) {
-                if (next === undefined) {
-                    continue;
-                }
-                // A stretch that ends after `after` is kept once one starts after it, as every
-                // stretch from there starts later still.
-                if (joined !== undefined && next.start.getTime() <= joined.end.getTime()) {
-                    const end = Math.max(joined.end.getTime(), next.end.getTime());
-                    joined = new Stretch(joined.start, new Date(end));
-                } else if (joined === undefined || !endsAfter(joined, after)) {
-                    joined = next;
+                if (next !== undefined) {
+                    joined = joinedWith(joined, next, after);
                 }
             }
         }
@@ -364,6 +356,20 @@ function spans(part: Part): [number, number][] {
     return [0, 1, 2, 3, 4, 5, 6]
         .filter((day) => part.days.holds((day + 1) % 7))
         .map((day): [number, number] => [day * DAY + from, day * DAY + from + length]);
+}
+
+/**
+ * The stretch `joined`, the one so far, once `next`, which starts no earlier, is read: the two as
+ * one where `next` starts before `joined` ends, and otherwise `next`, unless `joined` ends after
+ * `after`. A stretch that ends after `after` is kept once one starts after it, as every stretch
+ * from there starts later still.
+ */
+function joinedWith(joined: Stretch | undefined, next: Stretch, after: Date): Stretch {
+    if (joined !== undefined && next.start.getTime() <= joined.end.getTime()) {
+        const end = Math.max(joined.end.getTime(), next.end.getTime());
+        return new Stretch(joined.start, new Date(end));
+    }
+    return joined === undefined || !endsAfter(joined, after) ? next : joined;
 }
 
 /** Whether `stretch` is a stretch of time, and ends after `after`. */
