@@ -276,11 +276,7 @@ fn a_token_checked_under_another_cloud_s_or_bot_s_rules_vouches_for_nothing() {
         BotFramework::Public,
         BOT,
     );
-    assert!(
-        teams
-            .read(Vouched::Bot(&accepted), body.as_bytes())
-            .is_ok()
-    );
+    assert!(teams.read(Vouched::Bot(&accepted), body.as_bytes()).is_ok());
     let government = bot_framework_token(
         include_str!("../../../../vectors/webhook/bot-framework/accepted-in-us-government.json"),
         BotFramework::UsGovernment,
