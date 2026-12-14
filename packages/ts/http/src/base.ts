@@ -18,7 +18,7 @@
 // to RFC 3986 and is sent to `evil.example`. A URL the two read differently where it matters is
 // given no origin and is below no base: what is judged here is where the request goes.
 
-import { lower, trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmed, trimmedEnd } from '@nightworksio/lunarlight-bytes';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { split } from './reference.ts';
@@ -264,6 +264,9 @@ export function withoutLogin(url: string): string | undefined {
  */
 const SPECIAL: ReadonlySet<string> = new Set(['http', 'https', 'ws', 'wss', 'ftp']);
 
+/** The C0 controls and the space, which a WHATWG reader drops at either end of a URL. */
+const C0_AND_SPACE = String.fromCharCode(...Array.from({ length: 0x21 }, (_, unit) => unit));
+
 /**
  * The authority a WHATWG reader of `url` finds in it, where it finds one, with a reference that
  * names no scheme read against a special one.
@@ -274,7 +277,9 @@ const SPECIAL: ReadonlySet<string> = new Set(['http', 'https', 'ws', 'wss', 'ftp
  * two of `/` and `\`; any other scheme opens one with `//`, and ends it at a `/`, `?` or `#`.
  */
 function webAuthority(url: string): string | undefined {
-    const text = url.replace(/^[\u0000- ]+|[\u0000- ]+$/g, '').replace(/[\t\n\r]/g, '');
+    // Trimmed a code unit at a time: a pattern anchored at the end would read a long run of them
+    // again from each of its characters.
+    const text = trimmed(url, C0_AND_SPACE).replace(/[\t\n\r]/g, '');
     const colon = text.indexOf(':');
     const written = colon < 0 ? undefined : text.slice(0, colon);
     const scheme =

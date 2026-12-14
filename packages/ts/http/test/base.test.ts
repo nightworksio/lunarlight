@@ -7,6 +7,7 @@ import {
     BaseError,
     type BaseFault,
     type Plain,
+    hasLogin,
     hostAndPort,
     LED,
     led,
@@ -390,4 +391,12 @@ test('an authority is split into its host and port one way, and its error names 
     expect(new AuthorityError('port').message).toBe(
         'the authority has a port that is not a number up to 65535',
     );
+});
+
+test('a login is found past the controls and spaces a WHATWG reader drops at either end', () => {
+    expect(hasLogin('\u0000\u001f https:user@api.example/ \u0001')).toBe(true);
+    expect(hasLogin(' \u0007//user@api.example')).toBe(true);
+    expect(hasLogin('\u0001https:api.example/\u0000')).toBe(false);
+    // A long run is read once, not again from each of its characters.
+    expect(hasLogin(`${' '.repeat(1 << 20)}x`)).toBe(false);
 });
