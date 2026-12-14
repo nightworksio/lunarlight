@@ -7,7 +7,6 @@ import (
 	"math"
 	"slices"
 	"strings"
-	"unicode"
 )
 
 // Keeping a credential out of anything an operator is shown.
@@ -263,12 +262,12 @@ func loginEnds(rest string) (int, bool) {
 	}
 	at := ends + found
 	between := rest[ends:at]
-	if strings.IndexFunc(between, unicode.IsSpace) >= 0 || strings.Contains(between, "://") {
+	if strings.IndexFunc(between, isWhite) >= 0 || strings.Contains(between, "://") {
 		return 0, false
 	}
 	// From there the host is read as an authority is, within the word.
 	host := rest[at+1:]
-	host = host[:indexOr(host, func(r rune) bool { return endsAuthority(r) || unicode.IsSpace(r) })]
+	host = host[:indexOr(host, func(r rune) bool { return endsAuthority(r) || isWhite(r) })]
 	more := strings.LastIndexByte(host, '@')
 	if more < 0 {
 		return at, true

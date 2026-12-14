@@ -17,7 +17,9 @@
 // and a [Withholder], with [Withheld] and the functions beside it, takes
 // credentials out of another service's words before an operator is shown
 // them, as the Rust crate lunarlight-secret does, with the answers
-// vectors/secret/ holds.
+// vectors/secret/ holds. A word is read by Unicode 17.0, the version the
+// crate reads, from tables of the package's own rather than by the
+// Unicode of the Go that builds it.
 //
 // The package is Go alone: what it holds is small, and crossing into the
 // engine would cost more than the work.

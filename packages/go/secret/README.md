@@ -35,7 +35,9 @@ and `Withheld`, `WithheldText`, `Excerpt`, `WithoutQuery` and
 `WithoutCredentials`, with a `Withholder` of a marker of your own, take
 credentials out of another service's words before an operator is shown
 them. `JWT` is a token's pattern, which Go, Python, JavaScript, PCRE and
-Rust read alike. `go test` runs the cases of `vectors/secret/` and holds
+Rust read alike. A word is read by Unicode 17.0, the version the crate
+reads, from tables of the package's own, whatever Unicode the Go that
+builds it knows. `go test` runs the cases of `vectors/secret/` and holds
 the constants to the crate's `tables.json`.
 
 ## Lunarlight

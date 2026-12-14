@@ -3,7 +3,6 @@ package secret
 import (
 	"slices"
 	"strings"
-	"unicode"
 )
 
 // The words of the rule for a setting's name, in their order: each
@@ -142,13 +141,12 @@ func namesAKey(segment string) bool {
 	return slices.ContainsFunc(credentialWords, func(word string) bool { return strings.Contains(raised, word) })
 }
 
-// words is the words of text, between runs of white space as Unicode says,
-// which is what unicode.IsSpace reads.
+// words is the words of text, between runs of white space as Unicode says.
 func words(text string) []string {
-	return strings.FieldsFunc(text, unicode.IsSpace)
+	return strings.FieldsFunc(text, isWhite)
 }
 
 // trimmed is text without the white space at either end, as Unicode says.
 func trimmed(text string) string {
-	return strings.TrimFunc(text, unicode.IsSpace)
+	return strings.TrimFunc(text, isWhite)
 }
