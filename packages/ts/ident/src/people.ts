@@ -34,7 +34,7 @@ export function bulgaria(number: string): Checked {
     const [century, born]: readonly [number, number] =
         month >= 41 ? [2000, month - 40] : month >= 21 ? [1800, month - 20] : [1900, month];
     const egn =
-        realDate(century + two(number, 0), born, two(number, 4)) &&
+        realDate(two(number, 0) + century, born, two(number, 4)) &&
         held((weighted(number, [2, 4, 8, 5, 10, 9, 7, 3, 6]) % 11) % 10);
     // A foreigner's PNF.
     const pnf = held(weighted(number, [21, 19, 17, 13, 11, 9, 7, 3, 1]) % 10);
@@ -110,8 +110,8 @@ export function latvia(number: string): Checked {
         return so(weighted(number, [9, 1, 4, 8, 3, 10, 2, 5, 7, 6, 1]) % 11 === 3, 'check');
     }
     if (!number.startsWith('32')) {
-        // The seventh digit is the century, from 0 for the 1800s.
-        const year = decimal(number.charAt(6)) * 100 + 1800 + two(number, 4);
+        // The seventh digit is the century, from 0 for the 1800s, before the two of the year.
+        const year = decimal(number.charAt(6) + number.slice(4, 6)) + 1800;
         if (!realDate(year, two(number, 2), two(number, 0))) {
             return 'unissued';
         }

@@ -189,6 +189,8 @@ describe('text', () => {
         expect(realDate(2023, 1, 1)).toBe(true);
         // Only whole numbers the Rust crate can be given are a date: no fraction, nothing negative.
         expect(realDate(0, 1, 1)).toBe(true);
+        expect(realDate(0xffff_ffff, 1, 1)).toBe(true);
+        expect(realDate(2024, 0xffff_ffff, 1)).toBe(false);
         for (const [year, month, day] of [
             [2024, 1, 1.5],
             [2024.5, 1, 1],
@@ -314,6 +316,8 @@ describe('a VAT number', () => {
         // December 1984 the number ends in 0, and born from 1985 on no such number is given out.
         expect(Vat.read('CZ8412310050').text).toBe('CZ8412310050');
         expect(Vat.read('SK8412310050').text).toBe('SK8412310050');
+        // Ten digits whose year is 54 are of the 1900s: 540101000 leaves 10 too.
+        expect(Vat.read('CZ5401010000').text).toBe('CZ5401010000');
         for (const number of ['CZ8501011300', 'CZ0401010050']) {
             expect(
                 refused((text) => Vat.read(text), number),
