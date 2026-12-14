@@ -96,22 +96,24 @@ fn parameters() -> [Arg<'static>; 2] {
 /// `new TagError(Fault $fault, ?string $subtag = null)`, which says what the
 /// engine says of the fault.
 extern "C" fn construct(call: &mut ExecuteData, _: &mut Zval) {
-    let [mut fault, mut subtag] = parameters();
-    if call
-        .parser()
-        .arg(&mut fault)
-        .not_required()
-        .arg(&mut subtag)
-        .parse()
-        .is_err()
-    {
-        return;
-    }
-    let made = (|| {
-        let fault = cases::given::<Fault>(&mut fault, "fault")?;
-        let subtag = cases::maybe::<String>(&mut subtag, "subtag")?;
-        let message = words(fault, subtag.as_deref())?;
-        Ok(Made::new(TagError { fault, subtag }, message))
-    })();
-    thrown::construct(call, made);
+    crate::fault::caught(|| {
+        let [mut fault, mut subtag] = parameters();
+        if call
+            .parser()
+            .arg(&mut fault)
+            .not_required()
+            .arg(&mut subtag)
+            .parse()
+            .is_err()
+        {
+            return;
+        }
+        let made = (|| {
+            let fault = cases::given::<Fault>(&mut fault, "fault")?;
+            let subtag = cases::maybe::<String>(&mut subtag, "subtag")?;
+            let message = words(fault, subtag.as_deref())?;
+            Ok(Made::new(TagError { fault, subtag }, message))
+        })();
+        thrown::construct(call, made);
+    });
 }

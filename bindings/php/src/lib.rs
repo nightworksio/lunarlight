@@ -52,11 +52,14 @@
 //! Nothing the extension holds can be printed. Its objects have no
 //! properties but plain values, read-only, none of them can be
 //! serialised, and every parameter that may carry a credential is a
-//! `SensitiveParameter`, so no trace shows it.
+//! `SensitiveParameter`, so no trace shows it. A panic, which none of its
+//! code makes on purpose, is thrown as an `Error` that quotes nothing the
+//! panic said, the bridge's fault, and the extension's panic hook writes
+//! nothing of it (`fault`).
 //!
 //! This is the one crate of the workspace that may hold `unsafe` (SPEC 2.1,
-//! principle 6). It holds it only where PHP's memory is read without a
-//! safe wrapper, and every block says why that is sound.
+//! principle 6). It holds it only where PHP's memory is read or written
+//! without a safe wrapper, and every block says why that is sound.
 
 #[cfg(feature = "backoff")]
 mod backoff;
@@ -100,6 +103,7 @@ mod enumeration;
     feature = "webhook"
 ))]
 mod failure;
+mod fault;
 #[cfg(any(feature = "secret", feature = "webhook"))]
 mod interface;
 #[cfg(any(
@@ -128,6 +132,7 @@ mod named;
     feature = "webhook"
 ))]
 mod php;
+mod property;
 #[cfg(feature = "redact")]
 mod redact;
 #[cfg(feature = "secret")]

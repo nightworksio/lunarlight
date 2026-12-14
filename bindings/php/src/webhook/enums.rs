@@ -262,27 +262,31 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
 
 /// `Vendor::scheme()`: how the vendor proves a delivery is its own.
 extern "C" fn scheme(call: &mut ExecuteData, answered: &mut Zval) {
-    if call.parser().parse().is_err() {
-        return;
-    }
-    let vendor = cases::this::<Vendor>(call);
-    cases::answer(
-        answered,
-        vendor.map(|vendor| Scheme(Made::Vendor(<&str>::from(vendor).to_owned()))),
-    );
+    crate::fault::caught(|| {
+        if call.parser().parse().is_err() {
+            return;
+        }
+        let vendor = cases::this::<Vendor>(call);
+        cases::answer(
+            answered,
+            vendor.map(|vendor| Scheme(Made::Vendor(<&str>::from(vendor).to_owned()))),
+        );
+    });
 }
 
 /// `Timing::says()`: what a refusal says of the time, in the engine's
 /// words.
 extern "C" fn says(call: &mut ExecuteData, answered: &mut Zval) {
-    if call.parser().parse().is_err() {
-        return;
-    }
-    let said = cases::this::<Timing>(call).and_then(|timing| {
-        let kind: &str = timing.into();
-        failure::words(kind, bridge::timing(kind))
+    crate::fault::caught(|| {
+        if call.parser().parse().is_err() {
+            return;
+        }
+        let said = cases::this::<Timing>(call).and_then(|timing| {
+            let kind: &str = timing.into();
+            failure::words(kind, bridge::timing(kind))
+        });
+        cases::answer(answered, said);
     });
-    cases::answer(answered, said);
 }
 
 /// The parameters of `Reason::message()`.
@@ -298,24 +302,26 @@ fn message_parameters() -> [Arg<'static>; 2] {
 /// `Reason::message()`: what a refusal of the reason says, about `what`
 /// and of the time `timing`, in the engine's words.
 extern "C" fn message(call: &mut ExecuteData, answered: &mut Zval) {
-    let [mut what, mut timing] = message_parameters();
-    if call
-        .parser()
-        .arg(&mut what)
-        .not_required()
-        .arg(&mut timing)
-        .parse()
-        .is_err()
-    {
-        return;
-    }
-    let given = cases::given::<String>(&mut what, "what")
-        .and_then(|what| Ok((what, cases::maybe::<Timing>(&mut timing, "timing")?)));
-    let said = given.and_then(|(what, timing)| {
-        let reason = cases::this::<Reason>(call)?;
-        words(reason, &what, timing)
+    crate::fault::caught(|| {
+        let [mut what, mut timing] = message_parameters();
+        if call
+            .parser()
+            .arg(&mut what)
+            .not_required()
+            .arg(&mut timing)
+            .parse()
+            .is_err()
+        {
+            return;
+        }
+        let given = cases::given::<String>(&mut what, "what")
+            .and_then(|what| Ok((what, cases::maybe::<Timing>(&mut timing, "timing")?)));
+        let said = given.and_then(|(what, timing)| {
+            let reason = cases::this::<Reason>(call)?;
+            words(reason, &what, timing)
+        });
+        cases::answer(answered, said);
     });
-    cases::answer(answered, said);
 }
 
 /// What a refusal of `reason` says, about `what` and of the time `timing`,
@@ -335,11 +341,13 @@ pub(crate) fn words(reason: Reason, what: &str, timing: Option<Timing>) -> PhpRe
 /// `UnsignedReason::message()`: what a refusal to sign says, in the
 /// engine's words.
 extern "C" fn unsigned_message(call: &mut ExecuteData, answered: &mut Zval) {
-    if call.parser().parse().is_err() {
-        return;
-    }
-    let said = cases::this::<UnsignedReason>(call).and_then(unsigned_words);
-    cases::answer(answered, said);
+    crate::fault::caught(|| {
+        if call.parser().parse().is_err() {
+            return;
+        }
+        let said = cases::this::<UnsignedReason>(call).and_then(unsigned_words);
+        cases::answer(answered, said);
+    });
 }
 
 #[cfg(feature = "webhook-sign")]

@@ -37,16 +37,26 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::statement::register(module);
     #[cfg(feature = "webhook")]
     let module = crate::webhook::register(module);
+    #[cfg(debug_assertions)]
+    let module = crate::fault::tests(module);
     module
 }
 
-/// What the extension does when PHP starts it: registers the exception
-/// classes of its own, the interfaces an application implements and the
-/// enums whose cases have methods, then each component's version.
+/// What the extension does when PHP starts it: sets the hooks that tell a
+/// panic as a fault, registers the exception classes of its own, the
+/// interfaces an application implements and the enums whose cases have
+/// methods, then each component's version.
 ///
 /// PHP refuses a class only for a name in use, and then the module does not
-/// start.
+/// start; nor does it where starting it panicked, which no step does on
+/// purpose.
 extern "C" fn startup(kind: i32, module_number: i32) -> i32 {
+    crate::fault::unwound(|| started(kind, module_number)).unwrap_or(crate::version::FAILURE)
+}
+
+/// What PHP is told of starting the extension, as `startup` says.
+fn started(kind: i32, module_number: i32) -> i32 {
+    crate::fault::startup();
     let steps: &[fn() -> ext_php_rs::error::Result<()>] = &[
         #[cfg(any(feature = "messageformat", feature = "statement"))]
         exceptions,

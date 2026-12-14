@@ -51,11 +51,13 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
 
 /// `Reason::says()`: what the reason means, as a sentence without its end.
 extern "C" fn says(call: &mut ExecuteData, answered: &mut Zval) {
-    if call.parser().parse().is_err() {
-        return;
-    }
-    let said = cases::this::<Reason>(call).map(|reason| reason.read().says());
-    cases::answer(answered, said);
+    crate::fault::caught(|| {
+        if call.parser().parse().is_err() {
+            return;
+        }
+        let said = cases::this::<Reason>(call).map(|reason| reason.read().says());
+        cases::answer(answered, said);
+    });
 }
 
 /// How much CBOR is read: its bytes, how deep its maps and arrays nest,

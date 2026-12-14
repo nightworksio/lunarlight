@@ -74,55 +74,67 @@ fn whole(count: impl TryInto<i64>) -> PhpResult<i64> {
 
 /// `Reason::says()`: what the reason means, in the crate's words.
 extern "C" fn says(call: &mut ExecuteData, answered: &mut Zval) {
-    if call.parser().parse().is_err() {
-        return;
-    }
-    let said = cases::this::<Reason>(call).map(|reason| reason.read().to_string());
-    cases::answer(answered, said);
+    crate::fault::caught(|| {
+        if call.parser().parse().is_err() {
+            return;
+        }
+        let said = cases::this::<Reason>(call).map(|reason| reason.read().to_string());
+        cases::answer(answered, said);
+    });
 }
 
 /// `TimeReason::says()`: what the reason means, in the crate's words.
 extern "C" fn time_says(call: &mut ExecuteData, answered: &mut Zval) {
-    if call.parser().parse().is_err() {
-        return;
-    }
-    let said = cases::this::<TimeReason>(call).map(|reason| reason.read().to_string());
-    cases::answer(answered, said);
+    crate::fault::caught(|| {
+        if call.parser().parse().is_err() {
+            return;
+        }
+        let said = cases::this::<TimeReason>(call).map(|reason| reason.read().to_string());
+        cases::answer(answered, said);
+    });
 }
 
 /// `System::step()`: how many of a unit the next one is, 1000 or 1024.
 extern "C" fn step(call: &mut ExecuteData, answered: &mut Zval) {
-    if call.parser().parse().is_err() {
-        return;
-    }
-    let step = cases::this::<System>(call).and_then(|system| whole(system.read().step()));
-    cases::answer(answered, step);
+    crate::fault::caught(|| {
+        if call.parser().parse().is_err() {
+            return;
+        }
+        let step = cases::this::<System>(call).and_then(|system| whole(system.read().step()));
+        cases::answer(answered, step);
+    });
 }
 
 /// `System::units()`: its units, bytes first.
 extern "C" fn units(call: &mut ExecuteData, answered: &mut Zval) {
-    if call.parser().parse().is_err() {
-        return;
-    }
-    let units = cases::this::<System>(call).map(|system| system.read().units().map(Unit::of));
-    cases::answer(answered, units.map(Vec::from));
+    crate::fault::caught(|| {
+        if call.parser().parse().is_err() {
+            return;
+        }
+        let units = cases::this::<System>(call).map(|system| system.read().units().map(Unit::of));
+        cases::answer(answered, units.map(Vec::from));
+    });
 }
 
 /// `Unit::bytes()`: how many bytes one of it is.
 extern "C" fn bytes(call: &mut ExecuteData, answered: &mut Zval) {
-    if call.parser().parse().is_err() {
-        return;
-    }
-    let bytes = cases::this::<Unit>(call).and_then(|unit| whole(unit.read().bytes()));
-    cases::answer(answered, bytes);
+    crate::fault::caught(|| {
+        if call.parser().parse().is_err() {
+            return;
+        }
+        let bytes = cases::this::<Unit>(call).and_then(|unit| whole(unit.read().bytes()));
+        cases::answer(answered, bytes);
+    });
 }
 
 /// `TimeUnit::milliseconds()`: how many milliseconds one of it is.
 extern "C" fn milliseconds(call: &mut ExecuteData, answered: &mut Zval) {
-    if call.parser().parse().is_err() {
-        return;
-    }
-    let milliseconds =
-        cases::this::<TimeUnit>(call).and_then(|unit| whole(unit.read().milliseconds()));
-    cases::answer(answered, milliseconds);
+    crate::fault::caught(|| {
+        if call.parser().parse().is_err() {
+            return;
+        }
+        let milliseconds =
+            cases::this::<TimeUnit>(call).and_then(|unit| whole(unit.read().milliseconds()));
+        cases::answer(answered, milliseconds);
+    });
 }

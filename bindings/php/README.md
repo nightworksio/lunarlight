@@ -91,6 +91,18 @@ trace of a call it is handed to, none of which may show it, and refused by
 `serialize`. A class the extension adds fails it until it has its row. It
 reads the traces of the refusals each credential is handed in as well.
 
+A panic, which no code of the extension or of an engine makes on purpose,
+is a fault, the bridge's `Failure::FAULT`: PHP is thrown an `Error` whose
+message is `the library broke off where it panicked`, and nothing the
+panic said, which may quote a value it was handed, is thrown or printed.
+Each handler the extension writes itself catches a panic in its body, the
+`Error` ext-php-rs throws for a panic it catches in one of its own is said
+again in those words as PHP throws it, and the extension's panic hook
+writes nothing to standard error. A build with debug assertions, the one
+the suite loads, carries two functions under `Lunarlight\Native\Tests\`
+that panic with a credential, one in each kind of handler, which
+`tests/FaultTest.php` calls; a release carries neither.
+
 ## Building and installing
 
 It is a Cargo workspace of its own, which depends on the bridge by its

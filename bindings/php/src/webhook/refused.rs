@@ -157,37 +157,39 @@ fn refused_parameters() -> [Arg<'static>; 4] {
 /// null, ?Throwable $previous = null)`, which says what the engine says of
 /// the reason.
 extern "C" fn construct_refused(call: &mut ExecuteData, _: &mut Zval) {
-    let [mut reason, mut what, mut timing, mut previous] = refused_parameters();
-    if call
-        .parser()
-        .arg(&mut reason)
-        .not_required()
-        .arg(&mut what)
-        .arg(&mut timing)
-        .arg(&mut previous)
-        .parse()
-        .is_err()
-    {
-        return;
-    }
-    let made = (|| {
-        let reason = cases::given::<Reason>(&mut reason, "reason")?;
-        let what = cases::maybe::<String>(&mut what, "what")?;
-        let timing = cases::maybe::<Timing>(&mut timing, "timing")?;
-        let previous = match previous.zval() {
-            Some(given) if !given.is_null() => Some(thrown::throwable(given, "previous")?),
-            _ => None,
-        };
-        let message = words(reason, what.as_deref().unwrap_or_default(), timing)?;
-        Ok(Made {
-            fields: Refused {
-                reason,
-                what,
-                timing,
-            },
-            message,
-            previous,
-        })
-    })();
-    thrown::construct(call, made);
+    crate::fault::caught(|| {
+        let [mut reason, mut what, mut timing, mut previous] = refused_parameters();
+        if call
+            .parser()
+            .arg(&mut reason)
+            .not_required()
+            .arg(&mut what)
+            .arg(&mut timing)
+            .arg(&mut previous)
+            .parse()
+            .is_err()
+        {
+            return;
+        }
+        let made = (|| {
+            let reason = cases::given::<Reason>(&mut reason, "reason")?;
+            let what = cases::maybe::<String>(&mut what, "what")?;
+            let timing = cases::maybe::<Timing>(&mut timing, "timing")?;
+            let previous = match previous.zval() {
+                Some(given) if !given.is_null() => Some(thrown::throwable(given, "previous")?),
+                _ => None,
+            };
+            let message = words(reason, what.as_deref().unwrap_or_default(), timing)?;
+            Ok(Made {
+                fields: Refused {
+                    reason,
+                    what,
+                    timing,
+                },
+                message,
+                previous,
+            })
+        })();
+        thrown::construct(call, made);
+    });
 }

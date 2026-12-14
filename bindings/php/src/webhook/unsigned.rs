@@ -58,11 +58,13 @@ fn reason_parameter() -> Arg<'static> {
 /// `new Unsigned(UnsignedReason $reason)`, which says what the engine
 /// says of the reason.
 extern "C" fn construct_unsigned(call: &mut ExecuteData, _: &mut Zval) {
-    let mut reason = reason_parameter();
-    if call.parser().arg(&mut reason).parse().is_err() {
-        return;
-    }
-    let made = cases::given::<UnsignedReason>(&mut reason, "reason")
-        .and_then(|reason| Ok(Made::new(Unsigned { reason }, unsigned_words(reason)?)));
-    thrown::construct(call, made);
+    crate::fault::caught(|| {
+        let mut reason = reason_parameter();
+        if call.parser().arg(&mut reason).parse().is_err() {
+            return;
+        }
+        let made = cases::given::<UnsignedReason>(&mut reason, "reason")
+            .and_then(|reason| Ok(Made::new(Unsigned { reason }, unsigned_words(reason)?)));
+        thrown::construct(call, made);
+    });
 }

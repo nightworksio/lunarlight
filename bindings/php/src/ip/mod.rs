@@ -45,9 +45,11 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
 
 /// `Reason::says()`: what the reason means, in the crate's words.
 extern "C" fn says(call: &mut ExecuteData, answered: &mut Zval) {
-    if call.parser().parse().is_err() {
-        return;
-    }
-    let said = cases::this::<Reason>(call).map(|reason| reason.read().to_string());
-    cases::answer(answered, said);
+    crate::fault::caught(|| {
+        if call.parser().parse().is_err() {
+            return;
+        }
+        let said = cases::this::<Reason>(call).map(|reason| reason.read().to_string());
+        cases::answer(answered, said);
+    });
 }

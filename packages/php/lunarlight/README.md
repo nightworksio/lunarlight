@@ -23,7 +23,10 @@ interface, which are under `Lunarlight\Native\<Component>\`. A plain value
 an object holds is a `readonly` property, which the extension serves by a
 getter; what may hold a credential is behind a method, and every parameter
 that may carry one is a `SensitiveParameter`. The extension's README lists
-each class.
+each class. Besides what each stub says a method throws, any call may throw
+an `Error` saying `the library broke off where it panicked`, where the
+extension panicked, which it never does on purpose; it quotes nothing the
+panic said.
 
 Everything that reads the time, a check of a delivery, of the token it
 carries or of an ID token, and a breaker or a bucket, is told it by a

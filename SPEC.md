@@ -384,7 +384,11 @@ boundary: it is a failure of kind `fault`, the bridge's `Failure::FAULT`,
 in every language. The C ABI catches it and answers it as a failure whose
 message quotes nothing the panic said. The module cannot unwind, so a panic
 there traps, and a TypeScript package throws its `Fault` for the trap. The
-extension throws the `Error` that ext-php-rs makes of a panic it catches.
+extension throws an `Error` whose message is that one: each handler it
+writes catches a panic itself, the `Error` ext-php-rs throws for a panic
+it catches in a handler of its own is said again in those words as it is
+thrown, and the extension's panic hook writes nothing, where Rust's own
+writes the payload to standard error.
 
 #### PHP: `bindings/php`
 

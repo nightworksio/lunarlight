@@ -1,0 +1,197 @@
+//! A panic, told to PHP as a fault: an `Error` whose message is the
+//! bridge's `Failure::FAULT_SAID`, which quotes nothing the panic said.
+//!
+//! No code of the extension or of an engine panics on purpose, and a panic
+//! cannot cross into PHP. Its payload may quote a value it was handed, a
+//! secret among them, so nothing of it is printed or thrown. Three places
+//! keep it so:
+//!
+//! - the panic hook, which writes nothing where Rust's own writes the
+//!   payload to standard error, and marks the thread as one that panicked;
+//! - `caught`, around the body of every handler the extension writes
+//!   itself, which a panic would otherwise abort the process from;
+//! - PHP's hook on a thrown exception, which says again in the fixed words
+//!   the `Error` ext-php-rs throws for a panic it caught in a handler it
+//!   wrote, whose message quotes the payload: a method of a class, and a
+//!   property or an object's handler.
+//!
+//! ext-php-rs tells a panic as an object is dropped as a warning that quotes
+//! the payload, which no hook of PHP's can say again. No class of the
+//! extension runs code of its own as it is dropped: what each holds drops
+//! as plain data does, and zeroizing a secret's bytes cannot panic.
+
+use std::cell::Cell;
+use std::ffi::CStr;
+use std::panic::{self, AssertUnwindSafe, catch_unwind};
+use std::sync::OnceLock;
+
+use ext_php_rs::convert::IntoZval;
+use ext_php_rs::ffi::{zend_read_property, zend_throw_exception_hook};
+use ext_php_rs::types::{ZendObject, Zval};
+use lunarlight_bridge::Failure;
+
+use crate::property;
+
+/// A hook PHP calls with an exception as it is thrown.
+type Hook = unsafe extern "C" fn(*mut ZendObject);
+
+thread_local! {
+    /// Whether the thread panicked since the last exception it threw.
+    static PANICKED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The hook PHP called before the extension's, which the extension's calls
+/// after its own work. It is never put back: PHP calls it only while it runs
+/// code, which it no longer does once it shuts the extension down.
+static BEFORE: OnceLock<Option<Hook>> = OnceLock::new();
+
+/// What the message of the `Error` ext-php-rs throws for a panic it caught
+/// starts with, before it quotes the payload.
+const QUOTED: &str = "Rust panic";
+
+/// The property an exception holds its message in.
+const MESSAGE: &CStr = c"message";
+
+/// Sets the panic hook and PHP's hook on a thrown exception, as PHP starts
+/// the extension, once and before any request.
+pub(crate) fn startup() {
+    panic::set_hook(Box::new(|_| {
+        // A thread that is ending holds no flag to set, and throws nothing
+        // after.
+        let _ = PANICKED.try_with(|panicked| panicked.set(true));
+    }));
+    // SAFETY: PHP starts an extension on one thread, before any request, so
+    // nothing reads the hook while it is read here.
+    let before = unsafe { zend_throw_exception_hook };
+    let kept = BEFORE.set(before);
+    if kept.is_ok() {
+        // SAFETY: as above, nothing reads the hook while it is written; the
+        // hook written is a function of the extension's, loaded for as long
+        // as the process runs.
+        unsafe { zend_throw_exception_hook = Some(thrown) };
+    }
+}
+
+/// What `work` comes to, or nothing where it panicked, which is then told
+/// by whoever asked. The thread stays marked as one that panicked until it
+/// next throws: the fault `caught` throws, whose words the hook keeps.
+pub(crate) fn unwound<T>(work: impl FnOnce() -> T) -> Option<T> {
+    catch_unwind(AssertUnwindSafe(work)).ok()
+}
+
+#[cfg(any(
+    debug_assertions,
+    feature = "backoff",
+    feature = "cbor",
+    feature = "ip",
+    feature = "locale",
+    feature = "redact",
+    feature = "units",
+    feature = "webhook"
+))]
+/// Runs `work`, the body of a handler the extension writes itself, and
+/// throws the fault where it panicked: an `Error` that says
+/// `Failure::FAULT_SAID`.
+pub(crate) fn caught(work: impl FnOnce()) {
+    use ext_php_rs::exception::PhpException;
+
+    if unwound(work).is_none() {
+        let fault = Failure::FAULT_SAID.to_owned();
+        PhpException::new(fault, 0, ext_php_rs::zend::ce::error()).throw();
+    }
+}
+
+/// PHP's hook on a thrown exception: where the thread panicked since it
+/// last threw, and what is thrown is the `Error` ext-php-rs made of the
+/// panic, its message is the fault's. The hook before is called after.
+unsafe extern "C" fn thrown(exception: *mut ZendObject) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        let panicked = PANICKED.with(|panicked| panicked.replace(false));
+        // SAFETY: PHP calls the hook with the object it throws, which lives
+        // while it is thrown, or with null where it throws one again.
+        let exception = unsafe { exception.as_mut() };
+        if let Some(exception) = exception.filter(|_| panicked) {
+            said(exception);
+        }
+    }));
+    if let Some(before) = BEFORE.get().copied().flatten() {
+        // SAFETY: the hook before is PHP's or another extension's, called
+        // with what PHP called this one with, as PHP would have called it.
+        unsafe { before(exception) };
+    }
+}
+
+/// Writes the fault's message over that of `exception`, where it is the
+/// `Error` ext-php-rs made of a panic.
+fn said(exception: &mut ZendObject) {
+    let scope = exception.ce;
+    let mut read = Zval::new();
+    // SAFETY: `exception` is a live object whose class declares `message`,
+    // read as the code of its own class reads it, silently; `read` outlives
+    // the call. PHP answers where the property is, or `read`.
+    let message = unsafe {
+        zend_read_property(
+            scope,
+            exception,
+            MESSAGE.as_ptr(),
+            MESSAGE.count_bytes(),
+            true,
+            &raw mut read,
+        )
+    };
+    // SAFETY: what PHP answered is the property or `read`, each of which
+    // lives while `exception` and `read` do, or null.
+    let message = unsafe { message.as_ref() };
+    let quoted = message
+        .and_then(Zval::str)
+        .is_some_and(|message| message.starts_with(QUOTED));
+    if !quoted {
+        return;
+    }
+    if let Ok(mut fixed) = Failure::FAULT_SAID.into_zval(false) {
+        property::written(exception, scope, "message", &mut fixed);
+    }
+}
+
+#[cfg(debug_assertions)]
+pub(crate) use entries::tests;
+
+#[cfg(debug_assertions)]
+/// Two functions a test calls, in a build with debug assertions alone,
+/// each of which panics with a credential: one in a handler of the
+/// extension's own, and one where ext-php-rs catches it, as it does in a
+/// handler it writes.
+mod entries {
+    use std::panic;
+
+    use ext_php_rs::builders::{FunctionBuilder, ModuleBuilder};
+    use ext_php_rs::types::Zval;
+    use ext_php_rs::zend::{ExecuteData, run_handler};
+
+    use super::caught;
+
+    /// What each panics with, spelled in two halves so that no scanner
+    /// reads it as a real credential.
+    const SAID: &str = concat!("whsec_", "n0t-a-real-one-4u");
+
+    /// The functions, under `Lunarlight\Native\Tests\`.
+    pub(crate) fn tests(module: ModuleBuilder) -> ModuleBuilder {
+        module
+            .function(FunctionBuilder::new("Lunarlight\\Native\\Tests\\panicked", panicked))
+            .function(FunctionBuilder::new(
+                "Lunarlight\\Native\\Tests\\panickedWhereExtPhpRsCatches",
+                panicked_where_ext_php_rs_catches,
+            ))
+    }
+
+    /// Panics in a handler of the extension's own.
+    extern "C" fn panicked(_: &mut ExecuteData, _: &mut Zval) {
+        caught(|| panic::panic_any(SAID.to_owned()));
+    }
+
+    /// Panics where ext-php-rs catches it, as it does in a handler it
+    /// writes.
+    extern "C" fn panicked_where_ext_php_rs_catches(_: &mut ExecuteData, _: &mut Zval) {
+        run_handler(|| panic::panic_any(SAID.to_owned()));
+    }
+}

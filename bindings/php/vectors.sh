@@ -6,10 +6,11 @@
 # version, the main workspace's, which every component's manifest takes.
 # Then it runs the tests under `tests/` with the extension loaded: the
 # vectors of every component it carries, answered by its native classes, and
-# that nothing the extension holds can be printed. The tests of the group
-# `slow`, which take minutes where the others take a moment, are left out,
-# and with `--slow` they are run alone, so that a run for each mutant can
-# leave them out: what they hold a quick test holds too.
+# that nothing the extension holds can be printed. The tests are told the
+# library as LUNARLIGHT_PHP_LIBRARY, for a PHP of their own to load. The
+# tests of the group `slow`, which take minutes where the others take a
+# moment, are left out, and with `--slow` they are run alone, so that a run
+# for each mutant can leave them out: what they hold a quick test holds too.
 #
 # It needs what library.sh needs: PHP 8.4 or later with php-config, and
 # libclang.
@@ -66,6 +67,7 @@ cat > "${build}/phpunit.xml" <<XML
     <ini name="error_reporting" value="-1"/>
     <ini name="memory_limit" value="512M"/>
     <ini name="zend.assertions" value="1"/>
+    <env name="LUNARLIGHT_PHP_LIBRARY" value="${library}"/>
   </php>
   <testsuites>
     <testsuite name="ext-lunarlight">

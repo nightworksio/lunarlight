@@ -29,7 +29,6 @@ use ext_php_rs::builders::{ClassBuilder, FunctionBuilder};
 use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::exception::{PhpException, PhpResult};
-use ext_php_rs::ffi::zend_std_write_property;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
@@ -38,8 +37,10 @@ use ext_php_rs::ffi::zend_std_write_property;
     feature = "units"
 ))]
 use ext_php_rs::flags::MethodFlags;
-use ext_php_rs::types::{ZendClassObject, ZendObject, ZendStr, Zval};
-use ext_php_rs::zend::{ExecuteData, ExecutorGlobals, ce};
+use ext_php_rs::types::{ZendClassObject, ZendObject, Zval};
+use ext_php_rs::zend::{ExecuteData, ce};
+
+use crate::property;
 
 /// An exception: its fields, its message, and the throwable before it.
 pub(crate) struct Made<T> {
@@ -122,37 +123,14 @@ pub(crate) fn throwable(value: &Zval, name: &str) -> PhpResult<Zval> {
 /// Writes `message` and `previous` into `exception`, as
 /// `Exception::__construct` writes them.
 fn said(exception: &mut ZendObject, message: &str, previous: Option<Zval>) -> PhpResult<()> {
+    // `Exception` declares both, `previous` as its own private property.
+    let scope = ptr::from_ref(ce::exception()).cast_mut();
     let mut message = message.into_zval(false)?;
-    written(exception, "message", &mut message);
+    property::written(exception, scope, "message", &mut message);
     if let Some(mut previous) = previous {
-        written(exception, "previous", &mut previous);
+        property::written(exception, scope, "previous", &mut previous);
     }
     Ok(())
-}
-
-/// Writes `value` into the property `name` of `exception` as `Exception`'s
-/// own code does, which may write its protected and private properties.
-fn written(exception: &mut ZendObject, name: &str, value: &mut Zval) {
-    let mut name = ZendStr::new(name, false);
-    // The scope a property is written from is the executor's, which an
-    // internal function sets nothing of: `fake_scope` stands in for it, as
-    // PHP's `zend_update_property_ex` sets it, and is restored after. The
-    // guard is let go before PHP is called, which may read the globals.
-    let before = {
-        let mut globals = ExecutorGlobals::get_mut();
-        let before = globals.fake_scope;
-        globals.fake_scope = ptr::from_ref(ce::exception()).cast_mut();
-        before
-    };
-    // SAFETY: `exception` is a live object whose class extends `Exception`,
-    // which declares the property; `name` and `value` live for the call. The
-    // standard handler copies `value` and takes a reference of its own, so
-    // dropping ours after is sound; it answers where it wrote, which is
-    // PHP's to keep.
-    unsafe {
-        zend_std_write_property(exception, &raw mut *name, value, ptr::null_mut());
-    }
-    ExecutorGlobals::get_mut().fake_scope = before;
 }
 
 #[cfg(any(
@@ -181,5 +159,7 @@ pub(crate) fn made_by_factories(class: ClassBuilder) -> ClassBuilder {
     feature = "units"
 ))]
 extern "C" fn unmade(_: &mut ExecuteData, _: &mut Zval) {
-    crate::failure::failed("the object is not made", "only the extension makes one").throw();
+    crate::fault::caught(|| {
+        crate::failure::failed("the object is not made", "only the extension makes one").throw();
+    });
 }

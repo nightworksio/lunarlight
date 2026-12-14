@@ -83,50 +83,56 @@ fn tag_parameter() -> Arg<'static> {
 /// `Spelling::read()`: the language `text` spells in the case's system.
 /// The language need not exist: `Tag::validate()` asks the registry.
 extern "C" fn read(call: &mut ExecuteData, answered: &mut Zval) {
-    let spelling = cases::this::<Spelling>(call);
-    let mut text = text_parameter();
-    if call.parser().arg(&mut text).parse().is_err() {
-        return;
-    }
-    let read = spelling.and_then(|spelling| {
-        let text = cases::given::<BinarySlice<u8>>(&mut text, "text")?;
-        bridge::read_spelled(spelling.into(), text.into())
-            .map(Tag)
-            .map_err(refusal)
+    crate::fault::caught(|| {
+        let spelling = cases::this::<Spelling>(call);
+        let mut text = text_parameter();
+        if call.parser().arg(&mut text).parse().is_err() {
+            return;
+        }
+        let read = spelling.and_then(|spelling| {
+            let text = cases::given::<BinarySlice<u8>>(&mut text, "text")?;
+            bridge::read_spelled(spelling.into(), text.into())
+                .map(Tag)
+                .map_err(refusal)
+        });
+        cases::answer(answered, read);
     });
-    cases::answer(answered, read);
 }
 
 /// `Spelling::write()`: `tag` as the case's system spells it.
 extern "C" fn write(call: &mut ExecuteData, answered: &mut Zval) {
-    let spelling = cases::this::<Spelling>(call);
-    let mut tag = tag_parameter();
-    if call.parser().arg(&mut tag).parse().is_err() {
-        return;
-    }
-    let written = spelling.and_then(|spelling| {
-        let tag = cases::given::<&ZendClassObject<Tag>>(&mut tag, "tag")?;
-        let tag = tag.try_borrow()?;
-        bridge::write_spelled(spelling.into(), &tag.0).map_err(refusal)
+    crate::fault::caught(|| {
+        let spelling = cases::this::<Spelling>(call);
+        let mut tag = tag_parameter();
+        if call.parser().arg(&mut tag).parse().is_err() {
+            return;
+        }
+        let written = spelling.and_then(|spelling| {
+            let tag = cases::given::<&ZendClassObject<Tag>>(&mut tag, "tag")?;
+            let tag = tag.try_borrow()?;
+            bridge::write_spelled(spelling.into(), &tag.0).map_err(refusal)
+        });
+        cases::answer(answered, written);
     });
-    cases::answer(answered, written);
 }
 
 /// `Spelling::readAny()`: the language `text` spells in whichever system
 /// wrote it, told from the marks only that system makes, and that system's
 /// case, as the list `[$tag, $spelling]`.
 extern "C" fn read_any(call: &mut ExecuteData, answered: &mut Zval) {
-    let mut text = text_parameter();
-    if call.parser().arg(&mut text).parse().is_err() {
-        return;
-    }
-    let read = cases::given::<BinarySlice<u8>>(&mut text, "text").and_then(|text| {
-        let (tag, name) = bridge::read_any_spelled(text.into()).map_err(refusal)?;
-        // The bridge names a system by the word of its case, which the
-        // enum is declared from.
-        let told = Spelling::try_from(name)
-            .map_err(|_| failure::failed("a spelling", format_args!("no case is {name:?}")))?;
-        Ok(vec![Tag(tag).into_zval(false)?, told.into_zval(false)?])
+    crate::fault::caught(|| {
+        let mut text = text_parameter();
+        if call.parser().arg(&mut text).parse().is_err() {
+            return;
+        }
+        let read = cases::given::<BinarySlice<u8>>(&mut text, "text").and_then(|text| {
+            let (tag, name) = bridge::read_any_spelled(text.into()).map_err(refusal)?;
+            // The bridge names a system by the word of its case, which the
+            // enum is declared from.
+            let told = Spelling::try_from(name)
+                .map_err(|_| failure::failed("a spelling", format_args!("no case is {name:?}")))?;
+            Ok(vec![Tag(tag).into_zval(false)?, told.into_zval(false)?])
+        });
+        cases::answer(answered, read);
     });
-    cases::answer(answered, read);
 }

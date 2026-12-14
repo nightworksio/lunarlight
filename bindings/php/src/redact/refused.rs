@@ -76,10 +76,12 @@ fn too_many_constructor(class: ClassBuilder) -> ClassBuilder {
 
 /// `new TooMany()`, which says what the engine says of it.
 extern "C" fn construct_too_many(call: &mut ExecuteData, _: &mut Zval) {
-    if call.parser().parse().is_err() {
-        return;
-    }
-    thrown::construct(call, said(TooMany, TooMany::KIND));
+    crate::fault::caught(|| {
+        if call.parser().parse().is_err() {
+            return;
+        }
+        thrown::construct(call, said(TooMany, TooMany::KIND));
+    });
 }
 
 /// Why a redactor could not be made from the rules it was given. Rules are
@@ -197,8 +199,10 @@ fn leak_constructor(class: ClassBuilder) -> ClassBuilder {
 
 /// `new Leak()`, which says what the engine says of it.
 extern "C" fn construct_leak(call: &mut ExecuteData, _: &mut Zval) {
-    if call.parser().parse().is_err() {
-        return;
-    }
-    thrown::construct(call, said(Leak, Leak::KIND));
+    crate::fault::caught(|| {
+        if call.parser().parse().is_err() {
+            return;
+        }
+        thrown::construct(call, said(Leak, Leak::KIND));
+    });
 }
