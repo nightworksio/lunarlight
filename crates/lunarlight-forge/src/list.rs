@@ -49,6 +49,10 @@ pub(crate) struct Graphed<T> {
     pub(crate) after: Option<String>,
 }
 
+/// One page as a listing reads it: the page, and every item it lists
+/// weighed as a poll does, where its reader weighs them.
+pub(crate) type Read<T> = (Page<T>, Vec<Weighed<T>>);
+
 /// One page as a [`ReadBelow`] reads it.
 pub(crate) struct Page<T> {
     /// The items it lists that are asked for.
@@ -279,7 +283,7 @@ impl<T> List<T> {
                 if let Some(asked) = variables.as_object_mut() {
                     asked.insert("after".to_owned(), after.map_or(Value::Null, Value::String));
                 }
-                graphql::request(&self.api, *query, variables)
+                graphql::request(&self.api, query, variables)
             }
             _ => self.api.request(Method::Get, url),
         }
@@ -310,10 +314,7 @@ impl<T> List<T> {
     /// [`Kind::Missing`] where a later GraphQL answer names no such project
     /// or connection, so that the pages read before it are not taken for
     /// the whole listing, nor thrown away as if there were none.
-    pub(crate) fn read(
-        &self,
-        response: &Response,
-    ) -> Result<Option<(Page<T>, Vec<Weighed<T>>)>, Error> {
+    pub(crate) fn read(&self, response: &Response) -> Result<Option<Read<T>>, Error> {
         let forge = self.api.forge();
         let paged = |items, listed| Page {
             items,

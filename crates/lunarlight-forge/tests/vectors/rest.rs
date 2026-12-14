@@ -3,8 +3,8 @@
 //! with how each item they find is written.
 
 use lunarlight_forge::{
-    Activity, Alert, AlertTool, Deployment, DeploymentStatus, Error, Milestone, Owner, Package,
-    Repository, Tag, Variable, Which,
+    Activity, Alert, AlertTool, Deployment, DeploymentState, DeploymentStatus, Error, Milestone,
+    Owner, Package, Repository, Severity, Tag, Variable, Which,
 };
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -111,9 +111,9 @@ pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Flowing, 
             let which = which_named(alerted.which.as_deref());
             Flowing::Alerts(repository.alerts(tool, which)?)
         }
-        Call::Packages(owned) => Flowing::Packages(match owner(repository, &owned)? {
-            Some(owner) => owner.packages(owned.kind.as_deref())?,
-            None => repository.packages(owned.kind.as_deref())?,
+        Call::Packages(asked) => Flowing::Packages(match owner(repository, &asked)? {
+            Some(owner) => owner.packages(asked.kind.as_deref())?,
+            None => repository.packages(asked.kind.as_deref())?,
         }),
         Call::PackageVersions(owned) => {
             let kind = owned.kind.as_deref().unwrap_or_default();
@@ -149,7 +149,7 @@ pub(crate) fn deployment(deployment: &Deployment) -> Json {
         "production": deployment.production(), "ref": deployment.reference(),
         "sha": deployment.sha(), "task": deployment.task(),
         "description": deployment.description(), "creator": account(deployment.creator()),
-        "state": deployment.state().map(|state| state.name()), "said": deployment.said(),
+        "state": deployment.state().map(DeploymentState::name), "said": deployment.said(),
         "environment_url": deployment.environment_url(), "log_url": deployment.log_url(),
         "created": time(deployment.created()), "updated": time(deployment.updated()),
     })
@@ -174,7 +174,7 @@ pub(crate) fn variable(variable: &Variable) -> Json {
 pub(crate) fn alert(alert: &Alert) -> Json {
     json!({
         "tool": alert.tool().name(), "number": alert.number(), "state": alert.state().name(),
-        "said": alert.said(), "severity": alert.severity().map(|severity| severity.name()),
+        "said": alert.said(), "severity": alert.severity().map(Severity::name),
         "rule": alert.rule(), "summary": alert.summary(), "package": alert.package(),
         "ecosystem": alert.ecosystem(), "path": alert.path(), "resolution": alert.resolution(),
         "url": alert.url(), "created": time(Some(alert.created())),

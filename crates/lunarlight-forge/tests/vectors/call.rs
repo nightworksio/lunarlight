@@ -225,6 +225,27 @@ pub(crate) fn which(listing: &Listing) -> Which {
     }
 }
 
+/// The release a `publish` vector asks for.
+fn new_release(opened: &Opened) -> NewRelease {
+    let mut release = NewRelease::new(text(opened.tag.as_ref()));
+    if let Some(target) = &opened.target {
+        release = release.target(target);
+    }
+    if let Some(name) = &opened.name {
+        release = release.name(name);
+    }
+    if let Some(body) = &opened.body {
+        release = release.body(body);
+    }
+    if opened.draft {
+        release = release.draft();
+    }
+    if opened.prerelease {
+        release = release.prerelease();
+    }
+    release
+}
+
 pub(crate) fn flow(repository: &Repository, call: Call) -> Result<Flowing, Error> {
     Ok(match call {
         Call::Issues(listing) => {
@@ -269,25 +290,7 @@ pub(crate) fn flow(repository: &Repository, call: Call) -> Result<Flowing, Error
             }
             Flowing::Pulled(repository.open_pull(&pull)?)
         }
-        Call::Publish(opened) => {
-            let mut release = NewRelease::new(text(opened.tag.as_ref()));
-            if let Some(target) = &opened.target {
-                release = release.target(target);
-            }
-            if let Some(name) = &opened.name {
-                release = release.name(name);
-            }
-            if let Some(body) = &opened.body {
-                release = release.body(body);
-            }
-            if opened.draft {
-                release = release.draft();
-            }
-            if opened.prerelease {
-                release = release.prerelease();
-            }
-            Flowing::Published(repository.publish(&release)?)
-        }
+        Call::Publish(opened) => Flowing::Published(repository.publish(&new_release(&opened))?),
         Call::CommentOnIssue(said) => {
             Flowing::Comment(repository.comment_on_issue(said.number, &said.body)?)
         }
