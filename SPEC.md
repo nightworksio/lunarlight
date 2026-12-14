@@ -82,8 +82,10 @@ HTTP fixtures, and `doctor` reports.
   source-available, not OSI open source, and the README says so, with a
   `NOTICE.md` that explains the choice.
 - Crates: `publish = false` until 0.1.0. At 0.1.0, publish to crates.io,
-  Packagist (`nightworksio/lunarlight`), npm (TS + wasm) and PyPI (the
-  Python extension and packages, by trusted publishing). The extension is installed with
+  Packagist (`nightworksio/lunarlight`), npm (TS + wasm), PyPI (the
+  Python extension and packages, by trusted publishing) and the Go module
+  `github.com/nightworksio/lunarlight-go`, whose repository a release
+  writes with the engine built from its tag. The extension is installed with
   PIE, from the archives a release builds. A release builds and attaches the
   default of the extension and of the module, which is every component each
   carries; a variant is one command (2.3).
@@ -342,45 +344,45 @@ extension alone carries, over its crate. A port only the host can answer
 is asked through the bridge's question loop, or, where the extension
 wraps a crate, called as the crate calls its port.
 
-| Component | TypeScript | PHP (`ext-lunarlight`) | wasm module | C ABI | Python | Why |
-|-----------|------------|-------------------------|-------------|-------|--------|-----|
-| `redact` | package | yes | yes | yes | yes | An engine: what it misses is a leaked credential, so one implementation answers wherever it loads. |
-| `webhook` | package | yes, with `webhook-sign` | yes, with `webhook-id-token` and `webhook-sign` | yes, with `webhook-id-token` and `webhook-sign` | yes, with `webhook-id-token` and `webhook-sign` | An engine: what it accepts is a forged delivery. Signing is a part of its own, `webhook-sign`, so a build that only verifies carries no signer. In the module the check of an ID token is one too, `webhook-id-token`, so a Worker that verifies vendors' deliveries carries no rules of a token; the extension carries the check with `webhook`. |
-| `statement` | package | yes | yes | yes | yes | An engine: every reader of every bank's dialect, written once. |
-| `messageformat` | package | yes | no | yes | yes | An engine: two syntaxes, one validator and CLDR's plural rules. In TypeScript the package is the engine on its own, and the module carries no glue for it. The `placeholder` module is Rust alone, so its vectors (`placeholder/`) are the crate's only. |
-| `locale` | package | yes | no | yes | yes | The registry's and CLDR's data, read one way. In TypeScript it is small and fast on its own, and crossing into the module would cost more than the work. |
-| `secret` | package | yes | no | yes | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. In Python it is a package of Python's own, which no binding carries. |
-| `clock` | package | yes | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and its `Clock` is asked as PSR-20's is, so one class of an application's can be both. |
-| `shown` | package | yes | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. |
-| `backoff` | package | yes | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and a breaker and a bucket are told the time by a clock, its `Clock` or PSR-20's. |
-| `codegen`, `schedule`, `crypto` (+ `crypto-rustcrypto`), `http` | package | no | no | no | no | Values, small in every language: crossing into a binding costs more than the work. |
-| `json` | package | yes | no | no | no | A document is read, edited or written once for each file or message, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
-| `problem` | package | no | no | yes | no | Values, small in every language: in TypeScript crossing into the module costs more than the work. The C ABI carries it so a host that calls C writes a problem's document, its exit code and a retry's wait as every language does. |
-| `activitypub`, `forge`, `gateway`, `mail`, `oauth` | package | no | no | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
-| `cassette`, `doctor` | package | no | no | yes | no | Formats a test or a tool in any language writes and reads, a report rendered once for each run and a cassette read once for each test, which crossing into the module costs more than. The C ABI carries them for a host that calls C: a recorder asks the host's own client to send through the question loop, and every secret a report or a request holds is lent as a handle. |
-| `egress` | no | no | no | yes | no | Where a connection may be made, judged once for each connection, before it is dialled. A host that dials for itself asks the C ABI, its resolver answering through the question loop; a TypeScript host's `fetch` dials and resolves for itself. A tunnel's proxy head is Rust's alone. |
-| `config`, `sse`, `yaml` | package | no | no | no | no | Text read where the application is: a configuration a person wrote, read once or edited a value at a time, or an event stream, read a chunk at a time. Each package answers the vectors with its own code, and neither binding carries them. |
-| `ip` | package | yes | no | no | no | Addresses and ranges, a few bytes read for each request or each entry of a list, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
-| `named` | package | yes | no | no | no | A tool refuses a name it does not know with the name that was meant, once for each mistake, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. The macro that finds a name in a closed set is Rust's alone. |
-| `cbor` | package | yes | no | no | no | A passkey's key, an attestation or an extension is a few kilobytes read once for each ceremony, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
-| `bytes` | package | no | no | no | no | A structure's bytes read big-endian are a few bytes read once for each structure, which crossing into a binding costs more than. The package of that name is what the other packages share, internal to them, and reads a structure with `ByteReader`, which refuses through the caller's own refusal. |
-| `glob` | package | yes | no | no | no | A glob is a few dozen bytes read once from a configuration, and matched against each path or name a walk or a request hands over, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
-| `lines` | package | no | no | no | no | A text is indexed once and asked for a line or a column a place at a time, and measured once for each field held to a limit, which crossing into a binding costs more than. |
-| `pace` | package | no | no | no | no | A pace, a retry or a breaker wraps the caller's own sender and works out a few numbers for each request it sends, which crossing into a binding costs more than. |
-| `calendar` | package | no | no | no | no | A date is three numbers, counted once for each date read, checked or stepped through, which crossing into a binding costs more than. |
-| `units` | package | yes | no | no | no | A size, a length of time or a rate is a number and a unit, a few bytes read or written for each limit or each figure shown, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
-| `csv` | package | no | no | no | no | A file a person uploads or downloads, read once or written a row at a time, which crossing into a binding costs more than. |
-| `schema` | package | no | no | no | no | A contract read once and many values checked against it, each a few kilobytes, which crossing into a binding costs more than; a generator reads the types in its own language. |
-| `ident` | package | no | no | no | no | An identifier is a few dozen characters a form or a file hands over, read once for each field, which crossing into a binding costs more than. |
-| `token` | package | no | no | no | no | A token is a few hundred bytes, made or read once for each request, which crossing into a binding costs more than; the package signs and checks with its `crypto`, as the crate does. |
-| `webpush` | package | no | no | no | no | A push is one request, written once for each message, which crossing into a binding costs more than; the package signs and seals with its `crypto-rustcrypto`, as the crate does through its ports. |
-| `ical` | package | no | no | no | no | A calendar file is read once or written once for each feed or invitation, from a few hundred bytes to a few megabytes, which crossing into a binding costs more than. |
-| `version` | package | no | no | no | no | What a dependency bot's pull request proposes, read from its title (`Bump`) and its commit message (`Bumps`), a few hundred bytes or a few hundred kilobytes read once for each pull request, which crossing into a binding costs more than; the package carries the titles, the patterns a configuration writes for them and the messages (`bump/`, `pattern/` and `message/`), and reading, ordering and stepping versions are the crate's. |
-| `webauthn` | package | no | no | no | no | A registration or a sign-in is a few kilobytes read once, which crossing into a binding costs more than; the TypeScript package checks its signatures with its `crypto-rustcrypto`, as the crate does through its port. |
-| `ci` | package | no | no | no | no | Its parts are carried apart. The run's ID token (`id_token`): the TypeScript package, as a job in any language asks for it in one request. What a job's variables say of its run, what it writes to its log and summary, a workflow or an action's `action.yml` read (`workflow`), and GitHub Actions' results service: Rust alone. Each is a few kilobytes read once, which crossing into a binding costs more than, and the package answers the vectors of the part it carries (`id-token/`) and passes over the rest. |
-| `crawl` | package | yes | no | no | no | A robots.txt is read once for each site a crawl visits and asked a path at a time, and a sitemap is read or written once for each crawl, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
-| `jsonld` | package | yes | no | no | no | A page is read once for each visit to it and a block written once for each page served, each a few kilobytes, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
-| every other component | no | no | no | no | no | Rust only (ADR-0007). |
+| Component | TypeScript | PHP (`ext-lunarlight`) | wasm module | C ABI | Python | Go | Why |
+|-----------|------------|-------------------------|-------------|-------|--------|----|-----|
+| `redact` | package | yes | yes | yes | yes | package | An engine: what it misses is a leaked credential, so one implementation answers wherever it loads. |
+| `webhook` | package | yes, with `webhook-sign` | yes, with `webhook-id-token` and `webhook-sign` | yes, with `webhook-id-token` and `webhook-sign` | yes, with `webhook-id-token` and `webhook-sign` | package | An engine: what it accepts is a forged delivery. Signing is a part of its own, `webhook-sign`, so a build that only verifies carries no signer. In the module the check of an ID token is one too, `webhook-id-token`, so a Worker that verifies vendors' deliveries carries no rules of a token; the extension carries the check with `webhook`. |
+| `statement` | package | yes | yes | yes | yes | package | An engine: every reader of every bank's dialect, written once. |
+| `messageformat` | package | yes | no | yes | yes | package | An engine: two syntaxes, one validator and CLDR's plural rules. In TypeScript the package is the engine on its own, and the module carries no glue for it. The `placeholder` module is Rust alone, so its vectors (`placeholder/`) are the crate's only. |
+| `locale` | package | yes | no | yes | yes | package | The registry's and CLDR's data, read one way. In TypeScript it is small and fast on its own, and crossing into the module would cost more than the work. |
+| `secret` | package | yes | no | yes | no | package | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. In Python and in Go it is a package of the language's own, which no binding carries. |
+| `clock` | package | yes | no | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and its `Clock` is asked as PSR-20's is, so one class of an application's can be both. |
+| `shown` | package | yes | no | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| `backoff` | package | yes | no | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and a breaker and a bucket are told the time by a clock, its `Clock` or PSR-20's. |
+| `codegen`, `schedule`, `crypto` (+ `crypto-rustcrypto`), `http` | package | no | no | no | no | no | Values, small in every language: crossing into a binding costs more than the work. |
+| `json` | package | yes | no | no | no | no | A document is read, edited or written once for each file or message, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| `problem` | package | no | no | yes | no | package | Values, small in every language: in TypeScript crossing into the module costs more than the work. The C ABI carries it so a host that calls C writes a problem's document, its exit code and a retry's wait as every language does, and Go's package is a layer over it. |
+| `activitypub`, `forge`, `gateway`, `mail`, `oauth` | package | no | no | no | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
+| `cassette`, `doctor` | package | no | no | yes | no | package | Formats a test or a tool in any language writes and reads, a report rendered once for each run and a cassette read once for each test, which crossing into the module costs more than. The C ABI carries them for a host that calls C: a recorder asks the host's own client to send through the question loop, and every secret a report or a request holds is lent as a handle. |
+| `egress` | no | no | no | yes | no | package | Where a connection may be made, judged once for each connection, before it is dialled. A host that dials for itself asks the C ABI, its resolver answering through the question loop, as Go's package does; a TypeScript host's `fetch` dials and resolves for itself. A tunnel's proxy head is Rust's alone. |
+| `config`, `sse`, `yaml` | package | no | no | no | no | no | Text read where the application is: a configuration a person wrote, read once or edited a value at a time, or an event stream, read a chunk at a time. Each package answers the vectors with its own code, and neither binding carries them. |
+| `ip` | package | yes | no | no | no | no | Addresses and ranges, a few bytes read for each request or each entry of a list, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| `named` | package | yes | no | no | no | no | A tool refuses a name it does not know with the name that was meant, once for each mistake, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. The macro that finds a name in a closed set is Rust's alone. |
+| `cbor` | package | yes | no | no | no | no | A passkey's key, an attestation or an extension is a few kilobytes read once for each ceremony, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| `bytes` | package | no | no | no | no | no | A structure's bytes read big-endian are a few bytes read once for each structure, which crossing into a binding costs more than. The package of that name is what the other packages share, internal to them, and reads a structure with `ByteReader`, which refuses through the caller's own refusal. |
+| `glob` | package | yes | no | no | no | no | A glob is a few dozen bytes read once from a configuration, and matched against each path or name a walk or a request hands over, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| `lines` | package | no | no | no | no | no | A text is indexed once and asked for a line or a column a place at a time, and measured once for each field held to a limit, which crossing into a binding costs more than. |
+| `pace` | package | no | no | no | no | no | A pace, a retry or a breaker wraps the caller's own sender and works out a few numbers for each request it sends, which crossing into a binding costs more than. |
+| `calendar` | package | no | no | no | no | no | A date is three numbers, counted once for each date read, checked or stepped through, which crossing into a binding costs more than. |
+| `units` | package | yes | no | no | no | no | A size, a length of time or a rate is a number and a unit, a few bytes read or written for each limit or each figure shown, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| `csv` | package | no | no | no | no | no | A file a person uploads or downloads, read once or written a row at a time, which crossing into a binding costs more than. |
+| `schema` | package | no | no | no | no | no | A contract read once and many values checked against it, each a few kilobytes, which crossing into a binding costs more than; a generator reads the types in its own language. |
+| `ident` | package | no | no | no | no | no | An identifier is a few dozen characters a form or a file hands over, read once for each field, which crossing into a binding costs more than. |
+| `token` | package | no | no | no | no | no | A token is a few hundred bytes, made or read once for each request, which crossing into a binding costs more than; the package signs and checks with its `crypto`, as the crate does. |
+| `webpush` | package | no | no | no | no | no | A push is one request, written once for each message, which crossing into a binding costs more than; the package signs and seals with its `crypto-rustcrypto`, as the crate does through its ports. |
+| `ical` | package | no | no | no | no | no | A calendar file is read once or written once for each feed or invitation, from a few hundred bytes to a few megabytes, which crossing into a binding costs more than. |
+| `version` | package | no | no | no | no | no | What a dependency bot's pull request proposes, read from its title (`Bump`) and its commit message (`Bumps`), a few hundred bytes or a few hundred kilobytes read once for each pull request, which crossing into a binding costs more than; the package carries the titles, the patterns a configuration writes for them and the messages (`bump/`, `pattern/` and `message/`), and reading, ordering and stepping versions are the crate's. |
+| `webauthn` | package | no | no | no | no | no | A registration or a sign-in is a few kilobytes read once, which crossing into a binding costs more than; the TypeScript package checks its signatures with its `crypto-rustcrypto`, as the crate does through its port. |
+| `ci` | package | no | no | no | no | no | Its parts are carried apart. The run's ID token (`id_token`): the TypeScript package, as a job in any language asks for it in one request. What a job's variables say of its run, what it writes to its log and summary, a workflow or an action's `action.yml` read (`workflow`), and GitHub Actions' results service: Rust alone. Each is a few kilobytes read once, which crossing into a binding costs more than, and the package answers the vectors of the part it carries (`id-token/`) and passes over the rest. |
+| `crawl` | package | yes | no | no | no | no | A robots.txt is read once for each site a crawl visits and asked a path at a time, and a sitemap is read or written once for each crawl, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| `jsonld` | package | yes | no | no | no | no | A page is read once for each visit to it and a block written once for each page served, each a few kilobytes, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| every other component | no | no | no | no | no | no | Rust only (ADR-0007). |
 
 A TypeScript package with no module to hand its work to is pure
 TypeScript, and answers the same vectors as the crate. A package that
@@ -523,6 +525,36 @@ would be without it.
   manylinux and musllinux on x86_64 and aarch64, macOS on arm64 and x86_64
   and Windows on x64, and runs the vectors with one of them installed.
 
+#### Go: `packages/go`
+
+- One module, `github.com/nightworksio/lunarlight-go`, with a package per
+  component the C ABI carries (`redact`, `webhook`, `statement`,
+  `messageformat`, `locale`, `problem`, `doctor`, `cassette`, `egress`),
+  over `lunarlight-c` built for `wasm32-unknown-unknown`, which the module
+  embeds and wazero runs. One module, because its packages share one
+  engine, one version and one `go get`; a module per component would embed
+  the engine once for each. It builds with `CGO_ENABLED=0` on every `GOOS`
+  and `GOARCH`. The engine runs one call at a time; a call that asks the
+  host lets go of it while the host answers, so an answer may call the
+  module again.
+- The engine is built from source by CI, written where the module's
+  `go:embed` reads it, and never committed. A package refuses an engine of
+  another version than the module's. A handle is freed by the garbage
+  collector or by its `Close`; a failure crosses as the kind every
+  language shares, and a panic, which traps, is a `fault`, after which the
+  engine is started afresh.
+- `secret` is Go's own: `Secret`, `Text` and `Held`, whose `String`,
+  `GoString`, `Format`, `MarshalJSON`, `MarshalText` and `LogValue`
+  answer the redaction marker, which refuse `encoding/gob` and
+  `MarshalBinary`, and leave only through `Expose`; and the withholder,
+  which takes credentials out of a text as the crate does. A secret is
+  lent to the engine as a handle for the call that uses it.
+- Each package's tests answer `vectors/<component>/`, and hold its
+  constants to the crate's `tables.json`. CI runs `go vet`, staticcheck,
+  the tests and a build for every `GOOS` and `GOARCH`, on the Go
+  `go.mod` pins. A release writes the module, with the engine, to its own
+  repository, tagged `v<version>`, from 0.1.0.
+
 #### TypeScript / Workers: `bindings/wasm` + `packages/ts`
 
 - `@nightworksio/lunarlight-wasm`: `wasm-bindgen`, with a feature per engine
@@ -622,6 +654,8 @@ lunarlight/
     php/lunarlight/       nightworksio/lunarlight: the extension's stubs
     ts/<component>/       npm packages (pnpm workspace)
     python/<component>/   PyPI packages (uv workspace)
+    go/                   github.com/nightworksio/lunarlight-go: a package
+                          per component over the C ABI's wasm32 module
   vectors/<component>/    shared JSON test vectors
   vectors/README.md run.sh  the vector format, each component's kinds, and a
                           runner's contract; the runner behind `just vectors`
