@@ -21,14 +21,14 @@ class Gender:
     """A function that selects by the text it is given."""
 
     def __init__(self) -> None:
-        self.asked: list[tuple[Input, list[str]]] = []
+        self.asked: list[tuple[Input, list[str], str]] = []
 
     def format(self, call: Call) -> Resolved:
         value = call.operand.value if call.operand is not None else ""
         return {"value": value, "text": "x", "selects": True}
 
-    def select(self, value: Input, keys: list[str]) -> Selection:
-        self.asked.append((value, keys))
+    def select(self, value: Input, keys: list[str], locale: str) -> Selection:
+        self.asked.append((value, keys, locale))
         if value.value == "f":
             return Selection(["f", "x"], ["é"])
         return Selection(["x", "f"])
@@ -41,7 +41,7 @@ def test_a_function_that_selects_is_asked_of_with_the_keys_of_its_variants() -> 
     chosen = formatter.format(message, {"who": "f"})
     assert chosen.text == "f"
     assert [error.kind for error in chosen.errors] == ["bad_variant_key"]
-    assert gender.asked == [(Input("f", {}), ["f", "x", "é"])]
+    assert gender.asked == [(Input("f", {}), ["f", "x", "é"], "en")]
     assert formatter.format(message, {"who": "m"}).text == "x"
 
 

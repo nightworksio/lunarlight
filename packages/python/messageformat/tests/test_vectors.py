@@ -16,6 +16,7 @@ from lunarlight.messageformat import (
     FunctionError,
     Input,
     Message,
+    MessageFunction,
     Number,
     PluralForms,
     PluralRules,
@@ -144,7 +145,7 @@ class Conformance:
             "errors": [] if fails in ("", "never", "select", "format", "always") else ["bad_option"],
         }
 
-    def select(self, value: Input, keys: list[str]) -> Selection:
+    def select(self, value: Input, keys: list[str], locale: str) -> Selection:
         if option(value.options, "fails") in ("select", "always"):
             raise FunctionError("bad_selector")
         number = str(operand_number(value.value))
@@ -152,12 +153,29 @@ class Conformance:
         return Selection([key for key in best if number == "1" and key in keys], [key for key in keys if bad(key)])
 
 
-CONFORMANCE = {
+class Localed:
+    """``:test:locale``, which selects by the locale it is given: it writes
+    the text or number it is given as it is, and matches the key that is the
+    locale."""
+
+    def format(self, call: Call) -> Resolved:
+        value = call.operand.value if call.operand is not None else None
+        if not isinstance(value, str | Number):
+            raise FunctionError("bad_operand")
+        return {"value": value, "text": str(value), "selects": True}
+
+    def select(self, value: Input, keys: list[str], locale: str) -> Selection:
+        return Selection([key for key in keys if key == locale])
+
+
+CONFORMANCE: dict[str, MessageFunction] = {
     "test:function": Conformance(True, True),
     "test:format": Conformance(True, False),
     "test:select": Conformance(False, True),
+    "test:locale": Localed(),
 }
-"""The functions of the conformance suite, by their names."""
+"""The functions of the conformance suite, and ``:test:locale``, by their
+names."""
 
 
 def operand_number(value: Any) -> Number:

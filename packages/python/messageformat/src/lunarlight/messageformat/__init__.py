@@ -294,12 +294,14 @@ text alone where that selects nothing, or a :class:`FunctionError` raised."""
 class MessageFunction(Protocol):
     """An application's function: ``format`` resolves a call, as a
     :data:`FormatFunction` does, and ``select`` is asked of a value it
-    resolved and said it ``selects`` by, with the keys of the variants. Each
-    raises a :class:`FunctionError` where it cannot answer."""
+    resolved and said it ``selects`` by, with the keys of the variants and
+    the locale the message is written for, by whose rules a key such as a
+    plural category is matched. Each raises a :class:`FunctionError` where it
+    cannot answer."""
 
     def format(self, call: Call) -> str | Resolved: ...
 
-    def select(self, value: Input, keys: list[str]) -> Selection: ...
+    def select(self, value: Input, keys: list[str], locale: str) -> Selection: ...
 
 
 class Formatted(NamedTuple):
@@ -388,7 +390,7 @@ class Formatter:
             if question["call"] == "select":
                 if not isinstance(function, MessageFunction):
                     raise TypeError("a function that selects is a MessageFunction")
-                selected = function.select(_input(question["value"]), list(question["keys"]))
+                selected = function.select(_input(question["value"]), list(question["keys"]), question["locale"])
                 return {"ok": {"matches": list(selected.matches), "bad": list(selected.bad)}}
             operand = question.get("operand")
             call = Call(
