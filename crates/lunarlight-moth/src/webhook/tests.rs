@@ -183,6 +183,12 @@ fn a_verified_delivery_put_beside_a_request_by_another_is_not_taken() {
 fn a_webhook_shows_its_vendor_and_neither_its_keys_nor_its_ports() {
     let hook = github(&clock()).once(FakeSeen::default(), Duration::from_secs(5));
     let shown = format!("{hook:?}");
-    assert_eq!(shown, r#"Webhook { scheme: "github", sent_to: None, once: Some(5s), .. }"#);
+    assert_eq!(shown, r#"Webhook { scheme: "github", sent_to: false, once: Some(5s), .. }"#);
     assert!(!shown.contains(SECRET));
+    let keys = Keys::from(Secret::new("an invented auth token"));
+    let twilio = Webhook::new(vendors::TWILIO, keys, RustCrypto::verifying(), clock())
+        .sent_to("https://hooks:hunter2@app.example");
+    let shown = format!("{twilio:?}");
+    assert!(shown.contains("sent_to: true"), "{shown}");
+    assert!(!shown.contains("hunter2"), "{shown}");
 }

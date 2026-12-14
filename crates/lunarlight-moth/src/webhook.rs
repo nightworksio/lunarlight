@@ -152,12 +152,13 @@ impl Webhook {
 }
 
 /// Its vendor, whether it signs the address, and whether it remembers
-/// what it verified: neither a key nor a port.
+/// what it verified: neither a key nor a port, and not the origin, which a
+/// caller may write with a credential or a path in it by mistake.
 impl fmt::Debug for Webhook {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Webhook")
             .field("scheme", &self.scheme.name())
-            .field("sent_to", &self.origin)
+            .field("sent_to", &self.origin.is_some())
             .field("once", &self.once.as_ref().map(|remembered| remembered.kept))
             .finish_non_exhaustive()
     }
