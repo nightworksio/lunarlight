@@ -55,6 +55,16 @@ pub enum Bans {
     Own,
 }
 
+/// Who writes a crate's README.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Readme {
+    /// The crate doc as Markdown, which [`crate::readmes`] holds it to.
+    CrateDoc,
+    /// Its author, by hand: a crate whose README speaks to readers the crate
+    /// doc does not, such as a binding's users.
+    ByHand,
+}
+
 /// One row of a table: a crate and its place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Row<L> {
@@ -86,9 +96,8 @@ pub struct Row<L> {
     /// deny them, nor to forbid `unsafe` at its roots; every `unsafe` it
     /// writes is still refused where it stands.
     pub stops_allowed: bool,
-    /// Whether its README is written by hand. Any other crate's is its
-    /// crate doc as Markdown, which [`crate::readmes`] holds it to.
-    pub readme_by_hand: bool,
+    /// Who writes its README.
+    pub readme: Readme,
     /// The outside crates it may name as a normal or a build dependency,
     /// when the row keeps a list of its own, which holds it whatever its
     /// role. A crate of a framework keeps one, because each takes what its
@@ -116,7 +125,7 @@ impl<L> Row<L> {
             unsafe_allowed: false,
             bans: Bans::Workspace,
             stops_allowed: false,
-            readme_by_hand: false,
+            readme: Readme::CrateDoc,
             outside: None,
         }
     }
@@ -286,8 +295,8 @@ pub(crate) struct Fact {
     pub bans: Bans,
     /// Whether its code may stop the process.
     pub stops_allowed: bool,
-    /// Whether its README is written by hand.
-    pub readme_by_hand: bool,
+    /// Who writes its README.
+    pub readme: Readme,
 }
 
 /// A table as the rules read it. Each public rule is generic over the
@@ -376,7 +385,7 @@ impl<L> Table<L> {
                     unsafe_allowed: row.unsafe_allowed,
                     bans: row.bans,
                     stops_allowed: row.stops_allowed,
-                    readme_by_hand: row.readme_by_hand,
+                    readme: row.readme,
                 })
                 .collect(),
             file: self.file,
@@ -433,7 +442,7 @@ mod tests {
         Row {
             unsafe_allowed: true,
             bans: Bans::Own,
-            readme_by_hand: true,
+            readme: Readme::ByHand,
             ..Row::new("b", 1, Role::Host)
         },
         Row {
@@ -486,7 +495,7 @@ mod tests {
         assert!(!row.unsafe_allowed);
         assert_eq!(row.bans, Bans::Workspace);
         assert!(!row.stops_allowed);
-        assert!(!row.readme_by_hand);
+        assert_eq!(row.readme, Readme::CrateDoc);
         assert_eq!(row.outside, None);
     }
 
@@ -566,7 +575,7 @@ mod tests {
                 unsafe_allowed: true,
                 bans: Bans::Own,
                 stops_allowed: false,
-                readme_by_hand: true,
+                readme: Readme::ByHand,
             })
         );
         assert_eq!(facts.row("c").map(|row| row.adapters), Some(&["b"][..]));

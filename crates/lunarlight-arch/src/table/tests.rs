@@ -1,4 +1,5 @@
 use super::*;
+use crate::layout::Readme;
 
 #[test]
 fn the_layers_are_ordered_as_spec_2_2_orders_them() {
@@ -188,7 +189,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
     );
     let by_hand: Vec<&str> = COMPONENTS
         .iter()
-        .filter(|component| component.readme_by_hand)
+        .filter(|component| component.readme == Readme::ByHand)
         .map(|component| component.name)
         .collect();
     assert_eq!(
@@ -436,7 +437,7 @@ fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
         assert_eq!(row.bans, Bans::Workspace, "{}", row.name);
         assert!(!row.unsafe_allowed, "{}", row.name);
         assert!(!row.stops_allowed, "{}", row.name);
-        assert!(!row.readme_by_hand, "{}", row.name);
+        assert_eq!(row.readme, Readme::CrateDoc, "{}", row.name);
     }
     assert!(!TABLE.in_framework(UMBRELLA));
     assert!(!TABLE.in_framework("lunarlight-testkit"));

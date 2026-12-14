@@ -14,7 +14,7 @@
 
 use std::path::Path;
 
-use crate::layout::{Facts, Table};
+use crate::layout::{Facts, Readme, Table};
 use crate::source::read;
 use crate::workspace::{ReadError, Workspace, entries};
 
@@ -250,7 +250,7 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<String>, Read
             continue;
         }
         let row = table.row(&package.name);
-        if row.is_some_and(|row| row.readme_by_hand) {
+        if row.is_some_and(|row| row.readme == Readme::ByHand) {
             continue;
         }
         let depth = Path::new(&directory).components().count();

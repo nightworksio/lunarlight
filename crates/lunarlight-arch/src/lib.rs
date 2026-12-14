@@ -99,5 +99,5 @@ pub mod vectors;
 pub mod versions;
 pub mod workspace;
 
-pub use layout::{Allows, Bans, Reach, Role, Row, Table};
+pub use layout::{Allows, Bans, Reach, Readme, Role, Row, Table};
 pub use workspace::{ReadError, Workspace};

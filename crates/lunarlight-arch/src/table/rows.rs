@@ -5,7 +5,7 @@ use super::{
     BRIDGE, CASSETTE, Component, Layer, PORT, PROBLEM, STORE_JS, TESTKIT, UMBRELLA, adapter,
     ambient, core, harness,
 };
-use crate::layout::{Bans, Role, Row};
+use crate::layout::{Bans, Readme, Role, Row};
 
 /// Every crate of the root workspace and of each of [`super::WORKSPACES`].
 /// A crate that is not listed here fails the placement rule, and so does a
@@ -549,7 +549,7 @@ pub(super) const ROWS: &[Component] = &[
         siblings: &[BRIDGE],
         unsafe_allowed: true,
         bans: Bans::Lifts(&["std::process::Command"]),
-        readme_by_hand: true,
+        readme: Readme::ByHand,
         ..Row::new("lunarlight-php", Layer::Bindings, Role::Host)
     },
     // The engines as one surface of JSON and bytes, which a binding to any
@@ -583,7 +583,7 @@ pub(super) const ROWS: &[Component] = &[
     // every engine through the bridge, a binding of its own layer.
     Component {
         siblings: &[BRIDGE],
-        readme_by_hand: true,
+        readme: Readme::ByHand,
         ..Row::new("lunarlight-wasm", Layer::Bindings, Role::Host)
     },
     // Every component in one dependency, each behind a feature of its short
@@ -623,7 +623,7 @@ pub(super) const ROWS: &[Component] = &[
         // It reads the manifests and the sources from disk. Its README says
         // how another workspace takes it, which is written by hand.
         bans: Bans::Own,
-        readme_by_hand: true,
+        readme: Readme::ByHand,
         ..Row::new("lunarlight-arch", Layer::Tooling, Role::Tooling)
     },
 ];
