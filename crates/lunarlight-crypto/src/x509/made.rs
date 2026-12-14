@@ -371,7 +371,10 @@ impl SelfSigned {
     /// is not one a certificate is signed under here,
     /// [`MadeError::Signing`] where `signer` refuses the key, and
     /// [`MadeError::Unread`] where the certificate would be larger than one
-    /// is read, which is asked before anything is signed.
+    /// is read. The signed part alone is held to that size before `signer`
+    /// is asked to sign it, so a signed part that fits can still make a
+    /// certificate the signature and its algorithm take past the size,
+    /// which is then refused as it is read.
     pub fn sign<'a, S: Signer + ?Sized>(
         &'a self,
         signer: &'a S,
