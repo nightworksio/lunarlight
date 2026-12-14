@@ -84,27 +84,7 @@ export class BumpPattern {
         if (longerThan(text, MOST_PATTERN_BYTES)) {
             throw new PatternError('too_long');
         }
-        const parts: Part[] = [];
-        // A placeholder is what stands between a `{` and the first `}` after it, as the crate
-        // reads one, and a `{` with no `}` after it opens one it never closes.
-        for (const [token, name] of text.matchAll(/\{([^}]*)\}|./gsu)) {
-            let part: Part;
-            if (name !== undefined) {
-                const known = PLACEHOLDERS.find((placeholder) => placeholder === name);
-                if (known === undefined) {
-                    throw new PatternError('unknown', name);
-                }
-                part = known;
-            } else if (token === '{') {
-                throw new PatternError('unclosed');
-            } else {
-                part = token === '*' ? 'any' : { character: token };
-            }
-            // Two runs of anything side by side match what one does, and the first takes none.
-            if (part !== 'any' || parts.at(-1) !== 'any') {
-                parts.push(part);
-            }
-        }
+        const parts = partsOf(text);
         const repeated = PLACEHOLDERS.find(
             (placeholder) => parts.filter((part) => part === placeholder).length > 1,
         );
@@ -155,6 +135,40 @@ export class BumpPattern {
         }
         return { package: title.slice(first, last), from, to };
     }
+}
+
+/**
+ * The parts `text` writes, in order. A placeholder is what stands between a `{` and the first `}`
+ * after it, as the crate reads one, and a `{` with no `}` after it opens one it never closes.
+ */
+function partsOf(text: string): Part[] {
+    const parts: Part[] = [];
+    for (const [token, name] of text.matchAll(/\{([^}]*)\}|./gsu)) {
+        const part = partOf(token, name);
+        // Two runs of anything side by side match what one does, and the first takes none.
+        if (part !== 'any' || parts.at(-1) !== 'any') {
+            parts.push(part);
+        }
+    }
+    return parts;
+}
+
+/**
+ * The part the token `token` of a pattern is: the placeholder it names as `name`, where it is one,
+ * a run of anything for `*`, or the character it is.
+ */
+function partOf(token: string, name: string | undefined): Part {
+    if (name !== undefined) {
+        const known = PLACEHOLDERS.find((placeholder) => placeholder === name);
+        if (known === undefined) {
+            throw new PatternError('unknown', name);
+        }
+        return known;
+    }
+    if (token === '{') {
+        throw new PatternError('unclosed');
+    }
+    return token === '*' ? 'any' : { character: token };
 }
 
 /**
@@ -219,7 +233,7 @@ function numbers(version: string | undefined): bigint[] | undefined {
     if (parts.length > SIZES.length) {
         return undefined;
     }
-    const read = parts.map((part) => (/^[0-9]+$/.test(part) ? BigInt(part) : undefined));
+    const read = parts.map((part) => (/^\d+$/.test(part) ? BigInt(part) : undefined));
     return read.every((number): number is bigint => number !== undefined && number <= MOST_U64)
         ? read
         : undefined;
