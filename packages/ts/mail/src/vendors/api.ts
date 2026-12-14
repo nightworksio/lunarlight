@@ -12,6 +12,7 @@ import {
     JSON_TYPE,
     httpRequest,
     idempotent,
+    isSegmentValue,
     percentEncode,
 } from '@nightworksio/lunarlight-http';
 import { NewValue } from '@nightworksio/lunarlight-json';
@@ -231,7 +232,7 @@ export class Api {
      * names, and a `bad_credentials` one as {@link Api.graphMe} does.
      */
     static graph(user: string, token: Secret): Api {
-        if (user === '' || user === '.' || user === '..') {
+        if (!isSegmentValue(user)) {
             throw new VendorError('bad_user', 'graph');
         }
         return new Api({ ...Api.graphMe(token).#settings, user });
@@ -254,7 +255,7 @@ export class Api {
      * as {@link Api.gmailMe} does.
      */
     static gmail(user: string, token: Secret): Api {
-        if (user === '' || user === '.' || user === '..') {
+        if (!isSegmentValue(user)) {
             throw new VendorError('bad_user', 'gmail');
         }
         return new Api({ ...Api.gmailMe(token).#settings, user });
