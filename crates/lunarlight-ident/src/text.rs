@@ -197,8 +197,8 @@ pub(crate) fn mod_97<'a>(characters: impl Iterator<Item = &'a u8>) -> u32 {
 /// its own, as a scanner does of a timestamp, holds that date to the same
 /// calendar.
 ///
-/// The days of each month are `lunarlight-bytes`' calendar's, the one
-/// leap-year rule every crate asks.
+/// The days of each month are `lunarlight-calendar`'s, the one leap-year
+/// rule every crate asks.
 #[must_use]
 pub fn real_date(year: u32, month: u32, day: u32) -> bool {
     day >= 1 && i64::from(day) <= days_in(i64::from(year), i64::from(month))
