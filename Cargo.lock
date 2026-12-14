@@ -1809,8 +1809,10 @@ dependencies = [
 name = "lunarlight-chat"
 version = "0.0.0"
 dependencies = [
+ "form_urlencoded",
  "jiff",
  "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-markdown",
@@ -1819,6 +1821,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-slack",
  "lunarlight-testkit",
+ "lunarlight-webhook",
  "serde",
  "serde_json",
  "unicode-segmentation",

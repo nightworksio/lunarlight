@@ -726,6 +726,7 @@ version = "0.0.0"
 name = "lunarlight-chat"
 version = "0.0.0"
 dependencies = [
+ "form_urlencoded",
  "jiff",
  "lunarlight-crypto",
  "lunarlight-http",
@@ -734,6 +735,7 @@ dependencies = [
  "lunarlight-oauth",
  "lunarlight-secret",
  "lunarlight-slack",
+ "lunarlight-webhook",
  "unicode-segmentation",
 ]
 

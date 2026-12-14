@@ -2,13 +2,16 @@ use std::time::Duration;
 
 use super::*;
 
-const KINDS: [Kind; 20] = [
+const KINDS: [Kind; 25] = [
     Kind::NoTitle,
     Kind::BadLink,
     Kind::BadUrl,
     Kind::BadPlace,
     Kind::BadToken,
     Kind::BadLanguage,
+    Kind::BadPriority,
+    Kind::BadMarker,
+    Kind::BadCommand,
     Kind::BadId,
     Kind::Unsupported,
     Kind::Markdown,
@@ -23,6 +26,8 @@ const KINDS: [Kind; 20] = [
     Kind::TooLarge,
     Kind::Down,
     Kind::Refused,
+    Kind::Unvouched,
+    Kind::Unread,
 ];
 
 #[test]
@@ -37,6 +42,9 @@ fn each_kind_has_a_name_of_its_own_and_says_what_it_is() {
             "bad_place",
             "bad_token",
             "bad_language",
+            "bad_priority",
+            "bad_marker",
+            "bad_command",
             "bad_id",
             "unsupported",
             "markdown",
@@ -51,6 +59,8 @@ fn each_kind_has_a_name_of_its_own_and_says_what_it_is() {
             "too_large",
             "down",
             "refused",
+            "unvouched",
+            "unread",
         ]
     );
     let said: std::collections::BTreeSet<String> = KINDS.iter().map(ToString::to_string).collect();

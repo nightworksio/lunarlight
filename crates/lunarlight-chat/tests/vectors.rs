@@ -67,6 +67,22 @@
 //!   "body" }`, its answer, and `expect` `{ "ok": { "pinned" } }`, the ids
 //!   read; or `{ "target", "pinned" }`, the ids to set, and `expect` the
 //!   request that sets them.
+//! - `interaction/<vendor>/…`: `input` is a delivery: `{ "inbox", "now",
+//!   "headers", "body" }`, with `keys`, the secrets its scheme checks it
+//!   with, or for Teams `key_set`, the Bot Framework's key set, and
+//!   perhaps `seen`, `asker` or `everyone`, and `said`. `inbox` is `{
+//!   "vendor" }` with Discord's `application`, Matrix's `prefix` and
+//!   `own`, or Teams' `app` and perhaps `cloud`, and perhaps `at`. The
+//!   delivery is checked as `lunarlight-webhook` checks one, at `now`, and
+//!   `expect` is `{ "refused" }`, its refusal's name, or `{ "ok": {
+//!   "read", "acknowledgement" } }`: each interaction read, `{ "kind" }`,
+//!   `ping`, `other`, or `command` with `name`, `text`, `options`, `place`,
+//!   `user`, `reply` and `service`, or `press` with `action`, `value`,
+//!   `message`, `place`, `user`, `reply` and `service`, `reply` naming the
+//!   service the answer goes to; and the body it is answered with at once.
+//! - `reply/<vendor>/…`: `input` is a delivery, as `interaction/` has it,
+//!   with `target` and `markdown`, and `expect` the requests that answer
+//!   its first interaction with the Markdown, seen as `seen` says.
 //!
 //! An error is its kind, as `Kind::name` writes it.
 
@@ -74,12 +90,15 @@
 mod runner {
     use jiff::Timestamp;
     use lunarlight_chat::{
-        Account, Act, Cursor, Error, Limits, Mention, Pins, Post, Posted, Statuses, Target,
-        Thread, Vendor, Visibility,
+        Account, Act, Cloud, Cursor, Error, Inbox, Interaction, Limits, Mention, Pins, Post,
+        Posted, Seen, Statuses, Target, Thread, Vendor, Visibility, Vouched,
     };
+    use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::{Headers, IdempotencyKey, Request, Response};
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::{FakeClock, answered};
+    use lunarlight_webhook::{Key, Keys, openid, verify};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -513,6 +532,172 @@ mod runner {
         Ok(json!({ "pinned": pins.events() }))
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Taking {
+        vendor: String,
+        application: Option<String>,
+        prefix: Option<String>,
+        own: Option<String>,
+        app: Option<String>,
+        cloud: Option<String>,
+        at: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Delivered {
+        inbox: Taking,
+        now: String,
+        #[serde(default)]
+        headers: Vec<(String, String)>,
+        body: String,
+        #[serde(default)]
+        keys: Vec<String>,
+        key_set: Option<Json>,
+        seen: Option<String>,
+        said: Option<String>,
+        target: Option<Aimed>,
+        markdown: Option<String>,
+    }
+
+    fn inbox(taking: &Taking) -> Result<Inbox, Error> {
+        let named = |name: &Option<String>| name.as_deref().unwrap();
+        let inbox = match taking.vendor.as_str() {
+            "slack" => Inbox::slack(),
+            "discord" => Inbox::discord(named(&taking.application))?,
+            "matrix" => Inbox::matrix(named(&taking.prefix), named(&taking.own))?,
+            "teams" => {
+                let cloud = taking.cloud.as_deref().map_or(Cloud::Public, |name| {
+                    Cloud::ALL
+                        .into_iter()
+                        .find(|cloud| cloud.name() == name)
+                        .unwrap()
+                });
+                Inbox::teams(named(&taking.app), cloud)?
+            }
+            other => panic!("{other} takes nothing in"),
+        };
+        match &taking.at {
+            Some(base) => inbox.at(base),
+            None => Ok(inbox),
+        }
+    }
+
+    fn seen(name: Option<&str>) -> Seen {
+        match name {
+            Some("everyone") => Seen::Everyone,
+            _ => Seen::Asker,
+        }
+    }
+
+    /// The delivery `delivered` carries, checked at its time as
+    /// `lunarlight-webhook` checks one and read; or what is expected of it
+    /// where it is refused.
+    fn received(delivered: &Delivered) -> Result<(Inbox, Vec<Interaction>), Json> {
+        let inbox = inbox(&delivered.inbox).map_err(|error| refused(&error))?;
+        let clock = FakeClock::at(delivered.now.parse::<Timestamp>().unwrap());
+        let headers = Headers::received(delivered.headers.clone());
+        let body = delivered.body.as_bytes();
+        let verifier = RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS);
+        let read = match inbox.scheme() {
+            Some(scheme) => {
+                let keys: Keys = delivered
+                    .keys
+                    .iter()
+                    .map(|key| Key::new(Secret::new(key.clone())))
+                    .collect();
+                let checked = verify(&verifier, &scheme, &headers, body, &keys, &clock);
+                let verified = answered(checked)
+                    .unwrap()
+                    .map_err(|refusal| json!({ "refused": refusal.name() }))?;
+                inbox.read(Vouched::Delivery(&verified), body)
+            }
+            None => {
+                let set = delivered.key_set.as_ref().unwrap().to_string();
+                let keys = inbox
+                    .endorsed(set.as_bytes())
+                    .map_err(|error| refused(&error))?;
+                let token = delivered
+                    .headers
+                    .iter()
+                    .find(|(name, _)| name.eq_ignore_ascii_case("authorization"))
+                    .and_then(|(_, value)| value.strip_prefix("Bearer "))
+                    .unwrap();
+                let rules = inbox.rules().unwrap();
+                let checked = answered(rules.check(&verifier, token, &keys, &clock))
+                    .unwrap()
+                    .map_err(|refusal| json!({ "refused": refusal.name() }))?;
+                inbox.read(Vouched::Token(&checked), body)
+            }
+        };
+        read.map(|read| (inbox, read))
+            .map_err(|error| refused(&error))
+    }
+
+    /// An interaction as a vector expects it.
+    fn shown(read: &Interaction) -> Json {
+        match read {
+            Interaction::Ping => json!({ "kind": "ping" }),
+            Interaction::Other => json!({ "kind": "other" }),
+            Interaction::Command(command) => json!({
+                "kind": "command",
+                "name": command.name(),
+                "text": command.text(),
+                "options": command.options(),
+                "place": command.place(),
+                "user": command.user(),
+                "reply": command.reply().vendor().name(),
+                "service": command.reply().service(),
+            }),
+            Interaction::Press(press) => json!({
+                "kind": "press",
+                "action": press.action(),
+                "value": press.value(),
+                "message": press.message(),
+                "place": press.place(),
+                "user": press.user(),
+                "reply": press.reply().vendor().name(),
+                "service": press.reply().service(),
+            }),
+            other => panic!("{other:?} is no interaction a vector shows"),
+        }
+    }
+
+    fn interaction(input: Json) -> Json {
+        let delivered: Delivered = serde_json::from_value(input).unwrap();
+        let (inbox, read) = match received(&delivered) {
+            Ok(received) => received,
+            Err(expected) => return expected,
+        };
+        let shown: Vec<Json> = read.iter().map(shown).collect();
+        let said = delivered.said.as_deref().unwrap_or_default();
+        let acknowledgement = inbox.acknowledgement(&read, seen(delivered.seen.as_deref()), said);
+        json!({ "ok": { "read": shown, "acknowledgement": acknowledgement } })
+    }
+
+    fn replying(input: Json) -> Json {
+        let mut delivered: Delivered = serde_json::from_value(input).unwrap();
+        let (_, read) = match received(&delivered) {
+            Ok(received) => received,
+            Err(expected) => return expected,
+        };
+        let reply = match read.first() {
+            Some(Interaction::Command(command)) => command.reply(),
+            Some(Interaction::Press(press)) => press.reply(),
+            other => panic!("{other:?} has no reply"),
+        };
+        let target = match target(delivered.target.take().unwrap()) {
+            Ok(target) => target,
+            Err(error) => return refused(&error),
+        };
+        let markdown = delivered.markdown.as_deref().unwrap();
+        match target.answer(reply, markdown, seen(delivered.seen.as_deref())) {
+            Ok(requests) => json!({ "ok": requests.iter().map(written).collect::<Vec<_>>() }),
+            Err(error) => refused(&error),
+        }
+    }
+
     /// An error as a vector expects it: its kind, and the places it names.
     fn refused(error: &Error) -> Json {
         let mut expected = json!({ "error": error.kind() });
@@ -538,6 +723,8 @@ mod runner {
     /// The answer to the case `case`, as its vector expects it.
     pub(crate) fn answer(case: &str, input: Json) -> Json {
         let answer = match case.split('/').next() {
+            Some("interaction") => return interaction(input),
+            Some("reply") => return replying(input),
             Some("post") => posting(input),
             Some("answer") => answering(input),
             Some("act") => acting(input),

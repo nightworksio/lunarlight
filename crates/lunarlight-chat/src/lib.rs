@@ -55,6 +55,13 @@
 //!   messages, page by page, which [`Target::read_history`] reads into a
 //!   [`Page`] of the [`Account`]'s own, each [`Found`] with its marker, so
 //!   that an application finds what it posted without keeping it.
+//! - What a chat sends in, a [`Command`] or a [`Press`], is read by an
+//!   [`Inbox`] once `lunarlight-webhook` has vouched for the delivery: a
+//!   Slack, Discord or Matrix delivery verified under
+//!   [`Inbox::scheme`], or a Teams bot's token checked under
+//!   [`Inbox::rules`] with the keys [`Inbox::endorsed`] keeps.
+//!   [`Inbox::acknowledgement`] is what it is answered with at once, and
+//!   [`Target::answer`] writes the answer its [`Reply`] goes through.
 //!
 //! Whatever the Markdown says, nothing posted mentions anyone the post does
 //! not name: the title and the text are written inert, as
@@ -79,6 +86,7 @@ mod answer;
 mod bot;
 mod error;
 mod history;
+mod inbox;
 mod limits;
 mod mention;
 mod post;
@@ -99,6 +107,10 @@ pub use error::{Error, Kind};
 pub use history::{
     Account, Cursor, Found, MARKING, MOST_MARKER_BYTES, MOST_MARKING_BYTES, MOST_PAGE_BYTES,
     PAGE_MESSAGES, PAGE_STATUSES, Page,
+};
+pub use inbox::{
+    Command, Inbox, Interaction, MOST_ANSWER_PARTS, MOST_DELIVERY_BYTES, MOST_KEYS_BYTES,
+    MOST_PREFIX_BYTES, Press, Reply, SLACK_HOOKS, Seen, TEAMS_CHANNEL, Vouched,
 };
 pub use limits::{Limits, MOST_PARTS};
 pub use mention::{MOST_MENTION_NAME_CHARS, MOST_MENTIONS, Mention, Whom};

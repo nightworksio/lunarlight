@@ -14,6 +14,9 @@ const UNASKED: &str = "Nothing was sent to the chat.";
 /// no one reads it.
 const UNPOSTED: &str = "The chat did not take the message, and no one reads it.";
 
+/// What it means that a delivery was not read: nothing it asks is done.
+const UNHEARD: &str = "Nothing it asks is done, and no answer is sent.";
+
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
@@ -29,10 +32,14 @@ impl Explain for Error {
             ),
             // A token is refused as every component refuses a credential.
             Kind::BadToken => Credential::EXPLAINED,
-            Kind::BadUrl | Kind::BadPlace | Kind::BadLanguage | Kind::BadPriority => (
-                "The webhook, the API, the channel, the room, the language or the priority is not one a request is written for.",
+            Kind::BadUrl
+            | Kind::BadPlace
+            | Kind::BadLanguage
+            | Kind::BadPriority
+            | Kind::BadCommand => (
+                "The webhook, the API, the channel, the room, the language, the priority or the command is not one a request is written for.",
                 UNASKED,
-                "Give the webhook's URL as the chat shows it, an API by its HTTPS URL, a channel, a room or a topic by its id, a language as two or three lower-case letters, and a priority the chat takes.",
+                "Give the webhook's URL as the chat shows it, an API by its HTTPS URL, a channel, a room or a topic by its id, a language as two or three lower-case letters, a priority the chat takes, and a command's prefix as one word.",
             ),
             Kind::BadId | Kind::Unthreaded | Kind::NoPart | Kind::NoKey | Kind::Unsupported => (
                 "The message is asked for out of its thread.",
@@ -73,6 +80,11 @@ impl Explain for Error {
                 "The chat refused the request.",
                 UNPOSTED,
                 "Read the chat's code for the refusal, and change the request or the target.",
+            ),
+            Kind::Unvouched | Kind::Unread => (
+                "What came in is not a command or a press its chat vouched for.",
+                UNHEARD,
+                "Answer it with a refusal, and check the key, the signing secret or the token it is checked with is the chat's own.",
             ),
         };
         let problem = Problem::new(code, what, means, todo).with_detail(&self.to_string());
@@ -199,6 +211,29 @@ mod tests {
                 Error::of(Kind::TooManyParts, Vendor::Discord),
                 "The post does not fit",
                 UNASKED,
+            ),
+        ] {
+            explained(&error, what, means);
+        }
+    }
+
+    #[test]
+    fn each_kind_of_what_comes_in_says_what_it_means_and_what_to_do() {
+        for (error, what, means) in [
+            (
+                Error::of(Kind::BadCommand, Vendor::Matrix),
+                "The webhook, the API",
+                UNASKED,
+            ),
+            (
+                Error::of(Kind::Unvouched, Vendor::Slack),
+                "What came in",
+                UNHEARD,
+            ),
+            (
+                Error::of(Kind::Unread, Vendor::Teams),
+                "What came in",
+                UNHEARD,
             ),
         ] {
             explained(&error, what, means);

@@ -1,0 +1,658 @@
+//! What a chat service sends in: the commands members give a bot and the
+//! buttons they press, each read only once `lunarlight-webhook` has
+//! vouched for the delivery that carried it, and the answer each takes.
+//!
+//! A delivery is checked first and read after, so that nothing a forged
+//! one says is ever believed: [`Inbox::read`] takes the
+//! [`Verified`] that `lunarlight_webhook::verify` answered under the
+//! scheme [`Inbox::scheme`] names, or, from a Teams bot, the token
+//! [`Inbox::rules`] checked with the keys [`Inbox::endorsed`] keeps. What
+//! it reads is the same for every service: a [`Command`] or a [`Press`],
+//! where it was given and by whom, and the [`Reply`] its answer goes
+//! through, which [`Target::answer`](crate::Target::answer) writes.
+
+use std::time::Duration;
+
+use lunarlight_crypto::{Algorithm, JwkSet};
+use lunarlight_json::{Document, Limits, New, Node, Options, Value, parse};
+use lunarlight_secret::Secret;
+use lunarlight_webhook::openid::{IdToken, Rules};
+use lunarlight_webhook::{ProofKind, Scheme, Verified, vendors};
+
+use crate::bot::Cloud;
+use crate::error::{Error, Kind};
+use crate::history::{at, text_at};
+use crate::vendor::Vendor;
+
+mod discord;
+mod matrix;
+mod reply;
+mod slack;
+mod teams;
+
+pub use reply::MOST_ANSWER_PARTS;
+
+/// The most bytes of a delivery that is read: a Slack press carries the
+/// whole message its button is on, blocks and all, and a Matrix
+/// transaction many events, each well within this.
+pub const MOST_DELIVERY_BYTES: usize = 1024 * 1024;
+/// The most bytes of the Bot Framework's key set that is read.
+pub const MOST_KEYS_BYTES: usize = 1024 * 1024;
+/// The most bytes of a Matrix command's prefix.
+pub const MOST_PREFIX_BYTES: usize = 64;
+/// Where Slack's response URLs lie: an answer goes to one there alone.
+pub const SLACK_HOOKS: &str = "https://hooks.slack.com";
+/// The channel id of Microsoft Teams, as its activities name it: a key that
+/// signs a Teams bot's token is endorsed for it, and each activity names it
+/// (<https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-authentication>,
+/// "Step 3" and "Step 4").
+pub const TEAMS_CHANNEL: &str = "msteams";
+
+/// How deep a delivery is read: a Slack press nests the blocks of its
+/// message, and nothing read is deeper than five objects below the top.
+const MOST_DELIVERY_DEPTH: usize = 64;
+/// How far a Teams bot's token's times may lie from the clock: the five
+/// minutes the Bot Framework's authentication page names ("Step 4").
+const TEAMS_SKEW: Duration = Duration::from_secs(300);
+/// The type of an invoke's answer that Teams shows the presser as a
+/// message
+/// (<https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/universal-actions-for-adaptive-cards/overview>).
+const TEAMS_SHOWN: &str = "application/vnd.microsoft.activity.message";
+/// Discord's answer to a ping.
+const DISCORD_PONG: &str = "1";
+/// Discord's answer that says the app is working, to be edited once it has
+/// worked: a message the asker sees "thinking" until then.
+const DISCORD_DEFERRED: &str = "5";
+/// The flag of a Discord message the asker alone sees.
+const DISCORD_EPHEMERAL: &str = "64";
+
+/// Who sees an answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum Seen {
+    /// The member who asked alone, where the service shows an answer to
+    /// one member: Slack and Discord do; Matrix and Teams show it to the
+    /// room or the conversation.
+    #[default]
+    Asker,
+    /// Everyone where it was asked.
+    Everyone,
+}
+
+/// What vouches for a delivery: the [`Verified`] that
+/// `lunarlight_webhook::verify` answered, or the token a Teams bot's
+/// [`Rules`] checked.
+#[derive(Debug, Clone, Copy)]
+pub enum Vouched<'a> {
+    /// A delivery verified under its service's scheme.
+    Delivery(&'a Verified),
+    /// A bearer token checked under a Teams bot's rules.
+    Token(&'a IdToken),
+}
+
+/// Where an answer goes: a Slack command's response URL, a Discord
+/// interaction's own webhook, the Matrix message that gave the command, or
+/// the Teams activity. The URL and the token in it are credentials, and
+/// its `Debug` shows neither.
+#[derive(Debug, Clone)]
+pub struct Reply {
+    pub(crate) to: To,
+}
+
+/// Where an answer goes, by service.
+#[derive(Debug, Clone)]
+pub(crate) enum To {
+    /// A Slack response URL, open for thirty minutes and five answers.
+    Slack {
+        /// The URL, which carries its own token.
+        url: Secret<String>,
+    },
+    /// A Discord interaction's webhook, open for fifteen minutes.
+    Discord {
+        /// The application's id.
+        application: String,
+        /// The interaction's token.
+        token: Secret<String>,
+    },
+    /// A Matrix room, in reply to the message that gave the command.
+    Matrix {
+        /// The room.
+        room: String,
+        /// The message.
+        event: String,
+        /// The thread it was given in, by the message it started under.
+        thread: Option<String>,
+    },
+    /// A Teams conversation, in reply to an activity, through the service
+    /// the activity's token vouched for.
+    Teams {
+        /// The service's URL, with no `/` at its end.
+        service: String,
+        /// The conversation.
+        conversation: String,
+        /// The activity answered.
+        activity: String,
+    },
+}
+
+impl Reply {
+    /// The service the answer goes to.
+    #[must_use]
+    pub const fn vendor(&self) -> Vendor {
+        match self.to {
+            To::Slack { .. } => Vendor::Slack,
+            To::Discord { .. } => Vendor::Discord,
+            To::Matrix { .. } => Vendor::Matrix,
+            To::Teams { .. } => Vendor::Teams,
+        }
+    }
+
+    /// The Bot Framework's service a Teams answer goes through, where it
+    /// is a Teams reply: the one
+    /// [`Target::teams_bot`](crate::Target::teams_bot) is given to answer
+    /// it.
+    #[must_use]
+    pub fn service(&self) -> Option<&str> {
+        match &self.to {
+            To::Teams { service, .. } => Some(service),
+            _ => None,
+        }
+    }
+}
+
+/// A command a member gave.
+#[derive(Debug, Clone)]
+pub struct Command {
+    pub(crate) name: Option<String>,
+    pub(crate) text: String,
+    pub(crate) options: Vec<(String, String)>,
+    pub(crate) place: String,
+    pub(crate) user: String,
+    pub(crate) reply: Reply,
+}
+
+impl Command {
+    /// The command, as the service names it: Slack's slash command with
+    /// its `/`, Discord's command with its subcommands after it, each
+    /// after a space, a Matrix command's prefix. A message to a Teams bot
+    /// is a command of its own, and names none.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
+
+    /// What was written after it: Slack's text, the rest of a Matrix
+    /// message, a Teams message with every mention of the bot left out,
+    /// each with the white space at its ends trimmed. Discord gives
+    /// [`options`](Self::options) in its place.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// The options a Discord command was given, each by its name, a value
+    /// that is not text written as JSON writes it.
+    #[must_use]
+    pub fn options(&self) -> &[(String, String)] {
+        &self.options
+    }
+
+    /// The option `name` of a Discord command, where it was given.
+    #[must_use]
+    pub fn option(&self, name: &str) -> Option<&str> {
+        self.options
+            .iter()
+            .find(|(given, _)| given == name)
+            .map(|(_, value)| value.as_str())
+    }
+
+    /// The channel, the room or the conversation it was given in.
+    #[must_use]
+    pub fn place(&self) -> &str {
+        &self.place
+    }
+
+    /// The member who gave it, by the service's id for them.
+    #[must_use]
+    pub fn user(&self) -> &str {
+        &self.user
+    }
+
+    /// Where its answer goes.
+    #[must_use]
+    pub const fn reply(&self) -> &Reply {
+        &self.reply
+    }
+}
+
+/// A button a member pressed.
+#[derive(Debug, Clone)]
+pub struct Press {
+    pub(crate) action: String,
+    pub(crate) value: Option<String>,
+    pub(crate) message: Option<String>,
+    pub(crate) place: String,
+    pub(crate) user: String,
+    pub(crate) reply: Reply,
+}
+
+impl Press {
+    /// What the button says it does, as the app named it: Slack's
+    /// `action_id`, Discord's `custom_id`, the `verb` of a Teams card's
+    /// `Action.Execute`.
+    #[must_use]
+    pub fn action(&self) -> &str {
+        &self.action
+    }
+
+    /// What the button carries beside it: a Slack button's `value` or the
+    /// option chosen of a menu, a Discord menu's first choice, a Teams
+    /// action's `data` as the JSON it was written in.
+    #[must_use]
+    pub fn value(&self) -> Option<&str> {
+        self.value.as_deref()
+    }
+
+    /// The message the button is on, where the service names it.
+    #[must_use]
+    pub fn message(&self) -> Option<&str> {
+        self.message.as_deref()
+    }
+
+    /// The channel or the conversation it was pressed in.
+    #[must_use]
+    pub fn place(&self) -> &str {
+        &self.place
+    }
+
+    /// The member who pressed it, by the service's id for them.
+    #[must_use]
+    pub fn user(&self) -> &str {
+        &self.user
+    }
+
+    /// Where its answer goes.
+    #[must_use]
+    pub const fn reply(&self) -> &Reply {
+        &self.reply
+    }
+}
+
+/// What a delivery asks.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub enum Interaction {
+    /// The service checking the endpoint answers: Discord's ping, Slack's
+    /// check of its certificate.
+    Ping,
+    /// A command.
+    Command(Command),
+    /// A press of a button.
+    Press(Press),
+    /// Something else the service sends, which is answered and not read:
+    /// another app's interaction, a Discord menu being typed into, a Teams
+    /// activity that is not a message to the bot.
+    Other,
+}
+
+/// How a service sends in, and what is kept of it to read a delivery.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Taking {
+    /// Slack's commands and presses, with where its response URLs lie.
+    Slack { hooks: String },
+    /// A Discord application's interactions.
+    Discord { application: String },
+    /// The Matrix messages pushed to an application service, those that
+    /// start with `prefix`, from anyone but `own`.
+    Matrix { prefix: String, own: String },
+    /// The activities Teams posts to the bot `app`, of the cloud `cloud`,
+    /// through a service at `origin`.
+    Teams {
+        app: String,
+        cloud: Cloud,
+        origin: String,
+    },
+}
+
+/// Where a service's commands and presses are taken.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Inbox {
+    taking: Taking,
+}
+
+impl Inbox {
+    /// Slack's slash commands and button presses, as Slack posts them
+    /// signed with the app's signing secret, each answered through a
+    /// response URL under [`SLACK_HOOKS`].
+    #[must_use]
+    pub fn slack() -> Self {
+        Self {
+            taking: Taking::Slack {
+                hooks: SLACK_HOOKS.to_owned(),
+            },
+        }
+    }
+
+    /// The interactions Discord posts to the application `application`,
+    /// signed with its public key. One of another application is read as
+    /// [`Interaction::Other`].
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadId`] where `application` is not written as Discord
+    /// writes an id.
+    pub fn discord(application: &str) -> Result<Self, Error> {
+        if !crate::answer::shaped(Vendor::Discord, application) {
+            return Err(Error::of(Kind::BadId, Vendor::Discord));
+        }
+        Ok(Self {
+            taking: Taking::Discord {
+                application: application.to_owned(),
+            },
+        })
+    }
+
+    /// The messages a homeserver pushes to an application service that
+    /// begin with the word `prefix`, such as `!deploy`, from anyone but the
+    /// service's own user `own`, so that it never answers itself.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadCommand`] where `prefix` is empty, longer than
+    /// [`MOST_PREFIX_BYTES`] or holds white space or a control character;
+    /// [`Kind::BadId`] where `own` is not a Matrix user id.
+    pub fn matrix(prefix: &str, own: &str) -> Result<Self, Error> {
+        let word = (1..=MOST_PREFIX_BYTES).contains(&prefix.len())
+            && !prefix
+                .chars()
+                .any(|letter| letter.is_whitespace() || letter.is_control());
+        if !word {
+            return Err(Error::of(Kind::BadCommand, Vendor::Matrix));
+        }
+        if !user_id(own) {
+            return Err(Error::of(Kind::BadId, Vendor::Matrix));
+        }
+        Ok(Self {
+            taking: Taking::Matrix {
+                prefix: prefix.to_owned(),
+                own: own.to_owned(),
+            },
+        })
+    }
+
+    /// The activities Teams posts to the bot `app_id` of `cloud`, each with
+    /// a token the Bot Framework signs, taken where the service it names
+    /// lies on the origin of the cloud's [`service`](Cloud::service).
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadId`] where `app_id` is empty or holds a byte that is not
+    /// printable ASCII.
+    pub fn teams(app_id: &str, cloud: Cloud) -> Result<Self, Error> {
+        if app_id.is_empty() || !app_id.bytes().all(|byte| byte.is_ascii_graphic()) {
+            return Err(Error::of(Kind::BadId, Vendor::Teams));
+        }
+        Ok(Self {
+            taking: Taking::Teams {
+                app: app_id.to_owned(),
+                cloud,
+                origin: origin(cloud.service()).to_owned(),
+            },
+        })
+    }
+
+    /// The same, with Slack's response URLs, or the Teams services an
+    /// activity may name, at `base` in place of Slack's or the cloud's own:
+    /// for a proxy, or a test's server.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where `base` is not `https`, or plain `http` to
+    /// this machine, or has a login, a query or a fragment;
+    /// [`Kind::Unsupported`] for Discord and Matrix, whose deliveries name
+    /// no URL an answer goes to.
+    pub fn at(self, base: &str) -> Result<Self, Error> {
+        let vendor = self.vendor();
+        let base = crate::target::base(base, vendor)?;
+        let taking = match self.taking {
+            Taking::Slack { .. } => Taking::Slack { hooks: base },
+            Taking::Teams { app, cloud, .. } => Taking::Teams {
+                app,
+                cloud,
+                origin: origin(&base).to_owned(),
+            },
+            Taking::Discord { .. } | Taking::Matrix { .. } => {
+                return Err(Error::of(Kind::Unsupported, vendor));
+            }
+        };
+        Ok(Self { taking })
+    }
+
+    /// The service it takes deliveries of.
+    #[must_use]
+    pub const fn vendor(&self) -> Vendor {
+        match self.taking {
+            Taking::Slack { .. } => Vendor::Slack,
+            Taking::Discord { .. } => Vendor::Discord,
+            Taking::Matrix { .. } => Vendor::Matrix,
+            Taking::Teams { .. } => Vendor::Teams,
+        }
+    }
+
+    /// The scheme `lunarlight_webhook::verify` checks a delivery under,
+    /// with the app's signing secret, the application's public key or the
+    /// homeserver's token. A Teams bot's deliveries carry a token, checked
+    /// under its [`rules`](Self::rules), and have none.
+    #[must_use]
+    pub const fn scheme(&self) -> Option<Scheme<'static>> {
+        match self.taking {
+            Taking::Slack { .. } => Some(vendors::SLACK),
+            Taking::Discord { .. } => Some(vendors::DISCORD),
+            Taking::Matrix { .. } => Some(vendors::MATRIX_APPSERVICE),
+            Taking::Teams { .. } => None,
+        }
+    }
+
+    /// The rules a Teams bot's token is checked under: issued by the
+    /// cloud's [`issuer`](Cloud::issuer) for the bot, signed with RS256,
+    /// its times held give or take five minutes. The keys it is checked
+    /// with are those of the cloud's [`openid`](Cloud::openid) document's
+    /// key set that [`endorsed`](Self::endorsed) keeps. Other services
+    /// sign the delivery, and have none.
+    #[must_use]
+    pub fn rules(&self) -> Option<Rules> {
+        match &self.taking {
+            Taking::Teams { app, cloud, .. } => Some(
+                Rules::jwt(cloud.issuer(), app.as_str())
+                    .algorithms(&[Algorithm::RsaPkcs1Sha256])
+                    .leeway(TEAMS_SKEW),
+            ),
+            _ => None,
+        }
+    }
+
+    /// The keys of the Bot Framework's key set `keys` that are endorsed for
+    /// Teams, [`TEAMS_CHANNEL`]: a token signed with a key endorsed only
+    /// for another channel is not taken from Teams.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unread`] where `keys` is longer than [`MOST_KEYS_BYTES`] or
+    /// is not a key set; [`Kind::Unsupported`] for every service but
+    /// Teams.
+    pub fn endorsed(&self, keys: &[u8]) -> Result<JwkSet, Error> {
+        let vendor = self.vendor();
+        if vendor != Vendor::Teams {
+            return Err(Error::of(Kind::Unsupported, vendor));
+        }
+        let unread = || Error::of(Kind::Unread, vendor);
+        let read = document(keys, MOST_KEYS_BYTES).ok_or_else(unread)?;
+        let set = at(&read.root(), "keys").ok_or_else(unread)?;
+        let kept: Vec<&str> = set
+            .children()
+            .filter(|key| {
+                at(key, "endorsements").is_some_and(|endorsements| {
+                    endorsements
+                        .children()
+                        .any(|channel| channel.as_str() == Some(TEAMS_CHANNEL))
+                })
+            })
+            .map(|key| key.raw())
+            .collect();
+        let written = format!("{{\"keys\":[{}]}}", kept.join(","));
+        JwkSet::read(written.as_bytes()).map_err(|_| unread())
+    }
+
+    /// What the delivery `body` asks, `vouched` for as its service vouches
+    /// for one: a delivery verified under the [`scheme`](Self::scheme), or
+    /// a Teams activity's token checked under the [`rules`](Self::rules),
+    /// whose `serviceUrl` claim names the service the activity does.
+    ///
+    /// Slack, Discord and Teams send one in each delivery; a Matrix
+    /// transaction carries the commands of many events, and none where it
+    /// carries no command.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unvouched`] where `vouched` is not for this service: a
+    /// delivery verified under another scheme, a token for a service other
+    /// than Teams, or one that vouches for another service URL than the
+    /// activity names, or one off the service's origin; [`Kind::Unread`]
+    /// where the body is longer than [`MOST_DELIVERY_BYTES`], is not what
+    /// the service sends in, or names no place or member, or a Slack
+    /// response URL that is not Slack's.
+    pub fn read(&self, vouched: Vouched<'_>, body: &[u8]) -> Result<Vec<Interaction>, Error> {
+        let vendor = self.vendor();
+        let unvouched = || Error::of(Kind::Unvouched, vendor);
+        let unread = || Error::of(Kind::Unread, vendor);
+        match (&self.taking, vouched) {
+            (Taking::Slack { hooks }, Vouched::Delivery(verified)) => {
+                if !signed_under(verified, &vendors::SLACK) {
+                    return Err(unvouched());
+                }
+                slack::read(hooks, body)
+                    .map(|read| vec![read])
+                    .ok_or_else(unread)
+            }
+            (Taking::Discord { application }, Vouched::Delivery(verified)) => {
+                if !signed_under(verified, &vendors::DISCORD) {
+                    return Err(unvouched());
+                }
+                discord::read(application, body)
+                    .map(|read| vec![read])
+                    .ok_or_else(unread)
+            }
+            (Taking::Matrix { prefix, own }, Vouched::Delivery(verified)) => {
+                if verified.proof() != ProofKind::Presented {
+                    return Err(unvouched());
+                }
+                matrix::read(prefix, own, body).ok_or_else(unread)
+            }
+            (Taking::Teams { origin, .. }, Vouched::Token(token)) => {
+                let vouched = token.claim(teams::SERVICE_URL);
+                teams::read(origin, vouched.as_deref(), body).map(|read| vec![read])
+            }
+            _ => Err(unvouched()),
+        }
+    }
+
+    /// The body the delivery that `read` was read from is answered with at
+    /// once, with `200 OK`, before its answer is worked: Discord's pong, or
+    /// its word that the app is working, seen as `seen` says; an empty
+    /// body for Slack, which shows nothing; `{}` for a Matrix transaction
+    /// and a Teams activity; and for a press of a Teams card's button,
+    /// `said`, as Teams shows the presser a message at once.
+    ///
+    /// None for an interaction Discord sends that is not read, such as a
+    /// menu being typed into, whose answer Discord's documentation gives.
+    #[must_use]
+    pub fn acknowledgement(&self, read: &[Interaction], seen: Seen, said: &str) -> Option<String> {
+        let first = read.first();
+        match (&self.taking, first) {
+            (Taking::Discord { .. }, Some(Interaction::Ping)) => {
+                Some(New::Object(vec![("type", New::Number(DISCORD_PONG))]).compact())
+            }
+            (Taking::Discord { .. }, Some(Interaction::Command(_) | Interaction::Press(_))) => {
+                let mut members = vec![("type", New::Number(DISCORD_DEFERRED))];
+                if seen == Seen::Asker {
+                    members.push((
+                        "data",
+                        New::Object(vec![("flags", New::Number(DISCORD_EPHEMERAL))]),
+                    ));
+                }
+                Some(New::Object(members).compact())
+            }
+            (Taking::Discord { .. }, _) => None,
+            (Taking::Slack { .. }, _) => Some(String::new()),
+            (Taking::Teams { .. }, Some(Interaction::Press(_))) => Some(
+                New::Object(vec![
+                    ("statusCode", New::Number("200")),
+                    ("type", New::String(TEAMS_SHOWN)),
+                    ("value", New::String(said)),
+                ])
+                .compact(),
+            ),
+            (Taking::Matrix { .. } | Taking::Teams { .. }, _) => Some("{}".to_owned()),
+        }
+    }
+}
+
+/// Whether `verified` was signed under `scheme`: what its id begins with
+/// names the scheme, as `lunarlight-webhook` writes it.
+fn signed_under(verified: &Verified, scheme: &Scheme<'_>) -> bool {
+    verified.proof() == ProofKind::Signed
+        && verified
+            .id()
+            .and_then(|id| id.strip_prefix(scheme.name()))
+            .is_some_and(|rest| rest.starts_with(':'))
+}
+
+/// Whether `id` is a Matrix user id: `@`, a localpart, `:` and a server.
+pub(crate) fn user_id(id: &str) -> bool {
+    id.len() <= crate::answer::MOST_ID_BYTES
+        && id
+            .strip_prefix('@')
+            .and_then(|rest| rest.split_once(':'))
+            .is_some_and(|(local, server)| !local.is_empty() && !server.is_empty())
+        && id.bytes().all(|byte| byte.is_ascii_graphic())
+}
+
+/// The origin of the URL `url`: its scheme, `://` and its host and port,
+/// all of it where it has no path.
+pub(crate) fn origin(url: &str) -> &str {
+    let after = url.find("://").map_or(0, |at| at.saturating_add(3));
+    match url.get(after..).and_then(|rest| rest.find('/')) {
+        Some(path) => url.get(..after.saturating_add(path)).unwrap_or(url),
+        None => url,
+    }
+}
+
+/// `body` read as one JSON document within `most` bytes and
+/// [`MOST_DELIVERY_DEPTH`], none of whose members is named twice.
+pub(crate) fn document(body: &[u8], most: usize) -> Option<Document<'_>> {
+    if body.len() > most {
+        return None;
+    }
+    let read = parse(
+        std::str::from_utf8(body).ok()?,
+        &Options::new().limits(Limits::default().bytes(most).depth(MOST_DELIVERY_DEPTH)),
+    )
+    .ok()?;
+    read.duplicates().next().is_none().then_some(read)
+}
+
+/// The member `name` of `node`, where it is a whole number.
+pub(crate) fn number(node: &Node<'_>, name: &str) -> Option<u64> {
+    match at(node, name)?.value() {
+        Value::Number(written) => written.parse().ok(),
+        _ => None,
+    }
+}
+
+/// `text`, where it is not empty.
+pub(crate) fn given(text: Option<&str>) -> Option<&str> {
+    text.filter(|text| !text.is_empty())
+}
+
+#[cfg(test)]
+mod tests;

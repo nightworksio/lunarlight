@@ -1,0 +1,153 @@
+//! What Teams posts to a bot: an activity, taken only where the token the
+//! Bot Framework vouched for it with names the service URL the activity
+//! does, on the bot's service origin, so that an answer carrying the bot's
+//! token goes there alone
+//! (<https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-authentication>,
+//! "Step 4"). A message to the bot is a command, and a press of a card's
+//! `Action.Execute` a press
+//! (<https://learn.microsoft.com/en-us/adaptive-cards/authoring-cards/universal-action-model>).
+
+use lunarlight_json::Node;
+
+use super::{
+    Command, Interaction, MOST_DELIVERY_BYTES, Press, Reply, TEAMS_CHANNEL, To, document, given,
+};
+use crate::error::{Error, Kind};
+use crate::history::{at, text_at};
+use crate::vendor::Vendor;
+
+/// The claim naming the service URL a token vouches for.
+pub(super) const SERVICE_URL: &str = "serviceUrl";
+/// The type of an activity that carries a member's message.
+const MESSAGE: &str = "message";
+/// The type of an activity that asks the bot for an answer at once.
+const INVOKE: &str = "invoke";
+/// The name of the invoke a card's `Action.Execute` makes.
+const CARD_ACTION: &str = "adaptiveCard/action";
+/// The type of the action a press of a card's button names.
+const EXECUTE: &str = "Action.Execute";
+/// The trigger of an action a member pressed, where the invoke names one.
+const MANUAL: &str = "manual";
+/// The type of an entity that mentions an account.
+const MENTION: &str = "mention";
+/// The type of a conversation between a member and the bot alone, where a
+/// message is to the bot without naming it.
+const PERSONAL: &str = "personal";
+
+/// What the activity `body` asks, where its token vouched for the service
+/// URL `vouched` and the activity names the same, on `origin`. An activity
+/// of another type, a message that is not to the bot, or one the bot sent,
+/// is [`Interaction::Other`].
+pub(super) fn read(origin: &str, vouched: Option<&str>, body: &[u8]) -> Result<Interaction, Error> {
+    let unvouched = || Error::of(Kind::Unvouched, Vendor::Teams);
+    let unread = || Error::of(Kind::Unread, Vendor::Teams);
+    let read = document(body, MOST_DELIVERY_BYTES).ok_or_else(unread)?;
+    let root = read.root();
+    let named = text_at(&root, "serviceUrl");
+    if named.is_none() || named != vouched {
+        return Err(unvouched());
+    }
+    let service = named
+        .filter(|service| on(service, origin))
+        .ok_or_else(unvouched)?
+        .trim_end_matches('/');
+    if text_at(&root, "channelId") != Some(TEAMS_CHANNEL) {
+        return Err(unread());
+    }
+    let conversation = at(&root, "conversation").ok_or_else(unread)?;
+    let place = given(text_at(&conversation, "id")).ok_or_else(unread)?;
+    let id = given(text_at(&root, "id")).ok_or_else(unread)?;
+    let account = |name: &str| given(at(&root, name).and_then(|account| text_at(&account, "id")));
+    let bot = account("recipient").ok_or_else(unread)?;
+    let user = account("from").ok_or_else(unread)?;
+    if user == bot {
+        return Ok(Interaction::Other);
+    }
+    let reply = |activity: &str| Reply {
+        to: To::Teams {
+            service: service.to_owned(),
+            conversation: place.to_owned(),
+            activity: activity.to_owned(),
+        },
+    };
+    match text_at(&root, "type") {
+        Some(MESSAGE) => {
+            let personal = text_at(&conversation, "conversationType") == Some(PERSONAL);
+            let Some(text) = spoken(&root, bot, personal) else {
+                return Ok(Interaction::Other);
+            };
+            Ok(Interaction::Command(Command {
+                name: None,
+                text,
+                options: Vec::new(),
+                place: place.to_owned(),
+                user: user.to_owned(),
+                reply: reply(id),
+            }))
+        }
+        Some(INVOKE) if text_at(&root, "name") == Some(CARD_ACTION) => {
+            let Some(action) = executed(&root) else {
+                return Ok(Interaction::Other);
+            };
+            let Some(verb) = given(text_at(&action, "verb")) else {
+                return Ok(Interaction::Other);
+            };
+            let message = given(text_at(&root, "replyToId"));
+            Ok(Interaction::Press(Press {
+                action: verb.to_owned(),
+                value: at(&action, "data").map(|data| data.raw().to_owned()),
+                message: message.map(ToOwned::to_owned),
+                place: place.to_owned(),
+                user: user.to_owned(),
+                reply: reply(message.unwrap_or(id)),
+            }))
+        }
+        _ => Ok(Interaction::Other),
+    }
+}
+
+/// Whether the service URL `service` lies on `origin`, printable ASCII.
+fn on(service: &str, origin: &str) -> bool {
+    service
+        .strip_prefix(origin)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        && service.bytes().all(|byte| byte.is_ascii_graphic())
+}
+
+/// The text of the message `root`, as a command speaks it to `bot`: every
+/// mention of the bot left out, where it mentions the bot or is given in a
+/// conversation with the bot alone.
+fn spoken(root: &Node<'_>, bot: &str, personal: bool) -> Option<String> {
+    let text = text_at(root, "text")?;
+    let mentions: Vec<&str> = at(root, "entities")
+        .map(|entities| {
+            entities
+                .children()
+                .filter(|entity| text_at(entity, "type") == Some(MENTION))
+                .filter(|entity| {
+                    at(entity, "mentioned").and_then(|mentioned| text_at(&mentioned, "id"))
+                        == Some(bot)
+                })
+                .filter_map(|entity| text_at(&entity, "text"))
+                .filter(|mention| !mention.is_empty() && text.contains(mention))
+                .collect()
+        })
+        .unwrap_or_default();
+    if mentions.is_empty() && !personal {
+        return None;
+    }
+    let spoken = mentions
+        .into_iter()
+        .fold(text.to_owned(), |spoken, mention| spoken.replace(mention, " "));
+    Some(spoken.trim().to_owned())
+}
+
+/// The action of a card's button a member pressed, where the invoke
+/// `root` is one: an `Action.Execute`, triggered by hand.
+fn executed<'a>(root: &Node<'a>) -> Option<Node<'a>> {
+    let value = at(root, "value")?;
+    if text_at(&value, "trigger").is_some_and(|trigger| trigger != MANUAL) {
+        return None;
+    }
+    at(&value, "action").filter(|action| text_at(action, "type") == Some(EXECUTE))
+}

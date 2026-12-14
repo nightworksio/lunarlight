@@ -48,10 +48,10 @@ fn first(target: &Target, post: &Post) -> Json {
 
 #[test]
 fn a_marker_and_a_marking_name_are_written_as_each_place_holds_them() {
-    for marker in ["a", "release-2", "x_1", &"m".repeat(MOST_MARKER_BYTES)] {
+    for marker in ["a", "release-2", "x_1", "m".repeat(MOST_MARKER_BYTES).as_str()] {
         assert!(marker_value(marker), "{marker}");
     }
-    for marker in ["", "A", "a b", "a.b", "a#b", "é", &"m".repeat(MOST_MARKER_BYTES + 1)] {
+    for marker in ["", "A", "a b", "a.b", "a#b", "é", "m".repeat(MOST_MARKER_BYTES + 1).as_str()] {
         assert!(!marker_value(marker), "{marker}");
         assert_eq!(
             Post::new("t", "").unwrap().marker(marker).unwrap_err().reason(),
@@ -61,7 +61,7 @@ fn a_marker_and_a_marking_name_are_written_as_each_place_holds_them() {
     for name in ["lunarlight", "org.example.app", "a_b2", "a"] {
         assert!(marking_name(name), "{name}");
     }
-    for name in ["", "1a", "a.", "a-b", "A", "a_", &"n".repeat(MOST_MARKING_BYTES + 1)] {
+    for name in ["", "1a", "a.", "a-b", "A", "a_", "n".repeat(MOST_MARKING_BYTES + 1).as_str()] {
         assert!(!marking_name(name), "{name}");
         assert_eq!(slack().marking(name).unwrap_err().reason(), Kind::BadMarker);
     }

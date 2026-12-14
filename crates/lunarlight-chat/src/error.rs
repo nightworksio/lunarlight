@@ -44,6 +44,8 @@ pub enum Kind {
     /// A post's marker, or the name a target marks posts under, is not
     /// written as one is.
     BadMarker,
+    /// A command's prefix is not one word a member writes.
+    BadCommand,
     /// An id of an earlier message is not one the vendor gives.
     BadId,
     /// The target cannot do what is asked of it: a base set for a webhook,
@@ -86,6 +88,13 @@ pub enum Kind {
     Down,
     /// The vendor refused the request.
     Refused,
+    /// A delivery is not vouched for as its service vouches for one: it
+    /// was verified under another scheme, or its token vouches for another
+    /// service than it names. Nothing it says is read.
+    Unvouched,
+    /// A delivery is not what its service sends in: not its form or its
+    /// JSON, or naming no place, member or answer of the service's own.
+    Unread,
 }
 
 impl Kind {
@@ -102,6 +111,7 @@ impl Kind {
             Self::BadLanguage => "bad_language",
             Self::BadPriority => "bad_priority",
             Self::BadMarker => "bad_marker",
+            Self::BadCommand => "bad_command",
             Self::BadId => "bad_id",
             Self::Unsupported => "unsupported",
             Self::BadMention => "bad_mention",
@@ -118,6 +128,8 @@ impl Kind {
             Self::TooLarge => "too_large",
             Self::Down => "down",
             Self::Refused => "refused",
+            Self::Unvouched => "unvouched",
+            Self::Unread => "unread",
         }
     }
 }
@@ -138,6 +150,7 @@ impl fmt::Display for Kind {
             Self::BadLanguage => "the language is not two or three lower-case letters",
             Self::BadPriority => "the priority is not one the vendor takes",
             Self::BadMarker => "the marker or the name posts are marked under is not written as one is",
+            Self::BadCommand => "the command's prefix is not one word",
             Self::BadId => "the id of an earlier message is not one the vendor gives",
             Self::Unsupported => "the target cannot do what is asked of it",
             Self::BadMention => "a mention is not one the vendor writes",
@@ -156,6 +169,8 @@ impl fmt::Display for Kind {
             Self::TooLarge => "the vendor answered that the message is too large",
             Self::Down => "the vendor failed on its side",
             Self::Refused => "the vendor refused the request",
+            Self::Unvouched => "the delivery is not vouched for as its service vouches for one",
+            Self::Unread => "the delivery is not one its service sends in",
         })
     }
 }

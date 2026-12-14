@@ -640,7 +640,7 @@ fn carried(token: Secret<String>, vendor: Vendor) -> Result<Credential, Error> {
 }
 
 /// `text` as the base of an API of `vendor`, with no `/` at its end.
-fn base(text: &str, vendor: Vendor) -> Result<String, Error> {
+pub(crate) fn base(text: &str, vendor: Vendor) -> Result<String, Error> {
     let base = Base::new(text, Plain::Loopback).map_err(|_| Error::of(Kind::BadUrl, vendor))?;
     Ok(base.as_str().trim_end_matches('/').to_owned())
 }
@@ -658,7 +658,7 @@ pub(crate) fn snowflake(id: &str) -> bool {
 
 /// Whether `room` is written as a Matrix room's id: `!`, then printable
 /// ASCII (<https://spec.matrix.org/latest/appendices/#room-ids>).
-fn room_id(room: &str) -> bool {
+pub(crate) fn room_id(room: &str) -> bool {
     room.strip_prefix('!')
         .is_some_and(|rest| !rest.is_empty() && printable(rest))
 }

@@ -24,7 +24,7 @@ const CARD_SCHEMA: &str = "http://adaptivecards.io/schemas/adaptive-card.json";
 /// 1.0 (<https://adaptivecards.io/explorer/TextBlock.html>).
 const CARD_VERSION: &str = "1.0";
 /// The format of a Matrix message's HTML.
-const MATRIX_HTML: &str = "org.matrix.custom.html";
+pub(crate) const MATRIX_HTML: &str = "org.matrix.custom.html";
 /// The relation of a Matrix message in a thread to the message it started
 /// under (<https://spec.matrix.org/latest/client-server-api/#threading>).
 pub(crate) const MATRIX_THREAD: &str = "m.thread";

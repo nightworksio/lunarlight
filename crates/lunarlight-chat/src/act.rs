@@ -473,7 +473,7 @@ impl Target {
     /// `request` with the target's credential, carrying `body` as JSON
     /// where there is one, and its agent, its headers in the order a
     /// post's are, reading at most [`MOST_ANSWER_BYTES`] of its answer.
-    fn sent(&self, request: Request, body: Option<String>) -> Request {
+    pub(crate) fn sent(&self, request: Request, body: Option<String>) -> Request {
         let request = self.authorized(request);
         let request = match body {
             Some(body) => request
@@ -518,7 +518,7 @@ fn slack_message(channel: &str, name: &str, ts: &str) -> String {
 }
 
 /// `id` as one segment of a path.
-fn segment(id: &str) -> String {
+pub(crate) fn segment(id: &str) -> String {
     encode(id.as_bytes(), Kept::UNRESERVED)
 }
 

@@ -10,11 +10,11 @@
 //! Mastodon post, which shows it to whoever follows the link and changes
 //! nothing of where it leads.
 
-use lunarlight_http::percent::{Kept, encode};
 use lunarlight_http::{Method, Request, Response};
 use lunarlight_json::{Limits, Node, Options, Step, Value, parse};
 use lunarlight_secret::SecretText;
 
+use crate::act::segment;
 use crate::answer::{MOST_ANSWER_BYTES, MOST_ID_BYTES, Posted, matrix_to, member, object, shaped};
 use crate::error::{Error, Kind};
 use crate::post::web;
@@ -549,12 +549,12 @@ impl Target {
 }
 
 /// The member `name` of the object `node`.
-fn at<'a>(node: &Node<'a>, name: &str) -> Option<Node<'a>> {
+pub(crate) fn at<'a>(node: &Node<'a>, name: &str) -> Option<Node<'a>> {
     node.get(Step::Key(name))
 }
 
 /// The text of the member `name` of the object `node`.
-fn text_at<'a>(node: &Node<'a>, name: &str) -> Option<&'a str> {
+pub(crate) fn text_at<'a>(node: &Node<'a>, name: &str) -> Option<&'a str> {
     at(node, name)?.as_str()
 }
 
@@ -576,11 +576,6 @@ fn oldest(page: &[Node<'_>], full: usize, vendor: Vendor) -> Option<Cursor> {
         .and_then(|last| text_at(last, "id"))
         .filter(|id| shaped(vendor, id))
         .map(Cursor::new)
-}
-
-/// `text` as one segment of a path or a query's value.
-fn segment(text: &str) -> String {
-    encode(text.as_bytes(), Kept::UNRESERVED)
 }
 
 #[cfg(test)]

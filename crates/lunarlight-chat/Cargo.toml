@@ -15,6 +15,8 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# A Slack command's form read, as Slack posts it.
+form_urlencoded.workspace = true
 # The time a post tells of, which Discord shows in its embed.
 jiff.workspace = true
 # The key each message of a thread is sent under, a digest of the post's
@@ -37,10 +39,16 @@ lunarlight-secret.workspace = true
 # What each of Slack's error codes means, from the one list the gateway
 # reads too.
 lunarlight-slack.workspace = true
+# What vouches for each command and press a chat sends in: its signature,
+# its token, or a Teams bot's token checked under its rules.
+lunarlight-webhook = { workspace = true, features = ["id-token"] }
 # Where a grapheme ends, so a title is never shortened inside one.
 unicode-segmentation.workspace = true
 
 [dev-dependencies]
+# The signatures and tokens of what a chat sends in, checked as a host
+# checks them: Discord's Ed25519 and the Bot Framework's RS256.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ed25519", "rsa"] }
 # Every vector answered, and every wrong answer named at once, the tables
 # the twins read, written, and an answer handed in and a header read of what
 # was asked.
