@@ -1,0 +1,176 @@
+//! `lunarlight_chat::Inbox::read` reads any bytes as a delivery of each
+//! service an inbox takes, and never stops the process.
+//!
+//! What vouches for each delivery is real, and made here once: a delivery
+//! verified under Slack's scheme, signed with a secret of the target's own;
+//! one verified under Discord's, signed with RFC 8032's first key; a
+//! Matrix homeserver's token presented; and the token of webhook's vector
+//! `bot-framework/accepted`, which the Bot Framework's rules take with the
+//! key of RFC 7515 A.2 endorsed for Teams. An inbox believes a body once
+//! its delivery is vouched for, so the body is the fuzzer's: this is where
+//! a body nobody checked meets the reader. What a delivery asks is read,
+//! or refused for a reason; the answer it is given at once is written for
+//! what was read, and each is shown, with no stop. A delivery vouched for
+//! as another service's is refused as `unvouched`, whatever it says.
+//!
+//! Each signature is checked through the pure implementation of the ports,
+//! which answers at once, so each answer is ready the first time it is
+//! polled.
+
+#![no_main]
+
+use std::future::Future;
+use std::sync::OnceLock;
+
+use jiff::Timestamp;
+use libfuzzer_sys::fuzz_target;
+use lunarlight_chat::{Cloud, Inbox, Kind, Seen, TEAMS_CHANNEL, Vouched};
+use lunarlight_crypto::PrivateKey;
+use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_http::Headers;
+use lunarlight_secret::Secret;
+use lunarlight_testkit::{FakeClock, FakeRandom, answered};
+use lunarlight_webhook::openid::{BotFramework, FEWEST_RSA_BITS, IdToken};
+use lunarlight_webhook::{Key, Keys, Outgoing, Scheme, SendingKey, Verified, sign, vendors, verify};
+use serde_json::Value;
+
+/// The Discord application the inbox takes interactions of.
+const APPLICATION: &str = "1234567890";
+/// The secret Slack's deliveries are signed with here.
+const SLACK_SECRET: &str = "a signing secret of this target's own";
+/// The token a Matrix homeserver presents here.
+const HS_TOKEN: &str = "a homeserver token of this target's own";
+/// RFC 8032's first key, as PKCS#8: its prefix, then its seed.
+const ED25519_PKCS8: [u8; 48] = [
+    0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
+    0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a, 0xf4, 0x92, 0xec, 0x2c, 0xc4,
+    0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32, 0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60,
+];
+/// Its public key, as Discord's application page writes it.
+const ED25519_PUBLIC: &str = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
+/// The delivery of the Bot Framework that webhook's vectors take.
+const BOT_FRAMEWORK: &str = include_str!("../../vectors/webhook/bot-framework/accepted.json");
+
+/// What vouches for a delivery of each service, made once.
+struct Vouchers {
+    slack: Verified,
+    discord: Verified,
+    matrix: Verified,
+    teams: IdToken,
+    /// The bot the Teams token is issued for.
+    app: String,
+}
+
+/// What `future` answers when it is polled once. One that waits is a
+/// finding: nothing here waits for anything.
+fn at_once<T>(future: impl Future<Output = T>) -> T {
+    answered(future).expect("a port waited, and the pure one never does")
+}
+
+/// A delivery of nothing, signed under `scheme` with `key` at `now`, and
+/// verified under it with `verifying`.
+fn signed(scheme: &Scheme<'_>, key: SendingKey<'_>, verifying: &Key, now: Timestamp) -> Verified {
+    let signer = RustCrypto::new(FakeRandom::seeded(7));
+    let body = b"{}";
+    let headers = at_once(sign(&signer, scheme, key, &Outgoing::new(body, now)))
+        .expect("the target signs as the scheme signs");
+    let headers = Headers::received(headers.headers().iter().cloned());
+    let keys: Keys = [verifying.clone()].into_iter().collect();
+    let verifier = RustCrypto::verifying();
+    at_once(verify(&verifier, scheme, &headers, body, &keys, &FakeClock::at(now)))
+        .expect("a delivery the target signed is verified")
+}
+
+fn vouchers() -> &'static Vouchers {
+    static MADE: OnceLock<Vouchers> = OnceLock::new();
+    MADE.get_or_init(|| {
+        let now = Timestamp::from_second(1_800_000_000).expect("a time");
+        let slack = Key::new(Secret::new(SLACK_SECRET));
+        let private = PrivateKey::from_pkcs8(Secret::new(ED25519_PKCS8.to_vec()))
+            .expect("RFC 8032's first key");
+        let matrix = Key::new(Secret::new(HS_TOKEN));
+        let presented = Headers::received([("Authorization", format!("Bearer {HS_TOKEN}"))]);
+        let keys: Keys = [matrix].into_iter().collect();
+        let matrix = at_once(verify(
+            &RustCrypto::verifying(),
+            &vendors::MATRIX_APPSERVICE,
+            &presented,
+            b"{}",
+            &keys,
+            &FakeClock::at(now),
+        ))
+        .expect("the homeserver's token is presented");
+        let vector: Value = serde_json::from_str(&BOT_FRAMEWORK.replace("<>", ""))
+            .expect("the vector is JSON");
+        let input = &vector["input"];
+        let given = &input["bot_framework"];
+        let headers = Headers::received(input["headers"].as_array().into_iter().flatten().map(
+            |header| {
+                let text = |at: usize| header[at].as_str().unwrap_or_default().to_owned();
+                (text(0), text(1))
+            },
+        ));
+        let set = BotFramework::endorsed(given["jwks"].to_string().as_bytes(), TEAMS_CHANNEL)
+            .expect("the vector's keys are a set");
+        let at: Timestamp = input["now"].as_str().unwrap_or_default().parse().expect("its time");
+        let verifier = RustCrypto::verifying().taking_rsa_from(FEWEST_RSA_BITS);
+        let app = given["app_id"].as_str().unwrap_or_default();
+        let teams = at_once(BotFramework::Public.verify(
+            &verifier,
+            &headers,
+            app,
+            &set,
+            &FakeClock::at(at),
+        ))
+        .expect("the vector's token is the Bot Framework's");
+        Vouchers {
+            slack: signed(&vendors::SLACK, SendingKey::Shared(&slack), &slack, now),
+            discord: signed(
+                &vendors::DISCORD,
+                SendingKey::Private(&private, None),
+                &Key::new(Secret::new(ED25519_PUBLIC)),
+                now,
+            ),
+            matrix,
+            teams,
+            app: app.to_owned(),
+        }
+    })
+}
+
+/// The inbox of each service, Teams' for the bot `app`.
+fn inboxes(app: &str) -> [Inbox; 4] {
+    [
+        Inbox::slack(),
+        Inbox::discord(APPLICATION).expect("an application's id"),
+        Inbox::matrix("!deploy", "@bot:example.org").expect("a prefix and a user"),
+        Inbox::teams(app, Cloud::Public).expect("an app's id"),
+    ]
+}
+
+fuzz_target!(|body: &[u8]| {
+    let made = vouchers();
+    let vouched = [
+        Vouched::Delivery(&made.slack),
+        Vouched::Delivery(&made.discord),
+        Vouched::Delivery(&made.matrix),
+        Vouched::Token(&made.teams),
+    ];
+    for (at, inbox) in inboxes(&made.app).iter().enumerate() {
+        let own = vouched[at];
+        match inbox.read(own, body) {
+            Ok(read) => {
+                for seen in [Seen::Asker, Seen::Everyone] {
+                    drop(inbox.acknowledgement(&read, seen, "On it"));
+                }
+                for interaction in &read {
+                    drop(format!("{interaction:?}"));
+                }
+            }
+            Err(error) => drop(error.to_string()),
+        }
+        let other = vouched[(at + 1) % vouched.len()];
+        let refused = inbox.read(other, body).map(|_| ()).map_err(|error| error.reason());
+        assert_eq!(refused, Err(Kind::Unvouched), "{inbox:?}");
+    }
+});

@@ -31,9 +31,10 @@ lunarlight-codeowners = { path = "../crates/lunarlight-codeowners" }
 lunarlight-config = { path = "../crates/lunarlight-config" }
 lunarlight-crawl = { path = "../crates/lunarlight-crawl" }
 lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
-# What `webhook::verify` checks a signature with: its Ed25519 alone, which is
-# all a vendor of the catalogue signs with besides HMAC.
-lunarlight-crypto-rustcrypto = { path = "../crates/lunarlight-crypto-rustcrypto", default-features = false, features = ["ed25519"] }
+# What `webhook::verify` checks a signature with: its Ed25519, which is all a
+# vendor of the catalogue signs with besides HMAC, and RSA, which the Bot
+# Framework's token an inbox is vouched for by is signed with.
+lunarlight-crypto-rustcrypto = { path = "../crates/lunarlight-crypto-rustcrypto", default-features = false, features = ["ed25519", "rsa"] }
 lunarlight-csv = { path = "../crates/lunarlight-csv" }
 lunarlight-egress = { path = "../crates/lunarlight-egress" }
 lunarlight-feed = { path = "../crates/lunarlight-feed" }
@@ -82,8 +83,9 @@ lunarlight-testkit = { path = "../crates/lunarlight-testkit", default-features =
 lunarlight-token = { path = "../crates/lunarlight-token" }
 lunarlight-units = { path = "../crates/lunarlight-units" }
 lunarlight-version = { path = "../crates/lunarlight-version" }
-# The rules an ID token is held to, which webhook_verify checks tokens with.
-lunarlight-webhook = { path = "../crates/lunarlight-webhook", features = ["id-token"] }
+# The rules an ID token is held to, which webhook_verify checks tokens with,
+# and the signer chat_inbox signs the deliveries it reads with.
+lunarlight-webhook = { path = "../crates/lunarlight-webhook", features = ["id-token", "sign"] }
 lunarlight-webauthn = { path = "../crates/lunarlight-webauthn" }
 lunarlight-webpush = { path = "../crates/lunarlight-webpush" }
 # With `html`, which is off by default: the xml targets read every text as
@@ -282,6 +284,15 @@ bench = false
 [[bin]]
 name = "chat_post"
 path = "fuzz_targets/chat_post.rs"
+test = false
+doc = false
+bench = false
+
+# `chat`: any bytes read as a delivery of each service an inbox takes,
+# vouched for as the service vouches for one.
+[[bin]]
+name = "chat_inbox"
+path = "fuzz_targets/chat_inbox.rs"
 test = false
 doc = false
 bench = false
