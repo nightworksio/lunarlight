@@ -260,7 +260,6 @@ fn its_own_statements_are_written_in_the_dialect() {
 
 #[test]
 fn each_error_has_its_kind_and_says_what_went_wrong() {
-    let away = StoreError::unavailable("no answer in 5s");
     let (name, version) = ("notes".to_owned(), 3);
     for (error, kind, said) in [
         (
@@ -340,6 +339,12 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
         assert_eq!(error.to_string(), said);
         assert!(error.source().is_none(), "{kind}");
     }
+}
+
+#[test]
+fn an_error_of_the_store_is_said_and_is_the_source() {
+    let away = StoreError::unavailable("no answer in 5s");
+    let (name, version) = ("notes".to_owned(), 3);
     for (error, kind, said) in [
         (
             MigrationError::Unreached(away.clone()),

@@ -27,10 +27,13 @@ mod database {
         database
     }
 
+    /// A note's row: its id, owner, body, whether it is pinned, and rank.
+    type Note = (i64, String, Option<Vec<u8>>, bool, Option<i32>);
+
     #[tokio::test]
     async fn the_rows_are_read_as_the_types_asked_for() {
         let database = notes().await;
-        let rows: Vec<(i64, String, Option<Vec<u8>>, bool, Option<i32>)> = database
+        let rows: Vec<Note> = database
             .rows(
                 "SELECT id, owner, body, pinned, rank FROM notes WHERE owner = $1 ORDER BY id",
                 ("ada",),

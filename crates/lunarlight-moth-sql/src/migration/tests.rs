@@ -151,7 +151,7 @@ fn two_migrations_of_one_version_are_refused() {
         ],
     );
     assert_eq!(refused, Err(SetError::Twice { version: 2 }));
-    assert!(Migrations::new("app", []).unwrap().list().is_empty());
+    assert_eq!(Migrations::new("app", []).unwrap().list(), []);
 }
 
 #[test]

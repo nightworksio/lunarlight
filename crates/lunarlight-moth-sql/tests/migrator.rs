@@ -16,7 +16,7 @@ mod migrator {
         Applied, Database, Ddl, Migrated, Migration, MigrationError, Migrations, Migrator, Repair,
         SetError, Sql, migrations,
     };
-    use lunarlight_store::{Leases, SqlKv, StoreError, Taken};
+    use lunarlight_store::{Kv as _, Leases, SqlKv, StoreError, Taken};
     use lunarlight_store_sqlite::Sqlite;
     use lunarlight_testkit::{FakeClock, FakeKv, sendable};
 
@@ -653,7 +653,7 @@ mod migrator {
         assert_eq!(runner.run(&embedded).await.unwrap().ran.len(), 2);
         assert_eq!(tables(&sqlite).await, ["notes", "tags"]);
         let none = migrations!("app", "tests/migrations", []).unwrap();
-        assert!(none.list().is_empty());
+        assert_eq!(none.list(), []);
         let misnamed = Migrations::from_files("app", [("notes.sql", "")]);
         assert_eq!(
             misnamed,

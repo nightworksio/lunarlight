@@ -189,19 +189,14 @@ impl<'a> Contested<'a> {
 }
 
 impl Kv for Contested<'_> {
-    fn get(
-        &self,
-        key: &[String],
-    ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
-        async move {
-            let found = self.kv.get(key).await;
-            if self.race.swap(false, Ordering::SeqCst) {
-                let leases = leases(self.sqlite, self.timer);
-                let taken = leases.lease("app").take("web-1").await.unwrap();
-                assert!(matches!(taken, Taken::Held(_)), "{taken:?}");
-            }
-            found
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        let found = self.kv.get(key).await;
+        if self.race.swap(false, Ordering::SeqCst) {
+            let leases = leases(self.sqlite, self.timer);
+            let taken = leases.lease("app").take("web-1").await.unwrap();
+            assert!(matches!(taken, Taken::Held(_)), "{taken:?}");
         }
+        found
     }
 
     fn set_if(

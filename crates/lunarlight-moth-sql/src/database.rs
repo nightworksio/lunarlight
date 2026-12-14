@@ -297,10 +297,14 @@ impl<S: Sql> Database<S> {
     ///
     /// As [`change`](Self::change), for any of them. Nothing was kept where
     /// the database refused one.
-    pub fn together(
-        &self,
+    ///
+    /// The statements are bound before it returns, so what it answers
+    /// borrows the database alone, and a list made in place may be dropped
+    /// while it runs.
+    pub fn together<'d>(
+        &'d self,
         statements: &[Bound],
-    ) -> impl Future<Output = Result<Vec<Answer>, SqlError>> + Send {
+    ) -> impl Future<Output = Result<Vec<Answer>, SqlError>> + Send + use<'d, S> {
         let dialect = self.dialect();
         let statements: Result<Vec<Statement>, SqlError> = statements
             .iter()

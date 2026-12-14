@@ -574,15 +574,10 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
     /// [`MigrationError::Unreached`] where it could not be read, and
     /// [`MigrationError::Foreign`] where it holds a row that records no
     /// migration.
-    pub fn status(
-        &self,
-        migrations: &Migrations,
-    ) -> impl Future<Output = Result<Vec<Entry>, MigrationError>> + Send {
-        async move {
-            self.laid_out().await?;
-            let recorded = self.recorded(migrations.history()).await?;
-            planned(migrations, &recorded)
-        }
+    pub async fn status(&self, migrations: &Migrations) -> Result<Vec<Entry>, MigrationError> {
+        self.laid_out().await?;
+        let recorded = self.recorded(migrations.history()).await?;
+        planned(migrations, &recorded)
     }
 
     /// Runs each migration of `migrations` that has not run, in the order
@@ -600,23 +595,18 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
     /// # Errors
     ///
     /// As [`MigrationError`] says.
-    pub fn run(
-        &self,
-        migrations: &Migrations,
-    ) -> impl Future<Output = Result<Migrated, MigrationError>> + Send {
-        async move {
-            let lease = self.leases.lease(migrations.history());
-            let held = self.taken(&lease).await?;
-            let lapses = held.lapses();
-            let (held, ran) = self.migrating(&lease, held, migrations).await;
-            if let Some(held) = held {
-                // A lease that is not let go lapses at its time all the
-                // same, and what the migrations did is recorded either way,
-                // so a release that fails fails nothing they did.
-                drop(lease.release(held).await);
-            }
-            Ok(Migrated { ran: ran?, lapses })
+    pub async fn run(&self, migrations: &Migrations) -> Result<Migrated, MigrationError> {
+        let lease = self.leases.lease(migrations.history());
+        let held = self.taken(&lease).await?;
+        let lapses = held.lapses();
+        let (held, ran) = self.migrating(&lease, held, migrations).await;
+        if let Some(held) = held {
+            // A lease that is not let go lapses at its time all the same,
+            // and what the migrations did is recorded either way, so a
+            // release that fails fails nothing they did.
+            drop(lease.release(held).await);
         }
+        Ok(Migrated { ran: ran?, lapses })
     }
 
     /// Repairs the migration `version` of `migrations`, which was begun and
