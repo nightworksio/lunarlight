@@ -14,6 +14,10 @@ use crate::error::RuntimeError;
 /// own `Runtime.NoSuchHandler` is written. The kinds this crate gives are
 /// its associated constants. The invoker reads the message, so it names
 /// nothing it should not see.
+///
+/// It is an answer, not an error of this crate's: its kind is whatever the
+/// function chose, so it is no `std::error::Error`, whose kinds a caller
+/// matches on, and a function maps its own errors into one.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Failure {
     kind: String,
@@ -90,8 +94,6 @@ impl fmt::Display for Failure {
         write!(f, "{}: {}", self.kind, self.message)
     }
 }
-
-impl std::error::Error for Failure {}
 
 #[cfg(test)]
 mod tests;
