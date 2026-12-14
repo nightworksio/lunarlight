@@ -41,6 +41,7 @@
 //! ```
 
 use core::net::IpAddr;
+use std::collections::BTreeSet;
 
 use lunarlight_ip::Range;
 
@@ -239,7 +240,7 @@ fn forwarded(field: &str, hops: &mut Vec<Option<Client>>) {
 /// The client a `Forwarded` element names, where it can be read and names
 /// an address.
 fn element(reading: &mut Reading<'_>) -> Option<Client> {
-    let mut named: Vec<String> = Vec::new();
+    let mut named: BTreeSet<String> = BTreeSet::new();
     let mut node = None;
     let mut proto = None;
     let mut host = None;
@@ -264,7 +265,7 @@ fn element(reading: &mut Reading<'_>) -> Option<Client> {
                 "host" => host = Some(authority(value)?),
                 _ => {}
             }
-            named.push(name);
+            named.insert(name);
         }
         if !reading.eat(';') {
             break;
