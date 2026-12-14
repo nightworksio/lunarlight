@@ -110,10 +110,10 @@ impl<R: Random> RustCrypto<R> {
     /// OpenSSL writes one: an Ed25519 key as its seed alone, and a key on
     /// P-256 or P-384 with its point.
     ///
-    /// An Ed25519 key is the [`ED25519_SEED_LENGTH`](lunarlight_crypto::ED25519_SEED_LENGTH)
-    /// bytes of one draw. A key on a curve is a draw of the curve's
-    /// length of bytes, read big-endian, drawn again where they are zero or
-    /// not below the curve's order, at most [`MOST_SCALAR_DRAWS`] times.
+    /// An Ed25519 key is the [`ED25519_SEED_LENGTH`] bytes of one draw. A
+    /// key on a curve is a draw of the curve's length of bytes, read
+    /// big-endian, drawn again where they are zero or not below the
+    /// curve's order, at most [`MOST_SCALAR_DRAWS`] times.
     /// Nothing else is drawn, so the same bytes make the same key in every
     /// implementation. The key is named after no secret.
     ///
