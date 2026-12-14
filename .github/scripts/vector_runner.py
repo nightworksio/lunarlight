@@ -186,7 +186,10 @@ def jitter(given) -> dict:
     if percent > 100:
         raise Refused("out_of_range")
     spread = waited * percent // 100
-    return {"wait_ms": waited - spread + 2 * spread * draw // DRAWS}
+    # Moved to no later than the latest instant every language counts
+    # exactly, and a longer wait never moved longer.
+    moved = waited - spread + 2 * spread * draw // DRAWS
+    return {"wait_ms": min(moved, max(waited, MOST_INSTANT))}
 
 
 def share(given) -> dict:
@@ -347,12 +350,12 @@ def stepped(given) -> dict:
         answers.append({"breaker": dict(stepping.breaker)})
     return {"steps": answers}
 
+
 # A token bucket: kept as the one instant it is full again, in whole
 # milliseconds since 1970, from 0 to MOST_INSTANT, and paced by a rate of
 # one request each `every_ms` with room for `burst`, a burst of none being
-# one. Rust's sums stop at 2^64 - 1, so the bucket's whole is held there.
-
-MOST_WIDE = 2**64 - 1
+# one. The whole bucket, the interval times the burst, is counted exactly,
+# as Rust counts it in 128 bits.
 
 
 def kept_bucket(value) -> dict:
@@ -378,7 +381,7 @@ def peeked(every: int, burst: int, full_at: int, now: int, cost: int) -> tuple[d
     held = burst or 1
     if every == 0:
         return {"admitted": True, "remaining": held, "wait_ms": 0, "full_in_ms": 0}, full_at
-    whole_ms = min(every * held, MOST_WIDE)
+    whole_ms = every * held
     start = max(full_at, now)
     following = min(start + every * cost, MOST_INSTANT)
     ahead = max(following - now, 0)
