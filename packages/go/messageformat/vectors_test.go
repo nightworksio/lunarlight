@@ -232,77 +232,24 @@ func tested(call messageformat.Call) (*messageformat.Resolved, error) {
 	if !ok {
 		return nil, nil
 	}
-	writes, chooses := kind[0], kind[1]
-	operand := call.Operand
-	var written string
-	switch held := operand["value"].(type) {
-	case map[string]any:
-		number, ok := held["number"].(string)
-		if !ok {
-			return nil, refuse("bad_operand")
-		}
-		written = number
-	case string:
-		written = held
-	default:
-		return nil, refuse("bad_operand")
-	}
-	// A text that is no number is a bad operand, as MF2 reads a number.
-	rules, err := messageformat.Cardinal("en")
+	written, err := operandNumber(call.Operand)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := rules.Category(written); errors.Is(err, lunarlight.ErrRequest) {
-		return nil, refuse("bad_operand")
-	} else if err != nil {
+	options := calledOptions(call)
+	places, _ := options["decimalPlaces"].(string)
+	text, keys, err := rounded(written, places)
+	if err != nil {
 		return nil, err
 	}
-	options := map[string]any{}
-	if given, ok := operand["options"].(map[string]any); ok {
-		texts := true
-		for _, one := range given {
-			_, isText := one.(string)
-			texts = texts && isText
-		}
-		if texts {
-			for name, one := range given {
-				options[name] = one
-			}
-		}
-	}
-	for name, one := range call.Options {
-		options[name] = one
-	}
-	whole, fraction, _ := strings.Cut(written, ".")
-	if fraction == "" {
-		fraction = "0"
-	}
-	places, _ := options["decimalPlaces"].(string)
-	var text string
-	var keys []string
-	switch places {
-	case "", "0":
-		text, keys = whole, []string{"1"}
-	case "1":
-		text, keys = whole+"."+fraction[:1], []string{"1.0", "1"}
-	default:
-		return nil, refuse("bad_option")
-	}
-	if written != "1" {
-		keys = []string{}
-	}
 	found := []string{}
-	switch fails, _ := options["fails"].(string); fails {
-	case "", "never":
-	case "format":
-		writes = false
-	case "select":
-		chooses = false
-	case "always":
-		writes, chooses = false, false
-	default:
+	fails, _ := options["fails"].(string)
+	able, known := failing[fails]
+	if !known {
+		able = [2]bool{true, true}
 		found = append(found, "bad_option")
 	}
+	writes, chooses := kind[0] && able[0], kind[1] && able[1]
 	resolved := &messageformat.Resolved{
 		Value:   map[string]any{"number": written},
 		Options: options,
@@ -317,6 +264,94 @@ func tested(call messageformat.Call) (*messageformat.Resolved, error) {
 		resolved.TextError = "bad_option"
 	}
 	return resolved, nil
+}
+
+// failing is what the conformance functions' `fails` option leaves one
+// able to do, by its value: write, and choose.
+var failing = map[string][2]bool{
+	"":       {true, true},
+	"never":  {true, true},
+	"format": {false, true},
+	"select": {true, false},
+	"always": {false, false},
+}
+
+// operandNumber is the number a conformance function is called on, as
+// text, and a bad operand where the operand holds none.
+func operandNumber(operand map[string]any) (string, error) {
+	var written string
+	switch held := operand["value"].(type) {
+	case map[string]any:
+		number, ok := held["number"].(string)
+		if !ok {
+			return "", refuse("bad_operand")
+		}
+		written = number
+	case string:
+		written = held
+	default:
+		return "", refuse("bad_operand")
+	}
+	// A text that is no number is a bad operand, as MF2 reads a number.
+	rules, err := messageformat.Cardinal("en")
+	if err != nil {
+		return "", err
+	}
+	if _, err := rules.Category(written); errors.Is(err, lunarlight.ErrRequest) {
+		return "", refuse("bad_operand")
+	} else if err != nil {
+		return "", err
+	}
+	return written, nil
+}
+
+// calledOptions is the options a conformance function is called with: the
+// operand's own, where every one of them is a text, under the call's.
+func calledOptions(call messageformat.Call) map[string]any {
+	options := map[string]any{}
+	if given, ok := call.Operand["options"].(map[string]any); ok && allTexts(given) {
+		for name, one := range given {
+			options[name] = one
+		}
+	}
+	for name, one := range call.Options {
+		options[name] = one
+	}
+	return options
+}
+
+// allTexts answers whether every value of given is a text.
+func allTexts(given map[string]any) bool {
+	for _, one := range given {
+		if _, isText := one.(string); !isText {
+			return false
+		}
+	}
+	return true
+}
+
+// rounded is written as a conformance function writes it to places
+// decimal places, and the keys it chooses for it, which only 1 has; a bad
+// option where places is neither 0 nor 1.
+func rounded(written, places string) (string, []string, error) {
+	whole, fraction, _ := strings.Cut(written, ".")
+	if fraction == "" {
+		fraction = "0"
+	}
+	var text string
+	var keys []string
+	switch places {
+	case "", "0":
+		text, keys = whole, []string{"1"}
+	case "1":
+		text, keys = whole+"."+fraction[:1], []string{"1.0", "1"}
+	default:
+		return "", nil, refuse("bad_option")
+	}
+	if written != "1" {
+		keys = []string{}
+	}
+	return text, keys, nil
 }
 
 // formatted is what is asked of a message that is written: all that
