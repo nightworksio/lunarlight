@@ -62,11 +62,31 @@ const WORDS: readonly (readonly [number, string, Kind, boolean | undefined])[] =
 /** What a scalar says: a string's text, a number as it is written, or a bool; nothing for the rest. */
 type Said = string | boolean | undefined;
 
+/** Where a value stands: its step from the value it is in, its key, and where its space begins. */
+interface Place {
+    readonly step: Step | undefined;
+    readonly key: Key | undefined;
+    readonly gap: number;
+}
+
+/**
+ * An array or an object being read: its slot, and for an object the key of each member read so
+ * far, with the member and the key's span.
+ */
+interface Open {
+    readonly slot: Slot;
+    readonly seen: Seen | undefined;
+}
+
+/** The members of an object read so far, by their keys: the last with each, and its key's span. */
+type Seen = Map<string, readonly [Slot, readonly [number, number]]>;
+
 /** A value being read, before its span and its children are known. */
 interface Slot {
     kind: Kind;
     span: [number, number];
-    readonly path: readonly Step[];
+    /** Its key's name, or its index in its array; nothing for the document's own value. */
+    readonly step: Step | undefined;
     readonly key: Key | undefined;
     readonly said: Said;
     /** Where it is among the values, in the order they start. */
@@ -146,7 +166,7 @@ class Reader {
         if (this.#bytes[0] === 0xef && this.#bytes[1] === 0xbb && this.#bytes[2] === 0xbf) {
             this.#at = 3;
         }
-        const root = this.#value([], undefined, 0, this.#at);
+        const root = this.#tree();
         this.#space();
         if (this.#at < this.#bytes.length) {
             throw this.#wrong('trailing', this.#at);
@@ -194,29 +214,54 @@ class Reader {
     }
 
     /**
-     * The value here, at `path`, the value of `key` where it is a member's, inside `open` arrays
-     * and objects, the space before it beginning at `gap`.
+     * The value here and every value within it. The arrays and objects open are kept in a list, the
+     * innermost last, rather than as a call for each level: a caller's limits may let a text be
+     * deeper than the stack is.
      */
-    #value(path: readonly Step[], key: Key | undefined, open: number, gap: number): Slot {
+    #tree(): Slot {
+        const open: Open[] = [];
+        const root = this.#begin({ step: undefined, key: undefined, gap: this.#at }, open);
+        for (let inner = open.at(-1); inner !== undefined; inner = open.at(-1)) {
+            const { slot, seen } = inner;
+            const { children } = slot;
+            const gap = this.#more(seen === undefined ? 0x5d : 0x7d, children.length === 0);
+            if (gap === undefined) {
+                slot.span[1] = this.#at;
+                open.pop();
+            } else if (seen === undefined) {
+                children.push(this.#begin({ step: children.length, key: undefined, gap }, open));
+            } else {
+                const key = this.#key();
+                const child = this.#begin({ step: key.name, key, gap }, open);
+                children.push(child);
+                const earlier = seen.get(key.name);
+                if (earlier !== undefined) {
+                    this.#repeats.push([earlier[0], child, earlier[1], key.span]);
+                }
+                seen.set(key.name, [child, key.span]);
+            }
+        }
+        return root;
+    }
+
+    /**
+     * The value here, standing at `place`, inside the arrays and objects of `open`. A scalar is
+     * read whole; an array or an object is read to just past its bracket, and put on `open` for
+     * its values to be read.
+     */
+    #begin(place: Place, open: Open[]): Slot {
         this.#space();
         const start = this.#at;
         const byte = this.#byte();
         if (byte === 0x7b || byte === 0x5b) {
-            if (open >= this.#depth) {
+            if (open.length >= this.#depth) {
                 throw this.#wrong('too_deep', start, this.#depth);
             }
-            const slot = this.#slot(
-                byte === 0x7b ? 'object' : 'array',
-                [start, path, key, gap],
-                undefined,
-            );
+            const object = byte === 0x7b;
+            const slot = this.#slot(object ? 'object' : 'array', start, place, undefined);
+            const seen: Seen | undefined = object ? new Map() : undefined;
             this.#at++;
-            if (byte === 0x7b) {
-                this.#object(slot, path, open + 1);
-            } else {
-                this.#array(slot, path, open + 1);
-            }
-            slot.span[1] = this.#at;
+            open.push({ slot, seen });
             return slot;
         }
         let kind: Kind;
@@ -228,21 +273,17 @@ class Reader {
         } else {
             [kind, said] = this.#word(byte);
         }
-        const slot = this.#slot(kind, [start, path, key, gap], said);
+        const slot = this.#slot(kind, start, place, said);
         slot.span[1] = this.#at;
         return slot;
     }
 
-    /** A slot of `kind` saying `said`, from where it starts, its path, its key and its gap. */
-    #slot(
-        kind: Kind,
-        [start, path, key, gap]: readonly [number, readonly Step[], Key | undefined, number],
-        said: Said,
-    ): Slot {
+    /** A slot of `kind` saying `said`, from `start`, standing at `place`. */
+    #slot(kind: Kind, start: number, { step, key, gap }: Place, said: Said): Slot {
         return {
             kind,
             span: [start, start],
-            path,
+            step,
             key,
             said,
             index: this.#count++,
@@ -252,39 +293,21 @@ class Reader {
         };
     }
 
-    /** The members of the object `slot`, whose brace is passed. */
-    #object(slot: Slot, path: readonly Step[], open: number): void {
-        const seen = new Map<string, [Slot, readonly [number, number]]>();
-        const { children } = slot;
-        for (let gap = this.#more(0x7d, true); gap !== undefined; gap = this.#more(0x7d, false)) {
-            this.#space();
-            if (this.#byte() !== 0x22) {
-                throw this.#unexpected();
-            }
-            const start = this.#at;
-            const name = this.#string();
-            const key = new ReadKey(name, [start, this.#at]);
-            this.#space();
-            if (this.#byte() !== 0x3a) {
-                throw this.#unexpected();
-            }
-            this.#at++;
-            const child = this.#value([...path, name], key, open, gap);
-            children.push(child);
-            const earlier = seen.get(name);
-            if (earlier !== undefined) {
-                this.#repeats.push([earlier[0], child, earlier[1], key.span]);
-            }
-            seen.set(name, [child, key.span]);
+    /** The key of the member here, and the colon after it, passed. */
+    #key(): ReadKey {
+        this.#space();
+        if (this.#byte() !== 0x22) {
+            throw this.#unexpected();
         }
-    }
-
-    /** The items of the array `slot`, whose bracket is passed. */
-    #array(slot: Slot, path: readonly Step[], open: number): void {
-        const { children } = slot;
-        for (let gap = this.#more(0x5d, true); gap !== undefined; gap = this.#more(0x5d, false)) {
-            children.push(this.#value([...path, children.length], undefined, open, gap));
+        const start = this.#at;
+        const name = this.#string();
+        const key = new ReadKey(name, [start, this.#at]);
+        this.#space();
+        if (this.#byte() !== 0x3a) {
+            throw this.#unexpected();
         }
+        this.#at++;
+        return key;
     }
 
     /**
@@ -445,13 +468,37 @@ class Reader {
     }
 }
 
-/** The node `slot` is, its children first, each put in `values` at its place. */
+/**
+ * The node `slot` is, and each value within it, each put in `values` at its place. A node is made
+ * before its children, which keep it as the value they are in, from a list of what is left rather
+ * than a call for each level.
+ */
 function freeze(slot: Slot, values: ReadNode[]): ReadNode {
-    const { children, index, ...rest } = slot;
-    const node = new ReadNode({
-        ...rest,
-        children: children.map((child) => freeze(child, values)),
-    });
-    values[index] = node;
-    return node;
+    const made = (one: Slot, parent: ReadNode | undefined): [ReadNode, ReadNode[]] => {
+        const children: ReadNode[] = [];
+        const node = new ReadNode({
+            kind: one.kind,
+            span: one.span,
+            key: one.key,
+            said: one.said,
+            shadowed: one.shadowed,
+            gap: one.gap,
+            step: one.step,
+            children,
+            parent,
+        });
+        values[one.index] = node;
+        return [node, children];
+    };
+    const [root, children] = made(slot, undefined);
+    const left: (readonly [Slot, ReadNode, ReadNode[]])[] = [[slot, root, children]];
+    for (let next = left.pop(); next !== undefined; next = left.pop()) {
+        const [one, node, into] = next;
+        for (const child of one.children) {
+            const [frozen, within] = made(child, node);
+            into.push(frozen);
+            left.push([child, frozen, within]);
+        }
+    }
+    return root;
 }

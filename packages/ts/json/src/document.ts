@@ -129,11 +129,14 @@ export interface Node {
 /**
  * A value as the reader gives it, whose JSON and inspection say its kind and where it is, and not
  * what it says: a string of a token response is the token.
+ *
+ * It keeps the array or object it is in and its own step from there, and its path is walked up
+ * from them when it is asked for, as the Rust crate's `Node::path` is: a value that kept a copy of
+ * its whole path would make the memory of a document grow with its depth times its values.
  */
 export class ReadNode implements Node {
     readonly kind: Kind;
     readonly span: readonly [number, number];
-    readonly path: readonly (string | number)[];
     readonly key: Key | undefined;
     readonly said: string | boolean | undefined;
     readonly children: readonly ReadNode[];
@@ -145,22 +148,42 @@ export class ReadNode implements Node {
      * @internal
      */
     readonly gap: number;
+    /**
+     * The array or object it is in, and nothing for the document's own value.
+     *
+     * @internal
+     */
+    readonly parent: ReadNode | undefined;
+    /**
+     * Its key's name, or its index among its array's items, and nothing for the document's own
+     * value.
+     *
+     * @internal
+     */
+    readonly step: string | number | undefined;
 
     /** @internal */
     constructor(
-        node: Omit<Node, 'name' | 'nanoseconds' | 'children'> & {
+        node: Omit<Node, 'name' | 'nanoseconds' | 'children' | 'path'> & {
             readonly children: readonly ReadNode[];
             readonly gap: number;
+            readonly parent: ReadNode | undefined;
+            readonly step: string | number | undefined;
         },
     ) {
         this.kind = node.kind;
         this.span = node.span;
-        this.path = node.path;
         this.key = node.key;
         this.said = node.said;
         this.children = node.children;
         this.shadowed = node.shadowed;
         this.gap = node.gap;
+        this.parent = node.parent;
+        this.step = node.step;
+    }
+
+    get path(): readonly (string | number)[] {
+        return pathOf(this);
     }
 
     /**
@@ -189,6 +212,17 @@ export class ReadNode implements Node {
 }
 
 inspectedAs(ReadNode, 'Node', (one) => one.toJSON());
+
+/** The path to `node`: the step of each value from the document's own down to it. */
+function pathOf(node: ReadNode): (string | number)[] {
+    const steps: (string | number)[] = [];
+    for (let at: ReadNode | undefined = node; at !== undefined; at = at.parent) {
+        if (at.step !== undefined) {
+            steps.push(at.step);
+        }
+    }
+    return steps.reverse();
+}
 
 /**
  * What a document was read from and with: its bytes, its own value, the limits it was read within,
@@ -327,20 +361,43 @@ export class Document {
 
 inspectedAs(Document, 'Document', (one) => one.toJSON());
 
-/** What `node` says, a key written twice holding the later value. */
+/**
+ * What `node` says, a key written twice holding the later value.
+ *
+ * An array or an object is made once what each of its values says is made, from a list of what is
+ * left to read and a list of what is made, rather than a call for each level: a caller's limits
+ * may let a text be deeper than the stack is.
+ */
 export function valueOf(node: Node): Json {
-    switch (node.kind) {
-        case 'array':
-            return node.children.map(valueOf);
-        case 'object':
-            return new JsonObject(
-                new Map(node.children.map((member) => [member.name(), valueOf(member)])),
-            );
-        case 'number':
-            return new JsonNumber(node.said as string);
-        default:
-            return node.said ?? null;
+    /** What each value read says, with the name it is a member's value by, in order. */
+    const made: [string, Json][] = [];
+    /** What is left: a value to read, or an array or object whose values are made. */
+    const left: (readonly [Node, boolean])[] = [[node, false]];
+    for (let next = left.pop(); next !== undefined; next = left.pop()) {
+        const [at, read] = next;
+        const { children } = at;
+        if (at.kind !== 'array' && at.kind !== 'object') {
+            made.push([at.name(), scalar(at)]);
+        } else if (read) {
+            const values = made.splice(made.length - children.length);
+            const said =
+                at.kind === 'array'
+                    ? values.map(([, value]) => value)
+                    : new JsonObject(new Map(values));
+            made.push([at.name(), said]);
+        } else {
+            left.push([at, true]);
+            for (const child of children.toReversed()) {
+                left.push([child, false]);
+            }
+        }
     }
+    return made[0]?.[1] ?? null;
+}
+
+/** What the scalar `node` says: a number as it is written, a string, a bool or `null`. */
+function scalar(node: Node): Json {
+    return node.kind === 'number' ? new JsonNumber(node.said as string) : (node.said ?? null);
 }
 
 /**

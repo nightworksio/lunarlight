@@ -178,6 +178,25 @@ describe('the limits', () => {
         expect(parse('1', new Limits().bytes(1).depth(0)).root().said).toBe('1');
     });
 
+    test('may let a text be deeper than the stack, read without a call for each level', () => {
+        const levels = 100_000;
+        const text = `${'['.repeat(levels)}{"a":1}${']'.repeat(levels)}`;
+        const limits = new Limits().bytes(text.length + 2).depth(levels + 1);
+        const document = parse(text, limits);
+        const number = document.values.at(-1);
+        expect(number?.said).toBe('1');
+        expect(number?.path).toEqual([...Array.from({ length: levels }, () => 0), 'a']);
+        let value = read(text, limits);
+        let depth = 0;
+        while (Array.isArray(value)) {
+            value = (value as readonly (typeof value)[])[0] ?? null;
+            depth += 1;
+        }
+        expect(depth).toBe(levels);
+        expect((value as JsonObject).member('a')).toEqual(new JsonNumber('1'));
+        expect(error(`[${text}]`, limits).kind).toBe('too_deep');
+    });
+
     test('are the defaults, each set alone, and whole numbers that are not negative', () => {
         const limits = new Limits();
         expect([limits.mostBytes(), limits.mostDepth()]).toEqual([BYTES, DEPTH]);
