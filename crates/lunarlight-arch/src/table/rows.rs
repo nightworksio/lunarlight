@@ -171,9 +171,16 @@ pub(super) const ROWS: &[Component] = &[
         ..core("lunarlight-schedule", Layer::Values)
     },
     // What a code generator writes for each language: names, string
-    // literals, and lines with doc comments. It names nothing but `shown`,
-    // in the layer below, for the characters it escapes.
-    core("lunarlight-codegen", Layer::Values),
+    // literals, lines with doc comments, and a client's types from a
+    // schema's model. It names `named` and `shown`, in the layer below, for
+    // a language found by its name and the characters it escapes, and
+    // reads the model of `schema`, a sideways edge SPEC 2.2 lists: `schema`
+    // names `json`, `http` and `problem`, none of which names `codegen`,
+    // so no circle can close through it.
+    Component {
+        siblings: &["lunarlight-schema"],
+        ..core("lunarlight-codegen", Layer::Values)
+    },
     // JSON Schema: a document checked against a schema, the schema read
     // into a model of types, and two models compared. It converts its error
     // behind the same feature, reads every document through `json`, and
