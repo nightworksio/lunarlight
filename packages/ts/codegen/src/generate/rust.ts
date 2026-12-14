@@ -395,10 +395,10 @@ const RUST_FENCE = [
 ];
 
 /** Rust's white space, which `char::is_whitespace` and `str::trim` read. */
-const WHITE = /^[\t-\r \u0085   -     　]*$/u;
+const WHITE = /^[\t-\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*$/u;
 
 /** Rust's white space, as the words of an info string are parted by it. */
-const PARTED = /[\t-\r \u0085   -     　,]/u;
+const PARTED = /[\t-\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000,]/u;
 
 /**
  * `doc` as rustdoc reads it as prose and never as a test. Rustdoc runs a code block it reads as

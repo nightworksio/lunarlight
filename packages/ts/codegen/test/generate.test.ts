@@ -132,7 +132,7 @@ describe.each(['typescript', 'php', 'python'] as const)('every file %s writes', 
 
     test('of each vector is read back by its grammar', () => {
         const generated = cases().filter(
-            (vector) => vector.input.kind === 'generate' && vector.input.language === language,
+            (vector) => vector.input['kind'] === 'generate' && vector.input['language'] === language,
         );
         expect(generated.length).toBeGreaterThanOrEqual(3);
         for (const vector of generated) {
