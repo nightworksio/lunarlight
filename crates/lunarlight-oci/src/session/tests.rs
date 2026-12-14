@@ -71,6 +71,10 @@ fn a_bearer_challenge_is_answered_with_an_anonymous_token() {
         token.url.expose().as_str(),
         "https://registry.example/token?service=registry.example&scope=repository%3Aacme%2Fapp%3Apull"
     );
+    assert_eq!(
+        token.url.redacted(),
+        "https://registry.example[REDACTED:a URL the registry led to]"
+    );
     assert_eq!(header(&token, "authorization"), None);
     assert_eq!(header(&token, "user-agent").as_deref(), Some("agent/1"));
     // A token is read as JSON whatever its answer says, so none is asked for.

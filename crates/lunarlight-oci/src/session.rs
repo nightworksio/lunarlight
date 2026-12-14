@@ -291,8 +291,10 @@ impl Session {
                 query.append_pair("scope", scope);
             }
         }
+        // The realm is a URL, and may carry what a service signs, so all of
+        // it past its origin is held as the registry led to it.
         let request = self
-            .request(Method::Get, SecretText::plain(url.as_str()))
+            .request(Method::Get, crate::flow::led_to(url.as_str()))
             .at_most(MOST_TOKEN);
         Ok(
             match self.registry.credentials_given().map(Credentials::basic) {
