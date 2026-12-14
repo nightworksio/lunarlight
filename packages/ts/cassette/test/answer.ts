@@ -103,6 +103,7 @@ async function replayed(cassette: Cassette, input: Fields): Promise<object> {
             });
             answers.push({
                 status: response.status,
+                headers: [...response.headers],
                 body: response.body === null ? null : await response.text(),
             });
         } catch (error) {
