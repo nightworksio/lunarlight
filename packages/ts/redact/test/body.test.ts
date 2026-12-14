@@ -1,8 +1,8 @@
 // The end of a private key with no beginning before it runs back over the lines of its body.
 import { expect, test } from 'vitest';
 
-import { type Report, Redactor, shapes } from '../src/index.ts';
-import { joined, streamed, utf8 } from './texts.ts';
+import { Redactor, shapes } from '../src/index.ts';
+import { joined, streamed, utf8, whole as redacted } from './texts.ts';
 
 const BEGIN = joined('-----BEGIN PRIV<>ATE KEY-----');
 const END = joined('-----END PRIV<>ATE KEY-----');
@@ -13,11 +13,6 @@ const LEAST = 'QUJD'.repeat(10);
 const LOGGED = '2026-12-14T00:00:00Z';
 
 const standard = new Redactor({ marker: '[X]' });
-
-function redacted(redactor: Redactor, text: string): [string, Record<string, number>] {
-    const report: Report = new Map();
-    return [redactor.text(text, report), Object.fromEntries(report)];
-}
 
 test('an end runs back over lines of as many letters as a full one, and is counted for its shape', () => {
     expect(redacted(standard, `${LEAST}\n${LEAST}\n${END}\n`)).toEqual([
