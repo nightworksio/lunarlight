@@ -98,9 +98,7 @@ export class Auth {
 
     /** A secret holding `value` in base64, named as the credential is. */
     #encoded(value: string): Secret {
-        const encoded = base64(utf8(value));
-        const { name } = this.#credential;
-        return name === undefined ? Secret.of(encoded) : Secret.named(name, encoded);
+        return new Secret(base64(utf8(value)), this.#credential.name);
     }
 }
 
