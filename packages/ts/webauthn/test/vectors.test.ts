@@ -14,6 +14,10 @@ test('every vector of every kind is answered', async () => {
         'authentication/',
         'record/',
         'ceremony/',
+        'app-attest/configuration/',
+        'app-attest/attestation/',
+        'app-attest/assertion/',
+        'app-attest/key/',
     ]) {
         expect(
             all.some((vector) => vector.path.startsWith(part)),

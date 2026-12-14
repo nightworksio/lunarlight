@@ -2,10 +2,12 @@
 // Rust crate's `tests/vectors.rs` describes it.
 
 import { hex } from '@nightworksio/lunarlight-bytes';
-import { fromBase64url } from '@nightworksio/lunarlight-crypto';
+import { base64url, fromBase64url } from '@nightworksio/lunarlight-crypto';
 
 import { type Fields, drawing, fields, list, text } from '../../tools/vectors.ts';
 import {
+    AppAttest,
+    AppKey,
     AuthenticationResponse,
     Ceremony,
     CredentialRecord,
@@ -38,6 +40,17 @@ export async function answer(input: Fields): Promise<unknown> {
             return CredentialRecord.fromJson(text(fields(rest, ['record'])['record'])).toJson();
         case 'ceremony':
             return Ceremony.fromJson(text(fields(rest, ['ceremony'])['ceremony'])).toJson();
+        case 'app-attest/configuration':
+            AppAttest.fromJson(text(fields(rest, ['configuration'])['configuration']));
+            return true;
+        case 'app-attest/attestation':
+            return attestation(
+                fields(rest, ['configuration', 'key_id', 'attestation', 'client_data_hash', 'now']),
+            );
+        case 'app-attest/assertion':
+            return assertion(fields(rest, ['configuration', 'key', 'assertion', 'client_data_hash']));
+        case 'app-attest/key':
+            return AppKey.fromJson(text(fields(rest, ['key'])['key'])).toJson();
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
@@ -46,6 +59,46 @@ export async function answer(input: Fields): Promise<unknown> {
 /** The moment `now` holds, in seconds. */
 function moment(input: Fields): Date {
     return new Date(Number(input['now']) * 1000);
+}
+
+/** The bytes the member `name` of `input` writes in base64url. */
+function bytes(input: Fields, name: string): Uint8Array<ArrayBuffer> {
+    const written = fromBase64url(text(input[name]));
+    if (written === undefined) {
+        throw new TypeError(`${name} is not base64url`);
+    }
+    return written;
+}
+
+async function attestation(input: Fields): Promise<unknown> {
+    const check = AppAttest.fromJson(text(input['configuration']));
+    const attested = await check.attest(
+        bytes(input, 'key_id'),
+        bytes(input, 'attestation'),
+        bytes(input, 'client_data_hash'),
+        moment(input),
+    );
+    return {
+        key: attested.key.toJson(),
+        receipt: base64url(attested.receipt),
+        validation_category: attested.validationCategory ?? null,
+        bundle_version: attested.bundleVersion ?? null,
+    };
+}
+
+async function assertion(input: Fields): Promise<unknown> {
+    const check = AppAttest.fromJson(text(input['configuration']));
+    const key = AppKey.fromJson(text(input['key']));
+    const asserted = await check.assert(
+        key,
+        bytes(input, 'assertion'),
+        bytes(input, 'client_data_hash'),
+    );
+    return {
+        key: asserted.key.toJson(),
+        validation_category: asserted.validationCategory ?? null,
+        bundle_version: asserted.bundleVersion ?? null,
+    };
 }
 
 /** The records a list of JSON texts writes. */

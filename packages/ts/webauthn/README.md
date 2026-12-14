@@ -57,3 +57,31 @@ must go up where one counts, and synced passkeys taken. A ceremony is
 dropped once it is answered, taken or refused. A refusal is a
 `WebAuthnError` whose `kind` is for the logs: show the person one refusal
 whatever the kind.
+
+Apple's App Attest is checked the same way, for an app in place of a
+browser: the attestation an app makes of a key in an Apple device's
+Secure Enclave, checked in Apple's order to Apple App Attestation Root
+CA, and each assertion it signs with that key afterwards, counted.
+
+```ts
+import { AppAttest, AppKey } from '@nightworksio/lunarlight-webauthn';
+
+const check = AppAttest.of({ appIds: ['ABCDE12345.com.example.app'] });
+
+// Attesting: the key id and the attestation the app's attestKey() made,
+// over the hash of a challenge this server drew and answers once.
+const attested = await check.attest(keyId, attestation, clientDataHash, new Date());
+store(attested.key.toJson());
+
+// Asserting: the key kept, brought up to date and kept in its place.
+const asserted = await check.assert(
+    AppKey.fromJson(lookUp(keyId)),
+    assertion,
+    clientDataHash,
+);
+store(asserted.key.toJson());
+```
+
+Production alone is taken unless `environments` says otherwise, and the
+receipt Apple wrote beside an attestation is handed back for the caller to
+send to Apple.

@@ -219,10 +219,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // ceremonies, the client data, the authenticator data and the attestation object checked in
     // the crate's order, each attestation format with a TPM's structures and an Android key's
     // description read, a compound one's statements each checked, Google's status list of Android
-    // keys read and held to a chain, and each refusal's words and explanation; CBOR, keys,
-    // certificates, chains and signatures are `cbor`'s, `crypto`'s and `crypto-rustcrypto`'s, and
-    // the JSON is read by `bytes`.
-    webauthn: 13_000,
+    // keys read and held to a chain, App Attest's attestations and assertions checked in Apple's
+    // order with Apple's root held in base64 and an app's key written and read, and each refusal's
+    // words and explanation; CBOR, keys, certificates, chains and signatures are `cbor`'s,
+    // `crypto`'s and `crypto-rustcrypto`'s, and the JSON is read by `bytes`.
+    webauthn: 16_000,
     // The request of a push, its endpoint and the JSON of a subscription read as the Rust crate
     // reads them, and the answer; the token and the seal are `crypto`'s and `crypto-rustcrypto`'s,
     // and the JSON is read by `bytes`.

@@ -28,6 +28,12 @@ export const MOST_CONFIGURATION_BYTES: number = 1024 * 1024;
 /** The algorithms a relying party takes unless it says otherwise, by their COSE numbers, preferred first. */
 export const ALGORITHMS: readonly number[] = [-8, -7, -35, -257, -37, -48, -49, -50];
 
+/**
+ * The most bytes of an App ID: a Team ID, a dot, and a bundle ID of at most 244 bytes, room for any
+ * bundle ID an app is given.
+ */
+export const MOST_APP_ID_BYTES = 255;
+
 /** The most bytes of a passkey's id, which Web Authentication has a relying party refuse more than. */
 export const MOST_ID_BYTES = 1023;
 

@@ -9,6 +9,7 @@ const SAYS = {
     configuration:
         'the configuration is not a JSON object of the names a configuration has, each of its type',
     rp_id: "the relying party's id is not a domain written in lower case",
+    app_id: 'the App IDs are none, or one is not a Team ID, a dot and a bundle ID, or is given twice',
     origins:
         "the origins are none, or one is not an https origin, http on localhost or an Android app's, or is given twice",
     top_origins: 'a top origin is not an https origin or http on localhost, or is given twice',
@@ -24,6 +25,7 @@ const SAYS = {
     listed: 'more than 64 passkeys are listed',
     random: 'the host gave no random bytes for the challenge',
     record: "the passkey's stored record cannot be read",
+    app_key: "the app's stored key cannot be read",
     response: "the response is not the JSON of a passkey's response to this ceremony",
     ceremony: 'the pending ceremony cannot be read, or is of the other ceremony',
     expired:
@@ -38,6 +40,7 @@ const SAYS = {
     top_origin: 'the page the frame ran in is not one of the configured top origins',
     attestation_object:
         'the attestation object is not a CBOR map of fmt, attStmt and authData alone',
+    assertion: 'the assertion is not a CBOR map of signature and authenticatorData alone',
     authenticator_data: 'the authenticator data is not written as its flags say',
     rp_id_hash: 'the authenticator data is for another relying party',
     user_present: 'the authenticator did not see the user present',
@@ -54,10 +57,12 @@ const SAYS = {
     certificate: 'a certificate of the attestation cannot be read',
     attestation_certificate: "the attestation's certificate is not what its format requires",
     aaguid: "the attestation's certificate names another model than the authenticator data",
+    environment: "the app's key is of an App Attest environment not taken",
     attestation_algorithm:
         "the attestation statement's algorithm is not the passkey's, its key's or its format's",
     pub_area: "the TPM's description of the key cannot be read",
     attested_key: "the key the attestation vouches for is not the passkey's",
+    key_id: 'the key Apple certified is not the one the app named',
     cert_info: 'what the TPM signed is not of this key and this ceremony',
     nonce: 'the certificate Apple made for the passkey is of another ceremony',
     key_description:
@@ -68,7 +73,7 @@ const SAYS = {
     chain: "the attestation's certificates are not a chain",
     no_root: "the attestation's chain reaches none of the relying party's roots",
     signature: 'the signature does not hold',
-    counter: 'the signature counter did not go up',
+    counter: 'the signature counter did not go up, or an attested key has signed before',
     unverifiable: 'the verifier would not check the signature',
 } as const;
 
@@ -111,6 +116,11 @@ const EXPLAINED: Readonly<Partial<Record<Kind, readonly [string, string, string]
         "The relying party's id is not a domain.",
         UNBUILT,
         'Give the domain the passkeys are for, in lower case, with no scheme, port or path: example.org.',
+    ],
+    app_id: [
+        'An App ID is not one App Attest names an app by.',
+        UNBUILT,
+        "List each App ID once, as the app's Team ID, a dot and its bundle ID: ABCDE12345.com.example.app.",
     ],
     origins: [
         'An origin is one no browser writes.',
@@ -162,6 +172,11 @@ const EXPLAINED: Readonly<Partial<Record<Kind, readonly [string, string, string]
         "A stored passkey's record cannot be read.",
         UNREAD,
         'Keep the record as the relying party wrote it, whole.',
+    ],
+    app_key: [
+        "An app's stored key cannot be read.",
+        UNREAD,
+        'Keep the key as its attestation answered it, written whole, and its counter as the last assertion left it.',
     ],
     ceremony: [
         'The pending ceremony cannot be read, or is of the other ceremony.',

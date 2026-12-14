@@ -17,8 +17,8 @@ import {
 import { refuse } from './error.ts';
 import type { Attestation } from './record.ts';
 
-/** The extension the nonce is written in. */
-const NONCE = '1.2.840.113635.100.8.2';
+/** The extension the nonce is written in, in this format and in App Attest's. @internal */
+export const NONCE = '1.2.840.113635.100.8.2';
 
 /** Checks an `apple` statement over `signed`, and its chain to `trust`. */
 export async function checkedApple(

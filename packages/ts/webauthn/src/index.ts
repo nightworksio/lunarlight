@@ -31,18 +31,31 @@
  * - {@link RelyingParty.register} checks a registration and answers the passkey's
  *   {@link CredentialRecord}; {@link RelyingParty.authenticate} checks an assertion against that
  *   record and answers it brought up to date.
+ * - {@link AppAttest}, Apple's App Attest, which a server checks an app's key with: the attestation
+ *   an app makes of a key in the Secure Enclave, checked in Apple's order to
+ *   {@link APP_ATTESTATION_ROOT} and answered as the {@link AppKey} the server keeps, and the
+ *   assertions the app signs with it afterwards, each counted, for the App IDs and the
+ *   {@link Environment}s it takes.
  * - {@link AuthenticatorData}, the authenticator's data read within bounds.
  * - Each refusal is a {@link WebAuthnError} whose kind is the same in every language. The kinds are
  *   for the caller's logs: a person is shown one refusal whatever the kind, since one that tells a
  *   wrong origin from a wrong challenge from a wrong signature answers whoever probes it.
  *
- * Nothing is fetched and nothing is kept: the caller stores the ceremony and the records, hands
- * them back with the browser's answer and the time, and drops a ceremony once it is answered, taken
+ * Nothing is fetched and nothing is kept: the caller stores the ceremony and the records, and an
+ * app's keys, hands them back with the browser's answer and the time, and drops a ceremony once it is answered, taken
  * or refused, so that a challenge is answered once. No certificate's revocation is looked up: the
  * roots, and which of them the relying party still trusts, are its own, and so is fetching Google's
  * status list, which is the one list of revoked certificates read here.
  */
 
+export {
+    APP_ATTESTATION_ROOT,
+    type AppAsserted,
+    AppAttest,
+    type AppAttestConfiguration,
+    type AppAttested,
+} from './appAttest.ts';
+export { AppKey, ENVIRONMENTS, type Environment } from './appKey.ts';
 export { AuthenticatorData, type Attested } from './authData.ts';
 export {
     ALGORITHMS,
@@ -50,6 +63,7 @@ export {
     FEWEST_CHALLENGE_BYTES,
     FEWEST_LIFETIME,
     LIFETIME,
+    MOST_APP_ID_BYTES,
     MOST_CEREMONY_BYTES,
     MOST_CHALLENGE_BYTES,
     MOST_CLIENT_DATA_BYTES,

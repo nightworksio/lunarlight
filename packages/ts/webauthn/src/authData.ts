@@ -76,12 +76,27 @@ export class AuthenticatorData {
      * written as their flags say, or something follows them.
      */
     static read(given: Uint8Array): AuthenticatorData {
+        return AuthenticatorData.#reading(given, false);
+    }
+
+    /**
+     * The authenticator data App Attest writes in `given`, read as {@link AuthenticatorData.read}
+     * reads one, but for its extensions: App Attest writes them after the attested data without
+     * the flag that says they follow, so whatever follows is read as them. @internal
+     */
+    static readUnflagged(given: Uint8Array): AuthenticatorData {
+        return AuthenticatorData.#reading(given, true);
+    }
+
+    /** The data `given` holds, its extensions read wherever bytes follow where `unflagged` says so. */
+    static #reading(given: Uint8Array, unflagged: boolean): AuthenticatorData {
         const reader = new ByteReader(Uint8Array.from(given), () => refuse('authenticator_data'));
         const rpIdHash = reader.take(32);
         const flags = reader.byte();
         const signCount = reader.u32();
         const attested = (flags & AT) === 0 ? undefined : readAttested(reader);
-        const extensions = (flags & ED) === 0 ? undefined : readExtensions(reader);
+        const follow = (flags & ED) !== 0 || (unflagged && reader.left().length > 0);
+        const extensions = follow ? readExtensions(reader) : undefined;
         reader.end();
         return new AuthenticatorData(rpIdHash, flags, signCount, attested, extensions);
     }
