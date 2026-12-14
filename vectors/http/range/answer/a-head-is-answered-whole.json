@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "range/answer/a-head-is-answered-whole",
+  "input": {
+    "method": "HEAD",
+    "headers": [
+      [
+        "Range",
+        "bytes=0-9"
+      ]
+    ],
+    "length": 1000
+  },
+  "expect": {
+    "ok": {
+      "status": 200,
+      "content_range": null,
+      "part": null
+    }
+  }
+}

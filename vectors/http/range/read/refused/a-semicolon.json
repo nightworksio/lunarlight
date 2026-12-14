@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "range/read/refused/a-semicolon",
+  "input": {
+    "field": "bytes=1-2;3-4"
+  },
+  "expect": {
+    "error": "malformed",
+    "at": 9
+  }
+}

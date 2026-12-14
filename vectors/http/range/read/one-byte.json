@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "range/read/one-byte",
+  "input": {
+    "field": "bytes=5-5"
+  },
+  "expect": {
+    "ok": {
+      "ranges": [
+        {
+          "first": 5,
+          "last": 5,
+          "suffix": null
+        }
+      ],
+      "written": "bytes=5-5"
+    }
+  }
+}

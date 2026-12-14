@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "range/received/from-a-byte-to-the-end",
+  "input": {
+    "status": 206,
+    "headers": [
+      [
+        "Content-Range",
+        "bytes 1024-2047/2048"
+      ]
+    ],
+    "asked": "1024-"
+  },
+  "expect": {
+    "ok": {
+      "first": 1024,
+      "last": 2047,
+      "complete": 2048,
+      "written": "bytes 1024-2047/2048"
+    }
+  }
+}

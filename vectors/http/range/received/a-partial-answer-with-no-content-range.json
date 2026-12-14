@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "range/received/a-partial-answer-with-no-content-range",
+  "input": {
+    "status": 206,
+    "headers": [],
+    "asked": "0-"
+  },
+  "expect": {
+    "error": "content_range"
+  }
+}

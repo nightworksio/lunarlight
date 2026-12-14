@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "range/answer/one-of-two-is-there",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "Range",
+        "bytes=2000-,0-9"
+      ]
+    ],
+    "length": 1000
+  },
+  "expect": {
+    "ok": {
+      "status": 206,
+      "content_range": "bytes 0-9/1000",
+      "part": {
+        "first": 0,
+        "last": 9,
+        "length": 10
+      }
+    }
+  }
+}

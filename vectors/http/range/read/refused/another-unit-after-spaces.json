@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "range/read/refused/another-unit-after-spaces",
+  "input": {
+    "field": "  items=0-1"
+  },
+  "expect": {
+    "error": "unit",
+    "at": 2
+  }
+}

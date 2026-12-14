@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "range/content/refused/a-suffix",
+  "input": {
+    "field": "bytes -1/100"
+  },
+  "expect": {
+    "error": "malformed",
+    "at": 6
+  }
+}

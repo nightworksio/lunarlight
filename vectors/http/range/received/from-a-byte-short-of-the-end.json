@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "range/received/from-a-byte-short-of-the-end",
+  "input": {
+    "status": 206,
+    "headers": [
+      [
+        "Content-Range",
+        "bytes 1024-2000/2048"
+      ]
+    ],
+    "asked": "1024-"
+  },
+  "expect": {
+    "error": "other_part"
+  }
+}

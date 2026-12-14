@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "range/read/refused/a-space-for-the-equals",
+  "input": {
+    "field": "bytes 0-1"
+  },
+  "expect": {
+    "error": "malformed",
+    "at": 5
+  }
+}

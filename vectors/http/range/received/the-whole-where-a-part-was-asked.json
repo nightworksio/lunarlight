@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "range/received/the-whole-where-a-part-was-asked",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "asked": "0-"
+  },
+  "expect": {
+    "error": "whole"
+  }
+}

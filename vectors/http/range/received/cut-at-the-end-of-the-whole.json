@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "range/received/cut-at-the-end-of-the-whole",
+  "input": {
+    "status": 206,
+    "headers": [
+      [
+        "Content-Range",
+        "bytes 100-119/120"
+      ]
+    ],
+    "asked": "100-149"
+  },
+  "expect": {
+    "ok": {
+      "first": 100,
+      "last": 119,
+      "complete": 120,
+      "written": "bytes 100-119/120"
+    }
+  }
+}

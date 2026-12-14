@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "range/answer/a-suffix-of-no-bytes",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "Range",
+        "bytes=-0"
+      ]
+    ],
+    "length": 1000
+  },
+  "expect": {
+    "ok": {
+      "status": 416,
+      "content_range": "bytes */1000",
+      "part": null
+    }
+  }
+}

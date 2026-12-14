@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "range/answer/an-empty-whole",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "Range",
+        "bytes=0-"
+      ]
+    ],
+    "length": 0
+  },
+  "expect": {
+    "ok": {
+      "status": 416,
+      "content_range": "bytes */0",
+      "part": null
+    }
+  }
+}

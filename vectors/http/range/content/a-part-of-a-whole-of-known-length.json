@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "range/content/a-part-of-a-whole-of-known-length",
+  "input": {
+    "field": "bytes 0-99/1000"
+  },
+  "expect": {
+    "ok": {
+      "first": 0,
+      "last": 99,
+      "complete": 1000,
+      "written": "bytes 0-99/1000"
+    }
+  }
+}

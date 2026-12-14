@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "range/received/a-server-error",
+  "input": {
+    "status": 500,
+    "headers": [],
+    "asked": "0-"
+  },
+  "expect": {
+    "error": "status"
+  }
+}

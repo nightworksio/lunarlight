@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "range/received/from-a-byte-answered-from-the-start",
+  "input": {
+    "status": 206,
+    "headers": [
+      [
+        "Content-Range",
+        "bytes 0-2047/2048"
+      ]
+    ],
+    "asked": "1024-"
+  },
+  "expect": {
+    "error": "other_part"
+  }
+}

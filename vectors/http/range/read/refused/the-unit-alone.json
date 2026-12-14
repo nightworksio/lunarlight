@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "range/read/refused/the-unit-alone",
+  "input": {
+    "field": "bytes"
+  },
+  "expect": {
+    "error": "malformed",
+    "at": 5
+  }
+}

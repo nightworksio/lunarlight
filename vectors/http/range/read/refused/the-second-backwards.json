@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "range/read/refused/the-second-backwards",
+  "input": {
+    "field": "bytes=0-1,9-3"
+  },
+  "expect": {
+    "error": "backwards",
+    "at": 10
+  }
+}

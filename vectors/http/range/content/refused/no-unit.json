@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "range/content/refused/no-unit",
+  "input": {
+    "field": "/2"
+  },
+  "expect": {
+    "error": "malformed",
+    "at": 0
+  }
+}

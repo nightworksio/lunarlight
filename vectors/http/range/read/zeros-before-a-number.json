@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "range/read/zeros-before-a-number",
+  "input": {
+    "field": "bytes=007-08"
+  },
+  "expect": {
+    "ok": {
+      "ranges": [
+        {
+          "first": 7,
+          "last": 8,
+          "suffix": null
+        }
+      ],
+      "written": "bytes=7-8"
+    }
+  }
+}

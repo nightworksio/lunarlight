@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "range/answer/the-field-named-in-any-case",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "rANGE",
+        "bytes=10-19"
+      ]
+    ],
+    "length": 1000
+  },
+  "expect": {
+    "ok": {
+      "status": 206,
+      "content_range": "bytes 10-19/1000",
+      "part": {
+        "first": 10,
+        "last": 19,
+        "length": 10
+      }
+    }
+  }
+}

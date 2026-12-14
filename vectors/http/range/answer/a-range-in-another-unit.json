@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "range/answer/a-range-in-another-unit",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "Range",
+        "items=0-9"
+      ]
+    ],
+    "length": 1000
+  },
+  "expect": {
+    "ok": {
+      "status": 200,
+      "content_range": null,
+      "part": null
+    }
+  }
+}

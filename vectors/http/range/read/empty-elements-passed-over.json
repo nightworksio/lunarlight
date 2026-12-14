@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "range/read/empty-elements-passed-over",
+  "input": {
+    "field": "bytes=,9500-, ,"
+  },
+  "expect": {
+    "ok": {
+      "ranges": [
+        {
+          "first": 9500,
+          "last": null,
+          "suffix": null
+        }
+      ],
+      "written": "bytes=9500-"
+    }
+  }
+}

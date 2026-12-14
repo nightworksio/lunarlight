@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "range/received/from-a-byte-in-a-whole-of-unknown-length",
+  "input": {
+    "status": 206,
+    "headers": [
+      [
+        "Content-Range",
+        "bytes 1024-2000/*"
+      ]
+    ],
+    "asked": "1024-"
+  },
+  "expect": {
+    "ok": {
+      "first": 1024,
+      "last": 2000,
+      "complete": null,
+      "written": "bytes 1024-2000/*"
+    }
+  }
+}

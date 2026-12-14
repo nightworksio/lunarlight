@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "range/read/refused/another-unit",
+  "input": {
+    "field": "items=0-1"
+  },
+  "expect": {
+    "error": "unit",
+    "at": 0
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "range/content/refused/a-whole-shorter-than-the-part",
+  "input": {
+    "field": "bytes 0-99/50"
+  },
+  "expect": {
+    "error": "beyond",
+    "at": 11
+  }
+}

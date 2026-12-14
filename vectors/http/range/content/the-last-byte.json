@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "range/content/the-last-byte",
+  "input": {
+    "field": "bytes 99-99/100"
+  },
+  "expect": {
+    "ok": {
+      "first": 99,
+      "last": 99,
+      "complete": 100,
+      "written": "bytes 99-99/100"
+    }
+  }
+}

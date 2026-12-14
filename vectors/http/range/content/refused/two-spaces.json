@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "range/content/refused/two-spaces",
+  "input": {
+    "field": "bytes  0-1/2"
+  },
+  "expect": {
+    "error": "malformed",
+    "at": 6
+  }
+}

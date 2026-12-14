@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "range/received/a-suffix-short-of-the-end",
+  "input": {
+    "status": 206,
+    "headers": [
+      [
+        "Content-Range",
+        "bytes 900-998/1000"
+      ]
+    ],
+    "asked": "-100"
+  },
+  "expect": {
+    "error": "other_part"
+  }
+}

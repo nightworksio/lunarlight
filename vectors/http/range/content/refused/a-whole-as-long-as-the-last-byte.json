@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "range/content/refused/a-whole-as-long-as-the-last-byte",
+  "input": {
+    "field": "bytes 0-99/99"
+  },
+  "expect": {
+    "error": "beyond",
+    "at": 11
+  }
+}

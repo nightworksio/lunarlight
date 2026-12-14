@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "range/answer/a-part",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "Range",
+        "bytes=0-99"
+      ]
+    ],
+    "length": 1000
+  },
+  "expect": {
+    "ok": {
+      "status": 206,
+      "content_range": "bytes 0-99/1000",
+      "part": {
+        "first": 0,
+        "last": 99,
+        "length": 100
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "range/received/no-part-asked-is-there",
+  "input": {
+    "status": 416,
+    "headers": [
+      [
+        "Content-Range",
+        "bytes */100"
+      ]
+    ],
+    "asked": "5000-"
+  },
+  "expect": {
+    "error": "unsatisfiable"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "range/read/a-suffix-of-no-bytes",
+  "input": {
+    "field": "bytes=-0"
+  },
+  "expect": {
+    "ok": {
+      "ranges": [
+        {
+          "first": null,
+          "last": null,
+          "suffix": 0
+        }
+      ],
+      "written": "bytes=-0"
+    }
+  }
+}

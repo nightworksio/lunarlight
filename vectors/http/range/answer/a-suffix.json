@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "range/answer/a-suffix",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "Range",
+        "bytes=-1"
+      ]
+    ],
+    "length": 1000
+  },
+  "expect": {
+    "ok": {
+      "status": 206,
+      "content_range": "bytes 999-999/1000",
+      "part": {
+        "first": 999,
+        "last": 999,
+        "length": 1
+      }
+    }
+  }
+}

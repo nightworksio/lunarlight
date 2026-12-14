@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "range/answer/every-byte",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "Range",
+        "bytes=0-"
+      ]
+    ],
+    "length": 1000
+  },
+  "expect": {
+    "ok": {
+      "status": 206,
+      "content_range": "bytes 0-999/1000",
+      "part": {
+        "first": 0,
+        "last": 999,
+        "length": 1000
+      }
+    }
+  }
+}

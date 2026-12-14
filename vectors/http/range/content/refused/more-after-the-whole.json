@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "range/content/refused/more-after-the-whole",
+  "input": {
+    "field": "bytes 0-1/2x"
+  },
+  "expect": {
+    "error": "malformed",
+    "at": 11
+  }
+}

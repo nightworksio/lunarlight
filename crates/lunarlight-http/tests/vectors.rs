@@ -269,6 +269,34 @@
 //! them, and the cursor the next poll reads with, as `cursor` writes one; a
 //! time in `expect` is its nanoseconds since 1970 in decimal, or `null`.
 //!
+//! A case of `range/` is a byte range of RFC 9110 §14.
+//!
+//! - `range/read/…`: `input` has `field`, a `Range`. `expect` is
+//!   `{ "ok": { "ranges", "written" } }`: each range as `{ "first",
+//!   "last", "suffix" }`, its first byte, its last and the length of a
+//!   suffix, each `null` where it names none, and the field as it is
+//!   written back. Where it is refused, `expect` is `{ "error", "at" }`:
+//!   `unit`, `malformed`, `number`, `backwards` or `too_many`, at the byte
+//!   of the field the fault is at.
+//! - `range/content/…`: `input` has `field`, a `Content-Range`. `expect`
+//!   is `{ "ok": { "first", "last", "complete", "written" } }`, the part's
+//!   first and last byte, `null` in a `416`'s, the whole's length or
+//!   `null` where it is not said, and the field as it is written back; or
+//!   `{ "error", "at" }`, as `range/read/` has it, or `beyond` where the
+//!   whole ends before the part.
+//! - `range/answer/…`: `input` has `method`, `headers`, a request's, and
+//!   `length`, the whole's. `expect` is `{ "ok": { "status",
+//!   "content_range", "part" } }`: the status the whole answers with, its
+//!   `Content-Range` or `null`, and the part sent as `{ "first", "last",
+//!   "length" }`, or `null` where none is.
+//! - `range/received/…`: `input` has `status` and `headers`, a response's,
+//!   and may have `asked`, the one range the request asked for as a
+//!   `Range` writes it after `bytes=`; it asked for the whole where it has
+//!   none. `expect` is `{ "ok": "whole" }`, `{ "ok": { "first", "last",
+//!   "complete", "written" } }`, the part that came back as
+//!   `range/content/` holds it, or `{ "error" }`: `partial`, `whole`,
+//!   `unsatisfiable`, `status`, `content_range` or `other_part`.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
 //! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
@@ -283,6 +311,10 @@ mod poll;
 #[cfg(test)]
 #[path = "vectors/cookie.rs"]
 mod cookie;
+
+#[cfg(test)]
+#[path = "vectors/range.rs"]
+mod range;
 
 #[cfg(test)]
 mod runner {
@@ -360,6 +392,9 @@ mod runner {
         pub(crate) remembered: Option<usize>,
         pub(crate) whole: Option<bool>,
         pub(crate) pages: Option<Vec<crate::poll::Page>>,
+        pub(crate) method: Option<String>,
+        pub(crate) length: Option<u64>,
+        pub(crate) asked: Option<String>,
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -634,6 +669,7 @@ mod runner {
             "media" => media(input),
             "percent" => percent(case, input),
             "poll" => crate::poll::answer(input),
+            "range" => crate::range::answer(case, input),
             "token" => {
                 let text = input.text.as_deref().expect("the vector names a text");
                 json!({ "ok": lunarlight_http::is_token(text) })

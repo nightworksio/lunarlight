@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "range/read/refused/a-first-byte-past-64-bits",
+  "input": {
+    "field": "bytes=18446744073709551616-"
+  },
+  "expect": {
+    "error": "number",
+    "at": 6
+  }
+}

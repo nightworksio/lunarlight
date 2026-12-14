@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "range/content/an-empty-whole",
+  "input": {
+    "field": "bytes */0"
+  },
+  "expect": {
+    "ok": {
+      "first": null,
+      "last": null,
+      "complete": 0,
+      "written": "bytes */0"
+    }
+  }
+}

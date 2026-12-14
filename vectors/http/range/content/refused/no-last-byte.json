@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "range/content/refused/no-last-byte",
+  "input": {
+    "field": "bytes 0-/100"
+  },
+  "expect": {
+    "error": "malformed",
+    "at": 8
+  }
+}

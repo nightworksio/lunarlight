@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "range/content/no-part-asked-is-there",
+  "input": {
+    "field": "bytes */1000"
+  },
+  "expect": {
+    "ok": {
+      "first": null,
+      "last": null,
+      "complete": 1000,
+      "written": "bytes */1000"
+    }
+  }
+}

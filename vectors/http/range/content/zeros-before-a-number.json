@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "range/content/zeros-before-a-number",
+  "input": {
+    "field": "bytes 01-02/03"
+  },
+  "expect": {
+    "ok": {
+      "first": 1,
+      "last": 2,
+      "complete": 3,
+      "written": "bytes 1-2/3"
+    }
+  }
+}

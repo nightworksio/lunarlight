@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "range/answer/a-suffix-of-an-empty-whole",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "Range",
+        "bytes=-5"
+      ]
+    ],
+    "length": 0
+  },
+  "expect": {
+    "ok": {
+      "status": 200,
+      "content_range": null,
+      "part": null
+    }
+  }
+}

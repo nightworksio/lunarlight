@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "range/answer/no-range",
+  "input": {
+    "method": "GET",
+    "headers": [],
+    "length": 1000
+  },
+  "expect": {
+    "ok": {
+      "status": 200,
+      "content_range": null,
+      "part": null
+    }
+  }
+}

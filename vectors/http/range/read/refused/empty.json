@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "range/read/refused/empty",
+  "input": {
+    "field": ""
+  },
+  "expect": {
+    "error": "malformed",
+    "at": 0
+  }
+}

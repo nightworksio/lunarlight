@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "range/received/a-refusal-where-the-whole-was-asked",
+  "input": {
+    "status": 404,
+    "headers": []
+  },
+  "expect": {
+    "error": "status"
+  }
+}
