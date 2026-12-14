@@ -29,11 +29,11 @@
 //! host on the internet holds one, while a stack that still reads one may
 //! connect to whatever IPv4 address it carries. None is public, whatever it
 //! carries, and `::` and `::1` among them are refused as the unspecified
-//! address and loopback they are. An ISATAP identifier may sit under any prefix, so
-//! both its prefix and the IPv4 address it carries are judged. A network
-//! may translate under a prefix of its own choosing, and no address says
-//! that it does, so on such a network a caller has to judge the addresses
-//! it translates to itself.
+//! address and loopback they are. An ISATAP identifier may sit under any
+//! prefix, so both its prefix and the IPv4 address it carries are judged. A
+//! network may translate under a prefix of its own choosing, and no address
+//! says that it does, so on such a network a caller has to judge the
+//! addresses it translates to itself.
 
 use core::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 

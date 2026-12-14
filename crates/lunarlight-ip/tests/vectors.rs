@@ -51,8 +51,9 @@
 //!   whether the address is public: no block of the registries that holds
 //!   it says it is not globally reachable, it is not IPv4 multicast, an IPv6
 //!   address is in `2000::/3` and not in `3ff0::/12`, and an IPv6 address
-//!   that carries an IPv4 one (but by Teredo or IPv4-compatible, which lie
-//!   outside it) carries a public one.
+//!   that carries an IPv4 one carries a public one (but by Teredo, which
+//!   the registry refuses with `2001::/23`, or IPv4-compatible, which lies
+//!   outside `2000::/3`).
 
 #[cfg(test)]
 mod runner {
