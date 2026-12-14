@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "refusal/after-a-crlf",
+  "input": {
+    "hex": "610d0a62",
+    "ends": "all",
+    "at": 3
+  },
+  "expect": {
+    "ok": 2
+  }
+}

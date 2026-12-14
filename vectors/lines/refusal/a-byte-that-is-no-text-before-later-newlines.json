@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "refusal/a-byte-that-is-no-text-before-later-newlines",
+  "input": {
+    "hex": "610a62ff0a630a64",
+    "ends": "newline",
+    "at": 7
+  },
+  "expect": {
+    "ok": 4
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "refusal/at-the-end-after-a-byte-that-is-no-text",
+  "input": {
+    "hex": "610aff",
+    "ends": "all",
+    "at": 3
+  },
+  "expect": {
+    "ok": 2
+  }
+}

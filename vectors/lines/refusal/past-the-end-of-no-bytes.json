@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "refusal/past-the-end-of-no-bytes",
+  "input": {
+    "hex": "",
+    "ends": "all",
+    "at": 3
+  },
+  "expect": {
+    "ok": 1
+  }
+}

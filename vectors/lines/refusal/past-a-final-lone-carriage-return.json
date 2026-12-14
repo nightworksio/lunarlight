@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "refusal/past-a-final-lone-carriage-return",
+  "input": {
+    "hex": "610d",
+    "ends": "all",
+    "at": 5
+  },
+  "expect": {
+    "ok": 2
+  }
+}

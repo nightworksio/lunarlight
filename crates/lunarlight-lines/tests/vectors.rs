@@ -4,9 +4,10 @@
 //!
 //! Every `input` has `ends`: `"all"` for `\n`, `\r\n` and a lone `\r`, or
 //! `"newline"` for `\n` and `\r\n` alone. Without `ends`, every line end
-//! counts. Every `input` but a `decode/…` one has `text`. A unit is
-//! `"byte"`, `"char"` or `"utf16"`. Lines and columns count from 1, and
-//! offsets and ranges are in bytes from 0, a range as `[start, end]`.
+//! counts. Every `input` but a `decode/…` or `refusal/…` one has `text`.
+//! A unit is `"byte"`, `"char"` or `"utf16"`. Lines and columns count from
+//! 1, and offsets and ranges are in bytes from 0, a range as `[start,
+//! end]`.
 //!
 //! - `map/…`: `expect` is `{ "ok": { "lines", "offsets" } }`. `lines` is
 //!   every line of the text, first to last, as `{ "content", "whole" }`:
@@ -38,6 +39,13 @@
 //!   bytes each line of the text was read from, first to last, as a range
 //!   of the bytes, its line end included. An implementation also reads the
 //!   text's end back to the end of the bytes.
+//! - `refusal/…`: `input` is `hex`, the bytes, which need not be UTF-8,
+//!   with `ends`, and `at`, the byte a reader refuses them at, which may
+//!   be past the end. `expect` is `{ "ok": <line> }`: the line of the
+//!   refusal, counted over all the bytes before `at`, so a byte that is no
+//!   text ends no line and hides none. An implementation also keeps `at`
+//!   as it is, and finds the same line in the text where the bytes are
+//!   UTF-8.
 //!
 //! An error is its kind: `past_end`, `inside_character`, `no_line` or
 //! `no_column`; and of `decode/…`, `too_large`, `not_utf8`,
@@ -47,7 +55,11 @@
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_lines::{Decoding, Ends, Error, Lines, Measure, Position, Unit, line_of, split};
+    use std::fmt;
+
+    use lunarlight_lines::{
+        Decoding, Ends, Error, Lines, Measure, Position, Reason, Refusal, Unit, line_of, split,
+    };
     use lunarlight_testkit::vectors::{Vector, unhex};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -71,6 +83,7 @@ mod runner {
         first: Option<char>,
         #[serde(default)]
         windows_1252: bool,
+        at: Option<usize>,
     }
 
     #[derive(Deserialize, Default, Clone, Copy)]
@@ -142,6 +155,8 @@ mod runner {
             Ok(measured(&input.text))
         } else if case.starts_with("decode/") {
             return decoded(input);
+        } else if case.starts_with("refusal/") {
+            Ok(Json::from(refused(input)))
         } else {
             panic!("{case} is no kind of case this runner knows");
         };
@@ -188,6 +203,52 @@ mod runner {
                 _ => json!({ "error": error.kind() }),
             },
         }
+    }
+
+    /// A reader's kind of refusal, of a format whose lines end at every
+    /// line end where `ALL`, and at `\n` and `\r\n` alone where not.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    struct Refused<const ALL: bool>;
+
+    impl<const ALL: bool> Reason for Refused<ALL> {
+        const ENDS: Ends = if ALL { Ends::All } else { Ends::Newline };
+
+        fn name(self) -> &'static str {
+            "refused"
+        }
+    }
+
+    impl<const ALL: bool> fmt::Display for Refused<ALL> {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("the bytes are refused")
+        }
+    }
+
+    /// The line a refusal of the vector's bytes at its byte is on.
+    fn refused(input: &Input) -> usize {
+        let hex = input.hex.as_deref().expect("the vector names its bytes");
+        let bytes = unhex(hex).expect("the bytes are hex");
+        let at = input.at.expect("the vector names the byte refused");
+        match input.ends {
+            Ending::All => line_of_refusal(Refused::<true>, &bytes, at),
+            Ending::Newline => line_of_refusal(Refused::<false>, &bytes, at),
+        }
+    }
+
+    /// The line of the refusal for `kind` at the byte `at` of `bytes`,
+    /// which keeps `at` as it is and, where the bytes are a text, is the
+    /// refusal of the text.
+    fn line_of_refusal<K: Reason + PartialEq>(kind: K, bytes: &[u8], at: usize) -> usize {
+        let refusal = Refusal::in_bytes(kind, bytes, at);
+        assert_eq!(refusal.at(), at, "the refusal moved its byte");
+        if let Ok(text) = std::str::from_utf8(bytes) {
+            assert_eq!(
+                refusal,
+                Refusal::new(kind, text, at),
+                "the bytes and the text disagree"
+            );
+        }
+        refusal.line()
     }
 
     /// How long `text` is in each measure, which it fits and is one too

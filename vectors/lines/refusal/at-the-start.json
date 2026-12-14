@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "refusal/at-the-start",
+  "input": {
+    "hex": "610a62",
+    "ends": "all",
+    "at": 0
+  },
+  "expect": {
+    "ok": 1
+  }
+}

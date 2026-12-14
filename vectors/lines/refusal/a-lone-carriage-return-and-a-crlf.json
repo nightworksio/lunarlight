@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "refusal/a-lone-carriage-return-and-a-crlf",
+  "input": {
+    "hex": "0d0d0a",
+    "ends": "all",
+    "at": 3
+  },
+  "expect": {
+    "ok": 3
+  }
+}

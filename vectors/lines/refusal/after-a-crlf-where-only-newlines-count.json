@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "refusal/after-a-crlf-where-only-newlines-count",
+  "input": {
+    "hex": "610d0a62",
+    "ends": "newline",
+    "at": 3
+  },
+  "expect": {
+    "ok": 2
+  }
+}

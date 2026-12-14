@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "refusal/past-a-final-lone-carriage-return-where-only-newlines-count",
+  "input": {
+    "hex": "610d",
+    "ends": "newline",
+    "at": 5
+  },
+  "expect": {
+    "ok": 1
+  }
+}
