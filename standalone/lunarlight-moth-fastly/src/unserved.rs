@@ -2,7 +2,6 @@
 
 use std::fmt;
 
-use http::StatusCode;
 use lunarlight_moth::{Response, StartError};
 
 /// Why the host answers a request itself: the application could not be
@@ -42,14 +41,9 @@ impl Unserved {
         }
     }
 
-    /// The status it is answered with: `503` for an application that is
+    /// The response it is answered with: `503` for an application that is
     /// not there to answer, `400` for a request it cannot be handed, and
-    /// `500` for an application that waits.
-    pub(crate) const fn status(&self) -> StatusCode {
-        self.common().status()
-    }
-
-    /// The response it is answered with: its status, and no body.
+    /// `500` for an application that waits, with no body.
     pub(crate) fn response(&self) -> Response {
         self.common().response()
     }

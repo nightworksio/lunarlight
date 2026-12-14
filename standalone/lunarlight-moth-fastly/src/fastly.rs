@@ -30,7 +30,7 @@ where
     C: Send + Sync + 'static,
 {
     fastly::init();
-    let built = build();
+    let made = build();
     let mut request = fastly::Request::from_client();
     let body = request.take_body();
     let received = Received {
@@ -40,7 +40,7 @@ where
         headers: request.get_headers(),
         body,
     };
-    let response = respond(built, SystemRandom, received).unwrap_or_else(|unanswered| {
+    let response = respond(made, SystemRandom, received).unwrap_or_else(|unanswered| {
         // Nothing is left to do where the line cannot be written.
         let _ = writeln!(std::io::stderr(), "{}", unanswered.line);
         unanswered.unserved.response()

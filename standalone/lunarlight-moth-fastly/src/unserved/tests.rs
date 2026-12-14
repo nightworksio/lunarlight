@@ -31,7 +31,6 @@ fn each_is_answered_with_its_status_and_no_body() {
         (Unserved::Body, 400),
         (Unserved::AnswerWaiting, 500),
     ] {
-        assert_eq!(unserved.status(), status, "{unserved}");
         assert_eq!(unserved.common().status(), status, "{unserved}");
         let response = unserved.response();
         assert_eq!(response.status(), status, "{unserved}");
