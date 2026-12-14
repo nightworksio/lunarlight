@@ -56,6 +56,8 @@ test('of equally near names, one the name begins wins, and then the first', () =
     expect(nearest('abcdef', ['abcdxf', 'abcdefgh', 'abcdefg'])).toBe('abcdefg');
     expect(nearest('abcdef', ['abcdefg', 'abcdeg'])).toBe('abcdefg');
     expect(nearest('ab', ['ab', 'abc'])).toBe('ab');
+    expect(nearest('abc', ['abcd', 'abcde'])).toBe('abcd');
+    expect(nearest('abcdef', ['abcdefg', 'abcdefgh'])).toBe('abcdefg');
 });
 
 test('known names are read as they come, and the first of equals is the one', () => {
@@ -131,4 +133,23 @@ test('a budget of what is no count is refused', () => {
 
 test('a long name far from every known one is answered without counting it', () => {
     expect(nearest('a'.repeat(1 << 20), ['a', 'b'])).toBeUndefined();
+});
+
+test('a name found as it is ends the search, and no known name after it is read', () => {
+    function* known(): Generator<string> {
+        yield 'mix';
+        yield 'MAX';
+        throw new Error('a known name after an exact one was read');
+    }
+    expect(nearest('max', known())).toBe('MAX');
+});
+
+// Each of these would count a table of some billions of cells, which no test waits for.
+test('a known name whose length alone is past the budget is passed over uncounted', () => {
+    const asked = 'a'.repeat(1 << 12);
+    expect(nearest(asked, [asked + 'b'.repeat(1 << 20)], Budget.of(0, 0))).toBeUndefined();
+});
+
+test('a count stops at the first row whose every cell is past the budget', () => {
+    expect(nearest('a'.repeat(1 << 16), ['b'.repeat(1 << 16)], Budget.of(0, 0))).toBeUndefined();
 });
