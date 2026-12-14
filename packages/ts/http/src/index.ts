@@ -96,6 +96,7 @@ export {
     type PercentKind,
     UNRESERVED,
     formFields,
+    isSegmentValue,
     percentDecode,
     percentDecodeText,
     percentEncode,

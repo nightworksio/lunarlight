@@ -259,7 +259,9 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   wrote into its bytes, a `%` that starts no escape as itself, and
   `percentDecodeText` reads a value that has to mean one thing,
   refusing that `%` and bytes that are no UTF-8 with a `PercentError` that
-  names the byte and never the text.
+  names the byte and never the text. `isSegmentValue` tells whether a value
+  can be a whole segment of a path: not empty, `.` or `..`, which no
+  encoding keeps from reading as no segment or as climbing out of one.
 
 A URL to be read and written as a browser does is the platform's `URL`, which
 every runtime this runs in has; nothing here stands in for it.

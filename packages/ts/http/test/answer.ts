@@ -49,6 +49,7 @@ import {
     mailDate,
     hasLogin,
     hostAndPort,
+    isSegmentValue,
     isToken,
     NextPageError,
     linksAsWrittenOf,
@@ -223,6 +224,10 @@ export function answer(input: Fields): unknown {
     if (path.startsWith('token/check/')) {
         fields(input, ['case', 'text']);
         return isToken(text(input['text']));
+    }
+    if (path.startsWith('segment/check/')) {
+        fields(input, ['case', 'text']);
+        return isSegmentValue(text(input['text']));
     }
     if (path.startsWith('next/')) {
         fields(input, ['case', 'headers', 'page', 'reading']);

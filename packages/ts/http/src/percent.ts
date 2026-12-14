@@ -64,6 +64,15 @@ export function percentEncode(
 }
 
 /**
+ * Whether `value` can be a whole segment of a path, written by {@link percentEncode}: it is not
+ * empty, `.` or `..`, which a URL reads as no segment or as climbing out of one, however it is
+ * encoded.
+ */
+export function isSegmentValue(value: string): boolean {
+    return value !== '' && value !== '.' && value !== '..';
+}
+
+/**
  * `bytes`, or a text's UTF-8, as a form writes a value, as the WHATWG URL standard writes
  * `application/x-www-form-urlencoded`: what {@link FORM_KEPT} keeps as it is, a space as `+`, and
  * every other byte escaped, a `+` among them.

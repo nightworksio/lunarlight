@@ -6,6 +6,7 @@ import {
     PercentError,
     UNRESERVED,
     formFields,
+    isSegmentValue,
     percentDecode,
     percentDecodeText,
     percentEncode,
@@ -146,4 +147,9 @@ test('a long text is refused where it goes wrong, and a long form read, in littl
     expect(fields[1]).toEqual(['b c', 'd e']);
     // Holding a pair or a string for each byte took some hundred bytes a byte.
     expect(process.memoryUsage().heapUsed - before).toBeLessThan(64_000_000);
+});
+
+test('a whole path segment is anything but empty, one dot or two', () => {
+    expect(['', '.', '..'].map(isSegmentValue)).toEqual([false, false, false]);
+    expect(['...', '.a', 'a/b', '%2E%2E'].map(isSegmentValue)).toEqual([true, true, true, true]);
 });
