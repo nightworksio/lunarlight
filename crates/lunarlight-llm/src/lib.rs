@@ -117,6 +117,8 @@ mod questions;
 mod refusal;
 mod schema;
 mod spin;
+#[cfg(test)]
+mod testing;
 mod typesafe;
 mod workers;
 mod write;

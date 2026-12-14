@@ -2,16 +2,7 @@ use serde_json::json;
 
 use super::*;
 use crate::ask::{Image, ImageType, Message};
-
-fn schema() -> Schema {
-    Schema::new(json!({
-        "type": "object",
-        "properties": { "priority": { "type": "string", "enum": ["high", "low"] } },
-        "required": ["priority"],
-        "additionalProperties": false
-    }))
-    .unwrap()
-}
+use crate::testing::schema;
 
 fn ask(model: &str) -> Ask {
     Ask::new(model, schema(), 64)
