@@ -18,6 +18,10 @@
 //! back as itself, an attestation, whose key taken has the id asked for and
 //! has signed nothing, and an assertion, whose key taken is the one given
 //! with its counter gone up.
+//!
+//! They are also Android's key attestation's: a configuration, and a chain
+//! of the fuzzer's certificates checked to `ROOT`, whose key taken is the
+//! first certificate's, made for the one app taken at a level taken.
 
 #![no_main]
 
@@ -29,7 +33,7 @@ use libfuzzer_sys::fuzz_target;
 use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey};
 use lunarlight_testkit::answered;
 use lunarlight_webauthn::{
-    AppAttest, AppKey, Attestation, AuthenticationResponse, AuthenticatorData, Ceremony,
+    AndroidAttest, AppAttest, AppKey, Attestation, AuthenticationResponse, AuthenticatorData, Ceremony,
     CredentialRecord, MOST_ID_BYTES, RegistrationResponse, RelyingParty,
 };
 
@@ -63,6 +67,14 @@ fn every_format() -> String {
 fn app_attest() -> String {
     format!(
         r#"{{"app_ids":["1234567890.com.example.myapp"],"environments":["production","development"],"roots":["{ROOT}"]}}"#
+    )
+}
+
+/// An Android key attestation check of any security level, for one app,
+/// its chains checked to `ROOT`.
+fn android_attest() -> String {
+    format!(
+        r#"{{"apps":[{{"package":"com.example.app","signatures":["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"]}}],"security_level":"software","roots":["{ROOT}"]}}"#
     )
 }
 
@@ -209,5 +221,17 @@ fuzz_target!(|case: Case| {
         assert!(asserted.key().counter() > key.counter());
         assert_eq!(asserted.key().key_id(), key.key_id());
         assert_eq!(asserted.key().app_id(), key.app_id());
+    }
+
+    let _ = AndroidAttest::from_json(&case.json);
+    let check = AndroidAttest::from_json(android_attest().as_bytes()).expect("an Android check");
+    // The fuzzer's bytes as the key's certificate and the one above it, and
+    // the challenge.
+    let chain = [&case.data[..], &case.signature[..]];
+    let attested = answered(check.attest(&Yes, &chain, &case.json, now)).expect(WAITED);
+    if let Ok(attested) = attested {
+        assert_eq!(attested.package(), "com.example.app");
+        assert!(check.apps().iter().any(|app| app.package() == attested.package()));
+        assert!(attested.security_level() >= check.security_level());
     }
 });
