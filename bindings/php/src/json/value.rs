@@ -46,6 +46,7 @@ impl JsonNumber {
 #[php(name = "Lunarlight\\Json\\JsonObject")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
+#[derive(Default)]
 pub struct JsonObject {
     tree: Arc<Tree>,
     at: usize,

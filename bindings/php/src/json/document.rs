@@ -109,6 +109,7 @@ impl Json {
 #[php(name = "Lunarlight\\Json\\Document")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
+#[derive(Default)]
 pub struct Document {
     tree: Arc<Tree>,
 }
@@ -173,8 +174,8 @@ impl Document {
     /// None in practice: an `Error` where the text is not read again.
     pub fn pointed(&self, pointer: &Pointer) -> PhpResult<Option<Node>> {
         let document = self.tree.read()?;
-        let pointed = document.pointed(&pointer.0);
-        let at = pointed.and_then(|node| self.tree.place_of(&node));
+        let node = document.pointed(&pointer.0);
+        let at = node.and_then(|node| self.tree.place_of(&node));
         Ok(at.map(|at| Node::at(&self.tree, at)))
     }
 

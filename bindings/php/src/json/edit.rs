@@ -16,8 +16,12 @@ use crate::failure;
 use crate::number::count;
 use crate::thrown::made_by_factories;
 
-/// A value a caller writes, as PHP holds it until it is written.
+/// A value a caller writes, as PHP holds it until it is written. `null`
+/// is what an object PHP makes with no constructor holds, which PHP never
+/// makes of a final class of an extension.
+#[derive(Default)]
 pub(super) enum Held {
+    #[default]
     Null,
     Bool(bool),
     Number(String),
@@ -37,7 +41,7 @@ pub(super) enum Held {
 #[php(name = "Lunarlight\\Json\\NewValue")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct NewValue(pub(super) Arc<Held>);
 
 #[php_impl]

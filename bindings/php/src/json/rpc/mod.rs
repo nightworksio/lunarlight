@@ -94,10 +94,12 @@ pub enum RpcFlaw {
 }
 
 /// An id as PHP holds it: a number as it is written, a string, or `null`.
-#[derive(Clone)]
+/// `null` is what an object PHP makes with no constructor holds.
+#[derive(Clone, Default)]
 pub(super) enum HeldId {
     Number(String),
     String(String),
+    #[default]
     Null,
 }
 

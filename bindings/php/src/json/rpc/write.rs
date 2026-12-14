@@ -232,11 +232,20 @@ enum Outcome {
     Error(RpcFailure),
 }
 
+/// The result `null`: what an object PHP makes with no constructor holds,
+/// which PHP never makes of a final class of an extension.
+impl Default for Outcome {
+    fn default() -> Self {
+        Self::Result(Arc::default())
+    }
+}
+
 /// A reply a server writes. Only its factories make one.
 #[php_class]
 #[php(name = "Lunarlight\\Json\\RpcReply")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
+#[derive(Default)]
 pub struct RpcReply {
     version: RpcVersion,
     id: HeldId,

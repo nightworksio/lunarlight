@@ -23,7 +23,7 @@ use crate::thrown::made_by_factories;
 #[php(name = "Lunarlight\\Json\\RpcRequest")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct RpcRequest {
     tree: Arc<Tree>,
     version: RpcVersion,
@@ -82,7 +82,7 @@ impl RpcRequest {
 #[php(name = "Lunarlight\\Json\\RpcFault")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct RpcFault {
     tree: Arc<Tree>,
     code: Option<i64>,
@@ -126,6 +126,20 @@ pub struct RpcAnswer {
     version: RpcVersion,
     id: Option<HeldId>,
     outcome: Result<usize, RpcFault>,
+}
+
+/// An answer of 1.0 to no id with the first value of no text as its
+/// result: what an object PHP makes with no constructor holds, which PHP
+/// never makes of a final class of an extension.
+impl Default for RpcAnswer {
+    fn default() -> Self {
+        Self {
+            tree: Arc::default(),
+            version: RpcVersion::default(),
+            id: None,
+            outcome: Ok(0),
+        }
+    }
 }
 
 #[php_impl]
@@ -172,7 +186,7 @@ impl RpcAnswer {
 #[php(name = "Lunarlight\\Json\\RpcInvalid")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct RpcInvalid {
     reason: RpcFlaw,
     at: usize,
@@ -244,6 +258,7 @@ enum Item {
 #[php(name = "Lunarlight\\Json\\RpcBatched")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
+#[derive(Default)]
 pub struct RpcBatched {
     batch: bool,
     items: Vec<Item>,

@@ -19,7 +19,10 @@ use crate::units::TimeUnit;
 
 /// A text read as JSON: the text, the options it was read with, every
 /// value in the order it starts in the text, and each member whose key an
-/// earlier member of its object has.
+/// earlier member of its object has. An empty one, of no text, is what an
+/// object PHP makes with no constructor holds, which PHP never makes of a
+/// final class of an extension.
+#[derive(Default)]
 pub(super) struct Tree {
     text: String,
     options: Options,
@@ -267,7 +270,7 @@ pub(super) fn span(range: &Range<usize>) -> Vec<i64> {
 #[php(name = "Lunarlight\\Json\\Node")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct Node {
     tree: Arc<Tree>,
     at: usize,
@@ -447,6 +450,7 @@ pub(super) fn listed(list: ZBox<ZendHashTable>) -> PhpResult<Zval> {
 #[php(name = "Lunarlight\\Json\\Key")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
+#[derive(Default)]
 pub struct Key {
     tree: Arc<Tree>,
     at: usize,
