@@ -9,7 +9,6 @@
 declare(strict_types=1);
 
 namespace Lunarlight\Secret {
-    use Closure;
     use JsonSerializable;
     use SensitiveParameter;
     use Stringable;
@@ -96,8 +95,8 @@ namespace Lunarlight\Secret {
         /** The text with every secret redacted. */
         public function redacted(): string {}
 
-        /** @param Closure(Secret): string $marker what stands in for each secret */
-        public function redactedWith(Closure $marker): string {}
+        /** @param callable(Secret): string $marker what stands in for each secret */
+        public function redactedWith(callable $marker): string {}
 
         /** @return list<Secret> */
         public function secrets(): array {}
@@ -112,7 +111,7 @@ namespace Lunarlight\Secret {
          * longest value first.
          *
          * @param list<Secret> $secrets
-         * @param Closure(Secret): string $marker
+         * @param callable(Secret): string $marker
          * @throws ValueError where the text or a secret is not UTF-8
          */
         public static function withoutSecrets(
@@ -120,7 +119,7 @@ namespace Lunarlight\Secret {
             string $text,
             #[SensitiveParameter]
             array $secrets,
-            Closure $marker,
+            callable $marker,
         ): string {}
 
         public function __toString(): string {}
@@ -168,8 +167,8 @@ namespace Lunarlight\Secret {
         /** @throws ValueError where `most` is below zero */
         public function excerpt(#[SensitiveParameter] string $said, int $most): string {}
 
-        /** @param Closure(string): bool $vouches which names keep their values */
-        public function withheldBy(#[SensitiveParameter] string $line, Closure $vouches): string {}
+        /** @param callable(string): bool $vouches which names keep their values */
+        public function withheldBy(#[SensitiveParameter] string $line, callable $vouches): string {}
 
         public function withoutQuery(#[SensitiveParameter] string $value): string {}
 
