@@ -24,23 +24,23 @@ const PART: usize = 8192;
 ///
 /// Where `body` broke off before its end, or before the byte past `most`.
 pub(crate) fn read(
-    mut body: impl Read,
+    body: &mut dyn Read,
     headers: &HeaderMap,
     most: Option<usize>,
 ) -> io::Result<Vec<u8>> {
     let mut taken = Taken::new(most, headers);
     let mut part = [0_u8; PART];
     while let Some(wanted) = taken.wanted() {
-        let Some(into) = part.get_mut(..wanted.min(PART)) else {
-            break;
-        };
-        let size = match body.read(into) {
+        // A read is held to what is wanted, so no byte past it is asked of
+        // the client.
+        let wanted = u64::try_from(wanted).unwrap_or(u64::MAX);
+        let size = match Read::take(&mut *body, wanted).read(&mut part) {
             Ok(0) => break,
             Ok(size) => size,
             Err(error) if error.kind() == ErrorKind::Interrupted => continue,
             Err(error) => return Err(error),
         };
-        taken.took(into.get(..size).unwrap_or_default());
+        taken.took(part.get(..size).unwrap_or_default());
     }
     Ok(taken.into_body())
 }

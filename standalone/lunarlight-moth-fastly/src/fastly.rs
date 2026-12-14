@@ -38,7 +38,7 @@ where
         url: request.get_url_str(),
         version: request.get_version(),
         headers: request.get_headers(),
-        body,
+        body: Box::new(body),
     };
     let response = respond(made, SystemRandom, received).unwrap_or_else(|unanswered| {
         // Nothing is left to do where the line cannot be written.

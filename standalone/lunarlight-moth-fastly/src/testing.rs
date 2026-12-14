@@ -2,6 +2,8 @@
 //! request as Fastly hands one over.
 
 use std::io::{self, Read};
+use std::iter::Map;
+use std::slice;
 
 use http::{HeaderName, HeaderValue, Method, Version};
 
@@ -18,17 +20,30 @@ impl Read for Broken {
 }
 
 /// A request of `method` to `url` over HTTP/1.1, with `headers` and `body`.
-pub(crate) fn received<'h, R: Read>(
+pub(crate) fn received<'h>(
     method: &'h Method,
     url: &'h str,
     headers: &'h [(HeaderName, HeaderValue)],
-    body: R,
-) -> Received<'h, impl Iterator<Item = (&'h HeaderName, &'h HeaderValue)>, R> {
+    body: impl Read + 'h,
+) -> Received<'h, Pairs<'h>> {
     Received {
         method,
         url,
         version: Version::HTTP_11,
-        headers: headers.iter().map(|(name, value)| (name, value)),
-        body,
+        headers: headers.iter().map(pair),
+        body: Box::new(body),
     }
+}
+
+/// The headers of a request the tests make, as Fastly's library hands them
+/// over: one type, whatever the body, so a request is served through one
+/// instantiation of the host's code, which is measured whole.
+pub(crate) type Pairs<'h> = Map<
+    slice::Iter<'h, (HeaderName, HeaderValue)>,
+    fn(&'h (HeaderName, HeaderValue)) -> (&'h HeaderName, &'h HeaderValue),
+>;
+
+/// A header, as a name and a value apart.
+fn pair((name, value): &(HeaderName, HeaderValue)) -> (&HeaderName, &HeaderValue) {
+    (name, value)
 }

@@ -22,7 +22,7 @@ fn a_request_is_its_method_its_url_its_version_its_headers_and_its_body() {
         url: "https://notes.example/notes/7?sort=new",
         version: Version::HTTP_2,
         headers: headers.iter().map(|(name, value)| (name, value)),
-        body: &b"hello"[..],
+        body: Box::new(&b"hello"[..]),
     };
     let request = received.request(None).unwrap();
     assert_eq!(request.method(), Method::POST);
@@ -68,7 +68,7 @@ fn a_url_that_is_no_uri_is_refused() {
             url,
             version: Version::HTTP_11,
             headers: Vec::<(&HeaderName, &HeaderValue)>::new(),
-            body: Broken,
+            body: Box::new(Broken),
         };
         assert!(
             matches!(received.request(None), Err(Unserved::Target)),
@@ -98,7 +98,7 @@ fn a_body_that_breaks_off_is_refused() {
         url: "https://notes.example/notes",
         version: Version::HTTP_11,
         headers: Vec::<(&HeaderName, &HeaderValue)>::new(),
-        body: Broken,
+        body: Box::new(Broken),
     };
     assert!(matches!(received.request(Some(16)), Err(Unserved::Body)));
 }

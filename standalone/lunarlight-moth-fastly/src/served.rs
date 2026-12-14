@@ -1,7 +1,6 @@
 //! One request answered by an application that is built, started and run
 //! for that request alone, as a Compute service is.
 
-use std::io::Read;
 use std::task::Poll;
 
 use http::{HeaderName, HeaderValue};
@@ -68,15 +67,14 @@ fn said(unserved: &Unserved) -> String {
 /// [`Unserved::Target`] and [`Unserved::Body`] where the request could not
 /// be read; and [`Unserved::AnswerWaiting`] where the answer was not done
 /// when polled.
-pub(crate) fn respond<'h, C, E, H, R>(
+pub(crate) fn respond<'h, C, E, H>(
     built: Result<App<C>, E>,
     random: impl Random + Send + 'static,
-    received: Received<'h, H, R>,
+    received: Received<'h, H>,
 ) -> Result<Response, Unanswered>
 where
     C: Send + Sync + 'static,
     H: IntoIterator<Item = (&'h HeaderName, &'h HeaderValue)>,
-    R: Read,
 {
     let app = built
         .map_err(|_| Unanswered::shipped(Unserved::Unbuilt))?

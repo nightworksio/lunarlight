@@ -1,6 +1,6 @@
 use std::convert::Infallible;
 use std::future;
-use std::io;
+use std::io::{self, Read};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 

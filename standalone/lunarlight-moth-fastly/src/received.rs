@@ -11,7 +11,10 @@ use crate::unserved::Unserved;
 /// A request as the host received it: its method, its URL, its version and
 /// its headers as Fastly's library holds them, which are the `http` crate's
 /// types, and its body, not yet read.
-pub(crate) struct Received<'h, H, R> {
+///
+/// The body is read through one type, so that reading it is one function
+/// whatever the host hands over.
+pub(crate) struct Received<'h, H> {
     /// Its method.
     pub(crate) method: &'h Method,
     /// Its whole URL, as Fastly writes it: scheme, host, path and query.
@@ -21,13 +24,12 @@ pub(crate) struct Received<'h, H, R> {
     /// Its headers, in the order they arrived.
     pub(crate) headers: H,
     /// Its body.
-    pub(crate) body: R,
+    pub(crate) body: Box<dyn Read + 'h>,
 }
 
-impl<'h, H, R> Received<'h, H, R>
+impl<'h, H> Received<'h, H>
 where
     H: IntoIterator<Item = (&'h HeaderName, &'h HeaderValue)>,
-    R: Read,
 {
     /// The request, with as much of its body as an application that reads
     /// at most `most` bytes of one is handed (`body::read`).
@@ -41,13 +43,13 @@ where
     ///
     /// [`Unserved::Target`] where its URL is no URI the `http` crate reads,
     /// and [`Unserved::Body`] where its body broke off before it was read.
-    pub(crate) fn request(self, most: Option<usize>) -> Result<Request<Vec<u8>>, Unserved> {
+    pub(crate) fn request(mut self, most: Option<usize>) -> Result<Request<Vec<u8>>, Unserved> {
         let uri = Uri::try_from(self.url).map_err(|_| Unserved::Target)?;
         let mut headers = HeaderMap::new();
         for (name, value) in self.headers {
             headers.append(name.clone(), value.clone());
         }
-        let body = body::read(self.body, &headers, most).map_err(|_| Unserved::Body)?;
+        let body = body::read(self.body.as_mut(), &headers, most).map_err(|_| Unserved::Body)?;
         let mut request = Request::new(body);
         *request.method_mut() = self.method.clone();
         *request.uri_mut() = uri;
