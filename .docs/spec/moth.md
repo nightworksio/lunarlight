@@ -219,11 +219,64 @@ on for each part below):
   Connect through `oauth` and `webhook`'s ID tokens; passkeys through
   `webauthn`; sessions in a cookie of `http`'s, with a CSRF check on every
   request that changes something.
-- **Guards.** CORS; an Origin and DNS-rebinding guard; an inbound rate
-  limit over the store (P9.96).
+- **Guards.** Each is off until the application declares it, as each
+  needs what only the application knows, and each holds a request before
+  any route sees it, as the section below says.
 - **Streams and connections.** A response streamed as server-sent events
   through `sse`, and a connection upgraded to a WebSocket through
   `socket`, on a host that holds a connection.
+
+### Guards
+
+- **Where a request was sent.** `App::listening` takes `http`'s
+  `Listening`: the port a request names, whether the application is
+  served over TLS, whether it is offered past this machine, and the names
+  it answers to besides loopback's. A request whose `Host` is missing,
+  sent twice or names another host is `misdirected` (421): a name rebound
+  to the application's address carries the name it was rebound from. One
+  whose `Origin` is sent twice, cannot be read, is `null` or names an
+  origin that is neither the application's nor one its CORS lets in is
+  `cross_origin` (403). A request with no `Origin` is let through, as a
+  script sends none and a browser always does. Both are refused before
+  the body limit, so a rebound request costs nothing to read.
+- **CORS.** `App::cors` takes a `Cors`: every origin, answered `*`, or a
+  list of origins, each an origin alone, compared as a browser writes
+  one; the methods and the headers a page may send besides those every
+  page may, the headers of an answer it may read, whether it may send its
+  credentials, which every origin may not, and how long a browser keeps
+  an answer to a preflight. A preflight, an `OPTIONS` with an `Origin` and
+  an `Access-Control-Request-Method`, is answered before any route, `204`
+  with what is let in, or refused `preflight` (403) where its origin, the
+  method it asks for or a header is not; `GET`, `HEAD` and `POST` are let
+  in unlisted, and a method is compared as it is written. Every other
+  answer, a refusal and a problem among them, says that a page of an
+  origin let in may read it, and varies by `Origin` where the origins are
+  listed; a preflight's varies by the method and the headers it asks for
+  too. The answers are the shared vectors of `vectors/moth/cors/`.
+- **Rate limits.** `App::rate_limits` takes `RateLimits` over `store`'s
+  `Limiter` (P9.96), whose buckets every instance shares through the
+  host's `Kv`. Each limit is added with what makes a subject of a
+  request, the client's `Peer` or an account or nothing, and a limit that
+  makes none does not hold it, which is how a limit guards one route. A
+  request is held to every limit that holds it, after the guards above,
+  the body limit and a preflight, which cost a limit nothing; one past a
+  limit is `rate_limited` (429), named by the limit, with a `Retry-After`
+  of the wait in whole seconds, rounded up, and reaches no handler.
+  Whether a limit lets a request through where its store does not answer
+  is the application's to say of each, `Fails::Open` or `Fails::Closed`:
+  closed for one that guards a sign-in, open for a courtesy; `store`
+  stays neutral. A closed limit that cannot be kept refuses the request
+  as `limit_unkept` (503); an open one lets it through, and the log says
+  the store failed. The chain is asked once, and where the store fails,
+  the closed limits are asked again alone.
+- **The client.** Each host puts a `Peer` beside each request, the
+  address its client came from, which a limit holds a client by, an IPv6
+  address by its `/64`, and a handler takes as `Option<Peer>`: a native
+  process the address that connected, Lambda its event's `sourceIp`,
+  Fastly the client's address, and Workers and Spin the header their
+  platform writes over the client's, `CF-Connecting-IP` and
+  `spin-client-addr`. No host reads a header a client may write, such as
+  `X-Forwarded-For`.
 
 ### Starting
 
