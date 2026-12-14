@@ -53,6 +53,17 @@
           "ref": null,
           "ref_kind": null,
           "created": null
+        },
+        {
+          "id": 6,
+          "said": "opened",
+          "action": null,
+          "actor": null,
+          "repository": null,
+          "repository_id": 15,
+          "ref": null,
+          "ref_kind": null,
+          "created": null
         }
       ],
       "cut": false,
