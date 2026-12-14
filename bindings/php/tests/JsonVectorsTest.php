@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use Closure;
 use Lunarlight\Json\Document;
 use Lunarlight\Json\Edits;
 use Lunarlight\Json\Integers;
@@ -205,33 +206,44 @@ final class JsonVectorsTest extends VectorsTestCase
         };
     }
 
-    /** The edit `edit` asks for, made in `session`. */
-    private static function made(Input $edit, Session $session): void
+    /**
+     * The edit `edit` asks for, to be made in a session: every field of it is read now, so that a
+     * text the session refuses leaves none of it unread.
+     *
+     * @return Closure(Session): void
+     */
+    private static function asked(Input $edit): Closure
     {
         $path = self::path($edit);
         $value = self::written($edit->any('value'));
-        switch ($edit->text('op')) {
-            case 'set':
-                $session->set($path, $value);
-                break;
-            case 'put':
-                $session->put($path, $value);
-                break;
-            case 'insert':
-                $session->insert($path, $edit->text('key'), $value);
-                break;
-            case 'insert_at':
-                $session->insertAt($path, $edit->number('index'), $edit->text('key'), $value);
-                break;
-            case 'remove':
-                $session->remove($path);
-                break;
-            case 'rename':
-                $session->rename($path, $edit->text('key'));
-                break;
-            default:
-                throw new RuntimeException('no such op');
-        }
+        $op = $edit->text('op');
+        $key = \in_array($op, ['insert', 'insert_at', 'rename'], true) ? $edit->text('key') : '';
+        $index = $op === 'insert_at' ? $edit->number('index') : 0;
+
+        return static function (Session $session) use ($op, $path, $value, $key, $index): void {
+            switch ($op) {
+                case 'set':
+                    $session->set($path, $value);
+                    break;
+                case 'put':
+                    $session->put($path, $value);
+                    break;
+                case 'insert':
+                    $session->insert($path, $key, $value);
+                    break;
+                case 'insert_at':
+                    $session->insertAt($path, $index, $key, $value);
+                    break;
+                case 'remove':
+                    $session->remove($path);
+                    break;
+                case 'rename':
+                    $session->rename($path, $key);
+                    break;
+                default:
+                    throw new RuntimeException('no such op');
+            }
+        };
     }
 
     /** @return array{edits: list<array{int, int, string}>, text: string} */
@@ -248,11 +260,12 @@ final class JsonVectorsTest extends VectorsTestCase
     private static function session(Input $input): array
     {
         $given = $input->text('text');
+        $asked = array_map(self::asked(...), $input->objects('edits'));
         $session = new Session($given, self::limits($input), self::layout($input));
         $refused = [];
-        foreach ($input->objects('edits') as $place => $edit) {
+        foreach ($asked as $place => $made) {
             try {
-                self::made($edit, $session);
+                $made($session);
             } catch (JsonError $wrong) {
                 $refused[] = ['edit' => $place, 'error' => $wrong->kind(), 'at' => $wrong->at, 'line' => $wrong->textLine];
             }
