@@ -189,9 +189,10 @@ while a reader of a header never refuses for its bytes but skips the entry.
 Every editor of a structured text names its edits and refusals as
 `lunarlight-json`'s session does.
 7. **One answer, three languages.** Every engine component has
-   `vectors/<component>/*.json`. The Rust tests, the PHP extension, the TS
-   package and the wasm build all run the same files, each for the
-   components it has. A
+   `vectors/<component>/*.json`. The Rust tests, the bridge and the C ABI,
+   the PHP extension, the Python packages, the Go module, the TS package
+   and the wasm build all run the same files, each for the components it
+   has. A
    vector that one implementation fails fails CI. A project outside the
    repository is held to the same vectors by a runner of its own, written
    to the contract in `vectors/README.md`, which `lunarlight-check` runs.
@@ -704,8 +705,10 @@ lunarlight/
   crate by its layers and by default, among them), deny and
   cargo audit, typos, lychee, markdownlint, the line cap, gitleaks, the
   sign-offs, actionlint + zizmor + shellcheck over the workflows and
-  scripts, the scripts' own tests, and vectors in every implementation that
-  exists: the crate, the extension, the TS package and the module. CI runs the same, the mutants, and each
+  scripts, the scripts' own tests, and vectors in every implementation
+  `vectors/run.sh` finds: the crate, the bridge, the C ABI, the TS package
+  and the module. CI runs the same, the vectors of the extension, the
+  Python packages and the Go module in a job of each, the mutants, and each
   of Moth's hosts built for the target it runs on (2.4), as
   `just moth-hosts` does.
 - The gate is the kit's reusable workflows, which any project calls

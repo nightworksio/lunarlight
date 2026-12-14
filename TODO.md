@@ -623,7 +623,8 @@ the owner's choices, is in a file of its own part:
 ## Release 0.1.0 (agent: `lunarlight-architect`)
 
 - [ ] All P0–P4 boxes ticked, vectors green in every
-      implementation (Rust, the PHP extension, the TS packages and the wasm
+      implementation (Rust, the bridge and the C ABI, the PHP extension,
+      the Python packages, the Go module, the TS packages and the wasm
       build), fuzzers run 1h each without a finding.
 - [ ] Flip `publish = true`, publish crates, Packagist and npm, tag `v0.1.0`,
       and announce it. The release copies `LICENSE.md` into each crate,

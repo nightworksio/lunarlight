@@ -1,8 +1,9 @@
 # Vectors
 
 A vector is one input and the answer every implementation must give for it.
-The Rust crate, the PHP extension, the TypeScript package and the wasm
-build of a component all read the same files, so "the same input gives the
+The Rust crate, the bridge and the C ABI over it, the PHP extension, the
+Python packages, the Go module, the TypeScript package and the wasm build
+each read the same files for the components they carry, so "the same input gives the
 same answer in every language" is a test that runs, not a promise (SPEC 2.1, principle 7; [ADR-0003](../.docs/adr/0003-one-answer-in-three-languages.md)).
 
 An implementation outside this repository can be held to the same answers:
@@ -389,13 +390,14 @@ runs the vectors through it. It finds them by where they are:
 | Implementation | It exists when | It is run with |
 |----------------|----------------|----------------|
 | Rust | `crates/lunarlight-<component>/tests/vectors.rs` exists | `cargo nextest run -p lunarlight-<component> --test vectors` |
+| bridge | `bindings/bridge/` is in the workspace | `cargo nextest run -p lunarlight-bridge --all-features --test vectors` |
+| C ABI | `bindings/c/` is in the workspace | `cargo nextest run -p lunarlight-c --all-features --test vectors` |
 | TypeScript package | `packages/ts/<component>/package.json` exists | `pnpm run vectors` in that directory |
 | wasm build | `bindings/wasm/` exists | `bindings/wasm/vectors.sh` |
 
-The PHP extension is the one implementation `run.sh` does not run. It is a
-workspace of its own, which builds against a PHP with `php-config` and
-against libclang, so `just php-ext` runs `bindings/php/vectors.sh`, and a CI
-job of its own does.
+The PHP extension, the Python packages and the Go module are not run here:
+each builds against its own toolchain, and `just php-ext`, `just python
+vectors` and `just go wasm vectors` run them, each in a CI job of its own.
 
 The run passes while an implementation does not exist yet, and it fails
 when:

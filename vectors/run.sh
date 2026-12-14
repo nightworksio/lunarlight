@@ -69,8 +69,6 @@ for runner in crates/lunarlight-*/tests/vectors.rs; do
     continue
   fi
   # nextest fails a run that selects no test, so an empty runner fails too.
-  # The crate's build.rs names its vector directory to cargo, so a vector
-  # added since the last build is built into the runner before it runs.
   chosen "$component" || continue
   run "rust ${component}" cargo nextest run --locked -p "$crate" --all-features --test vectors
 done
@@ -96,9 +94,10 @@ for manifest in packages/ts/*/package.json; do
   run "ts ${component}" pnpm --dir "$package" run vectors
 done
 
-# ext-lunarlight is not run here: it is a workspace of its own, which builds
-# against a PHP with php-config and against libclang, so `just php-ext` and a
-# CI job of its own run its vectors.
+# ext-lunarlight, the Python packages and the Go module are not run here:
+# each builds against its own toolchain, so `just php-ext`, `just python
+# vectors` and `just go wasm vectors` run their vectors, each in a CI job of
+# its own.
 binding=bindings/wasm
 if [[ -d "$binding" && ( -z "${VECTORS_ONLY+set}" || -n "${VECTORS_ONLY// /}" ) ]]; then
   if [[ -x "${binding}/vectors.sh" ]]; then
