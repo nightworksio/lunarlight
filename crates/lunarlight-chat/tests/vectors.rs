@@ -74,7 +74,7 @@
 //!   "vendor" }` with Discord's `application`, Matrix's `prefix` and
 //!   `own`, or Teams' `app` and perhaps `cloud`, and perhaps `at`. The
 //!   delivery is checked as `lunarlight-webhook` checks one, at `now`, and
-//!   `expect` is `{ "refused" }`, its refusal's name, or `{ "ok": {
+//!   `expect` is `{ "error" }`, its refusal's name, or `{ "ok": {
 //!   "read", "acknowledgement" } }`: each interaction read, `{ "kind" }`,
 //!   `ping`, `other`, or `command` with `name`, `text`, `options`, `place`,
 //!   `user`, `reply` and `service`, or `press` with `action`, `value`,
@@ -616,7 +616,7 @@ mod runner {
             let checked = verify(&verifier, &scheme, &headers, body, &keys, &clock);
             let delivery = answered(checked)
                 .unwrap()
-                .map_err(|refusal| json!({ "refused": refusal.kind() }))?;
+                .map_err(|refusal| json!({ "error": refusal.kind() }))?;
             inbox.read(Vouched::Delivery(&delivery), body)
         } else {
             let set = delivered.key_set.as_ref().unwrap().to_string();
@@ -628,7 +628,7 @@ mod runner {
                 .unwrap();
             let checked = answered(checking)
                 .unwrap()
-                .map_err(|refusal| json!({ "refused": refusal.kind() }))?;
+                .map_err(|refusal| json!({ "error": refusal.kind() }))?;
             inbox.read(Vouched::Token(&checked), body)
         };
         read.map(|read| (inbox, read))
