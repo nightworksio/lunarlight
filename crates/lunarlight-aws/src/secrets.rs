@@ -19,7 +19,7 @@ use std::fmt;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_http::{Method, Request, Response};
-use lunarlight_json::{Document, New, Node, Options, Value, parse_unique};
+use lunarlight_json::{Document, New, Node, Options, Value, parse_object};
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
 use zeroize::{Zeroize, Zeroizing};
@@ -386,10 +386,8 @@ fn refusal(status: u16, body: Option<&[u8]>) -> SecretsError {
 /// A member named twice is read as the first by some readers and the last
 /// by others, so a document that has one means two things.
 fn object(body: &[u8]) -> Option<Document<'_>> {
-    let text = std::str::from_utf8(body).ok()?;
     let limits = lunarlight_json::Limits::default().bytes(MOST_ANSWER_BYTES);
-    let document = parse_unique(text, &Options::new().limits(limits)).ok()?;
-    matches!(document.root().value(), Value::Object(_)).then_some(document)
+    parse_object(body, &Options::new().limits(limits)).ok()
 }
 
 /// The text of the member `name` of `root`, where it has one.
