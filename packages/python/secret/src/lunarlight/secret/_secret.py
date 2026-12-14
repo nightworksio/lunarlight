@@ -125,9 +125,7 @@ class Secret(_Redacted):
         """Whether ``other`` has the same name and the same value. Every byte
         is compared whatever the first difference, so the time taken says
         nothing of where they differ."""
-        return self._name == other._name and hmac.compare_digest(
-            self._value().encode(), other._value().encode()
-        )
+        return self._name == other._name and hmac.compare_digest(self._value().encode(), other._value().encode())
 
 
 Segment = str | Secret
@@ -188,10 +186,7 @@ class SecretText(_Redacted):
     def expose(self) -> str:
         """The text with every secret's value, for the code that sends it and
         nothing else."""
-        return "".join(
-            segment.expose() if isinstance(segment, Secret) else segment
-            for segment in self._segments
-        )
+        return "".join(segment.expose() if isinstance(segment, Secret) else segment for segment in self._segments)
 
     def redacted(self) -> str:
         """The text with every secret redacted."""
@@ -200,10 +195,7 @@ class SecretText(_Redacted):
     def redacted_with(self, stand_in: Callable[[Secret], str]) -> str:
         """The text with what ``stand_in`` answers for each secret written in
         its place, and every plain piece as it is."""
-        return "".join(
-            stand_in(segment) if isinstance(segment, Secret) else segment
-            for segment in self._segments
-        )
+        return "".join(stand_in(segment) if isinstance(segment, Secret) else segment for segment in self._segments)
 
     def secrets(self) -> list[Secret]:
         """The secrets of the text, in their order."""

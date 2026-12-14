@@ -44,9 +44,7 @@ def errors(found: list[Any]) -> list[list[Any]]:
 
 def findings(found: list[Any]) -> list[list[Any]]:
     # The category a slip of a key meant follows the place, where there is one.
-    return [
-        [one.kind, one.name, one.start, one.end] + ([] if one.meant is None else [one.meant]) for one in found
-    ]
+    return [[one.kind, one.name, one.start, one.end] + ([] if one.meant is None else [one.meant]) for one in found]
 
 
 def parse(text: str, syntax: str) -> Any:
@@ -90,7 +88,9 @@ def plural_evaluate(asked: dict[str, Any]) -> Any:
             value = refused.kind
         return [value, form]
 
-    return each(asked, lambda value, counts: under_texts(counts, lambda count: counted(PluralForms.parse(value), count)))
+    return each(
+        asked, lambda value, counts: under_texts(counts, lambda count: counted(PluralForms.parse(value), count))
+    )
 
 
 FIELDS = {
@@ -208,10 +208,13 @@ def answer(given: dict[str, Any], expected: Any) -> Any:
     if asked == "arguments":
         return under_texts(held, lambda text: arguments(read(text)))
     if asked == "check":
-        return each(held, lambda locale, messages: under_texts(messages, lambda text: findings(read(text).check(locale))))
+        return each(
+            held, lambda locale, messages: under_texts(messages, lambda text: findings(read(text).check(locale)))
+        )
     if asked == "compare":
         return each(
-            held, lambda source, messages: under_texts(messages, lambda text: findings(read(text).compare(read(source))))
+            held,
+            lambda source, messages: under_texts(messages, lambda text: findings(read(text).compare(read(source)))),
         )
     if asked == "format":
         assert len(held) == len(expected)

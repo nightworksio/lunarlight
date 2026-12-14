@@ -519,7 +519,12 @@ def check_jwks(jwks: Mapping[str, Any] | str | bytes) -> None:
 
     :raises Refused: where they cannot be used.
     """
-    written = jwks if isinstance(jwks, bytes) else (jwks.encode() if isinstance(jwks, str) else json.dumps(dict(jwks)).encode())
+    if isinstance(jwks, bytes):
+        written = jwks
+    elif isinstance(jwks, str):
+        written = jwks.encode()
+    else:
+        written = json.dumps(dict(jwks)).encode()
     try:
         native.webhook_check_jwks(written)
     except Failure as failure:

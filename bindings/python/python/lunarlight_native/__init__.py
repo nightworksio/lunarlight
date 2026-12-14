@@ -86,9 +86,7 @@ def require(component: str, version: str) -> None:
     if found is None:
         raise ImportError(f"lunarlight-native {VERSION} is built without {component}")
     if found != version:
-        raise ImportError(
-            f"lunarlight-native carries {component} {found}, and this package is {version}"
-        )
+        raise ImportError(f"lunarlight-native carries {component} {found}, and this package is {version}")
 
 
 def asked(step: object, answer: Callable[[dict[str, Any]], dict[str, Any]]) -> object:

@@ -216,7 +216,9 @@ def signed_at(headers: list[tuple[str, str]]) -> datetime | None:
         if "timestamp" in name.lower():
             found = digits(value)
         else:
-            entries = [digits(entry.strip().removeprefix("t=")) for entry in value.split(",") if entry.strip().startswith("t=")]
+            entries = [
+                digits(entry.strip().removeprefix("t=")) for entry in value.split(",") if entry.strip().startswith("t=")
+            ]
             entries = [entry for entry in entries if entry is not None]
             if entries:
                 found = entries[0]
@@ -277,7 +279,9 @@ def test_every_signed_delivery_is_signed_again_to_the_same_answer() -> None:
             sent = {**given, "headers": written, "keys": keys}
             assert {"ok": proven(delivered(sent))} == expected, case
             signed[name] += 1
-            if all(any(own.lower() == header.lower() and its == value for own, its in carried) for header, value in written):
+            if all(
+                any(own.lower() == header.lower() and its == value for own, its in carried) for header, value in written
+            ):
                 reproduced[name] += 1
     for name in VENDORS:
         try:
