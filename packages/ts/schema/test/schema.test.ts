@@ -366,9 +366,9 @@ test('a schema of the wrong shape is refused at the keyword that is', () => {
     expect(refused('{"type": {"a": "string"}}')).toEqual(['invalid', 'type']);
     expect(refused('{"multipleOf": 1234567890.123456789}')).toEqual(['too_large', 'multipleOf']);
     expect(Schema.read('{"multipleOf": 12345678.9012345678}').check('0')).toBeUndefined();
-    expect(Schema.read('{"$anchor": "a_.-9", "$id": "https://a.example/b"}').check('1')).toBe(
-        undefined,
-    );
+    expect(
+        Schema.read('{"$anchor": "a_.-9", "$id": "https://a.example/b"}').check('1'),
+    ).toBeUndefined();
 });
 
 test('a schema that reaches itself through any keyword applied in place is a cycle', () => {
