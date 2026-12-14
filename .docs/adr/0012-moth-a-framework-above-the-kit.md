@@ -54,7 +54,11 @@ ADR-0001's lists, runtimes, and decisions about an application's shape.
 
 6. **The kit's bar, and conformance for vectors.** Moth is held to every
    rule of SPEC 4. In place of the vectors, one suite runs the same
-   application against each real host in CI.
+   application against each real host in CI. A crate of Moth that speaks a
+   wire protocol keeps shared vectors of it all the same, under
+   `vectors/<component>/`, as a component does: what it reads and writes
+   on the wire, such as a `traceparent` or the OTLP a set of spans is sent
+   as, is the same answer whatever reads it, though no twin does.
 
 7. **Rust only.** Moth has no extension classes and no TypeScript twin.
 
