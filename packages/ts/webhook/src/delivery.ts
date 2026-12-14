@@ -307,11 +307,11 @@ export function bodyHash(sent: Sent | undefined): string | undefined {
 
 /**
  * The bytes that were signed, if `key` signed them. Nothing where the signature covers the
- * id of a key that has none.
+ * id of a key that has none. Of a delivery, only its body and how it was sent are signed.
  */
 export function content(
     row: Row,
-    { body, sent }: Delivery,
+    { body, sent }: Pick<Delivery, 'body' | 'sent'>,
     claim: Claim,
     key: Key,
 ): Bytes | undefined {

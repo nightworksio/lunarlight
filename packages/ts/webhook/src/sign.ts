@@ -214,14 +214,13 @@ async function signed(
     id: string | undefined,
 ): Promise<[Bytes, [string, string] | undefined]> {
     const claim = { signatures: [], time, ...(id === undefined ? {} : { id }) };
-    const delivery = { headers: [], body, keys: [], clock: { now: () => new Date(0) }, sent };
     const hmac = vendor.algorithm === 'SHA-1' || vendor.algorithm === 'SHA-256';
     // A shared key makes an HMAC, and a private key every other signature.
     if (key instanceof PrivateKey === hmac) {
         throw new Unsigned('wrong_key');
     }
     const named = key instanceof PrivateKey ? { secret: key.pem, id: key.id } : key;
-    const covered = content(vendor, delivery, claim, named);
+    const covered = content(vendor, { body, sent }, claim, named);
     if (covered === undefined) {
         throw new Unsigned('no_key_id');
     }
