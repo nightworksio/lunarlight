@@ -154,7 +154,7 @@ impl<H, C: Clock, T> Pace<H, C, T> {
         let waiting = Waiting {
             pace: self,
             due: ledger.due,
-            waiting: true,
+            unsent: true,
         };
         Ok((wait, waiting))
     }
@@ -173,19 +173,19 @@ struct Waiting<'p, H, C, T> {
     /// where no request has taken a turn after it.
     due: Duration,
     /// Whether it is still to be sent.
-    waiting: bool,
+    unsent: bool,
 }
 
 impl<H, C, T> Waiting<'_, H, C, T> {
     /// The request goes out, and keeps its count and its turn.
     fn sent(mut self) {
-        self.waiting = false;
+        self.unsent = false;
     }
 }
 
 impl<H, C, T> Drop for Waiting<'_, H, C, T> {
     fn drop(&mut self) {
-        if !self.waiting {
+        if !self.unsent {
             return;
         }
         let mut ledger = self.pace.ledger();
