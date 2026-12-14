@@ -264,6 +264,128 @@ fn a_first_day_that_is_no_day_is_set_by_the_next_mark() {
     assert_eq!(now(once.forget(&mail(), DAY)), Ok(1));
 }
 
+#[test]
+fn a_key_below_a_day_s_listing_that_is_no_listing_is_left() {
+    let kv = FakeKv::default();
+    let clock = FakeClock::default();
+    let once = Once::new(&kv, &clock, prefix());
+    now(once.mark(&mail(), &id("n-1"))).unwrap();
+    let mut below = first_of_mail();
+    below.extend(["0".to_owned(), "n-1".to_owned(), "more".to_owned()]);
+    now(kv.set_if(&below, Vec::new(), None)).unwrap();
+    clock.advance(DAY.saturating_mul(3));
+    assert_eq!(now(once.forget(&mail(), DAY)), Ok(1));
+    assert!(now(kv.get(&below)).unwrap().is_some());
+}
+
+/// A store whose first write of the first day of `mail`'s marks, once
+/// `armed`, follows that of another mark's day, `moved`: two marks that
+/// set the day at once.
+struct MovedMeanwhile {
+    kv: FakeKv,
+    moved: &'static [u8],
+    armed: AtomicBool,
+}
+
+impl Kv for MovedMeanwhile {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        self.kv.get(key).await
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        if key == first_of_mail() && self.armed.swap(false, Ordering::SeqCst) {
+            let kept = self.kv.get(key).await?.map(|kept| kept.versionstamp);
+            self.kv.set_if(key, self.moved.to_vec(), kept).await?;
+        }
+        self.kv.set_if(key, value, expected).await
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.kv.delete_if(key, expected).await
+    }
+
+    async fn list(&self, under: &[String]) -> Result<Vec<Pair>, StoreError> {
+        self.kv.list(under).await
+    }
+}
+
+#[test]
+fn a_first_day_moved_by_another_mark_meanwhile_is_read_again() {
+    // Moved later, it is moved back to this mark's day; moved earlier, it
+    // is left where it is.
+    for (moved, first) in [(&b"5"[..], &b"2"[..]), (&b"1"[..], &b"1"[..])] {
+        let kv = MovedMeanwhile {
+            kv: FakeKv::default(),
+            moved,
+            armed: AtomicBool::new(true),
+        };
+        let clock = FakeClock::default();
+        clock.advance(DAY.saturating_mul(2));
+        let once = Once::new(&kv, &clock, prefix());
+        assert_eq!(now(once.mark(&mail(), &id("n-1"))), Ok(true));
+        let kept = now(kv.get(&first_of_mail())).unwrap().unwrap();
+        assert_eq!(kept.value, first);
+    }
+}
+
+/// A store whose first listing, once `armed`, is followed before it is
+/// answered by a whole `forget` that `clock` dates: two that walk a day at
+/// once.
+struct ForgetRaced {
+    kv: FakeKv,
+    clock: FakeClock,
+    armed: AtomicBool,
+}
+
+impl Kv for ForgetRaced {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        self.kv.get(key).await
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        self.kv.set_if(key, value, expected).await
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.kv.delete_if(key, expected).await
+    }
+
+    async fn list(&self, under: &[String]) -> Result<Vec<Pair>, StoreError> {
+        let listed = self.kv.list(under).await?;
+        if self.armed.swap(false, Ordering::SeqCst) {
+            let once = Once::new(&self.kv, &self.clock, prefix());
+            assert_eq!(once.forget(&mail(), DAY).await, Ok(1));
+        }
+        Ok(listed)
+    }
+}
+
+#[test]
+fn of_two_that_walk_a_day_at_once_one_lets_go_of_each_mark() {
+    let clock = FakeClock::default();
+    let kv = ForgetRaced {
+        kv: FakeKv::default(),
+        clock: clock.clone(),
+        armed: AtomicBool::new(false),
+    };
+    let once = Once::new(&kv, &clock, prefix());
+    now(once.mark(&mail(), &id("n-1"))).unwrap();
+    clock.advance(DAY.saturating_mul(3));
+    kv.armed.store(true, Ordering::SeqCst);
+    assert_eq!(now(once.forget(&mail(), DAY)), Ok(0));
+    assert_eq!(now(once.done(&mail(), &id("n-1"))), Ok(false));
+}
+
 /// A store whose first listing, once `armed`, is followed before it is
 /// answered by a mark of `meanwhile` that `clock` dates: a mark written
 /// while a `forget` walks its day.

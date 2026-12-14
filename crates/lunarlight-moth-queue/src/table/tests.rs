@@ -74,6 +74,16 @@ fn postgres_passes_over_what_another_consumer_is_claiming() {
 }
 
 #[test]
+fn postgres_orders_names_and_ids_byte_by_byte_as_sqlite_does() {
+    let postgres = table(Dialect::Postgres);
+    assert_eq!(postgres.matches(" COLLATE \"C\"").count(), 2);
+    assert_eq!(
+        postgres.replace(" COLLATE \"C\"", ""),
+        table(Dialect::Sqlite)
+    );
+}
+
+#[test]
 fn a_batch_takes_one_at_least() {
     let sql = ScriptedSql::new(Dialect::Sqlite).answering([(CLAIM, Answer::rows(vec![]))]);
     now(queue(&sql).batch(0).claim(&mail())).unwrap();

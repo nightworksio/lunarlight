@@ -168,12 +168,9 @@ mod tests {
     fn a_failure_that_may_pass_is_told_from_one_that_never_will() {
         let again = Failure::again("down").explain(FAILED);
         let never = Failure::never("gone").explain(FAILED);
-        assert!(again.means().contains("tried again"), "{}", again.means());
-        assert!(
-            never.means().contains("set aside at once"),
-            "{}",
-            never.means()
-        );
+        let (again, never) = (again.means(), never.means());
+        assert!(again.contains("tried again"), "{again}");
+        assert!(never.contains("set aside at once"), "{never}");
     }
 
     #[test]
