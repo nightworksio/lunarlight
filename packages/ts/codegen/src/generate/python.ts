@@ -11,7 +11,15 @@ import type { Constant } from '@nightworksio/lunarlight-schema';
 import { literal } from '../literal.ts';
 import { Writer } from '../writer.ts';
 import { type File, HEADER } from './file.ts';
-import { type Fields, type Item, type Plan, type Planned, refers, whole } from './plan.ts';
+import {
+    type Fields,
+    type Item,
+    type Member,
+    type Plan,
+    type Planned,
+    refers,
+    whole,
+} from './plan.ts';
 
 const UNSET = [
     'import enum as _enum',
@@ -156,40 +164,12 @@ function classOf(
     writer.line('@_dataclasses.dataclass(kw_only=True)');
     writer.open(`class ${item.name}:`);
     // A struct of no field is closed or open: an object of a typed rest alone is a map.
-    const members = tag !== undefined || fields.fields.length > 0;
-    if (item.doc !== undefined) {
-        writer.doc(item.doc);
-        if (members) {
-            writer.blank();
-        }
-    } else if (!members) {
-        writer.line('pass');
-    }
+    headOf(writer, item, tag !== undefined || fields.fields.length > 0);
     if (tag !== undefined) {
-        const [member, json, value] = tag;
-        const said = quoted(value);
-        const fallback =
-            member === json
-                ? said
-                : `_dataclasses.field(default=${said}, metadata=${metadata(json)})`;
-        writer.line(`${member}: _typing.Literal[${said}] = ${fallback}`);
+        writer.line(tagLine(tag));
     }
-    let unset = false;
     for (const field of fields.fields) {
-        const said = typed(field.type);
-        const renamed = field.json !== field.name;
-        const meta = metadata(field.json);
-        let line: string;
-        if (field.required) {
-            line = renamed
-                ? `${field.name}: ${said} = _dataclasses.field(metadata=${meta})`
-                : `${field.name}: ${said}`;
-        } else {
-            const left = `_dataclasses.field(default=_UNSET, metadata=${meta})`;
-            line = `${field.name}: ${said} | _Unset = ${renamed ? left : '_UNSET'}`;
-        }
-        unset ||= !field.required;
-        writer.line(line);
+        writer.line(fieldLine(field));
         if (field.doc !== undefined) {
             writer.doc(field.doc);
         }
@@ -199,7 +179,50 @@ function classOf(
         const made = '_dataclasses.field(default_factory=dict, metadata={"rest": True})';
         writer.line(`${fields.rest.name}: dict[str, ${value}] = ${made}`);
     }
-    return unset;
+    return fields.fields.some((field) => !field.required);
+}
+
+/**
+ * The head of the class of `item`, which has `members` or none: its doc, set apart from the
+ * members, or `pass` where it has neither, as a class's body is never empty.
+ */
+function headOf(writer: Writer, item: Item, members: boolean): void {
+    if (item.doc !== undefined) {
+        writer.doc(item.doc);
+        if (members) {
+            writer.blank();
+        }
+    } else if (!members) {
+        writer.line('pass');
+    }
+}
+
+/**
+ * The member of a tag, written `member` and `json` in the JSON, whose value is `value`: a literal
+ * that defaults to its value, so the class is made without it.
+ */
+function tagLine([member, json, value]: readonly [string, string, string]): string {
+    const said = quoted(value);
+    const fallback =
+        member === json ? said : `_dataclasses.field(default=${said}, metadata=${metadata(json)})`;
+    return `${member}: _typing.Literal[${said}] = ${fallback}`;
+}
+
+/**
+ * The member of `field`: one that may be left out defaults to `_UNSET`, which tells it apart from a
+ * `None` that is written, and one the language names otherwise keeps its JSON's name beside it.
+ */
+function fieldLine(field: Member): string {
+    const said = typed(field.type);
+    const renamed = field.json !== field.name;
+    const meta = metadata(field.json);
+    if (field.required) {
+        return renamed
+            ? `${field.name}: ${said} = _dataclasses.field(metadata=${meta})`
+            : `${field.name}: ${said}`;
+    }
+    const left = `_dataclasses.field(default=_UNSET, metadata=${meta})`;
+    return `${field.name}: ${said} | _Unset = ${renamed ? left : '_UNSET'}`;
 }
 
 function metadata(json: string): string {

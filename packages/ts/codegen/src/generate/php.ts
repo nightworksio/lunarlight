@@ -20,7 +20,7 @@ const UNSET_CASE = '_Unset::Unset';
 const JSON_NAME = '_Json';
 
 /** Where `_Json` may stand: on a promoted parameter, and so on its property. */
-const JSON_TARGETS = '#[\\Attribute(\\Attribute::TARGET_PARAMETER | \\Attribute::TARGET_PROPERTY)]';
+const JSON_TARGETS = String.raw`#[\Attribute(\Attribute::TARGET_PARAMETER | \Attribute::TARGET_PROPERTY)]`;
 
 /** What a file names beside its own types. */
 interface Wants {

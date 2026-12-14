@@ -11,7 +11,7 @@ import type { Constant } from '@nightworksio/lunarlight-schema';
 import { literal } from '../literal.ts';
 import { Writer } from '../writer.ts';
 import { type File, HEADER } from './file.ts';
-import { type Fields, type Item, type Plan, type Planned, refers } from './plan.ts';
+import { type Body, type Fields, type Item, type Plan, type Planned, refers } from './plan.ts';
 
 /** The files of `plan`: one for each type, and `index.ts`. */
 export function typescriptFiles(plan: Plan): File[] {
@@ -23,6 +23,11 @@ export function typescriptFiles(plan: Plan): File[] {
     return files;
 }
 
+/** The module `item` is written in, as an import names it: by the file it is compiled to. */
+function moduleOf(item: Item): string {
+    return quoted(`./${item.stem}.js`);
+}
+
 /** `index.ts`, of every type of `plan`, which has one at least. */
 function index(plan: Plan): string {
     const writer = new Writer('typescript');
@@ -30,7 +35,7 @@ function index(plan: Plan): string {
     const items = [...plan.items].sort((one, other) => byBytes(one.stem, other.stem));
     writer.blank();
     for (const item of items) {
-        writer.line(`export type { ${item.name} } from ${quoted(`./${item.stem}.js`)};`);
+        writer.line(`export type { ${item.name} } from ${moduleOf(item)};`);
     }
     return writer.text;
 }
@@ -48,7 +53,7 @@ function written(item: Item): string {
         byBytes(one.stem, other.stem),
     );
     for (const other of imported) {
-        writer.line(`import type { ${other.name} } from ${quoted(`./${other.stem}.js`)};`);
+        writer.line(`import type { ${other.name} } from ${moduleOf(other)};`);
     }
     if (imported.length > 0) {
         writer.blank();
@@ -113,16 +118,25 @@ function namesItself(item: Item): boolean {
     return false;
 }
 
+/** The types an alias or an untagged union `body` is one of: none for any other body. */
+function optionsOf(body: Body): readonly Planned[] {
+    switch (body.kind) {
+        case 'alias':
+            return [body.type];
+        case 'untagged':
+            return body.options;
+        default:
+            return [];
+    }
+}
+
 /**
  * The items the alias or untagged union `item` names bare, as an option of a union written in
  * place: none for any other item, which an interface or a union of interfaces holds.
  */
 function bareNames(item: Item): Item[] {
-    const body = item.body;
-    const options =
-        body.kind === 'alias' ? [body.type] : body.kind === 'untagged' ? body.options : [];
     const named: Item[] = [];
-    for (const option of options) {
+    for (const option of optionsOf(item.body)) {
         let planned = option;
         while (planned.kind === 'nullable') {
             planned = planned.inner;

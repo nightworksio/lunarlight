@@ -18,6 +18,7 @@ import {
     type Body,
     type Fields,
     type Item,
+    type Member,
     Members,
     names,
     type Plan,
@@ -112,32 +113,11 @@ function written(item: Item): [string, boolean] {
             some = fields(writer, item, body.fields);
             break;
         case 'tagged':
-            derive(writer, DERIVE);
-            writer.line(`#[serde(tag = ${quoted(body.tag)})]`);
-            writer.open(`pub enum ${item.name} {`);
-            for (const choice of body.variants) {
-                if (choice.item.doc !== undefined) {
-                    writer.doc(prose(choice.item.doc));
-                }
-                writer.line(`#[serde(rename = ${quoted(choice.value)})]`);
-                writer.line(`${choice.name}(${reference(choice.item, item)}),`);
-            }
-            writer.close('}');
+            tagged(writer, item, body);
             break;
-        case 'untagged': {
-            derive(writer, DERIVE);
-            writer.line('#[serde(untagged)]');
-            writer.open(`pub enum ${item.name} {`);
-            const called = new Members('rust');
-            for (const option of body.options) {
-                const name = called.takeCased(variant(option), 'pascal', 'type');
-                writer.line(
-                    option.kind === 'null' ? `${name},` : `${name}(${typed(option, item)}),`,
-                );
-            }
-            writer.close('}');
+        case 'untagged':
+            untagged(writer, item, body);
             break;
-        }
         case 'words':
             derive(writer, DERIVE_WORDS);
             writer.open(`pub enum ${item.name} {`);
@@ -160,6 +140,40 @@ function written(item: Item): [string, boolean] {
     return [writer.text, some];
 }
 
+/**
+ * Writes the enum `item` of the variants of `body`, which serde tells apart by the member its tag
+ * names, each variant holding the struct of its value.
+ */
+function tagged(writer: Writer, item: Item, body: Extract<Body, { kind: 'tagged' }>): void {
+    derive(writer, DERIVE);
+    writer.line(`#[serde(tag = ${quoted(body.tag)})]`);
+    writer.open(`pub enum ${item.name} {`);
+    for (const choice of body.variants) {
+        if (choice.item.doc !== undefined) {
+            writer.doc(prose(choice.item.doc));
+        }
+        writer.line(`#[serde(rename = ${quoted(choice.value)})]`);
+        writer.line(`${choice.name}(${reference(choice.item, item)}),`);
+    }
+    writer.close('}');
+}
+
+/**
+ * Writes the enum `item` of the options of `body`, which serde tries in order: each a variant named
+ * for its type, and `null` a variant that holds nothing.
+ */
+function untagged(writer: Writer, item: Item, body: Extract<Body, { kind: 'untagged' }>): void {
+    derive(writer, DERIVE);
+    writer.line('#[serde(untagged)]');
+    writer.open(`pub enum ${item.name} {`);
+    const called = new Members('rust');
+    for (const option of body.options) {
+        const name = called.takeCased(variant(option), 'pascal', 'type');
+        writer.line(option.kind === 'null' ? `${name},` : `${name}(${typed(option, item)}),`);
+    }
+    writer.close('}');
+}
+
 /** Writes the struct `item` of `held`, and answers whether a field is read with `_some`. */
 function fields(writer: Writer, item: Item, held: Fields): boolean {
     const name = item.name;
@@ -174,35 +188,46 @@ function fields(writer: Writer, item: Item, held: Fields): boolean {
     let some = false;
     writer.open(`pub struct ${name} {`);
     for (const field of held.fields) {
-        if (field.doc !== undefined) {
-            writer.doc(prose(field.doc));
-        }
-        // A raw identifier is the word after its `r#`.
-        if (field.json !== field.name && `r#${field.json}` !== field.name) {
-            writer.line(`#[serde(rename = ${quoted(field.json)})]`);
-        }
-        let written: string;
-        if (field.type.kind === 'nullable' && field.required) {
-            writer.line(PRESENT);
-            written = option(typed(field.type.inner, item));
-        } else if (field.type.kind === 'nullable') {
-            some = true;
-            writer.line(OPTIONAL);
-            writer.line(SOME);
-            written = option(option(typed(field.type.inner, item)));
-        } else if (field.required) {
-            written = typed(field.type, item);
-        } else {
-            writer.line(OPTIONAL);
-            written = option(typed(field.type, item));
-        }
-        writer.line(`pub ${field.name}: ${written},`);
+        some = member(writer, item, field) || some;
     }
     if (held.rest.kind === 'typed') {
         writer.line('#[serde(flatten)]');
         writer.line(`pub ${held.rest.name}: ${map(typed(held.rest.type, undefined))},`);
     }
     writer.close('}');
+    return some;
+}
+
+/**
+ * Writes `field` of the struct `item`, and answers whether it is read with `_some`. One that may be
+ * `null` and left out both is an option of an option, which `_some` reads so that a `null` written
+ * is told from a member left out.
+ */
+function member(writer: Writer, item: Item, field: Member): boolean {
+    if (field.doc !== undefined) {
+        writer.doc(prose(field.doc));
+    }
+    // A raw identifier is the word after its `r#`.
+    if (field.json !== field.name && `r#${field.json}` !== field.name) {
+        writer.line(`#[serde(rename = ${quoted(field.json)})]`);
+    }
+    let some = false;
+    let written: string;
+    if (field.type.kind === 'nullable' && field.required) {
+        writer.line(PRESENT);
+        written = option(typed(field.type.inner, item));
+    } else if (field.type.kind === 'nullable') {
+        some = true;
+        writer.line(OPTIONAL);
+        writer.line(SOME);
+        written = option(option(typed(field.type.inner, item)));
+    } else if (field.required) {
+        written = typed(field.type, item);
+    } else {
+        writer.line(OPTIONAL);
+        written = option(typed(field.type, item));
+    }
+    writer.line(`pub ${field.name}: ${written},`);
     return some;
 }
 
@@ -369,7 +394,7 @@ function moduleName(stem: string): string {
 /**
  * The words rustdoc reads a fence's info string as Rust by, beside `edition…` and `ignore-…`.
  */
-const RUST_FENCE = [
+const RUST_FENCE: ReadonlySet<string> = new Set([
     'rust',
     'should_panic',
     'no_run',
@@ -377,7 +402,7 @@ const RUST_FENCE = [
     'test_harness',
     'compile_fail',
     'standalone_crate',
-];
+]);
 
 /** Rust's white space, which `char::is_whitespace` and `str::trim` read. */
 const WHITE = /^[\t-\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*$/u;
@@ -393,58 +418,104 @@ const PARTED = /[\t-\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u
  * `text`.
  */
 export function prose(doc: string): string {
-    const written: string[] = [];
-    let fence: [string, number] | undefined;
-    let indented = false;
-    let waiting = 0;
-    let afterBlank = true;
+    const reading = new Prose();
     for (const line of doc.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n')) {
-        if (fence !== undefined) {
-            if (closing(line, fence[0], fence[1])) {
-                fence = undefined;
-            }
-            written.push(line);
-            afterBlank = false;
-            continue;
+        reading.read(line);
+    }
+    return reading.end();
+}
+
+/** A doc as `prose` writes it, read a line at a time: where the line is, and what is written. */
+class Prose {
+    readonly #written: string[] = [];
+    /** The mark and the length of the fence the lines are in, where they are in one. */
+    #fence: [string, number] | undefined;
+    /** Whether the lines are in an indented block, which is written fenced. */
+    #indented = false;
+    /** The blank lines in an indented block not yet written, as the block may end before them. */
+    #waiting = 0;
+    /** Whether the line before was blank, as an indented block starts only after one. */
+    #afterBlank = true;
+
+    /** Reads the next line. */
+    read(line: string): void {
+        if (this.#fence !== undefined) {
+            this.#fenced(line, this.#fence);
+            return;
         }
         const blank = WHITE.test(line);
-        if (indented) {
-            if (blank) {
-                waiting += 1;
-                continue;
-            }
-            const code = unindented(line);
-            if (code !== undefined) {
-                written.push(...blanks(waiting), code);
-                waiting = 0;
-                continue;
-            }
-            // The line that ends the block is no line of code, wherever it stands.
-            written.push('```', ...blanks(waiting));
-            waiting = 0;
-            indented = false;
+        if (this.#indented && this.#inBlock(line, blank)) {
+            return;
         }
-        const code = afterBlank && !blank ? unindented(line) : undefined;
+        this.#outside(line, blank);
+    }
+
+    /** What is written of the doc, the indented block it ends in closed. */
+    end(): string {
+        if (this.#indented) {
+            this.#closeBlock();
+        }
+        return this.#written.join('\n');
+    }
+
+    /** A line in the fence of `mark` and `length`: written as it is, the fence ended where it closes. */
+    #fenced(line: string, [mark, length]: [string, number]): void {
+        if (closing(line, mark, length)) {
+            this.#fence = undefined;
+        }
+        this.#written.push(line);
+        this.#afterBlank = false;
+    }
+
+    /**
+     * Whether a line after an indented block's is the block's: a blank, held until the block goes
+     * on, or a line of code. A line that is neither closes the block, and is read outside it.
+     */
+    #inBlock(line: string, blank: boolean): boolean {
+        if (blank) {
+            this.#waiting += 1;
+            return true;
+        }
+        const code = unindented(line);
         if (code !== undefined) {
-            written.push('```text', code);
-            indented = true;
-            continue;
+            this.#written.push(...blanks(this.#waiting), code);
+            this.#waiting = 0;
+            return true;
+        }
+        // The line that ends the block is no line of code, wherever it stands.
+        this.#closeBlock();
+        return false;
+    }
+
+    /** Closes the indented block, the blank lines that ended it written after it. */
+    #closeBlock(): void {
+        this.#written.push('```', ...blanks(this.#waiting));
+        this.#waiting = 0;
+        this.#indented = false;
+    }
+
+    /**
+     * A line in no block: the first line of an indented block, after a blank one; a fence's opening,
+     * labelled `text` where rustdoc would read it as Rust; or prose.
+     */
+    #outside(line: string, blank: boolean): void {
+        const code = this.#afterBlank && !blank ? unindented(line) : undefined;
+        if (code !== undefined) {
+            this.#written.push('```text', code);
+            this.#indented = true;
+            return;
         }
         const opened = opening(line);
         if (opened === undefined) {
-            written.push(line);
+            this.#written.push(line);
         } else {
             const [mark, length, info] = opened;
-            fence = [mark, length];
+            this.#fence = [mark, length];
             const label = `${line.slice(0, line.length - info.length)}text`;
-            written.push(readAsRust(info) ? label : line);
+            this.#written.push(readAsRust(info) ? label : line);
         }
-        afterBlank = blank;
+        this.#afterBlank = blank;
     }
-    if (indented) {
-        written.push('```', ...blanks(waiting));
-    }
-    return written.join('\n');
 }
 
 /** The line of an indented code block without its indentation: four spaces, or a tab. */
@@ -492,7 +563,7 @@ function run(text: string, mark: string): number {
  */
 function readAsRust(info: string): boolean {
     const rustdoc = (word: string): boolean =>
-        RUST_FENCE.includes(word) || word.startsWith('edition') || word.startsWith('ignore-');
+        RUST_FENCE.has(word) || word.startsWith('edition') || word.startsWith('ignore-');
     const words = info.split(PARTED).filter((word) => word !== '');
     return words.some(rustdoc) || words.length === 0;
 }

@@ -460,7 +460,7 @@ function strings(values: readonly Constant[]): string[] | undefined {
  * language reads as an integer rather than a float.
  */
 export function whole(written: string): boolean {
-    return /^-?[0-9]+$/u.test(written);
+    return /^-?\d+$/u.test(written);
 }
 
 /**
@@ -518,8 +518,10 @@ export class Members {
         const named = (said: string): string => spelled(this.#language, cased(said, casing), place);
         const base = cased(text, casing) === '' ? fallback : text;
         let name = named(base);
-        for (let number = 2; this.#taken.has(name); number++) {
+        let number = 2;
+        while (this.#taken.has(name)) {
             name = named(`${base} ${String(number)}`);
+            number++;
         }
         this.#taken.add(name);
         return name;
