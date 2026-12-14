@@ -77,7 +77,8 @@ no copy of it left behind here.
 
 An `Error` says what is wrong, where, and on which line, and never
 quotes the document. With the `problem` feature, which is off by
-default, it explains itself as a `lunarlight_problem::Problem`.
+default, it explains itself as a `lunarlight_problem::Problem`, and so
+does an `rpc::Invalid` envelope.
 
 ```rust
 use lunarlight_json::{New, Options, Step, parse};
