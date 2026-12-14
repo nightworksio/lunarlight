@@ -247,7 +247,10 @@ fn each_cipher_derives_a_key_of_its_own() {
     let sealing = Sealing::new("token", b"bound");
     assert_eq!(sealing.info().concat(), b"token");
     assert_eq!(
-        sealing.with_cipher(Cipher::ChaCha20Poly1305).info().concat(),
+        sealing
+            .with_cipher(Cipher::ChaCha20Poly1305)
+            .info()
+            .concat(),
         b"token\0ChaCha20-Poly1305"
     );
     assert_eq!(Sealing::new("", b"").info().concat(), b"");

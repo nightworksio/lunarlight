@@ -839,7 +839,9 @@ mod runner {
         ("box-open/", |_, input, _| sealing::box_open(input)),
         ("box-public/", |_, input, _| sealing::box_public(input)),
         ("agree/", |_, input, _| sealing::agree(input)),
-        ("agreement-public/", |_, input, _| sealing::agreement_public(input)),
+        ("agreement-public/", |_, input, _| {
+            sealing::agreement_public(input)
+        }),
         ("push-seal/", |_, input, _| sealing::push_seal(input)),
         ("push-open/", |_, input, _| sealing::push_open(input)),
         ("coded-seal/", |_, input, _| sealing::coded_seal(input)),
@@ -877,14 +879,18 @@ mod runner {
         ("bucket/", |_, input, _| Ok(in_bucket(input))),
         ("rollout/", |_, input, _| Ok(reached(input))),
         ("base64/encode/", |_, input, _| {
-            Ok(json!(lunarlight_crypto::encode_base64(&unhex(&input["hex"]))))
+            Ok(json!(lunarlight_crypto::encode_base64(&unhex(
+                &input["hex"]
+            ))))
         }),
         ("base64/decode/", |_, input, _| {
             let read = lunarlight_crypto::decode_base64(text(&input["text"]));
             Ok(nothing_or(read.map(|bytes| hex(&bytes))))
         }),
         ("hex/encode/", |_, input, _| {
-            Ok(json!(lunarlight_crypto::encode_hex(&bytes(&input["base64"]))))
+            Ok(json!(lunarlight_crypto::encode_hex(&bytes(
+                &input["base64"]
+            ))))
         }),
         ("hex/decode/", |_, input, _| {
             let read = lunarlight_crypto::decode_hex(text(&input["text"]));

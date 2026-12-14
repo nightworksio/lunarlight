@@ -395,10 +395,16 @@ fn rfc_7517_s_public_set_is_written_with_its_members_in_the_order_of_their_names
     let set = JwkSet::read(RFC7517_A1.as_bytes()).unwrap();
     let written = set.to_json();
     let ec = r#"{"crv":"P-256","kid":"1","kty":"EC","use":"enc","x":"MKBCTNIcKUSDii11ySs3526iDZ8AiTo7Tu6KPAqv7D4","y":"4Etl6SRW2YiLUrN5vfvVHuhp7x8PxltmWWlbbM4IFyM"}"#;
-    assert!(written.starts_with(&format!(r#"{{"keys":[{ec},{{"alg":"RS256","e":"AQAB","kid":"2011-04-29","kty":"RSA","n":"0vx7ago"#)));
+    assert!(written.starts_with(&format!(
+        r#"{{"keys":[{ec},{{"alg":"RS256","e":"AQAB","kid":"2011-04-29","kty":"RSA","n":"0vx7ago"#
+    )));
     assert!(written.ends_with(r#"JzKnqDKgw"}]}"#));
     let again = JwkSet::read(written.as_bytes()).unwrap();
-    assert_eq!(again.to_json(), written, "a written set reads back as itself");
+    assert_eq!(
+        again.to_json(),
+        written,
+        "a written set reads back as itself"
+    );
 }
 
 #[test]
@@ -431,7 +437,10 @@ fn a_key_is_published_with_the_id_algorithm_and_use_it_is_given() {
     let key = PublicKey::from_pem(ED_SPKI).unwrap();
     let bare = Jwk::public_of(key.clone()).unwrap();
     assert_eq!(bare.to_public_json(), key.to_jwk());
-    assert_eq!((bare.id(), bare.algorithm(), bare.usage()), (None, None, None));
+    assert_eq!(
+        (bare.id(), bare.algorithm(), bare.usage()),
+        (None, None, None)
+    );
     let named = bare
         .with_id("a \"quoted\"\nkey é")
         .with_algorithm(Algorithm::Ed25519)

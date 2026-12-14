@@ -68,8 +68,7 @@ pub(super) fn box_public(input: &Value) -> Result<Value, &'static str> {
 }
 
 fn agreement_key(input: &Value) -> Result<AgreementPrivateKey, &'static str> {
-    AgreementPrivateKey::new(&Secret::new(bytes(&input["private"])))
-        .map_err(|error| error.kind())
+    AgreementPrivateKey::new(&Secret::new(bytes(&input["private"]))).map_err(|error| error.kind())
 }
 
 fn agreement_point(input: &Value) -> Result<AgreementPublicKey, &'static str> {

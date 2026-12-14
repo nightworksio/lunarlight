@@ -446,7 +446,11 @@ impl PasswordHash {
                 BCRYPT.encode(hash)
             ),
             Hashing::QtPbkdf2Sha512 { .. } => {
-                format!("{QT_OPEN}{}:{})", STANDARD.encode(salt), STANDARD.encode(hash))
+                format!(
+                    "{QT_OPEN}{}:{})",
+                    STANDARD.encode(salt),
+                    STANDARD.encode(hash)
+                )
             }
         })
     }
@@ -561,15 +565,23 @@ fn bcrypt_read(rest: &str) -> Result<PasswordHash, PasswordError> {
 /// hash in standard base64, a colon between them, and the closing
 /// parenthesis, read at `iterations`.
 fn qt_read(rest: &str, iterations: u32) -> Result<PasswordHash, PasswordError> {
-    let Some((salt, hash)) = rest.strip_suffix(')').and_then(|inner| inner.split_once(':'))
+    let Some((salt, hash)) = rest
+        .strip_suffix(')')
+        .and_then(|inner| inner.split_once(':'))
     else {
         return Err(PasswordError::Malformed);
     };
     Ok(PasswordHash {
         hashing: Hashing::QtPbkdf2Sha512 { iterations },
         letter: 'b',
-        salt: STANDARD.decode(salt).map_err(|_| PasswordError::Malformed)?,
-        hash: Secret::new(STANDARD.decode(hash).map_err(|_| PasswordError::Malformed)?),
+        salt: STANDARD
+            .decode(salt)
+            .map_err(|_| PasswordError::Malformed)?,
+        hash: Secret::new(
+            STANDARD
+                .decode(hash)
+                .map_err(|_| PasswordError::Malformed)?,
+        ),
     })
 }
 

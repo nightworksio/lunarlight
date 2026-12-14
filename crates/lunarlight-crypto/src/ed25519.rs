@@ -51,9 +51,8 @@ pub fn ed25519_weak(point: &[u8]) -> bool {
     let low = first <= 1 && middle.iter().all(|byte| *byte == 0) && last == 0;
     // `y` is the prime less one, the point of order two, or not below the
     // prime, which is a second spelling of a point that is below it.
-    let high = first >= PRIME_LESS_ONE_FIRST
-        && middle.iter().all(|byte| *byte == 0xff)
-        && last == 0x7f;
+    let high =
+        first >= PRIME_LESS_ONE_FIRST && middle.iter().all(|byte| *byte == 0xff) && last == 0x7f;
     low || high || ORDER_EIGHT.contains(&unsigned)
 }
 

@@ -86,8 +86,17 @@ mod tests {
     #[test]
     fn base64_is_read_in_its_one_spelling() {
         for text in [
-            "Zg", "Zg=", "Zg===", "Zh==", "-_8=", "Zm9v YmFy", "Zm9v\nYmFy", "Zg==Zg==", "Zm9vY",
-            " Zm9v", "Zm9v=",
+            "Zg",
+            "Zg=",
+            "Zg===",
+            "Zh==",
+            "-_8=",
+            "Zm9v YmFy",
+            "Zm9v\nYmFy",
+            "Zg==Zg==",
+            "Zm9vY",
+            " Zm9v",
+            "Zm9v=",
         ] {
             assert_eq!(decode_base64(text), None, "{text:?}");
         }

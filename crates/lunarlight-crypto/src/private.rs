@@ -418,7 +418,6 @@ impl<'a> From<&'a PublicKey> for VerifyingKey<'a> {
     }
 }
 
-
 /// The `AlgorithmIdentifier` of an RSA key.
 fn rsa_algorithm() -> Zeroizing<Vec<u8>> {
     der::write_held(SEQUENCE, &[&oid(der::RSA_ENCRYPTION), &der::NULL_ELEMENT])

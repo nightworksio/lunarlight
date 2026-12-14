@@ -3,8 +3,7 @@ use super::*;
 /// An Argon2id hash of `correct horse battery staple` at 64 KiB, one pass
 /// and one lane, salted with the bytes 0 to 15, as OpenSSL and libsodium
 /// make it.
-const ARGON2ID: &str =
-    "$argon2id$v=19$m=64,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$ktxdZwGWI4aL3geSdeUi9LfoIT00FO2Fy8KsikERcog";
+const ARGON2ID: &str = "$argon2id$v=19$m=64,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$ktxdZwGWI4aL3geSdeUi9LfoIT00FO2Fy8KsikERcog";
 
 /// A bcrypt hash of the same password at cost 4, with the same salt, as
 /// PHP's `crypt` makes it.
@@ -69,16 +68,46 @@ fn what_is_no_form_or_another_variant_is_refused_by_name() {
     let cases = [
         (String::new(), PasswordError::Malformed),
         ("x".repeat(MOST_WRITTEN_BYTES + 1), PasswordError::Malformed),
-        (format!("$argon2i$v=19$m=64,t=1,p=1${body}"), PasswordError::Unsupported),
-        (format!("$argon2id$v=16$m=64,t=1,p=1${body}"), PasswordError::Unsupported),
-        (format!("$argon2id$m=64,t=1,p=1${body}"), PasswordError::Unsupported),
-        (format!("$argon2id$v=19$m=64,t=1,p=1,data=AA${body}"), PasswordError::Unsupported),
-        (format!("$argon2id$v=19$m=064,t=1,p=1${body}"), PasswordError::Malformed),
-        (format!("$argon2id$v=19$t=1,m=64,p=1${body}"), PasswordError::Malformed),
-        (format!("$argon2id$v=19$m=64,t=1${body}"), PasswordError::Malformed),
-        (format!("$argon2id$v=19$m=8,t=1,p=2${body}"), PasswordError::Invalid),
-        (format!("$argon2id$v=19$m=64,t=0,p=1${body}"), PasswordError::Invalid),
-        (format!("$argon2id$v=19$m=262145,t=1,p=1${body}"), PasswordError::TooCostly),
+        (
+            format!("$argon2i$v=19$m=64,t=1,p=1${body}"),
+            PasswordError::Unsupported,
+        ),
+        (
+            format!("$argon2id$v=16$m=64,t=1,p=1${body}"),
+            PasswordError::Unsupported,
+        ),
+        (
+            format!("$argon2id$m=64,t=1,p=1${body}"),
+            PasswordError::Unsupported,
+        ),
+        (
+            format!("$argon2id$v=19$m=64,t=1,p=1,data=AA${body}"),
+            PasswordError::Unsupported,
+        ),
+        (
+            format!("$argon2id$v=19$m=064,t=1,p=1${body}"),
+            PasswordError::Malformed,
+        ),
+        (
+            format!("$argon2id$v=19$t=1,m=64,p=1${body}"),
+            PasswordError::Malformed,
+        ),
+        (
+            format!("$argon2id$v=19$m=64,t=1${body}"),
+            PasswordError::Malformed,
+        ),
+        (
+            format!("$argon2id$v=19$m=8,t=1,p=2${body}"),
+            PasswordError::Invalid,
+        ),
+        (
+            format!("$argon2id$v=19$m=64,t=0,p=1${body}"),
+            PasswordError::Invalid,
+        ),
+        (
+            format!("$argon2id$v=19$m=262145,t=1,p=1${body}"),
+            PasswordError::TooCostly,
+        ),
         (format!("$2b$03{}", &BCRYPT[6..]), PasswordError::Invalid),
         (format!("$2b$17{}", &BCRYPT[6..]), PasswordError::TooCostly),
         (BCRYPT[..59].to_owned(), PasswordError::Malformed),
