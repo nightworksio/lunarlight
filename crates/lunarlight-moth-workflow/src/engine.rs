@@ -593,7 +593,10 @@ where
     ///
     /// A record that moved on since is another run's: what this run wrote
     /// at `to` is taken back, so that no run after reads that run's
-    /// instance as come to its end. A runner that stops between the two
+    /// instance as come to its end. A record that is gone was settled by
+    /// a runner that took the instance over and found what this run wrote,
+    /// and what was written stays, as it is all that is left to say the
+    /// instance came to its end. A runner that stops between the two
     /// writes leaves both, which the run after it finds and settles, as
     /// what was written is what this run, holding the lease, came to.
     async fn moved(
@@ -609,7 +612,10 @@ where
             .await
             .map_err(Stop::unreached)?;
         if !moved && let Some(written) = written {
-            drop(self.kv.delete_if(to, written).await);
+            let there = self.kv.get(at).await.map_err(Stop::unreached)?;
+            if there.is_some() {
+                drop(self.kv.delete_if(to, written).await);
+            }
         }
         Ok(moved)
     }

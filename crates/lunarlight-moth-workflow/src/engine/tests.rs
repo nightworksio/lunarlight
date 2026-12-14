@@ -1096,6 +1096,74 @@ fn a_runner_whose_record_moved_on_as_it_failed_takes_its_failure_back() {
     assert_eq!(came, Ok(Came::Failed));
 }
 
+/// Has the runner `b` take `o-1` over, once the lease of the runner it
+/// meddles with lapsed, and run it with `first` as its charge's first try:
+/// it finds what that runner wrote of the instance's end, and settles the
+/// record beside it.
+fn settled_by(
+    shared: &Shared,
+    log: &Log,
+    first: Option<fn() -> Failure>,
+) -> impl FnOnce(&FakeKv) + Send + 'static {
+    let (shared, workflows) = (shared.clone(), workflows(log, Duration::ZERO, first));
+    move |_: &FakeKv| {
+        shared.clock.advance(Duration::from_secs(61));
+        let came = answered(shared.engine("b").run(&workflows, &name(), &id("o-1"))).unwrap();
+        assert_eq!(came, Ok(Came::Idle));
+    }
+}
+
+#[test]
+fn a_runner_whose_instance_another_settled_as_it_finished_keeps_its_mark() {
+    let (shared, log) = (Shared::new(), Log::default());
+    started(&shared.engine("a"), "o-1");
+    let finishing = Meddling::new(&shared.kv, "done", settled_by(&shared, &log, None))
+        .on_write()
+        .engine(&shared.clock);
+    let workflows = workflows(&log, Duration::ZERO, None);
+    let came = answered(finishing.run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Elsewhere));
+    assert_eq!(shared.keys(), ["moth-workflow|orders|done|o-1"]);
+    assert_eq!(status(&shared.engine("c"), "o-1"), Some(Status::Done));
+    assert_eq!(started(&shared.engine("c"), "o-1"), Started::Already);
+    let ran = answered(shared.engine("c").run_due(&workflows)).unwrap();
+    assert_eq!(ran, Ok(Ran::default()));
+    assert_eq!(*log.lock().unwrap(), ["charge 1", "ship 1"]);
+}
+
+#[test]
+fn a_runner_whose_instance_another_settled_as_it_failed_keeps_its_failure() {
+    let (shared, log) = (Shared::new(), Log::default());
+    started(&shared.engine("a"), "o-1");
+    let refused: fn() -> Failure = || Failure::never("refused");
+    let failing = Meddling::new(
+        &shared.kv,
+        "failed",
+        settled_by(&shared, &log, Some(refused)),
+    )
+    .on_write()
+    .engine(&shared.clock);
+    let workflows = workflows(&log, Duration::ZERO, Some(refused));
+    let came = answered(failing.run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Elsewhere));
+    let keys = shared.keys();
+    assert!(
+        keys.contains(&String::from("moth-workflow|orders|failed|o-1")),
+        "{keys:?}"
+    );
+    assert!(
+        !keys.iter().any(|key| key.contains("|instances|")),
+        "{keys:?}"
+    );
+    let status = status(&shared.engine("c"), "o-1");
+    assert!(matches!(status, Some(Status::Failed(_))), "{status:?}");
+    // Its steps go with its failed record, and nothing is left of it.
+    let forgot = answered(shared.engine("c").forget(&name(), &id("o-1"))).unwrap();
+    assert_eq!(forgot, Ok(true));
+    assert_eq!(shared.keys(), Vec::<String>::new());
+    assert_eq!(*log.lock().unwrap(), ["charge 1"]);
+}
+
 #[test]
 fn a_runner_that_stopped_once_it_marked_its_instance_done_leaves_the_next_to_let_its_steps_go() {
     let (shared, log) = (Shared::new(), Log::default());
