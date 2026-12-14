@@ -265,6 +265,19 @@ test('a path past its bytes is disallowed', () => {
         [false, 'too_long'],
         [false, 'too_long'],
     ]);
+    // The robots.txt is longer than the bound, and is still allowed; a path far longer than the
+    // bound is refused as one just past it.
+    const long = `/${'\u00e9'.repeat(100_000)}`;
+    expect(said(robots, 'x', 'named', ['/robots.txt', '/robots.txtx', long])).toEqual([
+        [true, 'robots_txt'],
+        [false, 'too_long'],
+        [false, 'too_long'],
+    ]);
+    const none = Robots.read('User-agent: *\nAllow: /\n', new Limits().pathBytes(0));
+    expect(said(none, 'x', 'named', ['/robots.txt', '/'])).toEqual([
+        [true, 'robots_txt'],
+        [false, 'too_long'],
+    ]);
 });
 
 test('a hostile file is answered within its steps, and then disallows', () => {
@@ -362,26 +375,42 @@ test('a wildcard is any run of bytes, and a final dollar the end of the path', (
     }
 });
 
+/** A bound no encoding here reaches. */
+const ALL = Number.MAX_SAFE_INTEGER;
+
 test('a path and a rule are percent-encoded as RFC 9309 compares them', () => {
     // Section 2.2.2's table.
-    expect(encoded('/foo/bar?baz=quz', true)).toBe('/foo/bar?baz=quz');
-    expect(encoded('/foo/bar/\u30c4', true)).toBe('/foo/bar/%E3%83%84');
-    expect(encoded('/foo/bar/%E3%83%84', true)).toBe('/foo/bar/%E3%83%84');
-    expect(encoded('/foo/bar/%62%61%7A', true)).toBe('/foo/bar/baz');
+    expect(encoded('/foo/bar?baz=quz', true, ALL)).toBe('/foo/bar?baz=quz');
+    expect(encoded('/foo/bar/\u30c4', true, ALL)).toBe('/foo/bar/%E3%83%84');
+    expect(encoded('/foo/bar/%E3%83%84', true, ALL)).toBe('/foo/bar/%E3%83%84');
+    expect(encoded('/foo/bar/%62%61%7A', true, ALL)).toBe('/foo/bar/baz');
     // Capitals, a lone `%`, and what is no hexadecimal digit.
-    expect(encoded('/a%2fb%2Fc', true)).toBe('/a%2Fb%2Fc');
-    expect(encoded('/100%', true)).toBe('/100%');
-    expect(encoded('/%4', true)).toBe('/%4');
-    expect(encoded('/%zz', true)).toBe('/%zz');
-    expect(encoded('/%41%2d%5F%7e', true)).toBe('/A-_~');
-    expect(encoded('/%0a', true)).toBe('/%0A');
+    expect(encoded('/a%2fb%2Fc', true, ALL)).toBe('/a%2Fb%2Fc');
+    expect(encoded('/100%', true, ALL)).toBe('/100%');
+    expect(encoded('/%4', true, ALL)).toBe('/%4');
+    expect(encoded('/%zz', true, ALL)).toBe('/%zz');
+    expect(encoded('/%41%2d%5F%7e', true, ALL)).toBe('/A-_~');
+    expect(encoded('/%0a', true, ALL)).toBe('/%0A');
     // Section 2.2.3: a `*` and a `$` in a path are themselves, and so is a `$` in a rule that does
     // not end it.
-    expect(encoded('/a*b$', true)).toBe('/a%2Ab%24');
-    expect(encoded('/a*b$', false)).toBe('/a*b$');
-    expect(encoded('/a$b$', false)).toBe('/a%24b$');
-    expect(encoded('/path/file-with-a-%24.html', false)).toBe('/path/file-with-a-%24.html');
-    expect(encoded('/path/foo-%2A.html', false)).toBe('/path/foo-%2A.html');
+    expect(encoded('/a*b$', true, ALL)).toBe('/a%2Ab%24');
+    expect(encoded('/a*b$', false, ALL)).toBe('/a*b$');
+    expect(encoded('/a$b$', false, ALL)).toBe('/a%24b$');
+    expect(encoded('/path/file-with-a-%24.html', false, ALL)).toBe('/path/file-with-a-%24.html');
+    expect(encoded('/path/foo-%2A.html', false, ALL)).toBe('/path/foo-%2A.html');
+});
+
+test('an encoding stops once it is past its bound', () => {
+    // It writes to the bound and one step past it, a start of the whole.
+    expect(encoded('/\u00e9\u00e9\u00e9', true, 4)).toBe('/%C3%A9');
+    expect(encoded('/abcdef', false, 2)).toBe('/ab');
+    expect(encoded('/%61bcdef', true, 1)).toBe('/a');
+    // Within the bound, it is the whole encoding, and a `$` the text ends in ends it.
+    expect(encoded('/\u00e9', true, 7)).toBe('/%C3%A9');
+    expect(encoded('/a$', false, 3)).toBe('/a$');
+    expect(encoded('/a$b', false, 2)).toBe('/a%24');
+    expect(encoded('/%41%42', true, 1)).toBe('/A');
+    expect(encoded('', true, 0)).toBe('');
 });
 
 test('lines end at either line end or both, and a text is cut at its last whole line', () => {

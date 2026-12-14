@@ -53,14 +53,23 @@ function percent(byte: number): string {
  * In a `path`, a `*` and a `$` are written `%2A` and `%24`, as RFC 9309's section 2.2.3 has a rule
  * write them to match them as they are: in a rule a `*` is a wildcard, and a `$` the end of the
  * path where it ends the rule, and itself, so `%24`, anywhere else.
+ *
+ * It stops once it has written more than `most` bytes, and answers what it has written: a start of
+ * the whole encoding, longer than `most`. A caller that refuses what is longer than `most` so
+ * refuses it without encoding the rest of a stranger's text, which may be far longer.
  */
-export function encoded(text: string, path: boolean): string {
+export function encoded(text: string, path: boolean, most: number): string {
     // Each byte of the text's UTF-8 as the character of its value, so that a byte is read as a
-    // number wherever it is.
-    const bytes = Array.from(utf8(text), (byte) => String.fromCharCode(byte)).join('');
+    // number wherever it is. Each turn of the loop writes a character or more and moves three
+    // bytes at most, reading the byte it is at and the two after it, so a turn starts within the
+    // first `3 * most` bytes and reads none past the first `3 * (most + 1)`: the bytes after them
+    // are never made characters.
+    const bytes = Array.from(utf8(text).subarray(0, 3 * (most + 1)), (byte) =>
+        String.fromCharCode(byte),
+    ).join('');
     let written = '';
     let at = 0;
-    while (at < bytes.length) {
+    while (written.length <= most && at < bytes.length) {
         const byte = bytes.charCodeAt(at);
         const next = at + 1;
         const value = byte === 0x25 ? hexAt(bytes, next) : undefined;

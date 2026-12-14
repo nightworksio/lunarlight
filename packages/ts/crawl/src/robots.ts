@@ -33,12 +33,17 @@ export class Rule {
     /** The pattern as it is matched, percent-encoded as a path is. */
     readonly matched: string;
 
-    /** @internal */
-    constructor(allows: boolean, pattern: string, line: number) {
+    /**
+     * A rule whose pattern is encoded no further than just past `most` bytes, the bound a longer
+     * one is skipped for.
+     *
+     * @internal
+     */
+    constructor(allows: boolean, pattern: string, line: number, most: number) {
         this.allows = allows;
         this.pattern = pattern;
         this.line = line;
-        this.matched = encoded(pattern, false);
+        this.matched = encoded(pattern, false, most);
     }
 }
 
@@ -307,9 +312,10 @@ class Reading {
         if (value === '') {
             return;
         }
-        const rule = new Rule(allows, value, line);
-        const wildcards = rule.matched.split('*').length - 1;
         const limits = this.#limits;
+        // A pattern longer than the bound is skipped, so its encoding stops just past it.
+        const rule = new Rule(allows, value, line, limits.mostRuleBytes());
+        const wildcards = rule.matched.split('*').length - 1;
         if (
             this.#rules.length >= limits.mostRules() ||
             rule.matched.length > limits.mostRuleBytes() ||

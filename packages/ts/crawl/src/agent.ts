@@ -4,6 +4,9 @@ import { type Group, isStar, names } from './group.ts';
 import { encoded, matches, type Steps } from './path.ts';
 import type { Robots, Rule } from './robots.ts';
 
+/** The path of the robots.txt itself, as it is matched: RFC 9309 always allows it. */
+const ROBOTS_TXT = '/robots.txt';
+
 /**
  * Which groups of a robots.txt apply to a crawler. `named` is RFC 9309's section 2.2.1: the groups
  * that name the crawler, merged into one, or, where none does, the groups of `*`; a group of its
@@ -95,11 +98,15 @@ export class Agent {
         if (robots.availability !== 'read') {
             return verdict(robots.availability);
         }
-        const asked = encoded(path === '' ? '/' : path, true);
-        if (asked === '/robots.txt') {
+        const limits = robots.limits;
+        // The encoding stops just past the longer of the bound and `/robots.txt`: one it stops is
+        // longer than both, so it is neither the robots.txt nor a path that is answered, and the
+        // rest of a long path is never encoded.
+        const most = Math.max(limits.mostPathBytes(), ROBOTS_TXT.length);
+        const asked = encoded(path === '' ? '/' : path, true, most);
+        if (asked === ROBOTS_TXT) {
             return verdict('robots_txt');
         }
-        const limits = robots.limits;
         if (asked.length > limits.mostPathBytes()) {
             return verdict('too_long');
         }
