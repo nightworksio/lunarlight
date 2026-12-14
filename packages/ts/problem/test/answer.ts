@@ -24,7 +24,8 @@ export function answer(input: Fields): unknown {
     }
     if ('problem' in input) {
         const problem = written(fields(input, ['problem'])['problem']);
-        return { document: JSON.parse(problem.document()) as unknown, exit: problem.exit };
+        const text = problem.document();
+        return { document: JSON.parse(text) as unknown, text, exit: problem.exit };
     }
     if ('problems' in input) {
         return folded(list(fields(input, ['problems'])['problems']).map(written)).map((one) => ({
