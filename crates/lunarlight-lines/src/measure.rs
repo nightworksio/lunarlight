@@ -104,20 +104,12 @@ mod tests {
     fn a_text_fits_up_to_and_at_its_limit_and_not_past_it() {
         let text = "e\u{301} \u{1f469}\u{200d}\u{1f4bb}";
         for measure in Measure::ALL {
-            let length = measure.count(text);
-            assert!(measure.fits(text, length), "{}", measure.name());
-            assert!(
-                measure.fits(text, length.saturating_add(1)),
-                "{}",
-                measure.name()
-            );
-            assert!(
-                !measure.fits(text, length.saturating_sub(1)),
-                "{}",
-                measure.name()
-            );
-            assert!(measure.fits("", 0), "{}", measure.name());
-            assert!(!measure.fits("a", 0), "{}", measure.name());
+            let (length, name) = (measure.count(text), measure.name());
+            assert!(measure.fits(text, length), "{name}");
+            assert!(measure.fits(text, length.saturating_add(1)), "{name}");
+            assert!(!measure.fits(text, length.saturating_sub(1)), "{name}");
+            assert!(measure.fits("", 0), "{name}");
+            assert!(!measure.fits("a", 0), "{name}");
         }
     }
 
