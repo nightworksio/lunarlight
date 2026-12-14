@@ -40,9 +40,9 @@ export const RPC_INTERNAL_ERROR = -32_603;
 /** Why a call failed, as a server answers it: a code, a message, and anything more as `data`. */
 export interface RpcFailure {
     /**
-     * A whole number within ±(2⁵³ − 1), as the Rust crate's is an `i64` and its readers read a code:
-     * {@link rpcReply} throws a `RangeError` for any other, such as `NaN`, `1.5` or `1e21`, which it
-     * would write as no JSON, or as a code no reader takes.
+     * A whole number within ±(2⁵³ − 1), as the Rust crate's is an `i64` and its readers read a
+     * code: {@link rpcReply} throws a `RangeError` for any other, such as `NaN`, `1.5` or `1e21`,
+     * which it would write as no JSON, or as a code no reader takes.
      */
     readonly code: number;
     readonly message: string;
