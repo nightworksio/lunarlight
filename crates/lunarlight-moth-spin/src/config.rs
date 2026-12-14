@@ -122,8 +122,9 @@ impl Backend {
             Ok(Address::Postgres) => None,
             Ok(Address::Sqlite(label)) => Some(label.to_owned()),
             Ok(Address::Memory) => return Err(unaddressed(Unaddressed::Memory)),
-            Ok(_) => return Err(unaddressed(Unaddressed::Unknown)),
-            Err(why) => return Err(unaddressed(why)),
+            // An address of a kind this host has no driver for is unknown
+            // to it.
+            other => return Err(unaddressed(other.err().unwrap_or(Unaddressed::Unknown))),
         };
         match label {
             Some(label) => Ok(Self::sqlite(label)),
