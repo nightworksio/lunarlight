@@ -133,7 +133,7 @@ describe('the Sealer port', () => {
             ],
             [
                 'ChaCha20-Poly1305',
-                '000102030405060708090a0b990537119b7c72ae4ea1e3118a86a97cec3f8508567eafd1a1d3',
+                '000102030405060708090a0b2331508903256f5fb85b5c636dc3de7b469c366cbebcb3b0f60f',
             ],
         ];
         for (const [cipher, expected] of sealedBy) {

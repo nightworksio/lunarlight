@@ -18,7 +18,8 @@
  *   `aes128gcm` coding, which {@link sealCoded} and {@link openCoded} are alone.
  * - {@link seal} and {@link open} are the `Sealer` port: a value sealed with AES-256-GCM by
  *   WebCrypto, or with ChaCha20-Poly1305 of RFC 8439 by code of its own, which WebCrypto does not
- *   carry, under the key HKDF-SHA256 derives for the purpose, byte for byte as the crate seals it.
+ *   carry, under the key HKDF-SHA256 derives for the purpose and the cipher, byte for byte as the
+ *   crate seals it.
  */
 
 export { agreed, agreementPublic } from './agreement.ts';

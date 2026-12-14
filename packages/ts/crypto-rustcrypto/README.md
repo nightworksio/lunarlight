@@ -65,7 +65,9 @@ await verify('EcdsaP256Sha256', published, message, signature); // true
 - `seal` and `open` are the `Sealer` port: a value sealed under a
   `SharedKey` for a purpose, bound to data, as the crate writes it, the
   12 bytes of a nonce, the ciphertext and the 16 bytes of the tag, under
-  the key HKDF-SHA256 derives from the shared key for the purpose. The
+  the key HKDF-SHA256 derives from the shared key for the purpose, and for
+  ChaCha20-Poly1305 its name too, so one key never seals under two
+  algorithms. The
   `Sealing` names the cipher: AES-256-GCM, by WebCrypto, where it names
   none, or ChaCha20-Poly1305 of RFC 8439, by code of its own, since
   WebCrypto does not carry it, for a host without AES in its

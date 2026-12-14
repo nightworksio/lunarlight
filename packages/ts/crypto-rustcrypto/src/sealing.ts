@@ -1,14 +1,16 @@
 // Values sealed and opened as the Rust crate's `Sealer` port writes them, byte for byte as its Rust
 // implementation seals them: AES-256-GCM with WebCrypto, ChaCha20-Poly1305 with the code beside
-// this, each under the key HKDF-SHA256 derives from the shared key for the purpose.
+// this, each under the key HKDF-SHA256 derives from the shared key with the info `sealingInfo`
+// writes, which names the cipher where it is not AES-256-GCM.
 
-import { type Bytes, HOST_RANDOM, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, HOST_RANDOM, type Random } from '@nightworksio/lunarlight-bytes';
 import {
     type Cipher,
     CryptoError,
     type Sealing,
     type SharedKey,
     cipherNamed,
+    sealingInfo,
 } from '@nightworksio/lunarlight-crypto';
 import { SecretBytes } from '@nightworksio/lunarlight-secret';
 
@@ -33,10 +35,10 @@ function cipherOf(sealing: Sealing): Cipher {
     return cipher;
 }
 
-/** The key HKDF-SHA256 derives from `key` for `purpose`, with no salt. */
-function derived(key: SharedKey, purpose: string): Promise<Bytes> {
+/** The key HKDF-SHA256 derives from `key` for `purpose` and `cipher`, with no salt. */
+function derived(key: SharedKey, purpose: string, cipher: Cipher): Promise<Bytes> {
     // An empty salt is the salt of zeros RFC 5869 takes where none is given.
-    return hkdf(key.exposeBytes(), new Uint8Array(), utf8(purpose), KEY);
+    return hkdf(key.exposeBytes(), new Uint8Array(), sealingInfo(purpose, cipher), KEY);
 }
 
 /** `plain` sealed with AES-256-GCM under `key` with `nonce`, bound to `bound`: text and tag. */
@@ -75,8 +77,8 @@ async function aesOpened(
 /**
  * `plain` sealed under `key` as `sealing` says, as the `Sealer` port seals it: the 12 bytes of a
  * nonce drawn from `random`, the ciphertext and the 16 bytes of the tag, with the cipher the
- * sealing names, under the key HKDF-SHA256 derives from the key's bytes with no salt and the
- * purpose as its info, the bound data as the associated data. It throws a `CryptoError` of
+ * sealing names, under the key HKDF-SHA256 derives from the key's bytes with no salt and
+ * `sealingInfo`'s info, the bound data as the associated data. It throws a `CryptoError` of
  * `unsealable` where `random` gives no nonce.
  */
 export async function seal(
@@ -92,7 +94,7 @@ export async function seal(
     } catch {
         return throwing(new CryptoError('unsealable', key.name()));
     }
-    const under = await derived(key, sealing.purpose);
+    const under = await derived(key, sealing.purpose, cipher);
     try {
         const sealed =
             cipher === 'AES-256-GCM'
@@ -121,7 +123,7 @@ export async function open(key: SharedKey, sealing: Sealing, sealed: Bytes): Pro
     }
     const nonce = sealed.subarray(0, NONCE);
     const body = sealed.subarray(NONCE);
-    const under = await derived(key, sealing.purpose);
+    const under = await derived(key, sealing.purpose, cipher);
     try {
         const plain =
             cipher === 'AES-256-GCM'
