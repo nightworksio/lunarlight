@@ -174,6 +174,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-php",
             "lunarlight-bridge",
             "lunarlight-c",
+            "lunarlight-python",
             "lunarlight-wasm",
             "lunarlight",
             "lunarlight-fuzz",
@@ -345,6 +346,7 @@ fn the_umbrella_and_the_bindings_carry_components_with_a_feature_per_layer() {
             ("lunarlight-php", false),
             ("lunarlight-bridge", false),
             ("lunarlight-c", false),
+            ("lunarlight-python", false),
             ("lunarlight-wasm", false)
         ]
     );

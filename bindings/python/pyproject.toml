@@ -1,0 +1,30 @@
+# lunarlight-native, the wheel of the engines every Python package of
+# Lunarlight is a layer over, built by maturin from this crate. Nothing is
+# published before 0.1.0 (SPEC 1.5); release.yml builds the wheels and holds
+# them back until then.
+[build-system]
+requires = ["maturin>=1.16,<2"]
+build-backend = "maturin"
+
+[project]
+name = "lunarlight-native"
+version = "0.0.0"
+description = "The engines of Lunarlight as a Python extension, which its Python packages are a layer over"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "LicenseRef-Hippocratic-3.0"
+authors = [{ name = "NightWorksIO" }]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Rust",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Repository = "https://github.com/nightworksio/lunarlight"
+
+[tool.maturin]
+# The Python half beside the Rust one: the glue every package shares, and
+# the types of the extension, which maturin puts beside it in the wheel.
+python-source = "python"
+module-name = "lunarlight_native._native"

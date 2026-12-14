@@ -1,0 +1,102 @@
+# The Python extension, a workspace of its own like `bindings/php`: PyO3
+# builds against a Python, which no command of the main workspace asks a
+# machine to have, and maturin builds the wheels from here. `lunarlight-arch`
+# reads this workspace beside the main one and holds its crate to the same
+# rules, and its dependencies to the main `deny.toml`.
+[workspace]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.98"
+license = "LicenseRef-Hippocratic-3.0"
+repository = "https://github.com/nightworksio/lunarlight"
+authors = ["NightWorksIO"]
+publish = false
+
+# Every dependency is declared here, as in the main workspace: the bridge by
+# its path, and PyO3 against CPython's stable ABI from 3.11 on, so one wheel
+# for each platform serves every Python from there.
+[workspace.dependencies]
+lunarlight-bridge = { path = "../bridge", default-features = false }
+pyo3 = { version = "0.30.1", default-features = false, features = ["abi3-py311", "macros"] }
+
+# The main workspace's lints, repeated by hand, since a crate of another
+# workspace inherits that workspace's table: `unsafe` stays forbidden, as
+# PyO3 writes what it needs in its own macros' expansion.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+unimplemented = "deny"
+same_length_and_capacity = "allow"
+
+[package]
+name = "lunarlight-python"
+description = "The engines of Lunarlight as a Python extension, lunarlight-native"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lib]
+# What Python loads, which maturin names `lunarlight_native/_native` with
+# the suffix of the stable ABI.
+name = "lunarlight_python"
+crate-type = ["cdylib"]
+
+# One feature per component, one per layer that turns on the components of
+# that layer it carries (SPEC 2.3, ADR-0011), and one per part of a
+# component that a build may leave out, named `<component>-<part>` after the
+# component's own feature. The default is all of them, so a wheel carries
+# every component, and clippy reads every line.
+[features]
+default = [
+  "engines",
+  "values",
+  "messageformat-dates",
+  "messageformat-lists",
+  "messageformat-numbers",
+  "webhook-id-token",
+  "webhook-sign",
+]
+values = ["locale"]
+engines = ["messageformat", "redact", "statement", "webhook"]
+locale = ["lunarlight-bridge/locale"]
+messageformat = ["lunarlight-bridge/messageformat"]
+messageformat-dates = ["messageformat", "lunarlight-bridge/messageformat-dates"]
+messageformat-lists = ["messageformat", "lunarlight-bridge/messageformat-lists"]
+messageformat-numbers = ["messageformat", "lunarlight-bridge/messageformat-numbers"]
+redact = ["lunarlight-bridge/redact"]
+statement = ["lunarlight-bridge/statement"]
+webhook = ["lunarlight-bridge/webhook"]
+webhook-id-token = ["webhook", "lunarlight-bridge/webhook-id-token"]
+webhook-sign = ["webhook", "lunarlight-bridge/webhook-sign"]
+
+[dependencies]
+# The surface every engine is reached through, with the components each
+# feature turns on.
+lunarlight-bridge.workspace = true
+pyo3.workspace = true
+
+[lints]
+workspace = true
+
+# The engines and every other dependency build optimised under the dev
+# profile too: the vectors redact and verify through them thousands of
+# times, which a debug build of them makes many times slower.
+[profile.dev.package."*"]
+opt-level = 2

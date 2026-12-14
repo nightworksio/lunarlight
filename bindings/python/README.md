@@ -1,0 +1,89 @@
+# lunarlight-python
+
+Bindings: the engines of Lunarlight as a Python extension,
+`lunarlight_native`, which the packages of Python's own are a layer
+over.
+
+Every engine is reached through `lunarlight-bridge`, the surface of JSON
+and bytes that every binding is a layer over, and this crate is the glue
+between it and Python, built with `pyo3` against the stable ABI of
+Python 3.11 (abi3): one wheel for each platform serves every Python from
+3.11 on. What crosses is text, bytes, numbers and the objects the
+bridge hands out, and each package under `packages/python` builds its
+own typed values from what it is answered, in one place. No value of a
+host is read here.
+
+Each component is behind a feature of its name, as in the bridge:
+
+- `locale`: language tags, the ranges someone asks for,
+  `Accept-Language`, and how systems spell a language;
+- `messageformat`: reading, checking and writing translated messages,
+  with the application's own functions asked through the question loop,
+  the plural rules of a locale, and gettext's `Plural-Forms`; with
+  `messageformat-dates`, `messageformat-lists` and
+  `messageformat-numbers`, how a locale writes each;
+- `redact`: a redactor made from rules, its text, a batch of texts, a
+  value and a stream, and the values learned while the process runs,
+  the gate, the spellings of a value and the matching by shape beside
+  it;
+- `statement`: detecting and reading a bank's export, and its
+  self-check;
+- `webhook`: verifying a delivery or a pushed token, and accepting either
+  once; with `webhook-id-token`, checking an ID token against the rules a
+  caller states, and with `webhook-sign`, signing a delivery as its vendor
+  would.
+
+`secret` is not carried: a secret is a value of Python's own, which the
+`lunarlight-secret` package holds, and its value crosses only where an
+engine reads it.
+
+## Calls
+
+A function or a method takes what the bridge's function takes, `str`
+for text and JSON and `bytes` for bytes, and answers what it answers:
+`str`, `bytes`, a number, a flag, `None` where the bridge answers
+nothing, or an object of this module, which holds the bridge's own and
+is used from any thread. Its names are the bridge's: a function of a
+component is named `<component>_<function>`, and a class by the bridge's
+type.
+
+A call that fails raises `Failure`, whose one argument is the failure as
+JSON, `{ "kind", "message", "detail" }`: its kind, the name the vectors
+expect and every language shares; its message, which names no secret it
+was given; and its detail, what else it says, from which a package
+builds its own error. The bridge's kinds `request`, of what was handed
+in wrong, and `unanswered` are joined by `fault`, of a call that broke
+off where the library panicked, which no code of it does on purpose: the
+panic is caught at the boundary, which it cannot cross, and told with
+words that quote nothing it said.
+
+## The question loop
+
+An operation that may ask the host, writing a message with the
+application's own functions or accepting a delivery once, answers its
+answer, or a `Task` where it asks. The package reads the task's
+`question`, JSON that names the port and the call, asks the
+application's port, and hands the answer, `{ "ok": … }` or
+`{ "error": "<kind>" }`, to the task's `answer`, which answers as the
+operation did: the answer, or the next task. A task is answered once. A
+Python host can be called back, and the one port read at once and never
+awaited, the clock of the values learned, is a function the package
+hands over, which reads the milliseconds since the Unix epoch.
+
+## Versions
+
+`versions` names the components a build carries, each with its version,
+as JSON, so a package refuses a build of another version when it is
+imported.
+
+## Vectors
+
+The vectors of each component are answered by its package, through this
+module, with pytest: `packages/python/<component>/tests`.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

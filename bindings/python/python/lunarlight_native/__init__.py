@@ -1,0 +1,76 @@
+"""The engines of Lunarlight, reached through its bridge.
+
+This is the native half of Lunarlight's Python packages, which each build
+their own typed values over it: install the package of a component, such as
+``lunarlight-redact``, and use that. What crosses here is text, bytes and the
+objects the bridge hands out; a call that fails raises :class:`Failure`,
+whose one argument is the failure as JSON, ``{"kind", "message", "detail"}``.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from typing import Any, Final, NamedTuple
+
+from lunarlight_native import _native
+from lunarlight_native._native import Failure
+
+__all__ = ["VERSION", "Failure", "Failed", "asked", "carried", "failed", "require"]
+
+VERSION: Final = "0.0.0"
+"""The version of this build. A package refuses a build of another version."""
+
+
+class Failed(NamedTuple):
+    """A :class:`Failure` read: its kind, the name every language shares;
+    its message, which names no secret it was given; and what else it says,
+    by name."""
+
+    kind: str
+    message: str
+    detail: dict[str, Any]
+
+
+def failed(failure: Failure) -> Failed:
+    """What ``failure`` says, read from the JSON it carries."""
+    said = json.loads(failure.args[0])
+    return Failed(said["kind"], said["message"], said["detail"])
+
+
+def carried() -> dict[str, str]:
+    """The components this build carries, and the parts of them that are
+    features of their own, each with its version."""
+    versions: dict[str, str] = json.loads(_native.versions())
+    return versions
+
+
+def require(component: str, version: str) -> None:
+    """Refuses this build where it does not carry ``component`` at
+    ``version``, the version of the package that asks: a package answers
+    only with the engine of its own release.
+
+    :raises ImportError: where the build leaves the component out, or
+        carries it at another version.
+    """
+    found = carried().get(component)
+    if found is None:
+        raise ImportError(f"lunarlight-native {VERSION} is built without {component}")
+    if found != version:
+        raise ImportError(
+            f"lunarlight-native carries {component} {found}, and this package is {version}"
+        )
+
+
+def asked(step: object, answer: Callable[[dict[str, Any]], dict[str, Any]]) -> object:
+    """The answer of an operation that may ask the host, once ``answer`` has
+    answered each question it asks.
+
+    ``step`` is what the operation answered: its answer, or a ``Task``. Each
+    question is JSON, ``{"port", "call", …}``, read into a dict, and
+    ``answer`` answers it with ``{"ok": …}`` or ``{"error": "<kind>"}``.
+    """
+    task = getattr(_native, "Task", None)
+    while task is not None and isinstance(step, task):
+        step = step.answer(json.dumps(answer(json.loads(step.question))))
+    return step

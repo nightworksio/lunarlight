@@ -1,0 +1,266 @@
+//! `redact`: the bridge's redactor, its stream, the gate, the matching by
+//! shape and the values learned, each a class holding the bridge's own, and
+//! its functions as `redact_<function>`. The rules and every value are JSON,
+//! as the bridge's module writes them.
+
+use std::sync::{Mutex, PoisonError};
+
+use lunarlight_bridge::redact as bridge;
+use pyo3::prelude::*;
+use pyo3::types::PyBytes;
+
+use crate::failure::{answered, guarded};
+
+/// Adds the classes and functions of `redact` to `module`.
+pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_class::<Redactor>()?;
+    module.add_class::<Stream>()?;
+    module.add_class::<Gate>()?;
+    module.add_class::<Alike>()?;
+    module.add_class::<Learned>()?;
+    module.add("REDACT_MARKER", bridge::MARKER)?;
+    module.add("REDACT_MOST_VALUES", bridge::MOST_VALUES)?;
+    module.add_function(wrap_pyfunction!(redact_standard, module)?)?;
+    module.add_function(wrap_pyfunction!(redact_check_shape, module)?)?;
+    module.add_function(wrap_pyfunction!(redact_spelled, module)?)?;
+    module.add_function(wrap_pyfunction!(redact_spellings, module)?)?;
+    Ok(())
+}
+
+/// A redactor, made once from its rules and used for every text.
+#[pyclass(frozen, module = "lunarlight_native")]
+pub(crate) struct Redactor(bridge::Redactor);
+
+#[pymethods]
+impl Redactor {
+    /// The redactor the JSON `rules` describe.
+    #[new]
+    fn new(rules: &str) -> PyResult<Self> {
+        guarded(|| bridge::Redactor::new(rules).map(Self))
+    }
+
+    /// `text` without what the rules match, and the report, as JSON.
+    fn text(&self, text: &str) -> PyResult<String> {
+        answered(|| self.0.text(text))
+    }
+
+    /// Each text of the JSON list `texts`, as `text` answers it, as a JSON
+    /// list.
+    fn texts(&self, texts: &str) -> PyResult<String> {
+        guarded(|| self.0.texts(texts))
+    }
+
+    /// What `text` answers takes out of `text`, as a JSON list of texts.
+    fn taken(&self, text: &str) -> PyResult<String> {
+        answered(|| self.0.taken(text))
+    }
+
+    /// The JSON `value` without what the rules match, and the report, as
+    /// JSON.
+    fn value(&self, value: &str) -> PyResult<String> {
+        guarded(|| self.0.value(value))
+    }
+
+    /// A stream, which reads lines of up to `longest_line` bytes whole
+    /// where that is given.
+    #[pyo3(signature = (longest_line = None))]
+    fn stream(&self, longest_line: Option<usize>) -> PyResult<Stream> {
+        answered(|| Stream(Mutex::new(self.0.stream(longest_line))))
+    }
+}
+
+/// A chunked scrubber, which answers as the text does wherever its input
+/// is cut.
+#[pyclass(frozen, module = "lunarlight_native")]
+pub(crate) struct Stream(Mutex<bridge::Stream>);
+
+#[pymethods]
+impl Stream {
+    /// The redacted bytes that no later piece can change.
+    fn push<'py>(&self, py: Python<'py>, piece: &[u8]) -> PyResult<Bound<'py, PyBytes>> {
+        let pushed = answered(|| self.held().push(piece))?;
+        Ok(PyBytes::new(py, &pushed))
+    }
+
+    /// The rest.
+    fn finish<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
+        let rest = answered(|| self.held().finish())?;
+        Ok(PyBytes::new(py, &rest))
+    }
+
+    /// What was removed so far, by rule, as JSON.
+    fn report(&self) -> PyResult<String> {
+        answered(|| self.held().report())
+    }
+}
+
+impl Stream {
+    /// The bridge's stream, for one call at a time.
+    fn held(&self) -> std::sync::MutexGuard<'_, bridge::Stream> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// What looks for known secrets, however a text writes them.
+#[pyclass(frozen, module = "lunarlight_native")]
+pub(crate) struct Gate(bridge::Gate);
+
+#[pymethods]
+impl Gate {
+    /// A gate for `secrets`, a JSON list of texts.
+    #[new]
+    fn new(secrets: &str) -> PyResult<Self> {
+        guarded(|| bridge::Gate::new(secrets).map(Self))
+    }
+
+    /// Whether `text` holds a secret, however it is written in it.
+    fn finds(&self, text: &[u8]) -> PyResult<bool> {
+        answered(|| self.0.finds(text))
+    }
+
+    /// `text`, where it holds no secret.
+    fn check(&self, text: &str) -> PyResult<String> {
+        guarded(|| self.0.check(text))
+    }
+
+    /// `text` redacted by `redactor`, where what is left holds no secret.
+    fn redacted(&self, redactor: &Redactor, text: &str) -> PyResult<String> {
+        guarded(|| self.0.redacted(&redactor.0, text))
+    }
+}
+
+/// Which values are held to their shape alone.
+#[pyclass(frozen, module = "lunarlight_native")]
+pub(crate) struct Alike(bridge::Alike);
+
+#[pymethods]
+impl Alike {
+    /// Every value held to itself, but a UUID where `uuids`, a text of each
+    /// number of hexadecimal digits in `hex`, and an RFC 3339 moment where
+    /// `moments`, each to its shape.
+    #[new]
+    fn new(uuids: bool, hex: Vec<u32>, moments: bool) -> PyResult<Self> {
+        answered(move || Self(bridge::Alike::new(uuids, &hex, moments)))
+    }
+
+    /// The pointers of the first difference of the JSON `taken` from the
+    /// JSON `held`, as a JSON list, or `null` where they are alike.
+    fn difference(&self, held: &str, taken: &str) -> PyResult<String> {
+        guarded(|| self.0.difference(held, taken))
+    }
+}
+
+/// Values learned while the process runs, removed by the redactor it hands
+/// out. Each method that sets something answers a new object with the same
+/// values, so calls chain.
+#[pyclass(frozen, module = "lunarlight_native")]
+pub(crate) struct Learned(bridge::Learned);
+
+#[pymethods]
+impl Learned {
+    /// Values learned for a redactor of the JSON `rules`, each left alone
+    /// where it is shorter than `shortest` characters.
+    #[new]
+    fn new(rules: &str, shortest: u32) -> PyResult<Self> {
+        guarded(|| bridge::Learned::new(rules, shortest).map(Self))
+    }
+
+    /// The same, letting go of a value by the clock `now` reads: a function
+    /// that answers the milliseconds since the Unix epoch. One that raises,
+    /// or answers no number, reads as `NaN`, the first instant there is, at
+    /// which no value is let go.
+    fn timed(&self, now: Py<PyAny>) -> PyResult<Self> {
+        answered(|| {
+            Self(self.0.timed(move || {
+                Python::attach(|py| {
+                    now.bind(py)
+                        .call0()
+                        .ok()
+                        .and_then(|read| read.extract::<f64>().ok())
+                        .unwrap_or(f64::NAN)
+                })
+            }))
+        })
+    }
+
+    /// The same, holding a value `seconds` past its expiry.
+    fn margin(&self, seconds: f64) -> PyResult<Self> {
+        guarded(|| self.0.margin(seconds).map(Self))
+    }
+
+    /// The same, holding a value that was only sent for `seconds`.
+    fn retained(&self, seconds: f64) -> PyResult<Self> {
+        guarded(|| self.0.retained(seconds).map(Self))
+    }
+
+    /// The same, taking `many` values for many.
+    fn crowded_past(&self, many: u32) -> PyResult<Self> {
+        guarded(|| self.0.crowded_past(many).map(Self))
+    }
+
+    /// The same, removing each value in every spelling as well.
+    fn spelled(&self) -> PyResult<Self> {
+        answered(|| Self(self.0.spelled()))
+    }
+
+    /// The secret the JSON `secret` writes, `{ "value", "name" }`, held for
+    /// as long as the process runs.
+    fn keep(&self, secret: &str) -> PyResult<()> {
+        guarded(|| self.0.keep(secret))
+    }
+
+    /// The same secret, held until it expires `expires` milliseconds after
+    /// the Unix epoch, and can no longer be valid.
+    fn keep_until(&self, secret: &str, expires: f64) -> PyResult<()> {
+        guarded(|| self.0.keep_until(secret, expires))
+    }
+
+    /// Every secret of the text the JSON `text` writes, a list of
+    /// `{ "plain": text }` and `{ "secret": { "value", "name" } }`, held
+    /// until it can no longer be valid.
+    fn sent(&self, text: &str) -> PyResult<()> {
+        guarded(|| self.0.sent(text))
+    }
+
+    /// How many values are held, where more are held than are many, told
+    /// once each time it becomes so.
+    fn crowded(&self) -> PyResult<Option<usize>> {
+        answered(|| self.0.crowded())
+    }
+
+    /// A redactor of the rules and every value held now.
+    fn redactor(&self) -> PyResult<Redactor> {
+        guarded(|| self.0.redactor().map(Redactor))
+    }
+
+    /// A gate for every value held now of at least the shortest length.
+    fn gate(&self) -> PyResult<Gate> {
+        guarded(|| self.0.gate().map(Gate))
+    }
+}
+
+/// The names of the shapes that ship, in their order, as JSON.
+#[pyfunction]
+fn redact_standard() -> PyResult<String> {
+    guarded(bridge::standard)
+}
+
+/// Checks the shape the JSON `shape` writes, as a redactor made with it
+/// checks it.
+#[pyfunction]
+fn redact_check_shape(shape: &str) -> PyResult<()> {
+    guarded(|| bridge::check_shape(shape))
+}
+
+/// `value` in the spelling named `spelling`.
+#[pyfunction]
+fn redact_spelled(spelling: &str, value: &str) -> PyResult<String> {
+    guarded(|| bridge::spelled(spelling, value))
+}
+
+/// `value` in every spelling, each text once, and each also in lower case
+/// and in upper case where `either_case`, as a JSON list.
+#[pyfunction]
+fn redact_spellings(value: &str, either_case: bool) -> PyResult<String> {
+    answered(|| bridge::spellings(value, either_case))
+}

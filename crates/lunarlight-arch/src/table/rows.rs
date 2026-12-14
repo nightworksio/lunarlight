@@ -487,6 +487,16 @@ pub(super) const ROWS: &[Component] = &[
         unsafe_allowed: true,
         ..Row::new("lunarlight-c", Layer::Bindings, Role::Host)
     },
+    // The engines as a Python extension: glue to Python through PyO3 over
+    // the bridge, a binding of its own layer, which maturin builds into a
+    // wheel for each platform. A workspace of its own, `bindings/python`,
+    // which the architecture tests read beside this one. It holds no
+    // `unsafe`: PyO3's macros write what they need in their own expansion.
+    // Its README is its crate doc.
+    Component {
+        siblings: &[BRIDGE],
+        ..Row::new("lunarlight-python", Layer::Bindings, Role::Host)
+    },
     // The engines as one WebAssembly module: glue to a JavaScript host,
     // built and run there by its own step rather than as a core crate.
     // Its README is written by hand, as the PHP extension's is. It reaches

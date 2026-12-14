@@ -1,12 +1,15 @@
 //! The glue of the bindings kept thin. The wasm module's `js.rs` and every
-//! file of the PHP extension's `src` turn a host's values into what
-//! `lunarlight-bridge` takes and back, and the bridge holds every branch,
+//! file of the PHP extension's `src` and of the Python extension's turn a
+//! host's values into what `lunarlight-bridge` takes and back, and the
+//! bridge holds every branch,
 //! under the workspace's suite, coverage floor and mutants. `js.rs` compiles
 //! for wasm32 alone, so the host's suite never runs it and
 //! `.cargo/mutants.toml` leaves it out by name; what holds it is that it
 //! stays too short to hide a branch of its own. The extension's glue is a
 //! workspace of its own, whose suite, floor and mutants
-//! (`.github/scripts/php-ext.sh`) hold it besides. A cap per file says how
+//! (`.github/scripts/php-ext.sh`) hold it besides, and the Python
+//! extension's is held by the tests of the packages over it
+//! (`packages/python`). A cap per file says how
 //! short, so a decision that grows in the glue shows as a file past its cap,
 //! and moves into the bridge.
 
@@ -81,6 +84,14 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/webhook/sign.rs", 250),
     ("bindings/php/src/webhook/unsigned.rs", 150),
     ("bindings/php/src/webhook/verified.rs", 250),
+    ("bindings/python/src/failure.rs", 100),
+    ("bindings/python/src/lib.rs", 250),
+    ("bindings/python/src/locale.rs", 300),
+    ("bindings/python/src/messageformat.rs", 250),
+    ("bindings/python/src/redact.rs", 350),
+    ("bindings/python/src/statement.rs", 150),
+    ("bindings/python/src/task.rs", 150),
+    ("bindings/python/src/webhook.rs", 200),
     ("bindings/wasm/src/js.rs", 600),
 ];
 
@@ -89,6 +100,9 @@ const WASM_GLUE: &str = "bindings/wasm/src/js.rs";
 
 /// The directory every file of which is the PHP extension's glue.
 const PHP_GLUE: &str = "bindings/php/src";
+
+/// The directory every file of which is the Python extension's glue.
+const PYTHON_GLUE: &str = "bindings/python/src";
 
 /// Every Rust file under `directory`, by its path from `root`.
 fn rust_files(root: &Path, directory: &Path, into: &mut Vec<String>) {
@@ -141,6 +155,7 @@ fn every_glue_file_is_within_its_cap() {
         .expect("the workspace's root exists");
     let mut files = vec![WASM_GLUE.to_owned()];
     rust_files(&root, &root.join(PHP_GLUE), &mut files);
+    rust_files(&root, &root.join(PYTHON_GLUE), &mut files);
     let found: Vec<(String, usize)> = files
         .into_iter()
         .map(|file| {

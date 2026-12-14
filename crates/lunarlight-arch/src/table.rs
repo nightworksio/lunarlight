@@ -76,7 +76,8 @@ pub enum Layer {
     /// of Moth's crates all the same, as [`FRAMEWORK`] holds.
     Umbrella,
     /// Above the umbrella: the bindings that carry the engines to another
-    /// language, `php` for PHP and `wasm` for JavaScript hosts, and
+    /// language, `php` for PHP, `python` for Python, `c` for every language
+    /// that calls a C function and `wasm` for JavaScript hosts, and
     /// `bridge`, the surface of JSON and bytes that a binding to any other
     /// language is a layer over. They may name any component and the
     /// umbrella, and no component names them; a binding names `bridge`
@@ -155,6 +156,7 @@ pub const TARGETS: &[(&str, &str)] = &[
 /// table that is not listed here fails.
 pub const WORKSPACES: &[&str] = &[
     "bindings/php",
+    "bindings/python",
     "fuzz",
     "packages/ts/redact/test/rust/probe",
     "standalone/lunarlight-store-fastly-kv",
@@ -193,6 +195,10 @@ pub const CARRIERS: Carriers<Layer> = Carriers {
         },
         Carrier {
             name: "lunarlight-c",
+            whole: false,
+        },
+        Carrier {
+            name: "lunarlight-python",
             whole: false,
         },
         Carrier {
@@ -537,6 +543,11 @@ pub const SPEC: Spec<Layer> = Spec {
             name: "lunarlight-c",
             word: "c",
             column: "C ABI",
+        },
+        Binding {
+            name: "lunarlight-python",
+            word: "python",
+            column: "Python",
         },
     ],
 };

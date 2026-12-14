@@ -1,0 +1,5 @@
+/target/
+# What a build in place writes beside the Python half.
+/python/lunarlight_native/*.so
+/python/lunarlight_native/*.pyd
+__pycache__/
