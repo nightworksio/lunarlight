@@ -42,8 +42,10 @@ const ESCAPE: char = '\\';
 const SLOT_OPEN: char = '{';
 /// What closes a named slot.
 const SLOT_CLOSE: char = '}';
-/// What follows a slot's name where the slot is a word: `{name:word}`.
-const WORD: &str = ":word";
+/// What parts a slot's name from its form: `{name:word}`.
+const FORM: char = ':';
+/// The form of a slot that is a word.
+const WORD: &str = "word";
 
 /// How long a glob may be, and how long two may be that are compared.
 ///
@@ -212,11 +214,14 @@ impl Options {
     /// as a reader of `fnmatch` reads it: a `[` its segment never closes,
     /// which would stand for itself, `[]` and `[!]` among them, is
     /// [`Error::Unclosed`], and a range whose end is below its start, which
-    /// would hold nothing, is [`Error::Backward`]. Each is a typo more often
-    /// than a meaning, and a configuration that holds one is better told
-    /// when it is read. It says nothing where classes are not read. Off by
-    /// default, so that a glob written for `fnmatch`, as GitLab's ownership
-    /// files are, is read as `fnmatch` reads it.
+    /// would hold nothing, is [`Error::Backward`]. Where slots are read, a
+    /// slot written with a form other than `word`, such as `{to:wrod}`,
+    /// which would stand for itself, is [`Error::UnknownForm`]. Each is a
+    /// typo more often than a meaning, and a configuration that holds one
+    /// is better told when it is read. It says nothing of classes or slots
+    /// where they are not read. Off by default, so that a glob written for
+    /// `fnmatch`, as GitLab's ownership files are, is read as `fnmatch`
+    /// reads it.
     #[must_use]
     pub const fn strict(mut self, strict: bool) -> Self {
         self.syntax.classes.strict = strict;
@@ -483,36 +488,78 @@ struct Parts {
     slots: Vec<String>,
 }
 
-/// The name of the slot `characters` hold after its `{`, up to its `}`,
-/// whether it is a word, and the characters after it; `None` where they
-/// hold no name and its `}`.
-fn slot(mut characters: Chars<'_>) -> Option<(String, bool, Chars<'_>)> {
+/// What the characters after a slot's `{` hold.
+enum Slot<'c> {
+    /// A slot of `name`, a word where `word`, and the characters after its
+    /// `}`.
+    Read {
+        name: String,
+        word: bool,
+        after: Chars<'c>,
+    },
+    /// A name and a form other than `word`: `{to:wrod}`.
+    Unknown,
+    /// No name and its `}`, or no form: the `{` stands for itself.
+    Itself,
+}
+
+/// Whether a slot's name or form may hold `character`: an ASCII letter, a
+/// digit or `_`.
+const fn named(character: char) -> bool {
+    character.is_ascii_alphanumeric() || character == '_'
+}
+
+/// The slot `characters` hold after its `{`, up to its `}`.
+fn slot(mut characters: Chars<'_>) -> Slot<'_> {
     let mut name = String::new();
     loop {
-        let rest = characters.as_str();
-        match characters.next()? {
-            SLOT_CLOSE if !name.is_empty() => return Some((name, false, characters)),
-            character if character.is_ascii_alphanumeric() || character == '_' => {
-                name.push(character);
+        match characters.next() {
+            Some(SLOT_CLOSE) if !name.is_empty() => {
+                return Slot::Read {
+                    name,
+                    word: false,
+                    after: characters,
+                };
             }
-            _ if !name.is_empty() => {
-                let after = rest.strip_prefix(WORD)?.strip_prefix(SLOT_CLOSE)?;
-                return Some((name, true, after.chars()));
-            }
-            _ => return None,
+            Some(FORM) if !name.is_empty() => return form(name, characters),
+            Some(character) if named(character) => name.push(character),
+            _ => return Slot::Itself,
         }
     }
 }
 
-/// The tokens of one segment, read as `options` say, added to `tokens`,
-/// each class and slot added to `parts`.
+/// The slot of `name` whose form `characters` hold after its `:`, up to its
+/// `}`.
+fn form(name: String, mut characters: Chars<'_>) -> Slot<'_> {
+    let mut written = String::new();
+    loop {
+        match characters.next() {
+            Some(SLOT_CLOSE) if written == WORD => {
+                return Slot::Read {
+                    name,
+                    word: true,
+                    after: characters,
+                };
+            }
+            Some(SLOT_CLOSE) if !written.is_empty() => return Slot::Unknown,
+            Some(character) if named(character) => written.push(character),
+            _ => return Slot::Itself,
+        }
+    }
+}
+
+/// The tokens of one segment, which starts `offset` bytes into its glob,
+/// read as `options` say, added to `tokens`, each class and slot added to
+/// `parts`.
 ///
 /// # Errors
 ///
 /// Where `options` are strict, [`Error::Unclosed`] for a class that never
-/// closes and [`Error::Backward`] for a range whose end is below its start.
+/// closes, [`Error::Backward`] for a range whose end is below its start,
+/// and [`Error::UnknownForm`] for a slot of a form other than `word`.
 fn segment(
     text: &str,
+    offset: usize,
     options: Options,
     tokens: &mut Vec<Token>,
     parts: &mut Parts,
@@ -539,7 +586,7 @@ fn segment(
                 }
             }
             SLOT_OPEN if options.syntax.slots => match slot(characters.clone()) {
-                Some((name, word, after)) => {
+                Slot::Read { name, word, after } => {
                     characters = after;
                     parts.slots.push(name);
                     let at = parts.slots.len().saturating_sub(1);
@@ -549,7 +596,15 @@ fn segment(
                         Token::Slot(at)
                     }
                 }
-                None => Token::Char(SLOT_OPEN),
+                Slot::Unknown if options.syntax.classes.strict => {
+                    // Where its `{` is in the glob: what of the segment is
+                    // read, but the `{`.
+                    let read = text.len().saturating_sub(characters.as_str().len());
+                    return Err(Error::UnknownForm {
+                        at: offset.saturating_add(read.saturating_sub(1)),
+                    });
+                }
+                Slot::Unknown | Slot::Itself => Token::Char(SLOT_OPEN),
             },
             other => Token::Char(other),
         };
@@ -634,7 +689,7 @@ impl Glob {
     /// [`Error::TooLong`] where it is longer than its [`Limits`] take,
     /// where it is [`confined`](Options::confined), the reason it leaves
     /// its root, and where it is [`strict`](Options::strict), a class that
-    /// is written wrongly.
+    /// is written wrongly or a slot of a form other than `word`.
     pub fn with(text: &str, options: Options) -> Result<Self, Error> {
         let most = options.limits.most_bytes();
         if text.len() > most {
@@ -657,7 +712,11 @@ impl Glob {
         let mut wild = false;
         let mut deep = false;
         let mut directories = false;
+        // Where the next segment starts in the glob, in bytes.
+        let mut start = 0_usize;
         for (at, written) in segments.iter().enumerate() {
+            let offset = start;
+            start = start.saturating_add(written.len()).saturating_add(1);
             // The `/` before this segment, unless the `**/` before it took it.
             if at > 0 && !directories {
                 tokens.push(Token::Char(SLASH));
@@ -677,7 +736,7 @@ impl Glob {
                 continue;
             }
             let from = tokens.len();
-            segment(written, options, &mut tokens, &mut parts)?;
+            segment(written, offset, options, &mut tokens, &mut parts)?;
             let read = tokens.get(from..).unwrap_or_default();
             let characters = read.iter().map_while(|token| match *token {
                 Token::Char(character) => Some(character),
@@ -708,7 +767,7 @@ impl Glob {
     fn over_a_name(text: &str, options: Options) -> Result<Self, Error> {
         let mut tokens = Vec::with_capacity(text.len());
         let mut parts = Parts::default();
-        segment(text, options, &mut tokens, &mut parts)?;
+        segment(text, 0, options, &mut tokens, &mut parts)?;
         let base = tokens
             .iter()
             .map_while(|token| match *token {

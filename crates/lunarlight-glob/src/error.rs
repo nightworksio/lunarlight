@@ -34,8 +34,15 @@ pub enum Error {
     /// Read [`strict`](crate::Options::strict)ly, a range of a class whose
     /// end is below its start, such as `[z-a]`, which holds nothing.
     Backward,
-    /// A `?` or a class of the glob that no capture gives a text, which it
-    /// cannot write back as nothing.
+    /// Read [`strict`](crate::Options::strict)ly with slots, a slot written
+    /// with a form other than `word`, such as `{to:wrod}`, which would stand
+    /// for itself.
+    UnknownForm {
+        /// Where its `{` is in the glob, in bytes.
+        at: usize,
+    },
+    /// A `?`, a class or a word of the glob that no capture gives a text,
+    /// which it cannot write back as nothing.
     Unfilled,
     /// A text given a wildcard within a segment holds a `/`, which would
     /// make the path written another segment deeper.
@@ -65,6 +72,7 @@ impl Error {
             Self::Backslash => "backslash",
             Self::Unclosed => "unclosed",
             Self::Backward => "backward",
+            Self::UnknownForm { .. } => "unknown_form",
             Self::Unfilled => "unfilled",
             Self::Slash => "slash",
             Self::SlotTooLong { .. } => "slot_too_long",
@@ -89,9 +97,13 @@ impl fmt::Display for Error {
             Self::Backward => f.write_str(
                 "a range of a class of it ends below where it starts, and holds nothing",
             ),
-            Self::Unfilled => {
-                f.write_str("a `?` or a class of the glob has no text to be written back with")
-            }
+            Self::UnknownForm { at } => write!(
+                f,
+                "a slot of it at byte {at} is written with a form other than `word`"
+            ),
+            Self::Unfilled => f.write_str(
+                "a `?`, a class or a word of the glob has no text to be written back with",
+            ),
             Self::Slash => f.write_str("a text given a wildcard within a segment holds a `/`"),
             Self::SlotTooLong { length, most } => write!(
                 f,
@@ -121,6 +133,11 @@ mod tests {
             ),
             (Error::Unclosed, "unclosed", "never closes"),
             (Error::Backward, "backward", "ends below"),
+            (
+                Error::UnknownForm { at: 4 },
+                "unknown_form",
+                "at byte 4 is written with a form other than `word`",
+            ),
             (Error::Absolute, "absolute", "root of a file system"),
             (Error::Parent, "parent", "`..`"),
             (Error::Backslash, "backslash", "`\\`"),

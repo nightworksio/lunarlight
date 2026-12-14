@@ -10,7 +10,8 @@ use crate::{Error, Limits, MOST_BYTES, MOST_PRODUCT, MOST_SLOT};
 #[test]
 fn the_tables_are_the_constants() {
     // A glob too long, and a slot's text too long, are said with a length
-    // and a bound, which the twins write into the same words.
+    // and a bound, and a slot of an unknown form with where it is, which
+    // the twins write into the same words.
     let kinds = [
         Error::TooLong {
             length: 5000,
@@ -21,6 +22,7 @@ fn the_tables_are_the_constants() {
         Error::Backslash,
         Error::Unclosed,
         Error::Backward,
+        Error::UnknownForm { at: 4 },
         Error::Unfilled,
         Error::Slash,
         Error::SlotTooLong {

@@ -603,6 +603,45 @@ fn read_strictly_a_class_written_wrongly_is_refused() {
 }
 
 #[test]
+fn read_strictly_a_slot_of_an_unknown_form_is_refused_where_it_is() {
+    let strict = Options::new().slots(true).strict(true);
+    for (glob, at) in [
+        ("{to:wrod}", 0),
+        ("a/b{to:Word}", 3),
+        ("é/{w:words}", 3),
+        ("{a}/{b:word}/{c:x1_}", 13),
+    ] {
+        assert_eq!(
+            Glob::with(glob, strict),
+            Err(Error::UnknownForm { at }),
+            "{glob}"
+        );
+        assert_eq!(
+            Glob::with(glob, strict.segments(false)),
+            Err(Error::UnknownForm { at }),
+            "{glob}"
+        );
+        // Read as `fnmatch` reads it, it stands for itself.
+        let read = Glob::with(glob, strict.strict(false)).unwrap();
+        assert!(read.matches(glob), "{glob}");
+    }
+    // Only a name and a form, closed, is a form: anything else stands for
+    // itself, strict or not.
+    for glob in ["{w:}", "{:word}", "{w:word", "{w:a-b}", "{w:word:x}", "{w word}"] {
+        let read = Glob::with(glob, strict).unwrap();
+        assert!(read.is_literal(), "{glob}");
+        assert!(read.matches(glob), "{glob}");
+    }
+    assert!(Glob::with("{w:word}", strict).is_ok());
+    // Without slots there is no slot to write wrongly.
+    assert!(
+        Glob::with("{to:wrod}", Options::new().strict(true))
+            .unwrap()
+            .is_literal()
+    );
+}
+
+#[test]
 fn a_glob_counts_the_characters_every_path_it_matches_holds() {
     let read = |glob: &str, options: Options| Glob::with(glob, options).unwrap();
     for (glob, characters) in [
