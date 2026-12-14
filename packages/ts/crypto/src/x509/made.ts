@@ -18,7 +18,6 @@ import {
     SET,
     UTC_TIME,
     UTF8_STRING,
-    bits,
     explicit,
     implicit,
     oid,
@@ -345,7 +344,8 @@ export class SelfSigned {
         const validity = write(SEQUENCE, moment(asked.notBefore), moment(asked.notAfter));
         const extensions = await this.#extensions(key, spki, named === undefined);
         const serial = sha256(joined([spki, subject, validity, extensions])).slice(0, 20);
-        serial[0] = ((serial[0] ?? 0) & 0x7f) | 0x40;
+        const first = new DataView(serial.buffer);
+        first.setUint8(0, (first.getUint8(0) & 0x7f) | 0x40);
         return write(
             SEQUENCE,
             VERSION_3,
@@ -397,11 +397,19 @@ function extension(named: Bytes, critical: boolean, value: Bytes): Bytes {
     return write(SEQUENCE, oid(named), ...(critical ? [CRITICAL] : []), write(OCTET_STRING, value));
 }
 
-/** The bytes of the `BIT STRING` of the `SubjectPublicKeyInfo` `spki`. */
+/**
+ * The bytes of the `BIT STRING` of the `SubjectPublicKeyInfo` `spki`, which `PublicKey` writes:
+ * what follows its algorithm is the `BIT STRING` whole, its tag, its length in one byte or in the
+ * bytes the first counts, and the byte of its unused bits, none, before the key.
+ */
 function subjectKey(spki: Bytes): Bytes {
     const info = new Reader(whole(spki, SEQUENCE));
     info.element(SEQUENCE);
-    return bits(info.element(BIT_STRING)) ?? new Uint8Array();
+    const element = info.rest();
+    const length = new DataView(element.buffer, element.byteOffset, element.byteLength).getUint8(1);
+    // A first byte below 0x80 is the length itself; from 0x80 on, it counts the bytes that follow.
+    const header = 2 + (length >> 7) * (length & 0x7f);
+    return element.subarray(header + 1);
 }
 
 /**
