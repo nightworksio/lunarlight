@@ -453,6 +453,24 @@ whose work is another service's requests and answers; the others are in
   provider's request with the key as a `Secret`, and `Call::read` reads
   the answer. A `Call` is a `Flow`, so it runs over any `Http` (`run`)
   and against a recording.
+- A model a host runs beside its caller is reached through the host's
+  binding, with no URL, header or status: Workers AI's `env.AI.run`, its
+  inputs a chat server's body but the model and its schema held by
+  `response_format` (alone by default, as its JSON Mode takes it, or
+  under a name for the models in OpenAI's shape), and Spin's `llm`
+  interface, one prompt of the instructions, the schema told and one
+  message of text. `Api::infer` writes an `Inference`; the caller hands
+  what the binding gave back to `read` (`read_counted` with the tokens
+  Spin counts apart) and what it threw to `failed`, which tells its kind
+  by Workers AI's error number or Spin's error case.
+- TypeSafe's decision models are asked `Questions`: a state of any JSON,
+  sent apart from the questions, and named yes-or-no questions, choices,
+  scores and boxes to find in an image, with images by reference.
+  `Api::decide` checks them against what TypeSafe takes (`bad_questions`)
+  and writes a `Decide`, a `Flow` whose `Decision` holds a `Judgement` of
+  every question with its probabilities, each checked against the
+  question it answers: its kind, the options offered, and numbers from 0
+  to 1.
 - A schema is held to the subset every provider's strict mode takes and
   refused by its place and keyword otherwise. Every answer is checked
   against it here, whatever the provider promised.
@@ -471,10 +489,10 @@ whose work is another service's requests and answers; the others are in
   `Limits::steps` steps, past which the answer is `too_costly`: a check
   cannot cost more than its bound however the schema is drawn.
 - Nothing streams: every provider holds a structured answer without a
-  stream. A Bedrock request without a key is signed by its caller with
-  `aws` (`BEDROCK_SERVICE`). Reads are bounded by `Limits`, and errors
-  explain themselves through `problem` behind a feature. Vectors under
-  `vectors/llm/`.
+  stream, and neither binding streams one. A Bedrock request without a
+  key is signed by its caller with `aws` (`BEDROCK_SERVICE`). Reads are
+  bounded by `Limits`, and errors explain themselves through `problem`
+  behind a feature. Vectors under `vectors/llm/`.
 
 ## L2 `lunarlight-webpush` (Rust + TS)
 

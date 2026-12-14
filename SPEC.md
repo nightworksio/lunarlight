@@ -678,9 +678,11 @@ lunarlight/
   region put and taken out, a marked file the caller's until a byte of it
   changes, and any byte of any text read as where a TOML reader refused
   it), two of `llm` (`llm_read`, any
-  answer of each provider with any status, an answer that meets its schema
-  or a refusal of what came back, and `llm_schema`, any JSON as a schema,
-  written again as itself, and any answer checked against one it took),
+  answer of each provider with any status, anything a host's binding
+  hands back or throws, and any decision of TypeSafe's, an answer that
+  meets its schema or its questions or a refusal of what came back, and
+  `llm_schema`, any JSON as a schema, written again as itself, and any
+  answer checked against one it took),
   `token_read` (a text nobody signed read against a ring of keys it cannot
   sign with, and a token minted from any purpose, life, subject, nonce and
   time read back as the same claims and hash), `webpush_read` (any
