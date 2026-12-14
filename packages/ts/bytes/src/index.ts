@@ -9,7 +9,13 @@
  * one copy of the helpers that say so, so that no two packages can come to read bytes differently.
  */
 
-export { base64, fromBase64, fromLenientBase64 } from './base64.ts';
+export {
+    BASE64_ALPHABET,
+    BASE64URL_ALPHABET,
+    base64,
+    fromBase64,
+    fromLenientBase64,
+} from './base64.ts';
 export { counted, counts } from './bounds.ts';
 export { JSON_DEPTH, jsonMembers, jsonObject, jsonTree } from './json.ts';
 export { Limits } from './limits.ts';

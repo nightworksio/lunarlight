@@ -1,9 +1,13 @@
 import type { Bytes } from './text.ts';
 
-const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+/** Standard Base64's 64 characters, each at the place of its value (RFC 4648, section 4). */
+export const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
-/** The value of each character of {@link ALPHABET}. */
-const VALUES = new Map(Array.from(ALPHABET, (character, value) => [character, value]));
+/** Base64url's 64 characters, each at the place of its value (RFC 4648, section 5). */
+export const BASE64URL_ALPHABET = `${BASE64_ALPHABET.slice(0, 62)}-_`;
+
+/** The value of each character of {@link BASE64_ALPHABET}. */
+const VALUES = new Map(Array.from(BASE64_ALPHABET, (character, value) => [character, value]));
 
 /** `bytes` in standard Base64, padded unless told otherwise. */
 export function base64(bytes: Uint8Array, padded = true): string {
@@ -13,7 +17,8 @@ export function base64(bytes: Uint8Array, padded = true): string {
         const group = (a << 16) | (b << 8) | c;
         const characters = Math.min(bytes.length - at, 3) + 1;
         for (let index = 0; index < 4; index += 1) {
-            written += index < characters ? ALPHABET.charAt((group >> (18 - 6 * index)) & 63) : '=';
+            written +=
+                index < characters ? BASE64_ALPHABET.charAt((group >> (18 - 6 * index)) & 63) : '=';
         }
     }
     return padded ? written : written.replaceAll('=', '');

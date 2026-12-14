@@ -2,6 +2,8 @@ import { expect, test } from 'vitest';
 
 import { failures } from '../../tools/vectors.ts';
 import {
+    BASE64_ALPHABET,
+    BASE64URL_ALPHABET,
     base64,
     byBytes,
     bytewise,
@@ -172,6 +174,15 @@ test('texts are ordered by their bytes of UTF-8, a character past U+FFFF after U
     expect(byBytes('a', 'a')).toBe(0);
     expect(byBytes('\ud800\udc00', '\ue000')).toBeGreaterThan(0);
     expect(byBytes('\udbff\udfff', '\ud800\udc00')).toBeGreaterThan(0);
+});
+
+test('each alphabet holds every character of Base64 at the place of its value', () => {
+    for (const [value, character] of Array.from(BASE64_ALPHABET).entries()) {
+        expect(base64(Uint8Array.of(value << 2), false).charAt(0)).toBe(character);
+        expect(fromLenientBase64(`${character}A`)).toEqual(Uint8Array.of(value << 2));
+    }
+    expect(new Set(BASE64_ALPHABET).size).toBe(64);
+    expect(BASE64URL_ALPHABET).toBe(BASE64_ALPHABET.replace('+', '-').replace('/', '_'));
 });
 
 test('Base64 is written as every encoder writes it, and read back only as it is written', () => {
