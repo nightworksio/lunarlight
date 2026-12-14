@@ -235,9 +235,10 @@ final class MessageFormatVectorsTest extends VectorsTestCase
         } catch (Unreadable $error) {
             [$written, $parts, $errors] = ['', [], $error->errors];
             self::assertIsArray($errors);
-        } catch (TypeError|ValueError) {
-            // An answer of a function's in no shape an answer has is refused as the bridge refuses
-            // it, by a `request` error, which is a TypeError or a ValueError here.
+        } catch (TypeError|ValueError $error) {
+            if (!self::misanswered($error)) {
+                throw $error;
+            }
             [$written, $parts, $errors, $refused] = ['', [], [], 'request'];
         }
         $kinds = array_column($errors, 'kind');
@@ -406,6 +407,36 @@ final class MessageFormatVectorsTest extends VectorsTestCase
                 return ['matches' => \in_array($locale, $keys, true) ? [$locale] : []];
             }
         };
+    }
+
+    /**
+     * Whether `error` is the extension's refusal of an answer of a function's in no shape an answer
+     * has, which the bridge refuses as a `request`. A refusal said otherwise, such as of a number
+     * no message is given, is of another kind, and fails the vector.
+     */
+    private static function misanswered(TypeError|ValueError $error): bool
+    {
+        $said = [
+            'a function answers text or what it resolved to',
+            'a function resolves to a value',
+            'a function resolves to a text or the error that stops it',
+            'the options are an array of values',
+            'an option is a value and its options',
+            'a direction is ltr or rtl',
+            'whether a value selects is true or false',
+            'a list of strings was expected',
+            'a function selects with the keys it matches and those it finds bad',
+            'a value of a message is an int, a float, a string, a Number or a list of strings',
+        ];
+        $patterns = [
+            '/^.+ is no field of (what a function resolved to|an option|a selection)$/',
+            '/^.+ is no kind of error a function gives$/',
+            '/^.+ is no direction; it is ltr or rtl$/',
+        ];
+        $message = $error->getMessage();
+
+        return \in_array($message, $said, true)
+            || array_filter($patterns, static fn(string $pattern): bool => preg_match($pattern, $message) === 1) !== [];
     }
 
     /** What a vector holds, as PHP's own values: an object of it is an array. */

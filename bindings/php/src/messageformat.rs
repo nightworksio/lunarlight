@@ -331,11 +331,16 @@ impl Formatter {
     }
 }
 
-/// The strings of `list`.
+/// The strings of `list`, which is a list: an array with keys of its own,
+/// such as `['number' => '1']`, is a map, as it is in every other language,
+/// and is refused rather than read as its values.
 fn texts(list: &ZendHashTable) -> PhpResult<Vec<String>> {
     let texts = list.values().map(|text| text.str().map(str::to_owned));
+    let texts = list
+        .has_sequential_keys()
+        .then(|| texts.collect::<Option<_>>());
     texts
-        .collect::<Option<_>>()
+        .flatten()
         .ok_or_else(|| failure::type_error("a list of strings was expected"))
 }
 

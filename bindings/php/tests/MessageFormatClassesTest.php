@@ -229,6 +229,7 @@ final class MessageFormatClassesTest extends TestCase
         $noOption = 'an option is a value and its options';
         $selects = 'whether a value selects is true or false';
         $noOptions = 'the options are an array of values';
+        $noList = 'a list of strings was expected';
         foreach ([
             [42, TypeError::class, 'a function answers text or what it resolved to'],
             [null, TypeError::class, 'a function answers text or what it resolved to'],
@@ -275,6 +276,8 @@ final class MessageFormatClassesTest extends TestCase
             [['value' => 1, 'text' => 'one', 'options' => null], TypeError::class, $noOptions],
             [['value' => 1, 'text' => 'one', 'errors' => null], TypeError::class, 'a list of strings was expected'],
             [['value' => 1, 'text' => null], TypeError::class, $unwritten],
+            [['value' => ['number' => '1'], 'text' => 'one'], TypeError::class, 'a list of strings was expected'],
+            [['value' => 1, 'text' => 'one', 'errors' => [1 => 'bad_option']], TypeError::class, $noList],
             [
                 ['value' => 1, 'text' => 'one', 'colour' => 'red'],
                 TypeError::class,
