@@ -1,4 +1,16 @@
 /**
+ * The most Rust's `u64` holds, 2^64 − 1: the bound of every number a crate reads as one, which a
+ * twin holds a `bigint` to, so that no package spells it again.
+ */
+export const MOST_U64: bigint = 2n ** 64n - 1n;
+
+/** The least Rust's `i64` holds, −2^63. */
+export const LEAST_I64: bigint = -(2n ** 63n);
+
+/** The most Rust's `i64` holds, 2^63 − 1. */
+export const MOST_I64: bigint = 2n ** 63n - 1n;
+
+/**
  * `value`, where it is a count: a whole number, and not negative, as Rust's `usize` is. A
  * `RangeError` otherwise, whose message names `what` as the caller words it and the value it was
  * given, so that every package refuses a count in the same words.

@@ -19,10 +19,13 @@ import {
     JSON_DEPTH,
     jsonObject,
     jsonTree,
+    LEAST_I64,
     Limits,
     longerThan,
     lossy,
     lower,
+    MOST_I64,
+    MOST_U64,
     upper,
     same,
     Sha256,
@@ -380,6 +383,14 @@ test('a count is a whole number, and not negative, refused in the words of what 
             new RangeError(`the pages is a count, not ${written}`),
         );
     }
+});
+
+test('the bounds of Rust's 64-bit integers are those of 64 bits', () => {
+    expect(MOST_U64).toBe(18_446_744_073_709_551_615n);
+    expect(BigInt.asUintN(64, MOST_U64 + 1n)).toBe(0n);
+    expect(LEAST_I64).toBe(-9_223_372_036_854_775_808n);
+    expect(MOST_I64).toBe(9_223_372_036_854_775_807n);
+    expect(BigInt.asIntN(64, MOST_I64 + 1n)).toBe(LEAST_I64);
 });
 
 test('limits default to the reader’s own, and each setter answers new limits of its class', () => {
