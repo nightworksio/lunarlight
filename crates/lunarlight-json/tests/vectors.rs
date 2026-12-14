@@ -111,7 +111,9 @@
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_json::rpc::{self, Batched, Call, Failure, Id, Invalid, Params, Reply, Version};
+    use lunarlight_json::rpc::{
+        self, Answer, Batched, Call, Failure, Id, Invalid, Params, Reply, Request, Version,
+    };
     use lunarlight_json::{
         Document, Edits, Error, Indent, Integers, Limits, LineEnd, New, Node, Options, Pointer,
         Session, Step, Unit, Value, parse, parse_object, parse_unique,
@@ -398,81 +400,98 @@ mod runner {
     /// The answer to a vector of `case` below `rpc/`.
     fn rpc_answer(case: &str, input: &Input) -> Result<Json, Error> {
         if case.starts_with("rpc/call/") {
-            let given = input.call.as_ref().expect("the vector names a call");
-            let fields = object(given, &["version", "method", "params", "id"]);
-            let method = fields["method"].as_str().expect("a method");
-            let mut call = Call::new(version(&fields["version"]), method);
-            if let Some(given) = fields.get("params") {
-                call = call.params(params(given));
-            }
-            if let Some(given) = fields.get("id") {
-                call = call.id(id(given));
-            }
-            return Ok(Json::String(call.compact()));
+            return Ok(Json::String(call(input).compact()));
         }
         if case.starts_with("rpc/reply/") {
-            let given = input.reply.as_ref().expect("the vector names a reply");
-            let fields = object(given, &["version", "id", "result", "error"]);
-            let (version, id) = (version(&fields["version"]), id(&fields["id"]));
-            let reply = match (fields.get("result"), fields.get("error")) {
-                (Some(result), None) => Reply::result(version, id, new(result)),
-                (None, Some(error)) => {
-                    let error = object(error, &["code", "message", "data"]);
-                    let code = error["code"].as_i64().expect("a code");
-                    let message = error["message"].as_str().expect("a message");
-                    let mut failure = Failure::new(code, message);
-                    if let Some(data) = error.get("data") {
-                        failure = failure.data(new(data));
-                    }
-                    Reply::error(version, id, failure)
-                }
-                _ => panic!("{given} is no reply"),
-            };
-            return Ok(Json::String(reply.compact()));
+            return Ok(Json::String(reply(input).compact()));
         }
         let document = parse(&input.text, &input.options())?;
         if case.starts_with("rpc/requests/") {
-            Ok(batched(rpc::requests(&document), |request| {
-                let mut shown = json!({
-                    "version": request.version().name(),
-                    "method": request.method(),
-                    "notification": request.is_notification(),
-                });
-                if let Some(params) = request.params() {
-                    shown["params"] = span(&params);
-                }
-                if let Some(id) = request.id() {
-                    shown["id"] = id_shown(id);
-                }
-                json!({ "request": shown })
-            }))
+            Ok(batched(rpc::requests(&document), request_shown))
         } else if case.starts_with("rpc/answers/") {
-            Ok(batched(rpc::answers(&document), |answer| {
-                let mut shown = json!({ "version": answer.version().name() });
-                if let Some(id) = answer.id() {
-                    shown["id"] = id_shown(id);
-                }
-                match answer.outcome() {
-                    Ok(result) => shown["result"] = span(&result),
-                    Err(fault) => {
-                        let mut said = json!({ "span": span(&fault.node()) });
-                        if let Some(code) = fault.code() {
-                            said["code"] = json!(code);
-                        }
-                        if let Some(message) = fault.message() {
-                            said["message"] = json!(message);
-                        }
-                        if let Some(data) = fault.data() {
-                            said["data"] = span(&data);
-                        }
-                        shown["fault"] = said;
-                    }
-                }
-                json!({ "answer": shown })
-            }))
+            Ok(batched(rpc::answers(&document), answer_shown))
         } else {
             panic!("{case} is no kind of case this runner knows");
         }
+    }
+
+    /// The call a vector below `rpc/call/` names.
+    fn call(input: &Input) -> Call<'_> {
+        let given = input.call.as_ref().expect("the vector names a call");
+        let fields = object(given, &["version", "method", "params", "id"]);
+        let method = fields["method"].as_str().expect("a method");
+        let mut call = Call::new(version(&fields["version"]), method);
+        if let Some(given) = fields.get("params") {
+            call = call.params(params(given));
+        }
+        if let Some(given) = fields.get("id") {
+            call = call.id(id(given));
+        }
+        call
+    }
+
+    /// The reply a vector below `rpc/reply/` names: a result, or an error
+    /// with its code, its message and any data.
+    fn reply(input: &Input) -> Reply<'_> {
+        let given = input.reply.as_ref().expect("the vector names a reply");
+        let fields = object(given, &["version", "id", "result", "error"]);
+        let (version, id) = (version(&fields["version"]), id(&fields["id"]));
+        match (fields.get("result"), fields.get("error")) {
+            (Some(result), None) => Reply::result(version, id, new(result)),
+            (None, Some(error)) => {
+                let error = object(error, &["code", "message", "data"]);
+                let code = error["code"].as_i64().expect("a code");
+                let message = error["message"].as_str().expect("a message");
+                let mut failure = Failure::new(code, message);
+                if let Some(data) = error.get("data") {
+                    failure = failure.data(new(data));
+                }
+                Reply::error(version, id, failure)
+            }
+            _ => panic!("{given} is no reply"),
+        }
+    }
+
+    /// A request read, as a vector expects it.
+    fn request_shown(request: &Request<'_>) -> Json {
+        let mut shown = json!({
+            "version": request.version().name(),
+            "method": request.method(),
+            "notification": request.is_notification(),
+        });
+        if let Some(params) = request.params() {
+            shown["params"] = span(&params);
+        }
+        if let Some(id) = request.id() {
+            shown["id"] = id_shown(id);
+        }
+        json!({ "request": shown })
+    }
+
+    /// An answer read, as a vector expects it: its result's span, or its
+    /// fault with what the fault says.
+    fn answer_shown(answer: &Answer<'_>) -> Json {
+        let mut shown = json!({ "version": answer.version().name() });
+        if let Some(id) = answer.id() {
+            shown["id"] = id_shown(id);
+        }
+        match answer.outcome() {
+            Ok(result) => shown["result"] = span(&result),
+            Err(fault) => {
+                let mut said = json!({ "span": span(&fault.node()) });
+                if let Some(code) = fault.code() {
+                    said["code"] = json!(code);
+                }
+                if let Some(message) = fault.message() {
+                    said["message"] = json!(message);
+                }
+                if let Some(data) = fault.data() {
+                    said["data"] = span(&data);
+                }
+                shown["fault"] = said;
+            }
+        }
+        json!({ "answer": shown })
     }
 
     /// The span of `node`, as `[start, end]`.
