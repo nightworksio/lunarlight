@@ -93,6 +93,24 @@ updates:
       prefix: build
       include: scope
 
+  # The Go module's runtime, wazero, which go.mod requires and go.sum pins.
+  - package-ecosystem: gomod
+    directory: /packages/go
+    target-branch: next
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    groups:
+      go:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+    commit-message:
+      prefix: build
+      include: scope
+
   - package-ecosystem: github-actions
     directory: /
     target-branch: next

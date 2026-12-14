@@ -134,6 +134,13 @@
       "sha256": "27ac237e2ad3ffaffc8ecce0c03e3caa1d1b09e691906c3cb0967367ff6d783d",
       "member": "",
       "why": "Exactly this one: bindings/c/lunarlight.h is what it writes, and .github/scripts/c.sh refuses another, since another version writes the header otherwise. The release asset is the command itself."
+    },
+    "staticcheck": {
+      "version": "2026.2.2",
+      "url": "https://github.com/dominikh/go-tools/releases/download/{version}/staticcheck_linux_amd64.tar.gz",
+      "sha256": "14c081e0f0d05b5a4d4c53fd3d357d4a5af9d20501465fefc9024ee828d3aa5c",
+      "member": "staticcheck/staticcheck",
+      "why": "What reads the Go module past go vet: .github/scripts/go.sh refuses another, so a new check arrives in a commit and not on a date."
     }
   }
 }

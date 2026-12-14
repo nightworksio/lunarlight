@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+# The gates of the Go module, packages/go (SPEC 2.3): its packages over the
+# engine, the C ABI built as a module for wasm32-unknown-unknown that
+# imports nothing, which wazero runs and the module embeds. The module is
+# built from source here, and never committed: wasm writes it where the
+# module's go:embed reads it, which .gitignore keeps out of the tree.
+#
+# usage: go.sh [<step>...]
+#   wasm        builds the engine and writes it into the module.
+#   fmt         fails where gofmt would write a file otherwise.
+#   vet         go vet over every package.
+#   staticcheck staticcheck, at the version .github/tools.json pins.
+#   vectors     every package's tests, which answer the vectors of each
+#               component and show that nothing prints a secret.
+#   cross       builds every package for each GOOS and GOARCH Go knows,
+#               with cgo off: the engine is Go and WebAssembly alone.
+#   module <dir> writes the module as it is published into <dir>: the
+#               packages without their tests, the engine and the licence,
+#               its links into this repository made absolute.
+#   `check`, the default, is wasm fmt vet staticcheck vectors cross.
+#
+# It needs the Go that packages/go/go.mod names in its toolchain line, and
+# fails on another: GOTOOLCHAIN=local keeps go from fetching one.
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+
+module=packages/go
+engine="${module}/internal/native/lunarlight.wasm"
+export GOTOOLCHAIN=local
+export CGO_ENABLED=0
+
+# Go is the one go.mod pins, so a new vet or a new compiler arrives in a
+# commit and not on a date.
+held() {
+  local pinned found
+  pinned="$(awk '$1 == "toolchain" { print $2 }' "${module}/go.mod")"
+  found="$(go env GOVERSION 2>/dev/null || true)"
+  if [[ "$found" != "$pinned" ]]; then
+    echo "go: the module is built with ${pinned}, and the go on the PATH is ${found:-missing}" >&2
+    exit 1
+  fi
+}
+
+# The engine the packages embed, which no step but wasm writes.
+built() {
+  if [[ ! -f "$engine" ]]; then
+    echo "go: ${engine} is not built; go.sh wasm builds it" >&2
+    exit 1
+  fi
+}
+
+step() {
+  local name="$1"
+  echo "go: ${name}"
+  case "$name" in
+    wasm)
+      .github/scripts/c.sh wasm
+      install -m 0644 target/wasm32-unknown-unknown/release/lunarlight_c.wasm "$engine"
+      ;;
+    fmt)
+      held
+      local unformatted
+      unformatted="$(cd "$module" && gofmt -l .)"
+      if [[ -n "$unformatted" ]]; then
+        echo "go: gofmt writes these otherwise:" >&2
+        echo "$unformatted" >&2
+        exit 1
+      fi
+      ;;
+    vet)
+      held
+      built
+      (cd "$module" && go vet ./...)
+      ;;
+    staticcheck)
+      held
+      built
+      local pinned found
+      pinned="$(.github/scripts/install-tool.sh --version staticcheck)"
+      found="$(staticcheck -version 2>/dev/null | awk '{ print $2 }' || true)"
+      if [[ "$found" != "$pinned" ]]; then
+        echo "go: staticcheck ${pinned} reads the module, and the command on the PATH is ${found:-missing}; install-tool.sh staticcheck installs it" >&2
+        exit 1
+      fi
+      (cd "$module" && staticcheck ./...)
+      ;;
+    vectors)
+      held
+      built
+      (cd "$module" && go test -count=1 ./...)
+      ;;
+    cross)
+      held
+      built
+      local platform
+      while read -r platform; do
+        echo "go: ${platform}"
+        (cd "$module" && GOOS="${platform%/*}" GOARCH="${platform#*/}" go build ./...)
+      done < <(go tool dist list)
+      ;;
+    *)
+      echo "go: there is no step ${name}" >&2
+      exit 2
+      ;;
+  esac
+}
+
+# The module as it is published, in into: the packages without their tests,
+# which read the vectors of this repository, with the engine, the licence
+# and the notice beside them. A link into the rest of this repository is
+# written as one to it on GitHub at TAG, or main, which a reader of the
+# module follows.
+assembled() {
+  local into="${1:?usage: go.sh module <dir>}"
+  built
+  rm -rf "$into"
+  mkdir -p "$into"
+  local at="${TAG:-main}"
+  (cd "$module" && git ls-files -z -- . ':!:*_test.go' ':!:internal/vectors' ':!:.gitignore') | while IFS= read -r -d '' file; do
+    mkdir -p "${into}/$(dirname "$file")"
+    install -m 0644 "${module}/${file}" "${into}/${file}"
+  done
+  install -m 0644 "$engine" "${into}/internal/native/lunarlight.wasm"
+  install -m 0644 LICENSE.md "${into}/LICENSE.md"
+  install -m 0644 NOTICE.md "${into}/NOTICE.md"
+  local readme
+  while IFS= read -r -d '' readme; do
+    sed -E -i.bak 's#\]\((\.\./)+#](https://github.com/nightworksio/lunarlight/blob/'"${at}"'/#g' "$readme"
+    rm -f "${readme}.bak"
+  done < <(find "$into" -name README.md -print0)
+  sed -E -i.bak 's#\]\(https://github.com/nightworksio/lunarlight/blob/'"${at}"'/(LICENSE|NOTICE)\.md\)#](\1.md)#g' "${into}/README.md"
+  rm -f "${into}/README.md.bak"
+  echo "go: the module is written into ${into}"
+}
+
+if [[ "$#" -eq 0 ]]; then
+  set -- check
+fi
+while [[ "$#" -gt 0 ]]; do
+  case "$1" in
+    check)
+      for each in wasm fmt vet staticcheck vectors cross; do step "$each"; done
+      shift
+      ;;
+    module)
+      assembled "${2:-}"
+      shift 2
+      ;;
+    *)
+      step "$1"
+      shift
+      ;;
+  esac
+done

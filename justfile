@@ -365,6 +365,15 @@ php-ext *STEPS:
 python *STEPS:
     .github/scripts/python.sh {{STEPS}}
 
+# Not part of `ci`, and part of CI: it needs the Go packages/go/go.mod pins,
+# staticcheck at the version .github/tools.json pins, and the Rust toolchain
+# the engine is built with. go.sh names the steps: `just go wasm vectors`
+# builds the engine and runs the tests.
+
+# The Go module: its engine built and embedded, and its gates.
+go *STEPS:
+    .github/scripts/go.sh {{STEPS}}
+
 # The shared vectors through every implementation that exists.
 vectors:
     vectors/run.sh
