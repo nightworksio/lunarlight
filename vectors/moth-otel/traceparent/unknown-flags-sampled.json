@@ -1,0 +1,15 @@
+{
+  "component": "moth-otel",
+  "case": "traceparent/unknown-flags-sampled",
+  "input": {
+    "traceparent": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-09"
+  },
+  "expect": {
+    "ok": {
+      "trace_id": "0af7651916cd43dd8448eb211c80319c",
+      "parent_id": "b7ad6b7169203331",
+      "sampled": true,
+      "written": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+    }
+  }
+}

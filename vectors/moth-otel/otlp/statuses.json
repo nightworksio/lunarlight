@@ -1,0 +1,104 @@
+{
+  "component": "moth-otel",
+  "case": "otlp/statuses",
+  "input": {
+    "service": "notes",
+    "spans": [
+      {
+        "name": "ok",
+        "kind": "consumer",
+        "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+        "span_id": "0000000000000001",
+        "start": "1797238800000000000",
+        "end": "1797238800250000000",
+        "status": "ok"
+      },
+      {
+        "name": "failed",
+        "kind": "consumer",
+        "trace_id": "0af7651916cd43dd8448eb211c80319c",
+        "span_id": "0000000000000002",
+        "start": "1797238800000000000",
+        "end": "1797238800250000000",
+        "status": {
+          "error": "the queue was gone"
+        }
+      },
+      {
+        "name": "fault",
+        "kind": "server",
+        "trace_id": "0af7651916cd43dd8448eb211c80319c",
+        "span_id": "0000000000000003",
+        "start": "1797238800000000000",
+        "end": "1797238800250000000",
+        "status": {
+          "error": ""
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "resourceSpans": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "notes"
+                }
+              }
+            ]
+          },
+          "scopeSpans": [
+            {
+              "scope": {
+                "name": "lunarlight-moth-otel"
+              },
+              "spans": [
+                {
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+                  "spanId": "0000000000000001",
+                  "flags": 257,
+                  "name": "ok",
+                  "kind": 5,
+                  "startTimeUnixNano": "1797238800000000000",
+                  "endTimeUnixNano": "1797238800250000000",
+                  "status": {
+                    "code": 1
+                  }
+                },
+                {
+                  "traceId": "0af7651916cd43dd8448eb211c80319c",
+                  "spanId": "0000000000000002",
+                  "flags": 257,
+                  "name": "failed",
+                  "kind": 5,
+                  "startTimeUnixNano": "1797238800000000000",
+                  "endTimeUnixNano": "1797238800250000000",
+                  "status": {
+                    "message": "the queue was gone",
+                    "code": 2
+                  }
+                },
+                {
+                  "traceId": "0af7651916cd43dd8448eb211c80319c",
+                  "spanId": "0000000000000003",
+                  "flags": 257,
+                  "name": "fault",
+                  "kind": 2,
+                  "startTimeUnixNano": "1797238800000000000",
+                  "endTimeUnixNano": "1797238800250000000",
+                  "status": {
+                    "code": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "moth-otel",
+  "case": "tracestate/none",
+  "input": {
+    "tracestate": []
+  },
+  "expect": {
+    "ok": {
+      "members": [],
+      "written": ""
+    }
+  }
+}

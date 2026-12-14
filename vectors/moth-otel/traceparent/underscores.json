@@ -1,0 +1,10 @@
+{
+  "component": "moth-otel",
+  "case": "traceparent/underscores",
+  "input": {
+    "traceparent": "00_0af7651916cd43dd8448eb211c80319c_b7ad6b7169203331_01"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

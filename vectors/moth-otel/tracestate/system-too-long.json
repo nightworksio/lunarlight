@@ -1,0 +1,12 @@
+{
+  "component": "moth-otel",
+  "case": "tracestate/system-too-long",
+  "input": {
+    "tracestate": [
+      "t@sssssssssssssss=1"
+    ]
+  },
+  "expect": {
+    "error": "key"
+  }
+}

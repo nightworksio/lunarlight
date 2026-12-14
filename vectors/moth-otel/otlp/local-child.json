@@ -1,0 +1,73 @@
+{
+  "component": "moth-otel",
+  "case": "otlp/local-child",
+  "input": {
+    "service": "notes",
+    "spans": [
+      {
+        "name": "sweep",
+        "kind": "internal",
+        "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+        "span_id": "0000000000000001",
+        "start": "1797238800000000000",
+        "end": "1797238800250000000"
+      },
+      {
+        "name": "GET api.example",
+        "kind": "client",
+        "span_id": "0000000000000002",
+        "parent": {
+          "span": 0
+        },
+        "start": "1797238800250000000",
+        "end": "1797238800500000000"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "resourceSpans": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "notes"
+                }
+              }
+            ]
+          },
+          "scopeSpans": [
+            {
+              "scope": {
+                "name": "lunarlight-moth-otel"
+              },
+              "spans": [
+                {
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+                  "spanId": "0000000000000001",
+                  "flags": 257,
+                  "name": "sweep",
+                  "kind": 1,
+                  "startTimeUnixNano": "1797238800000000000",
+                  "endTimeUnixNano": "1797238800250000000"
+                },
+                {
+                  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+                  "spanId": "0000000000000002",
+                  "parentSpanId": "0000000000000001",
+                  "flags": 257,
+                  "name": "GET api.example",
+                  "kind": 3,
+                  "startTimeUnixNano": "1797238800250000000",
+                  "endTimeUnixNano": "1797238800500000000"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

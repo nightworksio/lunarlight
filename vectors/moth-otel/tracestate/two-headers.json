@@ -1,0 +1,25 @@
+{
+  "component": "moth-otel",
+  "case": "tracestate/two-headers",
+  "input": {
+    "tracestate": [
+      "rojo=00f067aa0ba902b7",
+      "congo=t61rcWkgMzE"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "rojo",
+          "00f067aa0ba902b7"
+        ],
+        [
+          "congo",
+          "t61rcWkgMzE"
+        ]
+      ],
+      "written": "rojo=00f067aa0ba902b7,congo=t61rcWkgMzE"
+    }
+  }
+}

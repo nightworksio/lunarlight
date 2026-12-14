@@ -1,0 +1,12 @@
+{
+  "component": "moth-otel",
+  "case": "tracestate/upper-case-key",
+  "input": {
+    "tracestate": [
+      "Rojo=1"
+    ]
+  },
+  "expect": {
+    "error": "key"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "moth-otel",
+  "case": "context/none",
+  "input": {
+    "headers": []
+  },
+  "expect": {
+    "ok": null
+  }
+}

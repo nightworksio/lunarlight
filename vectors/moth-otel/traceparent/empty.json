@@ -1,0 +1,10 @@
+{
+  "component": "moth-otel",
+  "case": "traceparent/empty",
+  "input": {
+    "traceparent": ""
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}
