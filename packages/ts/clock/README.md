@@ -25,7 +25,8 @@ stamped(clock); // 2027-01-15T08:00:01.500Z
 - `Timer` is what a component that waits is handed, apart from the clock
   so that one that only reads the time is handed none: `sleep(ms)`
   answers once that long has passed. `systemTimer` is the host's
-  `setTimeout`.
+  `setTimeout`, which a wait longer than it takes at once, about 24.8
+  days, is waited through in turns, so it is never cut short.
 - `StoppedTimer` waits no real time: each wait moves the `StoppedClock` it
   is given on by as long as it is, at once, and `waits()` lists them, so
   code that waits is tested at the times it reads.

@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { failures } from '../../tools/vectors.ts';
 import { StoppedClock, StoppedTimer, systemClock, systemTimer } from '../src/index.ts';
@@ -45,6 +45,24 @@ test('the host waits as long as it is asked, and a wait of less than none at onc
     const now = performance.now();
     await systemTimer.sleep(-1000);
     expect(performance.now() - now).toBeLessThan(500);
+});
+
+test('the host waits a wait longer than setTimeout takes in turns', async () => {
+    vi.useFakeTimers();
+    try {
+        const longest = 2 ** 31 - 1;
+        let waited = false;
+        const waiting = systemTimer.sleep(longest + 10).then(() => {
+            waited = true;
+        });
+        await vi.advanceTimersByTimeAsync(longest);
+        expect(waited).toBe(false);
+        await vi.advanceTimersByTimeAsync(10);
+        expect(waited).toBe(true);
+        await waiting;
+    } finally {
+        vi.useRealTimers();
+    }
 });
 
 test('a stopped timer moves its clock on by each wait, and keeps them', async () => {

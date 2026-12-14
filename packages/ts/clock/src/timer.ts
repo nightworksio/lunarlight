@@ -14,14 +14,27 @@ export interface Timer {
 }
 
 /**
+ * The longest wait `setTimeout` takes, the most a signed 32-bit number holds: it takes a longer one
+ * as none, and answers at once.
+ */
+const LONGEST_TIMEOUT = 2_147_483_647;
+
+/**
  * The host's own timer, `setTimeout`, which every runtime a package runs in has, and which takes a
- * wait of less than none as none.
+ * wait of less than none as none. A wait longer than `setTimeout` takes is waited in turns of the
+ * longest it takes, so it is never cut short.
  */
 export const systemTimer: Timer = {
-    sleep: (milliseconds) =>
-        new Promise((resolve) => {
-            setTimeout(resolve, milliseconds);
-        }),
+    sleep: async (milliseconds) => {
+        let left = milliseconds;
+        do {
+            const turn = Math.min(left, LONGEST_TIMEOUT);
+            await new Promise((resolve) => {
+                setTimeout(resolve, turn);
+            });
+            left -= turn;
+        } while (left > 0);
+    },
 };
 
 /**
