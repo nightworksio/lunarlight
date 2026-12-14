@@ -302,10 +302,7 @@ fn endpoint(url: &Secret<String>, ci: Ci) -> Result<Url, IdTokenError> {
     let written = base.as_str().to_owned();
     Ok(Url {
         query: written.contains('?'),
-        secret: match url.name() {
-            Some(name) => Secret::named(name, written),
-            None => Secret::new(written),
-        },
+        secret: Secret::named_if(url.name(), written),
         added: String::new(),
     })
 }
