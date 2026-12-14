@@ -19,6 +19,7 @@ mod component {
     use lunarlight_testkit::conformance::{
         kv_conformance, lease_conformance, limit_conformance, sql_conformance, sql_kv_conformance,
     };
+    use lunarlight_testkit::hosted;
     use wasip2::exports::http::incoming_handler::{Guest, IncomingRequest, ResponseOutparam};
 
     struct Component;
@@ -78,24 +79,26 @@ mod component {
             kv_conformance().run(kv).await,
             lease_conformance().run(kv).await,
             limit_conformance().run(kv).await,
-        ];
-        if let Some(failures) = suites.into_iter().find_map(Result::err) {
-            return Ok(failures.to_string());
-        }
+        ]
+        .map(|ran| ran.map_err(|failures| failures.to_string()));
         // The host stops where it is asked to count at such a row, so the row is
         // refused before it is, and the store answers afterwards.
         let key = ["lunarlight-of-another".to_owned()];
         Spin::open("default")?.set("lunarlight-of-another~", b"not a count")?;
+        let mut another = Ok(());
         for _ in 0..2 {
             match kv.set_if(&key, b"made".to_vec(), None).await {
                 Err(refused) if refused.failed() == FailedKind::Refused => {}
-                other => return Ok(format!("a row of another was not refused: {other:?}")),
+                other => another = Err(format!("a row of another was not refused: {other:?}")),
             }
         }
-        Ok(match Spin::open("lunarlight-not-given") {
-            Err(refused) if refused.failed() == FailedKind::Refused => "it conforms".to_owned(),
-            other => format!("a store the component is not given was not refused: {other:?}"),
-        })
+        let not_given = match Spin::open("lunarlight-not-given") {
+            Err(refused) if refused.failed() == FailedKind::Refused => Ok(()),
+            other => Err(format!(
+                "a store the component is not given was not refused: {other:?}"
+            )),
+        };
+        Ok(hosted::said(suites.into_iter().chain([another, not_given])))
     }
 
     /// How long a transaction waits for the others that `spin.mjs` sends at
@@ -151,16 +154,17 @@ mod component {
         let suites = [
             sql_conformance().run(sql).await,
             sql_kv_conformance().run(sql).await,
-        ];
-        if let Some(failures) = suites.into_iter().find_map(Result::err) {
-            return Ok(failures.to_string());
-        }
+        ]
+        .map(|ran| ran.map_err(|failures| failures.to_string()));
         let not_given = SpinSql::new(SpinSqlite::new("lunarlight-not-given"), BUSY);
         let read = Statement::query("SELECT 1", vec![]);
-        Ok(match not_given.transaction(vec![read]).await {
-            Err(refused) if refused.failed() == FailedKind::Refused => "it conforms".to_owned(),
-            other => format!("a database the component is not given was not refused: {other:?}"),
-        })
+        let refused = match not_given.transaction(vec![read]).await {
+            Err(refused) if refused.failed() == FailedKind::Refused => Ok(()),
+            other => Err(format!(
+                "a database the component is not given was not refused: {other:?}"
+            )),
+        };
+        Ok(hosted::said(suites.into_iter().chain([refused])))
     }
 
     wasip2::http::proxy::export!(Component);
