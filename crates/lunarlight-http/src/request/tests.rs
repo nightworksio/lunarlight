@@ -209,6 +209,27 @@ fn a_header_given_that_cannot_be_written_is_not_held_and_the_request_is_not_sent
 }
 
 #[test]
+fn a_header_refused_for_its_secret_names_the_secret_and_never_its_value() {
+    let token = [a_credential().as_str(), "\u{1}"].concat();
+    let url =
+        SecretText::plain("https://example.org/v1/").and_secret(Secret::named("PATH_KEY", "k"));
+    let request = Request::new(Method::Get, url).header(
+        "Authorization",
+        SecretText::plain("Bearer ").and_secret(Secret::named("FORGE_TOKEN", token.as_str())),
+    );
+    let refused = request.unsendable().unwrap();
+    assert_eq!(refused.unanswered(), UnansweredKind::Unsendable);
+    assert_eq!(
+        refused.reason(),
+        "a header's value is ASCII, with no control byte but a tab and no white space at either \
+         end, at byte 14, in the secret FORGE_TOKEN"
+    );
+    let shown = format!("{refused} {refused:?}");
+    assert!(shown.contains("FORGE_TOKEN"), "{shown}");
+    assert!(!shown.contains(&a_credential()), "{shown}");
+}
+
+#[test]
 fn a_request_held_to_no_address_is_not_sent_and_one_held_to_some_is() {
     let held = |addresses: Vec<IpAddr>| Request {
         addresses: Some(addresses),

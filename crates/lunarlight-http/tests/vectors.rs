@@ -229,6 +229,17 @@
 //!   at either end, or a byte past ASCII), at the byte of its value. The
 //!   first refusal stays: the request is not sent, even where sending JSON
 //!   sets its `Accept` in place of a refused one.
+//! - `call/unsendable/…`: `input` has `url`, the request's URL, and
+//!   `headers`, plain, given in order; then the header `name`, whose value
+//!   is the plain `text` followed by the secret `value`, named `named`, or
+//!   with no name where that is left out. `expect` is `{ "ok": null }`
+//!   where the request is sent, and otherwise `{ "ok": { "kind", "at",
+//!   "secret", "says", "reason" } }` for the first header given that cannot
+//!   be written: its kind and byte as `call/request/` has them, the name of
+//!   the secret the fault is in, or `null` where it is in plain text, in a
+//!   secret with no name, or in a name, what the refusal says, and the
+//!   reason of the `unsendable` error the request goes unanswered with.
+//!   Neither names the value.
 //!
 //! A case of `authorization/read/` has `headers` in its `input`, and
 //! `expect` is `{ "ok": null }` where a service reads no credentials from
@@ -391,6 +402,10 @@ mod link;
 mod structured;
 
 #[cfg(test)]
+#[path = "vectors/call.rs"]
+mod call;
+
+#[cfg(test)]
 mod runner {
     use std::collections::BTreeMap;
 
@@ -398,14 +413,13 @@ mod runner {
         graphql_endpoint, has_login, host_and_port, origin_of, without_login,
     };
     use lunarlight_http::reference::resolve;
-    use lunarlight_http::{Authorization, HttpError, Method, Request, Target, UnansweredKind};
+    use lunarlight_http::{Authorization, HttpError, Target, UnansweredKind};
     use lunarlight_http::{
         Base, Headers, HostName, MediaReading, MediaType, PathTemplate, Plain, Response, http_date,
         mail_date,
     };
     use lunarlight_http::{Credential, IdempotencyKey};
     use lunarlight_http::{Form, form, host, percent};
-    use lunarlight_secret::withheld::Quoted;
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
@@ -630,7 +644,7 @@ mod runner {
             "link" => crate::link::answer(input),
             "next" => crate::link::next_page(input),
             "unanswered" => unanswered(case, input),
-            "call" => call(case, input),
+            "call" => crate::call::answer(case, input),
             "authorization" if case.starts_with("authorization/write/") => basic(input),
             "authorization" => authorization(input),
             "credential" => credential(input),
@@ -726,48 +740,6 @@ mod runner {
         json!({ "ok": read })
     }
 
-    /// The answer to a vector of `case` below `call/`.
-    fn call(case: &str, input: &Input) -> Json {
-        let headers = input.headers.clone().expect("the vector names headers");
-        let body = input.body.clone();
-        if case.starts_with("call/request/") {
-            let mut request = Request::new(Method::Post, SecretText::plain("https://api.example/"));
-            for (name, value) in headers {
-                request = request.header(name, SecretText::plain(value));
-            }
-            let request = request.json(body.expect("a request's body"));
-            if let Some(refused) = request.headers.unsendable() {
-                return json!({ "error": refused.kind(), "at": refused.at() });
-            }
-            let headers = request
-                .headers
-                .iter()
-                .map(|(name, value)| json!([name, value.expose().as_str()]));
-            return json!({ "ok": {
-                "headers": headers.collect::<Vec<_>>(),
-                "body": String::from_utf8(request.body).expect("UTF-8"),
-            } });
-        }
-        assert!(
-            case.starts_with("call/answer/"),
-            "{case} is no kind of case this runner knows"
-        );
-        let status = input.status.expect("the vector names a status");
-        let response = Response {
-            status,
-            headers: Headers::received(headers),
-            body: body.map(String::into_bytes),
-        };
-        match response.json_body(reading(input)) {
-            Ok(body) => json!({ "ok": { "body": String::from_utf8_lossy(body) } }),
-            Err(refused) => json!({ "ok": {
-                "kind": refused.kind(),
-                "status": refused.status(),
-                "said": refused.said().map(Quoted::as_str),
-            } }),
-        }
-    }
-
     /// The answer to a vector of `case` below `unanswered/`.
     fn unanswered(case: &str, input: &Input) -> Json {
         let named = input.kind.as_deref().and_then(UnansweredKind::named);
@@ -822,7 +794,7 @@ mod runner {
 
     /// How the vector says a media type is read: strictly where it says
     /// nothing.
-    fn reading(input: &Input) -> MediaReading {
+    pub(crate) fn reading(input: &Input) -> MediaReading {
         match input.reading.as_deref() {
             None | Some("strict") => MediaReading::Strict,
             Some("lenient") => MediaReading::Lenient,

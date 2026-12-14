@@ -282,16 +282,17 @@ fn header_map(
     rule: fn(&str, &str) -> Option<HeaderError>,
 ) -> Result<HeaderMap, ConversionError> {
     if let Some(fault) = headers.refused() {
-        return Err(ConversionError::Header(fault));
+        return Err(ConversionError::Header(fault.clone()));
     }
     let mut map = HeaderMap::new();
     for (name, value) in headers {
         let text = value.expose();
+        let refused = |fault: HeaderError| ConversionError::Header(fault.in_value(value));
         if let Some(fault) = rule(name, &text) {
-            return Err(ConversionError::Header(fault));
+            return Err(refused(fault));
         }
         let bytes = isomorphic_bytes(&text)
-            .map_err(|at| ConversionError::Header(HeaderError::new(HeaderKind::Value, at)))?;
+            .map_err(|at| refused(HeaderError::new(HeaderKind::Value, at)))?;
         // Neither refuses a header `rule` takes: each rule is RFC 9110's,
         // and these are no stricter.
         let written = HeaderName::from_bytes(name.as_bytes())
@@ -310,7 +311,7 @@ fn header_map(
 /// Why a request or a response could not be handed between this crate and
 /// the `http` crate's types. It names what is wrong and never what was
 /// written, which may hold a credential.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum ConversionError {
     /// The request's method is none of the six [`Method`] names.

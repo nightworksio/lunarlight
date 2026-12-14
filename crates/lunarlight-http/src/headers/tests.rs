@@ -229,6 +229,93 @@ fn a_header_s_fault_is_worded_by_its_rule_and_its_byte() {
     assert_eq!(HeaderKind::Value.name(), "value");
 }
 
+/// A value of `before` and then the secret `value` named `name`, where it has
+/// one.
+fn bearing(before: &str, name: Option<&str>, value: &str) -> SecretText {
+    SecretText::plain(before).and_secret(Secret::named_if(name, value))
+}
+
+#[test]
+fn a_fault_in_a_named_secret_names_the_secret_and_never_its_value() {
+    let token = ["tok", "\u{1}", "en"].concat();
+    let mut headers = Headers::new();
+    headers.add(
+        "Authorization",
+        bearing("Bearer ", Some("FORGE_TOKEN"), &token),
+    );
+    let why = headers.unsendable().unwrap();
+    assert_eq!((why.kind(), why.at()), ("value", 10));
+    assert_eq!(why.secret(), Some("FORGE_TOKEN"));
+    assert_eq!(
+        why.to_string(),
+        "a header's value is ASCII, with no control byte but a tab and no white space at either \
+         end, at byte 10, in the secret FORGE_TOKEN"
+    );
+    assert!(!format!("{why:?}").contains("tok"), "{why:?}");
+    // The last byte of a secret, and its first where nothing comes before
+    // it, are its own.
+    for (before, value, at) in [
+        ("Bearer ", "token\n", 12),
+        ("", " key", 0),
+        ("", "caf\u{e9}", 3),
+    ] {
+        let mut headers = Headers::new();
+        headers.add("X-Key", bearing(before, Some("API_KEY"), value));
+        let why = headers.unsendable().unwrap();
+        assert_eq!((why.at(), why.secret()), (at, Some("API_KEY")), "{value:?}");
+    }
+}
+
+#[test]
+fn a_fault_outside_a_named_secret_names_none() {
+    let refused = |value: SecretText| {
+        let mut headers = Headers::new();
+        headers.add("Authorization", value);
+        headers
+            .unsendable()
+            .map(|why| (why.at(), why.secret().map(str::to_owned)))
+    };
+    // A scheme followed by an empty secret ends in its own space.
+    assert_eq!(
+        refused(bearing("Bearer ", Some("TOKEN"), "")),
+        Some((6, None))
+    );
+    assert_eq!(
+        refused(bearing("Be\0arer ", Some("TOKEN"), "abc")),
+        Some((2, None))
+    );
+    assert_eq!(
+        refused(bearing("Bearer ", Some("TOKEN"), "abc").and("\n")),
+        Some((10, None))
+    );
+    // A secret with no name is named by nothing, and so is a fault in a
+    // header's name.
+    assert_eq!(
+        refused(bearing("Bearer ", None, "a\u{1}b")),
+        Some((8, None))
+    );
+    let mut headers = Headers::new();
+    headers.add("X Key", bearing("", Some("TOKEN"), "\n"));
+    let why = headers.unsendable().unwrap();
+    assert_eq!((why.kind(), why.secret()), ("name", None));
+    assert_eq!(refused(bearing("Bearer ", Some("TOKEN"), "abc")), None);
+    assert_eq!(Headers::unwritable("X", "a\n").unwrap().secret(), None);
+}
+
+#[test]
+fn the_first_refused_header_names_its_own_secret_whatever_is_set_after_it() {
+    let mut headers = Headers::new();
+    headers.add("X-A", bearing("", Some("FIRST"), "a\n"));
+    headers.add("X-B", bearing("", Some("SECOND"), "b\n"));
+    headers.set("X-A", SecretText::plain("a"));
+    assert_eq!(headers.unsendable().unwrap().secret(), Some("FIRST"));
+    // A header held that cannot be written, as one received may be, names
+    // no secret: a received value's secret has no name.
+    let received = Headers::received([("X-Token", "a\u{1}")]);
+    let why = received.unsendable().unwrap();
+    assert_eq!((why.at(), why.secret()), (1, None));
+}
+
 #[test]
 fn a_value_received_as_bytes_is_read_a_character_for_each_byte() {
     let headers = Headers::received_bytes([

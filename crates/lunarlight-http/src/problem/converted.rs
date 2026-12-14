@@ -50,7 +50,7 @@ mod tests {
             (ConversionError::Target, "Send it to an http or https URL"),
             (ConversionError::Host, "Send it to an http or https URL"),
             (ConversionError::Login, "Send it to an http or https URL"),
-            (header, "Write it otherwise"),
+            (header.clone(), "Write it otherwise"),
             (ConversionError::Status, "Write it otherwise"),
             (ConversionError::Body, "Write it otherwise"),
         ] {

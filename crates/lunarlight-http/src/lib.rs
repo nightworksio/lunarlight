@@ -25,7 +25,9 @@
 //!   only where it can be written as one header, a name that is a token
 //!   and a value that is a field-value of RFC 9110 in ASCII, as
 //!   [`Headers::unwritable`] says, and a client sends no request that
-//!   [`Request::unsendable`] names an [`HttpError`] for. A header received
+//!   [`Request::unsendable`] names an [`HttpError`] for. A refusal names
+//!   the secret its fault is in, where that has a name
+//!   ([`HeaderError::secret`]), and never a value. A header received
 //!   is held to RFC 9110 alone where it is read back, as
 //!   [`Headers::malformed`] says, and one a client received as bytes is
 //!   read a character for each byte, as Fetch reads one

@@ -344,7 +344,7 @@ fn each_refusal_is_named_and_says_its_rule_without_what_was_written() {
         (ConversionError::Target, "target", "no path from the root"),
         (ConversionError::Host, "host", "no one host"),
         (ConversionError::Login, "login", "carries a login"),
-        (ConversionError::Header(header), "name", "at byte 2"),
+        (ConversionError::Header(header.clone()), "name", "at byte 2"),
         (ConversionError::Status, "status", "from 100 to 999"),
         (ConversionError::Body, "body", "so it has none"),
     ];
@@ -353,7 +353,7 @@ fn each_refusal_is_named_and_says_its_rule_without_what_was_written() {
         assert!(error.to_string().contains(said), "{error}");
     }
     assert_eq!(
-        ConversionError::Header(header).to_string(),
+        ConversionError::Header(header.clone()).to_string(),
         header.to_string()
     );
 }

@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_secret::{Secret, SecretText};
+use lunarlight_secret::{Secret, SecretText, Segment};
 
 use crate::field::{outside, tchar};
 
@@ -141,9 +141,11 @@ impl Headers {
     /// cannot be put into a header as plain text without that being written.
     pub fn add(&mut self, name: impl Into<String>, value: SecretText) {
         let name = name.into();
-        match Self::unwritable(&name, &value.expose()) {
+        match Self::unwritable_text(&name, &value) {
             None => self.held.push((name, value)),
-            Some(fault) => self.refused = self.refused.or(Some(fault)),
+            Some(fault) => {
+                self.refused.get_or_insert(fault);
+            }
         }
     }
 
@@ -167,13 +169,23 @@ impl Headers {
     /// A client refuses to send a request this answers for, and says so
     /// with the reason this gives, which names neither the header nor its
     /// value: the value may be a credential, and the name be made of one.
+    /// Where the fault is in a secret that has a name, it names the secret,
+    /// as [`HeaderError::secret`] says, so whoever reads the refusal knows
+    /// which credential to mend.
     #[must_use]
     pub fn unsendable(&self) -> Option<HeaderError> {
-        self.refused.or_else(|| {
+        self.refused.clone().or_else(|| {
             self.held
                 .iter()
-                .find_map(|(name, value)| Self::unwritable(name, &value.expose()))
+                .find_map(|(name, value)| Self::unwritable_text(name, value))
         })
+    }
+
+    /// Why the header `name: value` cannot be written, as
+    /// [`unwritable`](Self::unwritable) says, with the name of the secret of
+    /// `value` the fault is in, where it is in one that has a name.
+    fn unwritable_text(name: &str, value: &SecretText) -> Option<HeaderError> {
+        Self::unwritable(name, &value.expose()).map(|fault| fault.in_value(value))
     }
 
     /// Why the header `name: value` cannot be written as one header, or
@@ -248,8 +260,8 @@ impl Headers {
     /// The first header given that could not be written as one header,
     /// and so was not held, where one was.
     #[cfg(feature = "http")]
-    pub(crate) const fn refused(&self) -> Option<HeaderError> {
-        self.refused
+    pub(crate) const fn refused(&self) -> Option<&HeaderError> {
+        self.refused.as_ref()
     }
 
     /// These headers but each whose name `dropped` answers for, in order,
@@ -262,7 +274,7 @@ impl Headers {
                 .filter(|(name, _)| !dropped(name.as_str()))
                 .cloned()
                 .collect(),
-            refused: self.refused,
+            refused: self.refused.clone(),
         }
     }
 
@@ -330,18 +342,39 @@ impl fmt::Display for HeaderKind {
     }
 }
 
-/// Why a header cannot be written as one header, and the byte of its name
-/// or its value the fault is at. It holds neither.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+/// Why a header cannot be written as one header, the byte of its name or
+/// its value the fault is at, and the name of the secret the fault is in,
+/// where it is in one that has a name. It holds neither the header's name
+/// nor its value.
+///
+/// A secret's name is no secret: it is what the secret is shown as wherever
+/// it would be, and it is what tells whoever reads the refusal which
+/// credential to mend, a token read from a file with its line end kept, say.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct HeaderError {
     kind: HeaderKind,
     at: usize,
+    secret_name: Option<String>,
 }
 
 impl HeaderError {
-    /// The error of `kind` at the byte `at`.
+    /// The error of `kind` at the byte `at`, in no secret.
     pub(crate) const fn new(kind: HeaderKind, at: usize) -> Self {
-        Self { kind, at }
+        Self {
+            kind,
+            at,
+            secret_name: None,
+        }
+    }
+
+    /// The same error, of a value that is `value`, naming the secret of it
+    /// the fault is in, where it is in one that has a name. A fault of a
+    /// header's name is in no secret.
+    pub(crate) fn in_value(mut self, value: &SecretText) -> Self {
+        if self.kind == HeaderKind::Value {
+            self.secret_name = secret_at(value, self.at).map(str::to_owned);
+        }
+        self
     }
 
     /// What is wrong.
@@ -363,11 +396,43 @@ impl HeaderError {
     pub const fn at(&self) -> usize {
         self.at
     }
+
+    /// The name of the secret the fault is in, where the value was given as
+    /// a [`SecretText`] and the byte the fault is at is one of a secret that
+    /// has a name. Nothing where the fault is in plain text, in a secret with
+    /// no name, or in a header's name, and nothing from
+    /// [`Headers::unwritable`], which is given the value as text.
+    #[must_use]
+    pub fn secret(&self) -> Option<&str> {
+        self.secret_name.as_deref()
+    }
+}
+
+/// The name of the secret of `value` whose bytes hold the byte `at`, where
+/// that secret has one.
+fn secret_at(value: &SecretText, at: usize) -> Option<&str> {
+    let mut start = 0_usize;
+    for segment in value.segments() {
+        let (length, secret) = match segment {
+            Segment::Plain(text) => (text.len(), None),
+            Segment::Secret(secret) => (secret.expose().len(), Some(secret)),
+        };
+        let end = start.saturating_add(length);
+        if (start..end).contains(&at) {
+            return secret.and_then(Secret::name);
+        }
+        start = end;
+    }
+    None
 }
 
 impl fmt::Display for HeaderError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}, at byte {}", self.kind, self.at)
+        write!(f, "{}, at byte {}", self.kind, self.at)?;
+        match &self.secret_name {
+            Some(name) => write!(f, ", in the secret {name}"),
+            None => Ok(()),
+        }
     }
 }
 
