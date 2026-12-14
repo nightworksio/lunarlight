@@ -446,9 +446,9 @@ impl Flow for Resolve<'_> {
     /// # Errors
     ///
     /// As [`Fetch`] fails, [`Kind::NoPlatform`] where the index lists no
-    /// image of the platform, and [`Kind::WrongForm`] where what it lists
-    /// for it is another index, or its content is not as long as the index
-    /// says.
+    /// image of the platform, [`Kind::WrongForm`] where what it lists for
+    /// it is another index, and [`Kind::WrongSize`] where its content is not
+    /// as long as the index says.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
         let fetched = match self.reading.answer(self.session, response)? {
             Step::Send(request) => return Ok(Step::Send(request)),
