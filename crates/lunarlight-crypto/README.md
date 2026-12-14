@@ -48,6 +48,9 @@ What is here:
   sealed for, with the `Cipher` it is sealed with: AES-256-GCM, or
   ChaCha20-Poly1305 for a host without AES in its instructions, each a
   value kept with its own nonce.
+- `ed25519_weak`, the Ed25519 points a strict verifier refuses, those
+  of small order and those whose coordinate is not reduced, which every
+  implementation of the ports refuses before its library is asked.
 - `BoxSealer` and `DynBoxSealer`, the port of libsodium's sealed
   box, which seals a value for whoever holds a private key, and
   `BoxPublicKey` and `BoxPrivateKey`, the X25519 halves it takes.

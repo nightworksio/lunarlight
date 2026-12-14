@@ -46,6 +46,9 @@
 //!   sealed for, with the [`Cipher`] it is sealed with: AES-256-GCM, or
 //!   ChaCha20-Poly1305 for a host without AES in its instructions, each a
 //!   value kept with its own nonce.
+//! - [`ed25519_weak`], the Ed25519 points a strict verifier refuses, those
+//!   of small order and those whose coordinate is not reduced, which every
+//!   implementation of the ports refuses before its library is asked.
 //! - [`BoxSealer`] and [`DynBoxSealer`], the port of libsodium's sealed
 //!   box, which seals a value for whoever holds a private key, and
 //!   [`BoxPublicKey`] and [`BoxPrivateKey`], the X25519 halves it takes.
@@ -138,6 +141,7 @@ mod bucket;
 mod cose;
 pub mod der;
 mod ecdsa;
+mod ed25519;
 mod encoding;
 mod error;
 mod hash;
@@ -168,6 +172,7 @@ pub use algorithm::{Algorithm, Curve, KeyKind};
 pub use base64url::{decode_base64url, encode_base64url};
 pub use bucket::{bucket, rollout};
 pub use cose::{COSE_KEY_LIMITS, CoseKey};
+pub use ed25519::ed25519_weak;
 pub use encoding::{decode_base64, decode_hex, encode_base64, encode_hex};
 pub use error::{CryptoError, KeyError, Reason};
 pub use hash::Hash;
