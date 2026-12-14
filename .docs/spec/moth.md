@@ -892,23 +892,23 @@ credential is a `Secret`, and nothing prints one.
   OTLP where the host lets it, each attribute through `redact`. The core
   tells each `Watch` an application is given of a request as it is read
   and as it is answered, and of a job as it is due and as it ends; the
-  tracer is one, beginning a server span named by its route. It trusts
-  the trace a request carries on by default, as W3C Trace Context means
-  it to be carried, and the span is a child of the request's
-  `traceparent`; a service at the edge of what it trusts is traced with
-  `restarting`, and begins a trace of its own for each request. A
-  `tracestate` of more than 32 members, the most W3C Trace Context allows,
-  is refused whole, and the trace goes on without it, rather than cut to
-  members its sender did not choose. A span that ends waits in a queue of bounded length, which
+  tracer is one, beginning a server span named by its route. It trusts the
+  trace a request carries on by default, as W3C Trace Context means it to
+  be carried, and the span is a child of the request's `traceparent`; a
+  service at the edge of what it trusts is traced with `restarting`, and
+  begins a trace of its own for each request. A `tracestate` of more than
+  32 members, the most W3C Trace Context allows, is refused whole, and the
+  trace goes on without it, rather than cut to members its sender did not
+  choose. A span that ends waits in a queue of bounded length, which
   counts and drops what it cannot hold, and is sent as OTLP/HTTP in JSON,
-  through the client the application's requests go through, by the
-  core's `After`: the work an application does once it has answered,
-  which each host runs where it can do work that answers no one. A Worker
-  hands it to the event's `waitUntil`; a Compute service and a Spin
-  component do it once their answer is sent, and once a tick has run;
-  Lambda between two invocations; and a native process each second, and
-  once more as it stops. Where the host goes on, what is due is sent;
-  where it may stop once it is done, all that is held.
+  through the client the application's requests go through, by the core's
+  `After`: the work an application does once it has answered, which each
+  host runs where it can do work that answers no one. A Worker hands it to
+  the event's `waitUntil`; a Compute service once its answer is sent; a
+  Spin component once its answer is sent or its tick has run; Lambda
+  between two invocations; and a native process each second, and once more
+  as it stops. Where the host goes on, what is due is sent; where it may
+  stop once it is done, all that is held.
 - **Metrics.** Counters and histograms, as Prometheus text natively and
   through Analytics Engine on Workers.
 - **An audit log.** Who did what to what, kept in the store.
