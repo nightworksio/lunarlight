@@ -1,6 +1,6 @@
 // A `VCALENDAR`: the component a calendar file is, read and written whole.
 
-import { bytewise, utf8 } from '@nightworksio/lunarlight-bytes';
+import { byBytes } from '@nightworksio/lunarlight-bytes';
 
 import { type Busy, busy } from './busy.ts';
 import { IcalError } from './error.ts';
@@ -178,7 +178,7 @@ export class Calendar {
         const zones = [...yearsNamed(this.#component)]
             .filter(([name]) => !defined.has(name))
             // In the order of their bytes in UTF-8, as the crate's map of names holds them.
-            .sort(([one], [other]) => bytewise(utf8(one), utf8(other)))
+            .sort(([one], [other]) => byBytes(one, other))
             .map(([name, [first, last]]) => {
                 const known = lookup(name);
                 if (known === undefined) {
