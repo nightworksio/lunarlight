@@ -624,3 +624,17 @@ fn every_short_glob_captures_what_trying_every_split_finds_first() {
     }
     assert!(found > 2_000, "{found}");
 }
+
+#[test]
+fn a_skip_past_a_deep_segment_takes_no_character_itself() {
+    let deep = glob("**/a", Options::new().deep(true));
+    let skip = deep
+        .tokens
+        .iter()
+        .position(|token| matches!(token, Token::Skip(_)))
+        .unwrap();
+    let spans = deep.spans();
+    let mut accepts = |_: Candidate<'_>| true;
+    let walk = deep.walk_of("a", &spans, &mut accepts);
+    assert_eq!(walk.taken(skip, &Trail::default(), 'a', 1), None);
+}
