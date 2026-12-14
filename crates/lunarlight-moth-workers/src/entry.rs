@@ -419,7 +419,7 @@ impl Held {
     pub fn fetch(&self, request: Request) -> Promise {
         let (env, object, build) = self.parts();
         future_to_promise(async move {
-            held_fetch(&env, &object, &build, &request)
+            held_fetch(&env, &object, &*build, &request)
                 .await
                 .map(JsValue::from)
         })
@@ -429,7 +429,7 @@ impl Held {
     pub fn message(&self, socket: WebSocket, message: JsValue) -> Promise {
         let (env, object, build) = self.parts();
         future_to_promise(async move {
-            let host = started(&env, &build)
+            let host = started(&env, &*build)
                 .await
                 .ok_or_else(|| thrown(&Unserved::Unstarted))?;
             if let Some(connections) = &host.connections {
@@ -444,7 +444,7 @@ impl Held {
     pub fn close(&self, socket: WebSocket, code: u16, reason: String) -> Promise {
         let (env, object, build) = self.parts();
         future_to_promise(async move {
-            closed(&env, &object, &build, &socket, code, &reason).await?;
+            closed(&env, &object, &*build, &socket, code, &reason).await?;
             // A socket the client closed waits for the server's close
             // where the runtime does not answer one itself; one that is
             // closed already, or a code no endpoint sends, is refused,
@@ -466,7 +466,7 @@ impl Held {
                     Quoted::new(thrown_message(&error))
                 ),
             );
-            closed(&env, &object, &build, &socket, 1006, "").await?;
+            closed(&env, &object, &*build, &socket, 1006, "").await?;
             Ok(JsValue::UNDEFINED)
         })
     }
