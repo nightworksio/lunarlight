@@ -35,9 +35,12 @@ test('a trusted proxy is believed for the rightmost entry it sent, and the walk 
     expect(listed(PROXY, '[fe80::1]:51000')).toBe('fe80::1');
     expect(listed(PROXY, '192.168.1.20:443')).toBe('192.168.1.20');
     expect(listed('::ffff:10.80.96.3', '::ffff:192.168.1.20')).toBe('192.168.1.20');
-    const walked = client('10.0.0.1', 'X-Forwarded-For', ['6.6.6.6, 192.0.2.7, 10.0.0.2'], [
-        '10.0.0.0/8',
-    ]);
+    const walked = client(
+        '10.0.0.1',
+        'X-Forwarded-For',
+        ['6.6.6.6, 192.0.2.7, 10.0.0.2'],
+        ['10.0.0.0/8'],
+    );
     expect(walked.address.toString()).toBe('192.0.2.7');
 });
 
@@ -49,17 +52,23 @@ test('an entry naming nobody readable stops the walk at the hop before it', () =
 });
 
 test('a forwarded element names its client with the scheme and host it asked for', () => {
-    const named = client('10.0.0.1', 'Forwarded', ['for=192.0.2.60;proto=HTTPS;host="a.example:8443"'], [
-        '10.0.0.0/8',
-    ]);
+    const named = client(
+        '10.0.0.1',
+        'Forwarded',
+        ['for=192.0.2.60;proto=HTTPS;host="a.example:8443"'],
+        ['10.0.0.0/8'],
+    );
     expect([named.address.toString(), named.proto, named.host]).toEqual([
         '192.0.2.60',
         'https',
         'a.example:8443',
     ]);
-    const quoted = client('10.0.0.1', 'Forwarded', ['for="[2001:db8::17]:4711";host="[::1]"'], [
-        '10.0.0.0/8',
-    ]);
+    const quoted = client(
+        '10.0.0.1',
+        'Forwarded',
+        ['for="[2001:db8::17]:4711";host="[::1]"'],
+        ['10.0.0.0/8'],
+    );
     expect([quoted.address.toString(), quoted.proto, quoted.host]).toEqual([
         '2001:db8::17',
         undefined,
@@ -97,8 +106,9 @@ test('only the header the caller names is read', () => {
         ['X-Forwarded-For', '192.0.2.7'],
     ] as const;
     const by = (forwarding: Forwarding) =>
-        forwardedClient(Address.read('10.0.0.1'), headers, forwarding, [Range.read('10.0.0.0/8')])
-            .address.toString();
+        forwardedClient(Address.read('10.0.0.1'), headers, forwarding, [
+            Range.read('10.0.0.0/8'),
+        ]).address.toString();
     expect(by('X-Forwarded-For')).toBe('192.0.2.7');
     expect(by('Forwarded')).toBe('6.6.6.6');
 });

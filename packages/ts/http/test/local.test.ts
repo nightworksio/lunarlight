@@ -69,7 +69,12 @@ test('an origin names where the API listens, or is left out', () => {
             ['Origin', value],
         ]);
     expect(origin('HTTPS://localhost:8080')).toBeUndefined();
-    for (const value of ['null', 'ftp://localhost:8080', 'http://localhost:8080/', 'http://u@localhost:8080']) {
+    for (const value of [
+        'null',
+        'ftp://localhost:8080',
+        'http://localhost:8080/',
+        'http://u@localhost:8080',
+    ]) {
         expect(origin(value), value).toBe('origin');
     }
     expect(

@@ -402,7 +402,7 @@ test('a login is found past the controls and spaces a WHATWG reader drops at eit
     expect(hasLogin(`${' '.repeat(1 << 20)}x`)).toBe(false);
 });
 
-test('GraphQL is asked where the REST API\'s version would be', () => {
+test("GraphQL is asked where the REST API's version would be", () => {
     for (const [base, version, graphql] of [
         ['https://api.example', 'v3', 'https://api.example/graphql'],
         ['https://api.example/', 'v3', 'https://api.example/graphql'],

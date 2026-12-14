@@ -179,7 +179,13 @@ function element(field: string, start: number): readonly [Client, number] | unde
     for (;;) {
         // A pair may be empty: `;` follows `;`, or ends the element.
         const next = field[at];
-        if (!(next === undefined || next === ';' || next === ',' || next === ' ' || next === '\t')) {
+        if (!(
+            next === undefined ||
+            next === ';' ||
+            next === ',' ||
+            next === ' ' ||
+            next === '\t'
+        )) {
             const token = tokenAt(field, at);
             if (token === undefined || field[token[1]] !== '=') {
                 return undefined;

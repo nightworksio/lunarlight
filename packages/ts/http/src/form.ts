@@ -129,7 +129,9 @@ export class Form {
                 start = at + 1;
             }
         }
-        return new Form(formFields(bytes).map(([name, value]) => [name, Secret.of(value)] as const));
+        return new Form(
+            formFields(bytes).map(([name, value]) => [name, Secret.of(value)] as const),
+        );
     }
 
     /** Each field, its name and its value, in the order they were written. */

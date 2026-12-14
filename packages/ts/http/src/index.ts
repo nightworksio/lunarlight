@@ -62,14 +62,7 @@ export {
     withHeader,
     withHeaders,
 } from './flow.ts';
-export {
-    FORM_BYTES,
-    FORM_FIELDS,
-    Form,
-    FormError,
-    type FormKind,
-    FormLimits,
-} from './form.ts';
+export { FORM_BYTES, FORM_FIELDS, Form, FormError, type FormKind, FormLimits } from './form.ts';
 export { HeaderError, type HeaderKind, malformed, unsendable, unwritable } from './header.ts';
 export {
     HostName,
@@ -125,13 +118,7 @@ export {
     SessionError,
     type SessionKind,
 } from './session.ts';
-export {
-    type Client,
-    type Forwarding,
-    HOP_BY_HOP,
-    endToEnd,
-    forwardedClient,
-} from './proxy.ts';
+export { type Client, type Forwarding, HOP_BY_HOP, endToEnd, forwardedClient } from './proxy.ts';
 export {
     ByteRange,
     ByteRangeError,

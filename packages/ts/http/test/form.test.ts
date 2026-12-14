@@ -92,7 +92,10 @@ test('an error says its kind and no field', () => {
     for (const [kind, said] of [
         ['too_long', 'the form is longer than is read'],
         ['too_many', 'the form holds more fields than are read'],
-        ['repeated', 'more than one field has the name asked for, so which is meant cannot be told'],
+        [
+            'repeated',
+            'more than one field has the name asked for, so which is meant cannot be told',
+        ],
     ] as const) {
         const error = new FormError(kind);
         expect([error.kind, error.message, error.name]).toEqual([kind, said, 'FormError']);
