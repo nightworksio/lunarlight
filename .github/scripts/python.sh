@@ -4,9 +4,10 @@
 # bindings/python, because PyO3 builds against a Python, which no gate of
 # the main workspace asks a machine to have; each cargo step here reads it
 # by its manifest, by the main workspace's rustfmt.toml, clippy.toml and
-# deny.toml. The packages are one uv workspace under packages/python, whose
-# lockfile pins every tool they are tested, linted and typed with. Its
-# advisories are advisories.sh's, which reads every Cargo lockfile.
+# deny.toml, which cargo deny finds as the nearest above the manifest. The
+# packages are one uv workspace under packages/python, whose lockfile pins
+# every tool they are tested, linted and typed with. The advisories of both
+# lockfiles are advisories.sh's, which reads every lockfile git tracks.
 #
 # usage: python.sh [<step>...]
 #   fmt clippy deny features vectors lint, in the order given. `check`, the
@@ -70,7 +71,7 @@ step() {
       (cd packages/python && uv run --locked ruff format --config pyproject.toml --check . ../../bindings/python/python)
       ;;
     clippy) cargo clippy "${manifest[@]}" --all-targets --locked -- -D warnings ;;
-    deny) cargo deny "${manifest[@]}" --locked check --config deny.toml bans licenses sources ;;
+    deny) cargo deny "${manifest[@]}" --locked check bans licenses sources ;;
     features) cargo hack clippy "${manifest[@]}" --each-feature --all-targets --locked -- -D warnings ;;
     vectors)
       (cd packages/python && uv sync --all-packages --locked --reinstall-package lunarlight-native && uv run --locked pytest)
