@@ -5,10 +5,10 @@ import { lower } from '@nightworksio/lunarlight-bytes';
 
 const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+// The names with an offset of their own. GMT and Z are UTC too, as every other name of letters is
+// (zone, below), so they need no row; UT, of two letters, does.
 const ZONES: ReadonlyMap<string, number> = new Map([
     ['ut', 0],
-    ['gmt', 0],
-    ['z', 0],
     ['est', -5],
     ['edt', -4],
     ['cst', -6],
@@ -129,7 +129,7 @@ function read(cursor: Cursor): number {
     let second = 0;
     const spaced = cursor.space();
     if (cursor.rest.startsWith(':')) {
-        cursor.expect(':');
+        cursor.at += 1;
         cursor.space();
         second = Math.min(cursor.number(2, 60), 59);
         cursor.needSpace();

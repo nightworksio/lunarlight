@@ -495,10 +495,15 @@ test('a signature that names an algorithm is verified by a key of that algorithm
     }
 });
 
-test('a request with an empty body is signed with no digest', async () => {
-    const empty = asked('POST', 'https://social.example/inbox', '');
+test('a request with an empty body is signed with no digest, and no digest of it is read', async () => {
+    const empty = asked('POST', 'https://inbox.example/inbox', '');
     const signed = await outbox.sign(empty, KEY, await signingJwk(Secret.of(JWK)), clock);
     expect(signed.headers.map(([name]) => name)).not.toContain('Digest');
+    const delivery = received(signed);
+    const wrong: [string, string] = ['Digest', `SHA-256=${btoa('\0'.repeat(32))}`];
+    const carrying = { ...delivery, headers: [...delivery.headers, wrong] };
+    const taken = await new Inbox('inbox.example').check(carrying, clock);
+    expect(taken.keyId()).toBe(KEY);
 });
 
 test('each refusal says its reason, and the signature’s own where it has one', async () => {

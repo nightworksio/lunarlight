@@ -17,6 +17,7 @@ test('a header is read with space around its parameters, and nothing else betwee
     expect([read.keyId, read.covered, [...read.signature]]).toEqual(['k', ['date'], [1]]);
     for (const wrong of [
         'keyId="k"xsignature="AQ=="',
+        'keyId="k"signature="AQ=="',
         'keyId="k",key id="x",signature="AQ=="',
         'keyId="k",key-id="x",signature="AQ=="',
         'keyId="k",algorithm=,signature="AQ=="',

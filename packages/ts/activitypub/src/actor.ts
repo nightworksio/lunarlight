@@ -274,10 +274,8 @@ export function key(body: Body, keyId: string, rules: Rules): Found {
     if (!acting(root)) {
         throw refused('not_actor');
     }
+    // A key the actor does not list has no owner and no PEM, so it is refused as one with no key.
     const found = listed(root).find((one) => keyIdOf(one) === keyId);
-    if (found === undefined) {
-        throw refused('no_key');
-    }
     const owner = ownerOf(found);
     if (owner !== undefined && owner !== id) {
         throw refused('misnamed');
