@@ -31,7 +31,10 @@ What is here:
   `State`, `Entry`, `Migrated`, `Applied` and
   `MigrationError`.
 - `AppSql`, through which a Moth application runs its migrations as
-  it starts: `app.migrate(migrator, migrations)`.
+  it starts, `app.migrate(migrator, migrations)`, after the steps they
+  need, `app.before_migrations(name, work)`, and keeps both as its
+  `Migrating`: each `Step`, and each list with its runner, a
+  `Listed`, which a program's commands run, read and repair.
 
 ## One text for every dialect
 
@@ -69,8 +72,11 @@ begun before it runs it, and one that fails stops every run until
 someone has looked at what it left and repaired it.
 
 What runs migrations is the program: as it starts, before it serves,
-through `AppSql::migrate`, and from a command an operator types. Both
-call `Migrator::run`, whose future is `Send`, as a port's is.
+through `AppSql::migrate`, and from a command an operator types, which
+reads the lists the application keeps. Both call `Migrator::run`,
+whose future is `Send`, as a port's is, on a clone of the one runner the
+application was given, so the runner and the steps before it are
+written once.
 
 With the `problem` feature, on by default as Moth's core has it, each
 error explains itself as a `lunarlight_problem::Problem` under the

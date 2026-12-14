@@ -188,6 +188,13 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
             "file",
             "the file notes.sql is not named for a version and a name, as 0001_notes.sql is",
         ),
+        (
+            SetError::History {
+                history: "app".to_owned(),
+            },
+            "history",
+            "the application has a list of migrations of the history app already",
+        ),
     ] {
         assert_eq!(error.kind(), kind);
         assert_eq!(error.to_string(), said);

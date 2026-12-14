@@ -655,7 +655,8 @@ its own.
   of an application that start together one runs the migrations, and
   the others wait for it and then find them run. The lease is kept in a
   store's `Kv`, which is laid out before the run: where it is a table of
-  the database, by a start step added before the migrations'. Each
+  the database, by a step the application gives before its migrations,
+  which a start and a command each run first. Each
   migration runs in a
   transaction of its own with its row in `moth_migrations`, written
   first, so none runs twice. No migration runs where one that ran was
@@ -676,7 +677,10 @@ its own.
 - **From a command or at start.** An application runs its migrations as
   it starts, before it serves, as a start step `app.migrate` adds, and
   `moth-cli` runs them, says where each stands and repairs one from a
-  command, each through the same runner.
+  command, each through the same runner. The application keeps each list
+  with its runner, and each step `app.before_migrations` gives them, and
+  `moth-cli` reads them from it, so they are given once; a list of a
+  history given twice is refused as `history`.
 
 ## Queues
 

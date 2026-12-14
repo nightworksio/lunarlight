@@ -178,6 +178,9 @@ impl Bound {
 /// call would otherwise repeat: one text for every dialect, the values
 /// bound by their Rust types, and the rows read back as types of the
 /// application's.
+///
+/// It clones where its port does, and each clone asks the one database.
+#[derive(Clone)]
 pub struct Database<S> {
     sql: S,
 }

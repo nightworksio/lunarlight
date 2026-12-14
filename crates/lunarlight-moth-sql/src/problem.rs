@@ -54,22 +54,24 @@ impl Explain for SqlError {
     }
 }
 
-/// A list of migrations that cannot be made as the program gives it.
+/// A list of migrations that cannot be made as the program gives it, or
+/// that is not one of the application's.
 impl Explain for SetError {
     fn explain(&self, code: Code) -> Problem {
-        let todo = match self {
-            Self::Version { .. } => "Give each migration a version from 1 up.",
-            Self::Twice { .. } => "Give each migration a version of its own.",
-            Self::File { .. } => {
-                "Name each migration's file for its version and its name, as `0001_notes.sql`."
-            }
+        let unlisted = "The program's list of migrations is not one.";
+        let (what, todo) = match self {
+            Self::Version { .. } => (unlisted, "Give each migration a version from 1 up."),
+            Self::Twice { .. } => (unlisted, "Give each migration a version of its own."),
+            Self::File { .. } => (
+                unlisted,
+                "Name each migration's file for its version and its name, as `0001_notes.sql`.",
+            ),
+            Self::History { .. } => (
+                "The program gives the application two lists of migrations of one history.",
+                "Give each list of migrations a history of its own.",
+            ),
         };
-        let said = [
-            "The program's list of migrations is not one.",
-            UNMIGRATED,
-            todo,
-        ];
-        Problem::of(code, said, self)
+        Problem::of(code, [what, UNMIGRATED, todo], self)
     }
 }
 
@@ -188,6 +190,9 @@ mod tests {
             SetError::Twice { version: 1 },
             SetError::File {
                 file: "notes.sql".to_owned(),
+            },
+            SetError::History {
+                history: "app".to_owned(),
             },
         ] {
             assert_eq!(assert_explained(&error).means(), UNMIGRATED);

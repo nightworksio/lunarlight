@@ -476,7 +476,15 @@ fn refusal(entry: &Entry, out_of_order: bool) -> Option<MigrationError> {
 /// not the store its leases are kept in, which is another's to lay out:
 /// where that is a table of the database, as an `SqlKv` keeps, its
 /// `lay_out` runs before the first run, or the lease cannot be taken and
-/// the run fails as [`MigrationError::Unreached`].
+/// the run fails as [`MigrationError::Unreached`]. An application gives
+/// it as a step before its migrations, with
+/// [`AppSql::before_migrations`](crate::AppSql::before_migrations).
+///
+/// It clones where its database, its store, its clock and its timer do,
+/// so that an application keeps one runner for its start and for a
+/// command alike, as [`AppSql::migrate`](crate::AppSql::migrate) does: a
+/// clone is the one runner, told the same, over the one database.
+#[derive(Clone)]
 pub struct Migrator<S, K, C, T> {
     database: Database<S>,
     leases: Leases<K, C>,

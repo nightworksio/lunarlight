@@ -236,7 +236,8 @@ macro_rules! migrations {
     };
 }
 
-/// Why migrations are not a list.
+/// Why migrations are not a list, or a list is not one of an
+/// application's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SetError {
@@ -255,6 +256,12 @@ pub enum SetError {
         /// Its name.
         file: String,
     },
+    /// An application was given two lists of one history, which would be
+    /// run over one record, and which a command could not tell apart.
+    History {
+        /// The history.
+        history: String,
+    },
 }
 
 impl SetError {
@@ -266,6 +273,7 @@ impl SetError {
             Self::Version { .. } => "version",
             Self::Twice { .. } => "twice",
             Self::File { .. } => "file",
+            Self::History { .. } => "history",
         }
     }
 }
@@ -281,6 +289,10 @@ impl fmt::Display for SetError {
             Self::File { file } => write!(
                 f,
                 "the file {file} is not named for a version and a name, as 0001_notes.sql is"
+            ),
+            Self::History { history } => write!(
+                f,
+                "the application has a list of migrations of the history {history} already"
             ),
         }
     }
