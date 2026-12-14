@@ -8,7 +8,7 @@
 export type Assertion = 'start' | 'end' | 'word' | 'not_word';
 
 /** The last code point. */
-const LAST = 0x10_ffff;
+const LAST = 0x10_ff_ff;
 
 /** A range of code points, from the first to the last. */
 export type Range = readonly [number, number];

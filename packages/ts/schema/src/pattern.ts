@@ -16,7 +16,7 @@ import { type Assertion, Class, type Range } from './class.ts';
 export const MOST_GROUPS = 64;
 
 /** The largest count of repetitions read, as the Rust crate holds one in 32 bits. */
-const MOST_COUNT = 0xffff_ffff;
+const MOST_COUNT = 0xff_ff_ff_ff;
 
 /** A pattern, read. */
 export type Read =
@@ -40,7 +40,7 @@ export class Untaken extends Error {}
  * The characters ECMA-262 calls syntax characters, which an escape writes as themselves, with
  * `/`.
  */
-const SYNTAX = '^$\\.*+?()[]{}|/';
+const SYNTAX = String.raw`^$\.*+?()[]{}|/`;
 
 /** `pattern`, read; {@link Untaken} where it is not taken. */
 export function parse(pattern: string): Read {
@@ -58,7 +58,7 @@ type Atom = { readonly one: number } | { readonly set: Class };
 // Each tests one character the reader took, which is never empty.
 const isAsciiLetter = (one: string | undefined): boolean =>
     one !== undefined && /[A-Za-z]/.test(one);
-const isAsciiDigit = (one: string | undefined): boolean => one !== undefined && /[0-9]/.test(one);
+const isAsciiDigit = (one: string | undefined): boolean => one !== undefined && /\d/.test(one);
 
 /** The code point of `one`, a character the reader took, which is never empty. */
 function codeOf(one: string): number {
@@ -371,7 +371,7 @@ class Reader {
                 any = true;
                 found = digit(this.#peek(), 16);
             }
-            if (!any || value > 0x10_ffff || !this.#eat('}')) {
+            if (!any || value > 0x10_ff_ff || !this.#eat('}')) {
                 throw new Untaken();
             }
             return value;
@@ -383,7 +383,7 @@ class Reader {
             this.#at += 2;
             const low = this.#digits(4);
             if (low !== undefined && low >= 0xdc00 && low < 0xe000) {
-                return 0x1_0000 + (high - 0xd800) * 0x400 + (low - 0xdc00);
+                return 0x1_00_00 + (high - 0xd800) * 0x400 + (low - 0xdc00);
             }
             this.#at = back;
         }
