@@ -77,7 +77,9 @@ settings.text(); // "editor" made, then filled, each line indented by four as "t
   answer them.
 - `rpcCall` and `rpcReply` write a JSON-RPC call and a server's reply, in 2.0
   or 1.0, as the Rust crate's `rpc` module writes them, and `rpcBatch`
-  several as one batch. `rpcRequests` and `rpcAnswers` read what a server
+  several as one batch; a failure's code is a whole number within
+  ±(2⁵³ − 1), and `rpcReply` throws a `RangeError` for any other.
+  `rpcRequests` and `rpcAnswers` read what a server
   received and what a client was answered from a `Document`, one envelope or
   a batch: a request with its method, its parameters as the document's own
   value and its id, an answer with its result or its fault, or an

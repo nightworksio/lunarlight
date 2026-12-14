@@ -122,6 +122,20 @@ describe('a reply', () => {
         );
     });
 
+    test('refuses a code that is no whole number within ±(2⁵³ − 1)', () => {
+        for (const code of [Number.NaN, 1.5, 1e21, 2 ** 53, -(2 ** 53), Number.POSITIVE_INFINITY]) {
+            expect(
+                () => rpcReply({ version: '2.0', id: null, error: { code, message: 'm' } }),
+                String(code),
+            ).toThrow(RangeError);
+        }
+        for (const code of [2 ** 53 - 1, -(2 ** 53 - 1)]) {
+            expect(rpcReply({ version: '2.0', id: null, error: { code, message: 'm' } })).toBe(
+                `{"jsonrpc":"2.0","error":{"code":${String(code)},"message":"m"},"id":null}`,
+            );
+        }
+    });
+
     test('names the specification’s codes and messages', () => {
         expect([
             RPC_PARSE_ERROR,

@@ -39,6 +39,11 @@ export const RPC_INTERNAL_ERROR = -32_603;
 
 /** Why a call failed, as a server answers it: a code, a message, and anything more as `data`. */
 export interface RpcFailure {
+    /**
+     * A whole number within ±(2⁵³ − 1), as the Rust crate's is an `i64` and its readers read a code:
+     * {@link rpcReply} throws a `RangeError` for any other, such as `NaN`, `1.5` or `1e21`, which it
+     * would write as no JSON, or as a code no reader takes.
+     */
     readonly code: number;
     readonly message: string;
     readonly data?: NewValue;
@@ -105,6 +110,8 @@ export function rpcCall(call: RpcCall): string {
  * The reply as compact JSON, as the Rust crate's `Reply::compact` writes it: in 2.0 `jsonrpc`, then
  * `result` or `error`, then `id`; in 1.0 `result` and `error`, the one that does not hold `null`,
  * then `id`.
+ *
+ * @throws {RangeError} where the error's code is not a whole number within ±(2⁵³ − 1)
  */
 export function rpcReply(reply: RpcReply): string {
     let result: NewValue | undefined;
@@ -112,8 +119,14 @@ export function rpcReply(reply: RpcReply): string {
     if ('result' in reply) {
         result = reply.result;
     } else {
+        const code = reply.error.code;
+        if (!Number.isSafeInteger(code)) {
+            throw new RangeError(
+                `a failure's code is a whole number within ±(2⁵³ − 1), and ${String(code)} is not`,
+            );
+        }
         const members: [string, NewValue][] = [
-            ['code', NewValue.number(String(reply.error.code))],
+            ['code', NewValue.number(String(code))],
             ['message', NewValue.string(reply.error.message)],
         ];
         if (reply.error.data !== undefined) {
