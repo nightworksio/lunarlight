@@ -36,6 +36,7 @@ mod worker {
     use lunarlight_store::{Answer, Sql, Statement, StoreError, Value};
     use lunarlight_testkit::conformance::files_conformance;
     use lunarlight_testkit::hosted::said;
+    use send_wrapper::SendWrapper;
 
     /// What the handlers use: the D1 database, the queue it sends to, the
     /// database of the Durable Object `kept`, the workflow of orders with
@@ -187,8 +188,13 @@ mod worker {
 
     /// The suite of the files port, run over the R2 bucket: what failed of
     /// it, or that it conforms.
+    ///
+    /// A suite's cases are not asked to be `Send`, as a port of a host with
+    /// one thread is held to them too, and a Worker has one thread: so the
+    /// run is wrapped to be sent, which a handler's future must be.
     async fn files(notes: Arc<Notes>) -> String {
-        said([files_conformance().run(&notes.files).await])
+        let ran = SendWrapper::new(async move { files_conformance().run(&notes.files).await });
+        said([ran.await])
     }
 
     async fn notes(notes: Arc<Notes>) -> Result<String, StatusCode> {
