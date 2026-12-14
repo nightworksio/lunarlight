@@ -12,12 +12,11 @@
 #     --output crates/lunarlight-<component>/CHANGELOG.md
 #
 # Each crate of Moth, the framework over the components, has one of its own
-# too, released on the same train, its scope the crate's name: `moth`, and
-# `moth-<feature>` or `moth-<host>` for the others.
-#
-#   git cliff --include-path 'crates/moth/**' --output crates/moth/CHANGELOG.md
-#   git cliff --include-path 'crates/moth-<name>/**' \
-#     --output crates/moth-<name>/CHANGELOG.md
+# too, released on the same train and written the same way, from
+# `crates/lunarlight-moth/**` or `crates/lunarlight-moth-<name>/**`. Its
+# scope is its name without `lunarlight-`, as a component's is: `moth`,
+# `moth-sql`, `moth-tokio`. A scope is the commit's own word, which git-cliff
+# groups by as it is written, so nothing maps one name to another.
 
 [changelog]
 header = """
