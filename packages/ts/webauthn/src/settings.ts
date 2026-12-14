@@ -402,6 +402,11 @@ export function list(value: unknown): readonly unknown[] {
     return Array.isArray(value) ? value : refuse('configuration');
 }
 
+/** `value` as a certificate already read. */
+export function certificate(value: unknown): x509.Certificate {
+    return value instanceof x509.Certificate ? value : refuse('configuration');
+}
+
 /** `value` as a list of texts. */
 export function texts(value: unknown): string[] {
     return list(value).map(text);

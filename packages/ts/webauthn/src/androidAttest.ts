@@ -47,7 +47,7 @@ import { type Trust, type X5c, certificates, rooted } from './attestation.ts';
 import { MOST_CONFIGURATION_BYTES } from './bounds.ts';
 import { WebAuthnError, refuse } from './error.ts';
 import { JsonObject } from './object.ts';
-import { list, listedOnce, root, rootsOnce, texts } from './settings.ts';
+import { certificate, list, listedOnce, root, rootsOnce, texts } from './settings.ts';
 import { StatusList } from './status.ts';
 
 /**
@@ -371,11 +371,6 @@ function rank(level: SecurityLevel): number {
 /** `value` as the name of a security level. */
 function securityLevelOf(value: unknown): SecurityLevel {
     return SECURITY_LEVELS.find((one) => one === value) ?? refuse('configuration');
-}
-
-/** `value` as a certificate already read. */
-function certificate(value: unknown): x509.Certificate {
-    return value instanceof x509.Certificate ? value : refuse('configuration');
 }
 
 /** `value` as an app, its signatures copied: a package name and a list of bytes. */

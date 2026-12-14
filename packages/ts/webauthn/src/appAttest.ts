@@ -40,7 +40,7 @@ import { AuthenticatorData } from './authData.ts';
 import { MOST_CONFIGURATION_BYTES } from './bounds.ts';
 import { readOr, refuse } from './error.ts';
 import { JsonObject } from './object.ts';
-import { list, listedOnce, root, rootsOnce, texts } from './settings.ts';
+import { certificate, list, listedOnce, root, rootsOnce, texts } from './settings.ts';
 
 /**
  * Apple App Attestation Root CA, the root every App Attest chain reaches, as Apple publishes it at
@@ -401,11 +401,6 @@ export function readAssertion(
     return signature === undefined || authData === undefined
         ? refuse('assertion')
         : [signature, authData];
-}
-
-/** `value` as a certificate already read. */
-function certificate(value: unknown): x509.Certificate {
-    return value instanceof x509.Certificate ? value : refuse('configuration');
 }
 
 /** `value` as the name of an environment. */
