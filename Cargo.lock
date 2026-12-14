@@ -2697,6 +2697,8 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-egress",
  "lunarlight-egress-reqwest",
+ "lunarlight-files",
+ "lunarlight-files-s3",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-moth",

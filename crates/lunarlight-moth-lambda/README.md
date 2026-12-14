@@ -2,7 +2,7 @@
 
 Moth on AWS Lambda: an application's routes answered for a function URL
 or an API Gateway HTTP API, its store in `DynamoDB`, its queues in SQS,
-and its scheduled jobs started by `EventBridge` rules.
+its files in S3, and its scheduled jobs started by `EventBridge` rules.
 
 A function on an OS-only runtime, such as `provided.al2023`, is a
 program that asks Lambda's runtime API for each invocation and answers
@@ -23,8 +23,9 @@ What is here:
   a rule.
 - `Host`, what Lambda gives an application: the function's region and
   its role's credentials as Lambda sets them, and the ports made of
-  them, a store in a `DynamoDB` table through `store-dynamodb` and
-  `Sqs`, the `Sender` of `moth-queue` over SQS.
+  them, a store in a `DynamoDB` table through `store-dynamodb`,
+  `Sqs`, the `Sender` of `moth-queue` over SQS, and the files port
+  in an S3 bucket through `files-s3`.
 - `Deliveries`, each consumer of an application by its queue, and the
   SQS its messages come from: each message of a batch handed to its
   consumer, and settled in SQS as its verdict says.

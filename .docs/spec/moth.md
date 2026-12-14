@@ -363,8 +363,9 @@ Lambda's runtime API as values over any client.
   job that fails fails its invocation as `Moth.JobFailed`, which Lambda
   tries again; a rule that names no job fails as `Moth.UnknownJob`.
 - **What it gives.** `store-dynamodb`'s store in a table, SQS as
-  `moth-queue`'s sender, `egress-reqwest`'s client, the system's clock and
-  its random bytes.
+  `moth-queue`'s sender, the files port in an S3 bucket through
+  `files-s3`, each directory a marker, `egress-reqwest`'s client, the
+  system's clock and its random bytes.
 
 Its mapping is tested off the target, by stepping `aws-lambda`'s runtime
 through answers a test scripted. CI builds it for the machine's own

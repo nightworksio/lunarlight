@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
-use lunarlight_http::Method;
+use lunarlight_files::{Below, Files as _};
+use lunarlight_http::{Headers, Method, Response};
 use lunarlight_rand::Undrawn;
 use lunarlight_store::Kv as _;
 use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
@@ -98,21 +99,45 @@ fn the_store_is_a_dynamodb_table_in_the_functions_region() {
 }
 
 #[test]
+fn the_files_are_in_an_s3_bucket_in_the_functions_region() {
+    let kept = "https://s3.eu-west-1.amazonaws.com/notes/state/kept.json";
+    let http = Arc::new(ScriptedHttp::default().answering(
+        Method::Get,
+        kept,
+        Response::new(200, Headers::new(), "{}"),
+    ));
+    let host = hosted(&vars(&[]), &http).unwrap();
+    let files = host.files("notes").unwrap();
+    let path = Below::new("state/kept.json").unwrap();
+    let read = answered(files.read(&path, 2)).unwrap().unwrap();
+    assert_eq!(read, Some(b"{}".to_vec()));
+    let sent = host.http().sent();
+    let token = sent[0].headers.get("X-Amz-Security-Token").unwrap();
+    assert_eq!(token.expose().as_str(), "a-session-token");
+    host.http().finish().unwrap();
+    assert!(host.files("Not a bucket").is_err());
+}
+
+#[test]
 fn each_service_is_reached_where_a_variable_names_it() {
     let named = vars(&[
         ("AWS_ENDPOINT_URL_DYNAMODB", "http://localhost:8000"),
         ("AWS_ENDPOINT_URL", "http://localhost:4566"),
+        ("AWS_ENDPOINT_URL_S3", "http://localhost:9000"),
     ]);
     let http = unsent();
     let host = hosted(&named, &http).unwrap();
     assert_eq!(host.dynamodb.as_deref(), Some("http://localhost:8000"));
     assert_eq!(host.sqs.as_deref(), Some("http://localhost:4566"));
+    assert_eq!(host.s3.as_deref(), Some("http://localhost:9000"));
+    assert!(host.files("notes").is_ok());
     let shown = format!("{:?}", host.sqs().unwrap());
     assert!(shown.contains("http://localhost:4566"), "{shown}");
     assert!(host.store("notes").is_ok());
     let elsewhere = hosted(&vars(&[("AWS_REGION", "not a region")]), &http).unwrap();
     assert!(elsewhere.store("notes").is_err());
     assert!(elsewhere.sqs().is_err());
+    assert!(elsewhere.files("notes").is_err());
     http.finish().unwrap();
 }
 

@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-moth-lambda"
-description = "Moth on AWS Lambda, with the store in DynamoDB, SQS and EventBridge rules"
+description = "Moth on AWS Lambda, with the store in DynamoDB, files in S3, SQS and EventBridge rules"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -23,6 +23,9 @@ lunarlight-aws.workspace = true
 lunarlight-aws-lambda.workspace = true
 # The clock requests are signed at, and the host's own.
 lunarlight-clock.workspace = true
+# The files port, kept in an S3 bucket.
+lunarlight-files.workspace = true
+lunarlight-files-s3.workspace = true
 # The policy each client of the host is held to.
 lunarlight-egress.workspace = true
 # The clients of the host, which reach the runtime API and AWS.

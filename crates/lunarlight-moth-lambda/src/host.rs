@@ -4,10 +4,13 @@
 use std::fmt;
 use std::sync::Arc;
 
+use lunarlight_aws::s3;
 use lunarlight_aws::{
     ACCESS_KEY_ID, Credentials, REGION, SECRET_ACCESS_KEY, SESSION_TOKEN, configured,
 };
 use lunarlight_clock::Clock;
+use lunarlight_files::ObjectsError;
+use lunarlight_files_s3::{Bucket, S3Files, S3Objects};
 use lunarlight_http::Http;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
@@ -20,6 +23,10 @@ use crate::sqs::{SERVICE_ID, Sqs};
 /// random bytes it shares with every other port it makes.
 type Store<H, K, R> = DynamoDb<Arc<H>, Arc<K>, Arc<R>>;
 
+/// The files a host keeps in a bucket, over the client and the clock it
+/// shares with every other port it makes.
+type Files<H, K> = S3Files<Arc<H>, Arc<K>>;
+
 /// `DynamoDB`'s identifier, which the variable naming its own endpoint is
 /// made from: `AWS_ENDPOINT_URL_DYNAMODB`.
 const DYNAMODB_ID: &str = "DynamoDB";
@@ -27,14 +34,16 @@ const DYNAMODB_ID: &str = "DynamoDB";
 /// What Lambda gives an application: the function's region, the
 /// credentials of its role, the client every request of the application
 /// is sent through, a clock and a source of random bytes; and the ports
-/// made of them, a store in a `DynamoDB` table and SQS.
+/// made of them, a store in a `DynamoDB` table, SQS, and files in an S3
+/// bucket.
 ///
 /// Lambda sets the region and the credentials in the function's
 /// environment, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`
 /// and `AWS_SESSION_TOKEN`, and they hold for as long as the function's
 /// process runs. An endpoint named by `AWS_ENDPOINT_URL_DYNAMODB`,
-/// `AWS_ENDPOINT_URL_SQS` or `AWS_ENDPOINT_URL` is the one each service is
-/// reached at, as the AWS SDKs read them: a local stand-in for a test.
+/// `AWS_ENDPOINT_URL_SQS`, `AWS_ENDPOINT_URL_S3` or `AWS_ENDPOINT_URL` is
+/// the one each service is reached at, as the AWS SDKs read them: a local
+/// stand-in for a test.
 ///
 /// The client, the clock and the source are each shared, so every port
 /// made here is given the same ones.
@@ -43,6 +52,7 @@ pub struct Host<H, K, R> {
     credentials: Credentials,
     dynamodb: Option<String>,
     sqs: Option<String>,
+    s3: Option<String>,
     http: Arc<H>,
     clock: Arc<K>,
     random: Arc<R>,
@@ -56,6 +66,7 @@ impl<H, K, R> fmt::Debug for Host<H, K, R> {
             .field("region", &self.region)
             .field("dynamodb", &self.dynamodb)
             .field("sqs", &self.sqs)
+            .field("s3", &self.s3)
             .finish_non_exhaustive()
     }
 }
@@ -119,6 +130,7 @@ impl<H, K, R> Host<H, K, R> {
             credentials,
             dynamodb: configured(DYNAMODB_ID, &vars),
             sqs: configured(SERVICE_ID, &vars),
+            s3: configured(s3::SERVICE_ID, &vars),
             http: Arc::new(http),
             clock: Arc::new(clock),
             random: Arc::new(random),
@@ -176,6 +188,29 @@ where
             self.clock(),
             self.random(),
         )
+    }
+
+    /// The files kept in the S3 bucket `bucket`, in the function's region,
+    /// behind the kit's files port: each directory a marker, each write
+    /// whole.
+    ///
+    /// The role needs `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject`
+    /// on the bucket's objects, and `s3:ListBucket` on the bucket, without
+    /// which S3 answers a file that is not there as a refusal.
+    ///
+    /// # Errors
+    ///
+    /// [`ObjectsError`] where the region is not the name of one, the
+    /// endpoint named for S3 is no base URL of a host, or `bucket` is not a
+    /// name S3 gives a bucket.
+    pub fn files(&self, bucket: &str) -> Result<Files<H, K>, ObjectsError> {
+        let bucket = Bucket {
+            name: bucket.to_owned(),
+            region: self.region.clone(),
+            endpoint: self.s3.clone(),
+        };
+        let objects = S3Objects::new(&bucket, self.credentials.clone(), self.http(), self.clock())?;
+        Ok(S3Files::new(objects))
     }
 
     /// SQS in the function's region: the [`Sender`](lunarlight_moth_queue::Sender)
