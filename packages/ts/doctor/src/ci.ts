@@ -180,16 +180,11 @@ export function sarif(
         }
         const file = fileOf(checked, unplaced);
         const line = finding.location?.line;
-        const column = finding.location?.column;
+        // A column of none is left out, as JSON leaves out what is undefined.
         const region =
             line === undefined
                 ? {}
-                : {
-                      region: {
-                          startLine: line,
-                          ...(column === undefined ? {} : { startColumn: column }),
-                      },
-                  };
+                : { region: { startLine: line, startColumn: finding.location?.column } };
         const locations =
             file === undefined
                 ? {}

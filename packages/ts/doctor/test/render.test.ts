@@ -150,6 +150,14 @@ test('each check that did not simply hold is one annotation', () => {
     );
 });
 
+test('an annotation drops every control character but a tab and the line ends', () => {
+    const report = new Report('doctor');
+    const dropped = [0x00, 0x1f, 0x7f, 0x80, 0x9f].map(at).join('');
+    const kept = [0x20, 0x7e, 0xa0].map(at).join('');
+    report.push('a', 'A', Finding.fail(`x${dropped}${kept}\ty\rz`, 'means', 'todo'));
+    expect(report.github()).toBe(`::error title=doctor%3A A::x${kept}\ty%0Dz%0Ameans%0Atodo\n`);
+});
+
 test('a report that holds annotates nothing', () => {
     const report = new Report('doctor');
     report.push('a', 'A', Finding.ok('fine'));

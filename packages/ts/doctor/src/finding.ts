@@ -10,14 +10,13 @@ export type Status = 'ok' | 'warn' | 'fail' | 'skip';
 /** Every status, in the order a summary counts them. */
 export const STATUSES: readonly Status[] = Object.freeze(['fail', 'warn', 'ok', 'skip']);
 
-const RANK: Readonly<Record<Status, number>> = { skip: 0, ok: 1, warn: 2, fail: 3 };
-
 /**
  * The worse of two statuses, which is how a report's own status is made from its checks'. A
  * skipped check ranks below one that holds: it found nothing wrong, and it also found nothing.
  */
 export function worst(one: Status, other: Status): Status {
-    return RANK[other] > RANK[one] ? other : one;
+    // The first of the two in the order a summary counts them, which is from the worst.
+    return STATUSES.find((status) => status === one || status === other) ?? one;
 }
 
 const LARGEST = 0xff_ff_ff_ff;
