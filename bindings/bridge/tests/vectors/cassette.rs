@@ -50,9 +50,12 @@ fn unmatched(replay: &Replay) -> usize {
 }
 
 /// What a replay of `cassette` answers the requests of `input`, as the
-/// vectors write it.
+/// vectors write it, or the error of a path template it cannot read.
 fn replayed(input: &Value, cassette: &Cassette) -> Value {
-    let replay = Replay::new(cassette, &rules(input)).unwrap();
+    let replay = match Replay::new(cassette, &rules(input)) {
+        Ok(replay) => replay,
+        Err(refused) => return json!({ "error": refused.kind }),
+    };
     let mut answers = Vec::new();
     let mut before = 0;
     for asked in input["requests"].as_array().unwrap() {
@@ -88,7 +91,7 @@ fn replayed(input: &Value, cassette: &Cassette) -> Value {
         },
         |()| Vec::new(),
     );
-    json!({ "answers": answers, "unmatched": before, "unused": unused })
+    json!({ "ok": { "answers": answers, "unmatched": before, "unused": unused } })
 }
 
 /// What a scrub of the rules `given` makes of `cassette`: the shapes it
@@ -138,7 +141,7 @@ fn answer(case: &str, input: &Value) -> Value {
         assert_eq!(cassette.written().unwrap(), text, "{case}");
     }
     if input["requests"].is_array() {
-        json!({ "ok": replayed(input, &cassette) })
+        replayed(input, &cassette)
     } else if input["scrub"].is_object() {
         scrubbed(&input["scrub"], &cassette)
     } else {
