@@ -504,10 +504,8 @@ async fn a_value_sealed_twice_is_sealed_two_ways<C: Sealer>(crypto: &C) -> Resul
         let once = crypto.seal(&key, sealing(cipher), VALUE).await?;
         let again = crypto.seal(&key, sealing(cipher), VALUE).await?;
         ensure(once != again, "one value was sealed alike twice")?;
-        ensure(
-            once.get(..NONCE_LENGTH) != again.get(..NONCE_LENGTH),
-            "two values were sealed with one nonce",
-        )?;
+        let apart = once.get(..NONCE_LENGTH) != again.get(..NONCE_LENGTH);
+        ensure(apart, "two values were sealed with one nonce")?;
     }
     Ok(())
 }
@@ -535,17 +533,10 @@ async fn a_sealed_value_does_not_open_under_another_key_purpose_or_data<C: Seale
             &unsealed("SEALING_KEY"),
             "a value opened for another purpose",
         )?;
-        refused(
-            crypto
-                .open(
-                    &key,
-                    Sealing::new(PURPOSE, b"record 2").with_cipher(cipher),
-                    &sealed,
-                )
-                .await,
-            &unsealed("SEALING_KEY"),
-            "a value opened bound to other data",
-        )?;
+        let bound = Sealing::new(PURPOSE, b"record 2").with_cipher(cipher);
+        let opened = crypto.open(&key, bound, &sealed).await;
+        let why = unsealed("SEALING_KEY");
+        refused(opened, &why, "a value opened bound to other data")?;
     }
     Ok(())
 }

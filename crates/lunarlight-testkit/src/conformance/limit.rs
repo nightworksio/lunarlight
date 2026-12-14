@@ -86,10 +86,8 @@ async fn a_subject_s_burst_goes_and_the_next_request_is_refused<K: Kv>(
     for left in (0..BURST).rev() {
         let verdict = goes(&limiter, &limit, "a").await?;
         ensure(verdict.admitted(), "a request within the burst was refused")?;
-        ensure(
-            verdict.remaining() == left,
-            "a request within the burst left another count than it should",
-        )?;
+        let counted = verdict.remaining() == left;
+        ensure(counted, "a request within the burst left another count")?;
     }
     let refused = goes(&limiter, &limit, "a").await?;
     ensure(!refused.admitted(), "a request past the burst went")?;
@@ -103,15 +101,11 @@ async fn a_bucket_fills_again_by_its_rate<K: Kv>(kv: &K) -> Result<(), Failure> 
     let clock = FakeClock::at(start());
     let limiter = limiter(kv, &clock, "limit-filled").await?;
     let limit = limit("filled");
-    ensure(
-        limiter.admit(&[(&limit, "a")], BURST).await?.admitted(),
-        "a whole burst at once was refused",
-    )?;
+    let whole = limiter.admit(&[(&limit, "a")], BURST).await?.admitted();
+    ensure(whole, "a whole burst at once was refused")?;
     clock.advance(EVERY);
-    ensure(
-        goes(&limiter, &limit, "a").await?.admitted(),
-        "a bucket did not gain a request back in its interval",
-    )?;
+    let gained = goes(&limiter, &limit, "a").await?.admitted();
+    ensure(gained, "a bucket gained no request back in its interval")?;
     ensure(
         !goes(&limiter, &limit, "a").await?.admitted(),
         "a bucket gained more than one request back in its interval",
@@ -124,14 +118,10 @@ async fn each_subject_and_each_limit_keeps_a_bucket_of_its_own<K: Kv>(
     let clock = FakeClock::at(start());
     let limiter = limiter(kv, &clock, "limit-apart").await?;
     let (first, second) = (limit("first"), limit("second"));
-    ensure(
-        limiter.admit(&[(&first, "a")], BURST).await?.admitted(),
-        "a whole burst at once was refused",
-    )?;
-    ensure(
-        goes(&limiter, &first, "b").await?.remaining() == BURST.saturating_sub(1),
-        "another subject shared a subject's bucket",
-    )?;
+    let whole = limiter.admit(&[(&first, "a")], BURST).await?.admitted();
+    ensure(whole, "a whole burst at once was refused")?;
+    let apart = goes(&limiter, &first, "b").await?.remaining() == BURST.saturating_sub(1);
+    ensure(apart, "another subject shared a subject's bucket")?;
     ensure(
         goes(&limiter, &second, "a").await?.remaining() == BURST.saturating_sub(1),
         "another limit shared a limit's bucket",
@@ -144,15 +134,11 @@ async fn a_chain_refused_by_a_later_limit_gives_back_what_it_took<K: Kv>(
     let clock = FakeClock::at(start());
     let limiter = limiter(kv, &clock, "limit-chained").await?;
     let (everyone, each) = (limit("everyone"), limit("each"));
-    ensure(
-        limiter.admit(&[(&each, "a")], BURST).await?.admitted(),
-        "a whole burst at once was refused",
-    )?;
+    let whole = limiter.admit(&[(&each, "a")], BURST).await?.admitted();
+    ensure(whole, "a whole burst at once was refused")?;
     let refused = limiter.admit(&[(&everyone, ""), (&each, "a")], 1).await?;
-    ensure(
-        !refused.admitted() && refused.limit() == Some(1),
-        "a chain was not refused by the limit whose bucket was empty",
-    )?;
+    let by_it = !refused.admitted() && refused.limit() == Some(1);
+    ensure(by_it, "the empty limit did not refuse the chain")?;
     ensure(
         goes(&limiter, &everyone, "").await?.remaining() == BURST.saturating_sub(1),
         "a refused request kept what an earlier limit took for it",
@@ -164,19 +150,13 @@ async fn a_full_bucket_is_swept_away<K: Kv>(kv: &K) -> Result<(), Failure> {
     let limiter = limiter(kv, &clock, "limit-swept").await?;
     let limit = limit("swept");
     goes(&limiter, &limit, "a").await?;
-    ensure(
-        limiter.sweep(&limit).await? == 0,
-        "a bucket that was not full was swept",
-    )?;
+    let kept = limiter.sweep(&limit).await? == 0;
+    ensure(kept, "a bucket that was not full was swept")?;
     clock.advance(EVERY);
-    ensure(
-        limiter.sweep(&limit).await? == 1,
-        "a full bucket was not swept",
-    )?;
-    ensure(
-        limiter.sweep(&limit).await? == 0,
-        "a swept bucket was swept again",
-    )?;
+    let swept = limiter.sweep(&limit).await? == 1;
+    ensure(swept, "a full bucket was not swept")?;
+    let once = limiter.sweep(&limit).await? == 0;
+    ensure(once, "a swept bucket was swept again")?;
     ensure(
         goes(&limiter, &limit, "a").await?.remaining() == BURST.saturating_sub(1),
         "a swept subject did not start full",

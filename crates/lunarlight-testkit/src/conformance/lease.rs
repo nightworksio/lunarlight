@@ -180,17 +180,13 @@ async fn a_lease_taken_up_after_it_lapsed_counts_each_lapse<K: Kv>(kv: &K) -> Re
         lease.take("runner-2").await?,
         "a lease past its time was not taken over",
     )?;
-    ensure(
-        taken.lapses() == 1,
-        "a lease taken over did not count its lapse",
-    )?;
+    let lapsed = taken.lapses() == 1;
+    ensure(lapsed, "a lease taken over did not count its lapse")?;
     clock.advance(WORK);
     let renewed = lease.renew(&taken).await?;
     let renewed = renewed.ok_or_else(|| Failure::new("its holder did not renew a lease"))?;
-    ensure(
-        renewed.lapses() == 1,
-        "a renewal did not keep the count of lapses",
-    )?;
+    let counted = renewed.lapses() == 1;
+    ensure(counted, "a renewal did not keep the count of lapses")?;
     ensure(
         lease.release(renewed).await?,
         "its holder did not release a lease",

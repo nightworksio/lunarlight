@@ -43,21 +43,15 @@ async fn the_stores_of_its_table_keep_apart<S: Sql>(sql: &S) -> Result<(), Failu
     let made = one.set_if(&at, b"one".to_vec(), None).await?;
     let made = made.ok_or_else(|| Failure::new("a key that is absent was not made"))?;
     let listed = other.list(&key(&[])).await?;
-    ensure(
-        other.get(&at).await?.is_none() && listed.is_empty(),
-        "a key of one store was found in another",
-    )?;
+    let apart = other.get(&at).await?.is_none() && listed.is_empty();
+    ensure(apart, "a key of one store was found in another")?;
     let theirs = other.set_if(&at, b"other".to_vec(), None).await?;
     let theirs = theirs.ok_or_else(|| Failure::new("a key another store holds was not made"))?;
-    ensure(
-        !other.delete_if(&at, made.clone()).await?,
-        "a key was deleted at another store's versionstamp",
-    )?;
+    let stayed = !other.delete_if(&at, made.clone()).await?;
+    ensure(stayed, "a key was deleted at another store's versionstamp")?;
     let kept = one.get(&at).await?.map(|stamped| stamped.value);
-    ensure(
-        kept.as_deref() == Some(b"one"),
-        "a write to one store changed another",
-    )?;
+    let unchanged = kept.as_deref() == Some(b"one");
+    ensure(unchanged, "a write to one store changed another")?;
     other.delete_if(&at, theirs).await?;
     one.delete_if(&at, made).await?;
     Ok(())
