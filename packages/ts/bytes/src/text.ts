@@ -282,6 +282,14 @@ export function upper(text: string): string {
     return text.replace(/[a-z]/g, (small) => small.toUpperCase());
 }
 
+/**
+ * Whether `one` and `other` are the same text, whatever the case of their ASCII letters alone, as
+ * a header's name, an HTML name and a calendar's name are compared: the Kelvin sign is no `k`.
+ */
+export function sameAscii(one: string, other: string): boolean {
+    return lower(one) === lower(other);
+}
+
 // A character that Rust's `{:?}` writes as an escape, as `debugQuoted` says.
 const ESCAPED = /["\\\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Grapheme_Extend}]|(?! )\p{Zs}/gu;
 // Half a character, which a string of Rust cannot hold.

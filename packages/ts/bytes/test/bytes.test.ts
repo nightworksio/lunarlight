@@ -29,6 +29,7 @@ import {
     MOST_U64,
     upper,
     same,
+    sameAscii,
     Sha256,
     sha256,
     textOf,
@@ -243,6 +244,9 @@ test('lower case is that of ASCII alone', () => {
     expect(upper('AZ az@[`{')).toBe('AZ AZ@[`{');
     expect(upper(`${at(0x131)}k ${at(0xe9)}`)).toBe(`${at(0x131)}K ${at(0xe9)}`);
     expect(upper('')).toBe('');
+    expect(sameAscii('X-Key', 'x-KEY')).toBe(true);
+    expect(sameAscii(`${at(0x212a)}ey`, 'key')).toBe(false);
+    expect(sameAscii('key', 'keys')).toBe(false);
 });
 
 test('a text is quoted as Rust quotes a string with `{:?}`', () => {

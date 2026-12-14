@@ -58,6 +58,7 @@ export {
     lossy,
     lower,
     same,
+    sameAscii,
     textOf,
     trimmed,
     trimmedAscii,
