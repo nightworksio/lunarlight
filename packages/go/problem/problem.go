@@ -59,8 +59,8 @@ func (d Declared) written() map[string]any {
 }
 
 // Problem is a problem: its code as Declared, What happened, what it
-// Means, and what there is Todo about it, with the Detail for whoever runs
-// the service, the wait RetryAfter it is worth trying again, and its
+// Means, and what there is to do about it, with the Detail for whoever
+// runs the service, the wait RetryAfter it is worth trying again, and its
 // Cause, each left out where it is empty or nil.
 type Problem struct {
 	Declared   Declared
@@ -91,10 +91,10 @@ func (p Problem) written() map[string]any {
 // that ends on it exits with.
 type Documented struct {
 	// Document is RFC 9457's, with the members the crate writes: `type`,
-	// `title`, `status`, `detail` (what happened), `code`, `means`, `todo`,
-	// `severity`, and `retry_after` and `cause` where it has them. A
-	// problem's Detail is no member of it: it is for whoever runs the
-	// service. It is the crate's own text, its escapes and the order of its
+	// `title`, `status`, `detail` (what happened), `code`, `means`, the one
+	// that says what to do, `severity`, and `retry_after` and `cause` where
+	// it has them. A problem's Detail is no member of it: it is for whoever
+	// runs the service. It is the crate's own text, its escapes and the order of its
 	// members as every language writes them.
 	Document json.RawMessage `json:"document"`
 	// Exit is what a process that ends on it exits with.
