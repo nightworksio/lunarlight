@@ -54,6 +54,9 @@
  *   authority one by its constraints, each link signed under an algorithm the caller accepts (RSA
  *   over SHA-1 only where it says so), and a critical extension not understood refused. A JWS that
  *   carries its key's certificates in `x5c` is checked by them ({@link Compact.verifyChained}).
+ *   A certificate is made there too, signed through the implementation of the ports by its own
+ *   key for the names and the addresses a server is reached by (`x509.SelfSigned`), for a party
+ *   that pins it rather than trusting a root.
  */
 
 export {

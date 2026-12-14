@@ -75,12 +75,13 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // header and claims written in the order given, each claim checked as it is added, VAPID's
     // key, contact and claims, with what each refusal says, the digest of framed parts with the
     // buckets read from one, and X.509 certificates read, leniently or strictly, and their chains
-    // checked, near 3,600 of it; standard base64 and hex each read in its one spelling, a JWK set
+    // checked, near 3,600 of it, and a certificate made by its own key; standard base64 and hex
+    // each read in its one spelling, a JWK set
     // written as an issuer publishes it, and the ciphers a value is sealed with by name; a
     // password's hash read, written, made and checked in its three forms, with Argon2id, the
     // BLAKE2b beneath it and bcrypt's Blowfish, whose tables are worked out from π, near 5,000 of
     // it; SHA-256 is `bytes`'.
-    crypto: 21_300,
+    crypto: 22_700,
     // Every signature of the ports made and checked with WebCrypto, Ed25519 checked strictly
     // before WebCrypto is asked, and ML-DSA checked without it, with SHAKE of its own, near 2,300
     // of it; ECDH on P-256, and the records of the aes128gcm coding and of a push message; and a

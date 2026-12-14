@@ -93,6 +93,14 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   SHA-1 only where `accepting` names it, and the key's own dates set aside
   only where `ignoringTheKeysDates` says so. A certificate signed under
   RSASSA-PSS is read, and signs nothing a chain is checked with.
+- `x509.SelfSigned` makes a certificate signed by its own key, for the
+  names (`x509.Named.dns`) and the addresses (`x509.Named.address`) a
+  server is reached by, for a party that pins it rather than trusting a
+  root: `withCommonName`, `holding`, `forPurposes` and `signedUnder` change
+  what is written, and `sign` signs it through the `sign` and `publicOf` of
+  `@nightworksio/lunarlight-crypto-rustcrypto`. It writes the bytes the
+  Rust crate writes for the same key, names and dates, and refuses with a
+  `MadeError` of the kind the crate names.
 - `PublicKey` is read from a `SubjectPublicKeyInfo`, PKCS#1, either in PEM,
   or a JWK, and written back as each; an ML-DSA key (`mlDsa`) has no JWK.
   `PublicKey.fromCose` reads the `COSE_Key` bytes start with, in CTAP2's
@@ -211,8 +219,8 @@ The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
 `jwk-set/`, `jws/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
 `digest/`, `bucket/`, `rollout/`, `base64/`, `hex/`, `jwk-write/` and
 `password/`;
-those of `sign/`, `verify/`, `seal/`, `open/`, `x509/chain/`, `x5c/` and
-`vapid/token/` are the adapter's. The sealed box is a port of the crate
+those of `sign/`, `verify/`, `seal/`, `open/`, `x509/chain/`, `x509/make/`,
+`pkcs12/`, `x5c/` and `vapid/token/` are the adapter's. The sealed box is a port of the crate
 whose implementations are Rust's.
 
 ## Lunarlight

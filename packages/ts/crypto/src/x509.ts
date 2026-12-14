@@ -42,6 +42,10 @@
 // anchor's name and key alone), so one past its own dates still anchors a chain.
 //
 // Nothing here asks anybody anything: no revocation list is fetched, and the roots are the caller's.
+//
+// A certificate is made here too, signed by its own key for the names and the addresses a server is
+// reached by (`SelfSigned`), for a party that pins it, by the SHA-256 of its DER, rather than
+// trusting a root.
 
 import { type Bytes, same, secondsOf, textOf } from '@nightworksio/lunarlight-bytes';
 
@@ -70,6 +74,18 @@ import { signatureFromDer } from './ecdsa.ts';
 import type { Verify } from './jws.ts';
 import { PublicKey } from './public.ts';
 import { boolean, dotted, keyUsage, validity } from './x509/fields.ts';
+
+export {
+    FIRST_SECOND,
+    LAST_SECOND,
+    MOST_COMMON_NAME,
+    MadeError,
+    type MadeReason,
+    Named,
+    type Purpose,
+    type PublicOf,
+    SelfSigned,
+} from './x509/made.ts';
 
 /**
  * The most bytes a certificate is read from: room for one that carries the longest ML-DSA key and

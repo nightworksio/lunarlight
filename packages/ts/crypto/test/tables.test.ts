@@ -10,6 +10,7 @@ import {
     ML_DSA_87_LENGTH,
     der,
     password,
+    x509,
 } from '../src/index.ts';
 
 test('the default limits are the Rust crate’s', () => {
@@ -50,5 +51,13 @@ test('a password’s hash is made and read within the bounds the Rust crate hold
         most_written_bytes: password.MOST_WRITTEN_BYTES,
         qt_iterations: password.QT_ITERATIONS,
         salt_length: password.SALT_LENGTH,
+    });
+});
+
+test('a certificate is made within the dates and the common name the Rust crate makes it with', () => {
+    expect(tables('crypto')['X509_MADE']).toEqual({
+        first_second: x509.FIRST_SECOND,
+        last_second: x509.LAST_SECOND,
+        most_common_name: x509.MOST_COMMON_NAME,
     });
 });
