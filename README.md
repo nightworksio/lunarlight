@@ -30,7 +30,7 @@ in Spin.
 | Layer | Components |
 |---|---|
 | base | `secret` · `clock` · `rand` · `lines` · `glob` · `port` · `shown` · `backoff` · `named` · `ip` · `cbor` · `units` · `slack` · `bytes` · `calendar` |
-| values | `http` · `socket` · `problem` · `locale` · `xml` · `json` · `yaml` · `sse` · `version` · `schedule` · `codegen` · `csv` · `ident` · `gitconfig` · `crypto` (+ two adapters) |
+| values | `http` · `socket` · `problem` · `locale` · `xml` · `json` · `yaml` · `sse` · `version` · `schedule` · `codegen` · `csv` · `ident` · `gitconfig` · `schema` · `crypto` (+ two adapters) |
 | engines | `redact` · `webhook` · `statement` · `messageformat` · `facts` · `markdown` · `aws` (+ Lambda's runtime API) · `feed` · `signature` · `oauth` · `codeowners` · `hls` · `ci` · `oci` · `mail` · `gateway` · `forge` · `config` · `llm` · `token` · `webpush` · `ical` · `webauthn` · `registry` · `crawl` · `jsonld` |
 | edges | `egress` (+ reqwest, tokio connections, Workers fetch, Workers connections, Spin and Fastly adapters) · `pace` · `store` (+ an adapter per backend) · `files` (+ the host's file system) · `activitypub` · `chat` |
 | proof | `testkit` · `cassette` · `doctor` |
@@ -75,10 +75,10 @@ package: [vectors/README.md](vectors/README.md) is the contract.
 |---|---|---|
 | `redact` · `webhook` · `statement` | extension | package, module |
 | `locale` · `messageformat` · `secret` · `clock` · `cbor` · `named` · `shown` · `backoff` · `glob` · `ip` · `units` · `json` · `crawl` · `jsonld` | extension | package |
-| `activitypub` · `cassette` · `codegen` · `config` · `doctor` · `forge` · `gateway` · `mail` · `oauth` · `schedule` · `sse` · `problem` · `yaml` · `crypto` (+ its adapter) · `http` · `token` · `csv` · `ident` · `webauthn` · `ical` · `webpush` · `version` · `ci` | | package |
+| `activitypub` · `cassette` · `codegen` · `config` · `doctor` · `forge` · `gateway` · `mail` · `oauth` · `schedule` · `sse` · `problem` · `yaml` · `crypto` (+ its adapter) · `http` · `token` · `csv` · `ident` · `webauthn` · `ical` · `webpush` · `version` · `ci` · `lines` · `pace` · `calendar` · `schema` | | package |
 
-Every other component is Rust only. [SPEC.md](SPEC.md) 2.3 says why each
-row is as it is.
+Every other component is Rust only, `bytes` aside, which the packages share.
+[SPEC.md](SPEC.md) 2.3 says why each row is as it is.
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/heading-dark.svg"><img alt="" src=".docs/brand/heading-light.svg" width="18" height="18"></picture> Everything, or only what you need
 
