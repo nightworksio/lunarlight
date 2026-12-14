@@ -557,6 +557,38 @@ test('a rule of a count is walked from its start, however long before the days a
     );
     // Its two changes were in 1990 and 1991, and the yearly one of July 2025 is in force.
     expect(zone.instant(wall(2026, 3, 15, 12))).toBe(at('2026-03-15T11:00:00Z'));
+    // The last of three changes, in 1992, is in force, past the one after the first.
+    const counted = here(
+        [
+            ...observance('STANDARD', '19700101T000000', '+0100', '+0100'),
+            ...observance(
+                'DAYLIGHT',
+                '19900101T000000',
+                '+0100',
+                '+0200',
+                'RRULE:FREQ=YEARLY;COUNT=3',
+            ),
+            ...observance('STANDARD', '19900601T000000', '+0200', '+0100'),
+        ],
+        march,
+        march + 30,
+    ).zone;
+    expect(counted.instant(wall(2026, 3, 15, 12))).toBe(at('2026-03-15T10:00:00Z'));
+});
+
+test('a rule of no count is walked from a year before the days asked for, however long after its start', () => {
+    const far = days(3000, 3, 1);
+    const { zone, cutShort } = here(
+        [
+            ...observance('STANDARD', '19700101T000000', '+0100', '+0100'),
+            ...observance('DAYLIGHT', '19700601T000000', '+0100', '+0200', 'RRULE:FREQ=YEARLY'),
+            ...observance('STANDARD', '19701001T000000', '+0200', '+0100', 'RRULE:FREQ=YEARLY'),
+        ],
+        far,
+        far + 200,
+    );
+    expect(cutShort).toBe(false);
+    expect(zone.instant(wall(3000, 7, 1))).toBe(at('3000-06-30T22:00:00Z'));
 });
 
 test("a rule's changes are named to the end of the last day asked for, and none after it", () => {

@@ -210,14 +210,14 @@ function paramValue(rest: string): readonly [string, string] | undefined {
         }
         [value, after] = quoted;
     } else {
-        // A value unquoted runs to the first character that ends one, or to the end of the line.
-        const length = rest.search(/[;:,"]|$/u);
+        // A value unquoted runs to the first character that ends one, or to the end of the line:
+        // the first run of others, which is at the start, if only of none.
+        after = rest.replace(/[^;:,"]*/u, '');
         // A quote within it is refused before it is counted, as it would be refused after.
-        if (rest[length] === '"') {
+        if (after.startsWith('"')) {
             return undefined;
         }
-        value = rest.slice(0, length);
-        after = rest.slice(length);
+        value = rest.slice(0, rest.length - after.length);
     }
     return controlled(value) ? undefined : [value, after];
 }
