@@ -39,10 +39,10 @@ type Evidence struct {
 }
 
 // Check is one check, and what it found: its ID and Title, its Status, What
-// it found, what it Means and what to do, Todo, and the Location it points
-// at and the Evidence it saw. A [Warn] or a [Fail] says what it means and
-// what to do; an [OK] or a [Skip] may say either or neither, empty where it
-// says none.
+// it found, what it Means and what to do about it, and the Location it
+// points at and the Evidence it saw. A [Warn] or a [Fail] says what it
+// means and what to do; an [OK] or a [Skip] may say either or neither,
+// empty where it says none.
 type Check struct {
 	ID       string
 	Title    string
