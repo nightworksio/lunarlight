@@ -72,12 +72,7 @@ export function readBump(title: string, patterns: readonly BumpPattern[] = []): 
     if (longerThan(title, MOST_TITLE_BYTES)) {
         return undefined;
     }
-    const form = opened(
-        title
-            .split(/[ \t\n\f\r]+/)
-            .filter((word) => word !== '')
-            .join(' '),
-    );
+    const form = opened(collapsed(title));
     if (form === undefined) {
         return undefined;
     }
@@ -91,9 +86,11 @@ export function readBump(title: string, patterns: readonly BumpPattern[] = []): 
         return undefined;
     }
     const { named, from, to } = moving;
-    const requirement = named.length > REQUIREMENT.length && ends(named, REQUIREMENT);
+    const requirement = ends(named, REQUIREMENT);
     const pkg = requirement ? named.slice(0, -REQUIREMENT.length) : topicLeftOut(named);
-    if (pkg === '' || pkg.includes(' ') || pkg.includes(',')) {
+    // A collapsed title has no space before its name, nor two together, so a name is never empty:
+    // the shortest it is, after the topic's words or the requirement's, is a character.
+    if (pkg.includes(' ') || pkg.includes(',')) {
         return undefined;
     }
     const words = VERSION_BEFORE.find((before) => starts(to, before));
@@ -141,14 +138,28 @@ function movement(rest: string, shape: Form): Movement | undefined {
     return undefined;
 }
 
-/** `title` without the tags, the conventional commit's type and the gitmoji before a bot's form. */
+/**
+ * `text` as the Rust crate's `split_ascii_whitespace` and a `join(" ")` leave it: its words, each
+ * once, between single spaces, and none at either end.
+ */
+export function collapsed(text: string): string {
+    return text
+        .split(/[ \t\n\f\r]/)
+        .filter((word) => word !== '')
+        .join(' ');
+}
+
+/**
+ * `title`, {@link collapsed}, without the tags, the conventional commit's type and the gitmoji
+ * before a bot's form, in any order and as many as there are.
+ */
 export function opened(title: string): string | undefined {
     let rest = title;
     for (;;) {
         const before = rest.length;
         if (rest.startsWith('[')) {
             const end = rest.indexOf('] ');
-            if (end < 0) {
+            if (end === -1) {
                 return undefined;
             }
             rest = rest.slice(end + 2);
@@ -160,7 +171,8 @@ export function opened(title: string): string | undefined {
         }
         if (rest.startsWith('⬆')) {
             rest = rest.slice(1);
-            rest = (rest.startsWith('️') ? rest.slice(1) : rest).replace(/^ +/, '');
+            // A collapsed title has one space at most after the arrow.
+            rest = (rest.startsWith('\uFE0F') ? rest.slice(1) : rest).replace(/^ /, '');
         }
         if (rest.length === before) {
             return rest;
@@ -182,10 +194,10 @@ function topicLeftOut(named: string): string {
     return after === undefined ? name : name.slice(0, name.length - after.length);
 }
 
-/** A version without the bot's suffix after it. */
+/** A version without the bot's suffix after it: the least of no place is infinity, which keeps all. */
 function suffixLeftOut(to: string): string {
     const at = SUFFIXES.map((suffix) => find(to, suffix)).filter((found) => found !== undefined);
-    return at.length === 0 ? to : to.slice(0, Math.min(...at));
+    return to.slice(0, Math.min(...at));
 }
 
 /**
@@ -213,13 +225,16 @@ export function starts(text: string, words: string): boolean {
     return lower(text.slice(0, words.length)) === words;
 }
 
-/** Whether `text` ends with the ASCII `words`, in either case. */
+/**
+ * Whether `text` ends with the ASCII `words`, in either case. A shorter text is sliced from its
+ * start, whole, and is never as long as the words.
+ */
 function ends(text: string, words: string): boolean {
-    return text.length >= words.length && lower(text.slice(text.length - words.length)) === words;
+    return lower(text.slice(text.length - words.length)) === words;
 }
 
 /** Where the ASCII `words` first stand in `text`, in either case. */
 export function find(text: string, words: string): number | undefined {
     const at = lower(text).indexOf(words);
-    return at < 0 ? undefined : at;
+    return at === -1 ? undefined : at;
 }

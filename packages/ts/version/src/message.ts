@@ -9,7 +9,7 @@ import {
     trimmedWhiteStart,
 } from '@nightworksio/lunarlight-bytes';
 
-import { type Bump, find, opened, readBump, starts, version } from './bump.ts';
+import { type Bump, collapsed, find, opened, readBump, starts, version } from './bump.ts';
 
 /**
  * The most bytes of a message that are read, in UTF-8. A bigger text is no commit of a bot's.
@@ -71,16 +71,22 @@ type Subject =
     | { readonly kind: 'group'; readonly group: string; readonly declared: number | undefined }
     | { readonly kind: 'list' };
 
-/** The lines the Rust crate's `str::lines` reads: a `\r` goes only before the `\n` that ends one. */
-function linesOf(message: string): string[] {
-    const lines = message.split('\n');
-    const last = lines.length - 1;
-    if (lines[last] === '') {
-        lines.pop();
-    }
-    return lines.map((line, at) =>
-        at < last || message.endsWith('\n') ? line.replace(/\r$/, '') : line,
-    );
+/**
+ * The lines the Rust crate's `str::lines` reads: a `\r` goes only before the `\n` that ends one.
+ * The empty line after a last `\n`, which `lines` does not give, is one no rule reads: no subject,
+ * no sentence and no field of the block.
+ */
+function linesOf(message: string): [string, ...string[]] {
+    return message.split(/\r?\n/) as [string, ...string[]];
+}
+
+/**
+ * `text` before the first `separator` and after it, as Rust's `split_once` cuts it; where there is
+ * none, `text` and the empty text, which no rule reads as what follows a name or a version.
+ */
+function cut(text: string, separator: string): [string, string] {
+    const [before, ...after] = text.split(separator) as [string, ...string[]];
+    return [before, after.join(separator)];
 }
 
 /**
@@ -93,12 +99,8 @@ export function readBumps(message: string): Bumps | undefined {
     if (longerThan(message, MOST_MESSAGE_BYTES)) {
         return undefined;
     }
-    const lines = linesOf(message);
-    const subject = lines[0];
-    if (subject === undefined) {
-        return undefined;
-    }
-    const { texts, entries } = bodyOf(lines);
+    const [subject, ...body] = linesOf(message);
+    const { texts, entries } = bodyOf(body);
     const read = subjectOf(subject, texts, entries);
     if (read === undefined) {
         return undefined;
@@ -129,14 +131,19 @@ export function readBumps(message: string): Bumps | undefined {
     };
 }
 
-/** The body's bumps, each once, in the lines after the subject, and the block's entries. */
+/** The bumps of the lines after the subject, each once, and the block's entries. */
 function bodyOf(lines: readonly string[]): { texts: Bump[]; entries: Entry[] } {
     const texts: Bump[] = [];
     let entries: Entry[] = [];
-    let at = 1;
+    let at = 0;
     const next = (): string | undefined => lines[at++];
     for (let line = next(); line !== undefined; line = next()) {
-        if (line === '---' && trimmedWhiteEnd(lines[at] ?? '') === 'updated-dependencies:') {
+        const after = lines[at];
+        if (
+            line === '---' &&
+            after !== undefined &&
+            trimmedWhiteEnd(after) === 'updated-dependencies:'
+        ) {
             at += 1;
             entries = block(next);
             continue;
@@ -205,12 +212,7 @@ function subjectOf(
     if (title !== undefined) {
         return { kind: 'single', bump: title };
     }
-    const form = opened(
-        subject
-            .split(/[ \t\n\f\r]+/)
-            .filter((word) => word !== '')
-            .join(' '),
-    );
+    const form = opened(collapsed(subject));
     const verb = form === undefined ? undefined : ['bump ', 'update '].find((v) => starts(form, v));
     if (form === undefined || verb === undefined) {
         return undefined;
@@ -219,8 +221,9 @@ function subjectOf(
     if (starts(rest, 'the ')) {
         return groupOf(rest.slice('the '.length));
     }
-    const inAt = find(rest, ' in ');
-    const names = (inAt === undefined ? rest : rest.slice(0, inAt))
+    // Where there is no ` in `, the end of a slice that is undefined is the end of the text.
+    const names = rest
+        .slice(0, find(rest, ' in '))
         .split(', ')
         .flatMap((part) => part.split(' and '));
     const packages = [...texts.map((bump) => bump.package), ...entries.map((entry) => entry.name)];
@@ -234,8 +237,12 @@ function subjectOf(
 /** The group `rest`, a subject after its `the `, names, and how many updates it says it holds. */
 function groupOf(rest: string): Subject | undefined {
     const end = find(rest, ' group');
-    const group = end === undefined ? undefined : rest.slice(0, end);
-    if (group === undefined || group === '' || group.includes(' ')) {
+    if (end === undefined) {
+        return undefined;
+    }
+    // A collapsed subject has no space after its `the `, so the group is never empty.
+    const group = rest.slice(0, end);
+    if (group.includes(' ')) {
         return undefined;
     }
     const withAt = find(rest, ' with ');
@@ -268,16 +275,12 @@ function sentence(line: string): Bump | undefined {
     let from: string | undefined;
     let to: string;
     if (rest.startsWith(' from ')) {
-        const moved = rest.slice(' from '.length);
-        const toAt = moved.indexOf(' to ');
-        if (toAt < 0) {
-            return undefined;
-        }
-        from = version(moved.slice(0, toAt), false);
+        const [went, goes] = cut(rest.slice(' from '.length), ' to ');
+        from = version(went, false);
         if (from === undefined) {
             return undefined;
         }
-        to = moved.slice(toAt + ' to '.length);
+        to = goes;
     } else if (rest.startsWith(' to ')) {
         to = rest.slice(' to '.length);
     } else {
@@ -299,33 +302,31 @@ interface Named {
  */
 function sentenceParts(trimmed: string): Named | undefined {
     if (starts(trimmed, 'updates `')) {
-        const after = trimmed.slice('updates `'.length);
-        const end = after.indexOf('`');
-        return end < 0 ? undefined : { named: after.slice(0, end), rest: after.slice(end + 1) };
+        const [named, rest] = cut(trimmed.slice('updates `'.length), '`');
+        return { named, rest };
     }
     if (!starts(trimmed, 'bumps ') || starts(trimmed, 'bumps the ')) {
         return undefined;
     }
-    const bumped = bumpsNamed(trimmed.slice('bumps '.length));
-    if (!bumped?.rest.endsWith('.')) {
-        return undefined;
-    }
-    return { named: bumped.named, rest: bumped.rest.slice(0, -1) };
+    const { named, rest } = bumpsNamed(trimmed.slice('bumps '.length));
+    return rest.endsWith('.') ? { named, rest: rest.slice(0, -1) } : undefined;
 }
 
-/** The package `after`, a sentence after its `Bumps `, names, as a link, in backticks or bare. */
-function bumpsNamed(after: string): Named | undefined {
+/**
+ * The package `after`, a sentence after its `Bumps `, names, as a link, in backticks or bare. A
+ * name that nothing closes has no rest, which ends in no stop.
+ */
+function bumpsNamed(after: string): Named {
     if (after.startsWith('[')) {
-        const end = after.indexOf('](');
-        const close = end < 0 ? -1 : after.indexOf(')', end + 2);
-        return close < 0 ? undefined : { named: after.slice(1, end), rest: after.slice(close + 1) };
+        const [named, link] = cut(after.slice(1), '](');
+        return { named, rest: cut(link, ')')[1] };
     }
     if (after.startsWith('`')) {
-        const end = after.indexOf('`', 1);
-        return end < 0 ? undefined : { named: after.slice(1, end), rest: after.slice(end + 1) };
+        const [named, rest] = cut(after.slice(1), '`');
+        return { named, rest };
     }
-    const end = after.indexOf(' ');
-    return end < 0 ? undefined : { named: after.slice(0, end), rest: after.slice(end) };
+    const [named, rest] = cut(after, ' ');
+    return { named, rest: ` ${rest}` };
 }
 
 /** The entries of the block, up to its closing `...` line or the first line that is none of its. */
@@ -361,7 +362,7 @@ function block(next: () => string | undefined): Entry[] {
 /** `entry` with what `field`, a line of the block without its indent, says of it, where it is read. */
 function filled(entry: Entry, field: string): void {
     const colon = field.indexOf(':');
-    if (colon < 0) {
+    if (colon === -1) {
         return;
     }
     const written = unquoted(trimmedWhite(field.slice(colon + 1)));
