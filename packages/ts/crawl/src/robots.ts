@@ -302,7 +302,7 @@ class Reading {
             this.#naming = { names: [], from: at, to: at, delay: undefined };
             this.#groups.push(this.#naming);
         }
-        const name: Name = value.startsWith('*') ? { star: true } : { token: token(value) };
+        const name: Name = value.startsWith('*') ? { star: true } : { product: token(value) };
         this.#naming.names.push(name);
     }
 

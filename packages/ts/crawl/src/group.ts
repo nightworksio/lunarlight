@@ -3,7 +3,7 @@
 import { lower } from '@nightworksio/lunarlight-bytes';
 
 /** Whom a `User-agent` line names: `*`, every crawler no group names, or a product token. */
-export type Name = { readonly star: true } | { readonly token: string };
+export type Name = { readonly star: true } | { readonly product: string };
 
 /** A group: the crawlers its `User-agent` lines name, the rules that follow them, and its delay. */
 export interface Group {
@@ -31,7 +31,7 @@ export function token(agent: string): string {
 
 /** Whether `group` names the crawler of the product token `named`, an empty one naming none. */
 export function names(group: Group, named: string): boolean {
-    return named !== '' && group.names.some((name) => 'token' in name && name.token === named);
+    return named !== '' && group.names.some((name) => 'product' in name && name.product === named);
 }
 
 /** Whether `group` is one of `*`. */
