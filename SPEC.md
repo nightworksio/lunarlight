@@ -772,7 +772,9 @@ lunarlight/
   relying party that takes every format too, a counter never going down,
   and App Attest's configuration, stored key, attestation and assertion,
   a key read back as itself, one attested of the id asked for and one
-  asserted with its counter gone up),
+  asserted with its counter gone up, and Android's key attestation's
+  configuration and chain, a key taken made for an app taken at a level
+  taken),
   `aws_read` (any answer of Secrets Manager read with its named values,
   a secret's value never shown, any event read as a request of Lambda's
   payload 2.0, written again and read as itself, and any body written as
