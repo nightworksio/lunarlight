@@ -227,6 +227,10 @@ class HoldsSecret(_Redacted):
 
     __slots__ = ("_HoldsSecret__secret",)
 
+    # The slot is the mangled name, and a type checker reads the name as
+    # the class body writes it.
+    __secret: Secret
+
     def __init__(self, secret: Secret) -> None:
         if not isinstance(secret, Secret):
             raise TypeError("what holds a secret is made from a Secret")

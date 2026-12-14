@@ -112,7 +112,7 @@ def test_the_value_is_held_where_attributes_do_not_reach() -> None:
 def test_a_secret_is_not_changed_nor_extended() -> None:
     secret = Secret(VALUE)
     with pytest.raises(AttributeError):
-        secret._name = "x"  # type: ignore[misc]
+        secret._name = "x"
     with pytest.raises(AttributeError):
         del secret._name
     with pytest.raises(TypeError):

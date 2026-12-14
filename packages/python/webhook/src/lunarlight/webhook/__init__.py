@@ -28,7 +28,8 @@ from enum import StrEnum
 from typing import Any, Final, NamedTuple, Protocol, final
 
 import lunarlight_native
-from lunarlight_native import Failure, _native
+from lunarlight_native import Failure
+from lunarlight_native import _native as native
 
 from lunarlight.secret import HoldsSecret, Secret
 
@@ -239,6 +240,8 @@ class Key(HoldsSecret):
 
     __slots__ = ("_id",)
 
+    _id: str | None
+
     def __init__(self, secret: Secret, id: str | None = None) -> None:
         super().__init__(secret)
         object.__setattr__(self, "_id", id)
@@ -262,6 +265,8 @@ class PrivateKey(HoldsSecret):
 
     __slots__ = ("_id",)
 
+    _id: str | None
+
     def __init__(self, pem: Secret, id: str | None = None) -> None:
         super().__init__(pem)
         object.__setattr__(self, "_id", id)
@@ -284,6 +289,8 @@ class Scheme:
     describes."""
 
     __slots__ = ("_written",)
+
+    _written: dict[str, Any]
 
     def __init__(self) -> None:
         raise TypeError("a Scheme is made with Scheme.body, Scheme.stamped or Scheme.token")
@@ -339,11 +346,14 @@ class Verified:
 
     __slots__ = ("_native", "_proven")
 
+    _native: native.Verified
+    _proven: dict[str, Any]
+
     def __init__(self) -> None:
         raise TypeError("a delivery is Verified by verify")
 
     @classmethod
-    def _of(cls, held: _native.Verified) -> Verified:
+    def _of(cls, held: native.Verified) -> Verified:
         verified = cls.__new__(cls)
         verified._native = held
         verified._proven = json.loads(held.proven())
@@ -391,7 +401,7 @@ class Verified:
             done = lunarlight_native.asked(self._native.once(_instant(until)), answer)
         except Failure as failure:
             raise _refused(failure) from (failed[0] if failed else None)
-        assert isinstance(done, _native.Verified)
+        assert isinstance(done, native.Verified)
         return Verified._of(done)
 
 
@@ -448,7 +458,7 @@ def verify(
     if url is not None:
         request["url"] = url
     try:
-        return Verified._of(_native.webhook_verify(json.dumps(request), bytes(body), secrets))
+        return Verified._of(native.webhook_verify(json.dumps(request), bytes(body), secrets))
     except Failure as failure:
         raise _refused(failure) from None
 
@@ -488,7 +498,7 @@ def verify_token(
     if issuers is not None:
         request["issuers"] = list(issuers)
     try:
-        return Verified._of(_native.webhook_verify_token(json.dumps(request), secrets))
+        return Verified._of(native.webhook_verify_token(json.dumps(request), secrets))
     except Failure as failure:
         raise _refused(failure) from None
 
@@ -500,13 +510,13 @@ def check_jwks(jwks: Mapping[str, Any] | str | bytes) -> None:
     """
     written = jwks if isinstance(jwks, bytes) else (jwks.encode() if isinstance(jwks, str) else json.dumps(dict(jwks)).encode())
     try:
-        _native.webhook_check_jwks(written)
+        native.webhook_check_jwks(written)
     except Failure as failure:
         raise _refused(failure) from None
 
 
 def _carried(name: str) -> Any:
-    found = getattr(_native, name, None)
+    found = getattr(native, name, None)
     if found is None:
         raise NotImplementedError(f"this build of lunarlight-native carries no {name}")
     return found
@@ -533,6 +543,9 @@ class IdToken:
     shown."""
 
     __slots__ = ("_native", "_said")
+
+    _native: native.IdToken
+    _said: dict[str, Any]
 
     def __init__(self) -> None:
         raise TypeError("an IdToken is made by check_id_token or check_bot_framework")

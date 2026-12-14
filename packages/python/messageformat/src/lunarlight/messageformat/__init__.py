@@ -18,7 +18,8 @@ from decimal import Decimal
 from typing import Any, Final, NamedTuple, TypedDict, final
 
 import lunarlight_native
-from lunarlight_native import Failed, Failure, _native
+from lunarlight_native import Failed, Failure
+from lunarlight_native import _native as native
 
 __all__ = [
     "FUNCTION_ERROR_KINDS",
@@ -149,7 +150,7 @@ def _raised(failure: Failure, kinds: Mapping[str, Callable[[Failed], Exception]]
 def is_function_error(kind: str) -> bool:
     """Whether ``kind`` names an error an application's function may answer
     with."""
-    return _native.messageformat_is_function_error(kind)
+    return native.messageformat_is_function_error(kind)
 
 
 @final
@@ -165,7 +166,7 @@ class Number:
 
     def __init__(self, text: str | int | Decimal) -> None:
         try:
-            self._text = _native.messageformat_number(str(text))
+            self._text = native.messageformat_number(str(text))
         except Failure as failure:
             raise _raised(failure) from None
 
@@ -197,6 +198,8 @@ class Message:
 
     __slots__ = ("_native",)
 
+    _native: native.Message
+
     def __init__(self) -> None:
         raise TypeError("a Message is read with Message.parse")
 
@@ -209,7 +212,7 @@ class Message:
         """
         message = cls.__new__(cls)
         try:
-            message._native = _native.Message.parse(text, syntax)
+            message._native = native.Message.parse(text, syntax)
         except Failure as failure:
             said = lunarlight_native.failed(failure)
             if said.kind in ("request", "fault"):
@@ -391,6 +394,8 @@ class PluralRules:
 
     __slots__ = ("_native",)
 
+    _native: native.PluralRules
+
     def __init__(self) -> None:
         raise TypeError("PluralRules are made with PluralRules.cardinal or PluralRules.ordinal")
 
@@ -406,12 +411,12 @@ class PluralRules:
     @classmethod
     def cardinal(cls, locale: str) -> PluralRules:
         """The rules by which ``locale`` counts."""
-        return cls._made(_native.PluralRules.cardinal, locale)
+        return cls._made(native.PluralRules.cardinal, locale)
 
     @classmethod
     def ordinal(cls, locale: str) -> PluralRules:
         """The rules by which ``locale`` orders."""
-        return cls._made(_native.PluralRules.ordinal, locale)
+        return cls._made(native.PluralRules.ordinal, locale)
 
     def category(self, number: int | float | str | Decimal | Number) -> str:
         """The category of ``number``, such as ``one`` or ``other``, read as
@@ -452,6 +457,8 @@ class PluralForms:
 
     __slots__ = ("_native",)
 
+    _native: native.PluralForms
+
     def __init__(self) -> None:
         raise TypeError("PluralForms are read with PluralForms.parse")
 
@@ -477,7 +484,7 @@ class PluralForms:
 
         :raises Unreadable: with the error and its place.
         """
-        return cls._of(cls._read(_native.PluralForms.parse, value))
+        return cls._of(cls._read(native.PluralForms.parse, value))
 
     @classmethod
     def from_header(cls, header: str) -> PluralForms | None:
@@ -487,7 +494,7 @@ class PluralForms:
         :raises Unreadable: with its place in the header, and where the field
             is there twice.
         """
-        held = cls._read(_native.PluralForms.from_header, header)
+        held = cls._read(native.PluralForms.from_header, header)
         return None if held is None else cls._of(held)
 
     @property

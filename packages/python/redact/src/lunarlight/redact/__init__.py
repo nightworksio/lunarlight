@@ -31,7 +31,8 @@ from enum import StrEnum
 from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
-from lunarlight_native import Failed, Failure, _native
+from lunarlight_native import Failed, Failure
+from lunarlight_native import _native as native
 
 from lunarlight.secret import REDACTED, Secret, SecretText
 
@@ -66,7 +67,7 @@ lunarlight_native.require("redact", VERSION)
 MARKER: Final = REDACTED
 """What stands in place of what is removed, unless the rules name another."""
 
-MOST_VALUES: Final[int] = _native.REDACT_MOST_VALUES
+MOST_VALUES: Final[int] = native.REDACT_MOST_VALUES
 """How many values a redactor reads of one value, the value itself included,
 before it refuses it as :class:`TooMany`."""
 
@@ -222,7 +223,7 @@ class Shape:
         """The shapes that ship, in their order: a list that adds to them or
         leaves some out starts from these."""
         try:
-            names: list[str] = json.loads(_native.redact_standard())
+            names: list[str] = json.loads(native.redact_standard())
         except Failure as failure:
             raise _raised(failure) from None
         shapes = []
@@ -244,7 +245,7 @@ class Shape:
 
 def _checked(written: Mapping[str, Any]) -> Mapping[str, Any]:
     try:
-        _native.redact_check_shape(json.dumps(written))
+        native.redact_check_shape(json.dumps(written))
     except Failure as failure:
         raise _raised(failure) from None
     return written
@@ -320,6 +321,8 @@ class Redactor:
 
     __slots__ = ("_native",)
 
+    _native: native.Redactor
+
     def __init__(
         self,
         *,
@@ -329,12 +332,12 @@ class Redactor:
         known: Iterable[Secret] = (),
     ) -> None:
         try:
-            self._native = _native.Redactor(*_rules(marker, keys, shapes, known))
+            self._native = native.Redactor(*_rules(marker, keys, shapes, known))
         except Failure as failure:
             raise _raised(failure) from None
 
     @classmethod
-    def _of(cls, held: _native.Redactor) -> Redactor:
+    def _of(cls, held: native.Redactor) -> Redactor:
         redactor = cls.__new__(cls)
         redactor._native = held
         return redactor
@@ -384,11 +387,13 @@ class Stream:
 
     __slots__ = ("_native",)
 
+    _native: native.Stream
+
     def __init__(self) -> None:
         raise TypeError("a Stream is made by Redactor.stream")
 
     @classmethod
-    def _of(cls, held: _native.Stream) -> Stream:
+    def _of(cls, held: native.Stream) -> Stream:
         stream = cls.__new__(cls)
         stream._native = held
         return stream
@@ -449,6 +454,8 @@ class Gate:
 
     __slots__ = ("_native",)
 
+    _native: native.Gate
+
     def __init__(self, secrets: Iterable[Secret]) -> None:
         values = []
         for secret in secrets:
@@ -456,12 +463,12 @@ class Gate:
                 raise TypeError("a gate looks for Secrets")
             values.append(secret.expose())
         try:
-            self._native = _native.Gate(values)
+            self._native = native.Gate(values)
         except Failure as failure:
             raise _raised(failure) from None
 
     @classmethod
-    def _of(cls, held: _native.Gate) -> Gate:
+    def _of(cls, held: native.Gate) -> Gate:
         gate = cls.__new__(cls)
         gate._native = held
         return gate
@@ -501,8 +508,10 @@ class Alike:
 
     __slots__ = ("_native",)
 
+    _native: native.Alike
+
     def __init__(self, *, uuids: bool = True, hex: Iterable[int] = (32,), moments: bool = True) -> None:
-        self._native = _native.Alike(uuids, list(hex), moments)
+        self._native = native.Alike(uuids, list(hex), moments)
 
     def difference(self, held: Any, taken: Any) -> list[str] | None:
         """The JSON Pointers of the first difference of ``taken`` from
@@ -542,6 +551,8 @@ class Learned:
 
     __slots__ = ("_native",)
 
+    _native: native.Learned
+
     MARGIN: Final = 10 * 60
     """How many seconds a value is held past its expiry, by default."""
     RETAINED: Final = 24 * 60 * 60
@@ -560,13 +571,13 @@ class Learned:
     ) -> None:
         try:
             rules, values, names = _rules(marker, keys, shapes, known)
-            self._native = _native.Learned(rules, shortest, values, names)
+            self._native = native.Learned(rules, shortest, values, names)
         except Failure as failure:
             raise _raised(failure) from None
         except OverflowError:
             raise ValueError("the shortest value is a count") from None
 
-    def _with(self, held: _native.Learned) -> Learned:
+    def _with(self, held: native.Learned) -> Learned:
         learned = Learned.__new__(Learned)
         learned._native = held
         return learned
@@ -648,7 +659,7 @@ def spelled(value: str, spelling: str) -> str:
         likely meant.
     """
     try:
-        return _native.redact_spelled(spelling, value)
+        return native.redact_spelled(spelling, value)
     except Failure as failure:
         raise _raised(failure) from None
 
@@ -656,9 +667,9 @@ def spelled(value: str, spelling: str) -> str:
 def spellings(secret: Secret) -> list[Secret]:
     """``secret`` in every spelling, each text once, each a secret of the
     same name to hand a redactor. A blank value has none."""
-    return [Secret(value, secret.name) for value in json.loads(_native.redact_spellings(secret.expose(), False))]
+    return [Secret(value, secret.name) for value in json.loads(native.redact_spellings(secret.expose(), False))]
 
 
 def spellings_in_either_case(secret: Secret) -> list[Secret]:
     """:func:`spellings`, each also in lower case and in upper case."""
-    return [Secret(value, secret.name) for value in json.loads(_native.redact_spellings(secret.expose(), True))]
+    return [Secret(value, secret.name) for value in json.loads(native.redact_spellings(secret.expose(), True))]
