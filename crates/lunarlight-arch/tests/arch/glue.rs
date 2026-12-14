@@ -1,17 +1,17 @@
-//! The glue of the bindings kept thin. The wasm module's `js.rs` and every
-//! file of the PHP extension's `src` and of the Python extension's turn a
-//! host's values into what `lunarlight-bridge` takes and back, and the
-//! bridge holds every branch,
-//! under the workspace's suite, coverage floor and mutants. `js.rs` compiles
-//! for wasm32 alone, so the host's suite never runs it and
-//! `.cargo/mutants.toml` leaves it out by name; what holds it is that it
-//! stays too short to hide a branch of its own. The extension's glue is a
-//! workspace of its own, whose suite, floor and mutants
-//! (`.github/scripts/php-ext.sh`) hold it besides, and the Python
+//! The glue of the bindings kept thin. The wasm module's `js.rs` with its
+//! modules under `js/`, and every file of the PHP extension's `src` and of
+//! the Python extension's, turn a host's values into what
+//! `lunarlight-bridge` takes and back, and the bridge holds every branch,
+//! under the workspace's suite, coverage floor and mutants. The wasm glue
+//! compiles for wasm32 alone, so the host's suite never runs it and
+//! `.cargo/mutants.toml` leaves it out by name; what holds it is that each
+//! of its files stays too short to hide a branch of its own. The
+//! extension's glue is a workspace of its own, whose suite, floor and
+//! mutants (`.github/scripts/php-ext.sh`) hold it besides, and the Python
 //! extension's is held by the tests of the packages over it
-//! (`packages/python`). A cap per file says how
-//! short, so a decision that grows in the glue shows as a file past its cap,
-//! and moves into the bridge.
+//! (`packages/python`). A cap per file says how short, so a decision that
+//! grows in the glue shows as a file past its cap, and moves into the
+//! bridge.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -125,11 +125,17 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/python/src/statement.rs", 150),
     ("bindings/python/src/task.rs", 150),
     ("bindings/python/src/webhook.rs", 200),
-    ("bindings/wasm/src/js.rs", 600),
+    ("bindings/wasm/src/js.rs", 150),
+    ("bindings/wasm/src/js/redact.rs", 400),
+    ("bindings/wasm/src/js/statement.rs", 100),
+    ("bindings/wasm/src/js/webhook.rs", 300),
 ];
 
 /// The wasm module's glue, which the host's suite does not compile.
 const WASM_GLUE: &str = "bindings/wasm/src/js.rs";
+
+/// The directory of the wasm glue's modules, an engine's each.
+const WASM_MODULES: &str = "bindings/wasm/src/js";
 
 /// The directory every file of which is the PHP extension's glue.
 const PHP_GLUE: &str = "bindings/php/src";
@@ -187,6 +193,7 @@ fn every_glue_file_is_within_its_cap() {
         .canonicalize()
         .expect("the workspace's root exists");
     let mut files = vec![WASM_GLUE.to_owned()];
+    rust_files(&root, &root.join(WASM_MODULES), &mut files);
     rust_files(&root, &root.join(PHP_GLUE), &mut files);
     rust_files(&root, &root.join(PYTHON_GLUE), &mut files);
     let found: Vec<(String, usize)> = files
@@ -223,8 +230,9 @@ fn a_file_past_its_cap_a_file_with_none_and_a_cap_with_no_file_are_named() {
 }
 
 /// cargo-mutants builds a mutant for the host, where the wasm glue is not
-/// compiled, so a mutant of it would pass unnoticed: it is left out by name,
-/// with its reason, rather than counted as caught.
+/// compiled, so a mutant of it would pass unnoticed: `js.rs` and its
+/// modules are left out by name, with their reason, rather than counted as
+/// caught.
 #[test]
 fn the_mutants_leave_the_wasm_glue_out_by_name() {
     let mutants =
@@ -237,7 +245,11 @@ fn the_mutants_leave_the_wasm_glue_out_by_name() {
         .expect("the mutants leave files out by name");
     assert!(globs.contains(&format!("\"{WASM_GLUE}\",")), "{globs}");
     assert!(
-        mutants.contains("`lunarlight-wasm` is the wasm-bindgen glue"),
+        globs.contains(&format!("\"{WASM_MODULES}/*.rs\",")),
+        "{globs}"
+    );
+    assert!(
+        mutants.contains("`lunarlight-wasm`'s files are the wasm-bindgen glue"),
         "the reason is written beside the glob"
     );
 }
