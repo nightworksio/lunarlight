@@ -56,7 +56,7 @@ describe('ChaCha20-Poly1305 of RFC 8439', () => {
     });
 
     test('the tag of section 2.5.2, and tags whose sum passes the prime, as OpenSSL makes them', () => {
-        const cases: readonly (readonly [string, Uint8Array, string])[] = [
+        const cases: readonly (readonly [string, Uint8Array<ArrayBuffer>, string])[] = [
             [
                 '85d6be7857556d337f4452fe42d506a80103808afb0db2fd4abff6af4149f51b',
                 utf8('Cryptographic Forum Research Group'),
