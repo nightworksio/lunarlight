@@ -56,11 +56,6 @@
     "other"
   ],
   "FORGEJO_PAGE": 50,
-  "FORGES": [
-    "github",
-    "gitlab",
-    "forgejo"
-  ],
   "GITHUB_API": "https://api.github.com",
   "GITHUB_MEDIA": "application/vnd.github+json",
   "GITHUB_PUSHED": 2048,

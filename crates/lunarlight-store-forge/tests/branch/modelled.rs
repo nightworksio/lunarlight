@@ -1,6 +1,6 @@
 //! The store against the model of the forges in `model.rs`.
 
-use lunarlight_forge::{Api, Forge, Limits, Repository, Token};
+use lunarlight_forge::{Api, Forge, Limits, Repository, Token, public_api};
 use lunarlight_http::UnansweredKind;
 use lunarlight_secret::Secret;
 use lunarlight_store::{FailedKind, Kv as _, StoreError, Versionstamp};
@@ -12,7 +12,7 @@ use crate::model::{BRANCH, Failing, Model};
 
 /// The repository on `forge`, its token given and its pages of `page` items.
 fn repository(forge: Forge, page: usize) -> Repository {
-    let api = Api::at(forge, forge.public_api()).unwrap();
+    let api = Api::at(forge, public_api(forge)).unwrap();
     let token = Token::Access(Secret::new("the token".to_owned()));
     api.token(token)
         .unwrap()

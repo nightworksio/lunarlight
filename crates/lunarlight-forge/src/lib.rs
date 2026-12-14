@@ -35,7 +35,10 @@
 //!   self-hosted one answers at, with the [`Token`] its requests carry,
 //!   each forge's own way, and the [`Limits`] its answers are read within;
 //!   and [`Repository`], one repository on it, named by its path, or on
-//!   GitLab by its number.
+//!   GitLab by its number. A [`Forge`] is `lunarlight_gitconfig`'s, the one
+//!   value every component names a forge by; [`public_api`] and
+//!   [`page_of`] say where each forge's public API is and how many items a
+//!   page of it asks for.
 //! - The flows a repository starts: [`List`] of [`Issue`]s, [`PullRequest`]s,
 //!   [`Commit`]s and [`Release`]s, page by page, as [`Listed`]; [`Get`] of
 //!   one of them; and [`Create`], which opens a [`NewIssue`] or a
@@ -207,7 +210,8 @@ pub use alert::{Alert, AlertState, AlertTool, Alerts, Severity, Vulnerabilities}
 pub use answer::MOST_SAID;
 pub use api::{
     AGENT, Api, CODEBERG_API, FORGEJO_PAGE, Forge, GITHUB_API, GITHUB_MEDIA, GITHUB_VERSION,
-    GITLAB_API, Limits, MOST_ANSWER_BYTES, MOST_ITEMS, MOST_PAGE, MOST_PAGES, Token,
+    GITLAB_API, Limits, MOST_ANSWER_BYTES, MOST_ITEMS, MOST_PAGE, MOST_PAGES, Token, page_of,
+    public_api,
 };
 pub use app::{
     APP_JWT_BACKDATED, APP_JWT_LASTS, App, Finding, Installation, InstallationToken, Installed,

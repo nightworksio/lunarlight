@@ -311,7 +311,7 @@ mod runner {
             None => match forge {
                 Forge::GitHub => Api::github(),
                 Forge::GitLab => Api::gitlab(),
-                _ => Api::codeberg(),
+                Forge::Forgejo => Api::codeberg(),
             },
         };
         let mut limits = Limits::default();

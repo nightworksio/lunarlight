@@ -6,7 +6,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use crate::answer::{at_any, json};
-use crate::api::Forge;
+use crate::api::{Forge, sized};
 use crate::error::{Error, Kind};
 use crate::issue::blank;
 use crate::list::{List, Weighed};
@@ -264,7 +264,7 @@ impl Repository {
     pub fn releases(&self) -> List<Release> {
         let forge = self.forge();
         let size = self.api().read_within().page_on(forge);
-        List::stamped(self, &format!("/releases?{}={size}", forge.sized()), page)
+        List::stamped(self, &format!("/releases?{}={size}", sized(forge)), page)
     }
 
     /// The flow that reads the release of the tag `tag`: it, or nothing

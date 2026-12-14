@@ -51,67 +51,38 @@ pub const MOST_PAGES: usize = 100;
 /// of a hundred pull requests runs to a megabyte or two.
 pub const MOST_ANSWER_BYTES: usize = 8 << 20;
 
-/// A forge whose API is asked.
-///
-/// `lunarlight-codeowners` has a `Forge` of its own, for the dialects of
-/// CODEOWNERS it reads. Both crates are in L2, where neither may use the
-/// other, so each keeps its own; they name a forge alike, and
-/// `lunarlight_codeowners::Forge::named(forge.name())` converts this one to
-/// that, `None` for a forge whose CODEOWNERS it does not read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum Forge {
-    /// GitHub, a GitHub Enterprise Server or a GHE.com tenant.
-    GitHub,
-    /// GitLab.com, or a self-managed GitLab.
-    GitLab,
-    /// Forgejo, such as Codeberg, or Gitea, whose API is the same for what
-    /// is asked here.
-    Forgejo,
+// A forge whose API is asked: GitHub, a GitHub Enterprise Server or a
+// GHE.com tenant; GitLab.com or a self-managed GitLab; Forgejo, such as
+// Codeberg, or Gitea, whose API is the same for what is asked here. It is
+// `lunarlight_gitconfig`'s, the one value every component names a forge
+// by, so a forge read for a CODEOWNERS file is the forge asked here.
+pub use lunarlight_gitconfig::Forge;
+
+/// The API of `forge`'s public instance.
+#[must_use]
+pub const fn public_api(forge: Forge) -> &'static str {
+    match forge {
+        Forge::GitHub => GITHUB_API,
+        Forge::GitLab => GITLAB_API,
+        Forge::Forgejo => CODEBERG_API,
+    }
 }
 
-// `Forge::named`, the value whose name is the one asked for.
-lunarlight_named::named!(Forge);
-
-impl Forge {
-    /// Every forge.
-    pub const ALL: [Self; 3] = [Self::GitHub, Self::GitLab, Self::Forgejo];
-
-    /// Its name, in lower case: `github`, `gitlab` or `forgejo`.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::GitHub => "github",
-            Self::GitLab => "gitlab",
-            Self::Forgejo => "forgejo",
-        }
+/// How many items a page of `forge`'s asks for where the caller sets no
+/// other.
+#[must_use]
+pub const fn page_of(forge: Forge) -> usize {
+    match forge {
+        Forge::GitHub | Forge::GitLab => MOST_PAGE,
+        Forge::Forgejo => FORGEJO_PAGE,
     }
+}
 
-    /// The API of its public instance.
-    #[must_use]
-    pub const fn public_api(self) -> &'static str {
-        match self {
-            Self::GitHub => GITHUB_API,
-            Self::GitLab => GITLAB_API,
-            Self::Forgejo => CODEBERG_API,
-        }
-    }
-
-    /// How many items a page asks for where the caller sets no other.
-    #[must_use]
-    pub const fn page(self) -> usize {
-        match self {
-            Self::GitHub | Self::GitLab => MOST_PAGE,
-            Self::Forgejo => FORGEJO_PAGE,
-        }
-    }
-
-    /// The query parameter that sizes a page.
-    pub(crate) const fn sized(self) -> &'static str {
-        match self {
-            Self::GitHub | Self::GitLab => "per_page",
-            Self::Forgejo => "limit",
-        }
+/// The query parameter that sizes a page of `forge`'s.
+pub(crate) const fn sized(forge: Forge) -> &'static str {
+    match forge {
+        Forge::GitHub | Forge::GitLab => "per_page",
+        Forge::Forgejo => "limit",
     }
 }
 
@@ -207,7 +178,7 @@ impl Limits {
     /// How many items a page of `forge`'s asks for.
     #[must_use]
     pub fn page_on(&self, forge: Forge) -> usize {
-        self.page.unwrap_or(forge.page())
+        self.page.unwrap_or(page_of(forge))
     }
 
     /// The most items a page of a listing asks for, where it is set; each
@@ -272,7 +243,7 @@ impl Api {
     fn public(forge: Forge) -> Self {
         Self {
             forge,
-            base: forge.public_api().to_owned(),
+            base: public_api(forge).to_owned(),
             access: None,
             agent: AGENT.to_owned(),
             limits: Limits::new(),
@@ -413,16 +384,16 @@ mod tests {
 
     #[test]
     fn each_forge_is_named_and_reached_at_its_public_instance() {
-        for (forge, name, api, page, sized) in [
+        for (forge, name, api, page, parameter) in [
             (Forge::GitHub, "github", GITHUB_API, 100, "per_page"),
             (Forge::GitLab, "gitlab", GITLAB_API, 100, "per_page"),
             (Forge::Forgejo, "forgejo", CODEBERG_API, 50, "limit"),
         ] {
             assert_eq!(forge.name(), name);
             assert_eq!(Forge::named(name), Some(forge));
-            assert_eq!(forge.public_api(), api);
-            assert_eq!(forge.page(), page);
-            assert_eq!(forge.sized(), sized);
+            assert_eq!(public_api(forge), api);
+            assert_eq!(page_of(forge), page);
+            assert_eq!(sized(forge), parameter);
         }
         assert_eq!(Forge::named("gitea"), None);
         assert_eq!(Api::github().base(), GITHUB_API);

@@ -6,7 +6,7 @@ use lunarlight_http::{Flow, Request, Response, Step, is_segment_value, status};
 use serde::Deserialize;
 
 use crate::answer::{at_any, checked, json};
-use crate::api::Forge;
+use crate::api::{Forge, sized};
 use crate::branch::full_sha;
 use crate::error::{Error, Kind};
 use crate::file::path_segments;
@@ -353,7 +353,7 @@ impl Repository {
         let size = self.api().read_within().page_on(forge);
         let tail = match forge {
             Forge::GitLab => format!("/repository/tags?per_page={size}"),
-            Forge::GitHub | Forge::Forgejo => format!("/tags?{}={size}", forge.sized()),
+            Forge::GitHub | Forge::Forgejo => format!("/tags?{}={size}", sized(forge)),
         };
         List::new(self, &tail, page)
     }

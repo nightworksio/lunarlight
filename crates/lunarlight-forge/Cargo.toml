@@ -21,8 +21,8 @@ base64.workspace = true
 lunarlight-clock.workspace = true
 # An app's JWT, signed through the port and written as JWS writes it.
 lunarlight-crypto.workspace = true
-# A forge found by the name it is written as.
-lunarlight-named.workspace = true
+# The forge asked, as every component names a forge.
+lunarlight-gitconfig.workspace = true
 # The times a forge writes when an issue, a pull request, a commit or a
 # release was made, changed and closed.
 jiff.workspace = true

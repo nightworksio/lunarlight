@@ -36,7 +36,10 @@ What is here:
   self-hosted one answers at, with the `Token` its requests carry,
   each forge's own way, and the `Limits` its answers are read within;
   and `Repository`, one repository on it, named by its path, or on
-  GitLab by its number.
+  GitLab by its number. A `Forge` is `lunarlight_gitconfig`'s, the one
+  value every component names a forge by; `public_api` and
+  `page_of` say where each forge's public API is and how many items a
+  page of it asks for.
 - The flows a repository starts: `List` of `Issue`s, `PullRequest`s,
   `Commit`s and `Release`s, page by page, as `Listed`; `Get` of
   one of them; and `Create`, which opens a `NewIssue` or a

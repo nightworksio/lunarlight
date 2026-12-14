@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::answer::{at_any, json};
-use crate::api::Forge;
+use crate::api::{Forge, sized};
 use crate::error::Error;
 use crate::list::List;
 use crate::repository::{Repository, segment};
@@ -186,7 +186,7 @@ impl Repository {
     pub fn variables(&self) -> List<Variable> {
         let forge = self.forge();
         let size = self.api().read_within().page_on(forge);
-        let tail = format!("{}?{}={size}", self.variables_at(), forge.sized());
+        let tail = format!("{}?{}={size}", self.variables_at(), sized(forge));
         List::new(self, &tail, page)
     }
 

@@ -10,7 +10,7 @@ use serde_json::json;
 
 use crate::{
     AGENT, APP_JWT_BACKDATED, APP_JWT_LASTS, AlertState, AlertTool, CODEBERG_API, CheckKind,
-    CheckState, DeploymentState, EntryKind, EventKind, FORGEJO_PAGE, Forge, GITHUB_API,
+    CheckState, DeploymentState, EntryKind, EventKind, FORGEJO_PAGE, GITHUB_API,
     GITHUB_MEDIA, GITHUB_PUSHED, GITHUB_VERSION, GITLAB_API, IssueAction, MOST_ANSWER_BYTES,
     MOST_APP_JWT, MOST_CHANGED, MOST_EVENT_BYTES, MOST_FILE_PATH, MOST_GITLAB_NAMES, MOST_ITEMS,
     MOST_NAME, MOST_NUMBER, MOST_PAGE, MOST_PAGES, MOST_PATH, MOST_PUSHED, MOST_SAID,
@@ -39,7 +39,6 @@ fn the_tables_are_the_constants() {
             "ENTRY_KINDS": names(&EntryKind::ALL, EntryKind::name),
             "EVENT_KINDS": names(&EventKind::ALL, EventKind::name),
             "FORGEJO_PAGE": FORGEJO_PAGE,
-            "FORGES": names(&Forge::ALL, Forge::name),
             "GITHUB_API": GITHUB_API,
             "GITHUB_MEDIA": GITHUB_MEDIA,
             "GITHUB_PUSHED": GITHUB_PUSHED,

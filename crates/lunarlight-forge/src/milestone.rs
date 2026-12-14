@@ -6,7 +6,7 @@ use jiff::tz::Offset;
 use serde::Deserialize;
 
 use crate::answer::{Counted, at, at_any, json, number};
-use crate::api::Forge;
+use crate::api::{Forge, sized};
 use crate::error::{Error, Kind};
 use crate::list::List;
 use crate::repository::{Repository, numbered};
@@ -248,7 +248,7 @@ impl Repository {
             (Forge::GitLab, Which::All) => format!("/milestones?per_page={size}"),
             (Forge::GitHub | Forge::Forgejo, _) => {
                 let state = which.state(false);
-                format!("/milestones?state={state}&{}={size}", forge.sized())
+                format!("/milestones?state={state}&{}={size}", sized(forge))
             }
         };
         List::new(self, &tail, page)
