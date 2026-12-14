@@ -6,6 +6,7 @@ import * as block from '../src/block.ts';
 import * as fields from '../src/fields.ts';
 import * as flags from '../src/flags.ts';
 import * as keys from '../src/keys.ts';
+import { Learned } from '../src/learned.ts';
 import { READINGS } from '../src/rules.ts';
 import { LOOK } from '../src/scan.ts';
 import { ESCAPED, RANDOM, SEGMENT, SLASH, shapes } from '../src/shape.ts';
@@ -69,6 +70,9 @@ test.each([
     ['READINGS', READINGS],
     ['LONGEST', LONGEST],
     ['LONGEST_EDGE', block.LONGEST_EDGE],
+    ['MARGIN_SECONDS', Learned.MARGIN],
+    ['RETAINED_SECONDS', Learned.RETAINED],
+    ['CROWDED', Learned.CROWDED],
 ])('the Rust crate has the same %s', (name, value) => {
     expect(value).toEqual(rust[name]);
 });
