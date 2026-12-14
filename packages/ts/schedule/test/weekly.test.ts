@@ -1,7 +1,9 @@
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { describe, expect, test } from 'vitest';
 
+import { tables } from '../../tools/files.ts';
 import { Days, MOST_BYTES, Part, ScheduleError, Weekly } from '../src/index.ts';
+import { DAYS_AFTER, DAYS_BEFORE } from '../src/weekly.ts';
 
 const utc = (written: string): Date => new Date(written);
 
@@ -25,6 +27,12 @@ function stretch(window: Weekly, at: string): [string, string] {
     }
     return [found.start.toISOString(), found.end.toISOString()];
 }
+
+test("the days a stretch is looked for are the crate's", () => {
+    const table = tables('schedule');
+    expect(table['WEEKLY_DAYS_BEFORE']).toBe(DAYS_BEFORE);
+    expect(table['WEEKLY_DAYS_AFTER']).toBe(DAYS_AFTER);
+});
 
 describe('Days', () => {
     test('days are named alone or as ranges in any case', () => {

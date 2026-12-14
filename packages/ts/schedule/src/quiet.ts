@@ -12,11 +12,15 @@ import { formatter, instant, wallOf } from './zone.ts';
 export const DAY = 1440;
 
 /**
- * How many days on from the day an instant falls on a stretch is looked for. A day whose stretch
- * falls wholly in a gap the clocks skip has none, and no zone skips more than one day, so where the
- * day's own stretch has ended and the next day's is skipped, the day after that has the one.
+ * How many days on from the day an instant falls on a stretch is looked for, as the crate's
+ * `tables.json` holds it: two. The next day's stretch ends after the instant, unless the clocks skip
+ * it whole, or the instant is in a stretch of the clock lived twice whose first time took the next
+ * day's stretch with it; either way the day after that has one. No zone of the time zone database
+ * skips or repeats more than a day, as Samoa skipped 30 December 2011 and Alaska lived a day of
+ * October 1867 twice, and none changes its clocks twice within six days, so that day is never
+ * skipped as well.
  */
-const DAYS_AHEAD = 2;
+export const DAYS_AHEAD = 2;
 
 /** One stretch of a {@link Quiet} window: from its start, which it holds, to its end, which it does not. */
 export class Stretch {

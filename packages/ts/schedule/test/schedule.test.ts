@@ -1,8 +1,18 @@
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { describe, expect, test } from 'vitest';
 
+import { tables } from '../../tools/files.ts';
 import { fromSeconds, seconds, weekday } from '../src/calendar.ts';
-import { Cron, MOST_BYTES, Quiet, Schedule, ScheduleError, Stretch } from '../src/index.ts';
+import {
+    Cron,
+    MOST_BYTES,
+    Quiet,
+    SHORTCUTS,
+    Schedule,
+    ScheduleError,
+    Stretch,
+} from '../src/index.ts';
+import { DAYS_AHEAD } from '../src/quiet.ts';
 import { formatter, instant, wallOf } from '../src/zone.ts';
 
 const utc = (written: string): Date => new Date(written);
@@ -18,6 +28,13 @@ function refusal(read: () => unknown): ScheduleError {
     }
     throw new Error('it was read');
 }
+
+test("the constants are the crate's", () => {
+    const table = tables('schedule');
+    expect(table['MOST_BYTES']).toBe(MOST_BYTES);
+    expect(table['SHORTCUTS']).toEqual(Object.entries(SHORTCUTS));
+    expect(table['QUIET_DAYS_AHEAD']).toBe(DAYS_AHEAD);
+});
 
 describe('Cron', () => {
     test('an expression names the minutes it fires in', () => {

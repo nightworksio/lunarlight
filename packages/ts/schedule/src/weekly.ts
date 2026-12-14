@@ -31,7 +31,7 @@ const NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
  * can take in, as taking in an earlier one would need the same minutes of the week skipped twice, a
  * week apart, and no zone of the time zone database does that.
  */
-const DAYS_BEFORE = 14;
+export const DAYS_BEFORE = 14;
 
 /**
  * How many days after the one an instant falls on the stretch after it is looked for, as the
@@ -41,7 +41,7 @@ const DAYS_BEFORE = 14;
  * zone of the time zone database skips or repeats more than a day, and in none do two changes of
  * its clocks fall close enough together for a third week to be needed.
  */
-const DAYS_AFTER = 14;
+export const DAYS_AFTER = 14;
 
 /** The day `name` names, from Monday as 0. */
 function offset(name: string): number {
