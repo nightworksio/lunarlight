@@ -1,11 +1,9 @@
 use std::sync::{Arc, Mutex};
-use std::task::Poll;
 
 use http::{Method, Request};
-use lunarlight_port::poll_once;
+use lunarlight_testkit::answered;
 
 use super::*;
-use crate::answer::Response;
 use crate::app::App;
 use crate::extract::Extract;
 use crate::incoming::Incoming;
@@ -93,23 +91,6 @@ async fn marked(Marked(mark): Marked) -> &'static str {
     mark
 }
 
-/// The answer of `app` to `request`, which its handlers answer at once.
-fn answered(app: &App<()>, request: Request<Vec<u8>>) -> Response {
-    let Poll::Ready(response) = poll_once(app.answer(request)) else {
-        panic!("a handler that answers at once answers when it is first polled");
-    };
-    response
-}
-
-/// A request of `method` to `uri` with `body`.
-fn request(method: Method, uri: &str, body: &[u8]) -> Request<Vec<u8>> {
-    Request::builder()
-        .method(method)
-        .uri(uri)
-        .body(body.to_vec())
-        .unwrap()
-}
-
 #[test]
 fn a_watch_is_told_of_each_request_and_how_it_was_answered_and_its_handler_reads_what_it_put() {
     let told = Told::default();
@@ -121,10 +102,28 @@ fn a_watch_is_told_of_each_request_and_how_it_was_answered_and_its_handler_reads
         .watch(watcher)
         .get("/notes/{id}", marked)
         .unwrap();
-    let response = answered(&app, request(Method::GET, "/notes/7", b""));
+    let response = answered(
+        app.answer(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/notes/7")
+                .body(b"".to_vec())
+                .unwrap(),
+        ),
+    )
+    .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(response.body(), b"watched");
-    let response = answered(&app, request(Method::GET, "/elsewhere", b""));
+    let response = answered(
+        app.answer(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/elsewhere")
+                .body(b"".to_vec())
+                .unwrap(),
+        ),
+    )
+    .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     assert_eq!(
         *told.lock().unwrap(),
@@ -150,7 +149,16 @@ fn every_watch_is_told_in_the_order_it_was_taken_of_a_request_refused_before_it_
         .watch(watcher)
         .post("/notes", marked)
         .unwrap();
-    let response = answered(&app, request(Method::POST, "/notes", b"too long"));
+    let response = answered(
+        app.answer(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/notes")
+                .body(b"too long".to_vec())
+                .unwrap(),
+        ),
+    )
+    .unwrap();
     assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
     assert_eq!(
         *told.lock().unwrap(),
@@ -170,7 +178,16 @@ fn a_watch_that_follows_nothing_is_told_only_that_each_request_began() {
         follows: false,
     };
     let app = App::new(()).watch(watcher).get("/", marked).unwrap();
-    let response = answered(&app, request(Method::GET, "/", b""));
+    let response = answered(
+        app.answer(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/")
+                .body(b"".to_vec())
+                .unwrap(),
+        ),
+    )
+    .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(*told.lock().unwrap(), ["begun GET / 1"]);
 }
@@ -212,15 +229,6 @@ mod jobs {
         Err(Stuck)
     }
 
-    /// What `app` answers as it fires `name` at `due`, which it answers at
-    /// once.
-    fn fired(app: &App<()>, name: &str, due: SystemTime) -> Result<(), JobError> {
-        let Poll::Ready(answer) = poll_once(app.fire(name, due)) else {
-            panic!("a job that answers at once is run when it is first polled");
-        };
-        answer
-    }
-
     #[test]
     fn a_watch_is_told_of_each_job_that_runs_and_how_it_ended() {
         let told = Told::default();
@@ -236,13 +244,13 @@ mod jobs {
             .schedule("stuck", utc("* * * * *").unwrap(), stuck)
             .unwrap();
         let due = UNIX_EPOCH + Duration::from_secs(1_800_000_007);
-        fired(&app, "sweep", due).unwrap();
+        answered(app.fire("sweep", due)).unwrap().unwrap();
         assert!(matches!(
-            fired(&app, "stuck", due),
+            answered(app.fire("stuck", due)).unwrap(),
             Err(JobError::Failed { .. })
         ));
         assert!(matches!(
-            fired(&app, "unknown", due),
+            answered(app.fire("unknown", due)).unwrap(),
             Err(JobError::Unknown { .. })
         ));
         assert_eq!(
