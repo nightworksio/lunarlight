@@ -32,10 +32,10 @@ fn each_part_is_read_in_its_unit() {
 
 #[test]
 fn the_last_part_may_have_a_fraction() {
-    assert_eq!(read("PT1.5H"), Ok(Duration::from_secs(5_400)));
-    assert_eq!(read("PT1,5H"), Ok(Duration::from_secs(5_400)));
+    assert_eq!(read("PT1.5H"), Ok(Duration::from_mins(90)));
+    assert_eq!(read("PT1,5H"), Ok(Duration::from_mins(90)));
     assert_eq!(read("PT1M2.25S"), Ok(Duration::from_millis(62_250)));
-    assert_eq!(read("P0.5D"), Ok(Duration::from_secs(43_200)));
+    assert_eq!(read("P0.5D"), Ok(Duration::from_hours(12)));
     assert_eq!(read("PT0.000000001S"), Ok(Duration::from_nanos(1)));
     // A part of a nanosecond is a whole one.
     assert_eq!(read("PT0.0000000001S"), Ok(Duration::from_nanos(1)));
@@ -56,7 +56,7 @@ fn years_and_months_have_no_one_length() {
         Err("calendar")
     );
     // None of them is no length at all.
-    assert_eq!(read("P0Y0M1D"), Ok(Duration::from_secs(86_400)));
+    assert_eq!(read("P0Y0M1D"), Ok(Duration::from_hours(24)));
     assert_eq!(read("P0.0Y"), Ok(Duration::ZERO));
     // A month after the `T` is a minute.
     assert_eq!(read("PT1M"), Ok(Duration::from_secs(60)));
@@ -148,12 +148,12 @@ fn a_duration_is_written_in_hours_minutes_and_seconds() {
         (Duration::ZERO, "PT0S"),
         (Duration::from_secs(45), "PT45S"),
         (Duration::from_secs(60), "PT1M"),
-        (Duration::from_secs(1_200), "PT20M"),
+        (Duration::from_mins(20), "PT20M"),
         (Duration::from_secs(3_600), "PT1H"),
         (Duration::from_secs(3_723), "PT1H2M3S"),
         (Duration::from_secs(3_603), "PT1H3S"),
-        (Duration::from_secs(5_400), "PT1H30M"),
-        (Duration::from_secs(129_600), "PT36H"),
+        (Duration::from_mins(90), "PT1H30M"),
+        (Duration::from_hours(36), "PT36H"),
         (Duration::from_millis(250), "PT0.25S"),
         (Duration::from_nanos(1), "PT0.000000001S"),
         (Duration::from_millis(3_600_500), "PT1H0.5S"),

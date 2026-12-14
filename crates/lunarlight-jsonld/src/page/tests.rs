@@ -182,7 +182,7 @@ fn a_page_past_its_bytes_is_not_read() {
     let html = "\u{e9}\u{e9}<b>";
     let short = |most| Options::new().limits(Limits::new().page_bytes(most));
     let page = read(html, &short(6));
-    assert!(page.blocks().is_empty());
+    assert_eq!(page.blocks(), []);
     let stop = page.stop().unwrap();
     assert_eq!(stop.reason(), StopKind::TooLarge { limit: 6 });
     assert_eq!((stop.kind(), stop.at(), stop.line()), ("too_large", 6, 1));
@@ -191,7 +191,7 @@ fn a_page_past_its_bytes_is_not_read() {
     // The bound is held before the page is read, so a block in it is not
     // found.
     let html = r#"<script type="application/ld+json">[1]</script>"#;
-    assert!(read(html, &short(html.len() - 1)).blocks().is_empty());
+    assert_eq!(read(html, &short(html.len() - 1)).blocks(), []);
     assert_eq!(read(html, &short(html.len())).blocks().len(), 1);
     assert_eq!(read("", &short(0)).stop(), None);
 }
