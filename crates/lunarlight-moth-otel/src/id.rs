@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use lunarlight_crypto::{decode_hex, encode_hex};
+use lunarlight_crypto::{decode_hex, encode_hex, is_lower_hex};
 use lunarlight_rand::{Random, RandomError};
 
 /// The id of a trace: sixteen bytes, not all of them zero, written as 32
@@ -102,18 +102,11 @@ impl fmt::Debug for SpanId {
     }
 }
 
-/// Whether every byte of `text` is a hexadecimal digit in lower case, as
-/// W3C Trace Context writes each field of a `traceparent`.
-pub(crate) fn is_lower_hex(text: &[u8]) -> bool {
-    text.iter()
-        .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(byte))
-}
-
 /// The `N` bytes `text` writes in hexadecimal digits in lower case, two to
 /// a byte; none where it writes any other number of bytes, or anything
 /// else.
 fn lower_hex<const N: usize>(text: &str) -> Option<[u8; N]> {
-    if !is_lower_hex(text.as_bytes()) {
+    if !is_lower_hex(text) {
         return None;
     }
     decode_hex(text)?.try_into().ok()

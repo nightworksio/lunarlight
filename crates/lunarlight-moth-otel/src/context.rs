@@ -5,9 +5,10 @@
 use std::fmt;
 
 use http::HeaderMap;
+use lunarlight_crypto::is_lower_hex;
 use lunarlight_secret::SecretText;
 
-use crate::id::{SpanId, TraceId, is_lower_hex};
+use crate::id::{SpanId, TraceId};
 
 /// The header a span's trace and its place in it are carried in.
 pub const TRACEPARENT: &str = "traceparent";
@@ -270,7 +271,7 @@ pub fn read_traceparent(text: &str) -> Result<SpanContext, TraceparentError> {
     let text = text.trim_matches([' ', '\t']);
     let field = |from: usize, to: usize| {
         text.get(from..to)
-            .filter(|digits| is_lower_hex(digits.as_bytes()))
+            .filter(|digits| is_lower_hex(digits))
             .ok_or(TraceparentError::Malformed)
     };
     let (version, trace, parent, flags) =

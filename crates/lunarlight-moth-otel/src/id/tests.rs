@@ -28,8 +28,6 @@ fn an_id_of_other_digits_of_another_length_or_all_zero_is_none() {
     assert_eq!(SpanId::from_hex("00f067aa0ba902b"), None);
     assert_eq!(TraceId::from_bytes([0; 16]), None);
     assert_eq!(SpanId::from_bytes([0; 8]), None);
-    assert!(is_lower_hex(b"0123456789abcdef"));
-    assert!(!is_lower_hex(b"g") && !is_lower_hex(b"A") && !is_lower_hex(b"-"));
 }
 
 #[test]
