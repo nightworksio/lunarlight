@@ -532,6 +532,24 @@ importers:
         specifier: workspace:^
         version: link:../units
 
+  jsonld:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-json':
+        specifier: workspace:^
+        version: link:../json
+      '@nightworksio/lunarlight-lines':
+        specifier: workspace:^
+        version: link:../lines
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
+      '@nightworksio/lunarlight-units':
+        specifier: workspace:^
+        version: link:../units
+
   lines:
     dependencies:
       '@nightworksio/lunarlight-bytes':

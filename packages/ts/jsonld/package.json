@@ -1,0 +1,35 @@
+{
+  "name": "@nightworksio/lunarlight-jsonld",
+  "description": "The JSON-LD a web page holds, found as a browser finds it and walked within bounds, and JSON-LD written so that no value can close its element, as the Rust crate reads and writes it",
+  "version": "0.0.0",
+  "private": true,
+  "license": "LicenseRef-Hippocratic-3.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/jsonld"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. jsonld/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-bytes": "workspace:^",
+    "@nightworksio/lunarlight-json": "workspace:^",
+    "@nightworksio/lunarlight-lines": "workspace:^",
+    "@nightworksio/lunarlight-secret": "workspace:^",
+    "@nightworksio/lunarlight-units": "workspace:^"
+  }
+}

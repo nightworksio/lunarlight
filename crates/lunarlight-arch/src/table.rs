@@ -41,7 +41,8 @@ pub enum Layer {
     /// `webpush`, `ical`, `webauthn`, `registry`, `crawl`, `jsonld`. These
     /// are the engines, and they answer the shared vectors.
     /// `redact`, `webhook`, `statement`, `oauth`, `mail`, `gateway`, `forge`,
-    /// `config`, `messageformat` and `crawl` also exist in TypeScript.
+    /// `config`, `messageformat`, `crawl` and `jsonld` also exist in
+    /// TypeScript.
     Engines,
     /// L3: `egress`, `pace`, `store`, `files`, `activitypub` and `chat`,
     /// the runtime adapters of `egress`, `store` and `files`, and `native`,
