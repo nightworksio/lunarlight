@@ -1,7 +1,7 @@
 // A pattern a configuration writes for a bot's title, read as the Rust crate `lunarlight-version`
 // reads it, whose `pattern` module says why each rule is as it is; and the size of a bump.
 
-import { longerThan, lower } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower, MOST_U64 } from '@nightworksio/lunarlight-bytes';
 import { Glob, Options } from '@nightworksio/lunarlight-glob';
 
 import { type Bump, MOST_TITLE_BYTES, bare } from './bump.ts';
@@ -191,9 +191,6 @@ export type Size = 'same' | 'patch' | 'minor' | 'major';
 /** The step each of a version's first three numbers names. */
 const SIZES: readonly Size[] = ['major', 'minor', 'patch'];
 
-/** The most a number may be: what the crate's unsigned 64 bits hold. */
-const MOST_NUMBER = 2n ** 64n - 1n;
-
 /**
  * How far `bump` moves its package where the scheme of its versions is not known: the first of the
  * major, the minor and the patch number that moved, a number a version does not have read as zero,
@@ -210,7 +207,10 @@ export function bumpSize(bump: Bump): Size | undefined {
     return moved < 0 ? 'same' : SIZES[moved];
 }
 
-/** The numbers of `version`, where it is one to three of them joined by dots. */
+/**
+ * The numbers of `version`, where it is one to three of them joined by dots, each no more than the
+ * crate's unsigned 64 bits hold.
+ */
 function numbers(version: string | undefined): bigint[] | undefined {
     if (version === undefined) {
         return undefined;
@@ -220,7 +220,7 @@ function numbers(version: string | undefined): bigint[] | undefined {
         return undefined;
     }
     const read = parts.map((part) => (/^[0-9]+$/.test(part) ? BigInt(part) : undefined));
-    return read.every((number): number is bigint => number !== undefined && number <= MOST_NUMBER)
+    return read.every((number): number is bigint => number !== undefined && number <= MOST_U64)
         ? read
         : undefined;
 }
