@@ -1,6 +1,7 @@
 //! What the tests of more than one module share.
 
 use lunarlight_http::{Headers, Method, Response};
+use lunarlight_testkit::exchange::response;
 use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
 
 /// Where the requests of the tests go.
@@ -13,7 +14,7 @@ pub(crate) fn status(status: u16) -> Response {
 
 /// An answer of `status` with `headers`, as they were received.
 pub(crate) fn answered(status: u16, headers: &[(&str, &str)]) -> Response {
-    Response::new(status, Headers::received(headers.iter().copied()), "")
+    response(status, headers, "")
 }
 
 /// A client that answers the notes with each of `statuses` in turn.
