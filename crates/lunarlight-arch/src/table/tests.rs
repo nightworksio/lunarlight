@@ -502,7 +502,7 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
             ),
             ("lunarlight-moth-fastly", &["fastly", "http"][..]),
             ("lunarlight-moth-lambda", &["http", "jiff", "tokio"][..]),
-            ("lunarlight-moth-cli", &["clap"][..]),
+            ("lunarlight-moth-cli", &["clap", "jiff"][..]),
         ]
     );
     assert!(

@@ -9,5 +9,52 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+default = ["problem", "sql"]
+# A command that cannot be added explains itself as a
+# `lunarlight_problem::Problem`. On by default, as Moth's core is, since an
+# application answers each error as a problem; the crate of problems stays
+# an optional dependency, for an application that answers otherwise.
+problem = ["dep:lunarlight-problem", "lunarlight-moth/problem", "lunarlight-moth-sql?/problem"]
+# The `migrate` commands: the migrations of `lunarlight-moth-sql` run, read
+# and repaired. On by default, as every part of an application is; an
+# application that keeps no SQL database leaves out the runner and its
+# store.
+sql = ["dep:lunarlight-moth-sql", "dep:lunarlight-store"]
+
+[dependencies]
+# The command line read: the program's commands, their arguments, their
+# help, and the code a line that is not one of them ends with.
+clap = { workspace = true, features = ["error-context", "help", "string", "usage"] }
+# The instant a job is run for, read from the command line in RFC 3339.
+jiff.workspace = true
+# The clock a job is run by where no instant is given, and the timer the
+# runner of migrations waits through.
+lunarlight-clock.workspace = true
+# The application driven, its routes, its jobs and its start.
+lunarlight-moth = { workspace = true, features = ["schedule"] }
+# The runner of the migrations, the one the application starts with.
+lunarlight-moth-sql = { workspace = true, optional = true }
+# The future a command's work is boxed as.
+lunarlight-port.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# What every line of a failure passes through before it is said.
+lunarlight-redact.workspace = true
+# The key-value store the leases of the migrations are kept in.
+lunarlight-store = { workspace = true, optional = true }
+
+[dev-dependencies]
+# The tests' jobs' schedules, read in UTC.
+lunarlight-schedule.workspace = true
+# A secret an application's own redactor knows, in the tests of what a
+# failure says.
+lunarlight-secret.workspace = true
+# SQLite in memory, the database the migrations are proved on, which runs
+# each transaction on one of tokio's blocking threads.
+lunarlight-store-sqlite.workspace = true
+# A clock that reads what a test set, and its timer.
+lunarlight-testkit = { workspace = true, features = ["clock"] }
+tokio = { workspace = true, features = ["macros", "rt"] }
+
 [lints]
 workspace = true

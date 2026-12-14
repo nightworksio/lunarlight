@@ -84,6 +84,9 @@ lunarlight-messageformat = { path = "crates/lunarlight-messageformat" }
 # application alone, and an application turns on the parts it takes.
 lunarlight-moth = { path = "crates/lunarlight-moth", default-features = false }
 lunarlight-moth-queue = { path = "crates/lunarlight-moth-queue" }
+# Moth's SQL. Without its default features, as the core is: a crate that
+# names it turns on what it takes.
+lunarlight-moth-sql = { path = "crates/lunarlight-moth-sql", default-features = false }
 lunarlight-named = { path = "crates/lunarlight-named" }
 lunarlight-native = { path = "crates/lunarlight-native" }
 lunarlight-oauth = { path = "crates/lunarlight-oauth" }
@@ -160,6 +163,12 @@ rustix = { version = "1", default-features = false, features = ["std"] }
 # The host's own source of random bytes, taken only by the `system` feature
 # of `lunarlight-rand`, with its `wasm_js` backend on wasm32-unknown-unknown.
 getrandom = "0.4"
+
+# The command line of a Moth application, for `lunarlight-moth-cli`: its
+# commands, their arguments and their help. Without its default features,
+# which colour a terminal's text and guess at a mistyped command; the crate
+# adds what it reads.
+clap = { version = "4.6", default-features = false, features = ["std"] }
 
 # Reading the dependency graph the way cargo resolves it, for the
 # architecture rules.

@@ -1,0 +1,357 @@
+//! The `migrate` commands over SQLite in memory, through the runner of
+//! `moth-sql` that runs the migrations as an application starts: run list
+//! by list, read without running, repaired after one failed, and each
+//! refused or failed as an operator would meet it.
+
+#![cfg(feature = "sql")]
+
+#[cfg(test)]
+mod migrate {
+    use std::io;
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use lunarlight_moth::App;
+    use lunarlight_moth_cli::{Cli, CommandError, Outcome};
+    use lunarlight_moth_sql::{Ddl, Migration, Migrations, Migrator};
+    use lunarlight_store::{Leases, SqlKv};
+    use lunarlight_store_sqlite::Sqlite;
+    use lunarlight_testkit::{FakeClock, FakeTimer};
+
+    /// The store of `lunarlight_kv` the leases are kept in.
+    const LEASES: &str = "leases";
+
+    type Runner = Migrator<Arc<Sqlite>, SqlKv<Arc<Sqlite>>, FakeClock, FakeTimer>;
+
+    /// A runner over `sqlite`, whose leases are kept in the table its
+    /// program lays out first.
+    fn runner(sqlite: &Arc<Sqlite>) -> Runner {
+        let clock = FakeClock::default();
+        let kv = SqlKv::new(Arc::clone(sqlite), LEASES);
+        let leases = Leases::new(
+            kv,
+            clock.clone(),
+            vec!["migrations".to_owned()],
+            Duration::from_secs(300),
+        )
+        .unwrap();
+        Migrator::new(Arc::clone(sqlite), leases, FakeTimer::new(&clock), "cli-1")
+    }
+
+    /// The list `history` of `migrations`, each a version, a name and a
+    /// text.
+    fn list(history: &str, migrations: &[(i64, &str, &str)]) -> Migrations {
+        let migrations = migrations
+            .iter()
+            .map(|(version, name, text)| Migration::new(*version, *name, *text).unwrap());
+        Migrations::new(history, migrations).unwrap()
+    }
+
+    /// The application's own migrations.
+    fn app_list() -> Migrations {
+        list(
+            "app",
+            &[
+                (1, "notes", "CREATE TABLE notes (id INTEGER PRIMARY KEY);"),
+                (2, "tags", "CREATE TABLE tags (id INTEGER PRIMARY KEY);"),
+            ],
+        )
+    }
+
+    /// The migrations of a part of the application with a table of its own.
+    fn queues_list() -> Migrations {
+        list(
+            "queues",
+            &[(1, "jobs", "CREATE TABLE jobs (id INTEGER PRIMARY KEY);")],
+        )
+    }
+
+    /// The program `notes` over `sqlite`, laying the leases' table out
+    /// before each `migrate` command, with each of `lists`.
+    fn cli(sqlite: &Arc<Sqlite>, lists: Vec<Migrations>) -> Cli<()> {
+        let kv = SqlKv::new(Arc::clone(sqlite), LEASES);
+        let mut cli = Cli::new("notes", App::new(()), FakeClock::default())
+            .preparing("leases", async move { kv.lay_out().await });
+        for migrations in lists {
+            cli = cli.migrations(runner(sqlite), migrations).unwrap();
+        }
+        cli
+    }
+
+    /// What the command `args` name came to, the program's name first.
+    async fn run(cli: Cli<()>, args: &[&str]) -> Outcome {
+        cli.run(std::iter::once("notes").chain(args.iter().copied()))
+            .await
+    }
+
+    /// A database in memory.
+    fn sqlite() -> Arc<Sqlite> {
+        Arc::new(Sqlite::in_memory().unwrap())
+    }
+
+    #[tokio::test]
+    async fn each_list_runs_in_the_order_it_was_given_and_once() {
+        let sqlite = sqlite();
+        let lists = || vec![app_list(), queues_list()];
+        let ran = run(cli(&sqlite, lists()), &["migrate", "run"]).await;
+        assert_eq!(ran.code(), 0, "{}", ran.err());
+        assert_eq!(
+            ran.out(),
+            "app: ran 1 notes\napp: ran 2 tags\nqueues: ran 1 jobs\n"
+        );
+        assert_eq!(ran.err(), "");
+        let again = run(cli(&sqlite, lists()), &["migrate", "run"]).await;
+        assert_eq!(again.out(), "app: none to run\nqueues: none to run\n");
+    }
+
+    #[tokio::test]
+    async fn status_says_where_each_migration_stands_and_runs_none() {
+        let sqlite = sqlite();
+        let lists = || vec![app_list(), queues_list()];
+        let pending = run(cli(&sqlite, lists()), &["migrate", "status"]).await;
+        assert_eq!(pending.code(), 0, "{}", pending.err());
+        assert_eq!(
+            pending.out(),
+            "app 1 pending notes\napp 2 pending tags\nqueues 1 pending jobs\n"
+        );
+        let ran = run(
+            cli(&sqlite, lists()),
+            &["migrate", "run", "--history", "queues"],
+        )
+        .await;
+        assert_eq!(ran.out(), "queues: ran 1 jobs\n");
+        let status = run(cli(&sqlite, lists()), &["migrate", "status"]).await;
+        let lines: Vec<&str> = status.out().lines().collect();
+        assert_eq!(lines.len(), 3, "{lines:?}");
+        assert_eq!(lines[0], "app 1 pending notes");
+        assert_eq!(lines[1], "app 2 pending tags");
+        // A migration that ran says when, by the database's clock.
+        assert!(lines[2].starts_with("queues 1 done jobs "), "{}", lines[2]);
+        let one = run(
+            cli(&sqlite, lists()),
+            &["migrate", "status", "--history", "app"],
+        )
+        .await;
+        assert_eq!(one.out(), "app 1 pending notes\napp 2 pending tags\n");
+    }
+
+    #[tokio::test]
+    async fn a_migration_that_fails_stops_the_run_and_is_repaired_by_its_version() {
+        let sqlite = sqlite();
+        let broken = || {
+            list(
+                "app",
+                &[
+                    (1, "notes", "CREATE TABLE notes (id INTEGER PRIMARY KEY);"),
+                    (2, "tags", "INSERT INTO nowhere VALUES (1);"),
+                ],
+            )
+        };
+        let kept = |sqlite: &Arc<Sqlite>| {
+            let kv = SqlKv::new(Arc::clone(sqlite), LEASES);
+            Cli::new("notes", App::new(()), FakeClock::default())
+                .preparing("leases", async move { kv.lay_out().await })
+                .migrations(runner(sqlite).ddl(Ddl::Kept), broken())
+                .unwrap()
+        };
+        let failed = run(kept(&sqlite), &["migrate", "run"]).await;
+        assert_eq!(failed.code(), 1);
+        // A run that fails answers its error alone; where each migration
+        // stands is the status's to say.
+        assert_eq!(failed.out(), "");
+        assert!(
+            failed.err().starts_with(
+                "error app: migration 2, \"tags\", failed, and what it changed before may be kept"
+            ),
+            "{}",
+            failed.err()
+        );
+        let status = run(kept(&sqlite), &["migrate", "status"]).await;
+        let done = status.out().lines().next().unwrap();
+        assert!(done.starts_with("app 1 done notes "), "{done}");
+        let unfinished = status.out().lines().nth(1).unwrap();
+        assert!(
+            unfinished.starts_with("app 2 unfinished tags "),
+            "{unfinished}"
+        );
+        let stopped = run(kept(&sqlite), &["migrate", "run"]).await;
+        assert_eq!(stopped.code(), 1);
+        assert!(
+            stopped.err().contains("was begun and did not finish"),
+            "{}",
+            stopped.err()
+        );
+        let repaired = run(kept(&sqlite), &["migrate", "repair", "2", "--undone"]).await;
+        assert_eq!(repaired.code(), 0, "{}", repaired.err());
+        assert_eq!(repaired.out(), "app: migration 2 repaired as undone\n");
+        let again = run(kept(&sqlite), &["migrate", "repair", "2", "--done"]).await;
+        assert_eq!(again.code(), 1);
+        assert_eq!(again.out(), "");
+        assert_eq!(
+            again.err(),
+            "error app: no migration 2 was begun and left unfinished; nothing changed\n"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_migration_begun_is_repaired_as_done_and_runs_no_more() {
+        let sqlite = sqlite();
+        let failing = list("app", &[(1, "notes", "INSERT INTO nowhere VALUES (1);")]);
+        let kv = SqlKv::new(Arc::clone(&sqlite), LEASES);
+        let cli = Cli::new("notes", App::new(()), FakeClock::default())
+            .preparing("leases", async move { kv.lay_out().await })
+            .migrations(runner(&sqlite).ddl(Ddl::Kept), failing.clone())
+            .unwrap();
+        assert_eq!(run(cli, &["migrate", "run"]).await.code(), 1);
+        let kv = SqlKv::new(Arc::clone(&sqlite), LEASES);
+        let cli = Cli::new("notes", App::new(()), FakeClock::default())
+            .preparing("leases", async move { kv.lay_out().await })
+            .migrations(runner(&sqlite), failing)
+            .unwrap();
+        let repaired = run(cli, &["migrate", "repair", "1", "--done"]).await;
+        assert_eq!(repaired.out(), "app: migration 1 repaired as done\n");
+        let status = run(
+            cli_of(
+                &sqlite,
+                "app",
+                &[(1, "notes", "INSERT INTO nowhere VALUES (1);")],
+            ),
+            &["migrate", "status"],
+        )
+        .await;
+        assert!(
+            status.out().starts_with("app 1 done notes "),
+            "{}",
+            status.out()
+        );
+    }
+
+    /// The program over `sqlite` with the one list `history` of
+    /// `migrations`.
+    fn cli_of(sqlite: &Arc<Sqlite>, history: &str, migrations: &[(i64, &str, &str)]) -> Cli<()> {
+        cli(sqlite, vec![list(history, migrations)])
+    }
+
+    #[tokio::test]
+    async fn a_repair_of_a_program_of_several_lists_names_its_history() {
+        let sqlite = sqlite();
+        let unnamed = run(
+            cli(&sqlite, vec![app_list(), queues_list()]),
+            &["migrate", "repair", "1", "--undone"],
+        )
+        .await;
+        assert_eq!(unnamed.code(), 2);
+        assert!(unnamed.err().contains("--history"), "{}", unnamed.err());
+        let named = run(
+            cli(&sqlite, vec![app_list(), queues_list()]),
+            &["migrate", "repair", "1", "--undone", "--history", "queues"],
+        )
+        .await;
+        assert_eq!(named.code(), 1);
+        assert_eq!(
+            named.err(),
+            "error queues: no migration 1 was begun and left unfinished; nothing changed\n"
+        );
+        let neither = run(cli(&sqlite, vec![app_list()]), &["migrate", "repair", "1"]).await;
+        assert_eq!(neither.code(), 2);
+        let both = run(
+            cli(&sqlite, vec![app_list()]),
+            &["migrate", "repair", "1", "--undone", "--done"],
+        )
+        .await;
+        assert_eq!(both.code(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_migration_below_the_last_that_ran_runs_where_the_operator_says_so() {
+        let sqlite = sqlite();
+        let first = &[
+            (1, "notes", "CREATE TABLE notes (id INTEGER PRIMARY KEY);"),
+            (3, "links", "CREATE TABLE links (id INTEGER PRIMARY KEY);"),
+        ];
+        let merged = &[
+            (1, "notes", "CREATE TABLE notes (id INTEGER PRIMARY KEY);"),
+            (2, "tags", "CREATE TABLE tags (id INTEGER PRIMARY KEY);"),
+            (3, "links", "CREATE TABLE links (id INTEGER PRIMARY KEY);"),
+        ];
+        let ran = run(cli_of(&sqlite, "app", first), &["migrate", "run"]).await;
+        assert_eq!(ran.out(), "app: ran 1 notes\napp: ran 3 links\n");
+        let refused = run(cli_of(&sqlite, "app", merged), &["migrate", "run"]).await;
+        assert_eq!(refused.code(), 1);
+        assert!(
+            refused.err().contains("has not run, and one after it has"),
+            "{}",
+            refused.err()
+        );
+        let told = run(
+            cli_of(&sqlite, "app", merged),
+            &["migrate", "run", "--out-of-order"],
+        )
+        .await;
+        assert_eq!(told.code(), 0, "{}", told.err());
+        assert_eq!(told.out(), "app: ran 2 tags\n");
+    }
+
+    #[tokio::test]
+    async fn a_step_that_fails_fails_the_command_before_any_migration_is_read() {
+        let sqlite = sqlite();
+        let cli = Cli::new("notes", App::new(()), FakeClock::default())
+            .preparing("leases", async {
+                Err::<(), _>(io::Error::other("no room"))
+            })
+            .migrations(runner(&sqlite), app_list())
+            .unwrap();
+        let failed = run(cli, &["migrate", "status"]).await;
+        assert_eq!(failed.code(), 1);
+        assert_eq!(failed.err(), "error the step `leases` failed: no room\n");
+    }
+
+    #[tokio::test]
+    async fn a_run_whose_leases_are_not_laid_out_fails_as_unreached() {
+        let sqlite = sqlite();
+        let cli = Cli::new("notes", App::new(()), FakeClock::default())
+            .migrations(runner(&sqlite), app_list())
+            .unwrap();
+        let failed = run(cli, &["migrate", "run"]).await;
+        assert_eq!(failed.code(), 1);
+        assert!(
+            failed
+                .err()
+                .starts_with("error app: the record of the migrations, or their lease, could not be read or written"),
+            "{}",
+            failed.err()
+        );
+    }
+
+    #[tokio::test]
+    async fn the_migrate_command_asks_for_one_of_its_own() {
+        let sqlite = sqlite();
+        let bare = run(cli(&sqlite, vec![app_list()]), &["migrate"]).await;
+        assert_eq!(bare.code(), 2);
+        for command in ["run", "status", "repair"] {
+            assert!(bare.err().contains(command), "{command} in {}", bare.err());
+        }
+        let unknown = run(
+            cli(&sqlite, vec![app_list()]),
+            &["migrate", "run", "--history", "queues"],
+        )
+        .await;
+        assert_eq!(unknown.code(), 2);
+    }
+
+    #[test]
+    fn a_list_of_a_history_given_twice_is_refused() {
+        let sqlite = sqlite();
+        let refused = Cli::new("notes", App::new(()), FakeClock::default())
+            .migrations(runner(&sqlite), app_list())
+            .unwrap()
+            .migrations(runner(&sqlite), app_list())
+            .unwrap_err();
+        assert_eq!(
+            refused,
+            CommandError::History {
+                history: "app".to_owned()
+            }
+        );
+    }
+}

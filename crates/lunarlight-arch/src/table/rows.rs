@@ -538,9 +538,9 @@ pub(super) const ROWS: &[Component] = &[
     // hosts' line, where it may name the feature crates whose commands it
     // runs, as a host names those whose ports it gives. It is a core crate
     // all the same, reaching no runtime, and reads the command line with
-    // `clap`.
+    // `clap`; `jiff` reads the instant a job is run for.
     Component {
-        outside: Some(&["clap"]),
+        outside: Some(&["clap", "jiff"]),
         ..core("lunarlight-moth-cli", Layer::MothHosts)
     },
     // The engines as a PHP extension: glue to PHP through ext-php-rs, built

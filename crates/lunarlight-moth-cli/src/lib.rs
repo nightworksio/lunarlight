@@ -5,12 +5,130 @@
 //! line: it names `moth`, the components and the feature crates whose
 //! commands it runs, the migrations of `moth-sql` among them. It is a core
 //! crate all the same, so it builds for both wasm32 targets and reaches no
-//! runtime. The one outside crate its row in the architecture table lists
-//! is `clap`, which reads the command line.
+//! runtime: it reads the arguments it is handed, and answers what it has to
+//! say as text, which the application's `main` writes. The outside crates
+//! its row in the architecture table lists are `clap`, which reads the
+//! command line, and `jiff`, which reads the instant a job is run for.
 //!
-//! The crate is empty: it is TODO's P10.13.
+//! ```
+//! use std::task::Poll;
+//!
+//! use lunarlight_moth::App;
+//! use lunarlight_moth_cli::{Cli, clap};
+//! use lunarlight_testkit::FakeClock;
+//!
+//! async fn hello() -> &'static str {
+//!     "hello"
+//! }
+//!
+//! let app = App::new(()).get("/hello", hello)?;
+//! let greet = clap::Command::new("greet")
+//!     .about("Greets someone")
+//!     .arg(clap::Arg::new("who").required(true));
+//! let cli = Cli::new("notes", app, FakeClock::default()).command(greet, |_, matches| async move {
+//!     let who = matches.try_get_one::<String>("who")?.cloned().unwrap_or_default();
+//!     Ok::<_, clap::parser::MatchesError>(format!("hello, {who}"))
+//! })?;
+//!
+//! let Poll::Ready(outcome) = lunarlight_port::poll_once(cli.run(["notes", "greet", "Ada"])) else {
+//!     return Err("a command that answers at once answers when it is first polled".into());
+//! };
+//! assert_eq!(outcome.code(), 0);
+//! assert_eq!(outcome.out(), "hello, Ada\n");
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
+//! # A program
+//!
+//! An application's `main` builds its context from what its host hands
+//! out, builds the application over it, and hands both to a [`Cli`]: the
+//! host's serving with [`Cli::serve`], each list of migrations with
+//! [`Cli::migrations`], and each command of its own with [`Cli::command`].
+//! It then runs the command the program's arguments name, writes what it
+//! came to, and ends with its code. On a native process, whose migrations
+//! run as it starts and from `notes migrate run` alike, each through a
+//! runner over the host's database and the leases in its `lunarlight_kv`:
+//!
+//! ```text
+//! let host = Host::open(Config::from_environment(|name| std::env::var(name).ok())?).await?;
+//! let migrations = migrations!("notes", "migrations", ["0001_notes.sql"])?;
+//! let runner = |host: &Host| -> Result<_, NoLifetime> {
+//!     let leases = Leases::new(host.kv("leases"), host.clock(), vec!["migrations".to_owned()], LIFETIME)?;
+//!     Ok(Migrator::new(host.store(), leases, host.timer(), "notes-1"))
+//! };
+//! let (started, prepared) = (host.kv("leases"), host.kv("leases"));
+//! let app = App::new(Context { store: host.store() })
+//!     .starting("leases", async move { started.lay_out().await })
+//!     .migrate(runner(&host)?, migrations.clone())
+//!     .get("/health", health)?;
+//! let outcome = Cli::new("notes", app, host.clock())
+//!     .preparing("leases", async move { prepared.lay_out().await })
+//!     .migrations(runner(&host)?, migrations)?
+//!     .serve(move |app| host.serve(app))
+//!     .run(std::env::args_os())
+//!     .await;
+//! std::io::stdout().write_all(outcome.out().as_bytes())?;
+//! std::io::stderr().write_all(outcome.err().as_bytes())?;
+//! Ok(ExitCode::from(outcome.code()))
+//! ```
+//!
+//! # The commands
+//!
+//! Each is offered where the program has something for it to act on, and
+//! each name is the program's whether it is offered or not, so that no
+//! command of the application's takes one ([`RESERVED`]):
+//!
+//! - `serve`: the application handed to the host's serving, which starts
+//!   it and serves it until the process is told to stop. A program that
+//!   serves serves where it is named no command.
+//! - `routes`: each route, its method and its path template.
+//! - `jobs` and `job NAME [--at INSTANT]`: each scheduled job with the next
+//!   instant it is due at; and the application started and one job run
+//!   once, for the instant given in RFC 3339 or for the clock's now.
+//! - `migrate run`, `migrate status` and `migrate repair VERSION --undone`
+//!   or `--done`, each with `--history` to name one list: the migrations of
+//!   `moth-sql` run, read and repaired through the runner that runs them
+//!   as the application starts, without starting it. With the `sql`
+//!   feature, on by default.
+//! - Each command of the application's own: the application started, and
+//!   the command handed its context and what `clap` read of its arguments.
+//!
+//! A command that does what it was asked ends with `0`, and says its answer
+//! on the standard output. One that failed ends with `1`, and says why on
+//! the standard error, the words of the error and of each beneath it,
+//! which may quote what it connected to, through a redactor: the
+//! application's, given with [`Cli::redactor`], or one of the rules that
+//! ship. A command line that is not one of the program's ends with `2`, as
+//! `clap` says it.
+//!
+//! # What is here
+//!
+//! - [`Cli`], the program, and [`Outcome`], what a command came to.
+//! - [`CommandError`], why a command cannot be added, and [`RESERVED`],
+//!   the names of the program's own commands.
+//! - [`clap`], re-exported, whose `Command` an application writes its own
+//!   commands with and whose `ArgMatches` it reads them from.
+//!
+//! With the `problem` feature, on by default as Moth's core has it, a
+//! [`CommandError`] explains itself as a `lunarlight_problem::Problem`.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so any
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
+
+mod cli;
+mod error;
+mod outcome;
+#[cfg(feature = "problem")]
+mod problem;
+#[cfg(feature = "sql")]
+mod sql;
+
+/// The reader of the command line, whose `Command` an application writes
+/// its own commands with, and whose `ArgMatches` it reads them from: the
+/// one this crate reads them with.
+pub use clap;
+pub use cli::Cli;
+pub use error::{CommandError, RESERVED};
+pub use outcome::Outcome;
