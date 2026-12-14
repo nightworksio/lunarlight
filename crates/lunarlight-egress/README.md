@@ -39,6 +39,12 @@ What is here:
   says alike: `held_to_addresses`, the request or the connection it
   cannot make, `counted`, a limit in the unit the host counts in, and
   `timer_millis`, a timeout as a JavaScript timer takes it.
+- `Tunnels`, what a proxy reads a request for a tunnel with, HTTP's
+  `CONNECT`: the bytes received read as a `Tunnel`, a host and a port
+  that `Egress::tunnelling` judges as it judges a dial, and answered
+  with `OPENED` or a `Refused`'s answer, which says why. It reads and
+  writes no socket: the proxy connects to the addresses the tunnel is
+  held to, and copies each side to the other.
 - `outward`, the check on its own, for an application that judges an
   address before it stores it.
 - `Resolver`, the port a name is looked up through, with

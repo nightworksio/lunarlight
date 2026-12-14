@@ -15,3 +15,5 @@ mod outward;
 mod resolver;
 #[cfg(test)]
 mod shared;
+#[cfg(test)]
+mod tunnel;

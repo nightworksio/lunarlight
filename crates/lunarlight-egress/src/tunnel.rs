@@ -1,0 +1,536 @@
+//! A tunnel asked for with HTTP's `CONNECT`, read, judged and answered.
+//!
+//! A service that has no route off its host reaches outside only through a
+//! proxy it is handed: it asks for a tunnel to a host's port with `CONNECT`
+//! (RFC 9110, section 9.3.6), and runs its own TLS to that host through it,
+//! so nothing in the proxy reads what the tunnel carries. What the proxy
+//! decides is where a tunnel may go, and that is decided here, by the policy
+//! a request and a dial pass and by no second one: the host list before
+//! anything is looked up, then the name, looked up once and refused where
+//! any address it stands for is internal, and the addresses that passed
+//! written onto the dial. The tunnel connects to those addresses, never to
+//! the name, so the name is not asked again and cannot stand for somewhere
+//! else a moment later.
+//!
+//! Nothing here reads a socket or writes one. [`Tunnels::read`] is handed
+//! the bytes received so far and says whether they are a whole head, what
+//! it asks for or why it is refused; [`Egress::tunnelling`] judges what it
+//! asks for; and [`OPENED`] and [`Refused::answer`] are the bytes to answer
+//! with. The caller connects, copies each side to the other, and hands the
+//! host first whatever the client sent after the head.
+//!
+//! A tunnel goes only to the ports it is allowed to: RFC 9110 asks a proxy
+//! to keep `CONNECT` to a set of known ports, since a tunnel to any port
+//! turns the proxy into a relay for mail, databases and whatever else
+//! listens. HTTPS's port is the one allowed unless the caller says others.
+
+use std::collections::BTreeSet;
+use std::fmt;
+
+use lunarlight_http::base::{AuthorityError, has_login, host_and_port};
+use lunarlight_http::{Headers, HostNameError, HttpError, UnansweredKind, is_token};
+use lunarlight_socket::{Dial, NotADial};
+
+use crate::egress::Egress;
+use crate::outward::Inward;
+use crate::resolver::Resolver;
+
+/// What a tunnel opened is answered with: a `2xx` to a `CONNECT` has no
+/// content and no length, and every byte after it is the tunnel's.
+pub const OPENED: &[u8] = b"HTTP/1.1 200 Connection established\r\n\r\n";
+
+/// Where a request's head ends: the empty line after its fields.
+const END: &[u8] = b"\r\n\r\n";
+
+/// The line end of HTTP/1.1, the one a head is read with.
+const LINE_END: &str = "\r\n";
+
+/// The method that asks for a tunnel.
+const CONNECT: &str = "CONNECT";
+
+/// HTTPS's port, the one a tunnel goes to unless the caller allows others.
+const HTTPS: u16 = 443;
+
+/// The ports a tunnel may be opened to, and how long a request's head may
+/// be.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tunnels {
+    ports: BTreeSet<u16>,
+    most: usize,
+}
+
+impl Tunnels {
+    /// The most bytes of a head read before it is refused, where the caller
+    /// sets no other: a `CONNECT` is one line and a few fields, and a head
+    /// longer than this is somebody filling the proxy's memory.
+    pub const MOST_HEAD: usize = 8 * 1024;
+
+    /// Tunnels to HTTPS's port, 443, alone: what a service asks for to reach
+    /// a host over TLS of its own.
+    #[must_use]
+    pub fn https() -> Self {
+        Self::to([HTTPS])
+    }
+
+    /// Tunnels to `ports` alone. No port at all lets no tunnel through:
+    /// a list that came out empty is a mistake, and reading it as any port
+    /// would open them all.
+    #[must_use]
+    pub fn to(ports: impl IntoIterator<Item = u16>) -> Self {
+        Self {
+            ports: ports.into_iter().collect(),
+            most: Self::MOST_HEAD,
+        }
+    }
+
+    /// The same, with a request's head read to `most` bytes before it is
+    /// refused, the empty lines before it and the one that ends it
+    /// included.
+    #[must_use]
+    pub fn within(self, most: usize) -> Self {
+        Self { most, ..self }
+    }
+
+    /// The ports a tunnel may be opened to, in order.
+    pub fn ports(&self) -> impl Iterator<Item = u16> + '_ {
+        self.ports.iter().copied()
+    }
+
+    /// The most bytes of a head that are read.
+    #[must_use]
+    pub const fn most(&self) -> usize {
+        self.most
+    }
+
+    /// The tunnel `received` asks for, where it holds a whole head, or
+    /// nothing where the head has not ended yet and more is to be read.
+    ///
+    /// `received` is every byte the client sent so far, from the first.
+    /// A head is HTTP/1.1's: a request line, its fields, each line ended by
+    /// `\r\n`, and an empty line; any empty lines before the request line
+    /// are passed over, as RFC 9112 asks. What follows the head is the
+    /// client's first bytes through the tunnel, a TLS hello as a rule,
+    /// from [`Tunnel::head`] on.
+    ///
+    /// It is read strictly. A line ended by a bare `\r` or `\n`, a field
+    /// folded onto a second line, a space before a field's colon and a
+    /// byte that is no UTF-8 are each refused, as RFC 9112 lets a server
+    /// refuse them: nothing past the head is HTTP, so nothing is gained by
+    /// reading a head two ways.
+    ///
+    /// # Errors
+    ///
+    /// Where the head is no request, longer than [`most`](Self::most),
+    /// of another version of HTTP, of another method, names no host and
+    /// port as `CONNECT` names them, or a port not allowed, has no `Host`
+    /// or two of them, or carries content, as [`Refused`] says.
+    pub fn read(&self, received: &[u8]) -> Result<Option<Tunnel>, Refused> {
+        let start = blank_lines(received);
+        let Some(found) = received
+            .get(start..)
+            .and_then(|rest| rest.windows(END.len()).position(|window| window == END))
+        else {
+            return if received.len() >= self.most {
+                Err(Refused::TooLong)
+            } else {
+                Ok(None)
+            };
+        };
+        let lines_end = start.saturating_add(found);
+        // The head ends after its empty line, within what was received.
+        let head = lines_end.saturating_add(END.len());
+        if head > self.most {
+            return Err(Refused::TooLong);
+        }
+        let lines = received.get(start..lines_end).unwrap_or_default();
+        let text = std::str::from_utf8(lines).map_err(|_| Refused::Head)?;
+        let mut lines = text.split(LINE_END);
+        let asked = Line::read(lines.next().unwrap_or_default())?;
+        let fields = lines.map(field).collect::<Result<Vec<_>, _>>()?;
+        if asked.major != b'1' {
+            return Err(Refused::Version);
+        }
+        if asked.method != CONNECT {
+            return Err(Refused::Method);
+        }
+        let dial = target(asked.target)?;
+        hosted(&fields, asked.minor)?;
+        let content = ["content-length", "transfer-encoding"];
+        if fields
+            .iter()
+            .any(|(name, _)| content.iter().any(|one| name.eq_ignore_ascii_case(one)))
+        {
+            return Err(Refused::Content);
+        }
+        if !self.ports.contains(&dial.port()) {
+            return Err(Refused::UnlistedPort);
+        }
+        Ok(Some(Tunnel {
+            dial,
+            head,
+            headers: Headers::received(fields),
+        }))
+    }
+}
+
+/// How many bytes of empty lines `received` opens with.
+fn blank_lines(received: &[u8]) -> usize {
+    let mut at = 0_usize;
+    while received
+        .get(at..)
+        .is_some_and(|rest| rest.starts_with(LINE_END.as_bytes()))
+    {
+        at = at.saturating_add(LINE_END.len());
+    }
+    at
+}
+
+/// A request line, read: `method SP request-target SP HTTP-version`.
+struct Line<'h> {
+    method: &'h str,
+    target: &'h str,
+    major: u8,
+    minor: u8,
+}
+
+impl<'h> Line<'h> {
+    /// `line` read, with each part one space from the next, the method a
+    /// token and the version `HTTP/` a digit, a point and a digit.
+    fn read(line: &'h str) -> Result<Self, Refused> {
+        let mut parts = line.split(' ');
+        let (Some(method), Some(target), Some(version), None) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            return Err(Refused::Head);
+        };
+        let digits = version
+            .strip_prefix("HTTP/")
+            .map(str::as_bytes)
+            .and_then(|digits| match digits {
+                [major, b'.', minor] if major.is_ascii_digit() && minor.is_ascii_digit() => {
+                    Some((*major, *minor))
+                }
+                _ => None,
+            });
+        let Some((major, minor)) = digits else {
+            return Err(Refused::Head);
+        };
+        let graphic = !target.is_empty() && target.bytes().all(|byte| byte.is_ascii_graphic());
+        if !is_token(method) || !graphic {
+            return Err(Refused::Head);
+        }
+        Ok(Self {
+            method,
+            target,
+            major,
+            minor,
+        })
+    }
+}
+
+/// A field line read as its name and its value, the space around the value
+/// left out.
+fn field(line: &str) -> Result<(&str, &str), Refused> {
+    // A line that opens with a space or a tab is folded onto the field
+    // before it, which RFC 9112 lets a server refuse, and a name with a
+    // space before its colon is refused by its rule.
+    let (name, value) = line.split_once(':').ok_or(Refused::Head)?;
+    let value = value.trim_matches([' ', '\t']);
+    match Headers::malformed(name, value) {
+        None => Ok((name, value)),
+        Some(_) => Err(Refused::Head),
+    }
+}
+
+/// The dial `target` asks for: a host and a port, as `CONNECT` names them
+/// (RFC 9112, section 3.2.3), and nothing else of a URL.
+fn target(target: &str) -> Result<Dial, Refused> {
+    // A login is refused as a request's URL that names one is: readers
+    // disagree about where it ends and the host begins, and a credential
+    // for the proxy goes in `Proxy-Authorization`.
+    if has_login(&format!("//{target}")) {
+        return Err(Refused::Inward(Inward::Addressed));
+    }
+    if target.contains(['/', '?', '#']) {
+        return Err(Refused::Target);
+    }
+    let (host, port) = host_and_port(target).map_err(|why| match why {
+        AuthorityError::Port => Refused::Port,
+        _ => Refused::Target,
+    })?;
+    // No port is assumed: RFC 9110 has a client name it, and a server
+    // refuse one that does not, or names an empty or invalid one.
+    let port = port.filter(|port| *port != 0).ok_or(Refused::Port)?;
+    Dial::plain(host, port).map_err(|why| match why {
+        NotADial::Host(why) => Refused::Host(why),
+        _ => Refused::Port,
+    })
+}
+
+/// Nothing where `fields` hold the `Host` HTTP/1.`minor` asks for: one,
+/// where the minor version is 1 or more, and no more than one otherwise,
+/// whose value is a host and maybe a port (RFC 9112, section 3.2).
+fn hosted(fields: &[(&str, &str)], minor: u8) -> Result<(), Refused> {
+    let hosts: Vec<&str> = fields
+        .iter()
+        .filter(|(name, _)| name.eq_ignore_ascii_case("host"))
+        .map(|(_, value)| *value)
+        .collect();
+    let counted = match hosts.len() {
+        0 => minor == b'0',
+        1 => true,
+        _ => false,
+    };
+    if counted && hosts.iter().all(|host| host_and_port(host).is_ok()) {
+        Ok(())
+    } else {
+        Err(Refused::HostHeader)
+    }
+}
+
+/// A tunnel a client asked for: where it goes, how long the head that asked
+/// for it is, and the head's fields.
+///
+/// Its `Debug` shows each field's value redacted, `Proxy-Authorization`'s
+/// among them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tunnel {
+    dial: Dial,
+    head: usize,
+    headers: Headers,
+}
+
+impl Tunnel {
+    /// Where the tunnel goes: a host and a port, opened plain, since what it
+    /// carries is the client's own TLS. Once judged by
+    /// [`Egress::tunnelling`], it is held to the addresses its host was
+    /// checked against, where the policy checks names, and the tunnel is
+    /// connected to one of those or to nothing.
+    #[must_use]
+    pub const fn dial(&self) -> &Dial {
+        &self.dial
+    }
+
+    /// The bytes of the head, from the first byte received: everything
+    /// after them the client sent through the tunnel, and the host is
+    /// handed it first once the tunnel is open.
+    #[must_use]
+    pub const fn head(&self) -> usize {
+        self.head
+    }
+
+    /// The head's fields, each value held as a secret unless its field is
+    /// known to carry none: a proxy that asks for a credential reads it
+    /// from `Proxy-Authorization` here.
+    #[must_use]
+    pub const fn headers(&self) -> &Headers {
+        &self.headers
+    }
+}
+
+impl<C, R: Resolver> Egress<C, R> {
+    /// `tunnel`, as the policy lets it be opened, or why it may not be:
+    /// judged as a dial to its host and port is, by
+    /// [`dialing`](Self::dialing), and held to the addresses its host was
+    /// checked against where the policy checks names. Where it leaves names
+    /// unchecked or allows internal addresses, the dial is held to none, and
+    /// whoever connects looks the name up itself.
+    ///
+    /// # Errors
+    ///
+    /// Where the policy does not let it be made, as [`Inward`] says, in a
+    /// [`Refused::Inward`].
+    pub async fn tunnelling(&self, tunnel: Tunnel) -> Result<Tunnel, Refused> {
+        let Tunnel {
+            dial,
+            head,
+            headers,
+        } = tunnel;
+        let dial = self.dialing(dial).await.map_err(Refused::Inward)?;
+        Ok(Tunnel {
+            dial,
+            head,
+            headers,
+        })
+    }
+}
+
+/// Why a tunnel is not opened, and the answer that says so.
+///
+/// Each says it by its kind and its status, and its answer's body says it
+/// in a sentence: never the internal address a host stands for, as
+/// [`Inward`] never says it, since whoever asked for the tunnel would learn
+/// the network's layout from it one name at a time.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Refused {
+    /// The head is no HTTP/1 request: a line not ended by `\r\n`, a request
+    /// line that is not three parts one space apart, a field that is no
+    /// name, colon and value, a field folded onto a second line, or a byte
+    /// that is no UTF-8.
+    Head,
+    /// The connection ended before the head did: for the caller to answer
+    /// with, where the client closed its side.
+    Cut,
+    /// The head did not arrive in time: for the caller to answer with, when
+    /// its own wait runs out.
+    Late,
+    /// The head is longer than [`Tunnels::most`] allows.
+    TooLong,
+    /// The request is of a version of HTTP other than 1.
+    Version,
+    /// The method is not `CONNECT`.
+    Method,
+    /// The target is not a host and a port alone, as `CONNECT` names them.
+    Target,
+    /// The target names no port, or one that is empty, 0 or past 65535.
+    Port,
+    /// The target's host is neither a host name nor an address written as
+    /// one, as the host name's own error says.
+    Host(HostNameError),
+    /// An HTTP/1.1 request has no `Host`, or any request has two, or one
+    /// whose value is no host.
+    HostHeader,
+    /// The request says it carries content, which a `CONNECT` has none of:
+    /// whether what follows is content or the tunnel's would be read two
+    /// ways.
+    Content,
+    /// The port is not one a tunnel is opened to.
+    UnlistedPort,
+    /// The policy does not let the tunnel be made.
+    Inward(Inward),
+    /// The tunnel could not be connected: for the caller to answer with.
+    Unreached,
+    /// The host did not take the connection in time: for the caller to
+    /// answer with.
+    TimedOut,
+}
+
+impl Refused {
+    /// Why `error`, from connecting a tunnel the policy let through, ended
+    /// it: [`TimedOut`](Self::TimedOut) where the wait ran out, and
+    /// [`Unreached`](Self::Unreached) otherwise.
+    #[must_use]
+    pub const fn unreached(error: &HttpError) -> Self {
+        match error.unanswered() {
+            UnansweredKind::TimedOut => Self::TimedOut,
+            _ => Self::Unreached,
+        }
+    }
+
+    /// The kind, in `snake_case`: the same in every language, whatever the
+    /// answer's body is worded as. A refusal of the policy is the
+    /// [`Inward`]'s own kind.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Head => "head",
+            Self::Cut => "cut",
+            Self::Late => "late",
+            Self::TooLong => "too_long",
+            Self::Version => "version",
+            Self::Method => "method",
+            Self::Target => "target",
+            Self::Port => "port",
+            Self::Host(_) => "host",
+            Self::HostHeader => "host_header",
+            Self::Content => "content",
+            Self::UnlistedPort => "unlisted_port",
+            Self::Inward(why) => why.kind(),
+            Self::Unreached => "unreached",
+            Self::TimedOut => "timed_out",
+        }
+    }
+
+    /// The status it is answered with: `400` for a request written wrong,
+    /// `403` for a tunnel that may not go where it asks, `502` where the
+    /// host stands for nothing that can be reached, and `504` where it did
+    /// not answer in time; `405`, `408`, `431` and `505` as HTTP names
+    /// them.
+    #[must_use]
+    pub const fn status(&self) -> u16 {
+        match self {
+            Self::Head
+            | Self::Cut
+            | Self::Target
+            | Self::Port
+            | Self::Host(_)
+            | Self::HostHeader
+            | Self::Content
+            | Self::Inward(Inward::Nameless | Inward::Addressed) => 400,
+            Self::UnlistedPort
+            | Self::Inward(
+                Inward::Internal(_)
+                | Inward::SpecialUse(_)
+                | Inward::Unlisted(_)
+                | Inward::Cleartext,
+            ) => 403,
+            Self::Method => 405,
+            Self::Late => 408,
+            Self::TooLong => 431,
+            Self::Unreached | Self::Inward(Inward::Unresolved(_) | Inward::Nowhere) => 502,
+            Self::TimedOut => 504,
+            Self::Version => 505,
+        }
+    }
+
+    /// The answer to write, which closes the connection: its status, the
+    /// `Allow` a `405` names, and a body of plain text that says why.
+    #[must_use]
+    pub fn answer(&self) -> Vec<u8> {
+        let status = self.status();
+        let allow = if status == 405 { "Allow: CONNECT\r\n" } else { "" };
+        let said = self.to_string();
+        format!(
+            "HTTP/1.1 {status} {}\r\n{allow}Content-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{said}",
+            reason(status),
+            said.len()
+        )
+        .into_bytes()
+    }
+}
+
+/// The reason phrase HTTP writes after `status`.
+const fn reason(status: u16) -> &'static str {
+    match status {
+        403 => "Forbidden",
+        405 => "Method Not Allowed",
+        408 => "Request Timeout",
+        431 => "Request Header Fields Too Large",
+        502 => "Bad Gateway",
+        504 => "Gateway Timeout",
+        505 => "HTTP Version Not Supported",
+        _ => "Bad Request",
+    }
+}
+
+/// What is wrong, never what the head says: a target may carry a login.
+impl fmt::Display for Refused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Head => f.write_str("the request's head is not one of HTTP/1"),
+            Self::Cut => f.write_str("the connection ended before the request's head did"),
+            Self::Late => f.write_str("the request's head did not arrive in time"),
+            Self::TooLong => f.write_str("the request's head is too long"),
+            Self::Version => f.write_str("only HTTP/1 asks for a tunnel here"),
+            Self::Method => f.write_str("only CONNECT is answered here"),
+            Self::Target => f.write_str("the target is not a host and a port alone"),
+            Self::Port => f.write_str("the target names no port a connection is made to"),
+            Self::Host(why) => write!(
+                f,
+                "the target's host is neither an address nor a host name: {why}"
+            ),
+            Self::HostHeader => f.write_str("the request has no one Host that names a host"),
+            Self::Content => f.write_str("a CONNECT carries no content"),
+            Self::UnlistedPort => f.write_str("no tunnel is opened to that port"),
+            Self::Inward(why) => write!(f, "the tunnel may not be opened: {why}"),
+            Self::Unreached => f.write_str("the tunnel's host could not be reached"),
+            Self::TimedOut => f.write_str("the tunnel's host did not answer in time"),
+        }
+    }
+}
+
+impl std::error::Error for Refused {}
+
+#[cfg(test)]
+mod tests;
