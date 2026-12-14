@@ -41,6 +41,7 @@ import {
     counts,
     fromBase64,
     utf8,
+    wholeWithin,
 } from '@nightworksio/lunarlight-bytes';
 import { HoldsSecret, Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
@@ -290,8 +291,8 @@ function fromUnpadded(text: string, alphabet: string): Bytes {
 }
 
 /** Whether `value` is a whole number a parameter holds, from `least` up. */
-function whole(value: number, least: number, most = MOST_PARAMETER): boolean {
-    return Number.isInteger(value) && value >= least && value <= most;
+function whole(value: number, least: number): boolean {
+    return wholeWithin(value, least, MOST_PARAMETER);
 }
 
 /** Whether a hash is made with `hashing`'s parameters at all. */
@@ -301,11 +302,11 @@ function valid(hashing: Hashing): boolean {
             return (
                 whole(hashing.memory, 0) &&
                 whole(hashing.passes, 1) &&
-                whole(hashing.lanes, 1, MOST_LANES) &&
+                wholeWithin(hashing.lanes, 1, MOST_LANES) &&
                 hashing.lanes * 8 <= hashing.memory
             );
         case 'bcrypt':
-            return whole(hashing.cost, 4, 31);
+            return wholeWithin(hashing.cost, 4, 31);
         case 'qt-pbkdf2-sha512':
             return whole(hashing.iterations, 1);
         default:
