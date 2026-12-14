@@ -1,0 +1,45 @@
+{
+  "component": "schema",
+  "case": "model/union/only-objects-tag",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"oneOf\": [{\"type\": \"string\", \"properties\": {\"kind\": {\"const\": \"a\"}}, \"required\": [\"kind\"]}, {\"properties\": {\"kind\": {\"const\": \"b\"}}, \"required\": [\"kind\"]}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [],
+      "entry": {
+        "inline": {
+          "untagged": [
+            {
+              "string": null
+            },
+            {
+              "inline": {
+                "struct": {
+                  "fields": [
+                    {
+                      "name": "kind",
+                      "type": {
+                        "enum": [
+                          "b"
+                        ]
+                      },
+                      "required": true,
+                      "doc": null
+                    }
+                  ],
+                  "rest": "open"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

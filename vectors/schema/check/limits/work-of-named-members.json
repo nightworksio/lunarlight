@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "check/limits/work-of-named-members",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"a\": {}}, \"additionalProperties\": false}"
+      ]
+    ],
+    "limits": {
+      "work": 3
+    },
+    "value": "{\"a\": 1}"
+  },
+  "expect": {
+    "error": "too_much"
+  }
+}

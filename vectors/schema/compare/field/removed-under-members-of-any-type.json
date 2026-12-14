@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/field/removed-under-members-of-any-type",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"a\": {}, \"b\": {}}, \"additionalProperties\": {}}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"a\": {}}, \"additionalProperties\": {}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#.b",
+        "what": "removed",
+        "reader": true,
+        "writer": false
+      }
+    ]
+  }
+}

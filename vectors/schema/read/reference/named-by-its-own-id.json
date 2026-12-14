@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "read/reference/named-by-its-own-id",
+  "input": {
+    "documents": [
+      [
+        "main.json",
+        "{\"$ref\": \"https://example.com/pet.json\"}"
+      ],
+      [
+        "https://example.com/pet.json",
+        "{\"$id\": \"https://example.com/pet.json\", \"type\": \"string\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

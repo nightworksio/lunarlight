@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "model/unmodelled/not-in-a-tagged-option",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"kind\": {\"const\": \"a\"}}, \"required\": [\"kind\"], \"not\": {}}, {\"properties\": {\"kind\": {\"const\": \"b\"}}, \"required\": [\"kind\"]}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unmodelled",
+    "at": "/oneOf/0/not",
+    "keyword": "not"
+  }
+}

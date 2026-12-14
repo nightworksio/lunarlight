@@ -1,0 +1,22 @@
+{
+  "component": "schema",
+  "case": "read/duplicate/another-document-s-id",
+  "input": {
+    "documents": [
+      [
+        "a.json",
+        "{}"
+      ],
+      [
+        "b.json",
+        "{\"$id\": \"a.json\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "duplicate",
+    "document": "b.json",
+    "at": "/$id",
+    "keyword": "$id"
+  }
+}

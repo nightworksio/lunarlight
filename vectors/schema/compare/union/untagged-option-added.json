@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/union/untagged-option-added",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"oneOf\": [{\"type\": \"string\"}, {\"type\": \"integer\"}]}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"oneOf\": [{\"type\": \"string\"}, {\"type\": \"integer\"}, {\"type\": \"boolean\"}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#",
+        "what": "retyped",
+        "reader": true,
+        "writer": true
+      }
+    ]
+  }
+}

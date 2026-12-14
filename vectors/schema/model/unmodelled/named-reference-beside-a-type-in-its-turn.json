@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "model/unmodelled/named-reference-beside-a-type-in-its-turn",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"A\": {\"oneOf\": [{\"$ref\": \"#/$defs/B\"}, {\"properties\": {\"kind\": {\"const\": \"b\"}}, \"required\": [\"kind\"]}]}, \"AB\": {\"not\": {}}, \"B\": {\"$ref\": \"#/$defs/C\", \"type\": \"object\"}, \"C\": {\"properties\": {\"kind\": {\"const\": \"a\"}}, \"required\": [\"kind\"]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unmodelled",
+    "at": "/$defs/AB/not",
+    "keyword": "not"
+  }
+}

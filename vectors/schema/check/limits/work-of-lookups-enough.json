@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "check/limits/work-of-lookups-enough",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"required\": [\"a\", \"b\", \"c\"]}"
+      ]
+    ],
+    "limits": {
+      "work": 4
+    },
+    "value": "{\"a\": 1, \"b\": 2, \"c\": 3}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

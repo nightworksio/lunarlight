@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "model/unmodelled/null-type-beside-a-reference-in-a-union",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"oneOf\": [{\"$ref\": \"#/$defs/A\", \"type\": \"null\"}, {\"type\": \"string\"}], \"$defs\": {\"A\": {}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unmodelled",
+    "at": "/oneOf/0/$ref",
+    "keyword": "$ref"
+  }
+}

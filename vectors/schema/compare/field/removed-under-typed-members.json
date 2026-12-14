@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/field/removed-under-typed-members",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"a\": {}, \"b\": {}}, \"additionalProperties\": {\"type\": \"string\"}}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"a\": {}}, \"additionalProperties\": {\"type\": \"string\"}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#.b",
+        "what": "removed",
+        "reader": true,
+        "writer": true
+      }
+    ]
+  }
+}

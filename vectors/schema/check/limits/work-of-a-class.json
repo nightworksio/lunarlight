@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "check/limits/work-of-a-class",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"pattern\": \"[ace]\"}"
+      ]
+    ],
+    "limits": {
+      "work": 8
+    },
+    "value": "\"a\""
+  },
+  "expect": {
+    "error": "too_much"
+  }
+}
