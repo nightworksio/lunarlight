@@ -241,8 +241,9 @@ impl Ini {
             let taking = self.taking(at);
             let refused = Error::new(Kind::Unclosed, &self.text, taking);
             // The line that would take it in is a setting's, or a header's
-            // or a comment's, which is no setting's.
-            let setting = self.entries.iter().find(|entry| entry.start == taking);
+            // or a comment's, which is no setting's. A logical line starts
+            // past the blanks before it, where a setting's key does.
+            let setting = self.entries.iter().find(|entry| entry.name.start == taking);
             return Err(match setting {
                 Some(entry) => refused.about(&steps(self.section_of(entry), &entry.key)),
                 None => refused,
