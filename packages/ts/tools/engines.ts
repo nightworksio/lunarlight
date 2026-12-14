@@ -448,7 +448,7 @@ function carried(headers: unknown, secrets: string[]): unknown {
     if (headers === undefined) {
         return undefined;
     }
-    return list(headers).map((header) => {
+    return list(headers).map((header): unknown => {
         if (!Array.isArray(header)) {
             return header;
         }
