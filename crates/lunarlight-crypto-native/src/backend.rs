@@ -13,6 +13,7 @@ use std::future::{Future, ready};
 use lunarlight_crypto::{
     Algorithm, Cipher, CryptoError, Curve, KeyKind, Material, NONCE_LENGTH, PrivateKey, PublicKey,
     Sealer, Sealing, SharedKey, Signer, SigningKey, TAG_LENGTH, Verifier, VerifyingKey,
+    ed25519_weak,
 };
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_rand::Random;
@@ -23,7 +24,6 @@ use super::lib::rand::SystemRandom;
 use super::lib::signature::{self, KeyPair as _};
 use super::lib::{aead, hkdf, hmac};
 use super::{Native, SHOWN, ecdsa_pair};
-use crate::weak::weak;
 
 /// The bytes of an Ed25519 signature: a point and a scalar.
 const ED25519_SIGNATURE: usize = 64;
@@ -129,10 +129,10 @@ fn holds(
 /// canonically, it would take, so those are refused first.
 fn ed25519_holds(key: &[u8], message: &[u8], signature: &[u8]) -> bool {
     signature.len() == ED25519_SIGNATURE
-        && !weak(key)
+        && !ed25519_weak(key)
         && signature
             .get(..ED25519_POINT)
-            .is_some_and(|point| !weak(point))
+            .is_some_and(|point| !ed25519_weak(point))
         && holds(&signature::ED25519, key, message, signature)
 }
 

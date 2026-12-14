@@ -65,8 +65,6 @@
 mod on_aws_lc;
 #[cfg(feature = "ring")]
 mod on_ring;
-#[cfg(any(feature = "aws-lc", feature = "ring"))]
-mod weak;
 
 #[cfg(feature = "aws-lc")]
 pub use on_aws_lc::AwsLc;
