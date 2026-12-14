@@ -68,7 +68,7 @@ jiff.workspace = true
 # The tests' messages, written as JSON and read back.
 lunarlight-json.workspace = true
 lunarlight-schedule.workspace = true
-lunarlight-testkit = { workspace = true, features = ["clock", "store"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "schedule", "store"] }
 
 [lints]
 workspace = true

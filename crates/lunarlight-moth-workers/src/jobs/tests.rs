@@ -1,10 +1,10 @@
 use std::error::Error;
 use std::sync::{Arc, Mutex};
 
-use jiff::tz::TimeZone;
 use lunarlight_moth::{App, Fired};
-use lunarlight_schedule::{Cron, Schedule};
+use lunarlight_schedule::Schedule;
 use lunarlight_testkit::answered;
+use lunarlight_testkit::schedule::utc;
 
 use super::*;
 
@@ -40,7 +40,7 @@ fn instant_at(minutes: u64) -> SystemTime {
 
 /// `cron` on UTC's wall clock.
 fn every(cron: &str) -> Schedule {
-    Schedule::new(Cron::parse(cron).unwrap(), TimeZone::UTC)
+    utc(cron).unwrap()
 }
 
 async fn kept(ran: Arc<Ran>, fired: Fired) -> Result<(), Stuck> {
