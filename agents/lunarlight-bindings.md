@@ -8,8 +8,9 @@ the same answers. PHP is the extension alone: a component's PHP class is a
 native class in bindings/php, and its stub and tests sit in
 packages/php/lunarlight. The pure-TS packages must be correct on their own;
 wasm only makes them faster, and is used only when its version matches. Every
-package runs vectors/<component>/. ext-php-rs code is the only place unsafe is
-allowed, and every block carries // SAFETY:. TS packages
+package runs vectors/<component>/. ext-php-rs code (`bindings/php`) and the C ABI
+(`bindings/c`) are the only places unsafe is allowed, and every block carries
+// SAFETY:. TS packages
 must work inside workerd (test with Miniflare), because Workers are a target.
 Record the NativePHP findings in .docs/nativephp.md.
 Never refer to the owner's other projects in code, comments, docs or commits.
