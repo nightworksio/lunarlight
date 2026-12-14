@@ -1,17 +1,19 @@
 // An environment file, read and written as Docker Compose reads it, without disturbing it, as the
 // Rust crate's `Dotenv` does.
 
-import { trimmed, utf8 } from '@nightworksio/lunarlight-bytes';
+import { trimmed, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { ConfigError, placed } from './error.ts';
 import { Limits } from './limits.ts';
-import { type Line, lineEnd, linesOf, removedFrom } from './lines.ts';
+import { type Line, lineEnd, linesOf, taken } from './lines.ts';
 import { closed, unquoted, written } from './quoted.ts';
 import type { DotenvValue } from './value.ts';
 
 /** One setting, and where it is written. */
 interface Entry {
     readonly key: string;
+    /** Where its key is written. */
+    readonly name: number;
     readonly value: DotenvValue;
     /** Where its first line starts. */
     readonly start: number;
@@ -86,29 +88,57 @@ export class Dotenv {
     }
 
     /**
-     * Sets `key` to `value`, written so that Compose reads back exactly `value` and expands nothing
-     * in it. Where the key is set, what follows its `=` is rewritten but for the white space
-     * straight after it; where it is set more than once, the last. A new key is added at the end,
-     * with the file's line end.
+     * Sets `key`, which the file sets, to `value`, written so that Compose reads back exactly
+     * `value` and expands nothing in it. What follows its `=` is rewritten but for the white space
+     * straight after it; where it is set more than once, the last, which Compose reads.
      *
-     * @throws {ConfigError} `key` for a key Compose would not read, `unclosed` where a setting before
-     * it opens a quote nothing closes, which the value written would close, and the bounds of the
-     * limits it was read within over the file it would make
+     * @throws {ConfigError} `key` for a key Compose would not read, `no_path` for one the file does
+     * not set, `unclosed` where a setting before it opens a quote nothing closes, which the value
+     * written would close, and the bounds of the limits it was read within over the file it would
+     * make
      */
     set(key: string, value: string): void {
-        if (!isKey(key)) {
-            throw new ConfigError('key', undefined, [key]);
-        }
+        const entry = this.#found(key);
         const text = this.#text;
-        const entry = this.#last(key);
-        let changed: string;
-        if (entry === undefined) {
-            const end = lineEnd(text);
-            const first = text === '' || text.endsWith('\n') ? '' : end;
-            changed = `${text}${first}${key}=${written(value)}${end}`;
+        const changed = text.slice(0, entry.raw) + written(value) + text.slice(entry.rawEnd);
+        this.#written(key, value, changed);
+    }
+
+    /**
+     * Sets `key` to `value` as {@link Dotenv.set} does, and adds it where the file does not set it:
+     * at the end, with the file's line end.
+     *
+     * @throws {ConfigError} as {@link Dotenv.set}, but for `no_path`
+     */
+    put(key: string, value: string): void {
+        if (this.#last(key) === undefined) {
+            this.insert(key, value);
         } else {
-            changed = text.slice(0, entry.raw) + written(value) + text.slice(entry.rawEnd);
+            this.set(key, value);
         }
+    }
+
+    /**
+     * Adds `key`, which the file does not set, with `value`, where {@link Dotenv.put} adds one.
+     *
+     * @throws {ConfigError} as {@link Dotenv.set}, but for `no_path`, and `key_exists` where the
+     * file sets `key`, at the key it sets last
+     */
+    insert(key: string, value: string): void {
+        checked(key);
+        const entry = this.#last(key);
+        const text = this.#text;
+        if (entry !== undefined) {
+            throw this.#exists(entry, key);
+        }
+        const end = lineEnd(text);
+        const first = text === '' || text.endsWith('\n') ? '' : end;
+        this.#written(key, value, `${text}${first}${key}=${written(value)}${end}`);
+    }
+
+    /** Makes the file `changed`, in which `key` was given `value`, where it reads back. */
+    #written(key: string, value: string, changed: string): void {
+        const text = this.#text;
         const read = new Dotenv(changed, this.#limits);
         // A quote an earlier setting leaves open, which Compose refuses, would close at a quote the
         // value is written in: that setting would read otherwise, and so would every one after it.
@@ -138,16 +168,61 @@ export class Dotenv {
         );
     }
 
-    /** Takes out the lines that set `key` last, and keeps the lines around them. Says whether there were any. */
-    remove(key: string): boolean {
+    /**
+     * Takes out every line that sets `key`, so that no value a later one hid comes back, and keeps
+     * the lines around them.
+     *
+     * @throws {ConfigError} `key` for a key Compose would not read, and `no_path` for one the file
+     * does not set
+     */
+    remove(key: string): void {
+        this.#found(key);
+        const lines = this.#entries.filter((held) => held.key === key);
+        const spans = lines.map((entry): [number, number] => [entry.start, entry.end]);
+        this.#become(new Dotenv(taken(this.#text, spans), this.#limits));
+    }
+
+    /**
+     * Gives every line that sets `key` the key `to`, and changes nothing else.
+     *
+     * @throws {ConfigError} `key` for a key Compose would not read, `no_path` where the file does
+     * not set `key`, and `key_exists` where it sets `to`, at the key it sets last
+     */
+    rename(key: string, to: string): void {
+        checked(to);
+        this.#found(key);
+        const other = this.#last(to);
+        if (key === to) {
+            return;
+        }
+        if (other !== undefined) {
+            throw this.#exists(other, to);
+        }
+        let text = this.#text;
+        for (const entry of this.#entries.filter((held) => held.key === key).reverse()) {
+            text = text.slice(0, entry.name) + to + text.slice(entry.name + key.length);
+        }
+        this.#become(new Dotenv(text, this.#limits));
+    }
+
+    /** The last setting of `key`. @throws {ConfigError} `key` or `no_path` where there is none */
+    #found(key: string): Entry {
+        checked(key);
         const entry = this.#last(key);
         if (entry === undefined) {
-            return false;
+            throw new ConfigError('no_path', undefined, [key]);
         }
+        return entry;
+    }
+
+    /** The refusal of adding `key`, which `entry` sets. */
+    #exists(entry: Entry, key: string): ConfigError {
         const text = this.#text;
-        const start = removedFrom(text, entry.start, entry.end);
-        this.#become(new Dotenv(text.slice(0, start) + text.slice(entry.end), this.#limits));
-        return true;
+        return new ConfigError(
+            'key_exists',
+            placed(utf8(text), utf8(text.slice(0, entry.name)).length),
+            [key],
+        );
     }
 
     #become(read: Dotenv): void {
@@ -157,6 +232,13 @@ export class Dotenv {
 
     #last(key: string): Entry | undefined {
         return this.#entries.findLast((entry) => entry.key === key);
+    }
+}
+
+/** Refuses `key` as `key` where Compose would not read it. */
+function checked(key: string): void {
+    if (!isKey(key)) {
+        throw new ConfigError('key', undefined, [key]);
     }
 }
 
@@ -182,13 +264,16 @@ function entry(
     if (equals < 0) {
         return undefined;
     }
-    let key = trimmed(body.slice(0, equals), ' \t');
+    const before = body.slice(0, equals);
+    let key = trimmed(before, ' \t');
     if (/^export[ \t]/u.test(key)) {
         key = trimmed(key.slice(6), ' \t');
     }
     if (!isKey(key)) {
         return undefined;
     }
+    // The key is the last word before the `=`.
+    const name = line.start + trimmedEnd(before, ' \t').length - key.length;
     const raw = line.start + equals + 1;
     const after = text.slice(raw, line.content);
     const valueAt = raw + after.length - after.replace(/^[ \t]+/u, '').length;
@@ -200,6 +285,7 @@ function entry(
         return [
             {
                 key,
+                name,
                 value,
                 start: line.start,
                 raw: valueAt,
@@ -224,6 +310,7 @@ function entry(
     return [
         {
             key,
+            name,
             value,
             start: line.start,
             raw: valueAt,

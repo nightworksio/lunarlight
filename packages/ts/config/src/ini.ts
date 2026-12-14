@@ -5,7 +5,7 @@ import { lower, trimmed, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes
 
 import { ConfigError, placed } from './error.ts';
 import { Limits } from './limits.ts';
-import { breaks, lineEnd, lineStart, linesOf, removedFrom } from './lines.ts';
+import { breaks, lineEnd, lineStart, linesOf, taken } from './lines.ts';
 import { escaped, escapedKey, IniValue, unescaped, unescapedKey } from './qt.ts';
 
 /** What Qt trims from a key and a section's name: ASCII's white space and a vertical tab. */
@@ -25,6 +25,8 @@ interface Entry {
     readonly value: IniValue;
     /** Where the line it starts on starts. */
     readonly start: number;
+    /** Where its key starts. */
+    readonly name: number;
     /** Where its key ends: what follows, to `raw`, is its `=` and the white space beside it. */
     readonly keyEnd: number;
     /** Its value as written, to the end of its text before a comment. */
@@ -110,45 +112,71 @@ export class Ini {
     }
 
     /**
-     * Sets `key` in `section`, or in no section, to the text `value`, as {@link Ini.setValue} sets
-     * text.
+     * Sets `key` in `section`, or in no section, which the file sets, to `value`, written as Qt
+     * writes it: its value is rewritten, the white space after the `=` and a comment after it kept;
+     * where it is set more than once, the last, which Qt reads.
      *
-     * @throws {ConfigError} as {@link Ini.setValue}
+     * @throws {ConfigError} `key` for an empty key or section, `no_path` for a key the section does
+     * not set, `nested` for a list within a list, `unclosed` where a line before it runs on through
+     * an open quote or a last `\` and would take the value as its own, and the bounds of the limits
+     * it was read within over the file it would make
      */
-    set(section: string | undefined, key: string, value: string): void {
-        this.setValue(section, key, IniValue.text(value));
+    set(section: string | undefined, key: string, value: IniValue): void {
+        const entry = this.#found(section, key);
+        const written = escapedOf(value, section, key);
+        const text = this.#text;
+        const changed = text.slice(0, entry.raw) + written + text.slice(entry.rawEnd);
+        this.#written(section, key, written, changed, entry.raw);
     }
 
     /**
-     * Sets `key` in `section`, or in no section, to `value`, written as Qt writes it. Where the key
-     * is set, its value is rewritten, the white space after the `=` and a comment after it kept;
-     * where more than once, the last. A new key goes after the last setting of the last header of
-     * its section, or straight after that header, with the `=` and its spacing as the setting before
-     * it writes them; a key in no section after the last such key, or before the first section; a
-     * new section at the end, after a blank line.
+     * Sets `key` in `section` as {@link Ini.set} does, and adds it where the file does not set it,
+     * as {@link Ini.insert} adds it.
      *
-     * @throws {ConfigError} `key` for an empty key or section, `nested` for a list within a list,
-     * `unclosed` where a line before the new key's place runs on to the end of the file, through an
-     * open quote or a last `\`, and would take the new line as its own, and the bounds of the limits
-     * it was read within over the file it would make
+     * @throws {ConfigError} as {@link Ini.set}, but for `no_path`
      */
-    setValue(section: string | undefined, key: string, value: IniValue): void {
-        if (key === '' || section === '') {
-            throw new ConfigError('key', undefined, steps(section, key));
+    put(section: string | undefined, key: string, value: IniValue): void {
+        if (this.#last(section, key) === undefined) {
+            this.insert(section, key, value);
+        } else {
+            this.set(section, key, value);
         }
-        const written = escaped(value);
-        if (written === undefined) {
-            throw new ConfigError('nested', undefined, steps(section, key));
-        }
+    }
+
+    /**
+     * Adds `key`, which `section` does not set, with `value`. A new key goes after the last setting
+     * of the last header of its section, or straight after that header, with the `=` and its
+     * spacing as the setting before it writes them; a key in no section after the last such key, or
+     * before the first section; a new section at the end, after a blank line.
+     *
+     * @throws {ConfigError} as {@link Ini.set}, but for `no_path`, and `key_exists` where `section`
+     * sets `key`, at the key it sets last
+     */
+    insert(section: string | undefined, key: string, value: IniValue): void {
+        const asked = checked(section, key);
         const entry = this.#last(section, key);
+        if (entry !== undefined) {
+            throw this.#exists(entry, asked);
+        }
+        const written = escapedOf(value, section, key);
+        const [changed, at] = this.#added(section, escapedKey(key), written);
+        this.#written(section, key, written, changed, at);
+    }
+
+    /**
+     * Makes the file `changed`, in which `key` of `section` was written `written` at `at`: where
+     * what is written reads back as what Qt reads of it, unless a line before it went on over its
+     * own line end and took it in.
+     */
+    #written(
+        section: string | undefined,
+        key: string,
+        written: string,
+        changed: string,
+        at: number,
+    ): void {
         const text = this.#text;
-        const [changed, at] =
-            entry === undefined
-                ? this.#added(section, escapedKey(key), written)
-                : [text.slice(0, entry.raw) + written + text.slice(entry.rawEnd), entry.raw];
         const read = new Ini(changed, this.#limits);
-        // What is written reads back as what Qt reads of it, unless a line before it went on over
-        // its own line end and took it in.
         const back = read.get(section, key);
         if (back === undefined || escaped(back) !== escaped(unescaped(written))) {
             const start = this.#taking(at);
@@ -176,16 +204,70 @@ export class Ini {
         return last;
     }
 
-    /** Takes out the lines that set `key` in `section` last. Says whether there were any. */
-    remove(section: string | undefined, key: string): boolean {
+    /**
+     * Takes out every line that sets `key` in `section`, so that no value a later one hid comes
+     * back, and keeps the lines around them.
+     *
+     * @throws {ConfigError} `key` for an empty key or section, and `no_path` where `section` does
+     * not set `key`
+     */
+    remove(section: string | undefined, key: string): void {
+        this.#found(section, key);
+        const lines = this.#of(section, key);
+        const spans = lines.map((entry): [number, number] => [entry.start, entry.end]);
+        this.#become(new Ini(taken(this.#text, spans), this.#limits));
+    }
+
+    /**
+     * Gives every line that sets `key` in `section` the key `to`, written as Qt writes a key, and
+     * changes nothing else.
+     *
+     * @throws {ConfigError} `key` for an empty key or section, `no_path` where `section` does not
+     * set `key`, and `key_exists` where it sets `to`, at the key it sets last
+     */
+    rename(section: string | undefined, key: string, to: string): void {
+        const asked = checked(section, to);
+        this.#found(section, key);
+        const other = this.#last(section, to);
+        if (key === to) {
+            return;
+        }
+        if (other !== undefined) {
+            throw this.#exists(other, asked);
+        }
+        const written = escapedKey(to);
+        let text = this.#text;
+        for (const entry of this.#of(section, key).reverse()) {
+            text = text.slice(0, entry.name) + written + text.slice(entry.keyEnd);
+        }
+        this.#become(new Ini(text, this.#limits));
+    }
+
+    /** The last setting of `key` in `section`. @throws {ConfigError} `key` or `no_path` */
+    #found(section: string | undefined, key: string): Entry {
+        const asked = checked(section, key);
         const entry = this.#last(section, key);
         if (entry === undefined) {
-            return false;
+            throw new ConfigError('no_path', undefined, asked);
         }
+        return entry;
+    }
+
+    /** The refusal of adding the key `asked` names, which `entry` sets. */
+    #exists(entry: Entry, asked: readonly string[]): ConfigError {
         const text = this.#text;
-        const start = removedFrom(text, entry.start, entry.end);
-        this.#become(new Ini(text.slice(0, start) + text.slice(entry.end), this.#limits));
-        return true;
+        return new ConfigError(
+            'key_exists',
+            placed(utf8(text), utf8(text.slice(0, entry.name)).length),
+            asked,
+        );
+    }
+
+    /** Every setting of `key` in `section`, in the order the file has them. */
+    #of(section: string | undefined, key: string): Entry[] {
+        return this.#entries.filter(
+            (entry) => entry.key === key && this.#sectionOf(entry) === section,
+        );
     }
 
     #become(read: Ini): void {
@@ -361,11 +443,30 @@ function entry(
         key: unescapedKey(key),
         value: unescaped(after),
         start: lineStart(text, start),
+        name: start + trimmedEnd(before, BLANK).length - key.length,
         keyEnd: start + trimmedEnd(before, BLANK).length,
         raw,
         rawEnd: Math.max(raw, equals + 1 + trimmedEnd(after, ' \t').length),
         end: afterLine(text, end),
     };
+}
+
+/** The key path of `key` in `section`. @throws {ConfigError} `key` where either is empty */
+function checked(section: string | undefined, key: string): string[] {
+    const asked = steps(section, key);
+    if (key === '' || section === '') {
+        throw new ConfigError('key', undefined, asked);
+    }
+    return asked;
+}
+
+/** `value` as Qt writes it. @throws {ConfigError} `nested` for a list within a list */
+function escapedOf(value: IniValue, section: string | undefined, key: string): string {
+    const written = escaped(value);
+    if (written === undefined) {
+        throw new ConfigError('nested', undefined, steps(section, key));
+    }
+    return written;
 }
 
 /**

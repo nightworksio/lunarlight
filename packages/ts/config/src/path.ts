@@ -8,6 +8,7 @@ import { Dotenv } from './dotenv.ts';
 import { ConfigError } from './error.ts';
 import { Ini } from './ini.ts';
 import { Limits } from './limits.ts';
+import { IniValue } from './qt.ts';
 import { bare } from './toml-document.ts';
 import { Toml } from './toml-file.ts';
 import { TomlValue } from './toml-value.ts';
@@ -174,13 +175,13 @@ function written(
     checked(path);
     if (format === 'dotenv') {
         const file = Dotenv.read(text, limits);
-        file.set(only(path), value);
+        file.put(only(path), value);
         return file.text;
     }
     if (format === 'ini') {
         const [section, key] = sectionAndKey(path);
         const file = Ini.read(text, limits);
-        file.set(section, key, value);
+        file.put(section, key, IniValue.text(value));
         return file.text;
     }
     if (format === 'toml') {

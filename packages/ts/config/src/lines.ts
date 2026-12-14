@@ -71,16 +71,20 @@ export function breaks(text: string): boolean {
 }
 
 /**
- * Where a line that is taken out starts: where it starts, or, for a last line with no line end,
- * where the line end before it starts.
+ * `text` with the characters of each of `ranges`, in order and apart from one another, taken out.
+ * Where the last ends a text with no line end after its last line, the line end before it goes too,
+ * so that no empty line is left at the end; that line end is the one before what is left of the
+ * text, however many lines taken out come between.
  */
-export function removedFrom(text: string, start: number, end: number): number {
-    if (end < text.length || text.endsWith('\n')) {
-        return start;
+export function taken(text: string, ranges: readonly (readonly [number, number])[]): string {
+    let left = '';
+    let kept = 0;
+    for (const [start, end] of ranges) {
+        left += text.slice(kept, start);
+        kept = end;
     }
-    const before = text.slice(0, start);
-    if (before.endsWith('\r\n')) {
-        return start - 2;
+    if (kept === text.length && !text.endsWith('\n')) {
+        left = left.replace(/\r?\n$/u, '');
     }
-    return before.endsWith('\n') ? start - 1 : start;
+    return left + text.slice(kept);
 }

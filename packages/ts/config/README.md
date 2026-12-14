@@ -19,7 +19,7 @@ import {
 } from '@nightworksio/lunarlight-config';
 
 const env = Dotenv.read('# Where the stack keeps its data.\nDATA=./data\n');
-env.set('TOKEN', '${OTHER}');
+env.put('TOKEN', '${OTHER}');
 env.text; // '# Where the stack keeps its data.\nDATA=./data\nTOKEN="\\${OTHER}"\n'
 env.get('TOKEN')?.text; // '${OTHER}', which Compose expands nothing in
 
@@ -60,17 +60,24 @@ marker.check(written.replace('value', 'mine')).standing; // 'changed'
   kept as written. A key, a section and a value are written as Qt writes
   them.
 - `Toml` reads a TOML file's structure as a TOML reader does, a table or a
-  key defined twice refused among it, and edits it with the edits of the
-  json package's `Session`, which mean what they mean there: `set` a value
-  the file has, `put` one with the keys on the way added, `insert` a key a
-  table lacks, `remove` and `rename`, with every other character as it was,
-  and keeps the text it was read from as `original`. A value is a `TomlValue`: text, an integer within 64 bits as a
-  `bigint`, a boolean, or a list of them; a float, a date and a time read as
-  none. A key added goes where a person would write it: after the last line
-  of its table, as a dotted key from the table that makes it, as an entry of
-  an inline table, or under a header of its own within the same item of
-  every array of tables on its way. Arrays and inline tables nest at most
-  `TOML_DEPTH` deep.
+  key defined twice refused among it, and keeps the text it was read from
+  as `original`. A value is a `TomlValue`: text, an integer within 64 bits
+  as a `bigint`, a boolean, or a list of them; a float, a date and a time
+  read as none. A key added goes where a person would write it: after the
+  last line of its table, as a dotted key from the table that makes it, as
+  an entry of an inline table, or under a header of its own within the same
+  item of every array of tables on its way. Arrays and inline tables nest
+  at most `TOML_DEPTH` deep.
+
+Each of the three is edited with the edits of the json package's
+`Session`, which mean what they mean there: `set` a value the file has,
+`put` one with what is missing on the way added, `insert` a key the file
+or its table lacks, `remove` and `rename`, and for a TOML table `insertAt`
+an index among its members. A key that is missing is refused as
+`no_path`, a step into a value of another kind as `mismatch`, and a key
+added that is there as `key_exists`. Every other character stays as it
+was.
+
 - `get` and `set` reach a value by a dotted path, which `dotted` reads, in
   YAML, INI, `.env` or TOML alike, and in YAML and TOML a value keeps its
   kind where the new text is of it.

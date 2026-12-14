@@ -79,21 +79,34 @@ function answered(input: Fields): unknown {
 }
 
 function dotenv(how: string | undefined, input: Fields, limits: Limits): unknown {
-    const { text: written, key, value } = fields(input, ['text', 'key', 'value']);
+    const { text: written, key, value, to } = fields(input, ['text', 'key', 'value', 'to']);
     const file = Dotenv.read(text(written), limits);
-    if (how === 'read') {
-        return {
-            settings: file
-                .settings()
-                .map(([name, held]) => ({ key: name, value: held.text, refers: held.refers })),
-        };
+    switch (how) {
+        case 'read':
+            return {
+                settings: file
+                    .settings()
+                    .map(([name, held]) => ({ key: name, value: held.text, refers: held.refers })),
+            };
+        case 'set':
+            file.set(text(key), text(value));
+            break;
+        case 'put':
+            file.put(text(key), text(value));
+            break;
+        case 'insert':
+            file.insert(text(key), text(value));
+            break;
+        case 'remove':
+            file.remove(text(key));
+            break;
+        case 'rename':
+            file.rename(text(key), text(to));
+            break;
+        default:
+            throw new TypeError(`no kind of .env case ${String(how)}`);
     }
-    if (how === 'set') {
-        file.set(text(key), text(value));
-        return file.text;
-    }
-    const removed = file.remove(text(key));
-    return { text: file.text, removed };
+    return file.text;
 }
 
 function ini(how: string | undefined, input: Fields, limits: Limits): unknown {
@@ -103,26 +116,41 @@ function ini(how: string | undefined, input: Fields, limits: Limits): unknown {
         key,
         value,
         typed,
-    } = fields(input, ['text', 'section', 'key', 'value', 'typed']);
+        to,
+    } = fields(input, ['text', 'section', 'key', 'value', 'typed', 'to']);
     const file = Ini.read(text(written), limits);
     const named = section === null ? undefined : optional(section);
-    if (how === 'read') {
-        return {
-            sections: file.sections().map((name) => name ?? null),
-            settings: file.settings().map(([held, name, said]) => ({
-                section: held ?? null,
-                key: name,
-                value: shown(said),
-            })),
-        };
+    const given = (): IniValue =>
+        typed === undefined ? IniValue.text(text(value)) : typedOf(typed);
+    switch (how) {
+        case 'read':
+            return {
+                sections: file.sections().map((name) => name ?? null),
+                settings: file.settings().map(([held, name, said]) => ({
+                    section: held ?? null,
+                    key: name,
+                    value: shown(said),
+                })),
+            };
+        case 'set':
+            file.set(named, text(key), given());
+            break;
+        case 'put':
+            file.put(named, text(key), given());
+            break;
+        case 'insert':
+            file.insert(named, text(key), given());
+            break;
+        case 'remove':
+            file.remove(named, text(key));
+            break;
+        case 'rename':
+            file.rename(named, text(key), text(to));
+            break;
+        default:
+            throw new TypeError(`no kind of INI case ${String(how)}`);
     }
-    if (how === 'set') {
-        const given = typed === undefined ? IniValue.text(text(value)) : typedOf(typed);
-        file.setValue(named, text(key), given);
-        return file.text;
-    }
-    const removed = file.remove(named, text(key));
-    return { text: file.text, removed };
+    return file.text;
 }
 
 /** An INI value, as a vector writes one. */
@@ -269,11 +297,21 @@ function ours(how: string | undefined, input: Fields): unknown {
 }
 
 /** The kinds of TOML case that read a file and ask it something. */
-const EDITS = new Set(['read', 'get', 'set', 'put', 'insert', 'remove', 'rename']);
+const EDITS = new Set([
+    'read',
+    'get',
+    'set',
+    'put',
+    'insert',
+    'insert_at',
+    'remove',
+    'rename',
+]);
 
 /**
- * A TOML file read, a value of it got, set, put, inserted, taken out or renamed; or a TOML reader's
- * refusal, or a program's of a setting, which is always answered as one.
+ * A TOML file read, a value of it got, set, put, inserted, inserted at an index, taken out or
+ * renamed; or a TOML reader's refusal, or a program's of a setting, which is always answered as
+ * one.
  */
 function toml(how: string | undefined, input: Fields, limits: Limits): unknown {
     if (how !== undefined && EDITS.has(how)) {
@@ -282,7 +320,8 @@ function toml(how: string | undefined, input: Fields, limits: Limits): unknown {
             path: steps,
             key,
             typed,
-        } = fields(input, ['text', 'path', 'key', 'typed']);
+            index,
+        } = fields(input, ['text', 'path', 'key', 'typed', 'index']);
         const file = Toml.read(text(written), limits);
         const named = () => list(steps).map(text);
         switch (how) {
@@ -305,6 +344,9 @@ function toml(how: string | undefined, input: Fields, limits: Limits): unknown {
                 break;
             case 'insert':
                 file.insert(named(), text(key), tomlTyped(typed));
+                break;
+            case 'insert_at':
+                file.insertAt(named(), number(index), text(key), tomlTyped(typed));
                 break;
             case 'rename':
                 file.rename(named(), text(key));

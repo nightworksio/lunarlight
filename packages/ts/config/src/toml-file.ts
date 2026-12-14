@@ -5,7 +5,7 @@ import { utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { ConfigError, placed } from './error.ts';
 import { Limits } from './limits.ts';
-import { lineEnd, linesOf, removedFrom } from './lines.ts';
+import { lineEnd, linesOf, taken } from './lines.ts';
 import { type Document, read, Refusal } from './toml-document.ts';
 import { dottedKey, type TomlValue } from './toml-value.ts';
 
@@ -23,8 +23,9 @@ const INDENT = /[ \t]*/uy;
  *
  * The edits are those of the json package's `Session` and mean what they mean there:
  * {@link Toml.set} a value the file has, {@link Toml.put} one with the keys on the way added,
- * {@link Toml.insert} a key a table lacks, {@link Toml.remove} and {@link Toml.rename}, and a path
- * that names nothing is refused as there. A refused edit leaves the file as it was.
+ * {@link Toml.insert} a key a table lacks, or {@link Toml.insertAt} an index among its members,
+ * {@link Toml.remove} and {@link Toml.rename}, and a path that names nothing is refused as there. A
+ * refused edit leaves the file as it was.
  *
  * A key path names a value as a `ConfigError`'s `path` holds one: each step a key of a table, the
  * empty key `""` among them, or the index of an item of an array or of an array of tables, from
@@ -169,6 +170,108 @@ export class Toml {
     }
 
     /**
+     * Adds the key `key` with `value` to the table at `path`, as {@link Toml.insert} does, at
+     * `index` among the table's members in the order the file names them: `0` for the first, and
+     * the number of members for after the last.
+     *
+     * The key is written where the member at `index` is: a line before that member's line, with its
+     * indentation, or an entry before its entry in braces. Where that member is a table a header
+     * names, the key goes where {@link Toml.insert} puts it, which is before the header only where
+     * the table's own lines come first; a table only named on the way to a header's is given a
+     * header of its own before that member's.
+     *
+     * @throws {ConfigError} as {@link Toml.insert}, `no_path` where `index` is past the last
+     * member, and `mismatch` where TOML has no place for a key at `index`: a table a header names
+     * comes before the table's own lines, or the key would be written after a member it is to come
+     * before. At the first character that names the member in the way.
+     */
+    insertAt(path: readonly string[], index: number, key: string, value: TomlValue): void {
+        const document = this.#document;
+        const table = path.length === 0 ? 0 : this.#found(path);
+        const steps = [...path, key];
+        const keys = document.table(table)?.keys;
+        if (keys === undefined) {
+            throw this.#refusal('mismatch', table, steps);
+        }
+        const held = keys.get(key);
+        if (held !== undefined) {
+            throw this.#refusal('key_exists', held, steps);
+        }
+        const members = document.members(table);
+        const member = members[index];
+        let text: string;
+        if (member !== undefined) {
+            text = this.#before(table, member, key, value);
+        } else if (index === members.length) {
+            text = this.#added(table, [key], value);
+        } else {
+            throw this.#refusal('no_path', table, steps);
+        }
+        const made = Toml.read(text, this.#limits);
+        // Where the key landed is read back: TOML has no place for it at `index` where it is read
+        // anywhere else.
+        const walk = made.#document.walk(path);
+        const landed = 'found' in walk ? made.#document.members(walk.found) : [];
+        if (landed.findIndex((other) => made.#document.node(other)?.key === key) !== index) {
+            throw this.#refusal('mismatch', member ?? members.at(-1) ?? table, steps);
+        }
+        this.#become(made.#text);
+    }
+
+    /** The text with `key` set to `value` in the table `table`, before its member `member`. */
+    #before(table: number, member: number, key: string, value: TomlValue): string {
+        const document = this.#document;
+        const written = value.written(false);
+        const node = document.node(member);
+        const at = node?.at ?? 0;
+        const how = node?.table?.how;
+        const headed = node?.shape === 'tables' || how === 'header' || how === 'implicit';
+        const held = document.table(table);
+        if (held === undefined) {
+            return this.#text;
+        }
+        if (held.how === 'inline') {
+            return this.#entryBefore(table, at, dottedKey([key]), written);
+        }
+        if (held.how === 'dotted') {
+            const keys = dottedKey([...document.keysFrom(held.owner, table), key]);
+            return document.table(held.owner)?.how === 'inline'
+                ? this.#entryBefore(held.owner, at, keys, written)
+                : this.#lineBefore(at, `${keys} = ${written}`);
+        }
+        if (held.how === 'implicit') {
+            const end = lineEnd(this.#text);
+            const opened = dottedKey(document.headerPath(table));
+            return this.#lineBefore(at, `[${opened}]${end}${dottedKey([key])} = ${written}${end}`);
+        }
+        return headed
+            ? this.#added(table, [key], value)
+            : this.#lineBefore(at, `${dottedKey([key])} = ${written}`);
+    }
+
+    /**
+     * The text with `line` on a line of its own before the line character `at` is on, with that
+     * line's indentation.
+     */
+    #lineBefore(at: number, line: string): string {
+        const after = this.#text.slice(0, at).lastIndexOf('\n') + 1;
+        const start = Math.max(after, this.#document.start);
+        INDENT.lastIndex = start;
+        const indent = INDENT.exec(this.#text)?.[0] ?? '';
+        return this.#spliced([start, start], `${indent}${line}${lineEnd(this.#text)}`);
+    }
+
+    /**
+     * The text with the entry `key = written` in the inline table `table`, before the entry
+     * character `at` is in.
+     */
+    #entryBefore(table: number, at: number, key: string, written: string): string {
+        const members = this.#document.node(table)?.members ?? [];
+        const start = members.find(([from, to]) => from <= at && at < to)?.[0] ?? at;
+        return this.#spliced([start, start], `${key} = ${written}, `);
+    }
+
+    /**
      * Takes out what `path` names: a setting's lines, a member of an array or an inline table with
      * the `,` that parts it from the next, or from the one before where it is the last, or a table's
      * header and section with every line and section of what it holds. Every other character
@@ -262,22 +365,9 @@ export class Toml {
 
     /** Takes out the node `index`, as {@link Toml.remove} says. */
     #cut(index: number): void {
-        const ranges = this.#document.removal(index);
-        // The last line of a text that ends without a line end takes the line end before it, so
-        // that no empty line is left at the end.
-        const last = ranges.at(-1);
-        if (last !== undefined) {
-            last[0] = removedFrom(this.#text, ...last);
-        }
-        let text = '';
-        let kept = 0;
-        for (const [start, end] of ranges) {
-            text += this.#text.slice(kept, start);
-            kept = end;
-        }
         // What is left is shorter and has fewer lines, so it reads within the limits the file was
         // read within.
-        this.#become(text + this.#text.slice(kept));
+        this.#become(taken(this.#text, this.#document.removal(index)));
     }
 
     /** This file made `text`, read within its limits, as it was read in the first place. */

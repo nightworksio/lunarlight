@@ -802,6 +802,11 @@ export class Document {
         return this.node(index)?.table;
     }
 
+    /** The members of the table `index`, in the order the file names them. */
+    members(index: number): number[] {
+        return [...(this.table(index)?.keys.values() ?? [])].sort((a, b) => a - b);
+    }
+
     /**
      * What `path` names: each step a key of a table, or an index of an array or of an array of
      * tables, in decimal digits from 0 without a leading zero.

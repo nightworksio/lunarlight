@@ -3,7 +3,7 @@ import { inspect } from 'node:util';
 import { Options as YamlOptions } from '@nightworksio/lunarlight-yaml';
 import { describe, expect, test, vi } from 'vitest';
 
-import { lineEnd, linesOf, removedFrom } from '../src/lines.ts';
+import { lineEnd, linesOf, taken } from '../src/lines.ts';
 import {
     BYTES,
     ConfigError,
@@ -62,7 +62,7 @@ describe('an error', () => {
         ]);
         expect(asked.message).toBe('the marks could be read as each other or as nothing');
         const open = refusal(() => {
-            Dotenv.read('# a\nA="open\n').set('B', 'a b');
+            Dotenv.read('# a\nA="open\n').put('B', 'a b');
         });
         expect([open.kind, open.at, open.line, open.limit]).toEqual(['unclosed', 4, 2, undefined]);
         expect([open.column, open.path]).toEqual([1, ['A']]);
@@ -70,17 +70,17 @@ describe('an error', () => {
         // It names the setting that opens a quote nothing closes, and not one whose value, read,
         // starts with a quote.
         const quoted = refusal(() => {
-            Dotenv.read('K="\'"\nQ=\'"\'\nA="never closed\nB=1\n').set('B', 'a b');
+            Dotenv.read('K="\'"\nQ=\'"\'\nA="never closed\nB=1\n').put('B', 'a b');
         });
         expect([quoted.at, quoted.path]).toEqual([12, ['A']]);
         // The line a quote left open takes the value into is a setting's, or one of words that is
         // no setting's.
         const taken = refusal(() => {
-            Ini.read('k=1\njust "words\n').set('s', 'b', '2');
+            Ini.read('k=1\njust "words\n').put('s', 'b', IniValue.text('2'));
         });
         expect([taken.kind, taken.at, taken.path]).toEqual(['unclosed', 4, undefined]);
         const named = refusal(() => {
-            Ini.read('[s]\na=x\\\n').set('s', 'b', '2');
+            Ini.read('[s]\na=x\\\n').put('s', 'b', IniValue.text('2'));
         });
         expect([named.kind, named.at, named.path]).toEqual(['unclosed', 4, ['s', 'a']]);
         expect(asked.name).toBe('ConfigError');
@@ -113,7 +113,7 @@ describe('an error', () => {
 
     test('with its path names the setting as a dotted path reads it', () => {
         const open = refusal(() => {
-            Dotenv.read('# a\nA="open\n').set('B', 'a b');
+            Dotenv.read('# a\nA="open\n').put('B', 'a b');
         });
         expect(open.withPath()).toBe(
             'line 2, column 1, setting A: a quote nothing closes would take the value written',
@@ -143,11 +143,11 @@ describe('an error', () => {
             refusal(() => dotted('a..b')),
             refusal(() => new Regions('# >', '# <').put('', 'x', '# < x')),
             refusal(() => {
-                Dotenv.read('A="open\n').set('B', 'a b');
+                Dotenv.read('A="open\n').put('B', 'a b');
             }),
             refusal(() => new Regions('# >', '# <').put('', 'a\nb', '')),
             refusal(() => {
-                Ini.read('').setValue(undefined, 'k', IniValue.list([IniValue.list([])]));
+                Ini.read('').put(undefined, 'k', IniValue.list([IniValue.list([])]));
             }),
         ].map((error) => error.message);
         expect(said).toEqual([
@@ -177,10 +177,21 @@ describe('the lines of a file', () => {
         ]);
         expect(lineEnd('a\r\nb')).toBe('\r\n');
         expect(lineEnd('a')).toBe('\n');
-        expect(removedFrom('a\r\nb', 3, 4)).toBe(1);
-        expect(removedFrom('a\nb', 2, 3)).toBe(1);
-        expect(removedFrom('b', 0, 1)).toBe(0);
-        expect(removedFrom('a\nb\n', 2, 4)).toBe(2);
+        expect(taken('a\r\nb', [[3, 4]])).toBe('a');
+        expect(taken('a\nb', [[2, 3]])).toBe('a');
+        expect(taken('b', [[0, 1]])).toBe('');
+        expect(taken('a\nb\n', [[2, 4]])).toBe('a\n');
+        // The line end that goes is the one before what is left, past every line taken out.
+        const adjacent: [number, number][] = [
+            [4, 8],
+            [8, 11],
+        ];
+        expect(taken('B=1\nA=2\nA=3', adjacent)).toBe('B=1');
+        const apart: [number, number][] = [
+            [0, 4],
+            [8, 11],
+        ];
+        expect(taken('A=1\nB=2\nA=3', apart)).toBe('B=2');
         expect([BYTES, LINES]).toEqual([1_048_576, 100_000]);
     });
 
@@ -210,14 +221,53 @@ describe('a file of settings', () => {
         expect(file.keys()).toEqual(['A', 'B', 'A']);
         expect(file.get('A')?.text).toBe('3');
         expect(file.get('C')).toBeUndefined();
-        expect(file.remove('C')).toBe(false);
+        expect(
+            refusal(() => {
+                file.remove('C');
+            }).kind,
+        ).toBe('no_path');
         expect(JSON.stringify(file.get('B'))).not.toContain('two');
         expect(inspect(file)).not.toContain('two');
         const ini = Ini.read('[a]\nk=secret\n');
         expect(ini.sections()).toEqual(['a']);
         expect(ini.get('a', 'k')?.said()).toBe('secret');
-        expect(ini.remove('b', 'k')).toBe(false);
+        expect(
+            refusal(() => {
+                ini.remove('b', 'k');
+            }).kind,
+        ).toBe('no_path');
         expect(inspect(ini)).not.toContain('secret');
+    });
+
+    test("is edited with json's edits, every line of a key at once", () => {
+        const env = Dotenv.read('# a\nexport A = 1 # one\nB=2\nA=3\n');
+        const missing = refusal(() => {
+            env.set('C', '1');
+        });
+        const there = refusal(() => {
+            env.insert('B', '1');
+        });
+        expect([missing.kind, there.kind, there.at]).toEqual(['no_path', 'key_exists', 23]);
+        env.rename('A', 'C');
+        expect(env.text).toBe('# a\nexport C = 1 # one\nB=2\nC=3\n');
+        env.remove('C');
+        expect(env.text).toBe('# a\nB=2\n');
+        const ini = Ini.read('[s]\nk=1\n[t]\nk=0\n[s]\nk=2\n');
+        const elsewhere = refusal(() => {
+            ini.set(undefined, 'k', IniValue.text('1'));
+        });
+        const held = refusal(() => {
+            ini.insert('s', 'k', IniValue.text('1'));
+        });
+        expect([elsewhere.kind, held.kind, held.path]).toEqual([
+            'no_path',
+            'key_exists',
+            ['s', 'k'],
+        ]);
+        ini.rename('s', 'k', 'Web UI/Port');
+        expect(ini.text).toBe('[s]\nWeb%20UI\\Port=1\n[t]\nk=0\n[s]\nWeb%20UI\\Port=2\n');
+        ini.remove('s', 'Web UI/Port');
+        expect(ini.text).toBe('[s]\n[t]\nk=0\n[s]\n');
     });
 
     test('reads a long run of space inside a key or a value once', () => {
@@ -284,7 +334,7 @@ describe('a file of settings', () => {
 
     test('writes a byte array longer than a call takes arguments', () => {
         const file = Ini.read('');
-        file.setValue(undefined, 'k', IniValue.bytes(new Uint8Array(200_000).fill(0x61)));
+        file.put(undefined, 'k', IniValue.bytes(new Uint8Array(200_000).fill(0x61)));
         expect(file.text).toBe(`k=@ByteArray(${'a'.repeat(200_000)})\n`);
     });
 });

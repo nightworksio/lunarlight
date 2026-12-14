@@ -715,6 +715,62 @@ describe('a key inserted into a TOML file', () => {
     });
 });
 
+describe('a key inserted at an index into a TOML file', () => {
+    const insertedAt = (text: string, path: readonly string[], index: number): string => {
+        const file = Toml.read(text);
+        file.insertAt(path, index, 'k', int(1));
+        expect(file.get([...path, 'k'])?.equals(int(1))).toBe(true);
+        return file.text;
+    };
+    const refused = (
+        text: string,
+        path: readonly string[],
+        index: number,
+        key: string,
+    ): unknown[] =>
+        refusedOf(Toml.read(text), (file) => {
+            file.insertAt(path, index, key, int(1));
+        });
+
+    test('goes at its place among the members', () => {
+        expect(insertedAt('a = 1\nb = 2\n', [], 0)).toBe('k = 1\na = 1\nb = 2\n');
+        expect(insertedAt('a = 1\n  b = 2\n', [], 1)).toBe('a = 1\n  k = 1\n  b = 2\n');
+        expect(insertedAt('a = 1\nb = 2\n', [], 2)).toBe('a = 1\nb = 2\nk = 1\n');
+        expect(insertedAt('\uFEFFa = 1\n', [], 0)).toBe('\uFEFFk = 1\na = 1\n');
+        // Before a member a dotted key or a header names.
+        expect(insertedAt('[t]\nx = 1\ny.z = 2\n', ['t'], 1)).toBe('[t]\nx = 1\nk = 1\ny.z = 2\n');
+        expect(insertedAt('a = 1\n[t]\nx = 1\n', [], 1)).toBe('a = 1\nk = 1\n[t]\nx = 1\n');
+        expect(insertedAt('[t]\nx = 1\n[t.u]\n', ['t'], 1)).toBe('[t]\nx = 1\nk = 1\n[t.u]\n');
+        // Within a dotted table, an inline table, and a dotted table in one.
+        expect(insertedAt('a.b = 1\na.c = 2\n', ['a'], 1)).toBe('a.b = 1\na.k = 1\na.c = 2\n');
+        expect(insertedAt('t = { a = 1, b.c = 2 }\n', ['t'], 1)).toBe(
+            't = { a = 1, k = 1, b.c = 2 }\n',
+        );
+        expect(insertedAt('t = { a.b = 1, a.c = 2 }\n', ['t', 'a'], 0)).toBe(
+            't = { a.k = 1, a.b = 1, a.c = 2 }\n',
+        );
+        // A table only named on the way is given a header before the member.
+        expect(insertedAt('[t.u]\nx = 1\n[t.v]\n', ['t'], 1)).toBe(
+            '[t.u]\nx = 1\n[t]\nk = 1\n\n[t.v]\n',
+        );
+        expect(insertedAt('[t.u]\nx = 1\n', ['t'], 1)).toBe('[t.u]\nx = 1\n\n[t]\nk = 1\n');
+        // An item of an array of tables.
+        expect(insertedAt('[[p]]\nn = 1\n[p.s]\n', ['p', '0'], 1)).toBe(
+            '[[p]]\nn = 1\nk = 1\n[p.s]\n',
+        );
+    });
+
+    test('is refused where TOML has no place for it, past the members, or as insert is', () => {
+        // A header that names a member comes before the table's own lines.
+        expect(refused('[t.u]\n[t]\nx = 1\n', ['t'], 0, 'k')).toEqual(['mismatch', 3, ['t', 'k']]);
+        // After the last member, which a header names after the table's lines.
+        expect(refused('[t]\nx = 1\n[t.u]\n', ['t'], 2, 'k')).toEqual(['mismatch', 13, ['t', 'k']]);
+        expect(refused('a = 1\n', [], 2, 'k')).toEqual(['no_path', 0, ['k']]);
+        expect(refused('a = 1\n', [], 0, 'a')).toEqual(['key_exists', 0, ['a']]);
+        expect(refused('a = 1\n', ['a'], 0, 'k')).toEqual(['mismatch', 0, ['a', 'k']]);
+    });
+});
+
 describe('a key renamed in a TOML file', () => {
     const renamed = (text: string, path: readonly string[], key: string): string => {
         const file = Toml.read(text);
