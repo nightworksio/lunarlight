@@ -415,7 +415,7 @@ pub const SPEC: Spec<Layer> = Spec {
         Part {
             layer: Layer::Values,
             label: "L1 values",
-            files: &[".docs/spec/l1.md"],
+            files: &[".docs/spec/l1.md", ".docs/spec/l1-formats.md"],
         },
         Part {
             layer: Layer::Engines,

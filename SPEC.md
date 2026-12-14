@@ -295,7 +295,8 @@ Each layer's components are described in a file of their own:
 - [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`,
   `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `slack`,
   `bytes`, `calendar`.
-- [L1 values](.docs/spec/l1.md): `http`, `socket`, `problem`, `locale`,
+- [L1 values](.docs/spec/l1.md), and [those that read and write a written
+  form](.docs/spec/l1-formats.md): `http`, `socket`, `problem`, `locale`,
   `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`,
   `ident`, `gitconfig`, `crypto` and `crypto-rustcrypto`.
 - [L2 engines](.docs/spec/l2.md), and [those that speak to

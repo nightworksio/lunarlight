@@ -1,0 +1,448 @@
+# Lunarlight — specification, L1 formats
+
+Part of [SPEC.md](../../SPEC.md), whose section 2.2 places every layer
+and says what a component of each may use. These are the values that
+read and write a text in a written form, a data format, a stream of
+events, a version, a schedule, an identifier or a name in code; the
+others are in [L1 values](l1.md).
+
+## L1 `lunarlight-xml` (Rust only)
+
+- XML a stranger wrote, read over `quick-xml` with the bytes of every part:
+  an element's name, start tag, end tag, inside and whole; an attribute's
+  name, value and quote; each text, CDATA section, comment and instruction.
+  A caller edits a file by replacing one range, and every other byte stays
+  as it was.
+- `parse` reads a whole `Document`. `Reader` reads an event at a time and
+  reads one element into a tree on request, so a large file is never held
+  whole.
+- `decoding` reads a document's bytes as XML 1.0's appendix F tells their
+  encoding, through `lines`: UTF-8 or UTF-16, with or without a byte order
+  mark, `<` telling UTF-16 without one. An encoding the declaration names
+  is not read.
+- No document type is read. One is refused, or, where the caller allows
+  it, one that only names its definition, as a property list does, is
+  passed over. A reference reads as one of XML's five entities or as a
+  character by its number that XML allows. Any other is as `Entities`
+  says: an error (`Refused`, the default), text that says what it is
+  written in (`Kept`), or what HTML's name of it says, with any other name
+  kept (`Html`, with the `html` feature). Nothing a document declares is ever expanded. A character
+  XML does not allow is refused however it is written.
+- The caller sets the depth: 128 holds every document written by hand or
+  by a tool. A cap on the text one element holds is optional. Time and
+  memory are linear in the text.
+- HTML, with the `html` feature and `Options::html`, read by a tokenizer
+  of the crate that
+  follows WHATWG's, into the same events, elements and ranges, so a
+  template is edited as an XML file is. Every byte is in exactly one
+  event. Void elements, attributes unquoted, without a value or written
+  twice, raw text in `script` and `style`, escapable raw text in `title`
+  and `textarea`, HTML's named references (the legacy ones without `;`
+  included) and numbered ones, bogus comments, the document type, SVG and
+  MathML with their self-closing tags and CDATA. An end tag left out is
+  implied where WHATWG's tree construction implies it, as an end with an
+  empty range, and a tag that closes or opens nothing is a stray event.
+  Template syntax (`{{ }}`, `{% %}`, `@lang`) is text.
+  `html::is_reference_name` says whether a name is one of WHATWG's list,
+  for a writer of Markdown that escapes an `&` only before a reference a
+  CommonMark reader decodes. It is a token
+  stream, not a tree builder: nothing is moved or made up, so the adoption
+  agency, foster parenting and the elements a browser adds are left out.
+  Only a tag the text ends in is refused, besides the limits; time is
+  linear in the text times the depth. The feature is off by default: the
+  tokenizer and the table of names are most of what the crate weighs, and
+  a reader of XML alone, as `statement` is, carries neither. `markdown`,
+  `feed` and the `lunarlight` crate turn it on.
+- An error is a kind, a byte offset and a line, never a part of the
+  document.
+- `Escape` writes text and attribute values that read back as they were
+  given, with the file's line ends and its habit for `>`, and keeps the
+  inline markup the caller accepts. A character XML cannot hold in any
+  spelling, such as a control character, is refused rather than written;
+  `is_char` is the test the reader applies too.
+- Rust only, as `facts` is. PHP and TypeScript have XML and HTML readers
+  of their own, and the engines that read XML hold their answers in their
+  own vectors, so there is no `vectors/xml/`.
+
+## L1 `lunarlight-json`
+
+- JSON as RFC 8259 defines it, read with the bytes of every value: each
+  value's span, and each key's and string's spelling and what it says. A
+  number is kept as it is written. A key an object repeats is kept, marked
+  as hidden by the later one and listed, never dropped. A byte order mark
+  is passed over. No comments, no comma after the last member, no quote
+  but `"`. What a string's escapes are read into is held apart from the
+  text and wiped when its document is let go of, or the string refused
+  partway, so a secret read from JSON leaves no copy behind.
+- The tree is one list, in the order the values start, read with a list
+  of what is open: nothing makes a call for each level, to read, walk,
+  write or let go of a tree. The caller sets the size (1 MiB by default)
+  and the depth (128), and time is linear in the text.
+- Edits by path: `set`, `put` (which adds the keys on the way), `insert`
+  and `insert_at`, `remove` (with every member of that key) and `rename`.
+  Each is planned as `Edits`, the byte ranges to replace, which a caller
+  applies or replays itself, and touches only the bytes it must. What is
+  added follows the document: its line end, indentation, colon, leading
+  or trailing commas, its keys' order where they are in one, and its
+  escapes (`\u` beyond ASCII, `\/`, punctuation it escapes, the case of
+  hex digits). An edit that would make a text the limits refuse is
+  refused.
+- `Session` makes several edits on one text, each planned on the text the
+  ones before it left, and answers them as byte ranges of the text it was
+  given: an untouched byte is in none, an undone edit leaves none, and a
+  refused one leaves the text as it was. Its copies of the text are wiped.
+- `canonical` writes a value as RFC 8785, the JSON Canonicalization
+  Scheme, writes it, for a hash or a signature over it. A value whose
+  canonical form would not be what its author wrote has none: an object
+  with a key twice, a number past the largest double, and, unless the
+  caller asks for it rounded, an integer that no double holds.
+- An error is a kind, a byte offset and a line, never a part of the
+  document.
+- `quoted` writes one string as JSON, as `JSON.stringify` and the
+  canonical form write it: the quote, the backslash and the control
+  characters escaped, and every other character as it is. A writer of a
+  message, a frame or a claim that needs one string in JSON takes it from
+  here, so every language writes the same bytes. `New::compact` writes a
+  whole value so on one line, and `New::indented` over lines, with the
+  caller's indent and line end, as a file is written and `serde_json`
+  writes it pretty.
+- `Pointer` (RFC 6901), read within `Limits`, and resolved by
+  `Document::pointed`.
+- With the `serde` feature, `strict` reads JSON through serde into a
+  caller's types as `serde_json` does, a struct, at any depth, from an
+  object alone, so a reader in Rust refuses the array its twins refuse.
+- A TypeScript package reads as the crate reads, with each value's
+  bytes, a key written twice noticed and the same refusals by the same
+  kinds, writes `quoted`, `compact` and `indented` as `quoted`,
+  `New::compact` and `New::indented` do, and edits as the crate does, half
+  a surrogate pair written as U+FFFD; the canonical form is Rust's.
+  The packages that read a stranger's JSON (`oauth`, `gateway`,
+  `activitypub`, `forge`) read it with it. `Node::duration` reads a
+  number as a span of time in seconds or milliseconds, in decimal as it
+  is written, fraction and exponent included, a part of a nanosecond
+  taken as a whole one, and nothing for a number below nothing or longer
+  than a `Duration` holds. `vectors/json/` holds every answer.
+
+## L1 `lunarlight-yaml`
+
+- YAML a stranger wrote, read within bounds into the values the core
+  schema of YAML 1.2.2 says it holds, whatever a `%YAML` directive says:
+  `yes`, `no`, `on`, `0b101` and `2001-12-14` are text, as YAML 1.1 did not
+  read them. The syntax is YAML 1.2, as `saphyr-parser` reads it. `read`
+  reads the one document of a text and `read_all` every document of a
+  stream, each value a `Node` that knows where it starts. What readers
+  disagree on is refused by name: any tag, a merge key, a key that is not
+  a scalar or is written twice, an alias inside the value it names, and an
+  integer that 64 bits do not hold. An alias is the very node its anchor
+  is on, never a copy. The bytes, the depth and the number of values are
+  bounded, each counted with every alias expanded as the text is read, so
+  a "billion laughs" is refused at the first alias that passes a bound and
+  nothing is expanded to find out. An error is a kind, a byte offset and a
+  line, never a part of the document, and behind the `problem` feature it
+  explains itself as a `Problem`. `vectors/yaml/` holds the YAML test
+  suite's cases beside its own.
+- A file of settings may name a value it keeps elsewhere by a tag its own
+  program reads, as `password: !secret db_password` does. With
+  `Options::tags`, off by default, a tagged scalar is read as the text it
+  says, with its tag as written, which `Node::tag` answers; a tag is not
+  followed, so `!!int 5` is the text `5`. A tag on a sequence or a
+  mapping is still refused. A value set over a tagged scalar takes the
+  place of its tag too: what the caller wrote is the value, and a tag such
+  as `!secret` would make it mean something else.
+- `edit::set` writes a scalar at a path with every other byte of the text
+  as it was, comments and blank lines among them, in the style the old
+  value was written in where that style holds the new one; `edit::put`
+  also adds the keys on the way that a block mapping does not have, each
+  on a line of its own after the mapping's last member, at the column of
+  its keys and with the text's own line end. A path to a key or an index
+  that is not there, through a scalar, to a sequence or a mapping, through
+  an alias or an anchor, or that would add a key to a flow mapping is
+  refused, each by a kind of its own. `config` and `markdown`'s front
+  matter edit YAML with it.
+- A TypeScript package reads, refuses and edits as the crate does, with
+  the same options, and answers `vectors/yaml/`.
+
+## L1 `lunarlight-sse`
+
+- `sse` reads, writes and resumes Server-Sent Events as the HTML standard
+  defines them. `Parser` reads one connection fed in chunks, and any split
+  of a stream gives the same events, the same reconnect state and the same
+  refusal. `Frame` writes an event, and a writer cannot be made to start a
+  field: an id or a name that would end its line is refused. `Reconnect`
+  is the last event id a `Last-Event-ID` header can carry, as `http`'s
+  rule of a header's value says, and the wait `retry` asked for: an event
+  keeps the id its stream set, and the reconnection keeps the last before
+  it that the header can carry, so a stream cannot stop its reader
+  reconnecting. An id to resume from that the header cannot carry is
+  refused (`id_unsendable`).
+- The bytes of a line, of one event's data, and held at once are bounded
+  by `Limits`. An event's `Debug` says how long its data is, never what it
+  says. Vectors under `vectors/sse/`, which the TypeScript package
+  answers with the same parser, writer and reconnect state.
+
+## L1 `lunarlight-version` (Rust + TS)
+
+- `version` reads and orders SemVer, Composer, PEP 440 and image tags,
+  each in the `Scheme` its source writes. Versions of two schemes, and
+  tags that are not versions, are untellable rather than guessed. `Step`
+  names the part that moved between two. A version is read within
+  `Limits`, 256 bytes by default, and a number past what the scheme's own
+  readers hold is refused. A tag is at most `MOST_TAG_BYTES` (128)
+  characters of ASCII, as the registry grammar writes it, public so a
+  caller's own refusal names the same bound. Vectors under
+  `vectors/version/`.
+- `Bump::read` reads what a dependency bot's pull request proposes from
+  its title: the package, the version it goes from where the title says,
+  and the one it goes to. It reads Dependabot's `Bump x from a to b` and
+  `Update x requirement from a to b`, Renovate's `Update dependency x to
+  v2` and `Pin dependency x to 1.2.3`, Snyk's `Upgrade` and `Security
+  upgrade`, and the `Update` and `Pin` forms of pyup, Scala Steward and
+  Depfu, after tags in brackets, a conventional commit's type and a
+  gitmoji, and before a bot's suffix (a space, then `in …`, `(…)`, `[…]`
+  or `- …`), keywords in either case. A Renovate manager's topic words
+  (`Rust crate`, `module`, `action`, `Docker tag`, `digest`, …) are left out of
+  the package, so one package is one whichever bot names it. A title that
+  is no bot's is `None`, never an error: a group or a list of packages, a
+  version with no digit or, outside a requirement, with a space, and a
+  title past `MOST_TITLE_BYTES`, 1024. A `v` before a digit is left off a
+  version. `Bump::step` reads the two versions in a scheme the caller
+  names, and `Bump::size` reads them as one to three numbers joined by
+  dots, for a caller that does not know the scheme: the first of the
+  major, the minor and the patch that moved, a missing number read as
+  zero, `same` where none did, and nothing for a pre-release, a
+  requirement or a fourth number.
+- A `BumpPattern` is what a program's configuration writes for a bot
+  `Bump::read` does not know: `{package}`, `{from}` and `{to}` for what
+  they name, `*` for any run, and every other character for itself, ASCII
+  letters in either case. It reads a whole title into the same `Bump`,
+  each part from the first taking the shortest run that lets the rest
+  match, a version the whole run up to white space with a `v` before a
+  digit left off; `to` is `None` where the pattern names no `{to}`. Its
+  match is a table of each part against each character, so its time is
+  their product however many `*` it holds. A pattern past
+  `MOST_PATTERN_BYTES`, 1024, is refused as `too_long`; then one that
+  leaves a `{` open as `unclosed`, names another placeholder as
+  `unknown`, names one twice as `repeated` or names no `{package}` as
+  `no_package`, each a `PatternError`. `Bump::read_with` reads a title by
+  a configuration's patterns first and by the bots' forms after them.
+- `Bumps::read` reads every package a dependency bot's commit message
+  bumps, from its text (``Updates `x` from a to b``, `Bumps [x](…) from a
+  to b.`) and from the `updated-dependencies:` block Dependabot appends,
+  whose `dependency-type`, `update-type` and `dependency-group` it keeps. The
+  subject must be a bot's too: a title `Bump::read` reads, a group's title
+  (`Bump the x group … with N updates`, `declared` keeps N) or a list of
+  the packages the body names. Each update says its `Evidence`: the text
+  alone, where the block names no version of it (its other fields kept
+  where it names the package), the block alone (no version it goes from),
+  both, or both with different versions, where the text's stand. The block
+  is read as the few lines Dependabot writes, never as YAML. A message past
+  `MOST_MESSAGE_BYTES`, 262144, is `None`, as is any that is no bot's; no
+  more than `MOST_UPDATES`, 256, are kept. The TypeScript package carries
+  `readBump`, `readBumps`, `BumpPattern` and `bumpSize` and answers
+  `vectors/version/bump/`, `message/` and `pattern/`; the rest of the
+  crate is Rust's.
+
+## L1 `lunarlight-codegen`
+
+- `codegen` is what a code generator writes for Rust, TypeScript (which
+  JavaScript reads alike), PHP and Python. `words` splits a name into runs
+  of ASCII letters and digits, and again where an upper-case letter follows
+  a lower-case one or begins a word after an acronym, a digit carrying on
+  its word; every other character, beyond ASCII among them, parts words, so
+  a generated name holds no letter that looks like another. `Casing` joins
+  the words in five cases, the same in every language (`HttpServer`, never
+  `HTTPServer`), with `_` between two runs of digits.
+- Each language's reserved words for a type, a function, a variable and a
+  member are written out from the source each cites: the Rust Reference
+  (edition 2024), ECMAScript 2025 and TypeScript's checker, the PHP Manual
+  (read in any case), and Python 3.13's `keyword.kwlist`. `unreserved`
+  writes a raw identifier in Rust where one can be and `_` after the word
+  elsewhere; `identifier` cases a text, puts `_` before a leading digit,
+  and gives none for a text without a word or in kebab case.
+- `literal` writes a string literal the language reads back as exactly its
+  text: the quote, the backslash and PHP's `$` escaped, and every control
+  character, every character `shown` calls invisible and every space other
+  than U+0020 written as the language's escape, all of non-ASCII on
+  request. It takes the preferred quote unless the other needs fewer
+  escapes, and never writes a form that interpolates.
+- `Writer` indents lines and writes doc comments and comments whose text
+  ends nothing early: no `*/`, no PHP `?>`, no line separator, and no
+  coding declaration on Python's first two lines. It uses `shown`, in the
+  layer below. The TypeScript package answers `vectors/codegen/`.
+
+## L1 `lunarlight-schedule`
+
+- `schedule` reads five-field cron expressions (numbers, `*`, ranges,
+  steps and lists, Sunday as 0 or 7) and the shortcuts `@hourly`,
+  `@daily`, `@weekly` and `@monthly`, within 1024 bytes. Names, `L`, `W`,
+  `#`, `?`, any other shortcut, a sixth field and days that never occur
+  are refused, each with a kind of its own. As Vixie cron reads them, a
+  day field that starts with `*`, as `*/2` does, narrows nothing: a day
+  then matches both fields, and only where both day fields narrow is
+  either one matching enough.
+- A `Schedule` is a `Cron` in a caller's `jiff` zone; its fire times come
+  one after another from `next_after` or a lazy `fires`, which the caller
+  bounds. `Quiet` is an `HH:MM-HH:MM` window in a zone, one stretch a day.
+  A time the clocks skip happens once, when they jump; a time they repeat
+  happens once, the first time; no job is lost and none runs twice. Now is
+  read through `Clock`. Vectors under `vectors/schedule/`, written for
+  zones whose clocks change, and a TypeScript package that answers them.
+- `Weekly` is quiet hours on chosen days of the week: parts joined by `;`,
+  each `Days` (`Mon` to `Sun` in any case, alone or as ranges that may run
+  past Sunday, joined by `,`) and a window, or days alone for the whole of
+  each day, within 1024 bytes. A part that crosses midnight is the day's it
+  starts on. The parts are joined on the wall clock as minutes of the week
+  and placed in the zone as `Quiet`'s stretch is; two that the clocks bring
+  together over a skipped stretch are one stretch too, so `Mon-Fri
+  22:00-07:00; Sat-Sun` is one stretch from Friday at 22:00 to Monday's
+  midnight. A window that holds every minute of the week has no stretch
+  that ends and is refused as `always`, and days that are none as `days`.
+  The days are named, as a configuration names them; a cron expression
+  reads numbers alone. `vectors/schedule/weekly/` holds its answers.
+- `instant` places a wall-clock time in a zone for any caller, with a
+  `Gap`: the jump, which schedules and windows read by, or RFC 5545's
+  shift by the gap's length, which a calendar's events keep their length
+  by; a time the clocks repeat is the first either way. The TypeScript
+  package makes it public with its wall clock, to the second, and its
+  calendar's counts, so a component above uses them rather than its own.
+
+## L1 `lunarlight-csv`
+
+- CSV read from the bytes a person or a tool exports. `Reading` reads
+  bytes through `lines`: UTF-8 without its byte order mark, UTF-16 in the
+  byte order its mark says, and, where the caller asks, bytes that are not
+  UTF-8 as Windows-1252. It reads text already read too, its mark left out.
+  Each row has its cells and the line it starts on.
+- A cell may be quoted, and then holds the delimiter, a line end or a
+  doubled quote; a quote opens a cell only at its very start. A row ends at
+  `\n`, with the `\r` before it outside quotes; a `\r` inside quotes, and
+  one no `\n` follows, is a character of its cell.
+- The delimiter is a `Delimiter`, one of `,`, `;`, tab and `|`: the
+  caller's, or the one under which the first row has the most cells, the
+  first of them on a tie and `,` where none cuts it.
+- `Limits` bound the file's bytes, counted before they are decoded, its
+  rows, one row, the cells of a row and of the whole file, and one cell,
+  each held as the file is read, where a character starts; a row's line end
+  counts toward none. A
+  refusal names the limit and the line of its row. A byte that is not text is
+  refused with its byte and line, never replaced.
+- `Writer` writes a row, its cells guarded and quoted, ended with `\r\n`;
+  `MARK` is the byte order mark that makes Excel read UTF-8. A cell is
+  quoted where it holds a quote, a line end or any of the four delimiters,
+  so that it reads back whole whichever a reader finds, or starts with a
+  byte order mark, which a reader takes for the file's own at its start.
+- `guarded` puts a `'` before a cell a spreadsheet would run as a formula:
+  one that starts with a tab or a carriage return, or whose first sign
+  after spaces, tabs and line ends is `=`, `+`, `-`, `@` or a full-width
+  form of one, as OWASP advises, but a plain decimal number (an optional
+  sign, digits, and optionally a `.` and digits, as `-5` and `+5.5`),
+  which a spreadsheet reads as a number. A cell of `'`s before such a cell
+  is guarded too, so `unguarded` takes the guard off exactly where it was
+  put on and every cell reads back as it was written.
+- `statement` reads its CSV files through it. Vectors under `vectors/csv/`,
+  which the TypeScript package answers too.
+
+## L1 `lunarlight-ident`
+
+- The standard identifiers a business is given or asked for, each read by
+  its issuer's rule and written in one normal form, so that two spellings
+  of one number are one value. Each reader passes over the spaces (no-break
+  and thin ones too), hyphens and dots written between groups, reads
+  letters in either case, and refuses any other character and text longer
+  than `MOST_BYTES`. A refusal is an `Error` of a `Scheme` and a `Kind`,
+  and holds none of the text, as a VAT or phone number is a person's data.
+- `Gtin`: 8, 12, 13 or 14 digits by GS1's check digit, kept at their own
+  length, and given at the 14 GS1 keeps them in. `restricted` tells a
+  number GS1 keeps out of open trade from its prefix at the length it is
+  read at: `02` and `20` to `29` within a region, `04` within a company,
+  and a GTIN-8's `0` and `2` within a company. A GTIN-12 is a GTIN-13
+  after a zero, and a GTIN-14 is read by what follows its indicator.
+- `Iban`: a country's code, two check digits and an account, each
+  country's length by SWIFT's IBAN Registry (`IBAN_LENGTHS`), and MOD
+  97-10 by ISO 7064; check digits of `00`, `01` and `99`, which the
+  standard never gives, are refused. Written as one string, or printed in
+  groups of four.
+- `Vat`: a number of a member state, or of Northern Ireland as `XI`, by
+  that state's own check. Greece's prefix is `EL` and its ISO 3166 code is
+  `GR`: a number written with `GR` is read and written with `EL`, and
+  `Country` gives both. A Dutch number holds to either of its two checks,
+  the 11-test of a business's number or the MOD 97-10 of a sole trader's,
+  with `NL` before it. Belgium's nine digits and Greece's eight are
+  written with the leading zero the standard form has. `Vat::read_in`
+  reads a number of a country an address names, with its prefix or
+  without.
+- `Kvk`: the eight digits of a number of the Dutch Chamber of Commerce,
+  with no check digit, a leading zero kept.
+- `Postcode`: a Dutch postcode, four digits not starting with `0` and two
+  letters other than `SA`, `SD` and `SS`, written `1234 AB`.
+- `Phone`: E.164's international form, `+` and 7 to 15 digits, its
+  calling code not starting with `0`. A number written for its own country
+  is read under a `Dialling`, the country's calling code, trunk prefix and
+  exit prefix, which the caller gives; a trunk digit in brackets after the
+  code, as in `+31 (0)6 1234 5678`, is left out. Without a table of each
+  country's numbering plan it cannot tell where the calling code ends,
+  whether a number is given out, or whether it reaches a mobile, and
+  claims none of them. `dialled_from` gives the digits dialled for it from
+  a country.
+- `eleven_test` and `mod_97_10`: the 11-test of nine digits and ISO
+  7064's MOD 97-10 of digits and capitals, each the sum alone, for a
+  caller that checks a value of its own by one, as `redact` does of what
+  it finds.
+- The error explains itself behind `problem`. Vectors under
+  `vectors/ident/`, which the TypeScript package answers too.
+
+## L1 `lunarlight-gitconfig` (Rust only)
+
+- git's config files read as git's own reader, `config.c`, reads them, with
+  no `git` to run, so that a program in a checkout knows where `origin`
+  points and who commits. Nothing touches a disk: the caller finds and
+  reads each file.
+- `GitConfig::read` reads a file's text into its settings, in order, and
+  refuses it on the line git refuses, by an `Error` of a `Kind`: `header`,
+  a section's header not written as git writes one; `key`, a line that is
+  no header, setting or comment, or a name followed by something other
+  than `=`; `escape`, a `\` before a character git does not escape;
+  `unclosed`, a quote its line does not close; or `too_large`, past
+  `Limits`, a mebibyte by default, refused before it is read. A refusal
+  at the end of a file is on its last line, where git names the line after.
+- An `Entry` has its section and its key in lower case and its subsection
+  as written: `[remote "origin"]`, where a `\` before any character is
+  that character, and the older `[remote.origin]`, which holds it in lower
+  case; a dot in a section's name parts it from a subsection. A value has
+  the white space around it left out and that inside it kept, a quote's
+  marks left out and its white space kept, a `#` or `;` outside quotes
+  starting a comment, and `\t`, `\b`, `\n`, `\\` and `\"` read, a `\` at
+  a line's end carrying it on. A name with no `=` has no value, which git
+  reads as true. A byte order mark before the file is passed over, a
+  `\r\n` is one line end, and a setting before any section is kept with
+  an empty section, which no name reaches. A header may have a setting or
+  a comment after it on its line.
+- `get` and `all` reach a setting by the name git writes, the section and
+  the key in any case and the subsection everything between the first dot
+  and the last, as written; `get` answers the last, which git reads.
+  `subsections` names a section's subsections, each once, in order.
+- Includes are the caller's: `includes` names each `[include]` and
+  `[includeIf "<condition>"]` path with its condition as written, and
+  `with_includes` puts the config of each file the caller reads in the
+  include's place, so the settings after it override the file's. Whether
+  a condition holds, where a relative path or `~` leads, and how deep to
+  go are the caller's.
+- `remote_url` is the first `url` of a remote, as git fetches from it,
+  rewritten by the longest `url.<base>.insteadOf` that starts it, the
+  first of two as long. `Remote` reads a URL into the host of its forge,
+  in lower case, without a port and an address of IPv6 in its brackets,
+  and the repository's path, without `.git` or a `/` at either end: from
+  `scheme://[user@]host[:port]/path` and from `[user@]host:path`, where no
+  `/` comes before the `:`. A path on the machine, a `file://` URL and a
+  path of fewer than two names, or with an empty one, are none. It keeps
+  no user or password.
+- `author` and `committer` are `author.*` or `committer.*` where the config
+  gives them, else `user.name` and `user.email`, a name with no value
+  passed over; the environment, which git reads first, is the caller's.
+- `git_dir` reads a `.git` file, which a linked worktree or a submodule
+  holds in place of a directory, as git does: `gitdir:`, a space and a
+  path, with the line ends after it left out.
+- A `GitConfig` prints how many settings it has and an `Entry` its name
+  and its value's length, never a value: a remote's URL may carry a token.
+  The error explains itself behind `problem`. Vectors under
+  `vectors/gitconfig/`, those named `git-…` answered by git itself.
