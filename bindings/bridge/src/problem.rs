@@ -459,7 +459,9 @@ mod tests {
     #[test]
     fn a_retry_waits_twice_as_long_each_time_until_its_attempts_are_spent() {
         let tried = |given: Value| retry(&given.to_string()).map(|text| answer(&text));
-        let default = |attempt| json!({ "retry": { "attempts": 3 }, "attempt": attempt, "draw": null });
+        let default = |attempt: u32| {
+            json!({ "retry": { "attempts": 3 }, "attempt": attempt, "draw": null })
+        };
         assert_eq!(
             tried(default(1)),
             Ok(json!({ "wait_ms": 200, "said": null }))
@@ -473,12 +475,12 @@ mod tests {
             Ok(json!({ "wait_ms": null, "said": "still failing after 3 attempts" }))
         );
         let waits = json!({ "first_ms": 1000, "longest_ms": 1500, "jitter": false });
-        let given = json!({ "retry": { "attempts": 4, "backoff": waits }, "attempt": 3, "draw": null });
+        let held = json!({ "attempts": 4, "backoff": waits });
+        let given = json!({ "retry": held, "attempt": 3, "draw": null });
         assert_eq!(tried(given), Ok(json!({ "wait_ms": 1500, "said": null })));
         let jittered = json!({ "first_ms": 1000, "longest_ms": 60000, "jitter": true });
-        let drawn = |draw: u64| {
-            tried(json!({ "retry": { "attempts": 4, "backoff": jittered }, "attempt": 2, "draw": draw }))
-        };
+        let spread = json!({ "attempts": 4, "backoff": jittered });
+        let drawn = |draw: u64| tried(json!({ "retry": spread, "attempt": 2, "draw": draw }));
         assert!(drawn(65535).is_ok());
         let refused = drawn(65536).unwrap_err();
         assert_eq!(refused.kind, "out_of_range");

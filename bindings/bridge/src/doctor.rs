@@ -7,7 +7,8 @@
 //!                 "status": "warn", "what": "…", "means": "…", "todo": "…",
 //!                 "location": { "file": "app.toml", "line": 9, "column": 1 },
 //!                 "evidence": [ { "name": "cache.url",
-//!                                 "value": [{ "plain": "redis://cache:" }, { "secret": 0 }] } ] } ] }
+//!                                 "value": [{ "plain": "redis://cache:" },
+//!                                           { "secret": 0 }] } ] } ] }
 //! ```
 //!
 //! `status` is `ok`, `warn`, `fail` or `skip`. A `warn` or a `fail` says
