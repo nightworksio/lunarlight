@@ -6,6 +6,7 @@ import {
     type Fields,
     type Places,
     fields,
+    hexBytes,
     list,
     optional,
     placesNamed,
@@ -73,7 +74,7 @@ function read(input: Fields): unknown {
     const table =
         file !== undefined && hex === undefined
             ? reading.text(file)
-            : reading.read(bytesOf(hex ?? ''));
+            : reading.read(hexBytes(hex ?? ''));
     return {
         delimiter: table.delimiter(),
         encoding: table.encoding(),
@@ -100,9 +101,4 @@ function limits(set: Fields): Limits {
         number('cells') ?? defaults.mostCells(),
         number('file_cells') ?? defaults.mostFileCells(),
     );
-}
-
-/** The bytes `hex` writes, two digits each. */
-function bytesOf(hex: string): Uint8Array {
-    return Uint8Array.from(hex.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
 }
