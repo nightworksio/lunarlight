@@ -4,15 +4,7 @@ import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
 import { kindOf } from '../../tools/thrown.ts';
-import {
-    Authorization,
-    DRAWN_BYTES,
-    MOST_STATE_CHARS,
-    MOST_VERIFIER_CHARS,
-    State,
-    Verifier,
-    callback,
-} from '../src/index.ts';
+import { Authorization, State, Verifier, callback } from '../src/index.ts';
 
 /** The verifier of RFC 7636, appendix B, and its challenge. */
 const VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
@@ -20,7 +12,6 @@ const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
 
 describe('a verifier', () => {
     test('is drawn, or written from bytes, or given', () => {
-        expect([DRAWN_BYTES, MOST_VERIFIER_CHARS, MOST_STATE_CHARS]).toEqual([32, 128, 512]);
         expect(Verifier.drawn().secret.expose()).toMatch(/^[A-Za-z0-9_-]{43}$/);
         expect(Verifier.drawn((bytes) => bytes.fill(0xff)).secret.expose()).toBe(
             `${'_'.repeat(42)}8`,

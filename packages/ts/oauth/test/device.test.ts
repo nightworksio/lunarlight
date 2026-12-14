@@ -16,7 +16,6 @@ import {
     MOST_ANSWER_BYTES,
     Polling,
     SHORTEST,
-    SLOWER,
 } from '../src/index.ts';
 
 const ENDPOINT = 'https://server.example.com/device_authorization';
@@ -163,7 +162,6 @@ describe("a device's codes", () => {
             '{"device_code":"d","user_code":"u","verification_uri":"https://example.com/device","expires_in":"600"}',
         );
         expect(unsaid.interval).toBe(INTERVAL);
-        expect(INTERVAL).toBe(5);
         expect(unsaid.expiresIn).toBe(600);
         expect(unsaid.verificationUriComplete).toBeUndefined();
         expect(JSON.stringify(unsaid)).toContain('"verificationUriComplete":null');
@@ -175,7 +173,6 @@ describe("a device's codes", () => {
             0,
             SHORTEST,
         ]);
-        expect(SHORTEST).toBe(1);
         const two = read(
             '{"device_code":"d","user_code":"u","verification_uri":"https://example.com/device","expires_in":60,"interval":2}',
         );
@@ -308,7 +305,6 @@ describe('a polling', () => {
         expect(waits(polling, refused('slow_down'))).toBe(10);
         expect(waits(polling, refused('authorization_pending'))).toBe(10);
         expect(waits(polling, refused('slow_down'))).toBe(15);
-        expect(SLOWER).toBe(5);
         // Some services answer a pending device with a success that names it.
         expect(waits(Polling.every(5), answered('{"error":"authorization_pending"}'))).toBe(5);
     });

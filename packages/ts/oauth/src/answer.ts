@@ -20,10 +20,10 @@ export const MOST_ANSWER_BYTES = 65_536;
  * strings, numbers and lists; a member a service adds, such as RFC 9396's `authorization_details`,
  * nests a few levels more.
  */
-const MOST_DEPTH = 16;
+export const MOST_DEPTH = 16;
 
 /** The longest error code a refusal is named by. */
-const MOST_CODE = 64;
+export const MOST_CODE = 64;
 
 /**
  * The body of `response`, where it is no refusal and is not too long: `busy` for `429` and `503`,

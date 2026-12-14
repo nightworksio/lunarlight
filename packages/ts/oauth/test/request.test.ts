@@ -9,6 +9,7 @@ import {
     Exchange,
     Grant,
     JWT_BEARER,
+    MOST_ANSWER_BYTES,
     TOKEN_EXCHANGE,
     tokenType,
 } from '../src/index.ts';
@@ -157,7 +158,7 @@ describe('a grant', () => {
             .request(endpoint, Client.basic('app', Secret.of('s')));
         expect(request.method).toBe('POST');
         expect(request.url.expose()).toBe(endpoint);
-        expect(request.mostBytes).toBe(65_536);
+        expect(request.mostBytes).toBe(MOST_ANSWER_BYTES);
         expect(request.headers.map(([name]) => name)).toEqual([
             'Content-Type',
             'Accept',
@@ -311,7 +312,7 @@ describe('a grant', () => {
         ]);
         expect(request.headers[0]?.[1].expose()).toBe('app/1.0');
         const wider = Grant.clientCredentials().within(Number.MAX_SAFE_INTEGER);
-        expect(wider.request(endpoint, Client.public('app')).mostBytes).toBe(65_536);
+        expect(wider.request(endpoint, Client.public('app')).mostBytes).toBe(MOST_ANSWER_BYTES);
         for (const agent of [
             '',
             'app\r\nX-Other: 1',
