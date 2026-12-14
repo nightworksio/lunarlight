@@ -7,6 +7,7 @@ use lunarlight_secret::SecretText;
 
 use crate::hosts::Hosts;
 use crate::identity::Identity;
+use crate::outward::ends_at;
 use crate::pin::Pin;
 
 /// What every request an application sends is held to.
@@ -68,8 +69,10 @@ pub struct Policy {
     /// host on itself, past whatever trusts only callers from outside, and a
     /// proxy asked for a tunnel to itself loops. The caller names them, from
     /// its configuration or what its platform says, since nothing here looks
-    /// them up. An address is matched as it is, an IPv4 address mapped into
-    /// IPv6 as the IPv4 one.
+    /// them up. An address is matched by where a connection to it ends, as
+    /// its class is judged: an IPv6 address that carries an IPv4 one,
+    /// mapped, translated, through NAT64 or 6to4 among them, as the IPv4
+    /// address it carries, whichever of the two is written here.
     ///
     /// Each address a request or a connection is held to is matched, and the
     /// host where it is written as an address. A name is matched by what it
@@ -158,10 +161,13 @@ impl Policy {
         }
     }
 
-    /// Whether `address` is one of this host's own.
+    /// Whether `address` is one of this host's own: whether a connection to
+    /// it ends where one to an own address does. Judged as it is written, a
+    /// NAT64 or 6to4 address that carries the host's own IPv4 one would
+    /// reach the host through its translator or its relay.
     pub(crate) fn is_own(&self, address: IpAddr) -> bool {
-        let address = address.to_canonical();
-        self.own.iter().any(|own| own.to_canonical() == address)
+        let address = ends_at(address);
+        self.own.iter().any(|own| ends_at(*own) == address)
     }
 
     /// The policy with names left unchecked, for a host that looks them up
@@ -351,6 +357,28 @@ mod tests {
         let mapped_own = Policy::STANDARD.own([mapped]);
         assert!(mapped_own.is_own(IpAddr::from([192, 88, 99, 10])));
         assert!(!Policy::STANDARD.is_own(IpAddr::from([192, 88, 99, 10])));
+    }
+
+    #[test]
+    fn an_own_address_is_matched_in_every_form_that_carries_it() {
+        let policy = Policy::STANDARD.own([IpAddr::from([192, 88, 99, 10])]);
+        for carried in [
+            "64:ff9b::c058:630a",
+            "2002:c058:630a::1",
+            "::ffff:0:c058:630a",
+            // Teredo's client, the last 32 bits inverted.
+            "2001:0:4136:e378:8000:63bf:3fa7:9cf5",
+        ] {
+            assert!(policy.is_own(carried.parse().unwrap()), "{carried}");
+        }
+        assert!(!policy.is_own("64:ff9b::c058:630b".parse().unwrap()));
+        // Written in a carrying form, an own address is matched alike.
+        let nat64 = Policy::STANDARD.own(["64:ff9b::c058:630a".parse().unwrap()]);
+        assert!(nat64.is_own(IpAddr::from([192, 88, 99, 10])));
+        assert!(nat64.is_own("2002:c058:630a::7".parse().unwrap()));
+        let six: IpAddr = "2000::7".parse().unwrap();
+        assert!(Policy::STANDARD.own([six]).is_own(six));
+        assert!(!Policy::STANDARD.own([six]).is_own("2000::8".parse().unwrap()));
     }
 
     #[test]

@@ -33,8 +33,9 @@ pub fn internal(address: IpAddr) -> bool {
 }
 
 /// The address a connection to `address` ends at: the IPv4 address an IPv6
-/// one carries, or the address itself.
-fn ends_at(address: IpAddr) -> IpAddr {
+/// one carries, or the address itself. A host's own address is matched by
+/// it too.
+pub(crate) fn ends_at(address: IpAddr) -> IpAddr {
     match address {
         IpAddr::V6(six) => Carried::of(six).map_or(address, |carried| IpAddr::V4(carried.ipv4())),
         IpAddr::V4(_) => address,
