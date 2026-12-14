@@ -109,7 +109,8 @@ HTTP fixtures, and `doctor` reports.
    `wasm32-unknown-unknown` and `wasm32-wasip2`, and CI checks both.
    Adapters that need a runtime (reqwest, Workers `fetch`, Spin) are separate
    `lunarlight-<component>-<adapter>` crates or features off by default.
-   A core crate is every component that is not such an adapter crate. The
+   A core crate is every component that is not such an adapter crate, and
+   each of Moth's core and feature crates (2.4). The
    architecture test fails a core crate that reaches one of thirteen crates
    (runtimes, their executors and reactors, `async-trait`, `reqwest`,
    `hyper`) through its normal dependencies, as the committed lockfile
@@ -515,7 +516,10 @@ core, its feature crates and its host crates are the three `moth` lines
 of 2.2's diagram, above the five layers and beside the umbrella: each
 names the components and adapters of the five, a feature crate names
 `moth` too and a host the feature crates whose ports it gives, and none
-names the umbrella, a binding, a harness or a tool. Its
+names the umbrella, a binding, a harness or a tool. Each is published as
+a component is, as `lunarlight-` and its name: `lunarlight-moth`,
+`lunarlight-moth-sql`, `lunarlight-moth-tokio` and so on, and this
+specification calls each by its name alone. Its
 design is in [.docs/spec/moth.md](.docs/spec/moth.md), and why it is so in
 [ADR-0012](.docs/adr/0012-moth-a-framework-above-the-kit.md).
 
@@ -539,9 +543,11 @@ lunarlight/
     lunarlight-schedule/ -config/ -named/ -ip/ -csv/ -units/ -cbor/
     lunarlight-bytes/ -ident/ -calendar/ -gitconfig/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
-    moth/                 Moth's core (2.4), and its feature crates beside it:
-    moth-sql/ -queue/ -workflow/ -auth/ -otel/ -contract/ -cli/
-    moth-tokio/ -workers/ -spin/ -fastly/ -lambda/   Moth's hosts
+    lunarlight-moth/      Moth's core (2.4), and its feature crates and hosts:
+    lunarlight-moth-sql/ -moth-queue/ -moth-workflow/ -moth-auth/
+    lunarlight-moth-otel/ -moth-contract/ -moth-cli/
+    lunarlight-moth-tokio/ -moth-workers/ -moth-spin/ -moth-fastly/
+    lunarlight-moth-lambda/
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a
                           binary that prints the core crates, engines, READMEs
@@ -589,7 +595,9 @@ lunarlight/
   cargo audit, typos, lychee, markdownlint, the line cap, gitleaks, the
   sign-offs, actionlint + zizmor + shellcheck over the workflows and
   scripts, the scripts' own tests, and vectors in every implementation that
-  exists: the crate, the extension, the TS package and the module. CI runs the same, and the mutants.
+  exists: the crate, the extension, the TS package and the module. CI runs the same, the mutants, and each
+  of Moth's hosts built for the target it runs on (2.4), as
+  `just moth-hosts` does.
 - The gate is the kit's reusable workflows, which any project calls
   pinned by commit; `kit.yml` holds each to `examples/ci` and to twins
   that each break one tier at the step that checks it. The tools' pins,
