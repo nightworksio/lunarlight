@@ -860,8 +860,10 @@ dependencies = [
  "hmac",
  "lunarlight-crypto",
  "lunarlight-rand",
+ "lunarlight-secret",
  "rsa",
  "sha2",
+ "zeroize",
 ]
 
 [[package]]

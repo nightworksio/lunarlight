@@ -1237,10 +1237,12 @@ dependencies = [
  "hmac",
  "lunarlight-crypto",
  "lunarlight-rand",
+ "lunarlight-secret",
  "p256",
  "p384",
  "rsa",
  "sha2",
+ "zeroize",
 ]
 
 [[package]]
