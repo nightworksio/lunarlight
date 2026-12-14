@@ -161,14 +161,28 @@ class Node {
     }
 }
 
+/** The pieces of `bytes` between each `separator`, each with the place it begins at. */
+function pieces(bytes: Uint8Array, separator: number): [Uint8Array, number][] {
+    const found: [Uint8Array, number][] = [];
+    let start = 0;
+    for (const [at, byte] of bytes.entries()) {
+        if (byte === separator) {
+            found.push([bytes.subarray(start, at), start]);
+            start = at + 1;
+        }
+    }
+    found.push([bytes.subarray(start), start]);
+    return found;
+}
+
 /** The value of an operator for two values. A truth is 1 and a falsehood 0. */
 function apply(operator: string, left: bigint, right: bigint): Evaluated {
     const truth = (is: boolean): bigint => (is ? 1n : 0n);
     switch (operator) {
+        // The left operand of these decided where it could, so the right one is the answer.
         case '||':
-            return truth(left !== 0n || right !== 0n);
         case '&&':
-            return truth(left !== 0n && right !== 0n);
+            return truth(right !== 0n);
         case '==':
             return truth(left === right);
         case '!=':
@@ -242,8 +256,8 @@ class Parser {
     /** Reads all of `text`, which begins at `base` in what the caller gave. */
     static read(text: Uint8Array, base: number): Node {
         const parser = new Parser(text, base);
+        // A choice passes over the blanks after it.
         const node = parser.#choice();
-        parser.#blank();
         if (parser.#at < text.length) {
             throw parser.#expected('an operator');
         }
@@ -354,7 +368,6 @@ class Parser {
         if (this.#eat('(')) {
             this.#enter(at);
             const inner = this.#choice();
-            this.#blank();
             if (!this.#eat(')')) {
                 throw this.#expected('`)`');
             }
@@ -405,20 +418,15 @@ export class Forms {
      */
     static fromHeader(header: Uint8Array): Forms | undefined {
         let found: Forms | undefined;
-        let start = 0;
-        while (start <= header.length) {
-            const at = start;
-            const feed = header.indexOf(0x0a, at);
-            const end = feed < 0 ? header.length : feed;
-            start = end + 1;
-            const line = header.subarray(at, end);
-            const colon = line.indexOf(0x3a);
-            if (colon < 0) {
+        for (const [line, at] of pieces(header, 0x0a)) {
+            if (!line.includes(0x3a)) {
                 continue;
             }
+            const colon = line.indexOf(0x3a);
             const before = span(line, 0, isBlank);
+            // A name of blanks alone is passed back over to the start, and is empty.
             let after = colon;
-            while (after > before && isBlank(item(line, after - 1, 0))) {
+            while (isBlank(item(line, after - 1, 0))) {
                 after--;
             }
             const name = lossy(line.subarray(before, after));
@@ -439,12 +447,8 @@ export class Forms {
             throw unreadable('too_long', base, base + value.length);
         }
         const fields: Fields = {};
-        let start = 0;
-        while (start <= value.length) {
-            const semicolon = value.indexOf(0x3b, start);
-            const end = semicolon < 0 ? value.length : semicolon;
-            Forms.#field(value.subarray(start, end), base + start, fields);
-            start = end + 1;
+        for (const [field, start] of pieces(value, 0x3b)) {
+            Forms.#field(field, base + start, fields);
         }
         const end = base + value.length;
         if (fields.nplurals === undefined) {
@@ -596,10 +600,8 @@ function named(
     categories: readonly Category[],
     form: number,
 ): Category | null {
+    // A form that is named by nothing is so whatever the others are.
     const name = nameOf(categories);
-    if (name === null) {
-        return null;
-    }
     return forms.some((categories, at) => at !== form && nameOf(categories) === name) ? null : name;
 }
 
