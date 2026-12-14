@@ -81,31 +81,17 @@ fn a_request_carries_the_signature_aws_publishes_for_it() {
 }
 
 /// The session token of AWS's test suite, in halves so that no line of this
-/// file reads as a credential to a scanner of secrets.
+/// file reads as a credential to a scanner of secrets. The suite's cases
+/// that sign it are vectors under `vectors/aws/`; a test here takes it as a
+/// token like any other.
 const SUITE_SESSION: [&str; 2] = [
     "6e86291e8372ff2a2260956d9b8aae1d",
     "763fbf315fa00fa31553b73ebf194267",
 ];
 
-/// The signed headers of a request with a session token, and its signature,
-/// as AWS's test suite gives them for `get-vanilla-with-session-token` and
-/// `post-sts-header-before`.
-fn signed_with_a_session(signature: &str) -> String {
-    let signed = ["host", "x-amz-date", "x-amz-security-token"].join(";");
-    format!("{GRANTED}, SignedHeaders={signed}, Signature={signature}")
-}
-
 #[test]
-fn a_session_token_is_signed_with_the_rest_or_added_after() {
+fn a_session_token_added_after_is_sent_but_not_signed() {
     let token = SUITE_SESSION.concat();
-    let get = || request(Method::Get, "https://example.amazonaws.com/");
-    let signed = signer(Some(&token)).sign(get(), then()).unwrap();
-    assert_eq!(
-        header(&signed, "authorization").unwrap(),
-        signed_with_a_session("07ec1639c89043aa0e3e2de82b96708f198cceab042d4a97044c66dd9f74e7f8")
-    );
-    assert_eq!(header(&signed, "x-amz-security-token").unwrap(), token);
-
     let after = Rules {
         session: TokenPlace::Added,
         ..Rules::STANDARD
@@ -120,26 +106,6 @@ fn a_session_token_is_signed_with_the_rest_or_added_after() {
         )
     );
     assert_eq!(header(&appended, "x-amz-security-token").unwrap(), token);
-}
-
-/// The session token of `post-sts-header-before` in AWS's test suite, as
-/// STS issues one, in parts for the same reason.
-const SUITE_STS_SESSION: [&str; 4] = [
-    "AQoDYXdzEPT//////////wEXAMPLEtc764bNrC9SAPBSM22wDOk4x4HIZ8j4FZTwdQWLWsKWHGBuFqw",
-    "AeMicRXmxfpSPfIeoIYRqTflfKD8YUuwthAx7mSEI/qkPpKPi/kMcGdQrmGdeehM4IC1NtBmUpp2wUE8",
-    "phUZampKsburEDy0KPkyQDYwT7WZ0wq5VSXDvp75YU9HFvlRd8Tx6q6fE8YQcHNVXAkiY9q6d+xo0rKw",
-    "T38xVqr7ZD0u0iPPkUL64lIZbqBAz+scqKmlzm8FDrypNC9Yjc8fPOLn9FX9KSYvKTr4rvx3iSIlTJabIQwj2ICCR/oLxBA==",
-];
-
-#[test]
-fn a_token_sts_issued_is_signed_as_aws_publishes() {
-    let token = SUITE_STS_SESSION.concat();
-    let post = request(Method::Post, "https://example.amazonaws.com/");
-    let signed = signer(Some(&token)).sign(post, then()).unwrap();
-    assert_eq!(
-        header(&signed, "authorization").unwrap(),
-        signed_with_a_session("85d96828115b5dc0cfc3bd16ad9e210dd772bbebba041836c64533a82be05ead")
-    );
 }
 
 #[test]
