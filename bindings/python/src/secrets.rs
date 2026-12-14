@@ -9,25 +9,33 @@
 //! it is dropped: a credential is left in no memory the allocator hands
 //! out again.
 
-use lunarlight_bridge::secret::Secret;
 pub(crate) use lunarlight_bridge::secret::{held, lent};
-use pyo3::prelude::*;
-use pyo3::types::PyList;
+#[cfg(feature = "redact")]
+pub(crate) use names::named;
 
-/// The secrets `values`, each named as the list `names` names it at its
-/// place, a text or `None`, where a package hands names. A name is no
-/// secret, so the list is read where it lies in Python, and only the
-/// bridge's handles keep a copy of each.
-pub(crate) fn named(
-    values: Vec<String>,
-    names: Option<&Bound<'_, PyList>>,
-) -> PyResult<Vec<Secret>> {
-    let names = match names {
-        Some(names) => names
-            .iter()
-            .map(|name| name.extract::<Option<String>>())
-            .collect::<PyResult<Vec<_>>>()?,
-        None => Vec::new(),
-    };
-    Ok(held(values, &names))
+/// The secrets a package hands with their names, which only the calls of
+/// `redact` take, since they report a value they find under its name.
+#[cfg(feature = "redact")]
+mod names {
+    use lunarlight_bridge::secret::{Secret, held};
+    use pyo3::prelude::*;
+    use pyo3::types::PyList;
+
+    /// The secrets `values`, each named as the list `names` names it at its
+    /// place, a text or `None`, where a package hands names. A name is no
+    /// secret, so the list is read where it lies in Python, and only the
+    /// bridge's handles keep a copy of each.
+    pub(crate) fn named(
+        values: Vec<String>,
+        names: Option<&Bound<'_, PyList>>,
+    ) -> PyResult<Vec<Secret>> {
+        let names = match names {
+            Some(names) => names
+                .iter()
+                .map(|name| name.extract::<Option<String>>())
+                .collect::<PyResult<Vec<_>>>()?,
+            None => Vec::new(),
+        };
+        Ok(held(values, &names))
+    }
 }
