@@ -120,7 +120,7 @@
       "url": "https://github.com/PyO3/maturin/releases/download/v{version}/maturin-x86_64-unknown-linux-musl.tar.gz",
       "sha256": "804add817bf3b8a3760324ace2e2c39c345f7a99b3ace1296aeed1abc3a1d8c4",
       "member": "maturin",
-      "why": "What builds lunarlight-native's wheels and its source distribution: python.yml and release.yml hand this version to maturin-action, and release.yml runs it for the source distribution."
+      "why": "What builds lunarlight-native's wheels and its source distribution: release.yml runs this one for the source distribution, and .github/wheel-tools.txt pins the same version, by the SHA-256 of each system's file, for the wheels python-wheel.sh builds on every system. test_pins.py holds the two together."
     },
     "uv": {
       "version": "0.13.15",

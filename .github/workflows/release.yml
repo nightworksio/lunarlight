@@ -130,7 +130,7 @@ jobs:
   # The Python extension's wheels, as python.yml builds them: manylinux and
   # musllinux on x86_64 and aarch64, macOS on arm64 and x86_64 and Windows
   # on x64, each against the stable ABI of Python 3.11, by the maturin
-  # .github/tools.json pins.
+  # .github/tools.json pins (python-wheel.sh).
   python-wheels:
     name: wheel ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -143,28 +143,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: manylinux-x86_64, os: ubuntu-latest, target: x86_64, manylinux: auto }
-          - { name: manylinux-aarch64, os: ubuntu-latest, target: aarch64, manylinux: auto }
-          - { name: musllinux-x86_64, os: ubuntu-latest, target: x86_64, manylinux: musllinux_1_2 }
-          - { name: musllinux-aarch64, os: ubuntu-latest, target: aarch64, manylinux: musllinux_1_2 }
-          - { name: macos-arm64, os: macos-latest, target: aarch64, manylinux: "" }
-          - { name: macos-x86_64, os: macos-latest, target: x86_64, manylinux: "" }
-          - { name: windows-x64, os: windows-latest, target: x64, manylinux: "" }
+          - { name: manylinux-x86_64, os: ubuntu-latest, target: x86_64-unknown-linux-gnu, compatibility: manylinux2014 }
+          - { name: manylinux-aarch64, os: ubuntu-latest, target: aarch64-unknown-linux-gnu, compatibility: manylinux2014 }
+          - { name: musllinux-x86_64, os: ubuntu-latest, target: x86_64-unknown-linux-musl, compatibility: musllinux_1_2 }
+          - { name: musllinux-aarch64, os: ubuntu-latest, target: aarch64-unknown-linux-musl, compatibility: musllinux_1_2 }
+          - { name: macos-arm64, os: macos-latest, target: aarch64-apple-darwin, compatibility: "" }
+          - { name: macos-x86_64, os: macos-latest, target: x86_64-apple-darwin, compatibility: "" }
+          - { name: windows-x64, os: windows-latest, target: x86_64-pc-windows-msvc, compatibility: "" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.release.tag_name || github.sha }}
           persist-credentials: false
-      - id: pins
-        shell: bash
-        run: echo "maturin=$(.github/scripts/install-tool.sh --version maturin)" >> "$GITHUB_OUTPUT"
-      - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          working-directory: bindings/python
-          maturin-version: v${{ steps.pins.outputs.maturin }}
-          target: ${{ matrix.target }}
-          manylinux: ${{ matrix.manylinux }}
-          args: --release --locked --out dist
+          python-version: "3.11"
+      - shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          COMPATIBILITY: ${{ matrix.compatibility }}
+        run: .github/scripts/python-wheel.sh "$TARGET" "$COMPATIBILITY"
       - if: github.event_name == 'release'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
@@ -208,8 +206,8 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  # PyPI, by trusted publishing: the run proves to PyPI which workflow of
-  # which repository it is, and no token is kept. Nothing is uploaded
+  # PyPI, by trusted publishing, which uv publish asks for: the run proves
+  # to PyPI which workflow of which repository it is, and no token is kept. Nothing is uploaded
   # before 0.1.0, as no crate is published before it: every pyproject.toml
   # says `Private :: Do Not Upload`, which PyPI refuses to take, and this
   # job uploads only where none says it.
@@ -242,9 +240,9 @@ jobs:
           path: dist
           merge-multiple: true
       - if: steps.gate.outputs.upload == 'yes'
-        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
-        with:
-          packages-dir: dist
+        run: .github/scripts/install-tool.sh uv
+      - if: steps.gate.outputs.upload == 'yes'
+        run: uv publish --trusted-publishing always dist/*
 
   # The Go module as it is published (go.sh module): its packages without
   # their tests, the engine built from the tag, which the tests answer the

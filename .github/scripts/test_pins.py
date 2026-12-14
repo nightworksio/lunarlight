@@ -2,6 +2,7 @@
 outside the scripts: python3 -m unittest discover .github/scripts"""
 import json
 import pathlib
+import re
 import subprocess
 import tempfile
 import unittest
@@ -61,6 +62,15 @@ class Tools(unittest.TestCase):
         pinned = {pin.name: pin.version for pin in pins.tools(json.loads((pins.ROOT / ".github/tools.json").read_text()))}
         manifest = json.loads((pins.ROOT / "packages/ts/package.json").read_text())
         self.assertEqual(manifest["packageManager"], f"pnpm@{pinned['pnpm']}")
+
+    def test_the_maturin_the_wheels_are_built_with_is_the_one_pinned(self):
+        pinned = {pin.name: pin.version for pin in pins.tools(json.loads((pins.ROOT / ".github/tools.json").read_text()))}
+        requirements = (pins.ROOT / ".github/wheel-tools.txt").read_text()
+        self.assertEqual(re.findall(r"^maturin==(\S+) ", requirements, re.M), [pinned["maturin"]])
+        # Every requirement is held to the files it may install.
+        for requirement in re.findall(r"^\w\S*==.*$", requirements, re.M):
+            with self.subTest(requirement):
+                self.assertTrue(requirement.endswith("\\"))
 
     def test_the_install_script_installs_what_the_manifest_pins(self):
         for name, pin in json.loads((pins.ROOT / ".github/tools.json").read_text())["tools"].items():
