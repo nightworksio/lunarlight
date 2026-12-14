@@ -84,6 +84,21 @@ fn postgres_reads_its_own_quotes() {
         statements("SELECT e FROM t; SELECT 2", postgres),
         ["SELECT e FROM t", "SELECT 2"],
     );
+    // Space past ASCII is a character of a name, a `$` after it too, and
+    // so is a byte order mark.
+    assert_eq!(
+        statements("SELECT x\u{a0}$$; DROP TABLE t; SELECT $$ $$", postgres),
+        ["SELECT x\u{a0}$$", "DROP TABLE t", "SELECT $$ $$"],
+    );
+    assert_eq!(highest("SELECT x\u{a0}$1, y\u{3000}$2", postgres), 0);
+    assert_eq!(
+        statements("SELECT \u{feff}$$; SELECT 2 $$", postgres),
+        ["SELECT \u{feff}$$", "SELECT 2 $$"],
+    );
+    assert_eq!(
+        statements("SELECT\u{b}1\u{c};\t\r\nSELECT 2", postgres),
+        ["SELECT\u{b}1", "SELECT 2"],
+    );
     // A line comment ends at a carriage return, as at a line feed.
     assert_eq!(
         statements("SELECT 1 --\r; DROP TABLE t", postgres),

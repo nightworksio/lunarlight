@@ -16,10 +16,13 @@
 //! carriage return as at a line feed, and `$$` or `$tag$` opens a body
 //! that the same closes. SQLite's comments end at the first `*/`, a `--`
 //! one at a line feed alone, a backquote and a bracket quote a name, and a
-//! `$` opens no body. Both
-//! close a string or a quoted name at a quote that is not written twice,
-//! but a name in brackets, which ends at its first `]`. A quote or a
-//! comment that is not closed runs to the end of the text.
+//! `$` opens no body. Both close a string or a quoted name at a quote that
+//! is not written twice, but a name in brackets, which ends at its first
+//! `]`. A quote or a comment that is not closed runs to the end of the
+//! text. Space is ASCII's, a space, a tab, a line feed, a carriage return,
+//! a form feed or a vertical tab: both read any character past ASCII as
+//! one of a name, but for a byte order mark, which SQLite reads as space
+//! where a token would begin.
 //!
 //! SQLite reads a parameter begun by `$`, `@`, `:` or `#` as a name of
 //! Tcl's: the characters of a name, with `::` among them, and after those a
@@ -182,13 +185,17 @@ impl<'a> Iterator for Tokens<'a> {
     type Item = Token<'a>;
 
     fn next(&mut self) -> Option<Token<'a>> {
+        let postgres = self.dialect == Dialect::Postgres;
         loop {
-            self.rest = self.rest.trim_start();
+            // Space is ASCII's alone: both read any character past it as
+            // one of a name, but SQLite, which reads a byte order mark as
+            // space where a token would begin.
+            let space = |char: char| is_space(char) || (!postgres && char == '\u{feff}');
+            self.rest = self.rest.trim_start_matches(space);
             let first = self.rest.chars().next()?;
             if self.rest.starts_with("--") {
                 // Postgres ends a line at a carriage return as well; SQLite
                 // at a line feed alone.
-                let postgres = self.dialect == Dialect::Postgres;
                 let ends = |char: char| char == '\n' || (postgres && char == '\r');
                 self.rest = self.rest.split_once(ends).map_or("", |(_, line)| line);
             } else if self.rest.starts_with("/*") {
@@ -320,8 +327,10 @@ fn variable(text: &str) -> (Kind<'_>, &str) {
 }
 
 /// Whether `char` is space to both dialects: Postgres's `[ \t\n\r\f\v]`,
-/// and what SQLite reads as space. Neither reads any character past ASCII
-/// as space, but as a character of a name.
+/// and what SQLite reads as space. Neither reads a character past ASCII as
+/// space, `U+00A0` and `U+3000` among them, but as a character of a name.
+/// A byte order mark is space to SQLite only where a token would begin,
+/// which [`Tokens`] reads for itself.
 const fn is_space(char: char) -> bool {
     matches!(char, ' ' | '\t' | '\n' | '\r' | '\x0b' | '\x0c')
 }

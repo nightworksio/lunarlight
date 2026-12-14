@@ -235,7 +235,15 @@
         {
           "text": "SELECT 'héllo; ✓' AS näme; SELECT 2",
           "statements": ["SELECT 'héllo; ✓' AS näme", "SELECT 2"]
-        }
+        },
+        { "text": "SELECT 1 AS \u00a0; SELECT 2", "statements": ["SELECT 1 AS \u00a0", "SELECT 2"] }
+      ]
+    },
+    {
+      "why": "A byte order mark is space to SQLite where a token would begin, so the parameter after it is read as one.",
+      "dialects": ["sqlite"],
+      "cases": [
+        { "text": "SELECT 'x' || \ufeff$a(') ; SELECT 2; --'", "statements": ["SELECT 'x' || \ufeff$a(')", "SELECT 2"] }
       ]
     },
     {
