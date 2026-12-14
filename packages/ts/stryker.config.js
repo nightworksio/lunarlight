@@ -12,6 +12,10 @@ export default {
     thresholds: { high: 100, low: 100, break: 100 },
     // Each of them runs a type checker and a test runner, which is most of a machine.
     concurrency: 2,
+    // The first run takes every test of every package, instrumented: some twenty minutes on a
+    // workstation, past Stryker's own five. A test that never ends still fails it, by its own time
+    // (vitest.config.js).
+    dryRunTimeoutMinutes: 60,
     reporters: ['clear-text', 'progress-append-only'],
     clearTextReporter: {
         logTests: false,
