@@ -353,9 +353,11 @@ wraps a crate, called as the crate calls its port.
 | `clock` | package | yes | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and its `Clock` is asked as PSR-20's is, so one class of an application's can be both. |
 | `shown` | package | yes | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `backoff` | package | yes | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and a breaker and a bucket are told the time by a clock, its `Clock` or PSR-20's. |
-| `codegen`, `schedule`, `problem`, `crypto` (+ `crypto-rustcrypto`), `http`, `json` | package | no | no | no | no | Values, small in every language: crossing into a binding costs more than the work. |
+| `codegen`, `schedule`, `crypto` (+ `crypto-rustcrypto`), `http`, `json` | package | no | no | no | no | Values, small in every language: crossing into a binding costs more than the work. |
+| `problem` | package | no | no | yes | no | Values, small in every language: in TypeScript crossing into the module costs more than the work. The C ABI carries it so a host that calls C writes a problem's document, its exit code and a retry's wait as every language does. |
 | `activitypub`, `forge`, `gateway`, `mail`, `oauth` | package | no | no | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
-| `cassette`, `doctor` | package | no | no | no | no | Formats a test or a tool in any language writes and reads. |
+| `cassette`, `doctor` | package | no | no | yes | no | Formats a test or a tool in any language writes and reads, a report rendered once for each run and a cassette read once for each test, which crossing into the module costs more than. The C ABI carries them for a host that calls C: a recorder asks the host's own client to send through the question loop, and every secret a report or a request holds is lent as a handle. |
+| `egress` | no | no | no | yes | no | Where a connection may be made, judged once for each connection, before it is dialled. A host that dials for itself asks the C ABI, its resolver answering through the question loop; a TypeScript host's `fetch` dials and resolves for itself. A tunnel's proxy head is Rust's alone. |
 | `config`, `sse`, `yaml` | package | no | no | no | no | Text read where the application is: a configuration a person wrote, read once or edited a value at a time, or an event stream, read a chunk at a time. Each package answers the vectors with its own code, and neither binding carries them. |
 | `ip` | package | yes | no | no | no | Addresses and ranges, a few bytes read for each request or each entry of a list, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `named` | package | yes | no | no | no | A tool refuses a name it does not know with the name that was meant, once for each mistake, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. The macro that finds a name in a closed set is Rust's alone. |
@@ -477,9 +479,11 @@ would be without it.
 
 - `lunarlight-c` is the engines the bridge carries as a C ABI, for every
   host that calls a C function, the mobile plugins among them, with
-  `secret` as a handle beside them: a value nothing prints, which leaves
-  only through `lunarlight_secret_expose`. A feature per component and one
-  per layer, every one by default, as the bridge's.
+  `secret` as a handle: a value nothing prints, which leaves only through
+  `lunarlight_secret_expose`, and which a call that takes a credential is
+  lent in a `LunarlightSecrets` list, so no credential crosses as text. A
+  feature per component and one per layer, every one by default, as the
+  bridge's.
 - Input is lent as a pointer and a length; an answer is written through an
   out-parameter, as a buffer the host frees with `lunarlight_buffer_free`,
   which writes 0 over it first, a handle freed with its own `_free`, or a
