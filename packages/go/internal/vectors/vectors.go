@@ -295,39 +295,57 @@ func Normal(value any) (any, error) {
 func Equal(a, b any) bool {
 	switch a := a.(type) {
 	case json.Number:
-		b, ok := b.(json.Number)
-		if !ok {
-			return false
-		}
-		left, okLeft := new(big.Float).SetString(a.String())
-		right, okRight := new(big.Float).SetString(b.String())
-		return okLeft && okRight && left.Cmp(right) == 0
+		return equalNumbers(a, b)
 	case []any:
-		b, ok := b.([]any)
-		if !ok || len(a) != len(b) {
-			return false
-		}
-		for at := range a {
-			if !Equal(a[at], b[at]) {
-				return false
-			}
-		}
-		return true
+		return equalLists(a, b)
 	case map[string]any:
-		b, ok := b.(map[string]any)
-		if !ok || len(a) != len(b) {
-			return false
-		}
-		for key, value := range a {
-			other, ok := b[key]
-			if !ok || !Equal(value, other) {
-				return false
-			}
-		}
-		return true
+		return equalObjects(a, b)
 	default:
 		return reflect.DeepEqual(a, b)
 	}
+}
+
+// equalNumbers answers whether b is a number of the value of a, however
+// either is spelled.
+func equalNumbers(a json.Number, b any) bool {
+	other, ok := b.(json.Number)
+	if !ok {
+		return false
+	}
+	left, okLeft := new(big.Float).SetString(a.String())
+	right, okRight := new(big.Float).SetString(other.String())
+	return okLeft && okRight && left.Cmp(right) == 0
+}
+
+// equalLists answers whether b is a list of the items of a, each Equal to
+// the one in its place.
+func equalLists(a []any, b any) bool {
+	other, ok := b.([]any)
+	if !ok || len(a) != len(other) {
+		return false
+	}
+	for at := range a {
+		if !Equal(a[at], other[at]) {
+			return false
+		}
+	}
+	return true
+}
+
+// equalObjects answers whether b is an object of the fields of a, each
+// Equal to the one of its name.
+func equalObjects(a map[string]any, b any) bool {
+	other, ok := b.(map[string]any)
+	if !ok || len(a) != len(other) {
+		return false
+	}
+	for key, value := range a {
+		held, ok := other[key]
+		if !ok || !Equal(value, held) {
+			return false
+		}
+	}
+	return true
 }
 
 // Shown is value as JSON, indented, for a failure's message.

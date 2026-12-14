@@ -34,17 +34,17 @@ func Nest(described map[string]any) ([]byte, bool) {
 	if !okLevels || !okWithin || levels < 0 || err != nil {
 		return nil, false
 	}
-	open, close := `{"a":`, "}"
+	opening, closing := `{"a":`, "}"
 	if lists {
-		open, close = "[", "]"
+		opening, closing = "[", "]"
 	}
 	var nested []byte
 	for range levels {
-		nested = append(nested, open...)
+		nested = append(nested, opening...)
 	}
 	nested = append(nested, value...)
 	for range levels {
-		nested = append(nested, close...)
+		nested = append(nested, closing...)
 	}
 	if under, ok := described["under"].(string); ok {
 		return []byte("{" + strconv.Quote(under) + ":" + string(nested) + "}"), true
@@ -95,29 +95,13 @@ func Described(given map[string]any, answer any) (map[string]any, bool) {
 	if !ok {
 		return nil, false
 	}
-	value := answer
-	if under, ok := given["under"].(string); ok {
-		fields, isObject := answer.(map[string]any)
-		inner, found := fields[under]
-		if !isObject || len(fields) != 1 || !found {
-			return nil, false
-		}
-		value = inner
+	value, ok := underField(given, answer)
+	if !ok {
+		return nil, false
 	}
 	levels := 0
 	for {
-		var inner any
-		found := false
-		switch held := value.(type) {
-		case []any:
-			if lists && len(held) == 1 {
-				inner, found = held[0], true
-			}
-		case map[string]any:
-			if !lists && len(held) == 1 {
-				inner, found = held["a"]
-			}
-		}
+		inner, found := onlyItem(value, lists)
 		if !found {
 			break
 		}
@@ -128,4 +112,38 @@ func Described(given map[string]any, answer any) (map[string]any, bool) {
 	described["levels"] = json.Number(strconv.Itoa(levels))
 	described["value"] = value
 	return described, true
+}
+
+// underField is the one field of answer that given names under, or answer
+// itself where given names none, and false where answer is not an object
+// of that one field.
+func underField(given map[string]any, answer any) (any, bool) {
+	under, ok := given["under"].(string)
+	if !ok {
+		return answer, true
+	}
+	fields, isObject := answer.(map[string]any)
+	inner, found := fields[under]
+	if !isObject || len(fields) != 1 || !found {
+		return nil, false
+	}
+	return inner, true
+}
+
+// onlyItem is what value holds as one level of a nesting holds the next: a
+// list of one item where lists, and else an object of the one field `a`;
+// false where value is not that.
+func onlyItem(value any, lists bool) (any, bool) {
+	switch held := value.(type) {
+	case []any:
+		if lists && len(held) == 1 {
+			return held[0], true
+		}
+	case map[string]any:
+		if !lists && len(held) == 1 {
+			inner, found := held["a"]
+			return inner, found
+		}
+	}
+	return nil, false
 }
