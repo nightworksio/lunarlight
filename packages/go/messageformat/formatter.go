@@ -57,7 +57,9 @@ type Selection struct {
 
 // MessageFunction is an application's function: Format resolves a call,
 // and Select is asked of a value it resolved and said it selects by, with
-// the keys the variants have for it, each once, in the message's order.
+// the keys the variants have for it, each once, in the message's order, and
+// the locale the message is written for, by whose rules a key such as a
+// plural category is matched.
 // Each answers a [*FunctionError] where it cannot answer; any other error
 // gives the writing of the message up, and is what [Formatter.Format]
 // answers.
@@ -66,7 +68,7 @@ type Selection struct {
 // go of, and may call this package itself.
 type MessageFunction interface {
 	Format(call Call) (Resolved, error)
-	Select(value Input, keys []string) (Selection, error)
+	Select(value Input, keys []string, locale string) (Selection, error)
 }
 
 // FormatFunction is an application's function that only formats, as a
@@ -78,7 +80,7 @@ type FormatFunction func(call Call) (Resolved, error)
 func (f FormatFunction) Format(call Call) (Resolved, error) { return f(call) }
 
 // Select refuses, as a function that selects is a MessageFunction.
-func (FormatFunction) Select(Input, []string) (Selection, error) {
+func (FormatFunction) Select(Input, []string, string) (Selection, error) {
 	return Selection{}, lunarlight.NewError(lunarlight.Request, "a function that selects is a MessageFunction", nil)
 }
 
@@ -185,7 +187,7 @@ func (f *Formatter) Format(message *Message, arguments map[string]any) (Formatte
 
 // asked is a question of the engine's about a call of a function: to
 // format, with the Locale, the Operand, the Options and the names of those
-// a Variable set, or to select, with the Value and the Keys.
+// a Variable set, or to select, with the Value, the Keys and the Locale.
 type asked struct {
 	Call     string            `json:"call"`
 	Name     string            `json:"name"`
@@ -309,7 +311,7 @@ func (f *Formatter) answer(question []byte) ([]byte, error) {
 			by = call.Value.input()
 		}
 		var selection Selection
-		selection, err = function.Select(by, listed(call.Keys))
+		selection, err = function.Select(by, listed(call.Keys), call.Locale)
 		answer = map[string]any{"matches": listed(selection.Matches), "bad": listed(selection.Bad)}
 	} else {
 		formatted := Call{Locale: call.Locale, Options: map[string]Input{}, Variable: listed(call.Variable)}

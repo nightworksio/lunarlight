@@ -28,10 +28,10 @@ application's own functions by their names (`WithFunction`). Each is a
 answers a `Call`, whose operand and options are each an `Input`, a value
 and its options, with what it `Resolved` it to, its text or the kind of the
 error that `Stopped` it, and whether it `Selects`; `Select` is asked of
-such a value with the keys of the variants, and answers a `Selection`, the
-keys it matches, best first, and those it finds bad. A function fails with
-a `*FunctionError` of one of MF2's five kinds, and may call this package
-itself. `Cardinal` and `Ordinal` are CLDR's
+such a value with the keys of the variants and the locale, and answers a
+`Selection`, the keys it matches, best first, and those it finds bad. A
+function fails with a `*FunctionError` of one of MF2's five kinds, whose
+message is the kind, and may call this package itself. `Cardinal` and `Ordinal` are CLDR's
 plural rules of a locale, and `ParsePluralForms` and `PluralFormsFromHeader`
 read gettext's field, whose expression may be an `*UnevaluableError` for a
 count.

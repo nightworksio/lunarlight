@@ -272,7 +272,7 @@ func (c conformance) Format(call messageformat.Call) (messageformat.Resolved, er
 
 // Select is the keys value matches, 1 alone and 1.0 before it where it is
 // written to one decimal place, and the keys that are no number.
-func (c conformance) Select(value messageformat.Input, keys []string) (messageformat.Selection, error) {
+func (c conformance) Select(value messageformat.Input, keys []string, _ string) (messageformat.Selection, error) {
 	if fails := option(value.Options, "fails"); fails == "select" || fails == "always" {
 		return messageformat.Selection{}, refuse("bad_selector")
 	}
@@ -296,6 +296,35 @@ func (c conformance) Select(value messageformat.Input, keys []string) (messagefo
 		} else if err != nil {
 			return messageformat.Selection{}, err
 		}
+	}
+	return selection, nil
+}
+
+// localed is `:test:locale`, which selects by the locale it is given: it
+// writes the text or number it is given as it is, and matches the key that
+// is the locale.
+type localed struct{}
+
+// Format is the text or number call is given, which selects.
+func (localed) Format(call messageformat.Call) (messageformat.Resolved, error) {
+	if call.Operand == nil {
+		return messageformat.Resolved{}, refuse("bad_operand")
+	}
+	switch held := call.Operand.Value.(type) {
+	case string:
+		return messageformat.Resolved{Value: held, Text: held, Selects: true}, nil
+	case messageformat.Number:
+		return messageformat.Resolved{Value: held, Text: held.String(), Selects: true}, nil
+	default:
+		return messageformat.Resolved{}, refuse("bad_operand")
+	}
+}
+
+// Select is the key that is locale, where the variants have it.
+func (localed) Select(_ messageformat.Input, keys []string, locale string) (messageformat.Selection, error) {
+	selection := messageformat.Selection{Matches: []string{}}
+	if slices.Contains(keys, locale) {
+		selection.Matches = append(selection.Matches, locale)
 	}
 	return selection, nil
 }
@@ -362,7 +391,8 @@ func formatted(asked map[string]any, syntax messageformat.Syntax, expected map[s
 	formatter := messageformat.NewFormatter(locale).
 		WithFunction("test:function", conformance{writes: true, selects: true}).
 		WithFunction("test:format", conformance{writes: true}).
-		WithFunction("test:select", conformance{selects: true})
+		WithFunction("test:select", conformance{selects: true}).
+		WithFunction("test:locale", localed{})
 	if isolate, ok := asked["isolate"].(bool); ok {
 		formatter = formatter.WithIsolate(isolate)
 	}
