@@ -8,9 +8,10 @@
 //! connection to it ends up, every Teredo address refused with the rest of
 //! `2001::/23`, and every IPv4-compatible one with the rest of `::/96`,
 //! which lies outside `2000::/3`, whatever IPv4 address it carries. A block
-//! the registry adds is refused once the registry is taken there. A network may translate under a prefix of its own
-//! choosing, and no address says that it does, so on such a network the
-//! gateway has to refuse internal addresses.
+//! the registry adds is refused once the registry is taken there. A network
+//! may translate under a prefix of its own choosing, and no address says
+//! that it does, so on such a network the gateway has to refuse internal
+//! addresses.
 //!
 //! Beside it is one public address no registry sets aside, at which a cloud
 //! answers its own machines, refused in whatever form it is carried.
