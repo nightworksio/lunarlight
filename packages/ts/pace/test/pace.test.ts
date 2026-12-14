@@ -134,7 +134,7 @@ test('an unpaced pace never asks the timer to wait', async () => {
 test('past its budget of requests a request is refused and not sent', async () => {
     const http = answering(2);
     const [clock, timer] = time();
-    const pace = new Pace(http.send, clock, timer, new Rate(SECOND), new Budget({ requests: 2 }));
+    const pace = new Pace(http.send, clock, timer, new Rate(SECOND), Budget.UNLIMITED.requests(2));
     expect(counted(pace)).toEqual([0, 0, undefined]);
     await pace.send(request());
     await pace.send(request());
@@ -160,7 +160,7 @@ test('past its budget of bytes a request is refused and the answer that crossed 
         answer(200, [], Uint8Array.of(1, 2, 3, 4, 5)),
     );
     const [clock, timer] = time();
-    const pace = new Pace(http.send, clock, timer, Rate.UNPACED, new Budget({ bytes: 5 }));
+    const pace = new Pace(http.send, clock, timer, Rate.UNPACED, Budget.UNLIMITED.bytes(5));
     expect((await pace.send(request())).body).toBe('abc');
     expect(counted(pace)).toEqual([1, 3, undefined]);
     await pace.send(request());
@@ -188,7 +188,7 @@ test('an answer without a body reads nothing and a request nothing answered stil
         clock,
         timer,
         Rate.UNPACED,
-        new Budget({ requests: 2, bytes: 1 }),
+        Budget.UNLIMITED.requests(2).bytes(1),
     );
     expect((await pace.send(request())).body).toBeNull();
     await expect(pace.send(request())).rejects.toBe(timedOut);
@@ -199,7 +199,7 @@ test('an answer without a body reads nothing and a request nothing answered stil
 test('a refusal prints no secret of the request', async () => {
     const http = new Scripted();
     const [clock, timer] = time();
-    const pace = new Pace(http.send, clock, timer, Rate.UNPACED, new Budget({ requests: 0 }));
+    const pace = new Pace(http.send, clock, timer, Rate.UNPACED, Budget.UNLIMITED.requests(0));
     const url = SecretText.of('https://api.example/notes?key=').andSecret(
         new Secret('hunter2-secret-key'),
     );

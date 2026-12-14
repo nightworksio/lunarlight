@@ -32,7 +32,7 @@
 export { Allowance, Overdrawn, Reserved, Unit } from './allowance.ts';
 export { AtOnce } from './at-once.ts';
 export { Breaking, Tripped, type TrippedKind, outcome } from './breaking.ts';
-export { Budget, type Limits, Spent, type SpentKind } from './budget.ts';
+export { Budget, Spent, type SpentKind } from './budget.ts';
 export { Hint } from './hint.ts';
 export { Held, type Kept, KeptError } from './kept.ts';
 export { Pace } from './pace.ts';

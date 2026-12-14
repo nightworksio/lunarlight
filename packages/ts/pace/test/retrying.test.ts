@@ -288,7 +288,7 @@ test('a wait an answer names in its body is read through the hints it was given'
 test('each sending counts against a budget inside and its refusal is not sent again', async () => {
     const http = answering(503);
     const [clock, timer] = time();
-    const pace = new Pace(http.send, clock, timer, Rate.UNPACED, new Budget({ requests: 1 }));
+    const pace = new Pace(http.send, clock, timer, Rate.UNPACED, Budget.UNLIMITED.requests(1));
     expect(await sent(new Retrying(pace.send, clock, timer))).toEqual(['refused', 2]);
     expect(timer.waits()).toEqual([SECOND]);
     expect(pace.sent()).toBe(1);

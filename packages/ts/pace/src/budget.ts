@@ -3,40 +3,60 @@
 import { counted } from '@nightworksio/lunarlight-bytes';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 
-/** What a {@link Budget} is made of: each limit, where there is one. */
-export interface Limits {
-    /** How many requests may be let through. */
-    readonly requests?: number | undefined;
-    /** How many bytes of the answers' bodies may be read. */
-    readonly bytes?: number | undefined;
-}
-
 /**
  * What a run may spend in all. Past either limit a request is refused and not sent.
  *
  * A run that goes wrong in a loop sends until something stops it. A budget stops it at a number the
- * caller chose, before a service that counts calls, or bills for them, does.
+ * caller chose, before a service that counts calls, or bills for them, does. It is made as the Rust
+ * crate's is, from {@link Budget.UNLIMITED} and a limit set at a time:
+ * `Budget.UNLIMITED.requests(200).bytes(16 << 20)`.
  */
 export class Budget {
     /** No limit on either, for a {@link Pace} that only paces. */
-    static readonly UNLIMITED: Budget = new Budget();
+    static readonly UNLIMITED: Budget = new Budget(undefined, undefined);
+
+    readonly #requests: number | undefined;
+    readonly #bytes: number | undefined;
+
+    private constructor(requests: number | undefined, bytes: number | undefined) {
+        this.#requests = requests;
+        this.#bytes = bytes;
+    }
 
     /**
-     * How many requests may be let through. A request counts once it is let through, whether or not
-     * anything answers it: one that went out and timed out may still have been acted on.
+     * The same budget, with at most `most` requests let through.
+     *
+     * @throws {RangeError} where `most` is not a whole number, or is negative
      */
-    readonly requests: number | undefined;
-    /**
-     * How many bytes of the answers' bodies may be read. They are counted as each answer comes, so
-     * the answer that crosses the line is kept whole, and the next request is refused.
-     */
-    readonly bytes: number | undefined;
+    requests(most: number): Budget {
+        return new Budget(counted(most, 'a budget of requests'), this.#bytes);
+    }
 
-    /** A budget of `limits`, no limit where one is left out; a `RangeError` where one is no count. */
-    constructor({ requests, bytes }: Limits = {}) {
-        this.requests =
-            requests === undefined ? undefined : counted(requests, 'a budget of requests');
-        this.bytes = bytes === undefined ? undefined : counted(bytes, 'a budget of bytes');
+    /**
+     * The same budget, with at most `most` bytes of the answers' bodies read.
+     *
+     * @throws {RangeError} where `most` is not a whole number, or is negative
+     */
+    bytes(most: number): Budget {
+        return new Budget(this.#requests, counted(most, 'a budget of bytes'));
+    }
+
+    /**
+     * How many requests may be let through, and nothing where there is no limit. A request counts
+     * once it is let through, whether or not anything answers it: one that went out and timed out
+     * may still have been acted on.
+     */
+    mostRequests(): number | undefined {
+        return this.#requests;
+    }
+
+    /**
+     * How many bytes of the answers' bodies may be read, and nothing where there is no limit. They
+     * are counted as each answer comes, so the answer that crosses the line is kept whole, and the
+     * next request is refused.
+     */
+    mostBytes(): number | undefined {
+        return this.#bytes;
     }
 
     /**
@@ -46,11 +66,11 @@ export class Budget {
      * @internal
      */
     spent(sent: number, read: number): Spent | undefined {
-        if (this.requests !== undefined && sent >= this.requests) {
-            return new Spent('requests', this.requests);
+        if (this.#requests !== undefined && sent >= this.#requests) {
+            return new Spent('requests', this.#requests);
         }
-        if (this.bytes !== undefined && read >= this.bytes) {
-            return new Spent('bytes', this.bytes);
+        if (this.#bytes !== undefined && read >= this.#bytes) {
+            return new Spent('bytes', this.#bytes);
         }
         return undefined;
     }

@@ -25,16 +25,23 @@ function overdrawn(work: () => unknown): Overdrawn {
 }
 
 test('a budget limits what it is given and nothing else', () => {
-    expect([Budget.UNLIMITED.requests, Budget.UNLIMITED.bytes]).toEqual([undefined, undefined]);
-    const both = new Budget({ requests: 3, bytes: 10 });
-    expect([both.requests, both.bytes]).toEqual([3, 10]);
-    expect(new Budget({ bytes: 10 }).requests).toBeUndefined();
-    expect(() => new Budget({ requests: -1 })).toThrow('a budget of requests is a count, not -1');
-    expect(() => new Budget({ bytes: 1.5 })).toThrow('a budget of bytes is a count, not 1.5');
+    const { UNLIMITED } = Budget;
+    expect([UNLIMITED.mostRequests(), UNLIMITED.mostBytes()]).toEqual([undefined, undefined]);
+    const both = UNLIMITED.requests(3).bytes(10);
+    expect([both.mostRequests(), both.mostBytes()]).toEqual([3, 10]);
+    expect([UNLIMITED.bytes(10).mostRequests(), UNLIMITED.requests(3).mostBytes()]).toEqual([
+        undefined,
+        undefined,
+    ]);
+    // Each limit set again is the last one set, and the budget it was set on is as it was.
+    expect([both.requests(5).mostRequests(), both.bytes(7).mostBytes()]).toEqual([5, 7]);
+    expect([both.mostRequests(), both.mostBytes()]).toEqual([3, 10]);
+    expect(() => UNLIMITED.requests(-1)).toThrow('a budget of requests is a count, not -1');
+    expect(() => UNLIMITED.bytes(1.5)).toThrow('a budget of bytes is a count, not 1.5');
 });
 
 test('a limit is spent once it is reached and not before', () => {
-    const budget = new Budget({ requests: 3, bytes: 10 });
+    const budget = Budget.UNLIMITED.requests(3).bytes(10);
     const spent = (sent: number, read: number) => {
         const reached = budget.spent(sent, read);
         return reached === undefined ? undefined : [reached.kind, reached.most];
@@ -46,9 +53,9 @@ test('a limit is spent once it is reached and not before', () => {
     expect(
         Budget.UNLIMITED.spent(Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER),
     ).toBeUndefined();
-    expect(new Budget({ requests: 0 }).spent(0, 0)?.kind).toBe('requests');
-    expect(new Budget({ bytes: 10 }).spent(Number.MAX_SAFE_INTEGER, 9)).toBeUndefined();
-    expect(new Budget({ bytes: 10 }).spent(0, 11)?.kind).toBe('bytes');
+    expect(Budget.UNLIMITED.requests(0).spent(0, 0)?.kind).toBe('requests');
+    expect(Budget.UNLIMITED.bytes(10).spent(Number.MAX_SAFE_INTEGER, 9)).toBeUndefined();
+    expect(Budget.UNLIMITED.bytes(10).spent(0, 11)?.kind).toBe('bytes');
 });
 
 test('a spent limit names itself and its number only, and says what to do', () => {

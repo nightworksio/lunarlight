@@ -21,7 +21,7 @@ const paced = new Pace(
     systemClock,
     systemTimer,
     new Rate(1000, 5),
-    new Budget({ requests: 500 }),
+    Budget.UNLIMITED.requests(500),
 );
 const held = new AtOnce(paced.send, 4);
 const retrying = new Retrying(held.send, systemClock, systemTimer);
