@@ -3,8 +3,6 @@
 // It is read as it is written, and not through a double, so `2500.5` milliseconds is 2.5005 seconds
 // exactly and `0.1` seconds a tenth of one, as the Rust crate's `time::decimal` reads it.
 
-import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
-
 import { type TimeUnit, millisecondsOf } from './time.ts';
 
 /** How many places a nanosecond is below a millisecond, the unit a length of a unit is counted in. */
@@ -46,9 +44,9 @@ export function readDecimalDuration(number: string, unit: TimeUnit): bigint | un
     if (parts === null) {
         return undefined;
     }
-    const fraction = parts[3] ?? '';
-    const written = String(parts[2]) + fraction;
-    // The significant digits are those from `first` up to `end`, without the zeros either side.
+    const whole = String(parts[2]);
+    const written = whole + (parts[3] ?? '');
+    // The digits from `first` on, without the zeros before them, which count for nothing.
     const first = written.search(/[^0]/u);
     if (first < 0) {
         return 0n;
@@ -56,23 +54,17 @@ export function readDecimalDuration(number: string, unit: TimeUnit): bigint | un
     if (parts[1] === '-') {
         return undefined;
     }
-    const end = trimmedEnd(written, '0').length;
-    // The number is the digits from `first` to `end` × 10^shift nanoseconds, then × the unit's
-    // milliseconds; its first digit stands `lead` places up. An exponent of more digits than a
-    // double holds exactly is far past anything the text can bring back, and is read as the
-    // nearest double, an infinity among them, which is as far.
-    const shift =
-        Number(parts[4] ?? '') -
-        fraction.length +
-        written.length -
-        end +
-        PLACES_BELOW_A_MILLISECOND;
-    const lead = shift + end - first - 1;
+    // The first digit stands `lead` places above a nanosecond, and the last as many below it as
+    // there are digits after it. An exponent of more digits than a double holds exactly is far
+    // past anything the text can bring back, and is read as the nearest double, an infinity among
+    // them, which is as far.
+    const lead = Number(parts[4] ?? '') + whole.length - first - 1 + PLACES_BELOW_A_MILLISECOND;
     // Times the unit's milliseconds, it is at least 10^lead, so past the longest from there.
     if (lead > PLACES_OF_LONGEST) {
         return undefined;
     }
-    const nanos = times(written.slice(first, end), shift, millisecondsOf(unit));
+    const digits = written.slice(first);
+    const nanos = times(digits, lead - digits.length + 1, millisecondsOf(unit));
     return nanos <= LONGEST ? nanos : undefined;
 }
 
