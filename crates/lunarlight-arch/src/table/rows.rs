@@ -492,9 +492,11 @@ pub(super) const ROWS: &[Component] = &[
         outside: Some(&["http", "worker"]),
         ..Row::new("lunarlight-moth-workers", Layer::MothHosts, Role::Host)
     },
-    // A Spin component, through `spin-sdk`.
+    // A Spin component, through `wasip2`'s `wasi:http` and the world of
+    // Spin's cron trigger bound by `wit-bindgen`, as the kit's Spin adapters
+    // reach their host.
     Component {
-        outside: Some(&["http", "spin-sdk"]),
+        outside: Some(&["http", "wasip2", "wit-bindgen"]),
         ..Row::new("lunarlight-moth-spin", Layer::MothHosts, Role::Host)
     },
     // A Fastly Compute service, through `fastly`. A workspace of its own,
