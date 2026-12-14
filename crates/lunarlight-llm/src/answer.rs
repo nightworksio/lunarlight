@@ -152,7 +152,8 @@ impl Said {
 }
 
 /// `text` read as one JSON value within `limits`: first by the bounded
-/// reader, which no depth or length makes recurse, then as a value.
+/// reader, which no depth or length makes recurse and which refuses a key
+/// written twice, then as a value.
 ///
 /// # Errors
 ///
@@ -168,14 +169,10 @@ pub(crate) fn json(text: &str, limits: &Limits) -> Result<Value, Kind> {
             .bytes(limits.most_answer())
             .depth(limits.most_depth()),
     );
-    let document =
-        lunarlight_json::parse(text, &options).map_err(|error| match error.reason() {
-            lunarlight_json::Kind::TooDeep { .. } => Kind::TooDeep,
-            _ => Kind::Malformed,
-        })?;
-    if document.duplicates().next().is_some() {
-        return Err(Kind::Malformed);
-    }
+    lunarlight_json::parse_unique(text, &options).map_err(|error| match error.reason() {
+        lunarlight_json::Kind::TooDeep { .. } => Kind::TooDeep,
+        _ => Kind::Malformed,
+    })?;
     // The bounded reader took the text, and its depth is no more than the
     // most a caller may set, which is less than the 128 containers this
     // reader refuses.
