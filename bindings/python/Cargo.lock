@@ -811,7 +811,6 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-bridge",
  "pyo3",
- "zeroize",
 ]
 
 [[package]]
