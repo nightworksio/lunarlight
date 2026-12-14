@@ -3,10 +3,10 @@
 // types it names only for a checker, and two types that name each other import nothing of each
 // other when they run.
 
+import { byBytes } from '@nightworksio/lunarlight-bytes';
 import type { Constant } from '@nightworksio/lunarlight-schema';
 
 import { literal } from '../literal.ts';
-import { byBytes } from '../reserved.ts';
 import { Writer } from '../writer.ts';
 import { type File, HEADER } from './file.ts';
 import { type Fields, type Item, type Plan, type Planned, refers } from './plan.ts';

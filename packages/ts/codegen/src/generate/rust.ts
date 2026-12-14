@@ -5,8 +5,10 @@
 // the model hides the one meant. A field that holds the struct it is in by value, itself or through
 // others, is boxed; an alias that names itself is a struct of one field, read as that field.
 
+import { byBytes } from '@nightworksio/lunarlight-bytes';
+
 import { literal } from '../literal.ts';
-import { byBytes, unreserved } from '../reserved.ts';
+import { unreserved } from '../reserved.ts';
 import { Writer } from '../writer.ts';
 import { type File, HEADER } from './file.ts';
 import {

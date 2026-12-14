@@ -1,6 +1,7 @@
 // The types of a client, written from a schema's model in each language, as the Rust crate's
 // `Generator` writes them.
 
+import { byBytes } from '@nightworksio/lunarlight-bytes';
 import type { Model } from '@nightworksio/lunarlight-schema';
 
 import type { Language } from './escape.ts';
@@ -10,7 +11,7 @@ import { Plan } from './generate/plan.ts';
 import { pythonFiles } from './generate/python.ts';
 import { rustFiles } from './generate/rust.ts';
 import { typescriptFiles } from './generate/typescript.ts';
-import { byBytes, identifier } from './reserved.ts';
+import { identifier } from './reserved.ts';
 
 export type { File } from './generate/file.ts';
 

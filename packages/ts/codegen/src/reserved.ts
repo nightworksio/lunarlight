@@ -1,7 +1,7 @@
 // The words each language keeps for itself, each list written out from the source it cites, as the
 // Rust crate writes them. `vectors/codegen/reserved/` holds each whole.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { byBytes, lower } from '@nightworksio/lunarlight-bytes';
 
 import { type Casing, cased } from './casing.ts';
 import type { Language } from './escape.ts';
@@ -348,11 +348,6 @@ function kept(language: Language, place: Place): readonly string[] {
                     return ['class'];
             }
     }
-}
-
-/** The order of two texts of ASCII, by their bytes. */
-export function byBytes(one: string, other: string): number {
-    return one < other ? -1 : 1;
 }
 
 /** Every word a name in `place` cannot be, in the order of their bytes. */
