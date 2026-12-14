@@ -351,6 +351,15 @@ describe('an edit', () => {
         }
     });
 
+    test('takes a number in each spelling of its exponent JSON has', () => {
+        const text = '{"a": 1}';
+        for (const number of ['1e5', '1E5', '1e+5', '1E-5', '2.5e10', '-0e-00']) {
+            expect(applied(text, parse(text).set(keys('a'), NewValue.number(number))), number).toBe(
+                `{"a": ${number}}`,
+            );
+        }
+    });
+
     test('holds a raw value to the limits of its place', () => {
         const text = '{"a": [1]}';
         const document = parse(text, new Limits(16, 3));
