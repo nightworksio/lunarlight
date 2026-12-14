@@ -64,6 +64,9 @@ pub(crate) struct Keywords {
     pub(crate) required: Vec<String>,
     pub(crate) dependent_required: Vec<(String, Vec<String>)>,
     pub(crate) properties: Vec<(String, usize)>,
+    /// The names of `properties`, which a member's key is looked up among
+    /// at once.
+    pub(crate) named: BTreeSet<String>,
     pub(crate) pattern_properties: Vec<(Regex, usize)>,
     pub(crate) additional_properties: Option<usize>,
     pub(crate) property_names: Option<usize>,
@@ -446,7 +449,15 @@ impl Reader<'_, '_, '_> {
             }
             "items" => self.keywords.items = Some(self.schema(key, member)?),
             "contains" => self.keywords.contains = Some(self.schema(key, member)?),
-            "properties" => self.keywords.properties = self.schemas(key, member)?,
+            "properties" => {
+                self.keywords.properties = self.schemas(key, member)?;
+                self.keywords.named = self
+                    .keywords
+                    .properties
+                    .iter()
+                    .map(|(name, _)| name.clone())
+                    .collect();
+            }
             "patternProperties" => {
                 for (name, id) in self.schemas(key, member)? {
                     let regex = self.regex(key, Some(&name), &name)?;

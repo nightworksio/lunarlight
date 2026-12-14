@@ -5,9 +5,11 @@
 //! engine given `(a+)+$` and a long text of `a`s ends in a minute or never.
 //! So a pattern is read into instructions once and searched for with every
 //! possible place in it at once, one character of the text at a time,
-//! which no pattern can make slower than its instructions times the
-//! characters. The TypeScript package carries the same machine rather than
-//! asking `RegExp`, so a pattern matches the same texts in both.
+//! which no pattern can make slower than its cost times the characters:
+//! one for each instruction, and for a class one for each of its ranges,
+//! which a character is tested against in turn. The TypeScript package
+//! carries the same machine rather than asking `RegExp`, so a pattern
+//! matches the same texts in both.
 //!
 //! A character is a Unicode code point, as with ECMA-262's `u` flag, and
 //! `\d`, `\w` and `\b` are ASCII's, `\s` ECMA-262's white space and line
@@ -187,6 +189,23 @@ impl Regex {
     /// How many instructions it compiled to.
     pub(crate) fn size(&self) -> usize {
         self.program.len()
+    }
+
+    /// The work a search does for each character of a text: one for each
+    /// instruction, and for a class one for each of its ranges, which a
+    /// character is tested against in turn. A class of many ranges is one
+    /// instruction, so the instructions alone would not bound the search.
+    pub(crate) fn cost(&self) -> usize {
+        self.program.iter().fold(0_usize, |cost, instruction| {
+            let one = match instruction {
+                Instruction::Class(class) => self
+                    .classes
+                    .get(*class)
+                    .map_or(1, |class| class.ranges.len().max(1)),
+                _ => 1,
+            };
+            cost.saturating_add(one)
+        })
     }
 
     /// Whether the pattern is found anywhere in `text`.

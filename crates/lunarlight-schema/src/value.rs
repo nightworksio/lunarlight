@@ -28,7 +28,40 @@ pub(crate) enum Value {
     Number(Decimal, String),
     String(String),
     Array(Vec<Json>),
-    Object(Vec<Member>),
+    Object(Members),
+}
+
+/// The members of an object, in the order they are written, and their
+/// places among them in the order of their keys' bytes, which a key is
+/// looked up in by halves: a value of many members held to a schema of
+/// many names is checked in time that grows with the log of how many
+/// members it has, and not with how many.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct Members {
+    pub(crate) list: Vec<Member>,
+    by_key: Vec<usize>,
+}
+
+impl Members {
+    fn of(list: Vec<Member>) -> Self {
+        let mut by_key: Vec<usize> = (0..list.len()).collect();
+        by_key.sort_by(|one, other| {
+            let key = |at: &usize| list.get(*at).map_or("", |member| member.key.as_str());
+            key(one).cmp(key(other))
+        });
+        Self { list, by_key }
+    }
+
+    /// The value of the member with `key`.
+    pub(crate) fn get(&self, key: &str) -> Option<&Json> {
+        let key_at = |at: &usize| self.list.get(*at).map_or("", |member| member.key.as_str());
+        let at = self
+            .by_key
+            .binary_search_by(|at| key_at(at).cmp(key))
+            .ok()?;
+        let place = self.by_key.get(at)?;
+        self.list.get(*place).map(|member| &member.value)
+    }
 }
 
 /// A member of an object: its key, where the key stands, and its value.
@@ -56,7 +89,7 @@ impl Json {
             }
             Read::String(text) => Value::String(text.to_owned()),
             Read::Array(array) => Value::Array(array.items().map(Self::of).collect()),
-            Read::Object(object) => Value::Object(
+            Read::Object(object) => Value::Object(Members::of(
                 object
                     .members()
                     .filter(|member| !member.is_shadowed())
@@ -66,7 +99,7 @@ impl Json {
                         value: Self::of(member),
                     })
                     .collect(),
-            ),
+            )),
         };
         Self {
             span: node.span(),
@@ -87,13 +120,10 @@ impl Json {
         }
     }
 
-    /// The member of an object with `key`.
+    /// The value of the member of an object with `key`.
     pub(crate) fn member(&self, key: &str) -> Option<&Json> {
         match &self.value {
-            Value::Object(members) => members
-                .iter()
-                .find(|member| member.key == key)
-                .map(|member| &member.value),
+            Value::Object(members) => members.get(key),
             _ => None,
         }
     }
@@ -113,7 +143,9 @@ impl fmt::Debug for Json {
 /// Whether `one` and `other` are equal as JSON Schema compares values:
 /// numbers as numbers, so `1` is `1.0`, objects whatever the order of
 /// their members, and arrays item by item. `spend` is asked once for each
-/// pair of values compared, and stops the comparison where it refuses.
+/// pair of values compared, and stops the comparison where it refuses; a
+/// member is found among the other's by its key at once, so each pair is
+/// found in time that grows with the log of how many members there are.
 pub(crate) fn equal<E>(
     one: &Json,
     other: &Json,
@@ -137,14 +169,14 @@ pub(crate) fn equal<E>(
             true
         }
         (Value::Object(one), Value::Object(other)) => {
-            if one.len() != other.len() {
+            if one.list.len() != other.list.len() {
                 return Ok(false);
             }
-            for member in one {
-                let Some(theirs) = other.iter().find(|their| their.key == member.key) else {
+            for member in &one.list {
+                let Some(theirs) = other.get(&member.key) else {
                     return Ok(false);
                 };
-                if !equal(&member.value, &theirs.value, spend)? {
+                if !equal(&member.value, theirs, spend)? {
                     return Ok(false);
                 }
             }
@@ -229,11 +261,24 @@ mod tests {
         assert_eq!(value.member("b").map(Json::kind), Some("string"));
         assert!(value.member("c").is_none());
         assert!(read("[]").member("a").is_none());
+        // Keys are found by their bytes, whatever order they are written in.
+        let text = "{\"z\": 1, \"\u{e9}\": 2, \"a\": 3, \"\u{1f409}\": 4, \"\": 5}";
+        let many = read(text);
+        for (key, at) in [
+            ("z", 6),
+            ("\u{e9}", 15),
+            ("a", 23),
+            ("\u{1f409}", 34),
+            ("", 41),
+        ] {
+            assert_eq!(many.member(key).map(|found| found.span.start), Some(at), "{key}");
+        }
+        assert!(many.member("b").is_none());
         let Value::Object(members) = &value.value else {
             panic!("an object");
         };
-        assert_eq!(members.len(), 2);
-        assert_eq!(members.first().map(|a| a.key_span.clone()), Some(1..4));
+        assert_eq!(members.list.len(), 2);
+        assert_eq!(members.list.first().map(|a| a.key_span.clone()), Some(1..4));
         assert_eq!(format!("{value:?}"), "Json { kind: \"object\", span: 0..28 }");
         let kinds: Vec<&str> = ["null", "true", "1", "\"\"", "[]", "{}"]
             .into_iter()

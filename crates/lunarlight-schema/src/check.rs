@@ -177,13 +177,19 @@ impl Run<'_> {
         Ok(())
     }
 
-    /// Whether `regex` is found in `text`, its cost spent first: its
-    /// instructions for each character and one.
+    /// Whether `regex` is found in `text`, its cost spent first: its cost
+    /// for each character and one.
     fn search(&mut self, regex: &Regex, text: &str) -> Result<bool, Error> {
         let characters = u64::try_from(text.chars().count()).unwrap_or(u64::MAX);
-        let size = u64::try_from(regex.size()).unwrap_or(u64::MAX);
-        self.spend(characters.saturating_add(1).saturating_mul(size))?;
+        let cost = u64::try_from(regex.cost()).unwrap_or(u64::MAX);
+        self.spend(characters.saturating_add(1).saturating_mul(cost))?;
         Ok(regex.search(text))
+    }
+
+    /// The member of `value` with `key`, one work spent for looking it up.
+    fn member<'v>(&mut self, value: &'v Json, key: &str) -> Result<Option<&'v Json>, Error> {
+        self.spend(1)?;
+        Ok(value.member(key))
     }
 
     /// Whether `one` and `other` are equal, each pair of values compared
@@ -217,7 +223,7 @@ impl Run<'_> {
             Value::Number(number, _) => numbered(id, keywords, number, value),
             Value::String(text) => self.stringed(id, keywords, text, value)?,
             Value::Array(items) => self.listed(id, keywords, items, value, deeper)?,
-            Value::Object(members) => self.membered(id, keywords, members, value, deeper)?,
+            Value::Object(members) => self.membered(id, keywords, &members.list, value, deeper)?,
             Value::Null | Value::Bool(_) => None,
         };
         if found.is_some() {
@@ -363,21 +369,23 @@ impl Run<'_> {
         if keywords.min_properties.is_some_and(|least| length < least) {
             return off(id, "minProperties", value);
         }
-        if keywords
-            .required
-            .iter()
-            .any(|name| value.member(name).is_none())
-        {
-            return off(id, "required", value);
+        for name in &keywords.required {
+            if self.member(value, name)?.is_none() {
+                return off(id, "required", value);
+            }
         }
         for (name, needs) in &keywords.dependent_required {
-            if value.member(name).is_some() && needs.iter().any(|need| value.member(need).is_none())
-            {
-                return off(id, "dependentRequired", value);
+            if self.member(value, name)?.is_none() {
+                continue;
+            }
+            for need in needs {
+                if self.member(value, need)?.is_none() {
+                    return off(id, "dependentRequired", value);
+                }
             }
         }
         for (name, schema) in &keywords.properties {
-            if let Some(member) = value.member(name)
+            if let Some(member) = self.member(value, name)?
                 && let Some(found) = self.apply(*schema, member, deeper)?
             {
                 return Ok(Some(found));
@@ -394,7 +402,9 @@ impl Run<'_> {
         }
         if let Some(schema) = keywords.additional_properties {
             for member in members {
-                if keywords.properties.iter().any(|(name, _)| *name == member.key) {
+                // Looked up among the names at once, and spent as a lookup.
+                self.spend(1)?;
+                if keywords.named.contains(&member.key) {
                     continue;
                 }
                 let mut matched = false;
@@ -421,7 +431,7 @@ impl Run<'_> {
             }
         }
         for (name, schema) in &keywords.dependent_schemas {
-            if value.member(name).is_some()
+            if self.member(value, name)?.is_some()
                 && let Some(found) = self.apply(*schema, value, deeper)?
             {
                 return Ok(Some(found));

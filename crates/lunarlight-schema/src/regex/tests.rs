@@ -195,6 +195,12 @@ fn a_pattern_compiles_to_no_more_instructions_than_the_limit() {
     assert_eq!(regex("a{3}").size(), 4);
     assert_eq!(regex("a{1,3}").size(), 6);
     assert_eq!(regex("^").size(), 2);
+    // A class costs a search one for each of its ranges.
+    assert_eq!(regex("a").cost(), 2);
+    assert_eq!(regex("[ace]").cost(), 4);
+    assert_eq!(regex("[a-c]").cost(), 2);
+    assert_eq!(regex("\\w").cost(), 5);
+    assert_eq!(regex("[ace]{2}").cost(), 7);
     assert!(Regex::new("a{9}", 10).is_ok());
     assert_eq!(Regex::new("a{10}", 10), Err(Refused::TooLarge));
     assert_eq!(Regex::new("a{1000000000}", 2_000), Err(Refused::TooLarge));

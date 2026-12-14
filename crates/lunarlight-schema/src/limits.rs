@@ -43,8 +43,9 @@ impl Limits {
     /// an `allOf` and an item each go one deeper.
     pub const NESTING: usize = 256;
     /// The most work one check does, counted as the schemas applied, the
-    /// values compared and, for each pattern searched, its instructions
-    /// times the characters of the text and one.
+    /// values compared, the members looked up and, for each pattern
+    /// searched, its instructions, each class counted by its ranges, times
+    /// the characters of the text and one.
     pub const WORK: u64 = 10_000_000;
 
     /// The default limits.

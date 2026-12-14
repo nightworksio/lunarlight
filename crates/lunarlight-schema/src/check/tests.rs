@@ -252,6 +252,22 @@ fn a_check_is_held_to_the_work_and_nesting_the_limits_take() {
     assert_eq!(listed.check(r#""e""#).unwrap().map(|failure| failure.keyword()), Some("enum"));
     assert!(listed.check("1").unwrap().is_none());
     assert_eq!(listed.check("null").unwrap_err().kind(), "too_much");
+    // One for the schema, and one for each member looked up, by a name of
+    // the schema or, under `additionalProperties`, among its names.
+    let looked = |schema: &str, work: u64| {
+        Schema::read_all("", &[("", schema)], &Limits::new().work(work)).unwrap()
+    };
+    let required = r#"{"required": ["a", "b", "c"]}"#;
+    let value = r#"{"a": 1, "b": 2, "c": 3}"#;
+    assert_eq!(looked(required, 3).check(value).unwrap_err().kind(), "too_much");
+    assert!(looked(required, 4).check(value).unwrap().is_none());
+    let named = r#"{"properties": {"a": {}}, "additionalProperties": false}"#;
+    assert_eq!(looked(named, 3).check(r#"{"a": 1}"#).unwrap_err().kind(), "too_much");
+    assert!(looked(named, 4).check(r#"{"a": 1}"#).unwrap().is_none());
+    // A class costs one for each of its ranges, for each character and one.
+    let class = r#"{"pattern": "[ace]"}"#;
+    assert_eq!(looked(class, 8).check(r#""a""#).unwrap_err().kind(), "too_much");
+    assert!(looked(class, 9).check(r#""a""#).unwrap().is_none());
 }
 
 #[test]
