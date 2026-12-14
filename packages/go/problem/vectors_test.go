@@ -13,9 +13,10 @@ import (
 )
 
 // Every vector of vectors/problem/, answered through this package as the
-// bridge's own runner answers it: document/ hands over the problem,
-// folded/ the list of them, declared/ the declaration and retry/ the
-// retry, each written as this package's types.
+// bridge's own runner answers it: document/ hands over the problem, and
+// answers its document as the exact text too, folded/ the list of them,
+// declared/ the declaration and retry/ the retry, each written as this
+// package's types.
 
 // text is what given holds under name, as a text.
 func text(given map[string]any, name string) string {
@@ -104,7 +105,7 @@ func answer(name string, given map[string]any) (any, error) {
 			return nil, err
 		}
 		document, err := vectors.Decode(documented.Document)
-		return map[string]any{"document": document, "exit": documented.Exit}, err
+		return map[string]any{"document": document, "text": string(documented.Document), "exit": documented.Exit}, err
 	case "folded":
 		listed, _ := given["problems"].([]any)
 		problems := make([]problem.Problem, 0, len(listed))

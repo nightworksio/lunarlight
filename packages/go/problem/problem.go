@@ -94,7 +94,8 @@ type Documented struct {
 	// `title`, `status`, `detail` (what happened), `code`, `means`, `todo`,
 	// `severity`, and `retry_after` and `cause` where it has them. A
 	// problem's Detail is no member of it: it is for whoever runs the
-	// service.
+	// service. It is the crate's own text, its escapes and the order of its
+	// members as every language writes them.
 	Document json.RawMessage `json:"document"`
 	// Exit is what a process that ends on it exits with.
 	Exit int `json:"exit"`
