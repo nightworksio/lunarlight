@@ -1,0 +1,308 @@
+# Lunarlight — specification, Moth's hosts
+
+Part of [Moth's specification](moth.md), which says what an application
+is made of; this part says each host it runs on, and what each gives it.
+
+| Host | Crate | A request arrives through | Store | SQL | Queue | Scheduled job | Connection held |
+|------|-------|---------------------------|-------|-----|-------|---------------|-----------------|
+| A native process | `moth-tokio` | `hyper` | `store-postgres`, `store-sqlite` | postgres, sqlite | a table in the SQL store | a timer | yes |
+| Cloudflare Workers | `moth-workers` | `worker` | `store-d1`, `store-durable-object` | D1 | Workers Queues | a cron trigger | in a Durable Object |
+| Spin | `moth-spin` | `wasip2`'s wasi-http | `store-spin` | Spin's SQLite, or a Postgres server Spin reaches | a table in the SQL store, polled at each tick of the cron trigger | Spin's cron trigger | where Spin holds one |
+| Fastly Compute | `moth-fastly` | `fastly` | `store-fastly-kv` | none | none | none | no |
+| AWS Lambda | `moth-lambda` | `aws-lambda`'s runtime | `store-dynamodb` | none | SQS | an EventBridge rule | no |
+
+A host answers a request itself only where the application cannot, and
+answers each such case alike, with its status alone, as the core's
+`Unserved` says: `503` where the application could not be built or did
+not start, `400` where the request cannot be handed to it, and `500`
+where its start or its answer waited for what nothing on the host wakes.
+
+A host gives the application what it has and says what it has not: an
+application that asks for a queue on Fastly fails to build, by a missing
+implementation of the port, not at its first message. Each host turns its
+own request into an `http` crate `Request` and a `Response` back into its
+own, through `lunarlight-http`'s conversion (P9.94), and does nothing else
+to it.
+
+CI builds each host crate for the target it runs on, which the
+architecture table names beside it: a native process and Lambda on the
+machine's own, Workers on `wasm32-unknown-unknown`, Spin on
+`wasm32-wasip2` and Fastly Compute on `wasm32-wasip1`.
+
+## A native process
+
+`moth-tokio` serves an application from a process that keeps running,
+over `hyper` on `tokio`.
+
+- **Its database, by configuration.** An address names it, read from
+  `DATABASE_URL` where the process reads its environment, as `store`'s
+  `Address` reads one: `postgres://` or `postgresql://` for
+  `store-postgres`, `sqlite:` or `sqlite://` and a path for a file of
+  `store-sqlite`'s, and `sqlite::memory:` for a database in memory. A
+  SQLite address with options after a `?` is refused, as a file opened
+  otherwise than it says would be a surprise found later. The
+  application names the host's store and not the backend, so one build
+  runs over either, chosen where it is deployed. The address is a
+  secret: an error names it, and never quotes it.
+- **Where it listens.** `LISTEN`, a whole address, or else `PORT`, at
+  every address of the machine; `127.0.0.1:8080` without either.
+- **What it gives.** The database behind `store`'s `Sql` port and a `Kv`
+  over it, `egress-reqwest`'s client for requests and `egress-tokio`'s
+  for connections, both held to one egress policy, the files below a
+  directory through `files-std`, each call done on `tokio`'s threads for
+  blocking work, the system's clock and its random bytes, which each
+  request's id is drawn from, and a timer on `tokio`'s.
+- **Its connections.** Each is served in HTTP/1.1 or HTTP/2, as its first
+  bytes say, in plain text; TLS is a proxy's in front of the process. A
+  client that has not sent a request's head in thirty seconds is let go
+  of.
+- **The body.** As `App::taken` reads one: none where its
+  `Content-Length` announces more than the limit, and one byte past the
+  limit otherwise. A body that breaks off is answered `400` and reaches
+  no handler.
+- **Jobs.** Each of the application's jobs is fired by a timer at each
+  instant its schedule fires, the wall clock read again once a minute at
+  least, so that a clock set right or a machine that slept moves a run by
+  no more than that. Two runs of one job never overlap: a run that
+  outlasts the time to the next instant passes over those it missed.
+- **Queues.** Where the application consumes a queue, or was handed one
+  to send to, the queues' table is laid out by the last of its start
+  steps, so that a table that cannot be is a start that failed. A queue
+  it consumes is polled for as long as it serves: at once
+  again where a poll claimed a whole batch of a queue, and after a pause,
+  a second unless it is set, otherwise.
+- **Stopping.** On `SIGTERM` or `SIGINT` it accepts no connection, begins
+  no job and no poll, and gives the requests, the jobs and the poll under
+  way a grace, twenty seconds unless it is set, before it cuts them. What
+  the application keeps to do once it has answered, such as spans to
+  send, is done after, for at most five seconds more: a process takes up
+  to its grace and five seconds to stop, which an orchestrator's wait
+  before it kills it is to cover.
+- **What it says.** A line of its own where it listens, where a job or a
+  poll panicked, a poll failed or a claim ran out before its verdict, and
+  where it stopped, each through a redactor, on the standard error unless
+  it is given a sink. A run or a poll that panics ends itself alone. The
+  application's own lines go where the application names.
+
+Its tests serve it on a listener of the machine and ask it with clients
+of HTTP/1.1 and HTTP/2. CI runs its queues against a Postgres server of
+the job's own, as `store-postgres`'s suite.
+
+## Cloudflare Workers
+
+`moth-workers` runs an application as a Worker on
+`wasm32-unknown-unknown`, through the `worker` crate's bindings to the
+runtime and the kit's Workers adapters.
+
+- **One application for each isolate.** The Worker's crate hands
+  `serve!` the function that builds the application from the Worker's
+  `env`, and the crate's `worker.js` is the Worker's main module. The
+  first event an isolate takes builds the application and awaits its
+  start; the events that arrive while it starts wait for that start, and
+  one that fails leaves nothing started, so that the next event tries
+  again.
+- **Requests.** A request's method, URL and headers become an `http`
+  crate `Request`, each header's value a byte for each of its
+  characters, as Fetch holds one, and written back so. A body is read as
+  far as the application reads one, as `App::taken` reads it: none where
+  its `Content-Length` announces more than the limit, and one byte past
+  the limit otherwise.
+  A status Fetch sends no response with, outside 200 to 599, is answered
+  `500`.
+- **Scheduled jobs.** The Worker has one cron trigger, every minute
+  unless it says how often, and each firing runs the jobs due after the
+  firing before it and no later than its own instant, each for the
+  instant it was due at. A firing whose jobs did not all run throws, the
+  jobs named by their names alone.
+- **Queues.** Each message of a batch is handed to the consumer of its
+  queue. One done is acknowledged; one tried again is retried with its
+  wait as its delay, in whole seconds, rounded up; one set aside is sent
+  to the Worker's dead-letter queue as `DeadLetter::envelope` writes it,
+  and acknowledged once it was. A wait past twelve hours, the longest
+  Workers Queues hold a message back, sets the message aside. A Worker
+  with no dead-letter queue retries each message set aside instead, and
+  a letter that cannot be sent, one too large for a message among them,
+  retries its own message alone. Every message is settled, and every
+  letter sent, even where the runtime throws at one; the batch throws
+  the first error after. A body that is no envelope is set aside at once,
+  kept as a JSON string, and a batch of a queue no consumer reads is
+  retried whole.
+- **Workflows.** The application's workflows run on Cloudflare's
+  Workflows, one Workflow of the class `Flow` for them all: each try of
+  a step a `step.do`, tried once by the platform, and each wait a
+  `step.sleep`, as [Workflows](moth.md#workflows) says. A run that
+  stops throws, and the platform ends its instance as errored; one
+  stopped by a `step.do` or a `step.sleep` that threw throws the
+  platform's own error again, which the platform deals with as it deals
+  with any of its own.
+- **Connections.** A request the Worker names a Durable Object for is
+  sent on to that object of the class `Held`, where the application's
+  connections open a WebSocket, held through the runtime's hibernation
+  API and found again by its tags, or a stream written to over time, or
+  leave it to the application to answer. A socket's messages and its
+  close are handed to the connections with the object, which finds the
+  sockets and the streams of a tag. The class answers the transactions
+  of `store-durable-object`, so that a Worker reaches the object's
+  database.
+- **What it gives.** `store-d1`'s D1 and `store-durable-object`'s
+  database of an object, `files-r2`'s files in an R2 bucket, a sender of
+  Workers Queues, the instances of a Workflow, `egress-fetch`'s
+  client and `egress-workers`', each held to an egress policy, the
+  Worker's variables and its secrets, the clock and the random bytes,
+  which each request's id is drawn from as well, and a sink that writes
+  the application's lines to the Worker's console.
+- **What it answers itself.** A status alone, and a line on the console
+  that names no value of the request, through the application's redactor
+  or, where the isolate holds none, one of the rules that ship: `503`
+  where the application could not be built or did not start, its step
+  named and its error withheld;
+  `400` where the request is no `http` request or its body broke off;
+  `426` where a WebSocket is opened for a request that asks for no
+  upgrade; and `500` where a binding the request is sent on through is
+  missing.
+
+Its mappings are tested off the target. CI builds an example Worker,
+serves it in workerd under Miniflare over D1, two queues and a Durable
+Object, fires its cron trigger, and asks it over HTTP and over a
+WebSocket.
+
+## Spin
+
+`moth-spin` runs an application as a Spin component, over `wasip2`'s
+`wasi:http` and the world of Spin's cron trigger, which it binds with
+`wit-bindgen` as the kit's Spin adapters bind their host's.
+
+- **One instance, one call.** Spin makes an instance of the component for
+  each request and each tick, so `export!` builds the application from
+  the component's function each time, awaits its start and answers the
+  call. A start step that has run is cheap, as a migration that has run
+  is one read.
+- **Requests.** A request's method, scheme, authority, target and fields
+  become an `http` crate `Request`, its URI whole where Spin names its
+  scheme and authority, with a `Host` field of its authority where it has
+  none. A body is read as far as the application reads one: none where
+  its `Content-Length` announces more than the limit, and one byte past
+  the limit otherwise. The answer to a `HEAD` leaves out the length its
+  `GET` announces, which Spin would hold its empty body to.
+- **No executor.** Spin answers each call of the component before it
+  runs on, so the start, the answer and a tick are each polled until they
+  are done, and one that waits for what nothing in the component wakes is
+  a fault rather than a wait.
+- **Its database.** `DATABASE_URL` names a Postgres server,
+  `postgres://…`, or a SQLite database of Spin's, `sqlite:` and its
+  label; without it the database is Spin's own SQLite. A function of the
+  component's own may change what the environment said before the host
+  opens anything: how long SQLite is waited for, the certificate authority
+  of the Postgres server, and how the queues are polled.
+- **Scheduled jobs and queues.** Spin's cron trigger calls the component
+  on the manifest's schedule, on every instance of Spin that runs it. A
+  tick runs each job whose schedule fired after the instant the table
+  `lunarlight_cron` holds for it: the tick that moves that instant on, in
+  one `UPDATE` held to the instant it read, runs the job, once, for the
+  last instant it missed; a job the table does not know yet runs from its
+  next instant on. The tick then polls the queues the application
+  consumes from `moth-queue`'s table, a batch at a time, again while a
+  whole batch was due, as many rounds as its configuration allows. The
+  trigger is told what broke, each by its name alone.
+- **What it gives.** The database through `store-spin`, a queue of
+  `moth-queue`'s in its table, `egress-spin`'s client, Spin's key-value
+  stores through `store-spin`, the files port in a bucket of S3's over
+  that client through `files-s3`, the environment as secrets, the system's
+  clock and its random bytes, which each request's id is drawn from as
+  well.
+- **What it answers itself.** A status alone, and a line on the standard
+  error, through the application's redactor or, where there is no
+  application, one of the rules that ship: `503` where the configuration
+  could not be read, or the application could not be built or did not
+  start; `400` where the request is no `http` request or its body broke
+  off; and `500` where the start or the answer waited.
+
+Its mapping and its tick are tested off the target, the tick over SQLite
+in memory. CI builds an example component, serves it with two instances
+of Spin at once and their cron triggers, over Spin's SQLite and over a
+Postgres server, and asks it over HTTP.
+
+## Fastly Compute
+
+`moth-fastly` takes Fastly's library, which brings second versions of
+crates the root's lockfile holds one of, so it is a workspace of its own
+under `standalone/` (ADR-0006), beside the two adapters it names by path.
+
+- **One run, one request.** A Compute service runs once for each request,
+  so `serve` takes the function that builds the application, tells the
+  host which version of its calls the program makes before it calls it,
+  as a build opens stores and so calls the host, then awaits its start,
+  reads the request, has the application answer it and sends the answer,
+  all in the one run. Fastly's library holds a request's method, URL,
+  version and headers as the `http` crate's types, which are handed over
+  as they are, the whole URL the request's target.
+- **The body.** A body is read as far as the application reads one, as
+  `Taken` reads it: none where its `Content-Length` announces more than
+  the limit, and one byte past the limit otherwise, so that the
+  application refuses it as `too_large`, as it refuses every body too
+  long.
+- **No executor.** Fastly answers each call before the program runs on,
+  so nothing waits: the start and the answer are each polled once.
+- **What it gives.** `store-fastly-kv`'s store over a KV store the service
+  is linked to, `egress-fastly`'s client, the files port in a bucket of
+  S3's, such as Fastly's Object Storage, over that client through
+  `files-s3`, the system's clock, and its random bytes, which each
+  request's id is drawn from as well.
+- **What it answers itself.** A status alone, and a line on the standard
+  error that names no value of the request, through the application's
+  redactor or, where none was started, one of the rules that ship: `503`
+  where the application could not be built or did not start, its step
+  named and its error withheld; `400` where the request's URL is no URI
+  or its body broke off; and `500` where the start or the answer
+  waited.
+
+Its mapping is tested off the target. CI builds an example service,
+serves it in Viceroy over an empty KV store, and asks it over HTTP.
+
+## AWS Lambda
+
+`moth-lambda` runs an application as a function on an OS-only runtime,
+through the kit's `aws-lambda`, which holds the conversation with
+Lambda's runtime API as values over any client.
+
+- **One invocation at a time.** `serve` reads where the runtime API is,
+  the region and the role's credentials from the environment, builds the
+  application from what the host gives, awaits its start, and asks the
+  runtime API for each invocation in turn until it is gone. It runs on
+  one thread of a runtime of `tokio`'s, which drives the requests of its
+  two clients of `egress-reqwest`'s: one to the runtime API, which allows
+  the internal address it is at, and one held to the application's
+  policy. Where the host cannot be read, or the build or a start step
+  fails, Lambda is told so as `Moth.Unstarted`, every credential in the
+  words withheld.
+- **Requests.** A function URL's or an HTTP API's request of payload 2.0
+  becomes an `http` crate `Request`, its cookies joined into its `cookie`
+  header and each value that is a secret marked sensitive, and the
+  response goes back as payload 2.0, each `Set-Cookie` in `cookies`. A
+  request the `http` crate cannot hold is answered `400`.
+- **Queues.** A Moth queue is the SQS queue of its name, after a prefix,
+  and a message is sent as `moth-queue`'s envelope; on a FIFO queue its
+  id is its deduplication id and its group. A batch's messages are handed
+  to their queues' consumers, each try SQS's `ApproximateReceiveCount`,
+  and settled as the verdict says: a message done is left for Lambda to
+  delete; one tried again is hidden for its wait with
+  `ChangeMessageVisibility`, held to twelve hours less the fifteen
+  minutes a run takes at most, as SQS counts its twelve from the
+  message's receipt and refuses a timeout past them, and named as a
+  batch item failure; one set
+  aside is sent to its queue's dead-letter queue, its name with
+  `-dead-letters` after it, and then deleted. In a FIFO batch every
+  message after the first failure is named as failed too, unhandled. The
+  event source mapping lists `ReportBatchItemFailures`.
+- **Scheduled jobs.** A job is fired by the EventBridge rule of its name,
+  after a prefix, for the instant the rule's event says it fired at. A
+  job that fails fails its invocation as `Moth.JobFailed`, which Lambda
+  tries again; a rule that names no job fails as `Moth.UnknownJob`.
+- **What it gives.** `store-dynamodb`'s store in a table, SQS as
+  `moth-queue`'s sender, the files port in an S3 bucket through
+  `files-s3`, each directory a marker, `egress-reqwest`'s client, the
+  system's clock and its random bytes.
+
+Its mapping is tested off the target, by stepping `aws-lambda`'s runtime
+through answers a test scripted. CI builds it for the machine's own
+target, and calls no AWS service.
