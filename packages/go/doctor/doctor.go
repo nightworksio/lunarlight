@@ -142,14 +142,6 @@ func (r *Report) rendering(name string, args func(f *native.Frame) []native.Arg)
 // none is no argument beyond the report.
 func none(*native.Frame) []native.Arg { return nil }
 
-// optional lends text, or none where it is empty.
-func optional(f *native.Frame, text string) native.Arg {
-	if text == "" {
-		return native.Arg{0, 0}
-	}
-	return f.Text(text)
-}
-
 // Text is the report as lines for a person to read.
 func (r *Report) Text() (string, error) { return r.rendering("lunarlight_report_text", none) }
 
@@ -173,7 +165,8 @@ func (r *Report) Markdown(within uint32) (string, error) {
 // from the directory root where it is not empty.
 func (r *Report) SARIF(unplaced, root string) (string, error) {
 	return r.rendering("lunarlight_report_sarif", func(f *native.Frame) []native.Arg {
-		return []native.Arg{optional(f, unplaced), optional(f, root)}
+		// An empty text is lent as none, which the engine reads as unset.
+		return []native.Arg{f.Text(unplaced), f.Text(root)}
 	})
 }
 
@@ -181,6 +174,6 @@ func (r *Report) SARIF(unplaced, root string) (string, error) {
 // points at no file put at unplaced where it is not empty.
 func (r *Report) CodeQuality(unplaced string) (string, error) {
 	return r.rendering("lunarlight_report_code_quality", func(f *native.Frame) []native.Arg {
-		return []native.Arg{optional(f, unplaced)}
+		return []native.Arg{f.Text(unplaced)}
 	})
 }
