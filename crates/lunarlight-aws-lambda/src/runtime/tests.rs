@@ -13,12 +13,8 @@ fn id(text: &str) -> RequestId {
 }
 
 /// The runtime API's answer with `headers` and `body`.
-fn answered(status: u16, headers: &[(&str, &str)], body: &str) -> Result<Response, HttpError> {
-    Ok(Response::new(
-        status,
-        Headers::received(headers.iter().copied()),
-        body,
-    ))
+fn answered(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
+    Response::new(status, Headers::received(headers.iter().copied()), body)
 }
 
 fn unanswered(kind: UnansweredKind) -> Result<Response, HttpError> {
@@ -76,8 +72,8 @@ fn the_next_invocation_is_asked_for_and_read_within_the_most_an_event_holds() {
     assert_eq!(next.method, Method::Get);
     assert_eq!(next.most, MOST_EVENT_BYTES);
     assert_eq!(MOST_EVENT_BYTES, 6_291_456);
-    assert!(next.body.is_empty());
-    assert!(exposed(&next).is_empty());
+    assert_eq!(next.body, b"");
+    assert_eq!(exposed(&next), Vec::<(String, String)>::new());
     assert_eq!(runtime().reading(1024).next().most, 1024);
 }
 
@@ -98,7 +94,8 @@ fn an_invocation_is_read_from_the_headers_and_the_body_lambda_answers_with() {
             "Root=1-5bef4de7-ad49b0e87f6ef6c87fc2e700;Parent=9a9197af755a6419;Sampled=1",
         ),
     ];
-    let Next::Invoked(invocation) = runtime().invoked(answered(200, &headers, r#"{"a":1}"#)) else {
+    let Next::Invoked(invocation) = runtime().invoked(Ok(answered(200, &headers, r#"{"a":1}"#)))
+    else {
         panic!("an invocation");
     };
     let context = invocation.context();
@@ -125,7 +122,7 @@ fn an_invocation_is_read_from_the_headers_and_the_body_lambda_answers_with() {
 fn an_invocation_with_its_id_alone_is_read_with_nothing_else_said() {
     let headers = [("lambda-runtime-aws-request-id", "request-1")];
     assert_eq!(
-        runtime().invoked(answered(200, &headers, "")),
+        runtime().invoked(Ok(answered(200, &headers, ""))),
         Next::Invoked(Invocation::new(Context::new(id("request-1")), ""))
     );
 }
@@ -152,7 +149,7 @@ fn a_wait_that_timed_out_is_asked_again_and_any_other_failure_stops() {
     }
     for status in [403, 404, 500, 302] {
         assert_eq!(
-            runtime().invoked(answered(status, &[], "")),
+            runtime().invoked(Ok(answered(status, &[], ""))),
             Next::Stop(Stopped::Refused(status))
         );
     }
@@ -166,7 +163,7 @@ fn an_invocation_without_an_id_a_path_can_carry_stops_the_runtime() {
         vec![("Lambda-Runtime-Aws-Request-Id", "../../init/error")],
     ] {
         assert_eq!(
-            runtime().invoked(answered(200, &headers, "{}")),
+            runtime().invoked(Ok(answered(200, &headers, "{}"))),
             Next::Stop(Stopped::Unidentified)
         );
     }
@@ -179,7 +176,7 @@ fn an_invocation_that_cannot_be_read_further_is_answered_with_why() {
             ("Lambda-Runtime-Aws-Request-Id", "request-1"),
             ("Lambda-Runtime-Deadline-Ms", deadline),
         ];
-        runtime().invoked(answered(200, &headers, "{}"))
+        runtime().invoked(Ok(answered(200, &headers, "{}")))
     };
     let unreadable =
         Next::Unanswerable(id("request-1"), Failure::unreadable(RuntimeError::Deadline));
@@ -215,7 +212,7 @@ fn an_answer_is_posted_to_its_invocation_and_sealed_where_it_holds_a_secret() {
     );
     assert_eq!(plain.body, br#"{"ok":true}"#);
     assert!(!plain.sealed);
-    assert!(exposed(&plain).is_empty());
+    assert_eq!(exposed(&plain), Vec::<(String, String)>::new());
     let secret = SecretText::plain(r#"{"token":"#)
         .and_secret(lunarlight_secret::Secret::new(r#""hunter2""#.to_owned()))
         .and("}");
@@ -264,7 +261,7 @@ fn a_failure_is_posted_with_its_kind_in_a_header_where_one_can_carry_it() {
 
 #[test]
 fn what_is_said_to_an_answer_is_taken_refused_lost_or_a_reason_to_stop() {
-    let given = |status: u16| Given::of(answered(status, &[], ""));
+    let given = |status: u16| Given::of(Ok(answered(status, &[], "")));
     assert_eq!(given(202), Ok(Given::Accepted));
     assert_eq!(given(200), Ok(Given::Accepted));
     for status in [400, 403, 413, 499] {

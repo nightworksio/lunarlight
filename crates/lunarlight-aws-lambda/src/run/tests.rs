@@ -32,12 +32,16 @@ fn accepted() -> Response {
 struct Echo;
 
 impl Function for Echo {
-    async fn invoked(&self, invocation: Invocation) -> Result<SecretText, Failure> {
+    fn invoked(
+        &self,
+        invocation: Invocation,
+    ) -> impl Future<Output = Result<SecretText, Failure>> + Send {
         let event = String::from_utf8_lossy(invocation.event()).into_owned();
-        if event == r#""fail""# {
-            return Err(Failure::new("Function.Failed", "it was asked to"));
-        }
-        Ok(SecretText::plain(event))
+        core::future::ready(if event == r#""fail""# {
+            Err(Failure::new("Function.Failed", "it was asked to"))
+        } else {
+            Ok(SecretText::plain(event))
+        })
     }
 }
 

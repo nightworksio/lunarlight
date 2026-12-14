@@ -116,10 +116,10 @@ mod runner {
     struct Fixed(Responding);
 
     impl Serve for Fixed {
-        async fn serve(&self, _: RequestPayload, _: Context) -> Response {
+        fn serve(&self, _: RequestPayload, _: Context) -> impl Future<Output = Response> + Send {
             let headers = Headers::received(self.0.headers.iter().cloned());
             let body = STANDARD.decode(&self.0.body_base64).unwrap();
-            Response::new(self.0.status, headers, body)
+            core::future::ready(Response::new(self.0.status, headers, body))
         }
     }
 
@@ -127,8 +127,12 @@ mod runner {
     struct Counted;
 
     impl Function for Counted {
-        async fn invoked(&self, invocation: Invocation) -> Result<SecretText, Failure> {
-            Ok(SecretText::plain(invocation.event().len().to_string()))
+        fn invoked(
+            &self,
+            invocation: Invocation,
+        ) -> impl Future<Output = Result<SecretText, Failure>> + Send {
+            let length = invocation.event().len();
+            core::future::ready(Ok(SecretText::plain(length.to_string())))
         }
     }
 

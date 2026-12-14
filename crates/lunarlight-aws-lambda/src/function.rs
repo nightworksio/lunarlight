@@ -108,11 +108,11 @@ impl<S: Serve, O: Function> Function for Served<S, O> {
 pub struct Unhandled;
 
 impl Function for Unhandled {
-    async fn invoked(&self, _: Invocation) -> Result<SecretText, Failure> {
-        Err(Failure::new(
+    fn invoked(&self, _: Invocation) -> impl Future<Output = Result<SecretText, Failure>> + Send {
+        core::future::ready(Err(Failure::new(
             Failure::UNHANDLED_EVENT,
             "the function takes HTTP requests of payload 2.0 alone",
-        ))
+        )))
     }
 }
 

@@ -9,7 +9,11 @@ use crate::invocation::RequestId;
 struct Echo;
 
 impl Serve for Echo {
-    async fn serve(&self, request: RequestPayload, context: Context) -> Response {
+    fn serve(
+        &self,
+        request: RequestPayload,
+        context: Context,
+    ) -> impl Future<Output = Response> + Send {
         let cookie = request
             .headers()
             .get("cookie")
@@ -21,7 +25,7 @@ impl Serve for Echo {
             ("Set-Cookie", "b=2"),
         ]);
         let said = format!("{} {} {cookie}", context.id(), request.path());
-        Response::new(201, headers, said)
+        core::future::ready(Response::new(201, headers, said))
     }
 }
 
@@ -29,8 +33,8 @@ impl Serve for Echo {
 struct Status(u16);
 
 impl Serve for Status {
-    async fn serve(&self, _: RequestPayload, _: Context) -> Response {
-        Response::new(self.0, Headers::new(), "")
+    fn serve(&self, _: RequestPayload, _: Context) -> impl Future<Output = Response> + Send {
+        core::future::ready(Response::new(self.0, Headers::new(), ""))
     }
 }
 
@@ -38,8 +42,12 @@ impl Serve for Status {
 struct Counted;
 
 impl Function for Counted {
-    async fn invoked(&self, invocation: Invocation) -> Result<SecretText, Failure> {
-        Ok(SecretText::plain(invocation.event().len().to_string()))
+    fn invoked(
+        &self,
+        invocation: Invocation,
+    ) -> impl Future<Output = Result<SecretText, Failure>> + Send {
+        let length = invocation.event().len();
+        core::future::ready(Ok(SecretText::plain(length.to_string())))
     }
 }
 
