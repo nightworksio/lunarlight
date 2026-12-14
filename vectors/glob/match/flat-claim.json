@@ -6,7 +6,7 @@
     "deep": false,
     "paths": [
       "org/x",
-      "org/plugin-sonarr",
+      "org/plugin-x",
       "org/",
       "org/a/b",
       "org-evil/x",
@@ -23,7 +23,7 @@
       "literal": false,
       "matched": [
         "org/x",
-        "org/plugin-sonarr",
+        "org/plugin-x",
         "org/"
       ]
     }
