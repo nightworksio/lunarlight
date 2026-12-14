@@ -129,7 +129,8 @@ fn each_target_that_reads_its_history_writes_the_marker_where_it_keeps_it() {
         .key(&IdempotencyKey::new("k").unwrap())
         .marker("m")
         .unwrap();
-    let narrow = matrix.limits(crate::Limits::new().first(3).rest(3));
+    // Matrix counts a text with its HTML, so 20 bytes keep one paragraph.
+    let narrow = matrix.limits(crate::Limits::new().first(20).rest(20));
     let thread = narrow.cut(&long).unwrap();
     assert_eq!(thread.len(), 2);
     let posted = [Posted::kept(Vendor::Matrix, "$a:m").unwrap()];
