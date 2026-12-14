@@ -48,6 +48,10 @@
 //!   statements is cut by it, `$n` written as each dialect numbers its
 //!   parameters, and [`sqlite`] and [`postgres`] read each statement
 //!   through it.
+//! - [`address`], the database an address names, a host's
+//!   `DATABASE_URL`, read alike by every host that is told which it keeps
+//!   its state in: a Postgres server, a SQLite database by its path or its
+//!   label, or one in memory, and why an address names none.
 //! - [`names`], the name of the item at a key, for every backend whose
 //!   store names an item by one text, so that each reads and writes its
 //!   names alike, and a name another program wrote otherwise is no key.
@@ -98,6 +102,7 @@
 // sum is checked or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
+pub mod address;
 mod error;
 mod kv;
 #[cfg(feature = "lease")]
