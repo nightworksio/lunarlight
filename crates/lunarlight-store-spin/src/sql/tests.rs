@@ -337,6 +337,20 @@ fn a_text_of_two_statements_is_refused_before_the_host_is_asked() {
 }
 
 #[test]
+fn a_statement_that_ends_the_transaction_is_refused_before_the_host_is_asked() {
+    let sql = SpinSql::new(Scripted::counting(), Duration::ZERO);
+    let statements = vec![change("DELETE FROM a"), change("COMMIT")];
+    let error = transact(&sql, statements).unwrap_err();
+    assert!(
+        error
+            .reason()
+            .starts_with("statement 2: the statement begins or ends a transaction"),
+        "{error}"
+    );
+    assert_eq!(sql.database.asked(), Vec::<String>::new());
+}
+
+#[test]
 fn a_statement_that_fails_is_rolled_back_and_told_by_its_place() {
     let sql = SpinSql::new(
         Scripted::new(|sql| match sql {

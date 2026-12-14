@@ -183,6 +183,28 @@ fn a_statement_given_too_few_or_too_many_values_is_refused_before_the_host_is_as
     assert!(sql.server.asked().is_empty());
 }
 
+/// A `BEGIN` among them would leave the pooled connection inside a
+/// transaction, and a `COMMIT` would keep what came before it.
+#[test]
+fn a_statement_that_begins_or_ends_a_transaction_is_refused_before_the_host_is_asked() {
+    let sql = SpinPostgresSql::new(Scripted::empty());
+    for control in ["BEGIN", "COMMIT"] {
+        let statements = vec![
+            Statement::change("DELETE FROM notes", vec![]),
+            Statement::change(control, vec![]),
+        ];
+        let error = ran(&sql, statements).unwrap_err();
+        assert_eq!(error.failed(), FailedKind::Refused);
+        assert!(
+            error
+                .reason()
+                .starts_with("statement 2: the statement begins or ends a transaction"),
+            "{control}"
+        );
+    }
+    assert!(sql.server.asked().is_empty());
+}
+
 #[test]
 fn a_statement_the_server_refused_is_told_by_its_code_and_rolled_back() {
     let sql = SpinPostgresSql::new(Scripted::new(|sql| match sql {
