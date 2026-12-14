@@ -5,16 +5,16 @@ use std::error::Error;
 use std::sync::{Arc, Mutex};
 
 use jiff::Timestamp;
-use jiff::tz::TimeZone;
 use lunarlight_json::{New, Node};
 use lunarlight_moth::Fired;
 use lunarlight_moth_queue::{
     Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Unfit,
 };
 use lunarlight_rand::Undrawn;
-use lunarlight_schedule::{Cron, Schedule};
+use lunarlight_schedule::Schedule;
 use lunarlight_store::{Dialect, FailedKind};
 use lunarlight_store_sqlite::Sqlite;
+use lunarlight_testkit::schedule::utc;
 use lunarlight_testkit::{FakeClock, ScriptedSql};
 
 use super::*;
@@ -55,7 +55,7 @@ async fn stuck(_: Arc<Ran>, _: Fired) -> Result<(), Stuck> {
 
 /// The schedule of `cron`, in UTC.
 fn every(cron: &str) -> Schedule {
-    Schedule::new(Cron::parse(cron).unwrap(), TimeZone::UTC)
+    utc(cron).unwrap()
 }
 
 /// The first of January 2026 at midnight, UTC, in seconds since the Unix
