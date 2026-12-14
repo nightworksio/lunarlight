@@ -1,0 +1,26 @@
+{
+  "component": "calendar",
+  "case": "weekday/the-years-a-calendar-holds",
+  "input": {
+    "days": [
+      20808,
+      10957,
+      11016,
+      -141427,
+      -719162,
+      2932896,
+      47541
+    ]
+  },
+  "expect": {
+    "ok": [
+      0,
+      5,
+      1,
+      4,
+      0,
+      4,
+      0
+    ]
+  }
+}

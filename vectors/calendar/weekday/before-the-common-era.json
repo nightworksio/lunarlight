@@ -1,0 +1,24 @@
+{
+  "component": "calendar",
+  "case": "weekday/before-the-common-era",
+  "input": {
+    "days": [
+      -719528,
+      -719469,
+      -719468,
+      -719529,
+      -865565,
+      -4371587
+    ]
+  },
+  "expect": {
+    "ok": [
+      5,
+      1,
+      2,
+      4,
+      2,
+      0
+    ]
+  }
+}
