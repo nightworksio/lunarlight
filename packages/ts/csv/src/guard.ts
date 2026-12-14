@@ -15,18 +15,22 @@ export const SIGNS: readonly string[] = [
     '\uff20',
 ];
 
-/** What a spreadsheet passes over before it looks for a sign: spaces, tabs and line ends. */
-const SKIPPED = /^[ \t\r\n]*/;
+/**
+ * The first character a spreadsheet looks at for a sign: one that is none of what it passes over,
+ * spaces, tabs and line ends.
+ */
+const LOOKED_AT = /[^ \t\r\n]/;
 
 /** The `'`s before a cell. */
-const GUARDS = /^'*/;
+const GUARDS = /^'+/;
 
 /**
- * A plain decimal number and nothing else: an optional sign, digits, and optionally a `.` and
+ * A plain decimal number with a sign and nothing else: the sign, digits, and optionally a `.` and
  * digits. A spreadsheet reads it as a number and runs nothing, and guarded it would be text, so a
- * column of amounts would no longer add up.
+ * column of amounts would no longer add up. One without a sign starts with none, and is no formula
+ * as it is.
  */
-const NUMBER = /^[+-]?\d+(?:\.\d+)?$/;
+const NUMBER = /^[+-]\d+(?:\.\d+)?$/;
 
 /**
  * Whether a spreadsheet would run `cell`: it starts with a tab or a carriage return, which OWASP
@@ -40,8 +44,9 @@ function formula(cell: string): boolean {
     if (cell.startsWith('\t') || cell.startsWith('\r')) {
         return true;
     }
-    const after = cell.replace(SKIPPED, '');
-    return SIGNS.some((sign) => after.startsWith(sign));
+    // Where the cell is nothing but what is passed over, it starts with none of the signs.
+    const first = cell.search(LOOKED_AT);
+    return SIGNS.some((sign) => cell.startsWith(sign, first));
 }
 
 /**

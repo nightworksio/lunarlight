@@ -31,7 +31,7 @@ export class Row {
     readonly #cells: string[];
 
     /** @internal */
-    constructor(line: number, cells: string[] = []) {
+    constructor(line: number, cells: string[]) {
         this.#line = line;
         this.#cells = cells;
     }

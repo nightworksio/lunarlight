@@ -38,6 +38,16 @@ function refused(read: () => unknown): unknown {
     throw new Error('nothing was refused');
 }
 
+/** What `read` throws, in words. */
+function said(read: () => unknown): string {
+    try {
+        read();
+    } catch (error) {
+        return (error as Error).message;
+    }
+    throw new Error('nothing was thrown');
+}
+
 test("the bounds, signs, delimiters, mark and kinds are the crate's own", () => {
     const { KINDS: kinds, ...rest } = tables('csv');
     expect(rest).toEqual({
@@ -95,6 +105,17 @@ test('a quoted carriage return before the line end is a character of its cell', 
     expect(cells('a\r\nb')).toEqual([['a'], ['b']]);
     expect(cells('a\r')).toEqual([['a\r']]);
     expect(cells('a\r,b')).toEqual([['a\r', 'b']]);
+});
+
+test('a doubled quote is one byte of its cell', () => {
+    const one = new Reading(new Limits().cellBytes(1), ',');
+    expect(one.text('""""').rows()[0]?.cells()).toEqual(['"']);
+    expect(refused(() => one.text('""""""'))).toEqual(['cell_too_long', 1, undefined, 1]);
+});
+
+test('a file past its rows is refused at the row past them, before the rest is read', () => {
+    const one = new Reading(new Limits().rows(1).rowBytes(1), ',');
+    expect(refused(() => one.text('a\nb\nccc'))).toEqual(['too_many_rows', undefined, undefined, 1]);
 });
 
 test('a line end counts toward no bound, whether it is crlf or lf', () => {
@@ -172,6 +193,10 @@ test('each refusal says what, where and how much, without the file', () => {
             () => new Reading(new Limits().rows(1)).text('a\nb'),
         ],
         [
+            'the file has more rows than are read, which is 1 rows',
+            () => new Reading(new Limits().rows(1)).text('a\nb\nc'),
+        ],
+        [
             'line 1: a row is longer than is read, which is 2 bytes',
             () => new Reading(new Limits().rowBytes(2)).text('abc'),
         ],
@@ -181,7 +206,7 @@ test('each refusal says what, where and how much, without the file', () => {
         ],
     ];
     for (const [message, read] of cases) {
-        expect(read).toThrow(message);
+        expect(said(read)).toBe(message);
     }
     const error = new CsvError('too_large', { most: 3 });
     expect([error.name, error.kind, error.line, error.at, error.most]).toEqual([
@@ -396,6 +421,23 @@ test('a plain decimal number is written as it is', () => {
         expect(guarded(cell)).toBe(`'${cell}`);
     }
     expect([guarded("'-5"), unguarded("'-5")]).toEqual(["'-5", "'-5"]);
+    // A number with no sign is no formula, and a `'` inside one makes it no number.
+    expect([guarded('5'), guarded('5.5'), guarded("-'5"), guarded("-5'")]).toEqual([
+        '5',
+        '5.5',
+        "'-'5",
+        "'-5'",
+    ]);
+});
+
+test('a sign after spaces, tabs and line ends, or after guards, is guarded too', () => {
+    for (const cell of [' =1', ' \t=1', ' \r=1', '\n=1', '  \n @x', "''=1", "'''+a"]) {
+        expect(guarded(cell), cell).toBe(`'${cell}`);
+        expect(unguarded(`'${cell}`), cell).toBe(cell);
+    }
+    for (const cell of ['', ' ', ' \n', 'a =1', "a'=1", "''a"]) {
+        expect(guarded(cell), cell).toBe(cell);
+    }
 });
 
 test('a writer guards and quotes each cell', () => {
