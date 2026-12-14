@@ -22,6 +22,8 @@ extend-exclude = [
     "packages/ts/locale/src/data.ts",
     # HTML's named character references, which are abbreviations, not words.
     "crates/lunarlight-xml/src/html/entities.rs",
+    # The TS copy of the same references, which jsonld reads a page by.
+    "packages/ts/jsonld/src/html/entities.ts",
     # The TS package's copy of CLDR's locales, whose codes read as misspelled words.
     "packages/ts/messageformat/src/data.ts",
     # The published examples of the RFCs the crypto crate is held to, in Base64.
@@ -42,12 +44,28 @@ extend-ignore-re = [
     '\w*\\(?:u\{[0-9a-fA-F]+\}|x[0-9a-fA-F]{2})\w*',
     # A host name in Punycode.
     'xn--[0-9a-z-]+',
+    # A range of code points as Unicode's data files write one, `00AA..00BA`,
+    # in the tables of what Rust calls a character's classes.
+    '\b[0-9A-F]{4,6}\.\.[0-9A-F]{4,6}\b',
+    # ISO 8601's form of a duration, `PnYnMnDTnHnMnS`, whose letters are its
+    # parts and not a word.
+    '\bPn[A-Za-z]*nS\b',
+    # A request line a test cuts in two, `CONN(ECT`, to show the head is read
+    # across the cut.
+    'CONN\(ECT',
     # A JWT's header or claims in base64url, which start `eyJ` as their
     # JSON starts `{"`, so a test's piece of one is cut into no word.
     'eyJ[A-Za-z0-9_-]*',
 ]
 
 [default.extend-words]
+# A word misspelled on purpose: a form a glob's slot may not name, which
+# glob reads strictly as refused, and a keyword JSON Schema does not have,
+# which schema refuses as one it does not take.
+wrod = "wrod"
+# Unicode's general category of a decimal digit, as its data files name it.
+Nd = "Nd"
+minimun = "minimun"
 # A vendor whose webhooks `lunarlight-webhook` verifies.
 leat = "leat"
 # WebAuthn's key form: CBOR Object Signing and Encryption (RFC 9052).
@@ -67,6 +85,8 @@ caf = "caf"
 Caf = "Caf"
 
 [default.extend-identifiers]
+# `user:hunter2` in Base64, a proxy's credential in the tunnel's tests.
+dXNlcjpodW50ZXIy = "dXNlcjpodW50ZXIy"
 # Values a test chose for what they are and not for what they say: Base64 and
 # its pieces, tokens from published examples, keys' first bytes, JSON's and
 # YAML's literals cut short or overlong, and names that differ in one letter.
