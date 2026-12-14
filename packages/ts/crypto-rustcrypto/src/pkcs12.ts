@@ -1,17 +1,20 @@
 // A PKCS#12 bundle (RFC 7292) of a certificate and its private key, as a server that takes its
 // certificate and key as one file reads it, byte for byte as the Rust crate's
-// `RustCrypto::bundled` writes it: laid out and encrypted as OpenSSL's `pkcs12` writes one by
-// default, so that OpenSSL, .NET, the JVM and Windows read it alike.
+// `RustCrypto::bundled` writes it: laid out as RFC 7292 has it, under algorithms that OpenSSL,
+// .NET, the JVM and Windows each read.
 //
 // - The certificate, in a `certBag`, is encrypted under PBES2 (RFC 8018): PBKDF2 with HMAC-SHA256
 //   over the password's UTF-8 and a salt of 16 bytes, and AES-256-CBC with an IV of 16 bytes and
 //   PKCS#7's padding, in an `encryptedData`.
 // - The private key, its PKCS#8, is a `pkcs8ShroudedKeyBag` encrypted the same way under a salt and
 //   an IV of its own, in a `data`.
-// - Both bags carry a `localKeyId`, the SHA-256 of the certificate's DER, and a `friendlyName` in a
+// - Both bags carry a `localKeyId`, the SHA-256 of the certificate's DER, by which a reader pairs
+//   the key with its certificate: OpenSSL's `pkcs12` writes its SHA-1 there, and a reader only
+//   compares the two bags' identifiers, so either pairs them. They also carry a `friendlyName` in a
 //   `BMPString` where the caller names one.
 // - The whole is held to an HMAC-SHA256 under the key RFC 7292's appendix B derives from the
-//   password with SHA-256, as a `BMPString` ending in two zero bytes, and a salt of 16 bytes.
+//   password with SHA-256, as a `BMPString` ending in two zero bytes, and a salt of 16 bytes. Its
+//   iterations are left out where they are one, as `macData` takes one by default.
 //
 // The salts and the IVs are drawn sixteen bytes at a time, in this order: the certificate's salt
 // and IV, the key's salt and IV, and the MAC's salt, so that bytes a test chose make the same

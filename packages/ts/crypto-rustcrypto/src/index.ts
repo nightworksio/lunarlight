@@ -21,9 +21,9 @@
  *   carry, under the key HKDF-SHA256 derives for the purpose and the cipher, byte for byte as the
  *   crate seals it.
  * - {@link bundled} writes a certificate and its private key in a PKCS#12 bundle, as a server
- *   that takes the two as one file reads it: encrypted as OpenSSL writes one by default, with
- *   AES-256-CBC under keys PBKDF2 derives from a password that may be empty, and held to an
- *   HMAC-SHA256, byte for byte as the crate writes it from the same drawn bytes.
+ *   that takes the two as one file reads it: encrypted under PBES2, with AES-256-CBC under keys
+ *   PBKDF2-HMAC-SHA256 derives from a password that may be empty, and held to an HMAC-SHA256, byte
+ *   for byte as the crate writes it from the same drawn bytes.
  * - {@link drawn} draws a private key from a source of random bytes, so that a certificate made for
  *   a server needs no key from anywhere else: an Ed25519 key from 32 bytes, its seed, and a key on
  *   P-256 or P-384 from the curve's length of bytes, read big-endian and drawn again where they are

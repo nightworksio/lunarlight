@@ -77,13 +77,15 @@ await verify('EcdsaP256Sha256', published, message, signature); // true
   nonce is drawn.
 - `bundled` writes an `x509.Certificate` and its private key in a PKCS#12
   bundle, as a server built on .NET or the JVM reads the two as one file,
-  answered as a `SecretBytes` named as the key is. It is laid out and
-  encrypted as OpenSSL's `pkcs12` writes one by default: the certificate in
-  an `encryptedData` and the key in a `pkcs8ShroudedKeyBag`, each under
+  answered as a `SecretBytes` named as the key is. It is laid out as RFC
+  7292 has it, under algorithms OpenSSL, .NET, the JVM and Windows each
+  read: the certificate in an `encryptedData` and the key in a
+  `pkcs8ShroudedKeyBag`, each under
   PBES2 with PBKDF2-HMAC-SHA256 and AES-256-CBC, both bags carrying the
   SHA-256 of the certificate as their `localKeyId` and the `name` given as
   their `friendlyName`, and the whole held to an HMAC-SHA256 under RFC
-  7292's derivation of a key. The password may be empty; its keys take
+  7292's derivation of a key, its iterations left out at one, as
+  `macData` takes one by default. The password may be empty; its keys take
   10,000 iterations unless `iterations` names 1 to 100,000. It throws a
   `BundleError` of `iterations`, `name` (empty, or past Unicode's first
   plane) or `unpaired`, or a `CryptoError` of `refused` or `unsealable`.
