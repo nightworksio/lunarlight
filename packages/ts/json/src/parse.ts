@@ -8,15 +8,7 @@ import {
     validUpTo,
 } from '@nightworksio/lunarlight-bytes';
 
-import {
-    Document,
-    type Json,
-    type Key,
-    type Kind,
-    ReadKey,
-    ReadNode,
-    unique,
-} from './document.ts';
+import { Document, type Json, type Key, type Kind, ReadKey, ReadNode, unique } from './document.ts';
 import type { Step } from './edit.ts';
 import { JsonError, type Reason } from './error.ts';
 import { Marks } from './marks.ts';
