@@ -187,6 +187,44 @@ want:
 - **Files.** The kit's `files` port: a directory natively, R2 on Workers,
   S3 on Lambda.
 
+## SQL and migrations
+
+`moth-sql` runs the SQL an application writes over the store's `Sql`
+port, so over every database a host has one for, and builds no query of
+its own.
+
+- **One text.** A statement names its parameters `$1`, `$2` and on in
+  every dialect, and SQLite, D1 and Spin's SQLite are handed them as
+  `?1`, `?2`. A `$` in a string, a quoted name, a comment or a body
+  between dollar quotes is text. A statement given a value it names no
+  parameter for, or naming one it is given no value for, is refused
+  before it is sent, so it is refused alike on every host.
+- **Typed values.** A value is bound by its Rust type: an integer, a
+  `bool` as `1` or `0`, text, bytes, and `NULL` for `None`. A row is read
+  as a tuple of such types, and a column that holds another kind is
+  refused by its number, never by what it holds.
+- **Migrations.** A migration is a version, a name and a file of
+  statements, as `0001_notes.sql`, embedded in the program as it is
+  built, with the 64-bit FNV-1a checksum of its text, each `\r\n` read as
+  `\n`. A list of them has a name, its history, so that each part of an
+  application with tables of its own keeps a list in one database.
+- **Running them.** A run takes the list's lease (P9.97): of the copies
+  of an application that start together one runs the migrations, and
+  the others wait for it and then find them run. Each migration runs in a
+  transaction of its own with its row in `moth_migrations`, written
+  first, so none runs twice. No migration runs where one that ran was
+  changed, which is refused by its name; where one ran that the program
+  does not list; where one that has not run is below one that has; or
+  where one begins or ends a transaction of its own.
+- **A migration that fails.** It is rolled back with its row where the
+  database rolls back a change of its layout, as Postgres and SQLite do.
+  A runner told that its database keeps such a change records a
+  migration as begun before it runs it, reports one that fails as begun,
+  and runs none until an operator has repaired it as undone or as done.
+- **From a command or at start.** An application runs its migrations as
+  it starts, before it serves, and `moth-cli` runs them, says where each
+  stands and repairs one from a command, each through the same runner.
+
 ## Observing
 
 - **Health and `doctor`.** A liveness and a readiness answer, and
