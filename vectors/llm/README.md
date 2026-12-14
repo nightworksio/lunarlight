@@ -39,7 +39,9 @@ A case's kind is told by its first directory:
 - `schema/…`: `input` holds `schema` and may hold `name`. `expect` is `{
   "ok": true }` where the schema is taken.
 - `check/…`: `input` holds `schema` and `value`. `expect` is `{ "ok": true
-  }` where the value meets the schema.
+  }` where the value meets the schema, and otherwise the error, `at` and
+  `keyword`: a property missing is at the first that its object's
+  `required` lists, in the order it lists them, that the value lacks.
 
 ## The API
 

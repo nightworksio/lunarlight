@@ -295,25 +295,27 @@ impl Schema {
                 "additionalProperties",
             ),
             // A property that is missing is named where it would be: the
-            // first of its object's properties, in the schema's order, that
-            // the answer does not hold.
+            // first its object's `required` lists, in the order the schema
+            // writes it, that the answer does not hold. The list keeps that
+            // order, where the properties are held sorted by their names.
             "required" => {
                 let object = failure
                     .at()
                     .strip_suffix("/required")
                     .and_then(|at| self.value.pointer(at));
                 let missing = object
-                    .and_then(|object| object.get("properties"))
-                    .and_then(Value::as_object)
-                    .and_then(|properties| {
-                        properties
-                            .keys()
-                            .find(|name| node.get(Step::Key(name.as_str())).is_none())
+                    .and_then(|object| object.get("required"))
+                    .and_then(Value::as_array)
+                    .and_then(|required| {
+                        required
+                            .iter()
+                            .filter_map(Value::as_str)
+                            .find(|name| node.get(Step::Key(name)).is_none())
                     });
                 let at = node.pointer();
                 off(
                     match missing {
-                        Some(name) => at.child(name.as_str()),
+                        Some(name) => at.child(name),
                         None => at,
                     },
                     "required",
