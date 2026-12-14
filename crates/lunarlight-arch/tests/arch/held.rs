@@ -276,7 +276,9 @@ fn rules_but<'a>(deny: &'a str, lists: &[&str]) -> Vec<&'a str> {
             within = true;
         }
         // A list with nothing in it is written on its one line.
-        let empty = line.strip_suffix(']').is_some_and(|open| lists.contains(&open));
+        let empty = line
+            .strip_suffix(']')
+            .is_some_and(|open| lists.contains(&open));
         if !within && !empty && !line.is_empty() && !line.starts_with('#') {
             lines.push(line);
         }
@@ -314,7 +316,10 @@ fn the_php_extension_s_dependencies_are_held_to_the_same_rules() {
             } else if within == Some(skip) {
                 assert!(line.contains('@') && line.contains("reason = "), "{line}");
             } else if within == Some(ignore) {
-                assert!(line.contains("RUSTSEC-") && line.contains("reason = "), "{line}");
+                assert!(
+                    line.contains("RUSTSEC-") && line.contains("reason = "),
+                    "{line}"
+                );
             }
         }
     }
