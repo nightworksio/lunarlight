@@ -13,9 +13,9 @@
 //! post names, and every later one no one. Every message's
 //! request is written, its body JSON within the vendor's bound of a whole
 //! message, and each section of Slack, each embed and content of Discord,
-//! within theirs. An answer is a message posted only for a `2xx`, with an
-//! id of the vendor's shape, and a refusal with a wait only where it is one
-//! to send again.
+//! within theirs; a Teams bot's counted as UTF-16, as it is bounded. An
+//! answer is a message posted only for a `2xx`, with an id of the vendor's
+//! shape, and a refusal with a wait only where it is one to send again.
 
 #![no_main]
 
@@ -32,8 +32,13 @@ use serde_json::Value;
 /// The statuses the third byte picks from.
 const STATUSES: [u16; 12] = [200, 202, 204, 302, 400, 401, 403, 404, 410, 413, 429, 503];
 
+/// How many targets the first byte picks from.
+const TARGETS: u8 = 10;
+/// Where the Teams bot is among them.
+const TEAMS_BOT: u8 = 7;
+
 /// Each way of each vendor, which the first byte picks from.
-fn targets() -> [Target; 7] {
+fn targets() -> [Target; TARGETS as usize] {
     let secret = |text: &str| Secret::new(text.to_owned());
     [
         Target::slack_webhook(secret("https://hooks.slack.com/x")).expect("an https URL"),
@@ -49,6 +54,10 @@ fn targets() -> [Target; 7] {
             Statuses::new().warning("cw"),
         )
         .expect("a base"),
+        Target::teams_bot("https://smba.example/teams", secret("t"), "19:c@thread.tacv2")
+            .expect("a service"),
+        Target::ntfy("https://ntfy.example", secret("alerts"), None).expect("a topic"),
+        Target::gotify("https://gotify.example", secret("t")).expect("a server"),
     ]
 }
 
@@ -101,7 +110,8 @@ fuzz_target!(|data: &[u8]| {
     );
     let (link, body) = (pieces.next(), pieces.next().unwrap_or_default());
     let targets = targets();
-    let target = targets[usize::from(choice % 7)].clone();
+    let target = targets[usize::from(choice % TARGETS)].clone();
+    let bot = choice % TARGETS == TEAMS_BOT;
     let vendor = target.vendor();
     // From each vendor's own bounds down to a few dozen, so that most posts
     // are cut and some cannot be.
@@ -180,11 +190,13 @@ fuzz_target!(|data: &[u8]| {
                         Vendor::Slack | Vendor::Discord | Vendor::Teams | Vendor::Matrix,
                     ) = (limits.most_message(), vendor)
                     {
-                        assert!(
-                            request.body.len() <= most,
-                            "{} > {most}",
+                        // A Teams bot's message is bounded as UTF-16.
+                        let size = if bot {
+                            String::from_utf8_lossy(&request.body).encode_utf16().count()
+                        } else {
                             request.body.len()
-                        );
+                        };
+                        assert!(size <= most, "{size} > {most}");
                     }
                     match vendor {
                         Vendor::Slack => {
