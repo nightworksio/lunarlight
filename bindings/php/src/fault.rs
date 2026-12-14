@@ -157,9 +157,12 @@ fn ours() -> bool {
 /// PHP runs requests on.
 fn running_theirs() -> bool {
     // SAFETY: PHP started a request on the thread, so its executor globals
-    // of the thread are there, which ext-php-rs's own function reads as
-    // PHP's code does; they are read, not written.
-    let globals = unsafe { ext_php_rs_executor_globals().as_ref() };
+    // of the thread are there, whose place ext-php-rs's own function finds
+    // as PHP's code does.
+    let globals = unsafe { ext_php_rs_executor_globals() };
+    // SAFETY: the executor globals of the thread, which live while PHP runs
+    // on it, or null; they are read, not written.
+    let globals = unsafe { globals.as_ref() };
     // SAFETY: the frame PHP runs, which lives while PHP runs it, or null
     // where it runs none.
     let frame = globals.and_then(|globals| unsafe { globals.current_execute_data.as_ref() });
