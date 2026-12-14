@@ -68,6 +68,7 @@ instant it stands for in a zone, a skipped time read as a `Gap` says: `'jump'`,
 as above, or `'shift'`, RFC 5545's reading with the offset from before the
 gap, so half past two on the night the clocks go from two to three is half
 past three. A wall clock that is no time the calendar has is refused with a
-`RangeError`. `weekday` and `leap` count the calendar, whose days from 1970
-and back and days of a month are `@nightworksio/lunarlight-calendar`'s, and
-`wallOf` reads an instant on a zone's wall clock.
+`RangeError`. `weekday` counts the days of a week as cron does, the
+calendar's days from 1970 and back, its leap years and the days of a month
+are `@nightworksio/lunarlight-calendar`'s, and `wallOf` reads an instant on a
+zone's wall clock.

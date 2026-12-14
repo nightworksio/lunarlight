@@ -22,11 +22,6 @@ export interface Wall {
     readonly second?: number;
 }
 
-/** Whether `year` has a 29th of February. */
-export function leap(year: number): boolean {
-    return daysIn(year, 2) === 29;
-}
-
 /** The day of the week of a date, Sunday as 0, as cron counts one: `calendar`'s, from Monday. */
 export function weekday(year: number, month: number, day: number): number {
     return (fromMonday(days(year, month, day)) + 1) % 7;

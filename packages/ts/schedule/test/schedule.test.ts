@@ -1,7 +1,7 @@
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { describe, expect, test } from 'vitest';
 
-import { fromSeconds, leap, seconds, weekday } from '../src/calendar.ts';
+import { fromSeconds, seconds, weekday } from '../src/calendar.ts';
 import { Cron, MOST_BYTES, Quiet, Schedule, ScheduleError, Stretch } from '../src/index.ts';
 import { instant, wallOf } from '../src/zone.ts';
 
@@ -194,12 +194,6 @@ describe('the calendar and the zones', () => {
         expect(instant('UTC', { ...day, month: 2, day: 28, second: 59 }, 'jump')).toBe(
             Date.UTC(2026, 1, 28, 0, 0, 59) / 1000,
         );
-        expect([leap(2000), leap(2100), leap(2028), leap(2026)]).toEqual([
-            true,
-            false,
-            true,
-            false,
-        ]);
     });
 
     test('a time the clocks skip shifts by the gap or happens at the jump', () => {
