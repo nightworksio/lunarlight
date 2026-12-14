@@ -5,6 +5,7 @@
 use std::io::Write as _;
 
 use lunarlight_moth::App;
+use lunarlight_port::poll_once;
 use lunarlight_rand::SystemRandom;
 
 use crate::received::Received;
@@ -23,6 +24,10 @@ use crate::served::respond;
 /// the host, each with a line on the standard error that says why, through
 /// a redactor, as the crate's documentation lists.
 ///
+/// Once the answer is sent, the work the application does once it has
+/// answered is done, through `lunarlight_moth::App::afterwards`, as all
+/// that is held.
+///
 /// It is called once in a run, as Fastly's library hands a run's request
 /// over once.
 pub fn serve<C, E>(build: impl FnOnce() -> Result<App<C>, E>)
@@ -40,10 +45,19 @@ where
         headers: request.get_headers(),
         body: Box::new(body),
     };
-    let response = respond(made, SystemRandom, received).unwrap_or_else(|unanswered| {
-        // Nothing is left to do where the line cannot be written.
-        let _ = writeln!(std::io::stderr(), "{}", unanswered.line);
-        unanswered.unserved.response()
-    });
+    let (response, after) = match respond(made, SystemRandom, received) {
+        Ok(answered) => (answered.response, answered.after),
+        Err(unanswered) => {
+            // Nothing is left to do where the line cannot be written.
+            let _ = writeln!(std::io::stderr(), "{}", unanswered.line);
+            (unanswered.unserved.response(), None)
+        }
+    };
     fastly::Response::from(response.map(fastly::Body::from)).send_to_client();
+    // The answer is sent, and the run ends once this returns, so the work
+    // no request waits for is done now, polled once as the answer was. A
+    // send that waits for nothing is cut, as what sends it counts.
+    if let Some(work) = after {
+        drop(poll_once(work));
+    }
 }

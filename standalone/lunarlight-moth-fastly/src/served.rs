@@ -1,11 +1,12 @@
 //! One request answered by an application that is built, started and run
 //! for that request alone, as a Compute service is.
 
+use std::fmt;
 use std::task::Poll;
 
 use http::{HeaderName, HeaderValue};
-use lunarlight_moth::{App, Level, Line, Response, host_line};
-use lunarlight_port::poll_once;
+use lunarlight_moth::{App, Level, Line, Response, Then, host_line};
+use lunarlight_port::{Boxed, poll_once};
 use lunarlight_rand::Random;
 use lunarlight_redact::Redactor;
 
@@ -42,13 +43,33 @@ impl Unanswered {
     }
 }
 
+/// What the application answered, and the work it does once it has
+/// answered, which the host does after the answer is sent.
+pub(crate) struct Answered {
+    /// The answer.
+    pub(crate) response: Response,
+    /// The work, as all that is held: a run of a Compute service ends with
+    /// its request, so nothing is kept for the next.
+    pub(crate) after: Option<Boxed<'static, ()>>,
+}
+
+/// The answer, and whether there is work after it, which is a future.
+impl fmt::Debug for Answered {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Answered")
+            .field("response", &self.response)
+            .field("after", &self.after.is_some())
+            .finish()
+    }
+}
+
 /// The text of the host's line of `unserved`, named as this host's.
 fn said(unserved: &Unserved) -> String {
     format!("lunarlight-moth-fastly: {unserved}")
 }
 
 /// What the application `built` answers `received` with, drawing each
-/// request's id from `random`.
+/// request's id from `random`, and the work it does once it has answered.
 ///
 /// Its start is awaited before the request is read, so a request is never
 /// read for an application that will not answer it; then the request is
@@ -71,7 +92,7 @@ pub(crate) fn respond<'h, C, E, H>(
     built: Result<App<C>, E>,
     random: impl Random + Send + 'static,
     received: Received<'h, H>,
-) -> Result<Response, Unanswered>
+) -> Result<Answered, Unanswered>
 where
     C: Send + Sync + 'static,
     H: IntoIterator<Item = (&'h HeaderName, &'h HeaderValue)>,
@@ -90,7 +111,10 @@ where
     };
     let answering = poll_once(app.answer(request));
     match answering {
-        Poll::Ready(response) => Ok(response),
+        Poll::Ready(response) => Ok(Answered {
+            response,
+            after: app.afterwards(Then::Stops),
+        }),
         Poll::Pending => Err(Unanswered::of(&app, Unserved::AnswerWaiting)),
     }
 }

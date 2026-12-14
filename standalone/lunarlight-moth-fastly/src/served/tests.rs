@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use http::Method;
 use http::header::{CONTENT_LENGTH, CONTENT_TYPE};
-use lunarlight_moth::{Body, Limits, RouteError};
+use lunarlight_moth::{After, Body, Limits, RouteError};
 use lunarlight_rand::SystemRandom;
 
 use super::*;
@@ -63,6 +63,7 @@ fn answered<C: Send + Sync + 'static>(
 ) -> Result<Response, Unanswered> {
     let url = format!("https://notes.example{path}");
     respond(built, SystemRandom, received(method, &url, headers, body))
+        .map(|answered| answered.response)
 }
 
 /// What the tests' application answers `method` to `path` with, with no
@@ -206,4 +207,29 @@ fn an_answer_that_waits_is_answered_in_the_application_s_place() {
         "{waited:?}"
     );
     assert_eq!(waited.line.level(), Level::Error);
+}
+
+/// What notes that its work was done, all that is held where the host
+/// stops once it is.
+struct Done(Arc<AtomicBool>);
+
+impl After for Done {
+    fn after(&self, then: Then) -> Option<Boxed<'static, ()>> {
+        let done = Arc::clone(&self.0);
+        let stops = then == Then::Stops;
+        Some(Box::pin(async move { done.store(stops, Ordering::SeqCst) }))
+    }
+}
+
+#[test]
+fn an_answer_comes_with_the_work_the_application_does_once_it_has_answered() {
+    let done = Arc::new(AtomicBool::new(false));
+    let built = app().map(|app| app.after(Done(Arc::clone(&done))));
+    let url = "https://notes.example/started";
+    let answered = respond(built, SystemRandom, received(&Method::GET, url, &[], NONE)).unwrap();
+    assert_eq!(answered.response.status(), 200);
+    assert!(poll_once(answered.after.unwrap()).is_ready());
+    assert!(done.load(Ordering::SeqCst));
+    let alone = respond(app(), SystemRandom, received(&Method::GET, url, &[], NONE)).unwrap();
+    assert!(alone.after.is_none());
 }
