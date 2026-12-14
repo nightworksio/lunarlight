@@ -582,7 +582,9 @@ others are in [L1 values](l1.md).
 - `git_dir` reads a `.git` file, which a linked worktree or a submodule
   holds in place of a directory, as git does: `gitdir:`, a space and a
   path, with the line ends after it left out.
-- A `GitConfig` prints how many settings it has and an `Entry` its name
-  and its value's length, never a value: a remote's URL may carry a token.
+- A `GitConfig` prints how many settings it has and an `Entry` its section,
+  its key and the lengths of its subsection and its value, never a
+  subsection or a value: a remote's URL may carry a token, and a
+  subsection is often a URL.
   The error explains itself behind `problem`. Vectors under
   `vectors/gitconfig/`, those named `git-…` answered by git itself.

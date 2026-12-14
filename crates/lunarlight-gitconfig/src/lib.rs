@@ -53,9 +53,11 @@
 //!
 //! A config holds the URLs of remotes, and a URL may carry a token, as
 //! `https://user:token@host/…` does, or a header a config adds to each
-//! request. So a [`GitConfig`] prints how many settings it has, an
-//! [`Entry`] its name and how long its value is, and an [`Error`] its kind
-//! and its line: none of them shows a value. A value leaves only through
+//! request, and a subsection is often a URL, as `[url "<base>"]` and
+//! `[credential "<url>"]` name one. So a [`GitConfig`] prints how many
+//! settings it has, an [`Entry`] its section, its key and how long its
+//! subsection and its value are, and an [`Error`] its kind and its line:
+//! none of them shows a subsection or a value. A value leaves only through
 //! [`Entry::value`] and [`GitConfig::remote_url`], which the caller asks for
 //! by name.
 //!

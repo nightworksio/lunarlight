@@ -72,10 +72,21 @@ fn nothing_prints_a_value() {
     assert_eq!(format!("{config:?}"), "GitConfig { settings: 1, .. }");
     assert_eq!(
         format!("{:?}", config.entries()[0]),
-        "Entry { section: \"remote\", subsection: Some(\"origin\"), key: \"url\", value_bytes: Some(27), line: 2 }"
+        "Entry { section: \"remote\", subsection_bytes: Some(6), key: \"url\", value_bytes: Some(27), line: 2 }"
     );
     let bare = self::config("[s]\nk\n");
-    assert!(format!("{:?}", bare.entries()[0]).contains("value_bytes: None"));
+    let printed = format!("{:?}", bare.entries()[0]);
+    assert!(printed.contains("subsection_bytes: None"), "{printed}");
+    assert!(printed.contains("value_bytes: None"), "{printed}");
+}
+
+#[test]
+fn nothing_prints_a_subsection_which_may_be_a_url_with_a_token() {
+    let config = config("[url \"https://u:tok@h/\"]\n\tinsteadOf = https://h/\n");
+    let entry = config.get("url.https://u:tok@h/.insteadof").unwrap();
+    let printed = format!("{entry:?}");
+    assert!(!printed.contains("tok"), "{printed}");
+    assert!(printed.contains("subsection_bytes: Some(16)"), "{printed}");
 }
 
 #[test]

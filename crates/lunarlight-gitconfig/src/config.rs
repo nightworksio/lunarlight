@@ -57,12 +57,14 @@ impl Entry {
 }
 
 impl fmt::Debug for Entry {
-    /// Its name and how long its value is, and not what it says: a URL may
-    /// carry a credential, and so may a header a config adds.
+    /// Its section and key, and how long its subsection and value are, but
+    /// not what they say: a URL may carry a credential, and so may a header
+    /// a config adds. A subsection is often a URL, as in
+    /// `[url "https://user:token@host/"]` or `[credential "https://…"]`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Entry")
             .field("section", &self.section)
-            .field("subsection", &self.subsection)
+            .field("subsection_bytes", &self.subsection.as_ref().map(String::len))
             .field("key", &self.key)
             .field("value_bytes", &self.value.as_ref().map(String::len))
             .field("line", &self.line)
