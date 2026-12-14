@@ -15,6 +15,7 @@ use crate::answer::Answer;
 use crate::ids::RequestId;
 use crate::incoming::{Incoming, borrowed, named};
 use crate::log::Logger;
+use crate::peer::Peer;
 use crate::refusal::Refusal;
 
 /// What a handler takes as an argument, from the request its route answers
@@ -122,6 +123,15 @@ impl<C> Extract<C> for Option<RequestId> {
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
         Ok(incoming.id().cloned())
+    }
+}
+
+/// The client the request came from, where its host knows it.
+impl<C> Extract<C> for Option<Peer> {
+    type Refused = Infallible;
+
+    fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
+        Ok(incoming.extensions().get::<Peer>().copied())
     }
 }
 

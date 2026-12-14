@@ -1,0 +1,241 @@
+//! Limits on the requests an application is sent, kept in a store every
+//! instance of it shares.
+
+use std::fmt;
+
+use http::request::Parts;
+use lunarlight_clock::Clock;
+use lunarlight_port::Boxed;
+use lunarlight_store::{Kv, Limit, Limiter, RecordError, Verdict};
+
+use crate::ids::RequestId;
+use crate::log::{Level, Logs};
+use crate::refusal::Refusal;
+
+/// What a limit does with a request where its store does not answer.
+///
+/// No answer is right for every limit, so each says its own: one that
+/// guards a sign-in against guessing holds even then, as a guess let
+/// through is what it is there to stop; one that keeps a client from
+/// taking more than its share lets the request through, as refusing every
+/// client while a store is down is worse than serving one too many.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Fails {
+    /// The request goes, as though the limit were not there, and the
+    /// application's log says the store failed.
+    Open,
+    /// The request is refused `503`, as
+    /// [`Refusal::LimitUnkept`](crate::Refusal::LimitUnkept).
+    Closed,
+}
+
+/// Who a request is, to a limit: the subject whose bucket it takes from,
+/// or `None` where the limit does not hold it.
+type Subject = Box<dyn Fn(&Parts) -> Option<String> + Send + Sync>;
+
+/// A limit, what it does where its store fails, and who it holds each
+/// request to be.
+struct Guarded {
+    limit: Limit,
+    fails: Fails,
+    subject: Subject,
+}
+
+/// A store's limiter with its store and its clock forgotten, as an
+/// application keeps it.
+trait Limiting: Send + Sync {
+    /// What holding a request of a cost of one to `chain` came to.
+    fn limit<'a>(&'a self, chain: &'a [(&'a Limit, &'a str)]) -> Boxed<'a, Result<Verdict, RecordError>>;
+}
+
+impl<K: Kv + Send, C: Clock + Send> Limiting for Limiter<K, C> {
+    fn limit<'a>(&'a self, chain: &'a [(&'a Limit, &'a str)]) -> Boxed<'a, Result<Verdict, RecordError>> {
+        Box::pin(self.admit(chain, 1))
+    }
+}
+
+/// The limits on the requests an application is sent, each a token bucket
+/// per subject kept in a store through `lunarlight-store`'s [`Limiter`],
+/// so that every instance of the application counts against the same.
+///
+/// Each limit holds a request to the subject a function of the
+/// application's makes of it: its client's address, as
+/// [`Peer::subject_of`](crate::Peer::subject_of) gives it, the account it
+/// signs in to, or nothing, for a limit on everyone at once; and a limit
+/// that makes none of a request does not hold it, which is how a limit
+/// holds one route alone. A request is held to every limit that holds it,
+/// in the order they were added, and goes only where each lets it; one a
+/// limit refuses is answered `429`, as
+/// [`Refusal::RateLimited`](crate::Refusal::RateLimited), with a
+/// `Retry-After` of the wait in whole seconds, rounded up, and costs the
+/// limits before it nothing.
+///
+/// Where the store does not answer, each limit does as its [`Fails`]
+/// says: the request is refused where a limit that holds it fails
+/// closed, and goes otherwise.
+///
+/// ```
+/// use std::time::Duration;
+///
+/// use http::request::Parts;
+/// use lunarlight_moth::{Fails, Peer, RateLimits};
+/// use lunarlight_store::{Limit, Limiter, Rate};
+/// use lunarlight_testkit::{FakeClock, FakeKv};
+///
+/// /// The client a sign-in is sent from: the one route a guess is made at.
+/// fn signing_in(request: &Parts) -> Option<String> {
+///     (request.uri.path() == "/sign-in").then(|| Peer::subject_of(request)).flatten()
+/// }
+///
+/// let limiter = Limiter::new(FakeKv::default(), FakeClock::default(), vec!["limits".to_owned()]);
+/// let per_client = Limit::new("per-client", Rate::every(Duration::from_millis(100)).burst(50));
+/// let sign_in = Limit::new("sign-in", Rate::every(Duration::from_secs(60)).burst(5));
+/// let limits = RateLimits::new(limiter)
+///     .limit(per_client, Fails::Open, Peer::subject_of)
+///     .limit(sign_in, Fails::Closed, signing_in);
+/// assert_eq!(format!("{limits:?}"), r#"RateLimits { limits: ["per-client", "sign-in"], .. }"#);
+/// ```
+pub struct RateLimits {
+    limiter: Box<dyn Limiting>,
+    limits: Vec<Guarded>,
+}
+
+/// The subjects a request was found to be: each limit that holds it, by
+/// its place, and the subject it holds the request to.
+pub(crate) type Asked = Vec<(usize, String)>;
+
+impl RateLimits {
+    /// No limits yet, each to be kept through `limiter`: its store, the
+    /// prefix its keys are kept under, and the clock its buckets are
+    /// judged by.
+    #[must_use]
+    pub fn new<K, C>(limiter: Limiter<K, C>) -> Self
+    where
+        K: Kv + Send + 'static,
+        C: Clock + Send + 'static,
+    {
+        Self {
+            limiter: Box::new(limiter),
+            limits: Vec::new(),
+        }
+    }
+
+    /// The same, holding each request that `subject` makes a subject of to
+    /// `limit` by that subject, after the limits added before, and doing
+    /// as `fails` says where the store does not answer.
+    #[must_use]
+    pub fn limit(
+        mut self,
+        limit: Limit,
+        fails: Fails,
+        subject: impl Fn(&Parts) -> Option<String> + Send + Sync + 'static,
+    ) -> Self {
+        self.limits.push(Guarded {
+            limit,
+            fails,
+            subject: Box::new(subject),
+        });
+        self
+    }
+
+    /// The subjects the request of `request` is to its limits.
+    pub(crate) fn asked(&self, request: &Parts) -> Asked {
+        self.limits
+            .iter()
+            .enumerate()
+            .filter_map(|(place, guarded)| (guarded.subject)(request).map(|subject| (place, subject)))
+            .collect()
+    }
+
+    /// Holds the request that `asked` says is each subject to its limits,
+    /// writing to `logs` under `id` where a store's failure let it
+    /// through.
+    ///
+    /// The limits are asked as one chain. Where the store fails, those
+    /// that fail closed are asked again alone, as the chain says no more
+    /// than that one of them failed: the request goes where they let it,
+    /// and is refused where they fail again. What a chain took is given
+    /// back where it fails, so a request asked twice is counted once.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal::RateLimited`] where a limit refuses it, and
+    /// [`Refusal::LimitUnkept`] where a limit that fails closed could not
+    /// be kept.
+    pub(crate) async fn admit(
+        &self,
+        asked: &Asked,
+        logs: &Logs,
+        id: Option<&RequestId>,
+    ) -> Result<(), Refusal> {
+        let holding: Vec<(&Guarded, &str)> = asked
+            .iter()
+            .filter_map(|(place, subject)| self.limits.get(*place).map(|guarded| (guarded, subject.as_str())))
+            .collect();
+        if holding.is_empty() {
+            return Ok(());
+        }
+        let fault = match self.held(&holding).await {
+            Ok(held) => return held,
+            Err(fault) => fault,
+        };
+        let closed: Vec<(&Guarded, &str)> = holding
+            .iter()
+            .copied()
+            .filter(|(guarded, _)| guarded.fails == Fails::Closed)
+            .collect();
+        if closed.len() == holding.len() {
+            return Err(Refusal::LimitUnkept { fault });
+        }
+        logs.write(
+            Level::Warning,
+            id,
+            &format!("the store of the rate limits failed, and the limits that let a request through then did: {fault}"),
+        );
+        if closed.is_empty() {
+            return Ok(());
+        }
+        match self.held(&closed).await {
+            Ok(held) => held,
+            Err(fault) => Err(Refusal::LimitUnkept { fault }),
+        }
+    }
+
+    /// What `chain` makes of a request: whether it goes, or the refusal of
+    /// the limit that decided.
+    ///
+    /// # Errors
+    ///
+    /// The store's, where it failed.
+    async fn held(&self, chain: &[(&Guarded, &str)]) -> Result<Result<(), Refusal>, RecordError> {
+        let pairs: Vec<(&Limit, &str)> = chain
+            .iter()
+            .map(|(guarded, subject)| (&guarded.limit, *subject))
+            .collect();
+        let verdict = self.limiter.limit(&pairs).await?;
+        if verdict.admitted() {
+            return Ok(Ok(()));
+        }
+        let limit = verdict
+            .limit()
+            .and_then(|place| chain.get(place))
+            .map(|(guarded, _)| guarded.limit.name().to_owned())
+            .unwrap_or_default();
+        Ok(Err(Refusal::RateLimited {
+            limit,
+            wait: verdict.wait(),
+        }))
+    }
+}
+
+/// Its limits by name; the store, the clock and the prefix are the
+/// application's to show.
+impl fmt::Debug for RateLimits {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let names: Vec<&str> = self.limits.iter().map(|guarded| guarded.limit.name()).collect();
+        f.debug_struct("RateLimits")
+            .field("limits", &names)
+            .finish_non_exhaustive()
+    }
+}
+

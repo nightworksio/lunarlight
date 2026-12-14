@@ -676,6 +676,7 @@ dependencies = [
  "lunarlight-redact",
  "lunarlight-schedule",
  "lunarlight-secret",
+ "lunarlight-store",
  "lunarlight-webhook",
  "serde",
  "serde_json",
@@ -791,8 +792,12 @@ dependencies = [
 name = "lunarlight-store"
 version = "0.0.0"
 dependencies = [
+ "jiff",
+ "lunarlight-backoff",
+ "lunarlight-clock",
  "lunarlight-port",
  "lunarlight-secret",
+ "serde_json",
 ]
 
 [[package]]

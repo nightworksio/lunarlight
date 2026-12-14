@@ -1,0 +1,394 @@
+use std::net::{IpAddr, Ipv4Addr};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::task::Poll;
+
+use http::header::{AUTHORIZATION, CONTENT_TYPE, RETRY_AFTER};
+use http::{Method, Request, StatusCode};
+use lunarlight_http::{HostName, Listening};
+use lunarlight_port::poll_once;
+use serde_json::Value;
+
+use crate::{App, Cors, Peer, Response};
+
+/// The answer of `app` to `request`, which its handlers and its store
+/// answer at once.
+fn answered<C: Send + Sync + 'static>(app: &App<C>, request: Request<Vec<u8>>) -> Response {
+    let Poll::Ready(response) = poll_once(app.answer(request)) else {
+        panic!("an application whose handlers and store answer at once answers when first polled");
+    };
+    response
+}
+
+/// A request of `method` for `/notes`, with `headers`.
+fn request(method: Method, headers: &[(&str, &str)]) -> Request<Vec<u8>> {
+    let mut request = Request::builder().method(method).uri("/notes");
+    for (name, value) in headers {
+        request = request.header(*name, *value);
+    }
+    request.body(Vec::new()).unwrap()
+}
+
+/// The same request, from the client at `address`, as its host puts it.
+fn from(mut request: Request<Vec<u8>>, address: [u8; 4]) -> Request<Vec<u8>> {
+    request
+        .extensions_mut()
+        .insert(Peer::new(IpAddr::V4(Ipv4Addr::from(address))));
+    request
+}
+
+/// The kind of the problem document `response` holds.
+fn kind(response: &Response) -> String {
+    let document: Value = serde_json::from_slice(response.body()).unwrap();
+    document["kind"].as_str().unwrap().to_owned()
+}
+
+/// An application of notes, which counts how often its handlers ran, and
+/// answers `GET`, `PUT` and `OPTIONS` of `/notes`.
+fn notes(ran: &Arc<AtomicUsize>) -> App<()> {
+    let counted = |ran: &Arc<AtomicUsize>| {
+        let ran = Arc::clone(ran);
+        move || {
+            ran.fetch_add(1, Ordering::SeqCst);
+            async { "notes" }
+        }
+    };
+    App::new(())
+        .get("/notes", counted(ran))
+        .unwrap()
+        .put("/notes", counted(ran))
+        .unwrap()
+        .route(Method::OPTIONS, "/notes", counted(ran))
+        .unwrap()
+}
+
+/// Where the tests' application listens: `notes.example` and loopback's
+/// names, at 443, over TLS.
+fn listening() -> Listening {
+    Listening::here(443)
+        .encrypted()
+        .named(HostName::new("notes.example").unwrap())
+}
+
+/// The policy that lets `https://app.example` put notes with a JSON body.
+fn cors() -> Cors {
+    Cors::origins(["https://app.example"])
+        .unwrap()
+        .methods([Method::PUT])
+        .headers([CONTENT_TYPE])
+        .exposed([RETRY_AFTER])
+}
+
+#[test]
+fn a_request_sent_to_another_name_is_misdirected_before_its_body_or_its_route() {
+    let ran = Arc::new(AtomicUsize::new(0));
+    let app = notes(&ran).listening(listening());
+    let mut rebound = request(Method::GET, &[("host", "attacker.example")]);
+    *rebound.body_mut() = vec![0; 2_000_000];
+    let answer = answered(&app, rebound);
+    assert_eq!(answer.status(), StatusCode::MISDIRECTED_REQUEST);
+    assert_eq!(kind(&answer), "misdirected");
+    let answer = answered(&app, request(Method::GET, &[]));
+    assert_eq!(answer.status(), StatusCode::MISDIRECTED_REQUEST);
+    let answer = answered(&app, request(Method::GET, &[("host", "notes.example:8443")]));
+    assert_eq!(answer.status(), StatusCode::MISDIRECTED_REQUEST);
+    assert_eq!(ran.load(Ordering::SeqCst), 0);
+    let answer = answered(&app, request(Method::GET, &[("host", "Notes.Example")]));
+    assert_eq!(answer.status(), StatusCode::OK);
+    assert_eq!(ran.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_request_from_a_page_of_another_origin_is_refused_unless_its_cors_lets_it_in() {
+    let ran = Arc::new(AtomicUsize::new(0));
+    let host = ("host", "notes.example");
+    let guarded = notes(&ran).listening(listening());
+    let evil = request(Method::PUT, &[host, ("origin", "https://evil.example")]);
+    let answer = answered(&guarded, evil);
+    assert_eq!(answer.status(), StatusCode::FORBIDDEN);
+    assert_eq!(kind(&answer), "cross_origin");
+    let app = request(Method::PUT, &[host, ("origin", "https://app.example")]);
+    assert_eq!(answered(&guarded, app).status(), StatusCode::FORBIDDEN);
+    assert_eq!(ran.load(Ordering::SeqCst), 0);
+    let own = request(Method::PUT, &[host, ("origin", "https://notes.example")]);
+    assert_eq!(answered(&guarded, own).status(), StatusCode::OK);
+    let script = request(Method::PUT, &[host]);
+    assert_eq!(answered(&guarded, script).status(), StatusCode::OK);
+
+    let crossed = notes(&ran).listening(listening()).cors(cors());
+    let app = request(Method::PUT, &[host, ("origin", "https://app.example")]);
+    let answer = answered(&crossed, app);
+    assert_eq!(answer.status(), StatusCode::OK);
+    assert_eq!(answer.headers()["access-control-allow-origin"], "https://app.example");
+    let evil = request(Method::PUT, &[host, ("origin", "https://evil.example")]);
+    assert_eq!(answered(&crossed, evil).status(), StatusCode::FORBIDDEN);
+    let null = request(Method::PUT, &[host, ("origin", "null")]);
+    assert_eq!(answered(&crossed, null).status(), StatusCode::FORBIDDEN);
+    assert_eq!(ran.load(Ordering::SeqCst), 3);
+}
+
+#[test]
+fn a_preflight_is_answered_before_any_route_and_refused_where_it_asks_too_much() {
+    let ran = Arc::new(AtomicUsize::new(0));
+    let app = notes(&ran).listening(listening()).cors(cors());
+    let host = ("host", "notes.example");
+    let origin = ("origin", "https://app.example");
+    let preflight = request(
+        Method::OPTIONS,
+        &[
+            host,
+            origin,
+            ("access-control-request-method", "PUT"),
+            ("access-control-request-headers", "content-type"),
+        ],
+    );
+    let answer = answered(&app, preflight);
+    assert_eq!(answer.status(), StatusCode::NO_CONTENT);
+    let headers = answer.headers();
+    assert_eq!(headers["access-control-allow-origin"], "https://app.example");
+    assert_eq!(headers["access-control-allow-methods"], "PUT");
+    assert_eq!(headers["access-control-allow-headers"], "content-type");
+    assert_eq!(
+        headers["vary"],
+        "origin, access-control-request-method, access-control-request-headers"
+    );
+    assert!(headers.contains_key("x-request-id"));
+    assert_eq!(answer.body(), &Vec::<u8>::new());
+
+    let asks_more = request(
+        Method::OPTIONS,
+        &[
+            host,
+            origin,
+            ("access-control-request-method", "PUT"),
+            ("access-control-request-headers", "content-type, authorization"),
+        ],
+    );
+    let answer = answered(&app, asks_more);
+    assert_eq!(answer.status(), StatusCode::FORBIDDEN);
+    assert_eq!(kind(&answer), "preflight");
+    assert!(!answer.headers().contains_key("access-control-allow-origin"));
+    assert_eq!(
+        answer.headers()["vary"],
+        "origin, access-control-request-method, access-control-request-headers"
+    );
+    let deletes = request(
+        Method::OPTIONS,
+        &[host, origin, ("access-control-request-method", "DELETE")],
+    );
+    assert_eq!(answered(&app, deletes).status(), StatusCode::FORBIDDEN);
+    assert_eq!(ran.load(Ordering::SeqCst), 0);
+
+    let options = request(Method::OPTIONS, &[host, origin]);
+    assert_eq!(answered(&app, options).status(), StatusCode::OK);
+    assert_eq!(ran.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn every_answer_to_a_page_let_in_says_it_may_read_it_a_refusal_among_them() {
+    let app = App::new(()).cors(cors().headers([AUTHORIZATION]));
+    let answer = answered(&app, request(Method::GET, &[("origin", "https://app.example")]));
+    assert_eq!(answer.status(), StatusCode::NOT_FOUND);
+    let headers = answer.headers();
+    assert_eq!(headers["access-control-allow-origin"], "https://app.example");
+    assert_eq!(headers["access-control-expose-headers"], "retry-after");
+    assert_eq!(headers["vary"], "origin");
+    let answer = answered(&app, request(Method::GET, &[("origin", "https://evil.example")]));
+    assert!(!answer.headers().contains_key("access-control-allow-origin"));
+    assert_eq!(answer.headers()["vary"], "origin");
+}
+
+/// The rate limits, which hold a request in a store.
+#[cfg(feature = "limit")]
+mod limits {
+    use std::sync::Mutex;
+    use std::time::Duration;
+
+    use lunarlight_store::{Limit, Limiter, Rate, StoreError};
+    use lunarlight_testkit::{FakeClock, FakeKv};
+
+    use super::*;
+    use crate::{Fails, Line, RateLimits};
+
+    /// A store of buckets the test reaches, and the clock they are judged by.
+    struct Kept {
+        kv: Arc<FakeKv>,
+        clock: FakeClock,
+    }
+
+    impl Kept {
+        fn new() -> Self {
+            Self {
+                kv: Arc::new(FakeKv::default()),
+                clock: FakeClock::default(),
+            }
+        }
+
+        /// Limits kept in its store, under `limits`.
+        fn limits(&self) -> RateLimits {
+            RateLimits::new(Limiter::new(
+                Arc::clone(&self.kv),
+                self.clock.clone(),
+                vec!["limits".to_owned()],
+            ))
+        }
+
+        /// Fails the store's next call.
+        fn fail(&self) {
+            self.kv.fail_next(StoreError::unavailable("the store is down"));
+        }
+    }
+
+    /// A limit of `burst` requests, and one more each second.
+    fn per_second(name: &str, burst: u32) -> Limit {
+        Limit::new(name, Rate::every(Duration::from_secs(1)).burst(burst))
+    }
+
+    #[test]
+    fn a_client_past_its_limit_is_refused_429_with_a_retry_after_and_reaches_no_handler() {
+        let ran = Arc::new(AtomicUsize::new(0));
+        let kept = Kept::new();
+        let limits = kept
+            .limits()
+            .limit(per_second("per-client", 2), Fails::Closed, Peer::subject_of);
+        let app = notes(&ran).cors(cors()).rate_limits(limits);
+        let origin = ("origin", "https://app.example");
+        let get = || from(request(Method::GET, &[origin]), [192, 0, 2, 7]);
+        assert_eq!(answered(&app, get()).status(), StatusCode::OK);
+        assert_eq!(answered(&app, get()).status(), StatusCode::OK);
+        let refused = answered(&app, get());
+        assert_eq!(refused.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(kind(&refused), "rate_limited");
+        assert_eq!(refused.headers()[RETRY_AFTER], "1");
+        assert_eq!(refused.headers()["access-control-allow-origin"], "https://app.example");
+        assert_eq!(ran.load(Ordering::SeqCst), 2);
+        // Another client has a bucket of its own.
+        let other = from(request(Method::GET, &[]), [192, 0, 2, 8]);
+        assert_eq!(answered(&app, other).status(), StatusCode::OK);
+        // A request whose host names no client is not held by a limit of clients.
+        assert_eq!(answered(&app, request(Method::GET, &[])).status(), StatusCode::OK);
+        kept.clock.advance(Duration::from_millis(1500));
+        assert_eq!(answered(&app, get()).status(), StatusCode::OK);
+    }
+
+    #[test]
+    fn a_limit_holds_only_the_requests_it_makes_a_subject_of() {
+        let ran = Arc::new(AtomicUsize::new(0));
+        let kept = Kept::new();
+        let putting = |request: &http::request::Parts| (request.method == Method::PUT).then(String::new);
+        let limits = kept
+            .limits()
+            .limit(per_second("puts", 1), Fails::Closed, putting);
+        let app = notes(&ran).rate_limits(limits);
+        for _ in 0..3 {
+            assert_eq!(answered(&app, request(Method::GET, &[])).status(), StatusCode::OK);
+        }
+        assert_eq!(answered(&app, request(Method::PUT, &[])).status(), StatusCode::OK);
+        let refused = answered(&app, request(Method::PUT, &[]));
+        assert_eq!(refused.status(), StatusCode::TOO_MANY_REQUESTS);
+        let document: Value = serde_json::from_slice(refused.body()).unwrap();
+        assert_eq!(document["detail"], "the request is past the rate limit `puts`");
+    }
+
+    /// An application of notes whose lines are kept in `lines`.
+    fn logged(ran: &Arc<AtomicUsize>, lines: &Arc<Mutex<Vec<String>>>) -> App<()> {
+        let lines = Arc::clone(lines);
+        notes(ran).log(move |line: &Line| {
+            lines.lock().unwrap().push(line.to_string());
+        })
+    }
+
+    #[test]
+    fn a_limit_that_fails_open_lets_a_request_through_where_its_store_fails_and_says_so() {
+        let ran = Arc::new(AtomicUsize::new(0));
+        let lines = Arc::new(Mutex::new(Vec::new()));
+        let kept = Kept::new();
+        let limits = kept
+            .limits()
+            .limit(per_second("courtesy", 1), Fails::Open, |_: &http::request::Parts| Some(String::new()));
+        let app = logged(&ran, &lines).rate_limits(limits);
+        kept.fail();
+        assert_eq!(answered(&app, request(Method::GET, &[])).status(), StatusCode::OK);
+        assert_eq!(ran.load(Ordering::SeqCst), 1);
+        let lines = lines.lock().unwrap();
+        assert!(
+            lines.iter().any(|line| line.starts_with("warning 1 the store of the rate limits failed")),
+            "{lines:?}"
+        );
+    }
+
+    #[test]
+    fn a_limit_that_fails_closed_refuses_a_request_where_its_store_fails() {
+        let ran = Arc::new(AtomicUsize::new(0));
+        let kept = Kept::new();
+        let limits = kept
+            .limits()
+            .limit(per_second("sign-in", 5), Fails::Closed, |_: &http::request::Parts| Some(String::new()));
+        let app = notes(&ran).rate_limits(limits);
+        kept.fail();
+        let refused = answered(&app, request(Method::GET, &[]));
+        assert_eq!(refused.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(kind(&refused), "limit_unkept");
+        assert!(!refused.headers().contains_key(RETRY_AFTER));
+        assert_eq!(ran.load(Ordering::SeqCst), 0);
+        assert_eq!(answered(&app, request(Method::GET, &[])).status(), StatusCode::OK);
+    }
+
+    #[test]
+    fn where_an_open_limit_fails_beside_a_closed_one_the_closed_one_alone_holds_the_request() {
+        let ran = Arc::new(AtomicUsize::new(0));
+        let kept = Kept::new();
+        let everyone = |_: &http::request::Parts| Some(String::new());
+        let limits = kept
+            .limits()
+            .limit(per_second("courtesy", 100), Fails::Open, everyone)
+            .limit(per_second("sign-in", 1), Fails::Closed, everyone);
+        let app = notes(&ran).rate_limits(limits);
+        // The store fails as the first limit is read: the second is asked
+        // alone, and counts the request once.
+        kept.fail();
+        assert_eq!(answered(&app, request(Method::GET, &[])).status(), StatusCode::OK);
+        let refused = answered(&app, request(Method::GET, &[]));
+        assert_eq!(refused.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(kind(&refused), "rate_limited");
+        assert_eq!(ran.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn a_preflight_and_a_request_sent_elsewhere_cost_a_limit_nothing() {
+        let ran = Arc::new(AtomicUsize::new(0));
+        let kept = Kept::new();
+        let limits = kept
+            .limits()
+            .limit(per_second("all", 1), Fails::Closed, |_: &http::request::Parts| Some(String::new()));
+        let app = notes(&ran).listening(listening()).cors(cors()).rate_limits(limits);
+        let host = ("host", "notes.example");
+        let preflight = request(
+            Method::OPTIONS,
+            &[
+                host,
+                ("origin", "https://app.example"),
+                ("access-control-request-method", "PUT"),
+            ],
+        );
+        assert_eq!(answered(&app, preflight).status(), StatusCode::NO_CONTENT);
+        let elsewhere = request(Method::GET, &[("host", "attacker.example")]);
+        assert_eq!(answered(&app, elsewhere).status(), StatusCode::MISDIRECTED_REQUEST);
+        assert_eq!(answered(&app, request(Method::GET, &[host])).status(), StatusCode::OK);
+        let refused = answered(&app, request(Method::GET, &[host]));
+        assert_eq!(refused.status(), StatusCode::TOO_MANY_REQUESTS);
+    }
+}
+
+#[test]
+fn a_handler_takes_the_client_its_host_put_beside_the_request() {
+    let app = App::new(())
+        .get("/notes", |peer: Option<Peer>| async move {
+            peer.map_or_else(|| "nobody".to_owned(), Peer::subject)
+        })
+        .unwrap();
+    let answer = answered(&app, from(request(Method::GET, &[]), [192, 0, 2, 7]));
+    assert_eq!(answer.body(), b"192.0.2.7");
+    let answer = answered(&app, request(Method::GET, &[]));
+    assert_eq!(answer.body(), b"nobody");
+}

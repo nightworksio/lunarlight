@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::SystemTime;
 
 use http::request::Parts;
-use http::{Method, Request};
-use lunarlight_http::PathTemplate;
+use http::{Method, Request, StatusCode};
+use lunarlight_http::{Listening, PathTemplate};
 use lunarlight_port::Boxed;
 #[cfg(feature = "problem")]
 use lunarlight_problem::{Code, Explain};
@@ -19,13 +19,17 @@ use lunarlight_redact::Redactor;
 use lunarlight_schedule::Schedule;
 
 use crate::after::{After, Afters, Then};
-use crate::answer::{Answer, Response};
+use crate::answer::{Answer, Answered, Response, empty};
+use crate::cors::Cors;
 use crate::extensions::Extensions;
+use crate::guard::Guards;
 use crate::handler::{Answering, Handler};
 use crate::ids::{RequestId, RequestIds};
 use crate::incoming::Incoming;
 #[cfg(feature = "schedule")]
 use crate::jobs::{self, Fired, Job, JobError};
+#[cfg(feature = "limit")]
+use crate::limit::RateLimits;
 use crate::log::{Level, Line, Log, Logger};
 use crate::pipeline::{Limits, Pipeline, Said, Stage};
 use crate::refusal::Refusal;
@@ -53,6 +57,8 @@ pub struct App<C> {
     context: Arc<C>,
     router: Router<Erased<C>>,
     pipeline: Pipeline,
+    /// What holds each request before any route sees it.
+    guards: Guards,
     /// The steps it runs as it starts. A future that can be sent need not
     /// be shared, so they are behind a lock, which the application's
     /// builders and its start reach through `&mut` alone, for the
@@ -81,6 +87,7 @@ impl<C: Send + Sync + 'static> App<C> {
             context: Arc::new(context),
             router: Router::new(),
             pipeline: Pipeline::new(),
+            guards: Guards::default(),
             steps: Mutex::new(Vec::new()),
             extensions: Extensions::default(),
             #[cfg(feature = "schedule")]
@@ -300,6 +307,60 @@ impl<C: Send + Sync + 'static> App<C> {
         self.pipeline.explainer = Some(Arc::new(move |refusal: &Refusal| {
             codes(refusal).map(|code| refusal.explain(code).answer())
         }));
+        self
+    }
+
+    /// The application, answering only a request sent to where `listening`
+    /// says it listens, from a page of its own or of an origin its CORS
+    /// lets in: the guard against a page of another site, and against a
+    /// name rebound to the application's address.
+    ///
+    /// A request whose `Host` is missing, sent twice or names a host it
+    /// does not answer as is refused [`Refusal::Misdirected`], and one
+    /// whose `Origin` is sent twice, cannot be read or names an origin
+    /// that is neither one it answers at nor one [`App::cors`] lets in is
+    /// refused [`Refusal::CrossOrigin`], each before its body is held to
+    /// the limit and before any route sees it. A request with no `Origin`,
+    /// which a script or a command-line client sends, is let through: a
+    /// browser always names it.
+    ///
+    /// `listening` is `lunarlight-http`'s: the port a request names,
+    /// whether the application is served over TLS, which a `Host` with no
+    /// port names the port of, whether it is offered past this machine,
+    /// and the names it answers to besides loopback's. An application
+    /// behind a proxy that ends TLS names the port and the scheme its
+    /// clients reach, not the ones it binds.
+    #[must_use]
+    pub fn listening(mut self, listening: Listening) -> Self {
+        self.guards.listening = Some(listening);
+        self
+    }
+
+    /// The application, answering as `cors` says which pages of other
+    /// origins may read its answers, in place of any it was given before.
+    ///
+    /// A browser's preflight is answered before any route, `204` with what
+    /// `cors` lets in, or refused [`Refusal::Preflight`]; every other
+    /// answer to a page of an origin it lets in says that the page may
+    /// read it, whatever answered it, a refusal and a problem among them.
+    #[must_use]
+    pub fn cors(mut self, cors: Cors) -> Self {
+        self.guards.cors = Some(cors);
+        self
+    }
+
+    /// The application, holding each request to `limits`, in place of any
+    /// it was given before.
+    ///
+    /// A request is held to them after the guards of [`App::listening`],
+    /// the body limit and a preflight [`App::cors`] answers, and before
+    /// any route sees it: one that is refused is answered
+    /// [`Refusal::RateLimited`] or [`Refusal::LimitUnkept`], and no
+    /// handler runs.
+    #[cfg(feature = "limit")]
+    #[must_use]
+    pub fn rate_limits(mut self, limits: RateLimits) -> Self {
+        self.guards.limits = Some(limits);
         self
     }
 
@@ -583,15 +644,18 @@ impl<C: Send + Sync + 'static> App<C> {
 
     /// The answer to `request`, which a host received.
     ///
-    /// It passes through the pipeline: its id is read or drawn, each watch
-    /// is told it began, and a body longer than the limit is refused `413`.
-    /// The route its method and its path find answers it; a path no route
-    /// matches is answered `404`, and one routed for other methods alone
-    /// `405`, with an `Allow` that names them. The body is whatever the
-    /// host read of it, whole. A refusal and a problem are answered as
-    /// problem documents, the answer carries the request's id, the request
-    /// and its answer are logged, and each watch is told how it was
-    /// answered. The answer to a `HEAD` has no body.
+    /// It passes through the pipeline: its id is read or drawn, and each
+    /// watch is told it began. The guards the application declared hold it
+    /// first: one sent elsewhere is refused, a body longer than the limit
+    /// is refused `413`, a browser's preflight is answered, and the rate
+    /// limits are asked. The route its method and its path find answers
+    /// it; a path no route matches is answered `404`, and one routed for
+    /// other methods alone `405`, with an `Allow` that names them. The body
+    /// is whatever the host read of it, whole. A refusal and a problem are
+    /// answered as problem documents, the answer carries the request's id
+    /// and what its CORS says of it, the request and its answer are
+    /// logged, and each watch is told how it was answered. The answer to a
+    /// `HEAD` has no body.
     pub fn answer<B: Into<Vec<u8>>>(
         &self,
         request: Request<B>,
@@ -603,35 +667,77 @@ impl<C: Send + Sync + 'static> App<C> {
         let watching = pipeline.watching(&mut parts, id.as_ref());
         let method = parts.method.clone();
         let path = parts.uri.path().to_owned();
-        let started = match pipeline.oversized(&parts.headers, body.len()) {
-            Some(refusal) => Err(refusal),
-            None => self.begin(parts, body, id.clone()),
-        };
-        let route = started
-            .as_ref()
-            .ok()
-            .map(|(_, template)| Arc::clone(template));
-        let routed = match &route {
-            Some(template) => template.as_str().to_owned(),
-            None => path,
-        };
+        let mut crossing = self.guards.crossing(&parts);
+        let preflight = crossing.as_mut().and_then(|crossing| crossing.preflight.take());
+        let stopped = self.stopped(&parts.headers, body.len(), preflight);
+        #[cfg(feature = "limit")]
+        let asked = self.guards.asked(&parts);
         async move {
-            let answered = match started {
-                Ok((answering, _)) => answering.await,
-                Err(refusal) => refusal.answer(),
+            let (answered, route) = if let Some(answered) = stopped {
+                (answered, None)
+            } else {
+                #[cfg(feature = "limit")]
+                let limited = self
+                    .guards
+                    .limit(&asked, &pipeline.logs, id.as_ref())
+                    .await
+                    .err();
+                #[cfg(not(feature = "limit"))]
+                let limited: Option<Refusal> = None;
+                match limited {
+                    Some(refusal) => (refusal.answer(), None),
+                    None => match self.begin(parts, body, id.clone()) {
+                        Ok((answering, template)) => (answering.await, Some(template)),
+                        Err(refusal) => (refusal.answer(), None),
+                    },
+                }
+            };
+            let routed = match &route {
+                Some(template) => template.as_str().to_owned(),
+                None => path,
             };
             let said = Said {
                 method: &method,
                 routed: &routed,
                 id: id.as_ref(),
             };
-            let response = pipeline.finish(answered, &said);
+            let mut response = pipeline.finish(answered, &said);
+            if let Some(crossing) = crossing {
+                crossing.carry(response.headers_mut());
+            }
             let ended = Ended::Answered {
                 status: response.status(),
                 route: route.as_deref(),
             };
             watch::ended(watching, &ended);
             response
+        }
+    }
+
+    /// The answer to a request with `headers` and a body of `length` bytes
+    /// that its guards give before any route or rate limit is asked, where
+    /// they give one: its refusal where it was sent elsewhere or its body
+    /// is past the limit, and else the answer to its `preflight`, where it
+    /// is a browser's.
+    fn stopped(
+        &self,
+        headers: &http::HeaderMap,
+        length: usize,
+        preflight: Option<Result<http::HeaderMap, crate::CorsRefused>>,
+    ) -> Option<Answered> {
+        if let Err(refusal) = self.guards.here(headers) {
+            return Some(refusal.answer());
+        }
+        if let Some(refusal) = self.pipeline.oversized(headers, length) {
+            return Some(refusal.answer());
+        }
+        match preflight? {
+            Ok(allowed) => {
+                let mut answer = empty(StatusCode::NO_CONTENT);
+                *answer.headers_mut() = allowed;
+                Some(answer.answer())
+            }
+            Err(refused) => Some(Refusal::Preflight { refused }.answer()),
         }
     }
 

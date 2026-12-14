@@ -10,7 +10,7 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-default = ["problem", "schedule", "webhook"]
+default = ["limit", "problem", "schedule", "webhook"]
 # A refusal, a route that cannot be added, a start that failed and a job
 # that failed convert into a `lunarlight_problem::Problem`, and a handler
 # answers with one. On by default, as an application answers each error as
@@ -26,12 +26,17 @@ schedule = ["dep:lunarlight-schedule"]
 # of an application is; an application that takes no webhook leaves out
 # the verifier and its schemes.
 webhook = ["dep:lunarlight-clock", "dep:lunarlight-crypto", "dep:lunarlight-webhook"]
+# Rate limits on the requests an application is sent, kept through
+# `lunarlight-store`'s `Limiter` in a store every instance shares. On by
+# default, as every part of an application is; an application that limits
+# nothing leaves out the store and its buckets.
+limit = ["dep:lunarlight-clock", "dep:lunarlight-store"]
 
 [dependencies]
 # The method, the target, the headers and the response a host hands over.
 http.workspace = true
-# The clock a webhook's signed time is judged by, and a delivery remembered
-# until.
+# The clock a webhook's signed time is judged by, a delivery remembered
+# until, and a rate limit's buckets judged by.
 lunarlight-clock = { workspace = true, optional = true }
 # The port a webhook's signature is checked through.
 lunarlight-crypto = { workspace = true, optional = true }
@@ -57,6 +62,9 @@ lunarlight-rand.workspace = true
 lunarlight-redact.workspace = true
 # The reason a piece of work failed, kept with every credential withheld.
 lunarlight-secret.workspace = true
+# The token buckets of the rate limits, kept in a store every instance of
+# the application shares.
+lunarlight-store = { workspace = true, optional = true, features = ["limit"] }
 # When a job fires, on a wall clock of a zone.
 lunarlight-schedule = { workspace = true, optional = true }
 # A webhook's delivery verified by its vendor's scheme, and a replay
@@ -78,9 +86,10 @@ lunarlight-crypto-rustcrypto.workspace = true
 lunarlight-secret.workspace = true
 # The types the tests read a JSON body into and write an answer from.
 serde = { workspace = true, features = ["derive", "std"] }
-# A clock the tests move, and a store of deliveries that remembers them on
-# it.
-lunarlight-testkit = { workspace = true, features = ["clock", "schedule", "webhook"] }
+# A clock the tests move, a store of deliveries that remembers them on it,
+# a store of the rate limits that fails when a test says, and the reader of
+# the shared vectors.
+lunarlight-testkit = { workspace = true, features = ["clock", "limit", "schedule", "vectors", "webhook"] }
 
 [lints]
 workspace = true

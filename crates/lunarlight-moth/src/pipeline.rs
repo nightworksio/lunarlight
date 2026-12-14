@@ -5,9 +5,7 @@ use std::sync::Arc;
 #[cfg(feature = "schedule")]
 use std::time::SystemTime;
 
-use http::header::CONTENT_TYPE;
-#[cfg(feature = "problem")]
-use http::header::RETRY_AFTER;
+use http::header::{CONTENT_TYPE, RETRY_AFTER};
 use http::request::Parts;
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 use lunarlight_http::media;
@@ -299,9 +297,16 @@ impl Pipeline {
 }
 
 /// `response` with the headers `refusal` carries: the `Allow` of a `405`,
-/// and what a feature crate's refusal adds, such as a challenge.
+/// the `Retry-After` of a rate limit's, in place of any a problem of the
+/// application's named for it, and what a feature crate's refusal adds,
+/// such as a challenge.
 fn headed(response: &mut Response, refusal: &Refusal) {
     allow(response, refusal.allowed());
+    if let Some(seconds) = refusal.retry_after()
+        && let Ok(value) = HeaderValue::from_str(&seconds.to_string())
+    {
+        response.headers_mut().insert(RETRY_AFTER, value);
+    }
     if let Some(headers) = refusal.headers() {
         for (name, value) in headers {
             response.headers_mut().append(name.clone(), value.clone());

@@ -1,8 +1,11 @@
 //! A refusal, a route that cannot be added, a start that failed, a job
 //! that was not added or did not run, and work that failed, explained.
 
+use std::time::Duration;
+
 use lunarlight_problem::{Code, Explain, Problem};
 
+use crate::cors::CorsError;
 use crate::failure::Failure;
 use crate::feature::FeatureRefusal;
 #[cfg(feature = "schedule")]
@@ -109,12 +112,83 @@ impl Explain for Refusal {
                 FAULTED,
                 "Report it to whoever runs the application: a handler asks for a verified delivery on a route that is no webhook's.",
             ),
+            Self::Misdirected
+            | Self::CrossOrigin
+            | Self::Preflight { .. } => self.guarded(),
+            #[cfg(feature = "limit")]
+            Self::RateLimited { .. } | Self::LimitUnkept { .. } => self.guarded(),
             Self::Feature { refused } => {
                 let [what, means, todo] = refused.explanation();
                 (what, means, todo)
             }
         };
-        Problem::new(code, what, means, todo).with_detail(&self.detailed())
+        let problem = Problem::new(code, what, means, todo).with_detail(&self.detailed());
+        match self.retry_after() {
+            Some(seconds) => problem.with_retry_after(Duration::from_secs(seconds)),
+            None => problem,
+        }
+    }
+}
+
+impl Refusal {
+    /// What a guard's refusal says happened, what it means and what to do.
+    fn guarded(&self) -> (&'static str, &'static str, &'static str) {
+        match self {
+            Self::Misdirected => (
+                "The request was sent to a host the application does not answer as.",
+                UNDONE,
+                "Send it to the application at one of its own names.",
+            ),
+            Self::CrossOrigin => (
+                "The request was sent from a page of another origin.",
+                UNDONE,
+                "Send it from the application's own pages, or from an origin it lets in.",
+            ),
+            Self::Preflight { .. } => (
+                "A browser asked to send a request the application does not let in.",
+                UNDONE,
+                "Send it from an origin, with a method and headers, the application lets in.",
+            ),
+            #[cfg(feature = "limit")]
+            Self::RateLimited { .. } => (
+                "The request is past a rate limit of the application's.",
+                UNDONE,
+                "Send it again once the wait the answer's Retry-After names has passed.",
+            ),
+            #[cfg(feature = "limit")]
+            Self::LimitUnkept { .. } => (
+                "The application could not count the request against its rate limits.",
+                UNDONE,
+                "Send it again later; if it goes on, have whoever runs the application check the store of its rate limits.",
+            ),
+            _ => (
+                "The request was refused.",
+                UNDONE,
+                "Send the request as the application reads it.",
+            ),
+        }
+    }
+}
+
+/// A policy of CORS that cannot be made is the application's own fault,
+/// found as it is built and before it answers anything.
+impl Explain for CorsError {
+    fn explain(&self, code: Code) -> Problem {
+        let todo = match self {
+            Self::Credentials => {
+                "List the origins whose pages may send their credentials, rather than letting every origin in."
+            }
+            Self::Origin => {
+                "Name each origin as a browser writes one: http or https, a host, and a port where it is not the scheme's own."
+            }
+        };
+        Problem::new(
+            code,
+            "The application's CORS cannot be set as it is written.",
+            "The application is not built, and answers nothing until it is.",
+            todo,
+        )
+        .with_detail(&self.to_string())
     }
 }
 
@@ -244,6 +318,55 @@ mod tests {
             never.means()
         );
         assert_eq!(never.detail(), Some("the account is gone"));
+    }
+
+    #[test]
+    fn a_guards_refusal_explains_itself_and_a_rate_limits_names_its_wait() {
+        let misdirected = Refusal::Misdirected.explain(REFUSED);
+        assert!(misdirected.what().starts_with("The request was sent to a host"));
+        assert_eq!(misdirected.retry_after(), None);
+        let crossed = Refusal::CrossOrigin.explain(REFUSED);
+        assert!(crossed.what().starts_with("The request was sent from a page"));
+        let preflight = Refusal::Preflight {
+            refused: crate::CorsRefused::Origin,
+        }
+        .explain(REFUSED);
+        assert!(preflight.what().starts_with("A browser asked"));
+        assert_eq!(
+            preflight.detail(),
+            Some("the request's preflight asks for what the application does not let in (origin: its origin is not one the application lets in)")
+        );
+        assert_eq!(Refusal::NotFound.guarded().0, "The request was refused.");
+    }
+
+    #[cfg(feature = "limit")]
+    #[test]
+    fn a_rate_limits_refusal_names_its_wait_and_a_store_that_failed_none() {
+        let limited = Refusal::RateLimited {
+            limit: "sign-in".to_owned(),
+            wait: Some(Duration::from_millis(1500)),
+        }
+        .explain(REFUSED);
+        assert!(limited.what().starts_with("The request is past a rate limit"));
+        assert_eq!(limited.retry_after(), Some(Duration::from_secs(2)));
+        let unkept = Refusal::LimitUnkept {
+            fault: lunarlight_store::StoreError::unavailable("down").into(),
+        }
+        .explain(REFUSED);
+        assert!(unkept.what().starts_with("The application could not count"));
+        assert_eq!(unkept.retry_after(), None);
+    }
+
+    #[test]
+    fn a_cors_that_cannot_be_set_says_what_to_name() {
+        for (error, todo) in [
+            (CorsError::Origin, "Name each origin"),
+            (CorsError::Credentials, "List the origins"),
+        ] {
+            let problem = error.explain(REFUSED);
+            assert!(problem.todo().starts_with(todo), "{}", problem.todo());
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        }
     }
 
     #[test]

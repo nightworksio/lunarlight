@@ -127,11 +127,12 @@ assert_eq!(response.body(), b"Buy milk");
   not, so that they try it again by one rule.
 
 With the `problem` feature, on by default, a `Refusal`, a
-`RouteError`, a `StartError`, a `JobError` and a `Failure` each explain
-themselves as a `lunarlight_problem::Problem`, and a handler answers
-with one of the application's own. Inbound webhooks are the `webhook`
-feature and jobs the `schedule` feature, each on by default, for an
-application that takes none to leave out.
+`RouteError`, a `CorsError`, a `StartError`, a `JobError` and a
+`Failure` each explain themselves as a `lunarlight_problem::Problem`,
+and a handler answers with one of the application's own. Inbound
+webhooks are the `webhook` feature, jobs the `schedule` feature and
+rate limits the `limit` feature, each on by default, for an application
+that takes none to leave out.
 
 ## The pipeline
 
@@ -156,6 +157,30 @@ application takes it out with `App::without`:
   announced so, is refused `413` before it is routed. A host reads a
   body through `App::taken`, a `Taken` that reads no more of it
   than the application needs to refuse it.
+
+## Guards
+
+Each guard is off until the application declares it, as each needs
+what only the application knows, and holds a request before any route
+sees it:
+
+- `App::listening`: a request is answered only where its `Host` names
+  where the application listens, as `lunarlight-http`'s `Listening`
+  says, and its `Origin`, where it has one, its own or one its CORS
+  lets in: the guard against a name rebound to the application's
+  address, and against a page of another site.
+- `App::cors`: which pages of other origins a browser lets read the
+  answers, as a `Cors` says, and the preflight a browser asks first,
+  answered before any route.
+- `App::rate_limits`: `RateLimits`, token buckets per subject kept
+  in a store every instance shares, through `lunarlight-store`'s
+  `Limiter`; a request past one is refused `429` with a
+  `Retry-After`, and each limit `Fails` open or closed where its
+  store does not answer, as the application says of it.
+
+A limit holds a client by what the application makes of its request,
+its `Peer` among it: the address it came from, which its host puts
+beside it.
 
 ```rust
 use std::sync::mpsc;

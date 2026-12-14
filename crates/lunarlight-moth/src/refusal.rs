@@ -1,9 +1,12 @@
 //! Why a request reached no handler, or a handler would not act on it.
 
 use std::fmt;
+#[cfg(feature = "limit")]
+use std::time::Duration;
 
 use http::{Method, StatusCode};
 
+use crate::cors::CorsRefused;
 use crate::feature::FeatureRefusal;
 
 /// Why a request is answered in its handler's place, or by its handler
@@ -106,6 +109,38 @@ pub enum Refusal {
     /// verifies none: the application's fault. `500`.
     #[cfg(feature = "webhook")]
     Unhooked,
+    /// The request's `Host` names no host the application answers as,
+    /// is missing or is sent twice: a name rebound to the application's
+    /// address, or a request meant for another. `421`.
+    Misdirected,
+    /// The request's `Origin` is neither the application's own nor one its
+    /// CORS lets in, is `null`, or is sent twice: a page of another site
+    /// sent it. `403`.
+    CrossOrigin,
+    /// A browser's preflight asks for what the application's CORS does not
+    /// let in: its origin, the method it means to send or a header. `403`.
+    Preflight {
+        /// What of it is not let in.
+        refused: CorsRefused,
+    },
+    /// The request is past a rate limit of the application's. `429`, with
+    /// a `Retry-After` of the wait in whole seconds, rounded up, where it
+    /// will ever go.
+    #[cfg(feature = "limit")]
+    RateLimited {
+        /// The limit's name, which the application gave it.
+        limit: String,
+        /// How long until the request would go, and `None` where it costs
+        /// more than the limit holds when full.
+        wait: Option<Duration>,
+    },
+    /// The store of the application's rate limits did not answer, and a
+    /// limit that holds the request fails closed. `503`.
+    #[cfg(feature = "limit")]
+    LimitUnkept {
+        /// Why, as the store says.
+        fault: lunarlight_store::RecordError,
+    },
     /// A feature crate refused the request, under a kind of its own and
     /// with the status it names, as [`FeatureRefusal`] says: answered,
     /// logged and explained as each of the core's is.
@@ -139,6 +174,13 @@ impl Refusal {
             Self::Unverified { .. } => "unverified",
             #[cfg(feature = "webhook")]
             Self::Unhooked => "unhooked",
+            Self::Misdirected => "misdirected",
+            Self::CrossOrigin => "cross_origin",
+            Self::Preflight { .. } => "preflight",
+            #[cfg(feature = "limit")]
+            Self::RateLimited { .. } => "rate_limited",
+            #[cfg(feature = "limit")]
+            Self::LimitUnkept { .. } => "limit_unkept",
             Self::Feature { refused } => refused.kind(),
         }
     }
@@ -173,6 +215,12 @@ impl Refusal {
             },
             #[cfg(feature = "webhook")]
             Self::Unhooked => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::Misdirected => StatusCode::MISDIRECTED_REQUEST,
+            Self::CrossOrigin | Self::Preflight { .. } => StatusCode::FORBIDDEN,
+            #[cfg(feature = "limit")]
+            Self::RateLimited { .. } => StatusCode::TOO_MANY_REQUESTS,
+            #[cfg(feature = "limit")]
+            Self::LimitUnkept { .. } => StatusCode::SERVICE_UNAVAILABLE,
             Self::Feature { refused } => refused.status(),
         }
     }
@@ -188,7 +236,30 @@ impl Refusal {
         if let Self::Unverified { refused } = self {
             return format!("{self} ({}: {refused})", refused.kind());
         }
+        if let Self::Preflight { refused } = self {
+            return format!("{self} ({}: {refused})", refused.kind());
+        }
+        #[cfg(feature = "limit")]
+        if let Self::LimitUnkept { fault } = self {
+            return format!("{self} ({}: {fault})", fault.kind());
+        }
         self.to_string()
+    }
+
+    /// The whole seconds an answer's `Retry-After` names: the wait of a
+    /// [`Refusal::RateLimited`] that will go, rounded up, so that a client
+    /// that waits as long finds it let through. None for any other.
+    #[must_use]
+    pub fn retry_after(&self) -> Option<u64> {
+        #[cfg(feature = "limit")]
+        if let Self::RateLimited {
+            wait: Some(wait), ..
+        } = self
+        {
+            let part = u64::from(wait.subsec_nanos() > 0);
+            return Some(wait.as_secs().saturating_add(part));
+        }
+        None
     }
 
     /// The methods answered at the path, which its answer's `Allow` names:
@@ -263,6 +334,23 @@ impl fmt::Display for Refusal {
             #[cfg(feature = "webhook")]
             Self::Unhooked => f.write_str(
                 "the handler asks for a webhook's delivery, and its route verifies none",
+            ),
+            Self::Misdirected => {
+                f.write_str("the request's Host names no host the application answers as")
+            }
+            Self::CrossOrigin => f.write_str(
+                "the request's Origin is neither the application's own nor one it lets in",
+            ),
+            Self::Preflight { .. } => {
+                f.write_str("the request's preflight asks for what the application does not let in")
+            }
+            #[cfg(feature = "limit")]
+            Self::RateLimited { limit, .. } => {
+                write!(f, "the request is past the rate limit `{limit}`")
+            }
+            #[cfg(feature = "limit")]
+            Self::LimitUnkept { .. } => f.write_str(
+                "the store of the rate limits did not answer, and a limit that holds the request refuses it then",
             ),
             Self::Feature { refused } => fmt::Display::fmt(refused, f),
         }
@@ -438,6 +526,72 @@ mod tests {
             "the handler asks for a webhook's delivery, and its route verifies none"
         );
         assert_eq!(Refusal::Text.detailed(), Refusal::Text.to_string());
+    }
+
+    #[test]
+    fn each_refusal_of_a_guard_has_its_own_kind_status_and_sentence() {
+        each_says([
+            (
+                Refusal::Misdirected,
+                "misdirected",
+                421,
+                "the request's Host names no host the application answers as",
+            ),
+            (
+                Refusal::CrossOrigin,
+                "cross_origin",
+                403,
+                "the request's Origin is neither the application's own nor one it lets in",
+            ),
+            (
+                Refusal::Preflight {
+                    refused: CorsRefused::Method,
+                },
+                "preflight",
+                403,
+                "the request's preflight asks for what the application does not let in",
+            ),
+        ]);
+        assert_eq!(
+            Refusal::Preflight {
+                refused: CorsRefused::Headers
+            }
+            .detailed(),
+            "the request's preflight asks for what the application does not let in (headers: a header it asks to send is not one the application lets in)"
+        );
+        assert_eq!(Refusal::Misdirected.retry_after(), None);
+    }
+
+    #[cfg(feature = "limit")]
+    #[test]
+    fn a_rate_limit_names_its_limit_and_its_wait_in_whole_seconds_rounded_up() {
+        use std::time::Duration;
+
+        let limited = |wait| Refusal::RateLimited {
+            limit: "sign-in".to_owned(),
+            wait,
+        };
+        each_says([(
+            limited(None),
+            "rate_limited",
+            429,
+            "the request is past the rate limit `sign-in`",
+        )]);
+        assert_eq!(limited(Some(Duration::from_millis(300))).retry_after(), Some(1));
+        assert_eq!(limited(Some(Duration::from_secs(2))).retry_after(), Some(2));
+        assert_eq!(limited(Some(Duration::from_millis(2001))).retry_after(), Some(3));
+        assert_eq!(limited(None).retry_after(), None);
+        let unkept = Refusal::LimitUnkept {
+            fault: lunarlight_store::StoreError::unavailable("down").into(),
+        };
+        assert_eq!(unkept.kind(), "limit_unkept");
+        assert_eq!(unkept.status().as_u16(), 503);
+        assert_eq!(
+            unkept.to_string(),
+            "the store of the rate limits did not answer, and a limit that holds the request refuses it then"
+        );
+        assert!(unkept.detailed().starts_with(&format!("{unkept} (")), "{}", unkept.detailed());
+        assert_eq!(unkept.retry_after(), None);
     }
 
     #[test]
