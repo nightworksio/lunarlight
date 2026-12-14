@@ -49,6 +49,7 @@ export {
     MOST_RESPONSE,
     type RequestParts,
     type Send,
+    type Sending,
     type Step,
     exposedBody,
     headerIn,

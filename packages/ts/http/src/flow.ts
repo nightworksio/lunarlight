@@ -155,11 +155,24 @@ export type Step<T> =
     | { readonly act: 'done'; readonly found: T };
 
 /**
- * What the caller sends a request with: its own client, which answers with what came back, or
- * throws where nothing did. It sends no request that `unsendable` answers for, as `run` hands it
- * none.
+ * What a sender is told beside a request, shaped as the second argument of `fetch`, so that a
+ * sender built on `fetch` hands it on as it is: the `signal` that gives the request up. A sender
+ * that waits, for a turn, a place or a retry, stops waiting once it is aborted, and throws its
+ * reason.
  */
-export type Send = (request: HttpRequest) => HttpResponse | Promise<HttpResponse>;
+export interface Sending {
+    readonly signal?: AbortSignal;
+}
+
+/**
+ * What the caller sends a request with: its own client, which answers with what came back, or
+ * throws where nothing did, and gives the request up where the signal `sending` carries is aborted.
+ * It sends no request that `unsendable` answers for, as `run` hands it none.
+ */
+export type Send = (
+    request: HttpRequest,
+    sending?: Sending,
+) => HttpResponse | Promise<HttpResponse>;
 
 /** A conversation with a service: the first request, and what follows each answer. */
 export interface Flow<T> {
@@ -174,19 +187,22 @@ export interface Flow<T> {
 }
 
 /**
- * What `flow` finds, each request it asks for sent by `send`.
+ * What `flow` finds, each request it asks for sent by `send` with `sending`, which gives the
+ * conversation up once its signal is aborted: no request is sent after that.
  *
  * @throws as the flow fails, or as `send` does; a `HeaderError` where a request it asks for has a
- *     header that cannot be written as one header, which is not sent
+ *     header that cannot be written as one header, which is not sent; and the signal's reason where
+ *     it is aborted before a request is sent
  */
-export async function run<T>(flow: Flow<T>, send: Send): Promise<T> {
+export async function run<T>(flow: Flow<T>, send: Send, sending?: Sending): Promise<T> {
     let request = flow.start();
     for (;;) {
         const fault = unsendable(request);
         if (fault !== undefined) {
             throw fault;
         }
-        const step = flow.answer(await send(request));
+        sending?.signal?.throwIfAborted();
+        const step = flow.answer(await send(request, sending));
         if (step.act === 'done') {
             return step.found;
         }

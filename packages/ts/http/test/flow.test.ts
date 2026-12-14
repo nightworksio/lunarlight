@@ -179,3 +179,43 @@ test('a request whose URL carries a token shows none of it', () => {
     expect(shown).toContain('https://api.telegram.example/bot[REDACTED]/send');
     expect(JSON.stringify(replacing(request, 'X', SecretText.of('x')))).not.toContain('hunter2');
 });
+
+test('a conversation hands each sending its signal, and sends nothing once it is aborted', async () => {
+    const giving = new AbortController();
+    const signals: (AbortSignal | undefined)[] = [];
+    const twice: Flow<string> = {
+        start: () => get('https://api.example/1'),
+        answer: (response): Step<string> =>
+            response.status === 202
+                ? { act: 'send', request: get('https://api.example/2') }
+                : { act: 'done', found: 'found' },
+    };
+    const answered = await run(
+        twice,
+        (_, sending) => {
+            signals.push(sending?.signal);
+            return { status: signals.length === 1 ? 202 : 200, headers: [], body: '' };
+        },
+        { signal: giving.signal },
+    );
+    expect([answered, signals]).toEqual(['found', [giving.signal, giving.signal]]);
+    const sent: string[] = [];
+    const stopping: Flow<string> = {
+        start: () => get('https://api.example/1'),
+        answer: (): Step<string> => {
+            giving.abort(new Error('given up'));
+            return { act: 'send', request: get('https://api.example/2') };
+        },
+    };
+    await expect(
+        run(
+            stopping,
+            (request) => {
+                sent.push(request.url.expose());
+                return { status: 200, headers: [], body: '' };
+            },
+            { signal: giving.signal },
+        ),
+    ).rejects.toThrow('given up');
+    expect(sent).toEqual(['https://api.example/1']);
+});
