@@ -7,7 +7,7 @@ use lunarlight_http::Stamped;
 use serde::Deserialize;
 
 use crate::account::{Account, HubUser, LabUser};
-use crate::answer::{Counted, at_any, given, json, number};
+use crate::answer::{Counted, at_any, filled, json, number};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
 use crate::list::{List, Weighed};
@@ -171,6 +171,7 @@ struct JoActivity {
     act_user: Option<HubUser>,
     repo: Option<JoRepo>,
     repo_id: Option<Counted>,
+    #[serde(default, deserialize_with = "filled")]
     ref_name: Option<String>,
     created: Option<String>,
 }
@@ -215,7 +216,7 @@ fn page(forge: Forge, body: &[u8]) -> Result<Vec<Weighed<Activity>>, Error> {
                     actor: activity.act_user.map(Account::from),
                     repository: activity.repo.map(|repo| repo.full_name),
                     repository_id: activity.repo_id.map(|Counted(id)| id),
-                    reference: given(activity.ref_name),
+                    reference: activity.ref_name,
                     reference_kind: None,
                     created: at_any(activity.created.as_deref())?,
                 })

@@ -103,10 +103,16 @@ pub(crate) fn number<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, 
     Ok(number)
 }
 
-/// `text`, where it holds something: a forge writes an empty text where
-/// it has nothing to say, as GitHub does of a deployment's description.
-pub(crate) fn given(text: Option<String>) -> Option<String> {
-    text.filter(|text| !text.is_empty())
+/// A text a forge wrote, where it holds something: a forge writes an
+/// empty text where it has nothing to say, as GitHub does of a
+/// deployment's description, so an empty one reads as none, as a text left
+/// out or `null` does. A field read so is `#[serde(default)]`, as one that
+/// is left out is none.
+pub(crate) fn filled<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<String>, D::Error> {
+    let text = Option::<String>::deserialize(deserializer)?;
+    Ok(text.filter(|text| !text.is_empty()))
 }
 
 /// A number a forge wrote that is read as [`number`] reads one, where it is

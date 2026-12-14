@@ -5,7 +5,7 @@ use jiff::Timestamp;
 use serde::Deserialize;
 
 use crate::account::{Account, HubUser, LabUser};
-use crate::answer::{at_any, given, json, number};
+use crate::answer::{at_any, filled, json, number};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
 use crate::list::List;
@@ -276,10 +276,13 @@ struct HubDeployment {
     id: u64,
     environment: String,
     production_environment: Option<bool>,
-    #[serde(rename = "ref")]
+    #[serde(rename = "ref", default, deserialize_with = "filled")]
     reference: Option<String>,
+    #[serde(default, deserialize_with = "filled")]
     sha: Option<String>,
+    #[serde(default, deserialize_with = "filled")]
     task: Option<String>,
+    #[serde(default, deserialize_with = "filled")]
     description: Option<String>,
     creator: Option<HubUser>,
     created_at: Option<String>,
@@ -295,10 +298,10 @@ impl HubDeployment {
             id: self.id,
             environment: self.environment,
             production,
-            reference: given(self.reference),
-            sha: given(self.sha),
-            task: given(self.task),
-            description: given(self.description),
+            reference: self.reference,
+            sha: self.sha,
+            task: self.task,
+            description: self.description,
             creator: self.creator.map(Account::from),
             state: None,
             environment_url: None,
@@ -314,12 +317,14 @@ impl HubDeployment {
 struct LabEnvironment {
     name: String,
     tier: Option<String>,
+    #[serde(default, deserialize_with = "filled")]
     external_url: Option<String>,
 }
 
 /// The job that ran a GitLab deployment.
 #[derive(Deserialize)]
 struct LabDeployable {
+    #[serde(default, deserialize_with = "filled")]
     web_url: Option<String>,
 }
 
@@ -329,8 +334,9 @@ struct LabDeployment {
     #[serde(deserialize_with = "number")]
     id: u64,
     status: String,
-    #[serde(rename = "ref")]
+    #[serde(rename = "ref", default, deserialize_with = "filled")]
     reference: Option<String>,
+    #[serde(default, deserialize_with = "filled")]
     sha: Option<String>,
     user: Option<LabUser>,
     environment: LabEnvironment,
@@ -346,8 +352,8 @@ impl LabDeployment {
             id: self.id,
             production: environment.tier.as_deref() == Some(PRODUCTION),
             environment: environment.name,
-            reference: given(self.reference),
-            sha: given(self.sha),
+            reference: self.reference,
+            sha: self.sha,
             task: None,
             description: None,
             creator: self.user.map(Account::from),
@@ -355,10 +361,8 @@ impl LabDeployment {
                 DeploymentState::named(Forge::GitLab, &self.status),
                 self.status,
             )),
-            environment_url: given(environment.external_url),
-            log_url: self
-                .deployable
-                .and_then(|deployable| given(deployable.web_url)),
+            environment_url: environment.external_url,
+            log_url: self.deployable.and_then(|deployable| deployable.web_url),
             created: at_any(self.created_at.as_deref())?,
             updated: at_any(self.updated_at.as_deref())?,
         })
@@ -371,9 +375,13 @@ struct HubStatus {
     #[serde(deserialize_with = "number")]
     id: u64,
     state: String,
+    #[serde(default, deserialize_with = "filled")]
     description: Option<String>,
+    #[serde(default, deserialize_with = "filled")]
     environment_url: Option<String>,
+    #[serde(default, deserialize_with = "filled")]
     log_url: Option<String>,
+    #[serde(default, deserialize_with = "filled")]
     target_url: Option<String>,
     creator: Option<HubUser>,
     created_at: Option<String>,
@@ -404,9 +412,9 @@ fn statuses(forge: Forge, body: &[u8]) -> Result<(Vec<DeploymentStatus>, usize),
                 id: status.id,
                 state: DeploymentState::named(forge, &status.state),
                 said: status.state,
-                description: given(status.description),
-                environment_url: given(status.environment_url),
-                log_url: given(status.log_url).or_else(|| given(status.target_url)),
+                description: status.description,
+                environment_url: status.environment_url,
+                log_url: status.log_url.or(status.target_url),
                 creator: status.creator.map(Account::from),
                 created: at_any(status.created_at.as_deref())?,
             })
