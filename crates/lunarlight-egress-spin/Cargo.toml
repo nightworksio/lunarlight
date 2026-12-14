@@ -24,10 +24,11 @@ wasip2.workspace = true
 
 # On every target: the secret and wasip2 for the test of what each of its
 # errors says of a request, and testkit for the component of the test, which
-# polls what its suite says once and answers its host with it.
+# runs the suite of every host that connects by itself, polls what it says
+# once and answers its host with it.
 [dev-dependencies]
 lunarlight-secret.workspace = true
-lunarlight-testkit = { workspace = true, features = ["component"] }
+lunarlight-testkit = { workspace = true, features = ["component", "egress", "http"] }
 wasip2.workspace = true
 
 [lints]

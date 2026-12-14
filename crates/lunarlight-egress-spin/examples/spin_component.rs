@@ -2,11 +2,8 @@
 //! it, which `component.rs` runs under a component host.
 
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
-#[path = "../../lunarlight-egress/tests/hosted/suite.rs"]
-mod suite;
-
-#[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod component {
+    use lunarlight_testkit::hosted;
     use wasip2::exports::http::incoming_handler::{Guest, IncomingRequest, ResponseOutparam};
 
     struct Component;
@@ -17,8 +14,8 @@ mod component {
         fn handle(request: IncomingRequest, out: ResponseOutparam) {
             let path = request.path_with_query().unwrap_or_default();
             let (_, service) = path.split_once('?').unwrap_or_default();
-            let suite = crate::suite::conformance(lunarlight_egress_spin::client, service);
-            lunarlight_testkit::hosted::serve(out, suite);
+            let suite = hosted::egress_conformance(lunarlight_egress_spin::client, service);
+            hosted::serve(out, suite);
         }
     }
 
