@@ -2,13 +2,13 @@
   "component": "config",
   "case": "dotenv/read/keys-with-digits-dots-and-dashes",
   "input": {
-    "text": "UN_SONARR_0_URL=\nspring.profile=dev\nmy-key=v\n"
+    "text": "APP_X_0_URL=\nspring.profile=dev\nmy-key=v\n"
   },
   "expect": {
     "ok": {
       "settings": [
         {
-          "key": "UN_SONARR_0_URL",
+          "key": "APP_X_0_URL",
           "value": "",
           "refers": false
         },

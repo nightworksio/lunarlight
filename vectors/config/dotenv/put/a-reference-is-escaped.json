@@ -3,10 +3,10 @@
   "case": "dotenv/put/a-reference-is-escaped",
   "input": {
     "text": "# keys\nWIREGUARD_PRIVATE_KEY=secret\n",
-    "key": "SONARR_API_KEY",
+    "key": "APP_X_API_KEY",
     "value": "${WIREGUARD_PRIVATE_KEY}$it's\""
   },
   "expect": {
-    "ok": "# keys\nWIREGUARD_PRIVATE_KEY=secret\nSONARR_API_KEY=\"\\${WIREGUARD_PRIVATE_KEY}\\$it's\\\"\"\n"
+    "ok": "# keys\nWIREGUARD_PRIVATE_KEY=secret\nAPP_X_API_KEY=\"\\${WIREGUARD_PRIVATE_KEY}\\$it's\\\"\"\n"
   }
 }
