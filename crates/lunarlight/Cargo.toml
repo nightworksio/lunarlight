@@ -225,6 +225,7 @@ problem = [
   "lunarlight-cassette?/problem",
   "lunarlight-chat?/problem",
   "lunarlight-ci?/problem",
+  "lunarlight-codegen?/problem",
   "lunarlight-codeowners?/problem",
   "lunarlight-config?/problem",
   "lunarlight-crawl?/problem",
