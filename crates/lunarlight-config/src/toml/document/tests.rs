@@ -1,5 +1,6 @@
 use super::walk::{index, merged};
 use super::*;
+use crate::toml::value::Value;
 
 /// The value at `path` of `text`, which reads.
 fn value(text: &str, path: &[&str]) -> Option<Value> {
