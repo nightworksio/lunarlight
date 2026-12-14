@@ -249,8 +249,8 @@ fn a_letter_larger_than_a_message_holds_is_unsent_and_the_others_are_sent() {
         panic!("one letter is unsent: {:?}", letters.unsent);
     };
     assert_eq!(*at, 1);
-    assert_eq!(refused.failed(), lunarlight_moth_queue::QueueErrorKind::Refused);
-    assert!(refused.reason().starts_with("the message b is "), "{}", refused.reason());
+    assert_eq!(refused.reason(), lunarlight_moth_queue::SenderErrorKind::Refused);
+    assert!(refused.said().starts_with("the message b is "), "{}", refused.said());
     let [(at, batch)] = letters.batches.as_slice() else {
         panic!("one batch is sent: {:?}", letters.batches);
     };

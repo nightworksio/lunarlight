@@ -43,7 +43,7 @@ use crate::consumer::Delivery;
 use crate::message::DeadLetter;
 use crate::name::{MessageId, QueueName};
 use crate::queues::Queues;
-use crate::sender::{Outgoing, QueueError, Sender};
+use crate::sender::{Outgoing, Sender, SenderError};
 use crate::tries::{Aside, AsideKind, Verdict};
 
 /// The name of the list the table's layout is migrated by.
@@ -480,7 +480,7 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
 /// whose id the queue holds already is kept once, as it was first sent.
 /// All of them are sent in one transaction, or none.
 impl<S: Sql, C: Clock> Sender for SqlQueue<S, C> {
-    async fn send(&self, queue: &QueueName, messages: Vec<Outgoing>) -> Result<(), QueueError> {
+    async fn send(&self, queue: &QueueName, messages: Vec<Outgoing>) -> Result<(), SenderError> {
         if messages.is_empty() {
             return Ok(());
         }

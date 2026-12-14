@@ -11,9 +11,9 @@ struct Kept {
 }
 
 impl Sender for Kept {
-    async fn send(&self, queue: &QueueName, messages: Vec<Outgoing>) -> Result<(), QueueError> {
+    async fn send(&self, queue: &QueueName, messages: Vec<Outgoing>) -> Result<(), SenderError> {
         if self.refusing {
-            return Err(QueueError::refused("the message is too large"));
+            return Err(SenderError::refused("the message is too large"));
         }
         self.sent.lock().unwrap().push((queue.clone(), messages));
         Ok(())
@@ -78,9 +78,9 @@ fn a_refusal_is_the_senders() {
         ..Kept::default()
     };
     let refused = now(Queue::new(mail()).send(&sender, id("n-1"), &note("hi"))).unwrap_err();
-    assert_eq!(refused.failed(), QueueErrorKind::Refused);
+    assert_eq!(refused.reason(), SenderErrorKind::Refused);
     assert_eq!(refused.kind(), "refused");
-    assert_eq!(refused.reason(), "the message is too large");
+    assert_eq!(refused.said(), "the message is too large");
     assert_eq!(
         refused.to_string(),
         "the messages were not sent: the message is too large"
@@ -89,22 +89,22 @@ fn a_refusal_is_the_senders() {
 
 #[test]
 fn a_store_that_failed_is_a_queue_that_failed_alike() {
-    let away = QueueError::from(StoreError::unavailable("no answer in 5s"));
-    assert_eq!(away.failed(), QueueErrorKind::Unavailable);
+    let away = SenderError::from(StoreError::unavailable("no answer in 5s"));
+    assert_eq!(away.reason(), SenderErrorKind::Unavailable);
     assert_eq!(away.kind(), "unavailable");
-    let refused = QueueError::from(StoreError::refused("UNIQUE constraint failed"));
+    let refused = SenderError::from(StoreError::refused("UNIQUE constraint failed"));
     assert_eq!(refused.kind(), "refused");
-    let unaddressed = QueueError::from(StoreError::unaddressed("no address"));
+    let unaddressed = SenderError::from(StoreError::unaddressed("no address"));
     assert_eq!(unaddressed.kind(), "refused");
-    assert_eq!(QueueErrorKind::Unavailable.name(), "unavailable");
-    assert_eq!(QueueErrorKind::Refused.name(), "refused");
+    assert_eq!(SenderErrorKind::Unavailable.name(), "unavailable");
+    assert_eq!(SenderErrorKind::Refused.name(), "refused");
 }
 
 #[test]
 fn a_queues_own_words_are_kept_without_a_credential() {
     let said = "connect failed: postgres://app:hunter2@db/app password=hunter2";
-    let error = QueueError::unavailable(said);
-    assert!(!error.reason().contains("hunter2"));
+    let error = SenderError::unavailable(said);
+    assert!(!error.said().contains("hunter2"));
     assert!(!error.to_string().contains("hunter2"));
     assert!(!format!("{error:?}").contains("hunter2"));
 }

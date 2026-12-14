@@ -1,4 +1,4 @@
-use lunarlight_moth_queue::{Aside, AsideKind, QueueErrorKind, QueueName};
+use lunarlight_moth_queue::{Aside, AsideKind, QueueName, SenderErrorKind};
 
 use super::*;
 
@@ -59,9 +59,9 @@ fn a_message_held_back_past_twelve_hours_is_refused_by_its_id() {
         .outgoing(id("n-1"), &Note)
         .after(Duration::from_secs(43_201));
     let refused = Planned::sent(&outgoing).unwrap_err();
-    assert_eq!(refused.failed(), QueueErrorKind::Refused);
+    assert_eq!(refused.reason(), SenderErrorKind::Refused);
     assert_eq!(
-        refused.reason(),
+        refused.said(),
         "the message n-1 is held back 43201s, longer than the 43200s Workers Queues hold one"
     );
 }
@@ -118,9 +118,9 @@ fn a_message_larger_than_one_is_taken_refuses_the_sending_by_its_id() {
         planned("c", 128_002),
     ])
     .unwrap_err();
-    assert_eq!(refused.failed(), QueueErrorKind::Refused);
+    assert_eq!(refused.reason(), SenderErrorKind::Refused);
     assert_eq!(
-        refused.reason(),
+        refused.said(),
         "the message b is 128001 bytes, more than the 128000 a message of Workers Queues holds"
     );
     assert!(batches(vec![planned("a", 128_000)]).is_ok());

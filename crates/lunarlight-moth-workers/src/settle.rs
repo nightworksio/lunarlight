@@ -9,7 +9,7 @@ use lunarlight_moth_queue::{
 use lunarlight_port::Boxed;
 use lunarlight_store::Kv;
 
-use lunarlight_moth_queue::QueueError;
+use lunarlight_moth_queue::SenderError;
 
 use crate::plan::{MOST_DELAY_SECONDS, Planned, grouped, seconds, too_large};
 
@@ -173,7 +173,7 @@ pub(crate) struct Letters {
     /// added may be, with the refusal that says so. Its letter is not
     /// sent, and it alone is handed back, to be set aside by the platform
     /// once its retries are spent; the letters beside it are sent.
-    pub(crate) unsent: Vec<(usize, QueueError)>,
+    pub(crate) unsent: Vec<(usize, SenderError)>,
 }
 
 /// The letters of the messages of `settled` that were set aside.

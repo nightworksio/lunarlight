@@ -23,7 +23,7 @@ What is here:
   `Unfit`, why a value read is no such message.
 - `Queue`, a queue of one type of message and the `Tries` it is
   held to, and `Sender`, the port a host sends with, with
-  `DynSender` and the `Outgoing` it is handed; `QueueError` is why
+  `DynSender` and the `Outgoing` it is handed; `SenderError` is why
   a sending failed.
 - `Handler`, what does the work of a message, which any async
   closure over a `Received` message is; `Failure`, why it did not;

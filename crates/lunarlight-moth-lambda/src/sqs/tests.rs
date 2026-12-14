@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use lunarlight_http::{Headers, Method, UnansweredKind};
-use lunarlight_moth_queue::{Aside, AsideKind, MessageId, Queue, QueueErrorKind};
+use lunarlight_moth_queue::{Aside, AsideKind, MessageId, Queue, SenderErrorKind};
 use lunarlight_testkit::{ScriptedHttp, answered};
 
 use super::*;
@@ -99,7 +99,7 @@ fn a_fifo_queue_takes_each_message_under_its_id_and_holds_none_back() {
     assert_eq!(sqs.name(&mail()), "app-mail.fifo");
     let held = vec![outgoing("m-1", "sweep").after(Duration::from_secs(1))];
     let refused = answered(sqs.send(&mail(), held)).unwrap().unwrap_err();
-    assert_eq!(refused.failed(), QueueErrorKind::Refused);
+    assert_eq!(refused.reason(), SenderErrorKind::Refused);
     assert!(http.sent().is_empty());
     let now = vec![outgoing("m-1", "sweep")];
     assert_eq!(answered(sqs.send(&mail(), now)).unwrap(), Ok(()));
@@ -118,7 +118,7 @@ fn a_message_held_back_longer_than_sqs_holds_one_is_refused_unsent() {
     let late = outgoing("m-1", "sweep").after(MOST_DELAY.saturating_add(Duration::from_millis(1)));
     let refused = answered(sqs(&http).send(&mail(), vec![late])).unwrap().unwrap_err();
     assert_eq!(refused.kind(), "refused");
-    assert_eq!(refused.reason(), "SQS holds a message back fifteen minutes at most");
+    assert_eq!(refused.said(), "SQS holds a message back fifteen minutes at most");
     http.finish().unwrap();
     let http = ScriptedHttp::default()
         .answering(Method::Post, SQS, located(URL))
@@ -131,8 +131,8 @@ fn a_message_held_back_longer_than_sqs_holds_one_is_refused_unsent() {
 #[test]
 fn a_message_sqs_did_not_take_fails_the_sending_as_its_fault_says() {
     for (fault, kind) in [
-        ("true", QueueErrorKind::Refused),
-        ("false", QueueErrorKind::Unavailable),
+        ("true", SenderErrorKind::Refused),
+        ("false", SenderErrorKind::Unavailable),
     ] {
         let failed = format!(
             r#"{{"Successful":[],"Failed":[{{"Id":"0","SenderFault":{fault},"Code":"InvalidMessageContents","Message":"a token"}}]}}"#
@@ -143,8 +143,8 @@ fn a_message_sqs_did_not_take_fails_the_sending_as_its_fault_says() {
         let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
             .unwrap()
             .unwrap_err();
-        assert_eq!(error.failed(), kind);
-        assert_eq!(error.reason(), "SQS did not take a message: InvalidMessageContents");
+        assert_eq!(error.reason(), kind);
+        assert_eq!(error.said(), "SQS did not take a message: InvalidMessageContents");
     }
     let http = ScriptedHttp::default()
         .answering(Method::Post, SQS, located(URL))
@@ -152,8 +152,8 @@ fn a_message_sqs_did_not_take_fails_the_sending_as_its_fault_says() {
     let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
         .unwrap()
         .unwrap_err();
-    assert_eq!(error.failed(), QueueErrorKind::Unavailable);
-    assert_eq!(error.reason(), "SQS did not take a message: it gave no code");
+    assert_eq!(error.reason(), SenderErrorKind::Unavailable);
+    assert_eq!(error.said(), "SQS did not take a message: it gave no code");
 }
 
 #[test]
@@ -167,7 +167,7 @@ fn an_answer_that_names_no_url_or_is_no_json_is_unavailable() {
         let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
             .unwrap()
             .unwrap_err();
-        assert_eq!((error.failed(), error.reason()), (QueueErrorKind::Unavailable, said));
+        assert_eq!((error.reason(), error.said()), (SenderErrorKind::Unavailable, said));
     }
     let http = ScriptedHttp::default()
         .answering(Method::Post, SQS, located(URL))
@@ -175,7 +175,7 @@ fn an_answer_that_names_no_url_or_is_no_json_is_unavailable() {
     let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
         .unwrap()
         .unwrap_err();
-    assert_eq!(error.reason(), "SQS's answer is not JSON");
+    assert_eq!(error.said(), "SQS's answer is not JSON");
     let http = ScriptedHttp::default().answering(
         Method::Post,
         SQS,
@@ -184,7 +184,7 @@ fn an_answer_that_names_no_url_or_is_no_json_is_unavailable() {
     let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
         .unwrap()
         .unwrap_err();
-    assert_eq!(error.reason(), "SQS's answer is not text");
+    assert_eq!(error.said(), "SQS's answer is not text");
 }
 
 #[test]
@@ -193,45 +193,45 @@ fn an_error_of_sqs_is_told_by_its_name_alone() {
         (
             400,
             r#"{"__type":"com.amazonaws.sqs#QueueDoesNotExist","message":"a token"}"#,
-            QueueErrorKind::Refused,
+            SenderErrorKind::Refused,
             "SQS answered 400 QueueDoesNotExist",
         ),
         (
             400,
             r#"{"__type":"AWS.SimpleQueueService.NonExistentQueue"}"#,
-            QueueErrorKind::Refused,
+            SenderErrorKind::Refused,
             "SQS answered 400 AWS.SimpleQueueService.NonExistentQueue",
         ),
         (
             400,
             r#"{"__type":"com.amazonaws.sqs#RequestThrottled"}"#,
-            QueueErrorKind::Unavailable,
+            SenderErrorKind::Unavailable,
             "SQS answered 400 RequestThrottled",
         ),
         (
             400,
             r#"{"__type":"ThrottlingException"}"#,
-            QueueErrorKind::Unavailable,
+            SenderErrorKind::Unavailable,
             "SQS answered 400 ThrottlingException",
         ),
         (
             400,
             r#"{"__type":"KmsThrottled"}"#,
-            QueueErrorKind::Unavailable,
+            SenderErrorKind::Unavailable,
             "SQS answered 400 KmsThrottled",
         ),
-        (500, "", QueueErrorKind::Unavailable, "SQS answered 500"),
-        (403, r#"{"__type":"a token"}"#, QueueErrorKind::Refused, "SQS answered 403"),
-        (403, r#"{"__type":"x#"}"#, QueueErrorKind::Refused, "SQS answered 403"),
-        (403, r#"{"__type":1}"#, QueueErrorKind::Refused, "SQS answered 403"),
-        (403, "<html>", QueueErrorKind::Refused, "SQS answered 403"),
+        (500, "", SenderErrorKind::Unavailable, "SQS answered 500"),
+        (403, r#"{"__type":"a token"}"#, SenderErrorKind::Refused, "SQS answered 403"),
+        (403, r#"{"__type":"x#"}"#, SenderErrorKind::Refused, "SQS answered 403"),
+        (403, r#"{"__type":1}"#, SenderErrorKind::Refused, "SQS answered 403"),
+        (403, "<html>", SenderErrorKind::Refused, "SQS answered 403"),
     ] {
         let refused = Response::new(status, Headers::new(), body);
         let http = ScriptedHttp::default().answering(Method::Post, SQS, refused);
         let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
             .unwrap()
             .unwrap_err();
-        assert_eq!((error.failed(), error.reason()), (kind, said), "{body}");
+        assert_eq!((error.reason(), error.said()), (kind, said), "{body}");
     }
     let long = format!(r#"{{"__type":"{}"}}"#, "A".repeat(129));
     let http = ScriptedHttp::default().answering(
@@ -242,7 +242,7 @@ fn an_error_of_sqs_is_told_by_its_name_alone() {
     let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
         .unwrap()
         .unwrap_err();
-    assert_eq!(error.reason(), "SQS answered 400");
+    assert_eq!(error.said(), "SQS answered 400");
     let named = format!(r#"{{"__type":"{}"}}"#, "A".repeat(128));
     let http = ScriptedHttp::default().answering(
         Method::Post,
@@ -252,7 +252,7 @@ fn an_error_of_sqs_is_told_by_its_name_alone() {
     let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
         .unwrap()
         .unwrap_err();
-    assert_eq!(error.reason(), format!("SQS answered 400 {}", "A".repeat(128)));
+    assert_eq!(error.said(), format!("SQS answered 400 {}", "A".repeat(128)));
 }
 
 #[test]
@@ -261,12 +261,12 @@ fn sqs_that_cannot_be_reached_is_unavailable_and_a_request_refused_unsent_refuse
     let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
         .unwrap()
         .unwrap_err();
-    assert_eq!(error.failed(), QueueErrorKind::Unavailable);
+    assert_eq!(error.reason(), SenderErrorKind::Unavailable);
     let http = ScriptedHttp::default().failing(Method::Post, SQS, UnansweredKind::Refused);
     let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
         .unwrap()
         .unwrap_err();
-    assert_eq!(error.failed(), QueueErrorKind::Refused);
+    assert_eq!(error.reason(), SenderErrorKind::Refused);
 }
 
 #[test]
@@ -365,7 +365,7 @@ fn a_message_is_deleted_by_its_receipt() {
         Response::new(400, Headers::new(), r#"{"__type":"ReceiptHandleIsInvalid"}"#),
     );
     let error = answered(sqs(&http).delete(URL, "handle-1")).unwrap().unwrap_err();
-    assert_eq!(error.reason(), "SQS answered 400 ReceiptHandleIsInvalid");
+    assert_eq!(error.said(), "SQS answered 400 ReceiptHandleIsInvalid");
 }
 
 #[test]

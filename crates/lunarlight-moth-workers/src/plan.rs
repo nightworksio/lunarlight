@@ -4,7 +4,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_moth_queue::{DeadLetter, MessageId, Outgoing, QueueError};
+use lunarlight_moth_queue::{DeadLetter, MessageId, Outgoing, SenderError};
 
 /// The longest Workers Queues hold a message back, sent or tried again:
 /// twelve hours, in seconds.
@@ -61,10 +61,10 @@ impl Planned {
     /// A refusal where it asks to be held back longer than Workers Queues
     /// hold a message: delivered earlier, it would be delivered before its
     /// time.
-    pub(crate) fn sent(outgoing: &Outgoing) -> Result<Self, QueueError> {
+    pub(crate) fn sent(outgoing: &Outgoing) -> Result<Self, SenderError> {
         let delay = outgoing.delay();
         let seconds = seconds(delay).ok_or_else(|| {
-            QueueError::refused(format!(
+            SenderError::refused(format!(
                 "the message {} is held back {}s, longer than the {MOST_DELAY_SECONDS}s Workers Queues hold one",
                 outgoing.id(),
                 delay.as_secs()
@@ -89,9 +89,9 @@ impl Planned {
 
 /// The refusal of `planned` where it is larger than a message of Workers
 /// Queues holds: sent, it would be refused there.
-pub(crate) fn too_large(planned: &Planned) -> Option<QueueError> {
+pub(crate) fn too_large(planned: &Planned) -> Option<SenderError> {
     (planned.body.len() > MOST_MESSAGE_BYTES).then(|| {
-        QueueError::refused(format!(
+        SenderError::refused(format!(
             "the message {} is {} bytes, more than the {MOST_MESSAGE_BYTES} a message of Workers Queues holds",
             planned.id,
             planned.body.len()
@@ -107,7 +107,7 @@ pub(crate) fn too_large(planned: &Planned) -> Option<QueueError> {
 /// A refusal naming the first message larger than Workers Queues take,
 /// before any is sent: sent, it would be refused there, and the messages
 /// before it would have gone alone.
-pub(crate) fn batches(planned: Vec<Planned>) -> Result<Vec<Vec<Planned>>, QueueError> {
+pub(crate) fn batches(planned: Vec<Planned>) -> Result<Vec<Vec<Planned>>, SenderError> {
     match planned.iter().find_map(too_large) {
         Some(refused) => Err(refused),
         None => Ok(grouped(planned)),

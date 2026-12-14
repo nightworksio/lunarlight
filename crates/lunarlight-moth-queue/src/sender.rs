@@ -96,7 +96,7 @@ impl<M: Message> Queue<M> {
         sender: &'a S,
         id: MessageId,
         message: &M,
-    ) -> impl Future<Output = Result<(), QueueError>> + Send + use<'a, M, S> {
+    ) -> impl Future<Output = Result<(), SenderError>> + Send + use<'a, M, S> {
         let outgoing = vec![self.outgoing(id, message)];
         sender.send(&self.name, outgoing)
     }
@@ -168,7 +168,8 @@ impl Outgoing {
 /// Why a sending failed, as the store's errors are told apart: what may be
 /// done next.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum QueueErrorKind {
+#[non_exhaustive]
+pub enum SenderErrorKind {
     /// The queue could not be reached, or did not answer. Some of the
     /// messages may have been sent all the same, and sending them again
     /// under their ids sends each once.
@@ -179,7 +180,7 @@ pub enum QueueErrorKind {
     Refused,
 }
 
-impl QueueErrorKind {
+impl SenderErrorKind {
     /// The kind's name, in `snake_case`: `unavailable` or `refused`.
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -190,41 +191,42 @@ impl QueueErrorKind {
     }
 }
 
-/// Why messages were not sent: its kind, and the queue's own words, with
-/// every credential in them withheld.
+/// Why a [`Sender`] did not send its messages: its kind, and the queue's
+/// own words, with every credential in them withheld.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct QueueError {
-    kind: QueueErrorKind,
-    reason: Quoted,
+#[non_exhaustive]
+pub struct SenderError {
+    kind: SenderErrorKind,
+    said: Quoted,
 }
 
-impl QueueError {
-    /// A queue that could not be reached, for `reason`.
+impl SenderError {
+    /// A queue that could not be reached, for `said`, its own words.
     #[must_use]
-    pub fn unavailable(reason: impl fmt::Display) -> Self {
+    pub fn unavailable(said: impl fmt::Display) -> Self {
         Self {
-            kind: QueueErrorKind::Unavailable,
-            reason: Quoted::new(reason),
+            kind: SenderErrorKind::Unavailable,
+            said: Quoted::new(said),
         }
     }
 
-    /// A queue that refused the messages, for `reason`.
+    /// A queue that refused the messages, for `said`, its own words.
     #[must_use]
-    pub fn refused(reason: impl fmt::Display) -> Self {
+    pub fn refused(said: impl fmt::Display) -> Self {
         Self {
-            kind: QueueErrorKind::Refused,
-            reason: Quoted::new(reason),
+            kind: SenderErrorKind::Refused,
+            said: Quoted::new(said),
         }
     }
 
-    /// Why, as one of two kinds.
+    /// Why, as one of its kinds.
     #[must_use]
-    pub const fn failed(&self) -> QueueErrorKind {
+    pub const fn reason(&self) -> SenderErrorKind {
         self.kind
     }
 
     /// The kind's name, the one a caller matches: as
-    /// [`QueueErrorKind::name`] says.
+    /// [`SenderErrorKind::name`] says.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         self.kind.name()
@@ -232,22 +234,22 @@ impl QueueError {
 
     /// The queue's own words, as they were kept.
     #[must_use]
-    pub fn reason(&self) -> &str {
-        self.reason.as_str()
+    pub fn said(&self) -> &str {
+        self.said.as_str()
     }
 }
 
-impl fmt::Display for QueueError {
+impl fmt::Display for SenderError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "the messages were not sent: {}", self.reason)
+        write!(f, "the messages were not sent: {}", self.said)
     }
 }
 
-impl std::error::Error for QueueError {}
+impl std::error::Error for SenderError {}
 
 /// A store that could not be reached is a queue that could not be; one
 /// that refused, or was never asked, refused.
-impl From<StoreError> for QueueError {
+impl From<StoreError> for SenderError {
     fn from(error: StoreError) -> Self {
         match error.failed() {
             FailedKind::Unavailable => Self::unavailable(error),
@@ -275,13 +277,13 @@ lunarlight_port::port! {
         ///
         /// # Errors
         ///
-        /// [`QueueError`] where the queue could not be reached or refused
+        /// [`SenderError`] where the queue could not be reached or refused
         /// them.
         fn send(
             &self,
             queue: &QueueName,
             messages: Vec<Outgoing>,
-        ) -> impl Future<Output = Result<(), QueueError>> + Send => send_boxed;
+        ) -> impl Future<Output = Result<(), SenderError>> + Send => send_boxed;
     }
 
     /// [`Sender`] as a trait object: every `Sender` is one.

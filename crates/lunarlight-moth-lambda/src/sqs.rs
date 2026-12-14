@@ -17,7 +17,7 @@ use lunarlight_aws::{Credentials, Endpoint, Signer};
 use lunarlight_clock::Clock;
 use lunarlight_http::{Http, Method, Request, Response};
 use lunarlight_json::{New, Options, Step, Value, parse};
-use lunarlight_moth_queue::{DeadLetter, Outgoing, QueueError, QueueName, Sender};
+use lunarlight_moth_queue::{DeadLetter, Outgoing, QueueName, Sender, SenderError};
 use lunarlight_secret::SecretText;
 
 use crate::event::{FIFO, Source};
@@ -264,13 +264,13 @@ impl<H: Http, K: Clock> Sqs<H, K> {
     ///
     /// # Errors
     ///
-    /// [`QueueError`] where SQS could not be reached or refused it.
+    /// [`SenderError`] where SQS could not be reached or refused it.
     pub(crate) async fn hide(
         &self,
         url: &str,
         receipt: &str,
         after: Duration,
-    ) -> Result<(), QueueError> {
+    ) -> Result<(), SenderError> {
         let hidden = seconds(after.min(MOST_WAIT)).to_string();
         let asked = New::Object(vec![
             ("QueueUrl", New::String(url)),
@@ -286,8 +286,8 @@ impl<H: Http, K: Clock> Sqs<H, K> {
     ///
     /// # Errors
     ///
-    /// [`QueueError`] where SQS could not be reached or refused it.
-    pub(crate) async fn delete(&self, url: &str, receipt: &str) -> Result<(), QueueError> {
+    /// [`SenderError`] where SQS could not be reached or refused it.
+    pub(crate) async fn delete(&self, url: &str, receipt: &str) -> Result<(), SenderError> {
         let asked = New::Object(vec![
             ("QueueUrl", New::String(url)),
             ("ReceiptHandle", New::String(receipt)),
@@ -301,12 +301,12 @@ impl<H: Http, K: Clock> Sqs<H, K> {
     ///
     /// # Errors
     ///
-    /// [`QueueError`] where SQS could not be reached or refused it.
+    /// [`SenderError`] where SQS could not be reached or refused it.
     pub(crate) async fn set_aside(
         &self,
         source: &Source,
         letter: &DeadLetter,
-    ) -> Result<(), QueueError> {
+    ) -> Result<(), SenderError> {
         let put = Put {
             body: letter.envelope(),
             delay: 0,
@@ -318,19 +318,19 @@ impl<H: Http, K: Clock> Sqs<H, K> {
 
     /// The URL of the SQS queue `name`, asked of SQS the first time and
     /// kept.
-    async fn url(&self, name: &str) -> Result<String, QueueError> {
+    async fn url(&self, name: &str) -> Result<String, SenderError> {
         if let Some(url) = self.known(name) {
             return Ok(url);
         }
         let asked = New::Object(vec![("QueueName", New::String(name))]).compact();
         let answer = self.call("GetQueueUrl", asked).await?;
         let document = parse(&answer, &Options::new())
-            .map_err(|_| QueueError::unavailable("SQS's answer is not JSON"))?;
+            .map_err(|_| SenderError::unavailable("SQS's answer is not JSON"))?;
         let url = document
             .root()
             .get(Step::Key("QueueUrl"))
             .and_then(|url| url.as_str())
-            .ok_or_else(|| QueueError::unavailable("SQS answered no URL of the queue"))?
+            .ok_or_else(|| SenderError::unavailable("SQS answered no URL of the queue"))?
             .to_owned();
         // A URL is put in whole or not at all, so a lock some thread
         // panicked holding still guards a map that is whole.
@@ -350,14 +350,14 @@ impl<H: Http, K: Clock> Sqs<H, K> {
     ///
     /// # Errors
     ///
-    /// [`QueueError`] where SQS could not be reached, refused a batch, or
+    /// [`SenderError`] where SQS could not be reached, refused a batch, or
     /// did not take each of its messages: refused where SQS says the fault
     /// is the sender's, and unavailable where it is SQS's own.
-    async fn put(&self, url: &str, fifo: bool, puts: &[Put<'_>]) -> Result<(), QueueError> {
+    async fn put(&self, url: &str, fifo: bool, puts: &[Put<'_>]) -> Result<(), SenderError> {
         for batch in puts.chunks(MOST_IN_A_BATCH) {
             let answer = self.call("SendMessageBatch", batched(url, fifo, batch)).await?;
             let document = parse(&answer, &Options::new())
-                .map_err(|_| QueueError::unavailable("SQS's answer is not JSON"))?;
+                .map_err(|_| SenderError::unavailable("SQS's answer is not JSON"))?;
             let failed = document.root().get(Step::Key("Failed"));
             let first = match failed.map(|failed| failed.value()) {
                 Some(Value::Array(failed)) => failed.items().next(),
@@ -371,9 +371,9 @@ impl<H: Http, K: Clock> Sqs<H, K> {
                 );
                 let senders = first.get(Step::Key("SenderFault")).map(|fault| fault.value());
                 return Err(if senders == Some(Value::Bool(true)) {
-                    QueueError::refused(said)
+                    SenderError::refused(said)
                 } else {
-                    QueueError::unavailable(said)
+                    SenderError::unavailable(said)
                 });
             }
         }
@@ -385,9 +385,9 @@ impl<H: Http, K: Clock> Sqs<H, K> {
     ///
     /// # Errors
     ///
-    /// [`QueueError`] where the request could not be signed or sent, or SQS
+    /// [`SenderError`] where the request could not be signed or sent, or SQS
     /// answered with an error, told by its name alone.
-    async fn call(&self, action: &str, asked: String) -> Result<String, QueueError> {
+    async fn call(&self, action: &str, asked: String) -> Result<String, SenderError> {
         // A message is the application's, so its body is in no log of
         // requests.
         let request = Request::new(Method::Post, SecretText::plain(self.endpoint.at("/")))
@@ -398,20 +398,20 @@ impl<H: Http, K: Clock> Sqs<H, K> {
             )
             .sealed_body(asked);
         let signed = self.signer.sign(request, self.clock.now());
-        let response = match self.http.send(signed.map_err(QueueError::refused)?).await {
+        let response = match self.http.send(signed.map_err(SenderError::refused)?).await {
             Ok(response) => response,
             // Neither a request the policy refused nor one no client sends
             // is sent again by trying later.
             Err(error) if error.unanswered().refused_before_sending() => {
-                return Err(QueueError::refused(error));
+                return Err(SenderError::refused(error));
             }
-            Err(error) => return Err(QueueError::unavailable(error)),
+            Err(error) => return Err(SenderError::unavailable(error)),
         };
         if !response.succeeded() {
             return Err(refusal(&response));
         }
         String::from_utf8(response.body.unwrap_or_default())
-            .map_err(|_| QueueError::unavailable("SQS's answer is not text"))
+            .map_err(|_| SenderError::unavailable("SQS's answer is not text"))
     }
 }
 
@@ -449,7 +449,7 @@ fn batched(url: &str, fifo: bool, puts: &[Put<'_>]) -> String {
 
 /// Why SQS answered `response`, an error, told by its status and the name
 /// of its error alone: its message may quote the request.
-fn refusal(response: &Response) -> QueueError {
+fn refusal(response: &Response) -> SenderError {
     let body = response.body.as_deref().unwrap_or_default();
     let named = std::str::from_utf8(body).ok().and_then(|body| {
         let document = parse(body, &Options::new()).ok()?;
@@ -468,9 +468,9 @@ fn refusal(response: &Response) -> QueueError {
         .as_deref()
         .is_some_and(|name| TOO_BUSY.contains(&name));
     if busy || status >= 500 {
-        QueueError::unavailable(said)
+        SenderError::unavailable(said)
     } else {
-        QueueError::refused(said)
+        SenderError::refused(said)
     }
 }
 
@@ -483,18 +483,18 @@ impl<H: Http, K: Clock> Sender for Sqs<H, K> {
     /// A message held back longer than SQS holds one, fifteen minutes, or
     /// held back at all on a FIFO queue, is refused before anything is
     /// sent, rather than delivered early.
-    async fn send(&self, queue: &QueueName, messages: Vec<Outgoing>) -> Result<(), QueueError> {
+    async fn send(&self, queue: &QueueName, messages: Vec<Outgoing>) -> Result<(), SenderError> {
         let fifo = self.fifo.contains(queue);
         let mut puts = Vec::with_capacity(messages.len());
         for outgoing in &messages {
             let delay = outgoing.delay();
             if fifo && !delay.is_zero() {
-                return Err(QueueError::refused(
+                return Err(SenderError::refused(
                     "a FIFO queue of SQS holds back no single message",
                 ));
             }
             if delay > MOST_DELAY {
-                return Err(QueueError::refused(
+                return Err(SenderError::refused(
                     "SQS holds a message back fifteen minutes at most",
                 ));
             }

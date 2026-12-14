@@ -4,7 +4,7 @@ use std::fmt;
 use std::future::Future;
 
 use js_sys::{Array, Object, Reflect};
-use lunarlight_moth_queue::{Outgoing, QueueError, QueueName, Sender};
+use lunarlight_moth_queue::{Outgoing, QueueName, Sender, SenderError};
 use lunarlight_store_js::message;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
@@ -52,7 +52,7 @@ impl Sender for WorkersQueues {
         &self,
         queue: &QueueName,
         messages: Vec<Outgoing>,
-    ) -> impl Future<Output = Result<(), QueueError>> + Send {
+    ) -> impl Future<Output = Result<(), SenderError>> + Send {
         let binding = self
             .bound
             .iter()
@@ -61,7 +61,7 @@ impl Sender for WorkersQueues {
         let queue = queue.clone();
         SendWrapper::new(async move {
             let Some(binding) = binding else {
-                return Err(QueueError::refused(format!(
+                return Err(SenderError::refused(format!(
                     "the Worker sends to no queue `{queue}`"
                 )));
             };
@@ -82,9 +82,9 @@ impl Sender for WorkersQueues {
 ///
 /// # Errors
 ///
-/// [`QueueError::unavailable`] where the queue refused the batch or could
+/// [`SenderError::unavailable`] where the queue refused the batch or could
 /// not be reached, with what it said.
-pub(crate) async fn sent(queue: &Queue, batch: &[Planned]) -> Result<(), QueueError> {
+pub(crate) async fn sent(queue: &Queue, batch: &[Planned]) -> Result<(), SenderError> {
     let messages = Array::new();
     for planned in batch {
         let one = Object::new();
@@ -105,7 +105,7 @@ pub(crate) async fn sent(queue: &Queue, batch: &[Planned]) -> Result<(), QueueEr
 }
 
 /// Sets `name` of `object` to `value`.
-fn set(object: &Object, name: &str, value: &JsValue) -> Result<(), QueueError> {
+fn set(object: &Object, name: &str, value: &JsValue) -> Result<(), SenderError> {
     Reflect::set(object, &JsValue::from_str(name), value)
         .map(drop)
         .map_err(|thrown| unavailable(&thrown))
@@ -113,6 +113,6 @@ fn set(object: &Object, name: &str, value: &JsValue) -> Result<(), QueueError> {
 
 /// The queue could not take a batch, as `thrown` says; the error withholds
 /// every credential in its words.
-fn unavailable(thrown: &JsValue) -> QueueError {
-    QueueError::unavailable(message(thrown))
+fn unavailable(thrown: &JsValue) -> SenderError {
+    SenderError::unavailable(message(thrown))
 }
