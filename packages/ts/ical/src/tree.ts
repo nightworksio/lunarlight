@@ -6,14 +6,9 @@
 // held in upper case, as RFC 5545 reads them in any. Every part is held in a private field, so
 // neither a log of one nor `JSON.stringify` shows what a value says.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { sameAscii, upper } from '@nightworksio/lunarlight-bytes';
 
 import { escaped, unescaped, unescapedList } from './text.ts';
-
-/** Whether `one` and `other` are the same name, in any case. */
-function sameName(one: string, other: string): boolean {
-    return upper(one) === upper(other);
-}
 
 /** A parameter of a property: its name and its values, as RFC 6868 reads them, quotes taken off. */
 export class Param {
@@ -105,7 +100,7 @@ export class Property {
 
     /** Its first parameter named `name`, in any case. */
     findParam(name: string): Param | undefined {
-        return this.#params.find((param) => sameName(param.name(), name));
+        return this.#params.find((param) => sameAscii(param.name(), name));
     }
 
     /** Its value as it is written, escapes and all. */
@@ -181,12 +176,12 @@ export class Component {
 
     /** Its first property named `name`, in any case. */
     find(name: string): Property | undefined {
-        return this.#properties.find((property) => sameName(property.name(), name));
+        return this.#properties.find((property) => sameAscii(property.name(), name));
     }
 
     /** Every property named `name`, in any case, in order. */
     findAll(name: string): Property[] {
-        return this.#properties.filter((property) => sameName(property.name(), name));
+        return this.#properties.filter((property) => sameAscii(property.name(), name));
     }
 
     /** The components it holds, in the order they are written. */
