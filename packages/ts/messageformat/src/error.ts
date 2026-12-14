@@ -107,10 +107,12 @@ export class MessageError implements Explain {
         this.message = `${reason} (at byte ${start})`;
     }
 
-    /** @internal Whether it says what `other` says, of the same place. */
+    /**
+     * @internal Whether it says what `other` says, of the same place. A syntax error alone says what
+     * is expected, so two that expect the same are of one kind.
+     */
     same(other: MessageError): boolean {
         return (
-            this.kind === other.kind &&
             this.#expected === other.#expected &&
             this.start === other.start &&
             this.end === other.end

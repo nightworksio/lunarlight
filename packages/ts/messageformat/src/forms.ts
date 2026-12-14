@@ -313,10 +313,13 @@ class Parser {
         }
     }
 
-    /** `a ? b : c`, or what binds more tightly. A `?` is open until its last branch is read. */
+    /**
+     * `a ? b : c`, or what binds more tightly. A `?` is open until its last branch is read. Each of
+     * them ends where an operator would be looked for, past the blanks after it, so it is the same of
+     * a choice.
+     */
     #choice(): Node {
         const condition = this.#binary(1);
-        this.#blank();
         const at = this.#at;
         if (!this.#eat('?')) {
             return condition;
@@ -324,7 +327,6 @@ class Parser {
         this.#count(at);
         this.#enter(at);
         const then = this.#choice();
-        this.#blank();
         if (!this.#eat(':')) {
             throw this.#expected('`:`');
         }

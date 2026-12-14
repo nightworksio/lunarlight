@@ -120,7 +120,7 @@ export class Decimal {
         if (fraction.length > MOST + 1) {
             return undefined;
         }
-        number.#upper = whole.length - 1;
+        // The zeros written before the digits are `number`'s to set, which reads the number.
         number.#lower = -fraction.length;
         const all = whole + fraction;
         const first = all.search(/[^0]/);
@@ -428,10 +428,8 @@ export class Decimal {
     #trunc(position: number, increment: number): void {
         this.#lower = Math.min(position, 0);
         this.#upper = Math.max(this.#upper, position - 1);
-        if (this.#isRounded(position, increment)) {
-            return;
-        }
-        // Above the first digit none is kept, and the number is zero.
+        // Above the first digit none is kept, and the number is zero. A number that is a multiple
+        // of the increment already keeps each of its digits.
         const digits = this.#kept(position);
         const last = item(digits, digits.length - 1, 0);
         if (increment === 2) {

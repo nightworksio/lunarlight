@@ -165,6 +165,7 @@ test('MF1 refuses choice, and an offset of 100 or more', () => {
         kind: 'syntax_error',
         start: 4,
         end: 10,
+        message: 'plural or select, which replaced choice, should be here (at byte 4)',
     });
     expect(unreadable('{n, plural, offset:100 other {x}}', 'mf1').kind).toBe('syntax_error');
     expect(unreadable('{n, plural, offset: other {x}}', 'mf1').kind).toBe('syntax_error');

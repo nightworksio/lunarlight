@@ -247,6 +247,11 @@ test('the sign is shown as it is asked', () => {
         negative: ['-1', '1', '0', '0'],
         never: ['1', '1', '0', '0'],
     });
+    // A sign shown again is shown as the number has it, whatever was shown before.
+    const again = read('1');
+    again.signDisplay('always');
+    again.signDisplay('auto');
+    expect(again.toString()).toBe('1');
 });
 
 test('a number is added to as a 128-bit integer', () => {
