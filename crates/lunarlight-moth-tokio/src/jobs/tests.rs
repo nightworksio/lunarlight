@@ -45,7 +45,7 @@ fn scheduled(
     clock: &FakeClock,
     stop: watch::Sender<bool>,
     last: usize,
-    each: fn(usize, &FakeClock) -> Result<(), io::Error>,
+    each: Each,
 ) -> Scheduled {
     let runs: Runs = Arc::new(Mutex::new(Vec::new()));
     let lines: Lines = Arc::new(Mutex::new(Vec::new()));
@@ -114,16 +114,18 @@ impl Scheduled {
     }
 }
 
-fn done(_: usize, _: &FakeClock) -> Result<(), io::Error> {
-    Ok(())
-}
+/// What a run of a job does, given its number and the clock.
+type Each = fn(usize, &FakeClock) -> Result<(), io::Error>;
+
+/// Does nothing on every run.
+const DONE: Each = |_, _| Ok(());
 
 #[tokio::test]
 async fn a_job_runs_at_each_instant_its_schedule_fires_until_the_host_stops() {
     let clock = FakeClock::at(at("2026-01-01T00:00:30Z"));
     let timer = FakeTimer::new(&clock);
     let (stop, told) = watch::channel(false);
-    let job = scheduled("tick", "* * * * *", &clock, stop, 3, done);
+    let job = scheduled("tick", "* * * * *", &clock, stop, 3, DONE);
     let (notes, kept) = redacted();
     job.run("tick", &clock, &timer, stopped(told), &notes).await;
     assert_eq!(
@@ -138,7 +140,7 @@ async fn a_job_runs_at_each_instant_its_schedule_fires_until_the_host_stops() {
     assert_eq!(timer.waits(), [seconds(30), seconds(60), seconds(60)]);
     // The application logs each run; the host has nothing to add.
     assert_eq!(job.lines(), ["info the job `tick` ran"; 3]);
-    assert!(said(&kept).is_empty());
+    assert_eq!(said(&kept), Vec::<String>::new());
 }
 
 #[tokio::test]
@@ -146,7 +148,7 @@ async fn a_wait_is_cut_into_minutes_and_the_clock_read_after_each() {
     let clock = FakeClock::at(at("2026-01-01T00:00:30Z"));
     let timer = FakeTimer::new(&clock);
     let (stop, told) = watch::channel(false);
-    let job = scheduled("daily", "@daily", &clock, stop, 1, done);
+    let job = scheduled("daily", "@daily", &clock, stop, 1, DONE);
     let (notes, _) = redacted();
     job.run("daily", &clock, &timer, stopped(told), &notes)
         .await;
@@ -159,19 +161,19 @@ async fn a_wait_is_cut_into_minutes_and_the_clock_read_after_each() {
 }
 
 /// Sets the clock back ten seconds on the first run.
-fn set_back(run: usize, clock: &FakeClock) -> Result<(), io::Error> {
+const SET_BACK: Each = |run, clock| {
     if run == 1 {
         clock.set(at("2026-01-01T00:00:50Z"));
     }
     Ok(())
-}
+};
 
 #[tokio::test]
 async fn a_clock_set_back_while_a_job_ran_does_not_run_it_twice_for_one_instant() {
     let clock = FakeClock::at(at("2026-01-01T00:00:30Z"));
     let timer = FakeTimer::new(&clock);
     let (stop, told) = watch::channel(false);
-    let job = scheduled("tick", "* * * * *", &clock, stop, 2, set_back);
+    let job = scheduled("tick", "* * * * *", &clock, stop, 2, SET_BACK);
     let (notes, _) = redacted();
     job.run("tick", &clock, &timer, stopped(told), &notes).await;
     assert_eq!(
@@ -221,32 +223,32 @@ async fn a_stop_cuts_a_wait_and_no_run_begins_after_it() {
     let clock = FakeClock::at(at("2026-01-01T00:00:30Z"));
     let timer = FakeTimer::new(&clock);
     let (never, _) = watch::channel(false);
-    let job = scheduled("tick", "* * * * *", &clock, never, usize::MAX, done);
+    let job = scheduled("tick", "* * * * *", &clock, never, usize::MAX, DONE);
     let (notes, kept) = redacted();
     // A stop told in ten seconds, before the first instant, thirty seconds
     // off: the wait for it is cut, and the job never runs.
     let stop = timer.sleep(Duration::from_secs(10));
     job.run("tick", &clock, &timer, stop, &notes).await;
-    assert!(job.ran_at().is_empty());
+    assert_eq!(job.ran_at(), Vec::<Timestamp>::new());
     assert_eq!(clock.now(), at("2026-01-01T00:00:40Z"));
     assert_eq!(
         timer.waits(),
         [Duration::from_secs(10), Duration::from_secs(30)]
     );
-    assert!(said(&kept).is_empty());
+    assert_eq!(said(&kept), Vec::<String>::new());
 
     let (stop, told) = watch::channel(true);
-    let job = scheduled("tick", "* * * * *", &clock, stop, usize::MAX, done);
+    let job = scheduled("tick", "* * * * *", &clock, stop, usize::MAX, DONE);
     let (notes, kept) = redacted();
     let waits = timer.waits().len();
     job.run("tick", &clock, &timer, stopped(told), &notes).await;
-    assert!(job.ran_at().is_empty());
+    assert_eq!(job.ran_at(), Vec::<Timestamp>::new());
     assert_eq!(
         timer.waits().len(),
         waits,
         "a host that stopped waits for nothing"
     );
-    assert!(said(&kept).is_empty());
+    assert_eq!(said(&kept), Vec::<String>::new());
 }
 
 #[tokio::test]
@@ -254,10 +256,10 @@ async fn a_schedule_that_fires_no_more_ends_its_job_with_a_warning() {
     let clock = FakeClock::at(at("9999-12-31T23:59:30Z"));
     let timer = FakeTimer::new(&clock);
     let (stop, told) = watch::channel(false);
-    let job = scheduled("last", "* * * * *", &clock, stop, usize::MAX, done);
+    let job = scheduled("last", "* * * * *", &clock, stop, usize::MAX, DONE);
     let (notes, kept) = redacted();
     job.run("last", &clock, &timer, stopped(told), &notes).await;
-    assert!(job.ran_at().is_empty());
+    assert_eq!(job.ran_at(), Vec::<Timestamp>::new());
     assert_eq!(
         said(&kept),
         ["warning the job `last` has no instant left to run at"]

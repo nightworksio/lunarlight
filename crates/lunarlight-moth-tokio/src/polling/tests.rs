@@ -46,11 +46,11 @@ type Handled = Arc<Mutex<Vec<u64>>>;
 fn consuming() -> (Arc<Queues>, Handled) {
     let handled: Handled = Arc::new(Mutex::new(Vec::new()));
     let noted = Arc::clone(&handled);
-    let handler = move |received: Received<Errand>| {
+    let note = move |received: Received<Errand>| {
         noted.lock().unwrap().push(received.message().0);
         async { Ok::<(), Failure>(()) }
     };
-    let consumer = Consumer::new(Queue::new(errands()), handler, Undrawn);
+    let consumer = Consumer::new(Queue::new(errands()), note, Undrawn);
     (Arc::new(Queues::new().with(consumer).unwrap()), handled)
 }
 
@@ -68,7 +68,7 @@ async fn a_poll_that_took_a_whole_batch_polls_again_at_once() {
         .await;
     assert_eq!(*handled.lock().unwrap(), [1, 2]);
     assert_eq!(timer.waits(), [Duration::ZERO, Duration::ZERO, PAUSE]);
-    assert!(said(&kept).is_empty());
+    assert_eq!(said(&kept), Vec::<String>::new());
 }
 
 #[tokio::test]

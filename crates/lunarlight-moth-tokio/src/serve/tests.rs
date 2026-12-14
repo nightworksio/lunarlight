@@ -139,15 +139,15 @@ async fn a_connection_that_ends_in_an_error_is_noted() {
     );
     let asking = async {
         let answered = answer(client).await;
-        let noted = said.recv().await.unwrap();
+        let line = said.recv().await.unwrap();
         stop.send(()).ok();
-        (answered, noted)
+        (answered, line)
     };
-    let ((), (answered, noted)) = tokio::join!(serving, asking);
+    let ((), (answered, line)) = tokio::join!(serving, asking);
     assert!(answered.starts_with("HTTP/1.1 400"), "{answered}");
     assert!(
-        noted.starts_with("debug a connection ended in an error: "),
-        "{noted}"
+        line.starts_with("debug a connection ended in an error: "),
+        "{line}"
     );
 }
 

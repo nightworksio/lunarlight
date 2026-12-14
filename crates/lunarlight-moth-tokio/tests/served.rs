@@ -3,441 +3,444 @@
 //! requests under way as it stops, an application that does not start, and
 //! the queues it polls, over SQLite and, where a server is given, Postgres.
 
-use std::future::{Future, poll_fn};
-use std::io;
-use std::net::SocketAddr;
-use std::pin::pin;
-use std::time::Duration;
+#[cfg(test)]
+mod served {
+    use std::future::{Future, poll_fn};
+    use std::io;
+    use std::net::SocketAddr;
+    use std::pin::pin;
+    use std::time::Duration;
 
-use http::{HeaderMap, Request, StatusCode, Version};
-use hyper::body::{Body as _, Incoming};
-use hyper_util::rt::{TokioExecutor, TokioIo};
-use lunarlight_json::{New, Node, Step};
-use lunarlight_moth::{App, Body, Limits, Line};
-use lunarlight_moth_queue::{
-    AppQueues as _, Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Sender as _,
-    Unfit,
-};
-use lunarlight_moth_tokio::{Backend, Config, DATABASE_URL, Host, HostError};
-use lunarlight_rand::Undrawn;
-use lunarlight_secret::Secret;
-use lunarlight_store::{Dialect, Sql as _, Statement};
-use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
-use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{mpsc, oneshot, watch};
-use tokio::time::timeout;
-
-/// The longest a test waits for an answer before it fails, rather than
-/// waiting for ever on a server that never answers.
-const PATIENCE: Duration = Duration::from_secs(10);
-
-/// A process over `backend`, which writes what it says of itself to the
-/// channel it answers with.
-async fn opened(backend: Backend) -> (Host, mpsc::UnboundedReceiver<String>) {
-    let mut config = Config::new(backend);
-    config.grace = Duration::from_secs(5);
-    let (sender, said) = mpsc::unbounded_channel();
-    let host = Host::open(config).await.unwrap().notes(move |line: &Line| {
-        sender.send(line.to_string()).ok();
-    });
-    (host, said)
-}
-
-/// Serves `app` on `host` while `client` asks it, on a listener of this
-/// machine, and stops it once the client is done: what the client
-/// answered, and what serving came to.
-async fn served<C, F, Fut, T>(host: Host, app: App<C>, client: F) -> (T, Result<(), HostError>)
-where
-    C: Send + Sync + 'static,
-    F: FnOnce(SocketAddr) -> Fut,
-    Fut: Future<Output = T>,
-{
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = listener.local_addr().unwrap();
-    let (stop, stopped) = oneshot::channel::<()>();
-    let serving = host.serve_on(app, listener, async {
-        stopped.await.ok();
-    });
-    let asking = async {
-        let answered = timeout(PATIENCE, client(address)).await.unwrap();
-        stop.send(()).ok();
-        answered
+    use http::{HeaderMap, Request, StatusCode, Version};
+    use hyper::body::{Body as _, Incoming};
+    use hyper_util::rt::{TokioExecutor, TokioIo};
+    use lunarlight_json::{New, Node, Step};
+    use lunarlight_moth::{App, Body, Limits, Line};
+    use lunarlight_moth_queue::{
+        AppQueues as _, Consumer, Failure, Message, MessageId, Queue, QueueName, Received,
+        Sender as _, Unfit,
     };
-    let (served, answered) = tokio::join!(serving, asking);
-    (answered, served)
-}
+    use lunarlight_moth_tokio::{Backend, Config, DATABASE_URL, Host, HostError};
+    use lunarlight_rand::Undrawn;
+    use lunarlight_secret::Secret;
+    use lunarlight_store::{Dialect, Sql as _, Statement};
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    use tokio::net::{TcpListener, TcpStream};
+    use tokio::sync::{mpsc, oneshot, watch};
+    use tokio::time::timeout;
 
-/// A response's head and its body, read whole.
-struct Answered {
-    status: StatusCode,
-    version: Version,
-    headers: HeaderMap,
-    body: Vec<u8>,
-}
+    /// The longest a test waits for an answer before it fails, rather than
+    /// waiting for ever on a server that never answers.
+    const PATIENCE: Duration = Duration::from_secs(10);
 
-/// The bytes of `body`, read whole.
-async fn collected(body: Incoming) -> Vec<u8> {
-    let mut body = pin!(body);
-    let mut bytes = Vec::new();
-    while let Some(frame) = poll_fn(|context| body.as_mut().poll_frame(context)).await {
-        if let Ok(data) = frame.unwrap().into_data() {
-            bytes.extend_from_slice(&data);
+    /// A process over `backend`, which writes what it says of itself to the
+    /// channel it answers with.
+    async fn opened(backend: Backend) -> (Host, mpsc::UnboundedReceiver<String>) {
+        let mut config = Config::new(backend);
+        config.grace = Duration::from_secs(5);
+        let (sender, said) = mpsc::unbounded_channel();
+        let host = Host::open(config).await.unwrap().notes(move |line: &Line| {
+            sender.send(line.to_string()).ok();
+        });
+        (host, said)
+    }
+
+    /// Serves `app` on `host` while `client` asks it, on a listener of this
+    /// machine, and stops it once the client is done: what the client
+    /// answered, and what serving came to.
+    async fn served<C, F, Fut, T>(host: Host, app: App<C>, client: F) -> (T, Result<(), HostError>)
+    where
+        C: Send + Sync + 'static,
+        F: FnOnce(SocketAddr) -> Fut,
+        Fut: Future<Output = T>,
+    {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (stop, stopped) = oneshot::channel::<()>();
+        let serving = host.serve_on(app, listener, async {
+            stopped.await.ok();
+        });
+        let asking = async {
+            let answered = timeout(PATIENCE, client(address)).await.unwrap();
+            stop.send(()).ok();
+            answered
+        };
+        let (served, answered) = tokio::join!(serving, asking);
+        (answered, served)
+    }
+
+    /// A response's head and its body, read whole.
+    struct Answered {
+        status: StatusCode,
+        version: Version,
+        headers: HeaderMap,
+        body: Vec<u8>,
+    }
+
+    /// The bytes of `body`, read whole.
+    async fn collected(body: Incoming) -> Vec<u8> {
+        let mut body = pin!(body);
+        let mut bytes = Vec::new();
+        while let Some(frame) = poll_fn(|context| body.as_mut().poll_frame(context)).await {
+            if let Ok(data) = frame.unwrap().into_data() {
+                bytes.extend_from_slice(&data);
+            }
+        }
+        bytes
+    }
+
+    /// What `response` answered.
+    async fn answered(response: http::Response<Incoming>) -> Answered {
+        let (parts, body) = response.into_parts();
+        Answered {
+            status: parts.status,
+            version: parts.version,
+            headers: parts.headers,
+            body: collected(body).await,
         }
     }
-    bytes
-}
 
-/// What `response` answered.
-async fn answered(response: http::Response<Incoming>) -> Answered {
-    let (parts, body) = response.into_parts();
-    Answered {
-        status: parts.status,
-        version: parts.version,
-        headers: parts.headers,
-        body: collected(body).await,
-    }
-}
-
-/// The answer to `request`, sent in HTTP/1.1 on a connection of its own.
-async fn http1(address: SocketAddr, request: Request<String>) -> Answered {
-    let stream = TcpStream::connect(address).await.unwrap();
-    let (mut sender, connection) = hyper::client::conn::http1::handshake(TokioIo::new(stream))
-        .await
-        .unwrap();
-    tokio::spawn(connection);
-    answered(sender.send_request(request).await.unwrap()).await
-}
-
-/// The answer to `request`, sent in HTTP/2 with no upgrade asked for, on a
-/// connection of its own.
-async fn http2(address: SocketAddr, request: Request<String>) -> Answered {
-    let stream = TcpStream::connect(address).await.unwrap();
-    let (mut sender, connection) =
-        hyper::client::conn::http2::handshake(TokioExecutor::new(), TokioIo::new(stream))
+    /// The answer to `request`, sent in HTTP/1.1 on a connection of its own.
+    async fn http1(address: SocketAddr, request: Request<String>) -> Answered {
+        let stream = TcpStream::connect(address).await.unwrap();
+        let (mut sender, connection) = hyper::client::conn::http1::handshake(TokioIo::new(stream))
             .await
             .unwrap();
-    tokio::spawn(connection);
-    answered(sender.send_request(request).await.unwrap()).await
-}
-
-/// What the server writes to a connection on which `written` was sent,
-/// until it closes it.
-async fn raw(address: SocketAddr, written: &[u8]) -> String {
-    let mut stream = TcpStream::connect(address).await.unwrap();
-    stream.write_all(written).await.unwrap();
-    let mut read = Vec::new();
-    stream.read_to_end(&mut read).await.unwrap();
-    String::from_utf8_lossy(&read).into_owned()
-}
-
-/// An application that greets, echoes what it is sent, eight bytes at most,
-/// and answers late once `late` says so.
-fn greeter(late: watch::Receiver<bool>, entered: mpsc::UnboundedSender<()>) -> App<()> {
-    App::new(())
-        .limits(Limits::new().body(8))
-        .get("/hello", || async { "hello" })
-        .unwrap()
-        .post("/echo", |body: Body| async move { body.0 })
-        .unwrap()
-        .get("/late", move || {
-            let mut late = late.clone();
-            entered.send(()).ok();
-            async move {
-                late.wait_for(|answer| *answer).await.ok();
-                "late"
-            }
-        })
-        .unwrap()
-}
-
-/// An application that greets, and never answers late.
-fn hello() -> App<()> {
-    let (_, late) = watch::channel(false);
-    let (entered, _) = mpsc::unbounded_channel();
-    greeter(late, entered)
-}
-
-/// Every note `said` holds by now.
-fn notes(said: &mut mpsc::UnboundedReceiver<String>) -> Vec<String> {
-    let mut notes = Vec::new();
-    while let Ok(note) = said.try_recv() {
-        notes.push(note);
+        tokio::spawn(connection);
+        answered(sender.send_request(request).await.unwrap()).await
     }
-    notes
-}
 
-#[tokio::test]
-async fn a_request_is_answered_in_http_1_1_and_in_http_2() {
-    let (host, mut said) = opened(Backend::Memory).await;
-    let (answers, served) = served(host, hello(), |address| async move {
-        let get = Request::get("/hello")
-            .header("host", "notes.example")
-            .body(String::new())
-            .unwrap();
-        let first = http1(address, get).await;
-        let get = Request::get(format!("http://{address}/hello"))
-            .body(String::new())
-            .unwrap();
-        let second = http2(address, get).await;
-        let post = Request::post("/echo")
-            .header("host", "notes.example")
-            .body("a body".to_owned())
-            .unwrap();
-        let echoed = http1(address, post).await;
-        [first, second, echoed]
-    })
-    .await;
-    served.unwrap();
-    let [first, second, echoed] = answers;
-    assert_eq!(first.status, StatusCode::OK);
-    assert_eq!(first.version, Version::HTTP_11);
-    assert_eq!(first.body, b"hello");
-    assert_eq!(second.status, StatusCode::OK);
-    assert_eq!(second.version, Version::HTTP_2);
-    assert_eq!(second.body, b"hello");
-    assert_eq!(echoed.body, b"a body");
-    // The host hands the application this machine's source of random
-    // bytes, so a request's id is drawn and not counted out.
-    let id = first.headers.get("x-request-id").unwrap().to_str().unwrap();
-    assert_eq!(id.len(), 32, "{id}");
-    assert!(id.bytes().all(|byte| byte.is_ascii_hexdigit()), "{id}");
-    let notes = notes(&mut said);
-    assert!(
-        notes
-            .first()
+    /// The answer to `request`, sent in HTTP/2 with no upgrade asked for, on a
+    /// connection of its own.
+    async fn http2(address: SocketAddr, request: Request<String>) -> Answered {
+        let stream = TcpStream::connect(address).await.unwrap();
+        let (mut sender, connection) =
+            hyper::client::conn::http2::handshake(TokioExecutor::new(), TokioIo::new(stream))
+                .await
+                .unwrap();
+        tokio::spawn(connection);
+        answered(sender.send_request(request).await.unwrap()).await
+    }
+
+    /// What the server writes to a connection on which `written` was sent,
+    /// until it closes it.
+    async fn raw(address: SocketAddr, written: &[u8]) -> String {
+        let mut stream = TcpStream::connect(address).await.unwrap();
+        stream.write_all(written).await.unwrap();
+        let mut read = Vec::new();
+        stream.read_to_end(&mut read).await.unwrap();
+        String::from_utf8_lossy(&read).into_owned()
+    }
+
+    /// An application that greets, echoes what it is sent, eight bytes at most,
+    /// and answers late once `late` says so.
+    fn greeter(late: watch::Receiver<bool>, entered: mpsc::UnboundedSender<()>) -> App<()> {
+        App::new(())
+            .limits(Limits::new().body(8))
+            .get("/hello", || async { "hello" })
             .unwrap()
-            .starts_with("info listening on 127.0.0.1:"),
-        "{notes:?}"
-    );
-    assert_eq!(notes.last().unwrap(), "info stopped", "{notes:?}");
-}
-
-#[tokio::test]
-async fn a_body_past_the_limit_is_refused_whether_it_is_announced_or_not() {
-    let (host, _) = opened(Backend::Memory).await;
-    let (answers, served) = served(host, hello(), |address| async move {
-        let announced = Request::post("/echo")
-            .header("host", "notes.example")
-            .body("0123456789".to_owned())
-            .unwrap();
-        let announced = http1(address, announced).await;
-        let chunked = raw(
-            address,
-            b"POST /echo HTTP/1.1\r\nHost: notes.example\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n5\r\n01234\r\n5\r\n56789\r\n0\r\n\r\n",
-        )
-        .await;
-        // The body is announced and never sent: it is refused all the same,
-        // without being waited for.
-        let unsent = raw(
-            address,
-            b"POST /echo HTTP/1.1\r\nHost: notes.example\r\nContent-Length: 1000000\r\nConnection: close\r\n\r\n",
-        )
-        .await;
-        (announced, chunked, unsent)
-    })
-    .await;
-    served.unwrap();
-    let (announced, chunked, unsent) = answers;
-    assert_eq!(announced.status, StatusCode::PAYLOAD_TOO_LARGE);
-    assert!(chunked.starts_with("HTTP/1.1 413 "), "{chunked}");
-    assert!(unsent.starts_with("HTTP/1.1 413 "), "{unsent}");
-}
-
-#[tokio::test]
-async fn the_requests_under_way_when_it_stops_are_answered() {
-    let (host, mut said) = opened(Backend::Memory).await;
-    let (answer, late) = watch::channel(false);
-    let (entered, mut entering) = mpsc::unbounded_channel();
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = listener.local_addr().unwrap();
-    let (stop, stopped) = oneshot::channel::<()>();
-    let serving = host.serve_on(greeter(late, entered), listener, async {
-        stopped.await.ok();
-    });
-    let asking = async {
-        let get = Request::get("/late")
-            .header("host", "notes.example")
-            .body(String::new())
-            .unwrap();
-        let asked = tokio::spawn(http1(address, get));
-        timeout(PATIENCE, entering.recv()).await.unwrap().unwrap();
-        stop.send(()).ok();
-        answer.send_replace(true);
-        timeout(PATIENCE, asked).await.unwrap().unwrap()
-    };
-    let (served, answered) = tokio::join!(serving, asking);
-    served.unwrap();
-    assert_eq!(answered.status, StatusCode::OK);
-    assert_eq!(answered.body, b"late");
-    assert_eq!(notes(&mut said).last().unwrap(), "info stopped");
-}
-
-#[tokio::test]
-async fn an_application_that_does_not_start_is_not_served() {
-    let (host, _) = opened(Backend::Memory).await;
-    let app = hello().starting("migrations", async {
-        Err::<(), _>(io::Error::other("the database refused"))
-    });
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = listener.local_addr().unwrap();
-    let refused = host
-        .serve_on(app, listener, std::future::pending())
-        .await
-        .unwrap_err();
-    assert_eq!(refused.kind(), "start");
-    assert!(TcpStream::connect(address).await.is_err());
-}
-
-/// An errand of a number, written as an array of it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Errand(u64);
-
-impl Message for Errand {
-    fn json<R>(&self, write: impl FnOnce(&New<'_>) -> R) -> R {
-        let n = self.0.to_string();
-        write(&New::Array(vec![New::Number(&n)]))
+            .post("/echo", |body: Body| async move { body.0 })
+            .unwrap()
+            .get("/late", move || {
+                let mut late = late.clone();
+                entered.send(()).ok();
+                async move {
+                    late.wait_for(|answer| *answer).await.ok();
+                    "late"
+                }
+            })
+            .unwrap()
     }
 
-    fn read(node: Node<'_>) -> Result<Self, Unfit> {
-        let n = node.get(Step::Index(0));
-        n.and_then(|n| n.raw().parse().ok())
-            .map(Self)
-            .ok_or_else(|| Unfit::new("it is no errand"))
+    /// An application that greets, and never answers late.
+    fn hello() -> App<()> {
+        let (_, late) = watch::channel(false);
+        let (entered, _) = mpsc::unbounded_channel();
+        greeter(late, entered)
     }
-}
 
-fn errands() -> QueueName {
-    QueueName::new("errands").unwrap()
-}
-
-/// An application that greets, and consumes the errands, its handler
-/// handing each to `done`.
-fn consuming(done: mpsc::UnboundedSender<u64>) -> App<()> {
-    let handler = move |received: Received<Errand>| {
-        done.send(received.message().0).ok();
-        async { Ok::<(), Failure>(()) }
-    };
-    let consumer = Consumer::new(Queue::new(errands()), handler, Undrawn);
-    hello().queue(consumer).unwrap()
-}
-
-/// Sends an errand of each number under its id through `host`'s queue,
-/// serves it with its errands consumed, and answers the numbers handled.
-async fn polled(host: Host, sent: &[(&str, u64)]) -> Vec<u64> {
-    let queue = host.queue();
-    queue.lay_out().await.unwrap();
-    let errand = Queue::new(errands());
-    let outgoing = sent
-        .iter()
-        .map(|(id, n)| errand.outgoing(MessageId::new(*id).unwrap(), &Errand(*n)))
-        .collect();
-    queue.send(errand.name(), outgoing).await.unwrap();
-    let (done, mut handled) = mpsc::unbounded_channel();
-    let count = sent.len();
-    let (numbers, served) = served(host, consuming(done), |_| async move {
-        let mut numbers = Vec::new();
-        while numbers.len() < count {
-            numbers.push(handled.recv().await.unwrap());
+    /// Every note `said` holds by now.
+    fn notes(said: &mut mpsc::UnboundedReceiver<String>) -> Vec<String> {
+        let mut notes = Vec::new();
+        while let Ok(note) = said.try_recv() {
+            notes.push(note);
         }
+        notes
+    }
+
+    #[tokio::test]
+    async fn a_request_is_answered_in_http_1_1_and_in_http_2() {
+        let (host, mut said) = opened(Backend::Memory).await;
+        let (answers, served) = served(host, hello(), |address| async move {
+            let get = Request::get("/hello")
+                .header("host", "notes.example")
+                .body(String::new())
+                .unwrap();
+            let first = http1(address, get).await;
+            let get = Request::get(format!("http://{address}/hello"))
+                .body(String::new())
+                .unwrap();
+            let second = http2(address, get).await;
+            let post = Request::post("/echo")
+                .header("host", "notes.example")
+                .body("a body".to_owned())
+                .unwrap();
+            let echoed = http1(address, post).await;
+            [first, second, echoed]
+        })
+        .await;
+        served.unwrap();
+        let [first, second, echoed] = answers;
+        assert_eq!(first.status, StatusCode::OK);
+        assert_eq!(first.version, Version::HTTP_11);
+        assert_eq!(first.body, b"hello");
+        assert_eq!(second.status, StatusCode::OK);
+        assert_eq!(second.version, Version::HTTP_2);
+        assert_eq!(second.body, b"hello");
+        assert_eq!(echoed.body, b"a body");
+        // The host hands the application this machine's source of random
+        // bytes, so a request's id is drawn and not counted out.
+        let id = first.headers.get("x-request-id").unwrap().to_str().unwrap();
+        assert_eq!(id.len(), 32, "{id}");
+        assert!(id.bytes().all(|byte| byte.is_ascii_hexdigit()), "{id}");
+        let notes = notes(&mut said);
+        assert!(
+            notes
+                .first()
+                .unwrap()
+                .starts_with("info listening on 127.0.0.1:"),
+            "{notes:?}"
+        );
+        assert_eq!(notes.last().unwrap(), "info stopped", "{notes:?}");
+    }
+
+    #[tokio::test]
+    async fn a_body_past_the_limit_is_refused_whether_it_is_announced_or_not() {
+        let (host, _) = opened(Backend::Memory).await;
+        let (answers, served) = served(host, hello(), |address| async move {
+            let announced = Request::post("/echo")
+                .header("host", "notes.example")
+                .body("0123456789".to_owned())
+                .unwrap();
+            let announced = http1(address, announced).await;
+            let chunked = raw(
+                address,
+                b"POST /echo HTTP/1.1\r\nHost: notes.example\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n5\r\n01234\r\n5\r\n56789\r\n0\r\n\r\n",
+            )
+            .await;
+            // The body is announced and never sent: it is refused all the same,
+            // without being waited for.
+            let unsent = raw(
+                address,
+                b"POST /echo HTTP/1.1\r\nHost: notes.example\r\nContent-Length: 1000000\r\nConnection: close\r\n\r\n",
+            )
+            .await;
+            (announced, chunked, unsent)
+        })
+        .await;
+        served.unwrap();
+        let (announced, chunked, unsent) = answers;
+        assert_eq!(announced.status, StatusCode::PAYLOAD_TOO_LARGE);
+        assert!(chunked.starts_with("HTTP/1.1 413 "), "{chunked}");
+        assert!(unsent.starts_with("HTTP/1.1 413 "), "{unsent}");
+    }
+
+    #[tokio::test]
+    async fn the_requests_under_way_when_it_stops_are_answered() {
+        let (host, mut said) = opened(Backend::Memory).await;
+        let (answer, late) = watch::channel(false);
+        let (entered, mut entering) = mpsc::unbounded_channel();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (stop, stopped) = oneshot::channel::<()>();
+        let serving = host.serve_on(greeter(late, entered), listener, async {
+            stopped.await.ok();
+        });
+        let asking = async {
+            let get = Request::get("/late")
+                .header("host", "notes.example")
+                .body(String::new())
+                .unwrap();
+            let asked = tokio::spawn(http1(address, get));
+            timeout(PATIENCE, entering.recv()).await.unwrap().unwrap();
+            stop.send(()).ok();
+            answer.send_replace(true);
+            timeout(PATIENCE, asked).await.unwrap().unwrap()
+        };
+        let (served, answered) = tokio::join!(serving, asking);
+        served.unwrap();
+        assert_eq!(answered.status, StatusCode::OK);
+        assert_eq!(answered.body, b"late");
+        assert_eq!(notes(&mut said).last().unwrap(), "info stopped");
+    }
+
+    #[tokio::test]
+    async fn an_application_that_does_not_start_is_not_served() {
+        let (host, _) = opened(Backend::Memory).await;
+        let app = hello().starting("migrations", async {
+            Err::<(), _>(io::Error::other("the database refused"))
+        });
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let refused = host
+            .serve_on(app, listener, std::future::pending())
+            .await
+            .unwrap_err();
+        assert_eq!(refused.kind(), "start");
+        assert!(TcpStream::connect(address).await.is_err());
+    }
+
+    /// An errand of a number, written as an array of it.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    struct Errand(u64);
+
+    impl Message for Errand {
+        fn json<R>(&self, write: impl FnOnce(&New<'_>) -> R) -> R {
+            let n = self.0.to_string();
+            write(&New::Array(vec![New::Number(&n)]))
+        }
+
+        fn read(node: Node<'_>) -> Result<Self, Unfit> {
+            let n = node.get(Step::Index(0));
+            n.and_then(|n| n.raw().parse().ok())
+                .map(Self)
+                .ok_or_else(|| Unfit::new("it is no errand"))
+        }
+    }
+
+    fn errands() -> QueueName {
+        QueueName::new("errands").unwrap()
+    }
+
+    /// An application that greets, and consumes the errands, its handler
+    /// handing each to `done`.
+    fn consuming(done: mpsc::UnboundedSender<u64>) -> App<()> {
+        let handler = move |received: Received<Errand>| {
+            done.send(received.message().0).ok();
+            async { Ok::<(), Failure>(()) }
+        };
+        let consumer = Consumer::new(Queue::new(errands()), handler, Undrawn);
+        hello().queue(consumer).unwrap()
+    }
+
+    /// Sends an errand of each number under its id through `host`'s queue,
+    /// serves it with its errands consumed, and answers the numbers handled.
+    async fn polled(host: Host, sent: &[(&str, u64)]) -> Vec<u64> {
+        let queue = host.queue();
+        queue.lay_out().await.unwrap();
+        let errand = Queue::new(errands());
+        let outgoing = sent
+            .iter()
+            .map(|(id, n)| errand.outgoing(MessageId::new(id).unwrap(), &Errand(*n)))
+            .collect();
+        queue.send(errand.name(), outgoing).await.unwrap();
+        let (done, mut handled) = mpsc::unbounded_channel();
+        let count = sent.len();
+        let (numbers, served) = served(host, consuming(done), |_| async move {
+            let mut numbers = Vec::new();
+            while numbers.len() < count {
+                numbers.push(handled.recv().await.unwrap());
+            }
+            numbers
+        })
+        .await;
+        served.unwrap();
         numbers
-    })
-    .await;
-    served.unwrap();
-    numbers
-}
+    }
 
-#[tokio::test]
-async fn the_queues_are_polled_while_it_serves() {
-    let (host, _) = opened(Backend::Memory).await;
-    assert_eq!(polled(host, &[("a", 1), ("b", 2)]).await, [1, 2]);
-}
+    #[tokio::test]
+    async fn the_queues_are_polled_while_it_serves() {
+        let (host, _) = opened(Backend::Memory).await;
+        assert_eq!(polled(host, &[("a", 1), ("b", 2)]).await, [1, 2]);
+    }
 
-#[tokio::test]
-async fn a_queue_table_that_cannot_be_laid_out_is_a_start_that_failed() {
-    let (host, _) = opened(Backend::Memory).await;
-    let taken = Statement::change("CREATE TABLE lunarlight_queue (x INTEGER)", Vec::new());
-    host.store().transaction(vec![taken]).await.unwrap();
-    let (done, _) = mpsc::unbounded_channel();
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let refused = host
-        .serve_on(consuming(done), listener, std::future::pending())
-        .await
-        .unwrap_err();
-    assert_eq!(refused.kind(), "start");
-    let HostError::Start(failed) = refused else {
-        panic!("the start failed");
-    };
-    assert_eq!(failed.step(), "the queues' table");
-}
+    #[tokio::test]
+    async fn a_queue_table_that_cannot_be_laid_out_is_a_start_that_failed() {
+        let (host, _) = opened(Backend::Memory).await;
+        let taken = Statement::change("CREATE TABLE lunarlight_queue (x INTEGER)", Vec::new());
+        host.store().transaction(vec![taken]).await.unwrap();
+        let (done, _) = mpsc::unbounded_channel();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let refused = host
+            .serve_on(consuming(done), listener, std::future::pending())
+            .await
+            .unwrap_err();
+        assert_eq!(refused.kind(), "start");
+        let HostError::Start(failed) = refused else {
+            panic!("the start failed");
+        };
+        assert_eq!(failed.step(), "the queues' table");
+    }
 
-#[tokio::test]
-async fn an_application_handed_the_queue_lays_its_table_out_as_it_starts() {
-    let (host, _) = opened(Backend::Memory).await;
-    let _sender = host.queue();
-    let taken = Statement::change("CREATE TABLE lunarlight_queue (x INTEGER)", Vec::new());
-    host.store().transaction(vec![taken]).await.unwrap();
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let refused = host
-        .serve_on(hello(), listener, std::future::pending())
-        .await
-        .unwrap_err();
-    let HostError::Start(failed) = refused else {
-        panic!("the start failed");
-    };
-    assert_eq!(failed.step(), "the queues' table");
-}
+    #[tokio::test]
+    async fn an_application_handed_the_queue_lays_its_table_out_as_it_starts() {
+        let (host, _) = opened(Backend::Memory).await;
+        let _sender = host.queue();
+        let taken = Statement::change("CREATE TABLE lunarlight_queue (x INTEGER)", Vec::new());
+        host.store().transaction(vec![taken]).await.unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let refused = host
+            .serve_on(hello(), listener, std::future::pending())
+            .await
+            .unwrap_err();
+        let HostError::Start(failed) = refused else {
+            panic!("the start failed");
+        };
+        assert_eq!(failed.step(), "the queues' table");
+    }
 
-/// A scheduled job's wait runs beside the connections and stops with them;
-/// the job's runs are the unit tests', on a clock that is not the machine's.
-#[tokio::test]
-async fn a_job_waits_beside_the_connections_and_stops_with_them() {
-    let (host, mut said) = opened(Backend::Memory).await;
-    let schedule = lunarlight_schedule::Schedule::new(
-        lunarlight_schedule::Cron::parse("0 0 1 1 *").unwrap(),
-        jiff::tz::TimeZone::UTC,
-    );
-    let app = hello()
-        .schedule("report", schedule, |_, _| async { Ok::<(), io::Error>(()) })
-        .unwrap();
-    let (answer, served) = served(host, app, |address| async move {
-        let get = Request::get("/hello")
-            .header("host", "notes.example")
-            .body(String::new())
+    /// A scheduled job's wait runs beside the connections and stops with them;
+    /// the job's runs are the unit tests', on a clock that is not the machine's.
+    #[tokio::test]
+    async fn a_job_waits_beside_the_connections_and_stops_with_them() {
+        let (host, mut said) = opened(Backend::Memory).await;
+        let schedule = lunarlight_schedule::Schedule::new(
+            lunarlight_schedule::Cron::parse("0 0 1 1 *").unwrap(),
+            jiff::tz::TimeZone::UTC,
+        );
+        let app = hello()
+            .schedule("report", schedule, |_, _| async { Ok::<(), io::Error>(()) })
             .unwrap();
-        http1(address, get).await
-    })
-    .await;
-    served.unwrap();
-    assert_eq!(answer.status, StatusCode::OK);
-    assert_eq!(notes(&mut said).last().unwrap(), "info stopped");
-}
+        let (answer, served) = served(host, app, |address| async move {
+            let get = Request::get("/hello")
+                .header("host", "notes.example")
+                .body(String::new())
+                .unwrap();
+            http1(address, get).await
+        })
+        .await;
+        served.unwrap();
+        assert_eq!(answer.status, StatusCode::OK);
+        assert_eq!(notes(&mut said).last().unwrap(), "info stopped");
+    }
 
-/// The address of a Postgres server whose database the test may do
-/// anything to, read as the tests are built, so that they read no
-/// environment of their own:
-///
-/// ```text
-/// docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=lunarlight postgres:17-alpine
-/// export LUNARLIGHT_TEST_POSTGRES='postgres://postgres:lunarlight@127.0.0.1/postgres?sslmode=disable'
-/// cargo nextest run -p lunarlight-moth-tokio --run-ignored only
-/// ```
-const POSTGRES: Option<&str> = option_env!("LUNARLIGHT_TEST_POSTGRES");
+    /// The address of a Postgres server whose database the test may do
+    /// anything to, read as the tests are built, so that they read no
+    /// environment of their own:
+    ///
+    /// ```text
+    /// docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=lunarlight postgres:17-alpine
+    /// export LUNARLIGHT_TEST_POSTGRES='postgres://postgres:lunarlight@127.0.0.1/postgres?sslmode=disable'
+    /// cargo nextest run -p lunarlight-moth-tokio --run-ignored only
+    /// ```
+    const POSTGRES: Option<&str> = option_env!("LUNARLIGHT_TEST_POSTGRES");
 
-#[tokio::test]
-#[ignore = "needs a Postgres server, named by LUNARLIGHT_TEST_POSTGRES as the tests are built"]
-async fn a_process_over_postgres_keeps_its_queues_there() {
-    let address = POSTGRES.expect("LUNARLIGHT_TEST_POSTGRES names a server");
-    let server = Backend::from_address(Secret::named(DATABASE_URL, address)).unwrap();
-    let (host, _) = opened(server).await;
-    let schema = [
-        Statement::change("DROP SCHEMA IF EXISTS moth_tokio CASCADE", Vec::new()),
-        Statement::change("CREATE SCHEMA moth_tokio", Vec::new()),
-    ];
-    host.store().transaction(Vec::from(schema)).await.unwrap();
-    // A connection that sees nothing but the test's schema.
-    let address = format!("{address}&options=-c%20search_path%3Dmoth_tokio");
-    let backend = Backend::from_address(Secret::named(DATABASE_URL, address)).unwrap();
-    let (host, _) = opened(backend).await;
-    assert_eq!(host.store().dialect(), Dialect::Postgres);
-    assert_eq!(polled(host, &[("a", 1), ("b", 2)]).await, [1, 2]);
+    #[tokio::test]
+    #[ignore = "needs a Postgres server, named by LUNARLIGHT_TEST_POSTGRES as the tests are built"]
+    async fn a_process_over_postgres_keeps_its_queues_there() {
+        let address = POSTGRES.expect("LUNARLIGHT_TEST_POSTGRES names a server");
+        let server = Backend::from_address(Secret::named(DATABASE_URL, address)).unwrap();
+        let (host, _) = opened(server).await;
+        let schema = [
+            Statement::change("DROP SCHEMA IF EXISTS moth_tokio CASCADE", Vec::new()),
+            Statement::change("CREATE SCHEMA moth_tokio", Vec::new()),
+        ];
+        host.store().transaction(Vec::from(schema)).await.unwrap();
+        // A connection that sees nothing but the test's schema.
+        let address = format!("{address}&options=-c%20search_path%3Dmoth_tokio");
+        let backend = Backend::from_address(Secret::named(DATABASE_URL, address)).unwrap();
+        let (host, _) = opened(backend).await;
+        assert_eq!(host.store().dialect(), Dialect::Postgres);
+        assert_eq!(polled(host, &[("a", 1), ("b", 2)]).await, [1, 2]);
+    }
 }

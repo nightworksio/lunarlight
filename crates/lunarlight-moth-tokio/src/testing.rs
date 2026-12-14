@@ -63,7 +63,7 @@ pub(crate) async fn send(sender: &impl lunarlight_moth_queue::Sender, sent: &[(&
     let outgoing = sent
         .iter()
         .map(|(id, n)| {
-            let id = lunarlight_moth_queue::MessageId::new(*id).unwrap();
+            let id = lunarlight_moth_queue::MessageId::new(id).unwrap();
             queue.outgoing(id, &Errand(*n))
         })
         .collect();

@@ -72,11 +72,11 @@ mod tests {
 
     #[tokio::test]
     async fn work_whose_answer_is_dropped_is_stopped() {
-        let (begun, began) = tokio::sync::oneshot::channel();
+        let (tell, began) = tokio::sync::oneshot::channel();
         let finished = Arc::new(AtomicBool::new(false));
         let marked = Arc::clone(&finished);
         let waiting = isolated(async move {
-            begun.send(()).ok();
+            tell.send(()).ok();
             tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
             marked.store(true, Ordering::SeqCst);
         });
