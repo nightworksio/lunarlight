@@ -35,7 +35,10 @@ Each component is behind a feature of its name, as in the bridge:
 
 `secret` is not carried: a secret is a value of Python's own, which the
 `lunarlight-secret` package holds, and its value crosses only where an
-engine reads it.
+engine reads it, as text in a list handed beside the request, whose JSON
+names it by its place, `{ "secret": 0 }`: the module holds it as the
+bridge's secret handle from there, and no credential is written into
+JSON.
 
 ## Calls
 
