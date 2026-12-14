@@ -6,7 +6,8 @@ over every database a host has one for.
 
 No query is built for the application: what it asks is the SQL it
 wrote. A feature crate is a part an application may leave out, so it
-names the components and no other crate of Moth, builds for both wasm32
+names Moth's core, whose application it adds its migrations to, the
+components, and no other crate of Moth, builds for both wasm32
 targets, and reaches no runtime and no driver; each host hands it its
 database through the port. Its row in the architecture table lists no
 outside crate.
@@ -29,6 +30,8 @@ What is here:
   its own, and says where each stands; with `Ddl`, `Repair`,
   `State`, `Entry`, `Migrated`, `Applied` and
   `MigrationError`.
+- `AppSql`, through which a Moth application runs its migrations as
+  it starts: `app.migrate(migrator, migrations)`.
 
 ## One text for every dialect
 
@@ -66,8 +69,8 @@ begun before it runs it, and one that fails stops every run until
 someone has looked at what it left and repaired it.
 
 What runs migrations is the program: as it starts, before it serves,
-and from a command an operator types. Both call `Migrator::run`,
-whose future is `Send`, as a port's is.
+through `AppSql::migrate`, and from a command an operator types. Both
+call `Migrator::run`, whose future is `Send`, as a port's is.
 
 ## Moth
 

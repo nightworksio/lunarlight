@@ -4,7 +4,8 @@
 //!
 //! No query is built for the application: what it asks is the SQL it
 //! wrote. A feature crate is a part an application may leave out, so it
-//! names the components and no other crate of Moth, builds for both wasm32
+//! names Moth's core, whose application it adds its migrations to, the
+//! components, and no other crate of Moth, builds for both wasm32
 //! targets, and reaches no runtime and no driver; each host hands it its
 //! database through the port. Its row in the architecture table lists no
 //! outside crate.
@@ -27,6 +28,8 @@
 //!   its own, and says where each stands; with [`Ddl`], [`Repair`],
 //!   [`State`], [`Entry`], [`Migrated`], [`Applied`] and
 //!   [`MigrationError`].
+//! - [`AppSql`], through which a Moth application runs its migrations as
+//!   it starts: `app.migrate(migrator, migrations)`.
 //!
 //! # One text for every dialect
 //!
@@ -64,19 +67,21 @@
 //! someone has looked at what it left and repaired it.
 //!
 //! What runs migrations is the program: as it starts, before it serves,
-//! and from a command an operator types. Both call [`Migrator::run`],
-//! whose future is `Send`, as a port's is.
+//! through [`AppSql::migrate`], and from a command an operator types. Both
+//! call [`Migrator::run`], whose future is `Send`, as a port's is.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so any
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod app;
 mod database;
 mod migration;
 mod migrator;
 mod value;
 
+pub use app::AppSql;
 pub use database::{Bound, Database, SqlError};
 pub use lunarlight_store::{Answer, Dialect, Sql, Value};
 pub use migration::{Migration, Migrations, SetError, checksum};
