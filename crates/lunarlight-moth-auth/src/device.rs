@@ -96,11 +96,7 @@ impl Provider {
             interval.to_string(),
             now.saturating_add(interval).to_string(),
         );
-        let members = vec![
-            ("device_code", New::String(device.device_code().expose())),
-            ("interval", New::Number(&every)),
-            ("next", New::Number(&next)),
-        ];
+        let members = record(device.device_code(), &every, &next);
         let cookie = self
             .device_flow
             .begin(kv, random, clock, members, Some(device.expires_in()))
@@ -117,7 +113,8 @@ impl Provider {
     /// Whether the person has answered the device's sign-in the page's
     /// `headers` name: the provider's token endpoint asked through `http`,
     /// unless the provider's interval has not passed since it was last
-    /// asked, and, once it answers with a token, the ID token checked
+    /// asked, or another page took this turn to ask it, and, once it
+    /// answers with a token, the ID token checked
     /// against `keys` through `verifier` at the time `clock` reads, as a
     /// sign-in through the browser's is, but for its nonce, which a device
     /// has none of.
@@ -158,7 +155,6 @@ impl Provider {
         };
         let seconds =
             |seconds: i64| Duration::from_secs(u64::try_from(seconds).unwrap_or_default());
-        let mut polling = oauth::Polling::every(seconds(interval));
         let now = whole_second(clock.now());
         // A page that asks before the provider's interval has passed is
         // told how much of it is left, and the provider is not asked.
@@ -167,6 +163,20 @@ impl Provider {
                 interval: seconds(next.saturating_sub(now)),
             });
         }
+        // The turn is claimed before the provider is asked: the next time
+        // it may be asked is written first, against the flow as it was
+        // read. Of two pages that ask at once, one claims it and asks, and
+        // the other is told to wait the interval out, so the provider is
+        // asked no more often than it allows and the token it answers the
+        // one with is not lost to the other's write.
+        let every = interval.to_string();
+        let claimed = now.saturating_add(interval).to_string();
+        let Some(held) = Flow::rewrite(kv, held, record(&code, &every, &claimed)).await? else {
+            return Ok(Polled::Pending {
+                interval: seconds(interval),
+            });
+        };
+        let mut polling = oauth::Polling::every(seconds(interval));
         let response = self
             .sent(http, &oauth::Grant::device_code(code.clone()))
             .await?;
@@ -201,14 +211,23 @@ impl Provider {
             whole_seconds(polling.interval()).to_string(),
             now.saturating_add(whole_seconds(wait)).to_string(),
         );
-        let members = vec![
-            ("device_code", New::String(code.expose())),
-            ("interval", New::Number(&every)),
-            ("next", New::Number(&next)),
-        ];
-        Flow::rewrite(kv, held, members).await?;
+        // Written against what the claim wrote, which no other page passes
+        // before the claim's interval is out. One that did, asking after it
+        // as this one waited on the provider, holds the turn, and what it
+        // wrote stands.
+        Flow::rewrite(kv, held, record(&code, &every, &next)).await?;
         Ok(Polled::Pending { interval: wait })
     }
+}
+
+/// What a device's sign-in keeps: its device code, the provider's interval
+/// and the instant it may next be asked, each in whole seconds.
+fn record<'a>(code: &'a Secret<String>, every: &'a str, next: &'a str) -> Vec<(&'a str, New<'a>)> {
+    vec![
+        ("device_code", New::String(code.expose())),
+        ("interval", New::Number(every)),
+        ("next", New::Number(next)),
+    ]
 }
 
 /// A device's sign-in begun: what its page shows the person, and the

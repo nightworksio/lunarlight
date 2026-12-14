@@ -126,16 +126,23 @@ fn a_held_flow_is_written_again_keeping_its_end_and_ended_once() {
     let browser = carrying(&cookie);
     let held = run(flow.hold(&ports.kv, &ports.clock, &browser)).unwrap();
     let stale = run(flow.hold(&ports.kv, &ports.clock, &browser)).unwrap();
-    run(Flow::rewrite(&ports.kv, held, vec![("state", New::String("again"))])).unwrap();
+    let again = run(Flow::rewrite(&ports.kv, held, vec![("state", New::String("again"))]))
+        .unwrap()
+        .unwrap();
     assert_eq!(
-        run(Flow::rewrite(&ports.kv, stale, Vec::new())).unwrap_err(),
-        AuthRefusal::NoFlow,
+        again.record(),
+        format!(r#"{{"state":"again","expires":{}}}"#, crate::testing::NOW + 600)
+    );
+    assert!(
+        run(Flow::rewrite(&ports.kv, stale, Vec::new())).unwrap().is_none(),
         "written since it was read"
     );
+    let twice = run(Flow::rewrite(&ports.kv, again, vec![("state", New::String("twice"))]));
+    assert!(twice.unwrap().is_some(), "held again as it was written");
     let held = run(flow.hold(&ports.kv, &ports.clock, &browser)).unwrap();
     assert_eq!(
         held.record(),
-        format!(r#"{{"state":"again","expires":{}}}"#, crate::testing::NOW + 600)
+        format!(r#"{{"state":"twice","expires":{}}}"#, crate::testing::NOW + 600)
     );
     let stale = run(flow.hold(&ports.kv, &ports.clock, &browser)).unwrap();
     run(Flow::end(&ports.kv, &held)).unwrap();

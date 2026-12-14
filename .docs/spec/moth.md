@@ -713,6 +713,8 @@ credential is a `Secret`, and nothing prints one.
   has answered as often as it likes, and the provider is asked no more
   often than its interval allows, longer after it asks the device to
   slow down or is busy; its answer, a token or a refusal, takes the flow.
+  A page claims its turn in the store before it asks, so that of two
+  that ask at once only one asks the provider.
 - **Revocation.** A token the application keeps, such as a refresh token,
   is revoked at the provider as the person signs out (RFC 7009).
 - **Passkeys.** Each ceremony of `webauthn`'s, a registration or a

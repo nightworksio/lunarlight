@@ -41,10 +41,10 @@ fn begun(ports: &Ports, provider: &Provider) -> DeviceBegun {
     begun
 }
 
-fn polled(
+fn polled<H: Http>(
     ports: &Ports,
     provider: &Provider,
-    http: &ScriptedHttp,
+    http: &H,
     begun: &DeviceBegun,
 ) -> Result<Polled, AuthRefusal> {
     let page = carrying(begun.cookie());
@@ -129,6 +129,51 @@ fn a_device_is_signed_in_once_answered_and_asks_no_more_often_than_allowed() {
     http.finish().unwrap();
 }
 
+/// A token endpoint that, as it is asked, lets `meanwhile` run first:
+/// another page that polls the same sign-in while this one waits for the
+/// provider.
+struct Overlapped<'h, M> {
+    meanwhile: M,
+    http: &'h ScriptedHttp,
+}
+
+impl<M: Fn() + Sync> Http for Overlapped<'_, M> {
+    async fn send(
+        &self,
+        request: lunarlight_http::Request,
+    ) -> Result<lunarlight_http::Response, lunarlight_http::HttpError> {
+        (self.meanwhile)();
+        self.http.send(request).await
+    }
+}
+
+#[test]
+fn two_pages_that_ask_at_once_ask_the_provider_once_and_keep_the_sign_in() {
+    let ports = Ports::seeded(1);
+    let provider = device();
+    let begun = begun(&ports, &provider);
+    let id_token = id_token(None);
+    let granting =
+        ScriptedHttp::default().answering(Method::Post, TOKEN, granted(Some(id_token.as_str())));
+    let unasked = ScriptedHttp::default();
+    let waited = std::sync::Mutex::new(None);
+    let overlapped = Overlapped {
+        meanwhile: || {
+            let other = waits(polled(&ports, &provider, &unasked, &begun));
+            *waited.lock().unwrap() = Some(other);
+        },
+        http: &granting,
+    };
+    ports.later(5);
+    let Ok(Polled::SignedIn(signed_in)) = polled(&ports, &provider, &overlapped, &begun) else {
+        panic!("signed in");
+    };
+    assert_eq!(signed_in.subject(), Some("person-1"));
+    assert_eq!(*waited.lock().unwrap(), Some(5), "the other page waits the interval out");
+    unasked.finish().unwrap();
+    granting.finish().unwrap();
+}
+
 #[test]
 fn a_provider_that_is_busy_is_asked_less_often() {
     let ports = Ports::seeded(1);
@@ -186,8 +231,13 @@ fn a_token_endpoint_that_does_not_answer_is_asked_again() {
     ports.later(5);
     assert_eq!(polled(&ports, &provider, &http, &begun).unwrap_err(), AuthRefusal::Unreachable);
     http.finish().unwrap();
+    // The turn it took stands, so the provider is asked again once its
+    // interval has passed.
     let http = ScriptedHttp::default().answering(Method::Post, TOKEN, pending());
     assert_eq!(waits(polled(&ports, &provider, &http, &begun)), 5, "the flow stands");
+    assert!(http.sent().is_empty());
+    ports.later(5);
+    assert_eq!(waits(polled(&ports, &provider, &http, &begun)), 5);
     http.finish().unwrap();
 }
 

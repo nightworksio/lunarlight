@@ -189,18 +189,18 @@ impl Flow {
     }
 
     /// `held`, written again with `members` in place of what it held, its
-    /// end kept as it was.
+    /// end kept as it was, and held again as it was written; nothing where
+    /// another request wrote it or took it since it was read.
     ///
     /// # Errors
     ///
-    /// [`AuthRefusal::NoFlow`] where another request wrote it or took it
-    /// since it was read, and [`AuthRefusal::Store`] where the store did
-    /// not answer.
+    /// [`AuthRefusal::NoFlow`] where what was read holds no end, and
+    /// [`AuthRefusal::Store`] where the store did not answer.
     pub(crate) async fn rewrite<K: Kv + ?Sized>(
         kv: &K,
         held: Held,
         members: Vec<(&str, New<'_>)>,
-    ) -> Result<(), AuthRefusal> {
+    ) -> Result<Option<Held>, AuthRefusal> {
         let expires = Record::read(held.record())
             .and_then(|record| record.number(EXPIRES))
             .ok_or(AuthRefusal::NoFlow)?
@@ -208,11 +208,15 @@ impl Flow {
         let mut members: Vec<(&str, New<'_>)> = members;
         members.push((EXPIRES, New::Number(&expires)));
         let record = New::Object(members).compact();
-        kv.set_if(&held.key, record.into_bytes(), Some(held.stamp))
+        let written = kv
+            .set_if(&held.key, record.clone().into_bytes(), Some(held.stamp))
             .await
-            .map_err(|error| stored(&error))?
-            .map(|_| ())
-            .ok_or(AuthRefusal::NoFlow)
+            .map_err(|error| stored(&error))?;
+        Ok(written.map(|stamp| Held {
+            key: held.key,
+            stamp,
+            record: Secret::new(record),
+        }))
     }
 
     /// `held`, taken: no longer kept, so that it is answered once.
