@@ -309,9 +309,9 @@ impl List<Issue> {
     /// `confidential=false`, so the forge leaves them out and they never
     /// reach the caller, rather than the caller dropping them by
     /// [`Issue::confidential`] once they have. On GitHub and Forgejo the
-    /// listing is as it was: neither keeps an issue confidential, so it
-    /// already holds none, and a caller that polls several forges asks the
-    /// same of each.
+    /// listing is the same listing: neither keeps an issue confidential, so
+    /// it holds none, and a caller that polls several forges asks the same
+    /// of each.
     #[must_use]
     pub fn without_confidential(self) -> Self {
         match self.forge() {
