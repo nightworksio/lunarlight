@@ -155,16 +155,17 @@ fn rsa_signed(
 }
 
 /// The cipher `sealing` names, under the key HKDF-SHA256 derives from `key`
-/// for its purpose, with no salt: an empty salt is the salt of zeros RFC
-/// 5869 takes where none is given. The library zeroes the derived key when
-/// it is dropped.
+/// with the sealing's info, which names the cipher where it is not
+/// AES-256-GCM, and no salt: an empty salt is the salt of zeros RFC 5869
+/// takes where none is given. The library zeroes the derived key when it
+/// is dropped.
 fn cipher(key: &SharedKey, sealing: Sealing<'_>) -> Option<aead::LessSafeKey> {
     let algorithm = match sealing.cipher {
         Cipher::Aes256Gcm => &aead::AES_256_GCM,
         Cipher::ChaCha20Poly1305 => &aead::CHACHA20_POLY1305,
     };
     let prk = hkdf::Salt::new(hkdf::HKDF_SHA256, &[]).extract(key.secret().expose());
-    let info = [sealing.purpose.as_bytes()];
+    let info = sealing.info();
     let okm = prk.expand(&info, algorithm).ok()?;
     Some(aead::LessSafeKey::new(aead::UnboundKey::from(okm)))
 }
