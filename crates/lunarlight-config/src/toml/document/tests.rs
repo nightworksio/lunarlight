@@ -63,6 +63,8 @@ fn the_tables_a_toml_reader_takes_and_refuses_are_this_readers_too() {
         ("a = 1\r b = 2\n", false),
         ("a = \"\"\"\\  \r\n x\"\"\"\n", true),
         ("a = 1 #\r\n", true),
+        ("a = [\r\n 1, # one\r\n 2\r\n]\r\n", true),
+        ("t = {\r\n a = 1\r\n}\r\n", true),
         ("a = \"\"\"x\\\n\r y\"\"\"\n", false),
         ("a = \"\"\"x\\\n\r\n y\"\"\"\n", true),
         ("a = \"\"\"x\\ \r y\"\"\"\n", false),
@@ -338,8 +340,9 @@ fn members_taken_out_together_leave_the_rest_parted_as_it_was() {
     let Walk::Found(array) = document.walk(&["a"]) else {
         panic!("an array");
     };
+    let node = document.nodes.get(array).unwrap();
     let cut = |taken: &[usize]| {
-        let ranges = merged(document.taken_members(array, &taken.iter().copied().collect()));
+        let ranges = merged(node.taken_members(&taken.iter().copied().collect()));
         let mut out = String::new();
         let mut kept = 0;
         for range in ranges {

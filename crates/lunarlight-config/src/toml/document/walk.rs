@@ -15,10 +15,7 @@ impl Document {
 
     /// The table at `index`, where it is one.
     pub(in crate::toml) fn table(&self, index: usize) -> Option<&Table> {
-        match &self.node(index)?.shape {
-            Shape::Table(table) => Some(table),
-            _ => None,
-        }
+        self.node(index)?.shape.table()
     }
 
     /// What `path` names: each step a key of a table, or an index of an
@@ -124,13 +121,15 @@ impl Document {
     /// The keys from the table `owner` down to the table `index` within it.
     pub(in crate::toml) fn keys_from(&self, owner: usize, index: usize) -> Vec<String> {
         let mut steps = Vec::new();
-        let mut at = index;
-        while at != owner {
-            let Some(node) = self.node(at) else {
-                break;
-            };
+        let below = |at: usize| {
+            Some(at)
+                .filter(|&at| at != owner)
+                .and_then(|at| self.node(at))
+        };
+        let mut at = below(index);
+        while let Some(node) = at {
             steps.push(node.key.clone());
-            at = node.parent.unwrap_or(owner);
+            at = node.parent.and_then(below);
         }
         steps.reverse();
         steps
@@ -197,11 +196,9 @@ impl Document {
     pub(in crate::toml) fn removal(&self, index: usize) -> Vec<Range<usize>> {
         let mut ranges = Vec::new();
         let mut members: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
-        let mut stack = vec![index];
-        while let Some(at) = stack.pop() {
-            let Some(node) = self.node(at) else {
-                continue;
-            };
+        let mut stack: Vec<&Node> = self.node(index).into_iter().collect();
+        let held = |at: &usize| self.node(*at);
+        while let Some(node) = stack.pop() {
             if let Some(line) = &node.line {
                 ranges.push(line.clone());
                 continue;
@@ -210,49 +207,48 @@ impl Document {
                 members.entry(container).or_default().insert(member);
                 continue;
             }
-            match &node.shape {
-                Shape::Table(table) => {
-                    if let Some(header) = table.header {
-                        ranges.push(header..table.last);
-                    }
-                    stack.extend(table.keys.values().copied());
-                }
-                Shape::Tables(items) | Shape::Array(items) => stack.extend(items.iter().copied()),
-                Shape::Scalar(_) => {}
+            // What is left is a table or an array: a value is set on a
+            // line or is a member.
+            if let Some(table) = node.shape.table() {
+                ranges.extend(table.header.map(|header| header..table.last));
+                stack.extend(table.keys.values().filter_map(held));
+            }
+            if let Shape::Tables(items) | Shape::Array(items) = &node.shape {
+                stack.extend(items.iter().filter_map(held));
             }
         }
         for (container, taken) in members {
-            ranges.extend(self.taken_members(container, &taken));
+            let container = self.node(container);
+            ranges.extend(
+                container
+                    .map(|node| node.taken_members(&taken))
+                    .unwrap_or_default(),
+            );
         }
         merged(ranges)
     }
+}
 
-    /// The bytes taking out the members `taken` of the array or the inline
-    /// table `container` takes out: each with what parts it from the next
-    /// member that stays, or from the one before where none after stays,
-    /// and all within the brackets where none stays.
-    pub(super) fn taken_members(
-        &self,
-        container: usize,
-        taken: &BTreeSet<usize>,
-    ) -> Vec<Range<usize>> {
-        let Some(node) = self.node(container) else {
-            return Vec::new();
-        };
-        let mut staying: Vec<usize> = (0..node.members.len()).collect();
+impl Node {
+    /// The bytes taking out the members `taken` of this array or inline
+    /// table takes out: each with what parts it from the next member that
+    /// stays, or from the one before where none after stays, and all
+    /// within the brackets where none stays.
+    pub(super) fn taken_members(&self, taken: &BTreeSet<usize>) -> Vec<Range<usize>> {
+        let mut staying: Vec<usize> = (0..self.members.len()).collect();
         let mut ranges = Vec::new();
         for &member in taken.iter().rev() {
             let Some(at) = staying.iter().position(|&held| held == member) else {
                 continue;
             };
-            let span = |index: usize| node.members.get(index).cloned().unwrap_or_default();
+            let span = |index: usize| self.members.get(index).cloned().unwrap_or_default();
             let next = staying.get(at.saturating_add(1)).copied();
             let before = at.checked_sub(1).and_then(|at| staying.get(at)).copied();
             ranges.push(match (next, before) {
                 (Some(next), _) => span(member).start..span(next).start,
                 (None, Some(before)) => span(before).end..span(member).end,
                 (None, None) => {
-                    node.value.start.saturating_add(1)..node.value.end.saturating_sub(1)
+                    self.value.start.saturating_add(1)..self.value.end.saturating_sub(1)
                 }
             });
             staying.remove(at);

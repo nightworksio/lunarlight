@@ -88,6 +88,24 @@ pub(super) enum Shape {
     Scalar(Scalar),
 }
 
+impl Shape {
+    /// The table it is, where it is one.
+    const fn table(&self) -> Option<&Table> {
+        match self {
+            Self::Table(table) => Some(table),
+            _ => None,
+        }
+    }
+
+    /// The table it is, to change, where it is one.
+    const fn table_mut(&mut self) -> Option<&mut Table> {
+        match self {
+            Self::Table(table) => Some(table),
+            _ => None,
+        }
+    }
+}
+
 /// A table, an array of tables, or a value, and where it is written.
 #[derive(Clone)]
 pub(super) struct Node {
@@ -147,6 +165,16 @@ pub(super) enum Walk {
     Blocked { node: usize, mismatch: bool },
 }
 
+impl Walk {
+    /// The node it found, where it found one.
+    pub(super) const fn found(&self) -> Option<usize> {
+        match self {
+            Self::Found(node) => Some(*node),
+            _ => None,
+        }
+    }
+}
+
 /// The structure of the TOML `text`.
 pub(super) fn read(text: &str) -> Result<Document, Refusal> {
     let mut reader = Reader {
@@ -191,6 +219,12 @@ fn date(word: &str) -> bool {
             4 | 7 => *byte == b'-',
             _ => byte.is_ascii_digit(),
         })
+}
+
+/// A dotted key: the keys of the tables it passes through, and its last.
+struct Dotted {
+    path: Vec<Step>,
+    last: Step,
 }
 
 /// A key of a dotted key, and the byte it starts at.
@@ -241,10 +275,9 @@ impl<'t> Reader<'t> {
     }
 
     fn table_mut(&mut self, node: usize) -> Option<&mut Table> {
-        match self.nodes.get_mut(node).map(|held| &mut held.shape) {
-            Some(Shape::Table(table)) => Some(table),
-            _ => None,
-        }
+        self.nodes
+            .get_mut(node)
+            .and_then(|held| held.shape.table_mut())
     }
 
     /// The node `node` comes to be `shape`, once its value shows which.
@@ -348,7 +381,7 @@ impl<'t> Reader<'t> {
         let array = self.byte_at(1) == Some(b'[');
         let brackets = if array { 2 } else { 1 };
         self.advance(brackets);
-        let steps = self.keys()?;
+        let dotted = self.keys()?;
         for _ in 0..brackets {
             if self.byte() != Some(b']') {
                 return refused(self.i);
@@ -356,7 +389,7 @@ impl<'t> Reader<'t> {
             self.advance(1);
         }
         let end = self.end()?;
-        let opened = self.open(&steps, array)?;
+        let opened = self.open(&dotted, array)?;
         if let Some(table) = self.table_mut(opened) {
             table.header = Some(line);
             table.last = end;
@@ -366,10 +399,9 @@ impl<'t> Reader<'t> {
     }
 
     /// The keys of a dotted key at the cursor, each with the byte it
-    /// starts at, the cursor left past the spaces after them. There is at
-    /// least one.
-    fn keys(&mut self) -> Result<Vec<Step>, Refusal> {
-        let mut steps = Vec::new();
+    /// starts at, the cursor left past the spaces after them.
+    fn keys(&mut self) -> Result<Dotted, Refusal> {
+        let mut path = Vec::new();
         let mut from = None;
         while from != Some(self.i) {
             from = Some(self.i);
@@ -390,15 +422,16 @@ impl<'t> Reader<'t> {
                 }
                 _ => break,
             };
-            steps.push(Step {
+            let last = Step {
                 key,
                 start,
                 end: self.i,
-            });
+            };
             self.spaces();
             if self.byte() != Some(b'.') {
-                return Ok(steps);
+                return Ok(Dotted { path, last });
             }
+            path.push(last);
             self.advance(1);
         }
         refused(self.i)
@@ -406,18 +439,13 @@ impl<'t> Reader<'t> {
 
     /// The node `key` names in the table `table`.
     fn child(&self, table: usize, key: &str) -> Option<usize> {
-        match &self.nodes.get(table)?.shape {
-            Shape::Table(held) => held.keys.get(key).copied(),
-            _ => None,
-        }
+        let held = self.nodes.get(table)?.shape.table()?;
+        held.keys.get(key).copied()
     }
 
     /// How the node `node` came to be, where it is a table.
     fn how(&self, node: usize) -> Option<How> {
-        match &self.nodes.get(node)?.shape {
-            Shape::Table(table) => Some(table.how),
-            _ => None,
-        }
+        self.nodes.get(node)?.shape.table().map(|table| table.how)
     }
 
     /// A node of `shape` under `key` of the table `parent`, named at `at`.
@@ -434,7 +462,9 @@ impl<'t> Reader<'t> {
             members: Vec::new(),
             names: Vec::new(),
         });
-        if let Some(Shape::Table(table)) = self.nodes.get_mut(parent).map(|held| &mut held.shape) {
+        // An item's parent is its array of tables, which keeps it by its
+        // place and holds no key.
+        if let Some(table) = self.table_mut(parent) {
             table.keys.insert(key.to_owned(), node);
         }
         node
@@ -453,12 +483,9 @@ impl<'t> Reader<'t> {
         })
     }
 
-    /// Another item of the array of tables `tables`, named at `at`.
-    fn item(&mut self, tables: usize, at: usize) -> usize {
-        let index = match self.shape(tables) {
-            Some(Shape::Tables(items)) => items.len(),
-            _ => 0,
-        };
+    /// Another item of the array of tables `tables`, which holds `index`
+    /// items, named at `at`.
+    fn item(&mut self, tables: usize, index: usize, at: usize) -> usize {
         let item = self.add(tables, &index.to_string(), at, Self::table(How::Item, 0));
         if let Some(Shape::Tables(items)) = self.nodes.get_mut(tables).map(|held| &mut held.shape) {
             items.push(item);
@@ -470,10 +497,8 @@ impl<'t> Reader<'t> {
     /// each step but the last a table it passes through, made where it is
     /// not yet, and an array of tables's last item; the last a table no
     /// header defined yet, or an array of tables another item is added to.
-    fn open(&mut self, steps: &[Step], array: bool) -> Result<usize, Refusal> {
-        let Some((last, path)) = steps.split_last() else {
-            return refused(self.i);
-        };
+    fn open(&mut self, dotted: &Dotted, array: bool) -> Result<usize, Refusal> {
+        let Dotted { path, last } = dotted;
         let mut at = 0;
         for step in path {
             let named = match self.child(at, &step.key) {
@@ -487,24 +512,28 @@ impl<'t> Reader<'t> {
                 _ => return twice(step.start),
             };
         }
-        let (named, opened) = match (self.child(at, &last.key), array) {
-            (None, false) => {
+        let child = self.child(at, &last.key);
+        // The number of items `child` holds, where it is an array of tables.
+        let items = child.and_then(|child| match self.shape(child) {
+            Some(Shape::Tables(items)) => Some(items.len()),
+            _ => None,
+        });
+        let (named, opened) = match (child, array, items) {
+            (None, false, _) => {
                 let table = self.add(at, &last.key, last.start, Self::table(How::Header, 0));
                 (table, table)
             }
-            (None, true) => {
+            (None, true, _) => {
                 let tables = self.add(at, &last.key, last.start, Shape::Tables(Vec::new()));
-                (tables, self.item(tables, last.start))
+                (tables, self.item(tables, 0, last.start))
             }
-            (Some(child), false) if self.how(child) == Some(How::Implicit) => {
+            (Some(child), false, _) if self.how(child) == Some(How::Implicit) => {
                 if let Some(table) = self.table_mut(child) {
                     table.how = How::Header;
                 }
                 (child, child)
             }
-            (Some(child), true) if matches!(self.shape(child), Some(Shape::Tables(_))) => {
-                (child, self.item(child, last.start))
-            }
+            (Some(child), true, Some(index)) => (child, self.item(child, index, last.start)),
             _ => return twice(last.start),
         };
         self.named(named, last);
@@ -521,13 +550,13 @@ impl<'t> Reader<'t> {
     /// Past a setting's line, `key = value` and what may end it, which
     /// starts at `line` in the section of `table`.
     fn entry(&mut self, table: usize, line: usize) -> Result<(), Refusal> {
-        let steps = self.keys()?;
+        let dotted = self.keys()?;
         if self.byte() != Some(b'=') {
             return refused(self.i);
         }
         self.advance(1);
         self.spaces();
-        let leaf = self.place(table, &steps)?;
+        let leaf = self.place(table, &dotted)?;
         self.value(leaf)?;
         let end = self.end()?;
         let mut at = self.nodes.get_mut(leaf).and_then(|held| {
@@ -553,10 +582,8 @@ impl<'t> Reader<'t> {
     /// The node a dotted key of `steps` sets in `container`, a section's
     /// table or an inline table: each step but the last a table a dotted
     /// key made, and the last a key no table holds yet.
-    fn place(&mut self, container: usize, steps: &[Step]) -> Result<usize, Refusal> {
-        let Some((last, path)) = steps.split_last() else {
-            return refused(self.i);
-        };
+    fn place(&mut self, container: usize, dotted: &Dotted) -> Result<usize, Refusal> {
+        let Dotted { path, last } = dotted;
         let mut at = container;
         for step in path {
             at = match (
@@ -727,13 +754,13 @@ impl<'t> Reader<'t> {
             }
             item
         } else {
-            let steps = self.keys()?;
+            let dotted = self.keys()?;
             if self.byte() != Some(b'=') {
                 return refused(self.i);
             }
             self.advance(1);
             self.spaces();
-            self.place(container, &steps)?
+            self.place(container, &dotted)?
         };
         if let Some(held) = self.nodes.get_mut(container) {
             held.members.push(start..start);
@@ -971,19 +998,19 @@ fn joined(body: &str) -> String {
             out.push(character);
             continue;
         }
-        match characters.peek() {
-            Some(' ' | '\t' | '\r' | '\n') => {
+        // The body ends before its closing quotes, which a `\` would escape,
+        // so a `\` is followed by a character of it.
+        match characters.next_if(|next| !matches!(next, ' ' | '\t' | '\r' | '\n')) {
+            Some(next) => {
+                out.push('\\');
+                out.push(next);
+            }
+            None => {
                 while characters
                     .next_if(|next| matches!(next, ' ' | '\t' | '\r' | '\n'))
                     .is_some()
                 {}
             }
-            Some(&next) => {
-                out.push('\\');
-                out.push(next);
-                characters.next();
-            }
-            None => out.push('\\'),
         }
     }
     out

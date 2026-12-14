@@ -120,10 +120,8 @@ impl Toml {
     #[must_use]
     pub fn get<S: AsRef<str>>(&self, path: &[S]) -> Option<Value> {
         let steps = steps(path);
-        match self.document.walk(&steps) {
-            Walk::Found(node) => self.document.value_of(&self.text, node),
-            _ => None,
-        }
+        let node = self.document.walk(&steps).found()?;
+        self.document.value_of(&self.text, node)
     }
 
     /// Every value the file sets that is no table and no item of an array,
@@ -166,7 +164,9 @@ impl Toml {
     pub fn put<S: AsRef<str>>(&mut self, path: &[S], value: &Value) -> Result<(), Error> {
         let steps = steps(path);
         if let Walk::Missing { table, depth } = self.document.walk(&steps) {
-            let text = self.added(table, steps.get(depth..).unwrap_or_default(), value);
+            let text = self
+                .added(table, steps.get(depth..).unwrap_or_default(), value)
+                .unwrap_or_else(|| self.text.clone());
             return self.made(&text);
         }
         let node = self.found(&steps)?;
@@ -246,18 +246,17 @@ impl Toml {
             None if index == members.len() => self.added(table, &[key], value),
             None => return Err(self.refusal(Kind::NoPath, table, &steps)),
         };
-        let made = Self::read(&text, self.limits)?;
+        let made = Self::read(&text.unwrap_or_else(|| self.text.clone()), self.limits)?;
         // Where the key landed is read back: TOML has no place for it at
         // `index` where it is read anywhere else.
-        let landed = match made.document.walk(&within) {
-            Walk::Found(table) => made.document.members(table).iter().position(|&member| {
+        let landed = made.document.walk(&within).found().and_then(|table| {
+            made.document.members(table).iter().position(|&member| {
                 made.document
                     .nodes
                     .get(member)
                     .is_some_and(|held| held.key == key)
-            }),
-            _ => None,
-        };
+            })
+        });
         if landed != Some(index) {
             let in_way = members
                 .get(index)
@@ -271,7 +270,7 @@ impl Toml {
 
     /// The text with `key` set to `value` in the table `table`, written
     /// before its member `member`.
-    fn before(&self, table: usize, member: usize, key: &str, value: &Value) -> String {
+    fn before(&self, table: usize, member: usize, key: &str, value: &Value) -> Option<String> {
         let written = value.written(false);
         let at = self.document.nodes.get(member).map_or(0, |held| held.at);
         let headed = match self.document.nodes.get(member).map(|held| &held.shape) {
@@ -279,10 +278,8 @@ impl Toml {
             Some(Shape::Table(held)) => matches!(held.how, How::Header | How::Implicit),
             _ => false,
         };
-        let Some(held) = self.document.table(table) else {
-            return self.text.clone();
-        };
-        match held.how {
+        let held = self.document.table(table)?;
+        let text = match held.how {
             How::Inline => self.entry_before(table, at, &dotted(&[key]), &written),
             How::Dotted => {
                 let mut keys = self.document.keys_from(held.owner, table);
@@ -303,9 +300,10 @@ impl Toml {
                 let line = dotted(&[key]);
                 self.line_before(at, &format!("[{opened}]{end}{line} = {written}{end}"))
             }
-            _ if headed => self.added(table, &[key], value),
+            _ if headed => return self.added(table, &[key], value),
             _ => self.line_before(at, &format!("{} = {written}", dotted(&[key]))),
-        }
+        };
+        Some(text)
     }
 
     /// The text with `line` on a line of its own before the line byte `at`
@@ -438,9 +436,11 @@ impl Toml {
     /// value, or in place of a table, which is taken out and the key added
     /// again. An item of an array of tables can be nothing but a table.
     fn written(&mut self, node: usize, steps: &[&str], value: &Value) -> Result<(), Error> {
-        let Some(held) = self.document.nodes.get(node) else {
-            return Ok(());
-        };
+        let held = self
+            .document
+            .nodes
+            .get(node)
+            .ok_or_else(|| self.refusal(Kind::NoPath, node, steps))?;
         match &held.shape {
             Shape::Table(table) if table.how == How::Item => {
                 Err(self.refusal(Kind::Mismatch, node, steps))
@@ -490,10 +490,8 @@ impl Toml {
 
     /// The text with the keys `rest` set to `value` within the table
     /// `table`, which holds none of the first.
-    fn added(&self, table: usize, rest: &[&str], value: &Value) -> String {
-        let Some(held) = self.document.table(table) else {
-            return self.text.clone();
-        };
+    fn added(&self, table: usize, rest: &[&str], value: &Value) -> Option<String> {
+        let held = self.document.table(table)?;
         let written = value.written(false);
         match held.how {
             How::Inline => self.entry_added(table, &dotted(rest), &written),
@@ -519,10 +517,8 @@ impl Toml {
 
     /// The text with the line `key = written` after the last line that
     /// sets a key within `table`, with that line's indentation.
-    fn line_added(&self, table: usize, key: &str, written: &str) -> String {
-        let Some(held) = self.document.table(table) else {
-            return self.text.clone();
-        };
+    fn line_added(&self, table: usize, key: &str, written: &str) -> Option<String> {
+        let held = self.document.table(table)?;
         let at = held.last;
         let indent = held
             .last_entry
@@ -537,15 +533,13 @@ impl Toml {
             });
         let end = line_end(&self.text);
         let ended = self.ended(at);
-        self.spliced(at..at, &format!("{ended}{indent}{key} = {written}{end}"))
+        Some(self.spliced(at..at, &format!("{ended}{indent}{key} = {written}{end}")))
     }
 
     /// The text with the header of the table `rest` names within `table`,
     /// but for its last step, and the line of that step under it.
-    fn header_added(&self, table: usize, rest: &[&str], written: &str) -> String {
-        let Some((key, within)) = rest.split_last() else {
-            return self.text.clone();
-        };
+    fn header_added(&self, table: usize, rest: &[&str], written: &str) -> Option<String> {
+        let (key, within) = rest.split_last()?;
         let mut keys = self.document.header_path(table);
         keys.extend(within.iter().map(|step| (*step).to_owned()));
         let at = if table == 0 {
@@ -561,23 +555,21 @@ impl Toml {
         let gap = if blank { "" } else { end };
         let header = dotted(&keys);
         let key = dotted(&[*key]);
-        self.spliced(
+        Some(self.spliced(
             at..at,
             &format!("{ended}{gap}[{header}]{end}{key} = {written}{end}"),
-        )
+        ))
     }
 
     /// The text with the entry `key = written` in the inline table
     /// `table`: after its last, or as its only one.
-    fn entry_added(&self, table: usize, key: &str, written: &str) -> String {
-        let Some(held) = self.document.nodes.get(table) else {
-            return self.text.clone();
-        };
+    fn entry_added(&self, table: usize, key: &str, written: &str) -> Option<String> {
+        let held = self.document.nodes.get(table)?;
         if let Some(last) = held.members.last() {
-            return self.spliced(last.end..last.end, &format!(", {key} = {written}"));
+            return Some(self.spliced(last.end..last.end, &format!(", {key} = {written}")));
         }
         let within = held.value.start.saturating_add(1)..held.value.end.saturating_sub(1);
-        self.spliced(within, &format!(" {key} = {written} "))
+        Some(self.spliced(within, &format!(" {key} = {written} ")))
     }
 
     /// The line end a line added at byte `at` needs before it: the file's,
