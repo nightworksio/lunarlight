@@ -317,7 +317,8 @@ Each layer's components are described in a file of their own:
 - [L3 edges](.docs/spec/l3.md): `egress`, `native`, `pace`, `store`,
   `store-js`, `files`, `files-std`, `activitypub`, which stands above the
   engines because it checks a signature through `signature`, and `chat`,
-  which writes a post through `markdown`'s chat profiles.
+  which writes a post through `markdown`'s chat profiles and reads what a
+  chat sends in once `webhook` has vouched for it.
 - [L4 proof](.docs/spec/l4.md): `testkit`, `cassette`, `doctor`.
 
 ### 2.3 Bindings
