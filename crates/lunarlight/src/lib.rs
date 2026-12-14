@@ -304,3 +304,6 @@ pub use lunarlight_store_sqlite as store_sqlite;
 
 #[cfg(feature = "files-std")]
 pub use lunarlight_files_std as files_std;
+
+#[cfg(feature = "files-s3")]
+pub use lunarlight_files_s3 as files_s3;

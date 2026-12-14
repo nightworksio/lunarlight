@@ -1,0 +1,53 @@
+# lunarlight-files-s3
+
+Layer 3, edges, adapter: the files port over a bucket of S3's, or of
+any service that speaks its API.
+
+`S3Objects` is `lunarlight-files`' `Objects` over a bucket, reached
+through any `Http` with each request signed by `lunarlight-aws`, so it
+needs no SDK and runs wherever something can send a request: a native
+process, a Lambda function, a Spin component, a Fastly service. Its
+requests and its readings of S3's answers are `lunarlight_aws::s3`'s,
+held to the shared vectors there. `S3Files` is the files port kept in
+it, each directory a marker, as `ObjectFiles` keeps them.
+
+A bucket is reached in its region's partition, or at the endpoint the
+caller or the platform names: R2's, `https://<account>.r2.cloudflarestorage.com`
+in the region `auto`, or a local stand-in.
+
+```rust
+use lunarlight_files::{Below, Files, Kept};
+use lunarlight_files_s3::{Bucket, Credentials, S3Files, S3Objects};
+
+let bucket = Bucket {
+    name: "notes".to_owned(),
+    region: "eu-west-1".to_owned(),
+    endpoint: None,
+};
+let keys = Credentials::new(Secret::new("AKIDEXAMPLE"), Secret::new("key"));
+let files = S3Files::new(S3Objects::new(&bucket, keys, http, clock)?);
+let path = Below::new("state/kept.json")?;
+let written = files.write(&path, b"{}".to_vec(), Kept::OWNER);
+```
+
+## What S3 is asked
+
+A read is a `GET` of the object, held to its bound; where there is none,
+a `HEAD` of its name's marker and of each directory on the way. A write
+is a `HEAD` of its directory's marker and of its name's, the markers on
+the way put where they are missing, and a `PUT`. A removal is a `HEAD`
+and a `DELETE`. A `PUT` and a `DELETE` may be sent again where they went
+unanswered, as a client that retries does: each changes nothing the
+second time.
+
+The role needs `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on
+the bucket's objects, and `s3:ListBucket` on the bucket: without it, S3
+answers a key that is not there `403`, which is a refusal and not an
+absent file.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

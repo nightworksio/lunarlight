@@ -1,0 +1,202 @@
+//! Layer 3, edges, adapter: the files port over a bucket of S3's, or of
+//! any service that speaks its API.
+//!
+//! [`S3Objects`] is `lunarlight-files`' [`Objects`] over a bucket, reached
+//! through any [`Http`] with each request signed by `lunarlight-aws`, so it
+//! needs no SDK and runs wherever something can send a request: a native
+//! process, a Lambda function, a Spin component, a Fastly service. Its
+//! requests and its readings of S3's answers are `lunarlight_aws::s3`'s,
+//! held to the shared vectors there. [`S3Files`] is the files port kept in
+//! it, each directory a marker, as `ObjectFiles` keeps them.
+//!
+//! A bucket is reached in its region's partition, or at the endpoint the
+//! caller or the platform names: R2's, `https://<account>.r2.cloudflarestorage.com`
+//! in the region `auto`, or a local stand-in.
+//!
+//! ```
+//! use lunarlight_files::{Below, Files, Kept};
+//! use lunarlight_files_s3::{Bucket, Credentials, S3Files, S3Objects};
+//! # use lunarlight_secret::Secret;
+//! # let http = lunarlight_testkit::ScriptedHttp::default();
+//! # let clock = lunarlight_testkit::FakeClock::at("2026-12-14T12:00:00Z".parse().unwrap());
+//!
+//! let bucket = Bucket {
+//!     name: "notes".to_owned(),
+//!     region: "eu-west-1".to_owned(),
+//!     endpoint: None,
+//! };
+//! let keys = Credentials::new(Secret::new("AKIDEXAMPLE"), Secret::new("key"));
+//! let files = S3Files::new(S3Objects::new(&bucket, keys, http, clock)?);
+//! let path = Below::new("state/kept.json")?;
+//! let written = files.write(&path, b"{}".to_vec(), Kept::OWNER);
+//! # drop(written);
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
+//! # What S3 is asked
+//!
+//! A read is a `GET` of the object, held to its bound; where there is none,
+//! a `HEAD` of its name's marker and of each directory on the way. A write
+//! is a `HEAD` of its directory's marker and of its name's, the markers on
+//! the way put where they are missing, and a `PUT`. A removal is a `HEAD`
+//! and a `DELETE`. A `PUT` and a `DELETE` may be sent again where they went
+//! unanswered, as a client that retries does: each changes nothing the
+//! second time.
+//!
+//! The role needs `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on
+//! the bucket's objects, and `s3:ListBucket` on the bucket: without it, S3
+//! answers a key that is not there `403`, which is a refusal and not an
+//! absent file.
+
+#![forbid(unsafe_code)]
+
+use std::fmt;
+
+use lunarlight_aws::s3::{self, S3Error, S3Kind};
+use lunarlight_aws::{Endpoint, REGION, Rules, Signer, configured};
+use lunarlight_clock::Clock;
+use lunarlight_files::{ObjectFiles, Objects, ObjectsError};
+use lunarlight_http::{Http, Request, Response};
+
+pub use lunarlight_aws::Credentials;
+
+/// The files port kept in a bucket, through `H`, signed at `C`'s time.
+pub type S3Files<H, C> = ObjectFiles<S3Objects<H, C>>;
+
+/// Where a bucket is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Bucket {
+    /// Its name.
+    pub name: String,
+    /// Its region, such as `eu-west-1`, whose partition S3's endpoint is
+    /// in, and which each request is signed for: `auto` for R2.
+    pub region: String,
+    /// The base URL S3 is reached at, where that is not the region's own:
+    /// R2's, a local one, or one of a private network. A bucket is a path
+    /// below it.
+    pub endpoint: Option<String>,
+}
+
+impl Bucket {
+    /// The bucket `name`, in the region and at the endpoint the variables
+    /// `var` reads name, as the AWS SDKs read them: `AWS_REGION`, then
+    /// `AWS_ENDPOINT_URL_S3` or `AWS_ENDPOINT_URL` where either is set.
+    ///
+    /// `var` is handed in, so this reads no environment of its own: pass
+    /// `|name| std::env::var(name).ok()` for the process's.
+    ///
+    /// # Errors
+    ///
+    /// When no region is set.
+    pub fn configured(
+        name: impl Into<String>,
+        var: impl Fn(&str) -> Option<String>,
+    ) -> Result<Self, ObjectsError> {
+        let region = var(REGION).filter(|region| !region.is_empty());
+        let unset = || ObjectsError::refused(format_args!("{REGION} is not set"));
+        Ok(Self {
+            name: name.into(),
+            region: region.ok_or_else(unset)?,
+            endpoint: configured(s3::SERVICE_ID, &var),
+        })
+    }
+}
+
+/// A bucket's objects, reached through `H` with each request signed at
+/// `C`'s time.
+pub struct S3Objects<H, C> {
+    bucket: s3::Bucket,
+    signer: Signer,
+    http: H,
+    clock: C,
+}
+
+impl<H, C> S3Objects<H, C> {
+    /// The objects of `bucket`, reached through `http` with `credentials`,
+    /// each request signed under S3's rules at the time `clock` tells.
+    ///
+    /// # Errors
+    ///
+    /// When the region is not the name of one, the endpoint is not a base
+    /// URL of a host, the bucket's name is not one S3 gives, or the
+    /// credentials cannot be carried in a header.
+    pub fn new(
+        bucket: &Bucket,
+        credentials: Credentials,
+        http: H,
+        clock: C,
+    ) -> Result<Self, ObjectsError> {
+        let given = bucket.endpoint.as_deref();
+        let endpoint = Endpoint::resolved(s3::SERVICE, &bucket.region, given);
+        let endpoint = endpoint.map_err(ObjectsError::refused)?;
+        let signer = Signer::new(credentials, &bucket.region, s3::SERVICE)
+            .map_err(ObjectsError::refused)?
+            .with_rules(Rules::S3);
+        Ok(Self {
+            bucket: s3::Bucket::new(&bucket.name, &endpoint).map_err(ObjectsError::refused)?,
+            signer,
+            http,
+            clock,
+        })
+    }
+
+    /// The bucket's name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        self.bucket.name()
+    }
+}
+
+/// The bucket and the region alone; never the credentials, nor the client.
+impl<H, C> fmt::Debug for S3Objects<H, C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("S3Objects")
+            .field("bucket", &self.bucket.name())
+            .field("region", &self.signer.region())
+            .finish_non_exhaustive()
+    }
+}
+
+impl<H: Http, C: Clock> S3Objects<H, C> {
+    /// What S3 answers to `request`, signed now.
+    async fn sent(&self, request: Result<Request, S3Error>) -> Result<Response, ObjectsError> {
+        let request = request.map_err(ObjectsError::refused)?;
+        let signed = self.signer.sign(request, self.clock.now());
+        let signed = signed.map_err(ObjectsError::refused)?;
+        self.http.send(signed).await.map_err(ObjectsError::refused)
+    }
+}
+
+/// `error` as the store's: an object larger than `most`, or a refusal in
+/// S3's words.
+fn refused(error: &S3Error, most: u64) -> ObjectsError {
+    match error.reason() {
+        S3Kind::TooLarge => ObjectsError::too_large(most),
+        _ => ObjectsError::refused(error),
+    }
+}
+
+impl<H: Http, C: Clock> Objects for S3Objects<H, C> {
+    async fn get(&self, key: &str, most: u64) -> Result<Option<Vec<u8>>, ObjectsError> {
+        let answer = self.sent(self.bucket.get(key, most)).await?;
+        s3::object(answer, most).map_err(|error| refused(&error, most))
+    }
+
+    async fn exists(&self, key: &str) -> Result<bool, ObjectsError> {
+        let answer = self.sent(self.bucket.head(key)).await?;
+        s3::found(&answer).map_err(ObjectsError::refused)
+    }
+
+    async fn put(&self, key: &str, contents: Vec<u8>) -> Result<(), ObjectsError> {
+        let answer = self.sent(self.bucket.put(key, contents)).await?;
+        s3::done(&answer).map_err(ObjectsError::refused)
+    }
+
+    async fn delete(&self, key: &str) -> Result<(), ObjectsError> {
+        let answer = self.sent(self.bucket.delete(key)).await?;
+        s3::done(&answer).map_err(ObjectsError::refused)
+    }
+}
+
+#[cfg(test)]
+mod tests;

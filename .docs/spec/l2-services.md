@@ -74,7 +74,8 @@ whose work is another service's requests and answers; the others are in
   over the time, the variables and the client.
 - Vectors: the test suite AWS publishes for the signature, the requests
   and answers Secrets Manager's and Lambda's documentation give, and cases
-  written here for the rest. `store-dynamodb` signs with it.
+  written here for the rest. `store-dynamodb` signs with it, and
+  `files-s3` reaches a bucket through `s3`.
 - `aws-lambda`, an adapter of `aws`: a function run under Lambda's runtime
   API (`2018-06-01`), the conversation a custom runtime has with Lambda
   over HTTP on its own machine. Every request of it, and how each answer is
