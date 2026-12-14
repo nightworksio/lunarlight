@@ -77,7 +77,9 @@ impl Asked {
             .host()
             .map(|host| (matches!(host, Host::Domain(_)), host.to_string()))
             .ok_or_else(|| refused("its URL names no host"))?;
-        let port = url.port_or_known_default().ok_or_else(|| refused("its URL names no port"))?;
+        let port = url
+            .port_or_known_default()
+            .ok_or_else(|| refused("its URL names no port"))?;
         url.set_fragment(None);
         let authority = url[Position::BeforeHost..Position::AfterPort].to_owned();
         let headers = request

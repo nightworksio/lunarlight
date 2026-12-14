@@ -124,7 +124,11 @@ fn what_the_host_cannot_keep_or_cannot_read_is_refused() {
             "{unread}"
         );
     }
-    for other in ["ftp://files.example/a", "ws://api.example/", "file:///etc/passwd"] {
+    for other in [
+        "ftp://files.example/a",
+        "ws://api.example/",
+        "file:///etc/passwd",
+    ] {
         assert_eq!(
             refused(&request(Method::Get, other)).as_deref(),
             Some("Fastly sends HTTP and HTTPS alone"),
@@ -190,7 +194,10 @@ fn the_limits_are_a_policy_s_rounded_up_and_held_to_what_fastly_counts() {
         total: Timeout::new(total).unwrap(),
         ..Policy::STANDARD
     };
-    let limits = Limits::of(&policy(Duration::from_micros(1500), Duration::from_secs(30)));
+    let limits = Limits::of(&policy(
+        Duration::from_micros(1500),
+        Duration::from_secs(30),
+    ));
     let expected = Limits {
         connect_ms: 2,
         total_ms: 30_000,

@@ -124,7 +124,9 @@ mod tests {
                 "the service may not make dynamic backends".to_owned()
             )
         );
-        let (kind, why) = unmade(&BackendCreationError::HostError(FastlyStatus::LIMITEXCEEDED));
+        let (kind, why) = unmade(&BackendCreationError::HostError(
+            FastlyStatus::LIMITEXCEEDED,
+        ));
         assert_eq!(kind, UnansweredKind::Unconnected);
         assert!(why.starts_with("Fastly made no backend for it: "), "{why}");
         let long = Duration::from_millis(1 << 33);

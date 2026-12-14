@@ -18,10 +18,8 @@ fn run() {
     let service = std::env::args()
         .find(|argument| argument.starts_with("http://"))
         .unwrap_or_default();
-    let suite = lunarlight_testkit::hosted::egress_conformance(
-        lunarlight_egress_fastly::client,
-        &service,
-    );
+    let suite =
+        lunarlight_testkit::hosted::egress_conformance(lunarlight_egress_fastly::client, &service);
     let said = lunarlight_testkit::answered(suite).unwrap_or_else(|waiting| waiting.to_string());
     // What was not written fails the script that reads it, as no line of it
     // says the suite conforms.

@@ -68,7 +68,10 @@ impl Failed {
     }
 
     fn timed_out() -> Self {
-        Self(UnansweredKind::TimedOut, "it took longer than it may".to_owned())
+        Self(
+            UnansweredKind::TimedOut,
+            "it took longer than it may".to_owned(),
+        )
     }
 }
 
