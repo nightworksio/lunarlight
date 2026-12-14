@@ -457,6 +457,10 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
         "packages/python/a/src/lunarlight/a/__init__.py",
         "VERSION: Final = \"1.2.3\"\nlunarlight_native.require(\"a\", VERSION)\n",
     );
+    scratch.write(
+        "packages/go/version.go",
+        "package a\n\n// Version is the module's.\nconst Version = \"1.2.3\"\n",
+    );
     for built in ["dist", "node_modules/dep", ".cache", "vendor/dep"] {
         scratch.write(
             &format!("packages/ts/a/{built}/package.json"),
@@ -477,6 +481,7 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
         [
             ("Cargo.toml".to_owned(), 5),
             ("bindings/php/Cargo.toml".to_owned(), 2),
+            ("packages/go/version.go".to_owned(), 4),
             ("packages/python/a/pyproject.toml".to_owned(), 3),
             ("packages/python/a/pyproject.toml".to_owned(), 4),
             ("packages/python/a/src/lunarlight/a/__init__.py".to_owned(), 1),
@@ -502,6 +507,7 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
         versions::check(&scratch.0).expect("the tree is read"),
         [
             "bindings/php/Cargo.toml:2: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
+            "packages/go/version.go:4: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/php/a/composer.json:3: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/php/a/composer.json:6: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/python/a/pyproject.toml:3: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",

@@ -543,12 +543,22 @@ pub const SPEC: Spec<Layer> = Spec {
             files: &[],
         },
     ],
-    languages: &[Language {
-        word: "TS",
-        column: "TypeScript",
-        directory: "packages/ts",
-        manifest: "package.json",
-    }],
+    languages: &[
+        Language {
+            word: "TS",
+            column: "TypeScript",
+            directory: "packages/ts",
+            manifest: "package.json",
+        },
+        // A Go package is a directory of the module with its doc.go, which
+        // holds the package's comment.
+        Language {
+            word: "Go",
+            column: "Go",
+            directory: "packages/go",
+            manifest: "doc.go",
+        },
+    ],
     carriers: &[
         Binding {
             name: "lunarlight-php",

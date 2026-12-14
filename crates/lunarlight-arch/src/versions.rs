@@ -5,7 +5,7 @@
 //! another language asks which engine it has reached. What cargo cannot
 //! hand on is written by hand: the manifests of the other workspaces, the
 //! `package.json`, `composer.json` and `pyproject.toml` files, the constant
-//! a TypeScript or a Python package holds the engine's answer against, the
+//! a TypeScript, a Python or a Go package holds the engine's answer against, the
 //! version of the PHP extension a Composer package requires, whose stubs
 //! describe that release of it, and the version of a Python package of
 //! ours another one requires. A release that misses one of them turns that package's
@@ -128,6 +128,19 @@ fn in_python(text: &str) -> Vec<(usize, &str)> {
         .collect()
 }
 
+/// Every engine version a Go source holds: a constant `Version` declared
+/// at its top to a string, as `const Version = "1.2.3"` writes it. A
+/// constant inside a block or a function is not the module's.
+fn in_go(text: &str) -> Vec<(usize, &str)> {
+    text.lines()
+        .enumerate()
+        .filter_map(|(index, line)| {
+            let rest = line.strip_prefix("const Version")?.trim_start();
+            quoted(rest.strip_prefix('=')?).map(|version| (index + 1, version))
+        })
+        .collect()
+}
+
 /// The text between the quotes that `text` opens with, single or double.
 fn quoted(text: &str) -> Option<&str> {
     let text = text.trim_start();
@@ -210,7 +223,7 @@ fn in_source(text: &str) -> Vec<(usize, &str)> {
 /// Every place under `root` a version is written by hand, in the order of
 /// their paths: in a `Cargo.toml`, a `package.json`, a `composer.json`, its
 /// requirement of an extension a `composer.json` of type `php-ext` builds,
-/// a `pyproject.toml`, and a `.ts` or a `.py` source. A directory whose name starts with a dot is not
+/// a `pyproject.toml`, and a `.ts`, a `.py` or a `.go` source. A directory whose name starts with a dot is not
 /// looked in, nor is one a build writes or a package manager fills.
 ///
 /// # Errors
@@ -232,6 +245,7 @@ pub fn stated(root: &Path) -> Result<Vec<Stated>, ReadError> {
             (Some("pyproject.toml"), _) => Kind::Pyproject,
             (_, Some("ts")) => Kind::Source,
             (_, Some("py")) => Kind::Python,
+            (_, Some("go")) => Kind::Go,
             _ => continue,
         };
         let text = std::fs::read_to_string(&path).map_err(|source| ReadError::Io {
@@ -285,6 +299,11 @@ pub fn stated(root: &Path) -> Result<Vec<Stated>, ReadError> {
                     .into_iter()
                     .map(|(line, version)| at(line, version)),
             ),
+            Kind::Go => found.extend(
+                in_go(&text)
+                    .into_iter()
+                    .map(|(line, version)| at(line, version)),
+            ),
         }
     }
     Ok(found)
@@ -304,6 +323,8 @@ enum Kind {
     Pyproject,
     /// A Python source.
     Python,
+    /// A Go source.
+    Go,
 }
 
 /// Every file at or under `path` that is the repository's own.
@@ -448,6 +469,13 @@ mod tests {
     fn a_python_module_states_the_version_its_top_binds() {
         let py = "VERSION: Final = \"0.4.0\"\nVERSION = '0.4.1'\n    VERSION = \"9\"\nVERSIONS = \"9\"\nVERSION == \"9\"\nVERSION: Final = 1\nrequire(\"a\", VERSION)\nVERSION: str\n";
         assert_eq!(in_python(py), [(1, "0.4.0"), (2, "0.4.1")]);
+    }
+
+    #[test]
+    fn a_go_source_states_the_version_its_top_constant_holds() {
+        let go = "package a\n\nconst Version = \"0.4.0\"\nconst Versions = \"9\"\n\tconst Version = \"9\"\nconst Version string = \"9\"\nconst Version = 1\nvar Version = \"9\"\n";
+        assert_eq!(in_go(go), [(3, "0.4.0")]);
+        assert_eq!(in_go("const Version=\"2\""), [(1, "2")]);
     }
 
     #[test]
