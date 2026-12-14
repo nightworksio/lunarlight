@@ -101,6 +101,11 @@ others are in [L1 values](l1.md).
   `repeated` at the later key: a key named twice is read as the first by
   some readers and the last by others, so a reader of a service's answer,
   a page or a delivery that believes what it reads takes it from here.
+  `parse_object` (TS `parseObject`) reads a stranger's bytes so in one
+  call: past the limits before a byte is read, `unexpected` at the first
+  byte that is no part of a UTF-8 character, and `not_an_object` at a
+  value that is no object, since an answer, a delivery or a record is
+  read for its members by name.
 - An error is a kind, a byte offset and a line, never a part of the
   document.
 - `quoted` writes one string as JSON, as `JSON.stringify` and the
