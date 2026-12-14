@@ -296,6 +296,51 @@ others are in [L1 values](l1.md).
   ends nothing early: no `*/`, no PHP `?>`, no line separator, and no
   coding declaration on Python's first two lines. It uses `shown`, in the
   layer below. The TypeScript package answers `vectors/codegen/`.
+- `Generator` writes the types of a client from `schema`'s model, a sideways
+  edge SPEC 2.2 lists: a file for each type, in the order of their paths,
+  each opening with a comment that says it is generated. A named type keeps
+  its name; the document's type takes the root's name (`Root` by default),
+  and a type written in place takes one made from where it is (`PetOwner`,
+  `PetTagsItem`, `ShapeCircle`). A name taken in any case, or a file name
+  taken, takes the first number from 2 that frees it, the model's names
+  first; `mod.rs` and `index.ts` are no type's file, and every other name
+  the generator keeps for itself starts with `_` and a letter, which no
+  name made from words does.
+- Rust is serde's: a struct for each object, `deny_unknown_fields` where
+  it is closed and a flattened map where its other members are typed;
+  `#[serde(tag = ...)]` for a tagged union, each variant a struct of its
+  own, and `#[serde(untagged)]` for any other; a unit enum for a closed set
+  of strings, and `serde_json::Value` for any other set. A field that may be
+  left out is an `Option` skipped where it is `None`, one that may be null
+  an `Option` that must be there, and one that may be both an `Option` of an
+  `Option`, `Some(None)` where it is null. A type that holds itself by value
+  is boxed there, an alias that names itself is a transparent struct, and
+  every path is whole (`::std::…`, `::serde::…`).
+- TypeScript writes an interface for each object, a field that may be left
+  out with `?` and one that may be null as `T | null`, quoted where its name
+  is no identifier; a union of literals or of types for the rest, and an
+  index signature that holds every field's type where other members are
+  typed. Each file imports only types, and `index.ts` exports every one.
+- PHP writes a final readonly class for each object in one namespace
+  (`Types` by default), its fields promoted in its constructor, those that
+  must be there first, with a phpstan `@param` where PHP's type says less;
+  a string-backed enum for a closed set of strings, an interface for a
+  tagged union, which each variant implements and whose tag is a field with
+  its value as its default, and an alias or an untagged union written where
+  it is named, `mixed` where it names itself again. A field that may be left
+  out is `_Unset::Unset` where it is.
+- Python writes a `kw_only` dataclass for each object and a `type`
+  statement (Python 3.12) for the rest, with every annotation read late and
+  the types a module names imported for a checker alone. A field that may
+  be left out is `_UNSET` where it is; one named apart from the JSON holds
+  the JSON's name in its metadata, under `"json"`, and no field is named as
+  a built-in type an annotation names.
+- `kept` hands every file to a grammar of the language before it keeps
+  any, and keeps none where one is not read back. The tests read every file
+  back with syn, oxc and php-rs-parser in Rust, and with TypeScript's
+  compiler, `php -l` and Python's `ast` in the TypeScript package. The
+  vectors under `generate/` hold the files each language writes for a
+  schema.
 
 ## L1 `lunarlight-schema` (Rust + TS)
 
