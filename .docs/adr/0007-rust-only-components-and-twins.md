@@ -38,7 +38,9 @@ its facts by a tool, and the tools are Rust.
    that read and change files. `lines` and `xml` are what those tools read
    with, and PHP and TypeScript have readers of XML of their own. `json`
    reaches them because a reply from another service is read alike in
-   every language; editing a file in place and the canonical form stay Rust's.
+   every language, and TypeScript edits a file in place as Rust does, so
+   that an editor's buffer and a tool agree on every byte; the canonical
+   form stays Rust's.
    `feed`, `aws`, `signature`, `version`, `hls`, `ci` and `oci`
    have callers in Rust alone. The ports and the edges (`rand`, `port`,
    `egress`, `pace`, `store`, `files`) are shapes of a Rust program, not
