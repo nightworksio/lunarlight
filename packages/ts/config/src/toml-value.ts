@@ -1,7 +1,7 @@
 // A value of a TOML file, read from what the file writes and written so that a TOML reader reads
 // back exactly it, as the Rust crate's `toml::Value` is.
 
-import { LEAST_I64, MOST_I64 } from '@nightworksio/lunarlight-bytes';
+import { LEAST_I64, MOST_I64, upperHex } from '@nightworksio/lunarlight-bytes';
 
 /** The kinds of a {@link TomlValue}, by the names every language gives them. */
 export type TomlKind = 'text' | 'integer' | 'bool' | 'list';
@@ -128,9 +128,7 @@ const SHORT: Readonly<Record<string, string>> = {
 export function quoted(text: string): string {
     const escaped = text.replace(
         /["\\\0-\u001F\u007F]/gu,
-        (character) =>
-            SHORT[character] ??
-            String.raw`\u00${character.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`,
+        (character) => SHORT[character] ?? String.raw`\u00${upperHex(character.charCodeAt(0), 2)}`,
     );
     return `"${escaped}"`;
 }
