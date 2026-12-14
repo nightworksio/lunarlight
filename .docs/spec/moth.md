@@ -147,7 +147,11 @@ over `hyper` on `tokio`.
   a second unless it is set, otherwise.
 - **Stopping.** On `SIGTERM` or `SIGINT` it accepts no connection, begins
   no job and no poll, and gives the requests, the jobs and the poll under
-  way a grace, twenty seconds unless it is set, before it cuts them.
+  way a grace, twenty seconds unless it is set, before it cuts them. What
+  the application keeps to do once it has answered, such as spans to
+  send, is done after, for at most five seconds more: a process takes up
+  to its grace and five seconds to stop, which an orchestrator's wait
+  before it kills it is to cover.
 - **What it says.** A line of its own where it listens, where a job or a
   poll panicked, a poll failed or a claim ran out before its verdict, and
   where it stopped, each through a redactor, on the standard error unless
