@@ -29,23 +29,29 @@ pub(crate) enum Unserved {
 }
 
 impl Unserved {
+    /// What every host answers alike for it, as the core says: an
+    /// application that is not there to answer, a request it cannot be
+    /// handed, and an application that waits on this host for ever, which
+    /// is its own fault and no passing one.
+    pub(crate) const fn common(&self) -> lunarlight_moth::Unserved {
+        match self {
+            Self::Unbuilt => lunarlight_moth::Unserved::Unbuilt,
+            Self::Unstarted(_) => lunarlight_moth::Unserved::Unstarted,
+            Self::Target | Self::Body => lunarlight_moth::Unserved::Unread,
+            Self::StartWaiting | Self::AnswerWaiting => lunarlight_moth::Unserved::Waited,
+        }
+    }
+
     /// The status it is answered with: `503` for an application that is
     /// not there to answer, `400` for a request it cannot be handed, and
-    /// `500` for an application that waits on this host for ever, which is
-    /// its own fault and no passing one.
+    /// `500` for an application that waits.
     pub(crate) const fn status(&self) -> StatusCode {
-        match self {
-            Self::Unbuilt | Self::Unstarted(_) => StatusCode::SERVICE_UNAVAILABLE,
-            Self::Target | Self::Body => StatusCode::BAD_REQUEST,
-            Self::StartWaiting | Self::AnswerWaiting => StatusCode::INTERNAL_SERVER_ERROR,
-        }
+        self.common().status()
     }
 
     /// The response it is answered with: its status, and no body.
     pub(crate) fn response(&self) -> Response {
-        let mut response = Response::new(Vec::new());
-        *response.status_mut() = self.status();
-        response
+        self.common().response()
     }
 }
 

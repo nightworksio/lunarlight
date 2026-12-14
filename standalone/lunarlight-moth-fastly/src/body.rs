@@ -1,22 +1,24 @@
 //! How much of a request's body is read before the application is handed
 //! the request.
 
-use std::io::{self, Read};
+use std::io::{self, ErrorKind, Read};
 
 use http::HeaderMap;
-use http::header::CONTENT_LENGTH;
+use lunarlight_moth::Taken;
+
+/// The most of a body read at once, onto the stack, before it is kept.
+const PART: usize = 8192;
 
 /// The body of a request with `headers`, read from `body` as far as the
-/// application reads one: all of it where `most` is `None`, none where its
-/// `Content-Length` announces more than `most` bytes, and otherwise at most
-/// one byte past `most`.
+/// application reads one, as `lunarlight_moth::Taken` reads it: all of it
+/// where `most` is `None`, none where its `Content-Length` announces more
+/// than `most` bytes, and otherwise at most one byte past `most`.
 ///
 /// The application refuses a body longer than its limit, or one announced
 /// so, as `413` before it routes the request, so a byte past the limit is
 /// all it needs to see of a body that is too long, and a body announced so
 /// need not be read at all. The announcement is read as the application
-/// reads it: a decimal number of bytes; one it cannot read announces
-/// nothing, and the body is measured as it is read.
+/// reads it, so the two cannot disagree on it.
 ///
 /// # Errors
 ///
@@ -26,24 +28,21 @@ pub(crate) fn read(
     headers: &HeaderMap,
     most: Option<usize>,
 ) -> io::Result<Vec<u8>> {
-    let mut read = Vec::new();
-    let Some(most) = most else {
-        body.read_to_end(&mut read)?;
-        return Ok(read);
-    };
-    // A limit that does not fit in a `u64` is one no announcement passes,
-    // and no body is longer than `u64::MAX` bytes, so the byte past it is
-    // never asked for.
-    let most = u64::try_from(most).unwrap_or(u64::MAX);
-    let announced = headers
-        .get(CONTENT_LENGTH)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|text| text.parse::<u64>().ok());
-    if announced.is_some_and(|announced| announced > most) {
-        return Ok(read);
+    let mut taken = Taken::new(most, headers);
+    let mut part = [0_u8; PART];
+    while let Some(wanted) = taken.wanted() {
+        let Some(into) = part.get_mut(..wanted.min(PART)) else {
+            break;
+        };
+        let size = match body.read(into) {
+            Ok(0) => break,
+            Ok(size) => size,
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        };
+        taken.took(into.get(..size).unwrap_or_default());
     }
-    body.take(most.saturating_add(1)).read_to_end(&mut read)?;
-    Ok(read)
+    Ok(taken.into_body())
 }
 
 #[cfg(test)]

@@ -58,6 +58,9 @@ lunarlight-rand = { path = "../../crates/lunarlight-rand", features = ["system"]
 lunarlight-store-fastly-kv = { path = "../lunarlight-store-fastly-kv" }
 # A future polled once, by a host with no executor.
 lunarlight-port = { path = "../../crates/lunarlight-port" }
+# The rules that ship, which the host's own line passes through where no
+# application was started whose redactor it would.
+lunarlight-redact = { path = "../../crates/lunarlight-redact" }
 
 # Exactly this one: what deny.toml skips is what it brings.
 [target.'cfg(all(target_arch = "wasm32", target_os = "wasi"))'.dependencies]

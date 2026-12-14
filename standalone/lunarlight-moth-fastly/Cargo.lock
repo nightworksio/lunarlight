@@ -552,6 +552,7 @@ dependencies = [
  "lunarlight-moth",
  "lunarlight-port",
  "lunarlight-rand",
+ "lunarlight-redact",
  "lunarlight-store",
  "lunarlight-store-fastly-kv",
 ]

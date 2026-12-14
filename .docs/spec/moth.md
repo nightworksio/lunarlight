@@ -280,25 +280,30 @@ crates the root's lockfile holds one of, so it is a workspace of its own
 under `standalone/` (ADR-0006), beside the two adapters it names by path.
 
 - **One run, one request.** A Compute service runs once for each request,
-  so `serve` takes the application as it was built, awaits its start,
+  so `serve` takes the function that builds the application, tells the
+  host which version of its calls the program makes before it calls it,
+  as a build opens stores and so calls the host, then awaits its start,
   reads the request, has the application answer it and sends the answer,
   all in the one run. Fastly's library holds a request's method, URL,
   version and headers as the `http` crate's types, which are handed over
   as they are, the whole URL the request's target.
-- **The body.** A body is read as far as the application reads one: none
-  where its `Content-Length` announces more than the limit, and one byte
-  past the limit otherwise, so that the application refuses it as
-  `too_large`, as it refuses every body too long.
+- **The body.** A body is read as far as the application reads one, as
+  `Taken` reads it: none where its `Content-Length` announces more than
+  the limit, and one byte past the limit otherwise, so that the
+  application refuses it as `too_large`, as it refuses every body too
+  long.
 - **No executor.** Fastly answers each call before the program runs on,
   so nothing waits: the start and the answer are each polled once.
 - **What it gives.** `store-fastly-kv`'s store over a KV store the service
   is linked to, `egress-fastly`'s client, the system's clock, and its
   random bytes, which each request's id is drawn from as well.
 - **What it answers itself.** A status alone, and a line on the standard
-  error that names no value of the request: `503` where the application
-  could not be built or did not start, its step named and its error
-  withheld; `400` where the request's URL is no URI or its body broke
-  off; and `500` where the start or the answer waited.
+  error that names no value of the request, through the application's
+  redactor or, where none was started, one of the rules that ship: `503`
+  where the application could not be built or did not start, its step
+  named and its error withheld; `400` where the request's URL is no URI
+  or its body broke off; and `500` where the start or the answer
+  waited.
 
 Its mapping is tested off the target. CI builds an example service,
 serves it in Viceroy over an empty KV store, and asks it over HTTP.

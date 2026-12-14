@@ -60,7 +60,7 @@ fn answered<C: Send + Sync + 'static>(
     path: &str,
     headers: &[(HeaderName, HeaderValue)],
     body: impl Read,
-) -> Result<Response, Unserved> {
+) -> Result<Response, Unanswered> {
     let url = format!("https://notes.example{path}");
     respond(built, SystemRandom, received(method, &url, headers, body))
 }
@@ -77,7 +77,7 @@ fn unserved<C>(built: Result<App<C>, RouteError>, method: &Method, path: &str) -
 where
     C: Send + Sync + 'static,
 {
-    answered(built, method, path, &[], Broken).unwrap_err()
+    answered(built, method, path, &[], Broken).unwrap_err().unserved
 }
 
 #[test]
@@ -126,8 +126,31 @@ fn a_body_is_handed_over_as_far_as_the_application_reads_one() {
 fn an_application_that_was_not_built_answers_nothing() {
     let built = Err::<App<Context>, _>("the store could not be opened");
     let received = received(&Method::GET, "https://notes.example/started", &[], Broken);
-    let unserved = respond(built, SystemRandom, received).unwrap_err();
-    assert!(matches!(unserved, Unserved::Unbuilt), "{unserved}");
+    let unanswered = respond(built, SystemRandom, received).unwrap_err();
+    assert!(matches!(unanswered.unserved, Unserved::Unbuilt), "{unanswered:?}");
+    assert_eq!(unanswered.line.level(), Level::Error);
+    assert_eq!(
+        unanswered.line.text(),
+        "lunarlight-moth-fastly: the application could not be built"
+    );
+}
+
+#[test]
+fn the_line_of_a_request_unanswered_says_why_as_this_host_s_own() {
+    let unanswered = answered(app(), &Method::GET, "/a b", &[], NONE).unwrap_err();
+    assert!(matches!(unanswered.unserved, Unserved::Target), "{unanswered:?}");
+    assert_eq!(unanswered.line.level(), Level::Error);
+    assert_eq!(
+        unanswered.line.text(),
+        "lunarlight-moth-fastly: the request's URL is no URI the http crate reads"
+    );
+    let failing = future::ready(Err::<(), _>(io::Error::other("postgres://admin:hunter2@db")));
+    let built = app().map(|app| app.starting("migrate", failing));
+    let unanswered = answered(built, &Method::GET, "/started", &[], NONE).unwrap_err();
+    assert_eq!(
+        unanswered.line.text(),
+        "lunarlight-moth-fastly: the application did not start: the start step `migrate` failed"
+    );
 }
 
 #[test]
@@ -160,5 +183,6 @@ fn a_request_that_cannot_be_read_is_answered_in_the_application_s_place() {
 #[test]
 fn an_answer_that_waits_is_answered_in_the_application_s_place() {
     let waited = answered(app(), &Method::GET, "/waits", &[], NONE).unwrap_err();
-    assert!(matches!(waited, Unserved::AnswerWaiting), "{waited}");
+    assert!(matches!(waited.unserved, Unserved::AnswerWaiting), "{waited:?}");
+    assert_eq!(waited.line.level(), Level::Error);
 }

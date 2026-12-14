@@ -7,8 +7,9 @@ Fastly's dynamic backends.
 A Compute service runs once for each request: Fastly starts the program,
 hands it the request, and ends it once the answer is sent. So `serve`
 does in one call what a host that keeps running does once and then for
-each request: it awaits the application's start, reads the request into
-an `http` crate `Request`, has
+each request: it tells the host which version of its calls the program
+makes, builds the application with the function it is handed, awaits
+its start, reads the request into an `http` crate `Request`, has
 `App::answer` answer it, and sends the
 answer back. It exists where a Compute service runs (`wasm32-wasip1`),
 through the `fastly` crate; anywhere else this crate holds what it hands
@@ -41,7 +42,7 @@ fn application() -> Result<App<Context>, Box<dyn std::error::Error>> {
 }
 
 fn main() {
-    serve(application());
+    serve(application);
 }
 ```
 
@@ -83,8 +84,11 @@ something nothing here will ever wake.
 
 ## What is answered in the application's place
 
-Each with no body, and with a line on the standard error that says why,
-which names no value of the request:
+Each with its status alone, as `lunarlight_moth::Unserved` says every
+host answers, and with a line on the standard error that says why,
+which names no value of the request and passes through the
+application's redactor, or through one of every rule that ships where
+no application was started:
 
 - `503` where the application could not be built or its start failed:
   nothing of the request was looked at, and a service that is mended

@@ -16,7 +16,7 @@ fn unstarted() -> Unserved {
     let failing = future::ready(Err::<(), _>(io::Error::other("postgres://admin:hunter2@db")));
     let built = Ok::<_, Infallible>(App::new(()).starting("migrate", failing));
     let received = received(&Method::GET, "https://notes.example/", &[], Broken);
-    respond(built, SystemRandom, received).unwrap_err()
+    respond(built, SystemRandom, received).unwrap_err().unserved
 }
 
 #[test]
@@ -30,6 +30,7 @@ fn each_is_answered_with_its_status_and_no_body() {
         (Unserved::AnswerWaiting, 500),
     ] {
         assert_eq!(unserved.status(), status, "{unserved}");
+        assert_eq!(unserved.common().status(), status, "{unserved}");
         let response = unserved.response();
         assert_eq!(response.status(), status, "{unserved}");
         assert!(response.body().is_empty());

@@ -11,21 +11,26 @@ use crate::received::Received;
 use crate::served::respond;
 
 /// Answers the request this run of the service was started for with the
-/// application `built`, and sends the answer to the client.
+/// application `build` makes, and sends the answer to the client.
 ///
-/// The application is started first, each request's id is drawn from
+/// The host is told which version of its calls the program makes first,
+/// as the `main` attribute of Fastly's library does, and only then is the
+/// application built: a build opens its stores, and so calls the host.
+/// The application is started next, each request's id is drawn from
 /// [`SystemRandom`], and the request is read as far as the application
 /// reads one. An application that could not be built, that did not start,
 /// or that waited, and a request that could not be read, are answered by
-/// the host, each with a line on the standard error that says why, as the
-/// crate's documentation lists.
+/// the host, each with a line on the standard error that says why, through
+/// a redactor, as the crate's documentation lists.
 ///
 /// It is called once in a run, as Fastly's library hands a run's request
 /// over once.
-pub fn serve<C: Send + Sync + 'static, E>(built: Result<App<C>, E>) {
-    // As the `main` attribute of Fastly's library does, the host is told
-    // which version of its calls the program makes before any is made.
+pub fn serve<C, E>(build: impl FnOnce() -> Result<App<C>, E>)
+where
+    C: Send + Sync + 'static,
+{
     fastly::init();
+    let built = build();
     let mut request = fastly::Request::from_client();
     let body = request.take_body();
     let received = Received {
@@ -35,10 +40,10 @@ pub fn serve<C: Send + Sync + 'static, E>(built: Result<App<C>, E>) {
         headers: request.get_headers(),
         body,
     };
-    let response = respond(built, SystemRandom, received).unwrap_or_else(|unserved| {
+    let response = respond(built, SystemRandom, received).unwrap_or_else(|unanswered| {
         // Nothing is left to do where the line cannot be written.
-        let _ = writeln!(std::io::stderr(), "lunarlight-moth-fastly: {unserved}");
-        unserved.response()
+        let _ = writeln!(std::io::stderr(), "{}", unanswered.line);
+        unanswered.unserved.response()
     });
     fastly::Response::from(response.map(fastly::Body::from)).send_to_client();
 }

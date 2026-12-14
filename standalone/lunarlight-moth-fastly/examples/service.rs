@@ -89,7 +89,7 @@ mod service {
 
     /// Answers the request this run was started for.
     pub fn run() {
-        serve(application());
+        serve(application);
     }
 }
 
