@@ -5,14 +5,13 @@
 // there are: `yes`, `no`, `on`, `off`, `y` and `n` are text, as are `1_000`, `1:30`, `2001-12-14`
 // and `-0x1f`, whatever YAML 1.1 made of them.
 
+import { LEAST_I64, MOST_I64 } from '@nightworksio/lunarlight-bytes';
+
 /** What a plain scalar is: text where it is `undefined`, and an integer a `bigint`. */
 export type Plain = null | boolean | bigint | number | undefined;
 
 /** An integer is spelled as the core schema spells one, and 64 bits do not hold it. */
 export const OVERFLOW: unique symbol = Symbol('overflow');
-
-const LEAST = -(2n ** 63n);
-const MOST = 2n ** 63n - 1n;
 
 const BASES: readonly (readonly [string, RegExp])[] = [
     ['0o', /^[0-7]+$/u],
@@ -73,5 +72,5 @@ function number(text: string): Plain | typeof OVERFLOW {
 
 /** `value` where 64 bits hold it. */
 function within(value: bigint): bigint | typeof OVERFLOW {
-    return value < LEAST || value > MOST ? OVERFLOW : value;
+    return value < LEAST_I64 || value > MOST_I64 ? OVERFLOW : value;
 }
