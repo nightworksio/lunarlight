@@ -402,12 +402,12 @@ function text(value: unknown): string {
 }
 
 /** `value` as a list. */
-function list(value: unknown): readonly unknown[] {
+export function list(value: unknown): readonly unknown[] {
     return Array.isArray(value) ? value : refuse('configuration');
 }
 
 /** `value` as a list of texts. */
-function texts(value: unknown): string[] {
+export function texts(value: unknown): string[] {
     return list(value).map(text);
 }
 
@@ -422,7 +422,7 @@ function word<T extends string>(value: unknown, words: readonly T[]): T {
 }
 
 /** Whether every item of `items` is `fit` and none is given twice. */
-function listedOnce<T>(items: readonly T[], fit: (item: T) => boolean): boolean {
+export function listedOnce<T>(items: readonly T[], fit: (item: T) => boolean): boolean {
     return items.every((item, at) => fit(item) && !items.slice(0, at).includes(item));
 }
 

@@ -40,6 +40,7 @@ import { AuthenticatorData } from './authData.ts';
 import { MOST_CONFIGURATION_BYTES } from './bounds.ts';
 import { readOr, refuse } from './error.ts';
 import { JsonObject } from './object.ts';
+import { list, listedOnce, texts } from './settings.ts';
 
 /**
  * Apple App Attestation Root CA, the root every App Attest chain reaches, as Apple publishes it at
@@ -421,19 +422,4 @@ function certificate(value: unknown): x509.Certificate {
 /** `value` as the name of an environment. */
 function environment(value: unknown): Environment {
     return ENVIRONMENTS.find((one) => one === value) ?? refuse('configuration');
-}
-
-/** `value` as a list. */
-function list(value: unknown): readonly unknown[] {
-    return Array.isArray(value) ? value : refuse('configuration');
-}
-
-/** `value` as a list of texts. */
-function texts(value: unknown): string[] {
-    return list(value).map((item) => (typeof item === 'string' ? item : refuse('configuration')));
-}
-
-/** Whether every item of `items` is `fit` and none is given twice. */
-function listedOnce<T>(items: readonly T[], fit: (item: T) => boolean): boolean {
-    return items.every((item, at) => fit(item) && !items.slice(0, at).includes(item));
 }
