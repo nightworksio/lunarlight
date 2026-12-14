@@ -242,7 +242,11 @@ whose work is another service's requests and answers; the others are in
 - A token, a password and a URL a registry signs are secrets. Reads are
   bounded by `Limits`, a page by `Limits::page_bytes`, and a manifest's
   4 MiB bound is raised past the specification's only where the caller
-  lifts the cap (`Limits::manifest_cap_lifted`), to the number it sets. Vectors under `vectors/oci/`, and its flows are
+  lifts the cap (`Limits::manifest_cap_lifted`), to the number it sets.
+  A manifest, a token service's answer and a page are read 128 deep at
+  most, and one in which an object names a key twice, an annotation
+  among them, is malformed: two readers of one digest would each be told
+  another. Vectors under `vectors/oci/`, and its flows are
   replayed from cassettes in the order they were recorded.
 
 ## L2 `lunarlight-mail` (Rust + TS)

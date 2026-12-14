@@ -77,8 +77,7 @@ struct Page {
 /// A repository the catalog names.
 impl Listed for String {
     fn page(body: &[u8], _: &Registry) -> Result<Vec<Self>, Error> {
-        let page: Page =
-            lunarlight_json::strict::from_slice(body).map_err(|_| Error::new(Kind::Malformed))?;
+        let page: Page = crate::read::json(body)?;
         let repositories = page.repositories.unwrap_or_default();
         if !repositories.iter().all(|name| repository_written(name)) {
             return Err(Error::new(Kind::BadRepository));

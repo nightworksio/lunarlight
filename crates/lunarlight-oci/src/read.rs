@@ -9,6 +9,7 @@ use lunarlight_http::{Flow, Method, Request, Response, Step, status};
 use lunarlight_secret::SecretText;
 use lunarlight_version::Tag;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 
 use crate::digest::{Algorithm, Digest};
 use crate::error::{Error, Kind};
@@ -23,6 +24,11 @@ use crate::session::{Answer, Session};
 
 /// The statuses a registry redirects a blob with.
 const REDIRECTS: [u16; 5] = [301, 302, 303, 307, 308];
+
+/// How deep a registry's JSON is read: past what a manifest, an index, a
+/// token's answer or a page nests by far, and as deep as most JSON readers
+/// stop at.
+const MOST_DEPTH: usize = 128;
 
 /// The most redirects a blob's request follows: a registry sends a blob to
 /// its storage once, and storage may send it on, so a few are room for both
@@ -165,8 +171,7 @@ struct Page {
 /// A tag a repository lists.
 impl Listed for Tag {
     fn page(body: &[u8], _: &Registry) -> Result<Vec<Self>, Error> {
-        let page: Page =
-            lunarlight_json::strict::from_slice(body).map_err(|_| Error::new(Kind::Malformed))?;
+        let page: Page = json(body)?;
         page.tags
             .unwrap_or_default()
             .iter()
@@ -208,6 +213,31 @@ pub(crate) fn read_body(response: &Response) -> Result<&[u8], Error> {
         .body
         .as_deref()
         .ok_or_else(|| Error::new(Kind::TooLong))
+}
+
+/// `body` read whole as a `T`, where it is one JSON value in which no
+/// object has a key twice.
+///
+/// Of two members with one key some readers take the first and others the
+/// last, and an annotation is what tells a referrer from an image, so a
+/// manifest that names one twice says two things to two readers of one
+/// digest. The bounded reader takes it first, so that no depth makes the
+/// value's reader recurse past [`MOST_DEPTH`]. Its length is what the
+/// request bounded.
+///
+/// # Errors
+///
+/// [`Kind::Malformed`] where it is not UTF-8, not JSON, deeper than is
+/// read, names a key twice, or is not a `T`.
+pub(crate) fn json<T: DeserializeOwned>(body: &[u8]) -> Result<T, Error> {
+    let malformed = || Error::new(Kind::Malformed);
+    let text = std::str::from_utf8(body).map_err(|_| malformed())?;
+    let limits = lunarlight_json::Limits::default()
+        .bytes(body.len())
+        .depth(MOST_DEPTH);
+    lunarlight_json::parse_unique(text, &lunarlight_json::Options::new().limits(limits))
+        .map_err(|_| malformed())?;
+    lunarlight_json::strict::from_slice(body).map_err(|_| malformed())
 }
 
 /// A manifest, as a registry answered it: its digest, computed over its

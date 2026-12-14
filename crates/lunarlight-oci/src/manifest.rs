@@ -348,8 +348,7 @@ impl Manifest {
         registry: &Registry,
     ) -> Result<Self, Error> {
         let lenient = registry.entry_reading() == EntryReading::Lenient;
-        let written: Written =
-            lunarlight_json::strict::from_slice(body).map_err(|_| Error::new(Kind::Malformed))?;
+        let written: Written = crate::read::json(body)?;
         match written.schema_version {
             Some(2) => {}
             None if lenient => {}

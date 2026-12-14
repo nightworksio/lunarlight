@@ -353,8 +353,7 @@ impl Session {
             .body
             .as_deref()
             .ok_or_else(|| Error::new(Kind::TooLong))?;
-        let issued: Issued =
-            lunarlight_json::strict::from_slice(body).map_err(|_| Error::new(Kind::Malformed))?;
+        let issued: Issued = crate::read::json(body)?;
         let name = self
             .registry
             .credentials_given()
