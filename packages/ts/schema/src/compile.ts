@@ -6,8 +6,8 @@ import { type Document, JsonError, type Node, Pointer, parse } from '@nightworks
 
 import { checked, type Failure } from './check.ts';
 import { type Kind, SchemaError } from './error.ts';
-import { Index, type Text, textOf, uriOf } from './found.ts';
-import { TYPES, taken } from './keyword.ts';
+import { held, Index, type Place, type Text, textOf, uriOf } from './found.ts';
+import { TYPES } from './keyword.ts';
 import { Limits } from './limits.ts';
 import type { Model } from './model.ts';
 import { modelOf } from './modelled.ts';
@@ -199,10 +199,8 @@ export class Schema {
             try {
                 document = parse(text, json);
             } catch (error) {
-                if (error instanceof JsonError) {
-                    throw new SchemaError('json', { document: name, offset: error.at });
-                }
-                throw error;
+                // Reading a text throws nothing but why it is no JSON.
+                throw new SchemaError('json', { document: name, offset: (error as JsonError).at });
             }
             return { name, uri: uriOf(name), document };
         });
@@ -211,8 +209,8 @@ export class Schema {
             throw new SchemaError('remote', { document: entry });
         }
         const index = new Index(texts, limits);
-        const compiled = index.places.map((_, id) => readSchema(index, id));
-        const schema = new Schema(index, compiled, index.roots[first] ?? 0);
+        const compiled = index.places.map((place) => readSchema(index, place));
+        const schema = new Schema(index, compiled, held(index.roots, first));
         schema.#acyclic();
         return schema;
     }
@@ -250,12 +248,22 @@ export class Schema {
      * where it names one.
      */
     error(kind: Kind, id: number, keyword?: string): SchemaError {
-        const [document, at] = this.places[id] ?? [0, Pointer.root()];
+        const [document, at] = this.place(id);
         return new SchemaError(kind, {
-            document: this.documents[document] ?? '',
+            document,
             at: (keyword === undefined ? at : at.child(keyword)).toString(),
             keyword,
         });
+    }
+
+    /**
+     * @internal The name of the document the schema `id` is in, and the JSON Pointer to it there.
+     *
+     * @throws {RangeError} where it holds no schema `id`
+     */
+    place(id: number): readonly [string, Pointer] {
+        const [document, at] = held(this.places, id);
+        return [held(this.documents, document), at];
     }
 
     /** @internal The keywords of the schema `id`, where it is an object. */
@@ -307,17 +315,11 @@ export class Schema {
 
 inspectedAs(Schema, 'Schema', (one) => one.toJSON());
 
-/** The schema `id` of `index`, read. */
-function readSchema(index: Index, id: number): Compiled {
-    const place = index.places[id];
-    if (place === undefined) {
-        return true;
-    }
-    if (place.node.kind === 'bool') {
-        return place.node.said === true;
-    }
+/** The schema at `place` of `index`, read. */
+function readSchema(index: Index, place: Place): Compiled {
+    // The index places a schema only where it is a boolean or an object.
     if (place.node.kind !== 'object') {
-        return true;
+        return place.node.said === true;
     }
     const reader = new Reader(index, place.document, place.base, place.pointer);
     for (const member of place.node.children) {
@@ -417,9 +419,8 @@ class Reader {
     member(member: Node): void {
         const key = member.name();
         const keywords = this.keywords;
-        if (taken(key)) {
-            keywords.present.push(key);
-        }
+        // The index refused a key that is not taken.
+        keywords.present.push(key);
         switch (key) {
             case '$ref': {
                 const reference = textOf(member);

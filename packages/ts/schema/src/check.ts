@@ -6,13 +6,13 @@
 // answers with the place found within them; one that counts how many of its schemas a value meets,
 // `anyOf`, `oneOf`, `not` and `contains`, answers as itself.
 
-import { JsonError, Pointer, parse } from '@nightworksio/lunarlight-json';
+import { type JsonError, parse } from '@nightworksio/lunarlight-json';
 
 import type { Keywords, Schema } from './compile.ts';
 import { SchemaError } from './error.ts';
 import type { Decimal } from './number.ts';
 import type { Regex } from './regex.ts';
-import { equal, type Held, heldOf, type Member, memberOf } from './value.ts';
+import { equal, type Held, heldOf, type Said } from './value.ts';
 
 /**
  * Where a value is off its schema: the keyword it does not meet, the keyword's place in the schema,
@@ -68,18 +68,16 @@ export function checked(schema: Schema, text: string): Failure | undefined {
     try {
         value = heldOf(parse(text, schema.limits().json()).root());
     } catch (error) {
-        if (error instanceof JsonError) {
-            throw new SchemaError('json', { offset: error.at });
-        }
-        throw error;
+        // Reading a text throws nothing but why it is no JSON.
+        throw new SchemaError('json', { offset: (error as JsonError).at });
     }
     const found = new Run(schema).apply(schema.entry, value, 1);
     if (found === undefined) {
         return undefined;
     }
-    const [document, at] = schema.places[found.id] ?? [0, Pointer.root()];
+    const [document, at] = schema.place(found.id);
     return new Failure(
-        schema.documents[document] ?? '',
+        document,
         (found.keyword === 'false' ? at : at.child(found.keyword)).toString(),
         found.keyword,
         found.span,
@@ -195,7 +193,7 @@ class Run {
                 found = this.#listed(id, keywords, said.items, value, deeper);
                 break;
             case 'object':
-                found = this.#membered(id, keywords, said.members, value, deeper);
+                found = this.#membered(id, keywords, said, value, deeper);
                 break;
             case 'null':
             case 'boolean':
@@ -316,7 +314,7 @@ class Run {
     #membered(
         id: number,
         keywords: Keywords,
-        members: readonly Member[],
+        { members, byKey }: Extract<Said, { kind: 'object' }>,
         value: Held,
         deeper: number,
     ): Found | undefined {
@@ -330,7 +328,7 @@ class Run {
         // Each member looked up is one work spent.
         const lookUp = (name: string): Held | undefined => {
             this.#spend(1);
-            return memberOf(value, name);
+            return byKey.get(name);
         };
         const has = (name: string): boolean => lookUp(name) !== undefined;
         if (keywords.required.some((name) => !has(name))) {

@@ -4,6 +4,7 @@ import { byBytes } from '@nightworksio/lunarlight-bytes';
 
 import type { Keywords, Schema } from './compile.ts';
 import type { SchemaError } from './error.ts';
+import { held } from './found.ts';
 import { TYPES } from './keyword.ts';
 import {
     type Constant,
@@ -83,7 +84,7 @@ export function modelOf(schema: Schema): Model {
         const document = schema.roots.indexOf(id);
         const keywords = schema.keywords(id);
         if (document >= 0) {
-            const stem = stemOf(schema.documents[document] ?? '');
+            const stem = stemOf(held(schema.documents, document));
             const typed = keywords?.present.some((key) => !ONLY_DEFINITIONS.includes(key)) === true;
             if (typed && stem !== '') {
                 name(id, stem);

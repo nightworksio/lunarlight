@@ -42,6 +42,20 @@ export interface Place {
     readonly base: string;
 }
 
+/**
+ * The item of `list` at `index`, an index this package handed out for it: a schema's id, or a
+ * document's place among those handed over.
+ *
+ * @throws {RangeError} where `list` holds none there, which is a fault of this package
+ */
+export function held<T>(list: readonly T[], index: number): T {
+    const item = list[index];
+    if (item === undefined) {
+        throw new RangeError(`there is no item ${String(index)} of ${String(list.length)}`);
+    }
+    return item;
+}
+
 /** `text` before the first `mark`, and what follows it, which is empty where there is none. */
 function cut(text: string, mark: string): readonly [string, string] {
     const at = text.indexOf(mark);
@@ -92,7 +106,7 @@ export class Index {
 
     /** The name of the document `document`. */
     name(document: number): string {
-        return this.texts[document]?.name ?? '';
+        return held(this.texts, document).name;
     }
 
     /** An error of `kind` at `pointer` in the document `document`. */
@@ -265,11 +279,8 @@ export class Index {
         } catch {
             return 'unresolved';
         }
-        const place = this.places[resource];
-        const text = place === undefined ? undefined : this.texts[place.document];
-        if (place === undefined || text === undefined) {
-            return 'unresolved';
-        }
+        const place = held(this.places, resource);
+        const text = held(this.texts, place.document);
         const whole = pointer
             .tokens()
             .reduce((joined, token) => joined.child(token), place.pointer);

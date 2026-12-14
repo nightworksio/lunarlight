@@ -64,22 +64,17 @@ function saidOf(node: Node): Said {
         case 'array':
             return { kind: 'array', items: node.children.map(heldOf) };
         case 'object': {
-            const members = node.children
-                .filter((member) => !member.shadowed)
-                .map((member): Member => ({
-                    key: member.name(),
-                    keySpan: member.key?.span ?? [0, 0],
-                    value: heldOf(member),
-                }));
+            // Every member of an object has its key; one a later member hides is passed over.
+            const members = node.children.flatMap((member): Member[] => {
+                const { key } = member;
+                return key === undefined || member.shadowed
+                    ? []
+                    : [{ key: key.name, keySpan: key.span, value: heldOf(member) }];
+            });
             const byKey = new Map(members.map((member) => [member.key, member.value] as const));
             return { kind: 'object', members, byKey };
         }
     }
-}
-
-/** The value of the member of an object with `key`. */
-export function memberOf(value: Held, key: string): Held | undefined {
-    return value.said.kind === 'object' ? value.said.byKey.get(key) : undefined;
 }
 
 /**
