@@ -288,10 +288,11 @@ fn dollar(text: &str) -> (Kind<'_>, &str) {
 /// The token that `text`, which begins with `$`, `@`, `:` or `#`, begins
 /// in SQLite, and what follows it: a parameter, named by the characters of
 /// a name after it, with `::` among them, and, where a character of a name
-/// came first, by a `(` after them that runs to the first `)`. The `(` part may
-/// hold anything but space, a quote and an end among it. Where space comes
-/// before a `)`, or the text ends, SQLite refuses what was read up to there
-/// as no token, and reads no further, so the parameter ends there too.
+/// came first, by a `(` after them that runs to the first `)`. The `(`
+/// part may hold anything but space, a quote and an end among it. Where
+/// space comes before a `)`, or the text ends, SQLite refuses what was
+/// read up to there as no token, and reads no further, so the parameter
+/// ends there too.
 ///
 /// It is [`Kind::Dollar`] where it is `$` and digits alone, and
 /// [`Kind::Other`] otherwise: SQLite reads `$1(x)` or `$1a` as one name,
