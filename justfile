@@ -331,10 +331,11 @@ deno-kv *ARGS:
     .github/scripts/wasm-bindgen.sh {{ARGS}}
     cargo nextest run --locked -p lunarlight-store-deno-kv --run-ignored only
 
-# It needs node, a Python of 3.12 or later and PHP 8.4 or later.
+# It needs node 22.18 or later, a Python of 3.12 or later and PHP 8.4 or
+# later.
 
-# The clients moth-contract writes in Python and in PHP, each compiled and
-# run by its language's own program.
+# The clients moth-contract writes in Python, PHP and TypeScript, each
+# compiled and run by its language's own program, node for TypeScript.
 contract-clients:
     cargo nextest run --locked -p lunarlight-moth-contract --run-ignored only
 
