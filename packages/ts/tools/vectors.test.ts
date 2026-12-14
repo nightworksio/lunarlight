@@ -15,6 +15,7 @@ import {
     kinded,
     list,
     optional,
+    placesNamed,
     received,
     sent,
     text,
@@ -96,6 +97,14 @@ test('a refusal is named by its kind and the places the component reads of it', 
     expect(await failures(vectors, answer)).toEqual([
         'a/case.json\n  expected {"error":"wrong","field":"hour"}\n  answered {"error":"wrong"}',
     ]);
+});
+
+test('a refusal names each place it sets, and leaves out the ones it does not', () => {
+    const lined = placesNamed('line', 'at');
+    expect(lined({ kind: 'syntax', line: 3, at: 7, other: 1 })).toEqual({ line: 3, at: 7 });
+    expect(lined({ kind: 'syntax', line: 3 })).toEqual({ line: 3 });
+    expect(lined({ kind: 'too_large', line: undefined })).toEqual({});
+    expect(lined(new Kind())).toEqual({});
 });
 
 test("http's refusal of a header names its byte, and any other refusal nothing", () => {

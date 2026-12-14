@@ -5,7 +5,15 @@
 
 import { fromBase64, lower } from '@nightworksio/lunarlight-bytes';
 
-import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
+import {
+    type Fields,
+    type Places,
+    fields,
+    list,
+    optional,
+    placesNamed,
+    text,
+} from '../../tools/vectors.ts';
 import {
     Alarm,
     BUSY_TYPES,
@@ -75,10 +83,7 @@ export function answer(input: Fields): unknown {
 }
 
 /** What a refusal names beside its kind: the line it is on, where it is on one. */
-export function places(error: unknown): Readonly<Record<string, unknown>> {
-    const { line } = error as { readonly line?: number };
-    return line === undefined ? {} : { line };
-}
+export const places: Places = placesNamed('line');
 
 /** The calendars of the vector's file, read within its limits. */
 function read(rest: Fields): Calendar[] {

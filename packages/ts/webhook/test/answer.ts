@@ -2,7 +2,15 @@ import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { type Algorithm, fromJws } from '@nightworksio/lunarlight-crypto';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
-import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
+import {
+    type Fields,
+    type Places,
+    fields,
+    list,
+    optional,
+    placesNamed,
+    text,
+} from '../../tools/vectors.ts';
 import {
     type IdTokenScreen,
     type Scheme,
@@ -29,10 +37,7 @@ const KNOWN = [
 ];
 
 /** The places a refusal names beside its kind: which time is not accepted. */
-export function places(error: unknown): Record<string, unknown> {
-    const { timing } = error as { readonly timing?: unknown };
-    return timing === undefined ? {} : { timing };
-}
+export const places: Places = placesNamed('timing');
 
 /** What this package answers for the `input` of a vector. */
 export async function answer(input: Fields): Promise<unknown> {

@@ -2,7 +2,15 @@
 // `crates/lunarlight-csv/tests/vectors.rs`. The kind of a case is its directory, which `cases.ts`
 // hands over as `kind`.
 
-import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
+import {
+    type Fields,
+    type Places,
+    fields,
+    list,
+    optional,
+    placesNamed,
+    text,
+} from '../../tools/vectors.ts';
 import { type Delimiter, Limits, Reading, Writer, guarded, unguarded } from '../src/index.ts';
 
 /** What this package answers for `input`, by its kind. */
@@ -35,10 +43,7 @@ export function answer(input: Fields): unknown {
  * What a refusal names beside its kind: the line its row starts on or its byte is on, and the byte
  * that is not text, each only where the refusal has one.
  */
-export function places(error: unknown): Readonly<Record<string, unknown>> {
-    const { line, at } = error as { readonly line?: number; readonly at?: number };
-    return { ...(line === undefined ? {} : { line }), ...(at === undefined ? {} : { at }) };
-}
+export const places: Places = placesNamed('line', 'at');
 
 /** The table the vector's file is read into, as a vector writes it. */
 function read(input: Fields): unknown {

@@ -35,6 +35,20 @@ export function headerPlaces(error: unknown): Readonly<Record<string, unknown>> 
 }
 
 /**
+ * The places a refusal names under `names`, each where the refusal sets it, as a reader of lines
+ * names the line a refusal is on: a refusal of the whole text is on none, and its vector leaves the
+ * key out rather than writing it as `null`.
+ */
+export function placesNamed(...names: readonly string[]): Places {
+    return (error) => {
+        const named = error as Readonly<Record<string, unknown>>;
+        return Object.fromEntries(
+            names.filter((name) => named[name] !== undefined).map((name) => [name, named[name]]),
+        );
+    };
+}
+
+/**
  * The components whose vectors have a seam, `<>`, in a text that may hold a credential's shape, to
  * keep a secret scanner from reading it, as `vectors/README.md` names them. In every other
  * component a `<>` is what it is.
