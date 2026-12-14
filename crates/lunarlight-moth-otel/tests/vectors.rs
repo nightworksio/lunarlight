@@ -60,12 +60,13 @@ mod runner {
         service: String,
         #[serde(default)]
         resource: Vec<Attribute>,
-        spans: Vec<Span>,
+        spans: Vec<Told>,
     }
 
+    /// A span as a case tells it.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    struct Span {
+    struct Told {
         name: String,
         kind: String,
         trace_id: Option<String>,
@@ -123,14 +124,16 @@ mod runner {
     }
 
     fn kind(name: &str) -> Kind {
-        match name {
-            "internal" => Kind::Internal,
-            "server" => Kind::Server,
-            "client" => Kind::Client,
-            "producer" => Kind::Producer,
-            "consumer" => Kind::Consumer,
-            _ => panic!("no kind {name}"),
-        }
+        [
+            Kind::Internal,
+            Kind::Server,
+            Kind::Client,
+            Kind::Producer,
+            Kind::Consumer,
+        ]
+        .into_iter()
+        .find(|kind| kind.name() == name)
+        .unwrap_or_else(|| panic!("no kind {name}"))
     }
 
     /// A context as the vectors write one.
@@ -230,9 +233,9 @@ mod runner {
             match &span.status {
                 None => {}
                 Some(Json::String(ok)) if ok == "ok" => made.status(Status::Ok),
-                Some(status) => made.status(Status::Error(
-                    status["error"].as_str().unwrap().to_owned(),
-                )),
+                Some(status) => {
+                    made.status(Status::Error(status["error"].as_str().unwrap().to_owned()));
+                }
             }
             begun.push(made.context().clone());
             clock.set(instant(&span.end));

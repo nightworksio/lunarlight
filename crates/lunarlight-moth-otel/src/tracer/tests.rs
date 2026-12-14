@@ -1,8 +1,5 @@
-use std::task::Poll;
-
 use lunarlight_http::{Headers, Method, UnansweredKind};
-use lunarlight_port::poll_once;
-use lunarlight_testkit::{FakeRandom, ScriptedHttp};
+use lunarlight_testkit::{FakeRandom, ScriptedHttp, answered};
 
 use super::*;
 use crate::testing::{COLLECTOR, at, guarded, sent, started, tracer, tracing};
@@ -10,15 +7,6 @@ use crate::testing::{COLLECTOR, at, guarded, sent, started, tracer, tracing};
 /// Ends a span named `name` on `tracer`.
 fn ended(tracer: &Tracer, name: &str) {
     tracer.begin(name, Kind::Internal, None).unwrap().end();
-}
-
-/// What `tracer` answers as it flushes through `http`, which answers at
-/// once.
-fn flushed(tracer: &Tracer, http: &ScriptedHttp) -> Result<usize, ExportError> {
-    let Poll::Ready(flushed) = poll_once(tracer.flush(http)) else {
-        panic!("a client that answers at once is flushed through when first polled");
-    };
-    flushed
 }
 
 /// A collector's answer of `status` with `body`.
@@ -171,12 +159,12 @@ fn a_flush_sends_what_was_held_and_counts_what_the_collector_took() {
             COLLECTOR,
             answer(200, r#"{"partialSuccess":{"rejectedSpans":1}}"#),
         );
-    assert_eq!(flushed(&tracer, &http), Ok(3));
+    assert_eq!(answered(tracer.flush(&http)).unwrap(), Ok(3));
     http.finish().unwrap();
     let counts = tracer.counts();
     assert_eq!((counts.ended, counts.sent, counts.rejected), (5, 3, 2));
     let empty = ScriptedHttp::default();
-    assert_eq!(flushed(&tracer, &empty), Ok(0));
+    assert_eq!(answered(tracer.flush(&empty)).unwrap(), Ok(0));
     empty.finish().unwrap();
 }
 
@@ -189,7 +177,7 @@ fn a_flush_stops_at_the_first_batch_that_failed_and_leaves_the_rest() {
     ended(&tracer, "a");
     ended(&tracer, "b");
     let http = ScriptedHttp::default().failing(Method::Post, COLLECTOR, UnansweredKind::TimedOut);
-    let failed = flushed(&tracer, &http).unwrap_err();
+    let failed = answered(tracer.flush(&http)).unwrap().unwrap_err();
     http.finish().unwrap();
     assert_eq!(
         failed,
@@ -200,7 +188,7 @@ fn a_flush_stops_at_the_first_batch_that_failed_and_leaves_the_rest() {
     );
     assert_eq!(tracer.pending(), 1);
     let http = ScriptedHttp::default().answering(Method::Post, COLLECTOR, answer(401, "no"));
-    let refused = flushed(&tracer, &http).unwrap_err();
+    let refused = answered(tracer.flush(&http)).unwrap().unwrap_err();
     http.finish().unwrap();
     assert_eq!(
         refused,

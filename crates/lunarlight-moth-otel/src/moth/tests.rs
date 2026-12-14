@@ -1,10 +1,7 @@
-use std::task::Poll;
 use std::time::Duration;
 
 use http::{Request, StatusCode};
-use lunarlight_moth::Response;
-use lunarlight_port::poll_once;
-use lunarlight_testkit::FakeRandom;
+use lunarlight_testkit::{FakeRandom, answered};
 use serde_json::{Value as Json, json};
 
 use super::*;
@@ -42,14 +39,6 @@ fn app(tracer: &Tracer) -> App<()> {
         .unwrap()
 }
 
-/// The answer of `app` to `request`, which its handlers answer at once.
-fn answered(app: &App<()>, request: Request<Vec<u8>>) -> Response {
-    let Poll::Ready(response) = poll_once(app.answer(request)) else {
-        panic!("a handler that answers at once answers when it is first polled");
-    };
-    response
-}
-
 /// A request of `method` to `uri`, with the header `traceparent` where it
 /// is given one.
 fn request(method: &str, uri: &str, parent: Option<&str>) -> Request<Vec<u8>> {
@@ -75,7 +64,7 @@ fn a_request_is_a_server_span_of_its_route_carrying_on_its_trace() {
     let (tracer, _) = tracer();
     let app = app(&tracer);
     assert!(app.extension::<Tracer>().is_some());
-    let response = answered(&app, request("GET", "/notes/7", Some(PARENT)));
+    let response = answered(app.answer(request("GET", "/notes/7", Some(PARENT)))).unwrap();
     assert_eq!(response.body(), b"4bf92f3577b34da6a3ce929d0e0e4736");
     let export = tracer.take().unwrap();
     let sent = spans(&export);
@@ -110,9 +99,9 @@ fn a_request_is_a_server_span_of_its_route_carrying_on_its_trace() {
 fn a_request_no_route_answers_is_named_by_its_method_and_a_fault_is_an_error() {
     let (tracer, _) = tracer();
     let app = app(&tracer);
-    answered(&app, request("GET", "/nowhere/secret-token", None));
-    answered(&app, request("GET", "/broken", None));
-    answered(&app, request("BREW", "/pot", None));
+    answered(app.answer(request("GET", "/nowhere/secret-token", None))).unwrap();
+    answered(app.answer(request("GET", "/broken", None))).unwrap();
+    answered(app.answer(request("BREW", "/pot", None))).unwrap();
     let export = tracer.take().unwrap();
     assert!(!String::from_utf8_lossy(&export.request().body).contains("secret-token"));
     let sent = spans(&export);
@@ -147,7 +136,7 @@ fn a_request_no_route_answers_is_named_by_its_method_and_a_fault_is_an_error() {
 fn a_restarting_tracer_begins_a_trace_of_its_own_for_every_request() {
     let (tracer, _) = started(tracing().restarting(), FakeRandom::seeded(9));
     let app = App::new(()).traced(&tracer).get("/", read).unwrap();
-    let response = answered(&app, request("GET", "/", Some(PARENT)));
+    let response = answered(app.answer(request("GET", "/", Some(PARENT)))).unwrap();
     assert_ne!(response.body(), b"4bf92f3577b34da6a3ce929d0e0e4736");
     let sent = spans(&tracer.take().unwrap());
     assert_eq!(sent[1].get("parentSpanId"), None);
@@ -156,10 +145,20 @@ fn a_restarting_tracer_begins_a_trace_of_its_own_for_every_request() {
 #[test]
 fn a_request_traced_by_none_carries_an_empty_trace() {
     let app = App::new(()).get("/", read).unwrap();
-    assert_eq!(answered(&app, request("GET", "/", None)).body(), b"");
+    assert_eq!(
+        answered(app.answer(request("GET", "/", None)))
+            .unwrap()
+            .body(),
+        b""
+    );
     let (tracer, _) = started(tracing(), FakeRandom::of([]));
     let app = App::new(()).traced(&tracer).get("/", read).unwrap();
-    assert_eq!(answered(&app, request("GET", "/", None)).body(), b"");
+    assert_eq!(
+        answered(app.answer(request("GET", "/", None)))
+            .unwrap()
+            .body(),
+        b""
+    );
     assert_eq!(tracer.counts().undrawn, 1);
     assert_eq!(format!("{:?}", Trace::default()), "Trace(None)");
 }
@@ -208,6 +207,6 @@ fn a_trace_shows_its_context() {
         .traced(&tracer)
         .get("/", |trace: Trace| async move { format!("{trace:?}") })
         .unwrap();
-    let shown = answered(&app, request("GET", "/", None));
+    let shown = answered(app.answer(request("GET", "/", None))).unwrap();
     assert!(String::from_utf8_lossy(shown.body()).starts_with("Trace(Some(SpanContext {"));
 }

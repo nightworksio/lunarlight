@@ -7,15 +7,18 @@ use crate::tracer::Limits;
 
 #[test]
 fn each_kind_and_status_is_the_number_otlp_writes() {
-    let kinds = [
+    let all = [
         Kind::Internal,
         Kind::Server,
         Kind::Client,
         Kind::Producer,
         Kind::Consumer,
-    ]
-    .map(Kind::number);
-    assert_eq!(kinds, [1, 2, 3, 4, 5]);
+    ];
+    assert_eq!(all.map(Kind::number), [1, 2, 3, 4, 5]);
+    assert_eq!(
+        all.map(Kind::name),
+        ["internal", "server", "client", "producer", "consumer"]
+    );
     let statuses = [
         Status::Unset,
         Status::Ok,

@@ -36,6 +36,19 @@ impl Kind {
             Self::Consumer => 5,
         }
     }
+
+    /// Its word, in `snake_case`, the same in every language: the name
+    /// OTLP gives it, without its `SPAN_KIND_`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Internal => "internal",
+            Self::Server => "server",
+            Self::Client => "client",
+            Self::Producer => "producer",
+            Self::Consumer => "consumer",
+        }
+    }
 }
 
 /// How a span's work went, as OTLP says it.
