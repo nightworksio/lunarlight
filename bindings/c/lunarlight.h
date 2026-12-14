@@ -150,6 +150,8 @@ typedef struct LunarlightSecrets {
   size_t len;
 } LunarlightSecrets;
 
+
+
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
@@ -1345,6 +1347,32 @@ enum LunarlightStatus lunarlight_statement_read(const uint8_t *bytes,
                                                 struct LunarlightBuffer *out,
                                                 struct LunarlightFailure *failure);
 
+// What `task` asks, as JSON, which lasts as long as the task.
+enum LunarlightStatus lunarlight_task_question(const struct LunarlightTask *task,
+                                               struct LunarlightStr *out,
+                                               struct LunarlightFailure *failure);
+
+// Takes `task` on with the answer the JSON at `answer` writes, and answers
+// as the operation that handed it over does: `DONE` with its answer
+// written to `out`, `FAILED`, or `ASKS` with the next task written to
+// `next`. The task is taken whatever the call comes to, and is not freed
+// by the host after.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function,
+// and `task` is not used again.
+enum LunarlightStatus lunarlight_task_answer(struct LunarlightTask *task,
+                                             const uint8_t *answer,
+                                             size_t answer_len,
+                                             struct LunarlightBuffer *out,
+                                             struct LunarlightTask **next,
+                                             struct LunarlightFailure *failure);
+
+// Frees `task`, which then asks nothing more. A null `task` is nothing to
+// free.
+void lunarlight_task_free(struct LunarlightTask *task);
+
 // The names of the vendors in the catalogue, as JSON.
 enum LunarlightStatus lunarlight_webhook_vendors(struct LunarlightBuffer *out,
                                                  struct LunarlightFailure *failure);
@@ -1537,32 +1565,6 @@ enum LunarlightStatus lunarlight_webhook_refused_to_sign(const uint8_t *kind,
                                                          size_t kind_len,
                                                          struct LunarlightFailure *refusal,
                                                          struct LunarlightFailure *failure);
-
-// What `task` asks, as JSON, which lasts as long as the task.
-enum LunarlightStatus lunarlight_task_question(const struct LunarlightTask *task,
-                                               struct LunarlightStr *out,
-                                               struct LunarlightFailure *failure);
-
-// Takes `task` on with the answer the JSON at `answer` writes, and answers
-// as the operation that handed it over does: `DONE` with its answer
-// written to `out`, `FAILED`, or `ASKS` with the next task written to
-// `next`. The task is taken whatever the call comes to, and is not freed
-// by the host after.
-//
-// # Safety
-//
-// Each pointer is null or valid for what it is, as of every function,
-// and `task` is not used again.
-enum LunarlightStatus lunarlight_task_answer(struct LunarlightTask *task,
-                                             const uint8_t *answer,
-                                             size_t answer_len,
-                                             struct LunarlightBuffer *out,
-                                             struct LunarlightTask **next,
-                                             struct LunarlightFailure *failure);
-
-// Frees `task`, which then asks nothing more. A null `task` is nothing to
-// free.
-void lunarlight_task_free(struct LunarlightTask *task);
 
 #ifdef __cplusplus
 }  // extern "C"
