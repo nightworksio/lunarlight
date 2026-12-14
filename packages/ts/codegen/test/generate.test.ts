@@ -4,7 +4,9 @@ import { type Model, Schema } from '@nightworksio/lunarlight-schema';
 import ts from 'typescript';
 import { describe, expect, test } from 'vitest';
 
+import { type Body, type Item, Plan, type Planned } from '../src/generate/plan.ts';
 import { prose } from '../src/generate/rust.ts';
+import { typescriptFiles } from '../src/generate/typescript.ts';
 import {
     type File,
     Generator,
@@ -66,7 +68,7 @@ const EVERY = JSON.stringify({
         },
         Id: { oneOf: [{ type: 'string' }, { type: 'integer' }, { $ref: '#/$defs/Pet' }] },
         Tree: { type: 'array', items: { $ref: '#/$defs/Tree' } },
-        Mod: { type: 'object', properties: {} },
+        Mod: { type: 'object', properties: {}, additionalProperties: false },
         Index: { type: 'string' },
         List: { type: 'object', properties: { unset: { type: 'integer' } } },
         Unset: { type: 'integer' },
@@ -259,9 +261,8 @@ test('a document of definitions alone is its named types', () => {
 });
 
 test('a namespace of no words is the default', () => {
-    const php = files('php', JSON.stringify({ type: 'object', properties: {} }), {
-        namespace: '\\-\\',
-    });
+    const closed = { type: 'object', properties: {}, additionalProperties: false };
+    const php = files('php', JSON.stringify(closed), { namespace: '\\-\\' });
     expect(find(php, 'Root.php')).toContain('namespace Types;\n');
 });
 
@@ -295,21 +296,30 @@ test('rust writes an example in a description as text that is never run', () => 
 });
 
 test('typescript writes an alias that names itself bare as unknown', () => {
-    const typescript = files(
-        'typescript',
-        JSON.stringify({
-            $defs: {
-                A: { anyOf: [{ type: 'null' }, { $ref: '#/$defs/A' }] },
-                B: { oneOf: [{ $ref: '#/$defs/C' }, { type: 'string' }] },
-                C: { oneOf: [{ $ref: '#/$defs/B' }, { type: 'integer' }] },
-                Tree: { type: 'array', items: { $ref: '#/$defs/Tree' } },
-            },
-        }),
+    // A schema refuses an alias that names itself bare as a cycle before it is a model, so the
+    // plan TypeScript would be handed is built here.
+    const item = (name: string, body: Body): Item => ({
+        name,
+        stem: name.toLowerCase(),
+        doc: undefined,
+        body,
+    });
+    const named = (id: number): Planned => ({ kind: 'item', id });
+    const typescript = typescriptFiles(
+        new Plan([
+            item('A', { kind: 'alias', type: { kind: 'nullable', inner: named(0) } }),
+            item('B', { kind: 'untagged', options: [named(2), { kind: 'string' }] }),
+            item('C', { kind: 'untagged', options: [named(1), { kind: 'integer' }] }),
+        ]),
     );
     expect(find(typescript, 'a.ts').endsWith('export type A = unknown;\n')).toBe(true);
     expect(find(typescript, 'b.ts').endsWith('export type B = unknown;\n')).toBe(true);
     expect(find(typescript, 'b.ts')).not.toContain('import');
-    expect(find(typescript, 'tree.ts').endsWith('export type Tree = Tree[];\n')).toBe(true);
+    const tree = files(
+        'typescript',
+        JSON.stringify({ $defs: { Tree: { type: 'array', items: { $ref: '#/$defs/Tree' } } } }),
+    );
+    expect(find(tree, 'tree.ts').endsWith('export type Tree = Tree[];\n')).toBe(true);
 });
 
 test('php keeps a field’s JSON name where it is named apart', () => {
