@@ -209,7 +209,7 @@ impl ByteRanges {
         {
             return Err(reading.unit_or_malformed(unit));
         }
-        reading.expect(b'=')?;
+        reading.past(b'=')?;
         let mut ranges = Vec::new();
         loop {
             reading.space();
@@ -225,7 +225,7 @@ impl ByteRanges {
             ranges.push(reading.range()?);
             reading.space();
             if !reading.done() {
-                reading.expect(b',')?;
+                reading.past(b',')?;
             }
         }
         if ranges.is_empty() {
@@ -375,20 +375,20 @@ impl ContentRange {
         {
             return Err(reading.unit_or_malformed(unit));
         }
-        reading.expect(b' ')?;
+        reading.past(b' ')?;
         let part = if reading.eat(b'*') {
             None
         } else {
             let first_at = reading.at;
             let first = reading.number()?;
-            reading.expect(b'-')?;
+            reading.past(b'-')?;
             let last = reading.number()?;
             Some(Part::new(first, last).ok_or(ByteRangeError {
                 kind: ByteRangeKind::Backwards,
                 at: first_at,
             })?)
         };
-        reading.expect(b'/')?;
+        reading.past(b'/')?;
         let complete_at = reading.at;
         let range = match part {
             None => Self::unsatisfied(reading.number()?),
@@ -755,7 +755,7 @@ impl<'t> Reader<'t> {
     }
 
     /// Past `byte`, which must be next.
-    fn expect(&mut self, byte: u8) -> Result<(), ByteRangeError> {
+    fn past(&mut self, byte: u8) -> Result<(), ByteRangeError> {
         if self.eat(byte) {
             Ok(())
         } else {
@@ -818,7 +818,7 @@ impl<'t> Reader<'t> {
             return Ok(ByteRange(Spec::Suffix(self.number()?)));
         }
         let first = self.number()?;
-        self.expect(b'-')?;
+        self.past(b'-')?;
         if !self.peek().is_some_and(|byte| byte.is_ascii_digit()) {
             return Ok(ByteRange::starting_at(first));
         }
