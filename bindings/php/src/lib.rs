@@ -58,7 +58,8 @@
 //! `SensitiveParameter`, so no trace shows it. A panic, which none of its
 //! code makes on purpose, is thrown as an `Error` that quotes nothing the
 //! panic said, the bridge's fault, and the extension's panic hook writes
-//! nothing of it (`fault`).
+//! nothing of it; a panic not the extension's it hands to the hook before
+//! it (`fault`).
 //!
 //! This is the one crate of the workspace that may hold `unsafe` (SPEC 2.1,
 //! principle 6). It holds it only where PHP's memory is read or written

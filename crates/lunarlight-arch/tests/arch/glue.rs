@@ -37,7 +37,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/entries.rs", 150),
     ("bindings/php/src/enumeration.rs", 150),
     ("bindings/php/src/failure.rs", 450),
-    ("bindings/php/src/fault.rs", 300),
+    ("bindings/php/src/fault.rs", 400),
     ("bindings/php/src/glob/captures.rs", 350),
     ("bindings/php/src/glob/error.rs", 250),
     ("bindings/php/src/glob/mod.rs", 100),

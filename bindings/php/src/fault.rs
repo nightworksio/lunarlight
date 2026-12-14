@@ -6,8 +6,13 @@
 //! secret among them, so nothing of it is printed or thrown. Three places
 //! keep it so:
 //!
-//! - the panic hook, which writes nothing where Rust's own writes the
-//!   payload to standard error, and marks the thread as one that panicked;
+//! - the panic hook, which writes nothing of a panic of the extension's
+//!   where Rust's own writes the payload to standard error, and marks the
+//!   thread as one that panicked. Any other panic of the process it hands
+//!   to the hook that was there before it, so that code beside the
+//!   extension, a thread an engine started or another extension that
+//!   shares Rust's library with it, is told of its panics as it would be
+//!   without the extension;
 //! - `caught`, around the body of every handler the extension writes
 //!   itself, which a panic would otherwise abort the process from;
 //! - PHP's hook on a thrown exception, which says again in the fixed words
@@ -26,7 +31,10 @@ use std::panic::{self, AssertUnwindSafe, catch_unwind};
 use std::sync::OnceLock;
 
 use ext_php_rs::convert::IntoZval;
-use ext_php_rs::ffi::{zend_read_property, zend_throw_exception_hook};
+use ext_php_rs::ffi::{
+    ZEND_INTERNAL_FUNCTION, ext_php_rs_executor_globals, zend_read_property,
+    zend_throw_exception_hook,
+};
 use ext_php_rs::types::{ZendObject, Zval};
 use lunarlight_bridge::Failure;
 
@@ -38,6 +46,13 @@ type Hook = unsafe extern "C" fn(*mut ZendObject);
 thread_local! {
     /// Whether the thread panicked since the last exception it threw.
     static PANICKED: Cell<bool> = const { Cell::new(false) };
+    /// How many runs of `unwound` the thread is in: the body of a handler
+    /// the extension writes itself, or its start.
+    static ENTERED: Cell<u32> = const { Cell::new(0) };
+    /// Whether PHP started a request on the thread: its executor globals
+    /// of the thread are there to read from then on, for as long as the
+    /// thread lives.
+    static REQUEST: Cell<bool> = const { Cell::new(false) };
 }
 
 /// The hook PHP called before the extension's, which the extension's calls
@@ -52,13 +67,25 @@ const QUOTED: &str = "Rust panic";
 /// The property an exception holds its message in.
 const MESSAGE: &CStr = c"message";
 
+/// The name the extension is loaded by, which PHP keeps with each function
+/// it registered.
+const MODULE: &CStr = c"lunarlight";
+
 /// Sets the panic hook and PHP's hook on a thrown exception, as PHP starts
 /// the extension, once and before any request.
+///
+/// The panic hook takes over the one there before, and keeps it for every
+/// panic that is not the extension's.
 pub(crate) fn startup() {
-    panic::set_hook(Box::new(|_| {
-        // A thread that is ending holds no flag to set, and throws nothing
-        // after.
-        let _ = PANICKED.try_with(|panicked| panicked.set(true));
+    let before = panic::take_hook();
+    panic::set_hook(Box::new(move |info| {
+        if ours() {
+            // A thread that is ending holds no flag to set, and throws
+            // nothing after.
+            let _ = PANICKED.try_with(|panicked| panicked.set(true));
+        } else {
+            before(info);
+        }
     }));
     // SAFETY: PHP starts an extension on one thread, before any request, so
     // nothing reads the hook while it is read here.
@@ -72,11 +99,91 @@ pub(crate) fn startup() {
     }
 }
 
+/// Marks the thread as one PHP runs requests on, as PHP starts one: the
+/// panic hook may then read what PHP runs on it. Between two requests PHP
+/// runs nothing on it, and its globals stay.
+pub(crate) extern "C" fn request_started(_kind: i32, _module_number: i32) -> i32 {
+    // A thread that is ending starts no request.
+    let _ = REQUEST.try_with(|request| request.set(true));
+    crate::version::SUCCESS
+}
+
 /// What `work` comes to, or nothing where it panicked, which is then told
 /// by whoever asked. The thread stays marked as one that panicked until it
 /// next throws: the fault `caught` throws, whose words the hook keeps.
+///
+/// While `work` runs, the thread is in the extension's own code, and the
+/// panic hook writes nothing of a panic there.
 pub(crate) fn unwound<T>(work: impl FnOnce() -> T) -> Option<T> {
+    let _entered = Entered::new();
     catch_unwind(AssertUnwindSafe(work)).ok()
+}
+
+/// The thread in `unwound`, for as long as the value lives: it leaves as
+/// the value drops, whether `work` answered or panicked.
+struct Entered;
+
+impl Entered {
+    fn new() -> Self {
+        let _ = ENTERED.try_with(|entered| entered.set(entered.get().saturating_add(1)));
+        Self
+    }
+}
+
+impl Drop for Entered {
+    fn drop(&mut self) {
+        let _ = ENTERED.try_with(|entered| entered.set(entered.get().saturating_sub(1)));
+    }
+}
+
+/// Whether a panic on this thread is the extension's: one in `unwound`, or
+/// one on a thread PHP runs requests on, but where PHP runs a function
+/// another extension registered.
+///
+/// On such a thread, the extension's code runs only where PHP calls into
+/// it: a function or a method it registered, a method ext-php-rs writes the
+/// handler of among them, or a property or an object's handler, which run
+/// within the code of whoever read them. A thread PHP runs no request on,
+/// one an engine started among them, runs no code of the extension's that
+/// PHP called. A panic within another extension's function is that
+/// extension's, where it shares Rust's library with this one.
+fn ours() -> bool {
+    let entered = ENTERED.try_with(|entered| entered.get() > 0);
+    let request = REQUEST.try_with(Cell::get);
+    entered.unwrap_or(false) || (request.unwrap_or(false) && !running_theirs())
+}
+
+/// Whether PHP runs a function another extension registered, on a thread
+/// PHP runs requests on.
+fn running_theirs() -> bool {
+    // SAFETY: PHP started a request on the thread, so its executor globals
+    // of the thread are there, which ext-php-rs's own function reads as
+    // PHP's code does; they are read, not written.
+    let globals = unsafe { ext_php_rs_executor_globals().as_ref() };
+    // SAFETY: the frame PHP runs, which lives while PHP runs it, or null
+    // where it runs none.
+    let frame = globals.and_then(|globals| unsafe { globals.current_execute_data.as_ref() });
+    // SAFETY: the function of a frame, which lives while the frame does,
+    // or null.
+    let function = frame.and_then(|frame| unsafe { frame.func.as_ref() });
+    let Some(function) = function else {
+        return false;
+    };
+    // SAFETY: every member of a function's union starts with its type, so
+    // the type is read whichever member it is.
+    let kind = unsafe { function.type_ };
+    if u32::from(kind) != ZEND_INTERNAL_FUNCTION {
+        return false;
+    }
+    // SAFETY: a function of that type is the union's `internal_function`,
+    // whose module is the extension that registered it, which lives while
+    // PHP runs, or null.
+    let module = unsafe { function.internal_function.module.as_ref() };
+    module.is_some_and(|module| {
+        // SAFETY: a module's name, where it has one, is a string that ends
+        // with a nul, which lives as long as the module does.
+        module.name.is_null() || unsafe { CStr::from_ptr(module.name) } != MODULE
+    })
 }
 
 #[cfg(any(
@@ -158,22 +265,28 @@ fn said(exception: &mut ZendObject) {
 pub(crate) use entries::tests;
 
 #[cfg(debug_assertions)]
-/// Two functions a test calls, in a build with debug assertions alone,
-/// each of which panics with a credential: one in a handler of the
-/// extension's own, and one where ext-php-rs catches it, as it does in a
-/// handler it writes.
+/// Functions a test calls, in a build with debug assertions alone. Two
+/// panic with a credential: one in a handler of the extension's own, and
+/// one where ext-php-rs catches it, as it does in a handler it writes. The
+/// third starts a thread, as an engine may, that panics with a credential
+/// in the extension's own code, which is said in no words, and then with
+/// words of no secret outside it, which the hook before the extension's
+/// tells of.
 mod entries {
-    use std::panic;
+    use std::{panic, thread};
 
     use ext_php_rs::builders::{FunctionBuilder, ModuleBuilder};
     use ext_php_rs::types::Zval;
     use ext_php_rs::zend::{ExecuteData, run_handler};
 
-    use super::caught;
+    use super::{caught, unwound};
 
     /// What each panics with, spelled in two halves so that no scanner
     /// reads it as a real credential.
     const SAID: &str = concat!("whsec_", "n0t-a-real-one-4u");
+
+    /// What the thread the third starts panics with.
+    const ELSEWHERE: &str = "a thread PHP runs no request on panicked";
 
     /// The functions, under `Lunarlight\Native\Tests\`.
     pub(crate) fn tests(module: ModuleBuilder) -> ModuleBuilder {
@@ -182,6 +295,10 @@ mod entries {
             .function(FunctionBuilder::new(
                 "Lunarlight\\Native\\Tests\\panickedWhereExtPhpRsCatches",
                 panicked_where_ext_php_rs_catches,
+            ))
+            .function(FunctionBuilder::new(
+                "Lunarlight\\Native\\Tests\\panickedOnAnotherThread",
+                panicked_on_another_thread,
             ))
     }
 
@@ -194,5 +311,22 @@ mod entries {
     /// writes.
     extern "C" fn panicked_where_ext_php_rs_catches(_: &mut ExecuteData, _: &mut Zval) {
         run_handler(|| panic::panic_any(SAID.to_owned()));
+    }
+
+    /// Starts a thread that panics twice, and waits for it: the function
+    /// answers, and the second panic, out of the extension's own code, is
+    /// told by the hook before the extension's.
+    extern "C" fn panicked_on_another_thread(_: &mut ExecuteData, _: &mut Zval) {
+        caught(|| {
+            // What the thread panicked with is told by the hook alone.
+            let _ = thread::spawn(panicking).join();
+        });
+    }
+
+    /// What the thread `panicked_on_another_thread` starts runs: a panic
+    /// in the extension's own code, and then one out of it.
+    fn panicking() {
+        let _ = unwound::<()>(|| panic::panic_any(SAID.to_owned()));
+        panic::panic_any(ELSEWHERE.to_owned());
     }
 }

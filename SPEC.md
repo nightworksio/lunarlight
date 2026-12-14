@@ -397,8 +397,12 @@ there traps, and a TypeScript package throws its `Fault` for the trap. The
 extension throws an `Error` whose message is that one: each handler it
 writes catches a panic itself, the `Error` ext-php-rs throws for a panic
 it catches in a handler of its own is said again in those words as it is
-thrown, and the extension's panic hook writes nothing, where Rust's own
-writes the payload to standard error.
+thrown, and the extension's panic hook writes nothing of a panic of its
+own, where Rust's own writes the payload to standard error. Any other
+panic of the process, on a thread PHP runs no request on or within a
+function another extension registered, it hands to the hook that was
+there before it, so code beside the extension is told of its panics as it
+would be without it.
 
 #### PHP: `bindings/php`
 

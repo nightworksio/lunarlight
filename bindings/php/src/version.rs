@@ -49,8 +49,9 @@ const COMPONENTS: &[&str] = &[
 /// to it.
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// What the engine counts as a module that started, and one that did not.
-const SUCCESS: i32 = 0;
+/// What the engine counts as a module or a request that started, and a
+/// module that did not.
+pub(crate) const SUCCESS: i32 = 0;
 pub(crate) const FAILURE: i32 = -1;
 
 /// Registers each component's version when PHP starts the extension. PHP

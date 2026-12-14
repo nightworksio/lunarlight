@@ -14,7 +14,9 @@ use PHPUnit\Framework\TestCase;
  * answer it, and nothing of it is written to standard error. A build with debug assertions, the one
  * the suite loads, carries a function that panics with a credential in each kind of handler: one
  * the extension writes itself, and one ext-php-rs writes and catches a panic in, as it does for
- * every method of a class.
+ * every method of a class. A panic that is not the extension's, on a thread PHP runs no request on,
+ * is told by the hook that was there before the extension's, as it would be without the extension;
+ * one on that thread within the extension's own code is said in no words.
  */
 final class FaultTest extends TestCase
 {
@@ -23,6 +25,9 @@ final class FaultTest extends TestCase
 
     /** What each function panics with, in two halves as the extension spells it. */
     private const string PANICKED_WITH = 'whsec_' . 'n0t-a-real-one-4u';
+
+    /** What the thread `panickedOnAnotherThread` starts panics with. */
+    private const string ELSEWHERE = 'a thread PHP runs no request on panicked';
 
     /** The variable `vectors.sh` names the library the suite loads in. */
     private const string LIBRARY = 'LUNARLIGHT_PHP_LIBRARY';
@@ -73,14 +78,51 @@ final class FaultTest extends TestCase
     #[DataProvider('functions')]
     public function testAPanicWritesNothingToStandardError(string $function): void
     {
-        $library = getenv(self::LIBRARY);
-        self::assertIsString($library, self::LIBRARY . ' names no library');
-        $called = sprintf(
+        [$answered, $written] = self::run(sprintf(
             'try { %s(); } catch (Error $error) { echo $error::class, ": ", $error->getMessage(); }',
             $function,
+        ));
+        self::assertSame(Error::class . ': ' . self::SAID, $answered);
+        self::assertSame('', $written);
+    }
+
+    public function testAPanicNotTheExtensionsIsToldByTheHookBeforeIt(): void
+    {
+        [$answered, $written] = self::run(
+            'Lunarlight\Native\Tests\panickedOnAnotherThread(); echo "answered";',
         );
+        self::assertSame('answered', $answered);
+        self::assertStringContainsString(self::ELSEWHERE, $written);
+        self::assertStringContainsString('panicked at', $written);
+        // The thread panicked within the extension's own code first, which is said in no words.
+        self::assertStringNotContainsString(self::PANICKED_WITH, $written);
+        self::assertSame(1, substr_count($written, 'panicked at'));
+    }
+
+    public function testAPanicOfTheExtensionAfterOneNotItsIsStillSaidInNoWords(): void
+    {
+        [$answered, $written] = self::run(
+            'Lunarlight\Native\Tests\panickedOnAnotherThread();'
+            . ' try { Lunarlight\Native\Tests\panickedWhereExtPhpRsCatches(); }'
+            . ' catch (Error $error) { echo $error->getMessage(); }',
+        );
+        self::assertSame(self::SAID, $answered);
+        self::assertStringContainsString(self::ELSEWHERE, $written);
+        self::assertStringNotContainsString(self::PANICKED_WITH, $written);
+    }
+
+    /**
+     * What a PHP of its own, with the extension and nothing else loaded, writes to its output and
+     * to standard error as it runs `$code`; it ends as a run that succeeded.
+     *
+     * @return array{string, string}
+     */
+    private static function run(string $code): array
+    {
+        $library = getenv(self::LIBRARY);
+        self::assertIsString($library, self::LIBRARY . ' names no library');
         $php = proc_open(
-            [PHP_BINARY, '-n', '-d', "extension={$library}", '-r', $called],
+            [PHP_BINARY, '-n', '-d', "extension={$library}", '-r', $code],
             [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
         );
@@ -90,7 +132,9 @@ final class FaultTest extends TestCase
         fclose($pipes[1]);
         fclose($pipes[2]);
         self::assertSame(0, proc_close($php));
-        self::assertSame(Error::class . ': ' . self::SAID, $answered);
-        self::assertSame('', $written);
+        self::assertIsString($answered);
+        self::assertIsString($written);
+
+        return [$answered, $written];
     }
 }

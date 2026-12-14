@@ -99,10 +99,15 @@ panic said, which may quote a value it was handed, is thrown or printed.
 Each handler the extension writes itself catches a panic in its body, the
 `Error` ext-php-rs throws for a panic it catches in one of its own is said
 again in those words as PHP throws it, and the extension's panic hook
-writes nothing to standard error. A build with debug assertions, the one
-the suite loads, carries two functions under `Lunarlight\Native\Tests\`
-that panic with a credential, one in each kind of handler, which
-`tests/FaultTest.php` calls; a release carries neither.
+writes nothing to standard error. Any other panic of the process, on a
+thread PHP runs no request on or within a function another extension
+registered, the hook hands to the one that was there before it, so code
+beside the extension is told of its panics as it would be without it. A
+build with debug assertions, the one the suite loads, carries two
+functions under `Lunarlight\Native\Tests\` that panic with a credential,
+one in each kind of handler, and a third that starts a thread that
+panics, which `tests/FaultTest.php` calls; a release carries none of
+them.
 
 ## Building and installing
 

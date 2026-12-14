@@ -6,11 +6,15 @@
 use ext_php_rs::prelude::*;
 
 /// The extension as PHP loads it: its name, which `extension_loaded()`
-/// answers to, the versions it registers when it starts, and the classes of
-/// every component it was built with.
+/// answers to, the versions it registers when it starts, the thread it
+/// marks as each request starts, for the panic hook to read, and the
+/// classes of every component it was built with.
 #[php_module]
 pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
-    let module = module.name("lunarlight").startup_function(startup);
+    let module = module
+        .name("lunarlight")
+        .startup_function(startup)
+        .request_startup_function(crate::fault::request_started);
     #[cfg(feature = "backoff")]
     let module = crate::backoff::register(module);
     #[cfg(feature = "cbor")]
