@@ -107,6 +107,8 @@ mod fastly;
 mod received;
 #[cfg(any(test, all(target_arch = "wasm32", target_os = "wasi")))]
 mod served;
+#[cfg(test)]
+mod testing;
 #[cfg(any(test, all(target_arch = "wasm32", target_os = "wasi")))]
 mod unserved;
 

@@ -1,17 +1,7 @@
-use std::io;
-
 use http::HeaderValue;
 
 use super::*;
-
-/// A body that breaks off whenever it is read.
-struct Broken;
-
-impl Read for Broken {
-    fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
-        Err(io::Error::new(io::ErrorKind::ConnectionReset, "the client went away"))
-    }
-}
+use crate::testing::Broken;
 
 /// Headers that announce a body of `length`, as it is written.
 fn announcing(length: &'static str) -> HeaderMap {

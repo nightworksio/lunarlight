@@ -1,17 +1,7 @@
-use std::io;
-
 use http::header::{ACCEPT, CONTENT_LENGTH, COOKIE};
 
 use super::*;
-
-/// A body that breaks off whenever it is read.
-struct Broken;
-
-impl Read for Broken {
-    fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
-        Err(io::Error::new(io::ErrorKind::ConnectionReset, "the client went away"))
-    }
-}
+use crate::testing::{Broken, received};
 
 /// The headers a client sent, in the order it sent them: two cookies, a
 /// type it accepts, and the length of its body.
@@ -49,32 +39,20 @@ fn a_request_is_its_method_its_url_its_version_its_headers_and_its_body() {
     assert_eq!(request.body(), b"hello");
 }
 
-/// A request of `method` with the headers of `headers` and `body`.
-fn received<'h>(
-    method: &'h Method,
-    headers: &'h [(HeaderName, HeaderValue)],
-    body: &'h [u8],
-) -> Received<'h, impl Iterator<Item = (&'h HeaderName, &'h HeaderValue)>, &'h [u8]> {
-    Received {
-        method,
-        url: "http://notes.example/",
-        version: Version::HTTP_11,
-        headers: headers.iter().map(|(name, value)| (name, value)),
-        body,
-    }
-}
+/// Where the requests below are sent.
+const URL: &str = "http://notes.example/";
 
 #[test]
 fn its_body_is_read_as_far_as_the_application_reads_one() {
     let headers = sent();
-    let request = received(&Method::PUT, &headers, b"hello world").request(Some(8));
+    let request = received(&Method::PUT, URL, &headers, &b"hello world"[..]).request(Some(8));
     assert_eq!(request.unwrap().body(), b"hello wor");
-    let request = received(&Method::PUT, &headers, b"hello world").request(None);
+    let request = received(&Method::PUT, URL, &headers, &b"hello world"[..]).request(None);
     assert_eq!(request.unwrap().body(), b"hello world");
     // Its `Content-Length` announces five bytes, which is more than four.
-    let request = received(&Method::PUT, &headers, b"hello").request(Some(4));
+    let request = received(&Method::PUT, URL, &headers, &b"hello"[..]).request(Some(4));
     assert_eq!(request.unwrap().body(), b"");
-    let request = received(&Method::PUT, &headers, b"hello").request(Some(5));
+    let request = received(&Method::PUT, URL, &headers, &b"hello"[..]).request(Some(5));
     assert_eq!(request.unwrap().body(), b"hello");
 }
 

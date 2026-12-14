@@ -4,22 +4,13 @@ use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use http::Method;
 use http::header::{CONTENT_LENGTH, CONTENT_TYPE};
-use http::{Method, Version};
 use lunarlight_moth::{Body, Limits, RouteError};
 use lunarlight_rand::SystemRandom;
 
 use super::*;
-
-/// A body that breaks off whenever it is read, which a request whose body
-/// must not be read is sent with.
-struct Broken;
-
-impl Read for Broken {
-    fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
-        Err(io::Error::new(io::ErrorKind::ConnectionReset, "the client went away"))
-    }
-}
+use crate::testing::{Broken, received};
 
 /// The body of a request that has none.
 const NONE: &[u8] = b"";
@@ -62,22 +53,6 @@ fn app() -> Result<App<Context>, RouteError> {
         .get("/waits", waits)
 }
 
-/// A request of `method` to `url`, with `headers` and `body`.
-fn received<'h, R: Read>(
-    method: &'h Method,
-    url: &'h str,
-    headers: &'h [(HeaderName, HeaderValue)],
-    body: R,
-) -> Received<'h, impl Iterator<Item = (&'h HeaderName, &'h HeaderValue)>, R> {
-    Received {
-        method,
-        url,
-        version: Version::HTTP_11,
-        headers: headers.iter().map(|(name, value)| (name, value)),
-        body,
-    }
-}
-
 /// What the application `built` answers `method` to `path` with, with
 /// `headers` and `body`.
 fn answered<C: Send + Sync + 'static>(
@@ -97,8 +72,8 @@ fn answer(method: &Method, path: &str, body: impl Read) -> Response {
     answered(app(), method, path, &[], body).unwrap()
 }
 
-/// Why the tests' application `built` did not answer `method` to `path`
-/// with `body`.
+/// Why the application `built` did not answer `method` to `path`, sent with
+/// a body that breaks off where it is read.
 fn unserved<C>(built: Result<App<C>, RouteError>, method: &Method, path: &str) -> Unserved
 where
     C: Send + Sync + 'static,
