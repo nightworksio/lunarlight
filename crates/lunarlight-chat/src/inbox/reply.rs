@@ -107,6 +107,13 @@ impl Target {
         seen: Seen,
     ) -> Result<Request, Error> {
         let vendor = self.vendor;
+        // Where the target reaches its vendor's API: a Matrix or Teams
+        // answer goes there alone, and Discord's goes to its own otherwise.
+        let api = match &self.way {
+            Way::Api { base, .. } => Some(base.as_str()),
+            _ => None,
+        };
+        let unsupported = || Error::of(Kind::Unsupported, vendor);
         match to {
             To::Slack { url } => {
                 let shown = match seen {
@@ -122,10 +129,7 @@ impl Target {
                 Ok(self.tokenless(request, body))
             }
             To::Discord { application, token } => {
-                let base = match &self.way {
-                    Way::Api { base, .. } => base.as_str(),
-                    _ => DISCORD_API,
-                };
+                let base = api.unwrap_or(DISCORD_API);
                 let hook = SecretText::plain(format!("{base}/webhooks/{}/", segment(application)))
                     .and_secret(Secret::named(TOKEN, segment(token.expose())));
                 let content = ("content", New::String(part.body()));
@@ -155,9 +159,7 @@ impl Target {
                 event,
                 thread,
             } => {
-                let Way::Api { base, .. } = &self.way else {
-                    return Err(Error::of(Kind::Unsupported, vendor));
-                };
+                let base = api.ok_or_else(unsupported)?;
                 let place_of = u64::try_from(index).unwrap_or(u64::MAX);
                 let txn = Parts::new(Framing::BigEndian, ANSWER_TXN)
                     .part(event.as_str())
@@ -173,9 +175,7 @@ impl Target {
                 conversation,
                 activity,
             } => {
-                let Way::Api { base, .. } = &self.way else {
-                    return Err(Error::of(Kind::Unsupported, vendor));
-                };
+                let base = api.ok_or_else(unsupported)?;
                 // The service an activity named is answered on the bot's own
                 // origin alone, and a base with no origin every reader
                 // agrees on has none.
