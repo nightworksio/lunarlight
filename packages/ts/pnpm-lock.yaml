@@ -315,8 +315,6 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
-  clock: {}
-
   cbor:
     dependencies:
       '@nightworksio/lunarlight-bytes':
@@ -340,6 +338,8 @@ importers:
       '@nightworksio/lunarlight-secret':
         specifier: workspace:^
         version: link:../secret
+
+  clock: {}
 
   codegen:
     dependencies:
