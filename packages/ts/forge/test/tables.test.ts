@@ -58,7 +58,6 @@ test("the constants are the crate's own, each time in whole seconds", () => {
         ENTRY_KINDS,
         EVENT_KINDS,
         FORGEJO_PAGE,
-        FORGES,
         GITHUB_API,
         GITHUB_MEDIA,
         GITHUB_PUSHED,
@@ -85,4 +84,8 @@ test("the constants are the crate's own, each time in whole seconds", () => {
         RELEASE_ACTIONS,
         SEVERITIES,
     });
+});
+
+test("the forges are gitconfig's, which every component names a forge by", () => {
+    expect(tables('gitconfig')).toEqual({ FORGES });
 });

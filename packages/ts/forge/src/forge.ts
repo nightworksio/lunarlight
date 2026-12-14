@@ -50,7 +50,8 @@ export const MOST_ANSWER_BYTES: number = 8 << 20;
 /**
  * A forge, by its name in every language: GitHub, a GitHub Enterprise Server or a GHE.com tenant
  * (`github`); GitLab.com or a self-managed GitLab (`gitlab`); Forgejo, such as Codeberg, or Gitea,
- * whose API is the same for what is asked here (`forgejo`).
+ * whose API is the same for what is asked here (`forgejo`). The names are those of the Rust
+ * crates' one `Forge`, `lunarlight-gitconfig`'s, which every component names a forge by.
  */
 export type Forge = 'github' | 'gitlab' | 'forgejo';
 
