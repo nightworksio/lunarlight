@@ -35,10 +35,7 @@ impl Secret {
     /// of the secret itself.
     #[must_use]
     pub fn new(value: &[u8], name: Option<&str>) -> Self {
-        Self(match name {
-            Some(name) => lunarlight_secret::Secret::named(name, value),
-            None => lunarlight_secret::Secret::new(value),
-        })
+        Self(lunarlight_secret::Secret::named_if(name, value))
     }
 
     /// What the configuration calls it, where it has a name.
@@ -81,10 +78,7 @@ impl Secret {
         let value = std::str::from_utf8(self.expose()).map_err(|_| {
             Failure::new(Failure::REQUEST, "a secret held in a text is not UTF-8")
         })?;
-        Ok(match self.name() {
-            Some(name) => lunarlight_secret::Secret::named(name, value),
-            None => lunarlight_secret::Secret::new(value),
-        })
+        Ok(lunarlight_secret::Secret::named_if(self.name(), value))
     }
 }
 
