@@ -13,7 +13,7 @@ import { SchemaError } from './error.ts';
 import { held } from './found.ts';
 import type { Decimal } from './number.ts';
 import type { Regex } from './regex.ts';
-import { equal, type Held, heldOf, type Said } from './value.ts';
+import { equal, type Held, heldOf, type Member, type Said } from './value.ts';
 
 /**
  * Where a value is off its schema: the keyword it does not meet, the keyword's place in the schema,
@@ -84,6 +84,9 @@ export function checked(schema: Schema, text: string): Failure | undefined {
         found.span,
     );
 }
+
+/** A schema, and the value or part of a value it is applied to. */
+type Applied = readonly [number, Held];
 
 /** Off at the schema `id`, by `keyword`, at `value`. */
 function off(id: number, keyword: string, value: Held): Found {
@@ -245,6 +248,23 @@ class Run {
         return undefined;
     }
 
+    /**
+     * The first place found off where each schema of `applied` is applied to the value it is paired
+     * with, in the order they come: a keyword that applies schemas to parts of the value answers
+     * with the place found within them.
+     */
+    #firstOff(deeper: number, ...applied: Iterable<Applied>[]): Found | undefined {
+        for (const pairs of applied) {
+            for (const [schema, part] of pairs) {
+                const found = this.apply(schema, part, deeper);
+                if (found !== undefined) {
+                    return found;
+                }
+            }
+        }
+        return undefined;
+    }
+
     /** The keywords of an array. */
     #listed(
         id: number,
@@ -253,54 +273,64 @@ class Run {
         value: Held,
         deeper: number,
     ): Found | undefined {
-        const length = items.length;
-        if (keywords.maxItems !== undefined && length > keywords.maxItems) {
+        return (
+            this.#counted(id, keywords, items, value) ??
+            this.#firstOff(deeper, itemsApplied(keywords, items)) ??
+            this.#contained(id, keywords, items, value, deeper)
+        );
+    }
+
+    /** How many items an array has, and whether any is there twice. */
+    #counted(
+        id: number,
+        keywords: Keywords,
+        items: readonly Held[],
+        value: Held,
+    ): Found | undefined {
+        if (keywords.maxItems !== undefined && items.length > keywords.maxItems) {
             return off(id, 'maxItems', value);
         }
-        if (keywords.minItems !== undefined && length < keywords.minItems) {
+        if (keywords.minItems !== undefined && items.length < keywords.minItems) {
             return off(id, 'minItems', value);
         }
-        if (keywords.uniqueItems) {
-            for (const [at, one] of items.entries()) {
-                for (let later = at + 1; later < length; later += 1) {
-                    if (this.#equal(one, held(items, later))) {
-                        return off(id, 'uniqueItems', value);
-                    }
+        if (keywords.uniqueItems && this.#repeats(items)) {
+            return off(id, 'uniqueItems', value);
+        }
+        return undefined;
+    }
+
+    /** Whether an item of `items` equals one after it, each pair compared spent as work. */
+    #repeats(items: readonly Held[]): boolean {
+        for (const [at, one] of items.entries()) {
+            for (let later = at + 1; later < items.length; later += 1) {
+                if (this.#equal(one, held(items, later))) {
+                    return true;
                 }
             }
         }
-        for (const [at, schema] of keywords.prefixItems.entries()) {
-            const item = items[at];
-            if (item === undefined) {
-                break;
-            }
-            const found = this.apply(schema, item, deeper);
-            if (found !== undefined) {
-                return found;
-            }
+        return false;
+    }
+
+    /** `contains`, with how many items it asks to meet it at least and at most. */
+    #contained(
+        id: number,
+        keywords: Keywords,
+        items: readonly Held[],
+        value: Held,
+        deeper: number,
+    ): Found | undefined {
+        const { contains, minContains, maxContains } = keywords;
+        if (contains === undefined) {
+            return undefined;
         }
-        if (keywords.items !== undefined) {
-            for (const item of items.slice(keywords.prefixItems.length)) {
-                const found = this.apply(keywords.items, item, deeper);
-                if (found !== undefined) {
-                    return found;
-                }
-            }
+        const count = items.filter(
+            (item) => this.apply(contains, item, deeper) === undefined,
+        ).length;
+        if (count < (minContains ?? 1)) {
+            return off(id, minContains === undefined ? 'contains' : 'minContains', value);
         }
-        if (keywords.contains !== undefined) {
-            let count = 0;
-            for (const item of items) {
-                if (this.apply(keywords.contains, item, deeper) === undefined) {
-                    count += 1;
-                }
-            }
-            if (count < (keywords.minContains ?? 1)) {
-                const keyword = keywords.minContains === undefined ? 'contains' : 'minContains';
-                return off(id, keyword, value);
-            }
-            if (keywords.maxContains !== undefined && count > keywords.maxContains) {
-                return off(id, 'maxContains', value);
-            }
+        if (maxContains !== undefined && count > maxContains) {
+            return off(id, 'maxContains', value);
         }
         return undefined;
     }
@@ -326,111 +356,177 @@ class Run {
             return byKey.get(name);
         };
         const has = (name: string): boolean => lookUp(name) !== undefined;
+        return (
+            this.#present(id, keywords, has, value) ??
+            this.#firstOff(
+                deeper,
+                propertiesApplied(keywords, lookUp),
+                this.#patternsApplied(keywords, members),
+                this.#additionalApplied(keywords, members),
+                namesApplied(keywords, members),
+                dependentApplied(keywords, has, value),
+            )
+        );
+    }
+
+    /** `required` and `dependentRequired`: the members an object has to have. */
+    #present(
+        id: number,
+        keywords: Keywords,
+        has: (name: string) => boolean,
+        value: Held,
+    ): Found | undefined {
         if (keywords.required.some((name) => !has(name))) {
             return off(id, 'required', value);
         }
-        for (const [name, needs] of keywords.dependentRequired) {
-            if (has(name) && needs.some((need) => !has(need))) {
-                return off(id, 'dependentRequired', value);
-            }
-        }
-        for (const [name, schema] of keywords.properties) {
-            const member = lookUp(name);
-            const found = member === undefined ? undefined : this.apply(schema, member, deeper);
-            if (found !== undefined) {
-                return found;
-            }
-        }
+        const lacking = keywords.dependentRequired.some(
+            ([name, needs]) => has(name) && needs.some((need) => !has(need)),
+        );
+        return lacking ? off(id, 'dependentRequired', value) : undefined;
+    }
+
+    /** `patternProperties`: each member's value, held to the schema of each pattern its key meets. */
+    *#patternsApplied(keywords: Keywords, members: readonly Member[]): Generator<Applied> {
         for (const member of members) {
             for (const [pattern, schema] of keywords.patternProperties) {
                 if (this.#search(pattern, member.key)) {
-                    const found = this.apply(schema, member.value, deeper);
-                    if (found !== undefined) {
-                        return found;
-                    }
+                    yield [schema, member.value];
                 }
             }
         }
-        if (keywords.additionalProperties !== undefined) {
-            for (const member of members) {
-                // Looked up among the names at once, and spent as a lookup.
-                this.#spend(1);
-                if (keywords.named.has(member.key)) {
-                    continue;
-                }
-                const matched = keywords.patternProperties.some(([pattern]) =>
-                    this.#search(pattern, member.key),
-                );
-                const found = matched
-                    ? undefined
-                    : this.apply(keywords.additionalProperties, member.value, deeper);
-                if (found !== undefined) {
-                    return found;
-                }
+    }
+
+    /**
+     * `additionalProperties`: the value of each member that neither `properties` names nor a
+     * pattern of `patternProperties` meets.
+     */
+    *#additionalApplied(keywords: Keywords, members: readonly Member[]): Generator<Applied> {
+        const additional = keywords.additionalProperties;
+        if (additional === undefined) {
+            return;
+        }
+        for (const member of members) {
+            // Looked up among the names at once, and spent as a lookup.
+            this.#spend(1);
+            if (
+                !keywords.named.has(member.key) &&
+                !keywords.patternProperties.some(([pattern]) => this.#search(pattern, member.key))
+            ) {
+                yield [additional, member.value];
             }
         }
-        if (keywords.propertyNames !== undefined) {
-            for (const member of members) {
-                const key: Held = {
-                    span: member.keySpan,
-                    said: { kind: 'string', text: member.key },
-                };
-                const found = this.apply(keywords.propertyNames, key, deeper);
-                if (found !== undefined) {
-                    return found;
-                }
-            }
-        }
-        for (const [name, schema] of keywords.dependentSchemas) {
-            const found = has(name) ? this.apply(schema, value, deeper) : undefined;
-            if (found !== undefined) {
-                return found;
-            }
-        }
-        return undefined;
     }
 
     /** `allOf`, `anyOf`, `oneOf`, `not`, and `if` with `then` and `else`. */
     #combined(id: number, keywords: Keywords, value: Held, deeper: number): Found | undefined {
-        for (const schema of keywords.allOf) {
-            const found = this.apply(schema, value, deeper);
-            if (found !== undefined) {
-                return found;
-            }
-        }
-        if (
-            keywords.anyOf.length > 0 &&
-            !keywords.anyOf.some((schema) => this.apply(schema, value, deeper) === undefined)
-        ) {
+        return (
+            this.#firstOff(
+                deeper,
+                keywords.allOf.map((schema): Applied => [schema, value]),
+            ) ??
+            this.#counting(id, keywords, value, deeper) ??
+            this.#conditioned(keywords, value, deeper)
+        );
+    }
+
+    /**
+     * `anyOf`, `oneOf` and `not`, which count how many of their schemas a value meets and so
+     * answer as themselves.
+     */
+    #counting(id: number, keywords: Keywords, value: Held, deeper: number): Found | undefined {
+        const meets = (schema: number): boolean => this.apply(schema, value, deeper) === undefined;
+        const { anyOf, oneOf, not } = keywords;
+        if (anyOf.length > 0 && !anyOf.some(meets)) {
             return off(id, 'anyOf', value);
         }
-        if (keywords.oneOf.length > 0) {
-            let met = 0;
-            for (const schema of keywords.oneOf) {
-                if (this.apply(schema, value, deeper) === undefined) {
-                    met += 1;
-                    if (met > 1) {
-                        return off(id, 'oneOf', value);
-                    }
-                }
-            }
-            if (met === 0) {
-                return off(id, 'oneOf', value);
-            }
+        if (oneOf.length > 0 && !exactlyOne(oneOf, meets)) {
+            return off(id, 'oneOf', value);
         }
-        if (keywords.not !== undefined && this.apply(keywords.not, value, deeper) === undefined) {
+        if (not !== undefined && meets(not)) {
             return off(id, 'not', value);
         }
-        if (keywords.when !== undefined) {
-            const branch =
-                this.apply(keywords.when, value, deeper) === undefined
-                    ? keywords.whenMet
-                    : keywords.otherwise;
-            if (branch !== undefined) {
-                return this.apply(branch, value, deeper);
+        return undefined;
+    }
+
+    /** `if`, and the value held to `then` where it meets it and to `else` where it does not. */
+    #conditioned(keywords: Keywords, value: Held, deeper: number): Found | undefined {
+        if (keywords.when === undefined) {
+            return undefined;
+        }
+        const branch =
+            this.apply(keywords.when, value, deeper) === undefined
+                ? keywords.whenMet
+                : keywords.otherwise;
+        return branch === undefined ? undefined : this.apply(branch, value, deeper);
+    }
+}
+
+/**
+ * Whether exactly one of `schemas` is met, asking no more of them once a second one is, so that
+ * the work spent stops there.
+ */
+function exactlyOne(schemas: readonly number[], meets: (schema: number) => boolean): boolean {
+    let met = 0;
+    for (const schema of schemas) {
+        if (meets(schema)) {
+            met += 1;
+            if (met > 1) {
+                return false;
             }
         }
-        return undefined;
+    }
+    // None met more than one, so one met where any did.
+    return met !== 0;
+}
+
+/**
+ * `prefixItems` and `items`: each item paired with the schema of its place, or past them with
+ * the schema of every other, up to the first item no schema is for.
+ */
+function* itemsApplied(keywords: Keywords, items: readonly Held[]): Generator<Applied> {
+    for (const [at, item] of items.entries()) {
+        const schema = keywords.prefixItems[at] ?? keywords.items;
+        if (schema === undefined) {
+            return;
+        }
+        yield [schema, item];
+    }
+}
+
+/** `properties`: the value of each member it names that the object has, in the order it names them. */
+function* propertiesApplied(
+    keywords: Keywords,
+    lookUp: (name: string) => Held | undefined,
+): Generator<Applied> {
+    for (const [name, schema] of keywords.properties) {
+        const member = lookUp(name);
+        if (member !== undefined) {
+            yield [schema, member];
+        }
+    }
+}
+
+/** `propertyNames`: each member's key, held as the string it is. */
+function* namesApplied(keywords: Keywords, members: readonly Member[]): Generator<Applied> {
+    const names = keywords.propertyNames;
+    if (names === undefined) {
+        return;
+    }
+    for (const member of members) {
+        yield [names, { span: member.keySpan, said: { kind: 'string', text: member.key } }];
+    }
+}
+
+/** `dependentSchemas`: the object itself, held to the schema of each member it has. */
+function* dependentApplied(
+    keywords: Keywords,
+    has: (name: string) => boolean,
+    value: Held,
+): Generator<Applied> {
+    for (const [name, schema] of keywords.dependentSchemas) {
+        if (has(name)) {
+            yield [schema, value];
+        }
     }
 }
 
