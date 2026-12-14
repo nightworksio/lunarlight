@@ -1,0 +1,71 @@
+{
+  "component": "http",
+  "case": "session/signed/handed/refused-with-the-status-it-is-told",
+  "input": {
+    "session": {
+      "opening": "handed",
+      "sign_in": null,
+      "header": "X-Session-Id",
+      "refused_with": 403
+    },
+    "runs": [
+      [
+        "https://rpc.example/rpc",
+        "https://rpc.example/rpc"
+      ]
+    ],
+    "answers": [
+      {
+        "status": 409,
+        "headers": [
+          [
+            "X-Session-Id",
+            "id1"
+          ]
+        ]
+      },
+      {
+        "status": 403,
+        "headers": [
+          [
+            "X-Session-Id",
+            "id2"
+          ]
+        ]
+      },
+      {
+        "status": 200,
+        "headers": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": [
+        {
+          "request": "GET https://rpc.example/rpc",
+          "cookie": null,
+          "header": null
+        },
+        {
+          "request": "GET https://rpc.example/rpc",
+          "cookie": null,
+          "header": null
+        },
+        {
+          "request": "GET https://rpc.example/rpc",
+          "cookie": null,
+          "header": "id2"
+        }
+      ],
+      "runs": [
+        {
+          "found": [
+            409,
+            200
+          ]
+        }
+      ]
+    }
+  }
+}

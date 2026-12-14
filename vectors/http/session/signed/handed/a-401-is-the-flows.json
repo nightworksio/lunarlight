@@ -1,0 +1,46 @@
+{
+  "component": "http",
+  "case": "session/signed/handed/a-401-is-the-flows",
+  "input": {
+    "session": {
+      "opening": "handed",
+      "sign_in": null,
+      "header": "X-Session-Id",
+      "refused_with": null
+    },
+    "runs": [
+      [
+        "https://rpc.example/rpc"
+      ]
+    ],
+    "answers": [
+      {
+        "status": 401,
+        "headers": [
+          [
+            "X-Session-Id",
+            "id1"
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": [
+        {
+          "request": "GET https://rpc.example/rpc",
+          "cookie": null,
+          "header": null
+        }
+      ],
+      "runs": [
+        {
+          "found": [
+            401
+          ]
+        }
+      ]
+    }
+  }
+}

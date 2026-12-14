@@ -1,0 +1,55 @@
+{
+  "component": "http",
+  "case": "session/signed/handed/its-header-read-in-any-case",
+  "input": {
+    "session": {
+      "opening": "handed",
+      "sign_in": null,
+      "header": "X-Session-Id",
+      "refused_with": null
+    },
+    "runs": [
+      [
+        "https://rpc.example/rpc"
+      ]
+    ],
+    "answers": [
+      {
+        "status": 409,
+        "headers": [
+          [
+            "x-session-id",
+            "id1"
+          ]
+        ]
+      },
+      {
+        "status": 200,
+        "headers": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": [
+        {
+          "request": "GET https://rpc.example/rpc",
+          "cookie": null,
+          "header": null
+        },
+        {
+          "request": "GET https://rpc.example/rpc",
+          "cookie": null,
+          "header": "id1"
+        }
+      ],
+      "runs": [
+        {
+          "found": [
+            200
+          ]
+        }
+      ]
+    }
+  }
+}

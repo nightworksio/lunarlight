@@ -1,0 +1,66 @@
+{
+  "component": "http",
+  "case": "session/signed/sign-in/a-token-carried-in-a-header",
+  "input": {
+    "session": {
+      "opening": "sign_in",
+      "sign_in": "https://api.example/login",
+      "header": "X-Auth-Token",
+      "refused_with": null
+    },
+    "runs": [
+      [
+        "https://api.example/a",
+        "https://api.example/b"
+      ]
+    ],
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-Auth-Token",
+            "t1"
+          ]
+        ]
+      },
+      {
+        "status": 200,
+        "headers": []
+      },
+      {
+        "status": 200,
+        "headers": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": [
+        {
+          "request": "POST https://api.example/login",
+          "cookie": null,
+          "header": null
+        },
+        {
+          "request": "GET https://api.example/a",
+          "cookie": null,
+          "header": "t1"
+        },
+        {
+          "request": "GET https://api.example/b",
+          "cookie": null,
+          "header": "t1"
+        }
+      ],
+      "runs": [
+        {
+          "found": [
+            200,
+            200
+          ]
+        }
+      ]
+    }
+  }
+}

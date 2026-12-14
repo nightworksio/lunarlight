@@ -1,0 +1,59 @@
+{
+  "component": "http",
+  "case": "session/signed/handed/with-the-cookies-it-sets",
+  "input": {
+    "session": {
+      "opening": "handed",
+      "sign_in": null,
+      "header": "X-Session-Id",
+      "refused_with": null
+    },
+    "runs": [
+      [
+        "https://rpc.example/rpc"
+      ]
+    ],
+    "answers": [
+      {
+        "status": 409,
+        "headers": [
+          [
+            "X-Session-Id",
+            "id1"
+          ],
+          [
+            "Set-Cookie",
+            "csrf=c1"
+          ]
+        ]
+      },
+      {
+        "status": 200,
+        "headers": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": [
+        {
+          "request": "GET https://rpc.example/rpc",
+          "cookie": null,
+          "header": null
+        },
+        {
+          "request": "GET https://rpc.example/rpc",
+          "cookie": "csrf=c1",
+          "header": "id1"
+        }
+      ],
+      "runs": [
+        {
+          "found": [
+            200
+          ]
+        }
+      ]
+    }
+  }
+}

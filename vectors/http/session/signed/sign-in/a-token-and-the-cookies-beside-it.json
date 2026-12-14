@@ -1,0 +1,82 @@
+{
+  "component": "http",
+  "case": "session/signed/sign-in/a-token-and-the-cookies-beside-it",
+  "input": {
+    "session": {
+      "opening": "sign_in",
+      "sign_in": "https://api.example/login",
+      "header": "X-Auth-Token",
+      "refused_with": null
+    },
+    "runs": [
+      [
+        "https://api.example/a"
+      ]
+    ],
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-Auth-Token",
+            "t1"
+          ],
+          [
+            "Set-Cookie",
+            "lang=nl"
+          ]
+        ]
+      },
+      {
+        "status": 401,
+        "headers": []
+      },
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-Auth-Token",
+            "t2"
+          ]
+        ]
+      },
+      {
+        "status": 200,
+        "headers": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": [
+        {
+          "request": "POST https://api.example/login",
+          "cookie": null,
+          "header": null
+        },
+        {
+          "request": "GET https://api.example/a",
+          "cookie": "lang=nl",
+          "header": "t1"
+        },
+        {
+          "request": "POST https://api.example/login",
+          "cookie": "lang=nl",
+          "header": null
+        },
+        {
+          "request": "GET https://api.example/a",
+          "cookie": "lang=nl",
+          "header": "t2"
+        }
+      ],
+      "runs": [
+        {
+          "found": [
+            200
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "component": "http",
+  "case": "session/signed/sign-in/kept-for-a-later-flow",
+  "input": {
+    "session": {
+      "opening": "sign_in",
+      "sign_in": "https://api.example/login",
+      "header": null,
+      "refused_with": null
+    },
+    "runs": [
+      [
+        "https://api.example/a"
+      ],
+      [
+        "https://api.example/b"
+      ]
+    ],
+    "answers": [
+      {
+        "status": 204,
+        "headers": [
+          [
+            "Set-Cookie",
+            "SESSION=s1"
+          ]
+        ]
+      },
+      {
+        "status": 200,
+        "headers": []
+      },
+      {
+        "status": 200,
+        "headers": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": [
+        {
+          "request": "POST https://api.example/login",
+          "cookie": null,
+          "header": null
+        },
+        {
+          "request": "GET https://api.example/a",
+          "cookie": "SESSION=s1",
+          "header": null
+        },
+        {
+          "request": "GET https://api.example/b",
+          "cookie": "SESSION=s1",
+          "header": null
+        }
+      ],
+      "runs": [
+        {
+          "found": [
+            200
+          ]
+        },
+        {
+          "found": [
+            200
+          ]
+        }
+      ]
+    }
+  }
+}

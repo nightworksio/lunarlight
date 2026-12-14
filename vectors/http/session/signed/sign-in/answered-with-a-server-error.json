@@ -1,0 +1,40 @@
+{
+  "component": "http",
+  "case": "session/signed/sign-in/answered-with-a-server-error",
+  "input": {
+    "session": {
+      "opening": "sign_in",
+      "sign_in": "https://api.example/login",
+      "header": null,
+      "refused_with": null
+    },
+    "runs": [
+      [
+        "https://api.example/a"
+      ]
+    ],
+    "answers": [
+      {
+        "status": 500,
+        "headers": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": [
+        {
+          "request": "POST https://api.example/login",
+          "cookie": null,
+          "header": null
+        }
+      ],
+      "runs": [
+        {
+          "error": "refused",
+          "status": 500
+        }
+      ]
+    }
+  }
+}

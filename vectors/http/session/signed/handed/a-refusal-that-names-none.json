@@ -1,0 +1,40 @@
+{
+  "component": "http",
+  "case": "session/signed/handed/a-refusal-that-names-none",
+  "input": {
+    "session": {
+      "opening": "handed",
+      "sign_in": null,
+      "header": "X-Session-Id",
+      "refused_with": null
+    },
+    "runs": [
+      [
+        "https://rpc.example/rpc"
+      ]
+    ],
+    "answers": [
+      {
+        "status": 409,
+        "headers": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": [
+        {
+          "request": "GET https://rpc.example/rpc",
+          "cookie": null,
+          "header": null
+        }
+      ],
+      "runs": [
+        {
+          "error": "unopened",
+          "status": 409
+        }
+      ]
+    }
+  }
+}

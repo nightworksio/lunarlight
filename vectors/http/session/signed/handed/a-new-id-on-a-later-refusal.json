@@ -1,0 +1,86 @@
+{
+  "component": "http",
+  "case": "session/signed/handed/a-new-id-on-a-later-refusal",
+  "input": {
+    "session": {
+      "opening": "handed",
+      "sign_in": null,
+      "header": "X-Session-Id",
+      "refused_with": null
+    },
+    "runs": [
+      [
+        "https://rpc.example/rpc"
+      ],
+      [
+        "https://rpc.example/rpc"
+      ]
+    ],
+    "answers": [
+      {
+        "status": 409,
+        "headers": [
+          [
+            "X-Session-Id",
+            "id1"
+          ]
+        ]
+      },
+      {
+        "status": 200,
+        "headers": []
+      },
+      {
+        "status": 409,
+        "headers": [
+          [
+            "X-Session-Id",
+            "id2"
+          ]
+        ]
+      },
+      {
+        "status": 200,
+        "headers": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": [
+        {
+          "request": "GET https://rpc.example/rpc",
+          "cookie": null,
+          "header": null
+        },
+        {
+          "request": "GET https://rpc.example/rpc",
+          "cookie": null,
+          "header": "id1"
+        },
+        {
+          "request": "GET https://rpc.example/rpc",
+          "cookie": null,
+          "header": "id1"
+        },
+        {
+          "request": "GET https://rpc.example/rpc",
+          "cookie": null,
+          "header": "id2"
+        }
+      ],
+      "runs": [
+        {
+          "found": [
+            200
+          ]
+        },
+        {
+          "found": [
+            200
+          ]
+        }
+      ]
+    }
+  }
+}

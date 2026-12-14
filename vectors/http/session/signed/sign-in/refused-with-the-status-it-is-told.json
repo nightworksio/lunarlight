@@ -1,0 +1,95 @@
+{
+  "component": "http",
+  "case": "session/signed/sign-in/refused-with-the-status-it-is-told",
+  "input": {
+    "session": {
+      "opening": "sign_in",
+      "sign_in": "https://api.example/login",
+      "header": null,
+      "refused_with": 403
+    },
+    "runs": [
+      [
+        "https://api.example/a"
+      ],
+      [
+        "https://api.example/a"
+      ]
+    ],
+    "answers": [
+      {
+        "status": 204,
+        "headers": [
+          [
+            "Set-Cookie",
+            "SESSION=s1"
+          ]
+        ]
+      },
+      {
+        "status": 401,
+        "headers": []
+      },
+      {
+        "status": 403,
+        "headers": []
+      },
+      {
+        "status": 204,
+        "headers": [
+          [
+            "Set-Cookie",
+            "SESSION=s2"
+          ]
+        ]
+      },
+      {
+        "status": 200,
+        "headers": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": [
+        {
+          "request": "POST https://api.example/login",
+          "cookie": null,
+          "header": null
+        },
+        {
+          "request": "GET https://api.example/a",
+          "cookie": "SESSION=s1",
+          "header": null
+        },
+        {
+          "request": "GET https://api.example/a",
+          "cookie": "SESSION=s1",
+          "header": null
+        },
+        {
+          "request": "POST https://api.example/login",
+          "cookie": "SESSION=s1",
+          "header": null
+        },
+        {
+          "request": "GET https://api.example/a",
+          "cookie": "SESSION=s2",
+          "header": null
+        }
+      ],
+      "runs": [
+        {
+          "found": [
+            401
+          ]
+        },
+        {
+          "found": [
+            200
+          ]
+        }
+      ]
+    }
+  }
+}

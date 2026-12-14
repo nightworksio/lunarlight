@@ -307,6 +307,23 @@
 //! where it is let through, and `{ "error" }`, `host` or `origin`, where
 //! it is refused.
 //!
+//! A case of `session/signed/` is flows sent one after another through one
+//! session: `input` has `session`, `{ "opening", "sign_in", "header",
+//! "refused_with" }`, how it is opened, `sign_in` where a `POST` to the URL
+//! `sign_in` signs in and `handed` where the answer that refuses a request
+//! hands it in the header `header`, the header it rides in, or `null`
+//! where it rides in cookies, and the status that refuses it, or `null`
+//! for `401` where it is signed in to and `409` where it is handed;
+//! `runs`, the URLs each flow asks for in turn with `GET`; and `answers`,
+//! `{ "status", "headers" }`, which answer the requests sent in the order
+//! they are sent, each of them. `expect` is `{ "ok": { "sent", "runs" }
+//! }`: each request sent, `{ "request", "cookie", "header" }`, its method
+//! and URL, its `Cookie` and the header the session rides in, each `null`
+//! where it carries none, and what each flow came to, `{ "found" }`, the
+//! status each of its URLs was answered with, or `{ "error", "status" }`,
+//! `refused` or `unopened` and the status of the answer that opened no
+//! session.
+//!
 //! A case of `proxy/` is what a proxy in front of a server says.
 //!
 //! - `proxy/client/…`: `input` has `peer`, the address that connected,
@@ -345,6 +362,10 @@ mod proxy;
 #[cfg(test)]
 #[path = "vectors/range.rs"]
 mod range;
+
+#[cfg(test)]
+#[path = "vectors/session.rs"]
+mod session;
 
 #[cfg(test)]
 mod runner {
@@ -428,6 +449,9 @@ mod runner {
         pub(crate) peer: Option<String>,
         pub(crate) trusted: Option<Vec<String>>,
         pub(crate) listening: Option<crate::local::Place>,
+        pub(crate) session: Option<crate::session::Setup>,
+        pub(crate) runs: Option<Vec<Vec<String>>>,
+        pub(crate) answers: Option<Vec<crate::session::Answered>>,
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -705,6 +729,7 @@ mod runner {
             "local" => crate::local::answer(input),
             "proxy" => crate::proxy::answer(case, input),
             "range" => crate::range::answer(case, input),
+            "session" => crate::session::answer(input),
             "token" => {
                 let text = input.text.as_deref().expect("the vector names a text");
                 json!({ "ok": lunarlight_http::is_token(text) })
