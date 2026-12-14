@@ -69,15 +69,18 @@ function held(engine: Engine): Vector[] {
 
 /**
  * The vectors of a part of the engine the build carries. A build may leave out a part, as one with
- * `webhook` and without `webhook-id-token` leaves out the check of an ID token, and the package
- * answers that part with its own code: its cases are passed over here, and the build with the part
- * answers them. The cases of signing are passed over by every build here: the webhook package's own
+ * `webhook` and without `webhook-id-token` leaves out the check of an ID token and of the Bot
+ * Framework's, and the package answers that part with its own code: its cases are passed over
+ * here, and the build with the part answers them. The cases of signing are passed over by every build here: the webhook package's own
  * vectors sign each through the build with `webhook-sign`.
  */
 function carried(all: Vector[]): Vector[] {
     const apart: readonly (readonly [string, string])[] = [
         ...(glue.checkIdToken === undefined
-            ? [['id_token', 'webhook-id-token, which the build leaves out'] as const]
+            ? ([
+                  ['id_token', 'webhook-id-token, which the build leaves out'],
+                  ['bot_framework', 'webhook-id-token, which the build leaves out'],
+              ] as const)
             : []),
         ['sign', 'signing, which the webhook package signs through webhook-sign'],
     ];

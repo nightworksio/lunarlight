@@ -53,6 +53,7 @@ export interface Engines {
     readonly verifyToken?: (request: string) => Verified;
     readonly checkIdToken?: (request: string) => { verified(): Verified };
     readonly screenIdToken?: (request: string) => string;
+    readonly checkBotFramework?: (request: string) => { verified(): Verified };
     readonly once?: (
         verified: Verified,
         seen: { insert(id: string): Promise<boolean> },
@@ -335,20 +336,24 @@ function refusal(readStatements: (bytes: Uint8Array, options: string) => string,
 }
 
 async function webhook(engines: Engines, input: Fields): Promise<unknown> {
-    const { openid, id_token, seen, body, body_base64, now, ...rest } = fields(input, [
-        'vendor',
-        'scheme',
-        'headers',
-        'body',
-        'body_base64',
-        'keys',
-        'now',
-        'method',
-        'url',
-        'seen',
-        'openid',
-        'id_token',
-    ]);
+    const { openid, id_token, bot_framework, seen, body, body_base64, now, ...rest } = fields(
+        input,
+        [
+            'vendor',
+            'scheme',
+            'headers',
+            'body',
+            'body_base64',
+            'keys',
+            'now',
+            'method',
+            'url',
+            'seen',
+            'openid',
+            'id_token',
+            'bot_framework',
+        ],
+    );
     let verified: Verified;
     if (id_token !== undefined) {
         const { screen, jwks, ...rules } = fields(id_token);
@@ -359,6 +364,9 @@ async function webhook(engines: Engines, input: Fields): Promise<unknown> {
         }
         const request = JSON.stringify({ ...rules, jwks, now });
         verified = present(engines.checkIdToken)(request).verified();
+    } else if (bot_framework !== undefined) {
+        const request = JSON.stringify({ ...fields(bot_framework), headers: rest['headers'], now });
+        verified = present(engines.checkBotFramework)(request).verified();
     } else if (openid === undefined) {
         const bytes =
             body === undefined ? decoded(text(body_base64)) : new TextEncoder().encode(text(body));
