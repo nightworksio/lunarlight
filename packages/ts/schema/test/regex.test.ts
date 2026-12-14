@@ -252,7 +252,12 @@ test('a class is merged and complemented over every code point', () => {
     expect(Class.of([[0, LAST]]).complement().ranges).toEqual([]);
     expect(Class.of([]).complement().ranges).toEqual([[0, LAST]]);
     expect(Class.of([[0, 5]]).complement().ranges).toEqual([[6, LAST]]);
-    expect(Class.of([[2, 4], [2, 3]]).ranges).toEqual([[2, 4]]);
+    expect(
+        Class.of([
+            [2, 4],
+            [2, 3],
+        ]).ranges,
+    ).toEqual([[2, 4]]);
     expect(Class.escaped('x')).toBeUndefined();
     expect(Class.one(7).holds(7)).toBe(true);
 });

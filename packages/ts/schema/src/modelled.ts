@@ -84,8 +84,7 @@ export function modelOf(schema: Schema): Model {
         const keywords = schema.keywords(id);
         if (document >= 0) {
             const stem = stemOf(schema.documents[document] ?? '');
-            const typed =
-                keywords?.present.some((key) => !ONLY_DEFINITIONS.includes(key)) === true;
+            const typed = keywords?.present.some((key) => !ONLY_DEFINITIONS.includes(key)) === true;
             if (typed && stem !== '') {
                 name(id, stem);
             }

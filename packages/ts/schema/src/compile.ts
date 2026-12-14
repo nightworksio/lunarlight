@@ -2,13 +2,7 @@
 // every reference resolved.
 
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
-import {
-    type Document,
-    JsonError,
-    type Node,
-    Pointer,
-    parse,
-} from '@nightworksio/lunarlight-json';
+import { type Document, JsonError, type Node, Pointer, parse } from '@nightworksio/lunarlight-json';
 
 import { checked, type Failure } from './check.ts';
 import { type Kind, SchemaError } from './error.ts';

@@ -59,8 +59,7 @@ type Atom = { readonly one: number } | { readonly set: Class };
 
 const isAsciiLetter = (one: string | undefined): boolean =>
     one !== undefined && /^[A-Za-z]$/.test(one);
-const isAsciiDigit = (one: string | undefined): boolean =>
-    one !== undefined && /^[0-9]$/.test(one);
+const isAsciiDigit = (one: string | undefined): boolean => one !== undefined && /^[0-9]$/.test(one);
 
 /** The value of `one` as a digit of `radix`, ten or sixteen. */
 function digit(one: string | undefined, radix: number): number | undefined {

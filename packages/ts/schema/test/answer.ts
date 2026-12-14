@@ -68,9 +68,7 @@ export function places(error: unknown): Readonly<Record<string, unknown>> {
         ['at', error.at],
         ['keyword', error.keyword],
     ];
-    return Object.fromEntries(
-        named.filter(([, place]) => place !== undefined && place !== ''),
-    );
+    return Object.fromEntries(named.filter(([, place]) => place !== undefined && place !== ''));
 }
 
 /** A refusal as a vector writes one within its answer. */
