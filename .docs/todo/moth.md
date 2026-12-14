@@ -42,8 +42,10 @@ P9.96 and P9.100. Before P10.18: P9.97.
 - [ ] **P10.7 `moth-fastly`.** (M) Fastly Compute over `fastly`, with
       `store-fastly-kv`, moving `lunarlight-moth-fastly` into a workspace
       of its own when it takes `fastly`, as `store-fastly-kv` is.
-- [ ] **P10.8 `moth-lambda`.** (M) AWS Lambda over `lambda_runtime`, with
-      `store-dynamodb`, SQS and EventBridge rules.
+- [ ] **P10.8 `moth-lambda`.** (M) AWS Lambda over the kit's
+      `aws-lambda` runtime, with `store-dynamodb`, SQS and EventBridge
+      rules. The owner's choice: the kit's own runtime, not AWS's
+      `lambda_runtime`.
 - [ ] **P10.9 The test host and host conformance.** (L) A host in the
       test's process over `testkit`'s fakes and `cassette`'s recordings,
       and one suite CI runs against every real host: natively, in
