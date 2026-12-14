@@ -99,6 +99,8 @@ A message of `format` has:
 | `arguments` | Its values: text, numbers, and lists of text. |
 | `isolate` | `false` when no characters are written that keep the direction of a value from moving the text around it. They are written in MF2, and not in MF1. |
 | `needs` | What the answer needs beside the engine: the data locales write `numbers`, `lists` or `dates` with. An implementation that can be built without it passes over these then. |
+| `answer` | What `:test:answer` answers when it is asked to format: see below. |
+| `selection` | What `:test:answer` answers when it is asked to select. |
 
 Its answer has one or more of these, and an implementation is asked no other:
 
@@ -108,6 +110,7 @@ Its answer has one or more of these, and an implementation is asked no other:
 | `parts` | The message in parts. Text is itself. |
 | `errors` | The errors, each its kind and its place. |
 | `an_error` | Kinds, of which at least one is among the errors. |
+| `refused` | The kind of the error for which the message is not written at all: `request`, where an application's function answers in no shape a function's answer has. It stands alone. |
 
 A part that is not text is an object with one of `value`, `isolate`, `fallback`,
 and for markup `open`, `close` and `standalone`. It can have an `id`, a
@@ -150,6 +153,30 @@ A value that cannot be written has `bad_option` as the error that stops it.
 text or number it is given as it is, resolves to it, and selects; without one
 it fails with `bad_operand`. Asked to select, it matches the key that is the
 locale it is given, as its tag is written, and finds no key bad.
+
+It uses a fifth, `:test:answer`, which answers what the message's `answer`
+and `selection` hold, as they are: an object is the host's own map of
+fields, such as an object in TypeScript and an array in PHP, and `null` is
+its null. What every implementation makes of an answer is the same:
+
+- An answer is text alone, or an object of `value`, `text`, `options`,
+  `direction`, `selects` and `errors` and no other field, and `value` and
+  `text` are there and not null. A selection is an object of `matches` and
+  `bad` and no other field, and `matches` is there.
+- `direction` that is null is not there. Every other field that is null,
+  or is there with another type than its own, is refused: `options` an
+  object, `direction` text, `selects` true or false, and `errors`,
+  `matches` and `bad` lists of text.
+- A value is read last, so that of an answer with two faults the other is
+  the one refused.
+
+A runner whose functions answer in types of their own passes over an
+answer its types cannot hold: the crate's, whose functions answer in
+Rust's, passes over every message with `answer`; Go's passes over an
+answer that is neither text nor an object, and an answer or a selection
+with a null, with a field of another name or of another type than its own,
+or without `text` or `matches`; and Python's passes over a selection with a
+field of another name, or without `matches`.
 
 ## Placeholders
 

@@ -34,6 +34,146 @@
       {
         "message": ".local $x = {|a| :test:locale} .match $x en {{English}} nl {{Dutch}} * {{other}}",
         "locale": "en"
+      },
+      {
+        "message": ".local $x = {|a| :test:locale} .match $x nl {{Dutch}} nl-NL {{Dutch of the Netherlands}} * {{other}}",
+        "locale": "nl-nl"
+      },
+      {
+        "message": ".local $x = {|a| :test:locale} .match $x nl {{Dutch}} nl-NL {{Dutch of the Netherlands}} * {{other}}",
+        "locale": "NL"
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "direction": 5}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "direction": "up"}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "direction": null}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "selects": 1}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "selects": null}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "options": null}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "errors": null}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "errors": ["nope"]}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"text": "a", "selects": true}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": null, "text": "a"}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a"}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": {"error": "nope"}}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": true, "text": {"error": "nope"}}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "colour": "red"}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": 5
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": "b"
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "b", "options": {}, "direction": "rtl", "selects": false, "errors": ["bad_option"]}
+      },
+      {
+        "message": ".local $x = {|x| :test:answer} .match $x a {{A}} * {{other}}",
+        "locale": "en",
+        "answer": {"value": "a", "text": "a", "selects": true},
+        "selection": {"matches": ["a"]}
+      },
+      {
+        "message": ".local $x = {|x| :test:answer} .match $x a {{A}} * {{other}}",
+        "locale": "en",
+        "answer": {"value": "a", "text": "a", "selects": true},
+        "selection": {"matches": ["a"], "bad": null}
+      },
+      {
+        "message": ".local $x = {|x| :test:answer} .match $x a {{A}} * {{other}}",
+        "locale": "en",
+        "answer": {"value": "a", "text": "a", "selects": true},
+        "selection": {"matches": "a"}
+      },
+      {
+        "message": ".local $x = {|x| :test:answer} .match $x a {{A}} * {{other}}",
+        "locale": "en",
+        "answer": {"value": "a", "text": "a", "selects": true},
+        "selection": {"bad": ["a"]}
+      },
+      {
+        "message": ".local $x = {|x| :test:answer} .match $x a {{A}} * {{other}}",
+        "locale": "en",
+        "answer": {"value": "a", "text": "a", "selects": true},
+        "selection": {"matches": ["a"], "colour": 1}
       }
     ]
   },
@@ -45,7 +185,31 @@
       {"errors": [], "text": "1.0"},
       {"errors": [["bad_option", 0, 35]], "text": "{|1|}"},
       {"errors": [], "text": "Dutch"},
-      {"errors": [], "text": "English"}
+      {"errors": [], "text": "English"},
+      {"errors": [], "text": "Dutch of the Netherlands"},
+      {"errors": [], "text": "Dutch"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"errors": [], "text": "a"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"errors": [], "text": "b"},
+      {"errors": [["bad_option", 0, 18]], "parts": [{"value": "b", "direction": "rtl"}]},
+      {"errors": [], "text": "A"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"}
     ]
   }
 }
