@@ -45,8 +45,10 @@
 //! ```
 //!
 //! and `build/` holds `worker.js`, written from [`ENTRY`], beside the
-//! `app.js` and `app_bg.wasm` that `wasm-bindgen` wrote. The Worker's
-//! configuration names `worker.js` as its main module.
+//! `app.js`, the `app_bg.wasm` and the `snippets/` that `wasm-bindgen`
+//! wrote: `snippets/` holds the JavaScript a crate writes inline, which
+//! `app.js` imports, as the `worker` crate does for its own start. The
+//! Worker's configuration names `worker.js` as its main module.
 //!
 //! # One application for each isolate
 //!

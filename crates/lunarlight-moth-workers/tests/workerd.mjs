@@ -8,7 +8,7 @@
 // `npm install miniflare` ran. The wasm-bindgen on the PATH must be the version in
 // Cargo.lock, and says so where it is not.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -37,11 +37,19 @@ const within = (promise) => Promise.race([promise, sleep(5000).then(() => undefi
 const out = mkdtempSync(join(tmpdir(), "lunarlight-"));
 try {
   execFileSync("wasm-bindgen", ["--target", "web", "--out-dir", out, "--out-name", "app", JSON.parse(wasm)]);
+  // The JavaScript a crate writes inline, such as the worker crate's own
+  // start, is a module of its own under snippets/, which app.js imports.
+  const snippets = existsSync(join(out, "snippets"))
+    ? readdirSync(join(out, "snippets"), { recursive: true })
+        .filter((path) => path.endsWith(".js"))
+        .map((path) => join("snippets", path))
+    : [];
   const worker = new Miniflare({
     modules: [
       { type: "ESModule", path: "worker.js", contents: readFileSync(join(crate, "worker.js"), "utf8") },
       { type: "ESModule", path: "app.js", contents: readFileSync(join(out, "app.js"), "utf8") },
       { type: "CompiledWasm", path: "app_bg.wasm", contents: readFileSync(join(out, "app_bg.wasm")) },
+      ...snippets.map((path) => ({ type: "ESModule", path, contents: readFileSync(join(out, path), "utf8") })),
     ],
     d1Databases: ["DB"],
     durableObjects: { HELD: { className: "Held", useSQLite: true } },
