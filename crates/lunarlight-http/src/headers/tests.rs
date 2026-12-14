@@ -228,3 +228,28 @@ fn a_header_s_fault_is_worded_by_its_rule_and_its_byte() {
     assert_eq!(HeaderKind::Name.name(), "name");
     assert_eq!(HeaderKind::Value.name(), "value");
 }
+
+#[test]
+fn a_value_received_as_bytes_is_read_a_character_for_each_byte() {
+    let headers = Headers::received_bytes([
+        ("X-Note", &b"caf\xe9"[..]),
+        ("X-Said", "caf\u{e9}".as_bytes()),
+        ("Content-Type", &b"text/plain"[..]),
+        ("X-High", &[0x80, 0xff, b'a'][..]),
+    ]);
+    assert_eq!(read(&headers, "x-note").as_deref(), Some("caf\u{e9}"));
+    // UTF-8 is not taken for itself: each of its bytes is a character.
+    assert_eq!(read(&headers, "x-said").as_deref(), Some("caf\u{c3}\u{a9}"));
+    assert_eq!(read(&headers, "x-high").as_deref(), Some("\u{80}\u{ff}a"));
+    // Held as received headers are: a secret unless known to carry none.
+    assert_eq!(headers.to_string().lines().nth(2), Some("Content-Type: text/plain"));
+    assert!(!headers.to_string().contains("caf"));
+    // Each character's number is the byte it was read from.
+    let back: Vec<u8> = read(&headers, "x-high")
+        .unwrap()
+        .chars()
+        .map(|c| u8::try_from(u32::from(c)).unwrap())
+        .collect();
+    assert_eq!(back, [0x80, 0xff, b'a']);
+    assert_eq!(isomorphic(b""), "");
+}

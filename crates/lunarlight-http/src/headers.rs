@@ -94,6 +94,45 @@ impl Headers {
         }
     }
 
+    /// The headers of a message that came from elsewhere, each value as
+    /// the bytes it arrived as, held as [`received`](Self::received) holds
+    /// them: each byte read as the character of its own number.
+    ///
+    /// That is how WHATWG's Fetch standard reads a header's value (its
+    /// "isomorphic decode"), and so how a script on `fetch` reads one. A
+    /// value past ASCII, which RFC 9110 §5.5 lets a message carry as
+    /// opaque bytes, is read the same by every client that hands its bytes
+    /// here, whatever they are: bytes that are no UTF-8 are not replaced,
+    /// and bytes that are UTF-8 are not taken for it, so a header is never
+    /// read as one thing by one client and another by the next, and is
+    /// written back as the bytes it arrived as. A header whose own grammar
+    /// says its value is UTF-8 is decoded by its reader from these
+    /// characters' numbers.
+    ///
+    /// ```
+    /// use lunarlight_http::Headers;
+    ///
+    /// let headers = Headers::received_bytes([
+    ///     ("X-Note", &b"caf\xe9"[..]),
+    ///     ("X-Said", "caf\u{e9}".as_bytes()),
+    /// ]);
+    /// let read = |name| headers.get(name).map(|value| value.expose().to_string());
+    /// assert_eq!(read("x-note").as_deref(), Some("caf\u{e9}"));
+    /// assert_eq!(read("x-said").as_deref(), Some("caf\u{c3}\u{a9}"));
+    /// ```
+    #[must_use]
+    pub fn received_bytes<N, B>(headers: impl IntoIterator<Item = (N, B)>) -> Self
+    where
+        N: Into<String>,
+        B: AsRef<[u8]>,
+    {
+        Self::received(
+            headers
+                .into_iter()
+                .map(|(name, value)| (name, isomorphic(value.as_ref()))),
+        )
+    }
+
     /// Adds the header `name`, after any it already has of that name, where
     /// it can be written as one header; where it cannot, it is not held and
     /// [`unsendable`](Self::unsendable) answers why.
@@ -333,6 +372,13 @@ impl fmt::Display for HeaderError {
 }
 
 impl std::error::Error for HeaderError {}
+
+/// `bytes` as text, each the character of its own number: what WHATWG's
+/// Fetch standard calls an isomorphic decode, which is how a header's value
+/// is read here, so it is written back as the bytes it was read as.
+pub(crate) fn isomorphic(bytes: &[u8]) -> String {
+    bytes.iter().copied().map(char::from).collect()
+}
 
 /// One header from elsewhere, its value held as its name allows.
 fn one_received(name: String, value: String) -> (String, SecretText) {

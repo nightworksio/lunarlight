@@ -27,7 +27,9 @@
 //!   [`Headers::unwritable`] says, and a client sends no request that
 //!   [`Request::unsendable`] names an [`HttpError`] for. A header received
 //!   is held to RFC 9110 alone where it is read back, as
-//!   [`Headers::malformed`] says.
+//!   [`Headers::malformed`] says, and one a client received as bytes is
+//!   read a character for each byte, as Fetch reads one
+//!   ([`Headers::received_bytes`]), so every client reads it alike.
 //! - An [`IdempotencyKey`], the name of one attempt at a change, which
 //!   [`Request::idempotent`] carries so that a service carries out a
 //!   request it receives twice once, and which a service reads.

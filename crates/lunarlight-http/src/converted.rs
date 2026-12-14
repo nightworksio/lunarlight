@@ -35,7 +35,7 @@ use http::uri::Scheme;
 use http::{StatusCode, Uri};
 
 use crate::base::{agreed, has_login, led, origin_of};
-use crate::headers::{HeaderError, HeaderKind, Headers};
+use crate::headers::{HeaderError, HeaderKind, Headers, isomorphic};
 use crate::method::Method;
 use crate::request::Request;
 use crate::response::Response;
@@ -171,14 +171,14 @@ impl<B: Into<Vec<u8>>> From<http::Response<B>> for Response {
 }
 
 /// The headers a server or a client built on the `http` crate received,
-/// held as [`Headers::received`] holds them, each value's bytes read as the
-/// characters of their own numbers. The values of one name come together,
-/// as that crate's map keeps them.
+/// held as [`Headers::received_bytes`] holds them, each value's bytes read
+/// as the characters of their own numbers. The values of one name come
+/// together, as that crate's map keeps them.
 impl From<&HeaderMap> for Headers {
     fn from(map: &HeaderMap) -> Self {
-        Self::received(
+        Self::received_bytes(
             map.iter()
-                .map(|(name, value)| (name.as_str(), isomorphic(value.as_bytes()))),
+                .map(|(name, value)| (name.as_str(), value.as_bytes())),
         )
     }
 }
@@ -194,13 +194,6 @@ impl From<Method> for http::Method {
             Method::Delete => Self::DELETE,
         }
     }
-}
-
-/// `bytes` as text, each the character of its own number: what WHATWG's
-/// Fetch standard calls an isomorphic decode, which is how a header's value
-/// is read here, so it is written back as the bytes it was read as.
-fn isomorphic(bytes: &[u8]) -> String {
-    bytes.iter().copied().map(char::from).collect()
 }
 
 /// The method `method` is, where it is one of the six this crate names. A
