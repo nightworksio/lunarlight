@@ -214,7 +214,7 @@ class Run {
         }
         if (
             keywords.enumeration !== undefined &&
-            !this.#listed(keywords.enumeration, keywords.strings, value)
+            !this.#enumerates(keywords.enumeration, keywords.strings, value)
         ) {
             return off(id, 'enum', value);
         }
@@ -227,7 +227,7 @@ class Run {
      * value of many strings held to an `enum` of many is checked in time that does not grow with
      * how many it lists.
      */
-    #listed(values: readonly Held[], strings: ReadonlySet<string>, value: Held): boolean {
+    #enumerates(values: readonly Held[], strings: ReadonlySet<string>, value: Held): boolean {
         const { said } = value;
         if (said.kind === 'string') {
             this.#spend(1);
