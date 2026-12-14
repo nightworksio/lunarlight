@@ -50,12 +50,13 @@ impl Block {
 }
 
 impl Block {
-    /// The crate's `block`.
-    fn of(block: &lunarlight_jsonld::Block) -> Self {
+    /// The crate's `block`, its place told in the bytes of the page
+    /// `repaired` reads.
+    fn of(block: &lunarlight_jsonld::Block, repaired: &Repaired) -> Self {
         let span = block.span();
         Self {
-            start: span.start,
-            end: span.end,
+            start: repaired.fetched(span.start),
+            end: repaired.fetched(span.end),
             text: block.text().to_owned(),
         }
     }
@@ -156,6 +157,46 @@ impl Skipped {
     }
 }
 
+/// Where the bytes of a page that are not UTF-8 stand in its text as it
+/// is read, each piece as one U+FFFD, so that a place in that text is told
+/// in the bytes the page was fetched as: for each U+FFFD, the byte of the
+/// text after it and the byte of the page after the piece it stands for.
+#[derive(Default)]
+struct Repaired(Vec<(usize, usize)>);
+
+impl Repaired {
+    /// `html` read as UTF-8, each piece that is not replaced by U+FFFD as
+    /// `String::from_utf8_lossy` replaces it, and where each piece is.
+    fn read(html: &[u8]) -> (String, Self) {
+        let mut text = String::with_capacity(html.len());
+        let mut repaired = Vec::new();
+        let mut fetched = 0_usize;
+        for chunk in html.utf8_chunks() {
+            text.push_str(chunk.valid());
+            let invalid = chunk.invalid();
+            fetched = fetched
+                .saturating_add(chunk.valid().len())
+                .saturating_add(invalid.len());
+            if !invalid.is_empty() {
+                text.push(char::REPLACEMENT_CHARACTER);
+                repaired.push((text.len(), fetched));
+            }
+        }
+        (text, Self(repaired))
+    }
+
+    /// The byte of the page that `at`, a byte of its text as it is read,
+    /// stands at. A place the crate names is at the edge of a character,
+    /// so none is inside a U+FFFD.
+    fn fetched(&self, at: usize) -> usize {
+        let before = self.0.partition_point(|&(text, _)| text <= at);
+        let last = before.checked_sub(1).and_then(|last| self.0.get(last));
+        last.map_or(at, |&(text, fetched)| {
+            fetched.saturating_add(at.saturating_sub(text))
+        })
+    }
+}
+
 /// What a page's blocks say, read as JSON once, when it is first asked:
 /// the nodes, each sharing its block's text, and the blocks skipped with
 /// `json`'s refusal of each.
@@ -197,6 +238,7 @@ impl Read {
 #[php(no_constructor, modifier = made_by_factories)]
 pub struct Page {
     page: lunarlight_jsonld::Page,
+    repaired: Repaired,
     read: OnceLock<Read>,
 }
 
@@ -204,15 +246,18 @@ pub struct Page {
 /// holds, which PHP never makes of a final class of an extension.
 impl Default for Page {
     fn default() -> Self {
-        Self::of(lunarlight_jsonld::read("", &lunarlight_jsonld::Options::new()))
+        let page = lunarlight_jsonld::read("", &lunarlight_jsonld::Options::new());
+        Self::of(page, Repaired::default())
     }
 }
 
 impl Page {
-    /// The crate's `page`, its blocks not yet read as JSON.
-    fn of(page: lunarlight_jsonld::Page) -> Self {
+    /// The crate's `page`, read from a text `repaired` tells the bytes of,
+    /// its blocks not yet read as JSON.
+    fn of(page: lunarlight_jsonld::Page, repaired: Repaired) -> Self {
         Self {
             page,
+            repaired,
             read: OnceLock::new(),
         }
     }
@@ -230,20 +275,22 @@ impl Page {
 
     /// The JSON-LD blocks of `html`, the bytes a page was fetched as, found
     /// as a browser finds them, within `options`, or the crate's own. Bytes
-    /// that are not UTF-8 are read as U+FFFD, and every byte a block's
-    /// place counts is of the page as it is read. A block ends where a
+    /// that are not UTF-8 are read as U+FFFD, and a block's place and a
+    /// stop's are told in the bytes `html` holds. A block ends where a
     /// browser ends it, at its first `</script`, so one with `</script` in
     /// a string is skipped; a script in a comment or in an element whose
     /// text is raw is no block.
     pub fn read(html: BinarySlice<u8>, options: Option<&Options>) -> Self {
-        let html = String::from_utf8_lossy(html.into());
-        Self::of(lunarlight_jsonld::read(&html, &Options::or_own(options)))
+        let (text, repaired) = Repaired::read(html.into());
+        let page = lunarlight_jsonld::read(&text, &Options::or_own(options));
+        Self::of(page, repaired)
     }
 
     /// Every block found, in order.
     #[php(getter)]
     pub fn get_blocks(&self) -> Vec<Block> {
-        self.page.blocks().iter().map(Block::of).collect()
+        let blocks = self.page.blocks().iter();
+        blocks.map(|block| Block::of(block, &self.repaired)).collect()
     }
 
     /// Where reading the page stopped before its end, or `null` where the
@@ -252,7 +299,7 @@ impl Page {
     pub fn get_stop(&self) -> Option<Stop> {
         self.page.stop().map(|stop| Stop {
             kind: stop.kind(),
-            at: stop.at(),
+            at: self.repaired.fetched(stop.at()),
             line: stop.line(),
         })
     }

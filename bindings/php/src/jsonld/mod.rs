@@ -3,7 +3,8 @@
 //! and JSON written into a script, over the crate.
 //!
 //! A page is taken as the bytes it was fetched as, and read as UTF-8 with
-//! U+FFFD for what is not, as the crate reads a text. What a block says may
+//! U+FFFD for what is not, as the crate reads a text; a block's place and a
+//! stop's are told in those bytes. What a block says may
 //! be anything a page holds, so a block and a node show where they are and
 //! never what they say: their texts are methods, not properties, and a
 //! refusal holds numbers at most. A text that is not JSON, a script's or a

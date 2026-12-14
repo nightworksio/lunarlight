@@ -265,9 +265,10 @@ namespace Lunarlight\JsonLd {
 
         /**
          * The JSON-LD blocks of `html`, the bytes a page was fetched as, found as a browser finds
-         * them, within `options`, or the crate's own. Bytes that are not UTF-8 are read as U+FFFD. A
-         * block ends where a browser ends it, at its first `</script`, so one with `</script` in a
-         * string is skipped; a script in a comment or in an element whose text is raw is no block.
+         * them, within `options`, or the crate's own. Bytes that are not UTF-8 are read as U+FFFD, and
+         * a block's place and a stop's are told in the bytes `html` holds. A block ends where a
+         * browser ends it, at its first `</script`, so one with `</script` in a string is skipped; a
+         * script in a comment or in an element whose text is raw is no block.
          */
         public static function read(string $html, ?Options $options = null): self {}
 

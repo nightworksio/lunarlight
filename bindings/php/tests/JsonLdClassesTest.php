@@ -152,6 +152,14 @@ final class JsonLdClassesTest extends TestCase
         $page = Page::read("<p>\xff</p>" . self::OPEN . '{"a":"' . "\xe9" . '"}</script>');
         self::assertSame("{\"a\":\"\u{fffd}\"}", $page->blocks[0]->text());
         self::assertSame([], $page->skipped());
+        // A place is told in the bytes the page was fetched as, not in its text as it is read.
+        self::assertSame([43, 52], [$page->blocks[0]->start, $page->blocks[0]->end]);
+        $cut = Page::read("<p>\xff\xfe</p><p");
+        self::assertNotNull($cut->stop);
+        self::assertSame(['syntax', 9, 1], [$cut->stop->kind(), $cut->stop->at, $cut->stop->pageLine]);
+        $next = Page::read("\xff<p");
+        self::assertNotNull($next->stop);
+        self::assertSame(1, $next->stop->at);
     }
 
     public function testADurationIsReadAndWrittenExactly(): void
