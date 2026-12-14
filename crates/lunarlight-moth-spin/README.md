@@ -43,6 +43,11 @@ no further than one byte past the application's body limit, and not at
 all where its `Content-Length` announces more, so that the application
 refuses it `413` without the host holding it whole.
 
+Once its answer is sent, and once a tick has run, the component does the
+work the application does once it has answered, through
+`lunarlight_moth::App::afterwards`, as all that is held: the instance
+ends when the entry returns, so nothing is kept for the next.
+
 ## What the host hands the application
 
 `Host`, which exists only on `wasm32-wasip2`, holds the component's

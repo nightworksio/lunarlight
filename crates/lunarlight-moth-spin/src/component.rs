@@ -5,7 +5,8 @@
 use std::fmt::Display;
 
 use lunarlight_clock::SystemClock;
-use lunarlight_moth::{App, Level, Line, Taken, Unserved};
+use lunarlight_http::Boxed;
+use lunarlight_moth::{App, Level, Line, Taken, Then, Unserved};
 use wasip2::exports::http::incoming_handler::{IncomingRequest, ResponseOutparam};
 use wasip2::http::types::{Fields, IncomingBody, OutgoingBody, OutgoingResponse};
 use wasip2::io::streams::StreamError;
@@ -85,26 +86,33 @@ pub fn serve<C, E>(
     E: Display,
 {
     let mut notes = Vec::new();
-    let sent = answered(configure, build, request, &mut notes);
+    let (sent, after) = answered(configure, build, request, &mut notes);
     notes::write(&notes);
     send(out, &sent);
+    // The answer is sent, and the component ends once this returns, so
+    // the work no request waits for is done now, all that is held of it.
+    // A send that waits for nothing is cut, as what sends it counts.
+    if let Some(work) = after {
+        run(work).ok();
+    }
 }
 
-/// What the application answers `request`, or what the component answers
-/// in its place where it cannot answer it.
+/// What the application answers `request`, and the work it does once it
+/// has answered; or what the component answers in its place where it
+/// cannot answer it, and no work.
 fn answered<C, E>(
     configure: fn(Config) -> Config,
     build: impl FnOnce(&Host) -> Result<App<C>, E>,
     request: &IncomingRequest,
     notes: &mut Vec<Line>,
-) -> Sent
+) -> (Sent, Option<Boxed<'static, ()>>)
 where
     C: Send + Sync + 'static,
     E: Display,
 {
     let (_host, app) = match started(configure, build, notes) {
         Ok(started) => started,
-        Err(unserved) => return Sent::unserved(unserved),
+        Err(unserved) => return (Sent::unserved(unserved), None),
     };
     let head = head_of(request);
     let is_head = head.method == "HEAD";
@@ -113,21 +121,21 @@ where
         Err(unreceived) => {
             let line = format!("{}: {unreceived}", Unserved::Unread);
             notes.push(app.host_line(Level::Warning, &line));
-            return Sent::unserved(Unserved::Unread);
+            return (Sent::unserved(Unserved::Unread), None);
         }
     };
     let Some(body) = read(request, app.taken(asked_for.headers())) else {
         let line = format!("{}: its body broke off", Unserved::Unread);
         notes.push(app.host_line(Level::Warning, &line));
-        return Sent::unserved(Unserved::Unread);
+        return (Sent::unserved(Unserved::Unread), None);
     };
     *asked_for.body_mut() = body;
     match run(app.answer(asked_for)) {
-        Ok(response) => Sent::of(response, is_head),
+        Ok(response) => (Sent::of(response, is_head), app.afterwards(Then::Stops)),
         Err(stalled) => {
             let line = format!("the request was not answered: {stalled}");
             notes.push(app.host_line(Level::Error, &line));
-            Sent::unserved(Unserved::Waited)
+            (Sent::unserved(Unserved::Waited), None)
         }
     }
 }
@@ -261,5 +269,10 @@ where
         let level = if failed { Level::Error } else { Level::Info };
         app.host_line(level, &line)
     }));
+    // The component ends once the tick returns, so the work the jobs left
+    // to do is done now, all that is held of it.
+    if let Some(work) = app.afterwards(Then::Stops) {
+        run(work).ok();
+    }
     ticked.said()
 }
