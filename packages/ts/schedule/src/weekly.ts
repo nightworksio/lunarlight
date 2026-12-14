@@ -23,12 +23,24 @@ const WEEK = 7 * DAY;
 const NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /**
- * How many days before and after the one an instant falls on a stretch is looked for: a stretch is
- * shorter than a week, and the next starts within a week, or two where one falls wholly in a gap
- * the clocks skip. No zone skips more than one day, and none skips twice within weeks, so the
- * stretch after one that falls in a gap is never joined to another by a second gap.
+ * How many days before the one an instant falls on a stretch that holds it may start, as the
+ * crate's `tables.json` holds it: two weeks. The parts hold the wall clock for less than a week
+ * without a break, so the stretch of it that holds the instant, or comes next, starts within a week
+ * before it. Where the clocks skip the minutes between that stretch and the one before, the two are
+ * one, which starts within the week before that: the same stretch a week earlier is the earliest it
+ * can take in, as taking in an earlier one would need the same minutes of the week skipped twice, a
+ * week apart, and no zone of the time zone database does that.
  */
-const DAYS_BEFORE = 8;
+const DAYS_BEFORE = 14;
+
+/**
+ * How many days after the one an instant falls on the stretch after it is looked for, as the
+ * crate's `tables.json` holds it: two weeks. The next stretch ends within a week of the instant, or
+ * of the day after where the clocks went back across midnight. Where the clocks skip that stretch
+ * whole, or skip the minutes between it and the one after, the next ends within a week of it. No
+ * zone of the time zone database skips or repeats more than a day, and in none do two changes of
+ * its clocks fall close enough together for a third week to be needed.
+ */
 const DAYS_AFTER = 14;
 
 /** The day `name` names, from Monday as 0. */

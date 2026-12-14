@@ -276,6 +276,18 @@ describe('Weekly', () => {
         expect(window.holdsNow(new StoppedClock(utc('2026-01-16T12:00:00Z')))).toBe(false);
     });
 
+    test('a stretch the clocks join starts two weeks back', () => {
+        // A week but for a minute on Sunday, 02:30, which is skipped on 29 March 2026, when
+        // Amsterdam's clocks go from 02:00 to 03:00: the weeks either side are one stretch.
+        const window = Weekly.parse(
+            'Sun 02:31-00:00; Mon-Sat; Sun 00:00-02:30',
+            'Europe/Amsterdam',
+        );
+        const joined = ['2026-03-22T01:31:00.000Z', '2026-04-05T00:30:00.000Z'];
+        expect(stretch(window, '2026-03-23T12:00:00Z')).toEqual(joined);
+        expect(stretch(window, '2026-04-04T23:00:00Z')).toEqual(joined);
+    });
+
     test('parts the clocks bring together are one stretch', () => {
         const window = Weekly.parse('Sat 22:00-02:10; Sun 02:40-08:00', 'Europe/Amsterdam');
         const spring = ['2026-03-28T21:00:00.000Z', '2026-03-29T06:00:00.000Z'];
