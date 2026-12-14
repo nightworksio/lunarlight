@@ -130,6 +130,12 @@ interface Branch {
     readonly object: boolean;
 }
 
+/** A tagged union's tag, and each of its branches with the value it holds under the tag. */
+interface Tagging {
+    readonly tag: string;
+    readonly variants: readonly (readonly [Branch, string])[];
+}
+
 /**
  * Whether an option of a union is its null option: `"type": "null"` and nothing else that says
  * what a value is. An option that says more is read as any other, so what it says beside is
@@ -448,9 +454,9 @@ class Reader {
                 object: isObject(reached),
             });
         }
-        const tag = this.#tagOf(branches);
+        const tagging = this.#tagOf(branches);
         let shape: Shape;
-        if (tag === undefined) {
+        if (tagging === undefined) {
             const types: Type[] = [];
             for (const [at, one] of alone.entries()) {
                 const branch = branches[at];
@@ -479,18 +485,16 @@ class Reader {
             }
             shape = { kind: 'untagged', options: merged };
         } else {
-            const variants: Variant[] = [];
-            for (const branch of branches) {
-                if (branch === undefined) {
-                    continue;
-                }
-                const held = branch.properties.find(([name]) => name === tag)?.[1];
-                const value = this.#constant(held) ?? '';
-                const fields = this.#fields(branch.properties, branch.required, [tag]);
-                const rest = this.#rest(branch.additional);
-                variants.push({ value, doc: branch.doc, fields: { fields, rest } });
-            }
-            shape = { kind: 'tagged', tag, variants };
+            const { tag, variants } = tagging;
+            shape = {
+                kind: 'tagged',
+                tag,
+                variants: variants.map(([branch, value]): Variant => {
+                    const fields = this.#fields(branch.properties, branch.required, [tag]);
+                    const rest = this.#rest(branch.additional);
+                    return { value, doc: branch.doc, fields: { fields, rest } };
+                }),
+            };
         }
         const one: Type = { kind: 'inline', shape };
         return nullable ? { kind: 'nullable', inner: one } : one;
@@ -538,30 +542,41 @@ class Reader {
 
     /**
      * The name every branch holds a string constant of its own under and requires, the first of
-     * the first branch's names that is: what tells the variants of a tagged union apart, which a
-     * constant two branches hold would not. Every branch reads as an object, since a variant is
-     * one.
+     * the first branch's names that is, with each branch's constant: what tells the variants of a
+     * tagged union apart, which a constant two branches hold would not. Every branch reads as an
+     * object, since a variant is one.
      */
-    #tagOf(branches: readonly (Branch | undefined)[]): string | undefined {
+    #tagOf(branches: readonly (Branch | undefined)[]): Tagging | undefined {
         const [first] = branches;
         if (first === undefined) {
             return undefined;
         }
-        const tags = (name: string): boolean => {
-            const values = new Set<string>();
-            for (const branch of branches) {
-                if (branch === undefined || !branch.object || !branch.required.includes(name)) {
-                    return false;
-                }
-                const held = branch.properties.find(([known]) => known === name)?.[1];
-                const value = this.#constant(held);
-                if (value === undefined || values.has(value)) {
-                    return false;
-                }
-                values.add(value);
+        for (const [tag] of first.properties) {
+            const variants = this.#taggedBy(tag, branches);
+            if (variants !== undefined) {
+                return { tag, variants };
             }
-            return true;
-        };
-        return first.properties.map(([name]) => name).find(tags);
+        }
+        return undefined;
+    }
+
+    /** Each of `branches` with the string constant of its own it holds under `name`, if each does. */
+    #taggedBy(
+        name: string,
+        branches: readonly (Branch | undefined)[],
+    ): [Branch, string][] | undefined {
+        const variants: [Branch, string][] = [];
+        for (const branch of branches) {
+            if (branch === undefined || !branch.object || !branch.required.includes(name)) {
+                return undefined;
+            }
+            const held = branch.properties.find(([known]) => known === name)?.[1];
+            const value = this.#constant(held);
+            if (value === undefined || variants.some(([, known]) => known === value)) {
+                return undefined;
+            }
+            variants.push([branch, value]);
+        }
+        return variants;
     }
 }
