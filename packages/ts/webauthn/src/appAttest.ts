@@ -57,7 +57,7 @@ const FORMAT = 'apple-appattest';
 const CATEGORY = 'apple_validation_category_01';
 
 /** The extension naming the app's version. */
-const VERSION = 'apple_bundle_version_01';
+const APP_VERSION = 'apple_bundle_version_01';
 
 /** The members of a configuration's JSON, in the order they are read in. */
 const MEMBERS: readonly string[] = ['app_ids', 'environments', 'roots'];
@@ -338,7 +338,7 @@ function launchedBy(extensions: readonly (readonly [Item, Item])[]): Launched {
                 return refuse('authenticator_data');
             }
             validationCategory = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true);
-        } else if (named === VERSION) {
+        } else if (named === APP_VERSION) {
             bundleVersion = value.text() ?? refuse('authenticator_data');
         }
     }
