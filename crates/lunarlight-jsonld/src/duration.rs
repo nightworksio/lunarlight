@@ -209,10 +209,12 @@ pub fn write_duration(duration: Duration) -> String {
     let (hours, minutes, seconds) = (seconds / 3600, seconds % 3600 / 60, seconds % 60);
     let mut written = String::from("PT");
     if hours != 0 {
-        written.push_str(&format!("{hours}H"));
+        written.push_str(&hours.to_string());
+        written.push('H');
     }
     if minutes != 0 {
-        written.push_str(&format!("{minutes}M"));
+        written.push_str(&minutes.to_string());
+        written.push('M');
     }
     if seconds != 0 || nanoseconds != 0 || (hours == 0 && minutes == 0) {
         written.push_str(&seconds.to_string());
