@@ -103,15 +103,14 @@ impl Secret {
     /// A [`Failure`] of kind `request` where its value is not UTF-8. It
     /// quotes nothing of it.
     #[cfg(any(
-    feature = "doctor",
-    feature = "egress",
-    feature = "redact",
-    feature = "webhook"
-))]
+        feature = "doctor",
+        feature = "egress",
+        feature = "redact",
+        feature = "webhook"
+    ))]
     pub(crate) fn text(&self) -> Result<lunarlight_secret::Secret<String>, Failure> {
-        let value = std::str::from_utf8(self.expose()).map_err(|_| {
-            Failure::new(Failure::REQUEST, "a secret held in a text is not UTF-8")
-        })?;
+        let value = std::str::from_utf8(self.expose())
+            .map_err(|_| Failure::new(Failure::REQUEST, "a secret held in a text is not UTF-8"))?;
         Ok(lunarlight_secret::Secret::named_if(self.name(), value))
     }
 }
@@ -292,16 +291,15 @@ mod tests {
     }
 
     #[cfg(any(
-    feature = "doctor",
-    feature = "egress",
-    feature = "redact",
-    feature = "webhook"
-))]
+        feature = "doctor",
+        feature = "egress",
+        feature = "redact",
+        feature = "webhook"
+    ))]
     #[test]
     fn a_text_takes_each_secret_it_names_by_its_place() {
-        let read = |json: &str, secrets: &[&Secret]| {
-            text(serde_json::from_str(json).unwrap(), secrets)
-        };
+        let read =
+            |json: &str, secrets: &[&Secret]| text(serde_json::from_str(json).unwrap(), secrets);
         let named = Secret::new(KEY, Some("TOKEN"));
         let unnamed = Secret::new(b"second-secret", None);
         let plain = read(r#""Bearer x""#, &[]).unwrap();
@@ -325,7 +323,10 @@ mod tests {
         assert_eq!(unread.message, "a secret held in a text is not UTF-8");
         assert!(serde_json::from_str::<Written>(r#"[{ "plain": "a", "secret": 0 }]"#).is_err());
         let key = whole(&[&unnamed, &named], 1).unwrap();
-        assert_eq!((key.expose().as_str(), key.name()), ("hunter2-hunter2", Some("TOKEN")));
+        assert_eq!(
+            (key.expose().as_str(), key.name()),
+            ("hunter2-hunter2", Some("TOKEN"))
+        );
         assert!(handed(&[&named], 0).unwrap().same(&named));
         assert_eq!(whole(&[], 0).unwrap_err().kind, "request");
     }

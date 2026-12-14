@@ -256,7 +256,8 @@ mod tests {
         let both = {
             let desk = Arc::clone(&desk);
             async move {
-                let first = desk.call::<i64>(&json!({ "port": "numbers", "call": "first" }), "a number");
+                let first =
+                    desk.call::<i64>(&json!({ "port": "numbers", "call": "first" }), "a number");
                 let second =
                     desk.call::<i64>(&json!({ "port": "numbers", "call": "second" }), "a number");
                 let mut first = Box::pin(first);
@@ -285,7 +286,10 @@ mod tests {
     #[test]
     fn a_call_reads_the_answer_as_its_port_answers_or_declines() {
         let asking = |desk: Arc<Desk>| async move {
-            match desk.call::<i64>(&json!({ "port": "numbers", "call": "one" }), "a number").await {
+            match desk
+                .call::<i64>(&json!({ "port": "numbers", "call": "one" }), "a number")
+                .await
+            {
                 Ok(number) => Ok(number),
                 Err(Declined::Unreadable) => Err(Failure::new("refused", "unreadable")),
                 Err(Declined::Kind(kind)) => Err(Failure::new("refused", kind)),
@@ -297,7 +301,10 @@ mod tests {
         assert_eq!(done(task.answer(r#"{ "ok": 7 }"#)), Ok(7));
         let declined = asked(step(Arc::new(Desk::default())));
         let failure = done(declined.answer(r#"{ "error": "down" }"#)).unwrap_err();
-        assert_eq!((failure.kind, failure.message.as_str()), ("refused", "down"));
+        assert_eq!(
+            (failure.kind, failure.message.as_str()),
+            ("refused", "down")
+        );
         let unread = asked(step(Arc::new(Desk::default())));
         let failure = done(unread.answer(r#"{ "ok": "seven" }"#)).unwrap_err();
         assert_eq!(

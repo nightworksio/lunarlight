@@ -610,7 +610,9 @@ mod bot_framework {
     }
 
     fn accepted() -> Value {
-        request(include_str!("../../../../vectors/webhook/bot-framework/accepted.json"))
+        request(include_str!(
+            "../../../../vectors/webhook/bot-framework/accepted.json"
+        ))
     }
 
     #[test]
@@ -632,7 +634,12 @@ mod bot_framework {
         let headers = lent["headers"].as_array_mut().unwrap();
         let bearer = headers
             .iter_mut()
-            .find(|header| header[0].as_str().unwrap().eq_ignore_ascii_case("authorization"))
+            .find(|header| {
+                header[0]
+                    .as_str()
+                    .unwrap()
+                    .eq_ignore_ascii_case("authorization")
+            })
             .unwrap();
         let value = bearer[1].as_str().unwrap().to_owned();
         let token = Secret::new(value.strip_prefix("Bearer ").unwrap().as_bytes(), None);
@@ -654,8 +661,14 @@ mod bot_framework {
                 .map_err(|failure| failure.kind)
         };
         assert_eq!(kind(json!({ "cloud": "public" })), Ok(()));
-        assert_eq!(kind(json!({ "cloud": "us_government" })), Err("wrong_issuer"));
-        assert_eq!(kind(json!({ "app_id": "another-bot" })), Err("wrong_audience"));
+        assert_eq!(
+            kind(json!({ "cloud": "us_government" })),
+            Err("wrong_issuer")
+        );
+        assert_eq!(
+            kind(json!({ "app_id": "another-bot" })),
+            Err("wrong_audience")
+        );
         assert_eq!(kind(json!({ "channel": "webchat" })), Err("unknown_key"));
         assert_eq!(kind(json!({ "jwks": null })), Err("unusable_key"));
         assert_eq!(kind(json!({ "jwks": [] })), Err("unusable_key"));
@@ -689,7 +702,13 @@ mod bot_framework {
         moon["cloud"] = json!("moon");
         let delivered = check_bot_framework(&moon.to_string(), &[]).unwrap_err();
         let made = bot_framework_cloud("moon").unwrap_err();
-        assert_eq!((made.kind, &made.message), (delivered.kind, &delivered.message));
-        assert_eq!(made.message, r#"no cloud of the Bot Framework is named "moon""#);
+        assert_eq!(
+            (made.kind, &made.message),
+            (delivered.kind, &delivered.message)
+        );
+        assert_eq!(
+            made.message,
+            r#"no cloud of the Bot Framework is named "moon""#
+        );
     }
 }

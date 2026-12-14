@@ -46,7 +46,8 @@ impl Lent {
     /// The place of the text `value` writes, lent as a handle.
     fn place(&mut self, value: &Value) -> Value {
         let place = self.0.len();
-        self.0.push(Secret::new(value.as_str().unwrap().as_bytes(), None));
+        self.0
+            .push(Secret::new(value.as_str().unwrap().as_bytes(), None));
         json!(place)
     }
 

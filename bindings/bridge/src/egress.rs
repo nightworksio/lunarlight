@@ -216,7 +216,10 @@ impl Egress {
         let desk = Arc::new(Desk::default());
         let judge = Judge::new((), Asked(Arc::clone(&desk)), self.0.clone());
         suspended(desk, async move {
-            let sent = judge.opening(handshake).await.map_err(|why| refusal(&why))?;
+            let sent = judge
+                .opening(handshake)
+                .await
+                .map_err(|why| refusal(&why))?;
             Ok(written(&json!({
                 "url": pieces(&sent.url, &handed),
                 "addresses": shown(sent.addresses.as_deref()),
@@ -350,7 +353,9 @@ mod tests {
         let failed = dialed(r#"{ "error": "servfail" }"#).unwrap_err();
         assert_eq!(failed.kind, "unresolved");
         assert!(
-            failed.message.ends_with("the host's resolver answered servfail"),
+            failed
+                .message
+                .ends_with("the host's resolver answered servfail"),
             "{failed}"
         );
         let unread = dialed(r#"{ "ok": ["here"] }"#);
@@ -429,8 +434,8 @@ mod tests {
             serde_json::from_str::<Value>(&answer).unwrap(),
             json!({ "addresses": null, "url": [{ "plain": "wss://10.0.0.1/?token=" }, { "secret": 1 }] })
         );
-        let stray = SecretText::plain("wss://a/?t=")
-            .and_secret(lunarlight_secret::Secret::named("T", "x"));
+        let stray =
+            SecretText::plain("wss://a/?t=").and_secret(lunarlight_secret::Secret::named("T", "x"));
         assert_eq!(
             pieces(&stray, &[other]),
             json!([{ "plain": "wss://a/?t=" }, { "plain": "[REDACTED:T]" }])
@@ -457,7 +462,11 @@ mod tests {
         assert_eq!(refused.detail["reason"], "address");
         assert_eq!(refused.detail["at"], 0);
         assert!(!refused.message.contains("127.1"), "{refused}");
-        for wrong in [r#"{ "outward": "out" }"#, r#"{ "special_use": "maybe" }"#, "[]"] {
+        for wrong in [
+            r#"{ "outward": "out" }"#,
+            r#"{ "special_use": "maybe" }"#,
+            "[]",
+        ] {
             assert_eq!(Egress::new(wrong).unwrap_err().kind, "request", "{wrong}");
         }
     }

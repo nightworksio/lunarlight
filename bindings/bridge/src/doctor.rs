@@ -123,7 +123,8 @@ impl Report {
     /// failure with `fail`: 0 where it holds or was skipped.
     #[must_use]
     pub fn exit_code(&self, warn: u8, fail: u8) -> u8 {
-        self.0.exit_code(lunarlight_doctor::ExitCodes { warn, fail })
+        self.0
+            .exit_code(lunarlight_doctor::ExitCodes { warn, fail })
     }
 
     /// The report as lines for a person to read.

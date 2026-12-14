@@ -45,9 +45,7 @@ fn lent(presented: &serde_json::Value) -> (String, Vec<crate::secret::Secret>) {
 
 /// The ID token `presented` checked, its credentials lent as handles.
 #[cfg(feature = "webhook-id-token")]
-pub(crate) fn checked(
-    presented: &serde_json::Value,
-) -> Result<crate::webhook::IdToken, Failure> {
+pub(crate) fn checked(presented: &serde_json::Value) -> Result<crate::webhook::IdToken, Failure> {
     let (request, secrets) = lent(presented);
     crate::webhook::check_id_token(&request, &secrets.iter().collect::<Vec<_>>())
 }

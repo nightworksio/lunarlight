@@ -80,7 +80,10 @@ fn replayed(input: &Value, cassette: &Cassette) -> Value {
     }
     let unused: Vec<Value> = replay.finish().map_or_else(
         |strayed| {
-            let unused = strayed.detail["unused"].as_array().cloned().unwrap_or_default();
+            let unused = strayed.detail["unused"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
             unused.into_iter().map(|one| one["place"].clone()).collect()
         },
         |()| Vec::new(),

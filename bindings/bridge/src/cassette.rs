@@ -188,7 +188,10 @@ impl Cassette {
     /// was not handed or one whose value is not UTF-8.
     pub fn scrubbed(&self, scrub: &str, secrets: &[&Secret]) -> Result<Self, Failure> {
         let scrub = scrubbing(read(scrub)?, secrets)?;
-        scrub.scrubbed(&self.0).map(Self).map_err(|why| refused(&why))
+        scrub
+            .scrubbed(&self.0)
+            .map(Self)
+            .map_err(|why| refused(&why))
     }
 }
 
@@ -577,7 +580,9 @@ impl Http for Sender {
                     "the host's answer cannot be read",
                 )),
                 Err(Declined::Kind(kind)) => {
-                    let why = UnansweredKind::ALL.into_iter().find(|why| why.name() == kind);
+                    let why = UnansweredKind::ALL
+                        .into_iter()
+                        .find(|why| why.name() == kind);
                     let why = why.unwrap_or_else(|| {
                         desk.unreadable("the way a request went unanswered");
                         UnansweredKind::Broken

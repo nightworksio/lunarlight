@@ -128,7 +128,9 @@ fn a_scrub_takes_out_what_it_is_told_of_and_refuses_what_it_cannot() {
         "the request names the secret at 2, which the call was not handed"
     );
     let known = json!({ "rules": { "known": [0] } });
-    let refused = cassette.scrubbed(&known.to_string(), &[&token]).unwrap_err();
+    let refused = cassette
+        .scrubbed(&known.to_string(), &[&token])
+        .unwrap_err();
     assert_eq!(
         (refused.kind, refused.message.as_str()),
         (
@@ -193,7 +195,10 @@ fn a_replay_answers_what_matches_and_says_what_strayed() {
     // Each header as the cassette holds it, one the scrub kept included.
     assert_eq!(
         answer["headers"],
-        json!([["content-type", "application/json"], ["x-request-id", "r-7"]])
+        json!([
+            ["content-type", "application/json"],
+            ["x-request-id", "r-7"]
+        ])
     );
     let stray = replay
         .send(&sent("https://api.example/v1/other"), &[])
@@ -231,11 +236,18 @@ fn a_replay_takes_its_rules_and_refuses_what_it_cannot_read() {
     for _ in 0..2 {
         assert!(replay.send(&accepted.to_string(), &[]).is_ok());
     }
-    assert!(replay.send(&sent("https://api.example/v1/notes/7"), &[]).is_err());
+    assert!(
+        replay
+            .send(&sent("https://api.example/v1/notes/7"), &[])
+            .is_err()
+    );
     assert_eq!(replay.finish(), Ok(()));
     let template = Replay::new(&one(), r#"{ "matching": { "paths": ["relative"] } }"#);
     let template = template.unwrap_err();
-    assert_eq!((template.kind, &template.detail["place"]), ("relative", &json!(0)));
+    assert_eq!(
+        (template.kind, &template.detail["place"]),
+        ("relative", &json!(0))
+    );
     assert_eq!(Replay::new(&one(), "[]").unwrap_err().kind, "request");
 }
 
@@ -300,7 +312,10 @@ fn a_recorder_asks_the_host_to_send_and_hands_over_no_secret_it_sent() {
         "body": { "text": "your token is tok-9f8e7d6c5b4a" },
     } });
     let answer = parsed(&done(task.answer(&echoed.to_string())).unwrap());
-    assert_eq!(answer["body"], json!({ "text": "your token is tok-9f8e7d6c5b4a" }));
+    assert_eq!(
+        answer["body"],
+        json!({ "text": "your token is tok-9f8e7d6c5b4a" })
+    );
     // The code under test reads every header as the host's client gave it.
     assert_eq!(
         answer["headers"],
@@ -364,10 +379,7 @@ fn a_request_no_client_sends_is_refused_before_the_host_is_asked() {
     let task = asked(recorder.send(&sent("https://api.example/"), &[]));
     let answer = done(task.answer(r#"{ "ok": { "status": 200, "body": { "text": "" } } }"#));
     assert!(answer.is_ok());
-    assert_eq!(
-        done(recorder.send("{}", &[])).unwrap_err().kind,
-        "request"
-    );
+    assert_eq!(done(recorder.send("{}", &[])).unwrap_err().kind, "request");
     let client = Sender(Arc::new(Host::default()));
     let request = Request::new(Method::Get, "https://api.example/".into());
     let alone = lunarlight_port::poll_once(client.send(request));

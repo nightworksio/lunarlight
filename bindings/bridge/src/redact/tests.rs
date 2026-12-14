@@ -88,11 +88,17 @@ fn a_rule_that_cannot_be_made_is_refused_by_its_kind() {
     assert_eq!(refused(r#"{ "shapes": [{ "standard": 99 }] }"#), "request");
     // A known value is a handle the call is handed, and never text.
     assert_eq!(refused(r#"{ "known": [0] }"#), "request");
-    assert_eq!(refused(r#"{ "known": [{ "value": "hunter2" }] }"#), "request");
+    assert_eq!(
+        refused(r#"{ "known": [{ "value": "hunter2" }] }"#),
+        "request"
+    );
     let marker = Redactor::new(r#"{ "marker": "" }"#, &[]).unwrap_err();
     assert_eq!(marker.detail["marker"], "");
-    let pattern =
-        Redactor::new(r#"{ "shapes": [{ "name": "a", "pattern": "(?i)a" }] }"#, &[]).unwrap_err();
+    let pattern = Redactor::new(
+        r#"{ "shapes": [{ "name": "a", "pattern": "(?i)a" }] }"#,
+        &[],
+    )
+    .unwrap_err();
     assert_eq!(pattern.detail["name"], "a");
     assert!(pattern.detail["reason"].is_string());
     // Known values too many to look for at once are about none of them,
@@ -202,9 +208,12 @@ fn a_shape_of_ones_own_holds_to_the_checksum_it_names() {
         "there is no checksum ibn; the nearest is iban"
     );
     assert_eq!(
-        Redactor::new(r#"{ "shapes": [{ "name": "a", "pattern": "a", "checksum": "luhn" }] }"#, &[])
-            .unwrap_err()
-            .kind,
+        Redactor::new(
+            r#"{ "shapes": [{ "name": "a", "pattern": "a", "checksum": "luhn" }] }"#,
+            &[]
+        )
+        .unwrap_err()
+        .kind,
         "request"
     );
     let names: Vec<String> = serde_json::from_str(&standard().unwrap()).unwrap();
@@ -534,9 +543,7 @@ fn a_value_is_let_go_by_the_clock_the_host_reads_or_tells() {
     assert!(said(&margined).contains("[REDACTED]"));
     // A clock that cannot be read lets nothing go.
     let unread = Learned::new("{}", 4, &[]).unwrap().timed(|| f64::NAN);
-    unread
-        .keep_until(&secret("hunter2", None), -1.0)
-        .unwrap();
+    unread.keep_until(&secret("hunter2", None), -1.0).unwrap();
     assert!(said(&unread).contains("[REDACTED]"));
     assert_eq!(
         Learned::new("{}", 1, &[])

@@ -424,7 +424,9 @@ impl Seen for Asked {
             "id": id,
             "until": until.to_string(),
         });
-        let asking = self.0.call::<bool>(&question, "a store answers true or false");
+        let asking = self
+            .0
+            .call::<bool>(&question, "a store answers true or false");
         async move {
             asking.await.map_err(|declined| match declined {
                 Declined::Unreadable => SeenError::new("the store's answer cannot be read"),

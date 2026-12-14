@@ -25,7 +25,11 @@ fn signed(fields: &Value, body: &[u8]) -> Result<String, Failure> {
             request["key"][form] = json!(0);
         }
     }
-    sign(&request.to_string(), body, &secrets.iter().collect::<Vec<_>>())
+    sign(
+        &request.to_string(),
+        body,
+        &secrets.iter().collect::<Vec<_>>(),
+    )
 }
 
 #[test]
@@ -110,9 +114,15 @@ fn a_refusal_to_sign_has_the_kind_of_the_engine() {
     assert_eq!(kind(&both), "request");
     // A key is a handle the call is handed, and never text.
     let written = json!({ "vendor": "github", "key": { "secret": "k" }, "at": NOW });
-    assert_eq!(sign(&written.to_string(), b"a", &[]).unwrap_err().kind, "request");
+    assert_eq!(
+        sign(&written.to_string(), b"a", &[]).unwrap_err().kind,
+        "request"
+    );
     let unhanded = json!({ "vendor": "github", "key": { "pem": 0 }, "at": NOW });
-    assert_eq!(sign(&unhanded.to_string(), b"a", &[]).unwrap_err().kind, "request");
+    assert_eq!(
+        sign(&unhanded.to_string(), b"a", &[]).unwrap_err().kind,
+        "request"
+    );
 }
 
 #[test]

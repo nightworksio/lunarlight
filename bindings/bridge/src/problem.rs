@@ -441,7 +441,10 @@ mod tests {
         given["declared"]["index"] = json!(format!("https://acme.example/{long}"));
         let refused = document(&given.to_string()).unwrap_err();
         assert_eq!(refused.kind, "request");
-        assert!(refused.message.starts_with("the words the bridge keeps"), "{refused}");
+        assert!(
+            refused.message.starts_with("the words the bridge keeps"),
+            "{refused}"
+        );
         // The one refused is not kept, and a short one after it is.
         assert!(document(&problem("ACME_E0201", "x").to_string()).is_ok());
     }
@@ -449,8 +452,14 @@ mod tests {
     #[test]
     fn a_declaration_is_kept_once_and_the_same_one_is_the_same_code() {
         let twice = |given: Value| {
-            let first = read::<Written>(&given.to_string()).unwrap().problem().unwrap();
-            let again = read::<Written>(&given.to_string()).unwrap().problem().unwrap();
+            let first = read::<Written>(&given.to_string())
+                .unwrap()
+                .problem()
+                .unwrap();
+            let again = read::<Written>(&given.to_string())
+                .unwrap()
+                .problem()
+                .unwrap();
             assert!(std::ptr::eq(
                 first.code().declaration(),
                 again.code().declaration()
@@ -519,9 +528,8 @@ mod tests {
     #[test]
     fn a_retry_waits_twice_as_long_each_time_until_its_attempts_are_spent() {
         let tried = |given: Value| retry(&given.to_string()).map(|text| answer(&text));
-        let default = |attempt: u32| {
-            json!({ "retry": { "attempts": 3 }, "attempt": attempt, "draw": null })
-        };
+        let default =
+            |attempt: u32| json!({ "retry": { "attempts": 3 }, "attempt": attempt, "draw": null });
         assert_eq!(
             tried(default(1)),
             Ok(json!({ "wait_ms": 200, "said": null }))
