@@ -239,14 +239,25 @@ impl Run<'_> {
             return off(id, "const", value);
         }
         if let Some(values) = &keywords.enumeration {
-            let mut any = false;
-            for one in values {
-                if self.equal(one, value)? {
-                    any = true;
-                    break;
+            let met = if let Value::String(text) = &value.value {
+                // A string equals no value but a string, so it is looked up
+                // among the strings of the `enum` at once, as one pair
+                // compared: a value of many strings held to an `enum` of
+                // many is checked in time that grows with the log of how
+                // many it lists, and not with how many.
+                self.spend(1)?;
+                keywords.strings.contains(text)
+            } else {
+                let mut any = false;
+                for one in values {
+                    if self.equal(one, value)? {
+                        any = true;
+                        break;
+                    }
                 }
-            }
-            if !any {
+                any
+            };
+            if !met {
                 return off(id, "enum", value);
             }
         }

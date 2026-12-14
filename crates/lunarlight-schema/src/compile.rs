@@ -1,6 +1,7 @@
 //! A schema read: every keyword of every schema found, each held as what
 //! a check asks of it, and every reference resolved.
 
+use std::collections::BTreeSet;
 use std::fmt;
 
 use lunarlight_json::{Node, Options, Pointer, Value, parse};
@@ -40,6 +41,8 @@ pub(crate) struct Keywords {
     pub(crate) types: Option<u8>,
     pub(crate) constant: Option<Json>,
     pub(crate) enumeration: Option<Vec<Json>>,
+    /// The strings of `enum`, which a string is looked up among at once.
+    pub(crate) strings: BTreeSet<String>,
     pub(crate) multiple_of: Option<Decimal>,
     pub(crate) maximum: Option<Decimal>,
     pub(crate) exclusive_maximum: Option<Decimal>,
@@ -389,6 +392,10 @@ impl Reader<'_, '_, '_> {
                 let Value::Array(array) = member.value() else {
                     return Err(invalid());
                 };
+                self.keywords.strings = array
+                    .items()
+                    .filter_map(|item| item.as_str().map(str::to_owned))
+                    .collect();
                 self.keywords.enumeration = Some(array.items().map(Json::of).collect());
             }
             "multipleOf" => {

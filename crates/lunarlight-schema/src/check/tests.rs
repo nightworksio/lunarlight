@@ -239,6 +239,19 @@ fn a_check_is_held_to_the_work_and_nesting_the_limits_take() {
     let pattern = Schema::read_all("", &[("", r#"{"pattern": "a"}"#)], &Limits::new().work(5)).unwrap();
     assert!(pattern.check(r#""a""#).unwrap().is_none());
     assert_eq!(pattern.check(r#""aaaa""#).unwrap_err().kind(), "too_much");
+    // One for the schema, and one for a string looked up among the strings
+    // of an `enum`, however many it lists; a value of another kind is
+    // compared with each value in turn.
+    let listed = Schema::read_all(
+        "",
+        &[("", r#"{"enum": [1, null, "a", "b", "c", "d"]}"#)],
+        &Limits::new().work(2),
+    )
+    .unwrap();
+    assert!(listed.check(r#""d""#).unwrap().is_none());
+    assert_eq!(listed.check(r#""e""#).unwrap().map(|failure| failure.keyword()), Some("enum"));
+    assert!(listed.check("1").unwrap().is_none());
+    assert_eq!(listed.check("null").unwrap_err().kind(), "too_much");
 }
 
 #[test]
