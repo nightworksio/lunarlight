@@ -97,11 +97,11 @@ impl Explain for MigrationError {
             ),
             Self::LeaseLost => (
                 "The migrations' lease was taken over while they ran.",
-                "Start it again; what ran is recorded, and give each lease a lifetime longer than the longest migration.",
+                "Start it again, each lease living longer than the longest migration runs.",
             ),
             Self::Failed { .. } => (
                 "A migration failed.",
-                "Read why in the detail, mend it, repair it where it is recorded as begun, and start again.",
+                "Mend it as the detail says, repair it where it is begun, and start again.",
             ),
             Self::Unfinished { .. } => (
                 "A migration was begun and did not finish.",
@@ -117,7 +117,7 @@ impl Explain for MigrationError {
             ),
             Self::Control { .. } => (
                 "A migration begins or ends a transaction of its own.",
-                "Take the transaction's statements out of it: each runs in the one its runner gives.",
+                "Take out its own transaction's statements: it runs in its runner's.",
             ),
             Self::Missing { .. } => (
                 "A repair names a migration the program does not list.",
