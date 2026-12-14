@@ -5,7 +5,8 @@ wait a `Retry-After` asks for, whether a response refuses for a rate limit
 and for how long, a structured field's dictionary, a host name, a base a
 credential may be sent below, a reference resolved against a base, the
 links a response points onward with and an RFC 3339 timestamp; a listing
-read back by a poll to where the poll before stopped; and a conversation
+read back by a poll to where the poll before stopped; byte ranges read,
+written and answered; and a conversation
 with a service held as values, which sends nothing itself. It
 needs `@nightworksio/lunarlight-bytes`, `@nightworksio/lunarlight-calendar`,
 `@nightworksio/lunarlight-clock`, `@nightworksio/lunarlight-secret` and
@@ -176,6 +177,16 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   time, newest first, is read whole (`ReadBack.whole`): every page up to the
   most, whatever a page holds, the first asked for with no validators. A
   count that is no whole number of none or more is a `RangeError`.
+- Byte ranges, as RFC 9110 §14 has them: `ByteRanges.read` reads a
+  `Range` and `ContentRange.read` a `Content-Range`, each refusal a
+  `ByteRangeError` naming its kind and byte, and each is written back in
+  one form. A `ByteRange` is made as a reader asks for one (`startingAt`,
+  `span`, `reading`, `suffix`). `rangeAnswer` says how a whole of known
+  length answers a request: its one part, `206`; the whole, `200`, to any
+  method but `GET`, to several parts or to a `Range` that is not read; or
+  `416` with the whole's length. `rangeReceived` holds what came back to
+  the range asked for, and a `PartError` says how it is not. Every
+  position is a `bigint`, as 64 bits count it.
 - A `Flow` is a conversation with a service, held as values: `start` is the
   first `HttpRequest`, and `answer` reads each `HttpResponse` to a `Step`,
   `{ act: 'send', request }` or `{ act: 'done', found }`. It sends nothing,
@@ -269,7 +280,8 @@ every runtime this runs in has; nothing here stands in for it.
 The answers are those of `vectors/http/date/`, `retry-after/`,
 `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`,
 `link/`, `percent/`, `media/read/`, `cookie/`, `idempotency/`,
-`unanswered/`, `call/`, `authorization/read/` and `target/read/`. The rest of the crate, its other fields, its request builders and
+`unanswered/`, `call/`, `authorization/read/`, `target/read/` and
+`range/`. The rest of the crate, its other fields, its request builders and
 its port for a client, is Rust's alone.
 
 ## Lunarlight

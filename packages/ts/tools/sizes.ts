@@ -113,8 +113,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // URL a service led to held as a named secret, whether a URL carries a login and the URL
     // without it, and an RFC 5322 date as mail writes it; its counts are checked by `bytes`, and
     // its errors are `bytes`' `RefusedAt` each with a name of its own. Raised so that a jar sets a
-    // cookie in steps a reader can follow: its text, its domain, its prefix and its bounds.
-    http: 18_000,
+    // cookie in steps a reader can follow: its text, its domain, its prefix and its bounds. Raised
+    // for byte ranges: a `Range` and a `Content-Range` read and written, how a whole answers one,
+    // and what came back held to what was asked.
+    http: 19_800,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the

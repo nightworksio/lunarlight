@@ -9,7 +9,7 @@
 // by origin or by host; a JSON call sent and read; an idempotency key made, carried and read, and
 // a UUID's text; how a request went unanswered; a media type read; whether a text is a token of
 // RFC 9110; percent-encoding written and read; a listing read back by a poll to where the poll
-// before stopped; and a conversation with a service held as values, which sends nothing itself.
+// before stopped; byte ranges read, written and answered; and a conversation with a service held as values, which sends nothing itself.
 
 export { Authorization } from './authorization.ts';
 export {
@@ -103,6 +103,21 @@ export {
     percentForm,
 } from './percent.ts';
 export { type After, Cursor, Polled, ReadBack, Stamped, Validators } from './poll.ts';
+export {
+    ByteRange,
+    ByteRangeError,
+    type ByteRangeKind,
+    ByteRanges,
+    ContentRange,
+    MOST_RANGES,
+    Part,
+    PartError,
+    type PartKind,
+    type RangeAnswer,
+    type Received,
+    rangeAnswer,
+    rangeReceived,
+} from './range.ts';
 export { type Parts, resolve, split } from './reference.ts';
 export { Target, TargetError, type TargetKind } from './target.ts';
 export {

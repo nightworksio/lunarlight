@@ -1,12 +1,12 @@
 // What this package answers for a vector of `vectors/http/date/`, `mail-date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `poll/read/` and `token/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `poll/read/`, `range/` and `token/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { wholeMilliseconds } from '@nightworksio/lunarlight-units';
 
-import { type Fields, fields, list, number, text } from '../../tools/vectors.ts';
+import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import {
     type After,
     Cursor,
@@ -17,6 +17,11 @@ import {
     timestamp,
     Authorization,
     type Bare,
+    ByteRange,
+    ByteRangeError,
+    ByteRanges,
+    ContentRange,
+    type Part,
     Base,
     CallError,
     Credential,
@@ -80,6 +85,8 @@ import {
     announcedLengthOf,
     rateLimitWait,
     rateLimited,
+    rangeAnswer,
+    rangeReceived,
     resolve,
     retryAfter,
     customary,
@@ -87,14 +94,18 @@ import {
 } from '../src/index.ts';
 
 /**
- * The places a refusal names beside its kind: the byte of a credential's or a header's fault, or
- * the origin a next page is at where it is at one.
+ * The places a refusal names beside its kind: the byte of a credential's, a header's or a range's
+ * fault, or the origin a next page is at where it is at one.
  */
 export function places(error: unknown): Readonly<Record<string, unknown>> {
     if (error instanceof NextPageError) {
         return error.origin === undefined ? {} : { origin: error.origin };
     }
-    return error instanceof CredentialError || error instanceof HeaderError ? { at: error.at } : {};
+    return error instanceof CredentialError ||
+        error instanceof HeaderError ||
+        error instanceof ByteRangeError
+        ? { at: error.at }
+        : {};
 }
 
 /**
@@ -220,6 +231,9 @@ export function answer(input: Fields): unknown {
     }
     if (path.startsWith('poll/read/')) {
         return poll(input);
+    }
+    if (path.startsWith('range/')) {
+        return range(input, path);
     }
     if (path.startsWith('token/check/')) {
         fields(input, ['case', 'text']);
@@ -618,6 +632,67 @@ function shown(link: Link | WrittenLink): unknown {
 /** `value` as a text, or nothing where it is `null`. */
 function nullable(value: unknown): string | undefined {
     return value === null ? undefined : text(value);
+}
+
+/**
+ * What a case below `range/` answers: a `Range` or a `Content-Range` read, how a whole answers a
+ * request's, or what came back held to what was asked. A position is its decimal digits.
+ */
+function range(input: Fields, path: string): unknown {
+    if (path.startsWith('range/read/')) {
+        fields(input, ['case', 'field']);
+        const ranges = ByteRanges.read(text(input['field']));
+        return { ranges: ranges.ranges().map(byteRange), written: ranges.toString() };
+    }
+    if (path.startsWith('range/content/')) {
+        fields(input, ['case', 'field']);
+        return contentRange(ContentRange.read(text(input['field'])));
+    }
+    if (path.startsWith('range/answer/')) {
+        fields(input, ['case', 'method', 'headers', 'length']);
+        const { status, contentRange: named } = rangeAnswer(
+            text(input['method']),
+            headersOf(input),
+            BigInt(text(input['length'])),
+        );
+        const part = status === 206 ? named?.part() : undefined;
+        return {
+            status,
+            content_range: named?.toString() ?? null,
+            part: part === undefined ? null : { ...partOf(part), length: decimal(part.length()) },
+        };
+    }
+    fields(input, ['case', 'asked', 'status', 'headers']);
+    const asked = optional(input['asked']);
+    const response = { status: number(input['status']), headers: headersOf(input), body: '' };
+    const received = rangeReceived(
+        asked === undefined ? undefined : ByteRanges.read(`bytes=${asked}`).ranges()[0],
+        response,
+    );
+    return received === 'whole' ? received : contentRange(received);
+}
+
+/** A range of a `Range` as a vector holds it. */
+function byteRange(range: ByteRange): unknown {
+    return {
+        first: decimal(range.first()),
+        last: decimal(range.last()),
+        suffix: decimal(range.suffixLength()),
+    };
+}
+
+/** A part's first and last byte as a vector holds them. */
+function partOf(part: Part | undefined): { first: string | null; last: string | null } {
+    return { first: decimal(part?.first()), last: decimal(part?.last()) };
+}
+
+/** A `Content-Range` as a vector holds it. */
+function contentRange(range: ContentRange): unknown {
+    return {
+        ...partOf(range.part()),
+        complete: decimal(range.complete()),
+        written: range.toString(),
+    };
 }
 
 /** A time in nanoseconds as a vector holds it: its decimal digits, or `null`. */
