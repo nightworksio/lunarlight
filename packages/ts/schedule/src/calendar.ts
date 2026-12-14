@@ -60,13 +60,11 @@ export function at(wall: Wall, minute: number): Wall {
     return { ...wall, hour: Math.floor(minute / 60), minute: minute % 60, second: 0 };
 }
 
-/** Whether `wall` is a time the calendar has, in the years it is read in. */
+/** Whether `wall` is a time the calendar has, its year aside, which a caller holds to its own. */
 export function real(wall: Wall): boolean {
     const second = wall.second ?? 0;
     return (
         [wall.year, wall.month, wall.day, wall.hour, wall.minute, second].every(Number.isInteger) &&
-        wall.year >= FIRST_YEAR &&
-        wall.year <= LAST_YEAR &&
         // A month there is not has no days, so no day of it is one.
         wall.day >= 1 &&
         wall.day <= daysIn(wall.year, wall.month) &&

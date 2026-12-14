@@ -35,10 +35,15 @@ export type Reason =
     | 'days'
     | 'always';
 
-/** What each reason means, naming the field it is about, with the field's bounds. */
-const SAYS: Readonly<Record<Reason, (field: string, low: number, high: number) => string>> = {
+/**
+ * What each reason means, naming the field it is about, with the field's bounds, and for `fields`
+ * how many an expression has.
+ */
+const SAYS: Readonly<
+    Record<Reason, (field: string, low: number, high: number, found: number) => string>
+> = {
     too_long: () => 'the text is longer than 1024 bytes',
-    fields: () => 'the expression does not have five fields',
+    fields: (_, __, ___, found) => `the expression has ${String(found)} fields where it needs five`,
     shortcut: () => 'the shortcut is none of @hourly, @daily, @weekly and @monthly',
     name: (field) => `the ${field} field names a word where it needs a number`,
     special: (field) => `the ${field} field holds L, W, # or ?, which this cron does not read`,
@@ -66,10 +71,11 @@ export class ScheduleError extends Error {
     /** The field it is about, where it is about one. */
     readonly field: Field | undefined;
 
-    /** @internal */
-    constructor(kind: Reason, field?: Field) {
+    /** @internal `found` is how many fields an expression has, which `fields` says. */
+    constructor(kind: Reason, field?: Field, found = 0) {
         const [low, high] = field === undefined ? [0, 0] : BOUNDS[field];
-        super(SAYS[kind](field ?? '', low, high));
+        // A reason about no field names none, so the name it is given is never written.
+        super(SAYS[kind](String(field), low, high, found));
         this.kind = kind;
         this.field = field;
     }

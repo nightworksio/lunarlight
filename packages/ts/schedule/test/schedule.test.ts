@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 
 import { fromSeconds, seconds, weekday } from '../src/calendar.ts';
 import { Cron, MOST_BYTES, Quiet, Schedule, ScheduleError, Stretch } from '../src/index.ts';
-import { instant, wallOf } from '../src/zone.ts';
+import { formatter, instant, wallOf } from '../src/zone.ts';
 
 const utc = (written: string): Date => new Date(written);
 
@@ -31,6 +31,17 @@ describe('Cron', () => {
         expect(Cron.parse('0 0 13 * */2').eitherDay()).toBe(false);
     });
 
+    test('fields are read as the crate reads them', () => {
+        expect(Cron.parse(' \t@hourly \t').values('minute')).toEqual([0]);
+        expect(Cron.parse('*/59 * * * *').values('minute')).toEqual([0, 59]);
+        expect(Cron.parse('00000000005 * * * *').values('minute')).toEqual([5]);
+        // A day its months never have is enough where a day of the week is too.
+        expect(Cron.parse('0 0 30 2 1').eitherDay()).toBe(true);
+        // One month or one day that has one is enough.
+        expect(Cron.parse('0 0 31 2,3 *').values('month')).toEqual([2, 3]);
+        expect(Cron.parse('0 0 1,30 2 *').values('day')).toEqual([1, 30]);
+    });
+
     test('a text past the bound is refused before it is read, by its bytes', () => {
         expect(refusal(() => Cron.parse(`${'0,'.repeat(520)}0 * * * *`)).kind).toBe('too_long');
         expect(refusal(() => Cron.parse(`* * * * * ${'é'.repeat(508)}`)).kind).toBe('too_long');
@@ -45,6 +56,9 @@ describe('Cron', () => {
         ['* * 0-5 * *', 'out_of_bounds', 'day'],
         ['* * * * 1-fri', 'name', 'weekday'],
         ['* * * * 5L', 'special', 'weekday'],
+        ['* * LW * *', 'special', 'day'],
+        ['* * * * Wed', 'name', 'weekday'],
+        ['* * 5-0 * *', 'out_of_bounds', 'day'],
         ['* 1- * * *', 'value', 'hour'],
         ['@yearly', 'shortcut', undefined],
         ['0 0 30 2 *', 'never', undefined],
@@ -66,6 +80,59 @@ describe('Cron', () => {
         expect(refusal(() => Quiet.parse('22:00-22:00', 'UTC')).message).toBe(
             'the window starts and ends at the same minute',
         );
+        expect(refusal(() => Cron.parse('')).message).toBe(
+            'the expression has 0 fields where it needs five',
+        );
+        expect(refusal(() => Cron.parse('1  2\t\t3 4')).message).toBe(
+            'the expression has 4 fields where it needs five',
+        );
+    });
+
+    test('each reason says what it means as the crate says it', () => {
+        const said: [ScheduleError, string][] = [
+            [new ScheduleError('too_long'), 'the text is longer than 1024 bytes'],
+            [
+                new ScheduleError('fields', undefined, 6),
+                'the expression has 6 fields where it needs five',
+            ],
+            [
+                new ScheduleError('shortcut'),
+                'the shortcut is none of @hourly, @daily, @weekly and @monthly',
+            ],
+            [
+                new ScheduleError('name', 'weekday'),
+                'the weekday field names a word where it needs a number',
+            ],
+            [
+                new ScheduleError('special', 'day'),
+                'the day field holds L, W, # or ?, which this cron does not read',
+            ],
+            [
+                new ScheduleError('value', 'minute'),
+                'the minute field holds a part that is no number, range or step',
+            ],
+            [
+                new ScheduleError('out_of_bounds', 'hour'),
+                'the hour field holds a number outside 0 to 23',
+            ],
+            [
+                new ScheduleError('backwards', 'month'),
+                'the month field holds a range that starts after it ends',
+            ],
+            [
+                new ScheduleError('step', 'minute'),
+                'the minute field holds a step that is not 1 to 59',
+            ],
+            [new ScheduleError('never'), 'the expression names only days its months never have'],
+            [new ScheduleError('window'), 'the window is not two times of day joined by -'],
+            [new ScheduleError('time'), 'the window holds an hour past 23 or a minute past 59'],
+            [new ScheduleError('no_width'), 'the window starts and ends at the same minute'],
+            [new ScheduleError('days'), 'the days are not names of days joined by , and -'],
+            [new ScheduleError('always'), 'the window holds every minute of the week'],
+        ];
+        for (const [error, message] of said) {
+            expect(error.message).toBe(message);
+        }
     });
 });
 
@@ -89,6 +156,10 @@ describe('Schedule', () => {
         expect(leap.nextAfter(utc('9997-03-01T00:00:00Z'))).toBeUndefined();
     });
 
+    test("a zone's formatter is made once", () => {
+        expect(formatter('Europe/Amsterdam')).toBe(formatter('Europe/Amsterdam'));
+    });
+
     test('a zone Intl does not know is refused as Intl refuses it', () => {
         expect(() => new Schedule(Cron.parse('@daily'), 'Nowhere/Atall')).toThrow(RangeError);
     });
@@ -104,6 +175,10 @@ describe('Quiet', () => {
             '07:05-09:30',
         ]);
         expect(String(Quiet.parse(' 22:00\t-07:00 ', 'UTC'))).toBe('22:00-07:00');
+        // A time with a blank after it and no `-` is no window, and not one of no width.
+        expect(refusal(() => Quiet.parse('7:05 ', 'UTC')).kind).toBe('window');
+        expect(refusal(() => Quiet.parse('-7:05', 'UTC')).kind).toBe('window');
+        expect(() => Quiet.parse('22:00-07:00', 'Nowhere/Atall')).toThrow(RangeError);
         expect(refusal(() => Quiet.parse(`22:00-07:00${' '.repeat(MOST_BYTES)}`, 'UTC')).kind).toBe(
             'too_long',
         );
@@ -123,6 +198,19 @@ describe('Quiet', () => {
         expect(stretch.holds(utc('2026-01-15T21:59:59.900Z'))).toBe(false);
         expect(stretch.holds(stretch.start)).toBe(true);
         expect(stretch.holds(stretch.end)).toBe(false);
+    });
+
+    test('a stretch the clocks skip is passed over for the one two days on', () => {
+        // Samoa skipped the 30th of December 2011, a Friday, going from UTC−10 to UTC+14.
+        const window = Quiet.parse('10:00-11:00', 'Pacific/Apia');
+        expect(window.stretch(utc('2011-12-29T22:00:00Z'))).toEqual(
+            new Stretch(utc('2011-12-30T20:00:00Z'), utc('2011-12-30T21:00:00Z')),
+        );
+    });
+
+    test('there is no stretch before the year -9999', () => {
+        const window = Quiet.parse('12:00-13:00', 'UTC');
+        expect(window.stretch(utc('-010000-12-31T12:00:00Z'))).toBeUndefined();
     });
 
     test('there is no stretch past the year 9999', () => {
@@ -167,6 +255,15 @@ describe('the calendar and the zones', () => {
         expect(
             instant('UTC', { year: 10_000, month: 1, day: 1, hour: 0, minute: 0 }, 'jump'),
         ).toBeUndefined();
+        expect(
+            instant('UTC', { year: -10_000, month: 1, day: 1, hour: 0, minute: 0 }, 'jump'),
+        ).toBeUndefined();
+        // A year past what a date of JavaScript holds is answered as one past the bounds.
+        for (const year of [300_000, -300_000]) {
+            expect(instant('UTC', { year, month: 1, day: 1, hour: 0, minute: 0 }, 'jump')).toBe(
+                undefined,
+            );
+        }
         expect(wallOf('UTC', utc('+010000-01-01T00:00:00Z'))).toBeUndefined();
         expect(fromSeconds(253_402_300_800)).toBeUndefined();
     });

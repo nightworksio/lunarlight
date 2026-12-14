@@ -1,12 +1,12 @@
 // Quiet hours kept on chosen days of the week, joined into one window.
 //
 // A window is the union of parts, each on a set of days: the hours of a day, or the whole of it.
-// The parts are joined once, on the wall clock, as minutes of a week from Monday's midnight, so the
-// stretches of two parts that touch or overlap are one. Each joined run is then placed in the zone
-// day by day as a `Quiet` places its stretch, and two runs that the clocks bring together, where
-// the minutes between them are skipped, are one stretch too.
+// Each part's run on each of its days, as minutes of a week from Monday's midnight, is placed in the
+// zone day by day as a `Quiet` places its stretch, and the stretches of runs that touch or overlap
+// are one, as are those of two runs that the clocks bring together, where the minutes between them
+// are skipped.
 
-import { byteLength, lower, trimmed } from '@nightworksio/lunarlight-bytes';
+import { byteLength, cut, lower, trimmed } from '@nightworksio/lunarlight-bytes';
 import { days, weekday } from '@nightworksio/lunarlight-calendar';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 
@@ -23,11 +23,13 @@ const WEEK = 7 * DAY;
 const NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /**
- * How many days before and after the one an instant falls on a stretch is looked for: a run is
- * shorter than a week, and the next is within a week, or two where one falls wholly in a gap.
+ * How many days before and after the one an instant falls on a stretch is looked for: a stretch is
+ * shorter than a week, and the next starts within a week, or two where one falls wholly in a gap
+ * the clocks skip. No zone skips more than one day, and none skips twice within weeks, so the
+ * stretch after one that falls in a gap is never joined to another by a second gap.
  */
 const DAYS_BEFORE = 8;
-const DAYS_AFTER = 22;
+const DAYS_AFTER = 14;
 
 /** The day `name` names, from Monday as 0. */
 function offset(name: string): number {
@@ -78,9 +80,9 @@ export class Days {
     static parse(text: string): Days {
         let bits = 0;
         for (const item of text.split(',')) {
-            const dash = item.indexOf('-');
-            const first = offset(dash < 0 ? item : item.slice(0, dash));
-            const last = offset(dash < 0 ? item : item.slice(dash + 1));
+            const [from, to] = cut(item, '-') ?? [item, item];
+            const first = offset(from);
+            const last = offset(to);
             for (let day = first; ; day = (day + 1) % 7) {
                 bits |= 1 << day;
                 if (day === last) {
@@ -166,12 +168,12 @@ export class Part {
             throw new ScheduleError('too_long');
         }
         const part = trimmed(text, ' \t');
-        const space = part.search(/[ \t]/);
-        if (space < 0) {
+        const blank = /[ \t]/.exec(part);
+        if (blank === null) {
             return Part.whole(Days.parse(part));
         }
-        const days = Days.parse(part.slice(0, space));
-        const [from, to] = hours(part.slice(space + 1));
+        const days = Days.parse(part.slice(0, blank.index));
+        const [from, to] = hours(part.slice(blank.index + 1));
         return Part.between(days, from, to);
     }
 
@@ -215,7 +217,7 @@ export class Part {
     }
 }
 
-/** One run of a window's joined parts on the wall clock: the minute of the week it starts at, and how long it lasts. */
+/** One run of a window's part on the wall clock: the minute of the week it starts at, and how long it lasts. */
 interface Run {
     readonly start: number;
     readonly length: number;
@@ -231,7 +233,7 @@ export class Weekly {
     readonly parts: readonly Part[];
     /** The zone the days and times of day are read in. */
     readonly zone: string;
-    /** The parts joined, by the minute of the week each starts at. */
+    /** The runs of the parts, by the minute of the week each starts at. */
     private readonly runs: readonly Run[];
 
     private constructor(parts: readonly Part[], zone: string, runs: readonly Run[]) {
@@ -288,12 +290,12 @@ export class Weekly {
                 if (next === undefined) {
                     continue;
                 }
+                // A stretch that ends after `after` is kept once one starts after it, as every
+                // stretch from there starts later still.
                 if (joined !== undefined && next.start.getTime() <= joined.end.getTime()) {
                     const end = Math.max(joined.end.getTime(), next.end.getTime());
                     joined = new Stretch(joined.start, new Date(end));
-                } else if (joined !== undefined && endsAfter(joined, after)) {
-                    return joined;
-                } else {
+                } else if (joined === undefined || !endsAfter(joined, after)) {
                     joined = next;
                 }
             }
@@ -346,13 +348,10 @@ function spans(part: Part): [number, number][] {
         part.hours === undefined
             ? [0, DAY]
             : [part.hours[0], (part.hours[1] + DAY - part.hours[0]) % DAY];
-    const found: [number, number][] = [];
-    for (let day = 0; day < 7; day += 1) {
-        if (part.days.holds((day + 1) % 7)) {
-            found.push([day * DAY + from, day * DAY + from + length]);
-        }
-    }
-    return found;
+    // Each day of the week, from Monday, whose weekday is counted from Sunday.
+    return [0, 1, 2, 3, 4, 5, 6]
+        .filter((day) => part.days.holds((day + 1) % 7))
+        .map((day): [number, number] => [day * DAY + from, day * DAY + from + length]);
 }
 
 /** Whether `stretch` is a stretch of time, and ends after `after`. */
@@ -361,39 +360,23 @@ function endsAfter(stretch: Stretch, after: Date): boolean {
 }
 
 /**
- * The runs of `parts` joined on the wall clock: each minute of the week one of them holds is in
- * exactly one run, and no two runs touch.
+ * The runs of `parts` on the wall clock, from the first start of the week on. Runs that touch or
+ * overlap are left apart, as their stretches are joined where they are placed.
  *
  * @throws {ScheduleError} `always` where they hold every minute of the week.
  */
 function runs(parts: readonly Part[]): Run[] {
     const sorted = parts.flatMap(spans).sort(([one], [other]) => one - other);
-    const joined: [number, number][] = [];
-    for (const [start, end] of sorted) {
-        const last = joined.at(-1);
-        if (last !== undefined && start <= last[1]) {
-            last[1] = Math.max(last[1], end);
-        } else {
-            joined.push([start, end]);
-        }
-    }
-    // The week is a circle: a run that goes on past Sunday's midnight takes in the runs it reaches
+    // The week is a circle: a run that goes on past Sunday's midnight holds the minutes it reaches
     // at the start of the next week.
-    const last = joined.pop();
-    if (last !== undefined) {
-        for (
-            let first = joined[0];
-            first !== undefined && first[0] + WEEK <= last[1];
-            first = joined[0]
-        ) {
-            joined.shift();
-            last[1] = Math.max(last[1], first[1] + WEEK);
+    const held = new Uint8Array(WEEK);
+    for (const [start, end] of sorted) {
+        for (let minute = start; minute < end; minute += 1) {
+            held[minute % WEEK] = 1;
         }
-        joined.push(last);
     }
-    const only = joined.length === 1 ? joined[0] : undefined;
-    if (only !== undefined && only[1] - only[0] >= WEEK) {
+    if (held.every((minute) => minute === 1)) {
         throw new ScheduleError('always');
     }
-    return joined.map(([start, end]) => ({ start, length: end - start }));
+    return sorted.map(([start, end]) => ({ start, length: end - start }));
 }

@@ -1,6 +1,6 @@
 // The hours someone does not want to be woken in.
 
-import { byteLength } from '@nightworksio/lunarlight-bytes';
+import { byteLength, cut } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 
 import { at, fromSeconds, seconds } from './calendar.ts';
@@ -11,8 +11,12 @@ import { formatter, instant, wallOf } from './zone.ts';
 /** The minutes in a day. */
 export const DAY = 1440;
 
-/** How many days on from the day an instant falls on a stretch is looked for. */
-const DAYS_AHEAD = 3;
+/**
+ * How many days on from the day an instant falls on a stretch is looked for. A day whose stretch
+ * falls wholly in a gap the clocks skip has none, and no zone skips more than one day, so where the
+ * day's own stretch has ended and the next day's is skipped, the day after that has the one.
+ */
+const DAYS_AHEAD = 2;
 
 /** One stretch of a {@link Quiet} window: from its start, which it holds, to its end, which it does not. */
 export class Stretch {
@@ -131,12 +135,12 @@ export function clock(minute: number): string {
  * an hour past 23 or a minute past 59, and `no_width` where they are the same minute.
  */
 export function hours(text: string): readonly [number, number] {
-    const dash = text.indexOf('-');
-    if (dash < 0) {
+    const ends = cut(text, '-');
+    if (ends === undefined) {
         throw new ScheduleError('window');
     }
-    const from = minuteOfDay(text.slice(0, dash));
-    const to = minuteOfDay(text.slice(dash + 1));
+    const from = minuteOfDay(ends[0]);
+    const to = minuteOfDay(ends[1]);
     if (from === to) {
         throw new ScheduleError('no_width');
     }

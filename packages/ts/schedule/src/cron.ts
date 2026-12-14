@@ -1,7 +1,7 @@
 // A five-field cron expression, or one of the four shortcuts that stand for one, and the
 // wall-clock minutes it names.
 
-import { byteLength, lower, trimmed } from '@nightworksio/lunarlight-bytes';
+import { byteLength, cut, lower, trimmed } from '@nightworksio/lunarlight-bytes';
 import { daysIn } from '@nightworksio/lunarlight-calendar';
 
 import { LAST_YEAR, type Wall, weekday } from './calendar.ts';
@@ -17,9 +17,6 @@ export const SHORTCUTS: Readonly<Record<string, string>> = {
     '@weekly': '0 0 * * 0',
     '@monthly': '0 0 1 * *',
 };
-
-/** How many years ahead a next minute is looked for: the calendar repeats every 400. */
-const HORIZON_YEARS = 400;
 
 /**
  * A schedule, as the minutes, hours, days of the month, months and days of the week it fires in,
@@ -56,9 +53,9 @@ export class Cron {
                 throw new ScheduleError('shortcut');
             }
         }
-        const words = written.split(/[ \t]+/).filter((word) => word !== '');
+        const words = written.split(/[ \t]/).filter((word) => word !== '');
         if (!five(words)) {
-            throw new ScheduleError('fields');
+            throw new ScheduleError('fields', undefined, words.length);
         }
         const [minute, hour, day, month, weekdays] = words;
         const fields = {
@@ -99,24 +96,15 @@ export class Cron {
 
     /**
      * The first minute it fires in, on a wall clock, from `from` on, or nothing before the end of
-     * the year 9999.
+     * the year 9999. It is looked for a day at a time: an expression that is not refused names a
+     * day of some month on some day of the week, and the calendar repeats every 400 years, so one
+     * is found within them where the calendar does not end first.
      *
      * @internal
      */
     nextWall(from: Wall): Wall | undefined {
-        const last = Math.min(from.year + HORIZON_YEARS, LAST_YEAR);
         let { year, month, day, hour, minute } = from;
-        while (year <= last) {
-            if (!this.#has('month', month)) {
-                [year, month, day, hour, minute] = [
-                    month === 12 ? year + 1 : year,
-                    (month % 12) + 1,
-                    1,
-                    0,
-                    0,
-                ];
-                continue;
-            }
+        while (year <= LAST_YEAR) {
             const time = this.#dated(year, month, day) ? this.#timeFrom(hour, minute) : undefined;
             if (time !== undefined) {
                 return { year, month, day, hour: time[0], minute: time[1] };
@@ -199,19 +187,21 @@ function fieldValues(word: string, field: Field): Set<number> {
 /** The values one part of a field names: a number, a range or `*`, each with a step or without. */
 function partValues(part: string, field: Field, low: number, high: number): number[] {
     refuseWords(part, field);
-    const slash = part.indexOf('/');
-    const range = slash < 0 ? part : part.slice(0, slash);
-    const step = slash < 0 ? undefined : number(part.slice(slash + 1), field);
-    if (step !== undefined && (step === 0 || step > high)) {
-        throw new ScheduleError('step', field);
+    const [range, stepped] = cut(part, '/') ?? [part];
+    let step: number | undefined;
+    if (stepped !== undefined) {
+        step = number(stepped, field);
+        if (step === 0 || step > high) {
+            throw new ScheduleError('step', field);
+        }
     }
-    const dash = range.indexOf('-');
+    const ends = cut(range, '-');
     let first: number;
     let last: number;
     if (range === '*') {
         [first, last] = [low, high];
-    } else if (dash >= 0) {
-        [first, last] = [number(range.slice(0, dash), field), number(range.slice(dash + 1), field)];
+    } else if (ends !== undefined) {
+        [first, last] = [number(ends[0], field), number(ends[1], field)];
     } else {
         first = number(range, field);
         last = step === undefined ? first : high;
@@ -240,11 +230,13 @@ function refuseWords(part: string, field: Field): void {
     }
 }
 
-/** The number `digits` writes, ASCII digits alone; one too large for any field reads as past all. */
+/**
+ * The number `digits` writes, ASCII digits alone. One too large for any field is read as near as a
+ * double holds it, or as an infinity, either of which is past every field's bounds.
+ */
 function number(digits: string, field: Field): number {
     if (!/^\d+$/.test(digits)) {
         throw new ScheduleError('value', field);
     }
-    const significant = digits.replace(/^0+/, '');
-    return significant.length > 9 ? Number.MAX_SAFE_INTEGER : Number(significant);
+    return Number(digits);
 }

@@ -166,6 +166,8 @@ describe('Weekly', () => {
         ['Mon-Fri 22:00-07:00; Sat 25:00-07:00; Moon', 'time'],
         ['Mon-Fri 22:00-07:00, Sat-Sun', 'window'],
         [`Mon${' '.repeat(MOST_BYTES)}`, 'too_long'],
+        // Each part within the bound, and the window past it.
+        [Array.from({ length: 300 }, () => 'Mon').join(';'), 'too_long'],
     ])('%j is refused as %s', (text, kind) => {
         expect(refusal(() => Weekly.parse(text, 'UTC'))).toBe(kind);
     });
@@ -221,6 +223,7 @@ describe('Weekly', () => {
         'Mon-Sun 00:00-12:00; Mon-Sun 12:00-00:00',
         'Mon 06:00-23:00; Tue-Sun; Sun 23:00-06:00; Mon 22:00-02:00',
         'Sun 12:00-00:00; Mon-Sat; Sun 00:00-12:00',
+        'Mon-Sun 12:00-11:59; Mon-Sun 11:59-12:00',
     ])('%j holds the whole week and is refused', (text) => {
         expect(refusal(() => Weekly.parse(text, 'UTC'))).toBe('always');
     });
@@ -234,6 +237,28 @@ describe('Weekly', () => {
         expect(stretch(window, '2026-01-19T12:00:00Z')).toEqual([
             '2026-01-13T00:00:00.000Z',
             '2026-01-19T23:59:00.000Z',
+        ]);
+    });
+
+    test('a window of all but a minute of each day is not the whole week', () => {
+        const window = Weekly.parse('Mon-Sun 00:00-23:59', 'UTC');
+        expect(window.holds(utc('2026-01-19T23:59:30Z'))).toBe(false);
+    });
+
+    test('parts are taken in the order of the week, whatever order they are given in', () => {
+        const window = Weekly.parse('Mon 10:00-11:00; Mon 00:00-01:00', 'UTC');
+        expect(stretch(window, '2026-01-19T00:30:00Z')).toEqual([
+            '2026-01-19T00:00:00.000Z',
+            '2026-01-19T01:00:00.000Z',
+        ]);
+    });
+
+    test('a stretch the clocks skip is passed over for the one a week on', () => {
+        // Samoa skipped the 30th of December 2011, a Friday, going from UTC−10 to UTC+14.
+        const window = Weekly.parse('Fri 10:00-11:00', 'Pacific/Apia');
+        expect(stretch(window, '2011-12-23T22:00:00Z')).toEqual([
+            '2012-01-05T20:00:00.000Z',
+            '2012-01-05T21:00:00.000Z',
         ]);
     });
 
