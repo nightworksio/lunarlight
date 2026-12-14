@@ -70,7 +70,8 @@ and a request waiting to be sent again holds no place.
   only where the store still holds what was read, so isolates share one
   breaker; `Held` keeps one in memory. `outcome` says what an answer is
   to it, and a refusal is a `Tripped`, open, trying or unkept: a store
-  that cannot be read or written refuses every request.
+  that cannot be read or written refuses every request. A request given
+  up as it goes says nothing to it, so a trial it was is given back.
 
 `Allowance` is what a run may spend in a `Unit` the caller names:
 tokens, characters, requests or bytes. A piece of work reserves its
@@ -103,8 +104,10 @@ try {
 A `Spent`, an `Overdrawn`, a `Tripped` and a `KeptError` explain
 themselves as a `Problem` for the code the caller gives. None says
 anything of a request but its kind, and the reason a store gave is told
-with its secrets withheld. Every wait is in whole milliseconds, as
-`backoff`'s are, and the vectors check each against Rust's.
+with its secrets withheld. Every wait the sender chooses is in whole
+milliseconds, as `backoff`'s are, and a wait a service names keeps its
+fraction, read to the nanosecond as Rust reads it; the vectors check
+each against Rust's.
 
 ## Lunarlight
 
