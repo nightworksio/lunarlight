@@ -49,7 +49,7 @@ export const SCHEME = 'openid';
 /** The one algorithm that is accepted. A list would let the token choose. */
 const ALGORITHM: Algorithm = 'RsaPkcs1Sha256';
 /** The most bytes a token is read from. */
-export const MOST = 16 * 1024;
+export const MOST: number = 16 * 1024;
 /** How many seconds the issuer's clock and this one may differ. */
 export const SKEW = 60;
 /**
