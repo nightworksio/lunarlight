@@ -6,7 +6,7 @@
 // `bytes` are read, every position is a byte counted from 0 and held in 64 bits as a bigint, and a
 // part's last byte is in it.
 
-import { RefusedAt, lower, trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { MOST_U64, RefusedAt, lower, trimmedEnd } from '@nightworksio/lunarlight-bytes';
 
 import { tokenAt } from './field.ts';
 import type { HttpResponse } from './response.ts';
@@ -14,9 +14,6 @@ import type { Headers } from './retry.ts';
 
 /** The most ranges one `Range` is read with: a longer list is answered whole. */
 export const MOST_RANGES = 100;
-
-/** The last position 64 bits count. */
-const MOST_POSITION = 18_446_744_073_709_551_615n;
 
 /** The one unit of a range RFC 9110 defines. */
 const BYTES = 'bytes';
@@ -71,7 +68,7 @@ export class PartError extends Error {
 
 /** `value`, which a caller gives as a byte's position or a length: within what 64 bits count. */
 function position(value: bigint): bigint {
-    if (value < 0n || value > MOST_POSITION) {
+    if (value < 0n || value > MOST_U64) {
         throw new RangeError(`${value} is no position 64 bits count`);
     }
     return value;
@@ -105,7 +102,7 @@ export class Part {
     /** How many bytes it is, up to what 64 bits count, as the Rust crate counts them. */
     length(): bigint {
         const length = this.#last - this.#first + 1n;
-        return length > MOST_POSITION ? MOST_POSITION : length;
+        return length > MOST_U64 ? MOST_U64 : length;
     }
 }
 
@@ -143,7 +140,7 @@ export class ByteRange {
      */
     static reading(first: bigint, length: bigint): ByteRange | undefined {
         const last = position(first) + position(length) - 1n;
-        return length === 0n || last > MOST_POSITION ? undefined : new ByteRange(first, last);
+        return length === 0n || last > MOST_U64 ? undefined : new ByteRange(first, last);
     }
 
     /** The last `length` bytes of the whole; nothing where `length` is 0, which no whole answers. */
@@ -528,7 +525,7 @@ class Reader {
         }
         this.at = start + read.length;
         const number = BigInt(read);
-        if (number > MOST_POSITION) {
+        if (number > MOST_U64) {
             throw new ByteRangeError('number', start);
         }
         return number;

@@ -8,7 +8,13 @@
 // read exactly as it is written, as `units` reads a number of a unit in decimal, and not through a
 // double, so every language reads the same wait.
 
-import { LATEST_INSTANT, longerThan, nanosAt, trimmed } from '@nightworksio/lunarlight-bytes';
+import {
+    LATEST_INSTANT,
+    longerThan,
+    MOST_U64,
+    nanosAt,
+    trimmed,
+} from '@nightworksio/lunarlight-bytes';
 import { readDecimalDuration } from '@nightworksio/lunarlight-units';
 
 import { httpDate } from './date.ts';
@@ -28,9 +34,6 @@ const MOST = 64;
  * way.
  */
 const MOMENT_FROM = 1_000_000_000n * NANOS;
-
-/** The largest count, as the Rust crate holds one in 64 bits. */
-const MOST_COUNT = 18_446_744_073_709_551_615n;
 
 /** The spaces and tabs a field's value may have around it. */
 const SPACE = ' \t';
@@ -132,5 +135,6 @@ export function count(text: string | undefined): bigint | undefined {
         return undefined;
     }
     const counted = BigInt(digits);
-    return counted <= MOST_COUNT ? counted : undefined;
+    // A count is no more than the 64 bits the Rust crate holds one in.
+    return counted <= MOST_U64 ? counted : undefined;
 }
