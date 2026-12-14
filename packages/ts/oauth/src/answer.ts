@@ -56,9 +56,17 @@ export function failure(response: HttpResponse): Failure | undefined {
         });
     }
     if (response.status < 200 || response.status >= 300) {
-        return refusal(response.status, within(response) ?? new Uint8Array());
+        return refusal(response.status, readable(response));
     }
     return undefined;
+}
+
+/**
+ * The body of `response` as far as it is read: empty where it was dropped or is longer than
+ * {@link MOST_ANSWER_BYTES}, which is read as no JSON.
+ */
+export function readable(response: HttpResponse): Uint8Array {
+    return within(response) ?? new Uint8Array();
 }
 
 /** The body of `response`, where it was kept and is no longer than {@link MOST_ANSWER_BYTES}. */

@@ -7,12 +7,12 @@ import type { JsonObject } from '@nightworksio/lunarlight-json';
 import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
 
 import { secure } from './address.ts';
-import { MOST_ANSWER_BYTES, body, missing, object, seconds, text } from './answer.ts';
+import { body, missing, object, readable, seconds, text } from './answer.ts';
 import type { Client } from './client.ts';
 import { Failure } from './failure.ts';
 import { type Built, type Encoding, Form, type Secrets, held, tried } from './form.ts';
 import { Grant } from './grant.ts';
-import { type HttpResponse, bytesOf } from './http.ts';
+import type { HttpResponse } from './http.ts';
 import { type Preview, previewOf } from './preview.ts';
 import { Sending } from './sending.ts';
 import { Token } from './token.ts';
@@ -345,12 +345,8 @@ export class Polling {
 
 /** The interval the refusal `response` states, where it states one as a whole number of seconds. */
 function stated(response: HttpResponse): number | undefined {
-    const read = bytesOf(response);
-    if (read === null || read.length > MOST_ANSWER_BYTES) {
-        return undefined;
-    }
     try {
-        return seconds(object(read), 'interval');
+        return seconds(object(readable(response)), 'interval');
     } catch {
         // An interval that is no whole number, in an answer that may be no JSON, is passed over.
         return undefined;
