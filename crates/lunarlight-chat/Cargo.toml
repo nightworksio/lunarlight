@@ -15,15 +15,14 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# A Slack command's form read, as Slack posts it.
-form_urlencoded.workspace = true
 # The time a post tells of, which Discord shows in its embed.
 jiff.workspace = true
 # The key each message of a thread is sent under, a digest of the post's
 # key and the message's place.
 lunarlight-crypto.workspace = true
 # Each message as a request, a webhook's URL shown by its origin alone, and
-# each answer.
+# each answer; a Slack command's form read, as Slack posts it, and the
+# origin a Teams service is held to.
 lunarlight-http.workspace = true
 # Each message's body written as compact JSON, and each answer read within
 # bounds, with a key written twice noticed.

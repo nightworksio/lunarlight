@@ -14,6 +14,7 @@
 use std::time::Duration;
 
 use lunarlight_crypto::{Algorithm, JwkSet};
+use lunarlight_http::base::origin_of;
 use lunarlight_json::{Document, Limits, New, Node, Options, Value, parse};
 use lunarlight_secret::Secret;
 use lunarlight_webhook::openid::{IdToken, Rules};
@@ -396,7 +397,8 @@ impl Inbox {
             taking: Taking::Teams {
                 app: app_id.to_owned(),
                 cloud,
-                origin: origin(cloud.service()).to_owned(),
+                origin: origin_of(cloud.service())
+                    .ok_or_else(|| Error::of(Kind::BadUrl, Vendor::Teams))?,
             },
         })
     }
@@ -419,7 +421,7 @@ impl Inbox {
             Taking::Teams { app, cloud, .. } => Taking::Teams {
                 app,
                 cloud,
-                origin: origin(&base).to_owned(),
+                origin: origin_of(&base).ok_or_else(|| Error::of(Kind::BadUrl, vendor))?,
             },
             Taking::Discord { .. } | Taking::Matrix { .. } => {
                 return Err(Error::of(Kind::Unsupported, vendor));
@@ -615,16 +617,6 @@ pub(crate) fn user_id(id: &str) -> bool {
             .and_then(|rest| rest.split_once(':'))
             .is_some_and(|(local, server)| !local.is_empty() && !server.is_empty())
         && id.bytes().all(|byte| byte.is_ascii_graphic())
-}
-
-/// The origin of the URL `url`: its scheme, `://` and its host and port,
-/// all of it where it has no path.
-pub(crate) fn origin(url: &str) -> &str {
-    let after = url.find("://").map_or(0, |at| at.saturating_add(3));
-    match url.get(after..).and_then(|rest| rest.find('/')) {
-        Some(path) => url.get(..after.saturating_add(path)).unwrap_or(url),
-        None => url,
-    }
 }
 
 /// `body` read as one JSON document within `most` bytes and

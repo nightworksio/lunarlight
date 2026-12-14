@@ -1,5 +1,7 @@
 use jiff::Timestamp;
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_http::base::origin_of;
+use lunarlight_http::percent;
 use lunarlight_http::{Headers, Method};
 use lunarlight_testkit::exchange::header;
 use lunarlight_testkit::{FakeClock, answered};
@@ -68,10 +70,19 @@ fn press(read: Option<Interaction>) -> Press {
 }
 
 fn form(fields: &[(&str, &str)]) -> Vec<u8> {
-    form_urlencoded::Serializer::new(String::new())
-        .extend_pairs(fields)
-        .finish()
-        .into_bytes()
+    let written: Vec<String> = fields
+        .iter()
+        .map(|(name, value)| {
+            let name = percent::form(name.as_bytes());
+            format!("{name}={}", percent::form(value.as_bytes()))
+        })
+        .collect();
+    written.join("&").into_bytes()
+}
+
+/// The origin of the public cloud's Teams service.
+fn public() -> String {
+    origin_of(Cloud::Public.service()).unwrap()
 }
 
 #[test]
@@ -340,7 +351,7 @@ fn activity() -> Json {
 
 #[test]
 fn a_teams_message_to_the_bot_is_a_command() {
-    let origin = origin(Cloud::Public.service());
+    let origin = &public();
     let read = |body: &Json| teams::read(origin, Some(SERVICE), body.to_string().as_bytes());
     let asked = command(Some(read(&activity()).unwrap()));
     assert_eq!((asked.name(), asked.text()), (None, "latest lunar"));
@@ -363,7 +374,7 @@ fn a_teams_message_to_the_bot_is_a_command() {
 
 #[test]
 fn a_press_of_a_teams_card_s_button_is_a_press() {
-    let origin = origin(Cloud::Public.service());
+    let origin = &public();
     let mut body = activity();
     body["type"] = json!("invoke");
     body["name"] = json!("adaptiveCard/action");
@@ -385,7 +396,7 @@ fn a_press_of_a_teams_card_s_button_is_a_press() {
 
 #[test]
 fn a_teams_activity_is_taken_only_from_the_service_its_token_names() {
-    let origin = origin(Cloud::Public.service());
+    let origin = &public();
     let body = activity().to_string();
     for vouched in [None, Some("https://smba.trafficmanager.net/amer/")] {
         let error = teams::read(origin, vouched, body.as_bytes()).unwrap_err();
@@ -466,7 +477,7 @@ fn each_delivery_is_answered_at_once_as_its_service_asks() {
     body["name"] = json!("adaptiveCard/action");
     body["value"] = json!({ "action": { "type": "Action.Execute", "verb": "go" } });
     let pressed = teams::read(
-        origin(Cloud::Public.service()),
+        &public(),
         Some(SERVICE),
         body.to_string().as_bytes(),
     )
@@ -590,7 +601,7 @@ fn an_answer_to_matrix_is_a_notice_in_reply_sent_again_as_the_same() {
 
 #[test]
 fn an_answer_to_teams_carries_the_bot_s_token_to_its_own_origin_alone() {
-    let origin = origin(Cloud::Public.service());
+    let origin = &public();
     let asked = command(Some(teams::read(origin, Some(SERVICE), activity().to_string().as_bytes()).unwrap()));
     let bot = Target::teams_bot(Cloud::Public.service(), secret("hidden"), "19:abc@thread.tacv2").unwrap();
     let requests = bot.answer(asked.reply(), "Ready", Seen::Asker).unwrap();

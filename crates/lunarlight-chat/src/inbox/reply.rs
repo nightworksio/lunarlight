@@ -4,7 +4,7 @@
 //! reply to its activity.
 
 use lunarlight_crypto::{Framing, Parts};
-use lunarlight_http::base::led;
+use lunarlight_http::base::{led, origin_of};
 use lunarlight_http::{Method, Request};
 use lunarlight_json::New;
 use lunarlight_markdown::chat::{Measure, Message, Part};
@@ -12,7 +12,7 @@ use lunarlight_secret::{Secret, SecretText};
 
 use super::discord::TOKEN;
 use super::slack::RESPONSE_URL;
-use super::{DISCORD_EPHEMERAL, Reply, Seen, To, origin};
+use super::{DISCORD_EPHEMERAL, Reply, Seen, To};
 use crate::act::segment;
 use crate::answer::MOST_ANSWER_BYTES;
 use crate::bot::MOST_TEAMS_BOT_BYTES;
@@ -173,7 +173,9 @@ impl Target {
                 let Way::Api { base, .. } = &self.way else {
                     return Err(Error::of(Kind::Unsupported, vendor));
                 };
-                if origin(base) != origin(service) {
+                // A URL with no origin every reader agrees on is on none.
+                let own = origin_of(base);
+                if own.is_none() || own != origin_of(service) {
                     return Err(Error::of(Kind::BadUrl, vendor));
                 }
                 let url = format!(

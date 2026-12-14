@@ -3,6 +3,7 @@
 //! (<https://docs.slack.dev/interactivity/implementing-slash-commands>,
 //! <https://docs.slack.dev/reference/interaction-payloads/block_actions-payload>).
 
+use lunarlight_http::form::{Form, Limits};
 use lunarlight_secret::Secret;
 
 use super::{Command, Interaction, MOST_DELIVERY_BYTES, Press, Reply, To, document, given};
@@ -18,28 +19,17 @@ const BLOCK_ACTIONS: &str = "block_actions";
 /// response URL under `hooks`. None where it is no form Slack posts, names
 /// a field twice, or names no channel, member or response URL of Slack's.
 pub(super) fn read(hooks: &str, body: &[u8]) -> Option<Interaction> {
-    if body.len() > MOST_DELIVERY_BYTES {
-        return None;
-    }
-    let fields: Vec<(String, String)> = form_urlencoded::parse(body)
-        .map(|(name, value)| (name.into_owned(), value.into_owned()))
-        .collect();
+    let form = Form::read(body, Limits::new().bytes(MOST_DELIVERY_BYTES)).ok()?;
     // A field named twice is read one way by one reader and another way by
     // the next, so none is read.
-    let twice = fields.iter().enumerate().any(|(index, (name, _))| {
-        fields
-            .iter()
-            .skip(index.saturating_add(1))
-            .any(|(other, _)| other == name)
-    });
-    if twice {
+    if form.repeated().is_some() {
         return None;
     }
     let field = |name: &str| {
-        fields
-            .iter()
-            .find(|(given, _)| given == name)
-            .map(|(_, value)| value.as_str())
+        form.get(name)
+            .ok()
+            .flatten()
+            .map(|value| value.expose().as_str())
     };
     if field("ssl_check") == Some("1") {
         return Some(Interaction::Ping);
