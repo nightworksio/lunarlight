@@ -9,6 +9,17 @@ function two(number: string, at: number): number {
     return decimal(number.slice(at, at + 2));
 }
 
+/**
+ * The century and the month of a birth an EGN writes as `month`: its month past 20 in the 1800s and
+ * past 40 from 2000.
+ */
+function egnMonth(month: number): readonly [number, number] {
+    if (month >= 41) {
+        return [2000, month - 40];
+    }
+    return month >= 21 ? [1800, month - 20] : [1900, month];
+}
+
 // Bulgaria: a company's nine digits; or ten, a citizen's EGN, a foreigner's PNF or anyone else's
 // number, which holds where any of the three checks does.
 export function bulgaria(number: string): Checked {
@@ -28,11 +39,8 @@ export function bulgaria(number: string): Checked {
         );
     }
     const held = (expected: number) => digitIs(number, 9, expected) === undefined;
-    // A citizen's EGN: a birth date, its month past 20 in the 1800s and past 40 from 2000, and a
-    // check of its own.
-    const month = two(number, 2);
-    const [century, born]: readonly [number, number] =
-        month >= 41 ? [2000, month - 40] : month >= 21 ? [1800, month - 20] : [1900, month];
+    // A citizen's EGN: a birth date, and a check of its own.
+    const [century, born] = egnMonth(two(number, 2));
     const egn =
         realDate(two(number, 0) + century, born, two(number, 4)) &&
         held((weighted(number, [2, 4, 8, 5, 10, 9, 7, 3, 6]) % 11) % 10);
@@ -75,17 +83,27 @@ export function czechia(number: string): Checked {
 // multiple of 11; or, for one born before 1985, whose first nine leave 10 and whose last is 0.
 function birthNumber(number: string): Checked {
     const ten = number.length === 10;
-    // Nine digits were given out until 1954, so ten whose year is below 54 are of this century, and
-    // nine from 80 of the 1800s. The century tells a date apart only on 29 February, which 2000 has
-    // and 1900 does not.
     const written = two(number, 0);
-    const year = written + (ten && written < 54 ? 2000 : !ten && written >= 80 ? 1800 : 1900);
+    const year = written + birthCentury(written, ten);
     const month = (two(number, 2) % 50) % 20;
     return (
         so(ten || year <= 1953, 'unissued') ??
         so(realDate(year, month, two(number, 4)), 'unissued') ??
         (ten ? digitIs(number, 9, checkOf(number.slice(0, 9), year)) : undefined)
     );
+}
+
+/**
+ * The century of a birth number of ten digits or of nine, as `ten` says, whose year is `written`.
+ * Nine digits were given out until 1954, so ten whose year is below 54 are of this century, and
+ * nine from 80 of the 1800s. The century tells a date apart only on 29 February, which 2000 has and
+ * 1900 does not.
+ */
+function birthCentury(written: number, ten: boolean): number {
+    if (ten && written < 54) {
+        return 2000;
+    }
+    return !ten && written >= 80 ? 1800 : 1900;
 }
 
 /**

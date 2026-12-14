@@ -35,7 +35,7 @@ export const MOST_PHONE_DIGITS = 15;
 
 /** Whether `prefix` is no more than `MOST_PREFIX_DIGITS` ASCII digits. */
 function prefixOf(prefix: string): boolean {
-    return /^[0-9]*$/.test(prefix) && prefix.length <= MOST_PREFIX_DIGITS;
+    return /^\d*$/.test(prefix) && prefix.length <= MOST_PREFIX_DIGITS;
 }
 
 /**

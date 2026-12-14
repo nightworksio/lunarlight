@@ -84,7 +84,14 @@ export const COUNTRIES: readonly (readonly [Country, string])[] = (
  * Northern Ireland, which ISO 3166-1 gives no code of its own.
  */
 export function isoOf(country: Country): string {
-    return country === 'EL' ? 'GR' : country === 'XI' ? 'GB' : country;
+    switch (country) {
+        case 'EL':
+            return 'GR';
+        case 'XI':
+            return 'GB';
+        default:
+            return country;
+    }
 }
 
 /**
@@ -154,11 +161,11 @@ export class Vat {
             if (kept.startsWith(prefix)) {
                 try {
                     return Vat.checked(country, kept.slice(prefix.length));
-                } catch (refused) {
+                } catch (error_) {
                     try {
                         return Vat.checked(country, kept);
                     } catch {
-                        throw refused;
+                        throw error_;
                     }
                 }
             }

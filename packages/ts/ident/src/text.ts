@@ -28,7 +28,7 @@ export type Takes = 'digits' | 'alphanumeric' | 'vat';
 
 /** What each kind of identifier is written with, all of it, once its spaces are left out. */
 const TAKES: Readonly<Record<Takes, RegExp>> = {
-    digits: /^[0-9]*$/,
+    digits: /^\d*$/,
     alphanumeric: /^[0-9A-Za-z]*$/,
     // An Irish number of the old form holds `+` or `*`.
     vat: /^[0-9A-Za-z+*]*$/,
@@ -59,7 +59,7 @@ export function compact(text: string, scheme: Scheme, takes: Takes): string {
 
 /** Whether `text` is one or more ASCII digits. */
 export function digits(text: string): boolean {
-    return /^[0-9]+$/.test(text);
+    return /^\d+$/.test(text);
 }
 
 /** Whether `text` is one or more ASCII capitals. */
@@ -107,11 +107,14 @@ export function weighted(text: string, weights: readonly number[]): number {
 export function luhn(text: string): number {
     const sum = values(text)
         .reverse()
-        .reduce((sum, digit, at) => {
-            const doubled = digit * 2;
-            return sum + (at % 2 === 0 ? digit : doubled >= 10 ? doubled - 9 : doubled);
-        }, 0);
+        .reduce((sum, digit, at) => sum + (at % 2 === 0 ? digit : doubledDigit(digit)), 0);
     return sum % 10;
+}
+
+/** What Luhn adds for `digit` doubled: the sum of the double's digits, 9 less than a double past 9. */
+function doubledDigit(digit: number): number {
+    const doubled = digit * 2;
+    return doubled >= 10 ? doubled - 9 : doubled;
 }
 
 /** Whether `text`'s digits hold to ISO 7064's MOD 11,10, its last digit the check of the others. */
@@ -187,7 +190,7 @@ export function mod97(text: string): number {
  */
 export function realDate(year: number, month: number, day: number): boolean {
     const whole = [year, month, day].every(
-        (part) => Number.isInteger(part) && part >= 0 && part <= 0xffff_ffff,
+        (part) => Number.isInteger(part) && part >= 0 && part <= 0xff_ff_ff_ff,
     );
     return whole && day >= 1 && day <= daysIn(year, month);
 }
