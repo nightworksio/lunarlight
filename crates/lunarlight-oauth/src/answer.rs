@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use lunarlight_http::Response;
-use lunarlight_json::{Document, Limits, Node, Options, Value, parse_unique};
+use lunarlight_json::{Document, Limits, Node, Options, Value, parse_object};
 use zeroize::Zeroize as _;
 
 use crate::error::{Error, Reason};
@@ -122,14 +122,9 @@ pub(crate) fn is_code(code: &str) -> bool {
 /// [`Reason::Malformed`] where it is not UTF-8, not JSON, deeper than is
 /// read, no object, or names a member twice.
 pub(crate) fn object(body: &[u8]) -> Result<Document<'_>, Error> {
-    let malformed = || Error::new(Reason::Malformed);
-    let text = std::str::from_utf8(body).map_err(|_| malformed())?;
     let limits = Limits::default().bytes(MOST_ANSWER_BYTES).depth(MOST_DEPTH);
-    let document = parse_unique(text, &Options::new().limits(limits)).map_err(|_| malformed())?;
-    if !matches!(document.root().value(), Value::Object(_)) {
-        return Err(malformed());
-    }
-    Ok(document)
+    parse_object(body, &Options::new().limits(limits))
+        .map_err(|_| Error::new(Reason::Malformed))
 }
 
 /// The member `name` of the object `root`, where it has one that is not
