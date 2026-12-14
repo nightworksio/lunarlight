@@ -440,7 +440,14 @@ whose work is another service's requests and answers; the others are in
   lists its own; and its activity, GitHub's events, Forgejo's activity
   feed and a GitLab user's events, each an `Activity` with the forge's
   word for what happened. GitLab lists no user's packages and no group's
-  events, and refuses them as `unsupported`.
+  events, and refuses them as `unsupported`. It lists the repositories it
+  owns, each an `OwnedRepository` of one `Visibility`, a name this does not
+  know read as `Private`: GitHub's by name, those it owns alone,
+  and a GitLab group's or user's projects, each page in one GraphQL query
+  with each repository's default branch and topics, a group's subgroups
+  left out unless `List::with_subgroups` asks for them; Forgejo's through
+  its REST API, which offers no GraphQL. `vectors/forge/request/`,
+  `pages/`.
 - GraphQL is asked beside the REST API, with the same headers and token,
   at `…/api/graphql` where the base ends in GitHub's `/api/v3` or GitLab's
   `/api/v4`, and at the base's `/graphql` otherwise. Errors it lists in a

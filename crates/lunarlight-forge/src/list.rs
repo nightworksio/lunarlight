@@ -258,6 +258,20 @@ impl<T> List<T> {
         self
     }
 
+    /// The same listing, its GraphQL query asked with `value` as its
+    /// variable `name`, where the query names that variable: a listing
+    /// whose query does not, or that is no GraphQL connection, is the same
+    /// listing.
+    pub(crate) fn varied(mut self, name: &str, value: Value) -> Self {
+        if let Reader::Graph { variables, .. } = &mut self.read
+            && let Some(asked) = variables.as_object_mut()
+            && let Some(held) = asked.get_mut(name)
+        {
+            *held = value;
+        }
+        self
+    }
+
     /// The forge listing.
     pub(crate) const fn forge(&self) -> Forge {
         self.api.forge()

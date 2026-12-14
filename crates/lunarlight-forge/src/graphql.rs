@@ -1,8 +1,9 @@
-//! What a forge offers through its GraphQL API alone: GitHub's merge
-//! queue, and GitLab's vulnerabilities, whose REST listing GitLab
-//! deprecated. A query is a request and an answer as a REST call is, sent
-//! with the same headers and token, and a connection is read a page at a
-//! time by the cursor each page ends at.
+//! What a forge is asked through its GraphQL API: GitHub's merge queue,
+//! which its GraphQL API alone takes, GitLab's vulnerabilities, whose REST
+//! listing GitLab deprecated, and an owner's repositories, each page of
+//! them in one query. A query is a request and an answer as a REST call is,
+//! sent with the same headers and token, and a connection is read a page at
+//! a time by the cursor each page ends at.
 
 use lunarlight_http::base::graphql_endpoint;
 use lunarlight_http::{Method, Request, Response, media};
