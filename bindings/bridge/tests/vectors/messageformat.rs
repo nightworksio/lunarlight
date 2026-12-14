@@ -183,11 +183,20 @@ fn number(input: &Value) -> Option<String> {
 }
 
 /// The functions of the conformance suite, answered as a host answers the
-/// bridge's questions about one.
-fn tested(question: &Value) -> Value {
+/// bridge's questions about one, and `:test:answer`, which answers what
+/// `asked` holds.
+fn tested(question: &Value, asked: &Value) -> Value {
     let refused = |kind: &str| json!({ "error": kind });
     if question["name"] == "test:locale" {
         return localed(question);
+    }
+    if question["name"] == "test:answer" {
+        let held = if question["call"] == "select" {
+            "selection"
+        } else {
+            "answer"
+        };
+        return json!({ "ok": asked[held] });
     }
     if question["call"] == "select" {
         let value = &question["value"];
@@ -284,14 +293,19 @@ fn localed(question: &Value) -> Value {
 }
 
 /// `message` written with `request`, every question answered by
-/// [`tested`].
-fn formatted(message: &Message, request: &Value) -> Value {
+/// [`tested`], or the kind of the error for which it is not written.
+fn formatted(message: &Message, request: &Value, asked: &Value) -> Value {
     let mut step = message.format(&request.to_string());
     loop {
         match step {
-            Step::Done(done) => return json(&done.unwrap()),
+            Step::Done(done) => {
+                return done.map_or_else(
+                    |failure| json!({ "refused": failure.kind }),
+                    |done| json(&done),
+                );
+            }
             Step::Asks(task) => {
-                let answer = tested(&json(task.question()));
+                let answer = tested(&json(task.question()), asked);
                 step = task.answer(&answer.to_string());
             }
         }
@@ -311,27 +325,34 @@ fn written(asked: &Value, syntax: &str, expected: &Value) -> Value {
     let mut request = json!({
         "locale": asked["locale"].as_str().unwrap_or("en"),
         "arguments": asked.get("arguments").cloned().unwrap_or(json!({})),
-        "functions": ["test:function", "test:format", "test:select", "test:locale"],
+        "functions": [
+            "test:function",
+            "test:format",
+            "test:select",
+            "test:locale",
+            "test:answer",
+        ],
     });
     if let Some(isolate) = asked.get("isolate") {
         request["isolate"] = isolate.clone();
     }
     let answer = match Message::parse(asked["message"].as_str().unwrap(), syntax) {
-        Ok(message) => formatted(&message, &request),
+        Ok(message) => formatted(&message, &request, asked),
         Err(failure) => {
             json!({ "text": "", "parts": [], "errors": Value::from(failure.detail)["errors"] })
         }
     };
     let kinds: Vec<Value> = answer["errors"]
         .as_array()
-        .unwrap()
-        .iter()
+        .into_iter()
+        .flatten()
         .map(|error| error["kind"].clone())
         .collect();
     each(expected, |question, expected| match question {
         "text" => answer["text"].clone(),
         "parts" => answer["parts"].clone(),
         "errors" => errors(&answer["errors"]),
+        "refused" => answer["refused"].clone(),
         "an_error" => {
             let mut allowed = expected.as_array().unwrap().iter();
             if allowed.any(|kind| kinds.contains(kind)) {

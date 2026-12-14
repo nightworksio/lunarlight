@@ -48,7 +48,9 @@
 //! value another function is given, the options it is given with it, how it
 //! is written or `{ "error": "<kind>" }` where it cannot be, `ltr` or `rtl`,
 //! whether a variant can be chosen by it, and the kinds of what is wrong
-//! though there is an answer. Only `value` and `text` are needed.
+//! though there is an answer. Only `value` and `text` are needed. A field
+//! of another name is refused, and so is one that is null, but for
+//! `direction`, which is then not there.
 //!
 //! A value a function resolved and said it selects by is asked of again,
 //! with the keys the variants have for it, each once, in the message's
@@ -62,12 +64,13 @@
 //! The host answers `{ "ok": { "matches", "bad" } }`, the keys it matches,
 //! best first, and those it finds bad, each a `bad_variant_key` error at
 //! every variant that has it; or `{ "error": "<kind>" }` where it cannot
-//! choose by the value. Only `matches` is needed. A function is asked again
-//! with the same question each time the message is written, so it answers
-//! the same. A message calls the application's functions, to format and to
-//! select, `Formatter::MOST_CALLS` times at most, so it asks no more
-//! questions than that, and is written no more often. A name it was not
-//! told of is an `unknown_function`, and asks nothing.
+//! choose by the value. Only `matches` is needed, and neither is null. A
+//! function is asked again with the same question each time the message is
+//! written, so it answers the same. A message calls the application's
+//! functions, to format and to select, `Formatter::MOST_CALLS` times at
+//! most, so it asks no more questions than that, and is written no more
+//! often. A name it was not told of is an `unknown_function`, and asks
+//! nothing.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
