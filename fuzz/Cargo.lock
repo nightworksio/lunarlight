@@ -911,6 +911,7 @@ dependencies = [
  "lunarlight-redact",
  "lunarlight-registry",
  "lunarlight-schedule",
+ "lunarlight-schema",
  "lunarlight-secret",
  "lunarlight-signature",
  "lunarlight-socket",
@@ -1174,6 +1175,14 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-clock",
+]
+
+[[package]]
+name = "lunarlight-schema"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-http",
+ "lunarlight-json",
 ]
 
 [[package]]

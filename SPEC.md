@@ -637,7 +637,7 @@ lunarlight/
                           oauth, codeowners, oci, mail, gateway, activitypub,
                           forge, schedule, config, llm, token, ip, ci,
                           lines, csv, units, registry, socket, aws, xml,
-                          crawl, jsonld
+                          crawl, jsonld, schema
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
@@ -798,6 +798,11 @@ lunarlight/
   meets its schema or its questions or a refusal of what came back, and
   `llm_schema`, any JSON as a schema, written again as itself, and any
   answer checked against one it took),
+  `schema_check` (any text read as a JSON Schema, refused only for what a
+  schema can be and at a place of it, any value held to one it took and
+  found off it at a keyword it has within the value's bytes, the same
+  twice, and the types read from it changing nothing compared with
+  themselves),
   `token_read` (a text nobody signed read against a ring of keys it cannot
   sign with, and a token minted from any purpose, life, subject, nonce and
   time read back as the same claims and hash), `webpush_read` (any
