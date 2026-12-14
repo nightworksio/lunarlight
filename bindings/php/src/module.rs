@@ -51,6 +51,11 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::webhook::register(module);
     #[cfg(debug_assertions)]
     let module = crate::fault::tests(module);
+    #[cfg(all(
+        debug_assertions,
+        any(feature = "cbor", feature = "ip", feature = "units")
+    ))]
+    let module = crate::enumeration::tests(module);
     module
 }
 

@@ -9,6 +9,10 @@
 //! enum what `#[php_enum]` makes of any other, the class and its cases, by
 //! the names given them.
 
+use ext_php_rs::class::RegisteredClass;
+use ext_php_rs::error::Error;
+use ext_php_rs::flags::DataType;
+
 /// Makes `$enum` a PHP enum named `$class`, with each variant the case of
 /// the name given it, and of the value given it where the enum is backed,
 /// as `#[php_enum]` does. It is registered as any other, through
@@ -55,18 +59,13 @@ macro_rules! enumeration {
             const CASES: &'static [::ext_php_rs::enum_::EnumCase] = &[$(
                 ::ext_php_rs::enum_::EnumCase {
                     name: $name,
-                    discriminant: $crate::enumeration::backed(&[$($value)?]),
+                    discriminant: $crate::enumeration::enumeration!(@backed $($value)?),
                     docs: &[],
                 },
             )+];
 
             fn from_name(name: &str) -> ::ext_php_rs::error::Result<Self> {
-                match name {
-                    $($name => Ok(Self::$variant),)+
-                    _ => Err(::ext_php_rs::error::Error::InvalidProperty {
-                        property: name.to_owned(),
-                    }),
-                }
+                $crate::enumeration::named(name, &[$(($name, Self::$variant)),+])
             }
 
             fn to_name(&self) -> &'static str {
@@ -76,17 +75,32 @@ macro_rules! enumeration {
             }
         }
     };
+    // The value of a case of a backed enum, the string given it, or none
+    // for a case of an enum that is not backed.
+    (@backed $value:literal) => {
+        Some(::ext_php_rs::enum_::Discriminant::String($value))
+    };
+    (@backed) => {
+        None
+    };
 }
 
 pub(crate) use enumeration;
 
-/// The value of a case of a backed enum, given as the one string of
-/// `value`, or none for a case of an enum that is not backed.
-pub(crate) const fn backed(value: &[&'static str]) -> Option<ext_php_rs::enum_::Discriminant> {
-    match value {
-        [value] => Some(ext_php_rs::enum_::Discriminant::String(value)),
-        _ => None,
-    }
+/// The case of `cases`, each given with its name, that `name` names: the
+/// case of `T` a case PHP hands over is, read by its name.
+///
+/// # Errors
+///
+/// `Error::ZvalConversion` where no case has that name, as the case is
+/// then one of another enum.
+pub(crate) fn named<T: Copy + RegisteredClass>(
+    name: &str,
+    cases: &[(&str, T)],
+) -> Result<T, Error> {
+    let case = cases.iter().find(|(named, _)| *named == name);
+    case.map(|&(_, case)| case)
+        .ok_or(Error::ZvalConversion(DataType::object(T::CLASS_NAME)))
 }
 
 #[cfg(any(feature = "cbor", feature = "ip", feature = "json", feature = "units"))]
@@ -99,4 +113,69 @@ pub(crate) fn case_of<C: Copy, R: PartialEq<W>, W: ?Sized>(
     reason: &W,
 ) -> Option<C> {
     cases.iter().copied().find(|case| read(*case) == *reason)
+}
+
+#[cfg(all(
+    debug_assertions,
+    any(feature = "cbor", feature = "ip", feature = "units")
+))]
+pub(crate) use entries::tests;
+
+#[cfg(all(
+    debug_assertions,
+    any(feature = "cbor", feature = "ip", feature = "units")
+))]
+/// A function a test calls, in a build with debug assertions alone, that
+/// tells what each enum [`enumeration!`] makes declares besides its cases.
+/// `cases::register` gives PHP an enum's cases and the methods it is handed,
+/// and nothing else the enum declares: a constructor, which PHP lets no
+/// enum have, or a constant would be passed over unseen, so the test holds
+/// that none declares one.
+mod entries {
+    use ext_php_rs::builders::{FunctionBuilder, ModuleBuilder};
+    use ext_php_rs::class::RegisteredClass;
+    use ext_php_rs::types::Zval;
+    use ext_php_rs::zend::ExecuteData;
+
+    use crate::cases;
+
+    /// The function, under `Lunarlight\Native\Tests\`.
+    pub(crate) fn tests(module: ModuleBuilder) -> ModuleBuilder {
+        module.function(FunctionBuilder::new(
+            "Lunarlight\\Native\\Tests\\declaredBesideCases",
+            declared_beside_cases,
+        ))
+    }
+
+    /// Each enum's name, with what it declares besides its cases.
+    extern "C" fn declared_beside_cases(_: &mut ExecuteData, answered: &mut Zval) {
+        crate::fault::caught(|| {
+            let declared = vec![
+                #[cfg(feature = "cbor")]
+                beside_cases::<crate::cbor::Reason>(),
+                #[cfg(feature = "cbor")]
+                beside_cases::<crate::cbor::Shape>(),
+                #[cfg(feature = "glob")]
+                beside_cases::<crate::glob::Reason>(),
+                #[cfg(feature = "ip")]
+                beside_cases::<crate::ip::Reason>(),
+                #[cfg(feature = "json")]
+                beside_cases::<crate::json::RpcFlaw>(),
+                #[cfg(feature = "units")]
+                beside_cases::<crate::units::Reason>(),
+                #[cfg(feature = "units")]
+                beside_cases::<crate::units::TimeReason>(),
+            ];
+            cases::answer(answered, Ok(declared));
+        });
+    }
+
+    /// `T`'s name, whether it has a constructor, and how many constants it
+    /// declares.
+    fn beside_cases<T: RegisteredClass>() -> String {
+        let constructor = T::constructor().map_or("no", |_| "a");
+        let constants = T::constants().len();
+        let name = T::CLASS_NAME;
+        format!("{name}: {constructor} constructor, {constants} constants")
+    }
 }

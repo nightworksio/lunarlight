@@ -97,7 +97,7 @@ pub(crate) fn register_with<T: RegisteredEnum + RegisteredClass>(
         builder = builder.method(method, MethodFlags::Public);
     }
     for method in statics {
-        builder = builder.method(method, MethodFlags::Public | MethodFlags::Static);
+        builder = builder.method(method, MethodFlags::Public.union(MethodFlags::Static));
     }
     builder
         .registration(|entry, arguments| {
