@@ -15,9 +15,11 @@ json.Marshal(key)         // "[REDACTED:STRIPE]"
 slog.Info("sent", "key", key) // key=[REDACTED:STRIPE]
 key.Expose()              // the value, for the code that sends it
 
-secret.IsSecret("DB_PASSWORD")                         // true
-secret.Withheld("connecting with password: hunter2")   // the value withheld
-secret.WithoutCredentials("https://user:pw@host/?key=1") // login and query withheld
+secret.IsSecret("DB_PASSWORD") // true
+secret.Withheld("connect failed: postgres://app:hunter2@db/app")
+// connect failed: postgres://[REDACTED]@db/app
+secret.WithoutCredentials("https://user:pw@host/?key=1")
+// https://[REDACTED]@host/?[REDACTED]
 ```
 
 A `Secret`, a `Text` (a text such as a URL that carries secrets among its
