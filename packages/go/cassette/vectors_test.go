@@ -66,6 +66,15 @@ func unmatched(replay *cassette.Replay) int {
 	return 0
 }
 
+// kept is the body of response as a vector writes it: its text, or null
+// where the cassette did not keep it.
+func kept(response cassette.Response) any {
+	if !response.Kept {
+		return nil
+	}
+	return string(response.Body)
+}
+
 // request is a request a vector writes.
 func request(asked map[string]any) cassette.Request {
 	method, _ := asked["method"].(string)
@@ -102,7 +111,7 @@ func replayed(given map[string]any, held *cassette.Cassette) (any, error) {
 		var went *cassette.UnansweredError
 		switch {
 		case err == nil:
-			answers = append(answers, map[string]any{"status": response.Status, "headers": response.Headers, "body": string(response.Body)})
+			answers = append(answers, map[string]any{"status": response.Status, "headers": response.Headers, "body": kept(response)})
 		case now > before:
 			answers = append(answers, nil)
 		case errors.As(err, &went):
