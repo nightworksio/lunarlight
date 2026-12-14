@@ -73,7 +73,7 @@ wraps them as `egress-workers` does.
 |------|-------|---------------------------|-------|-----|-------|---------------|-----------------|
 | A native process | `moth-tokio` | `hyper` | `store-postgres`, `store-sqlite` | postgres, sqlite | a table in the SQL store | a timer | yes |
 | Cloudflare Workers | `moth-workers` | `worker` | `store-d1`, `store-durable-object` | D1 | Workers Queues | a cron trigger | in a Durable Object |
-| Spin | `moth-spin` | `spin-sdk`'s wasi-http | `store-spin` | Spin's SQLite | none; a scheduled job polls a table | Spin's cron trigger | where Spin holds one |
+| Spin | `moth-spin` | `spin-sdk`'s wasi-http | `store-spin` | Spin's SQLite, or a Postgres server Spin reaches | none; a scheduled job polls a table | Spin's cron trigger | where Spin holds one |
 | Fastly Compute | `moth-fastly` | `fastly` | `store-fastly-kv` | none | none | none | no |
 | AWS Lambda | `moth-lambda` | `lambda_runtime` | `store-dynamodb` | none | SQS | an EventBridge rule | no |
 
@@ -138,7 +138,7 @@ want:
 
 - **The store.** The kit's `store` port, given the host's backend.
 - **SQL.** `moth-sql`: plain SQL with typed parameters over postgres,
-  sqlite, D1 and Spin's SQLite, and versioned migrations, run from a
+  sqlite, D1, and Spin's SQLite and Postgres, and versioned migrations, run from a
   command or as the application starts. No query is built for the
   application.
 - **Workflows.** `moth-workflow`: steps that survive a restart, over the
