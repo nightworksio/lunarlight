@@ -117,8 +117,8 @@ mod worker {
     async fn send(notes: Arc<Notes>, path: Path) -> Result<StatusCode, StatusCode> {
         let word: String = path.parse("word").map_err(|_| StatusCode::BAD_REQUEST)?;
         let id = MessageId::new(&word).map_err(|_| StatusCode::BAD_REQUEST)?;
-        let work = QueueName::new("work").map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        Queue::new(work)
+        let queue = QueueName::new("work").map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        Queue::new(queue)
             .send(&notes.queues, id, &Word(word))
             .await
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
@@ -225,11 +225,11 @@ mod worker {
 
     fn build(env: &Env) -> Result<Worker<Notes>, Box<dyn Error>> {
         let db = Arc::new(env.d1("DB")?);
-        let work = QueueName::new("work")?;
+        let queue = QueueName::new("work")?;
         let dead = QueueName::new("dead")?;
         let context = Notes {
             db: Arc::clone(&db),
-            queues: env.queues(&[(work.clone(), "WORK")])?,
+            queues: env.queues(&[(queue.clone(), "WORK")])?,
             kept: env.object_sql("HELD", "kept")?,
         };
         let tables = Arc::clone(&db);
@@ -297,7 +297,7 @@ mod worker {
             .get("/kept", kept)?
             .schedule("tick", every_five, tick)?
             .queue(Consumer::new(
-                Queue::new(work).tries(tries),
+                Queue::new(queue).tries(tries),
                 worked,
                 Undrawn,
             ))?

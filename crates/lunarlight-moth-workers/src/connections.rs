@@ -1,6 +1,6 @@
-//! The connections a Durable Object holds: WebSockets, held through the
-//! runtime's hibernation API, and streams a response is written to over
-//! time.
+//! The connections a Durable Object holds: the WebSocket ones, held
+//! through the runtime's hibernation API, and streams a response is
+//! written to over time.
 
 use std::cell::{Cell, RefCell};
 use std::error::Error;

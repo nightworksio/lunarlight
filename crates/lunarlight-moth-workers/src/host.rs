@@ -132,13 +132,16 @@ impl<C: Send + Sync + 'static> Worker<C> {
     }
 }
 
+/// What names the object a request is sent on to, where it is sent on.
+pub(crate) type Naming = dyn Fn(&Parts) -> Option<String>;
+
 /// Which requests are sent on to a Durable Object, and the namespace of
 /// the objects.
 pub(crate) struct Forward {
     /// The binding of the namespace.
     pub(crate) binding: String,
     /// The object a request is sent on to, where it is sent on.
-    pub(crate) by: Box<dyn Fn(&Parts) -> Option<String>>,
+    pub(crate) by: Box<Naming>,
 }
 
 /// A started application, and what the Worker does beside it.
