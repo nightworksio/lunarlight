@@ -52,3 +52,22 @@ fn the_longest_wait_is_moved_without_overflowing() {
         Duration::ZERO
     );
 }
+
+#[test]
+fn a_wait_every_language_counts_is_moved_no_further_than_they_count() {
+    let all = Jitter::percent(100).unwrap();
+    let most = Duration::from_millis(MOST_INSTANT_MS);
+    assert_eq!(all.spread(most, u16::MAX), most);
+    assert_eq!(all.spread(most, 32_768), most);
+    assert_eq!(all.spread(most, 0), Duration::ZERO);
+    // A millisecond short of it, which all of it would move to nearly
+    // twice as long.
+    let short = Duration::from_millis(9_007_199_254_740_990);
+    assert_eq!(all.spread(short, u16::MAX), most);
+    assert_eq!(all.spread(short, 32_768), short);
+    // A longer wait is kept as it is, and never moved longer.
+    let longer = Duration::from_millis(9_007_199_254_740_993);
+    let none = Jitter::percent(0).unwrap();
+    assert_eq!(none.spread(longer, u16::MAX), longer);
+    assert_eq!(Jitter::TENTH.spread(longer, u16::MAX), longer);
+}

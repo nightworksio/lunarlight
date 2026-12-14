@@ -23,7 +23,7 @@
 //!   `{ "ok": { "wait_ms": <n> } }`, the wait moved, or
 //!   `{ "error": "out_of_range" }` for a share above 100. With
 //!   `spread = wait_ms × percent ÷ 100`, the moved wait is
-//!   `wait_ms − spread + 2 × spread × draw ÷ 65536`.
+//!   `wait_ms − spread + 2 × spread × draw ÷ 65536`, held to 2^53 − 1.
 //! - `share/…`: `input` is `{ "whole_ms", "draw" }`. `expect` is
 //!   `{ "ok": { "wait_ms": <n> } }`, `whole_ms × draw ÷ 65536`.
 //!

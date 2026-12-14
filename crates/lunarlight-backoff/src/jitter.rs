@@ -2,6 +2,8 @@
 
 use std::time::Duration;
 
+use crate::MOST_INSTANT_MS;
+
 /// How far, as a share of it, a wait is moved at random, shorter or
 /// longer: a tenth moves a wait of a second to anywhere from 900 to 1,100
 /// milliseconds.
@@ -22,12 +24,16 @@ use std::time::Duration;
 /// ```text
 /// base   = the wait in whole milliseconds, rounded down
 /// spread = base × percent ÷ 100, rounded down
-/// moved  = base − spread + (2 × spread × draw) ÷ 65,536, rounded down
+/// moved  = base − spread + (2 × spread × draw) ÷ 65,536, rounded down,
+///          held to the longer of base and 2^53 − 1
 /// ```
 ///
 /// where the draw is two random bytes read as a big-endian number, from 0
 /// to 65,535. The moved wait is at least `base − spread` and less than
-/// `base + spread`, and on average `base`.
+/// `base + spread`, and on average `base`. A wait of no more than
+/// [`MOST_INSTANT_MS`], the most milliseconds every language counts
+/// exactly, is moved to no more than it, as a twin that counts in doubles
+/// moves it; a longer one is never moved longer.
 ///
 /// ```
 /// use std::time::Duration;
@@ -82,7 +88,8 @@ impl Jitter {
                 base.checked_sub(spread)?.checked_add(within)
             })
             .unwrap_or(base);
-        Duration::from_millis(u64::try_from(moved).unwrap_or(u64::MAX))
+        let most = base.max(u128::from(MOST_INSTANT_MS));
+        Duration::from_millis(u64::try_from(moved.min(most)).unwrap_or(u64::MAX))
     }
 }
 
