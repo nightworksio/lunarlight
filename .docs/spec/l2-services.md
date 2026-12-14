@@ -3,7 +3,7 @@
 Part of [SPEC.md](../../SPEC.md), whose section 2.2 places every layer
 and says what a component of each may use. These are the engines
 whose work is another service's requests and answers; the others are in
-[L2 engines](l2.md).
+[L2 engines](l2.md) and [L2 engines that read the web](l2-web.md).
 
 ## L2 `lunarlight-aws` (+ `lunarlight-aws-lambda`) (Rust only)
 

@@ -323,8 +323,9 @@ Each layer's components are described in a file of their own:
   `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`,
   `ident`, `gitconfig`, `schema`, `crypto`, `crypto-rustcrypto` and
   `crypto-native`.
-- [L2 engines](.docs/spec/l2.md), and [those that speak to
-  services](.docs/spec/l2-services.md): `redact`, `webhook`, `statement`,
+- [L2 engines](.docs/spec/l2.md), [those that speak to
+  services](.docs/spec/l2-services.md), and [those that read the
+  web](.docs/spec/l2-web.md): `redact`, `webhook`, `statement`,
   `messageformat`, `facts`, `markdown`, `aws`, `aws-lambda`, `feed`, `signature`,
   `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`,
   `config`, `llm`, `token`, `webpush`, `ical`, `webauthn`, `registry`,
