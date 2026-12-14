@@ -24,6 +24,8 @@
 // a contract kept as a file for each type reads as the types it holds. A reference to a named type
 // is a `named` type, and the comparison of two models compares each named type once.
 
+import { isList } from '@nightworksio/lunarlight-bytes';
+
 /** A value of a closed set: `null`, a boolean, a number as the schema writes it, or a string. */
 export type Constant =
     | { readonly kind: 'null' }
@@ -147,11 +149,6 @@ export function isStrings(type: Type): boolean {
         type.values.length > 0 &&
         type.values.every((value) => value.kind === 'string')
     );
-}
-
-/** Whether `value` is a list. */
-function isList(value: unknown): value is readonly unknown[] {
-    return Array.isArray(value);
 }
 
 /**

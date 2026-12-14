@@ -7,6 +7,8 @@
 // read as its digits and the power of ten they are scaled by, and every answer is worked out on
 // those.
 
+import { isDigit } from '@nightworksio/lunarlight-bytes';
+
 /**
  * The furthest an exponent is read: an exponent past it is held there. Two numbers that both pass
  * it compare by their digits alone, which no schema written for a real value ever asks of them, and
@@ -19,10 +21,6 @@ const FURTHEST = 1_000_000_000_000_000;
  * out within, exactly, in 128 bits.
  */
 export const DIVISOR_DIGITS = 18;
-
-/** Whether `code` is the UTF-16 code of an ASCII digit. */
-const isDigit = (code: number | undefined): code is number =>
-    code !== undefined && code >= 0x30 && code <= 0x39;
 
 /**
  * A number: its digits times ten to its exponent, negative or not.
