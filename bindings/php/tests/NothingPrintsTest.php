@@ -648,7 +648,8 @@ final class NothingPrintsTest extends TestCase
             'a document that is no JSON' => [static fn(): mixed => Json\Json::parse('{"' . self::SECRET)],
             'a pointer that is no pointer' => [static fn(): mixed => Json\Pointer::parse(self::SECRET)],
             'a member added to no object' => [
-                static fn(): mixed => Json\Json::parse('[]')->insert([], self::SECRET, Json\NewValue::string(self::SECRET)),
+                static fn(): mixed => Json\Json::parse('[]')
+                    ->insert([], self::SECRET, Json\NewValue::string(self::SECRET)),
             ],
             'a raw value that is no JSON' => [
                 static fn(): mixed => Json\Json::parse('[1]')->set([0], Json\NewValue::raw(self::SECRET)),

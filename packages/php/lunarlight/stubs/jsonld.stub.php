@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace Lunarlight\JsonLd {
     use RuntimeException;
     use SensitiveParameter;
+    use TypeError;
+    use ValueError;
 
     /** Why a text is not read as a duration. */
     enum DurationReason: string
@@ -62,7 +64,7 @@ namespace Lunarlight\JsonLd {
          * The same limits, reading no page of more than `bytes` bytes: one is not read, has no blocks,
          * and stops with `too_large` at the byte past the bound.
          *
-         * @throws \ValueError where `bytes` is below 0
+         * @throws ValueError where `bytes` is below 0
          */
         public function pageBytes(int $bytes): self {}
 
@@ -70,7 +72,7 @@ namespace Lunarlight\JsonLd {
          * The same limits, reading the elements of a page at most `depth` deep. A page nested deeper
          * stops being read at the element past it, and keeps every block before it.
          *
-         * @throws \ValueError where `depth` is below 0
+         * @throws ValueError where `depth` is below 0
          */
         public function htmlDepth(int $depth): self {}
 
@@ -78,7 +80,7 @@ namespace Lunarlight\JsonLd {
          * The same limits, taking a node at most `depth` members below its block's own value: 0 takes
          * what a block states at its top, its arrays and its `@graph` flattened.
          *
-         * @throws \ValueError where `depth` is below 0
+         * @throws ValueError where `depth` is below 0
          */
         public function depth(int $depth): self {}
 
@@ -116,7 +118,7 @@ namespace Lunarlight\JsonLd {
          * written.
          *
          * @param list<string> $iris
-         * @throws \TypeError where one of `iris` is not a string
+         * @throws TypeError where one of `iris` is not a string
          */
         public function vocabularies(array $iris): self {}
 
@@ -335,7 +337,7 @@ namespace Lunarlight\JsonLd {
         /**
          * `seconds` and `nanoseconds` past them, or none.
          *
-         * @throws \ValueError where `seconds` is below 0, or `nanoseconds` is not from 0 to 999999999
+         * @throws ValueError where `seconds` is below 0, or `nanoseconds` is not from 0 to 999999999
          */
         public function __construct(int $seconds, ?int $nanoseconds = null) {}
 
@@ -348,7 +350,7 @@ namespace Lunarlight\JsonLd {
          * No trace shows `text`, which may be anything a caller was handed.
          *
          * @throws DurationError for a text not written so, years or months that are not zero, or a
-         *     duration longer than {@see Duration::MOST_SECONDS}
+         *                       duration longer than {@see Duration::MOST_SECONDS}
          */
         public static function read(#[SensitiveParameter] string $text): self {}
 
@@ -372,7 +374,8 @@ namespace Lunarlight\JsonLd {
          * @throws \Lunarlight\Json\JsonError where the text is not one JSON value, or is past the limits
          */
         public static function text(
-            #[SensitiveParameter] string $json,
+            #[SensitiveParameter]
+            string $json,
             ?\Lunarlight\Json\Limits $limits = null,
         ): string {}
 
@@ -383,7 +386,8 @@ namespace Lunarlight\JsonLd {
          * @throws \Lunarlight\Json\JsonError as {@see Script::text()} throws one
          */
         public static function element(
-            #[SensitiveParameter] string $json,
+            #[SensitiveParameter]
+            string $json,
             ?\Lunarlight\Json\Limits $limits = null,
         ): string {}
     }

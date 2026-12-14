@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Crawl {
     use RuntimeException;
+    use TypeError;
+    use ValueError;
 
     /**
      * Whether a robots.txt was read, and if not, what its answer means, as RFC 9309's section 2.3.1
@@ -201,56 +203,56 @@ namespace Lunarlight\Crawl {
         /**
          * The same limits, reading at most `bytes` bytes of a robots.txt.
          *
-         * @throws \ValueError where `bytes` is below 0
+         * @throws ValueError where `bytes` is below 0
          */
         public function bytes(int $bytes): self {}
 
         /**
          * The same limits, reading at most `rules` rules of a robots.txt.
          *
-         * @throws \ValueError where `rules` is below 0
+         * @throws ValueError where `rules` is below 0
          */
         public function rules(int $rules): self {}
 
         /**
          * The same limits, reading a rule only where its pattern is at most `bytes` long.
          *
-         * @throws \ValueError where `bytes` is below 0
+         * @throws ValueError where `bytes` is below 0
          */
         public function ruleBytes(int $bytes): self {}
 
         /**
          * The same limits, reading a rule only where it has at most `wildcards` wildcards.
          *
-         * @throws \ValueError where `wildcards` is below 0
+         * @throws ValueError where `wildcards` is below 0
          */
         public function wildcards(int $wildcards): self {}
 
         /**
          * The same limits, disallowing a path longer than `bytes`.
          *
-         * @throws \ValueError where `bytes` is below 0
+         * @throws ValueError where `bytes` is below 0
          */
         public function pathBytes(int $bytes): self {}
 
         /**
          * The same limits, a question taking at most `steps` steps of the matcher.
          *
-         * @throws \ValueError where `steps` is below 0
+         * @throws ValueError where `steps` is below 0
          */
         public function steps(int $steps): self {}
 
         /**
          * The same limits, refusing a sitemap of more than `bytes` bytes.
          *
-         * @throws \ValueError where `bytes` is below 0
+         * @throws ValueError where `bytes` is below 0
          */
         public function sitemapBytes(int $bytes): self {}
 
         /**
          * The same limits, refusing a sitemap of more than `entries` entries.
          *
-         * @throws \ValueError where `entries` is below 0
+         * @throws ValueError where `entries` is below 0
          */
         public function entries(int $entries): self {}
 
@@ -429,7 +431,7 @@ namespace Lunarlight\Crawl {
          * by its local name and no document type read.
          *
          * @throws SitemapError where the bytes are too many, not UTF-8 or not XML that is read, nest
-         *     too deep, are no sitemap, or hold more entries than the limits read
+         *                      too deep, are no sitemap, or hold more entries than the limits read
          */
         public static function read(string $bytes, ?Limits $limits = null): self {}
 
@@ -437,7 +439,7 @@ namespace Lunarlight\Crawl {
          * A sitemap of the pages `entries`, to be written.
          *
          * @param list<Entry> $entries
-         * @throws \TypeError where an entry is not an {@see Entry}
+         * @throws TypeError where an entry is not an {@see Entry}
          */
         public static function urls(array $entries): self {}
 
@@ -445,7 +447,7 @@ namespace Lunarlight\Crawl {
          * A sitemap index of the sitemaps `entries`, to be written.
          *
          * @param list<Entry> $entries
-         * @throws \TypeError where an entry is not an {@see Entry}
+         * @throws TypeError where an entry is not an {@see Entry}
          */
         public static function index(array $entries): self {}
 
@@ -454,7 +456,7 @@ namespace Lunarlight\Crawl {
          * that it reads back as it was given and closes no element.
          *
          * @throws WriteError where an entry holds a character no spelling makes XML, or the sitemap
-         *     would hold more entries or bytes than the protocol lets one hold
+         *                    would hold more entries or bytes than the protocol lets one hold
          */
         public function write(): string {}
     }

@@ -45,7 +45,7 @@ final class JsonLdVectorsTest extends VectorsTestCase
                 str_starts_with($case, 'script/') => self::script($input),
                 default => throw new RuntimeException("no kind of case {$case}"),
             }];
-        } catch (DurationError | JsonError $refused) {
+        } catch (DurationError|JsonError $refused) {
             return ['error' => $refused->kind()];
         }
     }

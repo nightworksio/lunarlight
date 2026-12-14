@@ -12,8 +12,8 @@ use Lunarlight\Json\Json;
 use Lunarlight\Json\JsonError;
 use Lunarlight\Json\JsonNumber;
 use Lunarlight\Json\Layout;
-use Lunarlight\Json\LineEnd;
 use Lunarlight\Json\Limits;
+use Lunarlight\Json\LineEnd;
 use Lunarlight\Json\NewValue;
 use Lunarlight\Json\Node;
 use Lunarlight\Json\Pointer;
@@ -267,7 +267,12 @@ final class JsonVectorsTest extends VectorsTestCase
             try {
                 $made($session);
             } catch (JsonError $wrong) {
-                $refused[] = ['edit' => $place, 'error' => $wrong->kind(), 'at' => $wrong->at, 'line' => $wrong->textLine];
+                $refused[] = [
+                    'edit' => $place,
+                    'error' => $wrong->kind(),
+                    'at' => $wrong->at,
+                    'line' => $wrong->textLine,
+                ];
             }
         }
         $edits = $session->edits();

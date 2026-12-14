@@ -10,8 +10,8 @@ use Lunarlight\Json\JsonError;
 use Lunarlight\Json\JsonNumber;
 use Lunarlight\Json\JsonObject;
 use Lunarlight\Json\Layout;
-use Lunarlight\Json\LineEnd;
 use Lunarlight\Json\Limits;
+use Lunarlight\Json\LineEnd;
 use Lunarlight\Json\NewValue;
 use Lunarlight\Json\Pointer;
 use Lunarlight\Json\PointerError;
@@ -44,7 +44,8 @@ final class JsonClassesTest extends TestCase
         $limits = Tables::of('json')['LIMITS'];
         self::assertIsArray($limits);
         self::assertSame([$limits['bytes'], $limits['depth']], [Limits::MOST_BYTES, Limits::MOST_DEPTH]);
-        self::assertSame([Limits::MOST_BYTES, Limits::MOST_DEPTH], [new Limits()->mostBytes(), new Limits()->mostDepth()]);
+        $own = new Limits();
+        self::assertSame([Limits::MOST_BYTES, Limits::MOST_DEPTH], [$own->mostBytes(), $own->mostDepth()]);
         self::assertSame([3, 2], [new Limits()->bytes(3)->mostBytes(), new Limits()->depth(2)->mostDepth()]);
     }
 

@@ -11,6 +11,8 @@ namespace Lunarlight\Glob {
     use Countable;
     use RuntimeException;
     use Stringable;
+    use TypeError;
+    use ValueError;
 
     /**
      * Why a glob is refused, why a path does not stay below its root, or why a glob cannot write a
@@ -103,7 +105,7 @@ namespace Lunarlight\Glob {
         /**
          * The same limits, reading a glob of at most `bytes` bytes.
          *
-         * @throws \ValueError where `bytes` is below 0
+         * @throws ValueError where `bytes` is below 0
          */
         public function bytes(int $bytes): self {}
 
@@ -111,14 +113,14 @@ namespace Lunarlight\Glob {
          * The same limits, comparing two globs where the product of their lengths, each one more, is
          * at most `product`.
          *
-         * @throws \ValueError where `product` is below 0
+         * @throws ValueError where `product` is below 0
          */
         public function product(int $product): self {}
 
         /**
          * The same limits, a named slot taking at most `bytes` bytes of a path.
          *
-         * @throws \ValueError where `bytes` is below 0
+         * @throws ValueError where `bytes` is below 0
          */
         public function slot(int $bytes): self {}
 
@@ -201,8 +203,8 @@ namespace Lunarlight\Glob {
          * each text the slot may take, and never of a word.
          *
          * @param (callable(Candidate): bool)|null $accepts
-         * @throws \TypeError where `accepts` is not callable or answers other than a bool, and
-         *                    whatever `accepts` throws
+         * @throws TypeError where `accepts` is not callable or answers other than a bool, and
+         *                   whatever `accepts` throws
          */
         public function captures(string $path, ?callable $accepts = null): ?Captures {}
 
@@ -215,7 +217,7 @@ namespace Lunarlight\Glob {
          *
          * @param array<array-key, string> $values
          * @throws GlobError at the first wildcard that cannot be written
-         * @throws \TypeError where a value is not a string
+         * @throws TypeError where a value is not a string
          */
         public function fill(Captures $captures, ?array $values = null): string {}
 

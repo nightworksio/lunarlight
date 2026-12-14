@@ -11,6 +11,9 @@ declare(strict_types=1);
 namespace Lunarlight\Json {
     use Lunarlight\Units\TimeUnit;
     use RuntimeException;
+    use SensitiveParameter;
+    use TypeError;
+    use ValueError;
 
     /** Why a text is not JSON, or why an edit or a canonical form cannot be made. */
     enum Reason: string
@@ -210,14 +213,14 @@ namespace Lunarlight\Json {
         /**
          * The same limits, reading a text of at most `bytes` bytes.
          *
-         * @throws \ValueError where `bytes` is below 0
+         * @throws ValueError where `bytes` is below 0
          */
         public function bytes(int $bytes): self {}
 
         /**
          * The same limits, reading arrays and objects at most `depth` within each other.
          *
-         * @throws \ValueError where `depth` is below 0
+         * @throws ValueError where `depth` is below 0
          */
         public function depth(int $depth): self {}
 
@@ -241,7 +244,7 @@ namespace Lunarlight\Json {
          * Each level indented by `indent`, a number of spaces or `'tab'`, and each line ended by
          * `line_end`.
          *
-         * @throws \ValueError for a number below 0 or a text other than `'tab'`
+         * @throws ValueError for a number below 0 or a text other than `'tab'`
          */
         public function __construct(int|string|null $indent = 2, ?LineEnd $line_end = LineEnd::Lf) {}
     }
@@ -258,7 +261,8 @@ namespace Lunarlight\Json {
          * @throws JsonError where it is past the limits or is not JSON, a byte that is not UTF-8 among it
          */
         public static function parse(
-            #[\SensitiveParameter] string $text,
+            #[SensitiveParameter]
+            string $text,
             ?Limits $limits = null,
             ?Layout $layout = null,
         ): Document {}
@@ -269,7 +273,8 @@ namespace Lunarlight\Json {
          * @throws JsonError as {@see Json::parse()}, and {@see Reason::Repeated}
          */
         public static function parseUnique(
-            #[\SensitiveParameter] string $text,
+            #[SensitiveParameter]
+            string $text,
             ?Limits $limits = null,
             ?Layout $layout = null,
         ): Document {}
@@ -281,7 +286,8 @@ namespace Lunarlight\Json {
          * @throws JsonError as {@see Json::parseUnique()}, and {@see Reason::NotAnObject}
          */
         public static function parseObject(
-            #[\SensitiveParameter] string $bytes,
+            #[SensitiveParameter]
+            string $bytes,
             ?Limits $limits = null,
             ?Layout $layout = null,
         ): Document {}
@@ -291,10 +297,10 @@ namespace Lunarlight\Json {
          *
          * @throws JsonError as {@see Json::parseUnique()}
          */
-        public static function read(#[\SensitiveParameter] string $text, ?Limits $limits = null): mixed {}
+        public static function read(#[SensitiveParameter] string $text, ?Limits $limits = null): mixed {}
 
         /** `text` written as a JSON string, its quotes among it, as `JSON.stringify` writes one. */
-        public static function quoted(#[\SensitiveParameter] string $text): string {}
+        public static function quoted(#[SensitiveParameter] string $text): string {}
     }
 
     /** A text read as JSON: each of its values, where it stands, and each key an object has twice. */
@@ -341,9 +347,10 @@ namespace Lunarlight\Json {
          * Replaces the value `path` names with `value`, written as this document writes one.
          *
          * @param list<string|int> $path
-         * @throws JsonError where the path leads nowhere, the value is not spelled so, or the text would pass the limits
+         * @throws JsonError where the path leads nowhere, the value is not spelled so, or the text would pass
+         *                   the limits
          */
-        public function set(array $path, #[\SensitiveParameter] NewValue $value): Edits {}
+        public function set(array $path, #[SensitiveParameter] NewValue $value): Edits {}
 
         /**
          * Sets the value `path` names, adding the keys on the way that are missing.
@@ -351,7 +358,7 @@ namespace Lunarlight\Json {
          * @param list<string|int> $path
          * @throws JsonError as {@see Document::set()}
          */
-        public function put(array $path, #[\SensitiveParameter] NewValue $value): Edits {}
+        public function put(array $path, #[SensitiveParameter] NewValue $value): Edits {}
 
         /**
          * Adds a member of `key` and `value` to the object `path` names, in the object's own layout.
@@ -361,8 +368,10 @@ namespace Lunarlight\Json {
          */
         public function insert(
             array $path,
-            #[\SensitiveParameter] string $key,
-            #[\SensitiveParameter] NewValue $value,
+            #[SensitiveParameter]
+            string $key,
+            #[SensitiveParameter]
+            NewValue $value,
         ): Edits {}
 
         /**
@@ -370,13 +379,15 @@ namespace Lunarlight\Json {
          *
          * @param list<string|int> $path
          * @throws JsonError as {@see Document::insert()}, and {@see Reason::NoPath} past the last member
-         * @throws \ValueError where `index` is below 0
+         * @throws ValueError where `index` is below 0
          */
         public function insertAt(
             array $path,
             int $index,
-            #[\SensitiveParameter] string $key,
-            #[\SensitiveParameter] NewValue $value,
+            #[SensitiveParameter]
+            string $key,
+            #[SensitiveParameter]
+            NewValue $value,
         ): Edits {}
 
         /**
@@ -393,7 +404,7 @@ namespace Lunarlight\Json {
          * @param list<string|int> $path
          * @throws JsonError where the path leads to no member, or the key is taken
          */
-        public function rename(array $path, #[\SensitiveParameter] string $key): Edits {}
+        public function rename(array $path, #[SensitiveParameter] string $key): Edits {}
     }
 
     /** One value of a document. What it says, its key and the path to it are read through methods. */
@@ -473,7 +484,7 @@ namespace Lunarlight\Json {
     /** A number, as it is written. */
     final class JsonNumber
     {
-        public function __construct(#[\SensitiveParameter] string $written) {}
+        public function __construct(#[SensitiveParameter] string $written) {}
 
         /** The number as it is written. */
         public function written(): string {}
@@ -485,10 +496,10 @@ namespace Lunarlight\Json {
         private function __construct() {}
 
         /** The value of the member `name`, or `null` where it has none. */
-        public function member(#[\SensitiveParameter] string $name): mixed {}
+        public function member(#[SensitiveParameter] string $name): mixed {}
 
         /** Whether it has the member `name`, `null` or not. */
-        public function has(#[\SensitiveParameter] string $name): bool {}
+        public function has(#[SensitiveParameter] string $name): bool {}
 
         /**
          * Each member, `[key, value]`, in the order the keys are first written.
@@ -511,10 +522,10 @@ namespace Lunarlight\Json {
          *
          * @throws PointerError where it is too long or too deep, does not start with `/`, or holds a broken escape
          */
-        public static function parse(#[\SensitiveParameter] string $text, ?Limits $limits = null): self {}
+        public static function parse(#[SensitiveParameter] string $text, ?Limits $limits = null): self {}
 
         /** The pointer one token deeper. */
-        public function child(#[\SensitiveParameter] string $token): self {}
+        public function child(#[SensitiveParameter] string $token): self {}
 
         /**
          * The tokens, from the outermost, as they read.
@@ -542,36 +553,36 @@ namespace Lunarlight\Json {
         public static function bool(bool $value): self {}
 
         /** A number, as it is to be written. */
-        public static function number(#[\SensitiveParameter] string $written): self {}
+        public static function number(#[SensitiveParameter] string $written): self {}
 
         /** A string, as it reads. */
-        public static function string(#[\SensitiveParameter] string $text): self {}
+        public static function string(#[SensitiveParameter] string $text): self {}
 
         /**
          * An array of `items`, in their order.
          *
          * @param list<NewValue> $items
-         * @throws \TypeError where an item is not a {@see NewValue}
+         * @throws TypeError where an item is not a {@see NewValue}
          */
-        public static function array(#[\SensitiveParameter] array $items): self {}
+        public static function array(#[SensitiveParameter] array $items): self {}
 
         /**
          * An array of the strings `texts`, in their order.
          *
          * @param list<string> $texts
          */
-        public static function strings(#[\SensitiveParameter] array $texts): self {}
+        public static function strings(#[SensitiveParameter] array $texts): self {}
 
         /**
          * An object of `members`, each `[key, value]`, in their order.
          *
          * @param list<array{string, NewValue}> $members
-         * @throws \TypeError where a member is not a key and a {@see NewValue}
+         * @throws TypeError where a member is not a key and a {@see NewValue}
          */
-        public static function object(#[\SensitiveParameter] array $members): self {}
+        public static function object(#[SensitiveParameter] array $members): self {}
 
         /** A value written as JSON already, put in as it is. */
-        public static function raw(#[\SensitiveParameter] string $text): self {}
+        public static function raw(#[SensitiveParameter] string $text): self {}
 
         /** It written as compact JSON, as `JSON.stringify` writes it. */
         public function compact(): string {}
@@ -579,7 +590,7 @@ namespace Lunarlight\Json {
         /**
          * It laid out over lines, each level indented by `indent` and each line ended by `line_end`.
          *
-         * @throws \ValueError for an indent below 0 or a text other than `'tab'`
+         * @throws ValueError for an indent below 0 or a text other than `'tab'`
          */
         public function indented(int|string|null $indent = 2, ?LineEnd $line_end = LineEnd::Lf): string {}
     }
@@ -604,7 +615,7 @@ namespace Lunarlight\Json {
          *
          * @throws JsonError {@see Reason::Range} where a change does not fit the text
          */
-        public function apply(#[\SensitiveParameter] string $text): string {}
+        public function apply(#[SensitiveParameter] string $text): string {}
     }
 
     /** One change: the bytes of `$range` replaced by `text()`. */
@@ -632,7 +643,8 @@ namespace Lunarlight\Json {
          * @throws JsonError where `text` is not JSON within the limits
          */
         public function __construct(
-            #[\SensitiveParameter] string $text,
+            #[SensitiveParameter]
+            string $text,
             ?Limits $limits = null,
             ?Layout $layout = null,
         ) {}
@@ -650,13 +662,13 @@ namespace Lunarlight\Json {
          * @param list<string|int> $path
          * @throws JsonError as {@see Document::set()}
          */
-        public function set(array $path, #[\SensitiveParameter] NewValue $value): void {}
+        public function set(array $path, #[SensitiveParameter] NewValue $value): void {}
 
         /**
          * @param list<string|int> $path
          * @throws JsonError as {@see Document::put()}
          */
-        public function put(array $path, #[\SensitiveParameter] NewValue $value): void {}
+        public function put(array $path, #[SensitiveParameter] NewValue $value): void {}
 
         /**
          * @param list<string|int> $path
@@ -664,8 +676,10 @@ namespace Lunarlight\Json {
          */
         public function insert(
             array $path,
-            #[\SensitiveParameter] string $key,
-            #[\SensitiveParameter] NewValue $value,
+            #[SensitiveParameter]
+            string $key,
+            #[SensitiveParameter]
+            NewValue $value,
         ): void {}
 
         /**
@@ -675,8 +689,10 @@ namespace Lunarlight\Json {
         public function insertAt(
             array $path,
             int $index,
-            #[\SensitiveParameter] string $key,
-            #[\SensitiveParameter] NewValue $value,
+            #[SensitiveParameter]
+            string $key,
+            #[SensitiveParameter]
+            NewValue $value,
         ): void {}
 
         /**
@@ -689,7 +705,7 @@ namespace Lunarlight\Json {
          * @param list<string|int> $path
          * @throws JsonError as {@see Document::rename()}
          */
-        public function rename(array $path, #[\SensitiveParameter] string $key): void {}
+        public function rename(array $path, #[SensitiveParameter] string $key): void {}
     }
 
     /** A JSON-RPC call to write. */
@@ -703,14 +719,14 @@ namespace Lunarlight\Json {
          *
          * @param list<NewValue> $params
          */
-        public function withPositional(#[\SensitiveParameter] array $params): self {}
+        public function withPositional(#[SensitiveParameter] array $params): self {}
 
         /**
          * The same call, with named parameters, each `[name, value]`.
          *
          * @param list<array{string, NewValue}> $params
          */
-        public function withNamed(#[\SensitiveParameter] array $params): self {}
+        public function withNamed(#[SensitiveParameter] array $params): self {}
 
         /** The same call, with the id `id`. */
         public function withId(string|JsonNumber|null $id): self {}
@@ -762,7 +778,7 @@ namespace Lunarlight\Json {
         public static function internalError(): self {}
 
         /** The same error, with `data`. */
-        public function withData(#[\SensitiveParameter] NewValue $data): self {}
+        public function withData(#[SensitiveParameter] NewValue $data): self {}
 
         /** Its message. */
         public function message(): string {}
@@ -777,7 +793,8 @@ namespace Lunarlight\Json {
         public static function result(
             RpcVersion $version,
             string|JsonNumber|null $id,
-            #[\SensitiveParameter] NewValue $result,
+            #[SensitiveParameter]
+            NewValue $result,
         ): self {}
 
         /** The reply to the call of `id`, with an error. */

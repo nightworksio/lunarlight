@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use Closure;
 use Lunarlight\Json\JsonError;
 use Lunarlight\Json\Limits as JsonLimits;
 use Lunarlight\Json\Reason;
@@ -16,6 +17,7 @@ use Lunarlight\JsonLd\Page;
 use Lunarlight\JsonLd\Script;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
+use Throwable;
 use TypeError;
 use ValueError;
 
@@ -276,11 +278,11 @@ final class JsonLdClassesTest extends TestCase
     }
 
     /** What `call` throws, or a failure where it throws nothing. */
-    private static function refusal(\Closure $call): \Throwable
+    private static function refusal(Closure $call): Throwable
     {
         try {
             $call();
-        } catch (\Throwable $thrown) {
+        } catch (Throwable $thrown) {
             return $thrown;
         }
         self::fail('nothing was thrown');

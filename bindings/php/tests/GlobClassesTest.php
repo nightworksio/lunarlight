@@ -18,6 +18,7 @@ use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Throwable;
 use TypeError;
 use ValueError;
 
@@ -208,7 +209,7 @@ final class GlobClassesTest extends TestCase
         self::assertContains(['locale', 'pt.BR', 5, 10, '.json'], $asked);
     }
 
-    /** @return array<string, array{mixed, class-string<\Throwable>}> */
+    /** @return array<string, array{mixed, class-string<Throwable>}> */
     public static function failingPredicates(): array
     {
         return [
@@ -221,18 +222,19 @@ final class GlobClassesTest extends TestCase
         ];
     }
 
-    /** @param class-string<\Throwable> $thrown */
+    /** @param class-string<Throwable> $thrown */
     #[DataProvider('failingPredicates')]
     public function testAPredicateThatFailsIsThrownAndAskedNoMore(mixed $predicate, string $thrown): void
     {
         $asked = 0;
-        $counted = \is_callable($predicate)
-            ? static function (Candidate $candidate) use ($predicate, &$asked): mixed {
+        $counted = $predicate;
+        if (\is_callable($predicate)) {
+            $counted = static function (Candidate $candidate) use ($predicate, &$asked): mixed {
                 $asked++;
 
                 return $predicate($candidate);
-            }
-            : $predicate;
+            };
+        }
         $this->expectException($thrown);
         try {
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
