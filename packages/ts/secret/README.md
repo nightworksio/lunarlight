@@ -35,11 +35,19 @@ await connect(url.expose()); // the one place the password is written out
   holds, and its bytes leave only through a method of its own whose name
   starts with `expose`.
 - `REDACTED` is the marker. One spelling for the whole of Lunarlight, so a scan
-  for `[REDACTED` finds every place a value was taken out.
+  for `REDACTED_PREFIX`, `[REDACTED`, finds every place a value was taken out.
+  `redaction(name)` is what a secret of that name shows, for a redactor that
+  writes one by a name it holds no secret of.
+- `withExpires(at)` gives a secret issued for a time, such as a token minted
+  for an hour, the instant it stops being good, which is no secret: `expires`
+  answers it, and `expiredAt(now)` says whether it has passed at the instant
+  the caller's clock tells, that instant included. A secret issued for no time
+  never expires.
 - `Withholder`, with `withheld`, `withheldBy`, `withheldText`, `withoutQuery`
   and `withoutCredentials`, takes credentials out of another service's words
   before an operator is shown them, by the rules of the Rust crate's
   `withheld` module; `login` finds the login an address carries.
   `@nightworksio/lunarlight-problem` re-exports them.
-- `sameAs` compares two secrets, or two secrets' bytes, by their name and
-  every byte of their values, whatever the first difference.
+- `sameAs` compares two secrets, or two secrets' bytes, by their name, a
+  secret's expiry and every byte of their values, whatever the first
+  difference.

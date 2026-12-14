@@ -8,10 +8,12 @@ import {
     ACCOUNT_WORDS,
     CREDENTIAL_WORDS,
     REDACTED,
+    REDACTED_PREFIX,
     Secret,
     SecretText,
     WHOLE_WORDS,
     inspectedAs,
+    redaction,
     withoutSecrets,
 } from '../src/index.ts';
 import { KEY_LENGTH, SECRET_HEADERS } from '../src/login.ts';
@@ -48,7 +50,61 @@ test('a secret with no name shows the marker alone', () => {
 test('the marker is the Rust crate’s', () => {
     const rust = tables('secret');
     expect(rust['REDACTED']).toBe(REDACTED);
+    expect(rust['REDACTED_PREFIX']).toBe(REDACTED_PREFIX);
     expect(Secret.named('A', VALUE).redacted()).toBe(`${String(rust['NAMED'])}A]`);
+});
+
+test('a redaction by a name is what a secret of that name shows, and opens as every one does', () => {
+    expect(redaction('A')).toBe(Secret.named('A', VALUE).redacted());
+    expect(redaction(undefined)).toBe(REDACTED);
+    for (const shown of [redaction('A'), redaction(''), REDACTED]) {
+        expect(shown.startsWith(REDACTED_PREFIX)).toBe(true);
+    }
+});
+
+test('a secret expires at its instant and from then on, and one issued for no time never does', () => {
+    const until = new Date('2026-12-14T13:00:00Z');
+    const minted = Secret.named('TOKEN', VALUE).withExpires(until);
+    expect(minted.expires).toEqual(until);
+    expect(minted.expiredAt(new Date(until.getTime() - 1))).toBe(false);
+    expect(minted.expiredAt(until)).toBe(true);
+    expect(minted.expiredAt(new Date(until.getTime() + 1))).toBe(true);
+    const unlimited = Secret.named('TOKEN', VALUE);
+    expect(unlimited.expires).toBeUndefined();
+    expect(unlimited.expiredAt(new Date(8.64e15))).toBe(false);
+});
+
+test('an expiry shows nothing more, keeps the name and the value, and is not changed from outside', () => {
+    const until = new Date('2026-12-14T13:00:00Z');
+    const minted = Secret.named('TOKEN', VALUE).withExpires(until);
+    until.setTime(0);
+    minted.expires?.setTime(0);
+    expect(minted.expires).toEqual(new Date('2026-12-14T13:00:00Z'));
+    expect([minted.name, minted.expose(), String(minted), JSON.stringify(minted)]).toEqual([
+        'TOKEN',
+        VALUE,
+        '[REDACTED:TOKEN]',
+        '"[REDACTED:TOKEN]"',
+    ]);
+    expect(Object.entries(minted)).toEqual([['name', 'TOKEN']]);
+    expect(inspect(minted)).toBe('[REDACTED:TOKEN]');
+});
+
+test('secrets are the same by their expiry too', () => {
+    const at = new Date('2026-12-14T13:00:00Z');
+    const minted = Secret.named('TOKEN', VALUE).withExpires(at);
+    expect(minted.sameAs(Secret.named('TOKEN', VALUE).withExpires(new Date(at)))).toBe(true);
+    expect(minted.sameAs(Secret.named('TOKEN', VALUE))).toBe(false);
+    expect(Secret.named('TOKEN', VALUE).sameAs(minted)).toBe(false);
+    expect(
+        minted.sameAs(Secret.named('TOKEN', VALUE).withExpires(new Date(at.getTime() + 1))),
+    ).toBe(false);
+});
+
+test('an Invalid Date is no instant to expire at or to ask at', () => {
+    const invalid = new Date(Number.NaN);
+    expect(() => Secret.of(VALUE).withExpires(invalid)).toThrow(RangeError);
+    expect(() => Secret.of(VALUE).expiredAt(invalid)).toThrow(RangeError);
 });
 
 test('the words a setting is withheld by, and what a login is read by, are the Rust crate’s', () => {

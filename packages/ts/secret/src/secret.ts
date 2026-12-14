@@ -9,13 +9,18 @@ import { utf8 } from '@nightworksio/lunarlight-bytes';
 export const REDACTED = '[REDACTED]';
 
 /**
- * What a named secret is shown opening with, its name and a `]` following. It is {@link REDACTED}
- * without its closing bracket, so a search for `[REDACTED` finds both.
+ * What every redaction opens with, named or not: {@link REDACTED} without its closing bracket. It is
+ * what a scan for a place a value was taken out looks for, and what a text already redacted is told
+ * by, so a redactor outside this package recognises one without writing the marker out itself.
  */
-const NAMED = '[REDACTED:';
+export const REDACTED_PREFIX = '[REDACTED';
+
+/** What a named secret is shown opening with, its name and a `]` following. */
+const NAMED = `${REDACTED_PREFIX}:`;
 
 /**
- * A secret's value, with the name its configuration gives it where it has one.
+ * A secret's value, with the name its configuration gives it where it has one, and when it stops
+ * being good where it is issued for a time.
  *
  * Its string, its JSON and what Node's inspector prints are its redaction, `[REDACTED]`, or
  * `[REDACTED:NAME]` where it has a name. The value is held in a private field, so nothing that
@@ -25,6 +30,8 @@ const NAMED = '[REDACTED:';
  */
 export class Secret {
     readonly #value: string;
+    /** When it expires, in milliseconds since 1970, where it is issued for a time. */
+    #expires: number | undefined;
     /**
      * The name the configuration gives it, where it has one. It is shown wherever the value would
      * be, so it is never a part of the secret itself.
@@ -52,6 +59,37 @@ export class Secret {
     }
 
     /**
+     * The same secret, good until `at` and not from then on: a credential issued for a time, such as
+     * a token minted for an hour. The instant is no secret, and {@link Secret.expires} answers it,
+     * but the secret is shown by its name alone, as every secret is. A redactor holds the value until
+     * a while after it, and the caller that sends the value asks {@link Secret.expiredAt} whether to
+     * renew it first, at the instant its clock tells.
+     *
+     * @throws {RangeError} where `at` is an Invalid Date, which is no instant
+     */
+    withExpires(at: Date): Secret {
+        const held = new Secret(this.#value, this.name);
+        held.#expires = instant(at);
+        return held;
+    }
+
+    /** When it stops being good, where it was issued for a time: a copy, which the caller may change. */
+    get expires(): Date | undefined {
+        return this.#expires === undefined ? undefined : new Date(this.#expires);
+    }
+
+    /**
+     * Whether it is no longer good at `now`: from the instant it expires on, that instant included,
+     * as a token valid until a time is refused at it. A secret issued for no time never expires.
+     *
+     * @throws {RangeError} where `now` is an Invalid Date, which is no instant
+     */
+    expiredAt(now: Date): boolean {
+        const at = instant(now);
+        return this.#expires !== undefined && at >= this.#expires;
+    }
+
+    /**
      * The value, for the code that sends it and nothing else.
      *
      * This is the only way out. Whatever is done with what it answers, writing it to a log
@@ -67,11 +105,15 @@ export class Secret {
     }
 
     /**
-     * Whether `other` has the same name and the same value. Every byte of the values is compared
-     * whatever the first difference, so the time taken says nothing of where they differ.
+     * Whether `other` has the same name, the same expiry and the same value. Every byte of the values
+     * is compared whatever the first difference, so the time taken says nothing of where they differ.
      */
     sameAs(other: Secret): boolean {
-        return this.name === other.name && same(utf8(this.#value), utf8(other.#value));
+        return (
+            this.name === other.name &&
+            this.#expires === other.#expires &&
+            same(utf8(this.#value), utf8(other.#value))
+        );
     }
 
     /** The redaction. */
@@ -85,9 +127,26 @@ export class Secret {
     }
 }
 
-/** How a secret named `name` is shown: `[REDACTED:NAME]`, or `[REDACTED]` where it has no name. */
+/**
+ * How a secret named `name` is shown: `[REDACTED:NAME]`, with the name as it is, or `[REDACTED]`
+ * where it has no name. It is what {@link Secret.redacted} answers, for a caller that writes a
+ * redaction by a name it holds no secret of.
+ */
 export function redaction(name: string | undefined): string {
     return name === undefined ? REDACTED : `${NAMED}${name}]`;
+}
+
+/**
+ * The milliseconds since 1970 of `at`.
+ *
+ * @throws {RangeError} where `at` is an Invalid Date, which is no instant
+ */
+function instant(at: Date): number {
+    const milliseconds = at.getTime();
+    if (Number.isNaN(milliseconds)) {
+        throw new RangeError('an Invalid Date is no instant');
+    }
+    return milliseconds;
 }
 
 /** Whether `one` and `other` are the same, comparing every byte whatever the first difference. */

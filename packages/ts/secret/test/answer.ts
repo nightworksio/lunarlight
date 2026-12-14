@@ -3,16 +3,23 @@
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import { Secret, SecretText, excerpt, isSecret } from '../src/index.ts';
+import { expired, redactionOf } from './expired.ts';
 import { answered } from './lines.ts';
 import { takenOut } from './taken.ts';
 
 /**
  * What this package answers for `input`: what a secret shows, an excerpt of `vectors/secret/excerpt/`,
  * every answer to each line of a vector of `vectors/secret/withheld/`, a text with the secrets of a
- * vector of `vectors/secret/without-secrets/` taken out, or whether a setting's name holds a
- * credential.
+ * vector of `vectors/secret/without-secrets/` taken out, the redaction of a name, whether a secret
+ * has expired, or whether a setting's name holds a credential.
  */
 export function answer(input: Fields): unknown {
+    if ('redaction' in input) {
+        return redactionOf(fields(input, ['redaction']));
+    }
+    if ('expires' in input) {
+        return expired(fields(input, ['expires', 'at']));
+    }
     if ('secrets' in input) {
         return takenOut(fields(input, ['text', 'secrets', 'named']));
     }

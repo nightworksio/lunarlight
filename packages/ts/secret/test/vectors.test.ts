@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 import { vectorsOf } from '../../tools/files.ts';
 import { type Fields, failures, fields, kinded, list, text } from '../../tools/vectors.ts';
 import { excerpt, isSecret } from '../src/index.ts';
+import { expired, redactionOf } from './expired.ts';
 import { answered } from './lines.ts';
 import { takenOut } from './taken.ts';
 
@@ -26,6 +27,10 @@ function answer(input: Fields): unknown {
         }
         case 'without-secrets':
             return takenOut(fields(rest, ['text', 'secrets', 'named']));
+        case 'redaction':
+            return redactionOf(fields(rest, ['redaction']));
+        case 'expired':
+            return expired(fields(rest, ['expires', 'at']));
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
