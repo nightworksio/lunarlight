@@ -87,8 +87,9 @@ impl Explain for SecretsError {
 }
 
 /// A bucket's name or a key is the caller's to correct; a refusal is the
-/// account's, its role's or the bucket's; an object larger than the read
-/// is the read's bound speaking.
+/// account's, its role's or the bucket's, and one with a status of 500 or
+/// more S3's own, after which a write or a removal may have been done; an
+/// object larger than the read is the read's bound speaking.
 impl Explain for S3Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
@@ -99,7 +100,11 @@ impl Explain for S3Error {
             ),
             S3Kind::Refused => (
                 "S3 refused the request for an object.",
-                "Nothing was read or changed by it.",
+                if self.status().is_some_and(|status| status >= 500) {
+                    "S3, or what stands before it, failed: a write or a removal may still have been done, though nothing was read."
+                } else {
+                    "Nothing was read or changed by it."
+                },
                 "Check that the bucket exists at the endpoint asked, and that the role may read, write and list it.",
             ),
             S3Kind::TooLarge => (
@@ -205,6 +210,14 @@ mod tests {
             .unwrap_err()
             .explain(AWS);
         assert_eq!(refused.what(), "S3 refused the request for an object.");
+        assert_eq!(refused.means(), "Nothing was read or changed by it.");
+        let failed = crate::s3::done(&Response::new(503, Headers::new(), ""))
+            .unwrap_err()
+            .explain(AWS);
+        assert_eq!(
+            failed.means(),
+            "S3, or what stands before it, failed: a write or a removal may still have been done, though nothing was read."
+        );
         let large = object(Response::new(200, Headers::new(), "kept"), 1)
             .unwrap_err()
             .explain(AWS);

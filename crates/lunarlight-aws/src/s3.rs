@@ -316,7 +316,9 @@ pub enum S3Kind {
     /// A key is empty, longer than S3 takes, or has a segment that is `.`
     /// or `..`.
     Key,
-    /// S3 answered with a status that is no success.
+    /// S3 answered with a status that is no success. A write or a removal
+    /// answered with a status of 500 or more may still have been done: S3,
+    /// or what stands before it, failed, which may be after it was done.
     Refused,
     /// The object holds more bytes than the read takes.
     TooLarge,
