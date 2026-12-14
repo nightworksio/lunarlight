@@ -1,0 +1,15 @@
+{
+  "component": "aws",
+  "case": "s3/request/a-bad-bucket-before-a-bad-key",
+  "input": {
+    "s3_request": {
+      "operation": "head",
+      "bucket": "Notes",
+      "key": "",
+      "region": "eu-west-1"
+    }
+  },
+  "expect": {
+    "error": "bad_bucket"
+  }
+}

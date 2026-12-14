@@ -1,0 +1,16 @@
+{
+  "component": "aws",
+  "case": "s3/request/a-key-that-climbs",
+  "input": {
+    "s3_request": {
+      "operation": "put",
+      "bucket": "notes",
+      "key": "state/../kept",
+      "region": "eu-west-1",
+      "body": "x"
+    }
+  },
+  "expect": {
+    "error": "bad_key"
+  }
+}

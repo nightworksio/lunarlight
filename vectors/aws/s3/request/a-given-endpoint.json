@@ -1,0 +1,25 @@
+{
+  "component": "aws",
+  "case": "s3/request/a-given-endpoint",
+  "input": {
+    "s3_request": {
+      "operation": "get",
+      "bucket": "notes",
+      "key": "kept",
+      "region": "auto",
+      "given": "https://0123456789abcdef.r2.cloudflarestorage.com/",
+      "most": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://0123456789abcdef.r2.cloudflarestorage.com/notes/kept",
+      "headers": [],
+      "body": "",
+      "sealed": false,
+      "most": 8192,
+      "repeatable": false
+    }
+  }
+}

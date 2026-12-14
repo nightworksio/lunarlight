@@ -1,0 +1,422 @@
+//! Amazon S3's objects: a key read whole within a bound, asked after,
+//! written whole and taken away, as requests to sign and answers to read.
+//!
+//! A platform with no file system of its own keeps its files in a bucket,
+//! as a Lambda function keeps them in S3, and a service that speaks S3's
+//! API stands in for it elsewhere, R2's own among them. Each request is a
+//! value to sign with a [`Signer`](crate::Signer) for [`SERVICE`] under
+//! [`Rules::S3`](crate::Rules::S3), and send through any client; each
+//! answer is read here.
+//!
+//! A bucket is reached by its path, `<endpoint>/<bucket>/<key>`, which
+//! every service that speaks S3's API takes, a local stand-in and a bucket
+//! whose name holds a dot among them, where the bucket as the first label
+//! of the host takes neither. A key is written into the path a segment at
+//! a time, every byte that is not unreserved escaped, as S3 signs it.
+//!
+//! What S3 says of a key it does not hold depends on the caller's rights:
+//! a caller that may list the bucket is answered `404`, and one that may
+//! not `403`, which is read as the refusal it is. Give the role
+//! `s3:ListBucket` on the bucket, so that a key that is not there is read
+//! as absent.
+
+use std::fmt;
+
+use lunarlight_http::{Method, Request, Response, status};
+use lunarlight_secret::SecretText;
+use lunarlight_secret::withheld::Quoted;
+
+use crate::canonical::encoded;
+use crate::endpoint::Endpoint;
+
+/// The first label of S3's host, and the name it signs with.
+pub const SERVICE: &str = "s3";
+
+/// S3's identifier, by which [`configured`](crate::configured) reads the
+/// variable naming its endpoint, `AWS_ENDPOINT_URL_S3`.
+pub const SERVICE_ID: &str = "S3";
+
+/// The most bytes of UTF-8 a key is written in, as S3 takes one.
+pub const MOST_KEY_BYTES: usize = 1024;
+
+/// The most bytes of a refusal that are read: S3's error document is a few
+/// hundred bytes, so this reads its code and its message whole, and a
+/// page a proxy answered with in part.
+pub const MOST_REFUSAL_BYTES: usize = 8 * 1024;
+
+/// The most characters of what a refusal says that its error quotes. A
+/// service's reason is a sentence; a page of HTML is not one.
+pub const MOST_SAID: usize = 300;
+
+/// The longest error code a refusal is named by.
+const MOST_CODE: usize = 64;
+
+/// The code S3 answers a key it does not hold with, where the caller may
+/// list the bucket.
+const NO_SUCH_KEY: &str = "NoSuchKey";
+
+/// How many bytes a bucket's name is written in, as S3 names one.
+const BUCKET_NAME: (usize, usize) = (3, 63);
+
+/// The media type an object is written as: bytes, which S3 hands back as
+/// it was given.
+const OCTETS: &str = "application/octet-stream";
+
+/// A bucket, reached by its path at an endpoint.
+///
+/// None of it is a secret: the endpoint holds no login, and the caller is
+/// known to S3 by the signature.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Bucket {
+    name: String,
+    url: String,
+}
+
+impl Bucket {
+    /// The bucket `name` at `endpoint`: S3's own in a region,
+    /// `Endpoint::regional(SERVICE, region)`, or one another service that
+    /// speaks S3's API is reached at.
+    ///
+    /// # Errors
+    ///
+    /// [`S3Kind::Bucket`] where `name` is not one S3 gives a bucket: 3 to
+    /// 63 bytes of lower-case ASCII letters, digits, `.` and `-`, its first
+    /// and its last a letter or a digit.
+    pub fn new(name: &str, endpoint: &Endpoint) -> Result<Self, S3Error> {
+        let (least, most) = BUCKET_NAME;
+        let byte = |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit();
+        let named = (least..=most).contains(&name.len())
+            && name
+                .bytes()
+                .all(|each| byte(each) || each == b'.' || each == b'-')
+            && name.bytes().next().is_some_and(byte)
+            && name.bytes().last().is_some_and(byte);
+        if !named {
+            return Err(S3Error::new(S3Kind::Bucket));
+        }
+        Ok(Self {
+            name: name.to_owned(),
+            url: endpoint.at(&format!("/{name}")),
+        })
+    }
+
+    /// Its name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The URL of `key` in the bucket: each segment of the key escaped, every
+    /// byte of it that is not unreserved written as `%` and two capital
+    /// hexadecimal digits.
+    ///
+    /// # Errors
+    ///
+    /// [`S3Kind::Key`] where `key` is empty, longer than
+    /// [`MOST_KEY_BYTES`], or has a segment that is `.` or `..`, which a
+    /// client that reads a URL as browsers do resolves before it sends, so
+    /// that another key than the one signed would be asked for.
+    pub fn url(&self, key: &str) -> Result<String, S3Error> {
+        let dotted = key
+            .split('/')
+            .any(|segment| segment == "." || segment == "..");
+        if key.is_empty() || key.len() > MOST_KEY_BYTES || dotted {
+            return Err(S3Error::new(S3Kind::Key));
+        }
+        let path: Vec<String> = key
+            .split('/')
+            .map(|segment| encoded(segment.as_bytes()))
+            .collect();
+        Ok(format!("{}/{}", self.url, path.join("/")))
+    }
+
+    /// The request for what `key` holds, reading at most `most` bytes of
+    /// it, and at least [`MOST_REFUSAL_BYTES`], so that a refusal is read
+    /// whatever the bound: [`object`] holds the object to `most`.
+    ///
+    /// # Errors
+    ///
+    /// As [`url`](Self::url).
+    pub fn get(&self, key: &str, most: u64) -> Result<Request, S3Error> {
+        let most = usize::try_from(most).unwrap_or(usize::MAX);
+        Ok(self
+            .request(Method::Get, key)?
+            .at_most(most.max(MOST_REFUSAL_BYTES)))
+    }
+
+    /// The request that asks whether `key` holds an object, and reads none
+    /// of it: [`found`] reads its answer.
+    ///
+    /// # Errors
+    ///
+    /// As [`url`](Self::url).
+    pub fn head(&self, key: &str) -> Result<Request, S3Error> {
+        self.request(Method::Head, key)
+    }
+
+    /// The request that puts `contents` at `key`, whole, in place of any
+    /// object there: [`done`] reads its answer. S3 keeps an object whole or
+    /// not at all, so a reader is answered the old object or the new one.
+    ///
+    /// The contents may be a secret, so the body is sealed: shown by its
+    /// length alone. Sending it again puts the same bytes, so it may be sent
+    /// again where it went unanswered.
+    ///
+    /// # Errors
+    ///
+    /// As [`url`](Self::url).
+    pub fn put(&self, key: &str, contents: Vec<u8>) -> Result<Request, S3Error> {
+        Ok(self
+            .request(Method::Put, key)?
+            .header("Content-Type", SecretText::plain(OCTETS))
+            .sealed_body(contents)
+            .repeatable())
+    }
+
+    /// The request that takes the object at `key` away: [`done`] reads its
+    /// answer. S3 answers it alike whether or not an object was there, so
+    /// it may be sent again where it went unanswered.
+    ///
+    /// # Errors
+    ///
+    /// As [`url`](Self::url).
+    pub fn delete(&self, key: &str) -> Result<Request, S3Error> {
+        Ok(self.request(Method::Delete, key)?.repeatable())
+    }
+
+    /// The request `method` of `key`, reading at most a refusal's bytes.
+    fn request(&self, method: Method, key: &str) -> Result<Request, S3Error> {
+        let url = self.url(key)?;
+        Ok(Request::new(method, SecretText::plain(url)).at_most(MOST_REFUSAL_BYTES))
+    }
+}
+
+/// What the answer to [`Bucket::get`] holds: the object, where it holds
+/// at most `most` bytes; nothing where the bucket holds no object at the
+/// key.
+///
+/// A `404` is a key that is not there unless it names another code than
+/// `NoSuchKey`, as `NoSuchBucket`: a bucket that is not there is a
+/// setting to correct, not an absent file.
+///
+/// # Errors
+///
+/// [`S3Kind::TooLarge`] where the object holds more than `most` bytes, or
+/// more than the request read; [`S3Kind::Refused`] where S3 refused.
+pub fn object(response: Response, most: u64) -> Result<Option<Vec<u8>>, S3Error> {
+    if response.status == status::NOT_FOUND && absent(&response) {
+        return Ok(None);
+    }
+    if !response.succeeded() {
+        return Err(refusal(&response));
+    }
+    let fits = |body: &Vec<u8>| u64::try_from(body.len()).is_ok_and(|length| length <= most);
+    match response.body {
+        Some(body) if fits(&body) => Ok(Some(body)),
+        _ => Err(S3Error::new(S3Kind::TooLarge)),
+    }
+}
+
+/// What the answer to [`Bucket::head`] says: whether the key holds an
+/// object.
+///
+/// The answer to a `HEAD` has no body, so a `404` is read as a key that is
+/// not there whatever is missing: a bucket that is not there is told by the
+/// read or the write that follows.
+///
+/// # Errors
+///
+/// [`S3Kind::Refused`] where S3 refused.
+pub fn found(response: &Response) -> Result<bool, S3Error> {
+    if response.succeeded() {
+        Ok(true)
+    } else if response.status == status::NOT_FOUND {
+        Ok(false)
+    } else {
+        Err(refusal(response))
+    }
+}
+
+/// What the answer to [`Bucket::put`] or [`Bucket::delete`] says: that it
+/// was done.
+///
+/// # Errors
+///
+/// [`S3Kind::Refused`] where S3 refused.
+pub fn done(response: &Response) -> Result<(), S3Error> {
+    if response.succeeded() {
+        Ok(())
+    } else {
+        Err(refusal(response))
+    }
+}
+
+/// Whether a `404` says the key is not there: it names `NoSuchKey`, or no
+/// code at all.
+fn absent(response: &Response) -> bool {
+    let text = response.body.as_deref().map(said).unwrap_or_default();
+    code(&text).is_none_or(|code| code == NO_SUCH_KEY)
+}
+
+/// The refusal `response` is: its status, the code its error document
+/// names, and what it says, from its `Message`, or the body itself where
+/// it is no error document, withheld before it is cut to [`MOST_SAID`]
+/// characters.
+fn refusal(response: &Response) -> S3Error {
+    let mut refused = S3Error::new(S3Kind::Refused);
+    refused.status = Some(response.status);
+    let Some(body) = response.body.as_deref().filter(|body| !body.is_empty()) else {
+        return refused;
+    };
+    let text = said(body);
+    refused.code = code(&text).map(str::to_owned);
+    let named = refused.code.is_some();
+    let quoted = match element(&text, "Message") {
+        Some(message) => message,
+        // An error document that names its code and says nothing more has
+        // said what it had to.
+        None if named => return refused,
+        None => text.as_str(),
+    };
+    refused.said = Some(Quoted::excerpt(quoted, MOST_SAID));
+    refused
+}
+
+/// At most [`MOST_REFUSAL_BYTES`] of `body`, read as UTF-8.
+fn said(body: &[u8]) -> String {
+    let read = body.get(..MOST_REFUSAL_BYTES).unwrap_or(body);
+    String::from_utf8_lossy(read).into_owned()
+}
+
+/// The code an error document names, where it names one of ASCII letters
+/// and digits.
+fn code(text: &str) -> Option<&str> {
+    element(text, "Code")
+        .filter(|code| (1..=MOST_CODE).contains(&code.len()))
+        .filter(|code| code.bytes().all(|byte| byte.is_ascii_alphanumeric()))
+}
+
+/// The text between the first `<name>` of `text` and the `</name>` after
+/// it, as S3 writes each element of its error document: with no attribute,
+/// and nothing in it but text.
+fn element<'t>(text: &'t str, name: &str) -> Option<&'t str> {
+    let (_, after) = text.split_once(&format!("<{name}>"))?;
+    let (inside, _) = after.split_once(&format!("</{name}>"))?;
+    Some(inside)
+}
+
+/// Why a request to S3 was not made, or its answer not read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum S3Kind {
+    /// A bucket's name is not one S3 gives a bucket.
+    Bucket,
+    /// A key is empty, longer than S3 takes, or has a segment that is `.`
+    /// or `..`.
+    Key,
+    /// S3 answered with a status that is no success.
+    Refused,
+    /// The object holds more bytes than the read takes.
+    TooLarge,
+}
+
+impl S3Kind {
+    /// The kind's name, in `snake_case`: the same in every language.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Bucket => "bad_bucket",
+            Self::Key => "bad_key",
+            Self::Refused => "refused",
+            Self::TooLarge => "too_large",
+        }
+    }
+}
+
+/// Why a request to S3 was not made, or its answer not read: why, and for
+/// a refusal its status, the code it names and what S3 said, withheld.
+///
+/// It never holds a key or what an object holds: a key may name whose a
+/// file is, and an object may be a secret.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct S3Error {
+    kind: S3Kind,
+    status: Option<u16>,
+    code: Option<String>,
+    said: Option<Quoted>,
+}
+
+impl S3Error {
+    const fn new(kind: S3Kind) -> Self {
+        Self {
+            kind,
+            status: None,
+            code: None,
+            said: None,
+        }
+    }
+
+    /// Why.
+    #[must_use]
+    pub const fn reason(&self) -> S3Kind {
+        self.kind
+    }
+
+    /// The kind's name, as [`S3Kind::name`] gives it.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.kind.name()
+    }
+
+    /// The status of a refusal.
+    #[must_use]
+    pub const fn status(&self) -> Option<u16> {
+        self.status
+    }
+
+    /// The code a refusal names, such as `AccessDenied` or `NoSuchBucket`,
+    /// where it names one of ASCII letters and digits.
+    #[must_use]
+    pub fn code(&self) -> Option<&str> {
+        self.code.as_deref()
+    }
+
+    /// What a refusal said, at most [`MOST_SAID`] characters of it with
+    /// every credential withheld.
+    #[must_use]
+    pub const fn said(&self) -> Option<&Quoted> {
+        self.said.as_ref()
+    }
+}
+
+impl fmt::Display for S3Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.kind {
+            S3Kind::Bucket => f.write_str(
+                "the bucket's name is not one S3 gives a bucket: 3 to 63 lower-case letters, digits, `.` and `-`",
+            ),
+            S3Kind::Key => f.write_str(
+                "the key is empty, longer than 1024 bytes, or has a segment that is `.` or `..`",
+            ),
+            S3Kind::Refused => {
+                f.write_str("S3 answered")?;
+                if let Some(status) = self.status {
+                    write!(f, " {status}")?;
+                }
+                if let Some(code) = &self.code {
+                    write!(f, ", {code}")?;
+                }
+                if let Some(said) = &self.said {
+                    write!(f, ": {said}")?;
+                }
+                Ok(())
+            }
+            S3Kind::TooLarge => f.write_str("the object holds more than the read takes"),
+        }
+    }
+}
+
+impl std::error::Error for S3Error {}
+
+#[cfg(test)]
+mod tests;

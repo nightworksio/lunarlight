@@ -1,0 +1,15 @@
+{
+  "component": "aws",
+  "case": "s3/request/a-region-that-is-no-name",
+  "input": {
+    "s3_request": {
+      "operation": "head",
+      "bucket": "notes",
+      "key": "kept",
+      "region": "eu west 1"
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "component": "aws",
+  "case": "s3/request/put-nothing",
+  "input": {
+    "s3_request": {
+      "operation": "put",
+      "bucket": "notes",
+      "key": "state/empty",
+      "region": "eu-west-1",
+      "body": ""
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://s3.eu-west-1.amazonaws.com/notes/state/empty",
+      "headers": [
+        [
+          "Content-Type",
+          "application/octet-stream"
+        ]
+      ],
+      "body": "",
+      "sealed": true,
+      "most": 8192,
+      "repeatable": true
+    }
+  }
+}

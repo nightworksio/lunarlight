@@ -1,0 +1,16 @@
+{
+  "component": "aws",
+  "case": "s3/request/a-given-endpoint-of-another-scheme",
+  "input": {
+    "s3_request": {
+      "operation": "head",
+      "bucket": "notes",
+      "key": "kept",
+      "region": "eu-west-1",
+      "given": "ftp://files.example"
+    }
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

@@ -62,6 +62,16 @@
           "required": [
             "lambda_response"
           ]
+        },
+        {
+          "required": [
+            "s3_request"
+          ]
+        },
+        {
+          "required": [
+            "s3_answer"
+          ]
         }
       ],
       "type": "object"

@@ -1,0 +1,15 @@
+{
+  "component": "aws",
+  "case": "s3/request/a-key-of-a-dot",
+  "input": {
+    "s3_request": {
+      "operation": "delete",
+      "bucket": "notes",
+      "key": "./kept",
+      "region": "eu-west-1"
+    }
+  },
+  "expect": {
+    "error": "bad_key"
+  }
+}

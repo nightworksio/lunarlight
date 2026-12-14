@@ -1,0 +1,24 @@
+{
+  "component": "aws",
+  "case": "s3/request/a-local-endpoint-with-a-path",
+  "input": {
+    "s3_request": {
+      "operation": "delete",
+      "bucket": "notes",
+      "key": "kept",
+      "region": "eu-west-1",
+      "given": "http://127.0.0.1:9000/s3"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "DELETE",
+      "url": "http://127.0.0.1:9000/s3/notes/kept",
+      "headers": [],
+      "body": "",
+      "sealed": false,
+      "most": 8192,
+      "repeatable": true
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "aws",
+  "case": "s3/request/a-bucket-in-capitals",
+  "input": {
+    "s3_request": {
+      "operation": "get",
+      "bucket": "Notes",
+      "key": "kept",
+      "region": "eu-west-1",
+      "most": 1
+    }
+  },
+  "expect": {
+    "error": "bad_bucket"
+  }
+}

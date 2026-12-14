@@ -1,0 +1,24 @@
+{
+  "component": "aws",
+  "case": "s3/request/a-key-escaped",
+  "input": {
+    "s3_request": {
+      "operation": "get",
+      "bucket": "notes",
+      "key": "a b/ü?#%+=&;",
+      "region": "eu-west-1",
+      "most": 1024
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://s3.eu-west-1.amazonaws.com/notes/a%20b/%C3%BC%3F%23%25%2B%3D%26%3B",
+      "headers": [],
+      "body": "",
+      "sealed": false,
+      "most": 8192,
+      "repeatable": false
+    }
+  }
+}

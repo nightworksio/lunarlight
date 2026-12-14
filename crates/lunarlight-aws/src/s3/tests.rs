@@ -1,0 +1,209 @@
+use lunarlight_http::Headers;
+use lunarlight_secret::Secret;
+
+use super::*;
+use crate::{Credentials, Rules, Signer};
+
+fn bucket() -> Bucket {
+    let endpoint = Endpoint::regional(SERVICE, "eu-west-1").unwrap();
+    Bucket::new("notes", &endpoint).unwrap()
+}
+
+fn answer(status: u16, body: &str) -> Response {
+    Response::new(status, Headers::new(), body)
+}
+
+const NO_SUCH_BUCKET: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>NoSuchBucket</Code><Message>The specified bucket does not exist</Message><BucketName>notes</BucketName></Error>";
+
+#[test]
+fn a_key_is_reached_by_its_path_each_segment_escaped() {
+    let bucket = bucket();
+    assert_eq!(bucket.name(), "notes");
+    assert_eq!(
+        bucket.url("state/kept.json").unwrap(),
+        "https://s3.eu-west-1.amazonaws.com/notes/state/kept.json"
+    );
+    assert_eq!(
+        bucket.url("a b/ü?#%/").unwrap(),
+        "https://s3.eu-west-1.amazonaws.com/notes/a%20b/%C3%BC%3F%23%25/"
+    );
+    let given = Endpoint::given("http://127.0.0.1:9000/s3/").unwrap();
+    let local = Bucket::new("my.bucket-1", &given).unwrap();
+    assert_eq!(
+        local.url("kept").unwrap(),
+        "http://127.0.0.1:9000/s3/my.bucket-1/kept"
+    );
+}
+
+#[test]
+fn a_bucket_is_named_as_s3_names_one() {
+    let endpoint = Endpoint::regional(SERVICE, "eu-west-1").unwrap();
+    for refused in [
+        "",
+        "ab",
+        "Notes",
+        "-notes",
+        "notes-",
+        "no_tes",
+        &"a".repeat(64),
+    ] {
+        let error = Bucket::new(refused, &endpoint).unwrap_err();
+        assert_eq!(error.reason(), S3Kind::Bucket, "{refused}");
+        assert_eq!(error.kind(), "bad_bucket");
+    }
+    for taken in ["abc", "a.b-c", "0notes9", &"a".repeat(63)] {
+        assert!(Bucket::new(taken, &endpoint).is_ok(), "{taken}");
+    }
+}
+
+#[test]
+fn a_key_that_would_be_sent_as_another_is_refused() {
+    let bucket = bucket();
+    let long = "k".repeat(MOST_KEY_BYTES + 1);
+    for refused in ["", ".", "..", "a/./b", "a/../b", "a/..", long.as_str()] {
+        let error = bucket.url(refused).unwrap_err();
+        assert_eq!(error.kind(), "bad_key", "{refused}");
+    }
+    assert!(bucket.url(&"k".repeat(MOST_KEY_BYTES)).is_ok());
+    assert!(bucket.url("a//b/.c/..d").is_ok());
+}
+
+#[test]
+fn each_request_reads_what_its_answer_holds_and_says_whether_it_repeats() {
+    let bucket = bucket();
+    let get = bucket.get("kept", 1 << 20).unwrap();
+    assert_eq!(get.method, Method::Get);
+    assert_eq!(get.most, 1 << 20);
+    let small = bucket.get("kept", 3).unwrap();
+    assert_eq!(small.most, MOST_REFUSAL_BYTES);
+    assert_eq!(bucket.get("kept", u64::MAX).unwrap().most, usize::MAX);
+    let head = bucket.head("kept").unwrap();
+    assert_eq!((head.method, head.most), (Method::Head, MOST_REFUSAL_BYTES));
+    assert_eq!(head.body, b"");
+    let put = bucket.put("kept", b"secret".to_vec()).unwrap();
+    assert_eq!(put.method, Method::Put);
+    assert_eq!(put.body, b"secret");
+    assert!(put.sealed && put.repeatable);
+    assert_eq!(
+        put.headers
+            .get("content-type")
+            .map(|value| value.expose().to_string()),
+        Some(OCTETS.to_owned())
+    );
+    let delete = bucket.delete("kept").unwrap();
+    assert_eq!(delete.method, Method::Delete);
+    assert!(delete.repeatable && delete.body.is_empty());
+    for request in [&get, &head, &put, &delete] {
+        assert_eq!(request.unsendable(), None);
+    }
+}
+
+#[test]
+fn a_request_is_signed_as_s3_reads_one() {
+    let keys = Credentials::new(Secret::new("AKIDEXAMPLE"), Secret::new("key"));
+    let signer = Signer::new(keys, "eu-west-1", SERVICE)
+        .unwrap()
+        .with_rules(Rules::S3);
+    let put = bucket().put("a b", b"x".to_vec()).unwrap();
+    let sent = signer
+        .sign(put, "2026-12-14T12:00:00Z".parse().unwrap())
+        .unwrap();
+    assert!(sent.headers.get("x-amz-content-sha256").is_some());
+    let shown = format!("{sent:?}");
+    assert!(!shown.contains("AKIDEXAMPLE"), "{shown}");
+}
+
+#[test]
+fn an_object_is_read_whole_within_its_bound() {
+    assert_eq!(object(answer(200, "kept"), 4), Ok(Some(b"kept".to_vec())));
+    assert_eq!(object(answer(200, ""), 0), Ok(Some(vec![])));
+    let large = object(answer(200, "kept"), 3).unwrap_err();
+    assert_eq!(large.reason(), S3Kind::TooLarge);
+    let mut dropped = answer(200, "");
+    dropped.body = None;
+    assert_eq!(object(dropped, 4).unwrap_err().kind(), "too_large");
+}
+
+#[test]
+fn a_key_that_is_not_there_is_absent_and_a_bucket_that_is_not_is_refused() {
+    let no_key =
+        "<Error><Code>NoSuchKey</Code><Message>The specified key does not exist.</Message></Error>";
+    assert_eq!(object(answer(404, no_key), 4), Ok(None));
+    assert_eq!(object(answer(404, ""), 4), Ok(None));
+    let mut dropped = answer(404, "");
+    dropped.body = None;
+    assert_eq!(object(dropped, 0), Ok(None));
+    let refused = object(answer(404, NO_SUCH_BUCKET), 4).unwrap_err();
+    assert_eq!(refused.reason(), S3Kind::Refused);
+    assert_eq!(refused.status(), Some(404));
+    assert_eq!(refused.code(), Some("NoSuchBucket"));
+    assert_eq!(
+        refused.said().map(Quoted::as_str),
+        Some("The specified bucket does not exist")
+    );
+    assert_eq!(
+        refused.to_string(),
+        "S3 answered 404, NoSuchBucket: The specified bucket does not exist"
+    );
+}
+
+#[test]
+fn whether_a_key_holds_an_object_is_its_status() {
+    assert_eq!(found(&answer(200, "")), Ok(true));
+    assert_eq!(found(&answer(404, "")), Ok(false));
+    let refused = found(&answer(403, "")).unwrap_err();
+    assert_eq!(
+        (refused.kind(), refused.status(), refused.code()),
+        ("refused", Some(403), None)
+    );
+    assert_eq!(refused.to_string(), "S3 answered 403");
+}
+
+#[test]
+fn a_write_or_a_removal_is_done_or_refused() {
+    assert_eq!(done(&answer(200, "")), Ok(()));
+    assert_eq!(done(&answer(204, "")), Ok(()));
+    let denied = "<Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>";
+    let refused = done(&answer(403, denied)).unwrap_err();
+    assert_eq!(refused.code(), Some("AccessDenied"));
+    assert_eq!(
+        refused.to_string(),
+        "S3 answered 403, AccessDenied: Access Denied"
+    );
+}
+
+#[test]
+fn a_refusal_says_what_it_can_and_withholds_a_credential() {
+    let page = done(&answer(502, "<html><body>Bad Gateway</body></html>")).unwrap_err();
+    assert_eq!(page.code(), None);
+    assert_eq!(
+        page.said().map(Quoted::as_str),
+        Some("<html><body>Bad Gateway</body></html>")
+    );
+    let bare = done(&answer(500, "<Error><Code>InternalError</Code></Error>")).unwrap_err();
+    assert_eq!((bare.code(), bare.said()), (Some("InternalError"), None));
+    let odd = done(&answer(400, "<Error><Code>Not a code</Code></Error>")).unwrap_err();
+    assert_eq!(odd.code(), None);
+    let login = "hunter2-correct-horse-battery";
+    let leaked =
+        format!("<Error><Code>X</Code><Message>https://ada:{login}@s3.example</Message></Error>");
+    let refused = done(&answer(400, &leaked)).unwrap_err();
+    let shown = format!("{refused} {refused:?}");
+    assert!(!shown.contains(login), "{shown}");
+    let long = format!("<Error><Message>{}</Message></Error>", "a".repeat(1000));
+    let cut = done(&answer(400, &long)).unwrap_err();
+    assert!(cut.said().unwrap().as_str().chars().count() <= MOST_SAID + 1);
+}
+
+#[test]
+fn each_kind_has_its_name() {
+    for (kind, name) in [
+        (S3Kind::Bucket, "bad_bucket"),
+        (S3Kind::Key, "bad_key"),
+        (S3Kind::Refused, "refused"),
+        (S3Kind::TooLarge, "too_large"),
+    ] {
+        assert_eq!(kind.name(), name);
+        assert_ne!(S3Error::new(kind).to_string(), "");
+    }
+}

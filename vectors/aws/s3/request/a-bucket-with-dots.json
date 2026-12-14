@@ -1,0 +1,23 @@
+{
+  "component": "aws",
+  "case": "s3/request/a-bucket-with-dots",
+  "input": {
+    "s3_request": {
+      "operation": "head",
+      "bucket": "my.notes-1",
+      "key": "kept",
+      "region": "eu-west-1"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "HEAD",
+      "url": "https://s3.eu-west-1.amazonaws.com/my.notes-1/kept",
+      "headers": [],
+      "body": "",
+      "sealed": false,
+      "most": 8192,
+      "repeatable": false
+    }
+  }
+}

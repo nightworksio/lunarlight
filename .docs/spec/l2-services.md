@@ -44,6 +44,20 @@ whose work is another service's requests and answers; the others are in
   member named twice is refused, as one reader takes the first and another
   the last. A refusal is told by its status and its error's type, and what
   Secrets Manager said is quoted withheld, cut to `MOST_SAID` characters.
+- `s3`: an object of S3's, or of a service that speaks its API, as a
+  request value: a `Bucket` reached by its path at an `Endpoint`, its
+  name held to S3's rules, and a key of at most `MOST_KEY_BYTES` with no
+  `.` or `..` segment, which a client would resolve, written a segment at
+  a time, each byte that is not unreserved escaped. `get` reads at most
+  its bound of the object, and at least `MOST_REFUSAL_BYTES`, so a
+  refusal is read whatever the bound; `head` asks whether a key holds an
+  object; `put` writes one whole, its body sealed, and `delete` takes it
+  away, both sent again where they went unanswered. `object` reads the
+  answer within the bound, a `404` that names no code but `NoSuchKey`
+  being a key that is not there and `NoSuchBucket` a refusal; `found`
+  and `done` read the others. A refusal is told by its status and the
+  code its error document names, and what S3 said is quoted withheld,
+  cut to `MOST_SAID` characters. Each is signed under `Rules::S3`.
 - `lambda`: the HTTP payload 2.0 a function URL or an API Gateway HTTP API
   hands a function, read into a `RequestPayload` within `Limits` (6 MiB,
   the most Lambda hands a function it waits for, and 128 deep), its

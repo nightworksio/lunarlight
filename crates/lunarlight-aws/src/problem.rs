@@ -1,12 +1,13 @@
 //! A request that cannot be signed, a service that cannot be reached, a
-//! secret that cannot be read, and a Lambda event that is not a request,
-//! explained.
+//! secret that cannot be read, an object of S3's that cannot be, and a
+//! Lambda event that is not a request, explained.
 
 use lunarlight_http::Credential;
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::Error;
 use crate::lambda::PayloadError;
+use crate::s3::{S3Error, S3Kind};
 use crate::secrets::{SecretsError, SecretsKind};
 
 /// What it means that a request was not signed: nothing was sent.
@@ -82,6 +83,32 @@ impl Explain for SecretsError {
             Some(name) => problem.with_detail(&format!("The value of {name} is not text.")),
             None => problem,
         }
+    }
+}
+
+/// A bucket's name or a key is the caller's to correct; a refusal is the
+/// account's, its role's or the bucket's; an object larger than the read
+/// is the read's bound speaking.
+impl Explain for S3Error {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, means, todo) = match self.reason() {
+            S3Kind::Bucket | S3Kind::Key => (
+                "The S3 object is named in a way S3 does not take.",
+                "Nothing was sent to AWS.",
+                "Name the bucket as S3 names one, and the object by a key of at most 1024 bytes with no segment that is . or ..",
+            ),
+            S3Kind::Refused => (
+                "S3 refused the request for an object.",
+                "Nothing was read or changed by it.",
+                "Check that the bucket exists at the endpoint asked, and that the role may read, write and list it.",
+            ),
+            S3Kind::TooLarge => (
+                "The S3 object holds more than the read takes.",
+                "It was not read.",
+                "Read it with a larger bound, where the object is one to read whole.",
+            ),
+        };
+        Problem::new(code, what, means, todo)
     }
 }
 
@@ -162,6 +189,26 @@ mod tests {
             UNSENT,
             "Nothing was sent to AWS, so nothing was changed there."
         );
+    }
+
+    #[test]
+    fn an_object_not_reached_says_whose_to_correct_it_is() {
+        use crate::Endpoint;
+        use crate::s3::{Bucket, SERVICE, object};
+        use lunarlight_http::{Headers, Response};
+
+        let endpoint = Endpoint::regional(SERVICE, "eu-west-1").unwrap();
+        let named = Bucket::new("No", &endpoint).unwrap_err().explain(AWS);
+        assert_eq!(named.code(), AWS);
+        assert_eq!(named.means(), "Nothing was sent to AWS.");
+        let refused = object(Response::new(403, Headers::new(), ""), 1)
+            .unwrap_err()
+            .explain(AWS);
+        assert_eq!(refused.what(), "S3 refused the request for an object.");
+        let large = object(Response::new(200, Headers::new(), "kept"), 1)
+            .unwrap_err()
+            .explain(AWS);
+        assert_eq!(large.means(), "It was not read.");
     }
 
     #[test]

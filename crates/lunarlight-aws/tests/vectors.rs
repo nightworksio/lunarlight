@@ -9,6 +9,7 @@ mod runner {
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
     use lunarlight_aws::lambda::{self, RequestPayload};
+    use lunarlight_aws::s3::{self, Bucket};
     use lunarlight_aws::secrets::{GetSecretValue, SecretValue};
     use lunarlight_aws::{
         Credentials, Endpoint, Error, Escaping, PathForm, Payload, Presign, Rules, Signer,
@@ -20,7 +21,7 @@ mod runner {
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
-    /// What a vector asks: one of ten things.
+    /// What a vector asks: one of twelve things.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields, rename_all = "snake_case")]
     enum Input {
@@ -34,6 +35,29 @@ mod runner {
         SecretValues(Answered),
         LambdaRequest(Event),
         LambdaResponse(Answering),
+        S3Request(AskedObject),
+        S3Answer(AnsweredObject),
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct AskedObject {
+        operation: String,
+        bucket: String,
+        key: String,
+        region: String,
+        given: Option<String>,
+        most: Option<u64>,
+        body: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct AnsweredObject {
+        operation: String,
+        status: u16,
+        body: Option<String>,
+        most: Option<u64>,
     }
 
     #[derive(Deserialize)]
@@ -434,7 +458,60 @@ mod runner {
         }))
     }
 
+    /// The request a vector asks for, unsigned: the endpoint read first,
+    /// then the bucket's name, then the key.
+    fn s3_request(asked: &AskedObject) -> Result<Json, &'static str> {
+        let endpoint = Endpoint::resolved(s3::SERVICE, &asked.region, asked.given.as_deref())
+            .map_err(Error::kind)?;
+        let bucket = Bucket::new(&asked.bucket, &endpoint).map_err(|e| e.kind())?;
+        let key = asked.key.as_str();
+        let request = match asked.operation.as_str() {
+            "get" => bucket.get(key, asked.most.unwrap()),
+            "head" => bucket.head(key),
+            "put" => bucket.put(key, asked.body.clone().unwrap().into_bytes()),
+            "delete" => bucket.delete(key),
+            other => panic!("no operation is {other}"),
+        }
+        .map_err(|e| e.kind())?;
+        Ok(json!({
+            "method": request.method.as_str(),
+            "url": request.url.expose().as_str(),
+            "headers": exposed(&request.headers),
+            "body": String::from_utf8(request.body.clone()).unwrap(),
+            "sealed": request.sealed,
+            "most": request.most,
+            "repeatable": request.repeatable,
+        }))
+    }
+
+    /// An answer read, a refusal with its status and the code it names.
+    fn s3_answer(answered: &AnsweredObject) -> Result<Json, Json> {
+        let mut response = Response::new(answered.status, Headers::new(), "");
+        response.body = answered.body.clone().map(String::into_bytes);
+        let read = match answered.operation.as_str() {
+            "get" => s3::object(response, answered.most.unwrap()).map(
+                |object| json!({ "object": object.map(|bytes| String::from_utf8(bytes).unwrap()) }),
+            ),
+            "head" => s3::found(&response).map(|found| json!({ "found": found })),
+            "put" | "delete" => s3::done(&response).map(|()| json!({ "done": true })),
+            other => panic!("no operation is {other}"),
+        };
+        read.map_err(|error| {
+            let mut refused = json!({ "error": error.kind() });
+            if let Some(status) = error.status() {
+                refused["status"] = json!(status);
+            }
+            if let Some(code) = error.code() {
+                refused["code"] = json!(code);
+            }
+            refused
+        })
+    }
+
     fn answer(input: &Input) -> Json {
+        if let Input::S3Answer(answered) = input {
+            return s3_answer(answered).map_or_else(|refused| refused, |ok| json!({ "ok": ok }));
+        }
         let answered = match input {
             Input::Sign(signing) => signed(signing).map_err(Error::kind),
             Input::Presign(asked) => presigned(asked).map_err(Error::kind),
@@ -454,6 +531,8 @@ mod runner {
             Input::SecretValues(answered) => secret_values(answered),
             Input::LambdaRequest(event) => lambda_request(event),
             Input::LambdaResponse(answering) => lambda_response(answering),
+            Input::S3Request(asked) => s3_request(asked),
+            Input::S3Answer(_) => unreachable!("an answer of S3's is answered above"),
         };
         match answered {
             Ok(answer) => json!({ "ok": answer }),

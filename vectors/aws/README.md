@@ -8,7 +8,8 @@ format around them is in [`vectors/README.md`](../README.md).
 directory is named;
 `secrets/request/` asks `secret_request`, `secrets/answer/`
 `secret_answer`, `secrets/values/` `secret_values`, `lambda/request/`
-`lambda_request` and `lambda/response/` `lambda_response`.
+`lambda_request`, `lambda/response/` `lambda_response`, `s3/request/`
+`s3_request` and `s3/answer/` `s3_answer`.
 
 ## `sign`: a request, signed
 
@@ -187,6 +188,51 @@ each `Set-Cookie` value where there are any, then `body` and
 
 The kind is `bad_status`, for a status below 100 or past 599.
 
+## `s3_request`: an object of S3's asked for
+
+| Key | What it holds |
+|-----|---------------|
+| `operation` | `get`, `head`, `put` or `delete`. |
+| `bucket`, `key` | The bucket's name, and the object's key. |
+| `region`, `given` | The region, and the base URL S3 is reached at where one is given, read as `endpoint` reads them, its prefix `s3`. |
+| `most` | For `get`, the most bytes of the object that are read. |
+| `body` | For `put`, what the object is to hold, as text. |
+
+The request is not signed: it is signed as any other, under S3's rules.
+`expect.ok` holds `method`; `url`, the endpoint, `/`, the bucket, `/`, and
+the key with each byte that is not unreserved written as `%` and two
+capital hexadecimal digits, each `/` kept; `headers`, `Content-Type:
+application/octet-stream` for `put` and none otherwise; `body`, the body
+as text, empty but for `put`; `sealed`, whether the body is shown by its
+length alone, as `put`'s is; `most`, the most bytes of the answer read,
+8192 or `get`'s `most` where that is more; and `repeatable`, whether it
+is said to be sent again where it went unanswered, as `put` and `delete`
+are.
+
+The kinds are those of `endpoint`, which is read first; then
+`bad_bucket`, for a bucket's name that is not 3 to 63 bytes of lower-case
+ASCII letters, digits, `.` and `-` beginning and ending with a letter or a
+digit; then `bad_key`, for a key that is empty, longer than 1024 bytes, or
+has a segment that is `.` or `..`.
+
+## `s3_answer`: S3's answer read
+
+`operation`, as in `s3_request`; `status`; `body`, the body as text, or
+`null` where it was longer than the request read; and `most`, for `get`.
+`expect.ok` holds, for `get`, `object`, the object as text, or `null`
+where the key holds none; for `head`, `found`; and for `put` and `delete`,
+`done`, `true`.
+
+A `404` to `get` is a key that is not there unless its body names a code
+other than `NoSuchKey`, the code being the text between the first
+`<Code>` and the `</Code>` after it, where that is 1 to 64 ASCII letters
+and digits; a `404` to `head` is one whatever it says, as an answer to
+`HEAD` has no body. Any status from 200 to 299 is a success.
+
+The kinds are `refused`, for any other status, with `status` beside it,
+and `code` where the body names one; and `too_large`, for an object of
+`get` longer than `most`, or longer than was read.
+
 ## Where the cases come from
 
 `sign/suite/` is the Signature Version 4 test suite AWS publishes, from
@@ -220,6 +266,8 @@ the reference of `GetSecretValue`, in the *AWS Secrets Manager API
 Reference*; `secrets/values/rds-postgres`, `documentdb` and
 `active-directory-keytab` are the forms *JSON structure of AWS Secrets
 Manager secrets*, in its user guide, gives a secret.
+The error documents of `s3/answer/` are written as the *Error responses*
+page of the *Amazon S3 API Reference* writes one.
 `lambda/request/function-url-documented` is the request payload of *Invoking
 Lambda function URLs*, in the *AWS Lambda Developer Guide*, as it is
 written there, and `lambda/request/http-api-documented` that of payload 2.0

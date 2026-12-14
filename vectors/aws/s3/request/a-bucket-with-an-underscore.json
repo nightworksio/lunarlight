@@ -1,0 +1,15 @@
+{
+  "component": "aws",
+  "case": "s3/request/a-bucket-with-an-underscore",
+  "input": {
+    "s3_request": {
+      "operation": "head",
+      "bucket": "my_notes",
+      "key": "kept",
+      "region": "eu-west-1"
+    }
+  },
+  "expect": {
+    "error": "bad_bucket"
+  }
+}

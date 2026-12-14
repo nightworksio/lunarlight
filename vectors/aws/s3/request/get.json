@@ -1,0 +1,24 @@
+{
+  "component": "aws",
+  "case": "s3/request/get",
+  "input": {
+    "s3_request": {
+      "operation": "get",
+      "bucket": "notes",
+      "key": "state/kept.json",
+      "region": "eu-west-1",
+      "most": 65536
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://s3.eu-west-1.amazonaws.com/notes/state/kept.json",
+      "headers": [],
+      "body": "",
+      "sealed": false,
+      "most": 65536,
+      "repeatable": false
+    }
+  }
+}

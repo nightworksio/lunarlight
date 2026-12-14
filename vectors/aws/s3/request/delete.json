@@ -1,0 +1,23 @@
+{
+  "component": "aws",
+  "case": "s3/request/delete",
+  "input": {
+    "s3_request": {
+      "operation": "delete",
+      "bucket": "notes",
+      "key": "state/kept.json",
+      "region": "eu-west-1"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "DELETE",
+      "url": "https://s3.eu-west-1.amazonaws.com/notes/state/kept.json",
+      "headers": [],
+      "body": "",
+      "sealed": false,
+      "most": 8192,
+      "repeatable": true
+    }
+  }
+}

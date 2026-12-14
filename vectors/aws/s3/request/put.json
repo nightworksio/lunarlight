@@ -1,0 +1,29 @@
+{
+  "component": "aws",
+  "case": "s3/request/put",
+  "input": {
+    "s3_request": {
+      "operation": "put",
+      "bucket": "notes",
+      "key": "state/kept.json",
+      "region": "eu-west-1",
+      "body": "{\"kept\":true}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://s3.eu-west-1.amazonaws.com/notes/state/kept.json",
+      "headers": [
+        [
+          "Content-Type",
+          "application/octet-stream"
+        ]
+      ],
+      "body": "{\"kept\":true}",
+      "sealed": true,
+      "most": 8192,
+      "repeatable": true
+    }
+  }
+}
