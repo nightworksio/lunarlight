@@ -29,6 +29,14 @@
 // and then one `file:name` a line; comment lines with no label after them say what the list is. A
 // pair of copies that no group holds fails, and so does a line whose function is no longer the copy
 // of another of its group, so the list only shrinks.
+//
+// A copy written in other words has a body of its own, which no normal form makes the first's: two
+// readers of hexadecimal, one that tests for what is not a digit and one for a text of digits alone,
+// each filling its bytes its own way, are one reader to their callers and two to the comparison. So
+// the reading such a copy cannot help but write is looked for too: a byte read from two hexadecimal
+// digits, `parseInt(text.slice(at, at + 2), 16)`, is written under a package's `src/` in bytes'
+// `fromHex` alone, which reads hexadecimal as the crates' `base16ct` does, and every other package
+// calls it.
 import { createHash } from 'node:crypto';
 import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -402,6 +410,140 @@ function compare(found: readonly Compared[][], groups: readonly Known[]): string
     }
     return sentences;
 }
+
+/** The one function under the packages' `src/` that reads a byte from two hexadecimal digits. */
+const HEX_READER = 'packages/ts/bytes/src/hex.ts:fromHex';
+
+/**
+ * The functions that read a byte from two hexadecimal digits and are no reader of hexadecimal, each
+ * with why it reads its own.
+ */
+const HEX_SEARCHES: Readonly<Record<string, string>> = {
+    'packages/ts/redact/src/layers.ts:fromHex':
+        'it looks through a text for a secret written in it, as the crate does: every run of digits, from its first digit or its second, keeping the whole pairs a reader refuses as an odd digit',
+};
+
+/**
+ * Each function of `text` that reads a byte from two hexadecimal digits, as
+ * `parseInt(text.slice(at, at + 2), 16)` does, by its `file:name`.
+ */
+function hexReads(file: string, text: string): string[] {
+    const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    const found: string[] = [];
+    const visit = (node: ts.Node, owner: string): void => {
+        const named =
+            (ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)) &&
+            node.name !== undefined
+                ? node.name.getText(tree)
+                : ts.isVariableDeclaration(node)
+                  ? node.name.getText(tree)
+                  : owner;
+        if (readsAByte(node, tree)) {
+            found.push(`${file}:${named}`);
+        }
+        ts.forEachChild(node, (child) => {
+            visit(child, named);
+        });
+    };
+    visit(tree, '');
+    return found;
+}
+
+/** Whether `node` is `parseInt(text.slice(at, at + 2), 16)`, written with any names. */
+function readsAByte(node: ts.Node, tree: ts.SourceFile): boolean {
+    if (
+        !ts.isCallExpression(node) ||
+        !/^(?:Number\.)?parseInt$/.test(node.expression.getText(tree))
+    ) {
+        return false;
+    }
+    const [digits, radix] = node.arguments;
+    if (radix?.getText(tree) !== '16' || digits === undefined || !ts.isCallExpression(digits)) {
+        return false;
+    }
+    const [from, to] = digits.arguments;
+    return (
+        ts.isPropertyAccessExpression(digits.expression) &&
+        digits.expression.name.text === 'slice' &&
+        from !== undefined &&
+        to !== undefined &&
+        ts.isBinaryExpression(to) &&
+        to.operatorToken.kind === ts.SyntaxKind.PlusToken &&
+        to.left.getText(tree) === from.getText(tree) &&
+        to.right.getText(tree) === '2'
+    );
+}
+
+test('a byte is read from two hexadecimal digits by bytes alone', () => {
+    const reads = globSync('*/src/**/*.ts', { cwd: here })
+        .sort()
+        .flatMap((path) =>
+            hexReads(
+                join(here, path).slice(repository.length + 1),
+                readFileSync(join(here, path), 'utf8'),
+            ),
+        );
+    expect(reads).toContain(HEX_READER);
+    expect(
+        reads.filter((label) => label !== HEX_READER && !(label in HEX_SEARCHES)),
+        `read hexadecimal with \`fromHex\` of @nightworksio/lunarlight-bytes`,
+    ).toEqual([]);
+    expect(
+        Object.keys(HEX_SEARCHES).filter((label) => !reads.includes(label)),
+        'a search that reads no hexadecimal any more is taken out of HEX_SEARCHES',
+    ).toEqual([]);
+});
+
+test.each([
+    [
+        'a byte by its place',
+        'function a(t: string) { return Uint8Array.from({ length: 2 }, (_, i) => Number.parseInt(t.slice(2 * i, 2 * i + 2), 16)); }',
+        ['one.ts:a'],
+    ],
+    [
+        'a byte by its digit, in a loop',
+        'const b = (t: string) => { for (let i = 0; i + 2 <= t.length; i += 2) { parseInt(t.slice(i, i + 2), 16); } };',
+        ['one.ts:b'],
+    ],
+    [
+        'a method',
+        'class C { d(t: string) { return parseInt(t.slice(0, 0 + 2), 16); } }',
+        ['one.ts:d'],
+    ],
+    ['a pair read whole', 'function e(pair: string) { return Number.parseInt(pair, 16); }', []],
+    [
+        'a word of eight digits',
+        'function f(t: string, i: number) { return Number.parseInt(t.slice(8 * i, 8 * i + 8), 16); }',
+        [],
+    ],
+    [
+        'a decimal pair',
+        'function g(t: string, i: number) { return Number.parseInt(t.slice(i, i + 2), 10); }',
+        [],
+    ],
+    [
+        'a pair that does not begin where it is cut',
+        'function h(t: string, i: number) { return Number.parseInt(t.slice(i, 1 + 2), 16); }',
+        [],
+    ],
+    [
+        'a slice past it',
+        'function k(t: string, i: number) { return Number.parseInt(t.slice(i), 16) + t.slice(i, i + 2).length; }',
+        [],
+    ],
+    [
+        'another call',
+        'function m(t: string, i: number) { return Number.parseFloat(t.slice(i, i + 2)) + parseInt(cut(t, i, i + 2), 16); }',
+        [],
+    ],
+    [
+        'another sum',
+        'function n(t: string, i: number) { return parseInt(t.slice(i, i - 2), 16) + parseInt(t.slice(i, i + 3), 16); }',
+        [],
+    ],
+] as const)('%s: a byte read from two hexadecimal digits is found', (_, text, found) => {
+    expect(hexReads('one.ts', text)).toEqual(found);
+});
 
 test('no function is written twice but those the list holds', () => {
     const list = known(source(KNOWN));
