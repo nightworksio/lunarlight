@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
+use Error;
+use Lunarlight\Crawl\Agent;
 use Lunarlight\Crawl\Availability;
 use Lunarlight\Crawl\By;
 use Lunarlight\Crawl\Entry;
@@ -12,8 +14,10 @@ use Lunarlight\Crawl\Grouping;
 use Lunarlight\Crawl\Limits;
 use Lunarlight\Crawl\Reason;
 use Lunarlight\Crawl\Robots;
+use Lunarlight\Crawl\Rule;
 use Lunarlight\Crawl\Sitemap;
 use Lunarlight\Crawl\SitemapError;
+use Lunarlight\Crawl\Verdict;
 use Lunarlight\Crawl\WriteError;
 use Lunarlight\Crawl\WriteReason;
 use Lunarlight\Tests\Support\Tables;
@@ -294,16 +298,47 @@ final class CrawlClassesTest extends TestCase
         $entries = array_map(static fn(int $at): Entry => new Entry("/{$at}"), range(0, Limits::MOST_ENTRIES));
         $many = self::unwritten(Sitemap::urls($entries));
         self::assertSame(
-            [WriteReason::TooMany, 'too_many', null, Limits::MOST_ENTRIES],
-            [$many->reason, $many->kind(), $many->entry, $many->limit],
+            [WriteReason::TooMany, WriteReason::TooMany, 'too_many', null, Limits::MOST_ENTRIES],
+            [$many->reason, $many->reason(), $many->kind(), $many->entry, $many->limit],
         );
         $long = str_repeat('x', intdiv(Limits::MOST_SITEMAP_BYTES, 1000));
         $large = self::unwritten(Sitemap::urls(array_map(
             static fn(int $at): Entry => new Entry("/{$at}/{$long}"),
             range(1, 1000),
         )));
-        self::assertSame([WriteReason::TooLarge, Limits::MOST_SITEMAP_BYTES], [$large->reason, $large->limit]);
+        self::assertSame(
+            [WriteReason::TooLarge, WriteReason::TooLarge, null, Limits::MOST_SITEMAP_BYTES],
+            [$large->reason, $large->reason(), $large->entry, $large->limit],
+        );
         self::assertSame('a sitemap is at most 52428800 bytes', $large->getMessage());
+    }
+
+    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
+    {
+        $classes = [
+            Rule::class,
+            Verdict::class,
+            Agent::class,
+            Robots::class,
+            Sitemap::class,
+            SitemapError::class,
+            WriteError::class,
+        ];
+        foreach ($classes as $class) {
+            $scope = self::class;
+            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
+        }
+    }
+
+    /** What making an object of `class` from outside the extension throws, by its message. */
+    private static function made(string $class): string
+    {
+        try {
+            new $class();
+        } catch (Error $refused) {
+            return $refused->getMessage();
+        }
+        self::fail("{$class} was made");
     }
 
     /** @param Closure(): mixed $read */

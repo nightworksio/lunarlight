@@ -289,12 +289,12 @@ impl Agent {
 #[php(no_constructor, modifier = made_by_factories)]
 pub struct Robots(Arc<lunarlight_crawl::Robots>);
 
-/// A robots.txt that could not be fetched, so that every path is
-/// disallowed: what an object PHP makes with no constructor holds, which
-/// PHP never makes of a final class of an extension.
+/// A robots.txt that got no answer at all, so that every path is
+/// disallowed: what `unreachable()` answers, and what the object holds
+/// that PHP makes before it refuses `new`.
 impl Default for Robots {
     fn default() -> Self {
-        Self(Arc::new(lunarlight_crawl::Robots::unreachable()))
+        Self::unreachable()
     }
 }
 

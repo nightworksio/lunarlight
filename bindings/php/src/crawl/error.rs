@@ -203,11 +203,14 @@ impl WriteError {
     /// one.
     pub(crate) fn thrown(error: lunarlight_crawl::WriteError) -> PhpException {
         let unknown = failure::uncased(error.kind());
-        let (entry, limit) = match error {
-            lunarlight_crawl::WriteError::Unwritable { entry } => (Some(entry), None),
+        let entry = match error {
+            lunarlight_crawl::WriteError::Unwritable { entry } => Some(entry),
+            _ => None,
+        };
+        let limit = match error {
             lunarlight_crawl::WriteError::TooMany { limit }
-            | lunarlight_crawl::WriteError::TooLarge { limit } => (None, Some(limit)),
-            _ => (None, None),
+            | lunarlight_crawl::WriteError::TooLarge { limit } => Some(limit),
+            _ => None,
         };
         let made = WriteReason::try_from(error.kind()).ok().map(|reason| {
             let fields = Self {
