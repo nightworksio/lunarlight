@@ -33,7 +33,7 @@ export function hex(bytes: Uint8Array): string {
  * holds anything else: an odd digit, `0x`, a space or a separator.
  */
 export function fromHex(text: string): Bytes | undefined {
-    if (!/^(?:[0-9A-Fa-f]{2})*$/u.test(text)) {
+    if (text.length % 2 !== 0 || !/^[0-9A-Fa-f]*$/u.test(text)) {
         return undefined;
     }
     const bytes = new Uint8Array(text.length / 2);
