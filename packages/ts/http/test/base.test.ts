@@ -7,6 +7,7 @@ import {
     BaseError,
     type BaseFault,
     type Plain,
+    graphqlEndpoint,
     hasLogin,
     hostAndPort,
     LED,
@@ -399,4 +400,31 @@ test('a login is found past the controls and spaces a WHATWG reader drops at eit
     expect(hasLogin('\u0001https:api.example/\u0000')).toBe(false);
     // A long run is read once, not again from each of its characters.
     expect(hasLogin(`${' '.repeat(1 << 20)}x`)).toBe(false);
+});
+
+test('GraphQL is asked where the REST API\'s version would be', () => {
+    for (const [base, version, graphql] of [
+        ['https://api.example', 'v3', 'https://api.example/graphql'],
+        ['https://api.example/', 'v3', 'https://api.example/graphql'],
+        ['https://ghe.example/api/v3', 'v3', 'https://ghe.example/api/graphql'],
+        ['https://git.example/api/v4', 'v4', 'https://git.example/api/graphql'],
+        ['https://git.example/gitlab/api/v4//', 'v4', 'https://git.example/gitlab/api/graphql'],
+        // Another version, or a segment that only ends in it, is kept.
+        ['https://git.example/api/v3', 'v4', 'https://git.example/api/v3/graphql'],
+        ['https://git.example/api/xv4', 'v4', 'https://git.example/api/xv4/graphql'],
+        ['https://git.example/api/V4', 'v4', 'https://git.example/api/V4/graphql'],
+        // The version alone is the whole path.
+        ['https://api.example/v3', 'v3', 'https://api.example/graphql'],
+        // A host is no version, however it is named.
+        ['https://v3', 'v3', 'https://v3/graphql'],
+        ['http://v3:8080', 'v3', 'http://v3:8080/graphql'],
+        // No version names nothing to take off.
+        ['https://api.example/rest/', '', 'https://api.example/rest/graphql'],
+        // A query and a fragment are left out.
+        ['https://api.example/api/v1?x=1', 'v1', 'https://api.example/api/graphql'],
+        ['https://api.example/api/v1#top', 'v1', 'https://api.example/api/graphql'],
+        ['https://Api.Example:443/API/v1', 'v1', 'https://Api.Example:443/API/graphql'],
+    ] as const) {
+        expect(graphqlEndpoint(base, version), `${base} ${version}`).toBe(graphql);
+    }
 });

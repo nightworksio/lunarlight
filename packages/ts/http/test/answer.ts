@@ -54,6 +54,7 @@ import {
     dictionary,
     httpDate,
     mailDate,
+    graphqlEndpoint,
     hasLogin,
     hostAndPort,
     isSegmentValue,
@@ -341,7 +342,8 @@ function host(input: Fields): unknown {
 
 /**
  * What a case below `base/` asks: how a text reads, whether a URL is below a base, an origin, an
- * authority's host and port, or whether a URL carries a login and what it is without it.
+ * authority's host and port, whether a URL carries a login and what it is without it, or the
+ * GraphQL endpoint beside a REST API.
  */
 function base(input: Fields, path: string): unknown {
     if (path.startsWith('base/authority/')) {
@@ -358,6 +360,10 @@ function base(input: Fields, path: string): unknown {
         fields(input, ['case', 'url']);
         const url = text(input['url']);
         return { login: hasLogin(url), without: withoutLogin(url) ?? null };
+    }
+    if (path.startsWith('base/graphql/')) {
+        fields(input, ['case', 'base', 'version']);
+        return graphqlEndpoint(text(input['base']), text(input['version']));
     }
     if (path.startsWith('base/below/')) {
         fields(input, ['case', 'base', 'url']);

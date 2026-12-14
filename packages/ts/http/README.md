@@ -130,7 +130,10 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   names the part that cannot be read, `host` or `port`. `hasLogin` says
   whether a URL carries a login, as RFC 3986 or the WHATWG URL standard
   finds one, and `withoutLogin` leaves it out, or gives nothing where the
-  two would end the authority apart.
+  two would end the authority apart. `graphqlEndpoint` writes the GraphQL
+  endpoint beside a REST API, where the version the caller names would
+  be in the base's path: `https://git.example/api/v4` answers GraphQL at
+  `https://git.example/api/graphql`.
 - `linksOf` reads a response's `Link` fields as RFC 8288 writes them, all of
   them as one list, and `Link.parse` one field: each `Link` its target as
   written, unresolved, its `relations` from its first `rel`, and its

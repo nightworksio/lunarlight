@@ -329,6 +329,34 @@ export function originOf(url: string): string | undefined {
 }
 
 /**
+ * The GraphQL endpoint beside the REST API at `base`: the base with the segment `version` its path
+ * ends in taken off, where it ends in that segment, and `graphql` below what is left.
+ *
+ * A service that answers both kinds of request puts its GraphQL endpoint where its REST API's
+ * version would be: a server whose REST API is at `https://git.example/api/v4` answers GraphQL at
+ * `https://git.example/api/graphql`, and one whose REST API is the root of a host,
+ * `https://api.example`, at `https://api.example/graphql`. The caller names the version its
+ * service's REST API is under, as only it knows the service: a base whose path ends in another
+ * segment keeps it.
+ *
+ * A `/` at the end of the path is read past, the version is compared as a path is, case and all,
+ * and only in the path, so a host named as the version is no version; a query or a fragment, which
+ * a base has none of, is left out. The rest is kept as written.
+ */
+export function graphqlEndpoint(base: string, version: string): string {
+    const end = base.search(/[?#]/u);
+    const written = end < 0 ? base : base.slice(0, end);
+    // What RFC 3986 splits as the path is all of the text after its authority, as nothing follows
+    // it here.
+    const { path } = split(written);
+    const before = written.slice(0, written.length - path.length);
+    const kept = trimmedEnd(path, '/');
+    const rest = kept.endsWith(version) ? kept.slice(0, kept.length - version.length) : undefined;
+    const root = rest?.endsWith('/') === true ? rest.slice(0, -1) : kept;
+    return `${before}${root}/graphql`;
+}
+
+/**
  * A URL a service led to, such as a redirect's or one it handed out: its origin shown, so that an
  * error says where it led, and the rest held as a secret, because a service signs the URLs it hands
  * out and a signature in a query is a credential. The secret is named `name`, so that a caller that
