@@ -15,10 +15,12 @@ default:
 # have, and each has a recipe of its own: the adapters' suites against their
 # backends (`postgres`, `dynamodb`, `workerd`, `wasmtime`, `spin`,
 # `deno-kv`), the TypeScript packages (`ts`), the workspaces under
-# standalone/ and ext-lunarlight's (`standalone`, `php-ext`), each crate
-# built by itself (`alone`), Moth's hosts, which need the target of each
-# (`moth-hosts`), and what runs nightly: the benchmarks (`bench`) and
-# the fuzz targets (`fuzz-each`).
+# standalone/ and ext-lunarlight's (`standalone`, `php-ext`), the C ABI,
+# which needs cbindgen and Miri (`c`), the Python extension and packages,
+# which need uv and a Python (`python`), the Go module, which needs Go and
+# staticcheck (`go`), each crate built by itself (`alone`), Moth's hosts,
+# which need the target of each (`moth-hosts`), and what runs nightly: the
+# benchmarks (`bench`) and the fuzz targets (`fuzz-each`).
 
 # `ci` starts with `smoke`, the checks that need no build.
 
