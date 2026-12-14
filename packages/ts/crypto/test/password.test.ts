@@ -5,6 +5,7 @@ import { expect, test, vi } from 'vitest';
 
 import { password } from '../src/index.ts';
 import { blake2b } from '../src/password/argon2.ts';
+import { quick } from '../../tools/quick.ts';
 
 // Held to the answers the Rust crate's unit tests hold it to; the shared vectors hold the rest.
 
@@ -225,8 +226,16 @@ test('a hash is salted with what the source draws, and none without it', async (
         throw new Error('no randomness');
     };
     expect(await refusal(() => PasswordHash.make(hashing, PASSWORD, empty))).toBe('unsalted');
-    const another = await PasswordHash.make(password.ARGON2ID, PASSWORD);
-    expect(another.hashing()).toEqual(password.ARGON2ID);
+    // Where every mutant runs the tests, instrumented, the standard memory takes minutes to fill,
+    // past a test's time: the least is drawn into there.
+    const standard = quick<password.Hashing>(password.ARGON2ID, {
+        name: 'argon2id',
+        memory: 64,
+        passes: 1,
+        lanes: 1,
+    });
+    const another = await PasswordHash.make(standard, PASSWORD);
+    expect(another.hashing()).toEqual(standard);
 });
 
 test('bcrypt makes no hash of a part of a password', async () => {
