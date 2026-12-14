@@ -1,6 +1,7 @@
 // The public calls, which the wasm module answers where it was given one that matches this package,
 // and the package's own code otherwise. The two answer the same.
 
+import { sameAscii } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { nameOf } from '@nightworksio/lunarlight-crypto';
 import {
@@ -448,7 +449,7 @@ function lent(value: string, secrets: string[]): number {
  */
 function carried(headers: Received, secrets: string[]): unknown[] {
     return Array.from(headers, ([name, value]) =>
-        name.toLowerCase() === 'authorization'
+        sameAscii(name, 'authorization')
             ? [name, [{ secret: lent(value, secrets) }]]
             : [name, value],
     );
