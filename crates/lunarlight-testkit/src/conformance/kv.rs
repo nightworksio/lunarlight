@@ -32,7 +32,8 @@ const RACERS: u8 = 4;
 /// A value no text holds, so a store that keeps values as text fails.
 const VALUE: [u8; 4] = [0, 0xff, b'\n', 0x80];
 
-fn key(parts: &[&str]) -> Vec<String> {
+/// The key of `parts` under `lunarlight-conformance`, which every case keeps to.
+pub(super) fn key(parts: &[&str]) -> Vec<String> {
     std::iter::once("lunarlight-conformance")
         .chain(parts.iter().copied())
         .map(str::to_owned)

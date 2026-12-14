@@ -64,6 +64,8 @@ mod limit;
 mod socket;
 #[cfg(feature = "store")]
 mod sql;
+#[cfg(all(feature = "lease", feature = "limit"))]
+mod sql_kv;
 
 #[doc(inline)]
 pub use crate::suite;
@@ -84,6 +86,8 @@ pub use limit::limit_conformance;
 pub use socket::{Acts, Said, SocketPeer, StreamPeer, stream_conformance, websocket_conformance};
 #[cfg(feature = "store")]
 pub use sql::{Spread, sql_conformance};
+#[cfg(all(feature = "lease", feature = "limit"))]
+pub use sql_kv::sql_kv_conformance;
 
 /// Why a case failed, as a sentence.
 ///
