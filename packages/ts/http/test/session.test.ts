@@ -345,3 +345,16 @@ test('a session error names its kind and status', () => {
     );
     expect([SIGNED_OUT, HANDED]).toEqual([401, 409]);
 });
+
+test('a request sent again with the session another flow opened is the flow’s once refused again', () => {
+    const session = Session.signingIn(jar(), signIn());
+    const first = session.signed(each('https://api.example/a'));
+    const second = session.signed(each('https://api.example/b'));
+    first.start();
+    first.answer(answer(204, ['Set-Cookie', 'SESSION=s1']));
+    second.start();
+    first.answer(answer(401));
+    first.answer(answer(204, ['Set-Cookie', 'SESSION=s2']));
+    second.answer(answer(401));
+    expect(second.answer(answer(401))).toEqual({ act: 'done', found: [401] });
+});

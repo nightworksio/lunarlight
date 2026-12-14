@@ -3,7 +3,7 @@
 // writes one, and the `Cookie` a request carries. A value is held as a secret wherever it is held,
 // and no error repeats a name or a value.
 
-import { longerThan, lower, trimmed } from '@nightworksio/lunarlight-bytes';
+import { cut, longerThan, lower, trimmed } from '@nightworksio/lunarlight-bytes';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { httpDate } from './date.ts';
@@ -106,20 +106,18 @@ export class SetCookie {
         if (longerThan(text, MOST_COOKIE_BYTES)) {
             return undefined;
         }
-        const [pair = '', ...parts] = text.split(';');
-        const equals = pair.indexOf('=');
-        const name = blankless(pair.slice(0, equals));
-        if (equals < 0 || name === '') {
+        // A text split holds one part at least.
+        const [pair, ...parts] = text.split(';') as [string, ...string[]];
+        const named = cut(pair, '=');
+        if (named === undefined || blankless(named[0]) === '') {
             return undefined;
         }
         let read: Attributes = NONE;
         for (const part of parts) {
-            const at = part.indexOf('=');
-            const attribute = lower(blankless(at < 0 ? part : part.slice(0, at)));
-            const value = at < 0 ? '' : blankless(part.slice(at + 1));
-            read = { ...read, ...attributeOf(attribute, value, read) };
+            const [attribute, value] = cut(part, '=') ?? [part, ''];
+            read = { ...read, ...attributeOf(lower(blankless(attribute)), blankless(value), read) };
         }
-        return new SetCookie(name, Secret.of(blankless(pair.slice(equals + 1))), read);
+        return new SetCookie(blankless(named[0]), Secret.of(blankless(named[1])), read);
     }
 
     /**
@@ -254,11 +252,10 @@ export function cookiesOf(header: string): (readonly [string, Secret])[] {
         return [];
     }
     return header.split(';').flatMap((pair) => {
-        const at = pair.indexOf('=');
-        const name = blankless(pair.slice(0, at));
-        return at < 0 || name === ''
+        const named = cut(pair, '=');
+        return named === undefined || blankless(named[0]) === ''
             ? []
-            : [[name, Secret.of(blankless(pair.slice(at + 1)))] as const];
+            : [[blankless(named[0]), Secret.of(blankless(named[1]))] as const];
     });
 }
 
@@ -306,8 +303,8 @@ function seconds(value: string): number | undefined {
     if (digits !== value) {
         return 0;
     }
-    const significant = digits.replace(/^0+/, '');
-    return significant.length > 8 ? MOST_MAX_AGE : Math.min(Number(significant), MOST_MAX_AGE);
+    // A long run of digits reads as a number past the cap, however long.
+    return Math.min(Number(digits), MOST_MAX_AGE);
 }
 
 /** Whether `name` and `value` are a cookie's as a server writes them: a `CookieError` where not. */

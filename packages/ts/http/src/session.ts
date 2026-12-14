@@ -77,9 +77,17 @@ type State =
     | {
           readonly at: 'sending';
           readonly request: HttpRequest;
-          readonly opened: number;
+          readonly opened: object;
           readonly again: boolean;
       };
+
+/**
+ * What carries a session: the jar's cookies alone, or a header as well, whose value is read from the
+ * answer that opens it, from the header of the same name or by `read`.
+ */
+type Carrying =
+    | { readonly by: 'cookies' }
+    | { readonly by: 'header'; readonly header: string; readonly read: Reader | undefined };
 
 /**
  * A session with one service, kept for every request sent to it: the cookies its answers set, in a
@@ -93,28 +101,32 @@ export class Session {
     readonly #jar: Jar;
     /** The request that signs in, or nothing where the answer that refuses a request hands it. */
     readonly #signIn: HttpRequest | undefined;
-    #carrying: 'cookies' | 'header' | Reader;
-    /** The header the session rides in, where it rides in one. */
-    #header = '';
+    #carrying: Carrying;
     #refused: number;
-    /** The session carried in a header, where it is carried in one. */
-    #token: SecretText | undefined;
+    /** The header the session is carried in and its value, where it is carried in one. */
+    #token: readonly [string, SecretText] | undefined;
     /**
      * Whether it was opened and not refused since: a session signed in to is opened before a
      * request is sent where it is not.
      */
     #open = false;
     /**
-     * Counts each time it was opened, so a flow refused for a session that another flow opened
-     * again in the meantime sends its request again carrying that one, and does not open it once more.
+     * Which opening it is at, a new one each time it is opened, so a flow refused for a session that
+     * another flow opened again in the meantime sends its request again carrying that one, and does
+     * not open it once more.
      */
-    #opened = 0;
+    #opened: object = {};
 
-    private constructor(jar: Jar, signIn: HttpRequest | undefined, refused: number) {
+    private constructor(
+        jar: Jar,
+        signIn: HttpRequest | undefined,
+        refused: number,
+        carrying: Carrying,
+    ) {
         this.#jar = jar;
         this.#signIn = signIn;
         this.#refused = refused;
-        this.#carrying = signIn === undefined ? 'header' : 'cookies';
+        this.#carrying = carrying;
     }
 
     /**
@@ -124,7 +136,7 @@ export class Session {
      * password, or an `Authorization` header.
      */
     static signingIn(jar: Jar, signIn: HttpRequest): Session {
-        return new Session(jar, signIn, SIGNED_OUT);
+        return new Session(jar, signIn, SIGNED_OUT, { by: 'cookies' });
     }
 
     /**
@@ -134,9 +146,7 @@ export class Session {
      * carried as well.
      */
     static handed(jar: Jar, header: string): Session {
-        const session = new Session(jar, undefined, HANDED);
-        session.#header = header;
-        return session;
+        return new Session(jar, undefined, HANDED, { by: 'header', header, read: undefined });
     }
 
     /**
@@ -144,8 +154,7 @@ export class Session {
      * opens it, and no longer in cookies alone.
      */
     carriedIn(header: string): this {
-        this.#header = header;
-        this.#carrying = 'header';
+        this.#carrying = { by: 'header', header, read: undefined };
         return this;
     }
 
@@ -155,8 +164,7 @@ export class Session {
      * the token.
      */
     readBy(header: string, read: Reader): this {
-        this.#header = header;
-        this.#carrying = read;
+        this.#carrying = { by: 'header', header, read };
         return this;
     }
 
@@ -204,7 +212,7 @@ export class Session {
     } {
         return {
             opening: this.#signIn === undefined ? 'handed' : 'sign in',
-            carried: this.#carrying === 'cookies' ? 'cookies' : this.#header,
+            carried: this.#carrying.by === 'cookies' ? 'cookies' : this.#carrying.header,
             refused: this.#refused,
             open: this.#open,
         };
@@ -254,7 +262,7 @@ export class Session {
                         return { act: 'send', request: sending(was.pending, was.again) };
                     }
                     case 'sending': {
-                        this.#keep(was.request, response);
+                        const kept = this.#keep(was.request, response);
                         if (response.status !== this.#refused || was.again) {
                             return passed(response);
                         }
@@ -267,7 +275,7 @@ export class Session {
                             this.forget();
                             return { act: 'send', request: begin(was.request, true) };
                         }
-                        this.#openedBy(response, false);
+                        this.#openedBy(response, kept);
                         return { act: 'send', request: sending(was.request, true) };
                     }
                     case 'idle':
@@ -285,8 +293,9 @@ export class Session {
     #carry(request: HttpRequest): HttpRequest {
         const cookies = this.#jar.header(request.url.expose());
         let carried = cookies === undefined ? request : replacing(request, 'Cookie', cookies);
-        if (this.#carrying !== 'cookies' && this.#token !== undefined) {
-            carried = replacing(carried, this.#header, this.#token);
+        const token = this.#token;
+        if (token !== undefined) {
+            carried = replacing(carried, ...token);
         }
         return carried;
     }
@@ -305,20 +314,28 @@ export class Session {
      */
     #openedBy(response: HttpResponse, kept: boolean): void {
         const carrying = this.#carrying;
-        let token: SecretText | undefined;
-        if (carrying === 'header') {
-            const value = headerOf(response, this.#header);
-            token = value === undefined ? undefined : SecretText.of(Secret.of(value));
-        } else if (carrying !== 'cookies') {
-            token = carrying(response);
+        if (carrying.by === 'cookies') {
+            if (!kept) {
+                throw new SessionError('unopened', response.status);
+            }
+            this.#token = undefined;
+        } else {
+            const { header, read } = carrying;
+            const token = read === undefined ? secretHeader(response, header) : read(response);
+            if (token === undefined) {
+                throw new SessionError('unopened', response.status);
+            }
+            this.#token = [header, token];
         }
-        if (carrying === 'cookies' ? !kept : token === undefined) {
-            throw new SessionError('unopened', response.status);
-        }
-        this.#token = token;
         this.#open = true;
-        this.#opened += 1;
+        this.#opened = {};
     }
 }
 
 inspectedAs(Session, 'Session', (session) => session.toJSON());
+
+/** The value of the header `name` of `response`, held as a secret, where it was sent. */
+function secretHeader(response: HttpResponse, name: string): SecretText | undefined {
+    const value = headerOf(response, name);
+    return value === undefined ? undefined : SecretText.of(Secret.of(value));
+}

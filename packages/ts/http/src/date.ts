@@ -7,7 +7,7 @@
 // to be one, but it is not held against the date: it says nothing the date does not, and services
 // copy examples that name the wrong one.
 
-import { LATEST_TIMESTAMP, longerThan, lower, trimmed } from '@nightworksio/lunarlight-bytes';
+import { LATEST_TIMESTAMP, cut, longerThan, lower, trimmed } from '@nightworksio/lunarlight-bytes';
 import { days, daysIn } from '@nightworksio/lunarlight-calendar';
 
 /** The longest date read: the form a sender writes is 29 bytes, and anything far longer is not a date. */
@@ -50,13 +50,13 @@ export function httpDate(text: string): number | undefined {
     if (longerThan(date, MOST)) {
         return undefined;
     }
-    const comma = date.indexOf(',');
-    if (comma >= 0) {
-        const rest = date.slice(comma + 1);
-        if (!WEEKDAYS.has(date.slice(0, comma)) || rest.includes(',')) {
+    const weekday = cut(date, ',');
+    if (weekday !== undefined) {
+        if (!WEEKDAYS.has(weekday[0]) || weekday[1].includes(',')) {
             return undefined;
         }
-        date = rest.replace(/^[ \t]+/, '');
+        // The space after the comma is read past as a date of mail reads past it.
+        date = weekday[1];
     }
     return mailDate(date);
 }
@@ -71,7 +71,7 @@ export function httpDate(text: string): number | undefined {
  */
 export function mailDate(text: string): number | undefined {
     const date = text.replace(/^[ \t\n\f\r]+/, '');
-    if (date === '' || /^\d/.test(date)) {
+    if (/^\d/.test(date)) {
         return read(date);
     }
     const weekday = lower(date.slice(0, 3));
@@ -87,20 +87,25 @@ function read(text: string): number | undefined {
         return undefined;
     }
     // Every group but the seconds' is in each date that is read.
-    const [, day, month = '', written = '', hour, minute, second = '0', zone = '', rest = ''] =
-        found;
+    const [, day, month, written, hour, minute, second, zone, rest] = [...found] as [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string | undefined,
+        string,
+        string,
+    ];
     if (!commentAlone(rest)) {
         return undefined;
     }
     const months = MONTHS.indexOf(lower(month));
     const offset = offsetOf(zone);
     const year = yearOf(written);
-    const [d, h, m, s] = [day, hour, minute, second].map(Number) as [
-        number,
-        number,
-        number,
-        number,
-    ];
+    const [d, h, m] = [day, hour, minute].map(Number) as [number, number, number];
+    const s = second === undefined ? 0 : Number(second);
     if (
         offset === undefined ||
         d < 1 ||
@@ -129,7 +134,8 @@ function yearOf(digits: string): number {
 
 /** The offset `zone` names, in seconds, or nothing where it names none. */
 function offsetOf(zone: string): number | undefined {
-    const numeric = /^([+-])(\d{2})(\d{2})$/.exec(zone);
+    // A zone is five characters at most, so a sign and four digits are the whole of it.
+    const numeric = /([+-])(\d{2})(\d{2})/.exec(zone);
     if (numeric !== null) {
         const [hours, minutes] = [Number(numeric[2]), Number(numeric[3])];
         if (hours > 25 || minutes > 59) {
@@ -156,20 +162,21 @@ function commentAlone(rest: string): boolean {
     if (!trimmed.startsWith('(')) {
         return false;
     }
-    let depth = 1;
+    let depth = 0;
     let escaped = false;
-    let at = 1;
-    for (; at < trimmed.length && depth > 0; at++) {
-        const character = trimmed.charAt(at);
+    for (const [at, character] of trimmed.split('').entries()) {
         if (escaped) {
             escaped = false;
         } else if (character === '\\') {
             escaped = true;
-        } else if (character === ')') {
-            depth--;
         } else if (character === '(') {
             depth++;
+        } else if (character === ')') {
+            depth--;
+            if (depth === 0) {
+                return /^[ \t\n\f\r]*$/.test(trimmed.slice(at + 1));
+            }
         }
     }
-    return depth === 0 && /^[ \t\n\f\r]*$/.test(trimmed.slice(at));
+    return false;
 }

@@ -46,13 +46,15 @@ const SAYS: Readonly<Record<JarKind, string>> = {
     prefix: 'a `__Secure-` cookie is secure, and a `__Host-` one secure, with no domain and the path `/`',
 };
 
+/** Anything but a tab, printable ASCII and what is past ASCII: a control character. */
+const CONTROL = /[^\t -~\u0080-\uffff]/;
+
 /**
- * Refuses a cookie whose `name`, `value` or the `rest` it was set with holds a control character, or
- * whose name and value are longer than {@link MOST_COOKIE_BYTES}.
+ * Refuses a cookie whose `name`, `value` or each of the `rest` it was set with holds a control
+ * character, or whose name and value are longer than {@link MOST_COOKIE_BYTES}.
  */
-function checkedText(name: string, value: string, rest: string): void {
-    // Anything but a tab, printable ASCII and what is past ASCII is a control character.
-    if (/[^\t -~\u0080-\uffff]/.test(name + value + rest)) {
+function checkedText(name: string, value: string, rest: readonly string[]): void {
+    if ([name, value, ...rest].some((text) => text.search(CONTROL) !== -1)) {
         throw new JarError('character');
     }
     if (utf8(name).length + utf8(value).length > MOST_COOKIE_BYTES) {
@@ -124,7 +126,7 @@ export class Jar {
     #scope: Scope = 'origin';
     #perKey = JAR_PER_KEY;
     #total = JAR_TOTAL;
-    #suffixes: string[] = [];
+    #suffixes: ReadonlySet<string> = new Set();
     #cookies: Kept[] = [];
     /** Counts each cookie set and each header written, which orders what happens to them. */
     #tick = 0;
@@ -158,7 +160,7 @@ export class Jar {
      * itself, beside a domain of one label, which always is one.
      */
     publicSuffixes(suffixes: readonly string[]): this {
-        this.#suffixes = suffixes.map((suffix) => lower(suffix.replace(/^\./, '')));
+        this.#suffixes = new Set(suffixes.map((suffix) => lower(suffix.replace(/^\./, ''))));
         return this;
     }
 
@@ -196,8 +198,8 @@ export class Jar {
         const name = cookie.name();
         const value = cookie.value().expose();
         const path = cookie.pathNamed() ?? defaultPath(place.path);
-        checkedText(name, value, path + (cookie.domainNamed() ?? ''));
         const written = cookie.domainNamed();
+        checkedText(name, value, written === undefined ? [path] : [path, written]);
         const named = written === '' ? undefined : written;
         const widened = this.#widened(place.host, named);
         // In origin scope a cookie is held to the origin that set it.
@@ -211,9 +213,9 @@ export class Jar {
             throw new JarError('secure');
         }
         this.#prune(now);
+        // A secure cookie set over plain `http` was refused above.
         const shadows =
             byHost &&
-            !secure &&
             !place.secure &&
             this.#cookies.some(
                 (old) =>
@@ -339,7 +341,7 @@ export class Jar {
     /** Whether `domain` is a public suffix: one label, or one the caller named. */
     #public(domain: string): boolean {
         const bare = domain.endsWith('.') ? domain.slice(0, -1) : domain;
-        return !bare.includes('.') || this.#suffixes.includes(bare);
+        return !bare.includes('.') || this.#suffixes.has(bare);
     }
 
     /** Whether `kept` goes with a request to `place`. */
@@ -368,16 +370,9 @@ export class Jar {
 
     /** The cookie used longest ago of those `among` takes, and of two used at once the one made first, let go. */
     #dropOldest(among: (kept: Kept) => boolean): void {
-        let oldest: Kept | undefined;
-        for (const kept of this.#cookies.filter(among)) {
-            if (
-                oldest === undefined ||
-                kept.used < oldest.used ||
-                (kept.used === oldest.used && kept.created < oldest.created)
-            ) {
-                oldest = kept;
-            }
-        }
+        const [oldest] = this.#cookies
+            .filter(among)
+            .sort((one, other) => one.used - other.used || one.created - other.created);
         this.#cookies = this.#cookies.filter((kept) => kept !== oldest);
     }
 }

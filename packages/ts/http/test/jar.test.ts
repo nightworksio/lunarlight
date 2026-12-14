@@ -200,3 +200,73 @@ test('a jar holds a whole number of cookies above 0, and any max-age to 400 days
     time.advance(1);
     expect(jar.len()).toBe(0);
 });
+
+test('a refusal says why in a sentence of its own', () => {
+    const kinds = [
+        'url',
+        'character',
+        'too_long',
+        'domain',
+        'public_suffix',
+        'secure',
+        'overwrite',
+        'same_site',
+        'prefix',
+    ] as const;
+    expect(kinds.map((kind) => new JarError(kind).message)).toEqual([
+        'a cookie is kept for an `http` or `https` URL with a host',
+        'a cookie holds no control character',
+        "a cookie's name and value are 4096 bytes at most together",
+        "a cookie's domain is one the host that set it is within",
+        "a cookie's domain is no public suffix",
+        'a secure cookie is set over `https`',
+        'plain `http` sets no cookie beside a secure one of its name',
+        'a cookie sent from every site is secure',
+        'a `__Secure-` cookie is secure, and a `__Host-` one secure, with no domain and the path `/`',
+    ]);
+    expect(new JarError('url').name).toBe('JarError');
+    expect(() => new Jar(clock()).limits(0, 1)).toThrow(
+        new RangeError('a jar holds a whole number of cookies above 0'),
+    );
+});
+
+test('a control character is refused in a path and in a domain alike', () => {
+    const jar = new Jar(clock()).scope('host');
+    expect(refused(jar, 'https://a.example/\u0001/x', 'a=1')).toBe('character');
+    expect(refused(jar, 'https://a.example/', 'a=1; Domain=a.exa\u0001mple')).toBe('character');
+    expect(refused(jar, 'https://a.example/', 'a=1; Path=/\u0001')).toBe('character');
+    expect(refused(jar, 'https://a.example/', 'a=1; Domain=a.example')).toBeUndefined();
+});
+
+test('a name and a value of 4096 bytes together are kept', () => {
+    const jar = new Jar(clock());
+    jar.set('https://a.example/', SetCookie.new('a', Secret.of('x'.repeat(4095))));
+    expect(jar.len()).toBe(1);
+    expect(() => {
+        jar.set('https://a.example/', SetCookie.new('a', Secret.of('x'.repeat(4096))));
+    }).toThrow(new JarError('too_long'));
+});
+
+test('a cookie set over https takes the place of a secure one of its name', () => {
+    const jar = new Jar(clock()).scope('host');
+    jar.set('https://a.example/', cookie('a=1; Secure'));
+    expect(refused(jar, 'https://a.example/', 'a=2')).toBeUndefined();
+    expect(sent(jar, 'https://a.example/')).toBe('a=2');
+});
+
+test('of the cookies used longest ago the one made first goes, wherever it is held', () => {
+    const jar = new Jar(clock()).limits(2, 10);
+    const a = 'https://a.example/';
+    jar.set(a, cookie('y=1'));
+    jar.set(a, cookie('x=1'));
+    jar.set(a, cookie('y=2'));
+    jar.set(a, cookie('z=1'));
+    expect(sent(jar, a)).toBe('y=2; z=1');
+});
+
+test('a host is an address by its last label or its brackets alone', () => {
+    const jar = new Jar(clock()).scope('host');
+    expect(refused(jar, 'https://x.a.1b/', 'a=1; Domain=a.1b')).toBeUndefined();
+    expect(refused(jar, 'https://1a.b.example./', 'a=1; Domain=b.example.')).toBeUndefined();
+    expect(refused(jar, 'https://[::ffff:1.2.3.4]/', 'a=1; Domain=3.4]')).toBe('domain');
+});

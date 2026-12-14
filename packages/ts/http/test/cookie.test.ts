@@ -3,7 +3,15 @@ import { inspect } from 'node:util';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
-import { CookieError, SetCookie, cookieHeader, cookiesSetBy } from '../src/index.ts';
+import {
+    CookieError,
+    EARLIEST_TIMESTAMP,
+    MOST_MAX_AGE,
+    SetCookie,
+    cookieHeader,
+    cookiesOf,
+    cookiesSetBy,
+} from '../src/index.ts';
 
 test('a cookie is written with its value held, and reads back', () => {
     const cookie = SetCookie.new('SID', Secret.of('31d4'))
@@ -90,4 +98,29 @@ test('a written cookie takes only what it can write, and drops a domain dot as a
 test('a path or a same-site that cannot be read is the default, in the place of the one before', () => {
     const read = SetCookie.parse('a=b; Path=/x; Path=y; SameSite=Strict; SameSite=never');
     expect([read?.pathNamed(), read?.sameSiteNamed()]).toEqual([undefined, undefined]);
+});
+
+test('a cookie refused says why, and a moment or a lifetime past what Rust holds is refused', () => {
+    const named = new CookieError('name');
+    expect([named.name, named.message]).toEqual(['CookieError', "a cookie's name is a token"]);
+    expect(new CookieError('value').message).toBe(
+        'a cookie\'s value is printable ASCII without a space, `"`, `,`, `;` or `\\`',
+    );
+    const cookie = SetCookie.new('a', Secret.of('b'));
+    expect(cookie.expires(EARLIEST_TIMESTAMP).expiresAt()).toBe(EARLIEST_TIMESTAMP);
+    expect(() => cookie.expires(EARLIEST_TIMESTAMP - 1)).toThrow(
+        new RangeError('a cookie expires at a whole second the Rust crate holds'),
+    );
+    expect(() => cookie.maxAge(2 ** 32)).toThrow(
+        new RangeError('a cookie lives a whole number of seconds that 32 bits hold'),
+    );
+});
+
+test('an attribute with no value is read as one with an empty value', () => {
+    const read = SetCookie.parse('a=b; Domain; Max-Age=00000000000000000000000000000000000060');
+    expect([read?.domainNamed(), read?.maxAgeSeconds()]).toEqual([undefined, 60]);
+    expect(SetCookie.parse(`a=b; Max-Age=${'9'.repeat(400)}`)?.maxAgeSeconds()).toBe(MOST_MAX_AGE);
+    expect(SetCookie.parse('=b')).toBeUndefined();
+    expect(SetCookie.parse(' =b')).toBeUndefined();
+    expect(cookiesOf(' =1; a; b=2').map(([name]) => name)).toEqual(['b']);
 });
