@@ -55,6 +55,20 @@ impl<T: Zeroize> Secret<T> {
         }
     }
 
+    /// The secret `name` where there is a name, and one with no name where
+    /// there is none, whose value is `value`.
+    ///
+    /// A value made from another secret, such as a key read from it or the
+    /// text it is written into, keeps that secret's name this way, so
+    /// whatever shows the value names the secret it came from.
+    #[must_use]
+    pub fn named_if(name: Option<&str>, value: impl Into<T>) -> Self {
+        Self {
+            name: name.map(str::to_owned),
+            value: Zeroizing::new(value.into()),
+        }
+    }
+
     /// The name the configuration gives it, where it has one.
     #[must_use]
     pub fn name(&self) -> Option<&str> {

@@ -22,6 +22,17 @@ fn secrets_are_equal_by_their_name_and_their_whole_value() {
 }
 
 #[test]
+fn a_secret_named_where_there_is_a_name_is_the_one_named_or_unnamed() {
+    let named: Secret<String> = Secret::named_if(Some("DISCORD_TOKEN"), "hunter2");
+    assert_eq!(named, token());
+    assert_eq!(named.name(), Some("DISCORD_TOKEN"));
+    let unnamed: Secret<Vec<u8>> = Secret::named_if(None, [1, 2]);
+    assert_eq!(unnamed, Secret::new([1, 2]));
+    assert_eq!(unnamed.name(), None);
+    assert_eq!(unnamed.redacted(), REDACTED);
+}
+
+#[test]
 fn every_byte_counts_whatever_the_bytes_before_it() {
     // Two differences that cancel each other when folded with the wrong
     // operator, and one byte that differs from a zero in a single bit.
