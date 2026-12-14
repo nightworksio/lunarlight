@@ -53,6 +53,18 @@
 //!
 //! Nothing here asks anybody anything: no revocation list is fetched, and
 //! the roots are the caller's.
+//!
+//! A certificate is made here too: [`SelfSigned`], signed through the
+//! [`Signer`](crate::Signer) port by its own key, for the names and the
+//! addresses a server is reached by, written byte by byte as its own
+//! documentation says, and read back as every certificate here is read.
+//! No public authority signs a name that only a private network or a
+//! deployment of one's own is reached under, so whoever connects pins the
+//! certificate rather than trusting a root, and a browser warns about it.
+//! A party pins it by the SHA-256 of its DER,
+//! [`Digest::of`](crate::Digest::of) its [`Certificate::der`]: not by that
+//! of its key, which is as long and a different value, and which would
+//! survive a replacement nobody was told about.
 
 use std::fmt;
 
@@ -64,8 +76,12 @@ use crate::der::{self, Reader, Tag};
 use crate::public::PublicKey;
 
 mod chain;
+mod made;
 
 pub use chain::{ACCEPTED, Check};
+pub use made::{
+    FIRST_SECOND, LAST_SECOND, MOST_COMMON_NAME, MadeError, Named, Purpose, SelfSigned,
+};
 
 /// The most bytes a certificate is read from: room for one that carries
 /// the longest ML-DSA key and is signed by another, near 7.5 KiB, twice.

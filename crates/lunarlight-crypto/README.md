@@ -84,7 +84,11 @@ What is here:
   constraints, each link signed under an algorithm the caller accepts
   (RSA over SHA-1 only where it says so), and a critical extension not
   understood refused. A JWS that carries its key's certificates in
-  `x5c` is checked by them (`jws::Compact::verify_chained`).
+  `x5c` is checked by them (`jws::Compact::verify_chained`). A
+  certificate is made there too, signed through `Signer` by its own
+  key for the names and the addresses a server is reached by
+  (`x509::SelfSigned`), for a party that pins it rather than trusting
+  a root.
 - `KeyError` and `CryptoError`, why a key cannot be read and why a
   port could not do what it was asked.
 - `encode_base64url` and `decode_base64url`, base64url without
