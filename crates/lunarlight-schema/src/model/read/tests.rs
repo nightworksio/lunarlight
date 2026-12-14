@@ -160,6 +160,43 @@ fn the_fields_beside_a_union_join_every_branch_and_a_constant_tags_them() {
 }
 
 #[test]
+fn a_constant_two_branches_hold_tags_nothing_apart() {
+    assert_eq!(
+        entry(
+            r#"{"oneOf": [
+                {"properties": {"kind": {"const": "a"}, "x": {"type": "string"}}, "required": ["kind"]},
+                {"properties": {"kind": {"const": "a"}, "y": {"type": "integer"}}, "required": ["kind"]}
+            ]}"#
+        ),
+        inline(Shape::Untagged(vec![
+            inline(Shape::Struct(Struct {
+                fields: vec![field("kind", words(&["a"]), true), field("x", string(), false)],
+                rest: Rest::Open,
+            })),
+            inline(Shape::Struct(Struct {
+                fields: vec![field("kind", words(&["a"]), true), field("y", Type::Integer(None), false)],
+                rest: Rest::Open,
+            })),
+        ]))
+    );
+    let tagged = entry(
+        r#"{"oneOf": [
+            {"properties": {"kind": {"const": "a"}, "type": {"const": "t"}}, "required": ["kind", "type"]},
+            {"properties": {"kind": {"const": "a"}, "type": {"const": "u"}}, "required": ["kind", "type"]}
+        ]}"#,
+    );
+    let Type::Inline(shape) = tagged else {
+        panic!("a union written in place");
+    };
+    let Shape::Tagged(union) = *shape else {
+        panic!("a tagged union");
+    };
+    assert_eq!(union.tag, "type");
+    let values: Vec<&str> = union.variants.iter().map(|variant| variant.value.as_str()).collect();
+    assert_eq!(values, ["t", "u"]);
+}
+
+#[test]
 fn fields_beside_a_branch_they_cannot_join_are_refused() {
     assert_eq!(
         refused(

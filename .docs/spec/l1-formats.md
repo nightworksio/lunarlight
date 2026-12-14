@@ -332,8 +332,8 @@ others are in [L1 values](l1.md).
   tagged or untagged union, an alias, a list, a tuple, a map, a closed set
   of values, or nullable, with a field that may be left out told apart
   from one that may be null. Fields beside a `oneOf` join each of its
-  options, and a constant every option holds under one required name tags
-  them. What has no type, `not`, a condition or a pattern of names, is
+  options, and a string constant each option holds under one required
+  name tags them where no two hold the same. What has no type, `not`, a condition or a pattern of names, is
   refused as `unmodelled` by its keyword and place.
 - `compare` lists what changed from one model to another, each named
   type and the entry in turn, and says for each change whether it breaks a

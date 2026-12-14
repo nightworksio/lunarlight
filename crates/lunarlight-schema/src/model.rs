@@ -7,11 +7,11 @@
 //! a property not in `required` a field that may be left out, which is not
 //! the same as one that may be null: a client that writes `null` where a
 //! server reads a missing field, or the other way round, is told so. A
-//! `oneOf` or `anyOf` whose options are objects that each hold one string
-//! constant under one required name is a tagged union, and any other an
-//! untagged one; a `null` among its options, or beside another type in
-//! `type`, makes the rest nullable. Fields written beside a `oneOf` are
-//! fields of each of its options. An object with only
+//! `oneOf` or `anyOf` whose options are objects that each hold a string
+//! constant of their own under one required name is a tagged union, and
+//! any other an untagged one; a `null` among its options, or beside
+//! another type in `type`, makes the rest nullable. Fields written beside
+//! a `oneOf` are fields of each of its options. An object with only
 //! `additionalProperties` is a map, and an array with `prefixItems` a
 //! tuple. An `enum`, a `const`, and a `oneOf` or `anyOf` of them, is a
 //! closed set of values, however it is spelled.

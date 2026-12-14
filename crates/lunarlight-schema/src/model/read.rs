@@ -486,25 +486,30 @@ impl Reader<'_> {
         }
     }
 
-    /// The name every branch holds a string constant under and requires,
-    /// the first of the first branch's names that is: what tells the
-    /// variants of a tagged union apart.
+    /// The name every branch holds a string constant of its own under and
+    /// requires, the first of the first branch's names that is: what tells
+    /// the variants of a tagged union apart, which a constant two branches
+    /// hold would not.
     fn tag_of(&self, branches: &[Option<Branch>]) -> Option<String> {
         let first = branches.first()?.as_ref()?;
         first.properties.iter().find_map(|(name, _)| {
-            branches
-                .iter()
-                .all(|branch| {
-                    branch.as_ref().is_some_and(|branch| {
-                        branch.required.contains(name)
-                            && branch
-                                .properties
-                                .iter()
-                                .find(|(known, _)| known == name)
-                                .is_some_and(|(_, schema)| self.constant(*schema).is_some())
-                    })
-                })
-                .then(|| name.clone())
+            let mut values: Vec<String> = Vec::with_capacity(branches.len());
+            for branch in branches {
+                let branch = branch.as_ref()?;
+                if !branch.required.contains(name) {
+                    return None;
+                }
+                let value = branch
+                    .properties
+                    .iter()
+                    .find(|(known, _)| known == name)
+                    .and_then(|(_, schema)| self.constant(*schema))?;
+                if values.contains(&value) {
+                    return None;
+                }
+                values.push(value);
+            }
+            Some(name.clone())
         })
     }
 }
