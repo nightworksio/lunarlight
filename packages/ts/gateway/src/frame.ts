@@ -8,6 +8,7 @@ import {
     Limits as JsonLimits,
     type Node,
     parse as parseJson,
+    parseUnique,
 } from '@nightworksio/lunarlight-json';
 
 import { GatewayError } from './error.ts';
@@ -46,11 +47,7 @@ export function parse(text: string, bytes: number, depth: number): Document {
     try {
         return parseJson(text, new JsonLimits().bytes(bytes).depth(depth));
     } catch (error) {
-        // Nothing else is thrown: the depth is bounded before it could reach the stack's.
-        const { kind, at } = error as JsonError;
-        throw new GatewayError(kind === 'too_large' || kind === 'too_deep' ? kind : 'unreadable', {
-            offset: at,
-        });
+        throw refusal(error);
     }
 }
 
@@ -58,19 +55,31 @@ export function parse(text: string, bytes: number, depth: number): Document {
  * `text` read as one JSON object within `limits`, no member of which, at any depth, is named twice.
  *
  * A member named twice is read as the first by some readers and the last by others, so a frame that
- * has one means two things, and is refused.
+ * has one means two things, and is refused as `repeated` at the later of the two keys.
  */
 export function read(text: string, limits: Limits): Node {
-    const document = parse(text, limits.mostBytes(), limits.mostDepth());
-    const [repeated] = document.duplicates;
-    if (repeated !== undefined) {
-        throw new GatewayError('repeated', { offset: repeated[1][0] });
+    let document: Document;
+    try {
+        document = parseUnique(
+            text,
+            new JsonLimits().bytes(limits.mostBytes()).depth(limits.mostDepth()),
+        );
+    } catch (error) {
+        throw refusal(error);
     }
     const root = document.root();
     if (root.kind !== 'object') {
         throw new GatewayError('malformed', { offset: 0 });
     }
     return root;
+}
+
+/** Why the JSON reader refused a frame, as the gateway names it, at the byte where it is wrong. */
+function refusal(error: unknown): GatewayError {
+    // Nothing else is thrown: the depth is bounded before it could reach the stack's.
+    const { kind, at } = error as JsonError;
+    const named = kind === 'too_large' || kind === 'too_deep' || kind === 'repeated';
+    return new GatewayError(named ? kind : 'unreadable', { offset: at });
 }
 
 /** The member `key` of `object`, where it is an object that has one. */
