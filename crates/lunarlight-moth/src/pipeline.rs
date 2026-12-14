@@ -1,0 +1,264 @@
+//! What every request passes through on its way to its route, and its
+//! answer on its way back to the host.
+
+use std::sync::Arc;
+
+#[cfg(feature = "problem")]
+use http::header::RETRY_AFTER;
+use http::header::{CONTENT_LENGTH, CONTENT_TYPE};
+use http::{HeaderMap, HeaderValue, Method, StatusCode};
+use lunarlight_http::media;
+
+use crate::answer::{Answered, Outcome, Response, allow, empty};
+use crate::document;
+use crate::ids::{Ids, RequestId};
+use crate::log::{Level, Logs};
+use crate::refusal::Refusal;
+
+/// A part of the pipeline every request passes through. Each is on unless
+/// the application takes it out by its name with `App::without`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Stage {
+    /// Every refusal and every problem a handler answers with is answered
+    /// as an RFC 9457 problem document. Without it, each is answered by
+    /// its status alone, with no body.
+    Problems,
+    /// Every request carries an id, kept from the request where it has one
+    /// that is kept and drawn otherwise, answered in its response's header
+    /// and written in every line it logs.
+    RequestIds,
+    /// Each request and its answer is a line in the application's log,
+    /// and so is each refusal and problem it is answered with, each passed
+    /// through the redactor.
+    Logs,
+    /// A request whose body is longer than the application's limit is
+    /// refused before it is routed.
+    BodyLimit,
+}
+
+impl Stage {
+    /// Its name, in `snake_case`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Problems => "problems",
+            Self::RequestIds => "request_ids",
+            Self::Logs => "logs",
+            Self::BodyLimit => "body_limit",
+        }
+    }
+}
+
+/// How much of a request an application reads.
+///
+/// A host reads a body whole before it hands the request over, so it reads
+/// no more of one than this, and hands over a request whose body it cut,
+/// or whose `Content-Length` announced more than this, for the application
+/// to refuse.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    body: usize,
+}
+
+impl Limits {
+    /// The bound an application has unless it sets its own: a body of 1
+    /// MiB. A form or a JSON document is a few kilobytes; an application
+    /// that takes files sets its own, for the routes that do.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self { body: 1_048_576 }
+    }
+
+    /// The same limits, reading a body of at most `body` bytes.
+    #[must_use]
+    pub const fn body(mut self, body: usize) -> Self {
+        self.body = body;
+        self
+    }
+
+    /// The most bytes of a body that are read.
+    #[must_use]
+    pub const fn most_body(self) -> usize {
+        self.body
+    }
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// What turns a refusal into the application's own problem, where it names
+/// a code for it.
+pub(crate) type Explainer = Arc<dyn Fn(&Refusal) -> Option<Answered> + Send + Sync>;
+
+/// What a request's answer is logged as.
+pub(crate) struct Said<'s> {
+    /// The request's method.
+    pub(crate) method: &'s Method,
+    /// The template of the route that answered it, or its path where none
+    /// did.
+    pub(crate) routed: &'s str,
+    /// The request's id, where it has one.
+    pub(crate) id: Option<&'s RequestId>,
+}
+
+/// The stages and what they are set with.
+pub(crate) struct Pipeline {
+    /// The stages taken out.
+    without: Vec<Stage>,
+    /// How much of a request is read.
+    pub(crate) limits: Limits,
+    /// Where each request's id comes from.
+    pub(crate) ids: Ids,
+    /// Where each line goes, shared with each handler's logger.
+    pub(crate) logs: Arc<Logs>,
+    /// What turns a refusal into the application's own problem.
+    pub(crate) explainer: Option<Explainer>,
+}
+
+impl Pipeline {
+    /// Every stage on, with the default limits, ids counted out, and lines
+    /// written nowhere.
+    pub(crate) fn new() -> Self {
+        Self {
+            without: Vec::new(),
+            limits: Limits::new(),
+            ids: Ids::new(),
+            logs: Arc::new(Logs::new()),
+            explainer: None,
+        }
+    }
+
+    /// Whether `stage` is on.
+    pub(crate) fn is_on(&self, stage: Stage) -> bool {
+        !self.without.contains(&stage)
+    }
+
+    /// Takes `stage` out.
+    pub(crate) fn take_out(&mut self, stage: Stage) {
+        if self.is_on(stage) {
+            self.without.push(stage);
+        }
+        if stage == Stage::Logs {
+            self.logs = Arc::new((*self.logs).clone().off());
+        }
+    }
+
+    /// The id of the request with `headers`, where ids are on.
+    pub(crate) fn id(&self, headers: &HeaderMap) -> Option<RequestId> {
+        self.is_on(Stage::RequestIds).then(|| self.ids.of(headers))
+    }
+
+    /// The refusal of a request with `headers` and a body of `length`
+    /// bytes, where the body limit is on and the body, or the length its
+    /// `Content-Length` announces, is longer than it.
+    pub(crate) fn oversized(&self, headers: &HeaderMap, length: usize) -> Option<Refusal> {
+        if !self.is_on(Stage::BodyLimit) {
+            return None;
+        }
+        let most = self.limits.most_body();
+        let announced = headers
+            .get(CONTENT_LENGTH)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|text| text.parse::<u64>().ok());
+        let bound = u64::try_from(most).unwrap_or(u64::MAX);
+        let over = length > most || announced.is_some_and(|announced| announced > bound);
+        over.then_some(Refusal::TooLarge { most })
+    }
+
+    /// The response `answered` is written as, with the request's id, its
+    /// line in the log, and no body where the request was a `HEAD`.
+    pub(crate) fn finish(&self, answered: Answered, said: &Said<'_>) -> Response {
+        let (mut response, told) = self.written(answered.0);
+        if let Some(id) = said.id
+            && let Ok(value) = HeaderValue::from_str(id.as_str())
+        {
+            response.headers_mut().insert(self.ids.header().clone(), value);
+        }
+        let status = response.status();
+        let line = format!("{} {} answered {}", said.method, said.routed, status.as_u16());
+        self.logs.write(Level::Info, said.id, &line);
+        if let Some(told) = told {
+            self.logs.write(level(status), said.id, &told);
+        }
+        if *said.method == Method::HEAD {
+            response.body_mut().clear();
+        }
+        response
+    }
+
+    /// The response `outcome` is written as, and what of it is logged
+    /// beside the request's line: a refusal's kind and sentence, or a
+    /// problem's code, what happened and its detail.
+    fn written(&self, outcome: Outcome) -> (Response, Option<String>) {
+        match outcome {
+            Outcome::Response(response) => (response, None),
+            Outcome::Refused(refusal) => {
+                let explained = self
+                    .explainer
+                    .as_ref()
+                    .and_then(|explain| explain(&refusal));
+                if let Some(explained) = explained {
+                    let (mut response, told) = self.written(explained.0);
+                    allow(&mut response, refusal.allowed());
+                    return (response, told);
+                }
+                let status = refusal.status();
+                let mut response = if self.is_on(Stage::Problems) {
+                    problem_json(status, document::blank(&refusal))
+                } else {
+                    empty(status)
+                };
+                allow(&mut response, refusal.allowed());
+                let told = format!("refused as {}: {refusal}", refusal.kind());
+                (response, Some(told))
+            }
+            #[cfg(feature = "problem")]
+            Outcome::Problem(problem) => {
+                let status = StatusCode::from_u16(problem.status())
+                    .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+                let mut response = if self.is_on(Stage::Problems) {
+                    problem_json(status, document::explained(&problem))
+                } else {
+                    empty(status)
+                };
+                if let Some(wait) = problem.retry_after()
+                    && let Ok(value) = HeaderValue::from_str(&wait.as_secs().to_string())
+                {
+                    response.headers_mut().insert(RETRY_AFTER, value);
+                }
+                let told = match problem.detail() {
+                    Some(detail) => format!("{problem} ({detail})"),
+                    None => problem.to_string(),
+                };
+                (response, Some(told))
+            }
+        }
+    }
+}
+
+/// A response of `status` whose body is the problem document `document`.
+fn problem_json(status: StatusCode, document: String) -> Response {
+    let mut response = empty(status);
+    *response.body_mut() = document.into_bytes();
+    response
+        .headers_mut()
+        .insert(CONTENT_TYPE, HeaderValue::from_static(media::PROBLEM));
+    response
+}
+
+/// How much an answer of `status` matters in the log: one of a fault of the
+/// application's is an error, and any other a request's own.
+fn level(status: StatusCode) -> Level {
+    if status.is_server_error() {
+        Level::Error
+    } else {
+        Level::Info
+    }
+}
+
+#[cfg(test)]
+mod tests;

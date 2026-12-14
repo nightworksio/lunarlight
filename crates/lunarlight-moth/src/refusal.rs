@@ -44,6 +44,12 @@ pub enum Refusal {
     },
     /// The body is not UTF-8 text, which the handler reads it as. `400`.
     Text,
+    /// The body is longer than the application reads, or its
+    /// `Content-Length` announces that it is. `413`.
+    TooLarge {
+        /// The most bytes of a body the application reads.
+        most: usize,
+    },
     /// The handler asks for a parameter of the path that its route's
     /// template does not name: the application's fault, not the
     /// request's. `500`.
@@ -66,6 +72,7 @@ impl Refusal {
             Self::Missing { .. } => "missing",
             Self::Unreadable { .. } => "unreadable",
             Self::Text => "text",
+            Self::TooLarge { .. } => "too_large",
             Self::Unnamed { .. } => "unnamed",
         }
     }
@@ -81,6 +88,7 @@ impl Refusal {
             | Self::Missing { .. }
             | Self::Unreadable { .. }
             | Self::Text => StatusCode::BAD_REQUEST,
+            Self::TooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Unnamed { .. } => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -119,6 +127,9 @@ impl fmt::Display for Refusal {
                 write!(f, "the value of `{name}` is not one the handler reads")
             }
             Self::Text => f.write_str("the body is not UTF-8 text"),
+            Self::TooLarge { most } => {
+                write!(f, "the body is longer than the {most} bytes the application reads")
+            }
             Self::Unnamed { name } => write!(
                 f,
                 "the handler asks for the path's value of `{name}`, which its route does not name"
@@ -171,6 +182,12 @@ mod tests {
                 "the value of `id` is not one the handler reads",
             ),
             (Refusal::Text, "text", 400, "the body is not UTF-8 text"),
+            (
+                Refusal::TooLarge { most: 10 },
+                "too_large",
+                413,
+                "the body is longer than the 10 bytes the application reads",
+            ),
             (
                 Refusal::Unnamed { name: name() },
                 "unnamed",

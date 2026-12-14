@@ -6,6 +6,8 @@ use std::fmt;
 use http::header::{ALLOW, CONTENT_TYPE};
 use http::{HeaderValue, Method, StatusCode};
 use lunarlight_http::media;
+#[cfg(feature = "problem")]
+use lunarlight_problem::Problem;
 
 use crate::refusal::Refusal;
 
@@ -16,8 +18,8 @@ pub type Response = http::Response<Vec<u8>>;
 /// What a text is answered as.
 const TEXT: &str = "text/plain; charset=utf-8";
 
-/// What a handler answered: a response, or a refusal the application
-/// writes as its own answer.
+/// What a handler answered: a response, or a refusal or a problem the
+/// application's pipeline writes as its answer.
 ///
 /// It is made by [`Answer::answer`], from whatever a handler returns.
 pub struct Answered(pub(crate) Outcome);
@@ -28,36 +30,23 @@ pub(crate) enum Outcome {
     Response(Response),
     /// A refusal, which the application answers for.
     Refused(Refusal),
+    /// A problem of the application's own, which its pipeline writes.
+    #[cfg(feature = "problem")]
+    Problem(Problem),
 }
 
-impl Answered {
-    /// The response the answer is written as.
-    pub(crate) fn into_response(self) -> Response {
-        match self.0 {
-            Outcome::Response(response) => response,
-            Outcome::Refused(refusal) => {
-                let mut response = empty(refusal.status());
-                allow(&mut response, refusal.allowed());
-                response
-            }
-        }
-    }
-}
-
-/// Its status and what it is, and never a body: a response's may carry a
-/// token it hands out.
+/// Its status, its refusal or its problem's code, and never a body: a
+/// response's may carry a token it hands out.
 impl fmt::Debug for Answered {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut shown = f.debug_struct("Answered");
         match &self.0 {
-            Outcome::Response(response) => f
-                .debug_struct("Answered")
-                .field("status", &response.status())
-                .finish_non_exhaustive(),
-            Outcome::Refused(refusal) => f
-                .debug_struct("Answered")
-                .field("refusal", refusal)
-                .finish_non_exhaustive(),
-        }
+            Outcome::Response(response) => shown.field("status", &response.status()),
+            Outcome::Refused(refusal) => shown.field("refusal", refusal),
+            #[cfg(feature = "problem")]
+            Outcome::Problem(problem) => shown.field("problem", &problem.code()),
+        };
+        shown.finish_non_exhaustive()
     }
 }
 
@@ -67,10 +56,11 @@ impl fmt::Debug for Answered {
 /// `text/plain; charset=utf-8`, bytes answer `200` as
 /// `application/octet-stream`, a status alone answers with no body, and
 /// `()` answers `204`. A [`Refusal`] is answered as the application answers
-/// its own, and a `Result` as whichever it holds, so a handler returns
-/// `Result<T, Refusal>` and refuses with `?`. A status beside an answer,
-/// `(StatusCode::CREATED, text)`, is the status of its response, and does
-/// not change a refusal's.
+/// its own, a `lunarlight_problem::Problem` as the application's pipeline
+/// writes one, and a `Result` as whichever it holds, so a handler returns
+/// `Result<T, Refusal>` or `Result<T, Problem>` and refuses with `?`. A
+/// status beside an answer, `(StatusCode::CREATED, text)`, is the status of
+/// its response, and does not change a refusal's or a problem's.
 pub trait Answer {
     /// The answer.
     fn answer(self) -> Answered;
@@ -91,6 +81,15 @@ impl Answer for Response {
 impl Answer for Refusal {
     fn answer(self) -> Answered {
         Answered(Outcome::Refused(self))
+    }
+}
+
+/// A problem of the application's own, under its own code, which the
+/// pipeline answers with the status its code is declared with.
+#[cfg(feature = "problem")]
+impl Answer for Problem {
+    fn answer(self) -> Answered {
+        Answered(Outcome::Problem(self))
     }
 }
 

@@ -1,9 +1,11 @@
-//! A refusal and a route that cannot be added, explained.
+//! A refusal, a route that cannot be added and a start that failed,
+//! explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::refusal::Refusal;
 use crate::router::RouteError;
+use crate::start::StartError;
 
 /// What it means that a request was refused: nothing it asked for was
 /// done.
@@ -54,6 +56,11 @@ impl Explain for Refusal {
                 UNDONE,
                 "Send the body as UTF-8 text.",
             ),
+            Self::TooLarge { .. } => (
+                "The request's body is longer than the application reads.",
+                UNDONE,
+                "Send a shorter body: the detail says how long one may be.",
+            ),
             Self::Unnamed { .. } => (
                 "The application asked for a value its route does not have.",
                 FAULTED,
@@ -86,6 +93,24 @@ impl Explain for RouteError {
     }
 }
 
+/// A start that failed is the application's or its host's: the step's own
+/// error is in the detail, withheld as every problem's detail is, since it
+/// may quote what the step connected to.
+impl Explain for StartError {
+    fn explain(&self, code: Code) -> Problem {
+        let detail = match self {
+            Self::Failed { fault, .. } => format!("{self}: {fault}"),
+        };
+        Problem::new(
+            code,
+            "The application did not start.",
+            "It serves no request until a start of it succeeds.",
+            "Mend what the step that failed needs, as the detail says, and start it again.",
+        )
+        .with_detail(&detail)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use http::Method;
@@ -114,7 +139,8 @@ mod tests {
             (Refusal::Query, "The request's query cannot", UNDONE),
             (Refusal::Missing { name: name() }, "The request's query lacks", UNDONE),
             (Refusal::Unreadable { name: name() }, "A value of the request", UNDONE),
-            (Refusal::Text, "The request's body", UNDONE),
+            (Refusal::Text, "The request's body is not", UNDONE),
+            (Refusal::TooLarge { most: 1 }, "The request's body is longer", UNDONE),
             (Refusal::Unnamed { name: name() }, "The application asked", FAULTED),
         ] {
             let explained = refusal.explain(REFUSED);
@@ -145,5 +171,22 @@ mod tests {
         .explain(REFUSED);
         assert!(repeated.todo().starts_with("Route the method"));
         assert!(repeated.means().starts_with("The application is not built"));
+    }
+
+    #[test]
+    fn a_failed_start_names_its_step_and_its_fault_in_the_detail() {
+        let fault = std::io::Error::other("the database refused the connection");
+        let failed = StartError::Failed {
+            step: "migrations".to_owned(),
+            fault: Box::new(fault),
+        }
+        .explain(REFUSED);
+        assert_eq!(failed.what(), "The application did not start.");
+        assert!(failed.means().starts_with("It serves no request"));
+        assert!(failed.todo().starts_with("Mend what the step"));
+        assert_eq!(
+            failed.detail(),
+            Some("the start step `migrations` failed: the database refused the connection")
+        );
     }
 }

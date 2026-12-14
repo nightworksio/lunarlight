@@ -11,7 +11,9 @@ use lunarlight_http::Headers;
 use lunarlight_http::percent::decode_text;
 
 use crate::answer::Answer;
+use crate::ids::RequestId;
 use crate::incoming::{Incoming, borrowed, named};
+use crate::log::Logger;
 use crate::refusal::Refusal;
 
 /// What a handler takes as an argument, from the request its route answers
@@ -110,6 +112,24 @@ impl<C> Extract<C> for Headers {
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
         Ok(Self::from(incoming.headers()))
+    }
+}
+
+/// The request's id, where the application gives requests one.
+impl<C> Extract<C> for Option<RequestId> {
+    type Refused = Infallible;
+
+    fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
+        Ok(incoming.id().cloned())
+    }
+}
+
+/// What the handler logs through, each line the request's.
+impl<C> Extract<C> for Logger {
+    type Refused = Infallible;
+
+    fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
+        Ok(incoming.logger().clone())
     }
 }
 

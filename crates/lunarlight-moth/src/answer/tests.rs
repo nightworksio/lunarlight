@@ -1,10 +1,17 @@
 use http::header::{ALLOW, CONTENT_TYPE};
 
 use super::*;
+use crate::pipeline::{Pipeline, Said};
 
-/// The response `answer` is written as.
+/// The response `answer` is written as, by a pipeline with every stage on,
+/// to a request with no id.
 fn written_as(answer: impl Answer) -> Response {
-    answer.answer().into_response()
+    let said = Said {
+        method: &Method::GET,
+        routed: "/",
+        id: None,
+    };
+    Pipeline::new().finish(answer.answer(), &said)
 }
 
 /// The media type `response` says its body is, if it says one.
@@ -97,4 +104,25 @@ fn an_answer_shows_its_status_or_its_refusal_and_never_a_body() {
     assert_eq!(shown, "Answered { status: 200, .. }");
     let refused = format!("{:?}", Refusal::Text.answer());
     assert_eq!(refused, "Answered { refusal: Text, .. }");
+}
+
+#[cfg(feature = "problem")]
+mod problems {
+    use lunarlight_problem::Problem;
+
+    use super::*;
+
+    lunarlight_problem::codes! {
+        index: "https://acme.example/errors",
+        SHIPPED = "ACME-1" { status: 409, title: "Shipped", docs: "It has shipped." },
+    }
+
+    #[test]
+    fn a_problem_shows_its_code_alone_and_keeps_its_own_status() {
+        let problem = Problem::new(SHIPPED, "It shipped.", "Too late.", "Return it.");
+        let shown = format!("{:?}", problem.clone().answer());
+        assert_eq!(shown, "Answered { problem: Code(ACME-1), .. }");
+        let beside = written_as((StatusCode::CREATED, problem));
+        assert_eq!(beside.status(), StatusCode::CONFLICT);
+    }
 }

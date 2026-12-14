@@ -11,11 +11,11 @@ publish.workspace = true
 
 [features]
 default = ["problem"]
-# A refusal and a route that cannot be added convert into a
-# `lunarlight_problem::Problem`. On by default, as an application answers
-# each error as a problem; the crate of problems stays an optional
-# dependency, as it is of every crate, for an application that answers
-# otherwise.
+# A refusal, a route that cannot be added and a start that failed convert
+# into a `lunarlight_problem::Problem`, and a handler answers with one. On by
+# default, as an application answers each error as a problem; the crate of
+# problems stays an optional dependency, as it is of every crate, for an
+# application that answers otherwise.
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
@@ -24,10 +24,23 @@ http.workspace = true
 # The path templates routes are written as, the strict decoder of a path's
 # values and a query's, and the headers received a verifier reads.
 lunarlight-http = { workspace = true, features = ["http"] }
+# The one way a string is quoted in JSON, which a problem document is
+# written with, so that answering one brings in no serialiser.
+lunarlight-json.workspace = true
 # The future a handler's answer is boxed as, which every port's twin
 # answers.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# The host's source of random bytes a request's id is drawn from.
+lunarlight-rand.workspace = true
+# What every line a request logs passes through before it is written.
+lunarlight-redact.workspace = true
+
+[dev-dependencies]
+# A secret an application's own redactor knows, in the tests of its logs.
+lunarlight-secret.workspace = true
+# A problem's own serialisation, which its document is held to.
+serde_json.workspace = true
 
 [lints]
 workspace = true

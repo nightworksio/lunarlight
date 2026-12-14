@@ -1,17 +1,27 @@
 //! An application: its context, its routes, and how it answers a request.
 
+use std::error::Error;
 use std::fmt;
 use std::future::Future;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
+use http::request::Parts;
 use http::{Method, Request};
 use lunarlight_http::PathTemplate;
+#[cfg(feature = "problem")]
+use lunarlight_problem::{Code, Explain};
+use lunarlight_rand::Random;
+use lunarlight_redact::Redactor;
 
 use crate::answer::{Answer, Response};
 use crate::handler::{Answering, Handler};
+use crate::ids::{RequestId, RequestIds};
 use crate::incoming::Incoming;
+use crate::log::{Log, Logger};
+use crate::pipeline::{Limits, Pipeline, Said, Stage};
 use crate::refusal::Refusal;
 use crate::router::{Found, RouteError, Router};
+use crate::start::{self, StartError, Step};
 
 /// A handler with its arguments' types forgotten, as the table holds it.
 type Erased<C> = Box<dyn Fn(Incoming, &Arc<C>) -> Answering + Send + Sync>;
@@ -23,19 +33,159 @@ type Erased<C> = Box<dyn Fn(Incoming, &Arc<C>) -> Answering + Send + Sync>;
 /// request with [`App::answer`]. Every wire is checked by the compiler: a
 /// handler that asks for a part the context does not hold does not build,
 /// and nothing is looked up while the application runs.
+///
+/// Every request passes through its pipeline, each [`Stage`] of which is
+/// on until the application takes it out with [`App::without`].
 pub struct App<C> {
     context: Arc<C>,
     router: Router<Erased<C>>,
+    pipeline: Pipeline,
+    /// The steps it runs as it starts. A future that can be sent need not
+    /// be shared, so they are behind a lock, which the application's
+    /// builders and its start reach through `&mut` alone, for the
+    /// application to be shared across threads as a host serves it.
+    steps: Mutex<Vec<Step>>,
 }
 
 impl<C: Send + Sync + 'static> App<C> {
-    /// The application of `context`, with no route.
+    /// The application of `context`, with no route and every stage of its
+    /// pipeline on: a body of at most [`Limits::new`]'s bound, each
+    /// request's id read from `x-request-id` or counted out until a host
+    /// gives it a source to draw from, and lines through a redactor of
+    /// every rule that ships, written nowhere until it or its host names a
+    /// sink.
     #[must_use]
     pub fn new(context: C) -> Self {
         Self {
             context: Arc::new(context),
             router: Router::new(),
+            pipeline: Pipeline::new(),
+            steps: Mutex::new(Vec::new()),
         }
+    }
+
+    /// The application, running `work` as the step `name` when it starts:
+    /// a migration, a queue opened, whatever must have happened before the
+    /// first request is answered.
+    ///
+    /// Its steps run once, in the order they are added, when the host
+    /// calls [`App::start`]. What a step answers is dropped; its error
+    /// fails the start, and is kept.
+    #[must_use]
+    pub fn starting<T, E>(
+        mut self,
+        name: impl Into<String>,
+        work: impl Future<Output = Result<T, E>> + Send + 'static,
+    ) -> Self
+    where
+        E: Error + Send + Sync + 'static,
+    {
+        let steps = self.steps.get_mut().unwrap_or_else(PoisonError::into_inner);
+        steps.push(Step::new(name.into(), work));
+        self
+    }
+
+    /// The application, its start steps run: what a host awaits once,
+    /// before it hands the application a request.
+    ///
+    /// The steps run in the order they were added, and the first that
+    /// fails stops the rest.
+    ///
+    /// # Errors
+    ///
+    /// [`StartError::Failed`] where a step failed, its own error the
+    /// source.
+    pub fn start(mut self) -> impl Future<Output = Result<Self, StartError>> + Send {
+        let steps = self.steps.get_mut().unwrap_or_else(PoisonError::into_inner);
+        let steps = std::mem::take(steps);
+        async move {
+            start::run(steps).await?;
+            Ok(self)
+        }
+    }
+
+    /// The application, with `stage` of its pipeline taken out.
+    #[must_use]
+    pub fn without(mut self, stage: Stage) -> Self {
+        self.pipeline.take_out(stage);
+        self
+    }
+
+    /// Whether `stage` of its pipeline is on.
+    #[must_use]
+    pub fn is_on(&self, stage: Stage) -> bool {
+        self.pipeline.is_on(stage)
+    }
+
+    /// The application, reading as much of a request as `limits` say.
+    #[must_use]
+    pub fn limits(mut self, limits: Limits) -> Self {
+        self.pipeline.limits = limits;
+        self
+    }
+
+    /// The most bytes of a body it reads, where its body limit is on: what
+    /// a host reads of a body before it hands the request over. A host
+    /// that reads one byte more, or reads none of a body whose
+    /// `Content-Length` announces more, hands the request over for the
+    /// application to refuse.
+    #[must_use]
+    pub fn most_body(&self) -> Option<usize> {
+        self.is_on(Stage::BodyLimit).then(|| self.pipeline.limits.most_body())
+    }
+
+    /// The application, reading and answering each request's id where
+    /// `ids` say.
+    #[must_use]
+    pub fn request_ids(mut self, ids: RequestIds) -> Self {
+        self.pipeline.ids.name(ids);
+        self
+    }
+
+    /// The application, drawing each new request id from `random`: the
+    /// host's source of random bytes.
+    #[must_use]
+    pub fn random(mut self, random: impl Random + Send + 'static) -> Self {
+        self.pipeline.ids.draw_from(Box::new(random));
+        self
+    }
+
+    /// The application, writing its lines to `sink`.
+    #[must_use]
+    pub fn log(mut self, sink: impl Log + 'static) -> Self {
+        let sink: Arc<dyn Log> = Arc::new(sink);
+        self.pipeline.logs = Arc::new((*self.pipeline.logs).clone().to(sink));
+        self
+    }
+
+    /// The application, passing each line it logs through `redactor`: one
+    /// that knows the secrets the application holds, beside the rules that
+    /// ship.
+    #[must_use]
+    pub fn redactor(mut self, redactor: Redactor) -> Self {
+        self.pipeline.logs = Arc::new((*self.pipeline.logs).clone().through(redactor));
+        self
+    }
+
+    /// The application, answering each refusal that `codes` names a code
+    /// for as its own problem of that code, explained as the refusal
+    /// explains itself; a refusal it names none for is answered as a
+    /// problem of the type `about:blank`, its status alone saying what
+    /// it is.
+    ///
+    /// A problem answers with the status its code is declared with, so
+    /// each code is best declared with the status of the refusals it is
+    /// named for, as [`Refusal::status`] gives it.
+    #[cfg(feature = "problem")]
+    #[must_use]
+    pub fn codes(
+        mut self,
+        codes: impl Fn(&Refusal) -> Option<Code> + Send + Sync + 'static,
+    ) -> Self {
+        self.pipeline.explainer = Some(Arc::new(move |refusal: &Refusal| {
+            codes(refusal).map(|code| refusal.explain(code).answer())
+        }));
+        self
     }
 
     /// The application, with `method` and the path template `template`
@@ -145,18 +295,56 @@ impl<C: Send + Sync + 'static> App<C> {
 
     /// The answer to `request`, which a host received.
     ///
-    /// The route its method and its path find answers it; a path no route
-    /// matches is answered `404`, and one routed for other methods alone
-    /// `405`, with an `Allow` that names them. The body is whatever the
-    /// host read of it, whole. The answer to a `HEAD` has no body.
+    /// It passes through the pipeline: its id is read or drawn, and a body
+    /// longer than the limit is refused `413`. The route its method and its
+    /// path find answers it; a path no route matches is answered `404`, and
+    /// one routed for other methods alone `405`, with an `Allow` that names
+    /// them. The body is whatever the host read of it, whole. A refusal and
+    /// a problem are answered as problem documents, the answer carries the
+    /// request's id, and the request and its answer are logged. The answer
+    /// to a `HEAD` has no body.
     pub fn answer<B: Into<Vec<u8>>>(
         &self,
         request: Request<B>,
     ) -> impl Future<Output = Response> + Send + '_ {
         let (parts, body) = request.into_parts();
-        let head = parts.method == Method::HEAD;
-        let found = self.router.find(&parts.method, parts.uri.path(), &mut 0);
-        let started = match found {
+        let body: Vec<u8> = body.into();
+        let pipeline = &self.pipeline;
+        let id = pipeline.id(&parts.headers);
+        let method = parts.method.clone();
+        let path = parts.uri.path().to_owned();
+        let started = match pipeline.oversized(&parts.headers, body.len()) {
+            Some(refusal) => Err(refusal),
+            None => self.begin(parts, body, id.clone()),
+        };
+        let routed = match &started {
+            Ok((_, template)) => template.as_str().to_owned(),
+            Err(_) => path,
+        };
+        async move {
+            let answered = match started {
+                Ok((answering, _)) => answering.await,
+                Err(refusal) => refusal.answer(),
+            };
+            let said = Said {
+                method: &method,
+                routed: &routed,
+                id: id.as_ref(),
+            };
+            pipeline.finish(answered, &said)
+        }
+    }
+
+    /// The handler's answer to the request of `parts` and `body` with the
+    /// id `id`, working, and its route's template; or the refusal of a path
+    /// no route answers.
+    fn begin(
+        &self,
+        parts: Parts,
+        body: Vec<u8>,
+        id: Option<RequestId>,
+    ) -> Result<(Answering, Arc<PathTemplate>), Refusal> {
+        match self.router.find(&parts.method, parts.uri.path(), &mut 0) {
             Found::Route(route) => {
                 let values = route
                     .template
@@ -166,22 +354,12 @@ impl<C: Send + Sync + 'static> App<C> {
                     .map(|(name, value)| (name.to_owned(), value.to_owned()))
                     .collect();
                 let template = Arc::clone(&route.template);
-                let incoming = Incoming::new(parts, body.into(), template, values);
-                Ok((route.handler)(incoming, &self.context))
+                let logger = Logger::new(Arc::clone(&self.pipeline.logs), id);
+                let incoming = Incoming::new(parts, body, Arc::clone(&template), values, logger);
+                Ok(((route.handler)(incoming, &self.context), template))
             }
             Found::Unrouted => Err(Refusal::NotFound),
             Found::Unallowed(allowed) => Err(Refusal::MethodNotAllowed { allowed }),
-        };
-        async move {
-            let answered = match started {
-                Ok(answering) => answering.await,
-                Err(refusal) => refusal.answer(),
-            };
-            let mut response = answered.into_response();
-            if head {
-                response.body_mut().clear();
-            }
-            response
         }
     }
 }

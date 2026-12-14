@@ -81,13 +81,70 @@ assert_eq!(response.body(), b"Buy milk");
   the `http` crate holds them or as `lunarlight-http`'s headers
   received.
 - `Answer`: what a handler returns, a text, bytes, a status, a
-  response, a `Refusal`, or a `Result` of them.
+  response, a `Refusal`, a `lunarlight_problem::Problem`, or a
+  `Result` of them.
 - `Refusal`: each way a request is answered in its handler's place,
   or refused by it, its own kind with its own status, and
   `RouteError`, each way a route is not added.
+- The pipeline every request passes through, each `Stage` on until
+  the application takes it out by name: problems, request ids, logs and
+  a body limit, set with `Limits`, `RequestIds` and a `Log`.
+- `App::starting`: the steps an application runs once before it
+  serves, and `StartError`, why it did not start.
 
-With the `problem` feature, on by default, a `Refusal` and a
-`RouteError` each explain themselves as a `lunarlight_problem::Problem`.
+With the `problem` feature, on by default, a `Refusal`, a
+`RouteError` and a `StartError` each explain themselves as a
+`lunarlight_problem::Problem`, and a handler answers with one of the
+application's own.
+
+## The pipeline
+
+Every request passes through the same stages, each on unless the
+application takes it out with `App::without`:
+
+- `Stage::Problems`: a refusal is answered as an RFC 9457 problem
+  document, of the type `about:blank` unless the application names a
+  code for it with `App::codes`, and a handler's problem as its own.
+  Without it, each is its status alone.
+- `Stage::RequestIds`: each request has a `RequestId`, the one it
+  arrives with where it is a short token and drawn otherwise, answered
+  in a header and written in each line it logs.
+- `Stage::Logs`: each request and its answer is a `Line`, and so is
+  each refusal and problem, and each line a handler writes through its
+  `Logger`; every one passes through a `lunarlight_redact::Redactor`
+  before the application's `Log` sees it, and where no redactor could
+  be built, a line that says so is written in its place.
+- `Stage::BodyLimit`: a body longer than `Limits::most_body`, or
+  announced so, is refused `413` before it is routed.
+
+```rust
+use std::sync::mpsc;
+use std::task::Poll;
+
+use lunarlight_moth::{App, Line, Logger, Stage};
+
+async fn hello(logger: Logger) -> &'static str {
+    logger.info("greeted with password: Abc123Def456");
+    "hello"
+}
+
+let (sent, received) = mpsc::channel();
+let app = App::new(())
+    .log(move |line: &Line| {
+        sent.send(line.to_string()).ok();
+    })
+    .without(Stage::BodyLimit)
+    .get("/hello", hello)?;
+
+let request = http::Request::get("/hello").body(Vec::<u8>::new())?;
+let Poll::Ready(response) = lunarlight_port::poll_once(app.answer(request)) else {
+    return Err("the handler answers at once".into());
+};
+assert_eq!(response.headers().get("x-request-id").ok_or("no id")?, "1");
+let lines: Vec<String> = received.try_iter().collect();
+assert!(lines.iter().all(|line| !line.contains("Abc123Def456")));
+assert_eq!(lines.get(1).map(String::as_str), Some("info 1 GET /hello answered 200"));
+```
 
 ## Moth
 

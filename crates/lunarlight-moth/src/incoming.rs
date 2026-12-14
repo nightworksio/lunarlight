@@ -7,31 +7,50 @@ use http::request::Parts;
 use http::{Extensions, HeaderMap, Method, Uri, Version};
 use lunarlight_http::PathTemplate;
 
+use crate::ids::RequestId;
+use crate::log::Logger;
+
 /// A request a route answers, as its extractors read it: what the `http`
-/// crate holds of it, its whole body, and the values its path gives the
-/// route's parameters.
+/// crate holds of it, its whole body, the values its path gives the
+/// route's parameters, its id and what it logs through.
 pub struct Incoming {
     parts: Parts,
     body: Vec<u8>,
     template: Arc<PathTemplate>,
     values: Vec<(String, String)>,
+    logger: Logger,
 }
 
 impl Incoming {
     /// The request of `parts` and `body`, which `template` matched with
-    /// `values`, each as the path writes it.
+    /// `values`, each as the path writes it, and which logs through
+    /// `logger`.
     pub(crate) const fn new(
         parts: Parts,
         body: Vec<u8>,
         template: Arc<PathTemplate>,
         values: Vec<(String, String)>,
+        logger: Logger,
     ) -> Self {
         Self {
             parts,
             body,
             template,
             values,
+            logger,
         }
+    }
+
+    /// Its id, where the application gives requests one.
+    #[must_use]
+    pub const fn id(&self) -> Option<&RequestId> {
+        self.logger.id()
+    }
+
+    /// What it logs through.
+    #[must_use]
+    pub const fn logger(&self) -> &Logger {
+        &self.logger
     }
 
     /// Its method.

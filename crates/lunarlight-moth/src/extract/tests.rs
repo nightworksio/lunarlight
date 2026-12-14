@@ -1,6 +1,7 @@
 use lunarlight_http::PathTemplate;
 
 use super::*;
+use crate::log::Logs;
 
 /// The application's context in these tests: a name it holds.
 struct Context {
@@ -34,7 +35,8 @@ fn incoming(method: Method, uri: &str, template: &str, body: &[u8]) -> Incoming 
         .into_iter()
         .map(|(name, value)| (name.to_owned(), value.to_owned()))
         .collect();
-    Incoming::new(parts, body.to_vec(), Arc::new(template), values)
+    let logger = Logger::new(Arc::new(Logs::new()), Some(RequestId("r-1".to_owned())));
+    Incoming::new(parts, body.to_vec(), Arc::new(template), values, logger)
 }
 
 /// A `GET` of `uri` that the route of `template` answers, with no body.
@@ -193,6 +195,15 @@ fn what_may_carry_a_credential_shows_its_names_or_its_length_alone() {
     let request = incoming(Method::POST, "/reset/s3cret?code=s3cret", "/reset/{key}", b"s3cret");
     let shown = format!("{request:?}");
     assert_eq!(shown, r#"Incoming { method: POST, template: "/reset/{key}", .. }"#);
+}
+
+#[test]
+fn a_request_s_id_and_logger_are_its_own() {
+    let request = get("/", "/");
+    let Ok(id) = taken::<Option<RequestId>>(&request);
+    assert_eq!(id.as_ref().map(RequestId::as_str), Some("r-1"));
+    let Ok(logger) = taken::<Logger>(&request);
+    assert_eq!(logger.id(), id.as_ref());
 }
 
 #[test]

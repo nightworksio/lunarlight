@@ -7,6 +7,7 @@ use lunarlight_port::poll_once;
 
 use super::*;
 use crate::extract::{Body, Holds, Part, Path, Query, Text};
+use crate::log::{Line, kept};
 
 /// The application's context in these tests: a greeting it holds, and how
 /// many times a handler ran.
@@ -131,7 +132,10 @@ fn an_argument_that_cannot_be_taken_answers_and_the_handler_does_not_run() {
         .unwrap();
     let binary = answered(&app, request(Method::POST, "/text/1", &[0xFF]));
     assert_eq!(binary.status(), StatusCode::BAD_REQUEST);
-    assert!(binary.body().is_empty());
+    assert_eq!(
+        binary.headers().get(http::header::CONTENT_TYPE).unwrap(),
+        "application/problem+json"
+    );
     let undecoded = answered(&app, request(Method::GET, "/greet/%FF", b""));
     assert_eq!(undecoded.status(), StatusCode::BAD_REQUEST);
     let unpaged = answered(&app, request(Method::GET, "/page", b""));
@@ -210,11 +214,211 @@ fn the_routes_are_listed_in_the_order_they_were_added_and_a_bad_one_refused() {
 #[test]
 fn an_application_s_answer_can_be_sent_to_another_thread() {
     fn sendable<T: Send>(_: &T) {}
-    let app = app().get("/greet/{name}", greet).unwrap();
+    fn shared<T: Send + Sync>(_: &T) {}
+    let app = app()
+        .starting("ready", async { Ok::<_, std::io::Error>(()) })
+        .get("/greet/{name}", greet)
+        .unwrap();
+    shared(&app);
     let answering = app.answer(request(Method::GET, "/greet/a", b""));
     sendable(&answering);
     let Poll::Ready(response) = poll_once(answering) else {
         panic!("the handler answers at once");
     };
     assert_eq!(response.status(), StatusCode::OK);
+}
+
+/// A source that answers each byte as `7`.
+struct Sevens;
+
+impl Random for Sevens {
+    fn fill(&self, bytes: &mut [u8]) -> Result<(), lunarlight_rand::RandomError> {
+        bytes.fill(7);
+        Ok(())
+    }
+}
+
+async fn logged(logger: Logger, id: Option<RequestId>) -> String {
+    logger.info("signed in with password: Abc123Def456");
+    id.map(|id| id.to_string()).unwrap_or_default()
+}
+
+#[test]
+fn every_stage_is_on_until_it_is_taken_out_by_name() {
+    let stages = [
+        Stage::Problems,
+        Stage::RequestIds,
+        Stage::Logs,
+        Stage::BodyLimit,
+    ];
+    let app = app();
+    assert!(stages.iter().all(|stage| app.is_on(*stage)));
+    assert_eq!(app.most_body(), Some(1_048_576));
+    let app = stages.iter().fold(app, |app, stage| app.without(*stage));
+    assert!(stages.iter().all(|stage| !app.is_on(*stage)));
+    assert_eq!(app.most_body(), None);
+}
+
+#[test]
+fn a_body_longer_than_the_limit_is_refused_before_it_is_routed() {
+    let app = app()
+        .limits(Limits::new().body(3))
+        .put("/size", size)
+        .unwrap();
+    assert_eq!(app.most_body(), Some(3));
+    let refused = answered(&app, request(Method::PUT, "/size", b"four"));
+    assert_eq!(refused.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    let unrouted = answered(&app, request(Method::PUT, "/nowhere", b"four"));
+    assert_eq!(unrouted.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    let announced = Request::builder()
+        .method(Method::PUT)
+        .uri("/size")
+        .header(http::header::CONTENT_LENGTH, "4")
+        .body(Vec::new())
+        .unwrap();
+    assert_eq!(answered(&app, announced).status(), StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(answered(&app, request(Method::PUT, "/size", b"abc")).body(), b"3");
+    let unlimited = app.without(Stage::BodyLimit);
+    assert_eq!(answered(&unlimited, request(Method::PUT, "/size", b"four")).body(), b"4");
+}
+
+#[test]
+fn each_request_is_logged_with_its_id_through_the_redactor() {
+    let (lines, sink) = kept();
+    let app = app()
+        .random(Sevens)
+        .log(move |line: &Line| sink.write(line))
+        .get("/logged", logged)
+        .unwrap();
+    let response = answered(&app, request(Method::GET, "/logged", b""));
+    let id = "07".repeat(16);
+    assert_eq!(response.body(), id.as_bytes());
+    assert_eq!(response.headers().get("x-request-id").unwrap(), id.as_str());
+    let lines = lines.lock().unwrap();
+    assert_eq!(lines.len(), 2);
+    let written = lines.first().unwrap();
+    assert_eq!(written.id(), Some(id.as_str()));
+    assert!(written.text().starts_with("signed in with password"));
+    assert!(!written.text().contains("Abc123Def456"));
+    assert_eq!(lines.get(1).unwrap().text(), "GET /logged answered 200");
+}
+
+#[test]
+fn an_application_names_its_id_header_its_redactor_and_takes_ids_out() {
+    let (lines, sink) = kept();
+    let redactor = lunarlight_redact::Redactor::builder()
+        .known(vec![lunarlight_secret::Secret::new("hunter2".to_owned())])
+        .build()
+        .unwrap();
+    let app = app()
+        .request_ids(RequestIds::new().header(http::HeaderName::from_static("x-trace")))
+        .redactor(redactor)
+        .log(move |line: &Line| sink.write(line))
+        .get("/greet/{name}", greet)
+        .unwrap();
+    let mut asked = request(Method::GET, "/greet/hunter2", b"");
+    asked
+        .headers_mut()
+        .insert("x-trace", http::HeaderValue::from_static("t-1"));
+    let response = answered(&app, asked);
+    assert_eq!(response.headers().get("x-trace").unwrap(), "t-1");
+    let missing = answered(&app, request(Method::GET, "/hunter2", b""));
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+    let texts: Vec<String> = lines.lock().unwrap().iter().map(ToString::to_string).collect();
+    assert_eq!(texts.first().unwrap(), "info t-1 GET /greet/{name} answered 200");
+    assert_eq!(texts.get(1).unwrap(), "info 1 GET /[REDACTED] answered 404");
+    let unnamed = app.without(Stage::RequestIds);
+    let response = answered(&unnamed, request(Method::GET, "/greet/a", b""));
+    assert!(response.headers().get("x-trace").is_none());
+}
+
+#[test]
+fn a_refusal_is_answered_as_a_problem_document_until_problems_are_taken_out() {
+    let app = app().get("/page", page).unwrap();
+    let unpaged = answered(&app, request(Method::GET, "/page", b""));
+    let document = String::from_utf8(unpaged.body().clone()).unwrap();
+    assert!(document.starts_with(r#"{"type":"about:blank","title":"Bad Request","status":400,"#));
+    assert!(document.ends_with(r#","kind":"missing"}"#));
+    let bare = app.without(Stage::Problems);
+    let unpaged = answered(&bare, request(Method::GET, "/page", b""));
+    assert_eq!(unpaged.status(), StatusCode::BAD_REQUEST);
+    assert!(unpaged.body().is_empty());
+}
+
+#[test]
+fn an_application_runs_its_start_steps_once_before_it_serves() {
+    let ran = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&ran);
+    let app = app()
+        .starting("count", async move {
+            counted.fetch_add(1, Ordering::SeqCst);
+            Ok::<_, std::io::Error>(())
+        })
+        .get("/greet/{name}", greet)
+        .unwrap();
+    let Poll::Ready(Ok(app)) = poll_once(app.start()) else {
+        panic!("a step that succeeds at once starts the application");
+    };
+    assert_eq!(ran.load(Ordering::SeqCst), 1);
+    let Poll::Ready(Ok(app)) = poll_once(app.start()) else {
+        panic!("an application started has no step left to run");
+    };
+    assert_eq!(ran.load(Ordering::SeqCst), 1);
+    let greeted = answered(&app, request(Method::GET, "/greet/a", b""));
+    assert_eq!(greeted.body(), b"hello a");
+}
+
+#[test]
+fn a_step_that_fails_fails_the_start_with_its_error_kept() {
+    let app = app()
+        .starting("migrations", async { Err::<(), _>(std::io::Error::other("no database")) })
+        .starting("never", async { Ok::<_, std::io::Error>(1) });
+    let Poll::Ready(Err(failed)) = poll_once(app.start()) else {
+        panic!("a step that fails at once fails the start");
+    };
+    assert_eq!(failed.kind(), "failed");
+    assert_eq!(failed.step(), "migrations");
+    let fault = std::error::Error::source(&failed).unwrap();
+    assert_eq!(fault.to_string(), "no database");
+}
+
+#[cfg(feature = "problem")]
+mod problems {
+    use lunarlight_problem::Problem;
+
+    use super::*;
+
+    lunarlight_problem::codes! {
+        index: "https://acme.example/errors",
+        UNKNOWN = "ACME-404" { status: 404, title: "Unknown", docs: "No such page." },
+        FULL = "ACME-507" { status: 507, title: "Full", docs: "Nothing more is kept." },
+    }
+
+    async fn full() -> Result<String, Problem> {
+        Err(Problem::new(FULL, "The store is full.", "Nothing was kept.", "Delete some."))
+    }
+
+    #[test]
+    fn a_handler_s_problem_is_answered_under_its_own_code() {
+        let app = app().post("/keep", full).unwrap();
+        let response = answered(&app, request(Method::POST, "/keep", b""));
+        assert_eq!(response.status(), StatusCode::INSUFFICIENT_STORAGE);
+        let document = String::from_utf8(response.body().clone()).unwrap();
+        assert!(document.contains(r#""code":"ACME-507""#));
+    }
+
+    #[test]
+    fn a_refusal_the_application_names_a_code_for_is_answered_under_it() {
+        let app = app()
+            .codes(|refusal: &Refusal| (refusal.kind() == "not_found").then_some(UNKNOWN))
+            .get("/page", page)
+            .unwrap();
+        let missing = answered(&app, request(Method::GET, "/nowhere", b""));
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+        let document = String::from_utf8(missing.body().clone()).unwrap();
+        assert!(document.contains(r#""code":"ACME-404""#));
+        let unpaged = answered(&app, request(Method::GET, "/page", b""));
+        let document = String::from_utf8(unpaged.body().clone()).unwrap();
+        assert!(document.contains(r#""type":"about:blank""#));
+    }
 }
