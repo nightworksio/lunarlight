@@ -33,10 +33,13 @@ function unreserved(byte: number): boolean {
     );
 }
 
-/** The byte the two hexadecimal digits at `at` of `bytes` write, or nothing where they are none. */
+/**
+ * The byte the two hexadecimal digits at `at` of `bytes` write, or nothing where they are none: the
+ * pair is two characters at most, so two digits are all of it.
+ */
 function hexAt(bytes: string, at: number): number | undefined {
     const pair = bytes.slice(at, at + 2);
-    return /^[0-9A-Fa-f]{2}$/.test(pair) ? Number.parseInt(pair, 16) : undefined;
+    return /[0-9A-Fa-f]{2}/.test(pair) ? Number.parseInt(pair, 16) : undefined;
 }
 
 /** `byte` as `%` and two hexadecimal digits in capitals. */

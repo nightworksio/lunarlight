@@ -108,6 +108,7 @@ test('a product token is read case blind and up to its first other character', (
     expect(token('Example_Bot-2')).toBe('example_bot-');
     expect(token('/1.0')).toBe('');
     expect(token('')).toBe('');
+    expect(token('a1b')).toBe('a');
     const robots = Robots.read(
         'User-agent: examplebot/3.1\nDisallow: /\n\nUser-agent: /odd\nDisallow: /\n',
     );
@@ -118,6 +119,14 @@ test('a product token is read case blind and up to its first other character', (
     // A token is matched whole, not as the start of another.
     expect(robots.allows('example', '/x')).toBe(true);
     expect(robots.allows('examplebotter', '/x')).toBe(true);
+    // A name that starts with `*` is the `*` group, and one that ends with it is its token.
+    const starred = Robots.read('User-agent: *bot\nDisallow: /a\n\nUser-agent: c*\nDisallow: /c\n');
+    expect(starred.allows('other', '/a')).toBe(false);
+    expect(starred.allows('other', '/c')).toBe(true);
+    expect(starred.allows('c', '/c')).toBe(false);
+    // A group that names a crawler and `*` is the `*` group too.
+    const both = Robots.read('User-agent: a\nUser-agent: *\nDisallow: /x\n');
+    expect(both.allows('other', '/x')).toBe(false);
 });
 
 test('a run of user-agent lines is one group, and a rule or a crawl delay ends it', () => {
@@ -164,6 +173,11 @@ test('comments, space and line ends are read as the RFC writes them', () => {
     expect(robots.allows('x', '/public')).toBe(true);
     const { rule } = robots.agent('x').check('/private');
     expect(rule).toMatchObject({ allows: false, pattern: '/private', line: 3 });
+    // A line with no colon before its comment is no record, and a comment runs to the line's end.
+    expect(Robots.read('Sitemaps\nSitemap # : x\n').sitemaps).toEqual([]);
+    const commented = Robots.read('User-agent: *\nDisallow: /a#bc\nDisallow: /d#\n');
+    expect(commented.agent('x').check('/ab').rule).toMatchObject({ pattern: '/a' });
+    expect(commented.agent('x').check('/de').rule).toMatchObject({ pattern: '/d' });
 });
 
 test('the crawl delay is read to the millisecond, and the largest holds', () => {
@@ -391,6 +405,12 @@ test('a path and a rule are percent-encoded as RFC 9309 compares them', () => {
     expect(encoded('/%zz', true, ALL)).toBe('/%zz');
     expect(encoded('/%41%2d%5F%7e', true, ALL)).toBe('/A-_~');
     expect(encoded('/%0a', true, ALL)).toBe('/%0A');
+    // Each end of each range of unreserved bytes is decoded, and the bytes just past them are not.
+    expect(encoded('/%30%39%41%5a%61%7a%2e', true, ALL)).toBe('/09AZaz.');
+    expect(encoded('/%2f%3a%40%5b%60%7b', true, ALL)).toBe('/%2F%3A%40%5B%60%7B');
+    // A `%` before a digit and a letter that is none is itself, and so is every byte of ASCII.
+    expect(encoded('/%4g%g4', true, ALL)).toBe('/%4g%g4');
+    expect(encoded('/\u007f\u0100', true, ALL)).toBe('/\u007f%C4%80');
     // Section 2.2.3: a `*` and a `$` in a path are themselves, and so is a `$` in a rule that does
     // not end it.
     expect(encoded('/a*b$', true, ALL)).toBe('/a%2Ab%24');
@@ -422,6 +442,10 @@ test('lines end at either line end or both, and a text is cut at its last whole 
     expect(withinBytes('ab\rcd', 4)).toEqual(['ab\r', true]);
     expect(withinBytes('ab\ncd', 5)).toEqual(['ab\ncd', false]);
     expect(withinBytes('abcd', 2)).toEqual(['', true]);
+    // The line end that counts is within the bound, the first byte too.
+    expect(withinBytes('abcd\nef', 4)).toEqual(['', true]);
+    expect(withinBytes('abc\r\nef', 4)).toEqual(['abc\r', true]);
+    expect(withinBytes('\nabcdef', 4)).toEqual(['\n', true]);
 });
 
 test('the sitemaps are kept in order, and an empty one is none', () => {

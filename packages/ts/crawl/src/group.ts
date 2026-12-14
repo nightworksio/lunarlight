@@ -23,7 +23,7 @@ export interface Group {
  */
 export function token(agent: string): string {
     let end = 0;
-    while (/^[A-Za-z_-]$/.test(agent.charAt(end))) {
+    while (/[A-Za-z_-]/.test(agent.charAt(end))) {
         end++;
     }
     return lower(agent.slice(0, end));

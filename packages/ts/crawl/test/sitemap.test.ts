@@ -126,6 +126,7 @@ test('a prefix or a namespace does not change what an element is', () => {
 test('what is no sitemap is refused by what it is', () => {
     const kind = (text: string): string => refused(utf8(text)).kind;
     expect(kind('<rss><channel/></rss>')).toBe('not_a_sitemap');
+    expect(refused(utf8('<rss/>')).name).toBe('SitemapError');
     expect(kind('<!-- a comment first --><rss/>')).toBe('not_a_sitemap');
     expect(kind('  \n')).toBe('not_a_sitemap');
     expect(kind('')).toBe('not_a_sitemap');
@@ -282,6 +283,7 @@ test("a sitemap past the protocol's entries or bytes is not written", () => {
         (_, n) => new Entry(`https://e.example/${n}`),
     );
     const many = unwritten(Sitemap.urls(entries));
+    expect(many.name).toBe('WriteError');
     expect([many.kind, many.entry, many.limit, many.message]).toEqual([
         'too_many',
         undefined,
@@ -300,4 +302,9 @@ test("a sitemap past the protocol's entries or bytes is not written", () => {
         MOST_SITEMAP_BYTES,
         `a sitemap is at most ${MOST_SITEMAP_BYTES} bytes`,
     ]);
+    // A sitemap of the most bytes is written, and one byte more is not.
+    const one = (path: string) => Sitemap.urls([new Entry(`https://e.example/${path}`)]);
+    const fill = 'x'.repeat(MOST_SITEMAP_BYTES - one('').write().length);
+    expect(one(fill).write()).toHaveLength(MOST_SITEMAP_BYTES);
+    expect(unwritten(one(`${fill}x`)).kind).toBe('too_large');
 });

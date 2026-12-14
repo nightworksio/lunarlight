@@ -1,6 +1,6 @@
 // A robots.txt, read as RFC 9309 reads it, within bounds.
 
-import { lossy, lower, trimmed, utf8 } from '@nightworksio/lunarlight-bytes';
+import { cut, lossy, lower, trimmed, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { Agent, type Grouping } from './agent.ts';
 import { type Group, type Name, token } from './group.ts';
@@ -213,21 +213,13 @@ export function delay(value: string): number | undefined {
     if (!/^\d+(?:\.\d+)?$/.test(value)) {
         return undefined;
     }
-    const point = value.indexOf('.');
-    const whole = point < 0 ? value : value.slice(0, point);
+    const [whole, fraction] = cut(value, '.') ?? [value, ''];
     let seconds = 0;
     for (const figure of whole) {
         seconds = Math.min(seconds * 10 + Number(figure), MOST_CRAWL_DELAY_SECONDS);
     }
     const millis =
-        point >= 0 && seconds < MOST_CRAWL_DELAY_SECONDS
-            ? Number(
-                  value
-                      .slice(point + 1)
-                      .padEnd(3, '0')
-                      .slice(0, 3),
-              )
-            : 0;
+        seconds < MOST_CRAWL_DELAY_SECONDS ? Number(fraction.padEnd(3, '0').slice(0, 3)) : 0;
     return seconds * 1000 + millis;
 }
 
@@ -265,14 +257,13 @@ class Reading {
 
     /** Reads the line `line`, which is the `number`th. */
     line(line: string, number: number): void {
-        const hash = line.indexOf('#');
-        const record = hash < 0 ? line : line.slice(0, hash);
-        const colon = record.indexOf(':');
-        if (colon < 0) {
+        const [record] = cut(line, '#') ?? [line];
+        const pair = cut(record, ':');
+        if (pair === undefined) {
             return;
         }
-        const key = lower(trimmed(record.slice(0, colon), SPACE));
-        const value = trimmed(record.slice(colon + 1), SPACE);
+        const key = lower(trimmed(pair[0], SPACE));
+        const value = trimmed(pair[1], SPACE);
         switch (key) {
             case 'user-agent':
                 this.#userAgent(value);
@@ -290,8 +281,6 @@ class Reading {
                 if (value !== '') {
                     this.#sitemaps.push(value);
                 }
-                break;
-            default:
                 break;
         }
     }
