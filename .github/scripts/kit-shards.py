@@ -78,7 +78,7 @@ def main(argv: list[str]) -> int:
             case ["verdict", _, _]:
                 return verdict(argv[1:])
         raise ValueError("usage: kit-shards.py plan <shards> [<plan>] | verdict <shards> <reported>")
-    except (OSError, UnicodeDecodeError, ValueError) as error:
+    except (OSError, ValueError) as error:
         print(f"kit-shards: {error}", file=sys.stderr)
         return 2
 

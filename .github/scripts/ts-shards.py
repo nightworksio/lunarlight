@@ -126,7 +126,7 @@ def answer(argv: list[str], root: pathlib.Path = PACKAGES) -> str:
 def main(argv: list[str]) -> int:
     try:
         print(answer(argv))
-    except (OSError, UnicodeDecodeError, ValueError) as error:
+    except (OSError, ValueError) as error:
         print(f"ts-shards: {error}", file=sys.stderr)
         return 2
     return 0
