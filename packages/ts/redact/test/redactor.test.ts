@@ -2,6 +2,7 @@ import { inspect } from 'node:util';
 
 import { expect, test } from 'vitest';
 
+import { thrown } from '../../tools/thrown.ts';
 import {
     MOST_DEPTH,
     MOST_VALUES,
@@ -177,7 +178,7 @@ test('a value of more than a million values is refused, each place an object is 
     const report: Report = new Map([['key:token', 1]]);
     const numbers = (times: number) => Array.from({ length: times }, () => 7);
     expect(standard.value(numbers(999_999))).toHaveLength(999_999);
-    expect(refused(() => standard.value(numbers(1_000_000), report))).toMatchObject({
+    expect(thrown(() => standard.value(numbers(1_000_000), report))).toMatchObject({
         name: 'TooMany',
         kind: 'too_many',
         message: 'the value holds more than 1000000 values, which is more than is read',
@@ -187,7 +188,7 @@ test('a value of more than a million values is refused, each place an object is 
     for (let level = 0; level < 40; level++) {
         doubled = { one: doubled, two: doubled };
     }
-    expect(refused(() => standard.value({ token: 'b', doubled }, report))).toBeInstanceOf(TooMany);
+    expect(thrown(() => standard.value({ token: 'b', doubled }, report))).toBeInstanceOf(TooMany);
     expect(Object.fromEntries(report), 'a value refused reports nothing').toEqual({
         'key:token': 1,
     });
@@ -198,22 +199,13 @@ test('a value of more than a million values is refused, each place an object is 
         said: numbers(999_998),
     });
     expect(Object.fromEntries(report)).toEqual({ 'key:token': 2 });
-    expect(refused(() => standard.value({ ...removed, more: 1 }))).toBeInstanceOf(TooMany);
+    expect(thrown(() => standard.value({ ...removed, more: 1 }))).toBeInstanceOf(TooMany);
     // Two names that JSON writes the same are one field, the last, and the first is not read.
     expect(standard.value({ 'a\ud800': numbers(999_999), 'a\udc00': 1 })).toEqual({
         'a\ud800': '[REDACTED]',
         'a\udc00': 1,
     });
 });
-
-function refused(call: () => unknown): unknown {
-    try {
-        call();
-    } catch (error) {
-        return error;
-    }
-    throw new Error('nothing was refused');
-}
 
 test('a report names the rules, and a second pass reports nothing', () => {
     const redactor = new Redactor({ known: [{ name: 'DB', value: 'hunter2' }] });
