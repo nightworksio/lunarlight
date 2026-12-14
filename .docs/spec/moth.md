@@ -196,6 +196,11 @@ runtime and the kit's Workers adapters.
   the first error after. A body that is no envelope is set aside at once,
   kept as a JSON string, and a batch of a queue no consumer reads is
   retried whole.
+- **Workflows.** The application's workflows run on Cloudflare's
+  Workflows, one Workflow of the class `Flow` for them all: each try of
+  a step a `step.do`, tried once by the platform, and each wait a
+  `step.sleep`, as Workflows below says. A run that stops throws, and
+  the platform ends its instance as errored.
 - **Connections.** A request the Worker names a Durable Object for is
   sent on to that object of the class `Held`, where the application's
   connections open a WebSocket, held through the runtime's hibernation
@@ -206,7 +211,8 @@ runtime and the kit's Workers adapters.
   of `store-durable-object`, so that a Worker reaches the object's
   database.
 - **What it gives.** `store-d1`'s D1 and `store-durable-object`'s
-  database of an object, a sender of Workers Queues, `egress-fetch`'s
+  database of an object, a sender of Workers Queues, the instances of a
+  Workflow, `egress-fetch`'s
   client and `egress-workers`', each held to an egress policy, the
   Worker's variables and its secrets, the clock and the random bytes,
   which each request's id is drawn from as well, and a sink that writes
@@ -624,7 +630,7 @@ fakes, and its migrations over SQLite in memory.
   application.
 - **Workflows.** `moth-workflow`: steps that survive a restart, over the
   store's lease (P9.97) on a host without workflows of its own, and over
-  Cloudflare's Workflows on Workers.
+  Cloudflare's Workflows on Workers, as Workflows below says.
 - **Files.** The kit's `files` port: a directory natively, R2 on Workers,
   S3 on Lambda.
 
@@ -725,6 +731,64 @@ consumer writes what came of a message only where its claim still
 holds. Messages are claimed in the order they are due and handed over in
 the order they were sent, but two consumers handle their batches at
 once, so the table is not first in, first out.
+
+## Workflows
+
+`moth-workflow` runs work in steps that survives a restart. A workflow
+is a name, the type of its input, and a body, an async function of its
+steps and its input. An application keeps its workflows with
+`app.keep_workflows`, or `app.run_workflows` on a host without
+workflows of its own, and starts an instance of one through its host's
+`Instances` under an id, once: an instance started again under its id
+is the one started first.
+
+- **Steps.** A body does its work through its steps. A step's work runs
+  once the step is asked for and has no record, and its value, written
+  through `store`'s `Record`, is recorded before the step answers it. A
+  run after a restart calls the body from its start: each step recorded
+  answers its value, and the first that was not does its work. So a body
+  asks for its steps in the same order on every run, and does nothing
+  outside them that must not be done twice. Steps of one name are
+  counted, so a step in a loop is one for each turn.
+- **Tries.** A step's work that failed in a way that may pass is tried
+  again after `backoff`'s doubling wait, spread at random, or after the
+  wait it named, five times unless the step says otherwise. Each try is
+  a step of its own, and so is each wait, so a restart between two tries
+  waits the rest of the wait. A step that fails for good, or at its last
+  try, fails its instance, which keeps the reason, every credential in
+  it withheld. A workflow's own sleep is a step as well.
+- **At least once.** A step's work is done at least once: a runner that
+  stops after the work and before its record leaves the work to be done
+  again. Each try has a key, of its workflow, its instance, its step and
+  the number of its try, and work that must not be done twice is keyed
+  by it.
+
+| Host | Its instances and steps | A run that sleeps |
+|------|-------------------------|-------------------|
+| A native process, Spin, AWS Lambda | `Engine`, over the host's `Kv`, run from a scheduled job | goes on at the job's first firing at or after its instant |
+| Cloudflare Workers | Cloudflare's Workflows, through a Workflow binding | the platform's `step.sleep` |
+| Fastly Compute | none: it has no scheduled trigger to run them from | |
+
+The engine keeps each instance in the store's `Kv` with the instant it
+is due at, and each step's record at a key of its own, written once. A
+pass lists each workflow's instances and runs each that is due under
+its lease (P9.97), so that of the runners that pass together one runs
+an instance. The runner reads the instance again once it holds the
+lease, renews the lease before each step, and records a step only while
+the lease holds by its own clock. A runner that finds its lease lost or
+run out records nothing more and leaves the instance to the runner that
+took it over, which does the step that was under way again. One that
+stopped with the lease leaves it to lapse, and an instance whose runners
+stopped three times in a row fails. An instance that came to its end
+leaves a mark under its id, so that it is not started again, and lets
+go of its steps; one that failed keeps them until it is forgotten.
+
+On Workers each try of a step is a `step.do` the platform tries once,
+its value carried as text, a character for each byte, and each wait a
+`step.sleep`, so that the tries and the waits are the workflow's own on
+every host. One Workflow holds every workflow of an application: an
+instance is known there by its workflow's name and its id joined by
+`_`, and its input names its workflow.
 
 ## Auth
 
