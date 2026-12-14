@@ -552,9 +552,9 @@ fn azure(job: &mut Job, variables: &Variables) {
 
 /// Jenkins: the repository is the path its remote's URL names on its
 /// forge, read as git reads a remote, a GitLab project's whole path as
-/// GitLab CI names it, or the whole URL where it names none; the ref is
-/// the tag a build builds, else the branch a pull request comes from, else
-/// the branch; the pipeline is the job.
+/// GitLab CI names it, or none where the URL names none; the ref is the
+/// tag a build builds, else the branch a pull request comes from, else the
+/// branch; the pipeline is the job.
 fn jenkins(job: &mut Job, variables: &Variables) {
     let get = |name: &str| variables.get(name).map(str::to_owned);
     let branch = variables
@@ -563,9 +563,13 @@ fn jenkins(job: &mut Job, variables: &Variables) {
     // A multibranch build of a pull request from a fork names the fork's
     // owner here; what leaves it unset does not say.
     let fork = variables.get("CHANGE_FORK").map(|_| true);
-    job.repository = variables.get("GIT_URL").map(|url| {
-        Remote::read(url).map_or_else(|| url.to_owned(), |remote| remote.path().to_owned())
-    });
+    // A remote's URL may carry a token, `https://user:token@host/…`, so
+    // only the path `Remote` reads of it is kept: a URL it reads no
+    // repository of is never the repository as it is written.
+    job.repository = variables
+        .get("GIT_URL")
+        .and_then(Remote::read)
+        .map(|remote| remote.path().to_owned());
     job.reference = match (variables.get("TAG_NAME"), branch) {
         (Some(tag), _) => Some(format!("refs/tags/{tag}")),
         (None, Some(branch)) => Some(format!("refs/heads/{branch}")),

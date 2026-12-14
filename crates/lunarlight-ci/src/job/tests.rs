@@ -396,19 +396,42 @@ fn jenkins_reads_its_repository_from_the_remote() {
         ("ssh://git@host:22/acme/app", "acme/app"),
         ("https://user:token@github.com/acme/app", "acme/app"),
         ("https://gitlab.example/group/sub/app.git", "group/sub/app"),
-        ("/srv/git/acme/app.git", "/srv/git/acme/app.git"),
-        ("file:///srv/git/acme/app.git", "file:///srv/git/acme/app.git"),
-        ("acme/app", "acme/app"),
-        ("acme/.git", "acme/.git"),
-        ("app", "app"),
-        ("/app", "/app"),
-        ("a/b:c", "a/b:c"),
-        ("host:/app", "host:/app"),
     ] {
         let job = job(&[("BUILD_TAG", "jenkins-a-1"), ("GIT_URL", remote)]);
         assert_eq!(job.repository(), Some(repository), "{remote}");
     }
     assert_eq!(job(&[("BUILD_TAG", "x")]).repository(), None);
+}
+
+#[test]
+fn a_remote_that_names_no_repository_on_a_forge_names_none() {
+    for remote in [
+        "/srv/git/acme/app.git",
+        "file:///srv/git/acme/app.git",
+        "https://user:token@host/app",
+        "acme/app",
+        "acme/.git",
+        "app",
+        "/app",
+        "a/b:c",
+        "host:/app",
+    ] {
+        let job = job(&[("BUILD_TAG", "jenkins-a-1"), ("GIT_URL", remote)]);
+        assert_eq!(job.repository(), None, "{remote}");
+    }
+}
+
+#[test]
+fn a_token_in_the_remote_reaches_no_part_of_the_job() {
+    for remote in [
+        "https://user:token@github.com/acme/app",
+        "https://user:token@host/app",
+        "https://token@host",
+    ] {
+        let job = job(&[("BUILD_TAG", "jenkins-a-1"), ("GIT_URL", remote)]);
+        let printed = format!("{job:?}");
+        assert!(!printed.contains("token"), "{printed}");
+    }
 }
 
 #[test]
