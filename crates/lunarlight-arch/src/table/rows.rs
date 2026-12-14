@@ -458,7 +458,9 @@ pub(super) const ROWS: &[Component] = &[
     // for both wasm32 targets with no runtime. Each is held to an empty
     // list until the box that builds it says what it takes: auth reads a
     // request's headers and writes its answer's in the `http` crate's
-    // types, as the core does.
+    // types, as the core does, and otel reads a request's `traceparent` so,
+    // hands each attribute to the redactor as a `serde_json` value, and
+    // reads a collector's answer as one.
     Component {
         outside: Some(&[]),
         ..core("lunarlight-moth-sql", Layer::MothFeatures)
@@ -476,7 +478,7 @@ pub(super) const ROWS: &[Component] = &[
         ..core("lunarlight-moth-auth", Layer::MothFeatures)
     },
     Component {
-        outside: Some(&[]),
+        outside: Some(&["http", "serde_json"]),
         ..core("lunarlight-moth-otel", Layer::MothFeatures)
     },
     // Its test has node run the clients it writes in Python and in PHP in

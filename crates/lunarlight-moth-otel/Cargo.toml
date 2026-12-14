@@ -9,5 +9,53 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+default = ["problem"]
+# Every error explains itself as a `lunarlight_problem::Problem` under the
+# application's code. On by default, as Moth's core is, since an
+# application answers each error as a problem; the crate of problems stays
+# an optional dependency, for an application that answers otherwise.
+problem = ["dep:lunarlight-problem", "lunarlight-moth/problem"]
+
+[dependencies]
+# The request a span is begun from, its method and its headers.
+http.workspace = true
+# The time each span begins and ends at.
+lunarlight-clock.workspace = true
+# An id written as hexadecimal digits and read back.
+lunarlight-crypto.workspace = true
+# The port spans are sent through, and the request and the answer it
+# carries.
+lunarlight-http.workspace = true
+# The one way a string is quoted in JSON, which an export is written with.
+lunarlight-json.workspace = true
+# The application traced, the watch it tells of each request and job, and
+# the extractor a handler takes its trace by.
+lunarlight-moth.workspace = true
+# Each error explained, with the `problem` feature.
+lunarlight-problem = { workspace = true, optional = true }
+# The source of random bytes each trace's and span's id is drawn from.
+lunarlight-rand.workspace = true
+# What every text of a span passes through before it is kept.
+lunarlight-redact.workspace = true
+# The collector's address and headers, each of which may carry a
+# credential.
+lunarlight-secret.workspace = true
+# The value an attribute is handed to the redactor as, a double written
+# as JSON writes one, and a collector's answer read.
+serde_json.workspace = true
+
+[dev-dependencies]
+# The instants the vectors' spans begin and end at.
+jiff.workspace = true
+# The application's answer polled once, as a handler that does not wait
+# answers at once.
+lunarlight-port.workspace = true
+# The fakes: a clock, random bytes, and a collector that answers what a
+# test scripted; and every vector answered.
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "vectors"] }
+# A vector's input read.
+serde = { workspace = true, features = ["derive", "std"] }
+
 [lints]
 workspace = true

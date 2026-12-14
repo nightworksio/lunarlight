@@ -1,0 +1,229 @@
+use std::task::Poll;
+
+use lunarlight_http::{Headers, Method, UnansweredKind};
+use lunarlight_port::poll_once;
+use lunarlight_testkit::{FakeRandom, ScriptedHttp};
+
+use super::*;
+use crate::testing::{COLLECTOR, at, guarded, sent, started, tracer, tracing};
+
+/// Ends a span named `name` on `tracer`.
+fn ended(tracer: &Tracer, name: &str) {
+    tracer.begin(name, Kind::Internal, None).unwrap().end();
+}
+
+/// What `tracer` answers as it flushes through `http`, which answers at
+/// once.
+fn flushed(tracer: &Tracer, http: &ScriptedHttp) -> Result<usize, ExportError> {
+    let Poll::Ready(flushed) = poll_once(tracer.flush(http)) else {
+        panic!("a client that answers at once is flushed through when first polled");
+    };
+    flushed
+}
+
+/// A collector's answer of `status` with `body`.
+fn answer(status: u16, body: &str) -> Response {
+    Response::new(status, Headers::new(), body)
+}
+
+#[test]
+fn limits_are_those_of_an_otlp_batch_exporter_unless_set() {
+    let limits = Limits::default();
+    assert_eq!(limits, Limits::new());
+    assert_eq!(
+        (
+            limits.most_spans(),
+            limits.most_batch(),
+            limits.most_attributes(),
+            limits.most_value(),
+            limits.most_wait()
+        ),
+        (2048, 512, 128, 4096, Duration::from_secs(5))
+    );
+    let set = Limits::new()
+        .spans(1)
+        .batch(0)
+        .attributes(2)
+        .value(3)
+        .wait(Duration::from_millis(4));
+    assert_eq!(
+        (
+            set.most_spans(),
+            set.most_batch(),
+            set.most_attributes(),
+            set.most_value(),
+            set.most_wait()
+        ),
+        (1, 1, 2, 3, Duration::from_millis(4))
+    );
+    assert_eq!(Limits::new().batch(7).most_batch(), 7);
+}
+
+#[test]
+fn a_span_that_ends_with_the_queue_full_is_dropped_and_counted() {
+    let (tracer, _) = started(
+        tracing().limits(Limits::new().spans(1)),
+        FakeRandom::seeded(3),
+    );
+    ended(&tracer, "kept");
+    ended(&tracer, "dropped");
+    assert_eq!(tracer.pending(), 1);
+    let counts = tracer.counts();
+    assert_eq!((counts.ended, counts.dropped), (1, 1));
+}
+
+#[test]
+fn a_span_with_no_random_bytes_is_not_begun_and_is_counted() {
+    let (tracer, _) = started(tracing(), FakeRandom::of([1; 20]));
+    assert!(tracer.begin("root", Kind::Internal, None).is_none());
+    let (child_less, _) = started(tracing(), FakeRandom::of([1; 16]));
+    let parent = SpanContext::new(
+        TraceId::from_bytes([1; 16]).unwrap(),
+        SpanId::from_bytes([1; 8]).unwrap(),
+        true,
+    );
+    assert!(
+        child_less
+            .begin("child", Kind::Internal, Some(&parent))
+            .is_some()
+    );
+    assert!(
+        child_less
+            .begin("child", Kind::Internal, Some(&parent))
+            .is_some()
+    );
+    assert!(
+        child_less
+            .begin("child", Kind::Internal, Some(&parent))
+            .is_none()
+    );
+    assert_eq!(tracer.counts().undrawn, 1);
+    assert_eq!(child_less.counts().undrawn, 1);
+}
+
+#[test]
+fn what_is_held_is_due_once_a_batch_is_whole_or_its_oldest_has_waited() {
+    let limits = Limits::new().batch(2).wait(Duration::from_secs(5));
+    let (tracer, clock) = started(tracing().limits(limits), FakeRandom::seeded(4));
+    assert!(!tracer.due());
+    ended(&tracer, "first");
+    assert!(!tracer.due());
+    clock.set(at(5));
+    assert!(tracer.due());
+    clock.set(at(0));
+    ended(&tracer, "second");
+    assert!(tracer.due());
+}
+
+#[test]
+fn what_is_held_is_taken_a_batch_at_a_time_as_the_request_that_sends_it() {
+    let tracing = guarded().limits(Limits::new().batch(2));
+    let (tracer, _) = started(tracing, FakeRandom::seeded(5));
+    assert!(tracer.take().is_none());
+    for name in ["a", "b", "c"] {
+        ended(&tracer, name);
+    }
+    let first = tracer.take().unwrap();
+    assert_eq!(first.spans(), 2);
+    let request = first.request();
+    assert_eq!(request.method, Method::Post);
+    assert_eq!(&*request.url.expose(), COLLECTOR);
+    let headers: Vec<(String, String)> = request
+        .headers
+        .iter()
+        .map(|(name, value)| (name.clone(), value.expose().to_string()))
+        .collect();
+    assert_eq!(
+        headers,
+        [
+            ("content-type".to_owned(), "application/json".to_owned()),
+            ("authorization".to_owned(), "Bearer hunter2".to_owned()),
+        ]
+    );
+    assert_eq!(request.most, 64 << 10);
+    assert_eq!(
+        sent(&first)["resourceSpans"][0]["scopeSpans"][0]["spans"][1]["name"],
+        "b"
+    );
+    assert!(!format!("{first:?}").contains("hunter2"));
+    assert_eq!(tracer.take().unwrap().into_request().method, Method::Post);
+    assert_eq!(tracer.pending(), 0);
+}
+
+#[test]
+fn a_flush_sends_what_was_held_and_counts_what_the_collector_took() {
+    let (tracer, _) = started(
+        tracing().limits(Limits::new().batch(2)),
+        FakeRandom::seeded(6),
+    );
+    for name in ["a", "b", "c", "d", "e"] {
+        ended(&tracer, name);
+    }
+    let http = ScriptedHttp::default()
+        .answering(Method::Post, COLLECTOR, answer(200, "{}"))
+        .answering(
+            Method::Post,
+            COLLECTOR,
+            answer(200, r#"{"partialSuccess":{"rejectedSpans":"1"}}"#),
+        )
+        .answering(
+            Method::Post,
+            COLLECTOR,
+            answer(200, r#"{"partialSuccess":{"rejectedSpans":1}}"#),
+        );
+    assert_eq!(flushed(&tracer, &http), Ok(3));
+    http.finish().unwrap();
+    let counts = tracer.counts();
+    assert_eq!((counts.ended, counts.sent, counts.rejected), (5, 3, 2));
+    let empty = ScriptedHttp::default();
+    assert_eq!(flushed(&tracer, &empty), Ok(0));
+    empty.finish().unwrap();
+}
+
+#[test]
+fn a_flush_stops_at_the_first_batch_that_failed_and_leaves_the_rest() {
+    let (tracer, _) = started(
+        tracing().limits(Limits::new().batch(1)),
+        FakeRandom::seeded(7),
+    );
+    ended(&tracer, "a");
+    ended(&tracer, "b");
+    let http = ScriptedHttp::default().failing(Method::Post, COLLECTOR, UnansweredKind::TimedOut);
+    let failed = flushed(&tracer, &http).unwrap_err();
+    http.finish().unwrap();
+    assert_eq!(
+        failed,
+        ExportError::Unanswered {
+            unanswered: UnansweredKind::TimedOut,
+            spans: 1
+        }
+    );
+    assert_eq!(tracer.pending(), 1);
+    let http = ScriptedHttp::default().answering(Method::Post, COLLECTOR, answer(401, "no"));
+    let refused = flushed(&tracer, &http).unwrap_err();
+    http.finish().unwrap();
+    assert_eq!(
+        refused,
+        ExportError::Refused {
+            status: 401,
+            spans: 1
+        }
+    );
+    assert_eq!(tracer.counts().failed, 2);
+}
+
+#[test]
+fn a_tracer_and_its_tracing_show_no_credential() {
+    let tracing = guarded()
+        .resource("deployment.environment", "test")
+        .restarting();
+    let shown = format!("{tracing:?}");
+    assert!(shown.starts_with(
+        r#"Tracing { service: "notes", endpoint: Endpoint { headers: ["authorization"], .. }"#
+    ));
+    assert!(shown.contains("continuing: false"));
+    assert!(!shown.contains("hunter2"));
+    let (tracer, _) = tracer();
+    ended(&tracer, "a");
+    assert!(format!("{tracer:?}").contains("pending: 1"));
+}
