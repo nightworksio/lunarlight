@@ -148,14 +148,13 @@ function scanTagHandle(cursor: Cursor, directive: boolean, mark: Marker): string
     return handle;
 }
 
-/** A tag prefix: local, `!` and URI characters, or global, a tag character and URI ones. */
+/**
+ * A tag prefix: local, `!` and URI characters, or global, a tag character and URI ones. Both `!`
+ * and a tag character are URI characters, so only the first is looked at apart.
+ */
 function scanTagPrefix(cursor: Cursor, start: Marker): void {
     const input = cursor.input;
-    if (input.peek() === '!') {
-        cursor.skipNonBlank();
-    } else if (isTagChar(input.peek())) {
-        skipUriChar(cursor, start);
-    } else {
+    if (input.peek() !== '!' && !isTagChar(input.peek())) {
         // Invalid global tag character.
         throw new ScanError(start);
     }
