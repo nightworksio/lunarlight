@@ -44,16 +44,19 @@ mod runner {
     use lunarlight_schema::{
         Constant, Error, Field, Limits, Model, Rest, Schema, Shape, Struct, Type, compare,
     };
-    use lunarlight_testkit::vectors::{Vector, answer_vectors};
+    use lunarlight_testkit::vectors::Vector;
     use serde_json::{Map, Value as Json, json};
 
     #[test]
     fn every_vector_is_answered() {
-        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/schema");
-        answer_vectors(directory, "schema", |vector: Vector| {
-            let answer = answered(&vector.case, &vector.input);
-            (vector.expect, answer)
-        })
+        lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/schema"),
+            "schema",
+            |vector: Vector| {
+                let answer = answered(&vector.case, &vector.input);
+                (vector.expect, answer)
+            },
+        )
         .unwrap();
     }
 
