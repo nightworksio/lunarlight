@@ -1,0 +1,120 @@
+package egress_test
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	lunarlight "github.com/nightworksio/lunarlight-go"
+	"github.com/nightworksio/lunarlight-go/egress"
+	"github.com/nightworksio/lunarlight-go/internal/vectors"
+	"github.com/nightworksio/lunarlight-go/secret"
+)
+
+// Every vector of vectors/egress/ the bridge answers, through this package
+// as the bridge's own runner answers it: the dials and the WebSocket
+// handshakes a policy judges, with every name it looks up answered from
+// the vector's names. A tunnel's vectors read a proxy's request head,
+// which the engine does not carry.
+
+// texts is the texts of value, nil where it is null.
+func texts(value any) []string {
+	held, _ := vectors.Texts(value)
+	if value == nil {
+		return nil
+	}
+	if held == nil {
+		return []string{}
+	}
+	return held
+}
+
+// policy is the policy a vector writes.
+func policy(given map[string]any) egress.Policy {
+	outward, _ := given["outward"].(string)
+	special, _ := given["special_use"].(string)
+	return egress.Policy{
+		Outward: egress.Outward(outward), Hosts: texts(given["hosts"]),
+		SpecialUse: egress.SpecialUse(special), Own: texts(given["own"]),
+	}
+}
+
+// resolver answers from names: the addresses a name stands for, nothing
+// for a name it does not hold, and a failure for one it fails.
+func resolver(names map[string]any) egress.Resolver {
+	return func(host string) ([]string, error) {
+		switch held := names[host].(type) {
+		case nil:
+			return []string{}, nil
+		case string:
+			return nil, errors.New(held)
+		default:
+			return texts(held), nil
+		}
+	}
+}
+
+// answer is what this package answers for the vector of name.
+func answer(name string, given map[string]any) (any, error) {
+	judge, err := egress.New(policy(vectors.Object(given["policy"])))
+	if err != nil {
+		return nil, err
+	}
+	defer judge.Close()
+	resolve := resolver(vectors.Object(given["names"]))
+	held := texts(given["held"])
+	kind, _, _ := strings.Cut(name, "/")
+	var passed egress.Passed
+	switch kind {
+	case "dial":
+		host, _ := given["host"].(string)
+		port, _ := vectors.Int(given["port"])
+		tls, _ := given["tls"].(bool)
+		passed, err = judge.Dialing(egress.Dial{Host: host, Port: uint16(port), TLS: tls, Held: held}, resolve)
+	case "handshake":
+		url, _ := given["url"].(string)
+		cleartext, _ := given["cleartext"].(bool)
+		var headers []egress.Header
+		if given["signed"] == true {
+			headers = append(headers, egress.Header{Name: "authorization", Value: secret.TextOf(secret.Of(secret.New("tok-4f9a")))})
+		}
+		passed, err = judge.Opening(egress.Handshake{URL: url, Headers: headers, Cleartext: cleartext, Held: held}, resolve)
+	default:
+		return nil, fmt.Errorf("%s is no kind of case the engine answers", name)
+	}
+	var refused *egress.RefusedError
+	if errors.As(err, &refused) {
+		return map[string]any{"error": refused.Kind()}, nil
+	}
+	if errors.Is(err, lunarlight.ErrRequest) {
+		return map[string]any{"error": lunarlight.Request}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	answered := map[string]any{"addresses": passed.Addresses}
+	if kind == "dial" {
+		answered["host"] = passed.Host
+	} else {
+		answered["url"] = passed.URL
+	}
+	return map[string]any{"ok": answered}, nil
+}
+
+func TestEveryDialAndHandshakeIsAnsweredAsItExpects(t *testing.T) {
+	var cases []vectors.Case
+	for _, one := range vectors.Read(t, "egress") {
+		if !strings.HasPrefix(one.Name, "tunnel/") {
+			cases = append(cases, one)
+		}
+	}
+	vectors.AnswerEvery(t, cases, func(one vectors.Case) (any, any, error) {
+		given, expected, err := vectors.Vector(one.Text, "egress", one.Name)
+		if err != nil {
+			return nil, nil, err
+		}
+		answered, err := answer(one.Name, given)
+		return expected, answered, err
+	})
+}

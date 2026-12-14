@@ -1,0 +1,38 @@
+# egress
+
+Where a connection may be made, judged by a policy before it is made, in
+Go, with the engine of the Rust crate `lunarlight-egress`, embedded in the
+module `github.com/nightworksio/lunarlight-go`.
+
+```go
+import "github.com/nightworksio/lunarlight-go/egress"
+
+policy, err := egress.New(egress.Policy{Hosts: []string{"api.example"}})
+passed, err := policy.Dialing(egress.Dial{Host: "api.example", Port: 443, TLS: true},
+	func(host string) ([]string, error) { return lookup(host) })
+// connect to one of passed.Addresses, and to nothing else
+```
+
+A `Policy` says where a connection may lead (`Only` outward, the default,
+`NamesUnchecked` or `InternalAllowed`), the only hosts it may lead to,
+whether a special-use name such as `printer.local` is refused unasked, and
+this host's own addresses, which no connection leads back to. `Dialing`
+judges a dial and `Opening` a WebSocket's handshake, whose headers are
+`secret.Text`s, asking your `Resolver` for each name it looks up, and
+answer what `Passed`: the host or the URL as the connection is made to it,
+and the addresses it may be made to and nothing else. A refusal is a
+`*RefusedError`, whose `Kind` every language shares, and which unwraps to
+what your resolver said where it could not look a name up.
+
+A policy is freed when it is no longer reached, or at once by `Close`.
+Every answer is the engine's, the answer of the Rust crate and every other
+language's package to the dials and handshakes of `vectors/egress/`, which
+`go test` runs; a tunnel's vectors read a proxy's request head, which the
+engine does not carry.
+
+## Lunarlight
+
+One of [Lunarlight](../../../README.md)'s independent components. It is
+source-available under the
+[Hippocratic License 3.0](../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../NOTICE.md) says why.

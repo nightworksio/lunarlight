@@ -1,0 +1,67 @@
+# lunarlight-go
+
+The engines of Lunarlight for Go: one module,
+`github.com/nightworksio/lunarlight-go`, with a package for each component,
+each over the same engine, which is the Rust crates built as one
+WebAssembly module and run by [wazero](https://wazero.io), a runtime
+written in Go. A build needs no C toolchain: it builds with
+`CGO_ENABLED=0`, and runs wherever Go runs, on every `GOOS` and `GOARCH`.
+
+```sh
+go get github.com/nightworksio/lunarlight-go
+```
+
+| Package | What it is |
+| --- | --- |
+| [`secret`](secret/README.md) | A secret's value, which nothing prints, and the withholder. Go's own. |
+| [`redact`](redact/README.md) | Credentials and private content taken out of a text, a JSON value or a stream. |
+| [`statement`](statement/README.md) | A bank's export read: MT940, CAMT.053, CODA and the rest. |
+| [`locale`](locale/README.md) | BCP 47 tags, Accept-Language and the fallbacks between locales. |
+| [`messageformat`](messageformat/README.md) | ICU MessageFormat 1 and 2, and the plural rules. |
+| [`webhook`](webhook/README.md) | A webhook's delivery verified and signed, and the tokens of a push checked. |
+| [`problem`](problem/README.md) | A problem as its RFC 9457 document, with its declared code, and the waits of a retry. |
+| [`doctor`](doctor/README.md) | A doctor's report, rendered as text, JSON, annotations, SARIF and Code Quality. |
+| [`cassette`](cassette/README.md) | Cassettes of HTTP exchanges: read, scrubbed, replayed and recorded. |
+| [`egress`](egress/README.md) | Where a connection may be made, judged by a policy before it is made. |
+
+Every answer is the engine's: the answer of the Rust crates, the PHP
+extension and the TypeScript packages to the vectors they share, which
+each package's tests run. Nothing prints a secret: a `secret.Secret` is
+written as `[REDACTED]` by `fmt`, `encoding/json`, `log/slog` and the
+rest, and its value is read by `Expose` alone.
+
+## The engine
+
+The module embeds the engine, `internal/native/lunarlight.wasm`, at the
+module's version, and a package refuses an engine of another. It is
+compiled once, when a package first calls it, and runs one call at a
+time. A handle that holds something of the engine's, such as a redactor,
+is freed when the garbage collector finds it unreachable, or at once by
+its `Close`. What a component refuses is an error of its own; what no
+component names is a `*lunarlight.Error` of kind `request`, `unanswered`
+or `fault`. A fault is the engine breaking off, which no input should make
+it do: the package answers it, and starts the engine afresh.
+
+## Building it here
+
+The engine is built from source and never committed. In this repository,
+`just go` builds it, writes it where the module embeds it, and runs every
+gate: gofmt, `go vet`, staticcheck, the tests and a build for each `GOOS`
+and `GOARCH` (`.github/scripts/go.sh`). It needs the Go that `go.mod`
+names in its `toolchain` line and the Rust toolchain the repository pins.
+
+## Versions
+
+The module is published from its own repository,
+`github.com/nightworksio/lunarlight-go`, which a release writes with the
+engine built from its tag, because a module's files are what its
+repository holds and the engine is not in this one. Its tags are
+`v<version>` at that repository's root, the version every component of
+the release shares; from 2.0.0 on, the module's path ends in `/v2`, as Go
+asks of a major version. Nothing is published before 0.1.0.
+
+## Lunarlight
+
+[Lunarlight](../../README.md)'s independent components, for Go. It is
+source-available under the [Hippocratic License 3.0](../../LICENSE.md),
+which is not an open-source licence; [NOTICE.md](../../NOTICE.md) says why.
