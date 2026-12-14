@@ -6,7 +6,7 @@
 // arithmetic on them, which allocates nothing but its answer.
 
 /** 2^32: one more than the largest half. */
-const HALF = 0x1_0000_0000;
+const HALF = 0x1_00_00_00_00;
 
 /** `word` turned left by `by` bits, from 0 to 31, as an unsigned 32-bit number. */
 export function turned32(word: number, by: number): number {
