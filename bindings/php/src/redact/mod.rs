@@ -12,7 +12,9 @@
 //! whichever build it runs.
 //!
 //! `Keys` and `Shape` hold what the bridge's rules write of them, and a
-//! redactor is made of those rules.
+//! redactor is made of those rules. A value a redactor knows, and one a
+//! gate looks for, is lent to the bridge as a secret handle beside them,
+//! which the rules name by its place: none is written into their JSON.
 
 mod alike;
 mod checked;

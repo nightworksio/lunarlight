@@ -11,7 +11,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
 use lunarlight_bridge::redact as bridge;
-use serde_json::Value;
+use lunarlight_bridge::secret::Secret;
 
 use super::redactor::not_text;
 use super::{Checked, Leak, Redactor, invalid};
@@ -36,15 +36,18 @@ impl Gate {
     /// for at once.
     #[php(sensitive(secrets))]
     pub fn __construct(secrets: &ZendHashTable) -> PhpResult<Self> {
-        let mut given = Vec::with_capacity(secrets.len());
+        // Each is lent to the bridge as a secret, copied only into the
+        // secret that holds it.
+        let mut held = Vec::with_capacity(secrets.len());
         for secret in secrets.values() {
             let bytes = php::bytes(secret).ok_or_else(|| not_text("a secret"))?;
-            let text = String::from_utf8(bytes.to_vec()).map_err(|_| not_text("a secret"))?;
-            given.push(Value::String(text));
+            if std::str::from_utf8(bytes).is_err() {
+                return Err(not_text("a secret"));
+            }
+            held.push(Secret::new(bytes, None));
         }
-        bridge::Gate::new(&Value::Array(given).to_string())
-            .map(Self)
-            .map_err(invalid)
+        let lent: Vec<&Secret> = held.iter().collect();
+        bridge::Gate::new(&lent).map(Self).map_err(invalid)
     }
 
     /// Whether `text` holds a secret, however it is written in it.

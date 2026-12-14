@@ -133,7 +133,9 @@ webhook = [
   # The check of an ID token, carried wherever the extension carries
   # webhook: an extension is installed once, and its size costs no request.
   "lunarlight-bridge/webhook-id-token",
-  # What holds a key, a URL and an email address, which nothing shows.
+  # What holds a URL and an email address, which nothing shows. A key, a
+  # token and what was issued with it are held as the bridge's secret
+  # handles, which are lent to it.
   "dep:lunarlight-secret",
   "dep:serde",
   "dep:serde_json",

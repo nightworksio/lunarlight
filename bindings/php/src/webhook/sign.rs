@@ -9,20 +9,22 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_bridge::Failure;
+use lunarlight_bridge::secret::Secret;
 use lunarlight_bridge::webhook as bridge;
-use lunarlight_secret::Secret;
 use serde_json::{Map, Value, json};
 
 use super::{Key, Made, Sent, Unsigned, UnsignedReason, scheme_of};
+use crate::bridged::Lent;
 use crate::{bridged, failure, time};
 
 /// A private key, as the PEM of its PKCS#8, with the id the signature
-/// covers where the scheme signs one. Nothing shows it.
+/// covers where the scheme signs one. Nothing shows it: it is held as the
+/// bridge's secret handle, which is lent to each signature.
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Webhook\\PrivateKey")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
 pub struct PrivateKey {
-    pem: Secret<String>,
+    pem: Secret,
     id: Option<String>,
 }
 
@@ -32,7 +34,7 @@ impl PrivateKey {
     #[php(sensitive(pem, id))]
     pub fn __construct(pem: String, id: Option<String>) -> Self {
         Self {
-            pem: Secret::new(pem),
+            pem: Secret::new(pem.as_bytes(), None),
             id,
         }
     }
@@ -48,17 +50,18 @@ impl PrivateKey {
 enum Held {
     Shared(Key),
     Private {
-        pem: Secret<String>,
+        pem: Secret,
         id: Option<String>,
     },
 }
 
 impl Held {
-    /// The key as the bridge reads one, written only to be handed over.
-    fn given(&self) -> Value {
+    /// The key as the bridge reads one, `{ "secret", "id" }` or
+    /// `{ "pem", "id" }`, its secret the place it is lent at in `lent`.
+    fn given<'a>(&'a self, lent: &mut Lent<'a>) -> Value {
         match self {
-            Self::Shared(key) => key.given(),
-            Self::Private { pem, id } => json!({ "pem": pem.expose(), "id": id }),
+            Self::Shared(key) => key.given(lent),
+            Self::Private { pem, id } => json!({ "pem": lent.lend(pem), "id": id }),
         }
     }
 }
@@ -117,9 +120,10 @@ impl Signer {
         sent: Option<&Sent>,
     ) -> PhpResult<ZBox<ZendHashTable>> {
         let at = time::instant(at)?;
+        let mut lent = Lent::default();
         let mut request = Map::new();
         self.scheme.written(&mut request);
-        request.insert("key".to_owned(), self.key.given());
+        request.insert("key".to_owned(), self.key.given(&mut lent));
         request.insert("at".to_owned(), json!(at.to_string()));
         if let Some(id) = id {
             request.insert("id".to_owned(), json!(id));
@@ -127,7 +131,8 @@ impl Signer {
         if let Some(sent) = sent {
             sent.written(&mut request);
         }
-        let signed = bridge::sign(&Value::Object(request).to_string(), body.into())
+        let request = Value::Object(request).to_string();
+        let signed = bridge::sign(&request, body.into(), &lent.all())
             .map_err(|failure| unsigned(&failure))?;
         let signed: Vec<(String, String)> = bridged::typed(signed)?;
         let mut headers = ZendHashTable::new();

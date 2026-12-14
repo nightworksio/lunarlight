@@ -8,6 +8,7 @@ use lunarlight_bridge::webhook as bridge;
 use serde_json::json;
 
 use super::{IdToken, Jwks, received, refusal};
+use crate::bridged::Lent;
 use crate::{failure, time};
 
 /// A bot of the Bot Framework, by its app id, registered in one of its
@@ -63,7 +64,10 @@ impl BotFramework {
         channel: &str,
         clock: Option<&Zval>,
     ) -> PhpResult<IdToken> {
-        let headers = received(headers)?;
+        // The bearer token of its `Authorization` header is lent to the
+        // bridge as a secret, beside the request.
+        let mut lent = Lent::default();
+        let headers = received(headers, &mut lent)?;
         let now = time::told(clock)?;
         let request = json!({
             "headers": headers,
@@ -73,7 +77,7 @@ impl BotFramework {
             "channel": channel,
             "now": now.to_string(),
         });
-        bridge::check_bot_framework(&request.to_string())
+        bridge::check_bot_framework(&request.to_string(), &lent.all())
             .map(IdToken)
             .map_err(|failure| refusal(&failure))
     }

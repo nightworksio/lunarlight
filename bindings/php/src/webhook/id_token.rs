@@ -6,11 +6,12 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_bridge::Failure;
+use lunarlight_bridge::secret::Secret;
 use lunarlight_bridge::webhook as bridge;
-use lunarlight_secret::Secret;
 use serde_json::{Map, Value, json};
 
 use super::{Jwks, OPENID, Verified, refusal};
+use crate::bridged::Lent;
 use crate::{bridged, failure, time};
 
 /// What a token is called where it is refused as malformed.
@@ -25,9 +26,11 @@ pub struct IdTokenRules {
     /// Every rule but the nonce, the access token and the code, by the
     /// bridge's names.
     rules: Map<String, Value>,
-    nonce: Option<Secret<String>>,
-    access_token: Option<Secret<String>>,
-    code: Option<Secret<String>>,
+    /// What was issued with the token, each held as the bridge's secret
+    /// handle, which is lent to each check.
+    nonce: Option<Secret>,
+    access_token: Option<Secret>,
+    code: Option<Secret>,
 }
 
 #[php_impl]
@@ -109,7 +112,7 @@ impl IdTokenRules {
         rules.insert("claims".to_owned(), Value::Object(held));
         Ok(Self {
             rules,
-            nonce: nonce.map(Secret::new),
+            nonce: nonce.map(|nonce| Secret::new(nonce.as_bytes(), None)),
             access_token: None,
             code: None,
         })
@@ -120,7 +123,7 @@ impl IdTokenRules {
     #[php(sensitive(token))]
     pub fn with_access_token(&self, token: String) -> Self {
         Self {
-            access_token: Some(Secret::new(token)),
+            access_token: Some(Secret::new(token.as_bytes(), None)),
             ..self.clone()
         }
     }
@@ -130,7 +133,7 @@ impl IdTokenRules {
     #[php(sensitive(code))]
     pub fn with_code(&self, code: String) -> Self {
         Self {
-            code: Some(Secret::new(code)),
+            code: Some(Secret::new(code.as_bytes(), None)),
             ..self.clone()
         }
     }
@@ -165,12 +168,11 @@ impl IdTokenRules {
         clock: Option<&Zval>,
     ) -> PhpResult<IdToken> {
         let now = time::told(clock)?;
-        // A token is base64url and two dots, so one that is not UTF-8 is not
-        // a token, and is refused as the engine refuses any other that is
-        // not.
-        let mut request = self.request(token, now)?;
+        let mut lent = Lent::default();
+        let mut request = self.request(token, now, &mut lent)?;
         request.insert("jwks".to_owned(), keys.0.clone());
-        bridge::check_id_token(&Value::Object(request).to_string())
+        let request = Value::Object(request).to_string();
+        bridge::check_id_token(&request, &lent.all())
             .map(IdToken)
             .map_err(|failure| refusal(&failure))
     }
@@ -193,8 +195,9 @@ impl IdTokenRules {
     #[php(sensitive(token))]
     pub fn screen(&self, token: BinarySlice<u8>, clock: Option<&Zval>) -> PhpResult<Screened> {
         let now = time::told(clock)?;
-        let request = self.request(token, now)?;
-        let screened = bridge::screen_id_token(&Value::Object(request).to_string())
+        let mut lent = Lent::default();
+        let request = Value::Object(self.request(token, now, &mut lent)?).to_string();
+        let screened = bridge::screen_id_token(&request, &lent.all())
             .map_err(|failure| refusal(&failure))?;
         let screened = bridged::read(&screened)?;
         let said = |name: &str| {
@@ -215,22 +218,27 @@ const PROFILES: [&str; 2] = ["id_token", "jwt"];
 
 impl IdTokenRules {
     /// What the bridge is handed of `token` at `now`, with every rule but
-    /// the keys.
+    /// the keys: the token, and what was issued with it, each a secret in
+    /// `lent`, named by its place.
     ///
     /// # Errors
     ///
     /// A `Refused` where `token` is not UTF-8, as no token is.
-    fn request(
-        &self,
+    fn request<'a>(
+        &'a self,
         token: BinarySlice<u8>,
         now: jiff::Timestamp,
+        lent: &mut Lent<'a>,
     ) -> PhpResult<Map<String, Value>> {
         // A token is base64url and two dots, so one that is not UTF-8 is not
         // a token, and is refused as the engine refuses any other that is
         // not.
-        let token = std::str::from_utf8(token.into())
-            .map_err(|_| refusal(&Failure::new("malformed", WHAT).with("what", WHAT)))?;
+        let token: &[u8] = token.into();
+        if std::str::from_utf8(token).is_err() {
+            return Err(refusal(&Failure::new("malformed", WHAT).with("what", WHAT)));
+        }
         let mut request = self.rules.clone();
+        let token = lent.hand(Secret::new(token, None));
         request.insert("token".to_owned(), json!(token));
         for (name, held) in [
             ("nonce", &self.nonce),
@@ -238,7 +246,7 @@ impl IdTokenRules {
             ("code", &self.code),
         ] {
             if let Some(held) = held {
-                request.insert(name.to_owned(), json!(held.expose()));
+                request.insert(name.to_owned(), json!(lent.lend(held)));
             }
         }
         request.insert("now".to_owned(), json!(now.to_string()));

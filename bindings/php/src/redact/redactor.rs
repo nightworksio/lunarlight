@@ -1,5 +1,7 @@
 //! The redactor and its stream.
 
+use std::borrow::Cow;
+
 use ext_php_rs::binary::Binary;
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::convert::IntoZval;
@@ -7,10 +9,12 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
 use lunarlight_bridge::redact as bridge;
+use lunarlight_bridge::secret::Secret as Known;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{Fired, Keys, Report, Shape, invalid, value};
+use crate::bridged::Lent;
 use crate::secret::Secret;
 use crate::{bridged, failure, php};
 
@@ -75,7 +79,10 @@ impl Redactor {
             }
             rules.insert("shapes".to_owned(), Value::Array(given));
         }
-        let mut secrets = Vec::new();
+        // Each known value is lent to the bridge as a secret, with its name,
+        // and the rules name it by its place: no value is written into them.
+        let mut lent = Lent::default();
+        let mut places = Vec::new();
         for (key, given) in known.into_iter().flat_map(ZendHashTable::iter) {
             // A list is every value of one name, and the key is that name
             // whatever it is: PHP keys an array by `7` where it is given the
@@ -85,22 +92,23 @@ impl Redactor {
                     .map_err(|_| not_text("the name of a known value"))?;
                 for value in values.values() {
                     if let Some(value) = known_value(value)? {
-                        secrets.push(json!({ "value": value, "name": name }));
+                        places.push(lent.hand(Known::new(&value, Some(&name))));
                     }
                 }
             } else if let Some(value) = known_value(given)? {
-                secrets.push(match key {
-                    ext_php_rs::types::ArrayKey::Long(_) => json!({ "value": value }),
-                    name => json!({
-                        "value": value,
-                        "name": String::from_utf8(super::value::key_bytes(&name))
+                let name = match key {
+                    ext_php_rs::types::ArrayKey::Long(_) => None,
+                    name => Some(
+                        String::from_utf8(super::value::key_bytes(&name))
                             .map_err(|_| not_text("the name of a known value"))?,
-                    }),
-                });
+                    ),
+                };
+                places.push(lent.hand(Known::new(&value, name.as_deref())));
             }
         }
-        rules.insert("known".to_owned(), Value::Array(secrets));
-        let engine = bridge::Redactor::new(&Value::Object(rules).to_string()).map_err(invalid)?;
+        rules.insert("known".to_owned(), json!(places));
+        let rules = Value::Object(rules).to_string();
+        let engine = bridge::Redactor::new(&rules, &lent.all()).map_err(invalid)?;
         Ok(Self { engine, marker })
     }
 
@@ -191,22 +199,28 @@ impl Redactor {
     }
 }
 
-/// The text of one known value, or nothing where it is empty.
+/// The text of one known value, or nothing where it is empty. A string is
+/// read where it is, so the value is copied only into the secret that
+/// holds it.
 ///
 /// # Errors
 ///
 /// A `TypeError` where it is not UTF-8, or has no text.
-fn known_value(value: &Zval) -> PhpResult<Option<String>> {
-    let value = php::text(value)?;
+fn known_value(value: &Zval) -> PhpResult<Option<Cow<'_, [u8]>>> {
+    let value = match php::bytes(value) {
+        Some(bytes) => Cow::Borrowed(bytes),
+        None => Cow::Owned(php::text(value)?),
+    };
     if value.is_empty() {
         return Ok(None);
     }
     // The engine looks for text. Read lossily, a value that is not UTF-8
     // would be looked for as another value and never found, and the
     // credential would stay in every line, so such a value is refused.
-    String::from_utf8(value)
-        .map(Some)
-        .map_err(|_| not_text("a known value"))
+    if std::str::from_utf8(&value).is_err() {
+        return Err(not_text("a known value"));
+    }
+    Ok(Some(value))
 }
 
 /// What the bridge answers of a text, `{ "text", "report" }`.

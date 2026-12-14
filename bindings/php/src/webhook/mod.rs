@@ -1,17 +1,22 @@
 //! `Lunarlight\Native\Webhook\…` and `Lunarlight\Webhook\…`: the
 //! component, over the bridge's `webhook`.
 //!
+//! A key, a key to sign with, an ID token and what it is held to, and the
+//! value of an `Authorization` header are each lent to the bridge as a
+//! secret handle beside the request, which names it by its place: no
+//! credential is written into a request's JSON.
+//!
 //! `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks`,
 //! `IdTokenRules`, `IdToken`, `BotFramework`, and in a build with
 //! `webhook-sign` `PrivateKey` and `Signer`, are its classes.
 //! `IdTokenRules` takes a token's profile and its floor of RSA bits beside,
 //! and screens a token with no key into a `Screened`. `BotFramework` checks
-//! the token the Bot Framework sends with an activity into an `IdToken`. Where a class takes one of the enums,
-//! `Vendor`, `Hash` or `Encoding`, it takes the case or its value;
-//! `Verified::$proof` is a `Proof`, and `Verified::$scheme` names the
-//! scheme it was checked under. A refusal is a `Refused`, of the same
-//! reason in every language, with its `Timing` where a time is not
-//! accepted, and a refusal to sign an `Unsigned`.
+//! the token the Bot Framework sends with an activity into an `IdToken`.
+//! Where a class takes one of the enums, `Vendor`, `Hash` or `Encoding`, it
+//! takes the case or its value; `Verified::$proof` is a `Proof`, and
+//! `Verified::$scheme` names the scheme it was checked under. A refusal is
+//! a `Refused`, of the same reason in every language, with its `Timing`
+//! where a time is not accepted, and a refusal to sign an `Unsigned`.
 //!
 //! The enums, the refusals and `Seen`, the store an application
 //! implements, are named `Lunarlight\Webhook\…`, as an application
@@ -32,6 +37,7 @@ mod sign;
 mod unsigned;
 mod verified;
 
+use std::borrow::Cow;
 use std::convert::identity;
 
 use ext_php_rs::binary::Binary;
@@ -42,10 +48,11 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_bridge::Failure;
+use lunarlight_bridge::secret::Secret;
 use lunarlight_bridge::webhook as bridge;
-use lunarlight_secret::Secret;
 use serde_json::{Map, Value, json};
 
+use crate::bridged::Lent;
 use crate::{bridged, failure, php, time};
 
 #[cfg(feature = "webhook-sign")]
@@ -63,6 +70,11 @@ pub(crate) use verified::Verified;
 /// it: what a delivery an `OpenId`, an `IdTokenRules` or a `BotFramework`
 /// checked says it was checked under.
 const OPENID: &str = "openid";
+
+/// The header whose value is a credential, a bearer token, in lower case,
+/// as a name is compared without regard to case: its value is lent to the
+/// bridge as a secret, as every language hands it over.
+const AUTHORIZATION: &str = "authorization";
 
 /// The classes of the component, and of signing where the build carries it.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -123,12 +135,13 @@ fn refusal(failure: &Failure) -> PhpException {
     })
 }
 
-/// One key, as the vendor shows it. Nothing shows it.
+/// One key, as the vendor shows it. Nothing shows it: it is held as the
+/// bridge's secret handle, which is lent to each check.
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Webhook\\Key")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
 pub struct Key {
-    secret: Secret<String>,
+    secret: Secret,
     id: Option<String>,
 }
 
@@ -138,7 +151,7 @@ impl Key {
     #[php(sensitive(secret, id))]
     pub fn __construct(secret: String, id: Option<String>) -> Self {
         Self {
-            secret: Secret::new(secret),
+            secret: Secret::new(secret.as_bytes(), None),
             id,
         }
     }
@@ -149,9 +162,9 @@ impl Key {
         self.id.clone()
     }
 
-    /// The key itself.
+    /// The key itself. It was made from a text, so it is one.
     pub fn expose(&self) -> String {
-        self.secret.expose().clone()
+        String::from_utf8_lossy(self.secret.expose()).into_owned()
     }
 }
 
@@ -159,15 +172,15 @@ impl Key {
     /// A key of the text `text`, with no id.
     fn text(text: &str) -> Self {
         Self {
-            secret: Secret::new(text.to_owned()),
+            secret: Secret::new(text.as_bytes(), None),
             id: None,
         }
     }
 
-    /// The key as the bridge reads one, `{ "secret", "id" }`, written only
-    /// to be handed over.
-    fn given(&self) -> Value {
-        json!({ "secret": self.secret.expose(), "id": self.id })
+    /// The key as the bridge reads one, `{ "secret", "id" }`, its secret
+    /// the place it is lent at in `lent`.
+    fn given<'a>(&'a self, lent: &mut Lent<'a>) -> Value {
+        json!({ "secret": lent.lend(&self.secret), "id": self.id })
     }
 
     fn copy(&self) -> Self {
@@ -185,7 +198,7 @@ impl Key {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
 pub struct Sent {
     method: String,
-    url: Secret<String>,
+    url: lunarlight_secret::Secret<String>,
 }
 
 #[php_impl]
@@ -195,7 +208,7 @@ impl Sent {
     pub fn __construct(method: String, url: String) -> Self {
         Self {
             method,
-            url: Secret::new(url),
+            url: lunarlight_secret::Secret::new(url),
         }
     }
 
@@ -441,18 +454,20 @@ impl Verifier {
         sent: Option<&Sent>,
         clock: Option<&Zval>,
     ) -> PhpResult<Verified> {
-        let headers = received(headers)?;
+        let mut lent = Lent::default();
+        let headers = received(headers, &mut lent)?;
         let now = time::told(clock)?;
         let mut request = Map::new();
         self.scheme.written(&mut request);
-        request.insert("headers".to_owned(), json!(headers));
-        let keys: Vec<Value> = self.keys.iter().map(Key::given).collect();
+        request.insert("headers".to_owned(), Value::Array(headers));
+        let keys: Vec<Value> = self.keys.iter().map(|key| key.given(&mut lent)).collect();
         request.insert("keys".to_owned(), Value::Array(keys));
         request.insert("now".to_owned(), json!(now.to_string()));
         if let Some(sent) = sent {
             sent.written(&mut request);
         }
-        bridge::verify(&Value::Object(request).to_string(), body.into())
+        let request = Value::Object(request).to_string();
+        bridge::verify(&request, body.into(), &lent.all())
             .map(|verified| Verified::under(self.scheme.name(), verified))
             .map_err(|failure| refusal(&failure))
     }
@@ -461,18 +476,31 @@ impl Verifier {
 /// The headers of a delivery, as PSR-7, Symfony, Laravel and
 /// `getallheaders()` hand them over: each value, or each of its values, by
 /// its name, written as PHP's `(string)` writes it, as the bridge reads
-/// them, `[name, value]` each.
-fn received(headers: &ZendHashTable) -> PhpResult<Vec<(String, String)>> {
+/// them, `[name, value]` each. The value of an `Authorization` header is a
+/// credential, so it is handed to `lent` as a secret, and written as the
+/// one piece that names its place.
+fn received(headers: &ZendHashTable, lent: &mut Lent<'_>) -> PhpResult<Vec<Value>> {
     let mut all = Vec::new();
     for (name, values) in headers {
         let name = name.to_string();
+        let credential = name.eq_ignore_ascii_case(AUTHORIZATION);
         let mut add = |value: &Zval| -> PhpResult<()> {
-            let value = if value.is_null() {
-                Vec::new()
+            // A string is read where it is, so a credential is copied only
+            // into the secret that holds it.
+            let value: Cow<'_, [u8]> = if value.is_null() {
+                Cow::Borrowed(b"".as_slice())
+            } else if let Some(bytes) = php::bytes(value) {
+                Cow::Borrowed(bytes)
             } else {
-                php::text(value)?
+                Cow::Owned(php::text(value)?)
             };
-            all.push((name.clone(), String::from_utf8_lossy(&value).into_owned()));
+            let text = String::from_utf8_lossy(&value);
+            all.push(if credential {
+                let place = lent.hand(Secret::new(text.as_bytes(), None));
+                json!([name, [{ "secret": place }]])
+            } else {
+                json!([name, text])
+            });
             Ok(())
         };
         match values.array() {
@@ -495,7 +523,7 @@ pub struct OpenId {
     /// The issuers, or none for Google's, which the bridge knows.
     issuers: Option<Vec<String>>,
     audience: String,
-    email: Secret<String>,
+    email: lunarlight_secret::Secret<String>,
 }
 
 #[php_impl]
@@ -506,7 +534,7 @@ impl OpenId {
         Self {
             issuers: Some(issuers),
             audience,
-            email: Secret::new(email),
+            email: lunarlight_secret::Secret::new(email),
         }
     }
 
@@ -517,7 +545,7 @@ impl OpenId {
         Self {
             issuers: None,
             audience: audience.to_owned(),
-            email: Secret::new(email.to_owned()),
+            email: lunarlight_secret::Secret::new(email.to_owned()),
         }
     }
 
@@ -538,7 +566,8 @@ impl OpenId {
         keys: &Jwks,
         clock: Option<&Zval>,
     ) -> PhpResult<Verified> {
-        let headers = received(headers)?;
+        let mut lent = Lent::default();
+        let headers = received(headers, &mut lent)?;
         let now = time::told(clock)?;
         let mut request = json!({
             "headers": headers,
@@ -550,7 +579,7 @@ impl OpenId {
         if let (Some(issuers), Value::Object(fields)) = (&self.issuers, &mut request) {
             fields.insert("issuers".to_owned(), json!(issuers));
         }
-        bridge::verify_token(&request.to_string())
+        bridge::verify_token(&request.to_string(), &lent.all())
             .map(|verified| Verified::under(OPENID, verified))
             .map_err(|failure| refusal(&failure))
     }
