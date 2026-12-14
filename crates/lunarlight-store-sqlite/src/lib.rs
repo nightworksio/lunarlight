@@ -110,7 +110,11 @@ impl Sql for Sqlite {
         statements: Vec<Statement>,
     ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
         let connection = Arc::clone(&self.connection);
+        // SQLite refuses a text of two statements itself, but a statement
+        // that ends the transaction it runs in is one SQLite takes.
+        let checked = sqlite::checked(&statements);
         async move {
+            checked?;
             let transacted = tokio::task::spawn_blocking(move || {
                 // A transaction is rolled back when it is dropped, so one that
                 // panicked has left the connection as it was.
