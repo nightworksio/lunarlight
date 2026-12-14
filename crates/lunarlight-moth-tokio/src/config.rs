@@ -157,8 +157,9 @@ impl Backend {
                 path: PathBuf::from(path),
                 busy: BUSY,
             }),
-            Ok(_) => return Err(unaddressed(Unaddressed::Unknown)),
-            Err(why) => return Err(unaddressed(why)),
+            // An address of a kind this host has no driver for is unknown
+            // to it.
+            other => return Err(unaddressed(other.err().unwrap_or(Unaddressed::Unknown))),
         };
         match opened {
             Some(backend) => Ok(backend),
