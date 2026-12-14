@@ -9,8 +9,8 @@ it is signed with, at the instant ``now`` the caller reads from its own
 clock, and answers what is :class:`Verified`; :meth:`Verified.once`
 accepts it once, asking the caller's :class:`Seen` store whether it has
 seen it. :func:`verify_token` checks a token pushed to the caller, such as
-Google's, :func:`check_id_token` an ID token against the rules the caller
-states, :func:`check_bot_framework` the token Microsoft's Bot Framework
+Google's, :func:`check_id_token` an ID token against the
+:class:`IdTokenRules` the caller states, :func:`check_bot_framework` the token Microsoft's Bot Framework
 sends with an activity under the framework's rules, and :func:`sign`
 writes the headers that sign a delivery. A
 refusal is :class:`Refused`, by a :class:`Reason` every language shares.
@@ -22,7 +22,8 @@ it.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from typing import Any, Final, NamedTuple, Protocol, final
@@ -36,6 +37,7 @@ __all__ = [
     "VENDORS",
     "VERSION",
     "IdToken",
+    "IdTokenRules",
     "Key",
     "PrivateKey",
     "Reason",
@@ -601,30 +603,59 @@ def _exposed(value: str | Secret) -> str:
     return value.expose() if isinstance(value, Secret) else value
 
 
-def _presented(
-    token: str | Secret,
-    issuers: Iterable[str],
-    audiences: Iterable[str],
-    now: datetime | str,
-    rules: Mapping[str, Any],
-    secrets: list[str],
-) -> dict[str, Any]:
+@final
+@dataclass(frozen=True, kw_only=True)
+class IdTokenRules:
+    """What an ID token is held to: one of ``issuers`` issued it for one of
+    ``audiences``, valid at ``now``. ``profile`` is ``id_token``, or ``jwt``
+    for a bearer token that need not name ``sub`` or ``iat``; a rule left
+    out is the engine's own; the durations are whole seconds; ``claims``
+    holds each claim named to a pattern. The access token and the code
+    issued with the token are credentials, held as secrets, so nothing
+    prints them."""
+
+    issuers: Sequence[str]
+    audiences: Sequence[str]
+    now: datetime | str
+    profile: str | None = None
+    party: str | None = None
+    nonce: str | None = None
+    access_token: Secret | None = None
+    code: Secret | None = None
+    require_hashes: bool | None = None
+    algorithms: Sequence[str] | None = None
+    leeway: int | None = None
+    max_age: int | None = None
+    lifetime: int | None = None
+    fewest_rsa_bits: int | None = None
+    claims: Mapping[str, str] | None = None
+
+
+def _presented(token: str | Secret, rules: IdTokenRules, secrets: list[str]) -> dict[str, Any]:
     """What a check or a screen hands the module: the token, and what it is
     held to that was issued with it, each added to ``secrets`` and named by
     its place."""
     presented: dict[str, Any] = {
         "token": _lent(_exposed(token), secrets),
-        "issuers": list(issuers),
-        "audiences": list(audiences),
-        "now": _instant(now),
+        "issuers": list(rules.issuers),
+        "audiences": list(rules.audiences),
+        "now": _instant(rules.now),
     }
-    for name, value in rules.items():
-        if value is None:
-            continue
-        if name in ("nonce", "access_token", "code"):
+    for name, value in (("nonce", rules.nonce), ("access_token", rules.access_token), ("code", rules.code)):
+        if value is not None:
             presented[name] = _lent(_exposed(value), secrets)
-        else:
-            presented[name] = value
+    stated: dict[str, Any] = {
+        "profile": rules.profile,
+        "party": rules.party,
+        "require_hashes": rules.require_hashes,
+        "algorithms": None if rules.algorithms is None else list(rules.algorithms),
+        "leeway": rules.leeway,
+        "max_age": rules.max_age,
+        "lifetime": rules.lifetime,
+        "fewest_rsa_bits": rules.fewest_rsa_bits,
+        "claims": None if rules.claims is None else dict(rules.claims),
+    }
+    presented.update((name, value) for name, value in stated.items() if value is not None)
     return presented
 
 
@@ -632,79 +663,25 @@ def check_id_token(
     token: str | Secret,
     *,
     jwks: Mapping[str, Any] | str | bytes | None,
-    issuers: Iterable[str],
-    audiences: Iterable[str],
-    now: datetime | str,
-    profile: str | None = None,
-    party: str | None = None,
-    nonce: str | None = None,
-    access_token: str | Secret | None = None,
-    code: str | Secret | None = None,
-    require_hashes: bool | None = None,
-    algorithms: Iterable[str] | None = None,
-    leeway: int | None = None,
-    max_age: int | None = None,
-    lifetime: int | None = None,
-    fewest_rsa_bits: int | None = None,
-    claims: Mapping[str, str] | None = None,
+    rules: IdTokenRules,
 ) -> IdToken:
     """The ID token ``token``, checked with the issuer's keys ``jwks``
-    against the rules stated: one of ``issuers`` issued it for one of
-    ``audiences``, valid at ``now``. ``profile`` is ``id_token``, or ``jwt``
-    for a bearer token that need not name ``sub`` or ``iat``; the durations
-    are whole seconds; ``claims`` holds each claim named to a pattern.
+    against ``rules``.
 
     :raises Refused: where the token is not accepted.
     """
     secrets: list[str] = []
-    presented = _presented(
-        token,
-        issuers,
-        audiences,
-        now,
-        {
-            "jwks": None if jwks is None else _jwks(jwks),
-            "profile": profile,
-            "party": party,
-            "nonce": nonce,
-            "access_token": access_token,
-            "code": code,
-            "require_hashes": require_hashes,
-            "algorithms": None if algorithms is None else list(algorithms),
-            "leeway": leeway,
-            "max_age": max_age,
-            "lifetime": lifetime,
-            "fewest_rsa_bits": fewest_rsa_bits,
-            "claims": None if claims is None else dict(claims),
-        },
-        secrets,
-    )
+    presented = _presented(token, rules, secrets)
+    if jwks is not None:
+        presented["jwks"] = _jwks(jwks)
     try:
         return IdToken._of(_carried("webhook_check_id_token")(json.dumps(presented), secrets))
     except Failure as failure:
         raise _refused(failure) from None
 
 
-def screen_id_token(
-    token: str | Secret,
-    *,
-    issuers: Iterable[str],
-    audiences: Iterable[str],
-    now: datetime | str,
-    profile: str | None = None,
-    party: str | None = None,
-    nonce: str | None = None,
-    access_token: str | Secret | None = None,
-    code: str | Secret | None = None,
-    require_hashes: bool | None = None,
-    algorithms: Iterable[str] | None = None,
-    leeway: int | None = None,
-    max_age: int | None = None,
-    lifetime: int | None = None,
-    fewest_rsa_bits: int | None = None,
-    claims: Mapping[str, str] | None = None,
-) -> Screened:
-    """The ID token ``token`` held to the rules stated with no key, as
+def screen_id_token(token: str | Secret, *, rules: IdTokenRules) -> Screened:
+    """The ID token ``token`` held to ``rules`` with no key, as
     :func:`check_id_token` holds it, for a caller that fetches the issuer's
     keys for each token: the issuer and the key it names. Nothing is proven:
     a token the screen passes is checked whole, its signature first.
@@ -712,27 +689,7 @@ def screen_id_token(
     :raises Refused: where the token is not accepted.
     """
     secrets: list[str] = []
-    presented = _presented(
-        token,
-        issuers,
-        audiences,
-        now,
-        {
-            "profile": profile,
-            "party": party,
-            "nonce": nonce,
-            "access_token": access_token,
-            "code": code,
-            "require_hashes": require_hashes,
-            "algorithms": None if algorithms is None else list(algorithms),
-            "leeway": leeway,
-            "max_age": max_age,
-            "lifetime": lifetime,
-            "fewest_rsa_bits": fewest_rsa_bits,
-            "claims": None if claims is None else dict(claims),
-        },
-        secrets,
-    )
+    presented = _presented(token, rules, secrets)
     try:
         screened = json.loads(_carried("webhook_screen_id_token")(json.dumps(presented), secrets))
     except Failure as failure:

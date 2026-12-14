@@ -22,6 +22,7 @@ from typing import Any
 from lunarlight.secret import Secret
 from lunarlight.webhook import (
     VENDORS,
+    IdTokenRules,
     Key,
     PrivateKey,
     Reason,
@@ -85,6 +86,12 @@ def once(given: dict[str, Any], verified: Verified) -> Verified:
     return verified.once(Store(given["seen"]), given["now"])
 
 
+def lent(rules: dict[str, Any]) -> dict[str, Any]:
+    """The rules a vector states, with what was issued with the token, the
+    access token and the code, held as secrets."""
+    return {name: Secret(value) if name in ("access_token", "code") else value for name, value in rules.items()}
+
+
 def delivered(given: dict[str, Any]) -> Verified:
     if "openid" in given:
         held = given["openid"]
@@ -100,18 +107,10 @@ def delivered(given: dict[str, Any]) -> Verified:
         screened = presented.pop("screen", None)
         token = presented.pop("token")
         keys = presented.pop("jwks", None)
-        issuers = presented.pop("issuers")
-        audiences = presented.pop("audiences")
+        rules = IdTokenRules(now=given["now"], **lent(presented))
         if screened is True:
-            screen_id_token(token, issuers=issuers, audiences=audiences, now=given["now"], **presented)
-        checked = check_id_token(
-            token,
-            jwks=None if keys is None else jwks(keys),
-            issuers=issuers,
-            audiences=audiences,
-            now=given["now"],
-            **presented,
-        )
+            screen_id_token(token, rules=rules)
+        checked = check_id_token(token, jwks=None if keys is None else jwks(keys), rules=rules)
         return once(given, checked.verified)
     if "bot_framework" in given:
         bot = given["bot_framework"]
