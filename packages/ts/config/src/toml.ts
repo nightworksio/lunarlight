@@ -670,7 +670,7 @@ const ESCAPE = /\\(?:([befnrt"\\])|(x[0-9A-Fa-f]{0,2}|u[0-9A-Fa-f]{0,4}|U[0-9A-F
  * nothing is kept, with what follows it read as itself, and a code too short or of no character is
  * U+FFFD.
  */
-function unescaped(written: string): string {
+export function unescaped(written: string): string {
     return written.replace(ESCAPE, (_escape: string, single?: string, code?: string) =>
         single === undefined ? coded(String(code)) : ESCAPES[single as keyof typeof ESCAPES],
     );

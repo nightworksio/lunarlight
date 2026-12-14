@@ -3,7 +3,15 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import type { YamlError } from '@nightworksio/lunarlight-yaml';
 
-import { missingKey, TOML_FIXES, TOML_SAYS, tomlPath, tomlPlace, tomlReason } from './toml.ts';
+import {
+    missingKey,
+    TOML_FIXES,
+    TOML_SAYS,
+    tomlPath,
+    tomlPlace,
+    tomlReason,
+    type TomlReason,
+} from './toml.ts';
 
 /**
  * Why a file is not read or not changed, by the name it has in every language: `too_large` and
@@ -11,7 +19,8 @@ import { missingKey, TOML_FIXES, TOML_SAYS, tomlPath, tomlPlace, tomlReason } fr
  * what was asked, `nested` for a list within a list in an INI file, `unclosed` for a `.env` value a
  * quote left open would take, `yaml` for a YAML file the yaml package refuses, whose own kind the
  * error carries, and `toml` for a TOML reader's refusal, whose kind is the `TomlReason` its message
- * says.
+ * says, or for a TOML file `Toml` refuses as a TOML reader would. `path` is also a path a TOML
+ * file has no place for a value at, at the first byte that names what is in the way.
  */
 export type Reason =
     | 'too_large'
@@ -144,20 +153,7 @@ export class ConfigError extends Error {
         if (span !== undefined && key !== undefined) {
             steps.push(key);
         }
-        const place = span === undefined ? undefined : placed(utf8(text), span.start);
-        const refused = new ConfigError('toml', place, steps.length === 0 ? undefined : steps);
-        const says = TOML_SAYS[kind];
-        Object.defineProperties(refused, {
-            kind: { value: kind },
-            fix: { value: TOML_FIXES[kind] },
-            message: {
-                value:
-                    place === undefined
-                        ? says
-                        : `line ${place.line}, column ${place.column}: ${says}`,
-            },
-        });
-        return refused;
+        return told(kind, span === undefined ? undefined : placed(utf8(text), span.start), steps);
     }
 
     /**
@@ -179,15 +175,15 @@ export class ConfigError extends Error {
      * whole either way. An empty path is the file's own table, at its start, and names no setting.
      */
     static tomlSetting(text: string, path: readonly string[]): ConfigError {
-        const place = placed(utf8(text), tomlPlace(text, path));
-        const refused = new ConfigError('toml', place, path.length === 0 ? undefined : path);
-        const says = TOML_SAYS.refused_setting;
-        Object.defineProperties(refused, {
-            kind: { value: 'refused_setting' },
-            fix: { value: TOML_FIXES.refused_setting },
-            message: { value: `line ${place.line}, column ${place.column}: ${says}` },
-        });
-        return refused;
+        return told('refused_setting', placed(utf8(text), tomlPlace(text, path)), path);
+    }
+
+    /**
+     * @internal The refusal of the TOML `text` that `Toml` reads, for `kind`, at the byte `at` of
+     * its UTF-8, about the setting there as {@link ConfigError.toml} names one.
+     */
+    static tomlRead(text: string, at: number, kind: TomlReason): ConfigError {
+        return told(kind, placed(utf8(text), at), tomlPath(text, at));
     }
 
     /**
@@ -218,6 +214,24 @@ export class ConfigError extends Error {
         Object.defineProperty(this, 'path', { value: [...path] });
         return this;
     }
+}
+
+/**
+ * A refusal of a TOML file for `kind`, at `place` where the file is the reason, about the setting
+ * at `steps` where they name one, carrying the reason's fix.
+ */
+function told(kind: TomlReason, place: Place | undefined, steps: readonly string[]): ConfigError {
+    const refused = new ConfigError('toml', place, steps.length === 0 ? undefined : steps);
+    const says = TOML_SAYS[kind];
+    Object.defineProperties(refused, {
+        kind: { value: kind },
+        fix: { value: TOML_FIXES[kind] },
+        message: {
+            value:
+                place === undefined ? says : `line ${place.line}, column ${place.column}: ${says}`,
+        },
+    });
+    return refused;
 }
 
 /** What a refusal of the YAML says, without the place the yaml package's message starts with. */

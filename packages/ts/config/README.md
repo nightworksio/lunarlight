@@ -7,12 +7,26 @@ nothing of Node's and only the yaml and bytes packages of its version: it runs
 in a Worker as it does in Node.
 
 ```ts
-import { Dotenv, dotted, get, Marker, Regions, set } from '@nightworksio/lunarlight-config';
+import {
+    Dotenv,
+    dotted,
+    get,
+    Marker,
+    Regions,
+    set,
+    Toml,
+    TomlValue,
+} from '@nightworksio/lunarlight-config';
 
 const env = Dotenv.read('# Where the stack keeps its data.\nDATA=./data\n');
 env.set('TOKEN', '${OTHER}');
 env.text; // '# Where the stack keeps its data.\nDATA=./data\nTOKEN="\\${OTHER}"\n'
 env.get('TOKEN')?.text; // '${OTHER}', which Compose expands nothing in
+
+const manifest = Toml.read('[package]\nversion = "1.0.0" # bumped by CI\n');
+manifest.set(['package', 'version'], TomlValue.text('1.1.0'));
+manifest.set(['tool', 'app', 'strict'], TomlValue.bool(true));
+manifest.text; // '[package]\nversion = "1.1.0" # bumped by CI\n\n[tool.app]\nstrict = true\n'
 
 get('ini', '[Preferences]\nWebUI\\Port=8080\n', dotted('Preferences.WebUI.Port')); // '8080'
 set('yaml', 'service:\n  port: 80 # inside\n', ['service', 'port'], '8080');
@@ -45,9 +59,19 @@ marker.check(written.replace('value', 'mine')).standing; // 'changed'
   `@Point` numbers, `@Invalid()`, and `@Variant` and `@DateTime` streams
   kept as written. A key, a section and a value are written as Qt writes
   them.
+- `Toml` reads a TOML file's structure as a TOML reader does, a table or a
+  key defined twice refused among it, and sets a value at a key path, adds
+  one where the file has none, or takes one out, with every other character
+  as it was. A value is a `TomlValue`: text, an integer within 64 bits as a
+  `bigint`, a boolean, or a list of them; a float, a date and a time read as
+  none. A key added goes where a person would write it: after the last line
+  of its table, as a dotted key from the table that makes it, as an entry of
+  an inline table, or under a header of its own within the same item of
+  every array of tables on its way. Arrays and inline tables nest at most
+  `TOML_DEPTH` deep.
 - `get` and `set` reach a value by a dotted path, which `dotted` reads, in
-  YAML, INI or `.env` alike, and in YAML a value keeps its kind where the
-  new text is of it.
+  YAML, INI, `.env` or TOML alike, and in YAML and TOML a value keeps its
+  kind where the new text is of it.
 - `Regions` are blocks of another program's file the caller writes and owns,
   found only where both marks are intact.
 - `Marker` is the first line of a file the caller writes whole, which
@@ -63,7 +87,8 @@ marker.check(written.replace('value', 'mine')).standing; // 'changed'
   INI file, or `unclosed`, where a `.env` value would close a quote an
   earlier setting leaves open or an INI line left open would take a new
   key, the yaml package's own kind, or for a TOML reader's refusal the
-  `TomlReason` its message says. It says the byte of UTF-8, `at`, the
+  `TomlReason` its message says, `toml` and `duplicate_key` among them for a
+  file `Toml` refuses. It says the byte of UTF-8, `at`, the
   `line` and the `column`, in characters on the lines the format reads, where
   the file is the reason, and the `path` of the setting it is about where it
   is about one, as `get` reaches it; and never quotes the file, that path
@@ -74,11 +99,11 @@ marker.check(written.replace('value', 'mine')).standing; // 'changed'
   a program's own settings, its span of UTF-8 bytes and its words, into
   the line, the column and the key path of the setting there, through
   headers, arrays of tables, dotted and quoted keys, arrays and inline
-  tables, as the Rust crate reads one; the package reads no TOML itself.
+  tables, as the Rust crate reads one.
 
-A file of settings holds credentials: a `Dotenv`, an `Ini`, a value and a
-file found to be the caller's keep their text in private fields, which no
-inspection or `JSON.stringify` shows. The answers are those of
+A file of settings holds credentials: a `Dotenv`, an `Ini`, a `Toml`, a
+value and a file found to be the caller's keep their text in private fields,
+which no inspection or `JSON.stringify` shows. The answers are those of
 `vectors/config/`.
 
 ## Lunarlight

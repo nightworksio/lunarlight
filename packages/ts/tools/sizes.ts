@@ -43,8 +43,12 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // marker, dotted paths, the check that a value set reads back, an error's column and key path,
     // a TOML reader's refusal read at its setting through the file's structure, near 2,000 of it,
     // a setting a program refuses found from its key path by the same reading, and the sentence
-    // that says how to put each of their reasons right; YAML is `yaml`'s and SHA-256 `bytes`'.
-    config: 9_800,
+    // that says how to put each of their reasons right; and TOML edited in place, near 4,400 of
+    // it: the file's whole structure read as a TOML reader reads it, its tables, keys, strings,
+    // arrays and inline tables with where each is written and each refusal of it, and a value set,
+    // a key added where a person would write it, or one taken out. YAML is `yaml`'s and SHA-256
+    // `bytes`'.
+    config: 14_300,
     // The four languages' reserved words, each casing, the literal of each and the writer; the
     // characters that show as nothing are `shown`'s.
     codegen: 3_500,

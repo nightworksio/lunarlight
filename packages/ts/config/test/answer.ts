@@ -16,6 +16,8 @@ import {
     Marker,
     Regions,
     set,
+    Toml,
+    TomlValue,
 } from '../src/index.ts';
 
 /**
@@ -70,7 +72,7 @@ function answered(input: Fields): unknown {
         case 'ours':
             return ours(how, rest);
         case 'toml':
-            return toml(how, rest);
+            return toml(how, rest, limits);
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
@@ -195,6 +197,41 @@ function path(how: string | undefined, input: Fields, limits: Limits): unknown {
     return set(chosen, text(written), named, text(value), limits);
 }
 
+/** The most a JSON number holds exactly in every language; an integer past it is its text. */
+const SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+
+/** A TOML value, as a vector writes one. */
+function tomlShown(value: TomlValue): unknown {
+    const number = value.number() ?? 0n;
+    switch (value.kind) {
+        case 'text':
+            return { text: value.said() };
+        case 'integer':
+            return { integer: number >= -SAFE && number <= SAFE ? Number(number) : String(number) };
+        case 'bool':
+            return { bool: value.flag() };
+        default:
+            return { list: value.items().map(tomlShown) };
+    }
+}
+
+/** The TOML value a vector writes. */
+function tomlTyped(json: unknown): TomlValue {
+    const [kind, held] = Object.entries(fields(json, ['text', 'integer', 'bool', 'list']))[0] ?? [];
+    switch (kind) {
+        case 'text':
+            return TomlValue.text(text(held));
+        case 'integer':
+            return TomlValue.integer(BigInt(typeof held === 'number' ? held : text(held)));
+        case 'bool':
+            return TomlValue.bool(held === true);
+        case 'list':
+            return TomlValue.list(list(held).map(tomlTyped));
+        default:
+            throw new TypeError(`no TOML value ${String(kind)}`);
+    }
+}
+
 function region(how: string | undefined, input: Fields, limits: Limits): unknown {
     const fieldsOf = fields(input, ['opens', 'closes', 'note', 'text', 'owner', 'body', 'desired']);
     const { opens, closes, note, text: written, owner, body, desired } = fieldsOf;
@@ -231,8 +268,36 @@ function ours(how: string | undefined, input: Fields): unknown {
     return standing === 'ours' ? { standing, rest } : { standing };
 }
 
-/** A TOML reader's refusal, or a program's of a setting, which is always answered as one. */
-function toml(how: string | undefined, input: Fields): never {
+/**
+ * A TOML file read, a value of it got, set or taken out; or a TOML reader's refusal, or a program's
+ * of a setting, which is always answered as one.
+ */
+function toml(how: string | undefined, input: Fields, limits: Limits): unknown {
+    if (how === 'read' || how === 'get' || how === 'set' || how === 'remove') {
+        const { text: written, path: steps, typed } = fields(input, ['text', 'path', 'typed']);
+        const file = Toml.read(text(written), limits);
+        const named = () => list(steps).map(text);
+        switch (how) {
+            case 'read':
+                return {
+                    settings: file.settings().map(([held, value]) => ({
+                        path: held,
+                        value: value === undefined ? null : tomlShown(value),
+                    })),
+                };
+            case 'get': {
+                const value = file.get(named());
+                return value === undefined ? null : tomlShown(value);
+            }
+            case 'set':
+                file.set(named(), tomlTyped(typed));
+                return file.text;
+            default: {
+                const removed = file.remove(named());
+                return { text: file.text, removed };
+            }
+        }
+    }
     if (how === 'setting') {
         const { text: written, path: steps } = fields(input, ['text', 'path']);
         throw ConfigError.tomlSetting(text(written), list(steps).map(text));

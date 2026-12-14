@@ -8,9 +8,12 @@ import { Dotenv } from './dotenv.ts';
 import { ConfigError } from './error.ts';
 import { Ini } from './ini.ts';
 import { Limits } from './limits.ts';
+import { bare } from './toml-document.ts';
+import { Toml } from './toml-file.ts';
+import { TomlValue } from './toml-value.ts';
 
 /** The format of a file a value is reached in by a path, by the name every language gives it. */
-export type Format = 'yaml' | 'ini' | 'dotenv';
+export type Format = 'yaml' | 'ini' | 'dotenv' | 'toml';
 
 /**
  * The steps of the dotted path `path`: parted at each `.`, where `\.` is a `.` within a step and
@@ -43,14 +46,16 @@ export function dotted(path: string): string[] {
 }
 
 /**
- * The value at `path` of `text`, a file in `format`, as text: a string as it reads; in YAML an
- * integer in decimal and a boolean as `true` or `false`; in an INI file a byte array that is UTF-8
- * as its text. Nothing where the file holds no such value, or a null, a float, a sequence or a
- * mapping there, or in an INI file a list, a geometry, no value or a binary stream. In YAML each
- * step is a key of a mapping, or the index of an item of a sequence. In an INI file the first step
- * is the section and the rest is the key, joined by `/` as Qt names a group within a group; a path
- * of one step is a key in no section, which Qt writes under `[General]`.
- * In a `.env` file the one step is the key.
+ * The value at `path` of `text`, a file in `format`, as text: a string as it reads; in YAML and
+ * TOML an integer in decimal and a boolean as `true` or `false`; in an INI file a byte array that is
+ * UTF-8 as its text. Nothing where the file holds no such value, or a null, a float, a sequence or
+ * a mapping there, in TOML an array, a table, a date or a time, or in an INI file a list, a
+ * geometry, no value or a binary stream. In YAML each step is a key of a mapping, or the index of
+ * an item of a sequence. In an INI file the first step is the section and the rest is the key,
+ * joined by `/` as Qt names a group within a group; a path of one step is a key in no section,
+ * which Qt writes under `[General]`. In a `.env` file the one step is the key. In TOML each step is
+ * a key of a table, or the index of an item of an array or of an array of tables, as {@link Toml}
+ * follows one.
  *
  * @throws {ConfigError} `path` for a path with an empty step or a number of steps the format has no
  * place for; whatever the format's reader refuses the file for
@@ -88,6 +93,12 @@ function got(
         }
         return value?.kind === 'text' ? value.said() : undefined;
     }
+    if (format === 'toml') {
+        const value = Toml.read(text, limits).get(path);
+        return value === undefined || value.kind === 'list'
+            ? undefined
+            : (value.said() ?? String(value.number() ?? value.flag()));
+    }
     let root: Node;
     try {
         root = read(text, limits.yamlOptions()).root();
@@ -108,7 +119,9 @@ function got(
  * `text`, a file in `format`, with the value at `path` set to `value`, and every other character as
  * it was. In YAML a value keeps its kind: where the value at the path is an integer or a boolean
  * and `value`, read plainly, is one too, it is written as one; anything else is written as text,
- * and the keys on the way a block mapping does not have are added.
+ * and the keys on the way a block mapping does not have are added. In TOML a value keeps its kind
+ * the same way, `value` read as a bare value of TOML is, and is set as {@link Toml.set} sets it, the
+ * keys on the way added.
  *
  * @throws {ConfigError} as {@link get}, and whatever the format's writer refuses the value for
  */
@@ -168,6 +181,13 @@ function written(
         const [section, key] = sectionAndKey(path);
         const file = Ini.read(text, limits);
         file.set(section, key, value);
+        return file.text;
+    }
+    if (format === 'toml') {
+        const file = Toml.read(text, limits);
+        const fresh = bare(value);
+        const kept = fresh !== undefined && fresh.kind === file.get(path)?.kind;
+        file.set(path, kept ? fresh : TomlValue.text(value));
         return file.text;
     }
     try {
