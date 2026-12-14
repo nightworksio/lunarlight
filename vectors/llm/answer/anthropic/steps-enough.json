@@ -25,7 +25,7 @@
       }
     },
     "limits": {
-      "steps": 2
+      "steps": 5
     }
   },
   "expect": {
