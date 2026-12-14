@@ -7,7 +7,7 @@
 // a forged token which of those it passes, so it is asked for and never done by `checkIdToken`.
 
 import {
-    bytewise,
+    byBytes,
     hex,
     jsonTree,
     LATEST_TIMESTAMP_MILLIS,
@@ -282,7 +282,7 @@ export function rulesOf(check: IdTokenScreen): Rules {
         maxAge: seconds(check.maxAge),
         lifetime: seconds(check.lifetime),
         fewestRsaBits: Math.max(FEWEST_RSA_BITS, bits(check.fewestRsaBits)),
-        claims: claims.toSorted(([one], [other]) => bytewise(utf8(one), utf8(other))),
+        claims: claims.toSorted(([one], [other]) => byBytes(one, other)),
     };
 }
 
