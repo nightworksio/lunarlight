@@ -1,0 +1,26 @@
+{
+  "component": "egress",
+  "case": "tunnel/a-head-longer-than-allowed",
+  "input": {
+    "head": "CONNECT api.out-there:443 HTTP/1.1\r\nHost: api.out-there:443\r\n\r\n",
+    "ports": [
+      443
+    ],
+    "most": 62,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "api.out-there": [
+        "192.88.99.10",
+        "2000::7"
+      ]
+    }
+  },
+  "expect": {
+    "error": "too_long",
+    "status": 431
+  }
+}

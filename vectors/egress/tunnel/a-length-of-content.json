@@ -1,0 +1,25 @@
+{
+  "component": "egress",
+  "case": "tunnel/a-length-of-content",
+  "input": {
+    "head": "CONNECT api.out-there:443 HTTP/1.1\r\nHost: api.out-there:443\r\nContent-Length: 0\r\n\r\n",
+    "ports": [
+      443
+    ],
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "api.out-there": [
+        "192.88.99.10",
+        "2000::7"
+      ]
+    }
+  },
+  "expect": {
+    "error": "content",
+    "status": 400
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "egress",
+  "case": "tunnel/a-special-use-name",
+  "input": {
+    "head": "CONNECT printer.local:443 HTTP/1.1\r\nHost: printer.local:443\r\n\r\n",
+    "ports": [
+      443
+    ],
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "printer.local": [
+        "192.88.99.10"
+      ]
+    }
+  },
+  "expect": {
+    "error": "special_use",
+    "status": 403
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "egress",
+  "case": "tunnel/a-host-that-is-no-name",
+  "input": {
+    "head": "CONNECT a_b.out-there:443 HTTP/1.1\r\nHost: a_b.out-there:443\r\n\r\n",
+    "ports": [
+      443
+    ],
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "api.out-there": [
+        "192.88.99.10",
+        "2000::7"
+      ]
+    }
+  },
+  "expect": {
+    "error": "host",
+    "status": 400
+  }
+}

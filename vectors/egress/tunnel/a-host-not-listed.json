@@ -1,0 +1,27 @@
+{
+  "component": "egress",
+  "case": "tunnel/a-host-not-listed",
+  "input": {
+    "head": "CONNECT api.out-there:443 HTTP/1.1\r\nHost: api.out-there:443\r\n\r\n",
+    "ports": [
+      443
+    ],
+    "policy": {
+      "outward": "only",
+      "hosts": [
+        "other.out-there"
+      ],
+      "special_use": "refused"
+    },
+    "names": {
+      "api.out-there": [
+        "192.88.99.10",
+        "2000::7"
+      ]
+    }
+  },
+  "expect": {
+    "error": "unlisted",
+    "status": 403
+  }
+}

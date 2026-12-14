@@ -1,0 +1,26 @@
+{
+  "component": "egress",
+  "case": "tunnel/an-ipv6-address-in-brackets",
+  "input": {
+    "head": "CONNECT [2000::7]:443 HTTP/1.1\r\nHost: [2000::7]:443\r\n\r\n",
+    "ports": [
+      443
+    ],
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {}
+  },
+  "expect": {
+    "ok": {
+      "host": "2000::7",
+      "port": 443,
+      "head": 55,
+      "addresses": [
+        "2000::7"
+      ]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "egress",
+  "case": "tunnel/a-name-that-stands-for-nothing",
+  "input": {
+    "head": "CONNECT api.out-there:443 HTTP/1.1\r\nHost: api.out-there:443\r\n\r\n",
+    "ports": [
+      443
+    ],
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {}
+  },
+  "expect": {
+    "error": "nowhere",
+    "status": 502
+  }
+}

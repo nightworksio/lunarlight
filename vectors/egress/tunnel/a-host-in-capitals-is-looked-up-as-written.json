@@ -1,0 +1,30 @@
+{
+  "component": "egress",
+  "case": "tunnel/a-host-in-capitals-is-looked-up-as-written",
+  "input": {
+    "head": "CONNECT API.Out-There:443 HTTP/1.1\r\nHost: API.Out-There:443\r\n\r\n",
+    "ports": [
+      443
+    ],
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "API.Out-There": [
+        "192.88.99.10"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "host": "API.Out-There",
+      "port": 443,
+      "head": 63,
+      "addresses": [
+        "192.88.99.10"
+      ]
+    }
+  }
+}

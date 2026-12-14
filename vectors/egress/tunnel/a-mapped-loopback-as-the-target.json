@@ -1,0 +1,20 @@
+{
+  "component": "egress",
+  "case": "tunnel/a-mapped-loopback-as-the-target",
+  "input": {
+    "head": "CONNECT [::ffff:127.0.0.1]:443 HTTP/1.1\r\nHost: [::ffff:127.0.0.1]:443\r\n\r\n",
+    "ports": [
+      443
+    ],
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {}
+  },
+  "expect": {
+    "error": "internal",
+    "status": 403
+  }
+}

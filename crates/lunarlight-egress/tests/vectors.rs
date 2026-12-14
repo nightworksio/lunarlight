@@ -1,8 +1,9 @@
 //! The shared vectors of `vectors/egress/`, run through this crate.
 //!
 //! They hold how a policy judges a connection before it is made: a stream's
-//! dial and a WebSocket's handshake, each held to the addresses its host
-//! was checked against or refused, and why.
+//! dial, a WebSocket's handshake and a tunnel a proxy is asked for with
+//! `CONNECT`, each held to the addresses its host was checked against or
+//! refused, and why.
 //!
 //! # The shapes
 //!
@@ -26,13 +27,23 @@
 //!   "policy", "names" }`, `signed` whether the handshake carries a secret
 //!   header. `expect` is `{ "ok": { "url", "addresses" } }`: the URL as it
 //!   is sent, and the addresses as a dial's.
+//! - `tunnel/…`: `input` is `{ "head", "ports", "most", "policy", "names" }`:
+//!   the bytes a proxy received, as text, the ports a tunnel may go to,
+//!   and the most bytes of a head read, which may be left out for 8192.
+//!   `expect` is `{ "ok": { "host", "port", "head", "addresses" } }`: the
+//!   host and the port the tunnel goes to, the bytes of the head, and the
+//!   addresses as a dial's; or `{ "ok": null }` where the head has not
+//!   ended and more is to be read. A refusal also names the `status` it is
+//!   answered with: `{ "error": <kind>, "status": <status> }`, the kind
+//!   one of a dial's or `head`, `too_long`, `version`, `method`, `target`,
+//!   `port`, `host`, `host_header`, `content` or `unlisted_port`.
 
 #[cfg(test)]
 mod runner {
     use std::collections::BTreeMap;
     use std::net::IpAddr;
 
-    use lunarlight_egress::{Egress, Hosts, Outward, Policy, SpecialUse};
+    use lunarlight_egress::{Egress, Hosts, Outward, Policy, SpecialUse, Tunnels};
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_socket::{Dial, Handshake};
     use lunarlight_testkit::vectors::Vector;
@@ -73,6 +84,17 @@ mod runner {
         signed: bool,
         cleartext: bool,
         held: Option<Vec<IpAddr>>,
+        policy: Judged,
+        names: BTreeMap<String, Answer>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Tunnelled {
+        head: String,
+        ports: Vec<u16>,
+        #[serde(default)]
+        most: Option<usize>,
         policy: Judged,
         names: BTreeMap<String, Answer>,
     }
@@ -157,10 +179,34 @@ mod runner {
         }
     }
 
+    fn tunnel(given: Json) -> Json {
+        let given: Tunnelled = serde_json::from_value(given).unwrap();
+        let mut tunnels = Tunnels::to(given.ports);
+        if let Some(most) = given.most {
+            tunnels = tunnels.within(most);
+        }
+        let egress = Egress::new((), resolver(given.names), policy(given.policy));
+        let judged = match tunnels.read(given.head.as_bytes()) {
+            Ok(None) => return json!({ "ok": null }),
+            Ok(Some(tunnel)) => answered(egress.tunnelling(tunnel)).unwrap(),
+            Err(refused) => Err(refused),
+        };
+        match judged {
+            Ok(tunnel) => json!({ "ok": {
+                "host": tunnel.dial().host(),
+                "port": tunnel.dial().port(),
+                "head": tunnel.head(),
+                "addresses": shown(tunnel.dial().addresses.clone()),
+            } }),
+            Err(why) => json!({ "error": why.kind(), "status": why.status() }),
+        }
+    }
+
     fn answer_case(case: &str, input: Json) -> Json {
         match case.split_once('/') {
             Some(("dial", _)) => dial(input),
             Some(("handshake", _)) => handshake(input),
+            Some(("tunnel", _)) => tunnel(input),
             _ => panic!("{case} is no kind of case egress answers"),
         }
     }

@@ -1,0 +1,24 @@
+{
+  "component": "egress",
+  "case": "tunnel/internal-allowed",
+  "input": {
+    "head": "CONNECT 10.0.0.7:443 HTTP/1.1\r\nHost: 10.0.0.7:443\r\n\r\n",
+    "ports": [
+      443
+    ],
+    "policy": {
+      "outward": "internal_allowed",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {}
+  },
+  "expect": {
+    "ok": {
+      "host": "10.0.0.7",
+      "port": 443,
+      "head": 53,
+      "addresses": null
+    }
+  }
+}
