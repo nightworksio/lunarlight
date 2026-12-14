@@ -209,7 +209,7 @@ test('a glob longer than is read is refused, by its bytes of UTF-8', () => {
         thrown = error;
     }
     expect(thrown).toEqual(new GlobError('too_long', MOST_BYTES + 1, MOST_BYTES));
-    expect((thrown as GlobError).length).toBe(MOST_BYTES + 1);
+    expect(thrown as GlobError).toHaveLength(MOST_BYTES + 1);
     // A caller raises the bound for globs longer than a path, or lowers it.
     const raised = new Options().limits(new Limits().bytes(MOST_BYTES * 4));
     expect(Glob.with(longer, raised).matches(longer)).toBe(true);

@@ -248,7 +248,7 @@ test('a predicate is asked once of each text a slot may take', () => {
     // anywhere and end anywhere after: every one of them once.
     const written = asked.filter(([, text]) => text !== '').map((pair) => pair.join(':'));
     expect(new Set(written).size).toBe(written.length);
-    expect(asked.length).toBe(7 + 28);
+    expect(asked).toHaveLength(7 + 28);
     // `{s}` is asked first, of nothing, which it accepts.
     expect(asked[0]).toEqual(['s', '']);
 });
@@ -389,7 +389,7 @@ test('a long trail is answered, and a long run of stars at once', () => {
     expect(stars.captures(path)).toBeUndefined();
     const found = stars.captures(`${path}b`);
     expect(found?.length).toBe(500);
-    expect(Array.from(found ?? []).filter(({ text }) => text === '').length).toBe(499);
+    expect(Array.from(found ?? []).filter(({ text }) => text === '')).toHaveLength(499);
     expect(found?.get(499)?.text.length).toBe(1500);
 });
 
