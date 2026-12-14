@@ -7,6 +7,7 @@ import {
     type HttpRequest,
     type Plain,
     httpRequest,
+    isSegmentValue,
     percentForm,
 } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
@@ -235,7 +236,7 @@ export class Api {
         const counted = gitlab
             ? names.length >= 2 && names.length <= MOST_GITLAB_NAMES
             : names.length === 2;
-        const named = names.every((name) => !['', '.', '..'].includes(name));
+        const named = names.every(isSegmentValue);
         if (!counted || !named) {
             throw new ForgeError('bad_repository');
         }

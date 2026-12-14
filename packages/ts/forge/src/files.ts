@@ -9,6 +9,7 @@ import {
     type HttpResponse,
     type Send,
     type Step,
+    isSegmentValue,
     percentEncode,
     replacing,
     run,
@@ -230,9 +231,7 @@ function bytesOf(content: Uint8Array | string): Uint8Array {
  * @internal
  */
 export function checkedPath(path: string): string {
-    const named = path
-        .split('/')
-        .every((name) => !['', '.', '..'].includes(name) && !name.includes('\0'));
+    const named = path.split('/').every((name) => isSegmentValue(name) && !name.includes('\0'));
     if (longerThan(path, MOST_FILE_PATH) || !named) {
         throw new ForgeError('bad_path');
     }

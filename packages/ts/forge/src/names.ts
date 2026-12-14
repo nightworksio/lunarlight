@@ -2,7 +2,7 @@
 // of a query, a number, and a kept comment's marker, each refused where no forge would read it.
 
 import { longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
-import { percentEncode, percentForm } from '@nightworksio/lunarlight-http';
+import { isSegmentValue, percentEncode, percentForm } from '@nightworksio/lunarlight-http';
 
 import { ForgeError } from './error.ts';
 
@@ -61,7 +61,7 @@ export function escaped(name: string): string {
  * @throws {ForgeError} `bad_name` where it is empty, `.` or `..`, or longer than {@link MOST_NAME}
  */
 export function segment(name: string): string {
-    if (['', '.', '..'].includes(name) || longerThan(name, MOST_NAME)) {
+    if (!isSegmentValue(name) || longerThan(name, MOST_NAME)) {
         throw new ForgeError('bad_name');
     }
     return escaped(name);
