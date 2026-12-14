@@ -18,7 +18,7 @@
 use std::fmt;
 use std::ops::Range;
 
-use crate::lined::{Line, line_end, lines};
+use crate::lined::{Line, line_end, lines, taken};
 use crate::{Error, Kind, Limits};
 
 mod quoted;
@@ -258,24 +258,8 @@ impl Dotenv {
     /// [`Kind::NoPath`] where the file does not set `key`.
     pub fn remove(&mut self, key: &str) -> Result<(), Error> {
         self.found(key)?;
-        let mut text = String::with_capacity(self.text.len());
-        let mut kept = 0;
-        for entry in self.entries.iter().filter(|entry| entry.key == key) {
-            let unended = entry.end == self.text.len() && !self.text.ends_with('\n');
-            let start = if unended {
-                // The last line had no line end, so the one before it goes.
-                let before = self.slice(kept..entry.start);
-                before
-                    .strip_suffix("\r\n")
-                    .or_else(|| before.strip_suffix('\n'))
-                    .map_or(entry.start, |left| kept.saturating_add(left.len()))
-            } else {
-                entry.start
-            };
-            text.push_str(self.slice(kept..start));
-            kept = entry.end;
-        }
-        text.push_str(self.slice(kept..));
+        let lines = self.entries.iter().filter(|entry| entry.key == key);
+        let text = taken(&self.text, lines.map(|entry| entry.start..entry.end));
         // What is left is shorter and has fewer lines, so it reads within
         // the limits the file was read within; it is read again so that
         // every place in it is where it is.

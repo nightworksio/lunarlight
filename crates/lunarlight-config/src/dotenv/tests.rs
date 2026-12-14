@@ -267,6 +267,11 @@ fn removing_the_last_line_with_no_line_end_takes_the_one_before() {
     let mut file = read("B=1\nA=0\nB=2");
     file.remove("B").unwrap();
     assert_eq!(file.text(), "A=0");
+    // The line end that goes is the one before what is left, past every
+    // line taken out.
+    let mut file = read("A=0\nB=1\nB=2");
+    file.remove("B").unwrap();
+    assert_eq!(file.text(), "A=0");
 }
 
 #[test]

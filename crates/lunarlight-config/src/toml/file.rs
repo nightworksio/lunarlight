@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use super::document::{self, Document, How, Refusal, Scalar, Shape, Walk};
 use super::value::{Value, dotted};
-use crate::lined::{line_end, lines};
+use crate::lined::{line_end, lines, taken};
 use crate::{Error, Kind, Limits};
 
 /// A TOML file: its text, and the tables, keys and values in it, edited
@@ -469,26 +469,7 @@ impl Toml {
 
     /// Takes out the node `node`, as [`remove`](Self::remove) says.
     fn cut(&mut self, node: usize) -> Result<(), Error> {
-        let mut ranges = self.document.removal(node);
-        // The last line of a text that ends without a line end takes the
-        // line end before it, so that no empty line is left at the end.
-        if let Some(last) = ranges.last_mut()
-            && last.end == self.text.len()
-            && !self.text.ends_with('\n')
-        {
-            let before = self.slice(..last.start);
-            last.start = before
-                .strip_suffix("\r\n")
-                .or_else(|| before.strip_suffix('\n'))
-                .map_or(last.start, str::len);
-        }
-        let mut text = String::with_capacity(self.text.len());
-        let mut kept = 0;
-        for range in ranges {
-            text.push_str(self.slice(kept..range.start));
-            kept = range.end;
-        }
-        text.push_str(self.slice(kept..));
+        let text = taken(&self.text, self.document.removal(node));
         // What is left is shorter and has fewer lines, so it reads within
         // the limits the file was read within.
         self.made(&text)

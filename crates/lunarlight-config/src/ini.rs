@@ -33,7 +33,7 @@ use std::ops::Range;
 
 pub use qt::Value;
 
-use crate::lined::{line_end, lines};
+use crate::lined::{line_end, lines, taken};
 use crate::{Error, Kind, Limits};
 
 mod qt;
@@ -273,24 +273,7 @@ impl Ini {
     /// where `section` does not set `key`.
     pub fn remove(&mut self, section: Option<&str>, key: &str) -> Result<(), Error> {
         self.found(section, key)?;
-        let mut text = String::with_capacity(self.text.len());
-        let mut kept = 0;
-        for entry in self.of(section, key) {
-            let unended = entry.end == self.text.len() && !self.text.ends_with('\n');
-            let start = if unended {
-                // The last line had no line end, so the one before it goes.
-                let before = self.slice(kept..entry.start);
-                before
-                    .strip_suffix("\r\n")
-                    .or_else(|| before.strip_suffix('\n'))
-                    .map_or(entry.start, |left| kept.saturating_add(left.len()))
-            } else {
-                entry.start
-            };
-            text.push_str(self.slice(kept..start));
-            kept = entry.end;
-        }
-        text.push_str(self.slice(kept..));
+        let text = taken(&self.text, self.of(section, key).map(|entry| entry.start..entry.end));
         // What is left is shorter and has fewer lines, so it reads within
         // the limits the file was read within.
         *self = Self::read(&text, self.limits)?;
