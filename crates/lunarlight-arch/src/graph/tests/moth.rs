@@ -1,0 +1,204 @@
+//! Moth's crates against the table: the kit names none of them, Moth names
+//! the kit below it, and each crate of Moth keeps to its own row's list.
+
+use super::*;
+
+/// The placed workspace with each dependency given, `(from, to)`, as a
+/// normal one.
+fn with_each(edges: &[(&str, &str)]) -> Workspace {
+    let mut workspace = placed();
+    for (from, to) in edges {
+        workspace
+            .packages
+            .iter_mut()
+            .find(|package| package.name == *from)
+            .expect("the crate is in the table")
+            .dependencies
+            .push(dependency(to, Kind::Normal));
+    }
+    workspace
+}
+
+/// ADR-0012: no component, adapter, binding, harness or tool names a crate
+/// of Moth, for its tests either: the kit is whole without it.
+#[test]
+fn no_crate_of_the_kit_names_a_crate_of_moth() {
+    for from in [
+        "lunarlight-secret",
+        "lunarlight-redact",
+        "lunarlight-egress-tokio",
+        "lunarlight-testkit",
+        "lunarlight",
+        "lunarlight-php",
+        "lunarlight-bridge",
+        "lunarlight-wasm",
+        "lunarlight-fuzz",
+        "lunarlight-redact-probe",
+        "lunarlight-check",
+    ] {
+        for to in [
+            "lunarlight-moth",
+            "lunarlight-moth-sql",
+            "lunarlight-moth-tokio",
+        ] {
+            for kind in [Kind::Normal, Kind::Dev, Kind::Build] {
+                let workspace = with(from, dependency(to, kind));
+                assert_eq!(
+                    violations(&TABLE, &workspace),
+                    [Violation::Framework {
+                        from: from.to_owned(),
+                        to: to.to_owned(),
+                    }],
+                    "{from} -> {to} as {kind}"
+                );
+            }
+        }
+    }
+}
+
+/// SPEC 2.4: Moth names the kit's components, its hosts the kit's adapters
+/// for their host, and none of them the umbrella, a binding, a harness or
+/// a tool; a feature crate names no other, and a host no other host.
+#[test]
+fn moth_names_the_components_and_nothing_above_them() {
+    let named = with_each(&[
+        ("lunarlight-moth", "lunarlight-http"),
+        ("lunarlight-moth-sql", "lunarlight-moth"),
+        ("lunarlight-moth-queue", "lunarlight-backoff"),
+        ("lunarlight-moth-tokio", "lunarlight-moth"),
+        ("lunarlight-moth-tokio", "lunarlight-moth-sql"),
+        ("lunarlight-moth-tokio", "lunarlight-egress-tokio"),
+        ("lunarlight-moth-tokio", "lunarlight-store-postgres"),
+        ("lunarlight-moth-workers", "lunarlight-store-d1"),
+    ]);
+    assert_eq!(violations(&TABLE, &named), []);
+    for above in [
+        "lunarlight",
+        "lunarlight-bridge",
+        "lunarlight-fuzz",
+        "lunarlight-check",
+    ] {
+        let workspace = with_each(&[
+            ("lunarlight-moth", above),
+            ("lunarlight-moth-tokio", above),
+        ]);
+        assert_eq!(
+            violations(&TABLE, &workspace),
+            [
+                upward("lunarlight-moth", above),
+                upward("lunarlight-moth-tokio", above),
+            ]
+        );
+    }
+    let beside = with_each(&[
+        ("lunarlight-moth-sql", "lunarlight-moth-queue"),
+        ("lunarlight-moth-sql", "lunarlight-moth-tokio"),
+        ("lunarlight-moth-tokio", "lunarlight-moth-workers"),
+        ("lunarlight-moth", "lunarlight-moth-sql"),
+    ]);
+    assert_eq!(
+        violations(&TABLE, &beside),
+        [
+            upward("lunarlight-moth", "lunarlight-moth-sql"),
+            sideways("lunarlight-moth-sql", "lunarlight-moth-queue"),
+            upward("lunarlight-moth-sql", "lunarlight-moth-tokio"),
+            sideways("lunarlight-moth-tokio", "lunarlight-moth-workers"),
+        ]
+    );
+}
+
+/// SPEC 2.4: Moth's core and its feature crates take a port and let the
+/// host hand over the adapter, as a core crate of the kit does.
+#[test]
+fn moth_s_core_and_features_name_an_adapter_only_for_their_tests() {
+    for from in ["lunarlight-moth", "lunarlight-moth-sql"] {
+        let workspace = with(
+            from,
+            dependency("lunarlight-store-postgres", Kind::Normal),
+        );
+        assert_eq!(
+            violations(&TABLE, &workspace),
+            [adapter(from, "lunarlight-store-postgres", Kind::Normal)]
+        );
+        let tested = with(
+            from,
+            dependency("lunarlight-store-postgres", Kind::Dev),
+        );
+        assert_eq!(violations(&TABLE, &tested), []);
+    }
+}
+
+/// ADR-0012, decision 3: Moth's core and its feature crates reach no
+/// runtime, and its hosts may.
+#[test]
+fn moth_s_core_and_features_reach_no_runtime_and_its_hosts_may() {
+    let chain = vec!["hyper".to_owned(), "tokio".to_owned()];
+    let mut workspace = placed();
+    for package in &mut workspace.packages {
+        if package.name.starts_with("lunarlight-moth") {
+            package.reaches.insert("tokio".to_owned(), chain.clone());
+        }
+    }
+    let runtime = |from: &str| Violation::Runtime {
+        from: from.to_owned(),
+        what: "an async runtime",
+        chain: chain.clone(),
+    };
+    assert_eq!(
+        violations(&TABLE, &workspace),
+        [
+            "lunarlight-moth",
+            "lunarlight-moth-sql",
+            "lunarlight-moth-queue",
+            "lunarlight-moth-workflow",
+            "lunarlight-moth-auth",
+            "lunarlight-moth-otel",
+            "lunarlight-moth-contract",
+            "lunarlight-moth-cli",
+        ]
+        .map(runtime)
+    );
+}
+
+/// ADR-0012, decision 4: a crate of Moth names only the outside crates its
+/// own row lists, whatever its layer's list says, and a host's list is the
+/// one that names its runtime.
+#[test]
+fn a_crate_of_moth_names_only_the_outside_crates_its_row_lists() {
+    let listed = with_each(&[
+        ("lunarlight-moth", "http"),
+        ("lunarlight-moth", "serde"),
+        ("lunarlight-moth", "serde_json"),
+        ("lunarlight-moth-cli", "clap"),
+        ("lunarlight-moth-tokio", "http"),
+        ("lunarlight-moth-tokio", "hyper"),
+        ("lunarlight-moth-tokio", "tokio"),
+        ("lunarlight-moth-workers", "worker"),
+        ("lunarlight-moth-spin", "wasip2"),
+        ("lunarlight-moth-spin", "wit-bindgen"),
+        ("lunarlight-moth-fastly", "fastly"),
+        ("lunarlight-moth-lambda", "jiff"),
+        ("lunarlight-moth-lambda", "tokio"),
+    ]);
+    assert_eq!(violations(&TABLE, &listed), []);
+    for kind in [Kind::Normal, Kind::Build] {
+        for (from, to) in [
+            ("lunarlight-moth", "regex"),
+            ("lunarlight-moth", "tokio"),
+            ("lunarlight-moth-sql", "http"),
+            ("lunarlight-moth-cli", "tokio"),
+            ("lunarlight-moth-tokio", "worker"),
+            ("lunarlight-moth-workers", "tokio"),
+            ("lunarlight-moth-lambda", "lambda_runtime"),
+        ] {
+            let workspace = with(from, dependency(to, kind));
+            assert_eq!(
+                violations(&TABLE, &workspace),
+                [unlisted_by_row(from, to)],
+                "{from} -> {to} as {kind}"
+            );
+        }
+    }
+    let tested = with("lunarlight-moth-sql", dependency("tokio", Kind::Dev));
+    assert_eq!(violations(&TABLE, &tested), [], "its tests may name any");
+}
