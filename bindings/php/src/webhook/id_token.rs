@@ -10,7 +10,7 @@ use lunarlight_bridge::webhook as bridge;
 use lunarlight_secret::Secret;
 use serde_json::{Map, Value, json};
 
-use super::{Jwks, Verified, refusal};
+use super::{Jwks, OPENID, Verified, refusal};
 use crate::{bridged, failure, time};
 
 /// What a token is called where it is refused as malformed.
@@ -331,7 +331,7 @@ impl IdToken {
     /// That it was presented, which token it is, and until when it holds.
     #[php(getter)]
     pub fn get_verified(&self) -> Verified {
-        Verified::from(self.0.verified())
+        Verified::under(OPENID, self.0.verified())
     }
 
     /// Who it is about, at its issuer.

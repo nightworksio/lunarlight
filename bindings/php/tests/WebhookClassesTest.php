@@ -125,6 +125,8 @@ final class WebhookClassesTest extends TestCase
         self::assertSame(['X-Sig' => 'sha1=' . base64_encode(hash_hmac('sha1', 'a', 'key', true))], $headers);
         $verified = new Verifier($scheme, 'key')->verify($headers, 'a', null, new Stopped($at));
         self::assertSame(Proof::Signed, $verified->proof);
+        // A scheme made here is named by its header, as it was given.
+        self::assertSame('X-Sig', $verified->scheme);
     }
 
     public function testADeliverySignedWithAPrivateKeyIsVerifiedWithItsPublicHalf(): void
@@ -138,6 +140,7 @@ final class WebhookClassesTest extends TestCase
         self::assertSame('1767225600', $headers['x-signature-timestamp']);
         $verified = new Verifier('discord', self::PUBLIC)->verify($headers, 'a', null, new Stopped($at));
         self::assertSame(Proof::Signed, $verified->proof);
+        self::assertSame('discord', $verified->scheme);
         try {
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             new Signer('discord', 42);
@@ -176,7 +179,11 @@ final class WebhookClassesTest extends TestCase
         $verifier = new Verifier(Scheme::token('X-Token'), '42');
         $at = Stopped::at(self::AT);
         // @phpstan-ignore argument.type (a header PHP writes as a text, on purpose)
-        self::assertSame(Proof::Presented, $verifier->verify(['X-Token' => 42], '', null, $at)->proof);
+        $presented = $verifier->verify(['X-Token' => 42], '', null, $at);
+        self::assertSame(Proof::Presented, $presented->proof);
+        // A presented token names no id, and its scheme tells whose it is.
+        self::assertNull($presented->id);
+        self::assertSame('X-Token', $presented->scheme);
         // @phpstan-ignore argument.type (a header PHP writes as a text, on purpose)
         self::assertSame(Proof::Presented, $verifier->verify(['X-Token' => [42]], '', null, $at)->proof);
         // A null is a header that is there with no value: not missing, and not the token.
@@ -215,7 +222,9 @@ final class WebhookClassesTest extends TestCase
         [$audience, $email] = [$given->text('audience'), $given->text('email')];
         $google = new OpenId(['https://accounts.google.com'], $audience, $email);
         foreach ([OpenId::google($audience, $email), $google] as $expected) {
-            self::assertSame(Proof::Presented, $expected->verify($headers, $keys, $clock)->proof);
+            $verified = $expected->verify($headers, $keys, $clock);
+            self::assertSame(Proof::Presented, $verified->proof);
+            self::assertSame('openid', $verified->scheme);
         }
         try {
             new OpenId(['https://issuer.example'], $audience, $email)->verify($headers, $keys, $clock);
@@ -256,6 +265,7 @@ final class WebhookClassesTest extends TestCase
         self::assertSame('true', $checked->claim('ref_protected'));
         self::assertNull($checked->claim('environment'));
         self::assertSame(Proof::Presented, $checked->verified->proof);
+        self::assertSame('openid', $checked->verified->scheme);
         // Its expiry, and the minute of leeway the rules allow where they name none.
         self::assertEquals(new DateTimeImmutable('@1800000360'), $checked->verified->until);
     }
@@ -310,6 +320,7 @@ final class WebhookClassesTest extends TestCase
         self::assertSame('https://smba.trafficmanager.net/emea/', $checked->claim('serviceurl'));
         self::assertNull($checked->claim('serviceUrl'));
         self::assertSame(Proof::Presented, $checked->verified->proof);
+        self::assertSame('openid', $checked->verified->scheme);
         // Five minutes past its expiry, the leeway the framework names.
         self::assertEquals(new DateTimeImmutable('@1800003900'), $checked->verified->until);
         foreach ([

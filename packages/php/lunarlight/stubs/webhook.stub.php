@@ -263,6 +263,9 @@ namespace Lunarlight\Native\Webhook {
 
     final class Verified
     {
+        /** A vendor's of the catalogue, the header of a scheme made here, or `openid` for a token. */
+        public readonly string $scheme;
+
         public readonly \Lunarlight\Webhook\Proof $proof;
 
         public readonly ?string $id;

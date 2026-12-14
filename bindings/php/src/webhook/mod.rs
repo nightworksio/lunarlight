@@ -8,7 +8,8 @@
 //! and screens a token with no key into a `Screened`. `BotFramework` checks
 //! the token the Bot Framework sends with an activity into an `IdToken`. Where a class takes one of the enums,
 //! `Vendor`, `Hash` or `Encoding`, it takes the case or its value;
-//! `Verified::$proof` is a `Proof`. A refusal is a `Refused`, of the same
+//! `Verified::$proof` is a `Proof`, and `Verified::$scheme` names the
+//! scheme it was checked under. A refusal is a `Refused`, of the same
 //! reason in every language, with its `Timing` where a time is not
 //! accepted, and a refusal to sign an `Unsigned`.
 //!
@@ -57,6 +58,11 @@ pub(crate) use seen::Seen;
 #[cfg(feature = "webhook-sign")]
 pub(crate) use unsigned::Unsigned;
 pub(crate) use verified::Verified;
+
+/// The name of the scheme a token is checked under, as the engine names
+/// it: what a delivery an `OpenId`, an `IdTokenRules` or a `BotFramework`
+/// checked says it was checked under.
+const OPENID: &str = "openid";
 
 /// The classes of the component, and of signing where the build carries it.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -253,6 +259,17 @@ impl Made {
         };
         request.insert(name.to_owned(), scheme);
     }
+
+    /// The vendor's name, or the header of a scheme made here: the name
+    /// the engine gives the scheme.
+    fn name(&self) -> &str {
+        match self {
+            Self::Vendor(name)
+            | Self::Body { header: name, .. }
+            | Self::Stamped { header: name, .. }
+            | Self::Token(name) => name,
+        }
+    }
 }
 
 /// How one vendor proves that a delivery is its own.
@@ -363,12 +380,7 @@ impl Scheme {
     /// The vendor's name, or the header of a scheme made here.
     #[php(getter)]
     pub fn get_name(&self) -> String {
-        match &self.0 {
-            Made::Vendor(name)
-            | Made::Body { header: name, .. }
-            | Made::Stamped { header: name, .. }
-            | Made::Token(name) => name.clone(),
-        }
+        self.0.name().to_owned()
     }
 }
 
@@ -441,7 +453,7 @@ impl Verifier {
             sent.written(&mut request);
         }
         bridge::verify(&Value::Object(request).to_string(), body.into())
-            .map(Verified::from)
+            .map(|verified| Verified::under(self.scheme.name(), verified))
             .map_err(|failure| refusal(&failure))
     }
 }
@@ -539,7 +551,7 @@ impl OpenId {
             fields.insert("issuers".to_owned(), json!(issuers));
         }
         bridge::verify_token(&request.to_string())
-            .map(Verified::from)
+            .map(|verified| Verified::under(OPENID, verified))
             .map_err(|failure| refusal(&failure))
     }
 }
