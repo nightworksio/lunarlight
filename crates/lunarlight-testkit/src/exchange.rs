@@ -72,7 +72,7 @@ pub struct Driven<T, E> {
 /// stopped; what is left is the test's to read.
 ///
 /// ```
-/// use lunarlight_http::{HttpError, Response};
+/// use lunarlight_http::HttpError;
 /// use lunarlight_testkit::exchange::{Each, driven, response};
 ///
 /// let mut flow = Each::<HttpError>::new(["https://api.example/a", "https://api.example/b"]);
