@@ -59,21 +59,24 @@ class Cursor {
         }
     }
 
-    /** The number the next `count` characters write, from `least` to `most`. */
-    number(count: number, least: number, most: number): number {
+    /** The number the next `count` characters write, of at most `most`. */
+    number(count: number, most: number): number {
         const digits = this.rest.slice(0, count);
         this.at += count;
         const value = Number(digits);
-        if (!new RegExp(String.raw`^\d{${count}}$`).test(digits) || value < least || value > most) {
+        if (!new RegExp(String.raw`^\d{${count}}$`).test(digits) || value > most) {
             refuse();
         }
         return value;
     }
 
-    /** Which of `names` the next three letters are, in any case. */
+    /**
+     * Which of `names` the next three letters are, in any case: only ASCII is lowered, so the three
+     * characters of a name are three letters.
+     */
     name(names: readonly string[]): number {
         const found = names.indexOf(lower(this.rest.slice(0, 3)));
-        if (found < 0 || !/^[a-zA-Z]{3}/.test(this.rest)) {
+        if (found < 0) {
             refuse();
         }
         this.at += 3;
@@ -103,36 +106,32 @@ export function rfc2822(text: string): number | undefined {
 }
 
 function read(cursor: Cursor): number {
-    if (cursor.rest === '') {
-        refuse();
-    }
     cursor.space();
     const weekday = weekdayOf(cursor);
-    const day = cursor.number(/^\d\d/.test(cursor.rest) ? 2 : 1, 1, 31);
+    // A day of 0 is the last of the month before, which the date's check below refuses.
+    const day = cursor.number(/^\d\d/.test(cursor.rest) ? 2 : 1, 31);
     cursor.needSpace();
-    if (cursor.rest.length < 3) {
-        refuse();
-    }
     const month = cursor.name(MONTHS);
     cursor.needSpace();
-    // The digits written, as far as four: up to the first character that is none, or the end.
-    const digits = Math.min(cursor.rest.search(/\D|$/), 4);
+    // The digits written, as far as four: up to the first character that is none. A year is
+    // followed by white space, so one that runs to the end of the text is no year.
+    const digits = Math.min(cursor.rest.search(/\D/), 4);
     if (digits < 2) {
         refuse();
     }
-    const year = yearOf(cursor.number(digits, 0, 9999), digits);
+    const year = yearOf(cursor.number(digits, 9999), digits);
     cursor.needSpace();
-    const hour = cursor.number(2, 0, 23);
+    const hour = cursor.number(2, 23);
     cursor.space();
     cursor.expect(':');
     cursor.space();
-    const minute = cursor.number(2, 0, 59);
+    const minute = cursor.number(2, 59);
     let second = 0;
     const spaced = cursor.space();
     if (cursor.rest.startsWith(':')) {
         cursor.expect(':');
         cursor.space();
-        second = Math.min(cursor.number(2, 0, 60), 59);
+        second = Math.min(cursor.number(2, 60), 59);
         cursor.needSpace();
     } else if (!spaced) {
         refuse();
@@ -157,9 +156,6 @@ function weekdayOf(cursor: Cursor): number | undefined {
     if (/^\d/.test(cursor.rest)) {
         return undefined;
     }
-    if (cursor.rest.length < 4) {
-        refuse();
-    }
     const weekday = cursor.name(WEEKDAYS);
     cursor.space();
     cursor.expect(',');
@@ -180,8 +176,8 @@ function zone(cursor: Cursor): number {
     const sign = cursor.rest[0];
     if (sign === '+' || sign === '-') {
         cursor.at += 1;
-        const hours = cursor.number(2, 0, 25);
-        const minutes = cursor.number(2, 0, 59);
+        const hours = cursor.number(2, 25);
+        const minutes = cursor.number(2, 59);
         return (sign === '-' ? -1 : 1) * (hours * 60 + minutes);
     }
     // At most five characters, up to the first white space.

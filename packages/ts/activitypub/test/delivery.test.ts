@@ -1,10 +1,11 @@
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { type HttpRequest, exposedBody, headerIn } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { kindOf } from '../../tools/thrown.ts';
 import {
+    ActivityPubError,
     BOUNDS,
     COVERED,
     Ids,
@@ -13,7 +14,9 @@ import {
     Owned,
     Presented,
     PublicKey,
+    type Signed,
     answered,
+    documentOf,
     outbox,
     rules,
     signingJwk,
@@ -420,4 +423,101 @@ test('a signature by an ECDSA key is checked where it names the algorithm, and o
     expect(verified.actor).toBe(ACTOR);
     const ed = await inbox.check(renamed(await delivered()), clock);
     await expect(ed.verify(owned, rules())).rejects.toMatchObject({ kind: 'algorithm' });
+});
+
+test('a delivery that carries no digest of its body is refused, and each line of one is checked', async () => {
+    const delivery = received(await delivered());
+    const inbox = new Inbox('inbox.example');
+    const headers = delivery.headers.filter(([name]) => !/^(?:content-)?digest$/iu.test(name));
+    await expect(inbox.check({ ...delivery, headers }, clock)).rejects.toMatchObject({
+        kind: 'missing',
+    });
+    const wrong: [string, string] = ['Digest', `SHA-256=${btoa('\0'.repeat(32))}`];
+    const twice = { ...delivery, headers: [...delivery.headers, wrong] };
+    await expect(inbox.check(twice, clock)).rejects.toMatchObject({ kind: 'digest_mismatch' });
+});
+
+test('a signature that names an algorithm is verified by a key of that algorithm alone', async () => {
+    const inbox = new Inbox('inbox.example');
+    const request = outbox.delivery('https://inbox.example/inbox', FOLLOW, new Ids(), 'tester/1.0');
+    /** A delivery signed by a new key made as `made` says, named `named`, and the key's PEM. */
+    const signedBy = async (
+        made: RsaHashedKeyGenParams | EcKeyGenParams,
+        named: string | undefined,
+    ): Promise<[Signed, string]> => {
+        const pair = await crypto.subtle.generateKey(made, true, ['sign', 'verify']);
+        const jwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
+        const spki = new Uint8Array(await crypto.subtle.exportKey('spki', pair.publicKey));
+        const pem = `-----BEGIN PUBLIC KEY-----\n${btoa(String.fromCharCode(...spki))}\n-----END PUBLIC KEY-----\n`;
+        const sent = received(
+            await outbox.sign(
+                request,
+                KEY,
+                await signingJwk(Secret.of(JSON.stringify(jwk))),
+                clock,
+            ),
+        );
+        const headers = sent.headers.map(([name, value]): [string, string] => [
+            name,
+            name === 'Signature'
+                ? value.replace(
+                      /,algorithm="[^"]*"/u,
+                      named === undefined ? '' : `,algorithm="${named}"`,
+                  )
+                : value,
+        ]);
+        return [await inbox.check({ ...sent, headers }, clock), pem];
+    };
+    const rsa: RsaHashedKeyGenParams = {
+        name: 'RSASSA-PKCS1-v1_5',
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: 'SHA-256',
+    };
+    const ec: EcKeyGenParams = { name: 'ECDSA', namedCurve: 'P-256' };
+    for (const [made, named, verified] of [
+        [rsa, undefined, true],
+        [rsa, 'rsa-sha256', true],
+        [rsa, 'ecdsa-sha256', false],
+        [ec, 'rsa-sha256', false],
+    ] as const) {
+        const [signed, pem] = await signedBy(made, named);
+        const verifying = signed.verify(new Owned(KEY, ACTOR, PublicKey.fromPem(pem)), rules());
+        if (verified) {
+            expect((await verifying).actor).toBe(ACTOR);
+        } else {
+            await expect(verifying).rejects.toMatchObject({
+                kind: 'algorithm',
+                message:
+                    "the delivery's signature is refused: the signature's algorithm does not name the algorithm its key is used with",
+            });
+        }
+    }
+});
+
+test('a request with an empty body is signed with no digest', async () => {
+    const empty = asked('POST', 'https://social.example/inbox', '');
+    const signed = await outbox.sign(empty, KEY, await signingJwk(Secret.of(JWK)), clock);
+    expect(signed.headers.map(([name]) => name)).not.toContain('Digest');
+});
+
+test('each refusal says its reason, and the signature’s own where it has one', async () => {
+    expect(new ActivityPubError('shape').name).toBe('ActivityPubError');
+    const shape = 'the document has a member that is not of the type it must be';
+    expect(new ActivityPubError('shape').message).toBe(shape);
+    expect(new ActivityPubError('shape', 404).message).toBe(`${shape} (404)`);
+    const key = { ...(await signingJwk(Secret.of(JWK))), kind: 'ml_dsa_65' } as const;
+    const post = asked('POST', 'https://social.example/inbox', FOLLOW);
+    await expect(outbox.sign(post, KEY, key, clock)).rejects.toMatchObject({
+        message:
+            "the delivery's signature is refused: the key is of a kind no delivery is signed with",
+    });
+    expect(documentOf('#main-key')).toBe('');
+    const refusing = vi.spyOn(crypto.subtle, 'sign').mockRejectedValue(new Error('refused'));
+    const signing = await signingJwk(Secret.of(JWK));
+    await expect(outbox.sign(post, KEY, signing, clock)).rejects.toMatchObject({
+        kind: 'crypto',
+        message: "the delivery's signature is refused: the implementation refused the key",
+    });
+    refusing.mockRestore();
 });

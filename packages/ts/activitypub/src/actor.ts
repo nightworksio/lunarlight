@@ -49,28 +49,26 @@ function acting(node: JsonObject): boolean {
 }
 
 /** The keys `actor` lists under `publicKey`: one object, or a list of them. */
-function listed(actor: JsonObject): readonly Json[] {
+function listed(actor: JsonObject): readonly (Json | undefined)[] {
     const keys = member(actor, 'publicKey');
-    if (keys === undefined) {
-        return [];
-    }
     if (Array.isArray(keys)) {
         return keys as readonly Json[];
     }
-    if (isObject(keys)) {
+    // An actor that lists no key lists one with no id, which nothing takes.
+    if (keys === undefined || isObject(keys)) {
         return [keys];
     }
     throw refused('shape');
 }
 
 /** The id a listed key has, where it is an object with one. */
-function keyIdOf(key: Json): string | undefined {
+function keyIdOf(key: Json | undefined): string | undefined {
     const id = isObject(key) ? key.member('id') : undefined;
     return typeof id === 'string' ? id : undefined;
 }
 
 /** The owner a listed key names, where it names one. */
-function ownerOf(key: Json): string | undefined {
+function ownerOf(key: Json | undefined): string | undefined {
     return isObject(key) ? idOf(key.member('owner')) : undefined;
 }
 

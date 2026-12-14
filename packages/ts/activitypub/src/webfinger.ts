@@ -62,8 +62,9 @@ export class Account {
         const at = bare.lastIndexOf('@');
         const user = bare.slice(0, Math.max(at, 0));
         const host = bare.slice(at + 1);
+        // Without an `@`, the user is empty, which is no user.
         const plain = /^[!-~]+$/.test(user) && !UNSAFE.test(user);
-        if (at < 0 || !plain || !writtenHost(host)) {
+        if (!plain || !writtenHost(host)) {
             throw refused('bad_resource');
         }
         return new Account(user, lower(host));
@@ -324,8 +325,9 @@ export class Jrd {
     names(resource: Resource): boolean {
         const uri = resource.uri();
         const account = resource.account !== undefined;
-        return [...(this.subject === undefined ? [] : [this.subject]), ...this.aliases].some(
-            (named) => named === uri || (account && lower(named) === lower(uri)),
+        return [this.subject, ...this.aliases].some(
+            (named) =>
+                named !== undefined && (named === uri || (account && lower(named) === lower(uri))),
         );
     }
 

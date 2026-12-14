@@ -138,24 +138,21 @@ export class Inbox {
 /**
  * Nothing where every digest `headers` carry names `body`, the one the signature does not cover
  * too: a reader that trusts the other field would take another body for the one that was signed.
+ * A body's signature covers one of them, so a delivery that carries neither is refused as missing
+ * what its signature covers.
  */
 async function digested(headers: Headers, body: Bytes): Promise<void> {
-    let carried = false;
     for (const [name, check] of [
         ['digest', checkDigest],
         ['content-digest', checkContentDigest],
     ] as const) {
         const lines = headerValues(headers, name);
         if (lines.length > 0) {
-            carried = true;
             const wrong = await check(lines.join(', '), body, MOST_DIGEST);
             if (wrong !== undefined) {
                 throw refused(wrong);
             }
         }
-    }
-    if (!carried) {
-        throw refusal('missing');
     }
 }
 

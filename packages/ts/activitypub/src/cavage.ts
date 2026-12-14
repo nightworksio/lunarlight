@@ -192,7 +192,8 @@ function read(value: string, bounds: Bounds): Presented {
         throw refusal('malformed');
     }
     const keyId = parameters.get('keyId');
-    const signature = fromBase64(parameters.get('signature') ?? '');
+    const written = parameters.get('signature');
+    const signature = written === undefined ? undefined : fromBase64(written);
     if (keyId === undefined || keyId === '' || signature === undefined || signature.length === 0) {
         throw refusal('malformed');
     }
@@ -234,26 +235,29 @@ function stamp(written: string | undefined): Stamp | undefined {
 /** The parameters of `header`, each a name and its value without its quotes; nothing where it is not a list of them, or names one twice. */
 function parametersOf(header: string): Map<string, string> | undefined {
     const found = new Map<string, string>();
+    // The header's end holds no space, so trimming what is left of it trims its start alone.
     let rest = trimmed(header, SPACE);
     while (rest !== '') {
         const at = rest.indexOf('=');
+        // Without an `=`, the key is empty, which is no key.
         const key = trimmedEnd(rest.slice(0, Math.max(at, 0)), SPACE);
-        if (at < 0 || !/^[a-zA-Z0-9]+$/.test(key) || found.has(key)) {
+        if (!/^[a-zA-Z0-9]+$/.test(key) || found.has(key)) {
             return undefined;
         }
-        const read = valueOf(rest.slice(at + 1).replace(/^[ \t]+/, ''));
+        const read = valueOf(trimmed(rest.slice(at + 1), SPACE));
         if (read === undefined) {
             return undefined;
         }
         found.set(key, read.value);
-        rest = read.after.replace(/^[ \t]+/, '');
+        rest = trimmed(read.after, SPACE);
         if (rest.startsWith(',')) {
-            rest = rest.slice(1).replace(/^[ \t]+/, '');
+            rest = trimmed(rest.slice(1), SPACE);
         } else if (rest !== '') {
             return undefined;
         }
     }
-    return found.size === 0 ? undefined : found;
+    // A header of no parameters names no key, which is refused as one without.
+    return found;
 }
 
 /**
@@ -262,10 +266,9 @@ function parametersOf(header: string): Map<string, string> | undefined {
  */
 function valueOf(text: string): { value: string; after: string } | undefined {
     if (text.startsWith('"')) {
+        // A value never closed leaves its opening quote after it, which nothing reads on from.
         const close = text.indexOf('"', 1);
-        return close < 0
-            ? undefined
-            : { value: text.slice(1, close), after: text.slice(close + 1) };
+        return { value: text.slice(1, close), after: text.slice(close + 1) };
     }
     const end = text.includes(',') ? text.indexOf(',') : text.length;
     const value = trimmedEnd(text.slice(0, end), SPACE);
@@ -333,19 +336,22 @@ export function signingString(
 /** The value `(request-target)` covers: the method in lower case, a space, and the path and the query as they were sent. */
 function requestTarget(request: Target): string {
     const parts = split(request.target);
-    const scheme = parts.scheme ?? '';
-    const authority = parts.authority ?? '';
+    const { scheme, authority } = parts;
+    if (
+        scheme === undefined ||
+        authority === undefined ||
+        !/^[a-zA-Z][a-zA-Z0-9+\-.]*$/.test(scheme) ||
+        authority.includes('@')
+    ) {
+        throw refusal('target');
+    }
+    // The port follows the last colon, where it is after the brackets of an IPv6 host.
     const colon = authority.lastIndexOf(':');
-    const bracket = authority.lastIndexOf(']');
-    const host = colon > bracket ? authority.slice(0, colon) : authority;
-    const port = colon > bracket ? authority.slice(colon + 1) : '';
-    const sound =
-        /^[a-zA-Z][a-zA-Z0-9+\-.]*$/.test(scheme) &&
-        parts.authority !== undefined &&
-        !authority.includes('@') &&
-        host !== '' &&
-        /^\d*$/.test(port);
-    if (!sound) {
+    const [host, port] =
+        colon > authority.lastIndexOf(']')
+            ? [authority.slice(0, colon), authority.slice(colon + 1)]
+            : [authority, ''];
+    if (host === '' || !/^\d*$/.test(port)) {
         throw refusal('target');
     }
     const path = parts.path === '' ? '/' : parts.path;
@@ -376,7 +382,8 @@ function unfolded(value: string): string {
             return out + rest;
         }
         out += `${trimmedEnd(rest.slice(0, fold.index), SPACE)} `;
-        rest = next.replace(/^[ \t]+/, '');
+        // The value's end holds no space, so this trims the start of what follows the fold.
+        rest = trimmed(next, SPACE);
     }
 }
 
@@ -386,7 +393,7 @@ function unfolded(value: string): string {
  * refused before anything is signed.
  */
 export function header(keyId: string, algorithm: Named, covered: readonly string[]): string {
-    if (keyId === '' || !/^[ -!#-~]+$/.test(keyId)) {
+    if (!/^[ -!#-~]+$/.test(keyId)) {
         throw refusal('key_id');
     }
     return [`keyId="${keyId}"`, `algorithm="${algorithm}"`, `headers="${covered.join(' ')}"`].join(

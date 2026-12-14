@@ -96,11 +96,6 @@ export function bytesOf(body: Body): Bytes {
 
 /** `body` read as a JSON object within `limits`, with no key written twice. */
 export function object(body: Body, limits: Limits): JsonObject {
-    // A text of more UTF-16 code units than the bound is longer in bytes too, and is refused before
-    // it is encoded.
-    if (typeof body === 'string' && body.length > limits.mostBytes()) {
-        throw refused('too_large');
-    }
     const within = new JsonLimits().bytes(limits.mostBytes()).depth(limits.mostDepth());
     try {
         // An object, which `parseObject` reads alone, is read as a `JsonObject`.
@@ -182,11 +177,14 @@ export function count(node: Json | undefined, key: string): number | undefined {
     if (found === undefined) {
         return undefined;
     }
-    const raw = found instanceof JsonNumber ? found.written : '';
-    if (!/^\d+$/.test(raw) || Number(raw) > MOST_COUNT) {
+    if (
+        !(found instanceof JsonNumber) ||
+        !/^\d+$/.test(found.written) ||
+        Number(found.written) > MOST_COUNT
+    ) {
         throw refused('shape');
     }
-    return Number(raw);
+    return Number(found.written);
 }
 
 /** The strings `node`, a list, holds; refused where it is not a list of strings. */

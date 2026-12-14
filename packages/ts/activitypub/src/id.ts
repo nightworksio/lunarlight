@@ -33,10 +33,13 @@ export function parsed(text: string): URL | undefined {
     }
 }
 
-/** Whether the host of `url` is a name, and not an address. */
+/**
+ * Whether the host of `url` is a name, and not an address. An empty host, or one that ends in a
+ * dot, has an empty last label, which is read as a number.
+ */
 export function named(url: URL): boolean {
     const last = url.hostname.slice(url.hostname.lastIndexOf('.') + 1);
-    return url.hostname !== '' && !url.hostname.startsWith('[') && !numeric(last);
+    return !url.hostname.startsWith('[') && !numeric(last);
 }
 
 /**
@@ -84,8 +87,7 @@ export class Ids {
             url.href === id &&
             (this.#ports || url.port === '') &&
             !hasLogin(id) &&
-            HostName.is(url.hostname) &&
-            !url.hostname.endsWith('.');
+            HostName.is(url.hostname);
         return sound
             ? { scheme, host: url.hostname, port: url.port === '' ? undefined : url.port }
             : undefined;

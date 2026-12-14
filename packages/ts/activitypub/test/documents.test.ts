@@ -376,6 +376,23 @@ test('an actor lists only the keys that are objects with an id and a PEM', () =>
     );
 });
 
+test("a key that names no owner is its actor's, and every type of actor lists keys", () => {
+    const unowned = { id: KEY_ID, publicKeyPem: PEM };
+    expect(key(actorOf([unowned]), KEY_ID, rules())).toEqual(
+        new Owned(KEY_ID, ANA, PublicKey.fromPem(PEM)),
+    );
+    const claimed = new Claimed(KEY_ID, ANA, PublicKey.fromPem(PEM));
+    expect(claimed.confirm(actorOf(unowned), rules()).actor).toBe(ANA);
+    for (const type of ['Application', 'Group', 'Organization', 'Person', 'Service']) {
+        const actor = Actor.read(actorOf(unowned, { type }), ANA, rules());
+        expect(
+            actor.keys.map((one) => one.id),
+            type,
+        ).toEqual([KEY_ID]);
+    }
+    expect(Actor.read(actorOf(undefined), ANA, rules()).keys).toEqual([]);
+});
+
 test('a count or a reference that is not one is refused, and protocols may be listed one way', () => {
     const software = '"version":"2.1","software":{"name":"x"}';
     expect(
@@ -389,4 +406,73 @@ test('a JRD with no subject names a resource by its aliases', () => {
     const jrd = webfinger.Jrd.read(`{"aliases":["${ANA}"]}`);
     expect(jrd.names(webfinger.Resource.parse(ANA))).toBe(true);
     expect(jrd.names(webfinger.Resource.parse(`${ANA}/2`))).toBe(false);
+});
+
+test('a resource longer than is read, or a URL whose host is no name, is refused', () => {
+    const { MOST_RESOURCE } = webfinger;
+    const user = 'a'.repeat(MOST_RESOURCE - '@a.example'.length);
+    expect(webfinger.Account.parse(`${user}@a.example`).user).toBe(user);
+    expect(kindOf(() => webfinger.Account.parse(`a${user}@a.example`))).toBe('bad_resource');
+    const path = `https://a.example/${'a'.repeat(MOST_RESOURCE)}`;
+    for (const wrong of [path, 'https://\\a.example/', 'https://[::1]/', 'https://a.example./']) {
+        expect(
+            kindOf(() => webfinger.Resource.parse(wrong)),
+            wrong,
+        ).toBe('bad_resource');
+    }
+});
+
+test('a JRD names its actor by the first self link of ActivityPub JSON that has a target', () => {
+    const link = (rel: string, href?: string): object => ({
+        rel,
+        type: media.ACTIVITY_JSON,
+        ...(href === undefined ? {} : { href }),
+    });
+    const jrd = (...links: object[]): webfinger.Jrd =>
+        webfinger.Jrd.read(JSON.stringify({ subject: 'acct:ana@a.example', links }));
+    const self = 'self';
+    expect(jrd(link('profile', 'https://a.example/p'), link(self, ANA)).actor()).toBe(ANA);
+    expect(jrd(link(self), link(self, ANA)).actor()).toBe(ANA);
+    expect(kindOf(() => webfinger.Jrd.read('{"links":[1]}'))).toBe('shape');
+});
+
+test('a document of NodeInfo reads its counts as whole numbers, and its protocols as strings', () => {
+    const software = '"version":"2.0","software":{"name":"x"}';
+    const read = (more: string): nodeinfo.NodeInfo =>
+        nodeinfo.NodeInfo.read(`{${software},${more}}`);
+    for (const total of ['1.5', '1e3', '-1']) {
+        const usage = `"usage":{"users":{"total":${total}}}`;
+        expect(
+            kindOf(() => read(usage)),
+            total,
+        ).toBe('shape');
+    }
+    expect(kindOf(() => read('"protocols":[1]'))).toBe('shape');
+    const both = read('"protocols":{"inbound":["a","b"],"outbound":["b","a","a"]}');
+    expect(both.protocols).toEqual(['a', 'b', 'a']);
+    expect(kindOf(() => nodeinfo.NodeInfo.read('{"version":"2.0"}'))).toBe('missing');
+});
+
+test('a document names the Activity Streams context over HTTPS or plain HTTP', () => {
+    const document = (context: string): string => actorOf([], { '@context': context });
+    expect(Actor.read(document(media.STREAMS_HTTP), ANA, rules()).id).toBe(ANA);
+    expect([media.STREAMS_HTTP, media.PUBLIC, media.LD_JSON]).toEqual([
+        'http://www.w3.org/ns/activitystreams',
+        'https://www.w3.org/ns/activitystreams#Public',
+        'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+    ]);
+});
+
+test('an id is split into its scheme, its host and the port it names', () => {
+    const ids = new Ids(true, true);
+    expect(ids.split('http://a.example:8080/')).toEqual({
+        scheme: 'http',
+        host: 'a.example',
+        port: '8080',
+    });
+    expect(ids.split('https://a.example/')).toEqual({
+        scheme: 'https',
+        host: 'a.example',
+        port: undefined,
+    });
 });

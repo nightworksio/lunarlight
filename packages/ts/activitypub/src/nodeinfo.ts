@@ -164,10 +164,8 @@ export class NodeInfo {
      */
     static read(body: Body, limits: Limits = new Limits()): NodeInfo {
         const root = object(body, limits);
+        // A document with no software has no software's name, which is refused as missing.
         const found = member(root, 'software');
-        if (found === undefined) {
-            throw refused('missing');
-        }
         const software: Software = {
             name: required(found, 'name'),
             version: text(found, 'version'),
@@ -248,7 +246,7 @@ function protocolsOf(found: Json | undefined): readonly string[] {
         }
     }
     // A protocol listed both ways, one right after the other, is one.
-    return both.filter((one, at) => one !== both[at - 1]);
+    return both.reduce<string[]>((kept, one) => (kept.at(-1) === one ? kept : [...kept, one]), []);
 }
 
 /** The discovery document of a server whose NodeInfo document, in schema 2.1, is at `href`, to be served at {@link WELL_KNOWN}. */

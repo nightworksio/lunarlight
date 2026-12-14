@@ -39,8 +39,7 @@ export function isActivityJson(
             return true;
         case 'application/ld+json': {
             // A profile is a list of URIs parted by spaces, and the context is one of them whole.
-            const profiles = (media.parameter('profile') ?? '').split(' ');
-            return profiles.includes(STREAMS);
+            return media.parameter('profile')?.split(' ').includes(STREAMS) === true;
         }
         default:
             return false;
