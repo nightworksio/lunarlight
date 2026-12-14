@@ -1,15 +1,16 @@
 // A value written back as JSON as the Rust crate writes one it read without knowing its shape.
 
-import { byBytes } from '@nightworksio/lunarlight-bytes';
+import { byBytes, LEAST_I64, MOST_U64 } from '@nightworksio/lunarlight-bytes';
 import { type Node, quoted } from '@nightworksio/lunarlight-json';
 
 import { malformed, textIn } from './read.ts';
 
-/** The most a whole number is kept as written: 2^64 - 1. */
-const MOST_UNSIGNED = '18446744073709551615';
-
-/** The least a whole number is kept as written: -2^63. */
-const MOST_NEGATIVE = '9223372036854775808';
+/**
+ * The most characters a whole number that is kept can have: the digits of u64's most, which i64's
+ * least with its sign has as many of. One longer is past the bounds before it is read, so a
+ * stranger's thousand digits are never read as a `bigint`.
+ */
+const LONGEST_WHOLE = String(MOST_U64).length;
 
 /**
  * `node` written back as JSON: no space between its parts, an object's members in the order of
@@ -49,14 +50,11 @@ function object(node: Node): string {
 }
 
 function numberWritten(written: string): string {
-    const whole = /^(-?)(\d+)$/.exec(written);
-    if (whole !== null) {
-        const digits = String(whole[2]);
-        const most = whole[1] === '-' ? MOST_NEGATIVE : MOST_UNSIGNED;
-        const fits =
-            digits.length < most.length || (digits.length === most.length && digits <= most);
+    // A whole number is kept as written from i64's least to u64's most, as the Rust crate keeps it.
+    if (written.length <= LONGEST_WHOLE && /^-?\d+$/.test(written)) {
+        const value = BigInt(written);
         // A negative zero is no integer to the Rust crate: it is the double -0.0.
-        if (fits && written !== '-0') {
+        if (value >= LEAST_I64 && value <= MOST_U64 && written !== '-0') {
             return written;
         }
     }
