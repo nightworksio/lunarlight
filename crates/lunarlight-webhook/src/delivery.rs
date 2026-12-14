@@ -6,6 +6,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use lunarlight_crypto::SharedKey;
+use lunarlight_http::form::{Form, Limits};
 use lunarlight_http::{Authorization, Headers};
 use lunarlight_secret::Secret;
 
@@ -260,7 +261,11 @@ impl Covered<'_> {
                 Part::DecodedUrl => content.extend_from_slice(decoded_url(url).as_bytes()),
                 Part::Fields if body_hash(self.sent).is_some() => {}
                 Part::Fields => {
-                    let fields: BTreeSet<_> = form_urlencoded::parse(self.body).collect();
+                    let form = whole(self.body);
+                    let fields: BTreeSet<_> = form
+                        .fields()
+                        .map(|(name, value)| (name, value.expose().as_str()))
+                        .collect();
                     for (name, value) in fields {
                         content.extend_from_slice(name.as_bytes());
                         content.extend_from_slice(value.as_bytes());
@@ -275,9 +280,19 @@ impl Covered<'_> {
 /// The hash of the body the address names, for a body that is no form.
 fn body_hash(sent: Option<Sent<'_>>) -> Option<String> {
     let (_, query) = sent?.url.split_once('?')?;
-    form_urlencoded::parse(query.as_bytes())
-        .find(|(name, _)| name == BODY_HASH)
-        .map(|(_, hash)| hash.into_owned())
+    whole(query.as_bytes())
+        .all(BODY_HASH)
+        .next()
+        .map(|hash| hash.expose().clone())
+}
+
+/// Every field of the form `written`, as `http` reads one. Its limits are
+/// those it cannot pass: each field is signed, and the whole of it is
+/// already in hand, so a bound would refuse a delivery its vendor signed
+/// and save nothing.
+fn whole(written: &[u8]) -> Form {
+    let limits = Limits::new().bytes(written.len()).fields(written.len());
+    Form::read(written, limits).unwrap_or_default()
 }
 
 /// The time and the signatures in `text`, each as it is written. The time is
