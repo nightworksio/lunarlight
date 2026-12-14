@@ -40,6 +40,9 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["B", "BLE", "E", "F", "I", "N", "PT", "RUF", "SIM", "UP", "W"]
+# An exception keeps the name it has in every language of the kit, `Refused`
+# as much as `TagError`, so a reader of one language finds it in another.
+ignore = ["N818"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["lunarlight", "lunarlight_native", "lunarlight_testing"]
