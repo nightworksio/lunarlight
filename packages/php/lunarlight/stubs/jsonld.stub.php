@@ -40,27 +40,6 @@ namespace Lunarlight\JsonLd {
     }
 
     /**
-     * Why a text is not JSON that is written into a script: the JSON reader's refusal of it, by its
-     * kind and its place. It holds nothing of the text. Only the extension makes one.
-     */
-    final class JsonError extends RuntimeException
-    {
-        /** Where it is, in bytes from the start of the text. */
-        public readonly int $at;
-
-        /**
-         * The line of the text {@see JsonError::$at} is on, counted from 1. It is no `$line`, which an
-         * exception holds for the line of PHP it was made on.
-         */
-        public readonly int $jsonLine;
-
-        private function __construct() {}
-
-        /** What is wrong, by the name the JSON reader gives it in every language. */
-        public function kind(): string {}
-    }
-
-    /**
      * How a page is read: how deep its elements, how far into each block a node is taken, the limits
      * each block's JSON is read within, and the vocabularies whose full IRIs name a type by its name.
      * Each method that sets one answers new options.
@@ -180,23 +159,33 @@ namespace Lunarlight\JsonLd {
     }
 
     /**
-     * A block that is not JSON, or is past the options' limits, and why. It holds nothing of the
-     * block. Only the extension makes one.
+     * A block that is not JSON, or is past the options' limits, and why: the JSON reader's refusal of
+     * it, read as a {@see \Lunarlight\Json\JsonError} reads one. It holds nothing of the block. Only
+     * the extension makes one.
      */
     final class Skipped
     {
         /** The index of the block among the page's blocks, counted from 0. */
         public readonly int $block;
 
+        /** Why its JSON is refused. */
+        public readonly \Lunarlight\Json\Reason $reason;
+
         /** Where its JSON is refused, in bytes of the block's text. */
         public readonly int $at;
 
         /** The line of the block's text {@see Skipped::$at} is on, counted from 1. */
-        public readonly int $jsonLine;
+        public readonly int $textLine;
+
+        /** The limit passed, for a block too large or too deep. */
+        public readonly ?int $limit;
 
         private function __construct() {}
 
-        /** Why, by the name the JSON reader gives it in every language. */
+        /** Why its JSON is refused. */
+        public function reason(): \Lunarlight\Json\Reason {}
+
+        /** Why, in `snake_case`: the name of the reason, the same in every language. */
         public function kind(): string {}
     }
 
@@ -354,7 +343,7 @@ namespace Lunarlight\JsonLd {
          * no value can end the element or open a comment in it, and a byte order mark before it left
          * out. It is read first, within the JSON limits of `options`, or the crate's own.
          *
-         * @throws JsonError where the text is not one JSON value, or is past the limits
+         * @throws \Lunarlight\Json\JsonError where the text is not one JSON value, or is past the limits
          */
         public static function text(#[SensitiveParameter] string $json, ?Options $options = null): string {}
 
@@ -362,7 +351,7 @@ namespace Lunarlight\JsonLd {
          * `json` as a whole `<script type="application/ld+json">` element, its text written by
          * {@see Script::text()}.
          *
-         * @throws JsonError as {@see Script::text()} throws one
+         * @throws \Lunarlight\Json\JsonError as {@see Script::text()} throws one
          */
         public static function element(#[SensitiveParameter] string $json, ?Options $options = null): string {}
     }

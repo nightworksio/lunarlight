@@ -6,7 +6,8 @@
 //! U+FFFD for what is not, as the crate reads a text. What a block says may
 //! be anything a page holds, so a block and a node show where they are and
 //! never what they say: their texts are methods, not properties, and a
-//! refusal holds numbers at most.
+//! refusal holds numbers at most. A text that is not JSON, a script's or a
+//! block's, is refused as `json` refuses it, with its `JsonError`.
 
 mod duration;
 mod options;
@@ -18,14 +19,13 @@ use ext_php_rs::builders::ModuleBuilder;
 pub(crate) use duration::{Duration, DurationError, DurationReason};
 pub(crate) use options::Options;
 pub(crate) use page::{Block, Node, Page, Skipped, Stop};
-pub(crate) use script::{JsonError, Script};
+pub(crate) use script::Script;
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<DurationReason>()
         .class::<DurationError>()
-        .class::<JsonError>()
         .class::<Options>()
         .class::<Block>()
         .class::<Stop>()

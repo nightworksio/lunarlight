@@ -53,7 +53,6 @@ use Lunarlight\Json;
 use Lunarlight\JsonLd\Block;
 use Lunarlight\JsonLd\Duration as JsonLdDuration;
 use Lunarlight\JsonLd\DurationError;
-use Lunarlight\JsonLd\JsonError;
 use Lunarlight\JsonLd\Node;
 use Lunarlight\JsonLd\Options as JsonLdOptions;
 use Lunarlight\JsonLd\Page;
@@ -257,7 +256,7 @@ final class NothingPrintsTest extends TestCase
             ],
             // jsonld: a page is public, and what is read of it is told by methods alone, so that a
             // dump shows where a block and a node are and not what they say. A refusal shows nothing
-            // of what it refused.
+            // of what it refused; a script that is no JSON is refused with json's JsonError, below.
             JsonLdOptions::class => [static fn(): object => new JsonLdOptions(), self::SHOWN],
             Page::class => [static fn(): object => self::page(), self::SHOWN],
             Block::class => [static fn(): object => self::page()->blocks[0], self::SHOWN],
@@ -267,10 +266,6 @@ final class NothingPrintsTest extends TestCase
             JsonLdDuration::class => [static fn(): object => JsonLdDuration::read('PT1S'), self::SHOWN],
             DurationError::class => [
                 static fn(): object => self::thrown(static fn(): mixed => JsonLdDuration::read(self::SECRET)),
-                self::SHOWN,
-            ],
-            JsonError::class => [
-                static fn(): object => self::thrown(static fn(): mixed => Script::text('{"' . self::SECRET)),
                 self::SHOWN,
             ],
             Script::class => [null, self::SHOWN],

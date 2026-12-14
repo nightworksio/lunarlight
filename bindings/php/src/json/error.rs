@@ -1,6 +1,8 @@
 //! `Lunarlight\Json\JsonError` and its `Reason`, and `PointerError` and its
 //! `PointerKind`.
 
+use std::convert::identity;
+
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use lunarlight_json::Kind;
@@ -89,7 +91,7 @@ pub enum Reason {
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct JsonError {
     reason: Reason,
     at: usize,
@@ -142,11 +144,16 @@ impl JsonError {
 }
 
 impl JsonError {
-    /// The crate's refusal, to be thrown. One of a kind PHP has no case for
-    /// yet is an `Error` that names it, which no build of the extension's
-    /// own crate makes: it is made before it is known to be needed, as a
-    /// closure for it would be code no refusal runs.
-    pub(crate) fn thrown(error: lunarlight_json::Error) -> PhpException {
+    /// The crate's refusal, as PHP holds it: thrown, or kept where a block
+    /// of a page is skipped for it.
+    ///
+    /// # Errors
+    ///
+    /// One of a kind PHP has no case for yet is an `Error` that names it,
+    /// which no build of the extension's own crate makes: it is made before
+    /// it is known to be needed, as a closure for it would be code no
+    /// refusal runs.
+    pub(crate) fn read(error: &lunarlight_json::Error) -> PhpResult<Self> {
         let unknown = failure::failed(
             "the crate refused for a reason PHP has no case for",
             error.kind(),
@@ -155,16 +162,21 @@ impl JsonError {
             Kind::TooLarge { limit } | Kind::TooDeep { limit } => Some(limit),
             _ => None,
         };
-        let made = Reason::try_from(error.kind()).ok().map(|reason| {
-            let fields = Self {
-                reason,
-                at: error.at(),
-                line: error.line(),
-                limit,
-            };
-            Made::new(fields, error.to_string())
-        });
-        made.map_or(unknown, Made::thrown)
+        let reason = Reason::try_from(error.kind()).or(Err(unknown))?;
+        Ok(Self {
+            reason,
+            at: error.at(),
+            line: error.line(),
+            limit,
+        })
+    }
+
+    /// The crate's refusal, to be thrown, or the `Error` `read` makes of
+    /// it.
+    pub(crate) fn thrown(error: lunarlight_json::Error) -> PhpException {
+        Self::read(&error).map_or_else(identity, |fields| {
+            Made::new(fields, error.to_string()).thrown()
+        })
     }
 }
 

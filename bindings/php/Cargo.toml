@@ -102,8 +102,9 @@ ip = ["dep:lunarlight-ip"]
 json = ["dep:lunarlight-json", "units"]
 # A page's JSON-LD found as a browser finds it, its durations and its
 # scripts, read and written as the crate reads and writes them; a node's
-# path is told by `json`'s steps.
-jsonld = ["dep:lunarlight-jsonld", "dep:lunarlight-json"]
+# path is told by `json`'s steps, and JSON is refused with `json`'s
+# `JsonError`, so a build with jsonld carries json.
+jsonld = ["dep:lunarlight-jsonld", "json"]
 locale = ["lunarlight-bridge/locale", "dep:serde", "dep:serde_json"]
 # How every locale writes numbers, lists and dates, so that no message the
 # vectors write is passed over: an extension is installed once, and its size

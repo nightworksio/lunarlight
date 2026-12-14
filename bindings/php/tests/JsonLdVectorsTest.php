@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use Lunarlight\Json\JsonError;
 use Lunarlight\JsonLd\Block;
 use Lunarlight\JsonLd\Duration;
 use Lunarlight\JsonLd\DurationError;
-use Lunarlight\JsonLd\JsonError;
 use Lunarlight\JsonLd\Node;
 use Lunarlight\JsonLd\Options;
 use Lunarlight\JsonLd\Page;

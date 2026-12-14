@@ -11,6 +11,7 @@ use ext_php_rs::types::ZendHashTable;
 use lunarlight_json::Step;
 
 use super::Options;
+use crate::json::{JsonError, Reason};
 use crate::php::whole;
 use crate::thrown::made_by_factories;
 
@@ -100,8 +101,9 @@ impl Stop {
 }
 
 /// A block that is not JSON, or is past the options' limits, and why: its
-/// index among the page's blocks and `json`'s refusal of it, which holds
-/// nothing of the block. Only the extension makes one.
+/// index among the page's blocks and `json`'s refusal of it, read as a
+/// `JsonError` reads it, which holds nothing of the block. Only the
+/// extension makes one.
 #[php_class]
 #[php(name = "Lunarlight\\JsonLd\\Skipped")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -109,9 +111,7 @@ impl Stop {
 #[derive(Clone, Default)]
 pub struct Skipped {
     block: usize,
-    kind: &'static str,
-    at: usize,
-    line: usize,
+    refusal: JsonError,
 }
 
 #[php_impl]
@@ -122,21 +122,40 @@ impl Skipped {
         whole(self.block)
     }
 
+    /// Why its JSON is refused.
+    #[php(getter)]
+    pub fn get_reason(&self) -> Reason {
+        self.refusal.reason()
+    }
+
     /// Where its JSON is refused, in bytes of the block's text.
     #[php(getter)]
     pub fn get_at(&self) -> i64 {
-        whole(self.at)
+        self.refusal.get_at()
     }
 
     /// The line of the block's text `$at` is on, counted from 1.
     #[php(getter)]
-    pub fn get_json_line(&self) -> i64 {
-        whole(self.line)
+    pub fn get_text_line(&self) -> i64 {
+        self.refusal.get_text_line()
     }
 
-    /// Why, by the name `json`'s reader gives it in every language.
+    /// The limit passed: for `Reason::TooLarge` and `Reason::TooDeep`
+    /// alone.
+    #[php(getter)]
+    pub fn get_limit(&self) -> Option<i64> {
+        self.refusal.get_limit()
+    }
+
+    /// Why its JSON is refused.
+    pub fn reason(&self) -> Reason {
+        self.refusal.reason()
+    }
+
+    /// Why, in `snake_case`: the name of the reason, the same in every
+    /// language.
     pub fn kind(&self) -> &'static str {
-        self.kind
+        self.refusal.kind()
     }
 }
 
@@ -323,13 +342,16 @@ impl Page {
 
     /// Each block that is not JSON, or is past the options' limits, in
     /// order.
-    pub fn skipped(&self) -> Vec<Skipped> {
+    ///
+    /// # Errors
+    ///
+    /// An `Error` where `json` refuses a block for a reason PHP has no case
+    /// for, as `JsonError` makes one, which no build of the extension's own
+    /// crate does.
+    pub fn skipped(&self) -> PhpResult<Vec<Skipped>> {
         let data = self.0.data();
-        let skipped = data.skipped().map(|(block, error)| Skipped {
-            block,
-            kind: error.kind(),
-            at: error.at(),
-            line: error.line(),
+        let skipped = data.skipped().map(|(block, error)| {
+            JsonError::read(&error).map(|refusal| Skipped { block, refusal })
         });
         skipped.collect()
     }

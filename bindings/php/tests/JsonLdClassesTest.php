@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use Lunarlight\Json\JsonError;
+use Lunarlight\Json\Reason;
 use Lunarlight\JsonLd\Duration;
 use Lunarlight\JsonLd\DurationError;
 use Lunarlight\JsonLd\DurationReason;
-use Lunarlight\JsonLd\JsonError;
 use Lunarlight\JsonLd\Options;
 use Lunarlight\JsonLd\Page;
 use Lunarlight\JsonLd\Script;
@@ -18,10 +19,10 @@ use TypeError;
 use ValueError;
 
 /**
- * `Page`, `Block`, `Stop`, `Skipped`, `Node`, `Options`, `Duration`, `Script`, `DurationError` and
- * `JsonError` of `Lunarlight\JsonLd\`, for what the vectors do not ask: the crate's bounds and words,
- * what a refusal holds, the defaults a call leaves out, a page that is not UTF-8, and a bound or a
- * length of time that is none.
+ * `Page`, `Block`, `Stop`, `Skipped`, `Node`, `Options`, `Duration`, `Script` and `DurationError` of
+ * `Lunarlight\JsonLd\`, for what the vectors do not ask: the crate's bounds and words, what a
+ * refusal holds, `json`'s `JsonError` for a text that is not JSON, the defaults a call leaves out, a
+ * page that is not UTF-8, and a bound or a length of time that is none.
  */
 final class JsonLdClassesTest extends TestCase
 {
@@ -99,12 +100,17 @@ final class JsonLdClassesTest extends TestCase
         self::assertSame(6, $page->options()->mostDepth());
         $skipped = $page->skipped();
         self::assertCount(1, $skipped);
-        self::assertSame([1, 'unexpected', 7, 1], [
+        self::assertSame([1, Reason::Unexpected, 'unexpected', 7, 1, null], [
             $skipped[0]->block,
+            $skipped[0]->reason,
             $skipped[0]->kind(),
             $skipped[0]->at,
-            $skipped[0]->jsonLine,
+            $skipped[0]->textLine,
+            $skipped[0]->limit,
         ]);
+        self::assertSame(Reason::Unexpected, $skipped[0]->reason());
+        $large = Page::read(self::OPEN . '[1, 2]</script>', new Options()->json(4, 8))->skipped();
+        self::assertSame([Reason::TooLarge, 4], [$large[0]->reason, $large[0]->limit]);
         $nodes = $page->nodes();
         self::assertCount(2, $nodes);
         [$recipe, $part] = $nodes;
@@ -170,18 +176,19 @@ final class JsonLdClassesTest extends TestCase
     public function testAScriptIsWrittenWithEveryLessThanSignEscapedAndOnlyFromJson(): void
     {
         $json = '{"reviewBody":"</script><!--"}';
-        $text = '{"reviewBody":"</script><!--"}';
+        $text = '{"reviewBody":"\u003c/script>\u003c!--"}';
         self::assertSame($text, Script::text($json));
         self::assertSame(self::OPEN . $text . '</script>', Script::element($json));
         self::assertSame('[1]', Script::text("\u{feff}[1]"));
         $error = self::refusal(static fn(): mixed => Script::text("[1,\n2"));
         self::assertInstanceOf(JsonError::class, $error);
         self::assertInstanceOf(RuntimeException::class, $error);
-        self::assertSame([5, 2], [$error->at, $error->jsonLine]);
+        self::assertSame([Reason::End, 5, 2, null], [$error->reason, $error->at, $error->textLine, $error->limit]);
         self::assertSame('end', $error->kind());
         self::assertStringNotContainsString('[1', $error->getMessage());
         $deep = self::refusal(static fn(): mixed => Script::element('[[1]]', new Options()->json(64, 1)));
         self::assertInstanceOf(JsonError::class, $deep);
+        self::assertSame([Reason::TooDeep, 1], [$deep->reason, $deep->limit]);
     }
 
     /** What `call` throws, or a failure where it throws nothing. */
