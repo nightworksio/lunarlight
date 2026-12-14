@@ -30,60 +30,69 @@ use crate::{Learned, MOST_LAYERS};
 
 #[test]
 fn the_tables_are_the_constants() {
+    // `json!` reads an object of this many members past the compiler's
+    // recursion limit, so the tables are written as two halves, joined.
+    let mut tables = json!({
+        "ABOUT": ABOUT,
+        "ACCOUNTS": ACCOUNTS,
+        "BELOW": BELOW,
+        "BETWEEN": BETWEEN,
+        "BODY": BODY,
+        "BODY_START": BODY_START,
+        "CREDENTIALS": CREDENTIALS,
+        "ESCAPED": ESCAPED,
+        "CREDENTIAL_ENDINGS": CREDENTIAL_ENDINGS,
+        "CREDENTIAL_LAST_WORDS": CREDENTIAL_LAST_WORDS,
+        "CROWDED": Learned::CROWDED,
+        "DATABASES": DATABASES,
+        "FULL": FULL,
+        "HEADER": HEADER,
+        "LOGINS": LOGINS,
+        "LONGEST": LONGEST,
+        "LONGEST_EDGE": LONGEST_EDGE,
+        "LONGEST_NAME": LONGEST_NAME,
+        "LOOK": LOOK,
+        "MARGIN_SECONDS": Learned::MARGIN.as_secs(),
+        "MOST_LAYERS": MOST_LAYERS,
+    });
+    let more = json!({
+        "NAME": NAME,
+        "NESTED": NESTED,
+        "NEXT": NEXT,
+        "ONE_WORD": ONE_WORD,
+        "PARTS": PARTS.as_slice(),
+        "PATTERN": PATTERN,
+        "PLACE": PLACE,
+        "PRIVATE_CONTENT": PRIVATE_CONTENT,
+        "RANDOM": RANDOM,
+        "READINGS": READINGS,
+        "RESULTS": RESULTS,
+        "RETAINED_SECONDS": Learned::RETAINED.as_secs(),
+        "RUN": RUN,
+        "SEGMENT": SEGMENT,
+        "SHAPES": SHAPES
+            .iter()
+            .map(|(name, pattern, proof, checksum)| json!([
+                name,
+                pattern,
+                proof,
+                checksum.map(Checksum::name)
+            ]))
+            .collect::<Vec<_>>(),
+        "SHORTEST_KEY": SHORTEST_KEY,
+        "SHORTEST_PASSWORD": SHORTEST_PASSWORD,
+        "SLASH": SLASH,
+        "SOURCE": str::from_utf8(SOURCE).unwrap(),
+        "SOURCE_ENDS": str::from_utf8(SOURCE_ENDS).unwrap(),
+        "UNITS": UNITS,
+        "WITHIN": WITHIN,
+        "WORDS": WORDS,
+    });
+    tables
+        .as_object_mut()
+        .unwrap()
+        .extend(more.as_object().unwrap().clone());
     Tables::new(env!("CARGO_MANIFEST_DIR"))
-        .check(&json!({
-            "ABOUT": ABOUT,
-            "ACCOUNTS": ACCOUNTS,
-            "BELOW": BELOW,
-            "BETWEEN": BETWEEN,
-            "BODY": BODY,
-            "BODY_START": BODY_START,
-            "CREDENTIALS": CREDENTIALS,
-            "ESCAPED": ESCAPED,
-            "CREDENTIAL_ENDINGS": CREDENTIAL_ENDINGS,
-            "CREDENTIAL_LAST_WORDS": CREDENTIAL_LAST_WORDS,
-            "CROWDED": Learned::CROWDED,
-            "DATABASES": DATABASES,
-            "FULL": FULL,
-            "HEADER": HEADER,
-            "LOGINS": LOGINS,
-            "LONGEST": LONGEST,
-            "LONGEST_EDGE": LONGEST_EDGE,
-            "LONGEST_NAME": LONGEST_NAME,
-            "LOOK": LOOK,
-            "MARGIN_SECONDS": Learned::MARGIN.as_secs(),
-            "MOST_LAYERS": MOST_LAYERS,
-            "NAME": NAME,
-            "NESTED": NESTED,
-            "NEXT": NEXT,
-            "ONE_WORD": ONE_WORD,
-            "PARTS": PARTS.as_slice(),
-            "PATTERN": PATTERN,
-            "PLACE": PLACE,
-            "PRIVATE_CONTENT": PRIVATE_CONTENT,
-            "RANDOM": RANDOM,
-            "READINGS": READINGS,
-            "RESULTS": RESULTS,
-            "RETAINED_SECONDS": Learned::RETAINED.as_secs(),
-            "RUN": RUN,
-            "SEGMENT": SEGMENT,
-            "SHAPES": SHAPES
-                .iter()
-                .map(|(name, pattern, proof, checksum)| json!([
-                    name,
-                    pattern,
-                    proof,
-                    checksum.map(Checksum::name)
-                ]))
-                .collect::<Vec<_>>(),
-            "SHORTEST_KEY": SHORTEST_KEY,
-            "SHORTEST_PASSWORD": SHORTEST_PASSWORD,
-            "SLASH": SLASH,
-            "SOURCE": str::from_utf8(SOURCE).unwrap(),
-            "SOURCE_ENDS": str::from_utf8(SOURCE_ENDS).unwrap(),
-            "UNITS": UNITS,
-            "WITHIN": WITHIN,
-            "WORDS": WORDS,
-        }))
+        .check(&tables)
         .unwrap();
 }
