@@ -25,3 +25,11 @@ crates/lunarlight-secret/src/withheld/jwt.rs:is_base64url
 # the other is not, so neither error is the other's.
 crates/lunarlight-http/src/challenge.rs:ChallengeError::kind
 crates/lunarlight-http/src/link.rs:LinkError::kind
+
+# Two vocabularies that happen to share a shape: an idempotency key is
+# refused for what RFC 9651 lets a header's string hold, a queue's name for
+# what each host lets a queue be named, and either may come to be refused
+# for a reason the other is not, so neither crate takes the other's word
+# for it.
+crates/lunarlight-http/src/idempotency.rs:IdempotencyKeyKind::name
+crates/lunarlight-moth-queue/src/name.rs:MisnamedKind::name
