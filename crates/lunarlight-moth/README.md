@@ -122,7 +122,9 @@ assert_eq!(response.body(), b"Buy milk");
 - `Failure`: why a piece of work was not done, and whether trying
   again may do it, which a queue's handler and a workflow's step each
   answer, so that the feature crates that try work again read one
-  failure alike.
+  failure alike; and `Failure::decide`, how long the work waits
+  before it is tried again, or the `GivenUp` that says why it is
+  not, so that they try it again by one rule.
 
 With the `problem` feature, on by default, a `Refusal`, a
 `RouteError`, a `StartError`, a `JobError` and a `Failure` each explain
