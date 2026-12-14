@@ -1,4 +1,5 @@
 use super::*;
+use super::walk::{index, merged};
 
 /// The value at `path` of `text`, which reads.
 fn value(text: &str, path: &[&str]) -> Option<Value> {

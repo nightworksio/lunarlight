@@ -1,0 +1,282 @@
+//! Where a path leads in a document, what a node holds and is called,
+//! and which bytes go with it when it is taken out.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
+
+use super::{Document, Node, Shape, Table, Walk, scalar};
+use crate::toml::Value;
+
+impl Document {
+    /// The node at `index`, which every index this document hands out is.
+    fn node(&self, index: usize) -> Option<&Node> {
+        self.nodes.get(index)
+    }
+
+    /// The table at `index`, where it is one.
+    pub(in crate::toml) fn table(&self, index: usize) -> Option<&Table> {
+        match &self.node(index)?.shape {
+            Shape::Table(table) => Some(table),
+            _ => None,
+        }
+    }
+
+    /// What `path` names: each step a key of a table, or an index of an
+    /// array or of an array of tables, in decimal digits from 0 without a
+    /// leading zero.
+    pub(in crate::toml) fn walk(&self, path: &[&str]) -> Walk {
+        let mut at = 0;
+        for (depth, step) in path.iter().enumerate() {
+            let shape = self.node(at).map(|held| &held.shape);
+            at = match shape {
+                Some(Shape::Table(table)) => match table.keys.get(*step) {
+                    Some(&child) => child,
+                    None => return Walk::Missing { table: at, depth },
+                },
+                Some(Shape::Tables(items) | Shape::Array(items)) => match index(step) {
+                    Some(index) => match items.get(index) {
+                        Some(&item) => item,
+                        None => {
+                            return Walk::Blocked {
+                                node: at,
+                                mismatch: false,
+                            };
+                        }
+                    },
+                    None => {
+                        return Walk::Blocked {
+                            node: at,
+                            mismatch: true,
+                        };
+                    }
+                },
+                _ => {
+                    return Walk::Blocked {
+                        node: at,
+                        mismatch: true,
+                    };
+                }
+            };
+        }
+        Walk::Found(at)
+    }
+
+    /// The members of the table `index`, in the order the file names them.
+    pub(in crate::toml) fn members(&self, index: usize) -> Vec<usize> {
+        let mut members: Vec<usize> = self
+            .table(index)
+            .map(|table| table.keys.values().copied().collect())
+            .unwrap_or_default();
+        members.sort_unstable();
+        members
+    }
+
+    /// The value the node `index` of `text` holds, where it is one this
+    /// crate reads: a string, a boolean, an integer within 64 bits, or an
+    /// array of them.
+    pub(in crate::toml) fn value_of(&self, text: &str, index: usize) -> Option<Value> {
+        let node = self.node(index)?;
+        match &node.shape {
+            Shape::Scalar(kind) => {
+                let written = text.get(node.value.clone()).unwrap_or_default();
+                scalar(*kind, written)
+            }
+            Shape::Array(items) => items
+                .iter()
+                .map(|&item| self.value_of(text, item))
+                .collect::<Option<Vec<Value>>>()
+                .map(Value::List),
+            Shape::Table(_) | Shape::Tables(_) => None,
+        }
+    }
+
+    /// The key path of the node `index`, from the file's own table.
+    pub(in crate::toml) fn path_of(&self, index: usize) -> Vec<String> {
+        let mut steps = Vec::new();
+        let mut at = self.node(index);
+        while let Some(node) = at.filter(|node| node.parent.is_some()) {
+            steps.push(node.key.clone());
+            at = node.parent.and_then(|parent| self.node(parent));
+        }
+        steps.reverse();
+        steps
+    }
+
+    /// The keys a header names the node `index` by: its key path without
+    /// the index of an item of an array of tables, which a header names by
+    /// where it is written.
+    pub(in crate::toml) fn header_path(&self, index: usize) -> Vec<String> {
+        let mut steps = Vec::new();
+        let mut at = self.node(index);
+        while let Some(node) = at {
+            let Some(parent) = node.parent.and_then(|parent| self.node(parent)) else {
+                break;
+            };
+            if !matches!(parent.shape, Shape::Tables(_)) {
+                steps.push(node.key.clone());
+            }
+            at = Some(parent);
+        }
+        steps.reverse();
+        steps
+    }
+
+    /// The keys from the table `owner` down to the table `index` within it.
+    pub(in crate::toml) fn keys_from(&self, owner: usize, index: usize) -> Vec<String> {
+        let mut steps = Vec::new();
+        let mut at = index;
+        while at != owner {
+            let Some(node) = self.node(at) else {
+                break;
+            };
+            steps.push(node.key.clone());
+            at = node.parent.unwrap_or(owner);
+        }
+        steps.reverse();
+        steps
+    }
+
+    /// Whether the node `index` is within the node `ancestor`, or is it.
+    fn within(&self, index: usize, ancestor: usize) -> bool {
+        let mut at = Some(index);
+        while let Some(node) = at {
+            if node == ancestor {
+                return true;
+            }
+            at = self.node(node).and_then(|held| held.parent);
+        }
+        false
+    }
+
+    /// Where a header written for a table within the table `index`, a
+    /// header's, an item or one only named on the way, goes: after the
+    /// last line of the run of sections from its own, or from the first of
+    /// its tables', on, each of them a section of a table within it. A
+    /// header written there opens a table within the same item of every
+    /// array of tables on its way.
+    pub(in crate::toml) fn region_end(&self, index: usize) -> usize {
+        let mut sections = self
+            .sections
+            .iter()
+            .skip_while(|&&section| !self.within(section, index))
+            .take_while(|&&section| self.within(section, index));
+        let first = sections.next();
+        sections
+            .last()
+            .or(first)
+            .and_then(|&section| self.table(section))
+            .map_or(self.start, |table| table.last)
+    }
+
+    /// Every value set in the file that is no table and no item of an
+    /// array, in the order the file sets them: its key path, and its value
+    /// where it is one this crate reads.
+    pub(in crate::toml) fn settings<'d>(
+        &'d self,
+        text: &'d str,
+    ) -> impl Iterator<Item = (Vec<String>, Option<Value>)> + 'd {
+        self.nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| {
+                let leaf = matches!(node.shape, Shape::Scalar(_) | Shape::Array(_));
+                let item = node
+                    .parent
+                    .and_then(|parent| self.node(parent))
+                    .is_some_and(|parent| matches!(parent.shape, Shape::Array(_)));
+                leaf && !item
+            })
+            .map(|(index, _)| (self.path_of(index), self.value_of(text, index)))
+    }
+
+    /// The bytes taking out the node `index` takes out: a setting's lines,
+    /// a member of an array or an inline table with what parts it from the
+    /// next, or from the one before where it is the last, and a table's
+    /// section with every line and section of what it holds. In order, and
+    /// none touching another.
+    pub(in crate::toml) fn removal(&self, index: usize) -> Vec<Range<usize>> {
+        let mut ranges = Vec::new();
+        let mut members: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+        let mut stack = vec![index];
+        while let Some(at) = stack.pop() {
+            let Some(node) = self.node(at) else {
+                continue;
+            };
+            if let Some(line) = &node.line {
+                ranges.push(line.clone());
+                continue;
+            }
+            if let Some((container, member)) = node.member {
+                members.entry(container).or_default().insert(member);
+                continue;
+            }
+            match &node.shape {
+                Shape::Table(table) => {
+                    if let Some(header) = table.header {
+                        ranges.push(header..table.last);
+                    }
+                    stack.extend(table.keys.values().copied());
+                }
+                Shape::Tables(items) | Shape::Array(items) => stack.extend(items.iter().copied()),
+                Shape::Scalar(_) => {}
+            }
+        }
+        for (container, taken) in members {
+            ranges.extend(self.taken_members(container, &taken));
+        }
+        merged(ranges)
+    }
+
+    /// The bytes taking out the members `taken` of the array or the inline
+    /// table `container` takes out: each with what parts it from the next
+    /// member that stays, or from the one before where none after stays,
+    /// and all within the brackets where none stays.
+    pub(super) fn taken_members(
+        &self,
+        container: usize,
+        taken: &BTreeSet<usize>,
+    ) -> Vec<Range<usize>> {
+        let Some(node) = self.node(container) else {
+            return Vec::new();
+        };
+        let mut staying: Vec<usize> = (0..node.members.len()).collect();
+        let mut ranges = Vec::new();
+        for &member in taken.iter().rev() {
+            let Some(at) = staying.iter().position(|&held| held == member) else {
+                continue;
+            };
+            let span = |index: usize| node.members.get(index).cloned().unwrap_or_default();
+            let next = staying.get(at.saturating_add(1)).copied();
+            let before = at.checked_sub(1).and_then(|at| staying.get(at)).copied();
+            ranges.push(match (next, before) {
+                (Some(next), _) => span(member).start..span(next).start,
+                (None, Some(before)) => span(before).end..span(member).end,
+                (None, None) => {
+                    node.value.start.saturating_add(1)..node.value.end.saturating_sub(1)
+                }
+            });
+            staying.remove(at);
+        }
+        ranges
+    }
+}
+
+/// `ranges` in order, those that overlap or touch made one.
+pub(super) fn merged(mut ranges: Vec<Range<usize>>) -> Vec<Range<usize>> {
+    ranges.sort_by_key(|range| range.start);
+    let mut out: Vec<Range<usize>> = Vec::with_capacity(ranges.len());
+    for range in ranges {
+        match out.last_mut() {
+            Some(last) if range.start <= last.end => last.end = last.end.max(range.end),
+            _ => out.push(range),
+        }
+    }
+    out
+}
+
+/// The index a step names: decimal digits, without a leading zero.
+pub(super) fn index(step: &str) -> Option<usize> {
+    let digits = !step.is_empty() && step.bytes().all(|byte| byte.is_ascii_digit());
+    let leading = step.len() > 1 && step.starts_with('0');
+    (digits && !leading).then(|| step.parse().ok()).flatten()
+}
