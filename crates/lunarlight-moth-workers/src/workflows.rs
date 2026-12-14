@@ -10,6 +10,7 @@ use std::future::Future;
 use std::time::Duration;
 
 use js_sys::{Array, Function, Object, Promise, Reflect};
+use lunarlight_http::isomorphic;
 use lunarlight_moth_workflow::{
     InstanceError, InstanceId, Instances, Journal, Started, Status, Stop, Work, WorkflowName,
 };
@@ -18,7 +19,7 @@ use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, future_to_promise};
 
-use crate::instance::{bytes, platform_id, status, text};
+use crate::instance::{bytes, platform_id, status};
 
 /// The instances of an application's workflows in one Workflow of
 /// Cloudflare's, through the Worker's binding to it: `lunarlight-moth-workflow`'s
@@ -68,7 +69,7 @@ impl Instances for WorkersWorkflows {
             let params = Object::new();
             set(&params, "workflow", &JsValue::from_str(workflow.as_str()))?;
             set(&params, "id", &JsValue::from_str(id.as_str()))?;
-            set(&params, "input", &JsValue::from_str(&text(&input)))?;
+            set(&params, "input", &JsValue::from_str(&isomorphic(&input)))?;
             let options = Object::new();
             set(&options, "id", &platform)?;
             set(&options, "params", &params)?;
@@ -142,7 +143,9 @@ impl Journal for Platform {
         let name = JsValue::from_str(step);
         SendWrapper::new(async move {
             let callback = Closure::once_into_js(move || {
-                future_to_promise(async move { Ok(JsValue::from_str(&text(&work.done().await))) })
+                future_to_promise(
+                    async move { Ok(JsValue::from_str(&isomorphic(&work.done().await))) },
+                )
             });
             let recorded = called(&target, "do", &[name, untried(), callback])
                 .await

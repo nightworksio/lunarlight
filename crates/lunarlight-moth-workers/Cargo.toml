@@ -18,6 +18,9 @@ crate-type = ["cdylib"]
 # The method, the target, the headers and the response, which the
 # application and the Worker's request are each read into and out of.
 http.workspace = true
+# Bytes written as text a character for each, as Fetch holds a header's
+# value and the platform keeps a workflow's.
+lunarlight-http.workspace = true
 # The time and random bytes the application is handed, which each request's
 # id is drawn from as well; on a Worker each reaches the JavaScript host.
 lunarlight-clock.workspace = true

@@ -3,6 +3,7 @@
 use std::fmt;
 
 use http::StatusCode;
+use lunarlight_http::isomorphic;
 use lunarlight_moth::Response;
 
 /// A response as a Worker's `Response` is made: its status, its headers as
@@ -49,10 +50,7 @@ impl From<Response> for Outgoing {
         let headers = parts
             .headers
             .iter()
-            .map(|(name, value)| {
-                let text = value.as_bytes().iter().copied().map(char::from).collect();
-                (name.as_str().to_owned(), text)
-            })
+            .map(|(name, value)| (name.as_str().to_owned(), isomorphic(value.as_bytes())))
             .collect();
         // Fetch makes no `Response` with a body for these statuses, and a
         // Worker that tried would throw.

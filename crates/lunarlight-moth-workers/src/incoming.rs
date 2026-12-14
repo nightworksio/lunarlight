@@ -6,6 +6,8 @@ use http::header::UPGRADE;
 use http::request::Parts;
 use http::{HeaderName, HeaderValue, Method, Request, Uri};
 
+use crate::instance::bytes;
+
 /// Why the head of a request a Worker was handed is no `http` request.
 ///
 /// The runtime hands over a method, a URL and headers that Fetch has read
@@ -49,11 +51,7 @@ pub(crate) fn head(
     parts.uri = Uri::try_from(url).map_err(|_| Unread::Target)?;
     for (name, value) in headers {
         let name = HeaderName::from_bytes(name.as_bytes()).map_err(|_| Unread::Header)?;
-        let bytes: Option<Vec<u8>> = value
-            .chars()
-            .map(|character| u8::try_from(u32::from(character)).ok())
-            .collect();
-        let value = bytes
+        let value = bytes(&value)
             .and_then(|bytes| HeaderValue::from_bytes(&bytes).ok())
             .ok_or(Unread::Header)?;
         parts.headers.append(name, value);
