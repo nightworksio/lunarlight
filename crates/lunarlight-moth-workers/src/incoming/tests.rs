@@ -1,13 +1,8 @@
 use http::Version;
 
-use super::*;
+use lunarlight_testkit::pairs as headers;
 
-fn headers(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
-    pairs
-        .iter()
-        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-        .collect()
-}
+use super::*;
 
 #[test]
 fn a_request_is_its_method_its_url_and_its_headers_in_order() {
