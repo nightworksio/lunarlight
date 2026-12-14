@@ -7,7 +7,7 @@
 use js_sys::{Error, Object, Reflect};
 use lunarlight_bridge::Failure;
 #[cfg(any(feature = "redact", feature = "webhook"))]
-use lunarlight_bridge::secret::Secret;
+use lunarlight_bridge::secret::{self, Secret, lent};
 use wasm_bindgen::prelude::*;
 
 /// The engines this build carries, each with its version, as JSON.
@@ -42,25 +42,13 @@ fn thrown(
     error.into()
 }
 
-/// The secrets a host hands beside a request, each the value at its place
-/// in `values` and the name at the same place in `names`, where it gives
-/// one, held as the bridge's handles from here: a JavaScript host holds no
-/// handle of the module's, so the value crosses on its own, never written
-/// into the request's JSON, which names it by its place.
+/// The secrets a host hands beside a request, each the text at its place in
+/// `values`, named as `names` names it there, held as the bridge's handles,
+/// which wipe each when dropped: a JavaScript host holds no handle of the
+/// module's, so a value crosses as a text, never written into the JSON.
 #[cfg(any(feature = "redact", feature = "webhook"))]
-fn held(values: &[String], names: &[JsValue]) -> Vec<Secret> {
-    let mut held = Vec::with_capacity(values.len());
-    for (place, value) in values.iter().enumerate() {
-        let name = names.get(place).and_then(JsValue::as_string);
-        held.push(Secret::new(value.as_bytes(), name.as_deref()));
-    }
-    held
-}
-
-/// `held`, lent to a call.
-#[cfg(any(feature = "redact", feature = "webhook"))]
-fn lent(held: &[Secret]) -> Vec<&Secret> {
-    held.iter().collect()
+fn held(values: Vec<String>, names: &[JsValue]) -> Vec<Secret> {
+    secret::held(values, &names.iter().map(JsValue::as_string).collect::<Vec<_>>())
 }
 
 #[cfg(feature = "redact")]
@@ -87,7 +75,7 @@ mod redact {
         /// An `Error` of kind `marker`, `pattern`, `known` or `request`.
         #[wasm_bindgen(constructor)]
         pub fn new(rules: &str, values: Vec<String>, names: Vec<JsValue>) -> Result<Self, JsValue> {
-            let secrets = held(&values, &names);
+            let secrets = held(values, &names);
             let made = redact::Redactor::new(rules, &lent(&secrets));
             Ok(Self(made.map_err(thrown)?))
         }
@@ -159,7 +147,7 @@ mod redact {
         /// An `Error` of kind `known`.
         #[wasm_bindgen(constructor)]
         pub fn new(values: Vec<String>) -> Result<Self, JsValue> {
-            let secrets = held(&values, &[]);
+            let secrets = held(values, &[]);
             let made = redact::Gate::new(&lent(&secrets));
             Ok(Self(made.map_err(thrown)?))
         }
@@ -219,7 +207,7 @@ mod redact {
             values: Vec<String>,
             names: Vec<JsValue>,
         ) -> Result<Self, JsValue> {
-            let secrets = held(&values, &names);
+            let secrets = held(values, &names);
             let made = redact::Learned::new(rules, shortest, &lent(&secrets));
             Ok(Self(made.map_err(thrown)?))
         }
@@ -273,8 +261,8 @@ mod redact {
         ///
         /// None that a JavaScript text meets: the bridge refuses a value
         /// that is not UTF-8, and a text is.
-        pub fn keep(&self, value: &str, name: Option<String>) -> Result<(), JsValue> {
-            let secret = Secret::new(value.as_bytes(), name.as_deref());
+        pub fn keep(&self, value: String, name: Option<String>) -> Result<(), JsValue> {
+            let secret = Secret::of_text(value, name.as_deref());
             self.0.keep(&secret).map_err(thrown)
         }
 
@@ -289,11 +277,11 @@ mod redact {
         #[wasm_bindgen(js_name = keepUntil)]
         pub fn keep_until(
             &self,
-            value: &str,
+            value: String,
             name: Option<String>,
             expires: f64,
         ) -> Result<(), JsValue> {
-            let secret = Secret::new(value.as_bytes(), name.as_deref());
+            let secret = Secret::of_text(value, name.as_deref());
             self.0.keep_until(&secret, expires).map_err(thrown)
         }
 
@@ -312,7 +300,7 @@ mod redact {
             values: Vec<String>,
             names: Vec<JsValue>,
         ) -> Result<(), JsValue> {
-            let secrets = held(&values, &names);
+            let secrets = held(values, &names);
             self.0.sent(text, &lent(&secrets)).map_err(thrown)
         }
 
@@ -423,7 +411,7 @@ mod webhook {
     /// An `Error` of the kind of the refusal, or of kind `request`.
     #[wasm_bindgen]
     pub fn verify(request: &str, body: &[u8], secrets: Vec<String>) -> Result<Verified, JsValue> {
-        let secrets = held(&secrets, &[]);
+        let secrets = held(secrets, &[]);
         let verified = webhook::verify(request, body, &lent(&secrets));
         Ok(Verified(verified.map_err(thrown)?))
     }
@@ -439,7 +427,7 @@ mod webhook {
     #[cfg(feature = "webhook-sign")]
     #[wasm_bindgen]
     pub fn sign(request: &str, body: &[u8], secrets: Vec<String>) -> Result<String, JsValue> {
-        let secrets = held(&secrets, &[]);
+        let secrets = held(secrets, &[]);
         let signed = webhook::sign(request, body, &lent(&secrets));
         signed.map_err(thrown)
     }
@@ -452,7 +440,7 @@ mod webhook {
     /// An `Error` of the kind of the refusal, or of kind `request`.
     #[wasm_bindgen(js_name = verifyToken)]
     pub fn verify_token(request: &str, secrets: Vec<String>) -> Result<Verified, JsValue> {
-        let secrets = held(&secrets, &[]);
+        let secrets = held(secrets, &[]);
         let verified = webhook::verify_token(request, &lent(&secrets));
         Ok(Verified(verified.map_err(thrown)?))
     }
@@ -469,7 +457,7 @@ mod webhook {
     #[cfg(feature = "webhook-id-token")]
     #[wasm_bindgen(js_name = checkIdToken)]
     pub fn check_id_token(request: &str, secrets: Vec<String>) -> Result<IdToken, JsValue> {
-        let secrets = held(&secrets, &[]);
+        let secrets = held(secrets, &[]);
         let token = webhook::check_id_token(request, &lent(&secrets));
         Ok(IdToken(token.map_err(thrown)?))
     }
@@ -485,7 +473,7 @@ mod webhook {
     #[cfg(feature = "webhook-id-token")]
     #[wasm_bindgen(js_name = screenIdToken)]
     pub fn screen_id_token(request: &str, secrets: Vec<String>) -> Result<String, JsValue> {
-        let secrets = held(&secrets, &[]);
+        let secrets = held(secrets, &[]);
         let screened = webhook::screen_id_token(request, &lent(&secrets));
         screened.map_err(thrown)
     }
@@ -502,7 +490,7 @@ mod webhook {
     #[cfg(feature = "webhook-id-token")]
     #[wasm_bindgen(js_name = checkBotFramework)]
     pub fn check_bot_framework(request: &str, secrets: Vec<String>) -> Result<IdToken, JsValue> {
-        let secrets = held(&secrets, &[]);
+        let secrets = held(secrets, &[]);
         let token = webhook::check_bot_framework(request, &lent(&secrets));
         Ok(IdToken(token.map_err(thrown)?))
     }

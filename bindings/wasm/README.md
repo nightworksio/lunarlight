@@ -66,8 +66,9 @@ place, the same with and without the module. A credential, a key, a token, a
 header that carries one or a value the redactor is told of, crosses as its
 own text in a list handed beside the request, whose JSON names it by its
 place in the list, `{ "secret": 0 }`, and the module holds it as the bridge's
-secret handle from there: a JavaScript host holds no handle of the module's,
-and no credential is written into JSON. Every function and class is a
+secret handle from there, which wipes the module's copy of it when it is
+dropped: a JavaScript host holds no handle of the module's, and no
+credential is written into JSON. Every function and class is a
 turn of `lunarlight-bridge`, the surface of JSON and bytes that every binding
 is a layer over, and each of the module's features turns on the bridge's
 feature of the same name. A failure is an `Error` whose
