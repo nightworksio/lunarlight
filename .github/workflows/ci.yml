@@ -367,9 +367,12 @@ jobs:
   # itself (its tests/spin.mjs): wasmtime hosts a key-value store without
   # the swap the adapter's conditional writes are made of. Its SQL suites
   # over Postgres run against a server of the job's own, as `postgres`'s do.
+  # lunarlight-moth-spin's example application, served by two instances of
+  # Spin at once with Spin's cron trigger, over Spin's SQLite and over the
+  # same server (its tests/spin.mjs).
   spin:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     services:
       postgres:
         # The password guards a server that lives for this job and holds
@@ -400,7 +403,10 @@ jobs:
           kind: wasm
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: .github/scripts/install-tool.sh spin
+      - run: .github/scripts/install-tool.sh spin-trigger-cron
+      - run: spin plugins install --file "${HOME}/.cargo/bin/spin-trigger-cron" --yes
       - run: cargo nextest run --locked -p lunarlight-store-spin --run-ignored only
+      - run: cargo nextest run --locked -p lunarlight-moth-spin --run-ignored only
 
   # lunarlight-store-deno-kv's suite built for wasm32-unknown-unknown, bound
   # by wasm-bindgen and run in Deno over a store in memory (its

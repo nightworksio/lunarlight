@@ -93,6 +93,13 @@
       "member": "spin",
       "why": "Exactly this one: it is the Spin that lunarlight-store-spin's suite is served by, and its key-value store is the one the adapter is held to."
     },
+    "spin-trigger-cron": {
+      "version": "0.6.8",
+      "url": "https://github.com/spinframework/spin-trigger-plugins/releases/download/cron-v{version}/trigger-cron.json",
+      "sha256": "53504f2bbd77ab291a8467fb4e4fd0a8922d2cc9e7ae12c3eea1084e015c23ff",
+      "member": "",
+      "why": "Exactly this one: its world, spin:cron@3.0.0, is the one lunarlight-moth-spin exports, and its tick is what the crate's example is served with. The release asset is the plugin's manifest, which pins the archive of each platform by its SHA-256, and `spin plugins install --file` installs from it."
+    },
     "pnpm": {
       "version": "12.26.0",
       "url": "https://github.com/pnpm/pnpm/releases/download/v{version}/pnpm-linux-x64.tar.gz",
