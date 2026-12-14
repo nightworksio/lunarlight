@@ -152,6 +152,9 @@ test('what is no sitemap is refused by what it is', () => {
     // The place of a refusal is a byte of the text, its byte order mark counted.
     const marked = refused(utf8('\ufeff\n<rss/>'));
     expect([marked.at, marked.line]).toEqual([4, 2]);
+    // A line ends at `\n` or `\r\n` alone, as XML readers count lines: a lone `\r` ends none.
+    const returned = refused(utf8('<!-- a -->\r<!-- b -->\r\n<rss/>'));
+    expect([returned.at, returned.line]).toEqual([23, 2]);
 });
 
 test('a sitemap past its limits is refused whole', () => {

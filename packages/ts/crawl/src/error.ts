@@ -23,8 +23,9 @@ export const KINDS: readonly (readonly [Kind, string])[] = Object.entries(WORDS)
 ][];
 
 /**
- * Why a sitemap was refused, and where: `line 3: the document is no sitemap or sitemap index`. It
- * holds nothing of the sitemap, as an address in one may carry what its site never meant to show.
+ * Why a sitemap was refused, and where: `line 3: the document is no sitemap or sitemap index`, a
+ * line ending at `\n` or `\r\n` alone, as XML readers count lines. It holds nothing of the sitemap,
+ * as an address in one may carry what its site never meant to show.
  *
  * `at` is the byte the part that is wrong starts at: the root element that is no sitemap's, the
  * entry past the limit, the first byte that is not UTF-8, or the first byte past the limit of
@@ -38,7 +39,7 @@ export class SitemapError extends RefusedOnLine<Kind> {
 
     /** @internal */
     constructor(kind: Kind, bytes: Uint8Array, at: number, limit?: number) {
-        super(kind, WORDS[kind], bytes, at);
+        super(kind, WORDS[kind], bytes, at, 'newline');
         this.limit = limit;
     }
 }
