@@ -69,15 +69,30 @@ function glob(input: Fields): Glob {
     return Glob.with(text(input['glob']), options(input));
 }
 
+/** Whether `held` is among the texts `texts` names, or `texts` was left out. */
+function among(texts: unknown, held: string): boolean {
+    return texts === undefined || list(texts).map(text).includes(held);
+}
+
 /**
- * What a slot may take, as a vector's `accepts` names it: for a slot's name, the texts it may
- * take. A slot whose name it leaves out takes any text a `*` would.
+ * What a slot may take, as a vector's `accepts` names it: for a slot's name, `{ texts, after }`,
+ * the texts it may take and what may follow it, each any where it is left out. A slot whose name
+ * it leaves out takes any text a `*` would.
  */
 function accepting(value: unknown): Accepts {
     const named = new Map(
-        Object.entries(fields(value ?? {})).map(([name, texts]) => [name, list(texts).map(text)]),
+        Object.entries(fields(value ?? {})).map(([name, held]) => [
+            name,
+            fields(held, ['texts', 'after']),
+        ]),
     );
-    return (name, taken) => named.get(name)?.includes(taken) ?? true;
+    return ({ name, text: taken, after }) => {
+        const accepted = named.get(name);
+        return (
+            accepted === undefined ||
+            (among(accepted['texts'], taken) && among(accepted['after'], after))
+        );
+    };
 }
 
 /** What each wildcard took, as a vector writes it. */

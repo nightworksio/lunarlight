@@ -28,7 +28,7 @@
  * A refusal is a {@link GlobError}, which says why by its `kind` and holds a number at most.
  */
 
-export { type Accepts, Capture, Captures, type Wildcard } from './captures.ts';
+export { type Accepts, type Candidate, Capture, Captures, type Wildcard } from './captures.ts';
 export { GlobError, type Kind } from './error.ts';
 export { Glob, staysBelow } from './glob.ts';
 export { Limits, MOST_BYTES, MOST_PRODUCT, MOST_SLOT, Options } from './options.ts';

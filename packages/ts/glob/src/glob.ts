@@ -389,8 +389,11 @@ export class Glob {
 
     /**
      * What each wildcard took of `path`, as {@link Glob.captures} says, where each named slot takes
-     * only a text that `accepts` accepts, asked with the slot's name and the text:
-     * `lang/{locale}/*.php` matches `lang/nl/auth.php` where `accepts('locale', 'nl')` is true.
+     * only a text that `accepts` accepts, asked with a {@link Candidate}: the slot's name, the text,
+     * and what of the path follows it. `lang/{locale}/*.php` matches `lang/nl/auth.php` where
+     * `accepts` takes `nl` for `locale`. A slot is tried from its shortest text on, so a predicate
+     * that takes a run only where white space or the end follows it has the slot take the whole
+     * run.
      *
      * It walks the path once, never backtracking, so it takes time in proportion to the glob's
      * length times the path's, and for each slot {@link Limits.mostSlot} times more, and `accepts`

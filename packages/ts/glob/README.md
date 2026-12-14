@@ -42,7 +42,9 @@ path's.
   path matches two globs, worked out exactly up to a bound.
 - `captures` says what each wildcard took of a path it matches, each
   taking as little as the rest of the glob lets it, the first first, and
-  `capturesWith` holds each named slot to a predicate the caller gives.
+  `capturesWith` holds each named slot to a predicate the caller gives,
+  asked with a `Candidate`: the slot's name, the text, where it is and
+  what of the path follows it.
   A `Capture`'s `start` and `end` are in UTF-16 code units, as
   `path.slice(start, end)` reads them.
 - `staysBelow` says whether a path read from a directory stays in it.

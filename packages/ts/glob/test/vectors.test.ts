@@ -19,4 +19,13 @@ test('an input this runner does not know is refused', () => {
         '"yes" is no yes or no',
     );
     expect(() => answer({ kind: 'overlap', globs: ['*'] })).toThrow('an overlap is of two globs');
+    expect(() =>
+        answer({
+            kind: 'captures',
+            glob: '{s}',
+            slots: true,
+            paths: ['a'],
+            accepts: { s: { more: 1 } },
+        }),
+    ).toThrow('does not know how to answer more');
 });

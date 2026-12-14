@@ -120,7 +120,7 @@ test('a confined glob captures nothing of a path that leaves', () => {
 });
 
 /** The languages the predicate of these tests knows. */
-const language: Accepts = (name, text) =>
+const language: Accepts = ({ name, text }) =>
     name === 'locale' && ['nl', 'pt', 'pt.BR', 'zh-Hant'].includes(text);
 
 test('a slot takes only what its predicate accepts', () => {
@@ -140,9 +140,33 @@ test('a slot takes only what its predicate accepts', () => {
     expect(lang.matches('lang/vendor/x.php')).toBe(true);
 });
 
+test('a slot is asked with what follows it', () => {
+    const bump = Glob.with('update {package} to {to}*', slots().segments(false));
+    // A version is the whole run up to white space or the end.
+    const version: Accepts = ({ name, text, after }) =>
+        name !== 'to' || (/^\S+$/u.test(text) && /^(?:\s|$)/u.test(after));
+    const found = bump.capturesWith('update x to v2.1 (major)', version);
+    expect([found?.named('package'), found?.named('to')]).toEqual(['x', 'v2.1']);
+    expect(bump.capturesWith('update x to v2.1', version)?.named('to')).toBe('v2.1');
+    // Without it, the slot takes as little as it may.
+    expect(bump.captures('update x to v2.1 (major)')?.named('to')).toBe('');
+    const asked: unknown[] = [];
+    Glob.with('a{s}c', slots()).capturesWith('a😀bc', (candidate) => {
+        asked.push(candidate);
+        return true;
+    });
+    // The walk goes on to the end of the path, and asks of each text once, in code units.
+    expect(asked).toEqual([
+        { name: 's', text: '', start: 1, end: 1, after: '😀bc' },
+        { name: 's', text: '😀', start: 1, end: 3, after: 'bc' },
+        { name: 's', text: '😀b', start: 1, end: 4, after: 'c' },
+        { name: 's', text: '😀bc', start: 1, end: 5, after: '' },
+    ]);
+});
+
 test('a slot is tried longer where a shorter text is refused', () => {
     const named = Glob.with('{locale}.*', slots());
-    const found = named.capturesWith('pt.BR.json', (_, text) => text === 'pt.BR');
+    const found = named.capturesWith('pt.BR.json', ({ text }) => text === 'pt.BR');
     expect(found?.named('locale')).toBe('pt.BR');
     expect(found?.get(1)?.text).toBe('json');
     expect(named.capturesWith('pt.BR.json', language)?.named('locale')).toBe('pt');
@@ -210,7 +234,7 @@ test('a slot takes no more than its bound, in bytes of UTF-8', () => {
 test('a predicate is asked once of each text a slot may take', () => {
     const asked: [string, string][] = [];
     const named = Glob.with('{s}*{t}', slots());
-    const found = named.capturesWith('abcdef', (name, text) => {
+    const found = named.capturesWith('abcdef', ({ name, text }) => {
         asked.push([name, text]);
         return name === 's' || text === 'ef';
     });
@@ -312,7 +336,16 @@ function reference(
         } else {
             const name = piece.slice(1, -1);
             taken = texts.filter(
-                (text) => within(text) && text.length <= options.slot && accepts(name, text),
+                (text) =>
+                    within(text) &&
+                    text.length <= options.slot &&
+                    accepts({
+                        name,
+                        text,
+                        start: path.length - rest.length,
+                        end: path.length - rest.length + text.length,
+                        after: rest.slice(text.length),
+                    }),
             );
         }
         for (const text of taken) {
@@ -327,7 +360,9 @@ function reference(
 }
 
 test('every short glob captures what trying every split finds first', () => {
-    const accepts: Accepts = (name, text) => name !== 'n' || text !== 'b';
+    // `{n}` takes no `b`, and nothing that a `b` follows.
+    const accepts: Accepts = ({ name, text, after }) =>
+        name !== 'n' || (text !== 'b' && !after.startsWith('b'));
     const pieces = ['a', '/', '*', '?', '**', '{s}', '{n}', '[ab]'];
     let globs: string[][] = [[]];
     for (let length = 0; length < 3; length += 1) {
@@ -350,7 +385,11 @@ test('every short glob captures what trying every split finds first', () => {
             const glob = Glob.with(pieced.join(''), options.slots(true).classes(true));
             for (const path of paths) {
                 const expected = reference(pieced, path, read, accepts);
-                const captured = glob.capturesWith(path, accepts);
+                const captured = glob.capturesWith(path, (candidate) => {
+                    expect(path.slice(candidate.start, candidate.end)).toBe(candidate.text);
+                    expect(path.slice(candidate.end)).toBe(candidate.after);
+                    return accepts(candidate);
+                });
                 const answered = captured === undefined ? undefined : words(captured);
                 const all = reference(pieced, path, read, () => true) !== undefined;
                 if (

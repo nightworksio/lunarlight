@@ -25,8 +25,27 @@ import type { Read, Token } from './tokens.ts';
  */
 export type Wildcard = 'star' | 'one' | 'class' | 'deep' | 'slot';
 
-/** Whether a slot named `name` may take `text`. */
-export type Accepts = (name: string, text: string) => boolean;
+/**
+ * What a named slot would take of a path, which the predicate of {@link Glob.capturesWith} is asked
+ * of: the slot's name, the text, where in the path it is, in UTF-16 code units, and what of the
+ * path follows it, so that a caller may hold a slot to what stands after it as well as to what it
+ * takes.
+ */
+export interface Candidate {
+    /** The name of the slot. */
+    readonly name: string;
+    /** What the slot would take, which may be nothing. */
+    readonly text: string;
+    /** Where in the path the text starts. */
+    readonly start: number;
+    /** Where in the path the text ends: `path.slice(start, end)`. */
+    readonly end: number;
+    /** The rest of the path after it, which the rest of the glob is to take. */
+    readonly after: string;
+}
+
+/** Whether a slot may take what `candidate` says. */
+export type Accepts = (candidate: Candidate) => boolean;
 
 /** What one wildcard of a glob took of a path. */
 export class Capture {
@@ -323,7 +342,14 @@ class Walk {
                     break;
                 case 'slot':
                     ahead.push({ keep: true, place: here, trail: kept });
-                    if (this.#accepts(token.name, this.#path.slice(started, at))) {
+                    const candidate: Candidate = {
+                        name: token.name,
+                        text: this.#path.slice(started, at),
+                        start: started,
+                        end: at,
+                        after: this.#path.slice(at),
+                    };
+                    if (this.#accepts(candidate)) {
                         ahead.push({ keep: false, place: here + 1, trail: kept, arrives: true });
                     }
                     break;
