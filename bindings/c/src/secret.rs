@@ -1,15 +1,18 @@
-//! A secret's value, held as a handle.
+//! A secret's value, held as a handle: the bridge's, and the one way a
+//! secret crosses into the library.
 //!
 //! The value is the library's, in memory it writes 0 over when the handle
 //! is freed, and a host that holds the handle in place of the bytes holds
 //! nothing a printer of its own can show. It leaves only through
 //! [`lunarlight_secret_expose`], so every place it does is found by that
 //! name. A secret is bytes, as a key that is no text is; its name, which
-//! is shown wherever its value would be, is text.
+//! is shown wherever its value would be, is text. A call that takes
+//! secrets is lent a list of handles, and its JSON names each by its
+//! place in the list.
 
 use std::mem::MaybeUninit;
 
-use lunarlight_secret::Secret;
+use lunarlight_bridge::secret::Secret;
 
 use crate::abi::{
     LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none, bytes,
@@ -18,7 +21,7 @@ use crate::abi::{
 
 /// A secret's value, with the name its configuration gives it where it has
 /// one.
-pub struct LunarlightSecret(Secret<Vec<u8>>);
+pub struct LunarlightSecret(pub(crate) Secret);
 
 /// The secret whose value is the `value_len` bytes at `value`, named by the
 /// text at `name` where `name` is not null: the name is shown wherever the
@@ -41,11 +44,7 @@ pub unsafe extern "C" fn lunarlight_secret_new(
         let value = unsafe { bytes(value, value_len) }?;
         // SAFETY: the caller lends `name_len` bytes at `name`, or no name.
         let name = unsafe { text_or_none(name, name_len) }?;
-        let secret = match name {
-            Some(name) => Secret::named(name, value),
-            None => Secret::new(value),
-        };
-        handed(out, LunarlightSecret(secret))
+        handed(out, LunarlightSecret(Secret::new(value, name)))
     })
 }
 
@@ -74,7 +73,7 @@ pub extern "C" fn lunarlight_secret_expose(
 ) -> LunarlightStatus {
     called(failure, || {
         let secret = held(secret, "the secret")?;
-        answered(out, secret.0.expose().as_slice())
+        answered(out, secret.0.expose())
     })
 }
 
@@ -105,7 +104,7 @@ pub extern "C" fn lunarlight_secret_same(
     called(failure, || {
         let secret = held(secret, "the secret")?;
         let other = held(other, "the other secret")?;
-        told(out, secret.0 == other.0)
+        told(out, secret.0.same(&other.0))
     })
 }
 

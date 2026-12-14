@@ -1,7 +1,7 @@
 # lunarlight-c
 
-Bindings: the engines of Lunarlight as a C ABI, and `secret` as a
-handle beside them, for every language that calls a C function.
+Bindings: the engines of Lunarlight as a C ABI, for every language that
+calls a C function.
 
 Every engine is reached through `lunarlight-bridge`, the surface of JSON
 and bytes that every binding is a layer over, and this crate is the glue
@@ -15,7 +15,8 @@ engines.
 Each component is behind a feature of its name, as in the bridge:
 
 - `secret`: a secret's value held as a handle, which nothing prints and
-  which leaves only through `lunarlight_secret_expose`;
+  which leaves only through `lunarlight_secret_expose`: the one way a
+  secret crosses into the library;
 - `locale`: language tags, the ranges someone asks for,
   `Accept-Language`, and how systems spell a language;
 - `messageformat`: reading, checking and writing translated messages,
