@@ -141,6 +141,16 @@ test('a time is written in UTC and whole seconds, and read only so', () => {
         new Date('2027-01-15T08:00:00Z'),
     );
     expect(Cassette.fromJson(time('0001-02-03T04:05:06Z')).recordedAt?.getUTCFullYear()).toBe(1);
+    // The first and the latest the Rust crate holds in a year of four digits.
+    for (const [at, year] of [
+        ['0000-01-01T00:00:00Z', 0],
+        ['9999-12-30T22:00:00Z', 9999],
+        ['2028-02-29T23:59:59Z', 2028],
+    ] as const) {
+        const read = Cassette.fromJson(time(at)).recordedAt;
+        expect(read?.getUTCFullYear(), at).toBe(year);
+        expect(Cassette.fromJson(time(at)).toJson(), at).toContain(`"recorded_at": "${at}"`);
+    }
     for (const wrong of [
         '2027-02-30T08:00:00Z',
         '2027-01-15T24:00:00Z',
@@ -150,7 +160,23 @@ test('a time is written in UTC and whole seconds, and read only so', () => {
         '2027-1-15T08:00:00Z',
         '2027-13-01T08:00:00Z',
         '12027-01-15T08:00:00Z',
+        '10000-01-01T00:00:00Z',
         '+012027-01-15T08:00:00Z',
+        '+002027-01-15T08:00:00Z',
+        '-100-01-01T00:00:00Z',
+        '-0001-01-01T00:00:00Z',
+        '9999-12-30T22:00:01Z',
+        '9999-12-31T00:00:00Z',
+        '2027-02-29T08:00:00Z',
+        '2027-01-15T23:59:60Z',
+        '2027-01-15T08:60:00Z',
+        '2027-00-15T08:00:00Z',
+        '2027-01-00T08:00:00Z',
+        '2027-01-15t08:00:00z',
+        '2027-01-15 08:00:00Z',
+        '2027-01-15T08:00Z',
+        '20270115T080000Z',
+        '',
         ' 2027-01-15T08:00:00Z',
         '2027-01-15T08:00:00Z ',
         'Fri, 15 Jan 2027 08:00:00 GMT',

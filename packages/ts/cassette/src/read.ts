@@ -234,13 +234,31 @@ export function read(json: string, limits: Limits = new Limits()): Recording {
     return { recordedAt, exchanges: file.field('exchanges').list(exchange) };
 }
 
+/** The first time a cassette holds: the first of the year 0, the first that four digits write. */
+const EARLIEST = new Date(0).setUTCFullYear(0, 0, 1);
+
 /**
- * The time `text` names, where it is written as the format writes one: the time it is read as is
- * written back as it is, so a text in any other form, or with a part out of range, is none.
+ * The latest time a cassette holds, as the Rust crate's time holds one: the latest that is in the
+ * year 9999 at every offset from UTC.
+ */
+const LATEST = Date.UTC(9999, 11, 30, 22);
+
+/**
+ * The time `text` names, where it is written as the format writes one, `2027-01-15T08:00:00Z`.
+ *
+ * Each field is read at its place, the time they make is written back, and only a text that is
+ * what is written back is one: so a year of more or fewer than four digits, a sign, a fraction, an
+ * offset, any other separator, or a field out of range, as a 30th of February or a 60th second, is
+ * none, whatever a runtime's own reader of dates takes. Nor is a time before {@link EARLIEST} or
+ * past {@link LATEST}, which {@link written} writes otherwise or the Rust crate does not hold.
  */
 function time(text: string): Date | undefined {
-    const date = new Date(text);
-    return !Number.isNaN(date.getTime()) && written(date) === text ? date : undefined;
+    const field = (at: number, digits = 2) => Number(text.slice(at, at + digits));
+    const date = new Date(0);
+    date.setUTCFullYear(field(0, 4), field(5) - 1, field(8));
+    date.setUTCHours(field(11), field(14), field(17));
+    const moment = date.getTime();
+    return moment >= EARLIEST && moment <= LATEST && written(date) === text ? date : undefined;
 }
 
 /** `date` as the format writes a time, in whole seconds. */
