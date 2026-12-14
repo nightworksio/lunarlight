@@ -185,3 +185,25 @@ test('a snake-cased name splits back into its words', () => {
         );
     }
 });
+
+test('a character is written as an escape up to the last of each range it is hidden in', () => {
+    expect(literal('rust', '\u001f ')).toBe('"\\u{1f} "');
+    expect(literal('rust', '~\u007f\u009f¡')).toBe('"~\\u{7f}\\u{9f}¡"');
+    expect(literal('rust', '~\u007f¡', { ascii: true })).toBe('"~\\u{7f}\\u{a1}"');
+    expect(literal('python', 'é')).toBe('"é"');
+    expect(() => literal('rust', '\udfff')).toThrow(HalfCharacter);
+    expect(() => literal('rust', '\ud800')).toThrow(HalfCharacter);
+});
+
+test('a comment shows what it holds beyond ASCII as it is, and names no encoding but in Python', () => {
+    expect(new Writer('rust').comment('é coding: x').text).toBe('// é coding: x\n');
+    expect(new Writer('python').comment('coding: x').text).toBe('# coding : x\n');
+    expect(new Writer('python').doc('é').text).toBe('"""é"""\n');
+    expect(new Writer('typescript').doc('é').text).toBe('/** é */\n');
+});
+
+test('a word runs over every ASCII letter and digit, to the last of each', () => {
+    expect(words('a9Zz09')).toEqual(['a9', 'Zz09']);
+    expect(words('AZb')).toEqual(['A', 'Zb']);
+    expect(words('a@')).toEqual(['a']);
+});

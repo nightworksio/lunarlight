@@ -163,7 +163,7 @@ test('a file its grammar does not read is never kept', () => {
         return undefined;
     })();
     expect(refused).toBeInstanceOf(Unread);
-    expect(refused).toMatchObject({ path: 'pet.py', reason: 'no' });
+    expect(refused).toMatchObject({ name: 'Unread', path: 'pet.py', reason: 'no' });
     expect(String(refused)).toContain('pet.py is not read back: no');
 });
 
@@ -305,11 +305,14 @@ test('typescript writes an alias that names itself bare as unknown', () => {
         body: { kind: 'alias', type: { kind: 'any' } },
     });
     const named = (one: Item): Planned => ({ kind: 'item', item: one });
-    const [a, b, c] = [item('A'), item('B'), item('C')];
+    const [a, b, c, d] = [item('A'), item('B'), item('C'), item('D')];
     a.body = { kind: 'alias', type: { kind: 'nullable', inner: named(a) } };
     b.body = { kind: 'untagged', options: [named(c), { kind: 'string' }] };
     c.body = { kind: 'untagged', options: [named(b), { kind: 'integer' }] };
-    const typescript = typescriptFiles(new Plan([a, b, c]));
+    // An alias of a type that names itself, which reaches no further than that type.
+    d.body = { kind: 'alias', type: named(b) };
+    const typescript = typescriptFiles(new Plan([a, b, c, d]));
+    expect(find(typescript, 'd.ts').endsWith('export type D = B;\n')).toBe(true);
     expect(find(typescript, 'a.ts').endsWith('export type A = unknown;\n')).toBe(true);
     expect(find(typescript, 'b.ts').endsWith('export type B = unknown;\n')).toBe(true);
     expect(find(typescript, 'b.ts')).not.toContain('import');
