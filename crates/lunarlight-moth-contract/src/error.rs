@@ -22,7 +22,10 @@ pub enum Kind {
     /// A status is not a success, `2xx`.
     Status,
     /// A parameter of the query is given twice, or shares a name with one
-    /// of the path, or is named `body`, the name of the body's own.
+    /// of the path, or is named `body`, the name of the body's own; or a
+    /// template names the parameters of a route otherwise than another
+    /// operation of that route does, which `OpenAPI` takes as two paths
+    /// that cannot be told apart.
     Parameter,
     /// Two types of one name have two schemas.
     Conflict,
@@ -38,11 +41,15 @@ pub enum Kind {
     Unread,
     /// A PHP namespace is not written as PHP writes one.
     Namespace,
+    /// A body is read by a method that carries none, `GET`, `HEAD` or
+    /// `TRACE`, or an answer is given with a status or to a method that
+    /// carries none, `204`, `205` or `HEAD`.
+    Body,
 }
 
 impl Kind {
     /// Every kind, in the order they are declared.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Unrouted,
         Self::Repeated,
         Self::Name,
@@ -55,6 +62,7 @@ impl Kind {
         Self::Shape,
         Self::Unread,
         Self::Namespace,
+        Self::Body,
     ];
 
     /// The kind's name, in `snake_case`: what a caller logs and matches on.
@@ -73,6 +81,7 @@ impl Kind {
             Self::Shape => "shape",
             Self::Unread => "unread",
             Self::Namespace => "namespace",
+            Self::Body => "body",
         }
     }
 }
@@ -85,13 +94,14 @@ impl fmt::Display for Kind {
             Self::Name => "the name is not one every client can write",
             Self::Template => "the template is not a path template",
             Self::Status => "the status is not a success",
-            Self::Parameter => "the parameter is named as another is",
+            Self::Parameter => "the parameter is named as another is, or as its route's is not",
             Self::Conflict => "two types of one name have two schemas",
             Self::Reference => "the reference names no type of the contract",
             Self::Schema => "the schema is not one that reads as types",
             Self::Shape => "the type of a body or an answer is not an object",
             Self::Unread => "the document is not one this contract writes",
             Self::Namespace => "the namespace is not written as PHP writes one",
+            Self::Body => "the method or the status carries no body",
         })
     }
 }

@@ -22,6 +22,7 @@ fn each_kind_has_its_name_and_its_sentence() {
             "shape",
             "unread",
             "namespace",
+            "body",
         ]
     );
     let said: Vec<String> = Kind::ALL.iter().map(ToString::to_string).collect();
@@ -33,13 +34,14 @@ fn each_kind_has_its_name_and_its_sentence() {
             "the name is not one every client can write",
             "the template is not a path template",
             "the status is not a success",
-            "the parameter is named as another is",
+            "the parameter is named as another is, or as its route's is not",
             "two types of one name have two schemas",
             "the reference names no type of the contract",
             "the schema is not one that reads as types",
             "the type of a body or an answer is not an object",
             "the document is not one this contract writes",
             "the namespace is not written as PHP writes one",
+            "the method or the status carries no body",
         ]
     );
 }

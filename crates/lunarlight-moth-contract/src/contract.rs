@@ -7,7 +7,7 @@ use lunarlight_json::{New, Options, parse};
 use lunarlight_schema::{Model, Schema, Shape};
 
 use crate::error::{Error, Kind};
-use crate::operation::{Operation, folded, shape};
+use crate::operation::{Method, Operation, folded, shape};
 use crate::typed::Types;
 
 /// Where a schema names another type of the contract: the `$defs` of the
@@ -60,8 +60,10 @@ impl Contract {
     /// has another schema than one of that name in the contract;
     /// [`Kind::Reference`] where a schema names what is not a type of the
     /// contract; [`Kind::Schema`] where `lunarlight-schema` does not read
-    /// one as types; and [`Kind::Shape`] where its body or its answer is
-    /// not an object.
+    /// one as types; [`Kind::Shape`] where its body or its answer is not
+    /// an object; and [`Kind::Body`] where it reads a body with `GET`,
+    /// `HEAD` or `TRACE`, or answers with one to `HEAD` or with `204` or
+    /// `205`.
     pub fn with(self, operation: Operation) -> Result<Self, Error> {
         let mut contract = self.taking(&operation.types)?;
         contract.check(&operation)?;
@@ -155,8 +157,22 @@ impl Contract {
             let at = format!("{} {}", operation.method.as_str(), operation.template);
             return Err(Error::new(Kind::Repeated, &at));
         }
+        // `OpenAPI` holds each path once, and two templates of one route
+        // under other names are two paths no reader tells apart.
+        if self
+            .operations
+            .iter()
+            .any(|other| shape(&other.template) == routed && other.template != operation.template)
+        {
+            return Err(Error::new(Kind::Parameter, &operation.template));
+        }
         if !(200..=299).contains(&operation.status) {
             return Err(Error::new(Kind::Status, name));
+        }
+        let unread = matches!(operation.method, Method::Get | Method::Head | Method::Trace);
+        let unanswered = operation.method == Method::Head || matches!(operation.status, 204 | 205);
+        if (unread && operation.body.is_some()) || (unanswered && operation.answer.is_some()) {
+            return Err(Error::new(Kind::Body, name));
         }
         let mut seen: Vec<String> = Vec::new();
         let names = template

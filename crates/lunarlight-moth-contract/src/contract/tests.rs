@@ -162,8 +162,37 @@ fn a_method_and_template_routed_already_are_repeated_whatever_its_parameters_are
         refused(Operation::get("read note", "/notes/{note}")),
         (Kind::Repeated, "GET /notes/{note}".to_owned())
     );
-    let other = notes().with(Operation::patch("edit note", "/notes/{note}"));
+    let other = notes().with(Operation::patch("edit note", "/notes/{id}"));
     assert!(other.is_ok());
+}
+
+#[test]
+fn a_route_named_otherwise_by_another_method_is_refused() {
+    assert_eq!(
+        refused(Operation::patch("edit note", "/notes/{note}")),
+        (Kind::Parameter, "/notes/{note}".to_owned())
+    );
+}
+
+#[test]
+fn a_body_or_an_answer_where_the_method_or_the_status_carries_none_is_refused() {
+    for operation in [
+        Operation::get("list", "/list").body::<NewNote>(),
+        Operation::new(Method::Head, "list", "/list").body::<NewNote>(),
+        Operation::new(Method::Trace, "list", "/list").body::<NewNote>(),
+        Operation::new(Method::Head, "list", "/list").answers::<Note>(200),
+        Operation::get("list", "/list").answers::<Note>(204),
+        Operation::post("list", "/list").answers::<Note>(205),
+    ] {
+        assert_eq!(refused(operation), (Kind::Body, "list".to_owned()));
+    }
+    for operation in [
+        Operation::new(Method::Head, "list", "/list"),
+        Operation::delete("list", "/list").body::<NewNote>(),
+        Operation::post("list", "/list").answers::<Note>(206),
+    ] {
+        assert!(notes().with(operation).is_ok());
+    }
 }
 
 #[test]
