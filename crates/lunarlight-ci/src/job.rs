@@ -552,7 +552,8 @@ fn azure(job: &mut Job, variables: &Variables) {
 
 /// Jenkins: the repository is the path its remote's URL names on its
 /// forge, read as git reads a remote, a GitLab project's whole path as
-/// GitLab CI names it, or none where the URL names none; the ref is the
+/// GitLab CI names it, or none where the URL names none or where what it
+/// names holds an `@`, a `?` or a `#`, as a token there would; the ref is the
 /// tag a build builds, else the branch a pull request comes from, else the
 /// branch; the pipeline is the job.
 fn jenkins(job: &mut Job, variables: &Variables) {
@@ -565,11 +566,17 @@ fn jenkins(job: &mut Job, variables: &Variables) {
     let fork = variables.get("CHANGE_FORK").map(|_| true);
     // A remote's URL may carry a token, `https://user:token@host/…`, so
     // only the path `Remote` reads of it is kept: a URL it reads no
-    // repository of is never the repository as it is written.
+    // repository of is never the repository as it is written. A token may
+    // ride in what is read as the path too, in a query,
+    // `…/app.git?private_token=…`, or before the host of a remote written
+    // as scp writes one, `user:token@host:acme/app`, so a path that holds
+    // an `@`, a `?` or a `#`, which no forge names a repository with, is
+    // none.
     job.repository = variables
         .get("GIT_URL")
         .and_then(Remote::read)
-        .map(|remote| remote.path().to_owned());
+        .map(|remote| remote.path().to_owned())
+        .filter(|path| !path.contains(['@', '?', '#']));
     job.reference = match (variables.get("TAG_NAME"), branch) {
         (Some(tag), _) => Some(format!("refs/tags/{tag}")),
         (None, Some(branch)) => Some(format!("refs/heads/{branch}")),

@@ -427,6 +427,9 @@ fn a_token_in_the_remote_reaches_no_part_of_the_job() {
         "https://user:token@github.com/acme/app",
         "https://user:token@host/app",
         "https://token@host",
+        "https://host/acme/app.git?private_token=token",
+        "https://host/acme/app#token",
+        "user:token@host:acme/app",
     ] {
         let job = job(&[("BUILD_TAG", "jenkins-a-1"), ("GIT_URL", remote)]);
         let printed = format!("{job:?}");
