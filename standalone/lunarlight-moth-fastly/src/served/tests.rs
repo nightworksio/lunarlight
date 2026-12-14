@@ -32,8 +32,7 @@ async fn echo(Body(body): Body) -> Vec<u8> {
 
 /// An answer that waits for what never comes.
 async fn waits() -> &'static str {
-    future::pending::<()>().await;
-    "never"
+    future::pending().await
 }
 
 /// The tests' application, which reads at most four bytes of a body, and
@@ -135,10 +134,11 @@ fn an_application_that_was_not_built_answers_nothing() {
 fn an_application_whose_start_failed_answers_nothing_and_its_request_is_not_read() {
     let failing = future::ready(Err::<(), _>(io::Error::other("postgres://admin:hunter2@db")));
     let built = app().map(|app| app.starting("migrate", failing));
-    let Unserved::Unstarted(failed) = unserved(built, &Method::POST, "/echo") else {
-        panic!("a start that failed is answered as one");
-    };
-    assert_eq!(failed.step(), "migrate");
+    let unserved = unserved(built, &Method::POST, "/echo");
+    assert!(
+        matches!(&unserved, Unserved::Unstarted(failed) if failed.step() == "migrate"),
+        "{unserved}"
+    );
 }
 
 #[test]
