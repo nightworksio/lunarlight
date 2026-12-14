@@ -2,7 +2,7 @@
 // `crates/lunarlight-pace/tests/vectors.rs`. The kind of a case is its first directory, which
 // `cases.ts` hands over as `kind`.
 
-import { StoppedClock, StoppedTimer } from '@nightworksio/lunarlight-clock';
+import { StoppedClock, StoppedTimer, type Timer } from '@nightworksio/lunarlight-clock';
 import {
     HttpError,
     type HttpResponse,
@@ -11,19 +11,23 @@ import {
 } from '@nightworksio/lunarlight-http';
 
 import { Scripted } from '../../tools/flows.ts';
+import { rejected } from '../../tools/thrown.ts';
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import {
     Allowance,
     type Answer,
+    Budget,
     Hint,
     Jitter,
+    Pace,
+    Rate,
     type Reserved,
     Retry,
     Retrying,
     Unit,
     outcome,
 } from '../src/index.ts';
-import { request } from './scripted.ts';
+import { answer as answerOf, request } from './scripted.ts';
 
 /** Where the run of a `send/` case starts, on a clock only its waits move. */
 const START = 1_700_000_000_000;
@@ -46,6 +50,8 @@ export async function answer(input: Fields): Promise<unknown> {
         }
         case 'allowance':
             return allowed(rest);
+        case 'paced':
+            return paced(rest);
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
@@ -262,4 +268,66 @@ function allowed(rest: Fields): unknown {
             left: allowance.left(),
         };
     });
+}
+
+/** What a request of a `paced/` case is given up with. */
+const GIVEN_UP = new Error('given up');
+
+/**
+ * The requests of a `paced/` case in turn, through one pace: each sent and answered, or given up
+ * while it waits for its turn, as its wait begins. A wait given up moves the clock by nothing, as
+ * one let go of in Rust does, so it is never taken.
+ */
+async function paced(rest: Fields): Promise<unknown> {
+    const read = fields(rest, ['every_ms', 'burst', 'requests', 'steps']);
+    const steps = list(read['steps']).map(text);
+    // An answer for each step, as many as could be sent.
+    const http = new Scripted(...steps.map(() => answerOf(200)));
+    const clock = new StoppedClock(new Date(START));
+    const stopped = new StoppedTimer(clock);
+    const waits: number[] = [];
+    let giving: AbortController | undefined;
+    const timer: Timer = {
+        sleep: (milliseconds) => {
+            waits.push(milliseconds);
+            if (giving === undefined) {
+                return stopped.sleep(milliseconds);
+            }
+            giving.abort(GIVEN_UP);
+            return new Promise<void>(() => undefined);
+        },
+    };
+    const burst = read['burst'] === undefined ? 1 : number(read['burst']);
+    const budget =
+        read['requests'] === undefined
+            ? Budget.UNLIMITED
+            : Budget.UNLIMITED.requests(number(read['requests']));
+    const rate = new Rate(number(read['every_ms']), burst);
+    const pace = new Pace(http.send, clock, timer, rate, budget);
+    const answers: unknown[] = [];
+    for (const step of steps) {
+        const waited = waits.length;
+        let refused = false;
+        if (step === 'sent') {
+            try {
+                await pace.send(request());
+            } catch (error) {
+                if (!(error instanceof HttpError)) {
+                    throw error;
+                }
+                refused = true;
+            }
+        } else if (step === 'given_up') {
+            giving = new AbortController();
+            const sending = pace.send(request(), { signal: giving.signal });
+            if ((await rejected(sending)) !== GIVEN_UP) {
+                throw new Error('a request given up waits for its turn');
+            }
+            giving = undefined;
+        } else {
+            throw new TypeError(`no such step: ${step}`);
+        }
+        answers.push({ wait_ms: refused ? null : (waits[waited] ?? 0), sent: pace.sent() });
+    }
+    return answers;
 }

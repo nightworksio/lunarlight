@@ -30,9 +30,11 @@ import { waited } from './sent.ts';
  * Requests take their turns in the order they came: each is given its turn when it is sent, and
  * waits for it. One whose signal is aborted, before it is sent or while it waits, throws the
  * signal's reason and is not counted as sent; its turn is given back where no request has taken one
- * after it, and otherwise left empty, so the rate is never passed. The budget is the pace's own, and it is spent for as long as the pace lives: one
- * pace is one run. A run that is to be polite to each host apart keeps a pace per host, each around
- * a pace that holds the run's budget and no rate, so the budget is spent across all of them.
+ * after it, and otherwise left empty, so the rate is never passed. It never went out, and spends
+ * nothing a service could have seen; one that went out and was never answered may have been acted
+ * on, and is counted. The budget is the pace's own, and it is spent for as long as the pace lives:
+ * one pace is one run. A run that is to be polite to each host apart keeps a pace per host, each
+ * around a pace that holds the run's budget and no rate, so the budget is spent across all of them.
  */
 export class Pace {
     readonly #send: Send;

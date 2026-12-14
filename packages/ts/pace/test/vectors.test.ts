@@ -33,4 +33,13 @@ test('an input this runner does not know is refused', async () => {
     await expect(answer({ kind: 'allowance', most: 1, steps: [{ release: 0 }] })).rejects.toThrow(
         'the step names a reservation that is out',
     );
+    await expect(answer({ kind: 'paced', every_ms: 1000, steps: ['lost'] })).rejects.toThrow(
+        'no such step: lost',
+    );
+    await expect(
+        answer({ kind: 'paced', every_ms: 1000, requests: 0, steps: ['given_up'] }),
+    ).rejects.toThrow('a request given up waits for its turn');
+    await expect(answer({ kind: 'paced', every_ms: 1000, steps: ['given_up'] })).rejects.toThrow(
+        'nothing was rejected',
+    );
 });
