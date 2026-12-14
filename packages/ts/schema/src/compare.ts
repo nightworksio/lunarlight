@@ -26,12 +26,15 @@ import { quoted } from '@nightworksio/lunarlight-json';
 
 import {
     type Constant,
+    type Field,
     isStrings,
     type Model,
+    type Rest,
     same,
     type Shape,
     type Struct,
     type Type,
+    type Variant,
 } from './model.ts';
 import { held } from './found.ts';
 import { Decimal } from './number.ts';
@@ -146,20 +149,7 @@ class Comparer {
             after.kind === 'tagged' &&
             before.tag === after.tag
         ) {
-            for (const variant of before.variants) {
-                const place = `${at}(${variant.value})`;
-                const kept = after.variants.find((one) => one.value === variant.value);
-                if (kept === undefined) {
-                    this.push(place, 'removed', true, true);
-                } else {
-                    this.#fields(place, variant.fields, kept.fields);
-                }
-            }
-            for (const variant of after.variants) {
-                if (!before.variants.some((one) => one.value === variant.value)) {
-                    this.push(`${at}(${variant.value})`, 'added', false, false);
-                }
-            }
+            this.#variants(at, before.variants, after.variants);
         } else if (
             before.kind === 'untagged' &&
             after.kind === 'untagged' &&
@@ -176,33 +166,61 @@ class Comparer {
         }
     }
 
+    /** The variants of two unions of one tag: each kept one's fields, each gone, then each new. */
+    #variants(at: string, before: readonly Variant[], after: readonly Variant[]): void {
+        for (const variant of before) {
+            const place = `${at}(${variant.value})`;
+            const kept = after.find((one) => one.value === variant.value);
+            if (kept === undefined) {
+                this.push(place, 'removed', true, true);
+            } else {
+                this.#fields(place, variant.fields, kept.fields);
+            }
+        }
+        for (const variant of after) {
+            if (!before.some((one) => one.value === variant.value)) {
+                this.push(`${at}(${variant.value})`, 'added', false, false);
+            }
+        }
+    }
+
     #fields(at: string, before: Struct, after: Struct): void {
         for (const field of before.fields) {
-            const place = `${at}.${field.name}`;
             const now = after.fields.find((one) => one.name === field.name);
-            if (now === undefined) {
-                // A writer that still sends it has it held to what the other members may be: refused
-                // where they are closed, and held to their type where they are typed.
-                const { rest } = after;
-                const held =
-                    rest.kind === 'closed' || (rest.kind === 'typed' && rest.type.kind !== 'any');
-                this.push(place, 'removed', true, held);
-                continue;
-            }
-            if (field.required && !now.required) {
-                this.push(place, 'now_optional', true, false);
-            }
-            if (!field.required && now.required) {
-                this.push(place, 'now_required', false, true);
-            }
-            this.type(place, field.type, now.type);
+            this.#field(`${at}.${field.name}`, field, now, after.rest);
         }
         for (const field of after.fields) {
             if (!before.fields.some((one) => one.name === field.name)) {
                 this.push(`${at}.${field.name}`, 'added', false, field.required);
             }
         }
-        const [was, now] = [before.rest, after.rest];
+        this.#rest(at, before.rest, after.rest);
+    }
+
+    /**
+     * The field `field` at `place`, and what it is `now`: nothing where it is gone from a struct
+     * whose other members are `rest`.
+     */
+    #field(place: string, field: Field, now: Field | undefined, rest: Rest): void {
+        if (now === undefined) {
+            // A writer that still sends it has it held to what the other members may be: refused
+            // where they are closed, and held to their type where they are typed.
+            const held =
+                rest.kind === 'closed' || (rest.kind === 'typed' && rest.type.kind !== 'any');
+            this.push(place, 'removed', true, held);
+            return;
+        }
+        if (field.required && !now.required) {
+            this.push(place, 'now_optional', true, false);
+        }
+        if (!field.required && now.required) {
+            this.push(place, 'now_required', false, true);
+        }
+        this.type(place, field.type, now.type);
+    }
+
+    /** What members beside its fields a struct may have, `was` and `now`. */
+    #rest(at: string, was: Rest, now: Rest): void {
         if (was.kind === 'typed' && now.kind === 'typed') {
             this.type(`${at}{}`, was.type, now.type);
         } else if (was.kind !== 'closed' && now.kind === 'closed') {
@@ -223,19 +241,32 @@ class Comparer {
             return;
         }
         if (before.kind === 'nullable') {
-            if (after.kind === 'nullable') {
-                this.type(at, before.inner, after.inner);
-            } else {
-                this.push(at, 'no_longer_nullable', false, true);
-                this.type(at, before.inner, after);
-            }
-            return;
-        }
-        if (after.kind === 'nullable') {
+            this.#unnulled(at, before.inner, after);
+        } else if (after.kind === 'nullable') {
             this.push(at, 'now_nullable', true, false);
             this.type(at, before, after.inner);
-            return;
+        } else if (!this.#within(at, before, after)) {
+            const what = this.#held(before, after);
+            // Fewer values break a writer, more a reader, and other ones both.
+            this.push(at, what, what !== 'narrowed', what !== 'widened');
         }
+    }
+
+    /** A type that may be null, holding `inner`, which became `after`. */
+    #unnulled(at: string, inner: Type, after: Type): void {
+        if (after.kind === 'nullable') {
+            this.type(at, inner, after.inner);
+        } else {
+            this.push(at, 'no_longer_nullable', false, true);
+            this.type(at, inner, after);
+        }
+    }
+
+    /**
+     * Whether `before` and `after` are of one kind that holds other types, or a closed set, and
+     * so are compared within.
+     */
+    #within(at: string, before: Type, after: Type): boolean {
         if (before.kind === 'list' && after.kind === 'list') {
             this.type(`${at}[]`, before.item, after.item);
         } else if (before.kind === 'map' && after.kind === 'map') {
@@ -252,27 +283,45 @@ class Comparer {
         } else if (before.kind === 'inline' && after.kind === 'inline') {
             this.shape(at, before.shape, after.shape);
         } else if (before.kind === 'enum' && after.kind === 'enum') {
-            for (const value of before.values) {
-                if (!after.values.some((one) => sameValue(one, value))) {
-                    this.push(`${at} = ${written(value)}`, 'value_removed', true, true);
-                }
-            }
-            for (const value of after.values) {
-                if (!before.values.some((one) => sameValue(one, value))) {
-                    this.push(`${at} = ${written(value)}`, 'value_added', false, false);
-                }
-            }
-        } else if (before.kind === 'number' && after.kind === 'integer') {
-            this.push(at, 'narrowed', false, true);
-        } else if (before.kind === 'integer' && after.kind === 'number') {
-            this.push(at, 'widened', true, false);
-        } else if (before.kind === 'string' && this.#strings(this.#after, after)) {
-            this.push(at, 'narrowed', false, true);
-        } else if (after.kind === 'string' && this.#strings(this.#before, before)) {
-            this.push(at, 'widened', true, false);
+            this.#values(at, before.values, after.values);
         } else {
-            this.push(at, 'retyped', true, true);
+            return false;
         }
+        return true;
+    }
+
+    /** The values of two closed sets: each gone, then each new. */
+    #values(at: string, before: readonly Constant[], after: readonly Constant[]): void {
+        for (const value of before) {
+            if (!after.some((one) => sameValue(one, value))) {
+                this.push(`${at} = ${written(value)}`, 'value_removed', true, true);
+            }
+        }
+        for (const value of after) {
+            if (!before.some((one) => sameValue(one, value))) {
+                this.push(`${at} = ${written(value)}`, 'value_added', false, false);
+            }
+        }
+    }
+
+    /**
+     * How a type that is not compared within holds values: fewer of the same kind, more, or
+     * others.
+     */
+    #held(before: Type, after: Type): 'narrowed' | 'widened' | 'retyped' {
+        if (before.kind === 'number' && after.kind === 'integer') {
+            return 'narrowed';
+        }
+        if (before.kind === 'integer' && after.kind === 'number') {
+            return 'widened';
+        }
+        if (before.kind === 'string' && this.#strings(this.#after, after)) {
+            return 'narrowed';
+        }
+        if (after.kind === 'string' && this.#strings(this.#before, before)) {
+            return 'widened';
+        }
+        return 'retyped';
     }
 
     /**
