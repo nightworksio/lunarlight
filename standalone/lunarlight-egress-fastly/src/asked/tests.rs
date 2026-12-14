@@ -4,6 +4,7 @@ use std::time::Duration;
 use lunarlight_egress::Timeout;
 use lunarlight_http::Method;
 use lunarlight_secret::SecretText;
+use lunarlight_testkit::exchange::refusal;
 
 use super::*;
 
@@ -17,10 +18,7 @@ fn asked(url: &str) -> Asked {
 
 /// Why `request` is refused, where it is, as a refusal.
 fn refused(request: &Request) -> Option<String> {
-    Asked::of(request).err().map(|refused| {
-        assert_eq!(refused.unanswered(), UnansweredKind::Refused);
-        refused.reason().to_owned()
-    })
+    refusal(Asked::of(request))
 }
 
 const LIMITS: Limits = Limits {
@@ -85,7 +83,7 @@ fn a_url_is_taken_apart_as_it_was_read() {
         assert_eq!(asked.authority, authority, "{url}");
         assert_eq!(asked.url.as_str(), sent, "{url}");
         assert_eq!(asked.target(), format!("{host}:{port}"));
-        assert!(asked.headers.is_empty());
+        assert_eq!(asked.headers, []);
     }
 }
 
