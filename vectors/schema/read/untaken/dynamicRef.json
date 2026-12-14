@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/untaken/dynamicRef",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"$dynamicRef\": \"#meta\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/$dynamicRef",
+    "keyword": "$dynamicRef"
+  }
+}

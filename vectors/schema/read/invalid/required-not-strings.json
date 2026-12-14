@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/invalid/required-not-strings",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"required\": [\"a\", 1]}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "invalid",
+    "at": "/required",
+    "keyword": "required"
+  }
+}

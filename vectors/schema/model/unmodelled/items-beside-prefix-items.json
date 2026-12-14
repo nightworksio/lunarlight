@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "model/unmodelled/items-beside-prefix-items",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"prefixItems\": [{}], \"items\": {}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unmodelled",
+    "at": "/items",
+    "keyword": "items"
+  }
+}

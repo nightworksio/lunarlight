@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "read/limits/documents",
+  "input": {
+    "documents": [
+      [
+        "a",
+        "{}"
+      ],
+      [
+        "b",
+        "{}"
+      ]
+    ],
+    "limits": {
+      "documents": 1
+    }
+  },
+  "expect": {
+    "error": "too_large",
+    "document": "b"
+  }
+}

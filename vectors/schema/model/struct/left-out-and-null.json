@@ -1,0 +1,52 @@
+{
+  "component": "schema",
+  "case": "model/struct/left-out-and-null",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"integer\", \"format\": \"int64\"}, \"name\": {\"type\": [\"string\", \"null\"], \"description\": \"Shown\"}, \"note\": {\"type\": \"string\"}}, \"required\": [\"id\", \"name\"], \"additionalProperties\": false}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [],
+      "entry": {
+        "inline": {
+          "struct": {
+            "fields": [
+              {
+                "name": "id",
+                "type": {
+                  "integer": "int64"
+                },
+                "required": true,
+                "doc": null
+              },
+              {
+                "name": "name",
+                "type": {
+                  "nullable": {
+                    "string": null
+                  }
+                },
+                "required": true,
+                "doc": "Shown"
+              },
+              {
+                "name": "note",
+                "type": {
+                  "string": null
+                },
+                "required": false,
+                "doc": null
+              }
+            ],
+            "rest": "closed"
+          }
+        }
+      }
+    }
+  }
+}

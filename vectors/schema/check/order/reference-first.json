@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/order/reference-first",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"number\", \"$ref\": \"#/$defs/s\", \"$defs\": {\"s\": {\"type\": \"string\"}}}"
+      ]
+    ],
+    "value": "true"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "type",
+      "document": "",
+      "at": "/$defs/s/type",
+      "span": [
+        0,
+        4
+      ]
+    }
+  }
+}

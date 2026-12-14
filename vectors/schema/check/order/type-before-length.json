@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/order/type-before-length",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"minLength\": 5, \"type\": \"string\"}"
+      ]
+    ],
+    "value": "1"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "type",
+      "document": "",
+      "at": "/type",
+      "span": [
+        0,
+        1
+      ]
+    }
+  }
+}

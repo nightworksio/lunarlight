@@ -1,0 +1,21 @@
+{
+  "component": "schema",
+  "case": "compare/nullable-in-either-order",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"type\": [\"string\", \"null\"]}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"type\": [\"null\", \"string\"]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": []
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "component": "schema",
+  "case": "model/named/definition",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Pet\": {\"type\": \"object\", \"properties\": {\"name\": {\"type\": \"string\"}}, \"description\": \"A pet\"}}, \"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Pet\"}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [
+        {
+          "name": "Pet",
+          "doc": "A pet",
+          "shape": {
+            "struct": {
+              "fields": [
+                {
+                  "name": "name",
+                  "type": {
+                    "string": null
+                  },
+                  "required": false,
+                  "doc": null
+                }
+              ],
+              "rest": "open"
+            }
+          }
+        }
+      ],
+      "entry": {
+        "list": {
+          "named": "Pet"
+        }
+      }
+    }
+  }
+}

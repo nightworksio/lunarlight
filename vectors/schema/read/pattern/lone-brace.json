@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/pattern/lone-brace",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"pattern\": \"a{\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "pattern",
+    "at": "/pattern",
+    "keyword": "pattern"
+  }
+}

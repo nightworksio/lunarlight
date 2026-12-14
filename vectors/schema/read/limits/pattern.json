@@ -1,0 +1,20 @@
+{
+  "component": "schema",
+  "case": "read/limits/pattern",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"pattern\": \"a{1000}\"}"
+      ]
+    ],
+    "limits": {
+      "pattern": 999
+    }
+  },
+  "expect": {
+    "error": "too_large",
+    "at": "/pattern",
+    "keyword": "pattern"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/untaken/unevaluatedProperties",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"unevaluatedProperties\": false}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedProperties",
+    "keyword": "unevaluatedProperties"
+  }
+}

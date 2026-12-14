@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "suite/format-json-pointer",
+  "input": {
+    "cases": [
+      {"description": "validation of non-string json-pointer values", "schema": "{\"format\": \"json-pointer\"}", "tests": [{"description": "all string formats ignore integers", "data": "12"}, {"description": "all string formats ignore floats", "data": "13.7"}, {"description": "all string formats ignore objects", "data": "{}"}, {"description": "all string formats ignore arrays", "data": "[]"}, {"description": "all string formats ignore booleans", "data": "false"}, {"description": "all string formats ignore nulls", "data": "null"}]},
+      {"description": "json-pointer format", "schema": "{\"format\": \"json-pointer\"}", "tests": [{"description": "invalid json-pointer string is only an annotation by default", "data": "\"/foo/bar~\""}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, true, true, true, true, true]},
+      {"valid": [true]}
+    ]
+  }
+}

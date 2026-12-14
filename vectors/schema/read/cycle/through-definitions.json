@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "read/cycle/through-definitions",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"a\": {\"$ref\": \"#/$defs/b\"}, \"b\": {\"anyOf\": [{\"$ref\": \"#/$defs/a\"}]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "cycle",
+    "at": "/$defs/a"
+  }
+}

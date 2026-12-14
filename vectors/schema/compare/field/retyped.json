@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/field/retyped",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"$defs\": {\"Report\": {\"type\": \"object\", \"properties\": {\"supported\": {\"type\": \"array\", \"items\": {\"type\": \"integer\", \"format\": \"uint32\"}}}, \"required\": [\"supported\"]}}, \"$ref\": \"#/$defs/Report\"}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"$defs\": {\"Report\": {\"type\": \"object\", \"properties\": {\"supported\": {\"type\": \"string\"}}, \"required\": [\"supported\"]}}, \"$ref\": \"#/$defs/Report\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "Report.supported",
+        "what": "retyped",
+        "reader": true,
+        "writer": true
+      }
+    ]
+  }
+}

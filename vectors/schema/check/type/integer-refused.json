@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/type/integer-refused",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"integer\"}"
+      ]
+    ],
+    "value": "1.5"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "type",
+      "document": "",
+      "at": "/type",
+      "span": [
+        0,
+        3
+      ]
+    }
+  }
+}

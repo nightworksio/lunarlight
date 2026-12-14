@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "model/duplicate",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"A\": {\"$defs\": {\"A\": {}}}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "duplicate",
+    "at": "/$defs/A/$defs/A"
+  }
+}

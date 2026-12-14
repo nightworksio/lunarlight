@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "compare/union/variants",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"kind\": {\"const\": \"a\"}}, \"required\": [\"kind\"]}, {\"properties\": {\"kind\": {\"const\": \"b\"}}, \"required\": [\"kind\"]}]}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"kind\": {\"const\": \"a\"}}, \"required\": [\"kind\"]}, {\"properties\": {\"kind\": {\"const\": \"c\"}}, \"required\": [\"kind\"]}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#(b)",
+        "what": "removed",
+        "reader": true,
+        "writer": true
+      },
+      {
+        "at": "#(c)",
+        "what": "added",
+        "reader": false,
+        "writer": false
+      }
+    ]
+  }
+}

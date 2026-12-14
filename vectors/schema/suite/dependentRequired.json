@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/dependentRequired",
+  "input": {
+    "cases": [
+      {"description": "single dependency", "schema": "{\"dependentRequired\": {\"bar\": [\"foo\"]}}", "tests": [{"description": "neither", "data": "{}"}, {"description": "nondependant", "data": "{\"foo\": 1}"}, {"description": "with dependency", "data": "{\"foo\": 1, \"bar\": 2}"}, {"description": "missing dependency", "data": "{\"bar\": 2}"}, {"description": "ignores arrays", "data": "[\"bar\"]"}, {"description": "ignores strings", "data": "\"foobar\""}, {"description": "ignores other non-objects", "data": "12"}]},
+      {"description": "empty dependents", "schema": "{\"dependentRequired\": {\"bar\": []}}", "tests": [{"description": "empty object", "data": "{}"}, {"description": "object with one property", "data": "{\"bar\": 2}"}, {"description": "non-object is valid", "data": "1"}]},
+      {"description": "multiple dependents required", "schema": "{\"dependentRequired\": {\"quux\": [\"foo\", \"bar\"]}}", "tests": [{"description": "neither", "data": "{}"}, {"description": "nondependants", "data": "{\"foo\": 1, \"bar\": 2}"}, {"description": "with dependencies", "data": "{\"foo\": 1, \"bar\": 2, \"quux\": 3}"}, {"description": "missing dependency", "data": "{\"foo\": 1, \"quux\": 2}"}, {"description": "missing other dependency", "data": "{\"bar\": 1, \"quux\": 2}"}, {"description": "missing both dependencies", "data": "{\"quux\": 1}"}]},
+      {"description": "dependencies with escaped characters", "schema": "{\"dependentRequired\": {\"foo\\nbar\": [\"foo\\rbar\"], \"foo\\\"bar\": [\"foo'bar\"]}}", "tests": [{"description": "CRLF", "data": "{\"foo\\nbar\": 1, \"foo\\rbar\": 2}"}, {"description": "quoted quotes", "data": "{\"foo'bar\": 1, \"foo\\\"bar\": 2}"}, {"description": "CRLF missing dependent", "data": "{\"foo\\nbar\": 1, \"foo\": 2}"}, {"description": "quoted quotes missing dependent", "data": "{\"foo\\\"bar\": 2}"}]},
+      {"description": "dependentRequired alongside required", "schema": "{\"required\": [\"foo\"], \"dependentRequired\": {\"foo\": [\"bar\"]}}", "tests": [{"description": "both present is valid", "data": "{\"foo\": 1, \"bar\": 2}"}, {"description": "the dependency missing is invalid", "data": "{\"foo\": 1}"}]},
+      {"description": "every member of dependentRequired is checked", "schema": "{\"dependentRequired\": {\"foo\": [\"bar\"], \"baz\": [\"qux\"]}}", "tests": [{"description": "both dependencies satisfied is valid", "data": "{\"foo\": 1, \"bar\": 2, \"baz\": 3, \"qux\": 4}"}, {"description": "only the first dependency satisfied is invalid", "data": "{\"foo\": 1, \"bar\": 2, \"baz\": 3}"}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, true, true, false, true, true, true]},
+      {"valid": [true, true, true]},
+      {"valid": [true, true, true, false, false, false]},
+      {"valid": [true, true, false, false]},
+      {"valid": [true, false]},
+      {"valid": [true, false]}
+    ]
+  }
+}

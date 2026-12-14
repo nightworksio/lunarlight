@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/untaken/vocabulary",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"$vocabulary\": {\"https://json-schema.org/draft/2020-12/vocab/core\": true}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/$vocabulary",
+    "keyword": "$vocabulary"
+  }
+}

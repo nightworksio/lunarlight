@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/reference/the-entry-is-not-handed-over",
+  "input": {
+    "entry": "missing.json",
+    "documents": [
+      [
+        "a.json",
+        "{}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "remote",
+    "document": "missing.json"
+  }
+}

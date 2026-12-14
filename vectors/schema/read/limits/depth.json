@@ -1,0 +1,18 @@
+{
+  "component": "schema",
+  "case": "read/limits/depth",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"items\": {}}"
+      ]
+    ],
+    "limits": {
+      "depth": 1
+    }
+  },
+  "expect": {
+    "error": "json"
+  }
+}

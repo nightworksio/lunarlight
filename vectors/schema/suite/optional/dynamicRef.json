@@ -1,0 +1,14 @@
+{
+  "component": "schema",
+  "case": "suite/optional/dynamicRef",
+  "input": {
+    "cases": [
+      {"description": "$dynamicRef skips over intermediate resources - pointer reference across resource boundary (2020)", "schema": "{\"$id\": \"https://test.json-schema.org/dynamic-ref-skips-intermediate-resource/optional/main\", \"type\": \"object\", \"properties\": {\"bar-item\": {\"$ref\": \"bar#/$defs/item\"}}, \"$defs\": {\"bar\": {\"$id\": \"bar\", \"type\": \"array\", \"items\": {\"$ref\": \"item\"}, \"$defs\": {\"item\": {\"$id\": \"item\", \"type\": \"object\", \"properties\": {\"content\": {\"$dynamicRef\": \"#content\"}}, \"$defs\": {\"defaultContent\": {\"$dynamicAnchor\": \"content\", \"type\": \"integer\"}}}, \"content\": {\"$dynamicAnchor\": \"content\", \"type\": \"string\"}}}}}", "tests": [{"description": "integer property passes", "data": "{\"bar-item\": {\"content\": 42}}"}, {"description": "string property fails", "data": "{\"bar-item\": {\"content\": \"value\"}}"}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"error": "untaken", "at": "/$defs/bar/$defs/item/properties/content/$dynamicRef", "keyword": "$dynamicRef"}
+    ]
+  }
+}

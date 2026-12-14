@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/number/widened",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"type\": \"integer\"}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"type\": \"number\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#",
+        "what": "widened",
+        "reader": true,
+        "writer": false
+      }
+    ]
+  }
+}

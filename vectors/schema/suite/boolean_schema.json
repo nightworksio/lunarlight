@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "suite/boolean_schema",
+  "input": {
+    "cases": [
+      {"description": "boolean schema 'true'", "schema": "true", "tests": [{"description": "number is valid", "data": "1"}, {"description": "string is valid", "data": "\"foo\""}, {"description": "boolean true is valid", "data": "true"}, {"description": "boolean false is valid", "data": "false"}, {"description": "null is valid", "data": "null"}, {"description": "object is valid", "data": "{\"foo\": \"bar\"}"}, {"description": "empty object is valid", "data": "{}"}, {"description": "array is valid", "data": "[\"foo\"]"}, {"description": "empty array is valid", "data": "[]"}]},
+      {"description": "boolean schema 'false'", "schema": "false", "tests": [{"description": "number is invalid", "data": "1"}, {"description": "string is invalid", "data": "\"foo\""}, {"description": "boolean true is invalid", "data": "true"}, {"description": "boolean false is invalid", "data": "false"}, {"description": "null is invalid", "data": "null"}, {"description": "object is invalid", "data": "{\"foo\": \"bar\"}"}, {"description": "empty object is invalid", "data": "{}"}, {"description": "array is invalid", "data": "[\"foo\"]"}, {"description": "empty array is invalid", "data": "[]"}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, true, true, true, true, true, true, true, true]},
+      {"valid": [false, false, false, false, false, false, false, false, false]}
+    ]
+  }
+}

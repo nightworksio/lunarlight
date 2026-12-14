@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/object/property-names",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"propertyNames\": {\"maxLength\": 2}}"
+      ]
+    ],
+    "value": "{\"abc\": 1}"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "maxLength",
+      "document": "",
+      "at": "/propertyNames/maxLength",
+      "span": [
+        1,
+        6
+      ]
+    }
+  }
+}

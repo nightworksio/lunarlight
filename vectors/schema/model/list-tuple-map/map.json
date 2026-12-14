@@ -1,0 +1,22 @@
+{
+  "component": "schema",
+  "case": "model/list-tuple-map/map",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"additionalProperties\": {\"type\": \"integer\"}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [],
+      "entry": {
+        "map": {
+          "integer": null
+        }
+      }
+    }
+  }
+}

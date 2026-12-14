@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "model/struct/field-named-after-a-keyword",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"const\": {\"type\": \"string\"}}, \"required\": [\"const\"]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [],
+      "entry": {
+        "inline": {
+          "struct": {
+            "fields": [
+              {
+                "name": "const",
+                "type": {
+                  "string": null
+                },
+                "required": true,
+                "doc": null
+              }
+            ],
+            "rest": "open"
+          }
+        }
+      }
+    }
+  }
+}

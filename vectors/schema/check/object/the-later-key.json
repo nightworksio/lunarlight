@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "check/object/the-later-key",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"a\": {\"type\": \"string\"}}}"
+      ]
+    ],
+    "value": "{\"a\": 1, \"a\": \"x\"}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

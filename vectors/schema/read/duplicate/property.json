@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/duplicate/property",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"a\": {}, \"a\": {}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "duplicate",
+    "at": "/properties/a",
+    "keyword": "properties"
+  }
+}

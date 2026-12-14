@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/object/required",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"required\": [\"a\"]}"
+      ]
+    ],
+    "value": "{\"b\": 1}"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "required",
+      "document": "",
+      "at": "/required",
+      "span": [
+        0,
+        8
+      ]
+    }
+  }
+}

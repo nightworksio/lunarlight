@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/combined/else",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"if\": {\"type\": \"string\"}, \"then\": {\"minLength\": 2}, \"else\": {\"type\": \"null\"}}"
+      ]
+    ],
+    "value": "1"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "type",
+      "document": "",
+      "at": "/else/type",
+      "span": [
+        0,
+        1
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/order/const-before-enum",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"enum\": [1], \"const\": 2}"
+      ]
+    ],
+    "value": "3"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "const",
+      "document": "",
+      "at": "/const",
+      "span": [
+        0,
+        1
+      ]
+    }
+  }
+}

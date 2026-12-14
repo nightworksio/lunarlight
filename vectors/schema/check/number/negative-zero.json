@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "check/number/negative-zero",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"enum\": [0]}"
+      ]
+    ],
+    "value": "-0"
+  },
+  "expect": {
+    "ok": null
+  }
+}

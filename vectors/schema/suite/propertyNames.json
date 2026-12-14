@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/propertyNames",
+  "input": {
+    "cases": [
+      {"description": "propertyNames validation", "schema": "{\"propertyNames\": {\"maxLength\": 3}}", "tests": [{"description": "all property names valid", "data": "{\"f\": {}, \"foo\": {}}"}, {"description": "some property names invalid", "data": "{\"foo\": {}, \"foobar\": {}}"}, {"description": "object without properties is valid", "data": "{}"}, {"description": "ignores arrays", "data": "[1, 2, 3, 4]"}, {"description": "ignores strings", "data": "\"foobar\""}, {"description": "ignores other non-objects", "data": "12"}, {"description": "ignores null", "data": "null"}, {"description": "ignores booleans", "data": "true"}]},
+      {"description": "propertyNames validation with pattern", "schema": "{\"propertyNames\": {\"pattern\": \"^a+$\"}}", "tests": [{"description": "matching property names valid", "data": "{\"a\": {}, \"aa\": {}, \"aaa\": {}}"}, {"description": "non-matching property name is invalid", "data": "{\"aaA\": {}}"}, {"description": "object without properties is valid", "data": "{}"}]},
+      {"description": "propertyNames with boolean schema true", "schema": "{\"propertyNames\": true}", "tests": [{"description": "object with any properties is valid", "data": "{\"foo\": 1}"}, {"description": "empty object is valid", "data": "{}"}]},
+      {"description": "propertyNames with boolean schema false", "schema": "{\"propertyNames\": false}", "tests": [{"description": "object with any properties is invalid", "data": "{\"foo\": 1}"}, {"description": "empty object is valid", "data": "{}"}]},
+      {"description": "propertyNames with const", "schema": "{\"propertyNames\": {\"const\": \"foo\"}}", "tests": [{"description": "object with property foo is valid", "data": "{\"foo\": 1}"}, {"description": "object with any other property is invalid", "data": "{\"bar\": 1}"}, {"description": "empty object is valid", "data": "{}"}]},
+      {"description": "propertyNames with enum", "schema": "{\"propertyNames\": {\"enum\": [\"foo\", \"bar\"]}}", "tests": [{"description": "object with property foo is valid", "data": "{\"foo\": 1}"}, {"description": "object with property foo and bar is valid", "data": "{\"foo\": 1, \"bar\": 1}"}, {"description": "object with any other property is invalid", "data": "{\"baz\": 1}"}, {"description": "empty object is valid", "data": "{}"}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, false, true, true, true, true, true, true]},
+      {"valid": [true, false, true]},
+      {"valid": [true, true]},
+      {"valid": [false, true]},
+      {"valid": [true, false, true]},
+      {"valid": [true, true, false, true]}
+    ]
+  }
+}

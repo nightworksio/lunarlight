@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/array/items-after-prefix",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"prefixItems\": [{\"type\": \"string\"}], \"items\": {\"type\": \"integer\"}}"
+      ]
+    ],
+    "value": "[\"a\", 1, \"b\"]"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "type",
+      "document": "",
+      "at": "/items/type",
+      "span": [
+        9,
+        12
+      ]
+    }
+  }
+}

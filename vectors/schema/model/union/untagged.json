@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "model/union/untagged",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"oneOf\": [{\"type\": \"string\"}, {\"type\": \"integer\"}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [],
+      "entry": {
+        "inline": {
+          "untagged": [
+            {
+              "string": null
+            },
+            {
+              "integer": null
+            }
+          ]
+        }
+      }
+    }
+  }
+}

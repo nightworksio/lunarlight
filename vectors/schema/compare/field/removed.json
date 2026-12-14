@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "compare/field/removed",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"$defs\": {\"Report\": {\"type\": \"object\", \"properties\": {\"binary\": {\"type\": \"string\"}}, \"required\": [\"binary\"]}}, \"$ref\": \"#/$defs/Report\"}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"$defs\": {\"Report\": {\"type\": \"object\", \"properties\": {\"stack\": {\"type\": \"string\"}}, \"required\": [\"stack\"]}}, \"$ref\": \"#/$defs/Report\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "Report.binary",
+        "what": "removed",
+        "reader": true,
+        "writer": false
+      },
+      {
+        "at": "Report.stack",
+        "what": "added",
+        "reader": false,
+        "writer": true
+      }
+    ]
+  }
+}

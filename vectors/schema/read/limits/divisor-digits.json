@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/limits/divisor-digits",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"multipleOf\": 1.234567890123456789}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "too_large",
+    "at": "/multipleOf",
+    "keyword": "multipleOf"
+  }
+}

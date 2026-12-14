@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/untaken/the-first-as-written",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"a\": {\"minimun\": 1}}, \"definitions\": {}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/properties/a/minimun",
+    "keyword": "minimun"
+  }
+}

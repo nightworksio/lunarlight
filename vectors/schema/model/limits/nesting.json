@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "model/limits/nesting",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"a\": {\"properties\": {\"b\": {}}}}}"
+      ]
+    ],
+    "limits": {
+      "nesting": 1
+    }
+  },
+  "expect": {
+    "error": "too_deep",
+    "at": "/properties/a"
+  }
+}

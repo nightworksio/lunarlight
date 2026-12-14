@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/order/multiple-before-minimum",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"minimum\": 5, \"multipleOf\": 2}"
+      ]
+    ],
+    "value": "3"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "multipleOf",
+      "document": "",
+      "at": "/multipleOf",
+      "span": [
+        0,
+        1
+      ]
+    }
+  }
+}

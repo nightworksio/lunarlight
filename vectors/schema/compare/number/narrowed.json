@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/number/narrowed",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"type\": \"number\"}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"type\": \"integer\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#",
+        "what": "narrowed",
+        "reader": false,
+        "writer": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/union/untagged-option",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"oneOf\": [{\"type\": \"string\"}, {\"type\": \"array\", \"items\": {\"type\": \"string\"}}]}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"oneOf\": [{\"type\": \"string\"}, {\"type\": \"array\", \"items\": {\"type\": \"boolean\"}}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#|1[]",
+        "what": "retyped",
+        "reader": true,
+        "writer": true
+      }
+    ]
+  }
+}

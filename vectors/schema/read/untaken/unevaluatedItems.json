@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/untaken/unevaluatedItems",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"unevaluatedItems\": false}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

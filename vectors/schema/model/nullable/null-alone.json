@@ -1,0 +1,18 @@
+{
+  "component": "schema",
+  "case": "model/nullable/null-alone",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"null\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [],
+      "entry": "null"
+    }
+  }
+}

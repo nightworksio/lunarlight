@@ -1,0 +1,20 @@
+{
+  "component": "schema",
+  "case": "suite/dependentSchemas",
+  "input": {
+    "cases": [
+      {"description": "single dependency", "schema": "{\"dependentSchemas\": {\"bar\": {\"properties\": {\"foo\": {\"type\": \"integer\"}, \"bar\": {\"type\": \"integer\"}}}}}", "tests": [{"description": "valid", "data": "{\"foo\": 1, \"bar\": 2}"}, {"description": "no dependency", "data": "{\"foo\": \"quux\"}"}, {"description": "wrong type", "data": "{\"foo\": \"quux\", \"bar\": 2}"}, {"description": "wrong type other", "data": "{\"foo\": 2, \"bar\": \"quux\"}"}, {"description": "wrong type both", "data": "{\"foo\": \"quux\", \"bar\": \"quux\"}"}, {"description": "ignores arrays", "data": "[\"bar\"]"}, {"description": "ignores strings", "data": "\"foobar\""}, {"description": "ignores other non-objects", "data": "12"}]},
+      {"description": "boolean subschemas", "schema": "{\"dependentSchemas\": {\"foo\": true, \"bar\": false}}", "tests": [{"description": "object with property having schema true is valid", "data": "{\"foo\": 1}"}, {"description": "object with property having schema false is invalid", "data": "{\"bar\": 2}"}, {"description": "object with both properties is invalid", "data": "{\"foo\": 1, \"bar\": 2}"}, {"description": "empty object is valid", "data": "{}"}]},
+      {"description": "dependents with escaped characters", "schema": "{\"dependentSchemas\": {\"foo\\tbar\": {\"minProperties\": 4}, \"foo'bar\": {\"required\": [\"foo\\\"bar\"]}}}", "tests": [{"description": "quoted tab", "data": "{\"foo\\tbar\": 1, \"a\": 2, \"b\": 3, \"c\": 4}"}, {"description": "quoted quote", "data": "{\"foo'bar\": {\"foo\\\"bar\": 1}}"}, {"description": "quoted tab invalid under dependent schema", "data": "{\"foo\\tbar\": 1, \"a\": 2}"}, {"description": "quoted quote invalid under dependent schema", "data": "{\"foo'bar\": 1}"}]},
+      {"description": "dependent subschema incompatible with root", "schema": "{\"properties\": {\"foo\": {}}, \"dependentSchemas\": {\"foo\": {\"properties\": {\"bar\": {}}, \"additionalProperties\": false}}}", "tests": [{"description": "matches root", "data": "{\"foo\": 1}"}, {"description": "matches dependency", "data": "{\"bar\": 1}"}, {"description": "matches both", "data": "{\"foo\": 1, \"bar\": 2}"}, {"description": "no dependency", "data": "{\"baz\": 1}"}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, true, false, false, false, true, true, true]},
+      {"valid": [true, false, false, true]},
+      {"valid": [true, false, false, false]},
+      {"valid": [false, true, false, true]}
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "suite/format-idn-hostname",
+  "input": {
+    "cases": [
+      {"description": "validation of non-string idn-hostname values", "schema": "{\"format\": \"idn-hostname\"}", "tests": [{"description": "all string formats ignore integers", "data": "12"}, {"description": "all string formats ignore floats", "data": "13.7"}, {"description": "all string formats ignore objects", "data": "{}"}, {"description": "all string formats ignore arrays", "data": "[]"}, {"description": "all string formats ignore booleans", "data": "false"}, {"description": "all string formats ignore nulls", "data": "null"}]},
+      {"description": "idn-hostname format annotation", "schema": "{\"format\": \"idn-hostname\"}", "tests": [{"description": "invalid idn-hostname string is only an annotation by default", "data": "\"\\u302e\\uc2e4\\ub840.\\ud14c\\uc2a4\\ud2b8\""}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, true, true, true, true, true]},
+      {"valid": [true]}
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "model/unmodelled/false",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"a\": false}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unmodelled",
+    "at": "/properties/a"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/rest/opened",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"properties\": {\"a\": {}}, \"additionalProperties\": false}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"properties\": {\"a\": {}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#",
+        "what": "opened",
+        "reader": false,
+        "writer": false
+      }
+    ]
+  }
+}

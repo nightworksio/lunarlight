@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/combined/one-of-both",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"oneOf\": [{\"minimum\": 0}, {\"maximum\": 10}]}"
+      ]
+    ],
+    "value": "5"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "oneOf",
+      "document": "",
+      "at": "/oneOf",
+      "span": [
+        0,
+        1
+      ]
+    }
+  }
+}

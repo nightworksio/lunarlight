@@ -1,0 +1,36 @@
+{
+  "component": "schema",
+  "case": "suite/if-then-else",
+  "input": {
+    "cases": [
+      {"description": "ignore if without then or else", "schema": "{\"if\": {\"const\": 0}}", "tests": [{"description": "valid when valid against lone if", "data": "0"}, {"description": "valid when invalid against lone if", "data": "\"hello\""}]},
+      {"description": "ignore then without if", "schema": "{\"then\": {\"const\": 0}}", "tests": [{"description": "valid when valid against lone then", "data": "0"}, {"description": "valid when invalid against lone then", "data": "\"hello\""}]},
+      {"description": "ignore else without if", "schema": "{\"else\": {\"const\": 0}}", "tests": [{"description": "valid when valid against lone else", "data": "0"}, {"description": "valid when invalid against lone else", "data": "\"hello\""}]},
+      {"description": "if and then without else", "schema": "{\"if\": {\"exclusiveMaximum\": 0}, \"then\": {\"minimum\": -10}}", "tests": [{"description": "valid through then", "data": "-1"}, {"description": "invalid through then", "data": "-100"}, {"description": "valid when if test fails", "data": "3"}]},
+      {"description": "if and else without then", "schema": "{\"if\": {\"exclusiveMaximum\": 0}, \"else\": {\"multipleOf\": 2}}", "tests": [{"description": "valid when if test passes", "data": "-1"}, {"description": "valid through else", "data": "4"}, {"description": "invalid through else", "data": "3"}]},
+      {"description": "validate against correct branch, then vs else", "schema": "{\"if\": {\"exclusiveMaximum\": 0}, \"then\": {\"minimum\": -10}, \"else\": {\"multipleOf\": 2}}", "tests": [{"description": "valid through then", "data": "-1"}, {"description": "invalid through then", "data": "-100"}, {"description": "valid through else", "data": "4"}, {"description": "invalid through else", "data": "3"}]},
+      {"description": "non-interference across combined schemas", "schema": "{\"allOf\": [{\"if\": {\"exclusiveMaximum\": 0}}, {\"then\": {\"minimum\": -10}}, {\"else\": {\"multipleOf\": 2}}]}", "tests": [{"description": "valid, but would have been invalid through then", "data": "-100"}, {"description": "valid, but would have been invalid through else", "data": "3"}]},
+      {"description": "if with boolean schema true", "schema": "{\"if\": true, \"then\": {\"const\": \"then\"}, \"else\": {\"const\": \"else\"}}", "tests": [{"description": "boolean schema true in if always chooses the then path (valid)", "data": "\"then\""}, {"description": "boolean schema true in if always chooses the then path (invalid)", "data": "\"else\""}]},
+      {"description": "if with boolean schema false", "schema": "{\"if\": false, \"then\": {\"const\": \"then\"}, \"else\": {\"const\": \"else\"}}", "tests": [{"description": "boolean schema false in if always chooses the else path (invalid)", "data": "\"then\""}, {"description": "boolean schema false in if always chooses the else path (valid)", "data": "\"else\""}]},
+      {"description": "if appears at the end when serialized (keyword processing sequence)", "schema": "{\"then\": {\"const\": \"yes\"}, \"else\": {\"const\": \"other\"}, \"if\": {\"maxLength\": 4}}", "tests": [{"description": "yes redirects to then and passes", "data": "\"yes\""}, {"description": "other redirects to else and passes", "data": "\"other\""}, {"description": "no redirects to then and fails", "data": "\"no\""}, {"description": "invalid redirects to else and fails", "data": "\"invalid\""}]},
+      {"description": "then: false fails when condition matches", "schema": "{\"if\": {\"const\": 1}, \"then\": false}", "tests": [{"description": "matches if → then=false → invalid", "data": "1"}, {"description": "does not match if → then ignored → valid", "data": "2"}]},
+      {"description": "else: false fails when condition does not match", "schema": "{\"if\": {\"const\": 1}, \"else\": false}", "tests": [{"description": "matches if → else ignored → valid", "data": "1"}, {"description": "does not match if → else executes → invalid", "data": "2"}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, true]},
+      {"valid": [true, true]},
+      {"valid": [true, true]},
+      {"valid": [true, false, true]},
+      {"valid": [true, true, false]},
+      {"valid": [true, false, true, false]},
+      {"valid": [true, true]},
+      {"valid": [true, false]},
+      {"valid": [false, true]},
+      {"valid": [true, true, false, false]},
+      {"valid": [false, true]},
+      {"valid": [true, false]}
+    ]
+  }
+}

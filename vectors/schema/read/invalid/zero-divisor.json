@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/invalid/zero-divisor",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"multipleOf\": 0}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "invalid",
+    "at": "/multipleOf",
+    "keyword": "multipleOf"
+  }
+}

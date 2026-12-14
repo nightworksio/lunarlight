@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/invalid/anchor-not-a-name",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"$anchor\": \"1a\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "invalid",
+    "at": "/$anchor",
+    "keyword": "$anchor"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/array/unique-objects",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"uniqueItems\": true}"
+      ]
+    ],
+    "value": "[{\"a\": 1, \"b\": 2}, {\"b\": 2, \"a\": 1}]"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "uniqueItems",
+      "document": "",
+      "at": "/uniqueItems",
+      "span": [
+        0,
+        36
+      ]
+    }
+  }
+}

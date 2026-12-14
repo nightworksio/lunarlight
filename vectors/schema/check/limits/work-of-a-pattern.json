@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "check/limits/work-of-a-pattern",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"pattern\": \"a\"}"
+      ]
+    ],
+    "limits": {
+      "work": 5
+    },
+    "value": "\"aaaa\""
+  },
+  "expect": {
+    "error": "too_much"
+  }
+}

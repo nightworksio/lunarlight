@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/untaken/disallow",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"disallow\": \"string\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/disallow",
+    "keyword": "disallow"
+  }
+}

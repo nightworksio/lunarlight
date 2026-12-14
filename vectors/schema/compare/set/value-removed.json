@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/set/value-removed",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"$defs\": {\"Set\": {\"enum\": [\"whole\", \"none\"]}, \"Report\": {\"type\": \"object\", \"properties\": {\"reversal\": {\"type\": \"string\"}}, \"required\": [\"reversal\"]}}, \"$ref\": \"#/$defs/Report\"}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"$defs\": {\"Set\": {\"enum\": [\"whole\"]}, \"Report\": {\"type\": \"object\", \"properties\": {\"reversal\": {\"type\": \"string\"}}, \"required\": [\"reversal\"]}}, \"$ref\": \"#/$defs/Report\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "Set = \"none\"",
+        "what": "value_removed",
+        "reader": true,
+        "writer": true
+      }
+    ]
+  }
+}

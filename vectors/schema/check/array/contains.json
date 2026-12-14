@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/array/contains",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"contains\": {\"type\": \"string\"}}"
+      ]
+    ],
+    "value": "[1]"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "contains",
+      "document": "",
+      "at": "/contains",
+      "span": [
+        0,
+        3
+      ]
+    }
+  }
+}

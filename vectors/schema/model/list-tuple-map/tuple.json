@@ -1,0 +1,27 @@
+{
+  "component": "schema",
+  "case": "model/list-tuple-map/tuple",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"prefixItems\": [{\"type\": \"string\"}, {\"type\": \"number\"}], \"items\": false}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [],
+      "entry": {
+        "tuple": [
+          {
+            "string": null
+          },
+          {
+            "number": null
+          }
+        ]
+      }
+    }
+  }
+}

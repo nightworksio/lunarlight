@@ -1,0 +1,40 @@
+{
+  "component": "schema",
+  "case": "model/named/holds-itself",
+  "input": {
+    "documents": [
+      [
+        "api.json",
+        "{\"type\": \"object\", \"properties\": {\"next\": {\"$ref\": \"#\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [
+        {
+          "name": "api",
+          "doc": null,
+          "shape": {
+            "struct": {
+              "fields": [
+                {
+                  "name": "next",
+                  "type": {
+                    "named": "api"
+                  },
+                  "required": false,
+                  "doc": null
+                }
+              ],
+              "rest": "open"
+            }
+          }
+        }
+      ],
+      "entry": {
+        "named": "api"
+      }
+    }
+  }
+}

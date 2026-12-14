@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/untaken/divisibleBy",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"divisibleBy\": 2}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/divisibleBy",
+    "keyword": "divisibleBy"
+  }
+}

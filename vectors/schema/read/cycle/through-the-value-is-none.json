@@ -1,0 +1,15 @@
+{
+  "component": "schema",
+  "case": "read/cycle/through-the-value-is-none",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"next\": {\"$ref\": \"#\"}}, \"items\": {\"$ref\": \"#\"}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

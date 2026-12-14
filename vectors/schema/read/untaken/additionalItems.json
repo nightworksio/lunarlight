@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/untaken/additionalItems",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"additionalItems\": false}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/additionalItems",
+    "keyword": "additionalItems"
+  }
+}

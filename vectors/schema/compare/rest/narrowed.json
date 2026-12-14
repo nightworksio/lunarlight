@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/rest/narrowed",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"properties\": {\"a\": {}}}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"properties\": {\"a\": {}}, \"additionalProperties\": {\"type\": \"string\"}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#",
+        "what": "narrowed",
+        "reader": false,
+        "writer": true
+      }
+    ]
+  }
+}

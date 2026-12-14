@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/invalid/type-names-no-type",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"text\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "invalid",
+    "at": "/type",
+    "keyword": "type"
+  }
+}

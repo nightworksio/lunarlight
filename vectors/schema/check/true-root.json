@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "check/true-root",
+  "input": {
+    "documents": [
+      [
+        "",
+        "true"
+      ]
+    ],
+    "value": "1"
+  },
+  "expect": {
+    "ok": null
+  }
+}

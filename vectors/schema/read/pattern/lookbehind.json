@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/pattern/lookbehind",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"pattern\": \"(?<=a)b\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "pattern",
+    "at": "/pattern",
+    "keyword": "pattern"
+  }
+}

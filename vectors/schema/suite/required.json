@@ -1,0 +1,22 @@
+{
+  "component": "schema",
+  "case": "suite/required",
+  "input": {
+    "cases": [
+      {"description": "required validation", "schema": "{\"properties\": {\"foo\": {}, \"bar\": {}}, \"required\": [\"foo\"]}", "tests": [{"description": "present required property is valid", "data": "{\"foo\": 1}"}, {"description": "non-present required property is invalid", "data": "{\"bar\": 1}"}, {"description": "ignores arrays", "data": "[]"}, {"description": "ignores strings", "data": "\"\""}, {"description": "ignores other non-objects", "data": "12"}, {"description": "ignores null", "data": "null"}, {"description": "ignores boolean", "data": "true"}]},
+      {"description": "required default validation", "schema": "{\"properties\": {\"foo\": {}}}", "tests": [{"description": "not required by default", "data": "{}"}]},
+      {"description": "required with empty array", "schema": "{\"properties\": {\"foo\": {}}, \"required\": []}", "tests": [{"description": "property not required", "data": "{}"}]},
+      {"description": "required with escaped characters", "schema": "{\"required\": [\"foo\\nbar\", \"foo\\\"bar\", \"foo\\\\bar\", \"foo\\rbar\", \"foo\\tbar\", \"foo\\fbar\"]}", "tests": [{"description": "object with all properties present is valid", "data": "{\"foo\\nbar\": 1, \"foo\\\"bar\": 1, \"foo\\\\bar\": 1, \"foo\\rbar\": 1, \"foo\\tbar\": 1, \"foo\\fbar\": 1}"}, {"description": "object with some properties missing is invalid", "data": "{\"foo\\nbar\": \"1\", \"foo\\\"bar\": \"1\"}"}]},
+      {"description": "required properties whose names are Javascript object property names", "schema": "{\"required\": [\"__proto__\", \"toString\", \"constructor\"]}", "tests": [{"description": "ignores arrays", "data": "[]"}, {"description": "ignores other non-objects", "data": "12"}, {"description": "none of the properties mentioned", "data": "{}"}, {"description": "__proto__ present", "data": "{\"__proto__\": \"foo\"}"}, {"description": "toString present", "data": "{\"toString\": {\"length\": 37}}"}, {"description": "constructor present", "data": "{\"constructor\": {\"length\": 37}}"}, {"description": "all present", "data": "{\"__proto__\": 12, \"toString\": {\"length\": \"foo\"}, \"constructor\": 37}"}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, false, true, true, true, true, true]},
+      {"valid": [true]},
+      {"valid": [true]},
+      {"valid": [true, false]},
+      {"valid": [true, true, false, false, false, false, true]}
+    ]
+  }
+}

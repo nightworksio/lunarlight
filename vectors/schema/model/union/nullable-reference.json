@@ -1,0 +1,32 @@
+{
+  "component": "schema",
+  "case": "model/union/nullable-reference",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"oneOf\": [{\"type\": \"null\"}, {\"$ref\": \"#/$defs/Plan\"}], \"$defs\": {\"Plan\": {\"type\": \"string\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [
+        {
+          "name": "Plan",
+          "doc": null,
+          "shape": {
+            "alias": {
+              "string": null
+            }
+          }
+        }
+      ],
+      "entry": {
+        "nullable": {
+          "named": "Plan"
+        }
+      }
+    }
+  }
+}

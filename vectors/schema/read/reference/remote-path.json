@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/reference/remote-path",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"a\": {\"$ref\": \"defs/a.json\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "remote",
+    "at": "/properties/a/$ref",
+    "keyword": "$ref"
+  }
+}

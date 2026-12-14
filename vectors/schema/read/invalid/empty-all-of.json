@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/invalid/empty-all-of",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"allOf\": []}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "invalid",
+    "at": "/allOf",
+    "keyword": "allOf"
+  }
+}

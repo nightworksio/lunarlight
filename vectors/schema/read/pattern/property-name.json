@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/pattern/property-name",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"patternProperties\": {\"^a\": {}, \"(?<=a)\": {}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "pattern",
+    "at": "/patternProperties/(?<=a)",
+    "keyword": "patternProperties"
+  }
+}

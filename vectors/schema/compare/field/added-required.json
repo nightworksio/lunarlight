@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/field/added-required",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"$defs\": {\"Report\": {\"type\": \"object\", \"properties\": {\"binary\": {\"type\": \"string\"}}, \"required\": [\"binary\"]}}, \"$ref\": \"#/$defs/Report\"}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"$defs\": {\"Report\": {\"type\": \"object\", \"properties\": {\"binary\": {\"type\": \"string\"}, \"stack\": {}}, \"required\": [\"binary\", \"stack\"]}}, \"$ref\": \"#/$defs/Report\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "Report.stack",
+        "what": "added",
+        "reader": false,
+        "writer": true
+      }
+    ]
+  }
+}

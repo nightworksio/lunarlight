@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/dialect/2019-09-in-a-subschema",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"a\": {\"$schema\": \"https://json-schema.org/draft/2019-09/schema\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "dialect",
+    "at": "/properties/a/$schema",
+    "keyword": "$schema"
+  }
+}

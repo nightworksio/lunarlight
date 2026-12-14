@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "check/number/multiple-of-a-decimal",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"multipleOf\": 0.01}"
+      ]
+    ],
+    "value": "0.07"
+  },
+  "expect": {
+    "ok": null
+  }
+}

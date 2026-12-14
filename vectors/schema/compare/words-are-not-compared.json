@@ -1,0 +1,21 @@
+{
+  "component": "schema",
+  "case": "compare/words-are-not-compared",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"$defs\": {\"Report\": {\"type\": \"object\", \"properties\": {\"binary\": {\"type\": \"string\"}}, \"required\": [\"binary\"]}}, \"$ref\": \"#/$defs/Report\"}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"$defs\": {\"Report\": {\"type\": \"object\", \"properties\": {\"binary\": {\"type\": \"string\", \"description\": \"At length.\", \"minLength\": 1}}, \"required\": [\"binary\"]}}, \"$ref\": \"#/$defs/Report\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": []
+  }
+}

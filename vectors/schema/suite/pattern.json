@@ -1,0 +1,20 @@
+{
+  "component": "schema",
+  "case": "suite/pattern",
+  "input": {
+    "cases": [
+      {"description": "pattern validation", "schema": "{\"pattern\": \"^a*$\"}", "tests": [{"description": "a matching pattern is valid", "data": "\"aaa\""}, {"description": "a non-matching pattern is invalid", "data": "\"abc\""}, {"description": "ignores booleans", "data": "true"}, {"description": "ignores integers", "data": "123"}, {"description": "ignores floats", "data": "1.0"}, {"description": "ignores objects", "data": "{}"}, {"description": "ignores arrays", "data": "[]"}, {"description": "ignores null", "data": "null"}]},
+      {"description": "pattern is not anchored", "schema": "{\"pattern\": \"a+\"}", "tests": [{"description": "matches a substring", "data": "\"xxaayy\""}]},
+      {"description": "pattern with Unicode property escape requires unicode mode", "schema": "{\"type\": \"string\", \"pattern\": \"^\\\\p{Letter}+$\"}", "tests": [{"description": "ASCII letters match", "data": "\"Hello\""}, {"description": "Non-ASCII letters match", "data": "\"\\u03c0\""}, {"description": "Digits do not match", "data": "\"123\""}]},
+      {"description": "pattern with Unicode property escape", "schema": "{\"type\": \"string\", \"pattern\": \"^\\\\p{Letter}+$\"}", "tests": [{"description": "a valid case with a Unicode letter", "data": "\"\\u03c0\""}, {"description": "another valid case with multiple Unicode letters", "data": "\"\\u03c0\\u03bb\""}, {"description": "an invalid case where the string contains digits", "data": "\"123\""}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, false, true, true, true, true, true, true]},
+      {"valid": [true]},
+      {"error": "pattern", "at": "/pattern", "keyword": "pattern"},
+      {"error": "pattern", "at": "/pattern", "keyword": "pattern"}
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "model/unmodelled/property-names",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"propertyNames\": {}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unmodelled",
+    "at": "/propertyNames",
+    "keyword": "propertyNames"
+  }
+}

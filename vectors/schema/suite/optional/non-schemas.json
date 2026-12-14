@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "suite/optional/non-schemas",
+  "input": {
+    "cases": [
+      {"description": "$id inside an enum is not a real identifier ($id/$defs)", "schema": "{\"$defs\": {\"id_in_enum\": {\"enum\": [{\"$id\": \"https://localhost:1234/id/my_identifier.json\", \"type\": \"null\"}]}, \"real_id_in_schema\": {\"$id\": \"https://localhost:1234/id/my_identifier.json\", \"type\": \"string\"}, \"zzz_id_in_const\": {\"const\": {\"$id\": \"https://localhost:1234/id/my_identifier.json\", \"type\": \"null\"}}}, \"anyOf\": [{\"$ref\": \"#/$defs/id_in_enum\"}, {\"$ref\": \"https://localhost:1234/id/my_identifier.json\"}]}", "tests": [{"description": "exact match to enum, and type matches", "data": "{\"$id\": \"https://localhost:1234/id/my_identifier.json\", \"type\": \"null\"}"}, {"description": "match $ref to $id", "data": "\"a string to match #/$defs/id_in_enum\""}, {"description": "no match on enum or $ref to $id", "data": "1"}]},
+      {"description": "$id inside an unknown keyword is not a real identifier ($defs)", "schema": "{\"$defs\": {\"id_in_unknown0\": {\"not\": {\"array_of_schemas\": [{\"$id\": \"https://localhost:1234/unknownKeyword/my_identifier.json\", \"type\": \"null\"}]}}, \"real_id_in_schema\": {\"$id\": \"https://localhost:1234/unknownKeyword/my_identifier.json\", \"type\": \"string\"}, \"id_in_unknown1\": {\"not\": {\"object_of_schemas\": {\"foo\": {\"$id\": \"https://localhost:1234/unknownKeyword/my_identifier.json\", \"type\": \"integer\"}}}}}, \"anyOf\": [{\"$ref\": \"#/$defs/id_in_unknown0\"}, {\"$ref\": \"#/$defs/id_in_unknown1\"}, {\"$ref\": \"https://localhost:1234/unknownKeyword/my_identifier.json\"}]}", "tests": [{"description": "type matches second anyOf, which has a real schema in it", "data": "\"a string\""}, {"description": "type matches non-schema in first anyOf", "data": "null"}, {"description": "type matches non-schema in third anyOf", "data": "1"}]},
+      {"description": "anchor inside an enum is not a real identifier ($anchor)", "schema": "{\"$defs\": {\"anchor_in_enum\": {\"enum\": [{\"$anchor\": \"my_anchor\", \"type\": \"null\"}]}, \"real_identifier_in_schema\": {\"$anchor\": \"my_anchor\", \"type\": \"string\"}, \"zzz_anchor_in_const\": {\"const\": {\"$anchor\": \"my_anchor\", \"type\": \"null\"}}}, \"anyOf\": [{\"$ref\": \"#/$defs/anchor_in_enum\"}, {\"$ref\": \"#my_anchor\"}]}", "tests": [{"description": "exact match to enum, and type matches", "data": "{\"$anchor\": \"my_anchor\", \"type\": \"null\"}"}, {"description": "implementations that strip $anchor may match either definition", "data": "{\"type\": \"null\"}"}, {"description": "match $ref to $anchor", "data": "\"a string to match #/$defs/anchor_in_enum\""}, {"description": "no match on enum or $ref to $anchor", "data": "1"}]},
+      {"description": "reference of a root arbitrary keyword", "schema": "{\"unknown-keyword\": {\"type\": \"integer\"}, \"properties\": {\"bar\": {\"$ref\": \"#/unknown-keyword\"}}}", "tests": [{"description": "match", "data": "{\"bar\": 3}"}, {"description": "mismatch", "data": "{\"bar\": true}"}]},
+      {"description": "reference of a root arbitrary keyword with encoded ref", "schema": "{\"unknown/keyword\": {\"type\": \"integer\"}, \"properties\": {\"bar\": {\"$ref\": \"#/unknown~1keyword\"}}}", "tests": [{"description": "match", "data": "{\"bar\": 3}"}, {"description": "mismatch", "data": "{\"bar\": true}"}]},
+      {"description": "reference of an arbitrary keyword of a sub-schema", "schema": "{\"properties\": {\"foo\": {\"unknown-keyword\": {\"type\": \"integer\"}}, \"bar\": {\"$ref\": \"#/properties/foo/unknown-keyword\"}}}", "tests": [{"description": "match", "data": "{\"bar\": 3}"}, {"description": "mismatch", "data": "{\"bar\": true}"}]},
+      {"description": "reference internals of known non-applicator", "schema": "{\"examples\": [{\"type\": \"string\"}], \"$ref\": \"#/examples/0\"}", "tests": [{"description": "match", "data": "\"a string\""}, {"description": "mismatch", "data": "42"}]},
+      {"description": "reference of an arbitrary keyword of a sub-schema with encoded ref", "schema": "{\"properties\": {\"foo\": {\"unknown/keyword\": {\"type\": \"integer\"}}, \"bar\": {\"$ref\": \"#/properties/foo/unknown~1keyword\"}}}", "tests": [{"description": "match", "data": "{\"bar\": 3}"}, {"description": "mismatch", "data": "{\"bar\": true}"}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, true, false]},
+      {"error": "untaken", "at": "/$defs/id_in_unknown0/not/array_of_schemas", "keyword": "array_of_schemas"},
+      {"valid": [true, false, true, false]},
+      {"error": "untaken", "at": "/unknown-keyword", "keyword": "unknown-keyword"},
+      {"error": "untaken", "at": "/unknown~1keyword", "keyword": "unknown/keyword"},
+      {"error": "untaken", "at": "/properties/foo/unknown-keyword", "keyword": "unknown-keyword"},
+      {"error": "unresolved", "at": "/$ref", "keyword": "$ref"},
+      {"error": "untaken", "at": "/properties/foo/unknown~1keyword", "keyword": "unknown/keyword"}
+    ]
+  }
+}

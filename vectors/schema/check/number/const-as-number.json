@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "check/number/const-as-number",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"const\": 1}"
+      ]
+    ],
+    "value": "1.00"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/set/value-added",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"enum\": [1, 2.0]}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"enum\": [2, 1.0, null]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "# = null",
+        "what": "value_added",
+        "reader": false,
+        "writer": false
+      }
+    ]
+  }
+}

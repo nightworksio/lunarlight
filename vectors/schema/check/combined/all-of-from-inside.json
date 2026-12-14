@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/combined/all-of-from-inside",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"allOf\": [{}, {\"type\": \"string\"}]}"
+      ]
+    ],
+    "value": "1"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "type",
+      "document": "",
+      "at": "/allOf/1/type",
+      "span": [
+        0,
+        1
+      ]
+    }
+  }
+}

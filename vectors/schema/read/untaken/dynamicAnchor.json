@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/untaken/dynamicAnchor",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"$dynamicAnchor\": \"meta\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/$dynamicAnchor",
+    "keyword": "$dynamicAnchor"
+  }
+}

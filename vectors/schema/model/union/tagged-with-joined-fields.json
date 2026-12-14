@@ -1,0 +1,82 @@
+{
+  "component": "schema",
+  "case": "model/union/tagged-with-joined-fields",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Panel\": {\"properties\": {\"title\": {\"type\": \"string\"}}, \"required\": [\"title\"], \"oneOf\": [{\"properties\": {\"kind\": {\"const\": \"text\"}, \"body\": {\"type\": \"string\"}}, \"required\": [\"kind\", \"body\"]}, {\"properties\": {\"kind\": {\"const\": \"image\"}, \"url\": {\"type\": \"string\", \"format\": \"uri\"}}, \"required\": [\"kind\"], \"description\": \"An image\"}]}}, \"$ref\": \"#/$defs/Panel\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [
+        {
+          "name": "Panel",
+          "doc": null,
+          "shape": {
+            "tagged": {
+              "tag": "kind",
+              "variants": [
+                {
+                  "value": "text",
+                  "doc": null,
+                  "fields": {
+                    "fields": [
+                      {
+                        "name": "title",
+                        "type": {
+                          "string": null
+                        },
+                        "required": true,
+                        "doc": null
+                      },
+                      {
+                        "name": "body",
+                        "type": {
+                          "string": null
+                        },
+                        "required": true,
+                        "doc": null
+                      }
+                    ],
+                    "rest": "open"
+                  }
+                },
+                {
+                  "value": "image",
+                  "doc": "An image",
+                  "fields": {
+                    "fields": [
+                      {
+                        "name": "title",
+                        "type": {
+                          "string": null
+                        },
+                        "required": true,
+                        "doc": null
+                      },
+                      {
+                        "name": "url",
+                        "type": {
+                          "string": "uri"
+                        },
+                        "required": false,
+                        "doc": null
+                      }
+                    ],
+                    "rest": "open"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "entry": {
+        "named": "Panel"
+      }
+    }
+  }
+}

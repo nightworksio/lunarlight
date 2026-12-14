@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/duplicate/anchor",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"a\": {\"$anchor\": \"it\"}, \"b\": {\"$anchor\": \"it\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "duplicate",
+    "at": "/$defs/b/$anchor",
+    "keyword": "$anchor"
+  }
+}

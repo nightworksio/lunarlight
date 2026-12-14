@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/combined/not",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"not\": {}}"
+      ]
+    ],
+    "value": "1"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "not",
+      "document": "",
+      "at": "/not",
+      "span": [
+        0,
+        1
+      ]
+    }
+  }
+}

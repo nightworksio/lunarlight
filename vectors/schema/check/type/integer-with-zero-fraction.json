@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "check/type/integer-with-zero-fraction",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"integer\"}"
+      ]
+    ],
+    "value": "1.0"
+  },
+  "expect": {
+    "ok": null
+  }
+}

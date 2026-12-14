@@ -1,0 +1,21 @@
+{
+  "component": "schema",
+  "case": "compare/nothing",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"$defs\": {\"Report\": {\"type\": \"object\", \"properties\": {\"binary\": {\"type\": \"string\"}}, \"required\": [\"binary\"]}}, \"$ref\": \"#/$defs/Report\"}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"$defs\": {\"Report\": {\"type\": \"object\", \"properties\": {\"binary\": {\"type\": \"string\"}}, \"required\": [\"binary\"]}}, \"$ref\": \"#/$defs/Report\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": []
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "compare/type/removed",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"$defs\": {\"Report\": {\"type\": \"object\", \"properties\": {\"binary\": {\"type\": \"string\"}}, \"required\": [\"binary\"]}}, \"$ref\": \"#/$defs/Report\"}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"type\": \"string\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "Report",
+        "what": "removed",
+        "reader": true,
+        "writer": true
+      },
+      {
+        "at": "#",
+        "what": "retyped",
+        "reader": true,
+        "writer": true
+      }
+    ]
+  }
+}

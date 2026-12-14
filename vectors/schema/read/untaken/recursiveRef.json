@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/untaken/recursiveRef",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"$recursiveRef\": \"#\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/$recursiveRef",
+    "keyword": "$recursiveRef"
+  }
+}

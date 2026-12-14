@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "model/unmodelled/reference-beside-a-type",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"$ref\": \"#/$defs/A\", \"type\": \"string\", \"$defs\": {\"A\": {}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unmodelled",
+    "at": "/$ref",
+    "keyword": "$ref"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/untaken/nullable",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"nullable\": true}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/nullable",
+    "keyword": "nullable"
+  }
+}

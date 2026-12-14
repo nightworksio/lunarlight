@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/false-schema",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"a\": false}}"
+      ]
+    ],
+    "value": "{\"a\": 1}"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "false",
+      "document": "",
+      "at": "/properties/a",
+      "span": [
+        6,
+        7
+      ]
+    }
+  }
+}

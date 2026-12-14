@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/array/min-contains",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"contains\": {\"type\": \"string\"}, \"minContains\": 2}"
+      ]
+    ],
+    "value": "[\"a\", 1]"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "minContains",
+      "document": "",
+      "at": "/minContains",
+      "span": [
+        0,
+        8
+      ]
+    }
+  }
+}

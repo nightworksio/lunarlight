@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/invalid/property-not-a-schema",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"a\": null}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "invalid",
+    "at": "/properties/a",
+    "keyword": "properties"
+  }
+}

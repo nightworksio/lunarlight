@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/reference/remote",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"$ref\": \"https://json-schema.org/draft/2020-12/schema\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "remote",
+    "at": "/$ref",
+    "keyword": "$ref"
+  }
+}

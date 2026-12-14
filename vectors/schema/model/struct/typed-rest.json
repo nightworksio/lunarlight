@@ -1,0 +1,36 @@
+{
+  "component": "schema",
+  "case": "model/struct/typed-rest",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"a\": {}}, \"additionalProperties\": {\"type\": \"string\"}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [],
+      "entry": {
+        "inline": {
+          "struct": {
+            "fields": [
+              {
+                "name": "a",
+                "type": "any",
+                "required": false,
+                "doc": null
+              }
+            ],
+            "rest": {
+              "typed": {
+                "string": null
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

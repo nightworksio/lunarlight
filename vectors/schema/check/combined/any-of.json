@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/combined/any-of",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"anyOf\": [{\"type\": \"string\"}, {\"type\": \"null\"}]}"
+      ]
+    ],
+    "value": "1"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "anyOf",
+      "document": "",
+      "at": "/anyOf",
+      "span": [
+        0,
+        1
+      ]
+    }
+  }
+}

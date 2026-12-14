@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/combined/one-of-neither",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"oneOf\": [{\"minimum\": 20}, {\"maximum\": 10}]}"
+      ]
+    ],
+    "value": "15"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "oneOf",
+      "document": "",
+      "at": "/oneOf",
+      "span": [
+        0,
+        2
+      ]
+    }
+  }
+}

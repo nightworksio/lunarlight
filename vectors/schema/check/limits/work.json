@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "check/limits/work",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"items\": {}}"
+      ]
+    ],
+    "limits": {
+      "work": 2
+    },
+    "value": "[1, 2]"
+  },
+  "expect": {
+    "error": "too_much"
+  }
+}

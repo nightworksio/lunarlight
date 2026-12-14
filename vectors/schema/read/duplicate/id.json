@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/duplicate/id",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"x\": {\"$id\": \"x.json\"}, \"y\": {\"$id\": \"x.json\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "duplicate",
+    "at": "/$defs/y/$id",
+    "keyword": "$id"
+  }
+}

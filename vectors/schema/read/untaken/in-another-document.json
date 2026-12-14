@@ -1,0 +1,22 @@
+{
+  "component": "schema",
+  "case": "read/untaken/in-another-document",
+  "input": {
+    "documents": [
+      [
+        "main.json",
+        "{\"$ref\": \"other.json\"}"
+      ],
+      [
+        "other.json",
+        "{\"unevaluatedItems\": false}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "document": "other.json",
+    "at": "/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

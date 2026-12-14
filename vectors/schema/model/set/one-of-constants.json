@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "model/set/one-of-constants",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"oneOf\": [{\"type\": \"string\", \"const\": \"a\", \"description\": \"first\"}, {\"const\": \"b\"}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [],
+      "entry": {
+        "enum": [
+          "a",
+          "b"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "component": "schema",
+  "case": "model/all-of-one-entry",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"allOf\": [{\"$ref\": \"#/$defs/A\"}], \"description\": \"x\", \"$defs\": {\"A\": {\"type\": \"string\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [
+        {
+          "name": "A",
+          "doc": null,
+          "shape": {
+            "alias": {
+              "string": null
+            }
+          }
+        }
+      ],
+      "entry": {
+        "named": "A"
+      }
+    }
+  }
+}

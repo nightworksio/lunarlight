@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "suite/format-duration",
+  "input": {
+    "cases": [
+      {"description": "validation of non-string duration values", "schema": "{\"format\": \"duration\"}", "tests": [{"description": "all string formats ignore integers", "data": "12"}, {"description": "all string formats ignore floats", "data": "13.7"}, {"description": "all string formats ignore objects", "data": "{}"}, {"description": "all string formats ignore arrays", "data": "[]"}, {"description": "all string formats ignore booleans", "data": "false"}, {"description": "all string formats ignore nulls", "data": "null"}]},
+      {"description": "duration format annotation", "schema": "{\"format\": \"duration\"}", "tests": [{"description": "invalid duration string is only an annotation by default", "data": "\"PT1D\""}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, true, true, true, true, true]},
+      {"valid": [true]}
+    ]
+  }
+}

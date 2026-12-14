@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "check/string/pattern-anywhere",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"pattern\": \"b\"}"
+      ]
+    ],
+    "value": "\"abc\""
+  },
+  "expect": {
+    "ok": null
+  }
+}

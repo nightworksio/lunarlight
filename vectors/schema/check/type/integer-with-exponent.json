@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "check/type/integer-with-exponent",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"integer\"}"
+      ]
+    ],
+    "value": "1e2"
+  },
+  "expect": {
+    "ok": null
+  }
+}

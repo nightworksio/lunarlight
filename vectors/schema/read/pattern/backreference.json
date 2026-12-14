@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/pattern/backreference",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"pattern\": \"(a)\\\\1\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "pattern",
+    "at": "/pattern",
+    "keyword": "pattern"
+  }
+}

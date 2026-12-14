@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "check/number/past-a-double",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"maximum\": 1e400}"
+      ]
+    ],
+    "value": "1e399"
+  },
+  "expect": {
+    "ok": null
+  }
+}

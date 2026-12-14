@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/reference/unresolved/no-anchor",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"a\": {}}, \"properties\": {}, \"$ref\": \"#nowhere\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unresolved",
+    "at": "/$ref",
+    "keyword": "$ref"
+  }
+}

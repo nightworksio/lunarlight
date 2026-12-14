@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/tuple/place-now-nullable",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"prefixItems\": [{\"type\": \"string\"}, {\"type\": \"string\"}], \"items\": false}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"prefixItems\": [{\"type\": \"string\"}, {\"type\": [\"string\", \"null\"]}], \"items\": false}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#[1]",
+        "what": "now_nullable",
+        "reader": true,
+        "writer": false
+      }
+    ]
+  }
+}

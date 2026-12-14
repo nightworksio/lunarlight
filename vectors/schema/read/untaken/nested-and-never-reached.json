@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/untaken/nested-and-never-reached",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"unused\": {\"properties\": {\"a\": {\"unevaluatedProperties\": false}}}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/$defs/unused/properties/a/unevaluatedProperties",
+    "keyword": "unevaluatedProperties"
+  }
+}

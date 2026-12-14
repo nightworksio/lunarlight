@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/untaken/minimun",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"minimun\": 0}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/minimun",
+    "keyword": "minimun"
+  }
+}

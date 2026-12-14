@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/duplicate/key",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"string\", \"type\": \"number\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "duplicate",
+    "at": "/type",
+    "keyword": "type"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/untaken/extends",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"extends\": {}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/extends",
+    "keyword": "extends"
+  }
+}

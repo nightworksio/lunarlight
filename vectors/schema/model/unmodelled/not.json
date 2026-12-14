@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "model/unmodelled/not",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"not\": {}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unmodelled",
+    "at": "/not",
+    "keyword": "not"
+  }
+}

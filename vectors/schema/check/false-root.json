@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/false-root",
+  "input": {
+    "documents": [
+      [
+        "",
+        "false"
+      ]
+    ],
+    "value": "1"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "false",
+      "document": "",
+      "at": "",
+      "span": [
+        0,
+        1
+      ]
+    }
+  }
+}

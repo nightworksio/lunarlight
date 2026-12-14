@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/object/dependent-required",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"dependentRequired\": {\"a\": [\"b\"]}}"
+      ]
+    ],
+    "value": "{\"a\": 1}"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "dependentRequired",
+      "document": "",
+      "at": "/dependentRequired",
+      "span": [
+        0,
+        8
+      ]
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/untaken/discriminator",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"discriminator\": {\"propertyName\": \"kind\"}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/discriminator",
+    "keyword": "discriminator"
+  }
+}

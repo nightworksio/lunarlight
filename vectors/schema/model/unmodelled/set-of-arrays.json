@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "model/unmodelled/set-of-arrays",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"enum\": [\"a\", [1]]}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unmodelled",
+    "at": "/enum",
+    "keyword": "enum"
+  }
+}

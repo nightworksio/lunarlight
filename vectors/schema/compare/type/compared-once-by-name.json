@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/type/compared-once-by-name",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"$defs\": {\"A\": {\"type\": \"string\"}}, \"properties\": {\"x\": {\"$ref\": \"#/$defs/A\"}, \"y\": {\"$ref\": \"#/$defs/A\"}}}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"$defs\": {\"A\": {\"type\": \"integer\"}}, \"properties\": {\"x\": {\"$ref\": \"#/$defs/A\"}, \"y\": {\"$ref\": \"#/$defs/A\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "A",
+        "what": "retyped",
+        "reader": true,
+        "writer": true
+      }
+    ]
+  }
+}

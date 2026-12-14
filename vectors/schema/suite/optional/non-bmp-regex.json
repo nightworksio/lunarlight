@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "suite/optional/non-bmp-regex",
+  "input": {
+    "cases": [
+      {"description": "Proper UTF-16 surrogate pair handling: pattern", "schema": "{\"pattern\": \"^\\ud83d\\udc32*$\"}", "tests": [{"description": "matches empty", "data": "\"\""}, {"description": "matches single", "data": "\"\\ud83d\\udc32\""}, {"description": "matches two", "data": "\"\\ud83d\\udc32\\ud83d\\udc32\""}, {"description": "doesn't match one", "data": "\"\\ud83d\\udc09\""}, {"description": "doesn't match two", "data": "\"\\ud83d\\udc09\\ud83d\\udc09\""}, {"description": "doesn't match one ASCII", "data": "\"D\""}, {"description": "doesn't match two ASCII", "data": "\"DD\""}]},
+      {"description": "Proper UTF-16 surrogate pair handling: patternProperties", "schema": "{\"patternProperties\": {\"^\\ud83d\\udc32*$\": {\"type\": \"integer\"}}}", "tests": [{"description": "matches empty", "data": "{\"\": 1}"}, {"description": "matches single", "data": "{\"\\ud83d\\udc32\": 1}"}, {"description": "matches two", "data": "{\"\\ud83d\\udc32\\ud83d\\udc32\": 1}"}, {"description": "doesn't match one", "data": "{\"\\ud83d\\udc32\": \"hello\"}"}, {"description": "doesn't match two", "data": "{\"\\ud83d\\udc32\\ud83d\\udc32\": \"hello\"}"}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, true, true, false, false, false, false]},
+      {"valid": [true, true, true, false, false]}
+    ]
+  }
+}

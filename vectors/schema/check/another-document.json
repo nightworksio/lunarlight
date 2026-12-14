@@ -1,0 +1,32 @@
+{
+  "component": "schema",
+  "case": "check/another-document",
+  "input": {
+    "documents": [
+      [
+        "main.json",
+        "{\"$ref\": \"defs/Panel.json\"}"
+      ],
+      [
+        "defs/Panel.json",
+        "{\"$ref\": \"../Code.json\"}"
+      ],
+      [
+        "Code.json",
+        "{\"type\": \"integer\"}"
+      ]
+    ],
+    "value": "1.5"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "type",
+      "document": "Code.json",
+      "at": "/type",
+      "span": [
+        0,
+        3
+      ]
+    }
+  }
+}

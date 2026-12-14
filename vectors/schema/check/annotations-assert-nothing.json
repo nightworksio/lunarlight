@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "check/annotations-assert-nothing",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"format\": \"email\", \"contentMediaType\": \"application/json\", \"contentSchema\": false}"
+      ]
+    ],
+    "value": "\"not an email\""
+  },
+  "expect": {
+    "ok": null
+  }
+}

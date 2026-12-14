@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "suite/format-uri-template",
+  "input": {
+    "cases": [
+      {"description": "validation of non-string uri-template values", "schema": "{\"format\": \"uri-template\"}", "tests": [{"description": "all string formats ignore integers", "data": "12"}, {"description": "all string formats ignore floats", "data": "13.7"}, {"description": "all string formats ignore objects", "data": "{}"}, {"description": "all string formats ignore arrays", "data": "[]"}, {"description": "all string formats ignore booleans", "data": "false"}, {"description": "all string formats ignore nulls", "data": "null"}]},
+      {"description": "uri-template format annotation", "schema": "{\"format\": \"uri-template\"}", "tests": [{"description": "invalid uri-template string is only an annotation by default", "data": "\"http://example.com/dictionary/{term:1}/{term\""}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, true, true, true, true, true]},
+      {"valid": [true]}
+    ]
+  }
+}

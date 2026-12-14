@@ -1,0 +1,20 @@
+{
+  "component": "schema",
+  "case": "suite/maximum",
+  "input": {
+    "cases": [
+      {"description": "maximum validation", "schema": "{\"maximum\": 3.0}", "tests": [{"description": "below the maximum is valid", "data": "2.6"}, {"description": "boundary point is valid", "data": "3.0"}, {"description": "above the maximum is invalid", "data": "3.5"}, {"description": "ignores non-numbers", "data": "\"x\""}]},
+      {"description": "maximum validation with unsigned integer", "schema": "{\"maximum\": 300}", "tests": [{"description": "below the maximum is valid", "data": "299.97"}, {"description": "boundary point integer is valid", "data": "300"}, {"description": "boundary point float is valid", "data": "300.00"}, {"description": "above the maximum is invalid", "data": "300.5"}]},
+      {"description": "exclusiveMaximum validation", "schema": "{\"exclusiveMaximum\": 3.0}", "tests": [{"description": "below the exclusiveMaximum is valid", "data": "2.2"}, {"description": "boundary point is invalid", "data": "3.0"}, {"description": "above the exclusiveMaximum is invalid", "data": "3.5"}, {"description": "ignores non-numbers", "data": "\"x\""}]},
+      {"description": "exclusiveMaximum alongside a larger maximum", "schema": "{\"maximum\": 10, \"exclusiveMaximum\": 5}", "tests": [{"description": "below both is valid", "data": "4"}, {"description": "below maximum but not below exclusiveMaximum is invalid", "data": "7"}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, true, false, true]},
+      {"valid": [true, true, true, false]},
+      {"valid": [true, false, false, true]},
+      {"valid": [true, false]}
+    ]
+  }
+}

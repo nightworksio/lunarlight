@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "suite/format-ipv6",
+  "input": {
+    "cases": [
+      {"description": "validation of non-string ipv6 values", "schema": "{\"format\": \"ipv6\"}", "tests": [{"description": "all string formats ignore integers", "data": "12"}, {"description": "all string formats ignore floats", "data": "13.7"}, {"description": "all string formats ignore objects", "data": "{}"}, {"description": "all string formats ignore arrays", "data": "[]"}, {"description": "all string formats ignore booleans", "data": "false"}, {"description": "all string formats ignore nulls", "data": "null"}]},
+      {"description": "ipv6 format", "schema": "{\"format\": \"ipv6\"}", "tests": [{"description": "invalid ipv6 string is only an annotation by default", "data": "\"12345::\""}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, true, true, true, true, true]},
+      {"valid": [true]}
+    ]
+  }
+}

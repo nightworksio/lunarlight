@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/object/pattern-properties",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"a\": {}}, \"patternProperties\": {\"^x\": {\"type\": \"integer\"}}, \"additionalProperties\": false}"
+      ]
+    ],
+    "value": "{\"a\": 1, \"x1\": \"s\"}"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "type",
+      "document": "",
+      "at": "/patternProperties/^x/type",
+      "span": [
+        15,
+        18
+      ]
+    }
+  }
+}

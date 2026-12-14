@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/number/exclusive-maximum",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"exclusiveMaximum\": 1}"
+      ]
+    ],
+    "value": "1.0"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "exclusiveMaximum",
+      "document": "",
+      "at": "/exclusiveMaximum",
+      "span": [
+        0,
+        3
+      ]
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/map/values-retyped",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"additionalProperties\": {\"type\": \"string\"}}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"additionalProperties\": {\"type\": \"integer\"}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#{}",
+        "what": "retyped",
+        "reader": true,
+        "writer": true
+      }
+    ]
+  }
+}

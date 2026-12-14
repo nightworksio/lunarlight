@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "suite/optional/cross-draft",
+  "input": {
+    "cases": [
+      {"description": "refs to historic drafts are processed as historic drafts (7)", "schema": "{\"type\": \"object\", \"allOf\": [{\"properties\": {\"foo\": true}}, {\"$ref\": \"http://localhost:1234/draft7/ignore-dependentRequired.json\"}]}", "external": [["http://localhost:1234/draft7/ignore-dependentRequired.json", "{\"$schema\": \"http://json-schema.org/draft-07/schema#\", \"dependentRequired\": {\"foo\": [\"bar\"]}}"]], "tests": [{"description": "missing bar is valid", "data": "{\"foo\": \"any value\"}"}]},
+      {"description": "refs to historic drafts are processed as historic drafts (2019)", "schema": "{\"type\": \"array\", \"$ref\": \"http://localhost:1234/draft2019-09/ignore-prefixItems.json\"}", "external": [["http://localhost:1234/draft2019-09/ignore-prefixItems.json", "{\"$schema\": \"https://json-schema.org/draft/2019-09/schema\", \"prefixItems\": [{\"type\": \"string\"}]}"]], "tests": [{"description": "first item not a string is valid", "data": "[1, 2, 3]"}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"error": "dialect", "document": "http://localhost:1234/draft7/ignore-dependentRequired.json", "at": "/$schema", "keyword": "$schema"},
+      {"error": "dialect", "document": "http://localhost:1234/draft2019-09/ignore-prefixItems.json", "at": "/$schema", "keyword": "$schema"}
+    ]
+  }
+}

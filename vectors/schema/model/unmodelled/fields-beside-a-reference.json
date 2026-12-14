@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "model/unmodelled/fields-beside-a-reference",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"a\": {}}, \"oneOf\": [{\"$ref\": \"#/$defs/X\"}, {\"type\": \"object\"}], \"$defs\": {\"X\": {\"type\": \"object\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unmodelled",
+    "at": "/oneOf",
+    "keyword": "oneOf"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "model/unmodelled/dependent-schemas",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"dependentSchemas\": {}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unmodelled",
+    "at": "/dependentSchemas",
+    "keyword": "dependentSchemas"
+  }
+}

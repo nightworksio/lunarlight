@@ -85,6 +85,10 @@ clarification of its own for each crate.
   MIT licence: the cases of its data release of 2022-01-17 in
   `vectors/yaml/suite/`, with the licence beside them.
   <https://github.com/yaml/yaml-test-suite>
+- **The JSON Schema Test Suite**, Copyright (c) 2012 Julian Berman, under
+  the MIT licence: the cases of its commit c03f61e of 2026-12-09 in
+  `vectors/schema/suite/`, with the licence beside them.
+  <https://github.com/json-schema-org/JSON-Schema-Test-Suite>
 - **saphyr-parser** 0.4.1, Copyright (c) 2015 Chen Yuheng and Copyright
   (c) 2023 Ethiraric, under the MIT licence: the scanner and the parser of
   `packages/ts/yaml/` are written after its own, with the licence beside

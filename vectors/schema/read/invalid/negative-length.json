@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/invalid/negative-length",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"minLength\": -1}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "invalid",
+    "at": "/minLength",
+    "keyword": "minLength"
+  }
+}

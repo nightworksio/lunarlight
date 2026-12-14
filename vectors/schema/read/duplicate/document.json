@@ -1,0 +1,20 @@
+{
+  "component": "schema",
+  "case": "read/duplicate/document",
+  "input": {
+    "documents": [
+      [
+        "a.json",
+        "{}"
+      ],
+      [
+        "./a.json",
+        "{}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "duplicate",
+    "document": "./a.json"
+  }
+}

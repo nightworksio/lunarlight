@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "check/limits/nesting",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"items\": {}}"
+      ]
+    ],
+    "limits": {
+      "nesting": 1
+    },
+    "value": "[1]"
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

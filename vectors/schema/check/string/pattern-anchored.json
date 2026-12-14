@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/string/pattern-anchored",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"pattern\": \"^b\"}"
+      ]
+    ],
+    "value": "\"abc\""
+  },
+  "expect": {
+    "ok": {
+      "keyword": "pattern",
+      "document": "",
+      "at": "/pattern",
+      "span": [
+        0,
+        5
+      ]
+    }
+  }
+}

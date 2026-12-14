@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "suite/optional/format-assertion",
+  "input": {
+    "cases": [
+      {"description": "schema that uses custom metaschema with format-assertion: false", "schema": "{\"$id\": \"https://schema/using/format-assertion/false\", \"$schema\": \"http://localhost:1234/draft2020-12/format-assertion-false.json\", \"format\": \"ipv4\"}", "external": [["http://localhost:1234/draft2020-12/format-assertion-false.json", "{\"$id\": \"http://localhost:1234/draft2020-12/format-assertion-false.json\", \"$schema\": \"https://json-schema.org/draft/2020-12/schema\", \"$vocabulary\": {\"https://json-schema.org/draft/2020-12/vocab/core\": true, \"https://json-schema.org/draft/2020-12/vocab/format-assertion\": false}, \"$dynamicAnchor\": \"meta\", \"allOf\": [{\"$ref\": \"https://json-schema.org/draft/2020-12/meta/core\"}, {\"$ref\": \"https://json-schema.org/draft/2020-12/meta/format-assertion\"}]}"]], "tests": [{"description": "format-assertion: false: valid string", "data": "\"127.0.0.1\""}, {"description": "format-assertion: false: invalid string", "data": "\"not-an-ipv4\""}]},
+      {"description": "schema that uses custom metaschema with format-assertion: true", "schema": "{\"$id\": \"https://schema/using/format-assertion/true\", \"$schema\": \"http://localhost:1234/draft2020-12/format-assertion-true.json\", \"format\": \"ipv4\"}", "external": [["http://localhost:1234/draft2020-12/format-assertion-true.json", "{\"$id\": \"http://localhost:1234/draft2020-12/format-assertion-true.json\", \"$schema\": \"https://json-schema.org/draft/2020-12/schema\", \"$vocabulary\": {\"https://json-schema.org/draft/2020-12/vocab/core\": true, \"https://json-schema.org/draft/2020-12/vocab/format-assertion\": true}, \"$dynamicAnchor\": \"meta\", \"allOf\": [{\"$ref\": \"https://json-schema.org/draft/2020-12/meta/core\"}, {\"$ref\": \"https://json-schema.org/draft/2020-12/meta/format-assertion\"}]}"]], "tests": [{"description": "format-assertion: true: valid string", "data": "\"127.0.0.1\""}, {"description": "format-assertion: true: invalid string", "data": "\"not-an-ipv4\""}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"error": "dialect", "at": "/$schema", "keyword": "$schema"},
+      {"error": "dialect", "at": "/$schema", "keyword": "$schema"}
+    ]
+  }
+}

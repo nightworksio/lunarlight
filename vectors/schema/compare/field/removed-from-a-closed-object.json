@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/field/removed-from-a-closed-object",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"a\": {}, \"b\": {}}, \"additionalProperties\": false}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"a\": {}}, \"additionalProperties\": false}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#.b",
+        "what": "removed",
+        "reader": true,
+        "writer": true
+      }
+    ]
+  }
+}

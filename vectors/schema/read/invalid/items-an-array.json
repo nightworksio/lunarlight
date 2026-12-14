@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/invalid/items-an-array",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"items\": [{}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "invalid",
+    "at": "/items",
+    "keyword": "items"
+  }
+}

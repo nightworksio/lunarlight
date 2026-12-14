@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/untaken/definitions",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"definitions\": {}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/definitions",
+    "keyword": "definitions"
+  }
+}

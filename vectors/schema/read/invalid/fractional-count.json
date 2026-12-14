@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/invalid/fractional-count",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"maxItems\": 1.5}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "invalid",
+    "at": "/maxItems",
+    "keyword": "maxItems"
+  }
+}

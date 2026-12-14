@@ -1,0 +1,81 @@
+{
+  "component": "schema",
+  "case": "model/named/documents",
+  "input": {
+    "documents": [
+      [
+        "main.json",
+        "{\"$ref\": \"defs/Panel.json\"}"
+      ],
+      [
+        "defs/Panel.json",
+        "{\"type\": \"object\", \"properties\": {\"code\": {\"$ref\": \"../Code.json\"}}}"
+      ],
+      [
+        "Code.json",
+        "{\"type\": \"string\", \"enum\": [\"a\"]}"
+      ],
+      [
+        "shared.json",
+        "{\"$defs\": {\"Id\": {\"type\": \"string\"}}, \"title\": \"Shared\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [
+        {
+          "name": "Code",
+          "doc": null,
+          "shape": {
+            "alias": {
+              "enum": [
+                "a"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Id",
+          "doc": null,
+          "shape": {
+            "alias": {
+              "string": null
+            }
+          }
+        },
+        {
+          "name": "Panel",
+          "doc": null,
+          "shape": {
+            "struct": {
+              "fields": [
+                {
+                  "name": "code",
+                  "type": {
+                    "named": "Code"
+                  },
+                  "required": false,
+                  "doc": null
+                }
+              ],
+              "rest": "open"
+            }
+          }
+        },
+        {
+          "name": "main",
+          "doc": null,
+          "shape": {
+            "alias": {
+              "named": "Panel"
+            }
+          }
+        }
+      ],
+      "entry": {
+        "named": "main"
+      }
+    }
+  }
+}

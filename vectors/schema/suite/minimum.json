@@ -1,0 +1,18 @@
+{
+  "component": "schema",
+  "case": "suite/minimum",
+  "input": {
+    "cases": [
+      {"description": "minimum validation", "schema": "{\"minimum\": 1.1}", "tests": [{"description": "above the minimum is valid", "data": "2.6"}, {"description": "boundary point is valid", "data": "1.1"}, {"description": "below the minimum is invalid", "data": "0.6"}, {"description": "ignores non-numbers", "data": "\"x\""}]},
+      {"description": "minimum validation with signed integer", "schema": "{\"minimum\": -2}", "tests": [{"description": "negative above the minimum is valid", "data": "-1"}, {"description": "positive above the minimum is valid", "data": "0"}, {"description": "boundary point is valid", "data": "-2"}, {"description": "boundary point with float is valid", "data": "-2.0"}, {"description": "float below the minimum is invalid", "data": "-2.0001"}, {"description": "int below the minimum is invalid", "data": "-3"}, {"description": "ignores non-numbers", "data": "\"x\""}]},
+      {"description": "exclusiveMinimum validation", "schema": "{\"exclusiveMinimum\": 1.1}", "tests": [{"description": "above the exclusiveMinimum is valid", "data": "1.2"}, {"description": "boundary point is invalid", "data": "1.1"}, {"description": "below the exclusiveMinimum is invalid", "data": "0.6"}, {"description": "ignores non-numbers", "data": "\"x\""}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, true, false, true]},
+      {"valid": [true, true, true, true, false, false, true]},
+      {"valid": [true, false, false, true]}
+    ]
+  }
+}

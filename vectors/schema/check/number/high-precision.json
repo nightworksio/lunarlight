@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/number/high-precision",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"exclusiveMaximum\": 972783798187987123879878123.18878137}"
+      ]
+    ],
+    "value": "972783798187987123879878123.188781371"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "exclusiveMaximum",
+      "document": "",
+      "at": "/exclusiveMaximum",
+      "span": [
+        0,
+        37
+      ]
+    }
+  }
+}

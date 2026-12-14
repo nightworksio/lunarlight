@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/place-and-bytes",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"token\": {\"maxLength\": 3}}}"
+      ]
+    ],
+    "value": "{\"token\": \"secret-value\"}"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "maxLength",
+      "document": "",
+      "at": "/properties/token/maxLength",
+      "span": [
+        10,
+        24
+      ]
+    }
+  }
+}

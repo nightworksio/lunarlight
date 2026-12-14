@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/pattern/modifier",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"pattern\": \"(?i:a)\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "pattern",
+    "at": "/pattern",
+    "keyword": "pattern"
+  }
+}

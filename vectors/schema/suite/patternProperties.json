@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/patternProperties",
+  "input": {
+    "cases": [
+      {"description": "patternProperties validates properties matching a regex", "schema": "{\"patternProperties\": {\"f.*o\": {\"type\": \"integer\"}}}", "tests": [{"description": "a single valid match is valid", "data": "{\"foo\": 1}"}, {"description": "multiple valid matches is valid", "data": "{\"foo\": 1, \"foooooo\": 2}"}, {"description": "a single invalid match is invalid", "data": "{\"foo\": \"bar\", \"fooooo\": 2}"}, {"description": "multiple invalid matches is invalid", "data": "{\"foo\": \"bar\", \"foooooo\": \"baz\"}"}, {"description": "ignores arrays", "data": "[\"foo\"]"}, {"description": "ignores strings", "data": "\"foo\""}, {"description": "ignores other non-objects", "data": "12"}]},
+      {"description": "multiple simultaneous patternProperties are validated", "schema": "{\"patternProperties\": {\"a*\": {\"type\": \"integer\"}, \"aaa*\": {\"maximum\": 20}}}", "tests": [{"description": "a single valid match is valid", "data": "{\"a\": 21}"}, {"description": "a simultaneous match is valid", "data": "{\"aaaa\": 18}"}, {"description": "multiple matches is valid", "data": "{\"a\": 21, \"aaaa\": 18}"}, {"description": "an invalid due to one is invalid", "data": "{\"a\": \"bar\"}"}, {"description": "an invalid due to the other is invalid", "data": "{\"aaaa\": 31}"}, {"description": "an invalid due to both is invalid", "data": "{\"aaa\": \"foo\", \"aaaa\": 31}"}]},
+      {"description": "regexes are not anchored by default and are case sensitive", "schema": "{\"patternProperties\": {\"[0-9]{2,}\": {\"type\": \"boolean\"}, \"X_\": {\"type\": \"string\"}}}", "tests": [{"description": "non recognized members are ignored", "data": "{\"answer 1\": \"42\"}"}, {"description": "recognized members are accounted for", "data": "{\"a31b\": null}"}, {"description": "regexes are case sensitive", "data": "{\"a_x_3\": 3}"}, {"description": "regexes are case sensitive, 2", "data": "{\"a_X_3\": 3}"}]},
+      {"description": "patternProperties with boolean schemas", "schema": "{\"patternProperties\": {\"f.*\": true, \"b.*\": false}}", "tests": [{"description": "object with property matching schema true is valid", "data": "{\"foo\": 1}"}, {"description": "object with property matching schema false is invalid", "data": "{\"bar\": 2}"}, {"description": "object with both properties is invalid", "data": "{\"foo\": 1, \"bar\": 2}"}, {"description": "object with a property matching both true and false is invalid", "data": "{\"foobar\": 1}"}, {"description": "empty object is valid", "data": "{}"}]},
+      {"description": "patternProperties with null valued instance properties", "schema": "{\"patternProperties\": {\"^.*bar$\": {\"type\": \"null\"}}}", "tests": [{"description": "allows null values", "data": "{\"foobar\": null}"}]},
+      {"description": "patternProperties with Unicode property escape", "schema": "{\"type\": \"object\", \"patternProperties\": {\"^\\\\p{Letter}+$\": {\"type\": \"number\"}}}", "tests": [{"description": "Unicode letter property name matches", "data": "{\"\\u03c0\": 1}"}, {"description": "Unicode letter property name matches but value type is incorrect", "data": "{\"\\u03c0\": \"1\"}"}, {"description": "Non-letter property name does not match pattern", "data": "{\"123\": 1}"}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, true, false, false, true, true, true]},
+      {"valid": [true, true, true, false, false, false]},
+      {"valid": [true, false, true, false]},
+      {"valid": [true, false, false, false, true]},
+      {"valid": [true]},
+      {"error": "pattern", "at": "/patternProperties/^\\p{Letter}+$", "keyword": "patternProperties"}
+    ]
+  }
+}

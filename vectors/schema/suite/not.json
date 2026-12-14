@@ -1,0 +1,30 @@
+{
+  "component": "schema",
+  "case": "suite/not",
+  "input": {
+    "cases": [
+      {"description": "not", "schema": "{\"not\": {\"type\": \"integer\"}}", "tests": [{"description": "allowed", "data": "\"foo\""}, {"description": "disallowed", "data": "1"}]},
+      {"description": "not multiple types", "schema": "{\"not\": {\"type\": [\"integer\", \"boolean\"]}}", "tests": [{"description": "valid", "data": "\"foo\""}, {"description": "mismatch", "data": "1"}, {"description": "other mismatch", "data": "true"}]},
+      {"description": "not more complex schema", "schema": "{\"not\": {\"type\": \"object\", \"properties\": {\"foo\": {\"type\": \"string\"}}}}", "tests": [{"description": "match", "data": "1"}, {"description": "other match", "data": "{\"foo\": 1}"}, {"description": "mismatch", "data": "{\"foo\": \"bar\"}"}]},
+      {"description": "forbidden property", "schema": "{\"properties\": {\"foo\": {\"not\": {}}}}", "tests": [{"description": "property present", "data": "{\"foo\": 1, \"bar\": 2}"}, {"description": "property absent", "data": "{\"bar\": 1, \"baz\": 2}"}]},
+      {"description": "forbid everything with empty schema", "schema": "{\"not\": {}}", "tests": [{"description": "number is invalid", "data": "1"}, {"description": "string is invalid", "data": "\"foo\""}, {"description": "boolean true is invalid", "data": "true"}, {"description": "boolean false is invalid", "data": "false"}, {"description": "null is invalid", "data": "null"}, {"description": "object is invalid", "data": "{\"foo\": \"bar\"}"}, {"description": "empty object is invalid", "data": "{}"}, {"description": "array is invalid", "data": "[\"foo\"]"}, {"description": "empty array is invalid", "data": "[]"}]},
+      {"description": "forbid everything with boolean schema true", "schema": "{\"not\": true}", "tests": [{"description": "number is invalid", "data": "1"}, {"description": "string is invalid", "data": "\"foo\""}, {"description": "boolean true is invalid", "data": "true"}, {"description": "boolean false is invalid", "data": "false"}, {"description": "null is invalid", "data": "null"}, {"description": "object is invalid", "data": "{\"foo\": \"bar\"}"}, {"description": "empty object is invalid", "data": "{}"}, {"description": "array is invalid", "data": "[\"foo\"]"}, {"description": "empty array is invalid", "data": "[]"}]},
+      {"description": "allow everything with boolean schema false", "schema": "{\"not\": false}", "tests": [{"description": "number is valid", "data": "1"}, {"description": "string is valid", "data": "\"foo\""}, {"description": "boolean true is valid", "data": "true"}, {"description": "boolean false is valid", "data": "false"}, {"description": "null is valid", "data": "null"}, {"description": "object is valid", "data": "{\"foo\": \"bar\"}"}, {"description": "empty object is valid", "data": "{}"}, {"description": "array is valid", "data": "[\"foo\"]"}, {"description": "empty array is valid", "data": "[]"}]},
+      {"description": "double negation", "schema": "{\"not\": {\"not\": {}}}", "tests": [{"description": "any value is valid", "data": "\"foo\""}]},
+      {"description": "collect annotations inside a 'not', even if collection is disabled", "schema": "{\"not\": {\"$comment\": \"this subschema must still produce annotations internally, even though the 'not' will ultimately discard them\", \"anyOf\": [true, {\"properties\": {\"foo\": true}}], \"unevaluatedProperties\": false}}", "tests": [{"description": "unevaluated property", "data": "{\"bar\": 1}"}, {"description": "annotations are still collected inside a 'not'", "data": "{\"foo\": 1}"}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, false]},
+      {"valid": [true, false, false]},
+      {"valid": [true, true, false]},
+      {"valid": [false, true]},
+      {"valid": [false, false, false, false, false, false, false, false, false]},
+      {"valid": [false, false, false, false, false, false, false, false, false]},
+      {"valid": [true, true, true, true, true, true, true, true, true]},
+      {"valid": [true]},
+      {"error": "untaken", "at": "/not/unevaluatedProperties", "keyword": "unevaluatedProperties"}
+    ]
+  }
+}

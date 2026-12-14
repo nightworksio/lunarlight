@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "check/type/nullable",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": [\"string\", \"null\"]}"
+      ]
+    ],
+    "value": "null"
+  },
+  "expect": {
+    "ok": null
+  }
+}

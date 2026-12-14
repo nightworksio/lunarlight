@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/untaken/dependencies",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"dependencies\": {\"a\": [\"b\"]}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/dependencies",
+    "keyword": "dependencies"
+  }
+}

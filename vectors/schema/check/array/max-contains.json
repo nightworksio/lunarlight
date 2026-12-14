@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/array/max-contains",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"contains\": {\"type\": \"string\"}, \"maxContains\": 1}"
+      ]
+    ],
+    "value": "[\"a\", \"b\"]"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "maxContains",
+      "document": "",
+      "at": "/maxContains",
+      "span": [
+        0,
+        10
+      ]
+    }
+  }
+}

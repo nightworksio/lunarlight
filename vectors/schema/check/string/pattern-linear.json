@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/string/pattern-linear",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"pattern\": \"^(a+)+$\"}"
+      ]
+    ],
+    "value": "\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!\""
+  },
+  "expect": {
+    "ok": {
+      "keyword": "pattern",
+      "document": "",
+      "at": "/pattern",
+      "span": [
+        0,
+        67
+      ]
+    }
+  }
+}

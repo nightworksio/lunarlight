@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "check/string/length-in-characters",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"maxLength\": 1}"
+      ]
+    ],
+    "value": "\"\\ud83d\\ude00\""
+  },
+  "expect": {
+    "ok": null
+  }
+}

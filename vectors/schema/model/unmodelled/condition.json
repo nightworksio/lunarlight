@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "model/unmodelled/condition",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"a\": {\"if\": {}}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unmodelled",
+    "at": "/properties/a/if",
+    "keyword": "if"
+  }
+}

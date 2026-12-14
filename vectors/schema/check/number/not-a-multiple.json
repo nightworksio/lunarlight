@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/number/not-a-multiple",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"multipleOf\": 0.01}"
+      ]
+    ],
+    "value": "0.075"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "multipleOf",
+      "document": "",
+      "at": "/multipleOf",
+      "span": [
+        0,
+        5
+      ]
+    }
+  }
+}

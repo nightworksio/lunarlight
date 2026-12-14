@@ -1,0 +1,27 @@
+{
+  "component": "schema",
+  "case": "model/set/mixed-values",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"enum\": [null, true, 1.50, \"x\"]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [],
+      "entry": {
+        "enum": [
+          null,
+          true,
+          {
+            "number": "1.50"
+          },
+          "x"
+        ]
+      }
+    }
+  }
+}

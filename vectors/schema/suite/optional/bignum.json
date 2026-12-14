@@ -1,0 +1,36 @@
+{
+  "component": "schema",
+  "case": "suite/optional/bignum",
+  "input": {
+    "cases": [
+      {"description": "integer", "schema": "{\"type\": \"integer\"}", "tests": [{"description": "a bignum is an integer", "data": "12345678910111213141516171819202122232425262728293031"}, {"description": "a negative bignum is an integer", "data": "-12345678910111213141516171819202122232425262728293031"}]},
+      {"description": "number", "schema": "{\"type\": \"number\"}", "tests": [{"description": "a bignum is a number", "data": "98249283749234923498293171823948729348710298301928331"}, {"description": "a negative bignum is a number", "data": "-98249283749234923498293171823948729348710298301928331"}]},
+      {"description": "string", "schema": "{\"type\": \"string\"}", "tests": [{"description": "a bignum is not a string", "data": "98249283749234923498293171823948729348710298301928331"}]},
+      {"description": "maximum integer comparison", "schema": "{\"maximum\": 18446744073709551615}", "tests": [{"description": "comparison works for high numbers", "data": "18446744073709551600"}, {"description": "just above the maximum is invalid", "data": "18446744073709551616"}]},
+      {"description": "float comparison with high precision", "schema": "{\"exclusiveMaximum\": 972783798187987123879878123.18878137}", "tests": [{"description": "below the exclusive maximum is valid", "data": "972783798187987123879878123.188781369"}, {"description": "comparison works for high numbers", "data": "972783798187987123879878123.188781371"}]},
+      {"description": "minimum integer comparison", "schema": "{\"minimum\": -18446744073709551615}", "tests": [{"description": "comparison works for very negative numbers", "data": "-18446744073709551600"}, {"description": "just below the minimum is invalid", "data": "-18446744073709551616"}]},
+      {"description": "float comparison with high precision on negative numbers", "schema": "{\"exclusiveMinimum\": -972783798187987123879878123.18878137}", "tests": [{"description": "above the exclusive minimum is valid", "data": "-972783798187987123879878123.188781369"}, {"description": "comparison works for very negative numbers", "data": "-972783798187987123879878123.188781371"}]},
+      {"description": "enum comparison with high precision", "schema": "{\"enum\": [0.123456789123456789]}", "tests": [{"description": "the exact decimal is valid", "data": "0.123456789123456789"}, {"description": "a slightly smaller decimal is invalid", "data": "0.123456789123456788"}, {"description": "a slightly larger decimal is invalid", "data": "0.123456789123456790"}]},
+      {"description": "const comparison with high precision", "schema": "{\"const\": 0.123456789123456789}", "tests": [{"description": "the exact decimal is valid", "data": "0.123456789123456789"}, {"description": "a slightly smaller decimal is invalid", "data": "0.123456789123456788"}, {"description": "a slightly larger decimal is invalid", "data": "0.123456789123456790"}]},
+      {"description": "all integers are multiples of 0.5, if overflow is handled", "schema": "{\"type\": \"number\", \"multipleOf\": 0.5}", "tests": [{"description": "valid if optional overflow handling is implemented", "data": "1e308"}]},
+      {"description": "uniqueItems comparison with high precision", "schema": "{\"uniqueItems\": true}", "tests": [{"description": "distinct high-precision decimals are unique", "data": "[0.123456789123456789, 0.123456789123456790]"}, {"description": "the same high-precision decimal is not unique", "data": "[0.123456789123456789, 0.123456789123456789]"}, {"description": "trailing zeroes do not make decimals unique", "data": "[0.123456789123456789, 0.1234567891234567890]"}, {"description": "arrays containing distinct decimals are unique", "data": "[[0.123456789123456789], [0.123456789123456790]]"}, {"description": "arrays containing the same decimal are not unique", "data": "[[0.123456789123456789], [0.123456789123456789]]"}, {"description": "objects containing distinct decimals are unique", "data": "[{\"value\": 0.123456789123456789}, {\"value\": 0.123456789123456790}]"}, {"description": "objects containing the same decimal are not unique", "data": "[{\"value\": 0.123456789123456789}, {\"value\": 0.123456789123456789}]"}]},
+      {"description": "multipleOf with integers above 2^53", "schema": "{\"multipleOf\": 3}", "tests": [{"description": "3e20 is multiple of 3", "data": "300000000000000000000"}, {"description": "1e20 is not multiple of 3", "data": "100000000000000000000"}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, true]},
+      {"valid": [true, true]},
+      {"valid": [false]},
+      {"valid": [true, false]},
+      {"valid": [true, false]},
+      {"valid": [true, false]},
+      {"valid": [true, false]},
+      {"valid": [true, false, false]},
+      {"valid": [true, false, false]},
+      {"valid": [true]},
+      {"valid": [true, false, false, true, false, true, false]},
+      {"valid": [true, false]}
+    ]
+  }
+}

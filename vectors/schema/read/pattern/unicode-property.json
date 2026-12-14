@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/pattern/unicode-property",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"pattern\": \"\\\\p{L}\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "pattern",
+    "at": "/pattern",
+    "keyword": "pattern"
+  }
+}

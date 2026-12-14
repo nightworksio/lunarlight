@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/untaken/x-internal",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"x-internal\": true}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/x-internal",
+    "keyword": "x-internal"
+  }
+}

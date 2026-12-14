@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "model/unmodelled/pattern-properties",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"patternProperties\": {\"a\": {}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unmodelled",
+    "at": "/patternProperties",
+    "keyword": "patternProperties"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "schema",
+  "case": "read/invalid/not-a-schema",
+  "input": {
+    "documents": [
+      [
+        "",
+        "1"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

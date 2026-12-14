@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/invalid/type-empty",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": []}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "invalid",
+    "at": "/type",
+    "keyword": "type"
+  }
+}

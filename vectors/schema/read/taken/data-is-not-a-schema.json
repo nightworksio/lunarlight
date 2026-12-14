@@ -1,0 +1,15 @@
+{
+  "component": "schema",
+  "case": "read/taken/data-is-not-a-schema",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"const\": {\"minimun\": 1}, \"enum\": [{\"$ref\": \"x.json\"}], \"default\": {\"$id\": \"#x\"}, \"examples\": [{\"type\": 1}], \"properties\": {\"minimun\": {}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

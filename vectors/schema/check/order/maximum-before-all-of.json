@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "check/order/maximum-before-all-of",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"allOf\": [{\"minimum\": 9}], \"maximum\": 1}"
+      ]
+    ],
+    "value": "5"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "maximum",
+      "document": "",
+      "at": "/maximum",
+      "span": [
+        0,
+        1
+      ]
+    }
+  }
+}

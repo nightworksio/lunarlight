@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/set/string-narrowed-to-a-set",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"$defs\": {\"Set\": {\"enum\": [\"x\"]}, \"Report\": {\"type\": \"object\", \"properties\": {\"reversal\": {\"type\": \"string\"}}, \"required\": [\"reversal\"]}}, \"$ref\": \"#/$defs/Report\"}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"$defs\": {\"Set\": {\"oneOf\": [{\"const\": \"x\"}]}, \"Report\": {\"type\": \"object\", \"properties\": {\"reversal\": {\"$ref\": \"#/$defs/Set\"}}, \"required\": [\"reversal\"]}}, \"$ref\": \"#/$defs/Report\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "Report.reversal",
+        "what": "narrowed",
+        "reader": false,
+        "writer": true
+      }
+    ]
+  }
+}

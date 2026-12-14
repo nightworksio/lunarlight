@@ -1,0 +1,40 @@
+{
+  "component": "schema",
+  "case": "suite/items",
+  "input": {
+    "cases": [
+      {"description": "a schema given for items", "schema": "{\"items\": {\"type\": \"integer\"}}", "tests": [{"description": "valid items", "data": "[1, 2, 3]"}, {"description": "wrong type of items", "data": "[1, \"x\"]"}, {"description": "ignores non-arrays", "data": "{\"foo\": \"bar\"}"}, {"description": "JavaScript pseudo-array is valid", "data": "{\"0\": \"invalid\", \"length\": 1}"}]},
+      {"description": "a schema given for prefixItems", "schema": "{\"prefixItems\": [{\"type\": \"integer\"}, {\"type\": \"string\"}]}", "tests": [{"description": "correct types", "data": "[1, \"foo\"]"}, {"description": "wrong types", "data": "[\"foo\", 1]"}, {"description": "incomplete array of items", "data": "[1]"}, {"description": "array with additional items", "data": "[1, \"foo\", true]"}, {"description": "empty array", "data": "[]"}, {"description": "JavaScript pseudo-array is valid", "data": "{\"0\": \"invalid\", \"1\": \"valid\", \"length\": 2}"}]},
+      {"description": "items with boolean schema (true)", "schema": "{\"items\": true}", "tests": [{"description": "any array is valid", "data": "[1, \"foo\", true]"}, {"description": "empty array is valid", "data": "[]"}]},
+      {"description": "items with boolean schema (false)", "schema": "{\"items\": false}", "tests": [{"description": "any non-empty array is invalid", "data": "[1, \"foo\", true]"}, {"description": "empty array is valid", "data": "[]"}]},
+      {"description": "prefixItems with boolean schemas", "schema": "{\"prefixItems\": [true, false]}", "tests": [{"description": "array with one item is valid", "data": "[1]"}, {"description": "array with two items is invalid", "data": "[1, \"foo\"]"}, {"description": "empty array is valid", "data": "[]"}]},
+      {"description": "items and subitems", "schema": "{\"$defs\": {\"item\": {\"type\": \"array\", \"items\": false, \"prefixItems\": [{\"$ref\": \"#/$defs/sub-item\"}, {\"$ref\": \"#/$defs/sub-item\"}]}, \"sub-item\": {\"type\": \"object\", \"required\": [\"foo\"]}}, \"type\": \"array\", \"items\": false, \"prefixItems\": [{\"$ref\": \"#/$defs/item\"}, {\"$ref\": \"#/$defs/item\"}, {\"$ref\": \"#/$defs/item\"}]}", "tests": [{"description": "valid items", "data": "[[{\"foo\": null}, {\"foo\": null}], [{\"foo\": null}, {\"foo\": null}], [{\"foo\": null}, {\"foo\": null}]]"}, {"description": "too many items", "data": "[[{\"foo\": null}, {\"foo\": null}], [{\"foo\": null}, {\"foo\": null}], [{\"foo\": null}, {\"foo\": null}], [{\"foo\": null}, {\"foo\": null}]]"}, {"description": "too many sub-items", "data": "[[{\"foo\": null}, {\"foo\": null}, {\"foo\": null}], [{\"foo\": null}, {\"foo\": null}], [{\"foo\": null}, {\"foo\": null}]]"}, {"description": "wrong item", "data": "[{\"foo\": null}, [{\"foo\": null}, {\"foo\": null}], [{\"foo\": null}, {\"foo\": null}]]"}, {"description": "wrong sub-item", "data": "[[{}, {\"foo\": null}], [{\"foo\": null}, {\"foo\": null}], [{\"foo\": null}, {\"foo\": null}]]"}, {"description": "fewer items is valid", "data": "[[{\"foo\": null}], [{\"foo\": null}]]"}]},
+      {"description": "nested items", "schema": "{\"type\": \"array\", \"items\": {\"type\": \"array\", \"items\": {\"type\": \"array\", \"items\": {\"type\": \"array\", \"items\": {\"type\": \"number\"}}}}}", "tests": [{"description": "valid nested array", "data": "[[[[1]], [[2], [3]]], [[[4], [5], [6]]]]"}, {"description": "nested array with invalid type", "data": "[[[[\"1\"]], [[2], [3]]], [[[4], [5], [6]]]]"}, {"description": "not deep enough", "data": "[[[1], [2], [3]], [[4], [5], [6]]]"}]},
+      {"description": "items with null instance elements", "schema": "{\"items\": {\"type\": \"null\"}}", "tests": [{"description": "allows null elements", "data": "[null]"}]},
+      {"description": "prefixItems with null instance elements", "schema": "{\"prefixItems\": [{\"type\": \"null\"}]}", "tests": [{"description": "allows null elements", "data": "[null]"}]},
+      {"description": "prefixItems with no additional items permitted", "schema": "{\"prefixItems\": [{}, {}, {}], \"items\": false}", "tests": [{"description": "empty array", "data": "[]"}, {"description": "fewer number of items present (1)", "data": "[1]"}, {"description": "fewer number of items present (2)", "data": "[1, 2]"}, {"description": "equal number of items present", "data": "[1, 2, 3]"}, {"description": "additional items are not permitted", "data": "[1, 2, 3, 4]"}]},
+      {"description": "additional items are allowed by default", "schema": "{\"prefixItems\": [{\"type\": \"integer\"}]}", "tests": [{"description": "only the first item is validated", "data": "[1, \"foo\", false]"}]},
+      {"description": "items does not look in applicators, valid case", "schema": "{\"allOf\": [{\"prefixItems\": [{\"minimum\": 3}]}], \"items\": {\"minimum\": 5}}", "tests": [{"description": "prefixItems in allOf does not constrain items, invalid case", "data": "[3, 5]"}, {"description": "prefixItems in allOf does not constrain items, valid case", "data": "[5, 5]"}]},
+      {"description": "prefixItems validation adjusts the starting index for items", "schema": "{\"prefixItems\": [{\"type\": \"string\"}], \"items\": {\"type\": \"integer\"}}", "tests": [{"description": "valid items", "data": "[\"x\", 2, 3]"}, {"description": "wrong type of second item", "data": "[\"x\", \"y\"]"}]},
+      {"description": "prefixItems with heterogeneous array", "schema": "{\"prefixItems\": [{}], \"items\": false}", "tests": [{"description": "heterogeneous invalid instance", "data": "[\"foo\", \"bar\", 37]"}, {"description": "valid instance", "data": "[null]"}]}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"valid": [true, false, true, true]},
+      {"valid": [true, false, true, true, true, true]},
+      {"valid": [true, true]},
+      {"valid": [false, true]},
+      {"valid": [true, false, true]},
+      {"valid": [true, false, false, false, false, true]},
+      {"valid": [true, false, false]},
+      {"valid": [true]},
+      {"valid": [true]},
+      {"valid": [true, true, true, true, false]},
+      {"valid": [true]},
+      {"valid": [false, true]},
+      {"valid": [true, false]},
+      {"valid": [false, true]}
+    ]
+  }
+}

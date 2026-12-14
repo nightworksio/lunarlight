@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "read/reference/handed-over",
+  "input": {
+    "documents": [
+      [
+        "main.json",
+        "{\"$ref\": \"defs/Panel.json\"}"
+      ],
+      [
+        "defs/Panel.json",
+        "{\"$ref\": \"../Code.json#/$defs/code\"}"
+      ],
+      [
+        "Code.json",
+        "{\"$defs\": {\"code\": {\"type\": \"integer\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/untaken/recursiveAnchor",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"$recursiveAnchor\": true}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/$recursiveAnchor",
+    "keyword": "$recursiveAnchor"
+  }
+}

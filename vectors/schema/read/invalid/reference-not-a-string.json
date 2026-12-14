@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "read/invalid/reference-not-a-string",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"$ref\": 1}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "invalid",
+    "at": "/$ref",
+    "keyword": "$ref"
+  }
+}

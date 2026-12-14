@@ -1,0 +1,16 @@
+{
+  "component": "schema",
+  "case": "check/value-not-json",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{}"
+      ]
+    ],
+    "value": "[1,"
+  },
+  "expect": {
+    "error": "json"
+  }
+}
