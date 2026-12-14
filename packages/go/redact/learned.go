@@ -36,9 +36,9 @@ type Learned struct {
 // NewLearned is no values yet, each shorter than shortest characters left
 // alone, for a redactor of options.
 func NewLearned(shortest uint32, options ...Option) (*Learned, error) {
-	rules := written(options)
+	rules, secrets := written(options)
 	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_learned_new", f.JSON(rules), f.U32(shortest), f.OutHandle()); err != nil {
+		if _, err := f.Call("lunarlight_learned_new", f.JSON(rules), f.U32(shortest), f.Secrets(secrets), f.OutHandle()); err != nil {
 			return nil, err
 		}
 		return f.TakeHandle("lunarlight_learned_free")
@@ -144,7 +144,7 @@ func (l *Learned) Spelled() (*Learned, error) {
 // Keep holds held for as long as the process runs.
 func (l *Learned) Keep(held secret.Secret) error {
 	return l.run(func(f *native.Frame) error {
-		_, err := f.Call("lunarlight_learned_keep", f.Handle(l.handle), f.JSON(knownSecret(held)))
+		_, err := f.Call("lunarlight_learned_keep", f.Handle(l.handle), f.Secret(held))
 		return err
 	})
 }
@@ -153,25 +153,17 @@ func (l *Learned) Keep(held secret.Secret) error {
 // be valid.
 func (l *Learned) KeepUntil(held secret.Secret, expires time.Time) error {
 	return l.run(func(f *native.Frame) error {
-		_, err := f.Call("lunarlight_learned_keep_until", f.Handle(l.handle), f.JSON(knownSecret(held)), f.F64(millis(expires)))
+		_, err := f.Call("lunarlight_learned_keep_until", f.Handle(l.handle), f.Secret(held), f.F64(millis(expires)))
 		return err
 	})
 }
 
 // Sent holds every secret of text until it can no longer be valid.
 func (l *Learned) Sent(text secret.Text) error {
-	segments := text.Segments()
-	pieces := make([]map[string]any, 0, len(segments))
-	for _, segment := range segments {
-		if held, ok := segment.Secret(); ok {
-			pieces = append(pieces, map[string]any{"secret": knownSecret(held)})
-		} else {
-			plain, _ := segment.Plain()
-			pieces = append(pieces, map[string]any{"plain": plain})
-		}
-	}
+	var secrets []secret.Secret
+	pieces := native.Pieces(text, &secrets)
 	return l.run(func(f *native.Frame) error {
-		_, err := f.Call("lunarlight_learned_sent", f.Handle(l.handle), f.JSON(pieces))
+		_, err := f.Call("lunarlight_learned_sent", f.Handle(l.handle), f.JSON(pieces), f.Secrets(secrets))
 		return err
 	})
 }

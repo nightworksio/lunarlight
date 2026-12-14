@@ -5,6 +5,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
@@ -223,11 +224,18 @@ func HeadersOf(header http.Header) []Header {
 	return headers
 }
 
-// written is headers as the engine reads them: a list of pairs.
-func written(headers []Header) [][2]string {
-	pairs := make([][2]string, 0, len(headers))
+// written is headers as the engine reads them: a list of pairs, but the
+// value of an Authorization header, a credential, which is added to
+// secrets and written as the piece that names its place.
+func written(headers []Header, secrets *[]secret.Secret) [][2]any {
+	pairs := make([][2]any, 0, len(headers))
 	for _, header := range headers {
-		pairs = append(pairs, [2]string{header.Name, header.Value})
+		if strings.EqualFold(header.Name, "authorization") {
+			held := []map[string]any{{"secret": native.Lend(secret.New(header.Value), secrets)}}
+			pairs = append(pairs, [2]any{header.Name, held})
+		} else {
+			pairs = append(pairs, [2]any{header.Name, header.Value})
+		}
 	}
 	return pairs
 }
@@ -254,9 +262,10 @@ func NewKeyWithID(held secret.Secret, id string) Key {
 // ID is what the scheme names the key by, where it names one.
 func (k Key) ID() (string, bool) { return k.id, k.named }
 
-// signing is the key as the engine is handed one.
-func (k Key) signing() map[string]any {
-	written := map[string]any{"secret": k.ExposeSecret().Expose()}
+// signing is the key as the engine is handed one, its secret added to
+// secrets and named by its place.
+func (k Key) signing(secrets *[]secret.Secret) map[string]any {
+	written := map[string]any{"secret": native.Lend(k.ExposeSecret(), secrets)}
 	if k.named {
 		written["id"] = k.id
 	}
@@ -286,9 +295,10 @@ func NewPrivateKeyWithID(pem secret.Secret, id string) PrivateKey {
 // ID is what the scheme names the key by, where it names one.
 func (k PrivateKey) ID() (string, bool) { return k.id, k.named }
 
-// signing is the key as the engine is handed one.
-func (k PrivateKey) signing() map[string]any {
-	written := map[string]any{"pem": k.ExposeSecret().Expose()}
+// signing is the key as the engine is handed one, its PEM added to
+// secrets and named by its place.
+func (k PrivateKey) signing(secrets *[]secret.Secret) map[string]any {
+	written := map[string]any{"pem": native.Lend(k.ExposeSecret(), secrets)}
 	if k.named {
 		written["id"] = k.id
 	}
@@ -297,7 +307,7 @@ func (k PrivateKey) signing() map[string]any {
 
 // Signer is a key a delivery is signed with: a [Key] or a [PrivateKey].
 type Signer interface {
-	signing() map[string]any
+	signing(secrets *[]secret.Secret) map[string]any
 }
 
 // Scheme is a scheme of one's own, for a sender no vendor of [Vendors]
@@ -479,11 +489,12 @@ type Delivery struct {
 // Verify is the delivery, verified. It refuses one that is not its
 // vendor's with a [*RefusedError].
 func Verify(delivery Delivery) (*Verified, error) {
+	var secrets []secret.Secret
 	keys := make([]map[string]any, 0, len(delivery.Keys))
 	for _, key := range delivery.Keys {
-		keys = append(keys, key.signing())
+		keys = append(keys, key.signing(&secrets))
 	}
-	request := map[string]any{"headers": written(delivery.Headers), "keys": keys, "now": instant(delivery.Now)}
+	request := map[string]any{"headers": written(delivery.Headers, &secrets), "keys": keys, "now": instant(delivery.Now)}
 	if delivery.Vendor != "" {
 		request["vendor"] = delivery.Vendor
 	}
@@ -497,7 +508,7 @@ func Verify(delivery Delivery) (*Verified, error) {
 		request["url"] = delivery.URL
 	}
 	made, err := native.Run(component, func(f *native.Frame) (*Verified, error) {
-		if _, err := f.Call("lunarlight_webhook_verify", f.JSON(request), f.Bytes(delivery.Body), f.OutHandle()); err != nil {
+		if _, err := f.Call("lunarlight_webhook_verify", f.JSON(request), f.Bytes(delivery.Body), f.Secrets(secrets), f.OutHandle()); err != nil {
 			return nil, err
 		}
 		return verified(f)
@@ -530,7 +541,8 @@ func Sign(signing Signing) ([]Header, error) {
 	if signing.Key == nil {
 		return nil, lunarlight.NewError(lunarlight.Request, "a delivery is signed with a key", nil)
 	}
-	request := map[string]any{"key": signing.Key.signing(), "at": instant(signing.At)}
+	var secrets []secret.Secret
+	request := map[string]any{"key": signing.Key.signing(&secrets), "at": instant(signing.At)}
 	for name, value := range map[string]string{"vendor": signing.Vendor, "id": signing.ID, "method": signing.Method, "url": signing.URL} {
 		if value != "" {
 			request[name] = value
@@ -540,7 +552,7 @@ func Sign(signing Signing) ([]Header, error) {
 		request["scheme"] = signing.Scheme.written
 	}
 	pairs, err := native.Run(component, func(f *native.Frame) ([][2]string, error) {
-		if _, err := f.Call("lunarlight_webhook_sign", f.JSON(request), f.Bytes(signing.Body), f.OutBuffer()); err != nil {
+		if _, err := f.Call("lunarlight_webhook_sign", f.JSON(request), f.Bytes(signing.Body), f.Secrets(secrets), f.OutBuffer()); err != nil {
 			return nil, err
 		}
 		var pairs [][2]string

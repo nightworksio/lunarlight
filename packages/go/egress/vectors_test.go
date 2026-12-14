@@ -79,7 +79,8 @@ func answer(name string, given map[string]any) (any, error) {
 		if given["signed"] == true {
 			headers = append(headers, egress.Header{Name: "authorization", Value: secret.TextOf(secret.Of(secret.New("tok-4f9a")))})
 		}
-		passed, err = judge.Opening(egress.Handshake{URL: url, Headers: headers, Cleartext: cleartext, Held: held}, resolve)
+		handshake := egress.Handshake{URL: secret.TextOf(secret.Plain(url)), Headers: headers, Cleartext: cleartext, Held: held}
+		passed, err = judge.Opening(handshake, resolve)
 	default:
 		return nil, fmt.Errorf("%s is no kind of case the engine answers", name)
 	}
@@ -97,7 +98,7 @@ func answer(name string, given map[string]any) (any, error) {
 	if kind == "dial" {
 		answered["host"] = passed.Host
 	} else {
-		answered["url"] = passed.URL
+		answered["url"] = passed.URL.Expose()
 	}
 	return map[string]any{"ok": answered}, nil
 }

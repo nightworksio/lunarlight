@@ -33,8 +33,9 @@ type PushedToken struct {
 // VerifyToken is the token, checked. It refuses one that is not accepted
 // with a [*RefusedError].
 func VerifyToken(token PushedToken) (*Verified, error) {
+	var secrets []secret.Secret
 	request := map[string]any{
-		"headers":  written(token.Headers),
+		"headers":  written(token.Headers, &secrets),
 		"jwks":     keys(token.JWKS),
 		"audience": token.Audience,
 		"email":    token.Email,
@@ -44,7 +45,7 @@ func VerifyToken(token PushedToken) (*Verified, error) {
 		request["issuers"] = token.Issuers
 	}
 	made, err := native.Run(component, func(f *native.Frame) (*Verified, error) {
-		if _, err := f.Call("lunarlight_webhook_verify_token", f.JSON(request), f.OutHandle()); err != nil {
+		if _, err := f.Call("lunarlight_webhook_verify_token", f.JSON(request), f.Secrets(secrets), f.OutHandle()); err != nil {
 			return nil, err
 		}
 		return verified(f)
@@ -100,23 +101,29 @@ type IDTokenRules struct {
 	Claims        map[string]string
 }
 
-// presented is token held to rules, as the engine is handed it.
-func presented(token secret.Secret, rules IDTokenRules) map[string]any {
+// presented is token held to rules, as the engine is handed it: the token,
+// and what it is held to that was issued with it, each added to secrets
+// and named by its place.
+func presented(token secret.Secret, rules IDTokenRules, secrets *[]secret.Secret) map[string]any {
 	request := map[string]any{
-		"token":     token.Expose(),
+		"token":     native.Lend(token, secrets),
 		"issuers":   append([]string{}, rules.Issuers...),
 		"audiences": append([]string{}, rules.Audiences...),
 		"now":       instant(rules.Now),
 	}
-	for name, value := range map[string]string{"profile": rules.Profile, "party": rules.Party, "nonce": rules.Nonce} {
+	for name, value := range map[string]string{"profile": rules.Profile, "party": rules.Party} {
 		if value != "" {
 			request[name] = value
 		}
 	}
-	for name, value := range map[string]*secret.Secret{"access_token": rules.AccessToken, "code": rules.Code} {
-		if value != nil {
-			request[name] = value.Expose()
-		}
+	if rules.Nonce != "" {
+		request["nonce"] = native.Lend(secret.New(rules.Nonce), secrets)
+	}
+	if rules.AccessToken != nil {
+		request["access_token"] = native.Lend(*rules.AccessToken, secrets)
+	}
+	if rules.Code != nil {
+		request["code"] = native.Lend(*rules.Code, secrets)
 	}
 	if rules.RequireHashes != nil {
 		request["require_hashes"] = *rules.RequireHashes
@@ -215,10 +222,11 @@ func (t *IDToken) Claim(name string) (string, bool, error) {
 	return found.text, found.found, refused(err, nil)
 }
 
-// checkedBy is the token the call name answers of request.
-func checkedBy(name string, request map[string]any) (*IDToken, error) {
+// checkedBy is the token the call name answers of request, whose
+// credentials are secrets.
+func checkedBy(name string, request map[string]any, secrets []secret.Secret) (*IDToken, error) {
 	token, err := native.Run(component, func(f *native.Frame) (*IDToken, error) {
-		if _, err := f.Call(name, f.JSON(request), f.OutHandle()); err != nil {
+		if _, err := f.Call(name, f.JSON(request), f.Secrets(secrets), f.OutHandle()); err != nil {
 			return nil, err
 		}
 		return idToken(f)
@@ -233,11 +241,12 @@ func checkedBy(name string, request map[string]any) (*IDToken, error) {
 // as it publishes them, against rules. It refuses one that is not accepted
 // with a [*RefusedError].
 func CheckIDToken(token secret.Secret, jwks []byte, rules IDTokenRules) (*IDToken, error) {
-	request := presented(token, rules)
+	var secrets []secret.Secret
+	request := presented(token, rules, &secrets)
 	if jwks != nil {
 		request["jwks"] = keys(jwks)
 	}
-	return checkedBy("lunarlight_webhook_check_id_token", request)
+	return checkedBy("lunarlight_webhook_check_id_token", request, secrets)
 }
 
 // Screened is a token the screen passed: its Issuer, and the KeyID it
@@ -254,9 +263,10 @@ type Screened struct {
 // the screen passes is checked whole, its signature first. It refuses one
 // that is not accepted with a [*RefusedError].
 func ScreenIDToken(token secret.Secret, rules IDTokenRules) (Screened, error) {
-	request := presented(token, rules)
+	var secrets []secret.Secret
+	request := presented(token, rules, &secrets)
 	screened, err := native.Run(component, func(f *native.Frame) (Screened, error) {
-		if _, err := f.Call("lunarlight_webhook_screen_id_token", f.JSON(request), f.OutBuffer()); err != nil {
+		if _, err := f.Call("lunarlight_webhook_screen_id_token", f.JSON(request), f.Secrets(secrets), f.OutBuffer()); err != nil {
 			return Screened{}, err
 		}
 		var said struct {
@@ -299,8 +309,9 @@ type Activity struct {
 // by the activity's own `id`. It refuses one that is not accepted with a
 // [*RefusedError].
 func CheckBotFramework(activity Activity) (*IDToken, error) {
+	var secrets []secret.Secret
 	request := map[string]any{
-		"headers": written(activity.Headers),
+		"headers": written(activity.Headers, &secrets),
 		"jwks":    keys(activity.JWKS),
 		"app_id":  activity.AppID,
 		"channel": activity.Channel,
@@ -309,5 +320,5 @@ func CheckBotFramework(activity Activity) (*IDToken, error) {
 	if activity.Cloud != "" {
 		request["cloud"] = activity.Cloud
 	}
-	return checkedBy("lunarlight_webhook_check_bot_framework", request)
+	return checkedBy("lunarlight_webhook_check_bot_framework", request, secrets)
 }

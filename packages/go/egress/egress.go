@@ -1,6 +1,7 @@
 package egress
 
 import (
+	"encoding/json"
 	"errors"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
@@ -121,11 +122,53 @@ type Resolver func(host string) ([]string, error)
 // Passed is a connection the policy lets be made: the Host or the URL as
 // the connection is made to it, so every client reads the same host in it,
 // and the Addresses it may be made to and nothing else, nil where the
-// policy holds it to none.
+// policy holds it to none. The URL holds each secret the handshake's did.
 type Passed struct {
-	Host      string   `json:"host"`
-	URL       string   `json:"url"`
-	Addresses []string `json:"addresses"`
+	Host      string
+	URL       secret.Text
+	Addresses []string
+}
+
+// passedOf is what passed as the engine answers it, the URL plain or in
+// pieces, each secret by its place among secrets.
+func passedOf(f *native.Frame, secrets []secret.Secret) (Passed, error) {
+	var said struct {
+		Host      string          `json:"host"`
+		URL       json.RawMessage `json:"url"`
+		Addresses []string        `json:"addresses"`
+	}
+	if err := f.TakeJSON(&said); err != nil {
+		return Passed{}, err
+	}
+	passed := Passed{Host: said.Host, Addresses: said.Addresses}
+	if said.URL == nil {
+		return passed, nil
+	}
+	var plain string
+	if native.Unmarshal(said.URL, &plain) == nil {
+		passed.URL = secret.TextOf(secret.Plain(plain))
+		return passed, nil
+	}
+	var pieces []struct {
+		Plain  *string `json:"plain"`
+		Secret *int    `json:"secret"`
+	}
+	if err := native.Unmarshal(said.URL, &pieces); err != nil {
+		return Passed{}, err
+	}
+	segments := make([]secret.Segment, 0, len(pieces))
+	for _, piece := range pieces {
+		switch {
+		case piece.Plain != nil:
+			segments = append(segments, secret.Plain(*piece.Plain))
+		case piece.Secret != nil && *piece.Secret >= 0 && *piece.Secret < len(secrets):
+			segments = append(segments, secret.Of(secrets[*piece.Secret]))
+		default:
+			return Passed{}, native.Fault("the engine answered a URL with a secret it was not handed")
+		}
+	}
+	passed.URL = secret.TextOf(segments...)
+	return passed, nil
 }
 
 // Dial is a connection to Host at Port, over TLS where TLS, held to the
@@ -145,9 +188,10 @@ type Header struct {
 
 // Handshake is a WebSocket's handshake to URL, with Headers, which may be
 // made in the clear where Cleartext, held to the addresses Held already,
-// or to none where it is nil.
+// or to none where it is nil. The URL and each header may carry a
+// credential, such as the `?token=` of a URL.
 type Handshake struct {
-	URL       string
+	URL       secret.Text
 	Headers   []Header
 	Cleartext bool
 	Held      []string
@@ -191,8 +235,7 @@ func (e *Egress) lookedUp(name string, request any, secrets []secret.Secret, res
 		if _, err := f.Asked(status, f.OutBuffer(), ask); err != nil {
 			return Passed{}, err
 		}
-		var passed Passed
-		return passed, f.TakeJSON(&passed)
+		return passedOf(f, secrets)
 	})
 	if err != nil {
 		return Passed{}, refused(err, failed)
@@ -217,6 +260,7 @@ func (e *Egress) Opening(handshake Handshake, resolve Resolver) (Passed, error) 
 	for _, header := range handshake.Headers {
 		headers = append(headers, [2]any{header.Name, native.Pieces(header.Value, &secrets)})
 	}
-	request := map[string]any{"url": handshake.URL, "headers": headers, "cleartext": handshake.Cleartext, "held": handshake.Held}
+	url := native.Pieces(handshake.URL, &secrets)
+	request := map[string]any{"url": url, "headers": headers, "cleartext": handshake.Cleartext, "held": handshake.Held}
 	return e.lookedUp("lunarlight_egress_opening", request, secrets, resolve)
 }

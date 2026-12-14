@@ -290,18 +290,10 @@ func WithKnown(known ...secret.Secret) Option {
 	return func(r *rules) { r.known = append(r.known, known...) }
 }
 
-// knownSecret is a secret as the engine is handed one, its value exposed
-// to it alone.
-func knownSecret(held secret.Secret) map[string]string {
-	written := map[string]string{"value": held.Expose()}
-	if name, ok := held.Name(); ok {
-		written["name"] = name
-	}
-	return written
-}
-
-// written is the rules options set, as the engine reads them.
-func written(options []Option) map[string]any {
+// written is the rules options set, as the engine reads them, and the
+// values they know, which cross as the handles [native.Frame.Secrets]
+// lends, each named in the rules by its place.
+func written(options []Option) (map[string]any, []secret.Secret) {
 	made := rules{marker: Marker}
 	for _, option := range options {
 		option(&made)
@@ -317,10 +309,11 @@ func written(options []Option) map[string]any {
 		}
 		out["shapes"] = shapes
 	}
-	known := make([]map[string]string, 0, len(made.known))
+	var secrets []secret.Secret
+	known := make([]int, 0, len(made.known))
 	for _, held := range made.known {
-		known = append(known, knownSecret(held))
+		known = append(known, native.Lend(held, &secrets))
 	}
 	out["known"] = known
-	return out
+	return out, secrets
 }

@@ -47,6 +47,12 @@ func (f *Frame) secretHandle(held secret.Secret) uint32 {
 	return ptr
 }
 
+// Secret lends held as the library's secret handle, made for the call and
+// freed at the frame's End.
+func (f *Frame) Secret(held secret.Secret) Arg {
+	return Arg{uint64(f.secretHandle(held))}
+}
+
 // Secrets lends secrets as a LunarlightSecrets, each held as the library's
 // handle for the call: the list of the handles, in their order, and its
 // length. The C ABI of WebAssembly passes a struct of two fields as the
@@ -64,6 +70,14 @@ func (f *Frame) Secrets(secrets []secret.Secret) Arg {
 	return Arg{pair[0]}
 }
 
+// Lend adds held to secrets, and is its place there: how a request names a
+// credential, which crosses as the handle [Frame.Secrets] lends and never
+// as text.
+func Lend(held secret.Secret, secrets *[]secret.Secret) int {
+	*secrets = append(*secrets, held)
+	return len(*secrets) - 1
+}
+
 // Pieces is text as the engine reads a text that may carry a credential:
 // each plain part as `{ "plain": … }`, and each secret as
 // `{ "secret": <place> }`, its place among secrets, which it is added to,
@@ -74,8 +88,7 @@ func Pieces(text secret.Text, secrets *[]secret.Secret) []map[string]any {
 	written := make([]map[string]any, 0, len(segments))
 	for _, segment := range segments {
 		if held, ok := segment.Secret(); ok {
-			written = append(written, map[string]any{"secret": len(*secrets)})
-			*secrets = append(*secrets, held)
+			written = append(written, map[string]any{"secret": Lend(held, secrets)})
 		} else {
 			plain, _ := segment.Plain()
 			written = append(written, map[string]any{"plain": plain})

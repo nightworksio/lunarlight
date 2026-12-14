@@ -19,9 +19,9 @@ type Redactor struct {
 
 // New is the redactor of options.
 func New(options ...Option) (*Redactor, error) {
-	rules := written(options)
+	rules, secrets := written(options)
 	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_redactor_new", f.JSON(rules), f.OutHandle()); err != nil {
+		if _, err := f.Call("lunarlight_redactor_new", f.JSON(rules), f.Secrets(secrets), f.OutHandle()); err != nil {
 			return nil, err
 		}
 		return f.TakeHandle("lunarlight_redactor_free")

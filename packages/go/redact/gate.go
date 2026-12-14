@@ -30,12 +30,8 @@ type Gate struct {
 // NewGate is the gate of secrets. It refuses with a [*RuleError] of kind
 // [KindKnown] secrets too many, or too long, to be looked for at once.
 func NewGate(secrets []secret.Secret) (*Gate, error) {
-	values := make([]string, 0, len(secrets))
-	for _, held := range secrets {
-		values = append(values, held.Expose())
-	}
 	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_gate_new", f.JSON(values), f.OutHandle()); err != nil {
+		if _, err := f.Call("lunarlight_gate_new", f.Secrets(secrets), f.OutHandle()); err != nil {
 			return nil, err
 		}
 		return f.TakeHandle("lunarlight_gate_free")
