@@ -288,7 +288,7 @@ fn a_parameter_past_ascii_is_read_whole() {
 
 #[test]
 fn a_parameter_of_sqlite_s_is_read_as_a_name_of_tcl_s() {
-    fn spans(sql: &str) -> Vec<(&str, Kind<'_>)> {
+    fn spans(sql: &str) -> Vec<(&str, Lexeme<'_>)> {
         Tokens::new(sql, Dialect::Sqlite)
             .map(|token| (&sql[token.start..token.end], token.kind))
             .collect()
@@ -296,84 +296,88 @@ fn a_parameter_of_sqlite_s_is_read_as_a_name_of_tcl_s() {
     assert_eq!(
         spans("$a(') ; x"),
         [
-            ("$a(')", Kind::Other),
-            (";", Kind::End),
-            ("x", Kind::Word("x"))
+            ("$a(')", Lexeme::Other),
+            (";", Lexeme::End),
+            ("x", Lexeme::Word("x"))
         ],
     );
     assert_eq!(
         spans(":b(;) @c::d(x;y) #e $f::"),
         [
-            (":b(;)", Kind::Other),
-            ("@c::d(x;y)", Kind::Other),
-            ("#e", Kind::Other),
-            ("$f::", Kind::Other),
+            (":b(;)", Lexeme::Other),
+            ("@c::d(x;y)", Lexeme::Other),
+            ("#e", Lexeme::Other),
+            ("$f::", Lexeme::Other),
         ],
     );
     // `$` and digits alone is numbered, and with more of a name it is not.
     assert_eq!(
         spans("$12 $1a $1(x) $1::"),
         [
-            ("$12", Kind::Dollar(12)),
-            ("$1a", Kind::Other),
-            ("$1(x)", Kind::Other),
-            ("$1::", Kind::Other),
+            ("$12", Lexeme::Dollar(12)),
+            ("$1a", Lexeme::Other),
+            ("$1(x)", Lexeme::Other),
+            ("$1::", Lexeme::Other),
         ],
     );
     // The `(` part ends at space, a NUL or the end, short of a `)`.
     assert_eq!(
         spans("$a(x y)"),
         [
-            ("$a(x", Kind::Other),
-            ("y", Kind::Word("y")),
-            (")", Kind::Other)
+            ("$a(x", Lexeme::Other),
+            ("y", Lexeme::Word("y")),
+            (")", Lexeme::Other)
         ],
     );
     assert_eq!(
         spans("$a(x\ty"),
-        [("$a(x", Kind::Other), ("y", Kind::Word("y"))],
+        [("$a(x", Lexeme::Other), ("y", Lexeme::Word("y"))],
     );
     assert_eq!(
         spans("$a(x\0;"),
-        [("$a(x", Kind::Other), ("\0", Kind::Other), (";", Kind::End)],
+        [
+            ("$a(x", Lexeme::Other),
+            ("\0", Lexeme::Other),
+            (";", Lexeme::End)
+        ],
     );
-    assert_eq!(spans("$a(x;"), [("$a(x;", Kind::Other)]);
+    assert_eq!(spans("$a(x;"), [("$a(x;", Lexeme::Other)]);
     // With no name before it, a `(` is no part of the parameter.
     assert_eq!(
         spans("@('x')"),
         [
-            ("@", Kind::Other),
-            ("(", Kind::Other),
-            ("'x'", Kind::Other),
-            (")", Kind::Other),
+            ("@", Lexeme::Other),
+            ("(", Lexeme::Other),
+            ("'x'", Lexeme::Other),
+            (")", Lexeme::Other),
         ],
     );
     assert_eq!(
         spans("$::(x)"),
         [
-            ("$::", Kind::Other),
-            ("(", Kind::Other),
-            ("x", Kind::Word("x")),
-            (")", Kind::Other),
+            ("$::", Lexeme::Other),
+            ("(", Lexeme::Other),
+            ("x", Lexeme::Word("x")),
+            (")", Lexeme::Other),
         ],
     );
     // A name past ASCII is one, as SQLite reads every byte past it.
     assert_eq!(
         spans(":\u{e9}(\u{2713})"),
-        [(":\u{e9}(\u{2713})", Kind::Other)]
+        [(":\u{e9}(\u{2713})", Lexeme::Other)]
     );
     // In Postgres each is an operator of its own.
-    let kinds: Vec<Kind<'_>> = Tokens::new(":b(;)", Dialect::Postgres)
+    let kinds: Vec<Lexeme<'_>> = Tokens::new(":b(;)", Dialect::Postgres)
         .map(|token| token.kind)
         .collect();
     assert_eq!(
         kinds,
         [
-            Kind::Other,
-            Kind::Word("b"),
-            Kind::Other,
-            Kind::End,
-            Kind::Other
+            Lexeme::Other,
+            Lexeme::Word("b"),
+            Lexeme::Other,
+            Lexeme::End,
+            Lexeme::Other
         ]
     );
     // SQLite is handed a name it reads as one, and no number in it.
@@ -392,17 +396,17 @@ fn each_token_covers_its_own_bytes() {
             Token {
                 start: 0,
                 end: 6,
-                kind: Kind::Word("SELECT")
+                kind: Lexeme::Word("SELECT")
             },
             Token {
                 start: 8,
                 end: 10,
-                kind: Kind::Dollar(2)
+                kind: Lexeme::Dollar(2)
             },
             Token {
                 start: 10,
                 end: 11,
-                kind: Kind::End
+                kind: Lexeme::End
             },
         ],
     );
@@ -413,7 +417,7 @@ fn each_token_covers_its_own_bytes() {
 fn highest(sql: &str, dialect: Dialect) -> usize {
     Tokens::new(sql, dialect)
         .filter_map(|token| match token.kind {
-            Kind::Dollar(number) => Some(number),
+            Lexeme::Dollar(number) => Some(number),
             _ => None,
         })
         .max()
@@ -476,24 +480,24 @@ fn a_number_past_the_most_is_the_most() {
 
 #[test]
 fn a_question_mark_and_digits_is_a_numbered_parameter_of_sqlite_alone() {
-    fn kinds(sql: &str, dialect: Dialect) -> Vec<Kind<'_>> {
+    fn kinds(sql: &str, dialect: Dialect) -> Vec<Lexeme<'_>> {
         Tokens::new(sql, dialect).map(|token| token.kind).collect()
     }
     assert_eq!(
         kinds("?12 ?07 ? '?3' a?4", Dialect::Sqlite),
         [
-            Kind::Question(12),
-            Kind::Question(7),
-            Kind::Other,
-            Kind::Other,
-            Kind::Word("a"),
-            Kind::Question(4),
+            Lexeme::Question(12),
+            Lexeme::Question(7),
+            Lexeme::Other,
+            Lexeme::Other,
+            Lexeme::Word("a"),
+            Lexeme::Question(4),
         ],
     );
     // In Postgres a `?` is an operator, and the digits a number.
     assert_eq!(
         kinds("?1", Dialect::Postgres),
-        [Kind::Other, Kind::Word("1")]
+        [Lexeme::Other, Lexeme::Word("1")]
     );
     // A `?` is left as it is, and numbered by nothing.
     assert_eq!(
@@ -502,7 +506,7 @@ fn a_question_mark_and_digits_is_a_numbered_parameter_of_sqlite_alone() {
     );
     assert_eq!(
         kinds("?99999999999999999999999", Dialect::Sqlite),
-        [Kind::Question(usize::MAX)]
+        [Lexeme::Question(usize::MAX)]
     );
 }
 

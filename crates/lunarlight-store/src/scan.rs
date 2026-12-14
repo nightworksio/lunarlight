@@ -54,7 +54,7 @@ const CONTROLS: &[&str] = &[
 
 /// What a token is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind<'a> {
+pub enum Lexeme<'a> {
     /// A `;`.
     End,
     /// A keyword, a name or a number.
@@ -64,13 +64,13 @@ pub enum Kind<'a> {
     /// reads it as a parameter named so, and numbers it by its place among
     /// the names, so a statement that counts on its number is handed
     /// [`numbered`] text. In SQLite's, nothing of a name follows the
-    /// digits: `$1a` and `$1(x)` are names of their own, and [`Kind::Other`].
+    /// digits: `$1a` and `$1(x)` are names of their own, and [`Lexeme::Other`].
     Dollar(usize),
     /// `?` and digits, SQLite's numbered parameter, with that number. In
     /// Postgres a `?` is an operator, and a `?` with no digits is a
     /// parameter of SQLite's that no number names; both are [`Other`].
     ///
-    /// [`Other`]: Kind::Other
+    /// [`Other`]: Lexeme::Other
     Question(usize),
     /// Anything else: a string, a quoted name, a body between dollar
     /// quotes, an operator.
@@ -85,14 +85,14 @@ pub struct Token<'a> {
     /// Where it ends, in bytes from the start of the text.
     pub end: usize,
     /// What it is.
-    pub kind: Kind<'a>,
+    pub kind: Lexeme<'a>,
 }
 
 impl Token<'_> {
     /// Whether it is the keyword `keyword`, in any case.
     #[must_use]
     pub fn is(self, keyword: &str) -> bool {
-        matches!(self.kind, Kind::Word(word) if word.eq_ignore_ascii_case(keyword))
+        matches!(self.kind, Lexeme::Word(word) if word.eq_ignore_ascii_case(keyword))
     }
 }
 
@@ -133,13 +133,13 @@ impl<'a> Tokens<'a> {
     }
 
     /// Reads the token that begins with `first`, and answers what it is.
-    fn token(&mut self, first: char) -> Kind<'a> {
+    fn token(&mut self, first: char) -> Lexeme<'a> {
         let postgres = self.dialect == Dialect::Postgres;
         let (kind, rest) = match first {
-            ';' => (Kind::End, after_first(self.rest)),
-            '\'' | '"' => (Kind::Other, quoted(self.rest, first, false)),
-            '`' if !postgres => (Kind::Other, quoted(self.rest, '`', false)),
-            '[' if !postgres => (Kind::Other, quoted(self.rest, ']', false)),
+            ';' => (Lexeme::End, after_first(self.rest)),
+            '\'' | '"' => (Lexeme::Other, quoted(self.rest, first, false)),
+            '`' if !postgres => (Lexeme::Other, quoted(self.rest, '`', false)),
+            '[' if !postgres => (Lexeme::Other, quoted(self.rest, ']', false)),
             '$' if postgres => dollar(self.rest),
             '$' | '@' | ':' | '#' if !postgres => variable(self.rest),
             '?' if !postgres => question(self.rest),
@@ -148,12 +148,12 @@ impl<'a> Tokens<'a> {
                 // `E'…'` is a string of Postgres's in which a backslash
                 // takes the character after it as its own.
                 if postgres && word.eq_ignore_ascii_case("e") && after.starts_with('\'') {
-                    (Kind::Other, quoted(after, '\'', true))
+                    (Lexeme::Other, quoted(after, '\'', true))
                 } else {
-                    (Kind::Word(word), after)
+                    (Lexeme::Word(word), after)
                 }
             }
-            _ => (Kind::Other, after_first(self.rest)),
+            _ => (Lexeme::Other, after_first(self.rest)),
         };
         self.rest = rest;
         kind
@@ -275,20 +275,20 @@ fn quoted(text: &str, close: char, escapes: bool) -> &str {
 /// what follows it: `$` and digits is a parameter, and `$$` or `$tag$`
 /// opens a body that the same closes, and is text to its end. Any other
 /// `$` is a character of its own.
-fn dollar(text: &str) -> (Kind<'_>, &str) {
+fn dollar(text: &str) -> (Lexeme<'_>, &str) {
     let after = after_first(text);
     let (digits, rest) = split_where(after, |char| !char.is_ascii_digit());
     if !digits.is_empty() {
-        return (Kind::Dollar(number(digits)), rest);
+        return (Lexeme::Dollar(number(digits)), rest);
     }
     let (tag, rest) = split_where(after, |char| char == '$' || !goes_on_a_word(char));
     match rest.strip_prefix('$') {
         Some(body) => {
             let closing = format!("${tag}$");
             let end = body.split_once(closing.as_str()).map_or("", |(_, end)| end);
-            (Kind::Other, end)
+            (Lexeme::Other, end)
         }
-        None => (Kind::Other, after),
+        None => (Lexeme::Other, after),
     }
 }
 
@@ -301,10 +301,10 @@ fn dollar(text: &str) -> (Kind<'_>, &str) {
 /// read up to there as no token, and reads no further, so the parameter
 /// ends there too.
 ///
-/// It is [`Kind::Dollar`] where it is `$` and digits alone, and
-/// [`Kind::Other`] otherwise: SQLite reads `$1(x)` or `$1a` as one name,
+/// It is [`Lexeme::Dollar`] where it is `$` and digits alone, and
+/// [`Lexeme::Other`] otherwise: SQLite reads `$1(x)` or `$1a` as one name,
 /// which [`numbered`] leaves as it is.
-fn variable(text: &str) -> (Kind<'_>, &str) {
+fn variable(text: &str) -> (Lexeme<'_>, &str) {
     let after = after_first(text);
     let mut rest = after;
     let mut named = false;
@@ -329,9 +329,9 @@ fn variable(text: &str) -> (Kind<'_>, &str) {
         .unwrap_or_default();
     let digits = !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_digit());
     if text.starts_with('$') && digits {
-        return (Kind::Dollar(number(name)), rest);
+        return (Lexeme::Dollar(number(name)), rest);
     }
-    (Kind::Other, rest)
+    (Lexeme::Other, rest)
 }
 
 /// Whether `char` is space to both dialects: Postgres's `[ \t\n\r\f\v]`,
@@ -346,13 +346,13 @@ const fn is_space(char: char) -> bool {
 /// The token that `text`, which begins with `?`, begins in SQLite, and
 /// what follows it: `?` and digits is a numbered parameter, and a `?`
 /// alone one that no number names.
-fn question(text: &str) -> (Kind<'_>, &str) {
+fn question(text: &str) -> (Lexeme<'_>, &str) {
     let after = after_first(text);
     let (digits, rest) = split_where(after, |char| !char.is_ascii_digit());
     if digits.is_empty() {
-        return (Kind::Other, after);
+        return (Lexeme::Other, after);
     }
-    (Kind::Question(number(digits)), rest)
+    (Lexeme::Question(number(digits)), rest)
 }
 
 /// The number `digits` writes, or the largest there is where it is past
@@ -380,7 +380,7 @@ pub fn statements(text: &str, dialect: Dialect) -> Vec<&str> {
     let mut found = Vec::new();
     let mut reading = Reading::default();
     for token in Tokens::new(text, dialect) {
-        if token.kind != Kind::End {
+        if token.kind != Lexeme::End {
             reading.read(token, dialect);
         } else if reading.ends() {
             found.extend(reading.span.and_then(|(start, end)| text.get(start..end)));
@@ -502,7 +502,7 @@ pub fn numbered(text: &str, dialect: Dialect) -> (String, BTreeSet<usize>) {
     let mut named = BTreeSet::new();
     let mut copied = 0;
     for token in Tokens::new(text, dialect) {
-        let Kind::Dollar(number) = token.kind else {
+        let Lexeme::Dollar(number) = token.kind else {
             continue;
         };
         written.push_str(text.get(copied..token.start).unwrap_or_default());

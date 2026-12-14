@@ -28,7 +28,7 @@ use std::fmt;
 
 use lunarlight_secret::REDACTED;
 
-use crate::scan::{Kind, Tokens};
+use crate::scan::{Lexeme, Tokens};
 use crate::{Column, Dialect, Said, Statement, StoreError, Unreadable};
 
 /// The classes of SQLSTATE whose errors are about the moment and not about
@@ -202,7 +202,7 @@ pub fn uncontrolled(statements: &[Statement]) -> Result<(), StoreError> {
 fn parameters(sql: &str) -> usize {
     Tokens::new(sql, Dialect::Postgres)
         .filter_map(|token| match token.kind {
-            Kind::Dollar(number) => Some(number),
+            Lexeme::Dollar(number) => Some(number),
             _ => None,
         })
         .max()
