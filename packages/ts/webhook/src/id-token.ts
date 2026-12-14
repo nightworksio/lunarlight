@@ -440,7 +440,8 @@ async function believed(
 function meant(claims: Readonly<Record<string, unknown>>, rules: Rules): void {
     const audience = held(claims, 'aud');
     const named = typeof audience === 'string' ? [audience] : audience;
-    const accepted = (one: unknown) => typeof one === 'string' && rules.audiences.includes(one);
+    // An audience that is no text is none of the texts accepted.
+    const accepted = (one: unknown) => (rules.audiences as readonly unknown[]).includes(one);
     if (!Array.isArray(named) || named.length === 0 || !named.every(accepted)) {
         throw new Refused('wrong_audience');
     }
@@ -451,9 +452,7 @@ function meant(claims: Readonly<Record<string, unknown>>, rules: Rules): void {
     if (party === undefined) {
         issuedTo = rules.party === undefined && named.length === 1;
     } else {
-        issuedTo =
-            typeof party === 'string' &&
-            (rules.party === undefined ? accepted(party) : party === rules.party);
+        issuedTo = rules.party === undefined ? accepted(party) : party === rules.party;
     }
     if (!issuedTo) {
         throw new Refused('wrong_audience');

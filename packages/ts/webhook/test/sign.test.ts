@@ -220,6 +220,10 @@ test('an id that cannot be signed is refused', async () => {
 test('a scheme that signs the address needs it', async () => {
     const form = new TextEncoder().encode('a=1');
     expect(await refused(sign('twilio', shared, { body: form, at }))).toBe('unaddressed');
+    // The address HubSpot signs is the decoded one, beside the method.
+    expect(await refused(sign('hubspot', shared, { body, at }))).toBe('unaddressed');
+    const unsent = { headers: [], body, keys: [shared], clock: new StoppedClock(at) };
+    await expect(verify('hubspot', unsent)).rejects.toMatchObject({ kind: 'unaddressed' });
     const sent = { method: 'POST', url: 'https://hooks.example/sms' };
     const written = await sign('twilio', shared, { body: form, at, sent });
     await expect(
@@ -259,6 +263,9 @@ test('a time before 1970 is written by no scheme', async () => {
     expect(await refused(sign('hubspot', shared, { body, at: before }))).toBe('time');
     expect(await refused(sign('stripe', shared, { body, at: new Date(Number.NaN) }))).toBe('time');
     await expect(sign('github', shared, { body, at: before })).resolves.toHaveLength(1);
+    // 1970 itself is written.
+    const [[, stamp] = []] = await sign('stripe', shared, { body, at: new Date(0) });
+    expect(stamp).toMatch(/^t=0,v1=/u);
     // However little of a second a time is short of 1970.
     for (const short of [-500, -1]) {
         expect(await refused(sign('stripe', shared, { body, at: new Date(short) }))).toBe('time');
@@ -280,7 +287,9 @@ test('each refusal to sign has a kind and a sentence', () => {
 
 test('a body that is no bytes is refused for what it is', async () => {
     const given = { body: '{}' as unknown as Uint8Array, at };
-    await expect(sign('github', shared, given)).rejects.toThrow(TypeError);
+    await expect(sign('github', shared, given)).rejects.toThrow(
+        new TypeError('a delivery is signed over the bytes of its body'),
+    );
 });
 
 test('a refusal shows no key', () => {

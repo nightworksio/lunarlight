@@ -89,10 +89,9 @@ export function endorsed(jwks: unknown, channel: string): { readonly keys: unkno
     const listed = (jwks as { readonly keys: readonly unknown[] }).keys;
     return {
         keys: listed.filter((key) => {
-            const named =
-                typeof key === 'object' && key !== null
-                    ? (key as Record<string, unknown>)['endorsements']
-                    : undefined;
+            // A key that is no object, which the set passes over, has no endorsements either.
+            const named = (key as { readonly endorsements?: unknown } | null | undefined)
+                ?.endorsements;
             return Array.isArray(named) && named.includes(channel);
         }),
     };

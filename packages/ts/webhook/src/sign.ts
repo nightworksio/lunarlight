@@ -8,7 +8,15 @@ import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Carried, type Row, type Scheme, type Vendor, row } from './catalogue.ts';
 import { instant } from './clock.ts';
-import { type Key, type Sent, content, exposed, keyBytes, namesASignature } from './delivery.ts';
+import {
+    type Key,
+    type Sent,
+    addressed,
+    content,
+    exposed,
+    keyBytes,
+    namesASignature,
+} from './delivery.ts';
 
 /** What a delivery sends that its signature may cover. */
 export interface Outgoing {
@@ -150,10 +158,7 @@ export async function sign(
         throw new Unsigned('presented');
     }
     const time = timeOf(vendor, outgoing.at);
-    const addressed = vendor.content.some(
-        (part) => part === 'method' || part === 'url' || part === 'decoded url',
-    );
-    if (outgoing.sent === undefined && addressed) {
+    if (outgoing.sent === undefined && addressed(vendor)) {
         throw new Unsigned('unaddressed');
     }
     const id = vendor.id === undefined ? undefined : idOf(outgoing.id);
@@ -183,18 +188,18 @@ export function bodyOf(body: unknown): Uint8Array<ArrayBuffer> {
     return new Uint8Array(new Uint8Array(body.buffer, body.byteOffset, body.byteLength));
 }
 
-/** The time `at` as the scheme writes it, or nothing where it signs none. */
+/**
+ * The time `at` as the scheme writes it: in its unit where it signs one, and where it signs none,
+ * in milliseconds, which it writes nowhere.
+ */
 function timeOf({ time }: Row, at: Date): string {
-    if (time === undefined) {
-        return '';
-    }
     const millis = instant(at);
     // Before 1970 the count is below zero, which no scheme writes, however little of a second it
     // is short by.
-    if (millis < 0) {
+    if (time !== undefined && millis < 0) {
         throw new Unsigned('time');
     }
-    return String(time.unit === 'seconds' ? Math.floor(millis / 1000) : millis);
+    return String(time?.unit === 'seconds' ? Math.floor(millis / 1000) : millis);
 }
 
 /** The id a scheme signs. One that is empty, or holds a full stop, would cover another time. */
@@ -253,16 +258,15 @@ async function signed(
  * where it is a key of another kind, as the Rust crate refuses it.
  */
 async function ed25519(key: Read, message: Bytes): Promise<Bytes> {
-    let signature: Bytes | undefined;
     try {
-        signature = await ed25519Signed(key, message);
+        const signature = await ed25519Signed(key, message);
+        if (signature !== undefined) {
+            return signature;
+        }
     } catch {
-        signature = undefined;
+        // A key the platform cannot sign with is refused as one of another kind is, below.
     }
-    if (signature === undefined) {
-        throw new Unsigned('unusable_key');
-    }
-    return signature;
+    throw new Unsigned('unusable_key');
 }
 
 /** `signature` as the scheme writes it. */

@@ -7,6 +7,7 @@ import {
     type Claim,
     type Delivery,
     type Key,
+    addressed,
     all,
     bodyHash,
     claimed,
@@ -36,7 +37,7 @@ export async function verify(scheme: Vendor | Scheme, delivery: Delivery): Promi
     if (delivery.keys.length === 0) {
         throw new Refused('no_key');
     }
-    if (!delivery.sent && vendor.content.some((part) => part === 'method' || part === 'url')) {
+    if (!delivery.sent && addressed(vendor)) {
         throw new Refused('unaddressed');
     }
     const claim = claimed(vendor, received);

@@ -299,6 +299,14 @@ export function keyBytes(form: KeyForm, written: string): Bytes | undefined {
     return key?.length === 0 ? undefined : key;
 }
 
+/**
+ * Whether `row` signs the address a delivery is sent to, which has then to be given. Every scheme
+ * that signs the method signs the address with it.
+ */
+export function addressed(row: Row): boolean {
+    return row.content.some((part) => part === 'url' || part === 'decoded url');
+}
+
 /** The hash the address names for a body that is no form. */
 export function bodyHash(sent: Sent | undefined): string | undefined {
     const parts = sent && cut(sent.url, '?');

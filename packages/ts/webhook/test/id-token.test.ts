@@ -362,6 +362,7 @@ test('a token is for audiences accepted here and no other', async () => {
         [{ aud: null }, {}, 'wrong_audience'],
         [{ aud: 1 }, {}, 'wrong_audience'],
         [{ aud: [] }, {}, 'wrong_audience'],
+        [{ aud: [], azp: AUDIENCE }, {}, 'wrong_audience'],
         [{ aud: [AUDIENCE, 1] }, {}, 'wrong_audience'],
         [{ aud: 'https://other.example' }, {}, 'wrong_audience'],
         [{ aud: [AUDIENCE, second], azp: AUDIENCE }, {}, 'wrong_audience'],
@@ -667,6 +668,8 @@ test('rules that cannot be read are a TypeError', () => {
         { issuers: [] },
         { audiences: [] },
         { issuers: [1] },
+        { issuers: [ISSUER, 1] },
+        { algorithms: [...TOKEN_ALGORITHMS, 'none'] },
         { audiences: 'one' },
         { algorithms: ['none'] },
         { algorithms: ['EcdsaP256Sha384'] },
@@ -704,6 +707,31 @@ test('rules that cannot be read are a TypeError', () => {
         fewestRsaBits: 2041,
         claims: [],
     });
+    const said = (wrong: object) => () => rulesOf({ ...rules, ...wrong });
+    expect(said({ issuers: [] })).toThrow(
+        new TypeError('an ID token is held to one issuer at least, each a text'),
+    );
+    expect(said({ audiences: [] })).toThrow(
+        new TypeError('an ID token is held to one audience at least, each a text'),
+    );
+    expect(said({ leeway: -1 })).toThrow(
+        new TypeError('a duration is a whole number of seconds, from zero'),
+    );
+    expect(said({ algorithms: ['none'] })).toThrow(
+        new TypeError(`a token is signed with ${TOKEN_ALGORITHMS.join(' or ')}`),
+    );
+    expect(said({ claims: { repository: 1 } })).toThrow(
+        new TypeError('a claim is held to a pattern that is a text'),
+    );
+    expect(said({ accessToken: 'printable' })).toThrow(
+        new TypeError('an access token is held as a Secret'),
+    );
+    expect(said({ accessToken: null })).toThrow(
+        new TypeError('an access token is held as a Secret'),
+    );
+    expect(said({ code: 'printable' })).toThrow(
+        new TypeError('an authorization code is held as a Secret'),
+    );
     expect(rulesOf({ ...rules, fewestRsaBits: 1024 }).fewestRsaBits).toBe(2041);
     expect(rulesOf({ ...rules, fewestRsaBits: 0 }).fewestRsaBits).toBe(2041);
     expect(() => rulesOf({ ...rules, fewestRsaBits: -1 })).toThrow(

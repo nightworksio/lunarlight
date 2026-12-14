@@ -47,7 +47,9 @@ describe('a cloud', () => {
         expect(cloudOf(undefined)).toBe('public');
         expect(cloudOf('us_government')).toBe('us_government');
         for (const none of ['moon', 'Public', 'toString', 'hasOwnProperty']) {
-            expect(() => cloudOf(none as 'public')).toThrow(TypeError);
+            expect(() => cloudOf(none as 'public')).toThrow(
+                new TypeError(`"${none}" is no cloud of the Bot Framework`),
+            );
         }
         expect(BOT_FRAMEWORK_LEEWAY).toBe(rust['BOT_FRAMEWORK_LEEWAY']);
         expect(SERVICE_URL).toBe(rust['SERVICE_URL']);

@@ -165,10 +165,11 @@ test('a delivery is handed over as the module reads it', async () => {
         ...delivery,
         clock: new StoppedClock(new Date(Number.NaN)),
     });
-    await verify(
-        { kind: 'token', header: 'h' },
-        { ...delivery, clock: new StoppedClock(new Date(-1e15)) },
-    );
+    // A label is a stamped scheme's alone, and one beside a token is not handed over.
+    await verify({ kind: 'token', header: 'h', label: 'v1' } as never, {
+        ...delivery,
+        clock: new StoppedClock(new Date(-1e15)),
+    });
     await verify('github', { ...delivery, clock: new StoppedClock(new Date(1e15)) });
     expect(asked.map(({ request }) => request)).toEqual([
         {
@@ -549,9 +550,10 @@ test('once hands the module its own delivery, and accepts any other itself', asy
 test('a delivery is remembered until a time, through a module or not', async () => {
     const verified: Verified = { scheme: 'acme', proof: 'signed', id: 'acme:1', until: null };
     const seen = { insert: () => Promise.resolve(true) };
-    await expect(once(verified, seen, new Date(Number.NaN))).rejects.toThrow(TypeError);
+    const none = 'a delivery is remembered until a time, and this is none';
+    await expect(once(verified, seen, new Date(Number.NaN))).rejects.toThrow(new TypeError(none));
     await useWasm(fake().module);
-    await expect(once(verified, seen, new Date(Number.NaN))).rejects.toThrow(TypeError);
+    await expect(once(verified, seen, new Date(Number.NaN))).rejects.toThrow(new TypeError(none));
 });
 
 test('a module that does not match is refused, and the last one given decides', async () => {

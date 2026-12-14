@@ -408,7 +408,7 @@ export async function once(verified: Verified, seen: Seen, until: Date): Promise
         throw new TypeError('a delivery is remembered until a time, and this is none');
     }
     const module = taken.module();
-    const handle = module === undefined ? undefined : handles.get(verified);
+    const handle = handles.get(verified);
     if (module === undefined || handle === undefined) {
         // One the module did not verify is the package's own to accept, as it answers the same.
         return ownOnce(verified, seen, until);
@@ -473,7 +473,8 @@ function described(scheme: Scheme): object {
             encoding: scheme.encoding,
         };
     }
-    return scheme.kind === 'stamped' && scheme.label !== undefined
+    // A stamped scheme with no label of its own has none in the JSON, as `undefined` is written.
+    return scheme.kind === 'stamped'
         ? { kind: scheme.kind, header: scheme.header, label: scheme.label }
         : { kind: scheme.kind, header: scheme.header };
 }
