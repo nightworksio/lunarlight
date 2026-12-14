@@ -637,12 +637,15 @@ lunarlight/
   reader alone and in a PO header, and `messageformat_placeholders`, every
   syntax, each placeholder read back alone from its own bytes, and
   compared), `locale_read` over
-  every reader of `locale`, two of `http` (`http_challenge` over
+  every reader of `locale` and a name in any spelling read by the system
+  told, two of `http` (`http_challenge` over
   `WWW-Authenticate`, and `http_host`, any text held to the host-name
   grammar and to the special-use names it ends in), two of `yaml` (`yaml_read` within its bounds however its
   aliases multiply, and `yaml_edit`, every `set` and `put` read again
   holding what it wrote with every other value as it was),
-  `glob_match` against a matcher worked out from the definition,
+  `glob_match` against a matcher worked out from the definition, and what
+  each wildcard took exactly where the path matches, each in its place
+  and in order, written back by `fill` as the path itself,
   `sse_feed` cut into chunks anywhere, `socket_frames` (any bytes a
   server sends read as WebSocket frames the same however they are cut, no
   message past its bound and nothing after a close or a fault, and a frame
