@@ -116,17 +116,13 @@ def test_a_secret_is_not_changed_nor_extended() -> None:
     with pytest.raises(AttributeError):
         del secret._name
     with pytest.raises(TypeError):
-
-        class Shown(Secret):  # type: ignore[misc]
-            pass
+        type("Shown", (Secret,), {})
 
     address = Login("postgres", f"app:{VALUE}", "@db/app")
     with pytest.raises(AttributeError):
         address._rest = "x"
     with pytest.raises(TypeError):
-
-        class Opened(Login):  # type: ignore[misc]
-            pass
+        type("Opened", (Login,), {})
 
 
 def test_the_value_leaves_through_expose() -> None:
