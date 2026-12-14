@@ -59,6 +59,10 @@ fn a_character_is_a_code_point() {
     assert!(found("^\\u{1F432}$", "🐲"));
     assert!(found("^\\uD83D\\uDC32$", "🐲"));
     assert!(found("^[\\uD83D\\uDC32]$", "🐲"));
+    // A high surrogate before an escape of no low one stands alone, and the
+    // escape after it is read as its own character.
+    assert!(found("^\\uD83D?\\u0041$", "A"));
+    assert!(!found("\\uD83D\\u0041", "A"));
 }
 
 #[test]

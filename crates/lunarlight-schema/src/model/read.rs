@@ -540,17 +540,21 @@ impl Reader<'_> {
                 one
             });
         }
-        if types.iter().all(|one| matches!(one, Type::Enum(_))) {
+        let sets: Option<Vec<&Vec<Constant>>> = types
+            .iter()
+            .map(|one| match one {
+                Type::Enum(values) => Some(values),
+                _ => None,
+            })
+            .collect();
+        if let Some(sets) = sets {
             let mut values: Vec<Constant> = Vec::new();
-            for value in types.drain(..).flat_map(|one| match one {
-                Type::Enum(values) => values,
-                _ => Vec::new(),
-            }) {
-                if !values.contains(&value) {
-                    values.push(value);
+            for value in sets.into_iter().flatten() {
+                if !values.contains(value) {
+                    values.push(value.clone());
                 }
             }
-            types.push(Type::Enum(values));
+            types = vec![Type::Enum(values)];
         }
         if types.len() == 1 {
             return Ok(types.pop().unwrap_or(Type::Any));

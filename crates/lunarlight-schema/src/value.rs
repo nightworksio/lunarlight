@@ -276,11 +276,12 @@ mod tests {
             );
         }
         assert!(many.member("b").is_none());
-        let Value::Object(members) = &value.value else {
-            panic!("an object");
-        };
-        assert_eq!(members.list.len(), 2);
-        assert_eq!(members.list.first().map(|a| a.key_span.clone()), Some(1..4));
+        assert!(matches!(
+            &value.value,
+            Value::Object(members)
+                if members.list.len() == 2
+                    && members.list.first().map(|a| a.key_span.clone()) == Some(1..4)
+        ));
         assert_eq!(
             format!("{value:?}"),
             "Json { kind: \"object\", span: 0..28, .. }"

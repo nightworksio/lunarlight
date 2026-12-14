@@ -207,8 +207,8 @@ impl Regex {
     pub(crate) fn search(&self, text: &str) -> bool {
         let chars: Vec<char> = text.chars().collect();
         let size = self.program.len();
-        let mut current: Vec<usize> = Vec::new();
-        let mut next: Vec<usize> = Vec::new();
+        let mut current: Vec<(usize, usize)> = Vec::new();
+        let mut next: Vec<(usize, usize)> = Vec::new();
         let mut seen = vec![false; size];
         let mut seen_next = vec![false; size];
         for at in 0..=chars.len() {
@@ -218,14 +218,11 @@ impl Regex {
             let Some(one) = chars.get(at) else {
                 break;
             };
-            for pc in &current {
-                let holds = match self.program.get(*pc) {
-                    Some(Instruction::Class(class)) => self
-                        .classes
-                        .get(*class)
-                        .is_some_and(|class| class.holds(u32::from(*one))),
-                    _ => false,
-                };
+            for (pc, class) in &current {
+                let holds = self
+                    .classes
+                    .get(*class)
+                    .is_some_and(|class| class.holds(u32::from(*one)));
                 if holds
                     && self.add(
                         &mut next,
@@ -247,11 +244,11 @@ impl Regex {
     }
 
     /// Every instruction reached from `pc` at the place `at` without taking
-    /// a character, added to `list` where it takes one. True where the
-    /// pattern is found on the way.
+    /// a character, added to `list` with its class where it takes one. True
+    /// where the pattern is found on the way.
     fn add(
         &self,
-        list: &mut Vec<usize>,
+        list: &mut Vec<(usize, usize)>,
         seen: &mut [bool],
         pc: usize,
         at: usize,
@@ -259,24 +256,28 @@ impl Regex {
     ) -> bool {
         let mut waiting = vec![pc];
         while let Some(pc) = waiting.pop() {
-            match seen.get_mut(pc) {
-                Some(mark) if !*mark => *mark = true,
+            // `seen` has a mark for each instruction, and every jump of the
+            // program lands on one of them.
+            let instruction = match (seen.get_mut(pc), self.program.get(pc)) {
+                (Some(mark), Some(instruction)) if !*mark => {
+                    *mark = true;
+                    instruction
+                }
                 _ => continue,
-            }
-            match self.program.get(pc) {
-                Some(Instruction::Class(_)) => list.push(pc),
-                Some(Instruction::Split(first, second)) => {
+            };
+            match instruction {
+                Instruction::Class(class) => list.push((pc, *class)),
+                Instruction::Split(first, second) => {
                     waiting.push(*second);
                     waiting.push(*first);
                 }
-                Some(Instruction::Jump(to)) => waiting.push(*to),
-                Some(Instruction::Assert(assertion)) => {
+                Instruction::Jump(to) => waiting.push(*to),
+                Instruction::Assert(assertion) => {
                     if holds(*assertion, at, chars) {
                         waiting.push(pc.saturating_add(1));
                     }
                 }
-                Some(Instruction::Match) => return true,
-                None => {}
+                Instruction::Match => return true,
             }
         }
         false

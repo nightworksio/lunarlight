@@ -697,3 +697,95 @@ fn types_written_in_place_are_held_to_the_nesting_the_limits_take() {
     let error = schema.model().unwrap_err();
     assert_eq!((error.kind(), error.at()), ("too_deep", "/properties/a"));
 }
+
+#[test]
+fn an_option_of_no_keywords_is_read_as_it_is_alone() {
+    assert_eq!(
+        entry(r#"{"oneOf": [{"type": "string"}, true]}"#),
+        inline(Shape::Untagged(vec![string(), Type::Any]))
+    );
+}
+
+#[test]
+fn a_branch_narrows_a_field_the_union_names_beside_it() {
+    let tagged = Shape::Tagged(Tagged {
+        tag: "kind".to_owned(),
+        variants: ["a", "b"]
+            .into_iter()
+            .map(|value| Variant {
+                value: value.to_owned(),
+                doc: None,
+                fields: Struct {
+                    fields: vec![field("size", Type::Integer(None), false)],
+                    rest: Rest::Open,
+                },
+            })
+            .collect(),
+    });
+    assert_eq!(
+        entry(
+            r#"{"properties": {"kind": {"type": "string"}, "size": {"type": "integer"}}, "required": ["kind"], "oneOf": [
+                {"properties": {"kind": {"const": "a"}}},
+                {"properties": {"kind": {"const": "b"}}}
+            ]}"#
+        ),
+        inline(tagged.clone())
+    );
+    assert_eq!(
+        entry(
+            r#"{"oneOf": [
+                {"properties": {"kind": {"enum": ["a"]}, "size": {"type": "integer"}}, "required": ["kind"]},
+                {"properties": {"kind": {"enum": ["b"]}, "size": {"type": "integer"}}, "required": ["kind"]}
+            ]}"#
+        ),
+        inline(tagged)
+    );
+}
+
+#[test]
+fn branches_no_tag_tells_apart_each_hold_the_fields_beside_them() {
+    assert_eq!(
+        entry(
+            r#"{"properties": {"a": {"type": "string"}}, "required": ["a"], "anyOf": [
+                {"properties": {"b": {"type": "integer"}}},
+                {"properties": {"c": {"type": "boolean"}}, "additionalProperties": false}
+            ]}"#
+        ),
+        inline(Shape::Untagged(vec![
+            inline(Shape::Struct(Struct {
+                fields: vec![
+                    field("a", string(), true),
+                    field("b", Type::Integer(None), false)
+                ],
+                rest: Rest::Open,
+            })),
+            inline(Shape::Struct(Struct {
+                fields: vec![field("a", string(), true), field("c", Type::Boolean, false)],
+                rest: Rest::Closed,
+            })),
+        ]))
+    );
+}
+
+#[test]
+fn a_constant_that_is_no_text_tags_nothing() {
+    let kind = |value: &str| {
+        inline(Shape::Struct(Struct {
+            fields: vec![field(
+                "kind",
+                Type::Enum(vec![Constant::Number(value.to_owned())]),
+                true,
+            )],
+            rest: Rest::Open,
+        }))
+    };
+    assert_eq!(
+        entry(
+            r#"{"oneOf": [
+                {"properties": {"kind": {"const": 1}}, "required": ["kind"]},
+                {"properties": {"kind": {"const": 2}}, "required": ["kind"]}
+            ]}"#
+        ),
+        inline(Shape::Untagged(vec![kind("1"), kind("2")]))
+    );
+}

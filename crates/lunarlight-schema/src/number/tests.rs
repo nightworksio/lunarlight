@@ -29,6 +29,12 @@ fn a_number_is_written_one_way_however_it_was_spelled() {
 }
 
 #[test]
+fn zero_is_the_number_zero_is_written_as() {
+    assert_eq!(Decimal::zero(), number("0"));
+    assert_eq!(Decimal::zero(), number("-0.0e5"));
+}
+
+#[test]
 fn a_text_without_a_digit_is_no_number() {
     for text in ["", "-", ".", "e5", "-.e1"] {
         assert_eq!(Decimal::read(text), None, "{text}");
@@ -123,6 +129,7 @@ fn a_multiple_is_divided_exactly() {
         ("1e-400", "1"),
         ("1e400", "3"),
         ("11", "10"),
+        ("5", "0"),
     ] {
         assert!(
             !number(value).is_multiple_of(&number(divisor)),

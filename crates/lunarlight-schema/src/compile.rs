@@ -7,7 +7,7 @@ use std::fmt;
 use lunarlight_json::{Node, Options, Pointer, Value, parse};
 
 use crate::error::{Error, Kind};
-use crate::index::{Index, Text, uri_of};
+use crate::index::{Index, Place, Text, uri_of};
 use crate::keyword::KEYWORDS;
 use crate::limits::Limits;
 use crate::number::{DIVISOR_DIGITS, Decimal};
@@ -166,8 +166,8 @@ impl Schema {
         };
         let index = Index::new(&texts, *limits)?;
         let mut compiled = Vec::with_capacity(index.places.len());
-        for id in 0..index.places.len() {
-            compiled.push(read_schema(&index, id)?);
+        for place in &index.places {
+            compiled.push(read_schema(&index, place)?);
         }
         let places: Vec<(usize, Pointer)> = index
             .places
@@ -275,15 +275,12 @@ impl fmt::Debug for Schema {
     }
 }
 
-/// The schema `id` of `index`, read.
-fn read_schema(index: &Index<'_, '_>, id: usize) -> Result<Compiled, Error> {
-    let Some(place) = index.places.get(id) else {
-        return Ok(Compiled::Bool(true));
-    };
+/// The schema at `place` of `index`, read.
+fn read_schema(index: &Index<'_, '_>, place: &Place<'_>) -> Result<Compiled, Error> {
     let object = match place.node.value() {
-        Value::Bool(value) => return Ok(Compiled::Bool(value)),
         Value::Object(object) => object,
-        _ => return Ok(Compiled::Bool(true)),
+        // The index places an object or a boolean alone.
+        value => return Ok(Compiled::Bool(!matches!(value, Value::Bool(false)))),
     };
     let mut reader = Reader {
         index,

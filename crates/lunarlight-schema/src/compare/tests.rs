@@ -204,6 +204,10 @@ fn a_value_that_may_now_be_null_breaks_its_readers() {
             one("Report.binary", "retyped", true, true),
         ]
     );
+    assert_eq!(
+        changes(&after, &retyped),
+        [one("Report.binary", "retyped", true, true)]
+    );
 }
 
 #[test]
@@ -476,4 +480,8 @@ fn each_kind_of_change_has_its_name() {
         &Constant::Number("1".to_owned()),
         &Constant::String("1".to_owned())
     ));
+    // A number no digit is read from is one only with what is written alike.
+    let unread = Constant::Number("-".to_owned());
+    assert!(same(&unread, &unread.clone()));
+    assert!(!same(&unread, &Constant::Number("1".to_owned())));
 }
