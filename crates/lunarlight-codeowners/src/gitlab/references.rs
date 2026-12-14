@@ -44,9 +44,10 @@ pub(super) fn owners(text: &str) -> Vec<Owner> {
     owners
 }
 
-/// Whether Ruby's `\w` takes `character`.
+/// Whether Ruby's `\w` takes `character`: `[a-zA-Z0-9_]`, as Ruby defines
+/// it, ASCII alone whatever the text's encoding.
 const fn word(character: char) -> bool {
-    character.is_ascii_alphanumeric() || character == '_'
+    matches!(character, 'a'..='z' | 'A'..='Z' | '0'..='9' | '_')
 }
 
 /// Whether an `@` at `at` may begin a reference: no word character and no
