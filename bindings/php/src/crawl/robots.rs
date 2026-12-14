@@ -260,15 +260,16 @@ impl Agent {
     /// as the request asks for it: `/shop/cart?id=1`. An empty path is `/`.
     /// Each rule is matched with one place to go back to, so it costs at
     /// most its length times the path's, and every rule together at most
-    /// `Limits::mostSteps()`.
-    pub fn check(&self, path: &str) -> Verdict {
-        Verdict::of(self.asked().check(path))
+    /// `Limits::mostSteps()`. A path is bytes, as a crawler lifts it from
+    /// a page, each piece that is not UTF-8 read as U+FFFD.
+    pub fn check(&self, path: BinarySlice<u8>) -> Verdict {
+        Verdict::of(self.asked().check(&String::from_utf8_lossy(path.into())))
     }
 
     /// Whether the crawler may fetch `path`: whether `check()` says it is
     /// allowed.
-    pub fn allows(&self, path: &str) -> bool {
-        self.asked().allows(path)
+    pub fn allows(&self, path: BinarySlice<u8>) -> bool {
+        self.asked().allows(&String::from_utf8_lossy(path.into()))
     }
 }
 
@@ -362,19 +363,22 @@ impl Robots {
 
     /// The rules that apply to the crawler whose product token `agent`
     /// starts with, gathered as `grouping` says, or as RFC 9309 gathers
-    /// them, `Grouping::Named`, where it says nothing.
-    pub fn agent(&self, agent: &str, grouping: Option<Grouping>) -> Agent {
+    /// them, `Grouping::Named`, where it says nothing. The token is bytes,
+    /// each piece that is not UTF-8 read as U+FFFD.
+    pub fn agent(&self, agent: BinarySlice<u8>, grouping: Option<Grouping>) -> Agent {
         let grouping = grouping.map_or(lunarlight_crawl::Grouping::Named, Grouping::read);
         Agent {
             robots: Arc::clone(&self.0),
-            agent: agent.to_owned(),
+            agent: String::from_utf8_lossy(agent.into()).into_owned(),
             grouping,
         }
     }
 
     /// Whether the crawler `agent` may fetch `path`, the groups gathered as
-    /// RFC 9309 gathers them.
-    pub fn allows(&self, agent: &str, path: &str) -> bool {
-        self.0.allows(agent, path)
+    /// RFC 9309 gathers them. Each is bytes, as `agent()` and
+    /// `Agent::check()` take them.
+    pub fn allows(&self, agent: BinarySlice<u8>, path: BinarySlice<u8>) -> bool {
+        let agent = String::from_utf8_lossy(agent.into());
+        self.0.allows(&agent, &String::from_utf8_lossy(path.into()))
     }
 }

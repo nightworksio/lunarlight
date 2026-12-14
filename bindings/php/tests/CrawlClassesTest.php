@@ -201,6 +201,17 @@ final class CrawlClassesTest extends TestCase
         self::assertFalse($robots->allows('x', "/\u{FFFD}"));
     }
 
+    public function testAPathOrAnAgentThatIsNotUtf8IsReadAsTheFileIs(): void
+    {
+        $robots = Robots::read("User-agent: *\nDisallow: /\xFF\n");
+        // A path lifted from a page, and a token, are bytes, each piece that is not UTF-8 read as U+FFFD.
+        self::assertFalse($robots->allows("x\xFF", "/\xFF"));
+        self::assertTrue($robots->allows("x\xFF", '/a'));
+        $agent = $robots->agent("x\xFF");
+        self::assertFalse($agent->allows("/\xFF/a"));
+        self::assertSame(By::Matched, $agent->check("/\xFF")->by);
+    }
+
     public function testASitemapIsReadAndWritten(): void
     {
         $entry = new Entry('https://example.com/a?x=1&y=2')

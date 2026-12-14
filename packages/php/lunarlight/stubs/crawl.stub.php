@@ -318,7 +318,8 @@ namespace Lunarlight\Crawl {
          * What the rules say of `path`, the path of an address and its query, as the request asks
          * for it: `/shop/cart?id=1`. An empty path is `/`. The rule with the most bytes decides, and
          * an `Allow` wins a tie; each rule is matched with one place to go back to, within the
-         * steps {@see Limits::mostSteps()} allows the question.
+         * steps {@see Limits::mostSteps()} allows the question. A path is bytes, as a crawler lifts
+         * it from a page, each piece that is not UTF-8 read as U+FFFD.
          */
         public function check(string $path): Verdict {}
 
@@ -366,7 +367,8 @@ namespace Lunarlight\Crawl {
 
         /**
          * The rules that apply to the crawler whose product token `agent` starts with, gathered as
-         * `grouping` says, or as RFC 9309 gathers them where it says nothing.
+         * `grouping` says, or as RFC 9309 gathers them where it says nothing. The token is bytes,
+         * each piece that is not UTF-8 read as U+FFFD.
          */
         public function agent(string $agent, ?Grouping $grouping = null): Agent {}
 
