@@ -95,7 +95,7 @@ fn the_first_answer_is_read_and_none_is_an_empty_one() {
     assert_eq!(Answer::first(vec![Answer::changed(2), rows]).changed, 2);
     assert_eq!(Answer::first(Vec::new()), Answer::default());
     assert_eq!(Answer::first(Vec::new()).changed, 0);
-    assert!(Answer::first(Vec::new()).rows.is_empty());
+    assert_eq!(Answer::first(Vec::new()).rows, Vec::<Vec<Value>>::new());
 }
 
 #[test]

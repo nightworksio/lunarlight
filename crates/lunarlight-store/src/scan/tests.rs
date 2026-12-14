@@ -12,7 +12,7 @@ const CASES: &str = include_str!("cases.json");
 fn each_text_is_cut_where_its_case_says_in_each_dialect_it_names() {
     let file: serde_json::Value = serde_json::from_str(CASES).unwrap();
     let groups = file["groups"].as_array().unwrap();
-    assert!(!groups.is_empty());
+    assert_ne!(groups, &Vec::<serde_json::Value>::new());
     for group in groups {
         let dialects: Vec<Dialect> = group["dialects"]
             .as_array()
