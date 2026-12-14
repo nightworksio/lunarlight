@@ -82,7 +82,7 @@ pub(super) fn hides_the_line(name: &str) -> bool {
 /// Whether a run of text is written the way a setting is named.
 ///
 /// One word: no whitespace, and nothing in it but the characters names are built from,
-/// so `SONARR_API_KEY`, `api_key` and `X-Api-Key` are names and `the indexer refused
+/// so `WORKER_API_KEY`, `api_key` and `X-Api-Key` are names and `the indexer refused
 /// the key` is not. This is the whole of what separates the two shapes that arrive
 /// here, and it is deliberately a question about the *front* of the line rather than
 /// about the words in it: a sentence is not made into a name by containing one.

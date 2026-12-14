@@ -74,8 +74,8 @@ fn a_setting_line_still_loses_its_value_however_it_is_written() {
         ("INDEXER_APIKEY", format!("INDEXER_APIKEY={secret}")),
         ("USENET_PASS", format!("  USENET_PASS: {secret}")),
         (
-            "SONARR_API_KEY",
-            format!("      SONARR_API_KEY: {secret}:more"),
+            "WORKER_API_KEY",
+            format!("      WORKER_API_KEY: {secret}:more"),
         ),
         (
             "WIREGUARD_PRIVATE_KEY",
@@ -112,22 +112,22 @@ fn a_field_written_into_a_sentence_still_loses_its_value() {
     // rule that took the credential by taking the line with it does not pass.
     for (line, survives) in [
         (
-            format!("sonarr refused: api_key={secret}"),
-            "sonarr refused",
+            format!("worker refused: api_key={secret}"),
+            "worker refused",
         ),
         (
-            format!("sonarr refused: api_key: {secret}"),
-            "sonarr refused",
+            format!("worker refused: api_key: {secret}"),
+            "worker refused",
         ),
         (
-            format!("sonarr refused: api_key:{secret}"),
-            "sonarr refused",
+            format!("worker refused: api_key:{secret}"),
+            "worker refused",
         ),
         (
-            format!("sonarr said: X-Api-Key: {secret} was rejected"),
+            format!("worker said: X-Api-Key: {secret} was rejected"),
             "was rejected",
         ),
-        (format!("sonarr said: APIKEY: {secret}"), "sonarr said"),
+        (format!("worker said: APIKEY: {secret}"), "worker said"),
         (
             format!("set PASSWORD={secret} in the environment file"),
             "in the environment file",
@@ -157,7 +157,7 @@ fn a_name_with_nothing_after_it_opens_a_block_and_keeps_its_shape() {
 
 #[test]
 fn a_line_with_no_separator_at_all_is_returned_as_it_came() {
-    for line in ["", "  # a comment", "sonarr keeps restarting"] {
+    for line in ["", "  # a comment", "worker keeps restarting"] {
         assert_eq!(withheld(line), line);
     }
 }
@@ -165,7 +165,7 @@ fn a_line_with_no_separator_at_all_is_returned_as_it_came() {
 #[test]
 fn an_ordinary_setting_keeps_its_value() {
     for line in [
-        "    image: ghcr.io/example/sonarr:4.0",
+        "    image: ghcr.io/example/worker:4.0",
         "      PUID: 1000",
         "DATA_ROOT=/srv/media",
     ] {
@@ -212,7 +212,7 @@ fn a_key_that_is_not_the_first_parameter_of_an_address_does_not_ride_out_in_it()
     // marker in it, so it vouched for everything behind it, key included.
     let secret = a_credential();
     let line =
-        format!("sonarr: GET https://indexer.example/api?t=search&q=foo&apikey={secret} failed");
+        format!("worker: GET https://indexer.example/api?t=search&q=foo&apikey={secret} failed");
     let shown = withheld(&line);
 
     assert!(
@@ -222,7 +222,7 @@ fn a_key_that_is_not_the_first_parameter_of_an_address_does_not_ride_out_in_it()
     // And what the sentence was for survives: which service, which address, and
     // that the request failed.
     assert!(
-        shown.contains("sonarr: GET"),
+        shown.contains("worker: GET"),
         "which service made the request went with the key"
     );
     assert!(
@@ -239,8 +239,8 @@ fn a_key_that_is_not_the_first_parameter_of_an_address_does_not_ride_out_in_it()
 fn a_question_mark_with_no_parameters_after_it_is_somebody_asking_a_question() {
     // A query string is parameters; a question mark on its own is a log line.
     assert_eq!(
-        withheld("sonarr said: is the indexer reachable? nothing answered"),
-        "sonarr said: is the indexer reachable? nothing answered"
+        withheld("worker said: is the indexer reachable? nothing answered"),
+        "worker said: is the indexer reachable? nothing answered"
     );
 }
 
@@ -286,8 +286,8 @@ fn text_that_has_already_been_withheld_comes_back_as_it_was() {
     // carrying them is serialised. The marker is not a value: read as one it is
     // withheld in half, and the line grows a tail on every pass after the first.
     for line in [
-        "sonarr refused: api_key=[REDACTED]",
-        "sonarr refused: api_key: [REDACTED]",
+        "worker refused: api_key=[REDACTED]",
+        "worker refused: api_key: [REDACTED]",
         "INDEXER_APIKEY=[REDACTED]",
         "https://indexer.example/api?[REDACTED]",
         "http://127.0.0.1:8096/Auth/Keys/[REDACTED]",
@@ -503,8 +503,8 @@ fn a_project_s_own_marker_stands_wherever_the_default_would() {
         "INDEXER_APIKEY= (set, not shown)"
     );
     assert_eq!(
-        rules.withheld(&format!("sonarr refused: api_key: {secret} twice")),
-        "sonarr refused: api_key: (set, not shown) twice"
+        rules.withheld(&format!("worker refused: api_key: {secret} twice")),
+        "worker refused: api_key: (set, not shown) twice"
     );
     assert_eq!(
         rules.withheld(&format!("Authorization: Bearer {secret}")),
@@ -537,8 +537,8 @@ fn a_marker_of_several_words_is_read_back_as_the_marker_and_not_as_a_value() {
     // standing, so the line grows on every pass after the first.
     let rules = worded();
     for line in [
-        "sonarr refused: api_key=(set, not shown)",
-        "sonarr refused: api_key: (set, not shown)",
+        "worker refused: api_key=(set, not shown)",
+        "worker refused: api_key: (set, not shown)",
         "INDEXER_APIKEY=(set, not shown)",
         "INDEXER_APIKEY= (set, not shown)",
         "https://indexer.example/api?(set, not shown)",
@@ -564,8 +564,8 @@ fn the_default_marker_is_the_one_every_function_of_the_module_writes() {
         "api_key= [REDACTED]"
     );
     assert_eq!(
-        withheld(&format!("sonarr refused: api_key={secret}")),
-        "sonarr refused: api_key=[REDACTED]"
+        withheld(&format!("worker refused: api_key={secret}")),
+        "worker refused: api_key=[REDACTED]"
     );
     assert_eq!(
         withheld_text(&format!("a: b c\ntoken={secret}")),
