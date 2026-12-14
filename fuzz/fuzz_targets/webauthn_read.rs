@@ -13,6 +13,11 @@
 //! readers of certificates, a TPM's structures and an Android key's
 //! description, also as statements of a compound one; one it takes in a
 //! format of chains alone says what its chain reached.
+//!
+//! The same bytes are App Attest's: a configuration, a stored key that reads
+//! back as itself, an attestation, whose key taken has the id asked for and
+//! has signed nothing, and an assertion, whose key taken is the one given
+//! with its counter gone up.
 
 #![no_main]
 
@@ -24,8 +29,8 @@ use libfuzzer_sys::fuzz_target;
 use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey};
 use lunarlight_testkit::answered;
 use lunarlight_webauthn::{
-    Attestation, AuthenticationResponse, AuthenticatorData, Ceremony, CredentialRecord,
-    MOST_ID_BYTES, RegistrationResponse, RelyingParty,
+    AppAttest, AppKey, Attestation, AuthenticationResponse, AuthenticatorData, Ceremony,
+    CredentialRecord, MOST_ID_BYTES, RegistrationResponse, RelyingParty,
 };
 
 /// Why a ceremony that has not answered at once is a finding: nothing here
@@ -52,6 +57,18 @@ fn every_format() -> String {
         r#"{{"id":"example.org","name":"Example","origins":["https://example.org"],"user_verification":"discouraged","formats":["none","packed","tpm","android-key","fido-u2f","apple","compound"],"roots":{{{roots}}},"unrooted":"allowed","keystore":"software"}}"#
     )
 }
+
+/// An App Attest check of either environment, its chains checked to
+/// `ROOT`.
+fn app_attest() -> String {
+    format!(
+        r#"{{"app_ids":["1234567890.com.example.myapp"],"environments":["production","development"],"roots":["{ROOT}"]}}"#
+    )
+}
+
+/// A key App Attest's vectors attest, which has signed nothing: a public
+/// key, no credential.
+const APP_KEY: &str = r#"{"app_id":"1234567890.com.example.myapp","counter":0,"environment":"production","key":"BDcaE1AJtpCUlaNdIQUmayOQpzbsri_l1nMtR569UcDUA8H1y7CKT1JIijCL2UMz96-Sxdi5JXUFaTqH5wSQPzA","key_id":"PfeD87jt2gMZfo3olqbqveswLMu36ZEEvyusHFDVbXo"}"#;
 
 const CREATE: &str = r#"{"type":"webauthn.create","challenge":"AMMPt4UxxGTStncdq417YDwBFi8vpIa-pw8oOuVW4TA","origin":"https://example.org"}"#;
 const GET: &str = r#"{"type":"webauthn.get","challenge":"OcDnUhQXulTUPo3JUXT0I97pvzzYBP9tZchXyav01Ag","origin":"https://example.org"}"#;
@@ -165,5 +182,32 @@ fuzz_target!(|case: Case| {
         assert!(signed_in.record().sign_count() >= record.sign_count());
         assert_eq!(signed_in.record().id(), record.id());
         assert_eq!(signed_in.record().key(), record.key());
+    }
+
+    let _ = AppAttest::from_json(&case.json);
+    if let Ok(key) = AppKey::from_json(&case.json) {
+        let again = AppKey::from_json(key.to_json().as_bytes());
+        assert_eq!(again.as_ref(), Ok(&key));
+    }
+    let check = AppAttest::from_json(app_attest().as_bytes()).expect("a check of App Attest");
+    // The fuzzer's bytes as an attestation, the signature's bytes the key id
+    // it names, and the client data's hash where it asks.
+    let hash = if case.client {
+        &case.json
+    } else {
+        CREATE.as_bytes()
+    };
+    let attested = answered(check.attest(&Yes, &case.signature, &case.data, hash, now));
+    if let Ok(attested) = attested.expect(WAITED) {
+        assert_eq!(attested.key().key_id()[..], case.signature[..]);
+        assert_eq!(attested.key().counter(), 0);
+        let again = AppKey::from_json(attested.key().to_json().as_bytes());
+        assert_eq!(again.as_ref(), Ok(attested.key()));
+    }
+    let key = AppKey::from_json(APP_KEY.as_bytes()).expect("the key of the vectors");
+    if let Ok(asserted) = answered(check.assert(&Yes, &key, &case.data, hash)).expect(WAITED) {
+        assert!(asserted.key().counter() > key.counter());
+        assert_eq!(asserted.key().key_id(), key.key_id());
+        assert_eq!(asserted.key().app_id(), key.app_id());
     }
 });

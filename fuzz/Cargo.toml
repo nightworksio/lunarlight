@@ -255,8 +255,9 @@ doc = false
 bench = false
 
 # `webauthn`'s readers of any authenticator data, attestation object,
-# response, ceremony, record and configuration, and any registration and
-# sign-in checked against a verifier that takes every signature.
+# response, ceremony, record and configuration, and any registration,
+# sign-in, and App Attest attestation and assertion checked against a
+# verifier that takes every signature.
 [[bin]]
 name = "webauthn_read"
 path = "fuzz_targets/webauthn_read.rs"
