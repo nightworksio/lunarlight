@@ -564,3 +564,11 @@ fn a_token_endpoint_no_credential_is_sent_to_is_the_applications_fault() {
     );
     http.finish().unwrap();
 }
+
+#[test]
+fn a_provider_shows_its_endpoints_by_their_parts_and_no_client_secret() {
+    let shown = format!("{:?}", provider());
+    assert!(shown.starts_with("Provider { client: "), "{shown}");
+    assert!(shown.contains(&format!("exchange: {TOKEN:?}")), "{shown}");
+    assert!(!shown.contains("client-secret"), "{shown}");
+}

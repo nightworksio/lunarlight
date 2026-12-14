@@ -11,6 +11,7 @@
 //! flow once the provider answers with a token or a refusal, so that a
 //! device code is exchanged once.
 
+use std::fmt;
 use std::time::Duration;
 
 use http::HeaderMap;
@@ -217,13 +218,25 @@ impl Provider {
 /// it. The user code is a secret, as whoever enters it first signs the
 /// device in as themselves, and is shown to the person at the device
 /// alone.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct DeviceBegun {
     user_code: Secret<String>,
     verification_uri: String,
     verification_uri_complete: Option<Secret<String>>,
     interval: Duration,
     cookie: SetCookie,
+}
+
+/// Where the person enters the code, how often the page asks, and the
+/// cookie as it shows itself, its value redacted; neither code.
+impl fmt::Debug for DeviceBegun {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DeviceBegun")
+            .field("verification_uri", &self.verification_uri)
+            .field("interval", &self.interval)
+            .field("cookie", &self.cookie)
+            .finish_non_exhaustive()
+    }
 }
 
 impl DeviceBegun {

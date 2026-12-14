@@ -81,6 +81,8 @@ fn a_device_is_shown_its_user_code_and_never_its_device_code() {
     let kept = run(ports.kv.list(&["auth".to_owned(), "device".to_owned()])).unwrap();
     assert_eq!(kept.len(), 1);
     let shown = format!("{begun:?}");
+    assert!(shown.starts_with("DeviceBegun { verification_uri: "), "{shown}");
+    assert!(shown.contains("cookie: SetCookie {"), "{shown}");
     assert!(!shown.contains("WDJB-MJHT"));
     assert!(!shown.contains("device-1"));
     assert!(!shown.contains(cookie.value().expose().as_str()));

@@ -45,7 +45,7 @@ const FLOW: &str = "flow's cookie";
 /// A provider a person signs in at: the client the application is to it,
 /// its endpoints, the address it sends the browser back to, and, for
 /// `OpenID` Connect, the rules its ID tokens are held to.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Provider {
     pub(crate) client: oauth::Client,
     authorization_endpoint: String,
@@ -58,6 +58,26 @@ pub struct Provider {
     pub(crate) device_endpoint: Option<String>,
     flow: Flow,
     pub(crate) device_flow: Flow,
+}
+
+/// Its client, its endpoints, each under the part it plays in a sign-in,
+/// and its settings: the client shows itself as it does.
+impl fmt::Debug for Provider {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Provider")
+            .field("client", &self.client)
+            .field("authorization", &self.authorization_endpoint)
+            .field("exchange", &self.token_endpoint)
+            .field("redirect_uri", &self.redirect_uri)
+            .field("scope", &self.scope)
+            .field("rules", &self.rules)
+            .field("issuer", &self.issuer)
+            .field("revocation", &self.revocation_endpoint)
+            .field("device_authorization", &self.device_endpoint)
+            .field("flow", &self.flow)
+            .field("device_flow", &self.device_flow)
+            .finish()
+    }
 }
 
 impl Provider {

@@ -176,3 +176,19 @@ fn a_store_that_failed_is_named_by_its_side_and_nothing_it_said() {
     assert!(!format!("{refusal:?}").contains("secret_key_42"));
     assert!(!refusal.to_string().contains("secret_key_42"));
 }
+
+#[test]
+fn a_refusal_shows_its_kind_and_its_cause_alone() {
+    let denied = AuthRefusal::Denied {
+        code: Some("access_denied".to_owned()),
+    };
+    assert_eq!(
+        format!("{denied:?}"),
+        "AuthRefusal { kind: \"denied\", cause: None, .. }"
+    );
+    let bearer = AuthRefusal::Bearer {
+        reason: lunarlight_token::Kind::Expired,
+    };
+    let shown = format!("{bearer:?}");
+    assert!(shown.starts_with("AuthRefusal { kind: \"bearer\", cause: Some("), "{shown}");
+}

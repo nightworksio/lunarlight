@@ -29,7 +29,7 @@ pub(crate) const FAULTED: &str = "The request was not acted on: the fault is the
 /// component's own reason is kept beside it for the application's log, as
 /// [`AuthRefusal::cause`] names it, and nothing a request carried is in
 /// either.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum AuthRefusal {
     /// The request carries no bearer token, or credentials of another
@@ -318,6 +318,17 @@ impl fmt::Display for AuthRefusal {
             }
         };
         f.write_str(sentence)
+    }
+}
+
+/// Its kind and its component's reason, as its log line names them, and
+/// nothing a provider wrote.
+impl fmt::Debug for AuthRefusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AuthRefusal")
+            .field("kind", &self.kind())
+            .field("cause", &self.cause())
+            .finish_non_exhaustive()
     }
 }
 
