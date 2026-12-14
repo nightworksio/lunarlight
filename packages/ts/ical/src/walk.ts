@@ -18,7 +18,14 @@
 // the periods it examined would pass a 400-year cycle of the calendar, and then says it was cut
 // short.
 
-import { civil, days as fromCivil, daysIn, leap, weekday } from '@nightworksio/lunarlight-calendar';
+import {
+    civil,
+    days as fromCivil,
+    daysIn,
+    ERA,
+    leap,
+    weekday,
+} from '@nightworksio/lunarlight-calendar';
 
 import type { Frequency, Rule } from './rule.ts';
 
@@ -26,7 +33,7 @@ import type { Frequency, Rule } from './rule.ts';
 export const DAY = 86_400;
 
 /** The days of a 400-year cycle of the calendar: the most days a walk examines. */
-export const CYCLE = 146_097;
+export const CYCLE = ERA;
 
 /** The most times one walk names before it is cut short. */
 export const MOST_TIMES = 10_000;
