@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "hex/lower/signed",
+  "input": {
+    "text": "-1"
+  },
+  "expect": {
+    "ok": false
+  }
+}

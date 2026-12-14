@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "hex/lower/every-digit",
+  "input": {
+    "text": "0123456789abcdef"
+  },
+  "expect": {
+    "ok": true
+  }
+}

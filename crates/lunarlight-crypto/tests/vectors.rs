@@ -327,6 +327,9 @@
 //!   "<the bytes in base64>" }` where the text is an even number of hex
 //!   digits in either case and nothing else, and `{ "ok": null }` where it is
 //!   not.
+//! - `hex/lower/…`: `input` is `{ "text" }`, and `expect` is `{ "ok": true }`
+//!   where every character of it is a hex digit in lower case, an empty text
+//!   among them, and `{ "ok": false }` where one is not.
 //! - `password/make/…`: `input` is `{ "hashing", "password", "salt" }`: how
 //!   the password is hashed, `{ "name": "argon2id", "memory", "passes",
 //!   "lanes" }` with the memory in KiB, `{ "name": "bcrypt", "cost" }` or `{
@@ -991,6 +994,9 @@ mod runner {
         ("hex/decode/", |_, input, _| {
             let read = lunarlight_crypto::decode_hex(text(&input["text"]));
             Ok(nothing_or(read.map(|bytes| STANDARD.encode(bytes))))
+        }),
+        ("hex/lower/", |_, input, _| {
+            Ok(json!(lunarlight_crypto::is_lower_hex(text(&input["text"]))))
         }),
         #[cfg(feature = "password")]
         ("password/make/", |_, input, _| password::make(input)),

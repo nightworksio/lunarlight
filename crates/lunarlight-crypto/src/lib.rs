@@ -97,7 +97,8 @@
 //!   standard base64 with its padding, held to the same one spelling, and
 //!   [`encode_hex`] and [`decode_hex`], hexadecimal written in lower case
 //!   and read in either, its digits read in the same time whatever they
-//!   are.
+//!   are, and [`is_lower_hex`], whether a text is written in lower-case
+//!   hexadecimal digits alone.
 //! - [`Parts`], one SHA-256 of a named domain tag and a list of parts, each
 //!   framed as its [`Framing`] says so that no two lists are the same
 //!   bytes, and the [`Digest`] it gives, written as hex whole or half. A
@@ -178,7 +179,7 @@ pub use base64url::{decode_base64url, encode_base64url};
 pub use bucket::{bucket, rollout};
 pub use cose::{COSE_KEY_LIMITS, CoseKey};
 pub use ed25519::ed25519_weak;
-pub use encoding::{decode_base64, decode_hex, encode_base64, encode_hex};
+pub use encoding::{decode_base64, decode_hex, encode_base64, encode_hex, is_lower_hex};
 pub use error::{CryptoError, KeyError, Reason};
 pub use hash::Hash;
 pub use jwk::{Jwk, JwkSet, Limits};

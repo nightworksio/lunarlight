@@ -99,7 +99,8 @@ What is here:
   standard base64 with its padding, held to the same one spelling, and
   `encode_hex` and `decode_hex`, hexadecimal written in lower case
   and read in either, its digits read in the same time whatever they
-  are.
+  are, and `is_lower_hex`, whether a text is written in lower-case
+  hexadecimal digits alone.
 - `Parts`, one SHA-256 of a named domain tag and a list of parts, each
   framed as its `Framing` says so that no two lists are the same
   bytes, and the `Digest` it gives, written as hex whole or half. A

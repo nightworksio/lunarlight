@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "hex/lower/with-a-space",
+  "input": {
+    "text": "66 6f"
+  },
+  "expect": {
+    "ok": false
+  }
+}

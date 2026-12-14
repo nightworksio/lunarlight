@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "hex/lower/in-both-cases",
+  "input": {
+    "text": "abcDEF"
+  },
+  "expect": {
+    "ok": false
+  }
+}

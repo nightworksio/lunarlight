@@ -6,7 +6,8 @@
 //! have written: a missing pad, a space, a line end, a character of another
 //! alphabet, and a bit set past the last byte. Hexadecimal is the one
 //! exception that is read in either case, since a digest or a fingerprint
-//! is handed out in both, and the case of a digit says nothing of the bytes.
+//! is handed out in both, and the case of a digit says nothing of the bytes;
+//! [`is_lower_hex`] tells the one spelling where a value must have it.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -48,6 +49,18 @@ pub fn decode_hex(text: &str) -> Option<Vec<u8>> {
     base16ct::mixed::decode_vec(text).ok()
 }
 
+/// Whether every character of `text` is a hexadecimal digit in lower case,
+/// as [`encode_hex`] writes them, a digest's and a commit's names are
+/// written and W3C Trace Context writes a `traceparent`'s fields: where a
+/// value has one spelling, a digit in upper case is another value's, or
+/// none. An empty text is, as it holds no other; a caller that wants a
+/// length asks for it beside.
+#[must_use]
+pub fn is_lower_hex(text: &str) -> bool {
+    text.bytes()
+        .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -62,6 +75,15 @@ mod tests {
         ("fooba", "Zm9vYmE=", "666F6F6261"),
         ("foobar", "Zm9vYmFy", "666F6F626172"),
     ];
+
+    #[test]
+    fn lower_hex_is_its_sixteen_digits_alone() {
+        assert!(is_lower_hex("0123456789abcdef"));
+        assert!(is_lower_hex(""));
+        for text in ["A", "g", "-", "0x1", " 1", "é"] {
+            assert!(!is_lower_hex(text), "{text}");
+        }
+    }
 
     #[test]
     fn rfc_4648_s_examples_are_written_and_read() {

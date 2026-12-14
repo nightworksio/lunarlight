@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "hex/lower/a-letter-past-f",
+  "input": {
+    "text": "abcg"
+  },
+  "expect": {
+    "ok": false
+  }
+}
