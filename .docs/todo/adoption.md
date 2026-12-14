@@ -178,3 +178,8 @@ which is taken when; each box earns its place by P8's rule.
       key, value and version, passing `kv_conformance()` on SQLite,
       Postgres, D1, Durable Objects and Spin, so every backend holds a
       lease and an inbound limit.
+- [ ] **P9.101 `egress`: the host's own addresses refused.** (agent:
+      `lunarlight-extractor`, S) The policy takes the host's own
+      addresses, handed in by the caller, and refuses every request,
+      redirect, WebSocket, dial and tunnel that leads to one of them as
+      `own`, never naming the address, with vectors.
