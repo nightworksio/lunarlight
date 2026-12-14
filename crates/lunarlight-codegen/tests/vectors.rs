@@ -30,10 +30,21 @@
 //!   `open`, `close`, `doc`, `module_doc` or `comment`, with a text, or
 //!   `blank`, `indent` or `dedent`, with `null`. `expect` is
 //!   `{ "ok": { "text" } }`, what was written.
+//! - `generate/<language>/…`: `input` is `{ "language", "documents" }`,
+//!   with `entry`, `root` and `namespace`. `documents` is a list of
+//!   `[name, text]` pairs, the schema's documents as `lunarlight-schema`'s
+//!   vectors give them, read from `entry`, or from the first where it is
+//!   left out; `root` and `namespace` are the generator's, its own where
+//!   they are left out. `expect` is `{ "ok": { "files": [...] } }`, each
+//!   file `{ "path", "text" }`, in the order of their paths, each read
+//!   back by its language's grammar.
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_codegen::{Casing, Indent, Language, Place, Quote, Style, Writer, words};
+    use lunarlight_codegen::{
+        Casing, File, Generator, Indent, Language, Place, Quote, Style, Writer, words,
+    };
+    use lunarlight_schema::{Limits, Schema};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Map, Value as Json, json};
@@ -86,6 +97,19 @@ mod runner {
         #[serde(default)]
         indent: Option<Json>,
         steps: Vec<Map<String, Json>>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Generated {
+        language: String,
+        documents: Vec<(String, String)>,
+        #[serde(default)]
+        entry: Option<String>,
+        #[serde(default)]
+        root: Option<String>,
+        #[serde(default)]
+        namespace: Option<String>,
     }
 
     fn language(name: &str) -> Language {
@@ -154,6 +178,66 @@ mod runner {
         json!({ "text": writer.finish() })
     }
 
+    fn generated(input: Json) -> Json {
+        let input: Generated = serde_json::from_value(input).unwrap();
+        let documents: Vec<(&str, &str)> = input
+            .documents
+            .iter()
+            .map(|(name, text)| (name.as_str(), text.as_str()))
+            .collect();
+        let entry = input
+            .entry
+            .as_deref()
+            .unwrap_or_else(|| documents.first().map_or("", |(name, _)| *name));
+        let model = Schema::read_all(entry, &documents, &Limits::new())
+            .and_then(|schema| schema.model())
+            .unwrap();
+        let mut generator = Generator::new(language(&input.language));
+        if let Some(root) = &input.root {
+            generator = generator.root(root);
+        }
+        if let Some(namespace) = &input.namespace {
+            generator = generator.namespace(namespace);
+        }
+        let kept = generator.kept(&model, grammar(generator.language())).unwrap();
+        let files: Vec<Json> = kept
+            .iter()
+            .map(|file| json!({ "path": file.path(), "text": file.text() }))
+            .collect();
+        json!({ "files": files })
+    }
+
+    /// The grammar of `language`, which reads back every file written in it. Python's is its own
+    /// `ast`, in the TypeScript package's tests, which read the same vectors.
+    fn grammar(language: Language) -> fn(&File) -> Result<(), String> {
+        match language {
+            Language::Rust => |file| {
+                syn::parse_file(file.text())
+                    .map(drop)
+                    .map_err(|error| error.to_string())
+            },
+            Language::TypeScript => |file| {
+                let allocator = oxc_allocator::Allocator::default();
+                let source = oxc_span::SourceType::ts();
+                let read = oxc_parser::Parser::new(&allocator, file.text(), source).parse();
+                let wrong = read.diagnostics.iter().count();
+                if read.fatal_error || wrong > 0 {
+                    return Err(format!("{wrong} diagnostics"));
+                }
+                Ok(())
+            },
+            Language::Php => |file| {
+                let read = php_rs_parser::parse(file.text());
+                if read.errors.is_empty() {
+                    Ok(())
+                } else {
+                    Err(format!("{} errors", read.errors.len()))
+                }
+            },
+            _ => |_| Ok(()),
+        }
+    }
+
     fn answer(case: &str, input: Json) -> Json {
         let answer = match case.split('/').next() {
             Some("words") => {
@@ -184,6 +268,7 @@ mod runner {
             }
             Some("literal") => literal(input),
             Some("writer") => written(input),
+            Some("generate") => generated(input),
             _ => panic!("{case}: no such kind of case"),
         };
         json!({ "ok": answer })

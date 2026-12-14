@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-codegen"
-description = "What a code generator writes for each language: names cased and kept clear of reserved words, string literals that say exactly their text, and indented lines with doc comments"
+description = "What a code generator writes for each language: names cased and kept clear of reserved words, string literals that say exactly their text, indented lines with doc comments, and a client's types from a schema's model"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,8 @@ publish.workspace = true
 [dependencies]
 # A language and a casing found by the name they are written as.
 lunarlight-named.workspace = true
+# The model of a schema's types, which the generator writes as a client's.
+lunarlight-schema.workspace = true
 # The one list of the characters that show as nothing, which a literal and a
 # comment write as escapes.
 lunarlight-shown.workspace = true
@@ -19,8 +21,15 @@ lunarlight-shown.workspace = true
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once.
 lunarlight-testkit = { workspace = true, features = ["vectors"] }
+# The grammars of TypeScript, PHP and Rust, which read back every file the
+# generator writes in each.
+oxc_allocator.workspace = true
+oxc_parser.workspace = true
+oxc_span.workspace = true
+php-rs-parser.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
+syn.workspace = true
 
 [lints]
 workspace = true

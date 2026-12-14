@@ -22,6 +22,13 @@
 //! - [`Writer`]: lines indented by an [`Indent`], with doc comments and
 //!   comments in the form of each language, which nothing in their text
 //!   can end early.
+//! - [`Generator`]: the types of a client, written from the model of a
+//!   JSON Schema (`lunarlight_schema::Model`) with the pieces above, a
+//!   [`File`] for each type: serde's structs and enums in Rust, interfaces
+//!   in TypeScript, classes with phpstan's types in PHP and dataclasses in
+//!   Python. A field that may be left out is told apart from one that may
+//!   be null in each, and [`Generator::kept`] keeps no file the language's
+//!   own grammar does not read back.
 //!
 //! The answers are in `vectors/codegen/`, for every implementation that
 //! reads them, and the TypeScript package gives the same.
@@ -54,6 +61,7 @@
 
 mod casing;
 mod escape;
+mod generate;
 mod language;
 mod literal;
 #[cfg(test)]
@@ -64,6 +72,7 @@ mod reserved;
 mod writer;
 
 pub use casing::{Casing, words};
+pub use generate::{File, Generator, Unread};
 pub use language::Language;
 pub use literal::{Quote, Style};
 pub use reserved::Place;

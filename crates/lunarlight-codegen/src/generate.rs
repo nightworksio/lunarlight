@@ -1,0 +1,229 @@
+//! The types of a client, written from a schema's model in each language.
+
+use std::fmt;
+
+use lunarlight_schema::Model;
+
+use crate::casing::Casing;
+use crate::language::Language;
+use crate::reserved::Place;
+
+mod php;
+mod plan;
+mod python;
+mod rust;
+#[cfg(test)]
+mod tests;
+mod typescript;
+
+use plan::Plan;
+
+/// The comment each file opens with, so that a reader knows where a change
+/// belongs.
+const HEADER: &str = "Generated from a JSON Schema. Edit the schema, not this file.";
+
+/// The name the document's type is given where the model names it nothing.
+const ROOT: &str = "Root";
+
+/// The PHP namespace the classes are written in where none is asked for.
+/// A class of the global namespace cannot be named as one of PHP's own
+/// classes is, which a model's type may well be (`Iterator`, `Exception`).
+const NAMESPACE: &str = "Types";
+
+/// Writes the types of a schema's [`Model`] in one language, a file for
+/// each type, as a client reads and writes the JSON the schema checks.
+///
+/// - **Rust**: serde. A struct for each object, an enum
+///   `#[serde(tag = "...")]` for a tagged union and `#[serde(untagged)]`
+///   for any other, a unit enum for a closed set of strings, and a type
+///   alias for the rest. A field that may be left out is an `Option`
+///   skipped where it is `None`; one that may be null is an `Option` that
+///   must be there; one that may be either is an `Option` of an `Option`,
+///   `None` where it is left out and `Some(None)` where it is null. A
+///   struct with `additionalProperties: false` refuses a member it does
+///   not name. Every path the generator writes is whole (`::std::…`,
+///   `::serde::…`), so that no type of the model hides one.
+/// - **TypeScript**: an interface for each object, a field that may be
+///   left out written with `?` and one that may be null as `T | null`, and
+///   a union of literals or of types for the rest. Every file imports
+///   only types.
+/// - **PHP**: a final readonly class for each object, its fields promoted
+///   in its constructor, with phpstan's types where PHP's own say less; a
+///   string-backed enum for a closed set of strings, and an interface for
+///   a tagged union, which each variant's class implements. A field that
+///   may be left out defaults to `_Unset::Unset`, so that it is told apart
+///   from `null`.
+/// - **Python**: a `dataclass` for each object, with `kw_only`, and a
+///   `type` statement (Python 3.12) for the rest. A field that may be left
+///   out defaults to `_UNSET`, so that it is told apart from `None`; one
+///   whose name differs from the JSON's holds that in its metadata, under
+///   `"json"`.
+///
+/// Each named type of the model is written under its name, and each type
+/// written in place under one made from where it is (`Pet`'s field
+/// `owner` is `PetOwner`), as is the document's type, under the root's
+/// name, where the model gives it none. A name taken in any case, or a
+/// file name, takes the first number from 2 that frees it, the model's own
+/// names first. Every other name the generator uses for itself starts with
+/// `_`, which no name made from a model's words does, or is a file of its
+/// own (`mod.rs`, `index.ts`) that no type's file is named as.
+///
+/// ```
+/// use lunarlight_codegen::{Generator, Language};
+/// use lunarlight_schema::Schema;
+///
+/// let schema = Schema::read(
+///     r#"{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}"#,
+/// )?;
+/// let files = Generator::new(Language::TypeScript).root("Pet").files(&schema.model()?);
+/// let paths: Vec<&str> = files.iter().map(|file| file.path()).collect();
+/// assert_eq!(paths, ["index.ts", "pet.ts"]);
+/// assert!(files[1].text().contains("export interface Pet {\n  name: string;\n}\n"));
+/// # Ok::<(), lunarlight_schema::Error>(())
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Generator {
+    language: Language,
+    root: String,
+    namespace: Vec<String>,
+}
+
+impl Generator {
+    /// A generator of `language`, which names the document's type `Root`
+    /// and writes PHP in the namespace `Types`.
+    #[must_use]
+    pub fn new(language: Language) -> Self {
+        Self {
+            language,
+            root: ROOT.to_owned(),
+            namespace: vec![NAMESPACE.to_owned()],
+        }
+    }
+
+    /// This generator, naming the document's type after `name` where the
+    /// model names it nothing. It is cased as a type's name is.
+    #[must_use]
+    pub fn root(self, name: &str) -> Self {
+        Self {
+            root: name.to_owned(),
+            ..self
+        }
+    }
+
+    /// This generator, writing PHP in `namespace`: its segments, parted by
+    /// `\`, each cased as a class's name is. A namespace with no segment
+    /// of words is `Types`.
+    #[must_use]
+    pub fn namespace(self, namespace: &str) -> Self {
+        let mut segments: Vec<String> = namespace
+            .split('\\')
+            .filter_map(|segment| Language::Php.identifier(segment, Casing::Pascal, Place::Type))
+            .collect();
+        if segments.is_empty() {
+            segments.push(NAMESPACE.to_owned());
+        }
+        Self {
+            namespace: segments,
+            ..self
+        }
+    }
+
+    /// The language it writes.
+    #[must_use]
+    pub const fn language(&self) -> Language {
+        self.language
+    }
+
+    /// The files of the types of `model`, in the order of their paths.
+    #[must_use]
+    pub fn files(&self, model: &Model) -> Vec<File> {
+        let plan = Plan::new(model, self.language, &self.root);
+        let mut files = match self.language {
+            Language::Rust => rust::files(&plan),
+            Language::TypeScript => typescript::files(&plan),
+            Language::Php => php::files(&plan, &self.namespace.join("\\")),
+            Language::Python => python::files(&plan),
+        };
+        files.sort_by(|one, other| one.path.cmp(&other.path));
+        files
+    }
+
+    /// The files of the types of `model`, each read back by `grammar`, the
+    /// language's own, before any is kept: what one cannot read is a fault
+    /// of the generator, and is never written.
+    ///
+    /// # Errors
+    ///
+    /// [`Unread`] for the first file `grammar` does not read, with what it
+    /// says of it.
+    pub fn kept(
+        &self,
+        model: &Model,
+        mut grammar: impl FnMut(&File) -> Result<(), String>,
+    ) -> Result<Vec<File>, Unread> {
+        let files = self.files(model);
+        for file in &files {
+            grammar(file).map_err(|reason| Unread {
+                path: file.path.clone(),
+                reason,
+            })?;
+        }
+        Ok(files)
+    }
+}
+
+/// A file a [`Generator`] writes: where it goes, under the directory of
+/// the types, with `/` between its parts, and what it says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct File {
+    path: String,
+    text: String,
+}
+
+impl File {
+    /// A file at `path` that says `text`.
+    pub(crate) const fn new(path: String, text: String) -> Self {
+        Self { path, text }
+    }
+
+    /// Where it goes, under the directory of the types.
+    #[must_use]
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    /// What it says.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+}
+
+/// A file a [`Generator`] wrote that its language's grammar did not read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unread {
+    path: String,
+    reason: String,
+}
+
+impl Unread {
+    /// The file's path.
+    #[must_use]
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    /// What the grammar said of it.
+    #[must_use]
+    pub fn reason(&self) -> &str {
+        &self.reason
+    }
+}
+
+impl fmt::Display for Unread {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{} is not read back: {}", self.path, self.reason)
+    }
+}
+
+impl std::error::Error for Unread {}

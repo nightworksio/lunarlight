@@ -1,0 +1,348 @@
+use lunarlight_schema::Schema;
+use oxc_allocator::Allocator;
+use oxc_parser::{Parser, ParserReturn};
+use oxc_span::SourceType;
+
+use super::*;
+
+/// The model of the schema `text`.
+fn model(text: &str) -> Model {
+    Schema::read(text).unwrap().model().unwrap()
+}
+
+/// The files `language` writes for the schema `text`.
+fn files(language: Language, text: &str) -> Vec<File> {
+    Generator::new(language).files(&model(text))
+}
+
+/// The text of the file at `path` among `files`.
+fn text<'a>(files: &'a [File], path: &str) -> &'a str {
+    files
+        .iter()
+        .find(|file| file.path() == path)
+        .unwrap_or_else(|| panic!("no file {path} among {:?}", paths(files)))
+        .text()
+}
+
+fn paths(files: &[File]) -> Vec<&str> {
+    files.iter().map(File::path).collect()
+}
+
+/// Rust's grammar, as syn reads a file.
+fn rust(file: &File) -> Result<(), String> {
+    syn::parse_file(file.text())
+        .map(drop)
+        .map_err(|error| error.to_string())
+}
+
+/// TypeScript's grammar, as oxc reads a module.
+fn typescript(file: &File) -> Result<(), String> {
+    let allocator = Allocator::default();
+    let ParserReturn {
+        diagnostics,
+        fatal_error,
+        ..
+    } = Parser::new(&allocator, file.text(), SourceType::ts()).parse();
+    let wrong = diagnostics.iter().count();
+    if fatal_error || wrong > 0 {
+        return Err(format!("{wrong} diagnostics"));
+    }
+    Ok(())
+}
+
+/// PHP's grammar, as php-rs-parser reads a file.
+fn php(file: &File) -> Result<(), String> {
+    let parsed = php_rs_parser::parse(file.text());
+    if parsed.errors.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("{} errors", parsed.errors.len()))
+    }
+}
+
+/// A schema that holds every shape and type a model has, a name of each
+/// kind that clashes with one a language or the generator keeps, and
+/// types that hold themselves.
+const EVERY: &str = r##"{
+    "$defs": {
+        "Pet": {
+            "description": "A pet.\nIt says */ and \"\"\" and ?>.",
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "What it is called."},
+                "tag": {"type": ["string", "null"]},
+                "age": {"type": "integer"},
+                "nickname": {"type": ["string", "null"]},
+                "kind": {"enum": ["cat", "dog", "big cat"]},
+                "mood": {"enum": ["calm", null]},
+                "score": {"enum": [1, 2.5, "x", true, null]},
+                "type": {"type": "string"},
+                "int": {"type": "integer"},
+                "x-y": {"type": "boolean"},
+                "owner": {
+                    "type": "object",
+                    "properties": {"id": {"type": "string"}},
+                    "required": ["id"],
+                    "additionalProperties": false
+                },
+                "toys": {"type": "array", "items": {"$ref": "#/$defs/Toy"}},
+                "labels": {"type": "object", "additionalProperties": {"type": "string"}},
+                "place": {"type": "array", "prefixItems": [{"type": "number"}, {"type": "number"}]},
+                "friend": {"$ref": "#/$defs/Pet"},
+                "anything": {}
+            },
+            "required": ["name", "tag", "kind"],
+            "additionalProperties": false
+        },
+        "Toy": {
+            "oneOf": [
+                {
+                    "type": "object",
+                    "properties": {"kind": {"const": "ball"}, "size": {"type": "number"}},
+                    "required": ["kind"]
+                },
+                {
+                    "type": "object",
+                    "description": "A stick.",
+                    "properties": {"kind": {"const": "stick"}},
+                    "required": ["kind"],
+                    "additionalProperties": {"type": "integer"}
+                }
+            ]
+        },
+        "Id": {"oneOf": [{"type": "string"}, {"type": "integer"}, {"$ref": "#/$defs/Pet"}]},
+        "Tree": {"type": "array", "items": {"$ref": "#/$defs/Tree"}},
+        "Mod": {"type": "object", "properties": {}},
+        "Index": {"type": "string"},
+        "List": {"type": "object", "properties": {"unset": {"type": "integer"}}},
+        "Unset": {"type": "integer"}
+    },
+    "type": "object",
+    "properties": {"pets": {"type": "array", "items": {"$ref": "#/$defs/Pet"}}}
+}"##;
+
+#[test]
+fn every_file_rust_writes_is_read_back_by_its_grammar() {
+    let model = model(EVERY);
+    let kept = Generator::new(Language::Rust).kept(&model, rust).unwrap();
+    assert!(paths(&kept).contains(&"mod.rs"));
+}
+
+#[test]
+fn every_file_typescript_writes_is_read_back_by_its_grammar() {
+    let model = model(EVERY);
+    let kept = Generator::new(Language::TypeScript).kept(&model, typescript).unwrap();
+    assert!(paths(&kept).contains(&"index.ts"));
+}
+
+#[test]
+fn every_file_php_writes_is_read_back_by_its_grammar() {
+    let model = model(EVERY);
+    let generator = Generator::new(Language::Php).namespace("acme\\pet store");
+    let kept = generator.kept(&model, php).unwrap();
+    assert!(paths(&kept).contains(&"_Unset.php"));
+    assert!(text(&kept, "Pet.php").contains("namespace Acme\\PetStore;\n"));
+}
+
+#[test]
+fn a_file_its_grammar_does_not_read_is_never_kept() {
+    let model = model(EVERY);
+    let refused = Generator::new(Language::Python)
+        .kept(&model, |file| {
+            if file.path() == "pet.py" {
+                Err("no".to_owned())
+            } else {
+                Ok(())
+            }
+        })
+        .unwrap_err();
+    assert_eq!(refused.path(), "pet.py");
+    assert_eq!(refused.reason(), "no");
+    assert_eq!(refused.to_string(), "pet.py is not read back: no");
+}
+
+#[test]
+fn the_files_are_in_the_order_of_their_paths() {
+    for language in Language::ALL {
+        let written = files(language, EVERY);
+        let mut sorted = paths(&written);
+        sorted.sort_unstable();
+        assert_eq!(paths(&written), sorted, "{language:?}");
+    }
+}
+
+#[test]
+fn a_name_the_generator_keeps_for_a_file_is_never_a_type_s() {
+    let rust = files(Language::Rust, EVERY);
+    assert!(text(&rust, "mod.rs").contains("mod mod2;\n"));
+    assert!(text(&rust, "mod2.rs").contains("pub struct Mod2 {}"));
+    let typescript = files(Language::TypeScript, EVERY);
+    assert!(text(&typescript, "index2.ts").contains("export type Index2 = string;"));
+    let index = text(&typescript, "index.ts");
+    assert!(index.contains("export type { Index2 } from \"./index2.js\";"));
+}
+
+#[test]
+fn a_type_named_as_a_reserved_word_is_kept_clear_of_it() {
+    let php = files(Language::Php, EVERY);
+    assert!(text(&php, "List_.php").contains("final readonly class List_\n"));
+    let unset = "        public int|_Unset $unset = _Unset::Unset,\n";
+    assert!(text(&php, "List_.php").contains(unset));
+    assert!(!paths(&php).contains(&"Unset_.php"));
+}
+
+#[test]
+fn a_type_written_in_place_is_named_by_where_it_is() {
+    let rust = files(Language::Rust, EVERY);
+    assert!(text(&rust, "pet_owner.rs").contains("pub struct PetOwner {"));
+    assert!(text(&rust, "pet_kind.rs").contains("pub enum PetKind {"));
+    assert!(text(&rust, "toy_ball.rs").contains("pub struct ToyBall {"));
+    assert!(text(&rust, "root.rs").contains("pub struct Root {"));
+    let named = Generator::new(Language::Rust).root("pet list").files(&model(EVERY));
+    assert!(text(&named, "pet_list.rs").contains("pub struct PetList {"));
+}
+
+#[test]
+fn rust_tells_a_field_left_out_from_one_that_is_null() {
+    let rust = files(Language::Rust, EVERY);
+    let pet = text(&rust, "pet.rs");
+    assert!(pet.contains(
+        "    #[serde(deserialize_with = \"::serde::Deserialize::deserialize\")]\n    \
+         pub tag: ::std::option::Option<::std::string::String>,\n"
+    ));
+    assert!(pet.contains(
+        "    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    \
+         #[serde(deserialize_with = \"super::_some\")]\n    \
+         pub nickname: ::std::option::Option<::std::option::Option<::std::string::String>>,\n"
+    ));
+    assert!(pet.contains(
+        "    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    \
+         pub age: ::std::option::Option<i64>,\n"
+    ));
+    assert!(pet.contains("    pub r#type: ::std::option::Option<::std::string::String>,\n"));
+    assert!(pet.contains("    #[serde(rename = \"x-y\")]\n"));
+    assert!(pet.contains("#[serde(deny_unknown_fields)]\npub struct Pet {"));
+    assert!(text(&rust, "mod.rs").contains("fn _some<'de, D, T>"));
+}
+
+#[test]
+fn rust_boxes_what_holds_itself_by_value_and_names_an_alias_of_itself() {
+    let rust = files(Language::Rust, EVERY);
+    let pet = text(&rust, "pet.rs");
+    assert!(pet.contains("pub friend: ::std::option::Option<::std::boxed::Box<super::Pet>>,"));
+    assert!(pet.contains("pub toys: ::std::option::Option<::std::vec::Vec<super::Toy>>,"));
+    let tree = text(&rust, "tree.rs");
+    let newtype = "#[serde(transparent)]\npub struct Tree(pub ::std::vec::Vec<super::Tree>);";
+    assert!(tree.contains(newtype));
+    assert!(text(&rust, "index.rs").contains("pub type Index = ::std::string::String;"));
+}
+
+#[test]
+fn rust_writes_unions_by_their_tag_and_by_what_they_hold() {
+    let rust = files(Language::Rust, EVERY);
+    let toy = text(&rust, "toy.rs");
+    assert!(toy.contains("#[serde(tag = \"kind\")]\npub enum Toy {"));
+    assert!(toy.contains("    #[serde(rename = \"ball\")]\n    Ball(super::ToyBall),\n"));
+    assert!(!text(&rust, "toy_ball.rs").contains("pub kind"));
+    let id = text(&rust, "id.rs");
+    assert!(id.contains("#[serde(untagged)]\npub enum Id {"));
+    let options = "    String(::std::string::String),\n    Integer(i64),\n    Pet(super::Pet),\n";
+    assert!(id.contains(options));
+    let stick = text(&rust, "toy_stick.rs");
+    assert!(stick.contains(
+        "#[serde(flatten)]\n    pub rest: ::std::collections::BTreeMap<::std::string::String, i64>,"
+    ));
+}
+
+#[test]
+fn typescript_writes_what_is_left_out_and_what_is_null() {
+    let typescript = files(Language::TypeScript, EVERY);
+    let pet = text(&typescript, "pet.ts");
+    assert!(pet.contains("  tag: string | null;\n"));
+    assert!(pet.contains("  nickname?: string | null;\n"));
+    assert!(pet.contains("  \"x-y\"?: boolean;\n"));
+    assert!(pet.contains("  score?: 1 | 2.5 | \"x\" | true | null;\n"));
+    assert!(pet.contains("  place?: [number, number];\n"));
+    assert!(pet.contains("  labels?: { [key: string]: string };\n"));
+    assert!(pet.contains("import type { Toy } from \"./toy.js\";\n"));
+    assert!(!pet.contains("import type { Pet }"));
+    assert!(text(&typescript, "toy.ts").contains("export type Toy = ToyBall | ToyStick;"));
+    let ball = text(&typescript, "toy-ball.ts");
+    assert!(ball.contains("export interface ToyBall {\n  kind: \"ball\";\n"));
+    assert!(text(&typescript, "toy-stick.ts").contains("  [key: string]: number | \"stick\";\n"));
+    assert!(text(&typescript, "pet.ts").contains("It says *\\/ and"));
+}
+
+#[test]
+fn python_keeps_its_names_clear_of_the_generator_s_and_its_built_ins() {
+    let python = files(Language::Python, EVERY);
+    let pet = text(&python, "pet.py");
+    let int = "    int_2: int | _Unset = _dataclasses.field(default=_UNSET, metadata={\"json\": \"int\"})";
+    assert!(pet.contains(int));
+    assert!(pet.contains("    tag: str | None\n"));
+    assert!(pet.contains("    nickname: str | None | _Unset = _UNSET\n"));
+    assert!(pet.contains(
+        "    score: _typing.Literal[1, \"x\", True] | float | None | _Unset = _UNSET\n"
+    ));
+    assert!(pet.contains("from ._unset import _UNSET, _Unset\n"));
+    assert!(pet.contains("if _typing.TYPE_CHECKING:\n    from .pet_kind import PetKind\n"));
+    let ball = text(&python, "toy_ball.py");
+    assert!(ball.contains("    kind: _typing.Literal[\"ball\"] = \"ball\"\n"));
+    assert!(text(&python, "tree.py").contains("type Tree = list[Tree]\n"));
+    assert!(text(&python, "__init__.py").contains("from .pet import Pet as Pet\n"));
+}
+
+#[test]
+fn php_writes_what_its_own_types_cannot_say_for_phpstan() {
+    let php = files(Language::Php, EVERY);
+    let pet = text(&php, "Pet.php");
+    assert!(pet.contains("final readonly class Pet\n{\n"));
+    assert!(pet.contains("        public ?string $tag,\n"));
+    assert!(pet.contains("        public int|_Unset $age = _Unset::Unset,\n"));
+    assert!(pet.contains("        public string|_Unset|null $nickname = _Unset::Unset,\n"));
+    assert!(pet.contains("     * @param list<Toy>|_Unset $toys\n"));
+    assert!(pet.contains("     * @param 1|float|'x'|true|_Unset|null $score\n"));
+    let score = "        public int|float|string|bool|_Unset|null $score = _Unset::Unset,\n";
+    assert!(pet.contains(score));
+    assert!(pet.contains("        public mixed $anything = _Unset::Unset,\n"));
+    let stick = text(&php, "ToyStick.php");
+    assert!(stick.contains("final readonly class ToyStick implements Toy\n"));
+    assert!(stick.contains("        public string $kind = 'stick',\n"));
+    assert!(stick.contains("        public array $rest = [],\n"));
+    assert!(stick.contains("     * @param array<string, int> $rest\n"));
+    assert!(text(&php, "Toy.php").contains("interface Toy\n{\n}\n"));
+    assert!(!paths(&php).contains(&"Id.php"));
+    assert!(!paths(&php).contains(&"Tree.php"));
+}
+
+#[test]
+fn php_writes_an_alias_that_names_itself_as_mixed_where_it_is_reached_again() {
+    let php = files(
+        Language::Php,
+        r##"{
+            "$defs": {"Tree": {"type": "array", "items": {"$ref": "#/$defs/Tree"}}},
+            "type": "object",
+            "properties": {"tree": {"$ref": "#/$defs/Tree"}},
+            "required": ["tree"]
+        }"##,
+    );
+    assert!(text(&php, "Root.php").contains("    /** @param list<mixed> $tree */\n"));
+    assert!(text(&php, "Root.php").contains("        public array $tree,\n"));
+}
+
+#[test]
+fn a_document_of_definitions_alone_is_its_named_types() {
+    let rust = files(Language::Rust, r#"{"$defs": {"Note": {"type": "string"}}}"#);
+    assert_eq!(paths(&rust), ["mod.rs", "note.rs"]);
+    let empty = files(Language::Rust, "{}");
+    assert_eq!(paths(&empty), ["mod.rs", "root.rs"]);
+    assert!(text(&empty, "root.rs").contains("pub type Root = ::serde_json::Value;"));
+}
+
+#[test]
+fn a_namespace_of_no_words_is_the_default() {
+    let generator = Generator::new(Language::Php).namespace("\\-\\");
+    let php = generator.files(&model(r#"{"type": "object", "properties": {}}"#));
+    assert!(text(&php, "Root.php").contains("namespace Types;\n"));
+    assert_eq!(generator.language(), Language::Php);
+}
