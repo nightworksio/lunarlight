@@ -112,7 +112,7 @@ const EVERY: &str = r##"{
         },
         "Id": {"oneOf": [{"type": "string"}, {"type": "integer"}, {"$ref": "#/$defs/Pet"}]},
         "Tree": {"type": "array", "items": {"$ref": "#/$defs/Tree"}},
-        "Mod": {"type": "object", "properties": {}},
+        "Mod": {"type": "object", "properties": {}, "additionalProperties": false},
         "Index": {"type": "string"},
         "List": {"type": "object", "properties": {"unset": {"type": "integer"}}},
         "Unset": {"type": "integer"}
@@ -348,7 +348,9 @@ fn a_document_of_definitions_alone_is_its_named_types() {
 #[test]
 fn a_namespace_of_no_words_is_the_default() {
     let generator = Generator::new(Language::Php).namespace("\\-\\");
-    let php = generator.files(&model(r#"{"type": "object", "properties": {}}"#));
+    let php = generator.files(&model(
+        r#"{"type": "object", "properties": {}, "additionalProperties": false}"#,
+    ));
     assert!(text(&php, "Root.php").contains("namespace Types;\n"));
     assert_eq!(generator.language(), Language::Php);
 }
@@ -401,19 +403,37 @@ fn prose_of(doc: &str) -> String {
 
 #[test]
 fn typescript_writes_an_alias_that_names_itself_bare_as_unknown() {
-    let typescript = files(
+    // A schema refuses an alias that names itself bare as a cycle before
+    // it is a model, so the plan TypeScript would be handed is built here.
+    let item = |name: &str, body: plan::Body| plan::Item {
+        name: name.to_owned(),
+        stem: name.to_ascii_lowercase(),
+        doc: None,
+        body,
+    };
+    let nullable = |at: usize| plan::Planned::Nullable(Box::new(plan::Planned::Item(at)));
+    let plan = Plan {
+        items: vec![
+            item("A", plan::Body::Alias(nullable(0))),
+            item(
+                "B",
+                plan::Body::Untagged(vec![plan::Planned::Item(2), plan::Planned::String]),
+            ),
+            item(
+                "C",
+                plan::Body::Untagged(vec![plan::Planned::Item(1), plan::Planned::Integer]),
+            ),
+        ],
+    };
+    let written = typescript::files(&plan);
+    assert!(text(&written, "a.ts").ends_with("export type A = unknown;\n"));
+    assert!(text(&written, "b.ts").ends_with("export type B = unknown;\n"));
+    assert!(!text(&written, "b.ts").contains("import"));
+    let tree = files(
         Language::TypeScript,
-        r##"{"$defs": {
-            "A": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/A"}]},
-            "B": {"oneOf": [{"$ref": "#/$defs/C"}, {"type": "string"}]},
-            "C": {"oneOf": [{"$ref": "#/$defs/B"}, {"type": "integer"}]},
-            "Tree": {"type": "array", "items": {"$ref": "#/$defs/Tree"}}
-        }}"##,
+        r##"{"$defs": {"Tree": {"type": "array", "items": {"$ref": "#/$defs/Tree"}}}}"##,
     );
-    assert!(text(&typescript, "a.ts").ends_with("export type A = unknown;\n"));
-    assert!(text(&typescript, "b.ts").ends_with("export type B = unknown;\n"));
-    assert!(!text(&typescript, "b.ts").contains("import"));
-    assert!(text(&typescript, "tree.ts").ends_with("export type Tree = Tree[];\n"));
+    assert!(text(&tree, "tree.ts").ends_with("export type Tree = Tree[];\n"));
 }
 
 #[test]
