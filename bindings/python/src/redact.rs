@@ -1,15 +1,18 @@
 //! `redact`: the bridge's redactor, its stream, the gate, the matching by
 //! shape and the values learned, each a class holding the bridge's own, and
 //! its functions as `redact_<function>`. The rules and every value are JSON,
-//! as the bridge's module writes them.
+//! as the bridge's module writes them, and each secret they name is handed
+//! beside them.
 
 use std::sync::{Mutex, PoisonError};
 
 use lunarlight_bridge::redact as bridge;
+use lunarlight_bridge::secret::Secret;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 
 use crate::failure::{answered, guarded};
+use crate::secrets::{held, lent};
 
 /// Adds the classes and functions of `redact` to `module`.
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -33,10 +36,14 @@ pub(crate) struct Redactor(bridge::Redactor);
 
 #[pymethods]
 impl Redactor {
-    /// The redactor the JSON `rules` describe.
+    /// The redactor the JSON `rules` describe, each value they know the
+    /// one at its place in `values`, named by the name at the same place in
+    /// `names`, where it is given one.
     #[new]
-    fn new(rules: &str) -> PyResult<Self> {
-        guarded(|| bridge::Redactor::new(rules).map(Self))
+    #[pyo3(signature = (rules, values = Vec::new(), names = Vec::new()))]
+    fn new(rules: &str, values: Vec<String>, names: Vec<Option<String>>) -> PyResult<Self> {
+        let secrets = held(&values, &names);
+        guarded(|| bridge::Redactor::new(rules, &lent(&secrets)).map(Self))
     }
 
     /// `text` without what the rules match, and the report, as JSON.
@@ -107,10 +114,11 @@ pub(crate) struct Gate(bridge::Gate);
 
 #[pymethods]
 impl Gate {
-    /// A gate for `secrets`, a JSON list of texts.
+    /// A gate for the secrets `values`.
     #[new]
-    fn new(secrets: &str) -> PyResult<Self> {
-        guarded(|| bridge::Gate::new(secrets).map(Self))
+    fn new(values: Vec<String>) -> PyResult<Self> {
+        let secrets = held(&values, &[]);
+        guarded(|| bridge::Gate::new(&lent(&secrets)).map(Self))
     }
 
     /// Whether `text` holds a secret, however it is written in it.
@@ -158,11 +166,19 @@ pub(crate) struct Learned(bridge::Learned);
 
 #[pymethods]
 impl Learned {
-    /// Values learned for a redactor of the JSON `rules`, each left alone
-    /// where it is shorter than `shortest` characters.
+    /// Values learned for a redactor of the JSON `rules`, each value they
+    /// know handed as a redactor's is, each value learned left alone where
+    /// it is shorter than `shortest` characters.
     #[new]
-    fn new(rules: &str, shortest: u32) -> PyResult<Self> {
-        guarded(|| bridge::Learned::new(rules, shortest).map(Self))
+    #[pyo3(signature = (rules, shortest, values = Vec::new(), names = Vec::new()))]
+    fn new(
+        rules: &str,
+        shortest: u32,
+        values: Vec<String>,
+        names: Vec<Option<String>>,
+    ) -> PyResult<Self> {
+        let secrets = held(&values, &names);
+        guarded(|| bridge::Learned::new(rules, shortest, &lent(&secrets)).map(Self))
     }
 
     /// The same, letting go of a value by the clock `now` reads: a function
@@ -203,23 +219,30 @@ impl Learned {
         answered(|| Self(self.0.spelled()))
     }
 
-    /// The secret the JSON `secret` writes, `{ "value", "name" }`, held for
-    /// as long as the process runs.
-    fn keep(&self, secret: &str) -> PyResult<()> {
-        guarded(|| self.0.keep(secret))
+    /// The secret `value`, reported under `name` where it is given one,
+    /// held for as long as the process runs.
+    #[pyo3(signature = (value, name = None))]
+    fn keep(&self, value: &str, name: Option<&str>) -> PyResult<()> {
+        let secret = Secret::new(value.as_bytes(), name);
+        guarded(|| self.0.keep(&secret))
     }
 
     /// The same secret, held until it expires `expires` milliseconds after
     /// the Unix epoch, and can no longer be valid.
-    fn keep_until(&self, secret: &str, expires: f64) -> PyResult<()> {
-        guarded(|| self.0.keep_until(secret, expires))
+    #[pyo3(signature = (value, name, expires))]
+    fn keep_until(&self, value: &str, name: Option<&str>, expires: f64) -> PyResult<()> {
+        let secret = Secret::new(value.as_bytes(), name);
+        guarded(|| self.0.keep_until(&secret, expires))
     }
 
     /// Every secret of the text the JSON `text` writes, a list of
-    /// `{ "plain": text }` and `{ "secret": { "value", "name" } }`, held
-    /// until it can no longer be valid.
-    fn sent(&self, text: &str) -> PyResult<()> {
-        guarded(|| self.0.sent(text))
+    /// `{ "plain": text }` and `{ "secret": place }`, each secret the one at
+    /// its place in `values`, named by the name at the same place in
+    /// `names`, held until it can no longer be valid.
+    #[pyo3(signature = (text, values = Vec::new(), names = Vec::new()))]
+    fn sent(&self, text: &str, values: Vec<String>, names: Vec<Option<String>>) -> PyResult<()> {
+        let secrets = held(&values, &names);
+        guarded(|| self.0.sent(text, &lent(&secrets)))
     }
 
     /// How many values are held, where more are held than are many, told

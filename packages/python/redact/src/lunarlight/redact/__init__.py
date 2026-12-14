@@ -28,7 +28,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime
 from enum import StrEnum
-from typing import Any, Final, final
+from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
 from lunarlight_native import Failed, Failure, _native
@@ -260,28 +260,45 @@ class Report(Counter[str]):
         return report
 
 
+class _Lent(NamedTuple):
+    """The secrets a call hands the engine beside its JSON, which names each
+    by its place: the value at that place in ``values``, exposed to the
+    engine alone, and its name at the same place in ``names``. No secret is
+    written into JSON."""
+
+    values: list[str]
+    names: list[str | None]
+
+    def place(self, secret: Secret) -> int:
+        """The place of ``secret``, which is added."""
+        if not isinstance(secret, Secret):
+            raise TypeError("a known value is a Secret")
+        self.values.append(secret.expose())
+        self.names.append(secret.name)
+        return len(self.values) - 1
+
+
 def _rules(
     marker: str, keys: Keys | None, shapes: Iterable[Shape] | None, known: Iterable[Secret]
-) -> str:
-    """The rules, written as the engine reads them: what is left out is what
-    ships."""
+) -> tuple[str, list[str], list[str | None]]:
+    """The rules, written as the engine reads them, what is left out being
+    what ships, and the values they know, handed beside them."""
+    lent = _Lent([], [])
     rules: dict[str, Any] = {"marker": marker}
     if keys is not None:
         rules["keys"] = keys._written()
     if shapes is not None:
         rules["shapes"] = [shape._written for shape in shapes]
-    rules["known"] = [_secret(secret) for secret in known]
-    return json.dumps(rules)
+    rules["known"] = [lent.place(secret) for secret in known]
+    return json.dumps(rules), lent.values, lent.names
 
 
-def _secret(secret: Secret) -> dict[str, str]:
-    """A secret as the engine is handed one, its value exposed to it alone."""
+def _secret(secret: Secret) -> tuple[str, str | None]:
+    """A secret as the engine is handed one, its value exposed to it alone,
+    and its name."""
     if not isinstance(secret, Secret):
         raise TypeError("a known value is a Secret")
-    written = {"value": secret.expose()}
-    if secret.name is not None:
-        written["name"] = secret.name
-    return written
+    return secret.expose(), secret.name
 
 
 def _counted(report: Report | None, written: Mapping[str, int]) -> None:
@@ -312,7 +329,7 @@ class Redactor:
         known: Iterable[Secret] = (),
     ) -> None:
         try:
-            self._native = _native.Redactor(_rules(marker, keys, shapes, known))
+            self._native = _native.Redactor(*_rules(marker, keys, shapes, known))
         except Failure as failure:
             raise _raised(failure) from None
 
@@ -439,7 +456,7 @@ class Gate:
                 raise TypeError("a gate looks for Secrets")
             values.append(secret.expose())
         try:
-            self._native = _native.Gate(json.dumps(values))
+            self._native = _native.Gate(values)
         except Failure as failure:
             raise _raised(failure) from None
 
@@ -542,7 +559,8 @@ class Learned:
         known: Iterable[Secret] = (),
     ) -> None:
         try:
-            self._native = _native.Learned(_rules(marker, keys, shapes, known), shortest)
+            rules, values, names = _rules(marker, keys, shapes, known)
+            self._native = _native.Learned(rules, shortest, values, names)
         except Failure as failure:
             raise _raised(failure) from None
         except OverflowError:
@@ -583,20 +601,21 @@ class Learned:
 
     def keep(self, secret: Secret) -> None:
         """``secret``, held for as long as the process runs."""
-        self._call(self._native.keep, json.dumps(_secret(secret)))
+        self._call(self._native.keep, *_secret(secret))
 
     def keep_until(self, secret: Secret, expires: datetime) -> None:
         """``secret``, which expires at ``expires``, held until it can no
         longer be valid."""
-        self._call(self._native.keep_until, json.dumps(_secret(secret)), _millis(expires))
+        self._call(self._native.keep_until, *_secret(secret), _millis(expires))
 
     def sent(self, text: SecretText) -> None:
         """Every secret of ``text``, held until it can no longer be valid."""
+        lent = _Lent([], [])
         pieces = [
-            {"secret": _secret(segment)} if isinstance(segment, Secret) else {"plain": segment}
+            {"secret": lent.place(segment)} if isinstance(segment, Secret) else {"plain": segment}
             for segment in text.segments
         ]
-        self._call(self._native.sent, json.dumps(pieces))
+        self._call(self._native.sent, json.dumps(pieces), lent.values, lent.names)
 
     def crowded(self) -> int | None:
         """How many values are held, where more are held than are many, told

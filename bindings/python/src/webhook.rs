@@ -1,12 +1,15 @@
 //! `webhook`: verifying a delivery or a pushed token, accepting either once
 //! through the question loop, and, as the bridge's features carry them,
 //! checking an ID token and signing a delivery. A request is JSON and a body
-//! bytes, as the bridge's module writes them.
+//! bytes, as the bridge's module writes them, and each credential a request
+//! names, a key, a token or a header that carries one, is handed beside it
+//! in `secrets`.
 
 use lunarlight_bridge::webhook as bridge;
 use pyo3::prelude::*;
 
 use crate::failure::{answered, guarded};
+use crate::secrets::{held, lent};
 use crate::task::{Asked, stepped};
 
 /// Adds the classes and functions of `webhook` to `module`.
@@ -35,7 +38,7 @@ pub(crate) struct Verified(pub(crate) bridge::Verified);
 
 #[pymethods]
 impl Verified {
-    /// What was proven, as JSON: `{ "proof", "id", "until" }`.
+    /// What was proven, as JSON: `{ "scheme", "proof", "id", "until" }`.
     fn proven(&self) -> PyResult<String> {
         answered(|| self.0.proven())
     }
@@ -58,17 +61,21 @@ fn webhook_vendors() -> PyResult<String> {
 }
 
 /// Verifies the delivery the JSON `request` describes, whose body is
-/// `body`.
+/// `body`, each key and each secret of a header it names the one at its
+/// place in `secrets`.
 #[pyfunction]
-fn webhook_verify(request: &str, body: &[u8]) -> PyResult<Verified> {
-    guarded(|| bridge::verify(request, body).map(Verified))
+fn webhook_verify(request: &str, body: &[u8], secrets: Vec<String>) -> PyResult<Verified> {
+    let secrets = held(&secrets, &[]);
+    guarded(|| bridge::verify(request, body, &lent(&secrets)).map(Verified))
 }
 
 /// Verifies the token pushed with the delivery the JSON `request`
-/// describes.
+/// describes, each secret of a header it names the one at its place in
+/// `secrets`.
 #[pyfunction]
-fn webhook_verify_token(request: &str) -> PyResult<Verified> {
-    guarded(|| bridge::verify_token(request).map(Verified))
+fn webhook_verify_token(request: &str, secrets: Vec<String>) -> PyResult<Verified> {
+    let secrets = held(&secrets, &[]);
+    guarded(|| bridge::verify_token(request, &lent(&secrets)).map(Verified))
 }
 
 /// Checks the issuer's keys `jwks`, as they are published.
@@ -103,28 +110,34 @@ impl IdToken {
 }
 
 /// Checks the ID token the JSON `request` presents against the rules it
-/// states.
+/// states, the token and each value it is held to the one at its place in
+/// `secrets`.
 #[cfg(feature = "webhook-id-token")]
 #[pyfunction]
-fn webhook_check_id_token(request: &str) -> PyResult<IdToken> {
-    guarded(|| bridge::check_id_token(request).map(IdToken))
+fn webhook_check_id_token(request: &str, secrets: Vec<String>) -> PyResult<IdToken> {
+    let secrets = held(&secrets, &[]);
+    guarded(|| bridge::check_id_token(request, &lent(&secrets)).map(IdToken))
 }
 
 /// The ID token the JSON `request` presents held to the rules it states
-/// with no key: `{ "issuer", "key_id" }`, as JSON.
+/// with no key, the token and each value it is held to the one at its
+/// place in `secrets`: `{ "issuer", "key_id" }`, as JSON.
 #[cfg(feature = "webhook-id-token")]
 #[pyfunction]
-fn webhook_screen_id_token(request: &str) -> PyResult<String> {
-    guarded(|| bridge::screen_id_token(request))
+fn webhook_screen_id_token(request: &str, secrets: Vec<String>) -> PyResult<String> {
+    let secrets = held(&secrets, &[]);
+    guarded(|| bridge::screen_id_token(request, &lent(&secrets)))
 }
 
 /// Checks the token Microsoft's Bot Framework sent with the delivery the
-/// JSON `request` describes, under the rules of its cloud for its bot,
-/// with the keys of its set endorsed for its channel.
+/// JSON `request` describes, each secret of a header it names the one at
+/// its place in `secrets`, under the rules of its cloud for its bot, with
+/// the keys of its set endorsed for its channel.
 #[cfg(feature = "webhook-id-token")]
 #[pyfunction]
-fn webhook_check_bot_framework(request: &str) -> PyResult<IdToken> {
-    guarded(|| bridge::check_bot_framework(request).map(IdToken))
+fn webhook_check_bot_framework(request: &str, secrets: Vec<String>) -> PyResult<IdToken> {
+    let secrets = held(&secrets, &[]);
+    guarded(|| bridge::check_bot_framework(request, &lent(&secrets)).map(IdToken))
 }
 
 /// Whether `name` names an algorithm an ID token is checked with, as JWS
@@ -136,9 +149,11 @@ fn webhook_is_token_algorithm(name: &str) -> PyResult<bool> {
 }
 
 /// The headers that sign the delivery the JSON `request` describes, whose
-/// body is `body`, as a JSON list of `[name, value]`.
+/// body is `body`, with the key it names the one at its place in
+/// `secrets`, as a JSON list of `[name, value]`.
 #[cfg(feature = "webhook-sign")]
 #[pyfunction]
-fn webhook_sign(request: &str, body: &[u8]) -> PyResult<String> {
-    guarded(|| bridge::sign(request, body))
+fn webhook_sign(request: &str, body: &[u8], secrets: Vec<String>) -> PyResult<String> {
+    let secrets = held(&secrets, &[]);
+    guarded(|| bridge::sign(request, body, &lent(&secrets)))
 }
