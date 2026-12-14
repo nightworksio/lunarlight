@@ -24,7 +24,7 @@ use tokio::task::JoinSet;
 
 use crate::body::respond;
 use crate::notes::Notes;
-use crate::task::stopped;
+use crate::task::{isolated, stopped};
 
 /// How long a listener that failed to accept a connection rests before it
 /// tries again: a process out of file descriptors fails every accept until
@@ -35,6 +35,11 @@ const ACCEPT_PAUSE: Duration = Duration::from_secs(1);
 /// has answered: what is due by then, such as a batch of spans whose oldest
 /// has waited its most, waits no longer than this past it.
 const AFTERWARDS: Duration = Duration::from_secs(1);
+
+/// How long the work an application does once it has answered is given as
+/// the process stops, after the work under way is done or cut: what is held
+/// is sent then, however the grace was spent.
+const LAST: Duration = Duration::from_secs(5);
 
 /// What hands over the connections a process accepts.
 pub(crate) trait Listener {
@@ -72,8 +77,9 @@ pub(crate) struct Background {
 /// streams.
 ///
 /// The work `app` does once it has answered is done each second, beside
-/// the connections, and once more as the process stops, within the grace,
-/// for all that is held.
+/// the connections, and once more as the process stops, for all that is
+/// held: after the work under way is done or its grace is spent, for at
+/// most [`LAST`].
 pub(crate) async fn serve<C, L>(
     app: Arc<App<C>>,
     mut listener: L,
@@ -92,6 +98,7 @@ pub(crate) async fn serve<C, L>(
     after.spawn(afterwards(
         Arc::clone(&app),
         background.stopping.subscribe(),
+        notes.clone(),
     ));
     let mut stop = pin!(stop);
     loop {
@@ -141,10 +148,6 @@ pub(crate) async fn serve<C, L>(
         while connections.join_next().await.is_some() {}
         while tasks.join_next().await.is_some() {}
         while after.join_next().await.is_some() {}
-        // The process ends once this is done, so what is held is done now.
-        if let Some(work) = app.afterwards(Then::Stops) {
-            work.await;
-        }
     };
     let raced = first(drained, tokio::time::sleep(grace)).await;
     match raced {
@@ -159,6 +162,21 @@ pub(crate) async fn serve<C, L>(
             ),
         ),
     }
+    connections.abort_all();
+    background.tasks.abort_all();
+    after.abort_all();
+    // The process ends once this is done, so what is held is done now,
+    // whether the work under way was done or cut.
+    let last = first(answered(&app, Then::Stops, notes), tokio::time::sleep(LAST)).await;
+    if let Raced::Other(()) = last {
+        notes.write(
+            Level::Warning,
+            &format!(
+                "the work after the answers was cut after {} ms",
+                LAST.as_millis()
+            ),
+        );
+    }
 }
 
 /// Does the work `app` does once it has answered, as each [`AFTERWARDS`]
@@ -168,15 +186,38 @@ pub(crate) async fn serve<C, L>(
 /// The work is asked for on a timer, not after each answer, so a process
 /// that answers many requests at once sends what they kept together; and
 /// once more as the process stops, by [`serve`], for all that is held.
-async fn afterwards<C: Send + Sync + 'static>(app: Arc<App<C>>, told: watch::Receiver<bool>) {
+async fn afterwards<C: Send + Sync + 'static>(
+    app: Arc<App<C>>,
+    told: watch::Receiver<bool>,
+    notes: Notes,
+) {
     let mut stop = pin!(stopped(told));
     loop {
         if let Raced::One(()) = first(stop.as_mut(), tokio::time::sleep(AFTERWARDS)).await {
             return;
         }
-        if let Some(work) = app.afterwards(Then::Runs) {
+        answered(&app, Then::Runs, &notes).await;
+    }
+}
+
+/// Does the work `app` does once it has answered, `then` saying whether the
+/// process goes on, as a task of its own: work that panics ends itself
+/// alone, and is noted, and the next is asked for all the same. The work
+/// is asked for inside the task too, as what asks for it is a feature
+/// crate's code.
+async fn answered<C: Send + Sync + 'static>(app: &Arc<App<C>>, then: Then, notes: &Notes) {
+    let app = Arc::clone(app);
+    let done = isolated(async move {
+        if let Some(work) = app.afterwards(then) {
             work.await;
         }
+    })
+    .await;
+    if done.is_none() {
+        notes.write(
+            Level::Error,
+            "the work after the answers stopped with a panic",
+        );
     }
 }
 

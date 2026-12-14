@@ -243,3 +243,73 @@ async fn the_work_after_the_answers_is_done_each_second_and_once_more_as_the_pro
     }
     assert_eq!(thens, [Then::Runs, Then::Runs, Then::Stops]);
 }
+
+#[tokio::test(start_paused = true)]
+async fn what_is_held_is_sent_as_the_process_stops_though_its_grace_was_spent() {
+    let (told, mut telling) = mpsc::unbounded_channel();
+    let (entered, mut entering) = mpsc::unbounded_channel();
+    let app = App::new(())
+        .get("/slow", move || {
+            entered.send(()).ok();
+            std::future::pending::<&'static str>()
+        })
+        .unwrap()
+        .after(Told(told));
+    let (client, server) = connected(SLOW).await;
+    let listener = Given(VecDeque::from([Ok(server)]));
+    let (notes, _said) = sent();
+    let (stop, stopped) = oneshot::channel::<()>();
+    let stop_told = async {
+        stopped.await.ok();
+    };
+    let grace = Duration::from_millis(100);
+    let serving = serve(Arc::new(app), listener, stop_told, idle(), grace, &notes);
+    let asking = async {
+        entering.recv().await.unwrap();
+        stop.send(()).ok();
+        answer(client).await
+    };
+    tokio::join!(serving, asking);
+    let mut thens = Vec::new();
+    while let Ok(then) = telling.try_recv() {
+        thens.push(then);
+    }
+    assert_eq!(thens.last(), Some(&Then::Stops));
+}
+
+/// Work after the answers that panics each time it is asked for while the
+/// process goes on, and is told as it stops.
+struct Panicking(mpsc::UnboundedSender<Then>);
+
+impl After for Panicking {
+    fn after(&self, then: Then) -> Option<Boxed<'static, ()>> {
+        assert_eq!(
+            then,
+            Then::Stops,
+            "the work panics while the process goes on"
+        );
+        let told = self.0.clone();
+        Some(Box::pin(async move {
+            told.send(then).ok();
+            panic!("the work panics as the process stops, after it is told");
+        }))
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn work_after_the_answers_that_panics_is_noted_and_the_process_goes_on() {
+    let (told, mut telling) = mpsc::unbounded_channel();
+    let app = hello().after(Panicking(told));
+    let (notes, mut said) = sent();
+    let stop = tokio::time::sleep(Duration::from_millis(2_500));
+    let listener = Given(VecDeque::new());
+    serve(Arc::new(app), listener, stop, idle(), SECOND, &notes).await;
+    assert_eq!(telling.try_recv(), Ok(Then::Stops));
+    let mut lines = Vec::new();
+    while let Ok(line) = said.try_recv() {
+        lines.push(line);
+    }
+    let panicked = "error the work after the answers stopped with a panic";
+    assert_eq!(lines.iter().filter(|line| *line == panicked).count(), 3);
+    assert!(lines.contains(&"info stopped".to_owned()));
+}
