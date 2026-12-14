@@ -38,7 +38,12 @@ mod tests {
                 Some(cause) => format!("{refusal} ({cause})"),
                 None => refusal.to_string(),
             };
-            assert_eq!(explained.detail(), Some(detail.as_str()), "{}", refusal.kind());
+            assert_eq!(
+                explained.detail(),
+                Some(detail.as_str()),
+                "{}",
+                refusal.kind()
+            );
             assert_eq!(
                 [explained.what(), explained.means(), explained.todo()],
                 refusal.explanation()
@@ -86,6 +91,9 @@ mod tests {
             AuthRefusal::Unrandom.explain(REFUSED).what(),
             "The application could not draw a random value."
         );
-        assert_eq!(AuthRefusal::Unrandom.explain(REFUSED).todo(), "Try again later.");
+        assert_eq!(
+            AuthRefusal::Unrandom.explain(REFUSED).todo(),
+            "Try again later."
+        );
     }
 }

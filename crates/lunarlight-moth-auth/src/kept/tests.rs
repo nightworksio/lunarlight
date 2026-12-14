@@ -31,7 +31,11 @@ fn a_record_is_put_where_nothing_is_and_never_over_another() {
         Err(AuthRefusal::Unrandom)
     );
     assert_eq!(run(read(&kv, &key)).unwrap().unwrap().value, b"{}");
-    assert!(run(read(&kv, &Place::new("auth", "flow").key("u"))).unwrap().is_none());
+    assert!(
+        run(read(&kv, &Place::new("auth", "flow").key("u")))
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[test]
@@ -62,7 +66,10 @@ fn a_store_that_does_not_answer_is_refused_by_its_side() {
         failed: lunarlight_store::FailedKind::Unavailable,
     };
     kv.fail_next(StoreError::unavailable("down"));
-    assert_eq!(run(put(&kv, &key, "{}".to_owned())), Err(unavailable.clone()));
+    assert_eq!(
+        run(put(&kv, &key, "{}".to_owned())),
+        Err(unavailable.clone())
+    );
     kv.fail_next(StoreError::unavailable("down"));
     assert_eq!(run(read(&kv, &key)).err(), Some(unavailable.clone()));
     kv.fail_next(StoreError::unavailable("down"));
@@ -106,7 +113,10 @@ fn a_record_is_read_as_one_object_with_each_key_once() {
     assert_eq!(record.number("flag"), None);
     assert_eq!(record.text("missing"), None);
     assert_eq!(record.raw("missing"), None);
-    assert!(Record::read(r#"{"a":1,"a":2}"#).is_none(), "a key given twice");
+    assert!(
+        Record::read(r#"{"a":1,"a":2}"#).is_none(),
+        "a key given twice"
+    );
     assert!(Record::read("[1]").is_none(), "no object");
     assert!(Record::read("{").is_none(), "no JSON");
     assert_eq!(
@@ -142,7 +152,9 @@ impl Kv for Failing<'_> {
         &self,
         key: &[String],
     ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
-        let left = self.reads.fetch_update(SeqCst, SeqCst, |left| left.checked_sub(1));
+        let left = self
+            .reads
+            .fetch_update(SeqCst, SeqCst, |left| left.checked_sub(1));
         async move {
             if left.is_err() {
                 return down();
@@ -194,7 +206,9 @@ impl Kv for Busy<'_> {
         &self,
         key: &[String],
     ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
-        let writes = self.writes.fetch_update(SeqCst, SeqCst, |left| left.checked_sub(1));
+        let writes = self
+            .writes
+            .fetch_update(SeqCst, SeqCst, |left| left.checked_sub(1));
         async move {
             let read = self.kv.get(key).await?;
             if let (Ok(_), Some(stamped)) = (writes, &read) {

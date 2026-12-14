@@ -52,7 +52,10 @@ fn a_request_with_no_bearer_token_is_asked_for_one() {
     let ports = Ports::seeded(1);
     let none = run(bearers().check(&crypto(), &ports.clock, &HeaderMap::new()));
     assert_eq!(none, Err(AuthRefusal::NoBearer));
-    assert_eq!(checked(&ports, "Basic YWxhZGRpbjpvcGVuc2VzYW1l"), Err(AuthRefusal::NoBearer));
+    assert_eq!(
+        checked(&ports, "Basic YWxhZGRpbjpvcGVuc2VzYW1l"),
+        Err(AuthRefusal::NoBearer)
+    );
 }
 
 #[test]
@@ -63,13 +66,19 @@ fn a_token_that_is_refused_is_refused_by_its_kind() {
     let other_purpose = format!("Bearer {other_purpose}");
     assert_eq!(checked(&ports, &other_purpose), refused(Kind::WrongPurpose));
     let other_key = minted(&ports, "api-2", "api", "account-7");
-    assert_eq!(checked(&ports, &format!("Bearer {other_key}")), refused(Kind::UnknownKey));
+    assert_eq!(
+        checked(&ports, &format!("Bearer {other_key}")),
+        refused(Kind::UnknownKey)
+    );
     assert_eq!(checked(&ports, "Bearer abc"), refused(Kind::Malformed));
     let token = minted(&ports, "api-1", "api", "account-7");
     let tampered = format!("Bearer {token}x");
     assert!(checked(&ports, &tampered).is_err());
     ports.later(LEEWAY.as_secs().saturating_add(3600));
-    assert_eq!(checked(&ports, &format!("Bearer {token}")), refused(Kind::Expired));
+    assert_eq!(
+        checked(&ports, &format!("Bearer {token}")),
+        refused(Kind::Expired)
+    );
 }
 
 #[test]
@@ -84,8 +93,15 @@ fn an_authorization_that_cannot_be_read_or_is_there_twice_is_malformed() {
         ("authorization", bearer.as_str()),
         ("authorization", bearer.as_str()),
     ]);
-    assert_eq!(run(bearers().check(&crypto(), &ports.clock, &twice)), malformed);
-    assert_eq!(checked(&ports, "Bearer"), malformed, "the scheme with no token");
+    assert_eq!(
+        run(bearers().check(&crypto(), &ports.clock, &twice)),
+        malformed
+    );
+    assert_eq!(
+        checked(&ports, "Bearer"),
+        malformed,
+        "the scheme with no token"
+    );
     assert_eq!(checked(&ports, "Bearer realm=\"api\""), malformed);
     assert_eq!(checked(&ports, "Bearer a b"), malformed);
 }

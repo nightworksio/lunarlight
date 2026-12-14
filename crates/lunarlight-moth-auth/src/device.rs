@@ -148,7 +148,12 @@ impl Provider {
         let (code, interval, next) = {
             let record = Record::read(held.record()).ok_or(AuthRefusal::NoFlow)?;
             (
-                Secret::new(record.text("device_code").ok_or(AuthRefusal::NoFlow)?.to_owned()),
+                Secret::new(
+                    record
+                        .text("device_code")
+                        .ok_or(AuthRefusal::NoFlow)?
+                        .to_owned(),
+                ),
                 record.number("interval").ok_or(AuthRefusal::NoFlow)?,
                 record.number("next").ok_or(AuthRefusal::NoFlow)?,
             )
@@ -184,7 +189,9 @@ impl Provider {
             Ok(None) => polling.interval(),
             Err(error) if error.reason() == oauth::Reason::Busy => {
                 let waited = polling.timed_out();
-                error.retry_after().map_or(waited, |asked| asked.max(waited))
+                error
+                    .retry_after()
+                    .map_or(waited, |asked| asked.max(waited))
             }
             Ok(Some(token)) => {
                 Flow::end(kv, &held).await?;

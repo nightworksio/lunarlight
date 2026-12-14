@@ -80,10 +80,16 @@ fn a_planted_session_id_is_never_the_one_signed_in_under() {
     let sessions = Sessions::new();
     // An id nobody was given is refused, and no session is made for it.
     let planted = headers(&[("cookie", "__Host-session=chosen-by-an-attacker")]);
-    assert_eq!(loaded(&ports, &sessions, &planted), Err(AuthRefusal::NoSession));
+    assert_eq!(
+        loaded(&ports, &sessions, &planted),
+        Err(AuthRefusal::NoSession)
+    );
     let signed_in = started(&ports, &sessions, &planted, "victim");
     assert_ne!(signed_in.cookie().value().expose(), "chosen-by-an-attacker");
-    assert_eq!(loaded(&ports, &sessions, &planted), Err(AuthRefusal::NoSession));
+    assert_eq!(
+        loaded(&ports, &sessions, &planted),
+        Err(AuthRefusal::NoSession)
+    );
     // An attacker's own session, planted in the victim's browser, is ended
     // as the victim signs in, and the victim's is under an id of its own.
     let attackers = started(&ports, &sessions, &HeaderMap::new(), "attacker");
@@ -93,7 +99,10 @@ fn a_planted_session_id_is_never_the_one_signed_in_under() {
         victims.cookie().value().expose(),
         attackers.cookie().value().expose()
     );
-    assert_eq!(loaded(&ports, &sessions, &fixed), Err(AuthRefusal::NoSession));
+    assert_eq!(
+        loaded(&ports, &sessions, &fixed),
+        Err(AuthRefusal::NoSession)
+    );
     let found = loaded(&ports, &sessions, &carrying(victims.cookie())).unwrap();
     assert_eq!(found.unwrap().subject(), "victim");
 }
@@ -107,7 +116,10 @@ fn a_stolen_cookie_is_of_no_use_once_the_session_is_rotated() {
     ports.later(3600);
     let session = loaded(&ports, &sessions, &stolen).unwrap().unwrap();
     let rotated = run(sessions.rotate(&ports.kv, &ports.random, &ports.clock, &session)).unwrap();
-    assert_eq!(loaded(&ports, &sessions, &stolen), Err(AuthRefusal::NoSession));
+    assert_eq!(
+        loaded(&ports, &sessions, &stolen),
+        Err(AuthRefusal::NoSession)
+    );
     assert_ne!(rotated.session().csrf(), session.csrf());
     assert_eq!(rotated.session().subject(), "account-7");
     // The sign-in's time is kept, so the session ends when it would have,
@@ -135,7 +147,10 @@ fn a_session_left_unused_for_its_idle_time_is_ended() {
     ports.later(599);
     assert!(loaded(&ports, &sessions, &browser).unwrap().is_some());
     ports.later(600);
-    assert_eq!(loaded(&ports, &sessions, &browser), Err(AuthRefusal::SessionIdle));
+    assert_eq!(
+        loaded(&ports, &sessions, &browser),
+        Err(AuthRefusal::SessionIdle)
+    );
     assert_eq!(
         loaded(&ports, &sessions, &browser),
         Err(AuthRefusal::NoSession),
@@ -157,8 +172,14 @@ fn a_session_older_than_its_absolute_lifetime_is_ended_however_much_it_is_used()
         assert!(loaded(&ports, &sessions, &browser).unwrap().is_some());
     }
     ports.later(1);
-    assert_eq!(loaded(&ports, &sessions, &browser), Err(AuthRefusal::SessionExpired));
-    assert_eq!(loaded(&ports, &sessions, &browser), Err(AuthRefusal::NoSession));
+    assert_eq!(
+        loaded(&ports, &sessions, &browser),
+        Err(AuthRefusal::SessionExpired)
+    );
+    assert_eq!(
+        loaded(&ports, &sessions, &browser),
+        Err(AuthRefusal::NoSession)
+    );
 }
 
 #[test]
@@ -170,20 +191,38 @@ fn a_session_is_written_as_used_at_most_once_a_minute() {
     let stamp = || run(ports.kv.list(&[])).unwrap()[0].value.clone();
     let first = stamp();
     ports.later(59);
-    assert_eq!(loaded(&ports, &sessions, &browser).unwrap().unwrap().seen(), NOW);
+    assert_eq!(
+        loaded(&ports, &sessions, &browser).unwrap().unwrap().seen(),
+        NOW
+    );
     assert_eq!(stamp(), first, "not written within the minute");
     ports.later(1);
-    assert_eq!(loaded(&ports, &sessions, &browser).unwrap().unwrap().seen(), NOW + 60);
+    assert_eq!(
+        loaded(&ports, &sessions, &browser).unwrap().unwrap().seen(),
+        NOW + 60
+    );
     assert_ne!(stamp(), first);
     // A session idle for less than two minutes is written at half of it.
     let short = Sessions::new().idle(Duration::from_secs(40));
-    let started = run(short.start(&ports.kv, &ports.random, &ports.clock, &HeaderMap::new(), "a"))
-        .unwrap();
+    let started = run(short.start(
+        &ports.kv,
+        &ports.random,
+        &ports.clock,
+        &HeaderMap::new(),
+        "a",
+    ))
+    .unwrap();
     let browser = carrying(started.cookie());
     ports.later(19);
-    assert_eq!(loaded(&ports, &short, &browser).unwrap().unwrap().seen(), NOW + 60);
+    assert_eq!(
+        loaded(&ports, &short, &browser).unwrap().unwrap().seen(),
+        NOW + 60
+    );
     ports.later(1);
-    assert_eq!(loaded(&ports, &short, &browser).unwrap().unwrap().seen(), NOW + 80);
+    assert_eq!(
+        loaded(&ports, &short, &browser).unwrap().unwrap().seen(),
+        NOW + 80
+    );
 }
 
 #[test]
@@ -194,7 +233,9 @@ fn a_use_another_request_wrote_first_is_not_written_again() {
     let browser = carrying(started.cookie());
     ports.later(60);
     let racing = Racing(&ports.kv);
-    let found = run(sessions.load(&racing, &ports.clock, &browser)).unwrap().unwrap();
+    let found = run(sessions.load(&racing, &ports.clock, &browser))
+        .unwrap()
+        .unwrap();
     assert_eq!(found.seen(), NOW, "the other request's write stands");
 }
 
@@ -224,14 +265,26 @@ fn a_cookie_twice_or_a_record_that_is_no_session_is_no_session() {
     let id = started.cookie().value().expose();
     let twice = format!("__Host-session={id}; __Host-session=other");
     let twice = headers(&[("cookie", twice.as_str())]);
-    assert_eq!(loaded(&ports, &sessions, &twice), Err(AuthRefusal::NoSession));
+    assert_eq!(
+        loaded(&ports, &sessions, &twice),
+        Err(AuthRefusal::NoSession)
+    );
     let key = Place::new("auth", "session").key("garbled");
     run(ports.kv.set_if(&key, b"{\"subject\":7}".to_vec(), None)).unwrap();
     let garbled = headers(&[("cookie", "__Host-session=garbled")]);
-    assert_eq!(loaded(&ports, &sessions, &garbled), Err(AuthRefusal::NoSession));
-    assert!(run(ports.kv.get(&key)).unwrap().is_none(), "removed as it was found");
+    assert_eq!(
+        loaded(&ports, &sessions, &garbled),
+        Err(AuthRefusal::NoSession)
+    );
+    assert!(
+        run(ports.kv.get(&key)).unwrap().is_none(),
+        "removed as it was found"
+    );
     run(ports.kv.set_if(&key, vec![0xff], None)).unwrap();
-    assert_eq!(loaded(&ports, &sessions, &garbled), Err(AuthRefusal::NoSession));
+    assert_eq!(
+        loaded(&ports, &sessions, &garbled),
+        Err(AuthRefusal::NoSession)
+    );
 }
 
 #[test]
@@ -306,10 +359,15 @@ fn a_session_shows_whose_it_is_and_never_its_id_or_token() {
 /// The application of the tests that take a session by its extractors.
 fn app() -> App<()> {
     App::new(())
-        .get("/me", |session: Session| async move { session.subject().to_owned() })
+        .get("/me", |session: Session| async move {
+            session.subject().to_owned()
+        })
         .unwrap()
         .get("/", |MaybeSession(session): MaybeSession| async move {
-            session.map_or_else(|| "anyone".to_owned(), |session| session.subject().to_owned())
+            session.map_or_else(
+                || "anyone".to_owned(),
+                |session| session.subject().to_owned(),
+            )
         })
         .unwrap()
 }
@@ -328,7 +386,10 @@ fn asked(
     *request.headers_mut() = browser.clone();
     run(sessions.admit(&ports.kv, &ports.clock, &mut request));
     let response = run(app().answer(request));
-    (response.status(), String::from_utf8(response.body().clone()).unwrap())
+    (
+        response.status(),
+        String::from_utf8(response.body().clone()).unwrap(),
+    )
 }
 
 #[test]
@@ -341,17 +402,31 @@ fn a_handler_takes_the_session_a_request_was_admitted_with() {
     assert_eq!(asked(&ports, &sessions, "/me", &browser), signed_in);
     assert_eq!(asked(&ports, &sessions, "/", &browser), signed_in);
     let none = HeaderMap::new();
-    assert_eq!(asked(&ports, &sessions, "/me", &none).0, StatusCode::UNAUTHORIZED);
-    assert_eq!(asked(&ports, &sessions, "/", &none), (StatusCode::OK, "anyone".to_owned()));
+    assert_eq!(
+        asked(&ports, &sessions, "/me", &none).0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        asked(&ports, &sessions, "/", &none),
+        (StatusCode::OK, "anyone".to_owned())
+    );
     ports.later(600);
-    assert_eq!(asked(&ports, &sessions, "/", &browser), (StatusCode::OK, "anyone".to_owned()));
-    assert_eq!(asked(&ports, &sessions, "/me", &browser).0, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        asked(&ports, &sessions, "/", &browser),
+        (StatusCode::OK, "anyone".to_owned())
+    );
+    assert_eq!(
+        asked(&ports, &sessions, "/me", &browser).0,
+        StatusCode::UNAUTHORIZED
+    );
 }
 
 #[test]
 fn a_request_with_no_session_cookie_is_admitted_as_it_is() {
     let ports = Ports::seeded(1);
-    let mut request = http::Request::get("https://notes.example/").body(()).unwrap();
+    let mut request = http::Request::get("https://notes.example/")
+        .body(())
+        .unwrap();
     run(Sessions::new().admit(&ports.kv, &ports.clock, &mut request));
     assert!(request.extensions().get::<Admitted>().is_none());
     let planted = headers(&[("cookie", "__Host-session=planted")]);
@@ -366,7 +441,9 @@ fn a_request_with_no_session_cookie_is_admitted_as_it_is() {
 #[test]
 fn the_session_extractor_refuses_with_what_its_cookie_was_refused_for() {
     let incoming = |admitted: Option<Admitted>| {
-        let mut request = http::Request::get("https://notes.example/").body(()).unwrap();
+        let mut request = http::Request::get("https://notes.example/")
+            .body(())
+            .unwrap();
         if let Some(admitted) = admitted {
             request.extensions_mut().insert(admitted);
         }
@@ -377,13 +454,18 @@ fn the_session_extractor_refuses_with_what_its_cookie_was_refused_for() {
     let started = started(&ports, &sessions, &HeaderMap::new(), "account-7");
     let session = started.session().clone();
     let app = App::new(())
-        .get("/", |session: Session| async move { session.subject().to_owned() })
+        .get("/", |session: Session| async move {
+            session.subject().to_owned()
+        })
         .unwrap();
     let answer = |request: http::Request<()>| {
         let (parts, ()) = request.into_parts();
         run(app.answer(http::Request::from_parts(parts, Vec::<u8>::new())))
     };
-    assert_eq!(answer(incoming(Some(Admitted(Ok(session))))).status(), StatusCode::OK);
+    assert_eq!(
+        answer(incoming(Some(Admitted(Ok(session))))).status(),
+        StatusCode::OK
+    );
     assert_eq!(answer(incoming(None)).status(), StatusCode::UNAUTHORIZED);
     let refused = answer(incoming(Some(Admitted(Err(AuthRefusal::Store {
         failed: lunarlight_store::FailedKind::Unavailable,

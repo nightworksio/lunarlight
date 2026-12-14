@@ -14,7 +14,10 @@ fn codes() -> lunarlight_http::Response {
     let codes = New::Object(vec![
         ("device_code", New::String("device-1")),
         ("user_code", New::String("WDJB-MJHT")),
-        ("verification_uri", New::String("https://id.example/activate")),
+        (
+            "verification_uri",
+            New::String("https://id.example/activate"),
+        ),
         (
             "verification_uri_complete",
             New::String("https://id.example/activate?user_code=WDJB-MJHT"),
@@ -77,11 +80,18 @@ fn a_device_is_shown_its_user_code_and_never_its_device_code() {
     assert_eq!(begun.interval(), Duration::from_secs(5));
     let cookie = begun.cookie();
     assert_eq!(cookie.name(), DEVICE_COOKIE);
-    assert_eq!(cookie.max_age_seconds(), Some(900), "as long as the codes last");
+    assert_eq!(
+        cookie.max_age_seconds(),
+        Some(900),
+        "as long as the codes last"
+    );
     let kept = run(ports.kv.list(&["auth".to_owned(), "device".to_owned()])).unwrap();
     assert_eq!(kept.len(), 1);
     let shown = format!("{begun:?}");
-    assert!(shown.starts_with("DeviceBegun { verification_uri: "), "{shown}");
+    assert!(
+        shown.starts_with("DeviceBegun { verification_uri: "),
+        "{shown}"
+    );
     assert!(shown.contains("cookie: SetCookie {"), "{shown}");
     assert!(!shown.contains("WDJB-MJHT"));
     assert!(!shown.contains("device-1"));
@@ -104,12 +114,20 @@ fn a_device_is_signed_in_once_answered_and_asks_no_more_often_than_allowed() {
     ports.later(2);
     assert_eq!(waits(polled(&ports, &provider, &http, &begun)), 3);
     ports.later(3);
-    assert_eq!(waits(polled(&ports, &provider, &http, &begun)), 5, "pending");
+    assert_eq!(
+        waits(polled(&ports, &provider, &http, &begun)),
+        5,
+        "pending"
+    );
     assert_eq!(http.sent().len(), 1);
     ports.later(4);
     assert_eq!(waits(polled(&ports, &provider, &http, &begun)), 1);
     ports.later(1);
-    assert_eq!(waits(polled(&ports, &provider, &http, &begun)), 10, "slower by five");
+    assert_eq!(
+        waits(polled(&ports, &provider, &http, &begun)),
+        10,
+        "slower by five"
+    );
     ports.later(9);
     assert_eq!(waits(polled(&ports, &provider, &http, &begun)), 1);
     assert_eq!(http.sent().len(), 2);
@@ -125,7 +143,10 @@ fn a_device_is_signed_in_once_answered_and_asks_no_more_often_than_allowed() {
     // The device code was sent each time, and is exchanged once.
     let body = String::from_utf8(http.sent()[2].body.clone()).unwrap();
     assert!(body.contains("device_code=device-1"));
-    assert_eq!(polled(&ports, &provider, &http, &begun).unwrap_err(), AuthRefusal::NoFlow);
+    assert_eq!(
+        polled(&ports, &provider, &http, &begun).unwrap_err(),
+        AuthRefusal::NoFlow
+    );
     http.finish().unwrap();
 }
 
@@ -169,7 +190,11 @@ fn two_pages_that_ask_at_once_ask_the_provider_once_and_keep_the_sign_in() {
         panic!("signed in");
     };
     assert_eq!(signed_in.subject(), Some("person-1"));
-    assert_eq!(*waited.lock().unwrap(), Some(5), "the other page waits the interval out");
+    assert_eq!(
+        *waited.lock().unwrap(),
+        Some(5),
+        "the other page waits the interval out"
+    );
     unasked.finish().unwrap();
     granting.finish().unwrap();
 }
@@ -185,9 +210,17 @@ fn a_provider_that_is_busy_is_asked_less_often() {
         .answering(Method::Post, TOKEN, answer(429, ""))
         .answering(Method::Post, TOKEN, busy);
     ports.later(5);
-    assert_eq!(waits(polled(&ports, &provider, &http, &begun)), 10, "twice the interval");
+    assert_eq!(
+        waits(polled(&ports, &provider, &http, &begun)),
+        10,
+        "twice the interval"
+    );
     ports.later(10);
-    assert_eq!(waits(polled(&ports, &provider, &http, &begun)), 30, "as long as it asked");
+    assert_eq!(
+        waits(polled(&ports, &provider, &http, &begun)),
+        30,
+        "as long as it asked"
+    );
     http.finish().unwrap();
 }
 
@@ -206,7 +239,10 @@ fn a_person_who_refuses_or_codes_that_run_out_end_the_sign_in() {
                 code: Some(code.to_owned())
             }
         );
-        assert_eq!(polled(&ports, &provider, &http, &begun).unwrap_err(), AuthRefusal::NoFlow);
+        assert_eq!(
+            polled(&ports, &provider, &http, &begun).unwrap_err(),
+            AuthRefusal::NoFlow
+        );
         http.finish().unwrap();
     }
     let begun = begun(&ports, &provider);
@@ -218,7 +254,10 @@ fn a_person_who_refuses_or_codes_that_run_out_end_the_sign_in() {
             reason: oauth::Reason::Malformed
         }
     );
-    assert_eq!(polled(&ports, &provider, &http, &begun).unwrap_err(), AuthRefusal::NoFlow);
+    assert_eq!(
+        polled(&ports, &provider, &http, &begun).unwrap_err(),
+        AuthRefusal::NoFlow
+    );
     http.finish().unwrap();
 }
 
@@ -229,12 +268,19 @@ fn a_token_endpoint_that_does_not_answer_is_asked_again() {
     let begun = begun(&ports, &provider);
     let http = ScriptedHttp::default().failing(Method::Post, TOKEN, UnansweredKind::TimedOut);
     ports.later(5);
-    assert_eq!(polled(&ports, &provider, &http, &begun).unwrap_err(), AuthRefusal::Unreachable);
+    assert_eq!(
+        polled(&ports, &provider, &http, &begun).unwrap_err(),
+        AuthRefusal::Unreachable
+    );
     http.finish().unwrap();
     // The turn it took stands, so the provider is asked again once its
     // interval has passed.
     let http = ScriptedHttp::default().answering(Method::Post, TOKEN, pending());
-    assert_eq!(waits(polled(&ports, &provider, &http, &begun)), 5, "the flow stands");
+    assert_eq!(
+        waits(polled(&ports, &provider, &http, &begun)),
+        5,
+        "the flow stands"
+    );
     assert!(http.sent().is_empty());
     ports.later(5);
     assert_eq!(waits(polled(&ports, &provider, &http, &begun)), 5);
@@ -253,8 +299,14 @@ fn a_device_whose_codes_ran_out_or_another_page_finds_no_sign_in() {
         run(provider.poll_device(&ports.kv, &http, &verifier, &ports.clock, &other, &keys));
     assert_eq!(elsewhere.unwrap_err(), AuthRefusal::NoFlow);
     ports.later(900);
-    assert_eq!(polled(&ports, &provider, &http, &begun).unwrap_err(), AuthRefusal::FlowExpired);
-    assert_eq!(polled(&ports, &provider, &http, &begun).unwrap_err(), AuthRefusal::NoFlow);
+    assert_eq!(
+        polled(&ports, &provider, &http, &begun).unwrap_err(),
+        AuthRefusal::FlowExpired
+    );
+    assert_eq!(
+        polled(&ports, &provider, &http, &begun).unwrap_err(),
+        AuthRefusal::NoFlow
+    );
     http.finish().unwrap();
 }
 
@@ -265,8 +317,14 @@ fn an_id_token_a_device_is_granted_is_checked() {
     let begun = begun(&ports, &provider);
     let http = ScriptedHttp::default().answering(Method::Post, TOKEN, granted(None));
     ports.later(5);
-    assert_eq!(polled(&ports, &provider, &http, &begun).unwrap_err(), AuthRefusal::NoIdToken);
-    assert_eq!(polled(&ports, &provider, &http, &begun).unwrap_err(), AuthRefusal::NoFlow);
+    assert_eq!(
+        polled(&ports, &provider, &http, &begun).unwrap_err(),
+        AuthRefusal::NoIdToken
+    );
+    assert_eq!(
+        polled(&ports, &provider, &http, &begun).unwrap_err(),
+        AuthRefusal::NoFlow
+    );
     http.finish().unwrap();
 }
 
@@ -297,10 +355,16 @@ fn no_device_is_begun_without_an_endpoint_codes_or_random_bytes() {
     );
     refused.finish().unwrap();
     let silent = ScriptedHttp::default().failing(Method::Post, DEVICE, UnansweredKind::TimedOut);
-    assert_eq!(begin(&device(), &silent, &ports.random), AuthRefusal::Unreachable);
+    assert_eq!(
+        begin(&device(), &silent, &ports.random),
+        AuthRefusal::Unreachable
+    );
     silent.finish().unwrap();
     let http = ScriptedHttp::default().answering(Method::Post, DEVICE, codes());
-    assert_eq!(begin(&device(), &http, &FakeRandom::of(Vec::new())), AuthRefusal::Unrandom);
+    assert_eq!(
+        begin(&device(), &http, &FakeRandom::of(Vec::new())),
+        AuthRefusal::Unrandom
+    );
     http.finish().unwrap();
     assert!(run(ports.kv.list(&[])).unwrap().is_empty());
 }

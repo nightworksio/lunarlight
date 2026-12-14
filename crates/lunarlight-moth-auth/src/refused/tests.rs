@@ -49,23 +49,71 @@ pub(crate) fn every() -> Vec<AuthRefusal> {
 fn each_refusal_has_its_own_kind_status_and_sentence() {
     let expected = [
         ("no_bearer", 401, "the request carries no bearer token"),
-        ("bearer", 401, "the request's bearer token is not one the application takes"),
-        ("no_session", 401, "the request carries no session the application holds"),
-        ("session_idle", 401, "the session was left unused for longer than it is kept"),
-        ("session_expired", 401, "the session is older than it is kept"),
-        ("cross_origin", 403, "the request was sent from another site"),
-        ("csrf_token", 403, "the request carries no token of its session's form"),
-        ("no_flow", 400, "no sign-in was begun in this browser that this answers"),
-        ("flow_expired", 400, "the sign-in this answers was begun too long ago"),
-        ("state", 400, "the browser came back with another state than it was sent with"),
-        ("callback", 400, "the browser came back without an answer that can be read"),
+        (
+            "bearer",
+            401,
+            "the request's bearer token is not one the application takes",
+        ),
+        (
+            "no_session",
+            401,
+            "the request carries no session the application holds",
+        ),
+        (
+            "session_idle",
+            401,
+            "the session was left unused for longer than it is kept",
+        ),
+        (
+            "session_expired",
+            401,
+            "the session is older than it is kept",
+        ),
+        (
+            "cross_origin",
+            403,
+            "the request was sent from another site",
+        ),
+        (
+            "csrf_token",
+            403,
+            "the request carries no token of its session's form",
+        ),
+        (
+            "no_flow",
+            400,
+            "no sign-in was begun in this browser that this answers",
+        ),
+        (
+            "flow_expired",
+            400,
+            "the sign-in this answers was begun too long ago",
+        ),
+        (
+            "state",
+            400,
+            "the browser came back with another state than it was sent with",
+        ),
+        (
+            "callback",
+            400,
+            "the browser came back without an answer that can be read",
+        ),
         ("denied", 403, "the provider would not sign the person in"),
         ("exchange", 502, "the provider answered with no token"),
         ("unreachable", 502, "nothing answered at the provider"),
         ("no_id_token", 502, "the provider answered with no ID token"),
-        ("id_token", 401, "the provider's ID token is not one the application takes"),
+        (
+            "id_token",
+            401,
+            "the provider's ID token is not one the application takes",
+        ),
         ("passkey", 401, "the passkey's answer does not hold"),
-        ("store", 503, "the store the application keeps sign-ins in did not answer"),
+        (
+            "store",
+            503,
+            "the store the application keeps sign-ins in did not answer",
+        ),
         ("unrandom", 503, "the host gave no random bytes"),
         (
             "setting",
@@ -115,7 +163,10 @@ fn a_refusal_answers_as_a_problem_with_a_bearer_challenge_where_a_token_was_aske
         assert_eq!(response.status(), status, "{}", refusal.kind());
         let document = String::from_utf8(response.body().clone()).unwrap();
         let kind = format!(r#","kind":"{}"}}"#, refusal.kind());
-        assert!(document.starts_with(r#"{"type":"about:blank","#), "{document}");
+        assert!(
+            document.starts_with(r#"{"type":"about:blank","#),
+            "{document}"
+        );
         assert!(document.ends_with(&kind), "{document}");
         assert_eq!(
             response.headers().get(http::header::CONTENT_TYPE).unwrap(),
@@ -190,5 +241,8 @@ fn a_refusal_shows_its_kind_and_its_cause_alone() {
         reason: lunarlight_token::Kind::Expired,
     };
     let shown = format!("{bearer:?}");
-    assert!(shown.starts_with("AuthRefusal { kind: \"bearer\", cause: Some("), "{shown}");
+    assert!(
+        shown.starts_with("AuthRefusal { kind: \"bearer\", cause: Some("),
+        "{shown}"
+    );
 }

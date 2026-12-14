@@ -230,7 +230,11 @@ impl Sessions {
             // A write lost to a request that wrote the session first loses
             // nothing: that one wrote it as used as late.
             let written = kv
-                .set_if(&session.key, touched.into_bytes(), Some(stamped.versionstamp))
+                .set_if(
+                    &session.key,
+                    touched.into_bytes(),
+                    Some(stamped.versionstamp),
+                )
                 .await
                 .map_err(|error| stored(&error))?;
             if written.is_some() {

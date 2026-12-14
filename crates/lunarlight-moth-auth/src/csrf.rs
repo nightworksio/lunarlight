@@ -225,7 +225,12 @@ impl<C: Holds<Csrf>> Extract<C> for SameOrigin {
             Some(Admitted(Err(_))) | None => None,
         };
         <C as Holds<Csrf>>::part(context)
-            .check(incoming.method(), incoming.headers(), incoming.body(), session)
+            .check(
+                incoming.method(),
+                incoming.headers(),
+                incoming.body(),
+                session,
+            )
             .map(|()| Self)
     }
 }

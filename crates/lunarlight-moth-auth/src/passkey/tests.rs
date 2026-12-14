@@ -57,8 +57,10 @@ fn answered(response: Vec<(&str, New<'_>)>) -> String {
 }
 
 fn registration() -> String {
-    let (client_data, attestation) =
-        (base64url(REGISTRATION_CLIENT_DATA), base64url(ATTESTATION_OBJECT));
+    let (client_data, attestation) = (
+        base64url(REGISTRATION_CLIENT_DATA),
+        base64url(ATTESTATION_OBJECT),
+    );
     answered(vec![
         ("clientDataJSON", New::String(&client_data)),
         ("attestationObject", New::String(&attestation)),
@@ -143,7 +145,10 @@ fn a_passkey_is_registered_by_the_browser_that_was_asked() {
         written(registered.cleared()),
         "__Host-passkey=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax"
     );
-    assert_eq!(registered.registered().record().id(), decode_hex(ID).unwrap());
+    assert_eq!(
+        registered.registered().record().id(),
+        decode_hex(ID).unwrap()
+    );
     let record = registered.into_record();
     assert_eq!(record.user(), b"user");
     assert!(run(ports.kv.list(&[])).unwrap().is_empty());
@@ -211,7 +216,13 @@ fn a_browser_that_names_no_ceremony_or_one_too_old_registers_nothing() {
     );
     ports.later(60);
     assert_eq!(
-        registered(&ports, &passkeys, &carrying(asked.cookie()), &registration()).unwrap_err(),
+        registered(
+            &ports,
+            &passkeys,
+            &carrying(asked.cookie()),
+            &registration()
+        )
+        .unwrap_err(),
         AuthRefusal::FlowExpired
     );
 }
@@ -225,10 +236,18 @@ fn a_person_signs_in_with_their_passkey_once() {
     let asked =
         run(passkeys.begin_authentication(&ports.kv, &random, &ports.clock, &[record.clone()]))
             .unwrap();
-    assert!(asked.options().contains(&base64url(AUTHENTICATION_CHALLENGE)));
+    assert!(
+        asked
+            .options()
+            .contains(&base64url(AUTHENTICATION_CHALLENGE))
+    );
     assert!(asked.options().contains(&base64url(ID)));
     let response = Passkeys::answer(authentication().as_bytes()).unwrap();
-    assert_eq!(response.id(), record.id(), "the record the application finds");
+    assert_eq!(
+        response.id(),
+        record.id(),
+        "the record the application finds"
+    );
     let browser = carrying(asked.cookie());
     let signed_in = signed_in(&ports, &passkeys, &browser, &record).unwrap();
     assert_eq!(
@@ -252,7 +271,13 @@ fn a_ceremony_answers_only_its_own_kind() {
     let signing_in =
         run(passkeys.begin_authentication(&ports.kv, &random, &ports.clock, &[])).unwrap();
     assert_eq!(
-        registered(&ports, &passkeys, &carrying(signing_in.cookie()), &registration()).unwrap_err(),
+        registered(
+            &ports,
+            &passkeys,
+            &carrying(signing_in.cookie()),
+            &registration()
+        )
+        .unwrap_err(),
         AuthRefusal::Passkey {
             reason: Kind::Ceremony
         }

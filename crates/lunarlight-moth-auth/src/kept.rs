@@ -136,7 +136,9 @@ impl<'t> Record<'t> {
     /// The record `text` holds, where it is one JSON object with each key
     /// once.
     pub(crate) fn read(text: &'t str) -> Option<Self> {
-        parse_object(text.as_bytes(), &Options::new()).ok().map(Self)
+        parse_object(text.as_bytes(), &Options::new())
+            .ok()
+            .map(Self)
     }
 
     /// The value of `name`, as JSON writes it.

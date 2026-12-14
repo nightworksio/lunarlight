@@ -145,7 +145,8 @@ impl Passkeys {
         C: Clock + ?Sized,
     {
         let ceremony = self.taken(kv, clock, headers).await?;
-        let response = RegistrationResponse::from_json(response).map_err(|error| refused(&error))?;
+        let response =
+            RegistrationResponse::from_json(response).map_err(|error| refused(&error))?;
         let registered = self
             .party
             .register(verifier, &ceremony, &response, clock.now())

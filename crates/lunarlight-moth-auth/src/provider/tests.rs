@@ -26,7 +26,9 @@ pub(crate) fn crypto() -> RustCrypto<FakeRandom> {
 /// The provider's key: Ed25519, from a seed of 32 fives, in RFC 8410's
 /// PKCS#8, so that no private key is written down.
 fn signing_key() -> PrivateKey {
-    let mut der = vec![0x30, 0x2e, 2, 1, 0, 0x30, 5, 6, 3, 0x2b, 0x65, 0x70, 4, 0x22, 4, 0x20];
+    let mut der = vec![
+        0x30, 0x2e, 2, 1, 0, 0x30, 5, 6, 3, 0x2b, 0x65, 0x70, 4, 0x22, 4, 0x20,
+    ];
     der.extend([5; 32]);
     PrivateKey::from_pkcs8(Secret::new(der)).unwrap()
 }
@@ -51,13 +53,20 @@ pub(crate) fn id_token(nonce: Option<&str>) -> String {
     if let Some(nonce) = nonce {
         claims.push(("nonce", New::String(nonce)));
     }
-    let head = New::Object(vec![("alg", New::String("EdDSA")), ("kid", New::String("one"))]);
+    let head = New::Object(vec![
+        ("alg", New::String("EdDSA")),
+        ("kid", New::String("one")),
+    ]);
     let input = [head, New::Object(claims)]
         .map(|part| encode_base64url(part.compact().as_bytes()))
         .join(".");
     let key = signing_key();
     let signature = crypto()
-        .signed(Algorithm::Ed25519, SigningKey::Private(&key), input.as_bytes())
+        .signed(
+            Algorithm::Ed25519,
+            SigningKey::Private(&key),
+            input.as_bytes(),
+        )
         .unwrap();
     format!("{input}.{}", encode_base64url(&signature))
 }
@@ -151,7 +160,10 @@ fn a_sign_in_sends_the_browser_with_a_state_a_challenge_and_a_nonce() {
     let url = begun.redirect.url().expose();
     assert!(url.starts_with("https://id.example/authorize?response_type=code&client_id=notes&"));
     let parameter = |name| parameter(begun.redirect.url(), name);
-    assert_eq!(parameter("redirect_uri").unwrap(), "https%3A%2F%2Fnotes.example%2Fsigned-in");
+    assert_eq!(
+        parameter("redirect_uri").unwrap(),
+        "https%3A%2F%2Fnotes.example%2Fsigned-in"
+    );
     assert_eq!(parameter("scope").unwrap(), "openid+email");
     assert_eq!(parameter("code_challenge_method").unwrap(), "S256");
     assert_eq!(parameter("code_challenge").unwrap().len(), 43);
@@ -186,7 +198,10 @@ fn a_sign_in_is_finished_once_with_its_verifier_and_its_nonce() {
     assert_eq!(signed_in.subject(), Some("person-1"));
     assert_eq!(signed_in.id_token().unwrap().issuer(), ISSUER);
     assert_eq!(signed_in.token().access_token().expose(), "access-1");
-    assert_eq!(signed_in.token().refresh_token().unwrap().expose(), "refresh-1");
+    assert_eq!(
+        signed_in.token().refresh_token().unwrap().expose(),
+        "refresh-1"
+    );
     assert_eq!(
         written(signed_in.cleared()),
         "__Host-sign-in=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax"
@@ -228,14 +243,22 @@ fn an_answer_taken_to_another_browser_finds_no_sign_in() {
     let provider = provider();
     let begun = begun(&ports, &provider);
     let http = ScriptedHttp::default();
-    let target: Uri = format!("/signed-in?code=code-1&state={}", begun.state).parse().unwrap();
+    let target: Uri = format!("/signed-in?code=code-1&state={}", begun.state)
+        .parse()
+        .unwrap();
     let elsewhere = Callback::new(&target, &HeaderMap::new());
-    assert_eq!(finished(&ports, &provider, &http, &elsewhere).unwrap_err(), AuthRefusal::NoFlow);
+    assert_eq!(
+        finished(&ports, &provider, &http, &elsewhere).unwrap_err(),
+        AuthRefusal::NoFlow
+    );
     // An attacker's own sign-in, its cookie planted in another browser,
     // is the attacker's flow: the victim's answer is held to its state.
     let attackers = self::begun(&ports, &provider);
     let planted = Callback::new(&target, &carrying(attackers.redirect.cookie()));
-    assert_eq!(finished(&ports, &provider, &http, &planted).unwrap_err(), AuthRefusal::State);
+    assert_eq!(
+        finished(&ports, &provider, &http, &planted).unwrap_err(),
+        AuthRefusal::State
+    );
     http.finish().unwrap();
 }
 
@@ -246,9 +269,15 @@ fn an_answer_with_another_state_is_refused_and_ends_the_sign_in() {
     let begun = begun(&ports, &provider);
     let http = ScriptedHttp::default();
     let forged = back(&begun, "code=code-1&state=forged");
-    assert_eq!(finished(&ports, &provider, &http, &forged).unwrap_err(), AuthRefusal::State);
+    assert_eq!(
+        finished(&ports, &provider, &http, &forged).unwrap_err(),
+        AuthRefusal::State
+    );
     let stateless = back(&begun, "code=code-1");
-    assert_eq!(finished(&ports, &provider, &http, &stateless).unwrap_err(), AuthRefusal::NoFlow);
+    assert_eq!(
+        finished(&ports, &provider, &http, &stateless).unwrap_err(),
+        AuthRefusal::NoFlow
+    );
     // The right answer after a forged one is too late: the flow was
     // taken by the first.
     assert_eq!(
@@ -264,7 +293,10 @@ fn a_provider_that_would_not_sign_the_person_in_is_named_by_its_code() {
     let provider = provider();
     let http = ScriptedHttp::default();
     let begun = begun(&ports, &provider);
-    let denied = back(&begun, &format!("error=access_denied&state={}", begun.state));
+    let denied = back(
+        &begun,
+        &format!("error=access_denied&state={}", begun.state),
+    );
     assert_eq!(
         finished(&ports, &provider, &http, &denied).unwrap_err(),
         AuthRefusal::Denied {
@@ -290,7 +322,10 @@ fn a_provider_that_names_itself_is_held_to_its_name() {
     let begun = begun(&ports, &provider);
     let other = back(
         &begun,
-        &format!("code=code-1&state={}&iss=https%3A%2F%2Fevil.example", begun.state),
+        &format!(
+            "code=code-1&state={}&iss=https%3A%2F%2Fevil.example",
+            begun.state
+        ),
     );
     assert_eq!(
         finished(&ports, &provider, &http, &other).unwrap_err(),
@@ -304,7 +339,10 @@ fn a_provider_that_names_itself_is_held_to_its_name() {
     let http = granting(&id_token);
     let named = back(
         &begun,
-        &format!("code=code-1&state={}&iss=https%3A%2F%2Fid.example", begun.state),
+        &format!(
+            "code=code-1&state={}&iss=https%3A%2F%2Fid.example",
+            begun.state
+        ),
     );
     assert!(finished(&ports, &provider, &http, &named).is_ok());
     http.finish().unwrap();
@@ -332,7 +370,10 @@ fn a_token_endpoint_that_gives_no_token_is_refused_and_ends_the_sign_in() {
     for (answered, refusal) in refusals {
         let begun = begun(&ports, &provider);
         let http = ScriptedHttp::default().answering(Method::Post, TOKEN, answered);
-        assert_eq!(finished(&ports, &provider, &http, &coded(&begun)).unwrap_err(), refusal);
+        assert_eq!(
+            finished(&ports, &provider, &http, &coded(&begun)).unwrap_err(),
+            refusal
+        );
         assert_eq!(
             finished(&ports, &provider, &http, &coded(&begun)).unwrap_err(),
             AuthRefusal::NoFlow
@@ -382,7 +423,10 @@ fn a_provider_of_oauth_alone_sends_no_nonce_and_checks_no_id_token() {
     let provider = Provider::new(client, AUTHORIZE, TOKEN, REDIRECT).scope("read:user");
     let begun = begun(&ports, &provider);
     assert_eq!(begun.nonce, None);
-    assert_eq!(parameter(begun.redirect.url(), "scope").unwrap(), "read%3Auser");
+    assert_eq!(
+        parameter(begun.redirect.url(), "scope").unwrap(),
+        "read%3Auser"
+    );
     let http = ScriptedHttp::default().answering(Method::Post, TOKEN, granted(None));
     let signed_in = finished(&ports, &provider, &http, &coded(&begun)).unwrap();
     assert!(signed_in.id_token().is_none());
@@ -390,7 +434,10 @@ fn a_provider_of_oauth_alone_sends_no_nonce_and_checks_no_id_token() {
     http.finish().unwrap();
     // With no scope at all, none is asked for.
     let bare = Provider::new(oauth::Client::public(CLIENT), AUTHORIZE, TOKEN, REDIRECT);
-    assert_eq!(parameter(self::begun(&ports, &bare).redirect.url(), "scope"), None);
+    assert_eq!(
+        parameter(self::begun(&ports, &bare).redirect.url(), "scope"),
+        None
+    );
 }
 
 #[test]
@@ -398,16 +445,30 @@ fn the_scope_an_openid_sign_in_asks_for_names_openid_once() {
     let rules = || Rules::new(ISSUER, CLIENT);
     let client = || oauth::Client::public(CLIENT);
     let provider = || Provider::new(client(), AUTHORIZE, TOKEN, REDIRECT);
-    assert_eq!(provider().openid(rules()).asked_scope().as_deref(), Some("openid"));
     assert_eq!(
-        provider().scope("profile openid").openid(rules()).asked_scope().as_deref(),
+        provider().openid(rules()).asked_scope().as_deref(),
+        Some("openid")
+    );
+    assert_eq!(
+        provider()
+            .scope("profile openid")
+            .openid(rules())
+            .asked_scope()
+            .as_deref(),
         Some("profile openid")
     );
     assert_eq!(
-        provider().scope("email").openid(rules()).asked_scope().as_deref(),
+        provider()
+            .scope("email")
+            .openid(rules())
+            .asked_scope()
+            .as_deref(),
         Some("openid email")
     );
-    assert_eq!(provider().scope("email").asked_scope().as_deref(), Some("email"));
+    assert_eq!(
+        provider().scope("email").asked_scope().as_deref(),
+        Some("email")
+    );
     assert_eq!(provider().asked_scope(), None);
 }
 
@@ -504,7 +565,9 @@ impl Answer for Redirected {
 #[test]
 fn a_handler_takes_the_browsers_answer_and_shows_none_of_it() {
     let app = App::new(())
-        .get("/signed-in", |callback: Callback| async move { format!("{callback:?}") })
+        .get("/signed-in", |callback: Callback| async move {
+            format!("{callback:?}")
+        })
         .unwrap();
     let request = http::Request::get("https://notes.example/signed-in?code=code-1&state=s")
         .header("cookie", "__Host-sign-in=t")
@@ -537,15 +600,24 @@ fn a_token_is_revoked_at_the_providers_endpoint() {
     );
     http.finish().unwrap();
     let http = ScriptedHttp::default().failing(Method::Post, REVOKE, UnansweredKind::Refused);
-    assert_eq!(run(provider.revoke(&http, &refresh, None)).unwrap_err(), AuthRefusal::Unreachable);
+    assert_eq!(
+        run(provider.revoke(&http, &refresh, None)).unwrap_err(),
+        AuthRefusal::Unreachable
+    );
     http.finish().unwrap();
     let setting = AuthRefusal::Setting {
         what: "provider's revocation endpoint",
     };
     let none = ScriptedHttp::default();
-    assert_eq!(run(self::provider().revoke(&none, &refresh, None)).unwrap_err(), setting);
+    assert_eq!(
+        run(self::provider().revoke(&none, &refresh, None)).unwrap_err(),
+        setting
+    );
     let plain = self::provider().revocation("http://id.example/revoke");
-    assert_eq!(run(plain.revoke(&none, &refresh, None)).unwrap_err(), setting);
+    assert_eq!(
+        run(plain.revoke(&none, &refresh, None)).unwrap_err(),
+        setting
+    );
     none.finish().unwrap();
 }
 

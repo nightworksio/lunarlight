@@ -156,8 +156,7 @@ pub(crate) fn set(
     what: &'static str,
 ) -> Result<(), AuthRefusal> {
     let written = cookie.header().expose();
-    let mut value =
-        HeaderValue::from_str(&written).map_err(|_| AuthRefusal::Setting { what })?;
+    let mut value = HeaderValue::from_str(&written).map_err(|_| AuthRefusal::Setting { what })?;
     value.set_sensitive(true);
     response.headers_mut().append(SET_COOKIE, value);
     Ok(())
