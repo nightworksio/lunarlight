@@ -187,7 +187,7 @@ validator, and is written from the row.
 | `aws-lambda` | the head of `crates/lunarlight-aws-lambda/tests/vectors.rs` | the directory: `address/`, `invoked/`, `answer/`, `failure/`, `given/` or `served/` |
 | `backoff` | the head of `crates/lunarlight-backoff/tests/vectors.rs` | the directory: `wait/`, `jitter/`, `share/`, `breaker/`, `kept/`, `target/`, `bucket/` or `kept-bucket/` |
 | `bytes` | the head of `crates/lunarlight-bytes/tests/vectors.rs` | one kind: reads made in turn of a structure's bytes |
-| `calendar` | the head of `crates/lunarlight-calendar/tests/vectors.rs` | the directory: `days/`, `civil/`, `days_in/` or `weekday/` |
+| `calendar` | the head of `crates/lunarlight-calendar/tests/vectors.rs` | the directory: `days/`, `civil/`, `days_in/`, `leap/` or `weekday/` |
 | `cassette` | [`cassette/README.md`](cassette/README.md) | the directory: `read/`, `replay/` or `scrub/` |
 | `cbor` | the head of `crates/lunarlight-cbor/tests/vectors.rs` | the directory: `read/` or `prefix/` |
 | `chat` | the head of `crates/lunarlight-chat/tests/vectors.rs` | the directories: `post/`, `answer/`, `act/`, `done/`, `pins/`, `whoami/`, `history/`, `interaction/` or `reply/` |

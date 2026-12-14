@@ -1,0 +1,28 @@
+{
+  "component": "calendar",
+  "case": "leap/centuries",
+  "input": {
+    "years": [
+      1900,
+      2000,
+      2023,
+      2024,
+      2100,
+      2400,
+      1,
+      9999
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      false
+    ]
+  }
+}

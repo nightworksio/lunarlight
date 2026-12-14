@@ -1,0 +1,24 @@
+{
+  "component": "calendar",
+  "case": "leap/before-the-common-era",
+  "input": {
+    "years": [
+      0,
+      -1,
+      -4,
+      -100,
+      -400,
+      -9999
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      true,
+      false,
+      true,
+      false
+    ]
+  }
+}
