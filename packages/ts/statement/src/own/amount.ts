@@ -73,12 +73,13 @@ function ungrouped(whole: string, mark: string): string | undefined {
  */
 function fixed(negative: boolean, unsigned: string, point: string, currency: string): Money | Flaw {
     const scale = exponent(currency);
-    const parts = cut(unsigned, point);
-    if (parts?.[1].length === scale && parts[1] !== '') {
-        return count(negative, parts[0], parts[1], currency);
-    }
-    if (parts === undefined && scale === 0) {
+    // A point in the figure of a currency without decimals is not a digit, which `count` refuses.
+    if (scale === 0) {
         return count(negative, unsigned, '', currency);
+    }
+    const parts = cut(unsigned, point);
+    if (parts?.[1].length === scale) {
+        return count(negative, parts[0], parts[1], currency);
     }
     return Flaw.AMOUNT;
 }

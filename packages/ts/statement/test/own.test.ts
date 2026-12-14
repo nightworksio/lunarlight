@@ -22,6 +22,9 @@ describe('an amount', () => {
         expect(amount.exact('+1.00', '.', 'EUR')).toEqual(euro(100));
         expect(amount.grouped('a.bcd,00', 'EUR')).toBe(Flaw.AMOUNT);
         expect(amount.grouped('1.234', 'JPY')).toEqual({ minor: 1234, currency: 'JPY' });
+        expect(amount.grouped('1234,56', 'EUR')).toEqual(euro(123_456));
+        expect(amount.exact('1,00', ',', 'JPY')).toBe(Flaw.AMOUNT);
+        expect(amount.exact('1', ',', 'EUR')).toBe(Flaw.AMOUNT);
         expect(amount.swift('100', 'EUR')).toEqual(euro(10_000));
         expect(amount.thousandths('1', 'EUR')).toBe(Flaw.AMOUNT);
     });
@@ -29,6 +32,7 @@ describe('an amount', () => {
     test('of a spreadsheet takes its brackets, its minus glyphs and its decoration', () => {
         expect(amount.loose('(1.00)', '.', 'EUR')).toEqual(euro(-100));
         expect(amount.loose('(1.00', '.', 'EUR')).toBe(Flaw.AMOUNT);
+        expect(amount.loose('12.00)', '.', 'EUR')).toBe(Flaw.AMOUNT);
         expect(amount.loose('€ 1.00', '.', 'EUR')).toEqual(euro(100));
         expect(amount.loose('−1.00', '.', 'EUR')).toEqual(euro(-100));
     });
@@ -117,6 +121,8 @@ describe('a narrative', () => {
         expect(narrative('166?20EREF++SVWZ+Pay').keywords).toEqual([['SVWZ', 'Pay']]);
         expect(narrative('166?20Text BIC ?30x').keywords).toEqual([]);
         expect(narrative('166?20Text BIC LUNANL2A').description).toBe('Text');
+        // What stands before the first `?` is the code, not a subfield its digits would name.
+        expect(narrative('201?20Rent').description).toBe('Rent');
         expect(narrative('166?20BIC LUNANL2A+x').keywords).toEqual([['BIC', 'LUNANL2A+x']]);
     });
 });
@@ -389,7 +395,9 @@ describe('a CODA file', () => {
 
     test('refuses a header within a statement, or of another release after one', () => {
         const all = records.map((_, at) => at + 1);
-        expect(refusal('coda', coda([], [1, 2, 1, ...all.slice(2)]))).toBe('malformed');
+        expect(() => statements('coda', coda([], [1, 2, 1, ...all.slice(2)]))).toThrow(
+            'line 3 is not shaped',
+        );
         const again = coda([]) + coda([[1, 128, '1']]);
         expect(refusal('coda', again)).toBe('malformed');
         expect(statements('coda', coda([]) + coda([]))).toHaveLength(2);
