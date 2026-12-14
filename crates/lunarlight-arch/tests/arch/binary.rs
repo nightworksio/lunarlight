@@ -65,11 +65,11 @@ fn it_lists_each_host_of_moth_with_the_target_it_runs_on() {
     assert_eq!(
         lines(&output.stdout),
         [
-            "moth-tokio host",
-            "moth-workers wasm32-unknown-unknown",
-            "moth-spin wasm32-wasip2",
-            "moth-fastly wasm32-wasip1",
-            "moth-lambda host",
+            "lunarlight-moth-tokio host",
+            "lunarlight-moth-workers wasm32-unknown-unknown",
+            "lunarlight-moth-spin wasm32-wasip2",
+            "lunarlight-moth-fastly wasm32-wasip1",
+            "lunarlight-moth-lambda host",
         ]
     );
     assert_eq!(output.stderr, b"");

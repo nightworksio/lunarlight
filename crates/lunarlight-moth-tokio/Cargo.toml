@@ -1,0 +1,13 @@
+[package]
+name = "lunarlight-moth-tokio"
+description = "Moth on a native process: hyper over tokio, with the native adapters of the kit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

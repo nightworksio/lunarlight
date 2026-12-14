@@ -165,11 +165,11 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
         hosts,
         [
             "lunarlight-native",
-            "moth-tokio",
-            "moth-workers",
-            "moth-spin",
-            "moth-fastly",
-            "moth-lambda",
+            "lunarlight-moth-tokio",
+            "lunarlight-moth-workers",
+            "lunarlight-moth-spin",
+            "lunarlight-moth-fastly",
+            "lunarlight-moth-lambda",
             "lunarlight-php",
             "lunarlight-bridge",
             "lunarlight-c",
@@ -386,19 +386,19 @@ fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
     assert_eq!(
         placed,
         [
-            ("moth", Layer::Moth, Role::Core),
-            ("moth-sql", Layer::MothFeatures, Role::Core),
-            ("moth-queue", Layer::MothFeatures, Role::Core),
-            ("moth-workflow", Layer::MothFeatures, Role::Core),
-            ("moth-auth", Layer::MothFeatures, Role::Core),
-            ("moth-otel", Layer::MothFeatures, Role::Core),
-            ("moth-contract", Layer::MothFeatures, Role::Core),
-            ("moth-cli", Layer::MothFeatures, Role::Core),
-            ("moth-tokio", Layer::MothHosts, Role::Host),
-            ("moth-workers", Layer::MothHosts, Role::Host),
-            ("moth-spin", Layer::MothHosts, Role::Host),
-            ("moth-fastly", Layer::MothHosts, Role::Host),
-            ("moth-lambda", Layer::MothHosts, Role::Host),
+            ("lunarlight-moth", Layer::Moth, Role::Core),
+            ("lunarlight-moth-sql", Layer::MothFeatures, Role::Core),
+            ("lunarlight-moth-queue", Layer::MothFeatures, Role::Core),
+            ("lunarlight-moth-workflow", Layer::MothFeatures, Role::Core),
+            ("lunarlight-moth-auth", Layer::MothFeatures, Role::Core),
+            ("lunarlight-moth-otel", Layer::MothFeatures, Role::Core),
+            ("lunarlight-moth-contract", Layer::MothFeatures, Role::Core),
+            ("lunarlight-moth-cli", Layer::MothFeatures, Role::Core),
+            ("lunarlight-moth-tokio", Layer::MothHosts, Role::Host),
+            ("lunarlight-moth-workers", Layer::MothHosts, Role::Host),
+            ("lunarlight-moth-spin", Layer::MothHosts, Role::Host),
+            ("lunarlight-moth-fastly", Layer::MothHosts, Role::Host),
+            ("lunarlight-moth-lambda", Layer::MothHosts, Role::Host),
         ]
     );
     let core: Vec<&str> = core_crates().collect();
@@ -446,13 +446,13 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
     assert_eq!(
         lists,
         [
-            ("moth", &["http"][..]),
-            ("moth-cli", &["clap"][..]),
-            ("moth-tokio", &["http", "hyper", "tokio"][..]),
-            ("moth-workers", &["http", "worker"][..]),
-            ("moth-spin", &["http", "spin-sdk"][..]),
-            ("moth-fastly", &["fastly", "http"][..]),
-            ("moth-lambda", &["http", "lambda_runtime", "tokio"][..]),
+            ("lunarlight-moth", &["http"][..]),
+            ("lunarlight-moth-cli", &["clap"][..]),
+            ("lunarlight-moth-tokio", &["http", "hyper", "tokio"][..]),
+            ("lunarlight-moth-workers", &["http", "worker"][..]),
+            ("lunarlight-moth-spin", &["http", "spin-sdk"][..]),
+            ("lunarlight-moth-fastly", &["fastly", "http"][..]),
+            ("lunarlight-moth-lambda", &["http", "lambda_runtime", "tokio"][..]),
         ]
     );
     assert!(

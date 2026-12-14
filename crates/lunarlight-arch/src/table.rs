@@ -143,11 +143,11 @@ pub const FRAMEWORK: &[Layer] = &[Layer::Moth, Layer::MothFeatures, Layer::MothH
 /// its runtime, so it is no core crate and no wasm32 build of those builds
 /// it; each is built here for the one place it runs.
 pub const TARGETS: &[(&str, &str)] = &[
-    ("moth-tokio", "host"),
-    ("moth-workers", "wasm32-unknown-unknown"),
-    ("moth-spin", "wasm32-wasip2"),
-    ("moth-fastly", "wasm32-wasip1"),
-    ("moth-lambda", "host"),
+    ("lunarlight-moth-tokio", "host"),
+    ("lunarlight-moth-workers", "wasm32-unknown-unknown"),
+    ("lunarlight-moth-spin", "wasm32-wasip2"),
+    ("lunarlight-moth-fastly", "wasm32-wasip1"),
+    ("lunarlight-moth-lambda", "host"),
 ];
 
 /// The Cargo workspaces below the root's, each by its directory. The rules

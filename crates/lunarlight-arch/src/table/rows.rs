@@ -386,7 +386,7 @@ pub(super) const ROWS: &[Component] = &[
     // to that row alone. Its core routes over the `http` crate's types.
     Component {
         outside: Some(&["http"]),
-        ..core("moth", Layer::Moth)
+        ..core("lunarlight-moth", Layer::Moth)
     },
     // Its feature crates, each a part an application may leave out, built
     // for both wasm32 targets with no runtime. Each is held to an empty
@@ -394,31 +394,31 @@ pub(super) const ROWS: &[Component] = &[
     // commands, which read the command line with `clap`.
     Component {
         outside: Some(&[]),
-        ..core("moth-sql", Layer::MothFeatures)
+        ..core("lunarlight-moth-sql", Layer::MothFeatures)
     },
     Component {
         outside: Some(&[]),
-        ..core("moth-queue", Layer::MothFeatures)
+        ..core("lunarlight-moth-queue", Layer::MothFeatures)
     },
     Component {
         outside: Some(&[]),
-        ..core("moth-workflow", Layer::MothFeatures)
+        ..core("lunarlight-moth-workflow", Layer::MothFeatures)
     },
     Component {
         outside: Some(&[]),
-        ..core("moth-auth", Layer::MothFeatures)
+        ..core("lunarlight-moth-auth", Layer::MothFeatures)
     },
     Component {
         outside: Some(&[]),
-        ..core("moth-otel", Layer::MothFeatures)
+        ..core("lunarlight-moth-otel", Layer::MothFeatures)
     },
     Component {
         outside: Some(&[]),
-        ..core("moth-contract", Layer::MothFeatures)
+        ..core("lunarlight-moth-contract", Layer::MothFeatures)
     },
     Component {
         outside: Some(&["clap"]),
-        ..core("moth-cli", Layer::MothFeatures)
+        ..core("lunarlight-moth-cli", Layer::MothFeatures)
     },
     // Its hosts, the one kind of crate of Moth that names a runtime: each
     // turns its own request into an `http` crate `Request` and back, over
@@ -426,28 +426,28 @@ pub(super) const ROWS: &[Component] = &[
     // `tokio`.
     Component {
         outside: Some(&["http", "hyper", "tokio"]),
-        ..Row::new("moth-tokio", Layer::MothHosts, Role::Host)
+        ..Row::new("lunarlight-moth-tokio", Layer::MothHosts, Role::Host)
     },
     // A Worker, through `worker`.
     Component {
         outside: Some(&["http", "worker"]),
-        ..Row::new("moth-workers", Layer::MothHosts, Role::Host)
+        ..Row::new("lunarlight-moth-workers", Layer::MothHosts, Role::Host)
     },
     // A Spin component, through `spin-sdk`.
     Component {
         outside: Some(&["http", "spin-sdk"]),
-        ..Row::new("moth-spin", Layer::MothHosts, Role::Host)
+        ..Row::new("lunarlight-moth-spin", Layer::MothHosts, Role::Host)
     },
     // A Fastly Compute service, through `fastly`.
     Component {
         outside: Some(&["fastly", "http"]),
-        ..Row::new("moth-fastly", Layer::MothHosts, Role::Host)
+        ..Row::new("lunarlight-moth-fastly", Layer::MothHosts, Role::Host)
     },
     // An AWS Lambda function, through `lambda_runtime`, which runs it on
     // `tokio`.
     Component {
         outside: Some(&["http", "lambda_runtime", "tokio"]),
-        ..Row::new("moth-lambda", Layer::MothHosts, Role::Host)
+        ..Row::new("lunarlight-moth-lambda", Layer::MothHosts, Role::Host)
     },
     // The engines as a PHP extension: glue to PHP through ext-php-rs, built
     // against a PHP and run there by its own step. A workspace of its own,

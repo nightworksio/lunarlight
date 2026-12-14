@@ -2357,6 +2357,58 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-moth"
+version = "0.0.0"
+
+[[package]]
+name = "lunarlight-moth-auth"
+version = "0.0.0"
+
+[[package]]
+name = "lunarlight-moth-cli"
+version = "0.0.0"
+
+[[package]]
+name = "lunarlight-moth-contract"
+version = "0.0.0"
+
+[[package]]
+name = "lunarlight-moth-fastly"
+version = "0.0.0"
+
+[[package]]
+name = "lunarlight-moth-lambda"
+version = "0.0.0"
+
+[[package]]
+name = "lunarlight-moth-otel"
+version = "0.0.0"
+
+[[package]]
+name = "lunarlight-moth-queue"
+version = "0.0.0"
+
+[[package]]
+name = "lunarlight-moth-spin"
+version = "0.0.0"
+
+[[package]]
+name = "lunarlight-moth-sql"
+version = "0.0.0"
+
+[[package]]
+name = "lunarlight-moth-tokio"
+version = "0.0.0"
+
+[[package]]
+name = "lunarlight-moth-workers"
+version = "0.0.0"
+
+[[package]]
+name = "lunarlight-moth-workflow"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-named"
 version = "0.0.0"
 dependencies = [
@@ -2980,58 +3032,6 @@ dependencies = [
  "hybrid-array",
  "num-traits",
 ]
-
-[[package]]
-name = "moth"
-version = "0.0.0"
-
-[[package]]
-name = "moth-auth"
-version = "0.0.0"
-
-[[package]]
-name = "moth-cli"
-version = "0.0.0"
-
-[[package]]
-name = "moth-contract"
-version = "0.0.0"
-
-[[package]]
-name = "moth-fastly"
-version = "0.0.0"
-
-[[package]]
-name = "moth-lambda"
-version = "0.0.0"
-
-[[package]]
-name = "moth-otel"
-version = "0.0.0"
-
-[[package]]
-name = "moth-queue"
-version = "0.0.0"
-
-[[package]]
-name = "moth-spin"
-version = "0.0.0"
-
-[[package]]
-name = "moth-sql"
-version = "0.0.0"
-
-[[package]]
-name = "moth-tokio"
-version = "0.0.0"
-
-[[package]]
-name = "moth-workers"
-version = "0.0.0"
-
-[[package]]
-name = "moth-workflow"
-version = "0.0.0"
 
 [[package]]
 name = "nom"

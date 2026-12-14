@@ -1,0 +1,13 @@
+[package]
+name = "lunarlight-moth-contract"
+description = "A Moth application's routes as a contract: OpenAPI 3.1, a diff that fails a breaking change, and clients in four languages"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
