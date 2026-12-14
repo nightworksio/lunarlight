@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping
-from typing import Any, Final, NamedTuple
+from typing import Any, Final, NamedTuple, TypeVar
 
 from lunarlight_native import _native
 from lunarlight_native._native import Failure
@@ -44,12 +44,16 @@ class Fault(RuntimeError):
     the process."""
 
 
+_Refusal = TypeVar("_Refusal", bound=Exception)
+"""The exception a package makes of a kind of failure of its own."""
+
+
 def error(
     failure: Failure,
-    kinds: Mapping[str, Callable[[Failed], Exception]],
+    kinds: Mapping[str, Callable[[Failed], _Refusal]],
     *,
-    default: Callable[[Failed], Exception] | None = None,
-) -> Exception:
+    default: Callable[[Failed], _Refusal] | None = None,
+) -> _Refusal | Fault | ValueError:
     """The exception a package raises for ``failure``: the one ``kinds``
     makes of its kind, a :class:`Fault` where the library panicked, a
     ``ValueError`` where the request itself could not be read, which a
