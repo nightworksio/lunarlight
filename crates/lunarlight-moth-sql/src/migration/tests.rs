@@ -104,9 +104,20 @@ fn a_file_named_otherwise_is_refused() {
         Migration::from_file("0000_notes.sql", ""),
         Err(SetError::Version { version: 0 })
     );
+    // Digits more than any version are named by the file, never by a
+    // number it does not hold.
+    let huge = "99999999999999999999_notes.sql";
     assert_eq!(
-        Migration::from_file("99999999999999999999_notes.sql", ""),
-        Err(SetError::Version { version: i64::MAX })
+        Migration::from_file(huge, ""),
+        Err(SetError::File {
+            file: huge.to_owned()
+        })
+    );
+    assert_eq!(
+        Migration::from_file("9007199254740992_notes.sql", ""),
+        Err(SetError::Version {
+            version: 9_007_199_254_740_992
+        })
     );
 }
 

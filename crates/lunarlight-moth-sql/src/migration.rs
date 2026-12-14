@@ -75,8 +75,10 @@ impl Migration {
     ///
     /// # Errors
     ///
-    /// [`SetError::File`] where `file` is not named so, and as
-    /// [`new`](Self::new) where its version is not one.
+    /// [`SetError::File`] where `file` is not named so, its digits among
+    /// them where they are more than any version, which no number but the
+    /// file's own name would say; and as [`new`](Self::new) where its
+    /// version is not one.
     pub fn from_file(file: &str, text: impl Into<String>) -> Result<Self, SetError> {
         let unnamed = || SetError::File {
             file: file.to_owned(),
@@ -86,9 +88,7 @@ impl Migration {
         if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) || name.is_empty() {
             return Err(unnamed());
         }
-        let version = digits.parse().map_err(|_| SetError::Version {
-            version: i64::MAX,
-        })?;
+        let version = digits.parse().map_err(|_| unnamed())?;
         Self::new(version, name, text)
     }
 
