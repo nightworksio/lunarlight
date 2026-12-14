@@ -213,6 +213,10 @@ L3 edges     egress (+ egress-reqwest, egress-tokio, egress-fetch, egress-spin, 
              files (+ files-std)
              activitypub · chat
 L4 proof     testkit · cassette · doctor
+moth core    moth
+moth features moth-sql · moth-queue · moth-workflow · moth-auth · moth-otel
+             moth-contract · moth-cli
+moth hosts   moth-tokio · moth-workers · moth-spin · moth-fastly · moth-lambda
 umbrella     lunarlight
 bindings     php (ext-lunarlight) · bridge · wasm (@nightworksio/lunarlight-wasm)
 harnesses    fuzz · redact-probe
@@ -485,6 +489,11 @@ its feature crates keep the kit's rules, building for both wasm32 targets
 with no runtime; only its host crates name one. Each of its crates names
 in its row of the architecture table the outside crates it may use, and no
 crate of the kit, binding, harness or tool names a crate of Moth. Its
+core, its feature crates and its host crates are the three `moth` lines
+of 2.2's diagram, above the five layers and beside the umbrella: each
+names the components and adapters of the five, a feature crate names
+`moth` too and a host the feature crates whose ports it gives, and none
+names the umbrella, a binding, a harness or a tool. Its
 design is in [.docs/spec/moth.md](.docs/spec/moth.md), and why it is so in
 [ADR-0012](.docs/adr/0012-moth-a-framework-above-the-kit.md).
 
@@ -508,6 +517,9 @@ lunarlight/
     lunarlight-schedule/ -config/ -named/ -ip/ -csv/ -units/ -cbor/
     lunarlight-bytes/ -ident/ -calendar/ -gitconfig/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
+    moth/                 Moth's core (2.4), and its feature crates beside it:
+    moth-sql/ -queue/ -workflow/ -auth/ -otel/ -contract/ -cli/
+    moth-tokio/ -workers/ -spin/ -fastly/ -lambda/   Moth's hosts
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a
                           binary that prints the core crates, engines, READMEs

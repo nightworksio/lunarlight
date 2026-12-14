@@ -6,7 +6,10 @@ fn the_layers_are_ordered_as_spec_2_2_orders_them() {
     assert!(Layer::Values < Layer::Engines);
     assert!(Layer::Engines < Layer::Edges);
     assert!(Layer::Edges < Layer::Proof);
-    assert!(Layer::Proof < Layer::Umbrella);
+    assert!(Layer::Proof < Layer::Moth);
+    assert!(Layer::Moth < Layer::MothFeatures);
+    assert!(Layer::MothFeatures < Layer::MothHosts);
+    assert!(Layer::MothHosts < Layer::Umbrella);
     assert!(Layer::Umbrella < Layer::Bindings);
     assert!(Layer::Bindings < Layer::Harnesses);
     assert!(Layer::Harnesses < Layer::Tools);
@@ -15,7 +18,7 @@ fn the_layers_are_ordered_as_spec_2_2_orders_them() {
 #[test]
 fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
     let core: Vec<&str> = core_crates().collect();
-    assert_eq!(core.len(), 63);
+    assert_eq!(core.len(), 71);
     assert!(core.contains(&"lunarlight-egress"));
     assert!(
         !core
@@ -162,6 +165,11 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
         hosts,
         [
             "lunarlight-native",
+            "moth-tokio",
+            "moth-workers",
+            "moth-spin",
+            "moth-fastly",
+            "moth-lambda",
             "lunarlight-php",
             "lunarlight-bridge",
             "lunarlight-wasm",
@@ -170,7 +178,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-redact-probe",
             "lunarlight-check",
         ],
-        "every other crate that is not core adapts a component, or is what the native adapters share"
+        "every other crate that is not core adapts a component, is what the native adapters share, or is one of Moth's hosts"
     );
     let by_hand: Vec<&str> = COMPONENTS
         .iter()
@@ -262,11 +270,15 @@ fn the_table_names_the_fakes_problem_and_the_runtimes() {
 }
 
 /// A layer the list leaves out is held to no list, so a new layer of
-/// core crates would be free to name anything.
+/// core crates would be free to name anything. A core crate whose row
+/// keeps a list of its own is held to that one.
 #[test]
 fn every_layer_with_a_core_crate_lists_its_outside_crates_once_and_in_order() {
     assert_eq!(TABLE.allows, ALLOWS);
-    for component in COMPONENTS.iter().filter(|row| row.role == Role::Core) {
+    for component in COMPONENTS
+        .iter()
+        .filter(|row| row.role == Role::Core && row.outside.is_none())
+    {
         let lists = ALLOWS
             .iter()
             .filter(|allows| allows.layer == component.layer);
@@ -347,4 +359,105 @@ fn the_umbrella_and_the_bindings_carry_components_with_a_feature_per_layer() {
         "every layer of components, and only those"
     );
     assert_eq!(CARRIERS.across, ["js", "problem", "system"]);
+}
+
+/// Moth's crates, in the table's order.
+fn moth() -> impl Iterator<Item = &'static Component> {
+    COMPONENTS
+        .iter()
+        .filter(|row| FRAMEWORK.contains(&row.layer))
+}
+
+/// ADR-0012: Moth is the framework, its core and its feature crates are core
+/// crates, which the wasm32 builds compile and the rule about runtimes
+/// holds, and its hosts are host crates, which may reach a runtime.
+#[test]
+fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
+    assert_eq!(TABLE.framework, FRAMEWORK);
+    assert_eq!(
+        FRAMEWORK,
+        [Layer::Moth, Layer::MothFeatures, Layer::MothHosts]
+    );
+    let placed: Vec<(&str, Layer, Role)> = moth()
+        .map(|row| (row.name, row.layer, row.role))
+        .collect();
+    assert_eq!(
+        placed,
+        [
+            ("moth", Layer::Moth, Role::Core),
+            ("moth-sql", Layer::MothFeatures, Role::Core),
+            ("moth-queue", Layer::MothFeatures, Role::Core),
+            ("moth-workflow", Layer::MothFeatures, Role::Core),
+            ("moth-auth", Layer::MothFeatures, Role::Core),
+            ("moth-otel", Layer::MothFeatures, Role::Core),
+            ("moth-contract", Layer::MothFeatures, Role::Core),
+            ("moth-cli", Layer::MothFeatures, Role::Core),
+            ("moth-tokio", Layer::MothHosts, Role::Host),
+            ("moth-workers", Layer::MothHosts, Role::Host),
+            ("moth-spin", Layer::MothHosts, Role::Host),
+            ("moth-fastly", Layer::MothHosts, Role::Host),
+            ("moth-lambda", Layer::MothHosts, Role::Host),
+        ]
+    );
+    let core: Vec<&str> = core_crates().collect();
+    for row in moth().filter(|row| row.layer != Layer::MothHosts) {
+        assert!(core.contains(&row.name), "{} is built for wasm32", row.name);
+    }
+    for row in moth() {
+        assert!(TABLE.in_framework(row.name), "{}", row.name);
+        assert_eq!(row.bans, Bans::Workspace, "{}", row.name);
+        assert!(!row.unsafe_allowed, "{}", row.name);
+        assert!(!row.stops_allowed, "{}", row.name);
+        assert!(!row.readme_by_hand, "{}", row.name);
+    }
+    assert!(!TABLE.in_framework(UMBRELLA));
+    assert!(!TABLE.in_framework("lunarlight-testkit"));
+}
+
+/// ADR-0012, decision 4: every crate of Moth keeps its own list of the
+/// outside crates it may name, in order and naming no crate of the table,
+/// and only a host's names a runtime. No crate of the kit keeps one: a
+/// core crate of the kit is held to its layer's.
+#[test]
+fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
+    for row in moth() {
+        let listed = row.outside.expect("a crate of Moth keeps its own list");
+        assert!(
+            listed.is_sorted_by(|one, next| one < next),
+            "{}'s list is not in order, or names a crate twice",
+            row.name
+        );
+        for name in listed {
+            assert_eq!(component(name), None, "{name} is a row of the table");
+            let runtime = RUNTIMES.iter().any(|reach| reach.name == *name);
+            assert!(
+                !runtime || row.role == Role::Host,
+                "{} lists {name}, a runtime, and is no host",
+                row.name
+            );
+        }
+    }
+    let lists: Vec<(&str, &[&str])> = moth()
+        .filter_map(|row| Some((row.name, row.outside?)))
+        .filter(|(_, listed)| !listed.is_empty())
+        .collect();
+    assert_eq!(
+        lists,
+        [
+            ("moth", &["http"][..]),
+            ("moth-cli", &["clap"][..]),
+            ("moth-tokio", &["http", "hyper", "tokio"][..]),
+            ("moth-workers", &["http", "worker"][..]),
+            ("moth-spin", &["http", "spin-sdk"][..]),
+            ("moth-fastly", &["fastly", "http"][..]),
+            ("moth-lambda", &["http", "lambda_runtime", "tokio"][..]),
+        ]
+    );
+    assert!(
+        COMPONENTS
+            .iter()
+            .filter(|row| !FRAMEWORK.contains(&row.layer))
+            .all(|row| row.outside.is_none()),
+        "a crate of the kit is held to its layer's list, or to none"
+    );
 }

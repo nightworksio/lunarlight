@@ -1,0 +1,13 @@
+[package]
+name = "moth-workers"
+description = "Moth on Cloudflare Workers, with the Workers adapters of the kit, cron triggers, Workers Queues and Durable Objects"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

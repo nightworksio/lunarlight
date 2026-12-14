@@ -323,3 +323,17 @@ fn a_package_that_is_installed_has_a_readme() {
             .contains("package.json could not be read: ")
     );
 }
+
+/// A crate of Moth is read with Moth's closing section, which the
+/// component's is not.
+#[test]
+fn a_crate_of_moth_s_readme_closes_with_moth() {
+    let scratch = Scratch::new("moth");
+    let moth = from_doc("moth", "//! What it is.\n", 2, true);
+    let kept = scratch.member("moth", "moth", Some(&moth));
+    assert_eq!(scratch.findings(vec![kept]), [] as [String; 0]);
+
+    let component = from_doc("moth", "//! What it is.\n", 2, false);
+    let closed = scratch.member("moth", "moth", Some(&component));
+    assert_eq!(scratch.findings(vec![closed]).len(), 1);
+}

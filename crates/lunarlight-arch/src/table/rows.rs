@@ -380,6 +380,75 @@ pub(super) const ROWS: &[Component] = &[
     },
     core(CASSETTE, Layer::Proof),
     core("lunarlight-doctor", Layer::Proof),
+    // Moth, the framework built over the components (ADR-0012): no crate
+    // above names one of its crates, and each keeps the list of outside
+    // crates it may name in its row, so that taking another is a change
+    // to that row alone. Its core routes over the `http` crate's types.
+    Component {
+        outside: Some(&["http"]),
+        ..core("moth", Layer::Moth)
+    },
+    // Its feature crates, each a part an application may leave out, built
+    // for both wasm32 targets with no runtime. Each is held to an empty
+    // list until the box that builds it says what it takes, but the
+    // commands, which read the command line with `clap`.
+    Component {
+        outside: Some(&[]),
+        ..core("moth-sql", Layer::MothFeatures)
+    },
+    Component {
+        outside: Some(&[]),
+        ..core("moth-queue", Layer::MothFeatures)
+    },
+    Component {
+        outside: Some(&[]),
+        ..core("moth-workflow", Layer::MothFeatures)
+    },
+    Component {
+        outside: Some(&[]),
+        ..core("moth-auth", Layer::MothFeatures)
+    },
+    Component {
+        outside: Some(&[]),
+        ..core("moth-otel", Layer::MothFeatures)
+    },
+    Component {
+        outside: Some(&[]),
+        ..core("moth-contract", Layer::MothFeatures)
+    },
+    Component {
+        outside: Some(&["clap"]),
+        ..core("moth-cli", Layer::MothFeatures)
+    },
+    // Its hosts, the one kind of crate of Moth that names a runtime: each
+    // turns its own request into an `http` crate `Request` and back, over
+    // its host's own library. A native process is served by `hyper` over
+    // `tokio`.
+    Component {
+        outside: Some(&["http", "hyper", "tokio"]),
+        ..Row::new("moth-tokio", Layer::MothHosts, Role::Host)
+    },
+    // A Worker, through `worker`.
+    Component {
+        outside: Some(&["http", "worker"]),
+        ..Row::new("moth-workers", Layer::MothHosts, Role::Host)
+    },
+    // A Spin component, through `spin-sdk`.
+    Component {
+        outside: Some(&["http", "spin-sdk"]),
+        ..Row::new("moth-spin", Layer::MothHosts, Role::Host)
+    },
+    // A Fastly Compute service, through `fastly`.
+    Component {
+        outside: Some(&["fastly", "http"]),
+        ..Row::new("moth-fastly", Layer::MothHosts, Role::Host)
+    },
+    // An AWS Lambda function, through `lambda_runtime`, which runs it on
+    // `tokio`.
+    Component {
+        outside: Some(&["http", "lambda_runtime", "tokio"]),
+        ..Row::new("moth-lambda", Layer::MothHosts, Role::Host)
+    },
     // The engines as a PHP extension: glue to PHP through ext-php-rs, built
     // against a PHP and run there by its own step. A workspace of its own,
     // `bindings/php`, which the architecture tests read beside this one. The

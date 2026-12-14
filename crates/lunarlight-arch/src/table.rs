@@ -51,10 +51,29 @@ pub enum Layer {
     /// L4: `testkit`, `cassette`, `doctor`. `cassette` and `doctor` also
     /// exist in TypeScript.
     Proof,
+    /// Above the five layers, Moth's core, `moth`: the router, an
+    /// application's context and its extractors, the pipeline and the entry
+    /// points (SPEC 2.4, ADR-0012). Moth is the framework built over the
+    /// components, and no crate of the kit names a crate of it. It names
+    /// the components and adapters of the five layers, and stands below the
+    /// umbrella in this order so that it names neither the umbrella nor
+    /// anything above it.
+    Moth,
+    /// Moth's feature crates, each a part an application may leave out:
+    /// `moth-sql`, `moth-queue`, `moth-workflow`, `moth-auth`, `moth-otel`,
+    /// `moth-contract`, `moth-cli`. Each names `moth` and the components,
+    /// and none names another.
+    MothFeatures,
+    /// Moth's host crates, the only crates of Moth that name a runtime:
+    /// `moth-tokio`, `moth-workers`, `moth-spin`, `moth-fastly`,
+    /// `moth-lambda`. Each names `moth`, the feature crates whose ports it
+    /// gives, and the kit's adapters for its host, and none names another.
+    MothHosts,
     /// Above the five layers: the `lunarlight` crate, which re-exports
     /// every component behind a feature of its own (ADR-0011). It names
     /// every component and nothing else, and only a binding or a harness
-    /// may name it.
+    /// may name it. It is above Moth's layers in this order, and names none
+    /// of Moth's crates all the same, as [`FRAMEWORK`] holds.
     Umbrella,
     /// Above the umbrella: the bindings that carry the engines to another
     /// language, `php` for PHP and `wasm` for JavaScript hosts, and
@@ -112,6 +131,12 @@ const fn harness(name: &'static str) -> Component {
 /// that is not listed here fails the placement rule, and so does a row
 /// whose crate no longer exists. The rows are written in `rows.rs`.
 pub const COMPONENTS: &[Component] = rows::ROWS;
+
+/// Moth's layers: the framework built over the components (ADR-0012). No
+/// crate of the kit, binding, harness or tool names a crate of them, and
+/// each of their crates keeps a list of the outside crates it may name in
+/// its own row, so a host's runtime is its alone.
+pub const FRAMEWORK: &[Layer] = &[Layer::Moth, Layer::MothFeatures, Layer::MothHosts];
 
 /// The Cargo workspaces below the root's, each by its directory. The rules
 /// read every one beside the root's, and a manifest with a `[workspace]`
@@ -379,7 +404,7 @@ pub const TABLE: Table<Layer> = Table {
     prefix: PREFIX,
     runtimes: RUNTIMES,
     allows: ALLOWS,
-    framework: &[],
+    framework: FRAMEWORK,
     refused: &[],
     dev_only: &[TESTKIT],
     // A fuzz target is a test run as a program, so the fuzz workspace takes
@@ -436,6 +461,24 @@ pub const SPEC: Spec<Layer> = Spec {
             label: "L4 proof",
             files: &[".docs/spec/l4.md"],
         },
+        // Moth's crates are described together in `.docs/spec/moth.md`, by
+        // what an application is made of rather than a section for each, so
+        // no file is held to a heading for each of them.
+        Part {
+            layer: Layer::Moth,
+            label: "moth core",
+            files: &[],
+        },
+        Part {
+            layer: Layer::MothFeatures,
+            label: "moth features",
+            files: &[],
+        },
+        Part {
+            layer: Layer::MothHosts,
+            label: "moth hosts",
+            files: &[],
+        },
         Part {
             layer: Layer::Umbrella,
             label: "umbrella",
@@ -484,7 +527,8 @@ pub fn component(name: &str) -> Option<&'static Component> {
 }
 
 /// The core crates, in the table's order. These are the crates the wasm32
-/// builds compile and the no-runtime rule reads.
+/// builds compile and the no-runtime rule reads: every component that is
+/// not an adapter, and Moth's core and feature crates.
 pub fn core_crates() -> impl Iterator<Item = &'static str> {
     TABLE.core_crates()
 }

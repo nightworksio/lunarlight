@@ -1,0 +1,13 @@
+[package]
+name = "moth-auth"
+description = "Bearer tokens, OAuth and OpenID Connect sign-in, passkeys and cookie sessions with a CSRF check, for a Moth application"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

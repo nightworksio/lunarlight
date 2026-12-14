@@ -1,0 +1,13 @@
+[package]
+name = "moth-sql"
+description = "Hand-written SQL with typed parameters, and versioned migrations, for a Moth application on any host that has a database"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
