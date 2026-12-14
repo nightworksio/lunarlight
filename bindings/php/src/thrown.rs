@@ -18,13 +18,25 @@ use std::convert::identity;
 use std::ptr;
 
 use ext_php_rs::boxed::ZBox;
-#[cfg(any(feature = "backoff", feature = "cbor", feature = "ip", feature = "redact"))]
+#[cfg(any(
+    feature = "backoff",
+    feature = "cbor",
+    feature = "ip",
+    feature = "redact",
+    feature = "units"
+))]
 use ext_php_rs::builders::{ClassBuilder, FunctionBuilder};
 use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::exception::{PhpException, PhpResult};
 use ext_php_rs::ffi::zend_std_write_property;
-#[cfg(any(feature = "backoff", feature = "cbor", feature = "ip", feature = "redact"))]
+#[cfg(any(
+    feature = "backoff",
+    feature = "cbor",
+    feature = "ip",
+    feature = "redact",
+    feature = "units"
+))]
 use ext_php_rs::flags::MethodFlags;
 use ext_php_rs::types::{ZendClassObject, ZendObject, ZendStr, Zval};
 use ext_php_rs::zend::{ExecuteData, ExecutorGlobals, ce};
@@ -143,7 +155,13 @@ fn written(exception: &mut ZendObject, name: &str, value: &mut Zval) {
     ExecutorGlobals::get_mut().fake_scope = before;
 }
 
-#[cfg(any(feature = "backoff", feature = "cbor", feature = "ip", feature = "redact"))]
+#[cfg(any(
+    feature = "backoff",
+    feature = "cbor",
+    feature = "ip",
+    feature = "redact",
+    feature = "units"
+))]
 /// Adds the constructor of a class only the extension makes: a private one,
 /// so PHP refuses `new` from outside it, as it refuses any private
 /// constructor.
@@ -155,7 +173,13 @@ pub(crate) fn made_by_factories(class: ClassBuilder) -> ClassBuilder {
 }
 
 /// The private constructor, which only reflection reaches.
-#[cfg(any(feature = "backoff", feature = "cbor", feature = "ip", feature = "redact"))]
+#[cfg(any(
+    feature = "backoff",
+    feature = "cbor",
+    feature = "ip",
+    feature = "redact",
+    feature = "units"
+))]
 extern "C" fn unmade(_: &mut ExecuteData, _: &mut Zval) {
     crate::failure::failed("the object is not made", "only the extension makes one").throw();
 }

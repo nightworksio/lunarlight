@@ -24,7 +24,7 @@ use ext_php_rs::zend::ExecuteData;
 
 use crate::failure;
 
-#[cfg(any(feature = "cbor", feature = "ip", feature = "webhook"))]
+#[cfg(any(feature = "cbor", feature = "ip", feature = "units", feature = "webhook"))]
 /// Registers the enum `T`, with its cases and `methods`, each a method of
 /// its cases.
 ///

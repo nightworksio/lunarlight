@@ -1333,6 +1333,7 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-secret",
  "lunarlight-shown",
+ "lunarlight-units",
  "serde",
  "serde_json",
 ]

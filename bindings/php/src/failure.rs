@@ -159,6 +159,7 @@ pub(crate) fn thrown() -> PhpException {
     feature = "messageformat",
     feature = "redact",
     feature = "statement",
+    feature = "units",
     feature = "webhook"
 ))]
 /// That the extension could not do `what`, and why: an `Error`, as PHP
@@ -205,6 +206,7 @@ pub(crate) fn type_error(message: impl Into<String>) -> PhpException {
     feature = "redact",
     feature = "secret",
     feature = "statement",
+    feature = "units",
     feature = "webhook"
 ))]
 /// That a value is of the type a parameter takes and not one it allows, as

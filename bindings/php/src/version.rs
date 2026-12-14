@@ -31,6 +31,8 @@ const COMPONENTS: &[&str] = &[
     "SHOWN",
     #[cfg(feature = "statement")]
     "STATEMENT",
+    #[cfg(feature = "units")]
+    "UNITS",
     #[cfg(feature = "webhook")]
     "WEBHOOK",
     // A part of a component that a build may leave out is registered beside

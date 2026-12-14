@@ -23,6 +23,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::named::register(module);
     #[cfg(feature = "shown")]
     let module = crate::shown::register(module);
+    #[cfg(feature = "units")]
+    let module = crate::units::register(module);
     #[cfg(feature = "locale")]
     let module = crate::locale::register(module);
     #[cfg(feature = "messageformat")]
@@ -56,6 +58,8 @@ extern "C" fn startup(kind: i32, module_number: i32) -> i32 {
         crate::locale::startup,
         #[cfg(feature = "secret")]
         crate::secret::startup,
+        #[cfg(feature = "units")]
+        crate::units::startup,
         #[cfg(feature = "webhook")]
         crate::webhook::startup,
     ];

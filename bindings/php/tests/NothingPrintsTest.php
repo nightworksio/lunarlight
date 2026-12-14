@@ -71,6 +71,14 @@ use Lunarlight\Shown\Shown;
 use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Stopped;
 use Lunarlight\Tests\Support\Vector;
+use Lunarlight\Units\Duration;
+use Lunarlight\Units\Places;
+use Lunarlight\Units\Rate as TimeRate;
+use Lunarlight\Units\Size;
+use Lunarlight\Units\System;
+use Lunarlight\Units\TimeError;
+use Lunarlight\Units\UnitsError;
+use Lunarlight\Units\Written;
 use Lunarlight\Webhook\Reason;
 use Lunarlight\Webhook\Refused;
 use Lunarlight\Webhook\Unsigned;
@@ -275,6 +283,20 @@ final class NothingPrintsTest extends TestCase
                 ),
                 self::SHOWN,
             ],
+            // units
+            Size::class => [null, self::SHOWN],
+            Places::class => [static fn(): object => Places::one(), self::SHOWN],
+            Written::class => [static fn(): object => Written::of(1_500_000_000, System::Decimal), self::SHOWN],
+            UnitsError::class => [
+                static fn(): object => self::thrown(static fn(): mixed => Size::read(self::SECRET)),
+                self::SHOWN,
+            ],
+            Duration::class => [null, self::SHOWN],
+            TimeRate::class => [static fn(): object => TimeRate::read('120/m'), self::SHOWN],
+            TimeError::class => [
+                static fn(): object => self::thrown(static fn(): mixed => Duration::read(self::SECRET)),
+                self::SHOWN,
+            ],
             // webhook
             Refused::class => [
                 static fn(): object => Refused::unkept(
@@ -447,6 +469,9 @@ final class NothingPrintsTest extends TestCase
             'a statement that cannot be read' => [
                 static fn(): mixed => Reader::read('<' . self::SECRET, new Options(2026), 'camt053'),
             ],
+            'a size that is no size' => [static fn(): mixed => Size::read(self::SECRET)],
+            'a length of time that is no length' => [static fn(): mixed => Duration::read(self::SECRET)],
+            'a rate that is no rate' => [static fn(): mixed => TimeRate::read(self::SECRET)],
             'a token that is no token' => [
                 static fn(): mixed => self::rules(['https://issuer.example.test'], ['audience'])->screen(self::SECRET),
             ],

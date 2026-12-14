@@ -354,7 +354,7 @@ wraps a crate, called as the crate calls its port.
 | `lines` | package | no | no | no | A text is indexed once and asked for a line or a column a place at a time, and measured once for each field held to a limit, which crossing into a binding costs more than. |
 | `pace` | package | no | no | no | A pace, a retry or a breaker wraps the caller's own sender and works out a few numbers for each request it sends, which crossing into a binding costs more than. |
 | `calendar` | package | no | no | no | A date is three numbers, counted once for each date read, checked or stepped through, which crossing into a binding costs more than. |
-| `units` | package | no | no | no | A size, a length of time or a rate is a number and a unit, a few bytes read or written for each limit or each figure shown, which crossing into a binding costs more than. |
+| `units` | package | yes | no | no | A size, a length of time or a rate is a number and a unit, a few bytes read or written for each limit or each figure shown, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `csv` | package | no | no | no | A file a person uploads or downloads, read once or written a row at a time, which crossing into a binding costs more than. |
 | `ident` | package | no | no | no | An identifier is a few dozen characters a form or a file hands over, read once for each field, which crossing into a binding costs more than. |
 | `token` | package | no | no | no | A token is a few hundred bytes, made or read once for each request, which crossing into a binding costs more than; the package signs and checks with its `crypto`, as the crate does. |
@@ -389,7 +389,7 @@ extension throws the `Error` that ext-php-rs makes of a panic it catches.
 
 - `ext-lunarlight`, built with `ext-php-rs`. Cargo features pick the
   components compiled in (`secret`, `clock`, `cbor`, `named`, `shown`,
-  `backoff`, `ip`, `redact`, `webhook`, `statement`, `locale`,
+  `backoff`, `ip`, `units`, `redact`, `webhook`, `statement`, `locale`,
   `messageformat`) and the parts of one (`webhook-sign`), with one per
   layer (`base`, `values`, `engines`) that turns on the components of
   that layer it carries; the default is all of them. PHP ^8.4.

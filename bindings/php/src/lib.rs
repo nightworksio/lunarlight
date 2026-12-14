@@ -15,6 +15,8 @@
 //!   shows what it is;
 //! - `secret`: a secret, a text with secrets in it, and the withholder that
 //!   keeps credentials out of another service's words;
+//! - `units`: sizes in bytes in decimal and binary units, and lengths of
+//!   time and rates in words, each unit by its own symbol;
 //! - `redact`: keys, shapes, a redactor, its stream and its report;
 //! - `webhook`: verifying a delivery or a pushed token, checking an ID token
 //!   against the rules a caller states, and accepting either once;
@@ -31,8 +33,8 @@
 //! store a delivery is accepted once by, is asked through the bridge's
 //! question loop, and answered by the callable or the object PHP handed
 //! over. A component the extension alone carries, as `secret`, `backoff`,
-//! `cbor`, `clock`, `ip`, `named` or `shown`, is glue over its crate, which
-//! calls what PHP handed over as it calls its own port.
+//! `cbor`, `clock`, `ip`, `named`, `shown` or `units`, is glue over its
+//! crate, which calls what PHP handed over as it calls its own port.
 //!
 //! The classes of those five are under `Lunarlight\Native\<Component>\`,
 //! and every other component's under `Lunarlight\<Component>\`; each takes
@@ -58,7 +60,13 @@
 
 #[cfg(feature = "backoff")]
 mod backoff;
-#[cfg(any(feature = "cbor", feature = "ip", feature = "locale", feature = "webhook"))]
+#[cfg(any(
+    feature = "cbor",
+    feature = "ip",
+    feature = "locale",
+    feature = "units",
+    feature = "webhook"
+))]
 mod cases;
 #[cfg(feature = "cbor")]
 mod cbor;
@@ -71,10 +79,11 @@ mod clock;
     feature = "locale",
     feature = "redact",
     feature = "secret",
+    feature = "units",
     feature = "webhook"
 ))]
 mod entries;
-#[cfg(any(feature = "cbor", feature = "ip"))]
+#[cfg(any(feature = "cbor", feature = "ip", feature = "units"))]
 mod enumeration;
 #[cfg(any(
     feature = "backoff",
@@ -87,6 +96,7 @@ mod enumeration;
     feature = "redact",
     feature = "secret",
     feature = "statement",
+    feature = "units",
     feature = "webhook"
 ))]
 mod failure;
@@ -132,11 +142,14 @@ mod statement;
     feature = "ip",
     feature = "locale",
     feature = "redact",
+    feature = "units",
     feature = "webhook"
 ))]
 mod thrown;
 #[cfg(any(feature = "backoff", feature = "clock", feature = "webhook"))]
 mod time;
+#[cfg(feature = "units")]
+mod units;
 mod version;
 #[cfg(feature = "webhook")]
 mod webhook;
