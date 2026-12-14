@@ -11,7 +11,7 @@
 // for carries the session, and one refused for it is sent once more after the session is opened
 // again. It sends nothing itself, so it runs on any client, as any flow does.
 
-import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { Secret, SecretText, inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { type Flow, type HttpRequest, type Step, replacing } from './flow.ts';
 import type { Jar } from './jar.ts';
@@ -188,6 +188,24 @@ export class Session {
     }
 
     /**
+     * How it is opened, what carries it, the status taken for refused and whether it is open, and
+     * not its token or its cookies: what a log of it shows.
+     */
+    toJSON(): {
+        readonly opening: 'sign in' | 'handed';
+        readonly carried: string;
+        readonly refused: number;
+        readonly open: boolean;
+    } {
+        return {
+            opening: this.#signIn === undefined ? 'handed' : 'sign in',
+            carried: this.#carrying === 'cookies' ? 'cookies' : this.#header,
+            refused: this.#refused,
+            open: this.#open,
+        };
+    }
+
+    /**
      * `flow`, each request it asks for carrying the session, and sent once more where it is refused
      * for it after the session is opened again.
      *
@@ -302,3 +320,5 @@ export class Session {
         this.#opened += 1;
     }
 }
+
+inspectedAs(Session, 'Session', (session) => session.toJSON());

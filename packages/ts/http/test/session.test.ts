@@ -329,6 +329,17 @@ test('a session shows no cookie and no token', () => {
     }
 });
 
+test('a session shows how it is opened, what carries it, when it is refused and whether it is open', () => {
+    const signing = Session.signingIn(jar(), signIn());
+    expect(inspect(signing, { breakLength: Infinity })).toBe(
+        "Session { opening: 'sign in', carried: 'cookies', refused: 401, open: false }",
+    );
+    const handed = Session.handed(jar(), 'X-Session-Id').refusedWith(419);
+    expect(JSON.stringify(handed)).toBe(
+        '{"opening":"handed","carried":"X-Session-Id","refused":419,"open":false}',
+    );
+});
+
 test('a session error names its kind and status', () => {
     const refused = new SessionError('refused', 403);
     expect([refused.kind, refused.status, refused.name]).toEqual(['refused', 403, 'SessionError']);
