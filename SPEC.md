@@ -603,8 +603,7 @@ lunarlight/
     lunarlight-moth/      Moth's core (2.4), and its feature crates and hosts:
     lunarlight-moth-sql/ -moth-queue/ -moth-workflow/ -moth-auth/
     lunarlight-moth-otel/ -moth-contract/ -moth-cli/
-    lunarlight-moth-tokio/ -moth-workers/ -moth-spin/ -moth-fastly/
-    lunarlight-moth-lambda/
+    lunarlight-moth-tokio/ -moth-workers/ -moth-spin/ -moth-lambda/
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a
                           binary that prints the core crates, engines, READMEs
@@ -616,6 +615,7 @@ lunarlight/
     wasm/                 wasm-bindgen crate
   standalone/
     lunarlight-egress-fastly/     a workspace of its own (ADR-0006)
+    lunarlight-moth-fastly/       Moth on Fastly Compute, a workspace of its own
     lunarlight-store-fastly-kv/   a workspace of its own (ADR-0006)
   packages/
     php/lunarlight/       nightworksio/lunarlight: the extension's stubs
