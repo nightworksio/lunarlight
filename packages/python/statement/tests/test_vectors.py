@@ -4,11 +4,10 @@ reads beside it."""
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 from lunarlight.statement import Options, Unreadable, detect, read
-from lunarlight_testing import answer_every, files
+from lunarlight_testing import answer_every, files, vector
 
 
 def options(given: dict[str, Any]) -> Options:
@@ -49,16 +48,15 @@ def test_every_vector_is_answered_as_it_expects() -> None:
     read_files: set[str] = set()
 
     def one(case: str) -> tuple[Any, Any]:
-        held = json.loads(every[f"{case}.json"])
-        given = held["input"]
+        given, expected = vector(every[f"{case}.json"].decode(), "statement", case)
         file = given.get("file")
         if file is None:
-            return held["expect"], answer(given, b"")
+            return expected, answer(given, b"")
         directory = case.rpartition("/")[0]
         named = f"{directory}/{file}"
         assert named in every, f"{named} is no file"
         read_files.add(named)
-        return held["expect"], answer(given, every[named])
+        return expected, answer(given, every[named])
 
     cases = [name.removesuffix(".json") for name in every if name.endswith(".json")]
     assert answer_every(((case, case) for case in cases), one) > 0
