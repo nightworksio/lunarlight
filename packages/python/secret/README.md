@@ -51,8 +51,10 @@ A settings line loses its value where its name holds a credential word
 query, a key in a path, a header whose value is a credential, a field
 written out mid-sentence and a JWT. `Withholder.of(marker)` shows another
 marker, and `withheld_by(line, vouched_for)` lets the names a caller
-vouches for keep their values. A character is a code point, as Rust counts
-one, and white space is Unicode's.
+vouches for keep their values. `login(url)` answers where a URL carries a
+login: a `Login`, shown as the address with its login withheld, whose
+login leaves only through `expose_login()`. A character is a code point,
+as Rust counts one, and white space is Unicode's.
 
 The package is Python alone, and needs no other package of Lunarlight:
 what it holds is small, and crossing into a binding would cost more than

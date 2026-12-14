@@ -1,6 +1,6 @@
 """Nothing prints a secret: every way Python shows a value shows the
-redaction of a Secret, a SecretText and a class that holds a secret, and
-the value leaves only through expose."""
+redaction of a Secret, a SecretText, an address's Login and a class that
+holds a secret, and the value leaves only through expose."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ import pytest
 from lunarlight.secret import (
     REDACTED,
     HoldsSecret,
+    Login,
     Secret,
     SecretText,
     redaction,
@@ -63,10 +64,11 @@ def every() -> list[Any]:
         named,
         SecretText.of("Bearer ").and_secret(named).and_("!"),
         Key(named),
+        Login("postgres", f"app:{VALUE}", "@db/app"),
     ]
 
 
-@pytest.mark.parametrize("value", every(), ids=["secret", "named", "text", "holder"])
+@pytest.mark.parametrize("value", every(), ids=["secret", "named", "text", "holder", "login"])
 def test_every_showing_is_the_redaction(value: Any) -> None:
     for one in shown(value):
         assert VALUE not in one, one
@@ -101,10 +103,10 @@ def test_a_copy_is_the_secret_itself() -> None:
 
 
 def test_the_value_is_held_where_attributes_do_not_reach() -> None:
-    secret = Secret(VALUE)
-    for name in dir(secret):
-        assert VALUE not in repr(getattr(secret, name, None)), name
-    assert not hasattr(secret, "__dict__")
+    for value in (Secret(VALUE), Login("postgres", f"app:{VALUE}", "@db/app")):
+        for name in dir(value):
+            assert VALUE not in repr(getattr(value, name, None)), name
+        assert not hasattr(value, "__dict__")
 
 
 def test_a_secret_is_not_changed_nor_extended() -> None:
@@ -116,6 +118,14 @@ def test_a_secret_is_not_changed_nor_extended() -> None:
     with pytest.raises(TypeError):
 
         class Shown(Secret):  # type: ignore[misc]
+            pass
+
+    address = Login("postgres", f"app:{VALUE}", "@db/app")
+    with pytest.raises(AttributeError):
+        address._rest = "x"
+    with pytest.raises(TypeError):
+
+        class Opened(Login):  # type: ignore[misc]
             pass
 
 
@@ -135,6 +145,9 @@ def test_the_value_leaves_through_expose() -> None:
     assert SecretText.of(text) is text
     assert Key(named).expose_key() == VALUE
     assert Key(named).name() == "STRIPE"
+    address = Login("postgres", f"app:{VALUE}", "@db/app")
+    assert (address.scheme, address.expose_login(), address.rest) == ("postgres", f"app:{VALUE}", "@db/app")
+    assert address.redacted() == "postgres://[REDACTED]@db/app"
 
 
 def test_two_secrets_are_the_same_by_name_and_value() -> None:

@@ -21,10 +21,10 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from typing import Final, NamedTuple
+from typing import Final, NoReturn, final
 
 from . import _names as names
-from ._secret import REDACTED
+from ._secret import REDACTED, Secret, _Redacted
 from ._unicode import WHITE, trimmed, words
 
 KEY_LENGTH: Final = 20
@@ -131,15 +131,51 @@ def _jwt_in(text: str, start: int) -> tuple[int, int] | None:
     return None
 
 
-class Login(NamedTuple):
-    """An address that carries a login in front of its host."""
+@final
+class Login(_Redacted):
+    """An address that carries a login in front of its host, shown with its
+    login withheld, ``postgres://[REDACTED]@db/app``, wherever Python shows
+    a value. It is not pickled and is not JSON; the login leaves only
+    through :meth:`expose_login`."""
 
-    scheme: str
-    """What stands before ``://``."""
-    login: str
-    """The login, up to its closing ``@``."""
-    rest: str
-    """The rest, from that ``@`` on."""
+    __slots__ = ("_login", "_rest", "_scheme")
+
+    _scheme: str
+    _login: Secret
+    _rest: str
+
+    def __init__(self, scheme: str, login: str, rest: str) -> None:
+        object.__setattr__(self, "_scheme", scheme)
+        object.__setattr__(self, "_login", Secret(login))
+        object.__setattr__(self, "_rest", rest)
+
+    def __init_subclass__(cls, **kwargs: object) -> NoReturn:
+        raise TypeError("a Login is shown one way, which a subclass could change")
+
+    def __setattr__(self, name: str, value: object) -> NoReturn:
+        raise AttributeError("a Login is not changed")
+
+    def __delattr__(self, name: str) -> NoReturn:
+        raise AttributeError("a Login is not changed")
+
+    @property
+    def scheme(self) -> str:
+        """What stands before ``://``."""
+        return self._scheme
+
+    @property
+    def rest(self) -> str:
+        """The rest, from the ``@`` that closes the login on."""
+        return self._rest
+
+    def expose_login(self) -> str:
+        """The login, up to its closing ``@``, for the code that uses it and
+        nothing else."""
+        return self._login.expose()
+
+    def redacted(self) -> str:
+        """The address with its login withheld."""
+        return f"{self._scheme}://{REDACTED}{self._rest}"
 
 
 def _find(text: str, wanted: Callable[[str], bool], start: int = 0) -> int:

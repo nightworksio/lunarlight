@@ -8,7 +8,8 @@ traceback's locals and ``pprint``. They refuse to be pickled, and are not
 JSON; the value leaves only through a method whose name starts with
 ``expose``, so every place it does is found by that name. A class that is
 made from a secret, such as a key read from one, extends
-:class:`HoldsSecret` and is shown the same way.
+:class:`HoldsSecret` and is shown the same way, as is the :class:`Login`
+that :func:`login` finds in a URL.
 
 :func:`is_secret` is the one rule for a setting's name that holds a
 credential, and :class:`Withholder` with :func:`withheld` and the functions

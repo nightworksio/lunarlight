@@ -51,7 +51,7 @@ def answered(line: str) -> dict[str, Any]:
         "none": withheld_by(line, lambda _: False),
         "all": withheld_by(line, lambda _: True),
         "secret": is_secret(line),
-        "login": None if found is None else list(found),
+        "login": None if found is None else [found.scheme, found.expose_login(), found.rest],
         "worded": WORDED.withheld_text(line),
         "marker": Withholder.of(line) is not None,
     }
