@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use lunarlight_aws::{Credentials, Endpoint, REGION, Signer, configured};
+use lunarlight_aws::{Credentials, Endpoint, REGION, Signer, configured, shown_endpoint};
 use lunarlight_clock::Clock;
 use lunarlight_http::{Http, Method, Request};
 use lunarlight_rand::{Random, Undrawn};
@@ -27,7 +27,7 @@ const SERVICE: &str = "dynamodb";
 const SERVICE_ID: &str = "DynamoDB";
 
 /// Where a table is.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Table {
     /// Its name.
     pub name: String,
@@ -37,6 +37,19 @@ pub struct Table {
     /// The base URL DynamoDB is reached at, where that is not the region's own: a
     /// local one, or one of a private network. Requests go to its path.
     pub endpoint: Option<String>,
+}
+
+/// Its name and region, and its endpoint by its origin alone: an endpoint
+/// with a login in it is refused as the table is reached, and is not shown
+/// with its password before.
+impl fmt::Debug for Table {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Table")
+            .field("name", &self.name)
+            .field("region", &self.region)
+            .field("endpoint", &self.endpoint.as_deref().map(shown_endpoint))
+            .finish()
+    }
 }
 
 impl Table {

@@ -430,3 +430,17 @@ async fn a_store_given_a_nonce_is_refused_an_empty_one_and_a_count_past_its_last
         Some(FailedKind::Refused)
     );
 }
+
+#[test]
+fn a_table_shows_its_endpoint_without_the_login_in_it() {
+    let shown = format!("{:?}", table(Some("http://user:pass@localhost:8000/")));
+    assert!(
+        !shown.contains("pass") && !shown.contains("user"),
+        "{shown}"
+    );
+    assert!(shown.contains("\"http://localhost:8000\""), "{shown}");
+    assert!(
+        shown.contains("notes") && shown.contains("eu-west-1"),
+        "{shown}"
+    );
+}
