@@ -2,6 +2,7 @@
 
 import {
     Limits as BytesLimits,
+    isDigit,
     lossy,
     textOf,
     utf8,
@@ -94,9 +95,6 @@ interface Slot {
     /** Where the space before it, or before its key, begins: just after the `[`, `{` or `,` before it. */
     readonly gap: number;
 }
-
-const isDigit = (byte: number | undefined): boolean =>
-    byte !== undefined && byte >= 0x30 && byte <= 0x39;
 
 /**
  * `text` read as one JSON value, its spans counted in the bytes of its UTF-8. A byte order mark at
