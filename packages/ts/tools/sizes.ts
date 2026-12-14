@@ -1,4 +1,5 @@
-// What each package adds to a bundle, minified and gzipped, against what it may add.
+// What each entry of a package adds to a bundle, minified and gzipped, against what it may add.
+import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
 
@@ -6,7 +7,10 @@ import { build } from 'esbuild';
 
 import { components } from './files.ts';
 
-/** In bytes. A budget is raised on purpose, in the change that needs it. */
+/**
+ * In bytes, by entry: `component` for a package's `.`, and `component/x` for its `./x`. A budget is
+ * raised on purpose, in the change that needs it.
+ */
 const BUDGETS: Readonly<Record<string, number>> = {
     // A request's date and signature header, since it reads every document and delivery as the
     // Rust crate does; its keys are read by `crypto`, and sign and check through
@@ -26,10 +30,13 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // and any characters named trimmed a character at a time, a text cut at its first separator, a
     // reader's refusal at a byte and on its line, and the host's source of random bytes.
     // Raised to hold what the packages share, and for the XML reader the readers of a format
-    // written in it share, near 2,000 of it.
+    // written in it share, near 2,000 of it. It holds too what the packages each wrote again: two
+    // texts ordered by their bytes, Base64's alphabets, the bounds of Rust's 64-bit integers, a
+    // word of 32 or 64 bits turned and a number halved, XML's named entities, and a line counted
+    // from bytes under either choice of line ends.
     bytes: 6_400,
-    // A date as the days from 1970 and back, by Howard Hinnant's algorithms, and the days of a
-    // month.
+    // A date as the days from 1970 and back, by Howard Hinnant's algorithms, whether a year is a
+    // leap year, and the days of a month.
     calendar: 400,
     // The reader of CTAP2's canonical CBOR, each item asked as the crate asks it, with an integer
     // held whole as a bigint; UTF-8 and the order of bytes are `bytes`'.
@@ -76,7 +83,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // before WebCrypto is asked, and ML-DSA checked without it, with SHAKE of its own, near 2,300
     // of it; ECDH on P-256, and the records of the aes128gcm coding and of a push message; and a
     // value sealed with AES-256-GCM or with ChaCha20-Poly1305 of its own, which WebCrypto does not
-    // carry, near 1,100 of it.
+    // carry, near 1,100 of it; a word's turns and halves are `bytes`'.
     'crypto-rustcrypto': 6_900,
     // A file's rows cut and its delimiter found within its limits, the cells of a row among them,
     // and a row written with each cell guarded and quoted; its bytes are read as UTF-8, UTF-16 or
@@ -144,12 +151,12 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the
     // VTIMEZONE written from `Intl`'s offsets; alarms read and fired, free/busy answers read and
-    // written, and busy times merged, a window's bounds and busy times to the nanosecond. UTF-8 and
-    // a date's days from 1970 are `bytes`', the rest of the calendar's counts and the database's
-    // zones `schedule`'s. Raised so that a zone's changes, a rule's day parts, a recurring event's
-    // times and the years a calendar names, an event's, an alarm's and a free/busy answer's
-    // properties and a content line's continuations are each read in steps a reader can follow, and
-    // a length read by three patterns, each one a reader can follow.
+    // written, and busy times merged, a window's bounds and busy times to the nanosecond. UTF-8 is
+    // `bytes`', a date's days from 1970 are `calendar`'s, the rest of the calendar's counts and the
+    // database's zones `schedule`'s. Raised so that a zone's changes, a rule's day parts, a
+    // recurring event's times and the years a calendar names, an event's, an alarm's and a
+    // free/busy answer's properties and a content line's continuations are each read in steps a
+    // reader can follow, and a length read by three patterns, each one a reader can follow.
     ical: 16_350,
     // Each identifier read past its spaces and separators, with GS1's check and restricted
     // prefixes, the IBAN Registry's length of each of 89 countries, MOD 97-10 and the 11-test, the
@@ -179,6 +186,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     locale: 45_000,
     // The writer of a message and its attachments, and the SMTP dialogue, all of them its own code.
     mail: 9_000,
+    // Each provider's request written and its answer read, Postmark, Resend, Mailgun, Microsoft
+    // Graph, Gmail and Amazon SES, their refusals' kinds, and a message sent through APIs in turn;
+    // the message is the package's own entry's.
+    'mail/vendors': 7_000,
     // Both syntaxes read and written byte for byte as the Rust crate does, the rounding of a number
     // as ICU4X rounds it, gettext's Plural-Forms, and CLDR's rules for every language with the
     // samples of each category.
@@ -188,8 +199,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     named: 700,
     // Every grant, a device's codes and its polling, a revocation, the answers read, PKCE,
     // discovery and a JWK signer, which signs through `crypto-rustcrypto`; the vendors' entry is
-    // apart.
+    // `oauth/vendors`.
     oauth: 7_500,
+    // The endpoints of the Microsoft identity platform in each of its clouds, a tenant checked
+    // before it is written into a path, and Google's token endpoint, issuer and lifetimes.
+    'oauth/vendors': 1_500,
     // A pace of a rate and a budget, a cap on requests at once, an allowance in the caller's units,
     // a retry that reads the waits an answer names, its body's through `json`, and a breaker kept
     // through a store; the bucket, the backoff and the breaker are `backoff`'s. Raised for a request
@@ -202,9 +216,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // stands in the text it was given, and how much of a run of text an IBAN or a BSN is; the length
     // of each country's IBAN and the sums are `ident`'s.
     redact: 19_100,
-    // Cron and quiet hours, the calendar as numbers, and each zone read through `Intl`, which
+    // Cron and quiet hours, a wall clock as seconds, and each zone read through `Intl`, which
     // answers offsets alone, so the instant a skipped time jumps to is searched for, and a wall
-    // clock checked to be a time the calendar has; a date's days from 1970 are `calendar`'s.
+    // clock checked to be a time the calendar has; a date's days from 1970 and a leap year are
+    // `calendar`'s.
     // Raised for quiet hours on chosen days of the week: days read and written, parts joined on
     // the wall clock around the week, and the stretches placed day by day and joined again where
     // the clocks bring two together.
@@ -265,24 +280,45 @@ const BUDGETS: Readonly<Record<string, number>> = {
     yaml: 14_600,
 };
 
-// The components named on the command line, or every one.
+const here = join(import.meta.dirname, '..');
+
+/**
+ * Every entry `component`'s package exports, by its name in {@link BUDGETS}, with the source it is
+ * built from: `.` from `src/index.ts`, and `./x` from `src/x.ts`. A subpath is an entry a caller
+ * imports alone, so it is held to a budget of its own.
+ */
+function entriesOf(component: string): [string, string][] {
+    const manifest = JSON.parse(readFileSync(join(here, component, 'package.json'), 'utf8')) as {
+        readonly exports?: Readonly<Record<string, unknown>>;
+    };
+    return Object.keys(manifest.exports ?? { '.': {} }).map((path): [string, string] => {
+        const sub = path.slice(2);
+        return path === '.'
+            ? [component, join(component, 'src/index.ts')]
+            : [`${component}/${sub}`, join(component, `src/${sub}.ts`)];
+    });
+}
+
+// The components named on the command line, each with every entry it exports, or every one.
 const asked = process.argv.slice(2);
-const chosen = components.filter((one) => asked.length === 0 || asked.includes(one));
+const chosen = components
+    .filter((one) => asked.length === 0 || asked.includes(one))
+    .flatMap(entriesOf);
 // Built side by side, and told in the order they were named.
-const sizes = await Promise.all(chosen.map(sizeOf));
-for (const [at, component] of chosen.entries()) {
+const sizes = await Promise.all(chosen.map(([, source]) => sizeOf(source)));
+for (const [at, [entry]] of chosen.entries()) {
     const size = sizes[at] ?? 0;
-    const budget = BUDGETS[component] ?? 0;
-    console.log(`${component}: ${size} bytes gzipped, of ${budget}`);
+    const budget = BUDGETS[entry] ?? 0;
+    console.log(`${entry}: ${size} bytes gzipped, of ${budget}`);
     if (size > budget) {
         process.exitCode = 1;
     }
 }
 
-/** What `component` adds to a bundle, minified and gzipped. */
-async function sizeOf(component: string): Promise<number> {
+/** What the entry built from `source`, a path under the packages, adds to a bundle, gzipped. */
+async function sizeOf(source: string): Promise<number> {
     const bundle = await build({
-        entryPoints: [join(import.meta.dirname, '..', component, 'src/index.ts')],
+        entryPoints: [join(here, source)],
         bundle: true,
         minify: true,
         format: 'esm',
