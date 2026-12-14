@@ -188,7 +188,7 @@ validator, and is written from the row.
 | `calendar` | the head of `crates/lunarlight-calendar/tests/vectors.rs` | the directory: `days/`, `civil/`, `days_in/` or `weekday/` |
 | `cassette` | [`cassette/README.md`](cassette/README.md) | the directory: `read/`, `replay/` or `scrub/` |
 | `cbor` | the head of `crates/lunarlight-cbor/tests/vectors.rs` | the directory: `read/` or `prefix/` |
-| `chat` | the head of `crates/lunarlight-chat/tests/vectors.rs` | the directories: `post/`, `answer/`, `act/`, `done/`, `pins/`, `whoami/` or `history/` |
+| `chat` | the head of `crates/lunarlight-chat/tests/vectors.rs` | the directories: `post/`, `answer/`, `act/`, `done/`, `pins/`, `whoami/`, `history/`, `interaction/` or `reply/` |
 | `ci` | the head of `crates/lunarlight-ci/tests/vectors.rs` | the directories: `job/`, `annotation/`, `mask/`, `output/`, `inert/`, `continuing/`, `log/`, `inline/`, `summary/`, `id-token/`, `uses/`, `workflow/`, `action/`, `results/request/` or `results/answer/` |
 | `codegen` | the head of `crates/lunarlight-codegen/tests/vectors.rs` | the directory: `words/`, `casing/`, `reserved/`, `unreserved/`, `identifier/`, `literal/` or `writer/` |
 | `codeowners` | [`codeowners/README.md`](codeowners/README.md) | the directory: `read/`, `compiled/` or `owners/` |

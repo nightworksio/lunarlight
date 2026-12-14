@@ -1,0 +1,27 @@
+{
+  "component": "chat",
+  "case": "interaction/slack/altered",
+  "input": {
+    "inbox": {
+      "vendor": "slack"
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "headers": [
+      [
+        "X-Slack-Request-Timestamp",
+        "1800000000"
+      ],
+      [
+        "X-Slack-Signature",
+        "v0=3d7221e1f16feee54fb7ab4b655a7e291943686b23a791e34c92606c207c819d"
+      ]
+    ],
+    "body": "ssl_check=0&token=xyzz0WbapA4vBCDEFasx0q6G",
+    "keys": [
+      "an invented signing secret"
+    ]
+  },
+  "expect": {
+    "refused": "wrong_signature"
+  }
+}

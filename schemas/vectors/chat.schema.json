@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:post/|answer/|act/|done/|pins/|whoami/|history/)"
+      "pattern": "^(?:post/|answer/|act/|done/|pins/|whoami/|history/|interaction/|reply/)"
     },
     "component": {
       "const": "chat"

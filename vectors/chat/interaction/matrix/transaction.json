@@ -1,0 +1,39 @@
+{
+  "component": "chat",
+  "case": "interaction/matrix/transaction",
+  "input": {
+    "inbox": {
+      "vendor": "matrix",
+      "prefix": "!deploy",
+      "own": "@deploybot:example.org"
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "headers": [
+      [
+        "Authorization",
+        "Bearer an-invented-homeserver-token"
+      ]
+    ],
+    "body": "{\"events\":[{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$cmd1:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy staging\"}},{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$edit:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"* !deploy production\",\"m.new_content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy production\"},\"m.relates_to\":{\"rel_type\":\"m.replace\",\"event_id\":\"$cmd1:example.org\"}}},{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$own:example.org\",\"sender\":\"@deploybot:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy loop\"}},{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$talk:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deployment soon\"}}]}",
+    "keys": [
+      "an-invented-homeserver-token"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "read": [
+        {
+          "kind": "command",
+          "name": "!deploy",
+          "text": "staging",
+          "options": [],
+          "place": "!room:example.org",
+          "user": "@ann:example.org",
+          "reply": "matrix",
+          "service": null
+        }
+      ],
+      "acknowledgement": "{}"
+    }
+  }
+}

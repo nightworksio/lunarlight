@@ -1,0 +1,35 @@
+{
+  "component": "chat",
+  "case": "interaction/discord/ping",
+  "input": {
+    "inbox": {
+      "vendor": "discord",
+      "application": "1566100000000000001"
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "headers": [
+      [
+        "X-Signature-Ed25519",
+        "105573faeebdf4595a78d22002395491954924b0ee2b54dc9cc85ed4c926eb0444df87094893a92e2d32d838c195a3f3e7f1bc5fe0ebd0717e661287ab268402"
+      ],
+      [
+        "X-Signature-Timestamp",
+        "1800000000"
+      ]
+    ],
+    "body": "{\"application_id\":\"1566100000000000001\",\"id\":\"1566200000000000100\",\"token\":\"aW50ZXJhY3Rpb246MTU2NjIwMDAwMDAwMDAwMDEwMQ.dG9rZW4\",\"type\":1,\"version\":1}",
+    "keys": [
+      "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "read": [
+        {
+          "kind": "ping"
+        }
+      ],
+      "acknowledgement": "{\"type\":1}"
+    }
+  }
+}

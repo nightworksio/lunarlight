@@ -13,7 +13,11 @@ request that edits, deletes, pins or unpins a message posted, and
 done; `pins/<vendor>/…` reads and writes a Matrix room's pinned events.
 `whoami/<vendor>/…` asks who a target posts as, and `history/<vendor>/…`
 asks for a page of the channel's history and reads the account's own
-messages on it, each with the marker a post carried. A case named `documented-…` is
+messages on it, each with the marker a post carried. `interaction/<vendor>/…`
+checks a command or a press a chat sends in as `lunarlight-webhook` checks
+a delivery, reads it and writes the body it is answered with at once, and
+`reply/<vendor>/…` writes the requests its answer is. A case named
+`documented-…`, or `published-…`, is
 the example the vendor's own page gives. The others are the answers the
 vendors were seen to give, and posts that hold each limit, written so that
 a small text crosses it where the case lowers the vendor's own bound.
@@ -40,6 +44,10 @@ truth, and the vectors and every implementation follow it together.
 | Discord | the bot's own user, and a channel's messages before one | [Get Current User](https://discord.com/developers/docs/resources/user#get-current-user); [Get Channel Messages](https://discord.com/developers/docs/resources/message#get-channel-messages) |
 | Matrix | `whoami`, and a room's messages read backwards from a token | [whoami](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3accountwhoami); [Room messages](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomidmessages) |
 | Mastodon | the account a token is, and its own statuses, none of them a boost | [verify_credentials](https://docs.joinmastodon.org/methods/accounts/#verify_credentials); [statuses](https://docs.joinmastodon.org/methods/accounts/#statuses) |
+| Slack | a slash command and a press of a button, signed with the app's signing secret, each answered through its response URL | [Verifying requests from Slack](https://docs.slack.dev/authentication/verifying-requests-from-slack); [Slash commands](https://docs.slack.dev/interactivity/implementing-slash-commands); [block_actions](https://docs.slack.dev/reference/interaction-payloads/block_actions-payload); [Message responses](https://docs.slack.dev/interactivity/handling-user-interaction#message_responses) |
+| Discord | an interaction signed with Ed25519, its ping, a command with its subcommands and options, a press, and the deferred answer edited through the interaction's webhook | [Receiving and responding](https://discord.com/developers/docs/interactions/receiving-and-responding); [Application command options](https://discord.com/developers/docs/interactions/application-commands#application-command-object-application-command-option-structure) |
+| Matrix | a transaction pushed to an application service with its token, and an answer as `m.notice` in reply | [Application service API](https://spec.matrix.org/latest/application-service-api/#put_matrixappv1transactionstxnid); [m.notice](https://spec.matrix.org/latest/client-server-api/#mnotice); [Rich replies](https://spec.matrix.org/latest/client-server-api/#rich-replies) |
+| Microsoft Teams | an activity's token from the Bot Framework, its `serviceUrl` claim and the endorsement of its key, a message to the bot, a press of a card's `Action.Execute`, and a reply to the activity | [Authenticate requests from the Bot Connector service](https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-authentication); [Universal actions](https://learn.microsoft.com/en-us/adaptive-cards/authoring-cards/universal-action-model); [Reply to activity](https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-send-and-receive-messages) |
 | Matrix | sending `m.room.message` under a transaction id, threads, mentions, and an event's 65,536 bytes | [Client-server API](https://spec.matrix.org/latest/client-server-api/) |
 | Mastodon | posting a status, its options, `in_reply_to_id` and `Idempotency-Key` | [statuses](https://docs.joinmastodon.org/methods/statuses/#create) |
 | Mastodon | 500 characters, each web address counted as 23 | [instance](https://docs.joinmastodon.org/methods/instance/#v2), `configuration.statuses` |

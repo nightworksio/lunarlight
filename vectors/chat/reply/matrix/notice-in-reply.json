@@ -1,0 +1,54 @@
+{
+  "component": "chat",
+  "case": "reply/matrix/notice-in-reply",
+  "input": {
+    "inbox": {
+      "vendor": "matrix",
+      "prefix": "!deploy",
+      "own": "@deploybot:example.org"
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "headers": [
+      [
+        "Authorization",
+        "Bearer an-invented-homeserver-token"
+      ]
+    ],
+    "body": "{\"events\":[{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$cmd1:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy staging\"}},{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$edit:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"* !deploy production\",\"m.new_content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy production\"},\"m.relates_to\":{\"rel_type\":\"m.replace\",\"event_id\":\"$cmd1:example.org\"}}},{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$own:example.org\",\"sender\":\"@deploybot:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy loop\"}},{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$talk:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deployment soon\"}}]}",
+    "keys": [
+      "an-invented-homeserver-token"
+    ],
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "markdown": "Latest release is ready"
+  },
+  "expect": {
+    "ok": [
+      {
+        "method": "PUT",
+        "url": "https://matrix.example/_matrix/client/v3/rooms/%21room%3Aexample.org/send/m.room.message/ce68ca36b04ad73491373fea13de59be",
+        "headers": [
+          "Authorization: Bearer syt_test_token",
+          "Content-Type: application/json; charset=utf-8"
+        ],
+        "body": {
+          "msgtype": "m.notice",
+          "body": "Latest release is ready",
+          "format": "org.matrix.custom.html",
+          "formatted_body": "<p>Latest release is ready</p>",
+          "m.mentions": {},
+          "m.relates_to": {
+            "m.in_reply_to": {
+              "event_id": "$cmd1:example.org"
+            }
+          }
+        },
+        "repeatable": true
+      }
+    ]
+  }
+}
