@@ -9,6 +9,7 @@ use ext_php_rs::convert::IntoZval;
     feature = "backoff",
     feature = "clock",
     feature = "redact",
+    feature = "secret",
     feature = "webhook"
 ))]
 use ext_php_rs::exception::PhpException;
@@ -17,6 +18,7 @@ use ext_php_rs::exception::PhpException;
     feature = "clock",
     feature = "named",
     feature = "redact",
+    feature = "secret",
     feature = "webhook"
 ))]
 use ext_php_rs::types::Zval;
@@ -25,6 +27,7 @@ use ext_php_rs::types::Zval;
     feature = "backoff",
     feature = "clock",
     feature = "redact",
+    feature = "secret",
     feature = "webhook"
 ))]
 use crate::failure;
@@ -34,6 +37,7 @@ use crate::failure;
     feature = "clock",
     feature = "named",
     feature = "redact",
+    feature = "secret",
     feature = "webhook"
 ))]
 /// The bytes of `value`, which is a string: PHP's strings are bytes, and
@@ -46,6 +50,7 @@ pub(crate) fn bytes(value: &Zval) -> Option<&[u8]> {
     feature = "backoff",
     feature = "clock",
     feature = "redact",
+    feature = "secret",
     feature = "webhook"
 ))]
 /// `value` as PHP's `(string)` writes it, by PHP's own conversion, so that

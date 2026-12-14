@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use DateTimeImmutable;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use Lunarlight\Secret\Withholder;
@@ -22,6 +23,8 @@ final class SecretVectorsTest extends VectorsTestCase
     protected function answer(Input $input): array
     {
         return match (true) {
+            $input->has('redaction') => ['ok' => Secret::redaction($input->maybe('redaction'))],
+            $input->has('expires') => ['ok' => ['expired' => self::expired($input)]],
             $input->has('name') => ['ok' => ['secret' => Withholder::isSecret($input->text('name'))]],
             $input->has('lines') => ['ok' => array_map(self::withheld(...), $input->texts('lines'))],
             $input->has('said') => [
@@ -54,6 +57,19 @@ final class SecretVectorsTest extends VectorsTestCase
             'worded' => $worded->withheldText($line),
             'marker' => Withholder::marking($line) !== null,
         ];
+    }
+
+    /**
+     * Whether a secret issued until the input's `expires`, or for no time where that is null, has
+     * expired at its `at`.
+     */
+    private static function expired(Input $input): bool
+    {
+        $secret = Secret::named('TOKEN', 'hunter2');
+        $expires = $input->maybe('expires');
+        $held = $expires === null ? $secret : $secret->withExpires(new DateTimeImmutable($expires));
+
+        return $held->expiredAt(new DateTimeImmutable($input->text('at')));
     }
 
     /** The text with the known secrets taken out, each by its redaction or by the bare marker. */

@@ -12,6 +12,7 @@ use ext_php_rs::builders::{ClassBuilder, ClassProperty};
     feature = "backoff",
     feature = "clock",
     feature = "messageformat",
+    feature = "secret",
     feature = "statement",
     feature = "webhook"
 ))]
@@ -21,6 +22,7 @@ use ext_php_rs::convert::IntoZval;
     feature = "clock",
     feature = "messageformat",
     feature = "redact",
+    feature = "secret",
     feature = "statement",
     feature = "webhook"
 ))]
@@ -34,6 +36,7 @@ use ext_php_rs::flags::{ClassFlags, PropertyFlags};
     feature = "backoff",
     feature = "clock",
     feature = "redact",
+    feature = "secret",
     feature = "webhook"
 ))]
 use ext_php_rs::types::ZendCallable;
@@ -41,6 +44,7 @@ use ext_php_rs::types::ZendCallable;
     feature = "backoff",
     feature = "clock",
     feature = "messageformat",
+    feature = "secret",
     feature = "statement",
     feature = "webhook"
 ))]
@@ -52,6 +56,7 @@ use ext_php_rs::types::ZendStr;
     feature = "clock",
     feature = "messageformat",
     feature = "redact",
+    feature = "secret",
     feature = "statement",
     feature = "webhook"
 ))]
@@ -61,6 +66,7 @@ use ext_php_rs::zend::ce;
     feature = "backoff",
     feature = "clock",
     feature = "messageformat",
+    feature = "secret",
     feature = "statement",
     feature = "webhook"
 ))]
@@ -78,6 +84,7 @@ use lunarlight_bridge::Failure;
     feature = "backoff",
     feature = "clock",
     feature = "redact",
+    feature = "secret",
     feature = "webhook"
 ))]
 /// What `method`, a static method written as `Class::method`, answers for
@@ -98,6 +105,7 @@ pub(crate) fn call(method: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zva
     feature = "backoff",
     feature = "clock",
     feature = "messageformat",
+    feature = "secret",
     feature = "statement",
     feature = "webhook"
 ))]
@@ -163,6 +171,7 @@ pub(crate) fn thrown() -> PhpException {
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
+    feature = "secret",
     feature = "statement",
     feature = "units",
     feature = "webhook"
@@ -197,6 +206,7 @@ pub(crate) fn uncased(kind: impl std::fmt::Display) -> PhpException {
     feature = "clock",
     feature = "messageformat",
     feature = "redact",
+    feature = "secret",
     feature = "statement",
     feature = "webhook"
 ))]

@@ -120,7 +120,8 @@ messageformat = [
 named = ["dep:lunarlight-named"]
 # What a redactor took out of a text is a `Secret`.
 redact = ["lunarlight-bridge/redact", "dep:serde", "dep:serde_json", "secret"]
-secret = ["dep:lunarlight-secret"]
+# A secret's expiry, read and written as PHP's dates.
+secret = ["dep:lunarlight-secret", "dep:jiff"]
 shown = ["dep:lunarlight-shown"]
 statement = ["lunarlight-bridge/statement", "dep:serde", "dep:serde_json"]
 # Sizes in bytes, lengths of time and rates, read and written as the crate

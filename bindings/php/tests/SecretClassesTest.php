@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
+use DateTime;
+use DateTimeImmutable;
 use Error;
 use Exception;
 use Lunarlight\Secret\HoldsSecret;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use Lunarlight\Secret\Withholder;
+use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -39,7 +42,7 @@ final class SecretClassesTest extends TestCase
         self::assertSame('[REDACTED:API_TOKEN]', $secret->redacted());
         self::assertSame('[REDACTED:API_TOKEN]', (string) $secret);
         self::assertSame('"[REDACTED:API_TOKEN]"', json_encode($secret));
-        self::assertSame(['name' => 'API_TOKEN'], get_object_vars($secret));
+        self::assertSame(['name' => 'API_TOKEN', 'expires' => null], get_object_vars($secret));
     }
 
     public function testASecretWithNoNameShowsTheMarkerAlone(): void
@@ -70,6 +73,73 @@ final class SecretClassesTest extends TestCase
         self::assertFalse($token->sameAs(Secret::named('OTHER', 'hunter2')));
         self::assertFalse($token->sameAs(Secret::of('hunter2')));
         self::assertTrue(Secret::of('')->sameAs(Secret::of('')));
+    }
+
+    public function testARedactionByANameIsWhatASecretOfThatNameShows(): void
+    {
+        self::assertSame(Secret::named('A', self::VALUE)->redacted(), Secret::redaction('A'));
+        self::assertSame(Secret::REDACTED, Secret::redaction(null));
+        self::assertSame(Secret::REDACTED, Secret::redaction());
+        self::assertSame('[REDACTED:a]b]', Secret::redaction('a]b'));
+        self::assertSame(Tables::of('secret')['REDACTED_PREFIX'], Secret::REDACTED_PREFIX);
+        foreach ([Secret::redaction('A'), Secret::redaction(''), Secret::REDACTED] as $shown) {
+            self::assertStringStartsWith(Secret::REDACTED_PREFIX, $shown);
+        }
+    }
+
+    public function testASecretExpiresAtItsInstantAndFromThenOn(): void
+    {
+        $until = new DateTimeImmutable('2026-12-14T13:00:00Z');
+        $minted = Secret::named('TOKEN', self::VALUE)->withExpires($until);
+        self::assertSame('2026-12-14T13:00:00.000000+00:00', $minted->expires?->format('Y-m-d\TH:i:s.uP'));
+        self::assertFalse($minted->expiredAt($until->modify('-1 microsecond')));
+        self::assertTrue($minted->expiredAt($until));
+        self::assertTrue($minted->expiredAt(new DateTime('2026-12-14T14:00:00+01:00')));
+        self::assertTrue($minted->expiredAt($until->modify('+1 second')));
+        self::assertSame(
+            ['TOKEN', self::VALUE, '[REDACTED:TOKEN]', '"[REDACTED:TOKEN]"'],
+            [$minted->name, $minted->expose(), (string) $minted, json_encode($minted)],
+        );
+        $unlimited = Secret::named('TOKEN', self::VALUE);
+        self::assertNull($unlimited->expires);
+        self::assertFalse($unlimited->expiredAt(new DateTimeImmutable('9999-01-01T00:00:00Z')));
+    }
+
+    public function testSecretsAreTheSameByTheirExpiryToo(): void
+    {
+        $until = new DateTimeImmutable('2026-12-14T13:00:00Z');
+        $minted = Secret::named('TOKEN', 'hunter2')->withExpires($until);
+        $elsewhere = new DateTime('2026-12-14T14:00:00+01:00');
+        self::assertTrue($minted->sameAs(Secret::named('TOKEN', 'hunter2')->withExpires($elsewhere)));
+        self::assertFalse($minted->sameAs(Secret::named('TOKEN', 'hunter2')));
+        self::assertFalse(Secret::named('TOKEN', 'hunter2')->sameAs($minted));
+        $later = $until->modify('+1 second');
+        self::assertFalse($minted->sameAs(Secret::named('TOKEN', 'hunter2')->withExpires($later)));
+    }
+
+    public function testASecretInATextKeepsItsExpiry(): void
+    {
+        $minted = Secret::named('TOKEN', self::VALUE)->withExpires(new DateTimeImmutable('2026-12-14T13:00:00Z'));
+        $held = SecretText::of('Bearer ')->andSecret($minted)->secrets()[0];
+        self::assertInstanceOf(Secret::class, $held);
+        self::assertTrue($held->sameAs($minted));
+    }
+
+    public function testWhatIsNoDateIsNoInstant(): void
+    {
+        foreach ([
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+            static fn(): mixed => Secret::of(self::VALUE)->withExpires(null),
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+            static fn(): mixed => Secret::of(self::VALUE)->expiredAt('tomorrow'),
+        ] as $refused) {
+            try {
+                $refused();
+                self::fail('it was taken');
+            } catch (TypeError $thrown) {
+                self::assertSame('a DateTimeInterface was expected', $thrown->getMessage());
+            }
+        }
     }
 
     public function testATextKeepsItsSecretsApartFromItsPlainPieces(): void

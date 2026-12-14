@@ -8,7 +8,8 @@
 //! that secret.
 //!
 //! A secret is bytes, as PHP's strings are, so a key that is no text is held
-//! as one. A text is UTF-8: a secret that is not is refused where it is put
+//! as one. A secret issued for a time carries when it expires, a date of
+//! PHP's, which is no secret. A text is UTF-8: a secret that is not is refused where it is put
 //! in a text, and the withholder reads what is not UTF-8 with each piece
 //! that is not replaced by U+FFFD.
 
@@ -23,10 +24,10 @@ use ext_php_rs::flags::{ClassFlags, DataType};
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, Zval};
 use ext_php_rs::zend::ce;
-use lunarlight_secret::REDACTED;
+use lunarlight_secret::{REDACTED, REDACTED_PREFIX};
 
 use crate::entries::json_serializable;
-use crate::{failure, interface};
+use crate::{failure, interface, time};
 
 pub(crate) use text::SecretText;
 pub(crate) use withholder::Withholder;
@@ -69,7 +70,7 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
 }
 
 /// A secret's value, with the name its configuration gives it where it has
-/// one.
+/// one, and when it stops being good where it is issued for a time.
 ///
 /// A token that reaches a log is a token that has to be rotated, and it gets
 /// there through a dump nobody thought about. So its string, its JSON and
@@ -89,6 +90,11 @@ impl Secret {
     /// of Lunarlight, so a scan for it finds every place a value was taken
     /// out.
     const REDACTED: &str = REDACTED;
+
+    /// What every redaction opens with, named or not: what a scan for a
+    /// place a value was taken out looks for, and what a text already
+    /// redacted is told by.
+    const REDACTED_PREFIX: &str = REDACTED_PREFIX;
 
     /// The secret whose value is `value`, named `name` where it has a name.
     #[php(sensitive(value))]
@@ -110,10 +116,55 @@ impl Secret {
         Self::made(value.into(), Some(name))
     }
 
+    /// How a secret named `name` is shown: `[REDACTED:NAME]`, with the name
+    /// as it is, or `[REDACTED]` where it has no name. It is what
+    /// `redacted()` answers, for a caller that writes a redaction by a name
+    /// it holds no secret of.
+    pub fn redaction(name: Option<&str>) -> String {
+        lunarlight_secret::redaction(name)
+    }
+
     /// What the configuration calls it, or nothing where it has no name.
     #[php(getter)]
     pub fn get_name(&self) -> Option<String> {
         self.0.name().map(str::to_owned)
+    }
+
+    /// When it stops being good, a `DateTimeImmutable` in UTC, or nothing
+    /// where it was issued for no time.
+    ///
+    /// # Errors
+    ///
+    /// Whatever PHP throws while it makes the date.
+    #[php(getter)]
+    pub fn get_expires(&self) -> PhpResult<Option<Zval>> {
+        self.0.expires().map(time::date).transpose()
+    }
+
+    /// The same secret, good until `at`, a `DateTimeInterface`, and not from
+    /// then on: a credential issued for a time, such as a token minted for
+    /// an hour. The instant is no secret, but the secret is shown by its
+    /// name alone, as every secret is.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` where `at` is no date or its instant is outside what
+    /// the engines read.
+    pub fn with_expires(&self, at: &Zval) -> PhpResult<Self> {
+        Ok(Self(self.0.clone().with_expires(time::given(at)?)))
+    }
+
+    /// Whether it is no longer good at `now`, a `DateTimeInterface`: from
+    /// the instant it expires on, that instant included, as a token valid
+    /// until a time is refused at it. A secret issued for no time never
+    /// expires.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` where `now` is no date or its instant is outside what
+    /// the engines read.
+    pub fn expired_at(&self, now: &Zval) -> PhpResult<bool> {
+        Ok(self.0.expired_at(time::given(now)?))
     }
 
     /// The value, for the code that sends it and nothing else: whatever is
@@ -129,9 +180,9 @@ impl Secret {
         self.0.redacted()
     }
 
-    /// Whether `other` has the same name and the same value. The values are
-    /// compared in time that does not depend on where they differ, so the
-    /// time taken says nothing of either.
+    /// Whether `other` has the same name, the same expiry and the same
+    /// value. The values are compared in time that does not depend on where
+    /// they differ, so the time taken says nothing of either.
     pub fn same_as(&self, other: &Secret) -> bool {
         self.0 == other.0
     }
@@ -153,7 +204,8 @@ impl Secret {
         Self(lunarlight_secret::Secret::named_if(name, value))
     }
 
-    /// The secret as one a text holds, whose value is text.
+    /// The secret as one a text holds, whose value is text, with its
+    /// expiry.
     ///
     /// # Errors
     ///
@@ -166,13 +218,21 @@ impl Secret {
         let value = std::str::from_utf8(self.0.expose())
             .map(str::to_owned)
             .map_err(|_| failure::value_error("a secret in a text is UTF-8"))?;
-        Ok(lunarlight_secret::Secret::named_if(self.0.name(), value))
+        let held = lunarlight_secret::Secret::named_if(self.0.name(), value);
+        Ok(match self.0.expires() {
+            Some(expires) => held.with_expires(expires),
+            None => held,
+        })
     }
 
-    /// The secret of a text, as PHP holds one.
+    /// The secret of a text, as PHP holds one, with its expiry.
     pub(crate) fn object(secret: &lunarlight_secret::Secret<String>) -> Zval {
-        let value = secret.expose().as_bytes();
-        let mut object = ZendClassObject::new(Self::made(value, secret.name()));
+        let made = lunarlight_secret::Secret::named_if(secret.name(), secret.expose().as_bytes());
+        let made = match secret.expires() {
+            Some(expires) => made.with_expires(expires),
+            None => made,
+        };
+        let mut object = ZendClassObject::new(Self(made));
         // The value takes a reference of its own, and the box lets go of
         // the one it held as it drops.
         let mut held = Zval::new();

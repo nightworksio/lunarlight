@@ -9,9 +9,12 @@
 declare(strict_types=1);
 
 namespace Lunarlight\Secret {
+    use DateTimeImmutable;
+    use DateTimeInterface;
     use JsonSerializable;
     use SensitiveParameter;
     use Stringable;
+    use TypeError;
     use ValueError;
 
     /**
@@ -29,17 +32,24 @@ namespace Lunarlight\Secret {
     }
 
     /**
-     * A secret's value, with the name its configuration gives it where it has one. Its string, its
-     * JSON and every dump of it show its redaction, `[REDACTED]` or `[REDACTED:NAME]`; it cannot be
-     * serialised, and its value leaves only through {@see Secret::expose()}.
+     * A secret's value, with the name its configuration gives it where it has one, and when it
+     * stops being good where it is issued for a time. Its string, its JSON and every dump of it
+     * show its redaction, `[REDACTED]` or `[REDACTED:NAME]`; it cannot be serialised, and its value
+     * leaves only through {@see Secret::expose()}.
      */
     final class Secret implements JsonSerializable, Stringable
     {
         /** What is shown in place of a secret's value, in every language. */
         public const string REDACTED = '[REDACTED]';
 
+        /** What every redaction opens with, named or not. */
+        public const string REDACTED_PREFIX = '[REDACTED';
+
         /** What the configuration calls it, or null where it has no name. */
         public readonly ?string $name;
+
+        /** When it stops being good, in UTC, or null where it was issued for no time. */
+        public readonly ?DateTimeImmutable $expires;
 
         public function __construct(#[SensitiveParameter] string $value, ?string $name = null) {}
 
@@ -49,13 +59,31 @@ namespace Lunarlight\Secret {
         /** The secret `name`, whose value is `value`. */
         public static function named(string $name, #[SensitiveParameter] string $value): self {}
 
+        /** `[REDACTED:NAME]`, with the name as it is, or `[REDACTED]` where it is null. */
+        public static function redaction(?string $name = null): string {}
+
+        /**
+         * The same secret, good until `at` and not from then on.
+         *
+         * @throws TypeError where `at` is outside the instants the engines read
+         */
+        public function withExpires(DateTimeInterface $at): self {}
+
+        /**
+         * Whether it is no longer good at `now`: from the instant it expires on, that instant
+         * included, and never where it was issued for no time.
+         *
+         * @throws TypeError where `now` is outside the instants the engines read
+         */
+        public function expiredAt(DateTimeInterface $now): bool {}
+
         /** The value, for the code that sends it and nothing else. */
         public function expose(): string {}
 
         /** `[REDACTED:NAME]`, or `[REDACTED]` where it has no name. */
         public function redacted(): string {}
 
-        /** Whether `other` has the same name and the same value, compared in constant time. */
+        /** Whether `other` has the same name, expiry and value, the value compared in constant time. */
         public function sameAs(Secret $other): bool {}
 
         public function __toString(): string {}

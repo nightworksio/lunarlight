@@ -85,7 +85,22 @@ pub(crate) fn instant(when: Option<&Zval>) -> Result<Timestamp, PhpException> {
         .map_err(|_| failure::type_error("the date is outside the years the engine reads"))
 }
 
-#[cfg(any(feature = "clock", feature = "webhook"))]
+#[cfg(any(feature = "clock", feature = "secret"))]
+/// The instant `at` names, which is a date: where a date is asked for,
+/// `null` is refused rather than read as this moment.
+///
+/// # Errors
+///
+/// A `TypeError` where `at` is no date or its instant is outside what the
+/// engines read, and what [`instant`] refuses of it.
+pub(crate) fn given(at: &Zval) -> Result<Timestamp, PhpException> {
+    if at.is_null() {
+        return Err(failure::type_error("a DateTimeInterface was expected"));
+    }
+    instant(Some(at))
+}
+
+#[cfg(any(feature = "clock", feature = "secret", feature = "webhook"))]
 /// `instant` as a `DateTimeImmutable` in UTC, as
 /// `DateTimeImmutable::createFromTimestamp` makes one.
 ///

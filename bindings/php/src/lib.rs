@@ -23,8 +23,9 @@
 //! - `named`: the known name a misspelt one most likely meant;
 //! - `shown`: text from elsewhere, written so that a terminal or a log
 //!   shows what it is;
-//! - `secret`: a secret, a text with secrets in it, and the withholder that
-//!   keeps credentials out of another service's words;
+//! - `secret`: a secret, with when it expires where it is issued for a
+//!   time, a text with secrets in it, and the withholder that keeps
+//!   credentials out of another service's words;
 //! - `units`: sizes in bytes in decimal and binary units, and lengths of
 //!   time and rates in words, each unit by its own symbol;
 //! - `redact`: keys, shapes, a redactor, its stream and its report;
@@ -172,6 +173,7 @@ mod number;
     feature = "clock",
     feature = "named",
     feature = "redact",
+    feature = "secret",
     feature = "webhook"
 ))]
 mod php;
@@ -201,7 +203,12 @@ mod statement;
     feature = "webhook"
 ))]
 mod thrown;
-#[cfg(any(feature = "backoff", feature = "clock", feature = "webhook"))]
+#[cfg(any(
+    feature = "backoff",
+    feature = "clock",
+    feature = "secret",
+    feature = "webhook"
+))]
 mod time;
 #[cfg(feature = "units")]
 mod units;

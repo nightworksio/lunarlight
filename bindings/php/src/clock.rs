@@ -109,7 +109,9 @@ impl StoppedClock {
     /// A `TypeError` where `at` is no date or its instant is outside the
     /// years a clock tells.
     pub fn __construct(at: &Zval) -> PhpResult<Self> {
-        Ok(Self { at: read(at)? })
+        Ok(Self {
+            at: time::given(at)?,
+        })
     }
 
     /// It tells `at` from now on, forwards or back, as a host does that sets
@@ -119,7 +121,7 @@ impl StoppedClock {
     ///
     /// As the constructor's, and then it tells the time it told.
     pub fn set(&mut self, at: &Zval) -> PhpResult<()> {
-        self.at = read(at)?;
+        self.at = time::given(at)?;
         Ok(())
     }
 
@@ -137,20 +139,6 @@ impl StoppedClock {
             .map_err(|_| failure::value_error("the time is outside the years the engine reads"))?;
         Ok(())
     }
-}
-
-/// The instant `at` names, which is a date: a stopped clock is never at the
-/// time it is made, which `null` would be.
-///
-/// # Errors
-///
-/// A `TypeError` where `at` is no date or its instant is outside what the
-/// engines read.
-fn read(at: &Zval) -> PhpResult<Timestamp> {
-    if at.is_null() {
-        return Err(failure::type_error("a DateTimeInterface was expected"));
-    }
-    time::instant(Some(at))
 }
 
 #[php_impl_interface]
