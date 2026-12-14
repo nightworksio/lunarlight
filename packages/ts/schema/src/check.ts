@@ -424,7 +424,7 @@ class Run {
         if (keywords.when !== undefined) {
             const branch =
                 this.apply(keywords.when, value, deeper) === undefined
-                    ? keywords.then
+                    ? keywords.whenMet
                     : keywords.otherwise;
             if (branch !== undefined) {
                 return this.apply(branch, value, deeper);

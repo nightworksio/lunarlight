@@ -57,8 +57,11 @@ export interface Keywords {
     anyOf: readonly number[];
     oneOf: readonly number[];
     not: number | undefined;
+    /** `if`. */
     when: number | undefined;
-    then: number | undefined;
+    /** `then`, which a value that meets `if` is held to. */
+    whenMet: number | undefined;
+    /** `else`. */
     otherwise: number | undefined;
     definitions: readonly (readonly [string, number])[];
     title: string | undefined;
@@ -115,7 +118,7 @@ function blank(): Keywords {
         oneOf: [],
         not: undefined,
         when: undefined,
-        then: undefined,
+        whenMet: undefined,
         otherwise: undefined,
         definitions: [],
         title: undefined,
@@ -326,6 +329,69 @@ function readSchema(index: Index, place: Place): Compiled {
     return reader.keywords;
 }
 
+/** The keywords that hold a number, each read into the field of its name. */
+const BOUNDS: ReadonlySet<'maximum' | 'exclusiveMaximum' | 'minimum' | 'exclusiveMinimum'> =
+    new Set(['maximum', 'exclusiveMaximum', 'minimum', 'exclusiveMinimum'] as const);
+
+/** The keywords that hold a count, each read into the field of its name. */
+const COUNTS: ReadonlySet<
+    | 'maxLength'
+    | 'minLength'
+    | 'maxItems'
+    | 'minItems'
+    | 'maxContains'
+    | 'minContains'
+    | 'maxProperties'
+    | 'minProperties'
+> = new Set([
+    'maxLength',
+    'minLength',
+    'maxItems',
+    'minItems',
+    'maxContains',
+    'minContains',
+    'maxProperties',
+    'minProperties',
+] as const);
+
+/**
+ * The keywords that hold one schema, applied to parts of the value, each read into the field of
+ * its name.
+ */
+const PARTS: ReadonlySet<'items' | 'contains' | 'additionalProperties' | 'propertyNames'> = new Set(
+    ['items', 'contains', 'additionalProperties', 'propertyNames'] as const,
+);
+
+/** The keywords that hold a text, which tells of a value and asks nothing of it. */
+const TEXTS: ReadonlySet<'title' | 'description' | 'format'> = new Set([
+    'title',
+    'description',
+    'format',
+] as const);
+
+/**
+ * The keywords that hold a list of schemas, each applied to the same value, each read into the
+ * field of its name.
+ */
+const ALL_IN_PLACE: ReadonlySet<'allOf' | 'anyOf' | 'oneOf'> = new Set([
+    'allOf',
+    'anyOf',
+    'oneOf',
+] as const);
+
+/** The keywords that hold one schema applied to the same value, and the field each is read into. */
+const IN_PLACE: ReadonlyMap<string, 'not' | 'when' | 'whenMet' | 'otherwise'> = new Map([
+    ['not', 'not'],
+    ['if', 'when'],
+    ['then', 'whenMet'],
+    ['else', 'otherwise'],
+] as const);
+
+/** Whether `key` is one of `set`. */
+function isOf<Key extends string>(set: ReadonlySet<Key>, key: string): key is Key {
+    return (set as ReadonlySet<string>).has(key);
+}
+
 /** What reads the keywords of one schema. */
 class Reader {
     readonly keywords: Keywords = blank();
@@ -410,26 +476,42 @@ class Reader {
         return regex;
     }
 
-    /** The member `member` read into what it asks. */
+    /**
+     * The member `member` read into what it asks: a keyword of a kind many share is read into the
+     * field of its name, as each of its kind is, and any other as its own.
+     */
     member(member: Node): void {
         const key = member.name();
         const keywords = this.keywords;
         // The index refused a key that is not taken.
         keywords.present.push(key);
+        const inPlace = IN_PLACE.get(key);
+        if (isOf(BOUNDS, key)) {
+            keywords[key] = this.#number(key, member);
+        } else if (isOf(COUNTS, key)) {
+            keywords[key] = this.#count(key, member);
+        } else if (isOf(PARTS, key)) {
+            keywords[key] = this.#schema(member);
+        } else if (isOf(TEXTS, key)) {
+            keywords[key] = textOf(member);
+        } else if (isOf(ALL_IN_PLACE, key)) {
+            keywords[key] = this.#ids(member);
+            keywords.inPlace.push(...keywords[key]);
+        } else if (inPlace === undefined) {
+            this.#own(key, member);
+        } else {
+            keywords[inPlace] = this.#inPlace(member);
+        }
+    }
+
+    /** The keyword `key`, which asks what no other does, read from `member`. */
+    #own(key: string, member: Node): void {
+        const keywords = this.keywords;
         switch (key) {
-            case '$ref': {
-                const reference = textOf(member);
-                if (reference === undefined) {
-                    throw this.#error('invalid', key);
-                }
-                const id = this.#index.reference(this.#base, reference);
-                if (typeof id === 'string') {
-                    throw this.#error(id, key);
-                }
-                keywords.reference = id;
-                keywords.inPlace.push(id);
+            case '$ref':
+                keywords.reference = this.#reference(key, member);
+                keywords.inPlace.push(keywords.reference);
                 return;
-            }
             case 'type':
                 keywords.types = this.#types(member);
                 return;
@@ -443,61 +525,12 @@ class Reader {
                 keywords.enumeration = member.children.map(heldOf);
                 keywords.strings = stringsOf(keywords.enumeration);
                 return;
-            case 'multipleOf': {
-                const divisor = this.#number(key, member);
-                if (divisor.isZero() || divisor.isNegative()) {
-                    throw this.#error('invalid', key);
-                }
-                if (divisor.precision() > DIVISOR_DIGITS) {
-                    throw this.#error('too_large', key);
-                }
-                keywords.multipleOf = divisor;
+            case 'multipleOf':
+                keywords.multipleOf = this.#divisor(key, member);
                 return;
-            }
-            case 'maximum':
-                keywords.maximum = this.#number(key, member);
+            case 'pattern':
+                keywords.pattern = this.#regex(key, undefined, this.#text(key, member));
                 return;
-            case 'exclusiveMaximum':
-                keywords.exclusiveMaximum = this.#number(key, member);
-                return;
-            case 'minimum':
-                keywords.minimum = this.#number(key, member);
-                return;
-            case 'exclusiveMinimum':
-                keywords.exclusiveMinimum = this.#number(key, member);
-                return;
-            case 'maxLength':
-                keywords.maxLength = this.#count(key, member);
-                return;
-            case 'minLength':
-                keywords.minLength = this.#count(key, member);
-                return;
-            case 'maxItems':
-                keywords.maxItems = this.#count(key, member);
-                return;
-            case 'minItems':
-                keywords.minItems = this.#count(key, member);
-                return;
-            case 'maxContains':
-                keywords.maxContains = this.#count(key, member);
-                return;
-            case 'minContains':
-                keywords.minContains = this.#count(key, member);
-                return;
-            case 'maxProperties':
-                keywords.maxProperties = this.#count(key, member);
-                return;
-            case 'minProperties':
-                keywords.minProperties = this.#count(key, member);
-                return;
-            case 'pattern': {
-                const pattern = textOf(member);
-                if (pattern === undefined) {
-                    throw this.#error('invalid', key);
-                }
-                keywords.pattern = this.#regex(key, undefined, pattern);
-                return;
-            }
             case 'uniqueItems':
                 if (member.kind !== 'bool') {
                     throw this.#error('invalid', key);
@@ -508,78 +541,66 @@ class Reader {
                 keywords.required = this.#strings(key, member);
                 return;
             case 'dependentRequired':
-                if (member.kind !== 'object') {
-                    throw this.#error('invalid', key);
-                }
-                for (const named of member.children) {
-                    keywords.dependentRequired.push([named.name(), this.#strings(key, named)]);
-                }
+                keywords.dependentRequired = this.#needs(key, member);
                 return;
             case 'prefixItems':
                 keywords.prefixItems = this.#ids(member);
-                return;
-            case 'items':
-                keywords.items = this.#schema(member);
-                return;
-            case 'contains':
-                keywords.contains = this.#schema(member);
                 return;
             case 'properties':
                 keywords.properties = this.#schemas(member);
                 keywords.named = new Set(keywords.properties.map(([name]) => name));
                 return;
             case 'patternProperties':
-                for (const [name, id] of this.#schemas(member)) {
-                    keywords.patternProperties.push([this.#regex(key, name, name), id]);
-                }
-                return;
-            case 'additionalProperties':
-                keywords.additionalProperties = this.#schema(member);
-                return;
-            case 'propertyNames':
-                keywords.propertyNames = this.#schema(member);
+                keywords.patternProperties = this.#schemas(member).map(
+                    ([name, id]) => [this.#regex(key, name, name), id] as const,
+                );
                 return;
             case 'dependentSchemas':
                 keywords.dependentSchemas = this.#schemas(member);
                 keywords.inPlace.push(...keywords.dependentSchemas.map(([, id]) => id));
                 return;
-            case 'allOf':
-                keywords.allOf = this.#ids(member);
-                keywords.inPlace.push(...keywords.allOf);
-                return;
-            case 'anyOf':
-                keywords.anyOf = this.#ids(member);
-                keywords.inPlace.push(...keywords.anyOf);
-                return;
-            case 'oneOf':
-                keywords.oneOf = this.#ids(member);
-                keywords.inPlace.push(...keywords.oneOf);
-                return;
-            case 'not':
-                keywords.not = this.#inPlace(member);
-                return;
-            case 'if':
-                keywords.when = this.#inPlace(member);
-                return;
-            case 'then':
-                keywords.then = this.#inPlace(member);
-                return;
-            case 'else':
-                keywords.otherwise = this.#inPlace(member);
-                return;
             case '$defs':
                 keywords.definitions = this.#schemas(member);
                 return;
-            case 'title':
-                keywords.title = textOf(member);
-                return;
-            case 'description':
-                keywords.description = textOf(member);
-                return;
-            case 'format':
-                keywords.format = textOf(member);
-                return;
         }
+    }
+
+    /** The string `node` is. */
+    #text(key: string, node: Node): string {
+        const text = textOf(node);
+        if (text === undefined) {
+            throw this.#error('invalid', key);
+        }
+        return text;
+    }
+
+    /** The schema the `$ref` `node` names. */
+    #reference(key: string, node: Node): number {
+        const id = this.#index.reference(this.#base, this.#text(key, node));
+        if (typeof id === 'string') {
+            throw this.#error(id, key);
+        }
+        return id;
+    }
+
+    /** The number above zero `node` is, of no more digits than a check divides by. */
+    #divisor(key: string, node: Node): Decimal {
+        const divisor = this.#number(key, node);
+        if (divisor.isZero() || divisor.isNegative()) {
+            throw this.#error('invalid', key);
+        }
+        if (divisor.precision() > DIVISOR_DIGITS) {
+            throw this.#error('too_large', key);
+        }
+        return divisor;
+    }
+
+    /** The names each member of the object `node` needs beside it, as `dependentRequired` lists. */
+    #needs(key: string, node: Node): (readonly [string, readonly string[]])[] {
+        if (node.kind !== 'object') {
+            throw this.#error('invalid', key);
+        }
+        return node.children.map((named) => [named.name(), this.#strings(key, named)] as const);
     }
 
     /** The schema `node` is, which is applied to the same value. */
