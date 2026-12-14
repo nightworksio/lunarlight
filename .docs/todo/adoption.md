@@ -204,3 +204,10 @@ which is taken when; each box earns its place by P8's rule.
       `moth-sql`, a migration's checksum the SHA-256 of its text through
       `crypto`, and one below the last that ran run where its runner is
       told.
+- [ ] **P9.104 `store`: `scan` held to SQLite's own reading.** (agent:
+      `lunarlight-extractor`, S) A test in `store-sqlite`'s suite that
+      hands each SQLite case of `scan` to SQLite's own parser, which
+      prepares the text statement by statement from where each before
+      it ended, and compares each statement it prepares, and each text
+      it refuses, with what `scan::statements` cuts there; the cases a
+      JSON file both suites read.
