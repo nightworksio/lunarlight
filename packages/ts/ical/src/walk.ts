@@ -18,7 +18,7 @@
 // the periods it examined would pass a 400-year cycle of the calendar, and then says it was cut
 // short.
 
-import { civil, days as fromCivil, daysIn, weekday } from '@nightworksio/lunarlight-calendar';
+import { civil, days as fromCivil, daysIn, leap, weekday } from '@nightworksio/lunarlight-calendar';
 
 import type { Frequency, Rule } from './rule.ts';
 
@@ -54,7 +54,7 @@ export interface Ends {
 
 /** The days of `year`. */
 function yearLength(year: number): number {
-    return daysIn(year, 2) === 29 ? 366 : 365;
+    return leap(year) ? 366 : 365;
 }
 
 /** The `BY` parts about days, with the defaults from the start. */
