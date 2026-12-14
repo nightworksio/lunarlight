@@ -183,3 +183,13 @@ which is taken when; each box earns its place by P8's rule.
       addresses, handed in by the caller, and refuses every request,
       redirect, WebSocket, dial and tunnel that leads to one of them as
       `own`, never naming the address, with vectors.
+- [ ] **P9.102 `webauthn`: Android's key attestation alone.** (agent:
+      `lunarlight-extractor`, M) An app's key in an Android phone's
+      keystore checked without a passkey, App Attest's counterpart: the
+      chain to Google's roots or the caller's, the key's description read
+      as `android-key` reads it, the app's package and signing
+      certificates matched to the apps taken, the security level and the
+      challenge checked, and the status list applied to every
+      certificate; one `x5c` reader for every statement, in the crate and
+      its TS twin, with vectors, Google's sample chains among them, and
+      fuzz.
