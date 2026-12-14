@@ -15,9 +15,10 @@
 //! any is run.
 //!
 //! What a backend asks SQLite for itself is written here too: how many rows
-//! a statement changed, which [`moved`] and [`changed`] read of SQLite's
-//! counts, and the refusal of a column that holds a fraction, which
-//! [`fraction`] words alike for every backend.
+//! a statement changed, which [`own_changes`] tells of SQLite's counts and
+//! [`moved`] and [`changed`] read of them as values, and the refusal of a
+//! column that holds a fraction, which [`fraction`] words alike for every
+//! backend.
 
 mod text;
 
@@ -232,20 +233,25 @@ pub fn moved(before: &Value, after: &Value) -> Result<bool, StoreError> {
 
 /// How many rows a statement changed itself, of `changes`, what `changes()`
 /// answered once it ran, and of whether it `moved` the total, as [`moved`]
-/// tells or a database says of it.
+/// tells, the C library's counts tell or a database says of it.
 ///
 /// SQLite keeps the count of the last statement that had one, and a
 /// statement that changes no row, such as `CREATE INDEX`, leaves it as it
 /// was. So the count is this statement's own only where the total moved,
 /// and none where it did not.
+#[must_use]
+pub const fn own_changes(moved: bool, changes: u64) -> u64 {
+    if moved { changes } else { 0 }
+}
+
+/// [`own_changes`], of `changes` as a binding or a host answers it: a value.
 ///
 /// # Errors
 ///
 /// Where `changes` is not an integer, moved or not, as [`moved`] says.
 pub fn changed(moved: bool, changes: &Value) -> Result<u64, StoreError> {
     match changes {
-        Value::Integer(changes) if moved => Ok(changes.unsigned_abs()),
-        Value::Integer(_) => Ok(0),
+        Value::Integer(changes) => Ok(own_changes(moved, changes.unsigned_abs())),
         _ => Err(uncounted()),
     }
 }

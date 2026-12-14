@@ -157,6 +157,8 @@ fn a_statement_s_count_is_its_own_only_where_the_total_moved() {
     assert_eq!(changed(true, &total(0)), Ok(0));
     // The total stayed, and the last count is an earlier statement's.
     assert_eq!(changed(false, &total(4)), Ok(0));
+    assert_eq!(own_changes(true, 3), 3);
+    assert_eq!(own_changes(false, 4), 0);
 }
 
 #[test]
