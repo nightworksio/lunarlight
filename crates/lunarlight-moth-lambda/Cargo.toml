@@ -9,5 +9,53 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[dependencies]
+# The request an application answers, and its response, as the `http`
+# crate holds them.
+http.workspace = true
+# The instant a rule's scheduled event says it fired at, read as RFC 3339
+# writes one.
+jiff.workspace = true
+# Signature Version 4 and the endpoint of a region, which SQS is reached
+# through, and Lambda's HTTP payloads.
+lunarlight-aws.workspace = true
+# Lambda's runtime API, over any client, as values.
+lunarlight-aws-lambda.workspace = true
+# The clock requests are signed at, and the host's own.
+lunarlight-clock.workspace = true
+# The policy each client of the host is held to.
+lunarlight-egress.workspace = true
+# The clients of the host, which reach the runtime API and AWS.
+lunarlight-egress-reqwest.workspace = true
+# A response read from the `http` crate's, and the requests made of SQS.
+lunarlight-http = { workspace = true, features = ["http"] }
+# SQS's events read, and what is asked of SQS written.
+lunarlight-json.workspace = true
+# The application, its routes answered and its jobs fired.
+lunarlight-moth = { workspace = true, features = ["schedule"] }
+# The queues whose consumers each SQS message is handed to, and the
+# sender SQS is.
+lunarlight-moth-queue.workspace = true
+# The boxed future a queue's delivery answers.
+lunarlight-port.workspace = true
+# The host's own source of random bytes.
+lunarlight-rand = { workspace = true, features = ["system"] }
+# The credentials and the answers that are each kept out of a log.
+lunarlight-secret.workspace = true
+# The port a store is, and its error.
+lunarlight-store.workspace = true
+# The store, in a `DynamoDB` table.
+lunarlight-store-dynamodb.workspace = true
+# The one thread the function runs on, which drives the requests of
+# `egress-reqwest`'s clients.
+tokio = { workspace = true, features = ["rt"] }
+
+[dev-dependencies]
+# The schedules of the tests' jobs.
+lunarlight-schedule.workspace = true
+# The scripted clients, the fixed clock and the store in memory the tests
+# run over.
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "store"] }
+
 [lints]
 workspace = true

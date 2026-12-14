@@ -1,0 +1,335 @@
+use std::io;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use http::HeaderMap;
+use jiff::tz::TimeZone;
+use lunarlight_aws_lambda::{RequestId, Stopped, step};
+use lunarlight_http::Method::{Get, Post};
+use lunarlight_moth::{Fired, Text};
+use lunarlight_moth_queue::{Consumer, Failure as Failed, Queue, Queues, Received};
+use lunarlight_rand::Undrawn;
+use lunarlight_schedule::{Cron, Schedule};
+use lunarlight_testkit::{ScriptedHttp, answered};
+
+use super::*;
+use crate::testing::{Chore, RUNTIME, SQS, answer, mail, runtime, sqs, taken};
+
+/// The instants the tests' job was due at, each time it ran.
+type Fires = Arc<Mutex<Vec<SystemTime>>>;
+
+/// What the runtime API hands over for the invocation `id`, of `event`.
+fn handed(id: &str, event: &str) -> Response {
+    let headers = Headers::received([
+        ("Lambda-Runtime-Aws-Request-Id", id),
+        ("Lambda-Runtime-Invoked-Function-Arn", "arn:aws:lambda:eu-west-1:1:function:app"),
+    ]);
+    Response::new(200, headers, event)
+}
+
+async fn hello() -> &'static str {
+    "hello"
+}
+
+/// The target, the cookies and the body of the request.
+async fn echo(target: Uri, headers: HeaderMap, Text(text): Text) -> String {
+    let cookie = headers.get("cookie").and_then(|value| value.to_str().ok());
+    format!("{target} {} {text}", cookie.unwrap_or("none"))
+}
+
+/// A job that writes down the instant it was due at.
+async fn tidy(fires: Arc<Fires>, fired: Fired) -> Result<(), io::Error> {
+    fires.lock().unwrap().push(fired.due());
+    Ok(())
+}
+
+/// A job that fails, saying what it could not reach.
+async fn stuck(_: Arc<Fires>, _: Fired) -> Result<(), io::Error> {
+    Err(io::Error::other("mysql://root:hunter2@db timed out"))
+}
+
+/// Three in the morning, on UTC's wall clock.
+fn nightly() -> Schedule {
+    Schedule::new(Cron::parse("0 3 * * *").unwrap(), TimeZone::UTC)
+}
+
+/// An application of two routes and two jobs, whose runs write into
+/// `fires`.
+fn app(fires: &Fires) -> App<Fires> {
+    App::new(Arc::clone(fires))
+        .get("/hello", hello)
+        .unwrap()
+        .post("/echo", echo)
+        .unwrap()
+        .schedule("tidy", nightly(), tidy)
+        .unwrap()
+        .schedule("stuck", nightly(), stuck)
+        .unwrap()
+}
+
+/// What `function` answers to `event`, written out.
+fn invoked(function: &impl Function, event: &str) -> Result<String, Failure> {
+    let id = RequestId::new("r-1").unwrap();
+    let invocation = Invocation::new(Context::new(id), event);
+    let answered = answered(function.invoked(invocation)).unwrap();
+    answered.map(|answer| answer.expose().as_str().to_owned())
+}
+
+/// The event the rule `rule` sends on its schedule, at three in the
+/// morning of 14 December 2026.
+fn fired(rule: &str) -> String {
+    format!(
+        r#"{{"id":"e-1","detail-type":"Scheduled Event","source":"aws.events","time":"2026-12-14T03:00:00Z","resources":["arn:aws:events:eu-west-1:123456789012:rule/{rule}"]}}"#
+    )
+}
+
+/// A request of payload 2.0 to `path`, with `query`, by `method`.
+fn request(method: &str, path: &str, query: &str) -> String {
+    format!(
+        r#"{{"version":"2.0","routeKey":"$default","rawPath":"{path}","rawQueryString":"{query}","cookies":["a=1","b=2"],"headers":{{"authorization":"Bearer t0ken","x-trace":"on"}},"requestContext":{{"http":{{"method":"{method}","path":"{path}","sourceIp":"192.0.2.1"}},"requestId":"r"}},"body":"hi there","isBase64Encoded":false}}"#
+    )
+}
+
+/// The body each request `http` was sent to `path` under the runtime API
+/// carried.
+fn posted(http: &ScriptedHttp) -> Vec<(String, String)> {
+    http.sent()
+        .iter()
+        .filter(|request| request.method == Post)
+        .map(|request| {
+            let url = request.url.expose().as_str().to_owned();
+            let path = url.trim_start_matches(RUNTIME).to_owned();
+            (path, String::from_utf8(request.body.clone()).unwrap())
+        })
+        .collect()
+}
+
+#[test]
+fn a_request_is_turned_into_one_of_the_http_crate_and_back() {
+    let payload = RequestPayload::read(request("POST", "/echo", "x=1&y=2").as_bytes()).unwrap();
+    let incoming = incoming(&payload).unwrap();
+    assert_eq!(incoming.method(), Method::POST);
+    assert_eq!(incoming.uri(), "/echo?x=1&y=2");
+    assert_eq!(incoming.body(), b"hi there");
+    let headers = incoming.headers();
+    assert_eq!(headers.get("x-trace").unwrap(), "on");
+    assert_eq!(headers.get("cookie").unwrap(), "a=1; b=2");
+    assert!(headers.get("authorization").unwrap().is_sensitive());
+    let payload = RequestPayload::read(request("GET", "/hello", "").as_bytes()).unwrap();
+    assert_eq!(incoming_uri(&payload), Some("/hello".to_owned()));
+    let payload = RequestPayload::read(request("GET", "/a b", "").as_bytes()).unwrap();
+    assert_eq!(incoming_uri(&payload), None);
+}
+
+fn incoming_uri(payload: &RequestPayload) -> Option<String> {
+    incoming(payload).map(|incoming| incoming.uri().to_string())
+}
+
+#[test]
+fn a_request_is_answered_by_the_applications_routes() {
+    let function = Lambda::new(app(&Fires::default())).unwrap().function();
+    let answer = invoked(&function, &request("POST", "/echo", "x=1")).unwrap();
+    assert!(answer.starts_with(r#"{"statusCode":200,"#), "{answer}");
+    assert!(answer.contains(r#""body":"/echo?x=1 a=1; b=2 hi there""#), "{answer}");
+    let missing = invoked(&function, &request("GET", "/nowhere", "")).unwrap();
+    assert!(missing.starts_with(r#"{"statusCode":404,"#), "{missing}");
+    let unheld = invoked(&function, &request("GET", "/a b", "")).unwrap();
+    assert_eq!(
+        unheld,
+        r#"{"statusCode":400,"headers":{},"body":"","isBase64Encoded":false}"#
+    );
+}
+
+#[test]
+fn each_invocation_is_stepped_through_the_runtime_api_to_its_answer() {
+    let consumer = Consumer::new(
+        Queue::<Chore>::new(mail()),
+        |_: Received<Chore>| async { Ok::<(), Failed>(()) },
+        Undrawn,
+    );
+    let queues = Queues::new().with(consumer).unwrap();
+    let aws = Arc::new(ScriptedHttp::default());
+    let fires = Fires::default();
+    let function = Lambda::new(app(&fires))
+        .unwrap()
+        .deliveries(Deliveries::new(queues, sqs(Arc::clone(&aws))))
+        .function();
+    let sqs_event = r#"{"Records":[{"messageId":"s-1","receiptHandle":"h-1","body":"{\"id\":\"m-1\",\"message\":{\"chore\":\"sweep\"}}","attributes":{"ApproximateReceiveCount":"1"},"eventSource":"aws:sqs","eventSourceARN":"arn:aws:sqs:eu-west-1:123456789012:app-mail"}]}"#;
+    let next = format!("{RUNTIME}/invocation/next");
+    let api = ScriptedHttp::default()
+        .answering(Get, next.clone(), handed("r-1", &request("GET", "/hello", "")))
+        .answering(Post, format!("{RUNTIME}/invocation/r-1/response"), taken())
+        .answering(Get, next.clone(), handed("r-2", sqs_event))
+        .answering(Post, format!("{RUNTIME}/invocation/r-2/response"), taken())
+        .answering(Get, next.clone(), handed("r-3", &fired("tidy")))
+        .answering(Post, format!("{RUNTIME}/invocation/r-3/response"), taken())
+        .answering(Get, next.clone(), handed("r-4", r#"{"hello":"world"}"#))
+        .answering(Post, format!("{RUNTIME}/invocation/r-4/error"), taken())
+        .answering(Get, next.clone(), Response::new(500, Headers::new(), ""));
+    for _ in 0..4 {
+        assert_eq!(answered(step(&runtime(), &api, &function)).unwrap(), Ok(()));
+    }
+    let stopped = answered(step(&runtime(), &api, &function)).unwrap();
+    assert_eq!(stopped, Err(Stopped::Refused(500)));
+    let posted = posted(&api);
+    let paths: Vec<&str> = posted.iter().map(|(path, _)| path.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "/invocation/r-1/response",
+            "/invocation/r-2/response",
+            "/invocation/r-3/response",
+            "/invocation/r-4/error",
+        ]
+    );
+    let bodies: Vec<&str> = posted.iter().map(|(_, body)| body.as_str()).collect();
+    assert!(bodies[0].contains(r#""body":"hello""#), "{}", bodies[0]);
+    assert_eq!(bodies[1], r#"{"batchItemFailures":[]}"#);
+    assert_eq!(bodies[2], "{}");
+    assert_eq!(fires.lock().unwrap().len(), 1);
+    assert_eq!(
+        bodies[3],
+        Failure::new(
+            Failure::UNHANDLED_EVENT,
+            "the function takes HTTP requests, SQS's messages and scheduled events alone"
+        )
+        .written()
+    );
+    api.finish().unwrap();
+    aws.finish().unwrap();
+}
+
+#[test]
+fn an_event_the_function_has_nothing_for_fails_as_unhandled_or_unreadable() {
+    let function = Lambda::new(app(&Fires::default())).unwrap().function();
+    let batch = r#"{"Records":[{"messageId":"s-1","receiptHandle":"h-1","body":"{}","eventSource":"aws:sqs","eventSourceARN":"arn:aws:sqs:eu-west-1:123456789012:app-mail"}]}"#;
+    let unhandled = invoked(&function, batch).unwrap_err();
+    assert_eq!(unhandled.kind(), Failure::UNHANDLED_EVENT);
+    assert_eq!(
+        unhandled.message(),
+        "the function has no queues, and was handed SQS's messages"
+    );
+    let unread = invoked(&function, r#"{"Records":[{"eventSource":"aws:sqs"}]}"#).unwrap_err();
+    assert_eq!(unread.kind(), Failure::UNREADABLE_EVENT);
+    assert_eq!(
+        unread.message(),
+        "a message of the batch is not as SQS writes one"
+    );
+}
+
+#[test]
+fn a_rule_fires_the_job_of_its_name_for_the_instant_it_fired_at() {
+    let fires = Fires::default();
+    let function = Lambda::new(app(&fires))
+        .unwrap()
+        .rules("notes-")
+        .unwrap()
+        .function();
+    assert_eq!(invoked(&function, &fired("notes-tidy")).unwrap(), "{}");
+    let three = UNIX_EPOCH.checked_add(Duration::from_secs(1_797_217_200));
+    assert_eq!(*fires.lock().unwrap(), [three.unwrap()]);
+    for rule in ["tidy", "notes-sweep", "other-tidy"] {
+        let unknown = invoked(&function, &fired(rule)).unwrap_err();
+        assert_eq!(unknown.kind(), UNKNOWN_JOB);
+        assert_eq!(
+            unknown.message(),
+            format!("no job of the function is started by the rule {rule}")
+        );
+    }
+    let failed = invoked(&function, &fired("notes-stuck")).unwrap_err();
+    assert_eq!(failed.kind(), JOB_FAILED);
+    assert_eq!(failed.message(), "the job `stuck` failed");
+    assert_eq!(fires.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn every_job_is_one_a_rule_can_start_after_the_prefix() {
+    let fires = Fires::default();
+    let lambda = Lambda::new(app(&fires)).unwrap();
+    assert_eq!(lambda.rule_names().collect::<Vec<_>>(), ["tidy", "stuck"]);
+    let lambda = lambda.rules("notes-").unwrap();
+    assert_eq!(
+        lambda.rule_names().collect::<Vec<_>>(),
+        ["notes-tidy", "notes-stuck"]
+    );
+    assert!(lambda.rules("").is_ok());
+    let fits = Lambda::new(app(&fires)).unwrap().rules(&"p".repeat(59));
+    assert!(fits.is_ok());
+    let long = Lambda::new(app(&fires)).unwrap().rules(&"p".repeat(60));
+    let long = long.unwrap_err();
+    assert_eq!(long, RuleError::Job("stuck".to_owned()));
+    assert_eq!(long.kind(), "job");
+    assert_eq!(
+        long.to_string(),
+        "the job `stuck` cannot be started by a rule: a rule's name is 1 to 64 ASCII letters, \
+         digits, `.`, `-` and `_`, the prefix among them"
+    );
+    let slashed = Lambda::new(app(&fires)).unwrap().rules("notes/");
+    let slashed = slashed.unwrap_err();
+    assert_eq!(slashed, RuleError::Prefix("notes/".to_owned()));
+    assert_eq!(slashed.kind(), "prefix");
+    assert_eq!(
+        slashed.to_string(),
+        "the prefix `notes/` holds a byte no rule's name may"
+    );
+    let spaced = app(&fires).schedule("tidy up", nightly(), tidy).unwrap();
+    assert_eq!(
+        Lambda::new(spaced).unwrap_err(),
+        RuleError::Job("tidy up".to_owned())
+    );
+    let longest = app(&fires).schedule("j".repeat(64), nightly(), tidy);
+    assert!(Lambda::new(longest.unwrap()).is_ok());
+    let longer = app(&fires).schedule("j".repeat(65), nightly(), tidy);
+    assert_eq!(
+        Lambda::new(longer.unwrap()).unwrap_err(),
+        RuleError::Job("j".repeat(65))
+    );
+}
+
+#[test]
+fn an_application_starts_its_steps_before_it_serves() {
+    let started = App::new(()).starting("ready", async { Ok::<(), io::Error>(()) });
+    let started = Lambda::new(started).unwrap();
+    assert!(answered(started.start()).unwrap().is_ok());
+    let failing = App::new(()).starting("migrate", async {
+        Err::<(), io::Error>(io::Error::other("the database is gone"))
+    });
+    let failing = Lambda::new(failing).unwrap();
+    let error = answered(failing.start()).unwrap().unwrap_err();
+    assert!(error.to_string().contains("migrate"), "{error}");
+}
+
+#[test]
+fn a_function_shows_its_routes_and_what_it_takes_and_never_its_context() {
+    let fires = Fires::default();
+    let lambda = Lambda::new(app(&fires)).unwrap().rules("notes-").unwrap();
+    let shown = format!("{lambda:?}");
+    for said in ["routes: 2", "deliveries: false", r#"prefix: "notes-""#] {
+        assert!(shown.contains(said), "{shown}");
+    }
+    let function = format!("{:?}", lambda.function());
+    for said in ["Answering", "Events", r#"prefix: "notes-""#] {
+        assert!(function.contains(said), "{function}");
+    }
+}
+
+#[test]
+fn a_batch_reaches_sqs_through_the_deliveries_it_is_given() {
+    let aws = Arc::new(ScriptedHttp::default().answering(Post, SQS, answer("{}")));
+    let consumer = Consumer::new(
+        Queue::<Chore>::new(mail()),
+        |_: Received<Chore>| async { Err::<(), Failed>(Failed::again("later")) },
+        Undrawn,
+    );
+    let queues = Queues::new().with(consumer).unwrap();
+    let function = Lambda::new(app(&Fires::default()))
+        .unwrap()
+        .deliveries(Deliveries::new(queues, sqs(Arc::clone(&aws))))
+        .function();
+    let batch = r#"{"Records":[{"messageId":"s-1","receiptHandle":"h-1","body":"{\"id\":\"m-1\",\"message\":{\"chore\":\"sweep\"}}","eventSource":"aws:sqs","eventSourceARN":"arn:aws:sqs:eu-west-1:123456789012:app-mail"}]}"#;
+    assert_eq!(
+        invoked(&function, batch).unwrap(),
+        r#"{"batchItemFailures":[{"itemIdentifier":"s-1"}]}"#
+    );
+    aws.finish().unwrap();
+}

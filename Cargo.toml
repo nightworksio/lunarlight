@@ -81,6 +81,7 @@ lunarlight-messageformat = { path = "crates/lunarlight-messageformat" }
 # Moth's core. Without its default features: a feature crate needs the
 # application alone, and an application turns on the parts it takes.
 lunarlight-moth = { path = "crates/lunarlight-moth", default-features = false }
+lunarlight-moth-queue = { path = "crates/lunarlight-moth-queue" }
 lunarlight-named = { path = "crates/lunarlight-named" }
 lunarlight-native = { path = "crates/lunarlight-native" }
 lunarlight-oauth = { path = "crates/lunarlight-oauth" }

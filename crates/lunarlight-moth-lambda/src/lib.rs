@@ -1,16 +1,137 @@
-//! Moth on AWS Lambda: requests through `lambda_runtime`, the store in
-//! `store-dynamodb`, a queue in SQS, and scheduled jobs started by
-//! EventBridge rules.
+//! Moth on AWS Lambda: an application's routes answered for a function URL
+//! or an API Gateway HTTP API, its store in `DynamoDB`, its queues in SQS,
+//! and its scheduled jobs started by `EventBridge` rules.
 //!
-//! A host crate turns its own request into an `http` crate `Request`, and a
-//! `Response` back into its own, and gives the application what its host
-//! has. Its row in the architecture table lists `http`, `lambda_runtime` and
-//! `tokio`, which `lambda_runtime` runs a function on. It names `moth`, the
-//! feature crates whose ports it gives, and the kit's adapters for its host.
+//! A function on an OS-only runtime, such as `provided.al2023`, is a
+//! program that asks Lambda's runtime API for each invocation and answers
+//! it. `lunarlight-aws-lambda` holds that conversation as values over any
+//! `Http`, and reads and writes an HTTP request of payload 2.0 through
+//! `lunarlight-aws`; this crate hands it a Moth application, and gives the
+//! application what Lambda has.
 //!
-//! The crate is empty: it is TODO's P10.8.
+//! What is here:
+//!
+//! - [`Lambda`], an application and what it does with each event. An HTTP
+//!   request is turned into an `http` crate `Request` and answered by
+//!   `App::answer`, through [`Answering`], and its response written back
+//!   as payload 2.0, each `Set-Cookie` in `cookies`. A batch of SQS's
+//!   messages goes to its [`Deliveries`], and a rule's scheduled event
+//!   fires the application's job of the rule's name with `App::fire`,
+//!   through [`Events`]; [`RuleError`] says why a job cannot be started by
+//!   a rule.
+//! - [`Host`], what Lambda gives an application: the function's region and
+//!   its role's credentials as Lambda sets them, and the ports made of
+//!   them, a store in a `DynamoDB` table through `store-dynamodb` and
+//!   [`Sqs`], the `Sender` of `moth-queue` over SQS.
+//! - [`Deliveries`], each consumer of an application by its queue, and the
+//!   SQS its messages come from: each message of a batch handed to its
+//!   consumer, and settled in SQS as its verdict says.
+//! - [`serve`], the program's whole work: the application built, started,
+//!   and run until Lambda's runtime API is gone, on one thread of a
+//!   runtime of tokio's; and [`Ended`], why it ended.
+//!
+//! ```no_run
+//! use std::process::ExitCode;
+//!
+//! use lunarlight_egress::Policy;
+//! use lunarlight_moth::App;
+//! use lunarlight_moth_lambda::{Lambda, serve};
+//!
+//! async fn hello() -> &'static str {
+//!     "hello"
+//! }
+//!
+//! fn main() -> ExitCode {
+//!     let ended = serve(|name| std::env::var(name).ok(), Policy::STANDARD, |_host| async {
+//!         let app = App::new(()).get("/hello", hello)?;
+//!         Ok::<_, Box<dyn std::error::Error>>(Lambda::new(app)?.rules("notes-")?)
+//!     });
+//!     eprintln!("{ended}");
+//!     ExitCode::FAILURE
+//! }
+//! ```
+//!
+//! # Queues on SQS
+//!
+//! A Moth queue is the SQS queue of its name, after a prefix where
+//! [`Sqs`] is given one, with `.fifo` after it where it is a FIFO queue,
+//! and the function is the target of an event source mapping of each. A
+//! message is sent as the envelope `moth-queue` writes, under its id, and
+//! its try is SQS's `ApproximateReceiveCount`. What its consumer answers
+//! is done in SQS:
+//!
+//! - a message whose work was done is let go of, and Lambda deletes it;
+//! - one tried again is kept out of sight for its wait with
+//!   `ChangeMessageVisibility`, and named as a batch item failure, so
+//!   Lambda leaves it in the queue;
+//! - one set aside is sent to its queue's dead-letter queue, as
+//!   `moth-queue`'s dead letter writes it, with its reason, and then
+//!   deleted.
+//!
+//! The event source mapping lists `ReportBatchItemFailures` among its
+//! response types, without which Lambda deletes every message of a batch
+//! whose function answered. A queue's redrive policy, which moves a
+//! message to the dead-letter queue after so many receipts, stands behind
+//! a function that stops half way, so its count is above the queue's
+//! tries: Moth sets aside the message of a try after the last itself.
+//!
+//! A FIFO queue is taken for its deduplication: each message is sent with
+//! its id as its deduplication id, and as its group, since Moth's queues
+//! keep no order and one message that waits holds no other back. SQS keeps
+//! one of two messages sent under one id for five minutes, so a function
+//! that must not do one twice after that hands its deliveries through
+//! `moth-queue`'s `Once`, over the store.
+//!
+//! # Scheduled jobs
+//!
+//! An application declares its jobs with `App::schedule`, and the core
+//! keeps no clock: on Lambda, a job is started by the `EventBridge` rule of
+//! its name, after a prefix where [`Lambda::rules`] gives one. The rule's
+//! schedule is written from the job's when it is deployed, its target is
+//! the function, and its event is the one `EventBridge` sends for a
+//! schedule; [`Lambda::rule_names`] names each rule. The job is fired for
+//! the instant the event says the rule fired at, and a job that fails
+//! fails its invocation, which Lambda tries again as it does any it was
+//! not waited for.
+//!
+//! # The runtime
+//!
+//! A host crate is where a runtime lives. Lambda hands a function's process
+//! one invocation at a time, so [`serve`] runs on one thread of a runtime
+//! of tokio's, which drives the requests of `egress-reqwest`'s clients: one
+//! for the runtime API, which allows the internal address it is at and
+//! which no URL of the application's is sent through, and one for the
+//! application, held to the policy it gives. Everything else is the kit's
+//! and runs without one, so each part is tested by stepping the runtime
+//! through answers a test scripted.
+//!
+//! # What is not here
+//!
+//! A response streamed as it is written, and a connection held: Lambda
+//! answers an invocation whole. An HTTP API's stage other than `$default`
+//! is not taken off the path, as payload 2.0 does not say it apart from
+//! the path, so an application served under a named stage routes its
+//! name. A schedule of `EventBridge` Scheduler, whose event is whatever its
+//! target is told to send, is no rule's event, and fails as an event the
+//! function does not take.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so any
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
+
+mod deliveries;
+mod event;
+mod host;
+mod lambda;
+mod serve;
+mod sqs;
+
+#[cfg(test)]
+mod testing;
+
+pub use deliveries::Deliveries;
+pub use host::{Host, Unset};
+pub use lambda::{Answering, Events, JOB_FAILED, Lambda, MOST_RULE_BYTES, RuleError, UNKNOWN_JOB};
+pub use serve::{Client, Ended, LambdaHost, UNSTARTED, serve};
+pub use sqs::{DEAD_LETTERS, MOST_DELAY, MOST_HIDDEN, Sqs, Unnamable};

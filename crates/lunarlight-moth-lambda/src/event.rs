@@ -1,0 +1,217 @@
+//! The events that are no HTTP request, as Lambda hands them over: a batch
+//! of SQS's messages, and the event an `EventBridge` rule sends on its
+//! schedule.
+//!
+//! Each is read into values that borrow nothing from the event, so a
+//! handler that waits holds no document. The shapes are the ones Lambda's
+//! documentation writes: <https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html>
+//! and <https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-run-lambda-schedule.html>.
+
+use std::time::SystemTime;
+
+use jiff::Timestamp;
+use lunarlight_aws_lambda::MOST_EVENT_BYTES;
+use lunarlight_json::{Node, Options, Step, Value, parse};
+
+/// What an event that is no HTTP request is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Event {
+    /// A batch of SQS's messages, from one queue.
+    Sqs(Vec<Record>),
+    /// An `EventBridge` rule's scheduled event.
+    Scheduled(Scheduled),
+    /// Anything else: another service's event, or an application's own.
+    Other,
+    /// An event of one of the kinds above that cannot be read as one, for
+    /// this reason.
+    Unreadable(&'static str),
+}
+
+/// One of SQS's messages, as Lambda hands it over.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct Record {
+    /// SQS's id of the message, which a batch item failure names it by.
+    pub(crate) message_id: String,
+    /// What the message is changed and deleted through, for this receipt.
+    pub(crate) receipt: String,
+    /// The message's body: the envelope a Moth queue writes.
+    pub(crate) body: String,
+    /// The number of this try, the first being 1: SQS's
+    /// `ApproximateReceiveCount`.
+    pub(crate) attempt: u32,
+    /// The queue it came from.
+    pub(crate) source: Source,
+}
+
+/// The body is the application's, so it is shown by its length alone, and
+/// the receipt handle, which changes and deletes the message, not at all.
+impl std::fmt::Debug for Record {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Record")
+            .field("message_id", &self.message_id)
+            .field("body", &format_args!("{} bytes", self.body.len()))
+            .field("attempt", &self.attempt)
+            .field("source", &self.source)
+            .finish_non_exhaustive()
+    }
+}
+
+/// A queue, as the ARN an SQS event names it by says:
+/// `arn:<partition>:sqs:<region>:<account>:<name>`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Source {
+    /// The account the queue is in, in digits.
+    pub(crate) account: String,
+    /// The queue's name in SQS, `.fifo` included where it is one.
+    pub(crate) name: String,
+}
+
+impl Source {
+    /// The queue `arn` names, where it is the ARN of an SQS queue whose
+    /// account is digits and whose name holds only what SQS lets a name
+    /// hold, so that neither leads a URL made of them anywhere else.
+    pub(crate) fn read(arn: &str) -> Option<Self> {
+        let mut parts = arn.split(':');
+        let read = (
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+        );
+        let (Some("arn"), Some(_), Some("sqs"), Some(_), Some(account), Some(name), None) = read
+        else {
+            return None;
+        };
+        let digits = !account.is_empty() && account.bytes().all(|byte| byte.is_ascii_digit());
+        let named = !name.is_empty()
+            && name
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte));
+        (digits && named).then(|| Self {
+            account: account.to_owned(),
+            name: name.to_owned(),
+        })
+    }
+
+    /// Whether it is a FIFO queue, which SQS names with `.fifo` at the end.
+    pub(crate) fn fifo(&self) -> bool {
+        self.name.ends_with(FIFO)
+    }
+
+    /// Its name without `.fifo`.
+    pub(crate) fn stem(&self) -> &str {
+        self.name.strip_suffix(FIFO).unwrap_or(&self.name)
+    }
+}
+
+/// What SQS names a FIFO queue with at the end.
+pub(crate) const FIFO: &str = ".fifo";
+
+/// An `EventBridge` rule's scheduled event: the rule that sent it and the
+/// instant it fired at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Scheduled {
+    /// The rule's name, the last part of its ARN.
+    pub(crate) rule: String,
+    /// The instant the rule fired at, the event's `time`.
+    pub(crate) due: SystemTime,
+}
+
+/// What `event` is, where it is no HTTP request.
+///
+/// A batch of SQS's messages is an object whose `Records` are each of the
+/// `eventSource` `aws:sqs`; a rule's scheduled event one whose `source` is
+/// `aws.events` and whose `detail-type` is `Scheduled Event`. Anything else
+/// is [`Event::Other`]. An event that is no JSON, nests too deep or names a
+/// member twice is unreadable, as `lunarlight-aws` reads a request: a
+/// member named twice is read as the first by some readers and the last by
+/// others.
+pub(crate) fn read(event: &[u8]) -> Event {
+    let Ok(text) = std::str::from_utf8(event) else {
+        return Event::Unreadable("the event is not UTF-8");
+    };
+    let limits = lunarlight_json::Limits::default().bytes(MOST_EVENT_BYTES);
+    let Ok(document) = parse(text, &Options::new().limits(limits)) else {
+        return Event::Unreadable("the event is not JSON");
+    };
+    if document.duplicates().next().is_some() {
+        return Event::Unreadable("the event names a member twice");
+    }
+    let root = document.root();
+    if let Some(batch) = batch(&root) {
+        let records: Option<Vec<Record>> = batch.iter().map(record).collect();
+        return records.map_or(
+            Event::Unreadable("a message of the batch is not as SQS writes one"),
+            Event::Sqs,
+        );
+    }
+    let said = |name: &str| root.get(Step::Key(name)).and_then(|node| node.as_str());
+    if said("source") == Some("aws.events") && said("detail-type") == Some("Scheduled Event") {
+        return scheduled(&root).map_or(
+            Event::Unreadable("the scheduled event names no rule, or no time it fired at"),
+            Event::Scheduled,
+        );
+    }
+    Event::Other
+}
+
+/// The messages of `root`, where it is a batch of SQS's: an array of
+/// `Records` that is not empty, each from SQS.
+fn batch<'a>(root: &Node<'a>) -> Option<Vec<Node<'a>>> {
+    let Some(Value::Array(records)) = root.get(Step::Key("Records")).map(|node| node.value())
+    else {
+        return None;
+    };
+    let from_sqs = |record: &Node<'a>| {
+        record
+            .get(Step::Key("eventSource"))
+            .and_then(|source| source.as_str())
+            == Some("aws:sqs")
+    };
+    let records: Vec<Node<'a>> = records.items().collect();
+    (!records.is_empty() && records.iter().all(from_sqs)).then_some(records)
+}
+
+/// The message `node` holds, where each part of it is as SQS writes it.
+fn record(node: &Node<'_>) -> Option<Record> {
+    let text = |name: &str| node.get(Step::Key(name)).and_then(|found| found.as_str());
+    let attempt = match node
+        .get(Step::Key("attributes"))
+        .and_then(|attributes| attributes.get(Step::Key("ApproximateReceiveCount")))
+    {
+        None => 1,
+        Some(count) => count.as_str()?.parse().ok()?,
+    };
+    Some(Record {
+        message_id: text("messageId")?.to_owned(),
+        receipt: text("receiptHandle")?.to_owned(),
+        body: text("body")?.to_owned(),
+        attempt,
+        source: Source::read(text("eventSourceARN")?)?,
+    })
+}
+
+/// The scheduled event `root` holds: the name of the rule its first
+/// resource is, after the last `/` of the ARN, as a rule on another bus
+/// than the default names its bus before it; and its `time`, as RFC 3339
+/// writes an instant.
+fn scheduled(root: &Node<'_>) -> Option<Scheduled> {
+    let arn = root
+        .get(Step::Key("resources"))?
+        .get(Step::Index(0))?
+        .as_str()?;
+    let rule = arn.strip_prefix("arn:")?.rsplit_once(":rule/")?.1;
+    let rule = rule.rsplit('/').next().filter(|rule| !rule.is_empty())?;
+    let time = root.get(Step::Key("time"))?.as_str()?;
+    let due: Timestamp = time.parse().ok()?;
+    Some(Scheduled {
+        rule: rule.to_owned(),
+        due: SystemTime::from(due),
+    })
+}
+
+#[cfg(test)]
+mod tests;

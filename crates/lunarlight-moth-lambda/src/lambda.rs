@@ -1,0 +1,332 @@
+//! An application as a Lambda function: its routes for each HTTP request,
+//! its queues for each batch of SQS's messages, and its jobs for each
+//! rule's scheduled event.
+
+use std::fmt;
+use std::sync::Arc;
+
+use http::header::{HeaderName, HeaderValue};
+use http::{Method, Uri};
+use lunarlight_aws::lambda::RequestPayload;
+use lunarlight_aws_lambda::{Context, Failure, Function, Invocation, Serve, Served};
+use lunarlight_clock::Clock;
+use lunarlight_http::{Headers, Http, Response};
+use lunarlight_moth::{App, JobError, StartError};
+use lunarlight_secret::SecretText;
+
+use crate::deliveries::{Deliveries, Delivering};
+use crate::event::{self, Event, Scheduled};
+
+/// The most bytes of a rule's name, as `EventBridge` takes one.
+pub const MOST_RULE_BYTES: usize = 64;
+
+/// The kind of the failure of a rule's invocation whose job failed.
+pub const JOB_FAILED: &str = "Moth.JobFailed";
+
+/// The kind of the failure of a rule's invocation that names no job of the
+/// application.
+pub const UNKNOWN_JOB: &str = "Moth.UnknownJob";
+
+/// An application, and what it does with each event that is no HTTP
+/// request: the function a [`serve`](crate::serve) runs.
+///
+/// An HTTP request a function URL or an API Gateway HTTP API hands over in
+/// payload 2.0 is answered by the application's routes, through
+/// [`Answering`]. A batch of SQS's messages goes to its
+/// [`Deliveries`], and an `EventBridge` rule's scheduled event fires the
+/// application's job of the rule's name, through [`Events`]. Any other
+/// event fails as `Runtime.UnhandledEvent`.
+///
+/// A job is started by the rule of its name, after a prefix where the
+/// function is given one: the rule is what fires it, and the schedule the
+/// application gives the job is what the rule's own is written from when
+/// it is deployed. So every job's name, after the prefix, is one a rule
+/// may have.
+pub struct Lambda<C> {
+    app: App<C>,
+    deliveries: Option<Box<dyn Delivering>>,
+    prefix: String,
+}
+
+/// What it answers, never its context, which is the application's to
+/// show.
+impl<C> fmt::Debug for Lambda<C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Lambda")
+            .field("app", &self.app)
+            .field("deliveries", &self.deliveries.is_some())
+            .field("prefix", &self.prefix)
+            .finish()
+    }
+}
+
+/// Why an application's jobs cannot each be started by an `EventBridge`
+/// rule: a rule's name is 1 to [`MOST_RULE_BYTES`] ASCII letters, digits,
+/// `.`, `-` and `_`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum RuleError {
+    /// The prefix holds a byte a rule's name may not.
+    Prefix(String),
+    /// The job of this name, after the prefix, is no name a rule may have.
+    Job(String),
+}
+
+impl RuleError {
+    /// The kind of the error, in `snake_case`: `prefix` or `job`.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Prefix(_) => "prefix",
+            Self::Job(_) => "job",
+        }
+    }
+}
+
+impl fmt::Display for RuleError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Prefix(prefix) => {
+                write!(f, "the prefix `{prefix}` holds a byte no rule's name may")
+            }
+            Self::Job(name) => write!(
+                f,
+                "the job `{name}` cannot be started by a rule: a rule's name is 1 to \
+                 {MOST_RULE_BYTES} ASCII letters, digits, `.`, `-` and `_`, the prefix among them"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for RuleError {}
+
+/// Whether `rule` is a name `EventBridge` takes for a rule.
+fn is_rule(rule: &str) -> bool {
+    let takes = |byte: u8| byte.is_ascii_alphanumeric() || b".-_".contains(&byte);
+    (1..=MOST_RULE_BYTES).contains(&rule.len()) && rule.bytes().all(takes)
+}
+
+impl<C: Send + Sync + 'static> Lambda<C> {
+    /// The function of `app`, each of its jobs started by the rule of its
+    /// name, and which takes no SQS message until it is given its
+    /// deliveries.
+    ///
+    /// # Errors
+    ///
+    /// [`RuleError::Job`] where a job's name is no name a rule may have.
+    pub fn new(app: App<C>) -> Result<Self, RuleError> {
+        Self {
+            app,
+            deliveries: None,
+            prefix: String::new(),
+        }
+        .ruled()
+    }
+
+    /// The same, each job started by the rule of its name after `prefix`:
+    /// what keeps the rules of several applications in one account apart.
+    ///
+    /// # Errors
+    ///
+    /// [`RuleError::Prefix`] where `prefix` holds a byte a rule's name may
+    /// not, and [`RuleError::Job`] where it makes a job's rule's name
+    /// longer than one may be.
+    pub fn rules(mut self, prefix: &str) -> Result<Self, RuleError> {
+        if !prefix.is_empty() && !is_rule(prefix) {
+            return Err(RuleError::Prefix(prefix.to_owned()));
+        }
+        prefix.clone_into(&mut self.prefix);
+        self.ruled()
+    }
+
+    /// The same, where each job's rule's name is one a rule may have.
+    fn ruled(self) -> Result<Self, RuleError> {
+        let unruled = self
+            .app
+            .jobs()
+            .find(|(name, _)| !is_rule(&format!("{}{name}", self.prefix)));
+        match unruled {
+            Some((name, _)) => Err(RuleError::Job(name.to_owned())),
+            None => Ok(self),
+        }
+    }
+
+    /// The name of the rule that starts each of the application's jobs, in
+    /// the order the jobs were added: what a deployment names its rules.
+    pub fn rule_names(&self) -> impl Iterator<Item = String> + '_ {
+        self.app
+            .jobs()
+            .map(|(name, _)| format!("{}{name}", self.prefix))
+    }
+
+    /// The same, with the batches of SQS's messages handed to
+    /// `deliveries`.
+    #[must_use]
+    pub fn deliveries<H, K>(mut self, deliveries: Deliveries<H, K>) -> Self
+    where
+        H: Http + Send + 'static,
+        K: Clock + Send + 'static,
+    {
+        self.deliveries = Some(Box::new(deliveries));
+        self
+    }
+
+    /// The same, the application's start steps run: what is awaited once,
+    /// before the first invocation is taken, as
+    /// [`App::start`](lunarlight_moth::App::start) says.
+    ///
+    /// # Errors
+    ///
+    /// [`StartError`] where a step failed.
+    pub async fn start(self) -> Result<Self, StartError> {
+        let Self {
+            app,
+            deliveries,
+            prefix,
+        } = self;
+        Ok(Self {
+            app: app.start().await?,
+            deliveries,
+            prefix,
+        })
+    }
+
+    /// The function `lunarlight-aws-lambda`'s runtime runs: each HTTP
+    /// request read and written as payload 2.0 by its [`Served`], and
+    /// every other event handed to its [`Events`]. The two share the one
+    /// application.
+    #[must_use]
+    pub fn function(self) -> Served<Answering<C>, Events<C>> {
+        let app = Arc::new(self.app);
+        let events = Events {
+            app: Arc::clone(&app),
+            deliveries: self.deliveries,
+            prefix: self.prefix,
+        };
+        Served::new(Answering { app }).otherwise(events)
+    }
+}
+
+/// An application as what answers each HTTP request Lambda hands over:
+/// the request turned into an `http` crate `Request` for
+/// [`App::answer`](lunarlight_moth::App::answer), and its response back.
+pub struct Answering<C> {
+    app: Arc<App<C>>,
+}
+
+impl<C> fmt::Debug for Answering<C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Answering").field("app", &self.app).finish()
+    }
+}
+
+impl<C: Send + Sync + 'static> Serve for Answering<C> {
+    /// The application's answer to `request`.
+    ///
+    /// The request is the one the client sent: its method, its path and its
+    /// query as they were written, its headers, the cookies among them,
+    /// and its body. One the `http` crate cannot hold, a method or a path
+    /// it does not take or a header that is none, is answered `400` with
+    /// no body before the application sees it.
+    async fn serve(&self, request: RequestPayload, _: Context) -> Response {
+        match incoming(&request) {
+            Some(incoming) => Response::from(self.app.answer(incoming).await),
+            None => Response::new(400, Headers::new(), Vec::new()),
+        }
+    }
+}
+
+/// `request` as the `http` crate holds one: its method, a target of its
+/// path and its query, its headers in their order, each value that is a
+/// secret marked sensitive, and its body. Nothing where the `http` crate
+/// takes no part of it.
+fn incoming(request: &RequestPayload) -> Option<http::Request<Vec<u8>>> {
+    let target = match request.query() {
+        Some(query) => format!("{}?{query}", request.path()),
+        None => request.path().to_owned(),
+    };
+    let mut incoming = http::Request::new(request.body().to_vec());
+    *incoming.method_mut() = Method::from_bytes(request.method().as_bytes()).ok()?;
+    *incoming.uri_mut() = Uri::try_from(target).ok()?;
+    for (name, value) in request.headers() {
+        let name = HeaderName::from_bytes(name.as_bytes()).ok()?;
+        let mut held = HeaderValue::from_bytes(value.expose().as_bytes()).ok()?;
+        held.set_sensitive(value.holds_secret());
+        incoming.headers_mut().append(name, held);
+    }
+    Some(incoming)
+}
+
+/// What a function does with each event that is no HTTP request: a batch
+/// of SQS's messages handed to its [`Deliveries`], an `EventBridge` rule's
+/// scheduled event to the application's job of the rule's name.
+///
+/// A batch is answered with Lambda's partial batch response, as
+/// [`Deliveries`] says, and a job that did its work with `{}`. The job is
+/// handed the instant the rule fired at, the event's `time`, as the
+/// instant it was due at. A job that fails fails its invocation as
+/// [`JOB_FAILED`], with the job's name alone, and Lambda tries a scheduled
+/// event's invocation again twice, as it does each it was not waited for;
+/// the job's own error is in the application's log. A rule that names no
+/// job fails as [`UNKNOWN_JOB`].
+///
+/// A batch where there are no deliveries, and any other event, fails as
+/// [`Failure::UNHANDLED_EVENT`]; one of these that cannot be read as such,
+/// as [`Failure::UNREADABLE_EVENT`].
+pub struct Events<C> {
+    app: Arc<App<C>>,
+    deliveries: Option<Box<dyn Delivering>>,
+    prefix: String,
+}
+
+/// Whether it takes SQS's messages, and its rules' prefix.
+impl<C> fmt::Debug for Events<C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Events")
+            .field("deliveries", &self.deliveries.is_some())
+            .field("prefix", &self.prefix)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<C: Send + Sync + 'static> Events<C> {
+    /// The answer to `scheduled`: the job of its rule run for the instant
+    /// it fired at, and `{}` where it did its work.
+    async fn fire(&self, scheduled: Scheduled) -> Result<SecretText, Failure> {
+        let unknown = || {
+            let said = format!("no job of the function is started by the rule {}", scheduled.rule);
+            Failure::new(UNKNOWN_JOB, said)
+        };
+        let Some(name) = scheduled.rule.strip_prefix(self.prefix.as_str()) else {
+            return Err(unknown());
+        };
+        match self.app.fire(name, scheduled.due).await {
+            Ok(()) => Ok(SecretText::plain("{}")),
+            Err(JobError::Unknown { .. }) => Err(unknown()),
+            Err(failed) => Err(Failure::new(JOB_FAILED, failed.to_string())),
+        }
+    }
+}
+
+impl<C: Send + Sync + 'static> Function for Events<C> {
+    async fn invoked(&self, invocation: Invocation) -> Result<SecretText, Failure> {
+        match event::read(invocation.event()) {
+            Event::Sqs(records) => match &self.deliveries {
+                Some(deliveries) => Ok(SecretText::plain(deliveries.delivered(records).await)),
+                None => Err(Failure::new(
+                    Failure::UNHANDLED_EVENT,
+                    "the function has no queues, and was handed SQS's messages",
+                )),
+            },
+            Event::Scheduled(scheduled) => self.fire(scheduled).await,
+            Event::Other => Err(Failure::new(
+                Failure::UNHANDLED_EVENT,
+                "the function takes HTTP requests, SQS's messages and scheduled events alone",
+            )),
+            Event::Unreadable(why) => Err(Failure::new(Failure::UNREADABLE_EVENT, why)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

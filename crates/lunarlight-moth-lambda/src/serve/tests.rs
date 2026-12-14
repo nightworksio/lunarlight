@@ -1,0 +1,161 @@
+use std::collections::BTreeMap;
+
+use lunarlight_aws_lambda::RuntimeError;
+use lunarlight_http::Method::{Get, Post};
+use lunarlight_http::{Headers, Response};
+use lunarlight_moth::App;
+use lunarlight_rand::Undrawn;
+use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+
+use super::*;
+use crate::testing::{RUNTIME, clock, runtime, taken};
+
+type Tested = Host<ScriptedHttp, FakeClock, Undrawn>;
+
+fn host() -> Result<Tested, Failure> {
+    let vars: BTreeMap<&str, &str> = [
+        ("AWS_REGION", "eu-west-1"),
+        ("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE"),
+        ("AWS_SECRET_ACCESS_KEY", "a-secret-key"),
+    ]
+    .into();
+    let read = |name: &str| vars.get(name).map(|value| (*value).to_owned());
+    Ok(Host::from_vars(read, ScriptedHttp::default(), clock(), Undrawn).unwrap())
+}
+
+/// The body of the one failure the runtime API was told the function could
+/// not start with.
+fn told(api: &ScriptedHttp) -> String {
+    let sent = api.sent();
+    assert_eq!(sent.len(), 1);
+    let request = sent.first().unwrap();
+    assert_eq!(request.url.expose().as_str(), format!("{RUNTIME}/init/error"));
+    String::from_utf8(request.body.clone()).unwrap()
+}
+
+#[test]
+fn a_function_built_and_started_takes_invocations_until_the_runtime_api_is_gone() {
+    let gone = Response::new(503, Headers::new(), "");
+    let api = ScriptedHttp::default().answering(Get, format!("{RUNTIME}/invocation/next"), gone);
+    let ended = answered(served(&runtime(), &api, host(), |host: Tested| async move {
+        assert_eq!(host.region(), "eu-west-1");
+        Lambda::new(App::new(()))
+    }))
+    .unwrap();
+    assert_eq!(ended.kind(), "stopped");
+    assert!(matches!(ended, Ended::Stopped(Stopped::Refused(503))));
+    api.finish().unwrap();
+}
+
+#[test]
+fn a_host_that_cannot_be_read_is_told_to_lambda_and_nothing_is_built() {
+    let api = ScriptedHttp::default().answering(Post, format!("{RUNTIME}/init/error"), taken());
+    let unread = Failure::new(UNSTARTED, "the variable AWS_REGION is not set");
+    let ended = answered(served(
+        &runtime(),
+        &api,
+        Err::<Tested, _>(unread.clone()),
+        |_: Tested| async { Lambda::new(App::new(())) },
+    ))
+    .unwrap();
+    assert!(matches!(&ended, Ended::Unstarted(failure) if *failure == unread));
+    assert_eq!(ended.kind(), "unstarted");
+    assert_eq!(told(&api), unread.written());
+    api.finish().unwrap();
+}
+
+#[test]
+fn a_build_that_fails_is_told_to_lambda_with_its_words_withheld() {
+    let api = ScriptedHttp::default().answering(Post, format!("{RUNTIME}/init/error"), taken());
+    let ended = answered(served(&runtime(), &api, host(), |_: Tested| async {
+        Err::<Lambda<()>, _>("no table: postgres://app:hunter2@db/app")
+    }))
+    .unwrap();
+    let Ended::Unstarted(failure) = ended else {
+        panic!("a build that fails is no start");
+    };
+    assert_eq!(failure.kind(), UNSTARTED);
+    assert!(failure.message().starts_with("no table:"), "{failure}");
+    assert!(!failure.message().contains("hunter2"), "{failure}");
+    assert_eq!(told(&api), failure.written());
+    api.finish().unwrap();
+}
+
+#[test]
+fn a_start_step_that_fails_is_told_to_lambda_by_its_name() {
+    let api = ScriptedHttp::default().answering(Post, format!("{RUNTIME}/init/error"), taken());
+    let ended = answered(served(&runtime(), &api, host(), |_: Tested| async {
+        let app = App::new(()).starting("migrate", async {
+            Err::<(), io::Error>(io::Error::other("the database said hunter2"))
+        });
+        Lambda::new(app)
+    }))
+    .unwrap();
+    let Ended::Unstarted(failure) = ended else {
+        panic!("a step that fails is no start");
+    };
+    assert!(failure.message().contains("migrate"), "{failure}");
+    assert!(!failure.message().contains("hunter2"), "{failure}");
+    api.finish().unwrap();
+}
+
+#[test]
+fn a_runtime_api_that_breaks_as_it_is_told_stops_the_function() {
+    let broken = Response::new(500, Headers::new(), "");
+    let api = ScriptedHttp::default().answering(Post, format!("{RUNTIME}/init/error"), broken);
+    let unread = Failure::new(UNSTARTED, "no host");
+    let ended = answered(served(
+        &runtime(),
+        &api,
+        Err::<Tested, _>(unread),
+        |_: Tested| async { Lambda::new(App::new(())) },
+    ))
+    .unwrap();
+    assert!(matches!(ended, Ended::Stopped(Stopped::Refused(500))));
+    api.finish().unwrap();
+}
+
+#[test]
+fn a_program_not_run_by_lambda_ends_before_anything_starts() {
+    let ended = serve(
+        |_: &str| None,
+        Policy::STANDARD,
+        |_: LambdaHost| async { Lambda::new(App::new(())) },
+    );
+    assert!(matches!(ended, Ended::NotLambda(RuntimeError::Unset)));
+    assert_eq!(ended.kind(), "not_lambda");
+    assert!(ended.to_string().starts_with("this is no Lambda function: "));
+    let elsewhere = serve(
+        |_: &str| Some("127.0.0.1:9001/elsewhere".to_owned()),
+        Policy::STANDARD,
+        |_: LambdaHost| async { Lambda::new(App::new(())) },
+    );
+    assert!(matches!(elsewhere, Ended::NotLambda(RuntimeError::NotAnAddress)));
+}
+
+#[test]
+fn each_end_is_named_and_says_why() {
+    let ended = [
+        Ended::NoRuntime(io::Error::other("no threads")),
+        Ended::Unstarted(Failure::new(UNSTARTED, "no table")),
+        Ended::Stopped(Stopped::Refused(500)),
+    ];
+    let said: Vec<(&str, String)> = ended
+        .iter()
+        .map(|ended| (ended.kind(), ended.to_string()))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            ("no_runtime", "tokio's runtime could not be made: no threads".to_owned()),
+            (
+                "unstarted",
+                "the function did not start: Moth.Unstarted: no table".to_owned()
+            ),
+            (
+                "stopped",
+                "the function stopped: the runtime API answered 500".to_owned()
+            ),
+        ]
+    );
+}

@@ -2527,6 +2527,27 @@ version = "0.0.0"
 [[package]]
 name = "lunarlight-moth-lambda"
 version = "0.0.0"
+dependencies = [
+ "http",
+ "jiff",
+ "lunarlight-aws",
+ "lunarlight-aws-lambda",
+ "lunarlight-clock",
+ "lunarlight-egress",
+ "lunarlight-egress-reqwest",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-moth",
+ "lunarlight-moth-queue",
+ "lunarlight-port",
+ "lunarlight-rand",
+ "lunarlight-schedule",
+ "lunarlight-secret",
+ "lunarlight-store",
+ "lunarlight-store-dynamodb",
+ "lunarlight-testkit",
+ "tokio",
+]
 
 [[package]]
 name = "lunarlight-moth-otel"
