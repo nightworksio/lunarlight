@@ -197,15 +197,30 @@ impl<C: Send + Sync + 'static> Lambda<C> {
     /// application.
     #[must_use]
     pub fn function(self) -> Served<Answering<C>, Events<C>> {
+        self.shared().0
+    }
+
+    /// The function, and the application it shares, which [`serve`]
+    /// asks between two invocations for the work it does once it has
+    /// answered.
+    ///
+    /// [`serve`]: crate::serve
+    pub(crate) fn shared(self) -> Shared<C> {
         let app = Arc::new(self.app);
         let events = Events {
             app: Arc::clone(&app),
             deliveries: self.deliveries,
             prefix: self.prefix,
         };
-        Served::new(Answering { app }).otherwise(events)
+        let answering = Answering {
+            app: Arc::clone(&app),
+        };
+        (Served::new(answering).otherwise(events), app)
     }
 }
+
+/// A function, and the application it shares.
+pub(crate) type Shared<C> = (Served<Answering<C>, Events<C>>, Arc<App<C>>);
 
 /// An application as what answers each HTTP request Lambda hands over:
 /// the request turned into an `http` crate `Request` for

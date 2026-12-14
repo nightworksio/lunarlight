@@ -4,11 +4,12 @@
 use std::fmt;
 use std::io;
 
-use lunarlight_aws_lambda::{Failure, Runtime, RuntimeError, Stopped, run, unstarted};
+use lunarlight_aws_lambda::{Failure, Runtime, RuntimeError, Stopped, step, unstarted};
 use lunarlight_clock::{SystemClock, Timeout};
 use lunarlight_egress::{Egress, Policy};
 use lunarlight_egress_reqwest::{BuildError, ReqwestHttp, SystemResolver, client};
 use lunarlight_http::Http;
+use lunarlight_moth::Then;
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::withheld::Quoted;
 
@@ -40,7 +41,11 @@ const WAITED: Timeout = Timeout::seconds::<900>();
 /// `build` is handed the [`Host`], whose ports are each sent through a
 /// client held to `policy`, and answers the application's [`Lambda`]. The
 /// application's start steps then run, and each invocation is taken and
-/// answered until the runtime API is gone.
+/// answered until the runtime API is gone. After each, before the next is
+/// asked for, the work the application does once it has answered is done,
+/// through [`App::afterwards`](lunarlight_moth::App::afterwards), as all
+/// that is held: Lambda lets the function run until it asks again, and may
+/// freeze it then.
 ///
 /// Where the host cannot be read, `build` fails or a start step does,
 /// Lambda is told the function could not start, as [`UNSTARTED`], with
@@ -134,11 +139,32 @@ where
         Err(failure) => Err(failure),
     };
     match started {
-        Ok(lambda) => Ended::Stopped(run(runtime, api, &lambda.function()).await),
+        Ok(lambda) => Ended::Stopped(invoked(runtime, api, lambda).await),
         Err(failure) => match unstarted(runtime, api, &failure).await {
             Ok(_) => Ended::Unstarted(failure),
             Err(stopped) => Ended::Stopped(stopped),
         },
+    }
+}
+
+/// Takes invocations from `runtime` through `api`, and answers each with
+/// `lambda`, until the runtime API is gone or broken; and after each, before
+/// the next is asked for, does the work its application does once it has
+/// answered, as Lambda lets the function run until it asks again, and may
+/// freeze it then.
+async fn invoked<A, C>(runtime: &Runtime, api: &A, lambda: Lambda<C>) -> Stopped
+where
+    A: Http,
+    C: Send + Sync + 'static,
+{
+    let (function, app) = lambda.shared();
+    loop {
+        if let Err(stopped) = step(runtime, api, &function).await {
+            return stopped;
+        }
+        if let Some(work) = app.afterwards(Then::Stops) {
+            work.await;
+        }
     }
 }
 

@@ -14,22 +14,10 @@ use lunarlight_schedule::{Cron, Schedule};
 use lunarlight_testkit::{ScriptedHttp, answered};
 
 use super::*;
-use crate::testing::{Chore, RUNTIME, SQS, answer, mail, runtime, sqs, taken};
+use crate::testing::{Chore, RUNTIME, SQS, answer, handed, mail, runtime, sqs, taken};
 
 /// The instants the tests' job was due at, each time it ran.
 type Fires = Arc<Mutex<Vec<SystemTime>>>;
-
-/// What the runtime API hands over for the invocation `id`, of `event`.
-fn handed(id: &str, event: &str) -> Response {
-    let headers = Headers::received([
-        ("Lambda-Runtime-Aws-Request-Id", id),
-        (
-            "Lambda-Runtime-Invoked-Function-Arn",
-            "arn:aws:lambda:eu-west-1:1:function:app",
-        ),
-    ]);
-    Response::new(200, headers, event)
-}
 
 async fn hello() -> &'static str {
     "hello"

@@ -30,6 +30,18 @@ pub(crate) fn taken() -> Response {
     Response::new(202, Headers::new(), "")
 }
 
+/// What the runtime API hands over for the invocation `id`, of `event`.
+pub(crate) fn handed(id: &str, event: &str) -> Response {
+    let headers = Headers::received([
+        ("Lambda-Runtime-Aws-Request-Id", id),
+        (
+            "Lambda-Runtime-Invoked-Function-Arn",
+            "arn:aws:lambda:eu-west-1:1:function:app",
+        ),
+    ]);
+    Response::new(200, headers, event)
+}
+
 /// The queue the tests' chores are sent to and delivered from.
 pub(crate) fn mail() -> QueueName {
     QueueName::new("mail").unwrap()

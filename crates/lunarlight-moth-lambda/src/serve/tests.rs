@@ -1,15 +1,16 @@
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use lunarlight_aws_lambda::RuntimeError;
 use lunarlight_http::Method::{Get, Post};
 use lunarlight_http::{Headers, Response};
-use lunarlight_moth::App;
+use lunarlight_moth::{After, App};
+use lunarlight_port::Boxed;
 use lunarlight_rand::Undrawn;
 use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
 
 use super::*;
-use crate::testing::{RUNTIME, clock, runtime, taken};
+use crate::testing::{RUNTIME, clock, handed, runtime, taken};
 
 type Tested = Host<Arc<ScriptedHttp>, FakeClock, Undrawn>;
 
@@ -57,6 +58,42 @@ fn a_function_built_and_started_takes_invocations_until_the_runtime_api_is_gone(
     .unwrap();
     assert_eq!(ended.kind(), "stopped");
     assert!(matches!(ended, Ended::Stopped(Stopped::Refused(503))));
+    api.finish().unwrap();
+    http.finish().unwrap();
+}
+
+/// What keeps, as its work is done, what each host said it does then.
+struct Asked(Arc<Mutex<Vec<Then>>>);
+
+impl After for Asked {
+    fn after(&self, then: Then) -> Option<Boxed<'static, ()>> {
+        let asked = Arc::clone(&self.0);
+        Some(Box::pin(async move {
+            asked.lock().unwrap().push(then);
+        }))
+    }
+}
+
+#[test]
+fn the_work_after_each_answer_is_done_before_the_next_invocation_is_asked_for() {
+    let http = Arc::new(ScriptedHttp::default());
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let next = format!("{RUNTIME}/invocation/next");
+    let gone = Response::new(503, Headers::new(), "");
+    let api = ScriptedHttp::default()
+        .answering(Get, next.clone(), handed("r-1", r#"{"hello":"world"}"#))
+        .answering(Post, format!("{RUNTIME}/invocation/r-1/error"), taken())
+        .answering(Get, next, gone);
+    let after = Asked(Arc::clone(&asked));
+    let ended = answered(served(
+        &runtime(),
+        &api,
+        Ok(host(&http)),
+        |_: Tested| async move { Lambda::new(App::new(()).after(after)) },
+    ))
+    .unwrap();
+    assert!(matches!(ended, Ended::Stopped(Stopped::Refused(503))));
+    assert_eq!(*asked.lock().unwrap(), [Then::Stops]);
     api.finish().unwrap();
     http.finish().unwrap();
 }
