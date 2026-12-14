@@ -1,0 +1,34 @@
+{
+  "component": "pace",
+  "case": "paced/a-request-given-up-gives-back-its-turn-and-its-count",
+  "input": {
+    "every_ms": 1000,
+    "requests": 2,
+    "steps": [
+      "sent",
+      "given_up",
+      "sent",
+      "sent"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "wait_ms": 0,
+        "sent": 1
+      },
+      {
+        "wait_ms": 1000,
+        "sent": 1
+      },
+      {
+        "wait_ms": 1000,
+        "sent": 2
+      },
+      {
+        "wait_ms": null,
+        "sent": 2
+      }
+    ]
+  }
+}

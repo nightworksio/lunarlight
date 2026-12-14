@@ -75,6 +75,17 @@
 //!   `{ "refused", "spent", "held", "left" }`, `refused` being what was
 //!   left where a reservation or a spending was refused for it, and `null`
 //!   otherwise, and the three after the step.
+//! - `paced/…`: `input` is `{ "every_ms", "burst", "requests", "steps" }`:
+//!   a pace of one request each `every_ms` and `burst` at once, one where
+//!   absent, with a budget of `requests` requests, none where absent, and
+//!   the `GET` requests sent through it in turn, each step `"sent"`, a
+//!   request answered once its turn comes, or `"given_up"`, one given up
+//!   while it waits for its turn, before it is sent. The clock moves only
+//!   by the waits taken, and a wait given up moves it by none. `expect` is
+//!   `{ "ok": [ … ] }`, an answer for each step: `{ "wait_ms", "sent" }`,
+//!   the wait the request was given for its turn, 0 where it had none and
+//!   `null` where it was refused, and how many requests the pace counts as
+//!   sent after the step.
 
 #[cfg(test)]
 mod runner {
@@ -84,11 +95,12 @@ mod runner {
     use lunarlight_clock::Clock;
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
     use lunarlight_pace::{
-        Allowance, Heard, Hint, Jitter, Outcome, Reserved, Retry, Retrying, Unit, outcome,
+        Allowance, Budget, Heard, Hint, Jitter, Outcome, Pace, Rate, Reserved, Retry, Retrying,
+        Unit, outcome,
     };
     use lunarlight_secret::SecretText;
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedHttp};
+    use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedHttp, poll_once};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -426,9 +438,55 @@ mod runner {
         json!({ "ok": answers })
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Paced {
+        every_ms: u64,
+        burst: Option<u32>,
+        requests: Option<u64>,
+        steps: Vec<String>,
+    }
+
+    /// The requests of the case in turn, through one pace: each sent and
+    /// answered, or given up while it waits for its turn, polled until it
+    /// waits and then let go of.
+    fn paced(input: Json) -> Json {
+        let input: Paced = serde_json::from_value(input).unwrap();
+        let every = Duration::from_millis(input.every_ms);
+        let rate = Rate::every(every).burst(input.burst.unwrap_or(1));
+        let budget = input
+            .requests
+            .map_or(Budget::UNLIMITED, |most| Budget::UNLIMITED.requests(most));
+        // An answer for each step, as many as could be sent.
+        let http = input.steps.iter().fold(ScriptedHttp::default(), |http, _| {
+            http.answering(Method::Get, URL, Response::new(200, Headers::new(), ""))
+        });
+        let clock = FakeClock::default();
+        let timer = FakeTimer::new(&clock);
+        let pace = Pace::new(&http, &clock, &timer, rate, budget);
+        let get = || Request::new(Method::Get, URL.into());
+        let mut answers = Vec::new();
+        for step in &input.steps {
+            let waited = timer.waits().len();
+            let refused = match step.as_str() {
+                "sent" => timer.ran(pace.send(get())).unwrap().is_err(),
+                "given_up" => {
+                    let given_up = poll_once(pace.send(get())).is_pending();
+                    assert!(given_up, "a request given up waits for its turn");
+                    false
+                }
+                step => panic!("no such step: {step}"),
+            };
+            let wait = timer.waits().get(waited).copied().map_or(0, millis);
+            answers.push(json!({ "wait_ms": (!refused).then_some(wait), "sent": pace.sent() }));
+        }
+        json!({ "ok": answers })
+    }
+
     fn answer_case(case: &str, input: Json) -> Json {
         match case.split('/').next() {
             Some("allowance") => allowed(input),
+            Some("paced") => paced(input),
             Some("again") => again(input),
             Some("send") => send(input),
             Some("outcome") => counted(input),
