@@ -264,6 +264,122 @@ test('a glob with slots is known by its wildcards', () => {
     expect(Glob.with('{a}', slots()).overlaps(Glob.new(''))).toBe(true);
 });
 
+test('a word takes the whole run up to white space, a slash or the end', () => {
+    const name = () => slots().segments(false);
+    const title = Glob.with('* to {to:word}*', name());
+    expect(taken(title, 'bump a to 1.2 now')).toEqual([
+        ['*', 'bump a'],
+        ['{to}', '1.2'],
+        ['*', ' now'],
+    ]);
+    expect(taken(title, 'a to b to 3/4')).toEqual([
+        ['*', 'a'],
+        ['{to}', 'b'],
+        ['*', ' to 3/4'],
+    ]);
+    // Never part of a run, and never nothing.
+    expect(taken(Glob.with('{a:word}..{b:word}', name()), '1..2')).toBeUndefined();
+    expect(taken(Glob.with('x{w:word}', slots()), 'x')).toBeUndefined();
+    for (const space of ['\t', '\u00a0', '\u2003']) {
+        expect(taken(Glob.with('{w:word}*', slots()), `a${space}b`)).toEqual([
+            ['{w}', 'a'],
+            ['*', `${space}b`],
+        ]);
+    }
+    // Over paths, a `/` ends it as white space does; over a name it is a character like any other.
+    expect(taken(Glob.with('{w:word}/*', slots()), 'a.b/c')).toEqual([
+        ['{w}', 'a.b'],
+        ['*', 'c'],
+    ]);
+    expect(taken(Glob.with('{w:word}', name()), 'a/b')).toEqual([['{w}', 'a/b']]);
+    expect(taken(Glob.with('{w:word}', slots()), 'a/b')).toBeUndefined();
+    // A character outside the basic plane is one a word takes.
+    expect(taken(Glob.with('{w:word} *', slots()), '😀a b')).toEqual([
+        ['{w}', '😀a'],
+        ['*', 'b'],
+    ]);
+    // It is a slot to what is captured, never asked, and of any length.
+    const long = 'x'.repeat(MOST_SLOT * 4);
+    const word = Glob.with('{w:word}', slots());
+    const asked: string[] = [];
+    const captured = word.capturesWith(long, ({ name: slot }) => {
+        asked.push(slot);
+        return false;
+    });
+    expect([captured?.named('w'), captured?.get(0)?.wildcard, asked]).toEqual([long, 'slot', []]);
+    expect(word.matches(long)).toBe(true);
+    // Written otherwise, the braces stand for themselves.
+    for (const written of ['{w:words}', '{w:word', '{:word}', '{w:Word}', '{w word}']) {
+        const read = Glob.with(written, slots());
+        expect([read.isLiteral(), read.matches(written)], written).toEqual([true, true]);
+    }
+    expect(Glob.new('{w:word}').isLiteral()).toBe(true);
+});
+
+test('a word is walked in time in proportion to the path, where a slot is not', () => {
+    const options = slots()
+        .segments(false)
+        .limits(new Limits().slot(MOST_SLOT * 64));
+    const words = Glob.with('*{a:word}*{b:word}*{c:word}', options);
+    const asked = Glob.with('*{a}*{b}*{c}', options);
+    // The glob's places, the end among them: three stars and three words.
+    const places = 7;
+    for (const long of ['x'.repeat(4096), 'x y '.repeat(1024)]) {
+        for (const path of [long.slice(0, 1024), long.slice(0, 2048), long]) {
+            const steps = words.steps(path);
+            expect(steps).toBeGreaterThanOrEqual(path.length);
+            expect(steps).toBeLessThanOrEqual(places * (path.length + 1) * 4);
+        }
+    }
+    // A slot, asked of where it started, keeps a place for each start.
+    const path = 'x'.repeat(1024);
+    const quadratic = (path.length * path.length) / 2;
+    expect(asked.steps(path)).toBeGreaterThan(quadratic);
+    expect(words.steps(path) * 64).toBeLessThan(quadratic);
+});
+
+test('every short glob of words captures what trying every split finds first', () => {
+    const pieces = ['a', ' ', '/', '*', '?', '{w:word}', '{s}'];
+    let globs: string[][] = [[]];
+    for (let length = 0; length < 3; length += 1) {
+        globs = [
+            ...globs,
+            ...globs
+                .filter((glob) => glob.length === length)
+                .flatMap((glob) => pieces.map((piece) => [...glob, piece])),
+        ];
+    }
+    const paths = every(['a', ' ', '/'], 4);
+    let found = 0;
+    for (const [options, read] of [
+        [new Options(), { deep: true, segments: true, slot: MOST_SLOT }],
+        [new Options().segments(false), { deep: true, segments: false, slot: MOST_SLOT }],
+    ] as const) {
+        for (const pieced of globs) {
+            const glob = Glob.with(pieced.join(''), options.slots(true));
+            for (const path of paths) {
+                const expected = reference(pieced, path, read, () => true);
+                const captured = glob.capturesWith(path, ({ name }) => name === 's');
+                const answered = captured === undefined ? undefined : words(captured);
+                if (
+                    JSON.stringify(answered) !== JSON.stringify(expected) ||
+                    glob.matches(path) !== (expected !== undefined)
+                ) {
+                    expect([pieced.join(''), path, read, answered, glob.matches(path)]).toEqual([
+                        pieced.join(''),
+                        path,
+                        read,
+                        expected,
+                        expected !== undefined,
+                    ]);
+                }
+                found += expected === undefined ? 0 : 1;
+            }
+        }
+    }
+    expect(found).toBeGreaterThan(1000);
+});
+
 test('a long trail is answered, and a long run of stars at once', () => {
     const long = 50_000;
     const ones = Glob.with('?'.repeat(long), new Options().limits(new Limits().bytes(long)));
@@ -280,7 +396,7 @@ test('a long trail is answered, and a long run of stars at once', () => {
 /**
  * What a glob's wildcards take, worked out from the definition by trying every split, the shortest
  * first for the first wildcard first: slow, and plainly right. The glob is written of `a`, `b`,
- * `/`, `*`, `?`, `**`, `[ab]`, `{s}` and `{n}`, read with classes and slots.
+ * ` `, `/`, `*`, `?`, `**`, `[ab]`, `{s}`, `{n}` and `{w:word}`, read with classes and slots.
  */
 function reference(
     pieces: readonly string[],
@@ -303,7 +419,7 @@ function reference(
             steps.push(directories ? 'deep/' : 'deep');
             continue;
         }
-        for (const [read] of part.matchAll(/\[ab\]|\{[sn]\}|\*+|./gu)) {
+        for (const [read] of part.matchAll(/\[ab\]|\{[sn]\}|\{w:word\}|\*+|./gu)) {
             steps.push(read.startsWith('*') ? '*' : read);
         }
     }
@@ -318,7 +434,7 @@ function reference(
         );
         let word = piece;
         let taken: string[];
-        if (piece === 'a' || piece === 'b' || piece === '/') {
+        if (piece === 'a' || piece === 'b' || piece === ' ' || piece === '/') {
             return rest.startsWith(piece) ? walk(step + 1, rest.slice(1)) : undefined;
         } else if (piece === '?') {
             taken = texts.filter((text) => text.length === 1 && within(text));
@@ -333,6 +449,11 @@ function reference(
         } else if (piece === 'deep/') {
             taken = texts.filter((text) => text === '' || text.endsWith('/'));
             word = '**';
+        } else if (piece === '{w:word}') {
+            // The whole run of what a word takes, and no part of it.
+            const run = /^[^\s/]+/u.exec(options.segments ? rest : rest.replaceAll('/', 'a'));
+            taken = run === null ? [] : [rest.slice(0, run[0].length)];
+            word = '{w}';
         } else {
             const name = piece.slice(1, -1);
             taken = texts.filter(

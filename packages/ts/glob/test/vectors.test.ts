@@ -4,7 +4,7 @@ import { failures } from '../../tools/vectors.ts';
 import { answer } from './answer.ts';
 import { cases } from './cases.ts';
 
-test('every vector of match/, characters/, overlap/, below/, captures/ and fill/ is answered', async () => {
+test('every vector of match/, characters/, overlap/, below/, captures/, fill/ and word/ is answered', async () => {
     const all = cases();
     expect(all.length).toBeGreaterThanOrEqual(170);
     expect(await failures(all, answer)).toEqual([]);

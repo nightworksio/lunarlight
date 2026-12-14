@@ -1,6 +1,8 @@
 // The steps a glob is read into, which a path is walked through a character at a time.
 
-import { Class } from './class.ts';
+import { isWhite } from '@nightworksio/lunarlight-bytes';
+
+import { Class, SLASH } from './class.ts';
 
 /**
  * What a step of a glob takes: `char` the character itself; `one` any one character but `/`, or
@@ -9,9 +11,10 @@ import { Class } from './class.ts';
  * segment before more of the glob is this leap, then a `rest` and a `/`: no segment at all, or any
  * run of them, each with the `/` after it; `rest` anything at all, `/` included: `**` as the last
  * segment, and the segments of a `**` before more; `class` any one character, but `/` over paths,
- * that its class takes; and `slot` a run of characters, as a `star` takes it, named.
+ * that its class takes; `slot` a run of characters, as a `star` takes it, named; and `word` the
+ * whole run of one or more characters up to white space, a `/` over paths, or the end, named.
  */
-export type Step = 'char' | 'one' | 'star' | 'skip' | 'rest' | 'class' | 'slot';
+export type Step = 'char' | 'one' | 'star' | 'skip' | 'rest' | 'class' | 'slot' | 'word';
 
 /**
  * One step of a glob. Every token has every field, those its step does not read left at nothing,
@@ -25,7 +28,7 @@ export interface Token {
     readonly past: number;
     /** Of a `class`, the class; of every other step, one that takes nothing. */
     readonly class: Class;
-    /** Of a `slot`, its name. */
+    /** Of a `slot` or a `word`, its name. */
     readonly name: string;
 }
 
@@ -62,7 +65,20 @@ export interface Read {
     readonly slot: number;
 }
 
-/** Whether `token` may take nothing and stay to take a run: a star, a rest and a slot. */
+/**
+ * Whether `token` stays to take a run: a star, a rest and a slot, which may take nothing, and a
+ * word, which to an overlap is a star.
+ */
 export function isRun(token: Token | undefined): boolean {
-    return token?.kind === 'star' || token?.kind === 'rest' || token?.kind === 'slot';
+    return (
+        token?.kind === 'star' ||
+        token?.kind === 'rest' ||
+        token?.kind === 'slot' ||
+        token?.kind === 'word'
+    );
+}
+
+/** Whether a word takes `character`: anything but white space, and over paths, but a `/`. */
+export function inWord(character: string, segments: boolean): boolean {
+    return !isWhite(character) && !(segments && character === SLASH);
 }

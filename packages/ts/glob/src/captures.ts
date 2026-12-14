@@ -10,18 +10,21 @@
 //
 // A named slot is the exception: whether it may end where it does depends on where it started,
 // which the caller's predicate is asked of, so a slot keeps a place for each place it may have
-// started at, up to its bound.
+// started at, up to its bound. A word is not: whether it ends where it does is told by the
+// character after it alone, so it keeps two places, one before it has taken a character and one
+// after, and costs what a `*` costs.
 
 import { widthOf } from '@nightworksio/lunarlight-bytes';
 
 import { SLASH, point } from './class.ts';
-import type { Read, Token } from './tokens.ts';
+import { type Read, type Token, inWord } from './tokens.ts';
 
 /**
  * What a wildcard of a glob is: `star` for `*`, a run of stars, and `**` where it is no deep
  * segment; `one` for `?`; `class` for a class such as `[a-z]`; `deep` for a deep segment, `**`
  * alone, whose text for a `**` before more of the glob holds the `/` after each segment it took, so
- * that its text is what stands in its place, none at all among them; and `slot` for a named slot.
+ * that its text is what stands in its place, none at all among them; and `slot` for a named slot,
+ * `{name}`, or a word, `{name:word}`.
  */
 export type Wildcard = 'star' | 'one' | 'class' | 'deep' | 'slot';
 
@@ -122,6 +125,7 @@ const WILDCARDS: Readonly<Record<Exclude<Token['kind'], 'char'>, Wildcard>> = {
     rest: 'deep',
     skip: 'deep',
     slot: 'slot',
+    word: 'slot',
 };
 
 /** Each wildcard of `tokens`, in order. */
@@ -134,7 +138,7 @@ function spans(tokens: readonly Token[]): Span[] {
             continue;
         }
         const past = token.kind === 'skip' ? token.past : at + 1;
-        const name = token.kind === 'slot' ? token.name : undefined;
+        const name = token.kind === 'slot' || token.kind === 'word' ? token.name : undefined;
         found.push({ wildcard: WILDCARDS[token.kind], name, first: at, past });
         at = past;
     }
@@ -181,14 +185,30 @@ type Next =
       }
     | { readonly keep: true; readonly place: number; readonly trail: Trail | undefined };
 
-/** @internal What each wildcard of `read` took of `path`, where the whole of it matches. */
-export function captured(read: Read, path: string, accepts: Accepts): Captures | undefined {
-    const found = spans(read.tokens);
+/** Whether a wildcard of `found` starts or ends at each place of `read`. */
+function marks(read: Read, found: readonly Span[]): Uint8Array {
     const marked = new Uint8Array(read.tokens.length + 1);
     for (const { first, past } of found) {
         marked[first] = 1;
         marked[past] = 1;
     }
+    return marked;
+}
+
+/**
+ * @internal How many places the walk of `path` through `read` reached, each as many times as it
+ * was, every slot's text accepted.
+ */
+export function stepsOf(read: Read, path: string): number {
+    const walk = new Walk(read, path, () => true, marks(read, spans(read.tokens)));
+    walk.walk();
+    return walk.steps;
+}
+
+/** @internal What each wildcard of `read` took of `path`, where the whole of it matches. */
+export function captured(read: Read, path: string, accepts: Accepts): Captures | undefined {
+    const found = spans(read.tokens);
+    const marked = marks(read, found);
     const end = new Walk(read, path, accepts, marked).walk();
     if (end === undefined) {
         return undefined;
@@ -232,6 +252,8 @@ class Walk {
     readonly #bytes: number[] = [0];
     /** The step, which counts from one, so that no place was seen in it before it starts. */
     #step = 1;
+    /** How many places the walk reached, each as many times as it was. */
+    steps = 0;
 
     constructor(read: Read, path: string, accepts: Accepts, marked: Uint8Array) {
         this.#read = read;
@@ -296,6 +318,8 @@ class Walk {
                 const long = (this.#bytes[after] ?? 0) - (this.#bytes[last(trail)] ?? 0);
                 return within && long <= slot ? [place, false] : undefined;
             }
+            case 'word':
+                return inWord(character, segments) ? [place, false] : undefined;
             default:
                 return undefined;
         }
@@ -315,6 +339,7 @@ class Walk {
     ): void {
         const ahead: Next[] = [{ keep: false, place, trail, arrives }];
         for (let next = ahead.pop(); next !== undefined; next = ahead.pop()) {
+            this.steps += 1;
             if (next.keep) {
                 reached.push([next.place, next.trail]);
                 continue;
@@ -323,7 +348,7 @@ class Walk {
             const token = this.#read.tokens[here];
             // Where a slot here started: where the path comes to it, or where its trail says it came.
             const started = next.arrives ? at : last(next.trail);
-            if (!this.#first(here, token, started)) {
+            if (!this.#first(here, token, started, next.arrives)) {
                 continue;
             }
             const kept =
@@ -353,6 +378,19 @@ class Walk {
                         ahead.push({ keep: false, place: here + 1, trail: kept, arrives: true });
                     }
                     break;
+                case 'word': {
+                    // A word takes a character at least, and then every one it can: the character
+                    // after it alone says whether it ends here. Each that ends a word is one code
+                    // unit, so the one at `at` says.
+                    const following = this.#path[at];
+                    const more = following !== undefined && inWord(following, this.#read.segments);
+                    if (next.arrives || more) {
+                        reached.push([here, kept]);
+                    } else {
+                        ahead.push({ keep: false, place: here + 1, trail: kept, arrives: true });
+                    }
+                    break;
+                }
                 default:
                     reached.push([here, kept]);
             }
@@ -361,14 +399,15 @@ class Walk {
 
     /**
      * Whether `place`, holding `token`, is reached for the first time in this step: for a slot,
-     * from `started`.
+     * from `started`, and for a word, as the path `arrives` at it or has taken a character of it.
      */
-    #first(place: number, token: Token | undefined, started: number): boolean {
-        if (token?.kind === 'slot') {
+    #first(place: number, token: Token | undefined, started: number, arrives: boolean): boolean {
+        if (token?.kind === 'slot' || token?.kind === 'word') {
+            const key = token.kind === 'word' ? Number(arrives) : started;
             const starts = this.#slots.get(place) ?? new Set<number>();
             this.#slots.set(place, starts);
-            const fresh = !starts.has(started);
-            starts.add(started);
+            const fresh = !starts.has(key);
+            starts.add(key);
             return fresh;
         }
         const fresh = this.#seen[place] !== this.#step;

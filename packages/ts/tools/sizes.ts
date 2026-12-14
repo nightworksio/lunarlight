@@ -86,8 +86,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The reader of a glob into its steps, the matcher that walks a path once, the sweep that
     // compares two globs pair by pair, a class's characters as ranges, and the walk that keeps
     // each place's trail of what its wildcards took; UTF-8's lengths are `bytes`'. Raised for the
-    // path written back from what the wildcards took, each text held to what its wildcard takes.
-    glob: 4_800,
+    // path written back from what the wildcards took, each text held to what its wildcard takes,
+    // and for a word, which the walk keeps two places for, and white space is `bytes`'.
+    glob: 5_200,
     handoff: 600,
     // Addresses and ranges read step for step as the Rust crate reads them, IANA's special-purpose
     // registries, whole, which are near 900 of it, and whether an address is public.

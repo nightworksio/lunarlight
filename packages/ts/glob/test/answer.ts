@@ -177,6 +177,7 @@ export function answer(input: Fields): unknown {
             staysBelow(text(fields(rest, ['path'])['path']));
             return null;
         case 'captures':
+        case 'word':
             return captures(fields(rest, [...READ, 'paths', 'accepts']));
         case 'fill':
             return fill(fields(rest, [...READ, 'path', 'from', 'values']));

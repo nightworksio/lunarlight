@@ -6,7 +6,7 @@ them as the Rust crate `lunarlight-glob` does, and the shared vectors in
 `vectors/glob` hold both to that.
 
 ```ts
-import { Glob, Options } from '@nightworksio/lunarlight-glob';
+import { type Candidate, Glob, Options } from '@nightworksio/lunarlight-glob';
 
 const rust = Glob.new('src/**/*.rs');
 rust.matches('src/glob/tests.rs'); // true
@@ -16,9 +16,12 @@ const claim = Glob.with('org/*', new Options().deep(false));
 claim.matches('org/repo/fork'); // false
 
 const lang = Glob.with('lang/{locale}/*.php', new Options().slots(true));
-const known = (_: string, locale: string) => ['en', 'nl'].includes(locale);
+const known = ({ text }: Candidate) => ['en', 'nl'].includes(text);
 lang.capturesWith('lang/nl/auth.php', known)?.named('locale'); // 'nl'
 lang.capturesWith('lang/vendor/auth.php', known); // undefined
+
+const title = Glob.with('* to {to:word}*', new Options().slots(true).segments(false));
+title.captures('bump a to 1.2 now')?.named('to'); // '1.2'
 ```
 
 A configuration names files by globs, an ownership file names the paths
@@ -44,7 +47,11 @@ path's.
   taking as little as the rest of the glob lets it, the first first, and
   `capturesWith` holds each named slot to a predicate the caller gives,
   asked with a `Candidate`: the slot's name, the text, where it is and
-  what of the path follows it.
+  what of the path follows it. A slot keeps a place for each place it
+  may have started at, so it costs as many times more as the most bytes
+  it takes. A word, `{to:word}`, takes the whole run up to white space,
+  a `/` over paths, or the end, is never asked, and costs what a `*`
+  costs.
   A `Capture`'s `start` and `end` are in UTF-16 code units, as
   `path.slice(start, end)` reads them.
 - `fill` writes a path back from what the wildcards took, each slot

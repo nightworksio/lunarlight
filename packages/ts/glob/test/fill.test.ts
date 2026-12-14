@@ -112,6 +112,52 @@ test('a text a wildcard does not take is refused', () => {
     expect(written(Glob.new('x/**'), wide.captures('a/b'))).toBe('x/a/b');
 });
 
+test('a word is written whole, with what ends it after it', () => {
+    const title = Glob.with('* to {to:word}*', slots().segments(false));
+    expect(filled(title, 'bump a to 1.2 now', { to: '2.0' })).toBe('bump a to 2.0 now');
+    expect(filled(title, 'bump a to 1.2', { to: 'v/2' })).toBe('bump a to v/2');
+    for (const value of ['', '2 0', '2\u00a00']) {
+        expect(filled(title, 'bump a to 1.2', { to: value }), value).toBe('untaken');
+    }
+    // What follows a word may not go on with it.
+    const captures = Glob.with('{a:word} x', slots()).captures('1 x');
+    expect(written(Glob.with('{a:word}x', slots()), captures)).toBe('untaken');
+    expect(written(Glob.with('{a:word} {b:word}', slots()), captures, { b: 'y' })).toBe('1 y');
+    expect(written(Glob.with('{a:word}/x', slots()), captures)).toBe('1/x');
+    // Over paths, it holds no `/`; with no text, it cannot be written.
+    const path = Glob.with('{dir:word}/x', slots());
+    expect(filled(path, 'a/x', { dir: 'a/b' })).toBe('slash');
+    const none = Glob.new('x').captures('x');
+    expect(written(path, none)).toBe('unfilled');
+    expect(written(path, none, { dir: 'b' })).toBe('b/x');
+    // It is of any length.
+    const long = 'x'.repeat(4096);
+    expect(filled(path, 'a/x', { dir: long })).toBe(`${long}/x`);
+});
+
+test('every short glob of words writes back what it captured', () => {
+    const globs = every(['a', ' ', '/', '*', '?', '{w:word}'], 3);
+    const paths = every(['a', ' ', '/'], 4);
+    for (const options of [new Options(), new Options().segments(false)]) {
+        for (const glob of globs) {
+            const read = Glob.with(glob, options.slots(true));
+            for (const path of paths) {
+                const captures = read.captures(path);
+                if (captures === undefined) {
+                    continue;
+                }
+                expect(written(read, captures), glob).toBe(path);
+                for (const value of ['', 'b', 'a b', 'a/']) {
+                    const again = written(read, captures, { w: value });
+                    if (again !== 'slash' && again !== 'untaken') {
+                        expect(read.matches(again), `${glob} ${again}`).toBe(true);
+                    }
+                }
+            }
+        }
+    }
+});
+
 test('a confined glob writes no path that leaves its root', () => {
     const confined = Glob.with('{dir}/x', slots().confined(true));
     expect(filled(confined, 'a/x', { dir: '..' })).toBe('parent');

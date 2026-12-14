@@ -213,6 +213,12 @@ export class Options {
      * `}` stands for itself, so a choice such as `{a,b}` is never read. Two slots may have one name,
      * and each is asked of on its own. A slot takes at most {@link Limits.mostSlot} bytes. With
      * escapes, `\{` is a brace. Off by default.
+     *
+     * `{name:word}` is a word: the whole run of one or more characters up to white space, a `/`
+     * over paths, or the end, never part of one, as a version in a title is, `{to:word}` in
+     * `* to {to:word}`. Whether it may end where it does is told by the character after it alone,
+     * so it costs what a `*` costs, however long the path: it is never asked of a predicate, and
+     * takes any number of bytes.
      */
     slots(slots: boolean): Options {
         return this.#with({ slots });

@@ -2,12 +2,12 @@
 // found as `docs/en/a/b.md` by `docs/{locale}/**`, written for another language as
 // `docs/nl/a/b.md`.
 
-import { byteLength } from '@nightworksio/lunarlight-bytes';
+import { byteLength, isWhite } from '@nightworksio/lunarlight-bytes';
 
 import type { Captures } from './captures.ts';
 import { SLASH } from './class.ts';
 import { GlobError } from './error.ts';
-import type { Read } from './tokens.ts';
+import { type Read, inWord } from './tokens.ts';
 
 /**
  * @internal The path `read` matches whose wildcards take what `captures` took, each slot named in
@@ -31,6 +31,8 @@ export function filled(
         return text;
     };
     let written = '';
+    // Where each word ends in the path written, which no character a word takes may follow.
+    const words: number[] = [];
     let wildcard = 0;
     let at = 0;
     for (let token = tokens[at]; token !== undefined; token = tokens[at]) {
@@ -49,6 +51,18 @@ export function filled(
                 if (length > slot) {
                     throw new GlobError('slot_too_long', length, slot);
                 }
+                break;
+            }
+            case 'word': {
+                const value = given.get(token.name) ?? taken;
+                if (value === undefined) {
+                    throw new GlobError('unfilled');
+                }
+                text = within(value);
+                if (text === '' || Array.from(text).some(isWhite)) {
+                    throw new GlobError('untaken');
+                }
+                words.push(written.length + text.length);
                 break;
             }
             case 'skip':
@@ -78,6 +92,13 @@ export function filled(
             default:
         }
         written += text;
+    }
+    // Each character that ends a word is one code unit, so the one after each says.
+    for (const end of words) {
+        const after = written[end];
+        if (after !== undefined && inWord(after, segments)) {
+            throw new GlobError('untaken');
+        }
     }
     return written;
 }

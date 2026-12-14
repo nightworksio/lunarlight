@@ -2,7 +2,7 @@
 
 import { byteLength, longerThan, wellFormed } from '@nightworksio/lunarlight-bytes';
 
-import { type Accepts, type Captures, captured } from './captures.ts';
+import { type Accepts, type Captures, captured, stepsOf } from './captures.ts';
 import { ESCAPE, SLASH, readClass } from './class.ts';
 import { GlobError } from './error.ts';
 import { filled } from './fill.ts';
@@ -24,6 +24,8 @@ const SLOT_OPEN = '{';
 const SLOT_CLOSE = '}';
 /** What a slot's name is written with. */
 const NAMED = /^[A-Za-z0-9_]$/u;
+/** What follows a slot's name where the slot is a word: `{name:word}`. */
+const WORD = ':word}';
 
 /** Each token that holds nothing but its kind, made once. */
 const STAR_TOKEN: Token = token('star');
@@ -36,15 +38,18 @@ function itself(character: string): Token {
 }
 
 /**
- * The name of the slot `characters` hold from `at`, just past its `{`, up to its `}`, and the place
- * past it; `undefined` where they hold no name and its `}`.
+ * The token of the slot `characters` hold from `at`, just past its `{`, up to its `}`, a word where
+ * `:word` follows its name, and the place past it; `undefined` where they hold no name and its `}`.
  */
-function slot(characters: readonly string[], at: number): readonly [string, number] | undefined {
+function slot(characters: readonly string[], at: number): readonly [Token, number] | undefined {
     let name = '';
     for (let on = at; on < characters.length; on += 1) {
         const written = characters[on] ?? '';
         if (written === SLOT_CLOSE && name !== '') {
-            return [name, on + 1];
+            return [token('slot', { name }), on + 1];
+        }
+        if (name !== '' && characters.slice(on, on + WORD.length).join('') === WORD) {
+            return [token('word', { name }), on + WORD.length];
         }
         if (!NAMED.test(written)) {
             return undefined;
@@ -91,8 +96,7 @@ function segment(text: string, settings: Settings, tokens: Token[]): void {
         } else if (written === SLOT_OPEN && settings.slots) {
             const read = slot(characters, on);
             if (read !== undefined) {
-                step = token('slot', { name: read[0] });
-                on = read[1];
+                [step, on] = read;
             }
         }
         // A run of stars is one star: both take the same runs.
@@ -164,7 +168,8 @@ export function staysBelow(path: string): void {
  * Matching never backtracks: it walks the path once, keeping every place in the glob the path so
  * far can have reached, so it takes time in proportion to the glob's length times the path's,
  * whatever the glob holds. A named slot keeps a place for each place it may have started at, so it
- * costs as many times more as {@link Limits.mostSlot} says. A half of a character, which no UTF-8
+ * costs as many times more as {@link Limits.mostSlot} says; a word, `{name:word}`, costs what a `*`
+ * costs. A half of a character, which no UTF-8
  * holds, is read as U+FFFD, in a glob and in a path, as Rust holds a string.
  */
 export class Glob {
@@ -333,15 +338,16 @@ export class Glob {
     /**
      * Whether the whole of `path` matches it. A confined glob matches no path that leaves its root,
      * as {@link staysBelow} says. A named slot takes any text a `*` would, of at most
-     * {@link Limits.mostSlot} bytes.
+     * {@link Limits.mostSlot} bytes, and a word the whole run up to white space, a `/` or the end.
      */
     matches(path: string): boolean {
         const { tokens, segments, confined } = this.#read;
         if (confined && leaves(path) !== undefined) {
             return false;
         }
-        // A slot's bound is kept by where it started, which only the walk that captures holds.
-        if (tokens.some((token) => token.kind === 'slot')) {
+        // A slot's bound is kept by where it started, and a word's end by the character after it,
+        // which only the walk that captures holds.
+        if (tokens.some((token) => token.kind === 'slot' || token.kind === 'word')) {
             return this.captures(path) !== undefined;
         }
         // Every place in the glob the path so far can have reached. The place past the last token is
@@ -382,7 +388,8 @@ export class Glob {
      * What each wildcard took of `path`, where the whole of it matches, as {@link Glob.matches}
      * says: each wildcard, the first first, takes as little as the rest of the glob lets it, so
      * `*.*` over `a.b.c` takes `a` and `b.c`, and `**\/*.md` over `docs/a.md` takes `docs/` and `a`.
-     * A named slot takes what a `*` would; {@link Glob.capturesWith} asks a predicate of it.
+     * A named slot takes what a `*` would; {@link Glob.capturesWith} asks a predicate of it. A word
+     * takes the whole run up to white space, a `/` over paths, or the end.
      */
     captures(path: string): Captures | undefined {
         return this.capturesWith(path, () => true);
@@ -394,18 +401,30 @@ export class Glob {
      * and what of the path follows it. `lang/{locale}/*.php` matches `lang/nl/auth.php` where
      * `accepts` takes `nl` for `locale`. A slot is tried from its shortest text on, so a predicate
      * that takes a run only where white space or the end follows it has the slot take the whole
-     * run.
+     * run. A word is never asked: it takes the whole run up to white space, a `/` over paths, or
+     * the end, whatever `accepts` would say.
      *
      * It walks the path once, never backtracking, so it takes time in proportion to the glob's
-     * length times the path's, and for each slot {@link Limits.mostSlot} times more, and `accepts`
-     * is asked at most once for each slot and each text of at most that many bytes the slot may
-     * take.
+     * length times the path's, and for each slot {@link Limits.mostSlot} times more: a slot keeps a
+     * place for each place it may have started at, as the predicate is asked of where it started,
+     * so where the bound is as long as the path, the time is the glob's length times the square of
+     * the path's. `accepts` is asked at most once for each slot and each text of at most that many
+     * bytes the slot may take. A word costs what a `*` costs, so a glob of words and other
+     * wildcards alone is matched in time in proportion to its length times the path's.
      */
     capturesWith(path: string, accepts: Accepts): Captures | undefined {
         if (this.#read.confined && leaves(path) !== undefined) {
             return undefined;
         }
         return captured(this.#read, wellFormed(path), accepts);
+    }
+
+    /**
+     * @internal How many places the walk of `path` reached, each as many times as it was, every
+     * slot's text accepted: what the tests hold the walk's time to.
+     */
+    steps(path: string): number {
+        return stepsOf(this.#read, wellFormed(path));
     }
 
     /**
@@ -416,15 +435,16 @@ export class Glob {
      * The wildcard at each place takes the text of the capture at the same place, whatever
      * wildcard took it, so captures of another glob with its wildcards in the same order write a
      * path for this one. Where there are fewer captures than wildcards, a `*`, a deep segment or a
-     * slot left without one takes nothing; a `?` or a class cannot. Each text is held to what its
-     * wildcard takes, so the path written is one the glob matches, and a confined glob writes none
-     * that leaves its root. A predicate the captures were held to is not asked again.
+     * slot left without one takes nothing; a `?`, a class or a word cannot. Each text is held to
+     * what its wildcard takes, so the path written is one the glob matches, and a confined glob
+     * writes none that leaves its root. A predicate the captures were held to is not asked again.
      *
-     * @throws {GlobError} at the first wildcard that cannot be written: `unfilled` for a `?` or a
-     * class no capture gives a text, `slash` for a text with a `/` given a wildcard within a
-     * segment, `slot_too_long` for one longer than a slot takes, and `untaken` for any other text
-     * its wildcard does not take; where the glob is confined, the reason the path written leaves
-     * its root
+     * @throws {GlobError} at the first wildcard that cannot be written: `unfilled` for a `?`, a
+     * class or a word no capture or value gives a text, `slash` for a text with a `/` given a
+     * wildcard within a segment, `slot_too_long` for one longer than a slot takes, and `untaken`
+     * for any other text its wildcard does not take, a word's among them where it is empty, holds
+     * white space, or the path written goes on from it; where the glob is confined, the reason the
+     * path written leaves its root
      */
     fill(captures: Captures, values: Readonly<Record<string, string>> = {}): string {
         // A half of a character in a value is written as U+FFFD, as a path is read.
