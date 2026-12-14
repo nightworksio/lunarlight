@@ -390,6 +390,7 @@ runs the vectors through it. It finds them by where they are:
 | Implementation | It exists when | It is run with |
 |----------------|----------------|----------------|
 | Rust | `crates/lunarlight-<component>/tests/vectors.rs` exists | `cargo nextest run -p lunarlight-<component> --test vectors` |
+| Rust adapter of a port | `crates/lunarlight-<component>-<adapter>/tests/vectors.rs` exists, and `vectors/<component>-<adapter>/` holds no vector | `cargo nextest run -p lunarlight-<component>-<adapter> --test vectors`, where `<component>` or the adapter is reached |
 | bridge | `bindings/bridge/` is in the workspace | `cargo nextest run -p lunarlight-bridge --all-features --test vectors` |
 | C ABI | `bindings/c/` is in the workspace | `cargo nextest run -p lunarlight-c --all-features --test vectors` |
 | TypeScript package | `packages/ts/<component>/package.json` exists | `pnpm run vectors` in that directory |
@@ -406,8 +407,9 @@ when:
   other reason, a missing tool included;
 - `vectors/<component>/` holds a vector and the Rust crate has no
   `tests/vectors.rs` to run it, so a vector cannot be added and never read;
-- `tests/vectors.rs` exists and its component has no vector, or it runs no
-  test, so a runner cannot pass by reading nothing;
+- `tests/vectors.rs` exists and neither its component nor the port it is
+  an adapter of has a vector, or it runs no test, so a runner cannot pass
+  by reading nothing;
 - a TypeScript package of a component that has vectors defines no
   `vectors` script, or the wasm binding has no `vectors.sh`.
 

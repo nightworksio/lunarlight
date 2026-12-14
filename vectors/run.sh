@@ -60,16 +60,30 @@ for directory in vectors/*/; do
   fi
 done
 
+# The component whose vectors a crate's runner answers: its own, or where
+# it has none, the port's that an adapter `<component>-<adapter>` carries
+# out, as crypto-native answers crypto's.
+answers() {
+  local name="$1"
+  while [[ "$(count "$name")" -eq 0 && "$name" == *-* ]]; do
+    name="${name%-*}"
+  done
+  echo "$name"
+}
+
 for runner in crates/lunarlight-*/tests/vectors.rs; do
   [[ -f "$runner" ]] || continue
   crate="$(basename "$(dirname "$(dirname "$runner")")")"
   component="${crate#lunarlight-}"
-  if [[ "$(count "$component")" -eq 0 ]]; then
+  port="$(answers "$component")"
+  if [[ "$(count "$port")" -eq 0 ]]; then
     refuse "${runner} exists, and vectors/${component} holds no vector for it to run"
     continue
   fi
   # nextest fails a run that selects no test, so an empty runner fails too.
-  chosen "$component" || continue
+  # An adapter's runner runs where its own crate or its port's vectors are
+  # reached.
+  chosen "$component" || chosen "$port" || continue
   run "rust ${component}" cargo nextest run --locked -p "$crate" --all-features --test vectors
 done
 
