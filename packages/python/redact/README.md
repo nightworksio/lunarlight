@@ -1,0 +1,48 @@
+# lunarlight-redact
+
+Removing credentials from text, JSON and streams in Python, with the engine
+of the Rust crate `lunarlight-redact`, reached through `lunarlight-native`.
+
+```python
+from lunarlight.redact import Redactor, Report
+from lunarlight.secret import Secret
+
+redactor = Redactor(known=[Secret.named("DATABASE", "hunter2")])
+report = Report()
+redactor.text("password=hunter2 sent", report)  # 'password=[REDACTED] sent'
+redactor.value({"token": "abc"})                # {'token': '[REDACTED]'}
+# report counts what each rule took out, by the rule's name
+```
+
+Three kinds of rule work together in a `Redactor`: by key (`Keys`), by
+shape (`Shape`, with the shapes that ship in `Shape.standard()`) and by
+known value (a list of `Secret`s). Whatever is left out is what ships: the
+marker `[REDACTED]`, the keys of the credential and private-content sets,
+and every standard shape. Four promises hold for every rule: the rules read
+the text as it arrived; redacting twice is redacting once; a `Stream`, from
+`redactor.stream()`, answers as `text` does wherever its bytes were cut;
+and twice the text is twice the work, whatever is in it.
+
+Beside the redactor:
+
+- `Gate(secrets)` checks a text once more, for the secrets you hold,
+  before it is written, and hands back a `Checked` text or raises `Leak`.
+  It shares no code with the redactor.
+- `spellings(secret)` is a known value as a URL, a form, a JSON string and
+  Base64 write it, each a secret to hand a redactor.
+- `Learned(shortest)` holds the values learned while the process runs,
+  each until it can no longer be valid by the clock `timed` gives it.
+- `Alike` tells whether a recorded value holds what is taken again, where
+  a service makes UUIDs, hexadecimal and moments afresh on every run.
+
+Rules that cannot be made raise `RuleError`, with its `kind`; a value with
+more than `MOST_VALUES` values raises `TooMany`. Every answer is the
+engine's, so it is the answer of the Rust crate, the PHP extension and the
+TypeScript package to the cases of `vectors/redact/`.
+
+## Lunarlight
+
+One of [Lunarlight](../../../README.md)'s independent components. It is
+source-available under the
+[Hippocratic License 3.0](../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../NOTICE.md) says why.

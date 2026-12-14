@@ -1,0 +1,645 @@
+"""Removing credentials from text, JSON and streams, with the engine of the
+Rust crate ``lunarlight-redact``, reached through ``lunarlight-native``.
+
+Three kinds of rule work together in a :class:`Redactor`: by key, by shape
+and by known value. Four promises hold for every one of them: the rules
+read the text as it arrived; redacting twice is redacting once, as a marker
+already in the text is a wall no rule reads into or across; a
+:class:`Stream` answers as :meth:`Redactor.text` does, wherever its input
+was cut; and twice the text is twice the work, whatever is in it.
+
+Beside the redactor are :class:`Gate`, which checks a text once more for
+the secrets the caller holds before it is written and hands back a
+:class:`Checked` text; :func:`spellings`, a known value as a URL, a form, a
+JSON string and Base64 write it; :class:`Learned`, the values learned while
+the process runs, each held until it can no longer be valid; and
+:class:`Alike`, whether a recorded value holds what is taken again, where a
+service makes some values afresh on every run.
+
+Every answer is the engine's, so it is the answer of the Rust crate, the
+PHP extension and the TypeScript package to the cases of
+``vectors/redact/``.
+"""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from datetime import datetime
+from enum import StrEnum
+from typing import Any, Final, final
+
+import lunarlight_native
+from lunarlight_native import Failed, Failure, _native
+
+from lunarlight.secret import REDACTED, Secret, SecretText
+
+__all__ = [
+    "LONGEST_LINE",
+    "MARKER",
+    "MOST_VALUES",
+    "VERSION",
+    "Alike",
+    "Checked",
+    "Checksum",
+    "Gate",
+    "Keys",
+    "Leak",
+    "Learned",
+    "Redactor",
+    "Report",
+    "RuleError",
+    "Shape",
+    "Stream",
+    "TooMany",
+    "spelled",
+    "spellings",
+    "spellings_in_either_case",
+]
+
+VERSION: Final = "0.0.0"
+"""The version of this package, which every package of one release shares."""
+
+lunarlight_native.require("redact", VERSION)
+
+MARKER: Final = REDACTED
+"""What stands in place of what is removed, unless the rules name another."""
+
+MOST_VALUES: Final[int] = _native.REDACT_MOST_VALUES
+"""How many values a redactor reads of one value, the value itself included,
+before it refuses it as :class:`TooMany`."""
+
+LONGEST_LINE: Final = 65536
+"""The longest line, in bytes, a :class:`Stream` reads whole by default: a
+credential in a longer one is redacted where it falls within one window."""
+
+
+class RuleError(ValueError):
+    """Rules that cannot be made: a ``marker`` the redactor cannot have, a
+    shape's ``pattern`` that cannot be read, with its ``name`` and the
+    ``reason``, or ``known`` values too many or too long to look for at
+    once."""
+
+    def __init__(self, kind: str, message: str, *, marker: str = "", name: str = "", reason: str = "") -> None:
+        super().__init__(message)
+        self.kind = kind
+        """``marker``, ``pattern`` or ``known``."""
+        self.marker = marker
+        self.name = name
+        self.reason = reason
+
+
+class TooMany(ValueError):
+    """A value that holds more values than a redactor reads, :data:`MOST_VALUES`."""
+
+    kind: Final = "too_many"
+
+
+class Leak(ValueError):
+    """A text that holds a secret the gate was given. The message names none."""
+
+    kind: Final = "leak"
+
+
+def _rule(said: Failed) -> RuleError:
+    return RuleError(
+        said.kind,
+        said.message,
+        marker=str(said.detail.get("marker", "")),
+        name=str(said.detail.get("name", "")),
+        reason=str(said.detail.get("reason", "")),
+    )
+
+
+_KINDS: Final[Mapping[str, Callable[[Failed], Exception]]] = {
+    "marker": _rule,
+    "pattern": _rule,
+    "known": _rule,
+    "too_many": lambda said: TooMany(said.message),
+    "leak": lambda said: Leak(said.message),
+}
+
+
+def _raised(failure: Failure) -> Exception:
+    return lunarlight_native.error(failure, _KINDS)
+
+
+class Checksum(StrEnum):
+    """A sum the characters of a value hold to, asked of what a shape's
+    pattern finds."""
+
+    IBAN = "iban"
+    BSN = "bsn"
+
+
+@final
+class Keys:
+    """Which keys of a JSON value, a form or a settings line hold a
+    credential, put together in an order of their own: where several hold
+    one key, the first names it in the report."""
+
+    __slots__ = ("_pieces",)
+
+    def __init__(self, pieces: Sequence[Mapping[str, Any]] = ()) -> None:
+        self._pieces: tuple[Mapping[str, Any], ...] = tuple(pieces)
+
+    @classmethod
+    def none(cls) -> Keys:
+        """No key: a redactor of these redacts by shape and value alone."""
+        return cls()
+
+    @classmethod
+    def credentials(cls) -> Keys:
+        """The keys that name a credential, which ship."""
+        return cls(({"set": "credentials"},))
+
+    @classmethod
+    def private_content(cls) -> Keys:
+        """The keys that name what a person keeps private, such as a file's
+        name, which ship."""
+        return cls(({"set": "private_content"},))
+
+    @classmethod
+    def settings(cls) -> Keys:
+        """The keys a settings file names a credential by."""
+        return cls(({"set": "settings"},))
+
+    def named(self, *names: str) -> Keys:
+        """These keys and every key of ``names``, compared as a key is."""
+        return Keys((*self._pieces, {"named": list(names)}))
+
+    def holding(self, *words: str) -> Keys:
+        """These keys and every key that holds one of ``words``."""
+        return Keys((*self._pieces, {"holding": list(words)}))
+
+    def ending(self, *endings: str) -> Keys:
+        """These keys and every key that ends with one of ``endings``."""
+        return Keys((*self._pieces, {"ending": list(endings)}))
+
+    def and_(self, others: Keys) -> Keys:
+        """These keys, and then ``others``."""
+        return Keys((*self._pieces, *others._pieces))
+
+    def _written(self) -> list[Mapping[str, Any]]:
+        return list(self._pieces)
+
+
+@final
+class Shape:
+    """A rule by shape: a pattern whose first group is the credential, or the
+    whole match where it has none, checked when it is made.
+
+    A ``proof`` is a text the pattern must find, so a pattern that finds
+    nothing is refused rather than left to let everything through, and a
+    ``checksum`` is asked of what it finds.
+    """
+
+    __slots__ = ("_name", "_written")
+
+    def __init__(
+        self, name: str, pattern: str, proof: str | None = None, checksum: Checksum | str | None = None
+    ) -> None:
+        written: dict[str, Any] = {"name": name, "pattern": pattern}
+        if proof is not None:
+            written["proof"] = proof
+        if checksum is not None:
+            written["checksum"] = str(checksum)
+        self._name = name
+        self._written: Mapping[str, Any] = _checked(written)
+
+    @classmethod
+    def segment_after(cls, name: str, prefix: str) -> Shape:
+        """The segment of a URL's path after ``prefix``, as a service puts a
+        key there."""
+        shape = cls.__new__(cls)
+        shape._name = name
+        shape._written = _checked({"name": name, "after": prefix})
+        return shape
+
+    @classmethod
+    def standard(cls) -> list[Shape]:
+        """The shapes that ship, in their order: a list that adds to them or
+        leaves some out starts from these."""
+        try:
+            names: list[str] = json.loads(_native.redact_standard())
+        except Failure as failure:
+            raise _raised(failure) from None
+        shapes = []
+        for at, name in enumerate(names):
+            shape = cls.__new__(cls)
+            shape._name = name
+            shape._written = {"standard": at}
+            shapes.append(shape)
+        return shapes
+
+    @property
+    def name(self) -> str:
+        """What the report counts what it takes out by."""
+        return self._name
+
+    def __repr__(self) -> str:
+        return f"Shape({self._name!r})"
+
+
+def _checked(written: Mapping[str, Any]) -> Mapping[str, Any]:
+    try:
+        _native.redact_check_shape(json.dumps(written))
+    except Failure as failure:
+        raise _raised(failure) from None
+    return written
+
+
+class Report(Counter[str]):
+    """How many things each rule took out, by the rule's name."""
+
+    @classmethod
+    def _read(cls, written: Mapping[str, int]) -> Report:
+        report = cls()
+        report.update(written)
+        return report
+
+
+def _rules(
+    marker: str, keys: Keys | None, shapes: Iterable[Shape] | None, known: Iterable[Secret]
+) -> str:
+    """The rules, written as the engine reads them: what is left out is what
+    ships."""
+    rules: dict[str, Any] = {"marker": marker}
+    if keys is not None:
+        rules["keys"] = keys._written()
+    if shapes is not None:
+        rules["shapes"] = [shape._written for shape in shapes]
+    rules["known"] = [_secret(secret) for secret in known]
+    return json.dumps(rules)
+
+
+def _secret(secret: Secret) -> dict[str, str]:
+    """A secret as the engine is handed one, its value exposed to it alone."""
+    if not isinstance(secret, Secret):
+        raise TypeError("a known value is a Secret")
+    written = {"value": secret.expose()}
+    if secret.name is not None:
+        written["name"] = secret.name
+    return written
+
+
+def _counted(report: Report | None, written: Mapping[str, int]) -> None:
+    if report is not None:
+        report.update(written)
+
+
+@final
+class Redactor:
+    """A redactor, made once from its rules and asked of every text, value
+    and stream.
+
+    Anything left out is what ships: the marker ``[REDACTED]``, the keys of
+    :meth:`Keys.credentials` and :meth:`Keys.private_content`, and
+    :meth:`Shape.standard`. Forgetting a rule must not be how a token is
+    logged. ``known`` are the values to take out wherever they stand, each
+    reported by its name where it has one.
+    """
+
+    __slots__ = ("_native",)
+
+    def __init__(
+        self,
+        *,
+        marker: str = MARKER,
+        keys: Keys | None = None,
+        shapes: Iterable[Shape] | None = None,
+        known: Iterable[Secret] = (),
+    ) -> None:
+        try:
+            self._native = _native.Redactor(_rules(marker, keys, shapes, known))
+        except Failure as failure:
+            raise _raised(failure) from None
+
+    @classmethod
+    def _of(cls, held: _native.Redactor) -> Redactor:
+        redactor = cls.__new__(cls)
+        redactor._native = held
+        return redactor
+
+    def text(self, text: str, report: Report | None = None) -> str:
+        """``text`` without what the rules match, with what each rule took
+        counted into ``report``."""
+        answer = json.loads(self._native.text(text))
+        _counted(report, answer["report"])
+        return str(answer["text"])
+
+    def texts(self, texts: Iterable[str], report: Report | None = None) -> list[str]:
+        """Each of ``texts`` as :meth:`text` answers it, with one crossing
+        into the engine for all of them."""
+        answers = json.loads(self._native.texts(json.dumps(list(texts))))
+        for answer in answers:
+            _counted(report, answer["report"])
+        return [str(answer["text"]) for answer in answers]
+
+    def taken(self, text: str) -> list[Secret]:
+        """What :meth:`text` takes out of ``text``: what each marker it writes
+        stands for, in their order, each held as a secret."""
+        return [Secret(value) for value in json.loads(self._native.taken(text))]
+
+    def value(self, value: Any, report: Report | None = None) -> Any:
+        """The JSON value ``value``, as :func:`json.dumps` writes it, without
+        what the rules match, read back as :func:`json.loads` reads it.
+
+        :raises TooMany: where it holds more than :data:`MOST_VALUES` values.
+        """
+        try:
+            answer = json.loads(self._native.value(json.dumps(value, allow_nan=False)))
+        except Failure as failure:
+            raise _raised(failure) from None
+        _counted(report, answer["report"])
+        return answer["value"]
+
+    def stream(self, longest_line: int | None = LONGEST_LINE) -> Stream:
+        """A stream, which answers as :meth:`text` does wherever its input is
+        cut, reading lines of up to ``longest_line`` bytes whole."""
+        return Stream._of(self._native.stream(longest_line))
+
+
+@final
+class Stream:
+    """A chunked scrubber of bytes."""
+
+    __slots__ = ("_native",)
+
+    def __init__(self) -> None:
+        raise TypeError("a Stream is made by Redactor.stream")
+
+    @classmethod
+    def _of(cls, held: _native.Stream) -> Stream:
+        stream = cls.__new__(cls)
+        stream._native = held
+        return stream
+
+    def push(self, piece: bytes) -> bytes:
+        """The redacted bytes that no later piece can change."""
+        return self._native.push(piece)
+
+    def finish(self) -> bytes:
+        """The rest."""
+        return self._native.finish()
+
+    @property
+    def report(self) -> Report:
+        """What was removed so far, by rule."""
+        return Report._read(json.loads(self._native.report()))
+
+
+_PASSED: Final = object()
+
+
+@final
+class Checked:
+    """A text a :class:`Gate` checked and found no secret in. Only a gate
+    makes one, so a function that takes a ``Checked`` takes only a text that
+    was checked."""
+
+    __slots__ = ("_text",)
+
+    def __init__(self, passed: object, text: str) -> None:
+        if passed is not _PASSED:
+            raise TypeError("a Checked text is made by a Gate")
+        self._text = text
+
+    @property
+    def text(self) -> str:
+        """The text."""
+        return self._text
+
+    def __str__(self) -> str:
+        return self._text
+
+    def __repr__(self) -> str:
+        return f"Checked({self._text!r})"
+
+
+@final
+class Gate:
+    """What looks for known secrets in a text before it is written, however
+    the text writes them: as it is, and as JSON, URLs, forms, XML, Base64 and
+    hexadecimal write one. It shares no code with the redactor, so a fault
+    in one is not hidden by the other. A blank secret is left out: it is in
+    every text.
+
+    :raises RuleError: of kind ``known`` where the secrets are too many, or
+        too long, to be looked for at once.
+    """
+
+    __slots__ = ("_native",)
+
+    def __init__(self, secrets: Iterable[Secret]) -> None:
+        values = []
+        for secret in secrets:
+            if not isinstance(secret, Secret):
+                raise TypeError("a gate looks for Secrets")
+            values.append(secret.expose())
+        try:
+            self._native = _native.Gate(json.dumps(values))
+        except Failure as failure:
+            raise _raised(failure) from None
+
+    @classmethod
+    def _of(cls, held: _native.Gate) -> Gate:
+        gate = cls.__new__(cls)
+        gate._native = held
+        return gate
+
+    def finds(self, text: str | bytes) -> bool:
+        """Whether ``text`` holds a secret, however it is written in it."""
+        return self._native.finds(text.encode() if isinstance(text, str) else text)
+
+    def check(self, text: str) -> Checked:
+        """``text``, where it holds no secret.
+
+        :raises Leak: where it holds one.
+        """
+        try:
+            return Checked(_PASSED, self._native.check(text))
+        except Failure as failure:
+            raise _raised(failure) from None
+
+    def redacted(self, redactor: Redactor, text: str) -> Checked:
+        """``text`` redacted by ``redactor``, where what is left holds no
+        secret.
+
+        :raises Leak: where it holds one all the same.
+        """
+        try:
+            return Checked(_PASSED, self._native.redacted(redactor._native, text))
+        except Failure as failure:
+            raise _raised(failure) from None
+
+
+@final
+class Alike:
+    """Which values are held to their shape alone, where a service makes them
+    afresh on every run: a UUID where ``uuids``, a text of each number of
+    hexadecimal digits in ``hex``, and an RFC 3339 moment where
+    ``moments``. Every other value is held to itself."""
+
+    __slots__ = ("_native",)
+
+    def __init__(self, *, uuids: bool = True, hex: Iterable[int] = (32,), moments: bool = True) -> None:
+        self._native = _native.Alike(uuids, list(hex), moments)
+
+    def difference(self, held: Any, taken: Any) -> list[str] | None:
+        """The JSON Pointers of the first difference of ``taken`` from
+        ``held``, or ``None`` where they are alike."""
+        return self.difference_json(json.dumps(held, allow_nan=False), json.dumps(taken, allow_nan=False))
+
+    def difference_json(self, held: str, taken: str) -> list[str] | None:
+        """:meth:`difference` of two values written as JSON."""
+        try:
+            pointers: list[str] | None = json.loads(self._native.difference(held, taken))
+        except Failure as failure:
+            raise _raised(failure) from None
+        return pointers
+
+
+def _millis(moment: datetime) -> float:
+    """``moment`` as milliseconds since the Unix epoch, as the engine reads
+    an instant. A moment without a zone is refused: which instant it is
+    cannot be told."""
+    if moment.tzinfo is None:
+        raise ValueError("a moment without a time zone is no instant")
+    return moment.timestamp() * 1000.0
+
+
+@final
+class Learned:
+    """Values learned while the process runs, such as a token minted at run
+    time, each held until it can no longer be valid and none let go before
+    its time, however many there are; removed by the redactor and looked for
+    by the gate it hands out. Each value shorter than ``shortest`` characters
+    is left alone. The rules are the redactor's, as :class:`Redactor` takes
+    them.
+
+    Every method that sets something answers with the same values, so calls
+    chain.
+    """
+
+    __slots__ = ("_native",)
+
+    MARGIN: Final = 10 * 60
+    """How many seconds a value is held past its expiry, by default."""
+    RETAINED: Final = 24 * 60 * 60
+    """How many seconds a value that was only sent is held, by default."""
+    CROWDED: Final = 4096
+    """How many values are many, by default."""
+
+    def __init__(
+        self,
+        shortest: int,
+        *,
+        marker: str = MARKER,
+        keys: Keys | None = None,
+        shapes: Iterable[Shape] | None = None,
+        known: Iterable[Secret] = (),
+    ) -> None:
+        try:
+            self._native = _native.Learned(_rules(marker, keys, shapes, known), shortest)
+        except Failure as failure:
+            raise _raised(failure) from None
+        except OverflowError:
+            raise ValueError("the shortest value is a count") from None
+
+    def _with(self, held: _native.Learned) -> Learned:
+        learned = Learned.__new__(Learned)
+        learned._native = held
+        return learned
+
+    def timed(self, clock: Callable[[], datetime]) -> Learned:
+        """The same, letting go of a value by ``clock``. A clock that cannot
+        be read is the first instant there is, at which no value is let go."""
+
+        def now() -> float:
+            try:
+                return _millis(clock())
+            except Exception:  # noqa: BLE001 - a clock that fails lets nothing go
+                return float("nan")
+
+        return self._with(self._native.timed(now))
+
+    def margin(self, seconds: float) -> Learned:
+        """The same, holding a value ``seconds`` past its expiry."""
+        return self._with(self._call(self._native.margin, seconds))
+
+    def retained(self, seconds: float) -> Learned:
+        """The same, holding a value that was only sent for ``seconds``."""
+        return self._with(self._call(self._native.retained, seconds))
+
+    def crowded_past(self, many: int) -> Learned:
+        """The same, taking ``many`` values for many."""
+        return self._with(self._call(self._native.crowded_past, many))
+
+    def spelled(self) -> Learned:
+        """The same, removing each value in every spelling as well."""
+        return self._with(self._native.spelled())
+
+    def keep(self, secret: Secret) -> None:
+        """``secret``, held for as long as the process runs."""
+        self._call(self._native.keep, json.dumps(_secret(secret)))
+
+    def keep_until(self, secret: Secret, expires: datetime) -> None:
+        """``secret``, which expires at ``expires``, held until it can no
+        longer be valid."""
+        self._call(self._native.keep_until, json.dumps(_secret(secret)), _millis(expires))
+
+    def sent(self, text: SecretText) -> None:
+        """Every secret of ``text``, held until it can no longer be valid."""
+        pieces = [
+            {"secret": _secret(segment)} if isinstance(segment, Secret) else {"plain": segment}
+            for segment in text.segments
+        ]
+        self._call(self._native.sent, json.dumps(pieces))
+
+    def crowded(self) -> int | None:
+        """How many values are held, where more are held than are many, told
+        once each time it becomes so."""
+        return self._native.crowded()
+
+    def redactor(self) -> Redactor:
+        """A redactor of the rules and of every value held now."""
+        return Redactor._of(self._call(self._native.redactor))
+
+    def gate(self) -> Gate:
+        """A gate of every value held now."""
+        return Gate._of(self._call(self._native.gate))
+
+    @staticmethod
+    def _call(call: Callable[..., Any], *arguments: Any) -> Any:
+        try:
+            return call(*arguments)
+        except Failure as failure:
+            raise _raised(failure) from None
+        except OverflowError:
+            raise ValueError("a count is a whole number, not negative, and fits 32 bits") from None
+
+
+def spelled(value: str, spelling: str) -> str:
+    """``value`` in the spelling named ``spelling``: ``url``, ``form``,
+    ``json``, ``base64`` and the others the engine knows.
+
+    :raises ValueError: for a spelling there is not, naming the one it most
+        likely meant.
+    """
+    try:
+        return _native.redact_spelled(spelling, value)
+    except Failure as failure:
+        raise _raised(failure) from None
+
+
+def spellings(secret: Secret) -> list[Secret]:
+    """``secret`` in every spelling, each text once, each a secret of the
+    same name to hand a redactor. A blank value has none."""
+    return [Secret(value, secret.name) for value in json.loads(_native.redact_spellings(secret.expose(), False))]
+
+
+def spellings_in_either_case(secret: Secret) -> list[Secret]:
+    """:func:`spellings`, each also in lower case and in upper case."""
+    return [Secret(value, secret.name) for value in json.loads(_native.redact_spellings(secret.expose(), True))]

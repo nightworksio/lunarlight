@@ -1,0 +1,252 @@
+"""Every vector of ``vectors/redact/``, answered through this package as the
+bridge's own runner answers it, and the constants of the crate's
+``tables.json``. What an input holds is in ``vectors/redact/README.md``."""
+
+from __future__ import annotations
+
+import json
+import sys
+from collections.abc import Iterator
+from datetime import datetime
+from typing import Any
+
+import pytest
+
+from lunarlight.redact import (
+    LONGEST_LINE,
+    MARKER,
+    Alike,
+    Gate,
+    Keys,
+    Leak,
+    Learned,
+    Redactor,
+    Report,
+    RuleError,
+    Shape,
+    Stream,
+    TooMany,
+    spellings,
+    spellings_in_either_case,
+)
+from lunarlight.secret import REDACTED, Secret, SecretText
+from lunarlight_testing import answer_every, described, read, repeated, tables, texts, vector, without_seams
+
+DEEPEST: int = 20_000
+"""How deep Python reads and writes JSON here: the deepest vector nests 1500
+levels, past Python's own bound."""
+
+
+@pytest.fixture(autouse=True)
+def deep() -> Iterator[None]:
+    held = sys.getrecursionlimit()
+    sys.setrecursionlimit(DEEPEST)
+    yield
+    sys.setrecursionlimit(held)
+
+
+def keys(given: dict[str, Any]) -> Keys:
+    """The keys of a vector's rules, as the PHP runner and the bridge read
+    them: every set in its order, then the names, the words and the
+    endings."""
+    made = Keys.none()
+    sets = {"credentials": Keys.credentials, "private_content": Keys.private_content, "settings": Keys.settings}
+    for one in texts(given.get("sets")) or []:
+        made = made.and_(sets[one]())
+    return (
+        made.named(*(texts(given.get("named")) or []))
+        .holding(*(texts(given.get("holding")) or []))
+        .ending(*(texts(given.get("ending")) or []))
+    )
+
+
+def shape(given: dict[str, Any]) -> Shape:
+    if "after" in given:
+        return Shape.segment_after(given["name"], given["after"])
+    return Shape(given["name"], given["pattern"], given.get("proof"), given.get("checksum"))
+
+
+def rules(given: dict[str, Any]) -> dict[str, Any]:
+    """The rules of a vector, as this package's arguments: none is what
+    ships."""
+    held = given.get("rules") or {}
+    made: dict[str, Any] = {}
+    if "marker" in held:
+        made["marker"] = held["marker"]
+    if "keys" in held:
+        made["keys"] = keys(held["keys"])
+    if "shapes" in held:
+        made["shapes"] = [shape(one) for one in held["shapes"]]
+    made["known"] = [Secret(one["value"], one.get("name")) for one in held.get("known") or []]
+    return made
+
+
+def millis(text: str) -> datetime:
+    return datetime.fromisoformat(text)
+
+
+def gated(given: dict[str, Any]) -> Any:
+    gate = Gate(Secret(one) for one in given["gate"])
+    if "finds" in given:
+        return gate.finds(given["finds"].encode())
+    if "checked" in given:
+        return {"text": gate.check(given["checked"]).text}
+    return {"text": gate.redacted(Redactor(**rules(given)), given["redacted"]).text}
+
+
+def compared(given: dict[str, Any]) -> Any:
+    fresh = given.get("fresh") or {}
+    alike = Alike(
+        uuids=fresh.get("uuids", True) is not False,
+        hex=fresh.get("hex", [32]),
+        moments=fresh.get("moments", True) is not False,
+    )
+    return {"difference": alike.difference_json(json.dumps(given.get("held")), json.dumps(given.get("taken")))}
+
+
+def learning(given: dict[str, Any]) -> Any:
+    held = given["learned"]
+    learned = Learned(held["shortest"], **rules(given))
+    now: list[datetime] = []
+    if "timed" in held:
+        now.append(millis(held["timed"]))
+        learned = learned.timed(lambda: now[0])
+    if "many" in held:
+        learned = learned.crowded_past(held["many"])
+    if "margin" in held:
+        learned = learned.margin(held["margin"])
+    if "retained" in held:
+        learned = learned.retained(held["retained"])
+    if held.get("spelled") is True:
+        learned = learned.spelled()
+    answers: list[Any] = []
+    for step in given["steps"]:
+        ((what, one),) = step.items()
+        if what == "keep":
+            learned.keep(Secret(one["value"], one.get("name")))
+            answers.append(None)
+        elif what == "keep_until":
+            learned.keep_until(Secret(one["value"], one.get("name")), millis(one["expires"]))
+            answers.append(None)
+        elif what == "sent":
+            segments = [
+                Secret(piece["secret"]["value"], piece["secret"].get("name")) if "secret" in piece else piece["plain"]
+                for piece in one
+            ]
+            learned.sent(SecretText(segments))
+            answers.append(None)
+        elif what == "at":
+            now[0] = millis(one)
+            answers.append(None)
+        elif what == "crowded":
+            answers.append(learned.crowded())
+        elif what == "text":
+            report = Report()
+            text = learned.redactor().text(one, report)
+            answers.append({"text": text, "report": dict(report)})
+        else:
+            raise AssertionError(f"{what} is no step")
+    return answers
+
+
+def streamed(stream: Stream, pieces: list[bytes]) -> dict[str, Any]:
+    out = b"".join(stream.push(piece) for piece in pieces) + stream.finish()
+    return {"text": out.decode(), "report": dict(stream.report)}
+
+
+def text(redactor: Redactor, given: str) -> dict[str, Any]:
+    report = Report()
+    once = redactor.text(given, report)
+    answer = {"text": once, "report": dict(report)}
+    again = Report()
+    assert redactor.text(once, again) == once
+    assert not again
+    raw = given.encode()
+    for at in range(len(raw) + 1):
+        assert streamed(redactor.stream(), [raw[:at], raw[at:]]) == answer, f"cut at {at}"
+    return answer
+
+
+def value(redactor: Redactor, given: Any) -> dict[str, Any]:
+    report = Report()
+    once = redactor.value(given, report)
+    again = Report()
+    assert redactor.value(once, again) == once
+    assert not again
+    return {"value": once, "report": dict(report)}
+
+
+def nest(given: dict[str, Any]) -> Any:
+    """The value ``given`` describes, made one level at a time."""
+    made = given["value"]
+    for _ in range(given["levels"]):
+        made = [made] if given["within"] == "list" else {"a": made}
+    under = given.get("under")
+    return made if under is None else {under: made}
+
+
+def redacted(given: dict[str, Any]) -> Any:
+    redactor = Redactor(**rules(given))
+    if "value" in given:
+        return value(redactor, given["value"])
+    if "nested" in given:
+        answer = value(redactor, nest(given["nested"]))
+        return {"nested": described(given["nested"], answer["value"]), "report": answer["report"]}
+    if "repeated" in given:
+        held = given["repeated"]
+        answer = value(redactor, [held["value"]] * held["times"])
+        return {"repeated": repeated(answer["value"]), "report": answer["report"]}
+    if isinstance(given.get("text"), str):
+        return text(redactor, given["text"])
+    if isinstance(given.get("taken"), str):
+        return {
+            "text": redactor.text(given["taken"]),
+            "taken": [secret.expose() for secret in redactor.taken(given["taken"])],
+        }
+    if "pieces" in given:
+        pieces = texts(given["pieces"])
+        assert pieces is not None
+        longest = given.get("longest_line", LONGEST_LINE)
+        return streamed(redactor.stream(longest), [piece.encode() for piece in pieces])
+    lines = texts(given.get("lines"))
+    assert lines, "there is nothing to redact"
+    return [line for line in lines if redactor.text(line) != line]
+
+
+def answer(given: dict[str, Any]) -> Any:
+    """What this package answers for ``given``, or the kind it refuses it
+    with."""
+    try:
+        if isinstance(given.get("spell"), str):
+            secret = Secret(given["spell"])
+            return {
+                "ok": {
+                    "spellings": [one.expose() for one in spellings(secret)],
+                    "either_case": [one.expose() for one in spellings_in_either_case(secret)],
+                }
+            }
+        if "gate" in given:
+            return {"ok": gated(given)}
+        if "alike" in given:
+            return {"ok": compared(given["alike"])}
+        if "learned" in given:
+            return {"ok": learning(given)}
+        return {"ok": redacted(given)}
+    except (RuleError, TooMany, Leak) as refused:
+        return {"error": refused.kind}
+
+
+def test_every_vector_is_answered_as_it_expects() -> None:
+    def one(case_text: tuple[str, str]) -> tuple[Any, Any]:
+        case, written = case_text
+        given, expected = vector(without_seams(written), "redact", case)
+        return expected, answer(given)
+
+    assert answer_every(((case, (case, written)) for case, written in read("redact")), one) > 0
+
+
+def test_the_constants_are_the_crates() -> None:
+    held = tables("redact")
+    assert held["LONGEST"] == LONGEST_LINE
+    assert MARKER == REDACTED
+    assert [one.name for one in Shape.standard()] == [row[0] for row in held["SHAPES"]]
