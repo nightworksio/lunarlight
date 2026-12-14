@@ -3,7 +3,7 @@
 // `cases.ts` hands over as `kind`.
 
 import { type Fields, fields, list, number, text } from '../../tools/vectors.ts';
-import { civil, days, daysIn, weekday } from '../src/index.ts';
+import { civil, days, daysIn, leap, weekday } from '../src/index.ts';
 
 /** What this package answers for `input`, by its kind: an answer for each item of its list. */
 export function answer(input: Fields): unknown {
@@ -26,6 +26,10 @@ export function answer(input: Fields): unknown {
                 const [year, month] = numbers(given, 2);
                 return daysIn(year, month);
             });
+        }
+        case 'leap': {
+            const { years } = fields(rest, ['years']);
+            return list(years).map((year) => leap(number(year)));
         }
         case 'weekday': {
             const { days: counts } = fields(rest, ['days']);
