@@ -2,14 +2,15 @@
 //! and an INI file read back as the same text, a value set reads back as
 //! itself with every other setting as it was, a value taken out is gone,
 //! a region put is found holding its body and taken out again, a file
-//! marked is the caller's until a byte of it changes, and any byte of the
-//! text read as where a TOML reader refused it.
+//! marked is the caller's until a byte of it changes, a TOML file read
+//! as the same text with a value put, renamed and taken out as only that
+//! edit, and any byte of the text read as where a TOML reader refused it.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_config::ini::Value;
-use lunarlight_config::{Dotenv, Error, Ini, Limits, Marker, Regions, Standing};
+use lunarlight_config::{Dotenv, Error, Ini, Limits, Marker, Regions, Standing, Toml, toml};
 
 /// Values that each writer writes in its own way, or not at all.
 const VALUES: [&str; 8] = [
@@ -54,17 +55,21 @@ fuzz_target!(|data: &[u8]| {
     assert_eq!(marker.check(&marked), Standing::Ours(text));
     let changed = format!("{marked}.");
     assert_eq!(marker.check(&changed), Standing::Changed);
-    toml(text, which);
+    refusal(text, which);
+    toml_file(text, limits, which, value);
 });
 
 /// A TOML reader's refusal at a byte of `text`, as of a key that is
 /// missing: it is placed at that byte, and its path ends with that key.
-fn toml(text: &str, which: u8) {
+fn refusal(text: &str, which: u8) {
     let at = (usize::from(which) * 31) % (text.len() + 1);
     let refused = Error::toml(text, Some(at..at), "missing field `fuzzed`");
     assert_eq!(refused.at(), Some(at));
     assert_eq!(
-        refused.path().and_then(<[String]>::last).map(String::as_str),
+        refused
+            .path()
+            .and_then(<[String]>::last)
+            .map(String::as_str),
         Some("fuzzed"),
         "a missing key ends its path"
     );
@@ -141,4 +146,56 @@ fn ini(text: &str, limits: Limits, which: u8, value: &str) {
             }
         }
     }
+}
+
+/// A TOML file read as its text, and a value of it, or a new one, put,
+/// renamed and taken out, with every setting not within it as it was.
+fn toml_file(text: &str, limits: Limits, which: u8, value: &str) {
+    let Ok(file) = Toml::read(text, limits) else {
+        return;
+    };
+    assert_eq!(file.text(), text, "a file is read as the text it is");
+    let settings: Vec<(Vec<String>, Option<toml::Value>)> = file.settings().collect();
+    let path = settings
+        .get(usize::from(which) % settings.len().max(1))
+        .map_or_else(|| vec!["new".to_owned()], |(path, _)| path.clone());
+    let others = |file: &Toml, but: &[String]| -> Vec<(Vec<String>, Option<toml::Value>)> {
+        file.settings()
+            .filter(|(other, _)| !other.starts_with(but))
+            .collect()
+    };
+    let kept = others(&file, &path);
+    let new = toml::Value::Text(value.to_owned());
+    let mut put = file.clone();
+    if put.put(&path, &new).is_ok() {
+        assert_eq!(put.get(&path), Some(new), "a value put reads back");
+        assert_eq!(others(&put, &path), kept, "and nothing else changed");
+        assert_eq!(put.original(), text);
+    }
+    if settings.is_empty() {
+        return;
+    }
+    let mut renamed = file.clone();
+    let Some((_, within)) = path.split_last() else {
+        return;
+    };
+    let mut to = within.to_vec();
+    to.push("renamed by the fuzzer".to_owned());
+    if renamed.rename(&path, "renamed by the fuzzer").is_ok() {
+        assert_eq!(
+            renamed.get(&to),
+            file.get(&path),
+            "a value renamed is under its key"
+        );
+        assert_eq!(renamed.get(&path), None);
+    }
+    let mut taken = file;
+    taken
+        .remove(&path)
+        .expect("a value the file sets is taken out");
+    assert_eq!(taken.get(&path), None, "a value taken out is gone");
+    assert_eq!(
+        taken.remove(&path).map_err(|error| error.kind()),
+        Err("no_path")
+    );
 }
