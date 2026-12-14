@@ -156,8 +156,9 @@ pub(super) const ROWS: &[Component] = &[
         siblings: &[PROBLEM, "lunarlight-http"],
         ..core("lunarlight-sse", Layer::Values)
     },
-    // Versions of four schemes, read and ordered. It names nothing but
-    // `problem`, behind the same feature.
+    // Versions of four schemes, read and ordered. It names `problem`,
+    // behind the same feature, and `glob`, in the layer below, which a
+    // bump pattern is matched by.
     Component {
         siblings: &[PROBLEM],
         ..core("lunarlight-version", Layer::Values)

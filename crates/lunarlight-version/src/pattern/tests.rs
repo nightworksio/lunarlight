@@ -145,13 +145,40 @@ fn many_wildcards_against_a_long_title_still_answer() {
 
 #[test]
 fn runs_of_stars_are_one() {
+    assert_eq!(parts("**{package}***"), parts("*{package}*"));
     assert_eq!(
-        pattern("**{package}***").parts,
-        pattern("*{package}*").parts
+        parts("a**{package}"),
+        Ok(vec![Part::Character('a'), Part::Any, Part::Package])
     );
     assert_eq!(
-        pattern("a**{package}").parts,
-        [Part::Character('a'), Part::Any, Part::Package]
+        pattern("**{package}***").read("ab"),
+        Some(bump("a", None, None))
+    );
+}
+
+#[test]
+fn what_a_glob_reads_otherwise_stands_for_itself() {
+    for (written, title) in [
+        ("{package}?", "a?"),
+        ("{package}\\", "a\\"),
+        ("\\*{package}", "\\*a"),
+        ("[ab]{package}", "[AB]x"),
+        ("}{package}}", "}a}"),
+        ("{package}/{to}", "a/b/2"),
+        ("{package}**/*{to}", "a/b/2"),
+    ] {
+        assert!(
+            pattern(written).read(title).is_some(),
+            "{written:?} {title:?}"
+        );
+    }
+    assert_eq!(pattern("{package}?").read("ab"), None);
+    assert_eq!(pattern("[ab]{package}").read("ax"), None);
+    assert_eq!(pattern("\\*{package}").read("xa"), None);
+    assert_eq!(
+        pattern("{package}/{to}").read("A/B/2"),
+        Some(bump("A", None, Some("B/2"))),
+        "a `/` is a character like any other"
     );
 }
 
@@ -317,7 +344,7 @@ fn a_bump_s_size_is_the_first_of_three_numbers_that_moves() {
     assert_eq!(read("Update dependency a to v2"), None);
 }
 
-/// The search the table stands for, written as a search: each part, from
+/// The search the glob stands for, written as a search: each part, from
 /// the first, takes the shortest run that lets the rest match.
 fn searched(
     parts: &[Part],
@@ -356,8 +383,8 @@ fn searched(
 }
 
 #[test]
-fn the_table_answers_what_a_search_does_for_every_small_pattern_and_title() {
-    let pieces = ["a", " ", "*", "{package}", "{from}", "{to}"];
+fn the_glob_answers_what_a_search_does_for_every_small_pattern_and_title() {
+    let pieces = ["a", " ", "*", "?", "{package}", "{from}", "{to}"];
     let mut patterns = vec![String::new()];
     for _ in 0..4 {
         let longer: Vec<String> = patterns
@@ -372,7 +399,7 @@ fn the_table_answers_what_a_search_does_for_every_small_pattern_and_title() {
     for _ in 0..5 {
         let longer: Vec<String> = titles
             .iter()
-            .flat_map(|title| ["A", "b", " "].map(|letter| format!("{title}{letter}")))
+            .flat_map(|title| ["A", "b", " ", "?"].map(|letter| format!("{title}{letter}")))
             .collect();
         titles.extend(longer);
     }
@@ -380,13 +407,13 @@ fn the_table_answers_what_a_search_does_for_every_small_pattern_and_title() {
     titles.dedup();
     let mut read = 0_usize;
     for written in &patterns {
-        let Ok(pattern) = BumpPattern::new(written) else {
+        let (Ok(pattern), Ok(parts)) = (BumpPattern::new(written), parts(written)) else {
             continue;
         };
         for title in &titles {
             let text: Vec<char> = title.chars().collect();
             let mut taken = Vec::new();
-            let expected = searched(&pattern.parts, &text, 0, &mut taken).then(|| {
+            let expected = searched(&parts, &text, 0, &mut taken).then(|| {
                 let run = |wanted: Part| {
                     taken
                         .iter()

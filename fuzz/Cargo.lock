@@ -1250,6 +1250,9 @@ dependencies = [
 [[package]]
 name = "lunarlight-version"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-glob",
+]
 
 [[package]]
 name = "lunarlight-webauthn"

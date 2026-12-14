@@ -20,14 +20,21 @@
 //! that comes before the suffix. A version is kept as the title writes
 //! it, but for a `v` before a digit, as [`Bump::read`] keeps one.
 //!
-//! The match is a table of whether each part matches from each character
-//! on, filled from the last part back, so its time is the pattern's parts
-//! times the title's characters however the pattern is written: a pattern
-//! of many `*` against a long title still answers at once. A pattern is
-//! held to [`MOST_PATTERN_BYTES`] and a title, as [`Bump::read`] holds it,
-//! to [`MOST_TITLE_BYTES`](crate::MOST_TITLE_BYTES).
+//! The match is a [`Glob`] read over a name, whose wildcards take the same
+//! shortest runs, the first first: `*` is its `*`, and each placeholder a
+//! slot held to what it takes, a version to a run that white space or the
+//! end follows. The glob walks the title once, never backtracking, so its
+//! time is the pattern's length times the title's, and the title's again
+//! for each placeholder, however the pattern is written: a pattern of many
+//! `*` against a long title still answers at once. Both are lower-cased as
+//! ASCII, which keeps where each character is, so a placeholder takes its
+//! run of the title as written. A pattern is held to
+//! [`MOST_PATTERN_BYTES`] and a title, as [`Bump::read`] holds it, to
+//! [`MOST_TITLE_BYTES`](crate::MOST_TITLE_BYTES).
 
 use std::fmt;
+
+use lunarlight_glob::{Candidate, Glob, Limits, Options, Wildcard};
 
 use crate::Bump;
 use crate::title::{MOST_TITLE_BYTES, bare};
@@ -36,6 +43,11 @@ use crate::title::{MOST_TITLE_BYTES, bare};
 /// A longer one is no pattern a person wrote for a title, and is refused
 /// before it is read.
 pub const MOST_PATTERN_BYTES: usize = 1024;
+
+/// Why a pattern past [`MOST_PATTERN_BYTES`] is refused.
+const TOO_LONG: PatternError = PatternError::TooLong {
+    limit: MOST_PATTERN_BYTES,
+};
 
 /// The placeholders a pattern names, each as it writes it.
 const PLACEHOLDERS: [(Part, &str); 3] = [
@@ -60,6 +72,17 @@ enum Part {
     To,
 }
 
+/// How a pattern's glob is read: over a name, so a `/` in a title is a
+/// character like any other; with slots for the placeholders and escapes
+/// for the characters a glob would read otherwise; and with a slot that
+/// takes the longest title read, as a package or a version may be all of
+/// one.
+const OPTIONS: Options = Options::new()
+    .segments(false)
+    .slots(true)
+    .escapes(true)
+    .limits(Limits::new().slot(MOST_TITLE_BYTES));
+
 /// A pattern a bot's title is read by: `{package}` for the package, `{from}`
 /// for the version it goes from, `{to}` for the version it goes to, `*` for
 /// any run of characters, and every other character for itself, ASCII
@@ -67,7 +90,7 @@ enum Part {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct BumpPattern {
     written: String,
-    parts: Vec<Part>,
+    glob: Glob,
 }
 
 /// Why a text is not a bump pattern.
@@ -144,49 +167,13 @@ impl BumpPattern {
     /// [`Repeated`](PatternError::Repeated), `package` before `from` before
     /// `to`, and last [`PatternError::NoPackage`].
     pub fn new(text: &str) -> Result<Self, PatternError> {
-        if text.len() > MOST_PATTERN_BYTES {
-            return Err(PatternError::TooLong {
-                limit: MOST_PATTERN_BYTES,
-            });
-        }
-        let mut parts: Vec<Part> = Vec::new();
-        let mut characters = text.chars();
-        while let Some(character) = characters.next() {
-            let part = match character {
-                '*' => Part::Any,
-                '{' => {
-                    let (name, after) = characters
-                        .as_str()
-                        .split_once('}')
-                        .ok_or(PatternError::Unclosed)?;
-                    characters = after.chars();
-                    PLACEHOLDERS
-                        .iter()
-                        .find(|(_, written)| *written == name)
-                        .map(|(part, _)| *part)
-                        .ok_or_else(|| PatternError::Unknown {
-                            placeholder: name.to_owned(),
-                        })?
-                }
-                other => Part::Character(other),
-            };
-            // Two runs of anything side by side match what one does, and
-            // take what one does: the first takes none.
-            if part != Part::Any || parts.last() != Some(&Part::Any) {
-                parts.push(part);
-            }
-        }
-        for (part, placeholder) in PLACEHOLDERS {
-            if parts.iter().filter(|held| **held == part).nth(1).is_some() {
-                return Err(PatternError::Repeated { placeholder });
-            }
-        }
-        if !parts.contains(&Part::Package) {
-            return Err(PatternError::NoPackage);
-        }
+        let parts = parts(text)?;
+        // A pattern at its most bytes is a glob of twice as many at most,
+        // each character escaped, which is fewer than a glob reads.
+        let glob = Glob::with(&written(&parts), OPTIONS).map_err(|_| TOO_LONG)?;
         Ok(Self {
             written: text.to_owned(),
-            parts,
+            glob,
         })
     }
 
@@ -204,38 +191,19 @@ impl BumpPattern {
         if title.len() > MOST_TITLE_BYTES {
             return None;
         }
-        let text: Vec<char> = title.chars().collect();
-        let runs = runs(&text);
-        let table = self.table(&text, &runs);
-        if !table.first().and_then(|row| row.first()).copied()? {
-            return None;
-        }
+        let lower = title.to_ascii_lowercase();
+        let captures = self.glob.captures_with(&lower, takes)?;
         let mut taken = Taken::default();
-        let mut at = 0_usize;
-        for (part, after) in self.parts.iter().zip(table.iter().skip(1)) {
-            let next = after.iter().copied();
-            let end = match part {
-                Part::Character(_) => at.checked_add(1),
-                Part::Any => next
-                    .skip(at)
-                    .position(|ok| ok)
-                    .and_then(|by| at.checked_add(by)),
-                Part::Package => {
-                    let from = at.checked_add(1)?;
-                    next.skip(from)
-                        .position(|ok| ok)
-                        .and_then(|by| from.checked_add(by))
-                }
-                Part::From | Part::To => runs.get(at).copied(),
-            }?;
-            let run = text.get(at..end).map(String::from_iter);
-            match part {
-                Part::Package => taken.package = run,
-                Part::From => taken.from = run.as_deref().map(bare).map(str::to_owned),
-                Part::To => taken.to = run.as_deref().map(bare).map(str::to_owned),
-                Part::Character(_) | Part::Any => {}
+        for capture in captures.iter() {
+            let Wildcard::Slot(name) = capture.wildcard() else {
+                continue;
+            };
+            let run = title.get(capture.range()).map(str::to_owned);
+            match name {
+                "package" => taken.package = run,
+                "from" => taken.from = run.as_deref().map(bare).map(str::to_owned),
+                _ => taken.to = run.as_deref().map(bare).map(str::to_owned),
             }
-            at = end;
         }
         Some(Bump {
             package: taken.package?,
@@ -243,45 +211,92 @@ impl BumpPattern {
             to: taken.to,
         })
     }
+}
 
-    /// Whether the parts from each on match `text` from each character on,
-    /// to its end: a row for each part and one after the last, a column for
-    /// each character and one after the last.
-    fn table(&self, text: &[char], runs: &[usize]) -> Vec<Vec<bool>> {
-        let width = text.len().saturating_add(1);
-        let mut end = vec![false; width];
-        if let Some(last) = end.last_mut() {
-            *last = true;
-        }
-        let mut rows = vec![end];
-        for part in self.parts.iter().rev() {
-            let after = rows.last().map(Vec::as_slice).unwrap_or_default();
-            let matches = |at: Option<usize>| at.and_then(|at| after.get(at)) == Some(&true);
-            let mut row = vec![false; width];
-            // Whether the parts after this one match from a character after
-            // the one this cell is of.
-            let mut later = false;
-            for (at, cell) in row.iter_mut().enumerate().rev() {
-                let here = matches(Some(at));
-                *cell = match part {
-                    Part::Character(wanted) => {
-                        text.get(at)
-                            .is_some_and(|held| held.eq_ignore_ascii_case(wanted))
-                            && matches(at.checked_add(1))
-                    }
-                    Part::Any => here || later,
-                    Part::Package => later,
-                    Part::From | Part::To => runs
-                        .get(at)
-                        .is_some_and(|end| *end > at && matches(Some(*end))),
-                };
-                later = later || here;
-            }
-            rows.push(row);
-        }
-        rows.reverse();
-        rows
+/// The parts `text` writes, each placeholder as it is written.
+///
+/// # Errors
+///
+/// As [`BumpPattern::new`] says.
+fn parts(text: &str) -> Result<Vec<Part>, PatternError> {
+    if text.len() > MOST_PATTERN_BYTES {
+        return Err(TOO_LONG);
     }
+    let mut parts: Vec<Part> = Vec::new();
+    let mut characters = text.chars();
+    while let Some(character) = characters.next() {
+        let part = match character {
+            '*' => Part::Any,
+            '{' => {
+                let (name, after) = characters
+                    .as_str()
+                    .split_once('}')
+                    .ok_or(PatternError::Unclosed)?;
+                characters = after.chars();
+                PLACEHOLDERS
+                    .iter()
+                    .find(|(_, written)| *written == name)
+                    .map(|(part, _)| *part)
+                    .ok_or_else(|| PatternError::Unknown {
+                        placeholder: name.to_owned(),
+                    })?
+            }
+            other => Part::Character(other),
+        };
+        // Two runs of anything side by side match what one does, and
+        // take what one does: the first takes none.
+        if part != Part::Any || parts.last() != Some(&Part::Any) {
+            parts.push(part);
+        }
+    }
+    for (part, placeholder) in PLACEHOLDERS {
+        if parts.iter().filter(|held| **held == part).nth(1).is_some() {
+            return Err(PatternError::Repeated { placeholder });
+        }
+    }
+    if !parts.contains(&Part::Package) {
+        return Err(PatternError::NoPackage);
+    }
+    Ok(parts)
+}
+
+/// The glob `parts` are matched by: each character lower-cased as ASCII,
+/// `?` and `\` escaped, which the glob reads as a wildcard and an escape,
+/// and each placeholder a slot of its name.
+fn written(parts: &[Part]) -> String {
+    let mut glob = String::new();
+    for part in parts {
+        match part {
+            Part::Character(character) => {
+                if matches!(character, '?' | '\\') {
+                    glob.push('\\');
+                }
+                glob.push(character.to_ascii_lowercase());
+            }
+            Part::Any => glob.push('*'),
+            Part::Package => glob.push_str("{package}"),
+            Part::From => glob.push_str("{from}"),
+            Part::To => glob.push_str("{to}"),
+        }
+    }
+    glob
+}
+
+/// Whether a placeholder may take `candidate`: the package a run of one
+/// character or more, and a version the whole run of characters up to
+/// white space, never part of one.
+fn takes(candidate: Candidate<'_>) -> bool {
+    let text = candidate.as_str();
+    if text.is_empty() {
+        return false;
+    }
+    candidate.name() == "package"
+        || (!text.contains(char::is_whitespace)
+            && candidate
+                .after()
+                .chars()
+                .next()
+                .is_none_or(char::is_whitespace))
 }
 
 /// What a pattern's placeholders took from a title.
@@ -290,26 +305,6 @@ struct Taken {
     package: Option<String>,
     from: Option<String>,
     to: Option<String>,
-}
-
-/// Where the run of characters other than white space that starts at each
-/// character of `text` ends, and one more for its end.
-fn runs(text: &[char]) -> Vec<usize> {
-    let mut ends = vec![text.len(); text.len().saturating_add(1)];
-    for (at, character) in text.iter().enumerate().rev() {
-        let end = if character.is_whitespace() {
-            at
-        } else {
-            at.checked_add(1)
-                .and_then(|next| ends.get(next))
-                .copied()
-                .unwrap_or(at)
-        };
-        if let Some(cell) = ends.get_mut(at) {
-            *cell = end;
-        }
-    }
-    ends
 }
 
 #[cfg(test)]
