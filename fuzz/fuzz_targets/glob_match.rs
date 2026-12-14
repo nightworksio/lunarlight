@@ -17,12 +17,14 @@
 //! two overlap or not either way round. What each wildcard took is there
 //! exactly where the path matches, each text where its range says in the
 //! path, in order and none over another, and a slot held to a predicate
-//! takes only what it accepts, of a path the glob matches.
+//! takes only what it accepts, of a path the glob matches, the predicate
+//! asked of each text where its range says with the rest of the path after
+//! it.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_glob::{Glob, MOST_BYTES, Options, Wildcard, stays_below};
+use lunarlight_glob::{Candidate, Glob, MOST_BYTES, Options, Wildcard, stays_below};
 
 /// The slow matcher, which glob's own tests hold it to as well.
 #[path = "../../crates/lunarlight-glob/src/glob/reference.rs"]
@@ -151,12 +153,19 @@ fn captured(glob: &Glob, path: &str, matched: bool) {
         assert_eq!(path.get(range.clone()), Some(capture.as_str()));
         end = range.end;
     }
-    let even = |_: &str, text: &str| text.len().is_multiple_of(2);
+    // Each text the predicate is asked of is where its range says, with
+    // the rest of the path after it.
+    let even = |candidate: Candidate<'_>| {
+        let range = candidate.range();
+        assert_eq!(path.get(range.clone()), Some(candidate.as_str()));
+        assert_eq!(path.get(range.end..), Some(candidate.after()));
+        candidate.as_str().len().is_multiple_of(2)
+    };
     if let Some(held) = glob.captures_with(path, even) {
         assert!(matched, "{glob:?} {path:?}");
         for capture in held.iter() {
-            if let Wildcard::Slot(name) = capture.wildcard() {
-                assert!(even(name, capture.as_str()), "{glob:?} {path:?}");
+            if let Wildcard::Slot(_) = capture.wildcard() {
+                assert!(capture.as_str().len().is_multiple_of(2), "{glob:?} {path:?}");
             }
         }
     }
