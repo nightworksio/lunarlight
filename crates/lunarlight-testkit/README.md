@@ -62,9 +62,10 @@ What is here:
   `hosted::CONFORMS`; inside the host, `hosted::said` is what the
   suite answers its script. `hosted::egress_conformance`, on a wasm
   target, is the suite every egress adapter is held to inside its host.
-- `key`, a store's key written as its parts, and `fits`, whether a
-  `Display` fits a writer with room for so many bytes: the test of one
-  that writes into another and hands on its error.
+- `key`, a store's key written as its parts, `pairs`, names and
+  values each owned, and `fits`, whether a `Display` fits a writer
+  with room for so many bytes: the test of one that writes into another
+  and hands on its error.
 - `escaping_secret` and `long_secret`, a secret's value with a sign
   of every way a format escapes text, and a long plain one; both as
   `kept_secrets`; and `exposed`, the values of a list of secrets:
