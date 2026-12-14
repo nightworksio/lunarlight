@@ -22,6 +22,10 @@ pub enum Kind {
     Configuration,
     /// The relying party's id is not a domain written in lower case.
     RpId,
+    /// No App ID is given to App Attest, or one is not a Team ID, a dot
+    /// and a bundle ID within
+    /// [`MOST_APP_ID_BYTES`](crate::MOST_APP_ID_BYTES), or is given twice.
+    AppId,
     /// No origin is given, or one is not an origin a page or an app
     /// writes, or is given twice.
     Origins,
@@ -57,6 +61,8 @@ pub enum Kind {
     Random,
     /// A stored passkey's record cannot be read.
     Record,
+    /// An app's stored App Attest key cannot be read.
+    AppKey,
     /// What the browser handed back is not the JSON of a passkey's
     /// response of this ceremony, or is longer than
     /// [`MOST_RESPONSE_BYTES`](crate::MOST_RESPONSE_BYTES).
@@ -91,6 +97,9 @@ pub enum Kind {
     /// The attestation object is not a CBOR map of `fmt`, `attStmt` and
     /// `authData`, each of its type, and nothing else.
     AttestationObject,
+    /// An App Attest assertion is not a CBOR map of `signature` and
+    /// `authenticatorData`, each bytes, and nothing else.
+    Assertion,
     /// The authenticator data is not written as its flags say.
     AuthenticatorData,
     /// The authenticator data is for another relying party's id.
@@ -133,6 +142,9 @@ pub enum Kind {
     /// The attestation's certificate names another authenticator's model
     /// than the authenticator data does.
     Aaguid,
+    /// The App Attest key is of an environment, production or
+    /// development, that is not taken.
+    Environment,
     /// The attestation statement names an algorithm that is not the
     /// passkey's where it must be, does not fit the key that signed it, or
     /// is not one its format signs with.
@@ -141,6 +153,9 @@ pub enum Kind {
     PubArea,
     /// The key the attestation vouches for is not the passkey's.
     AttestedKey,
+    /// The key App Attest certified is not a P-256 key whose SHA-256 is
+    /// the key id the app named, or the authenticator data names another.
+    KeyId,
     /// What the TPM signed cannot be read, or is not of this key and this
     /// ceremony.
     CertInfo,
@@ -165,8 +180,9 @@ pub enum Kind {
     NoRoot,
     /// The assertion's signature does not hold.
     Signature,
-    /// The signature counter did not go up, as a passkey that was copied
-    /// would let it.
+    /// The signature counter did not go up, as a passkey or an app's key
+    /// that was copied would let it, or an App Attest key's attestation
+    /// counts a signature already.
     Counter,
     /// The verifier would not check the signature, as [`Error::crypto`]
     /// says.
@@ -181,6 +197,7 @@ impl Kind {
         match self {
             Self::Configuration => "configuration",
             Self::RpId => "rp_id",
+            Self::AppId => "app_id",
             Self::Origins => "origins",
             Self::TopOrigins => "top_origins",
             Self::Algorithms => "algorithms",
@@ -192,6 +209,7 @@ impl Kind {
             Self::Listed => "listed",
             Self::Random => "random",
             Self::Record => "record",
+            Self::AppKey => "app_key",
             Self::Response => "response",
             Self::Ceremony => "ceremony",
             Self::Expired => "expired",
@@ -204,6 +222,7 @@ impl Kind {
             Self::CrossOrigin => "cross_origin",
             Self::TopOrigin => "top_origin",
             Self::AttestationObject => "attestation_object",
+            Self::Assertion => "assertion",
             Self::AuthenticatorData => "authenticator_data",
             Self::RpIdHash => "rp_id_hash",
             Self::UserPresent => "user_present",
@@ -219,9 +238,11 @@ impl Kind {
             Self::Certificate => "certificate",
             Self::AttestationCertificate => "attestation_certificate",
             Self::Aaguid => "aaguid",
+            Self::Environment => "environment",
             Self::AttestationAlgorithm => "attestation_algorithm",
             Self::PubArea => "pub_area",
             Self::AttestedKey => "attested_key",
+            Self::KeyId => "key_id",
             Self::CertInfo => "cert_info",
             Self::Nonce => "nonce",
             Self::KeyDescription => "key_description",
@@ -243,6 +264,9 @@ impl Kind {
                 "the configuration is not a JSON object of the names a configuration has, each of its type"
             }
             Self::RpId => "the relying party's id is not a domain written in lower case",
+            Self::AppId => {
+                "the App IDs are none, or one is not a Team ID, a dot and a bundle ID, or is given twice"
+            }
             Self::Origins => {
                 "the origins are none, or one is not an https origin, http on localhost or an Android app's, or is given twice"
             }
@@ -270,6 +294,7 @@ impl Kind {
             Self::Listed => "more than 64 passkeys are listed",
             Self::Random => "the host gave no random bytes for the challenge",
             Self::Record => "the passkey's stored record cannot be read",
+            Self::AppKey => "the app's stored key cannot be read",
             Self::Response => {
                 "the response is not the JSON of a passkey's response to this ceremony"
             }
@@ -287,6 +312,9 @@ impl Kind {
             Self::TopOrigin => "the page the frame ran in is not one of the configured top origins",
             Self::AttestationObject => {
                 "the attestation object is not a CBOR map of fmt, attStmt and authData alone"
+            }
+            Self::Assertion => {
+                "the assertion is not a CBOR map of signature and authenticatorData alone"
             }
             Self::AuthenticatorData => "the authenticator data is not written as its flags say",
             Self::RpIdHash => "the authenticator data is for another relying party",
@@ -315,11 +343,13 @@ impl Kind {
             Self::Aaguid => {
                 "the attestation's certificate names another model than the authenticator data"
             }
+            Self::Environment => "the app's key is of an App Attest environment not taken",
             Self::AttestationAlgorithm => {
                 "the attestation statement's algorithm is not the passkey's, its key's or its format's"
             }
             Self::PubArea => "the TPM's description of the key cannot be read",
             Self::AttestedKey => "the key the attestation vouches for is not the passkey's",
+            Self::KeyId => "the key Apple certified is not the one the app named",
             Self::CertInfo => "what the TPM signed is not of this key and this ceremony",
             Self::Nonce => "the certificate Apple made for the passkey is of another ceremony",
             Self::KeyDescription => {
@@ -333,7 +363,9 @@ impl Kind {
             Self::Chain => "the attestation's certificates are not a chain",
             Self::NoRoot => "the attestation's chain reaches none of the relying party's roots",
             Self::Signature => "the signature does not hold",
-            Self::Counter => "the signature counter did not go up",
+            Self::Counter => {
+                "the signature counter did not go up, or an attested key has signed before"
+            }
             Self::Unverifiable => "the verifier would not check the signature",
         }
     }

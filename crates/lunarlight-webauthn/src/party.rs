@@ -525,7 +525,7 @@ fn text<'a>(members: &'a Map<String, Value>, name: &str) -> Result<Option<&'a st
 }
 
 /// The texts of a list.
-fn texts(value: &Value) -> Result<Vec<&str>, Error> {
+pub(crate) fn texts(value: &Value) -> Result<Vec<&str>, Error> {
     value
         .as_array()
         .ok_or(Kind::Configuration)?
@@ -703,7 +703,7 @@ impl Builder {
 }
 
 /// Whether every item of `items` is `fit` and none is given twice.
-fn listed_once<T: PartialEq>(items: &[T], fit: impl Fn(&T) -> bool) -> bool {
+pub(crate) fn listed_once<T: PartialEq>(items: &[T], fit: impl Fn(&T) -> bool) -> bool {
     items
         .iter()
         .enumerate()

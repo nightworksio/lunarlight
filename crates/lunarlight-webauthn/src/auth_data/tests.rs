@@ -101,3 +101,38 @@ fn authenticator_data_not_written_as_its_flags_say_is_refused() {
         );
     }
 }
+
+#[test]
+fn app_attest_s_data_has_its_extensions_read_wherever_bytes_follow() {
+    // A COSE key of one member, {1: 2}, and an extension, {"a": 1}.
+    let key = hex("a10102");
+    let extensions = hex("a1616101");
+    let data = [fixed(0x40), attested(2, &key), extensions.clone()].concat();
+    assert_eq!(
+        AuthenticatorData::read(&data).unwrap_err().reason(),
+        Kind::AuthenticatorData
+    );
+    let read = AuthenticatorData::read_unflagged(&data).unwrap();
+    assert_eq!(read.extensions(), Some(&extensions[..]));
+    assert_eq!(read.attested().unwrap().key(), &key[..]);
+    // Flagged, they are read as ever; with nothing after the key, there
+    // are none; and what follows must be extensions.
+    let flagged = [fixed(0xc0), attested(2, &key), extensions.clone()].concat();
+    assert_eq!(
+        AuthenticatorData::read_unflagged(&flagged).unwrap().extensions(),
+        Some(&extensions[..])
+    );
+    let bare = [fixed(0x40), attested(2, &key)].concat();
+    assert_eq!(AuthenticatorData::read_unflagged(&bare).unwrap().extensions(), None);
+    let flagged_bare = [fixed(0xc0), attested(2, &key)].concat();
+    assert!(AuthenticatorData::read_unflagged(&flagged_bare).is_err());
+    let listed = [fixed(0x40), attested(2, &key), hex("8100")].concat();
+    assert!(AuthenticatorData::read_unflagged(&listed).is_err());
+    let numbered = [fixed(0x00), hex("a10101")].concat();
+    assert!(AuthenticatorData::read_unflagged(&numbered).is_err());
+    let fixed_alone = fixed(0x00);
+    assert_eq!(
+        AuthenticatorData::read_unflagged(&fixed_alone).unwrap().extensions(),
+        None
+    );
+}

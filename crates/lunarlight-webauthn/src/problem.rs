@@ -42,6 +42,11 @@ fn setting(kind: Kind) -> Option<(&'static str, &'static str, &'static str)> {
             UNBUILT,
             "Give the domain the passkeys are for, in lower case, with no scheme, port or path: example.org.",
         ),
+        Kind::AppId => (
+            "An App ID is not one App Attest names an app by.",
+            UNBUILT,
+            "List each App ID once, as the app's Team ID, a dot and its bundle ID: ABCDE12345.com.example.app.",
+        ),
         Kind::Origins => (
             "An origin is one no browser writes.",
             UNBUILT,
@@ -96,6 +101,11 @@ fn setting(kind: Kind) -> Option<(&'static str, &'static str, &'static str)> {
             "A stored passkey's record cannot be read.",
             UNREAD,
             "Keep the record as the relying party wrote it, whole.",
+        ),
+        Kind::AppKey => (
+            "An app's stored key cannot be read.",
+            UNREAD,
+            "Keep the key as its attestation answered it, written whole, and its counter as the last assertion left it.",
         ),
         Kind::Ceremony => (
             "The pending ceremony cannot be read, or is of the other ceremony.",
@@ -155,6 +165,9 @@ mod tests {
             (Kind::Listed, UNBEGUN, "64"),
             (Kind::Random, UNBEGUN, "source of random"),
             (Kind::Record, UNREAD, "whole"),
+            (Kind::AppId, UNBUILT, "Team ID"),
+            (Kind::AppKey, UNREAD, "last assertion"),
+            (Kind::KeyId, REFUSED, PROBED),
             (Kind::Ceremony, UNREAD, "sealed"),
             (Kind::Response, REFUSED, "toJSON()"),
             (Kind::Expired, REFUSED, "again"),

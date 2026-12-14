@@ -57,6 +57,13 @@
 //!   [`RelyingParty::authenticate`], which checks an assertion against
 //!   that record and answers it brought up to date. A record is written as
 //!   JSON, the same in every language.
+//! - [`AppAttest`], Apple's App Attest, which a server checks an app's
+//!   key with: the attestation an app makes of a key in the Secure Enclave,
+//!   checked in Apple's order to [`APP_ATTESTATION_ROOT`] and answered as
+//!   the [`AppKey`] the server keeps, and the assertions the app signs with
+//!   it afterwards, each counted, for the App IDs and the [`Environment`]s
+//!   it takes, built by [`AppAttest::builder`] or read from JSON by
+//!   [`AppAttest::from_json`].
 //! - [`AuthenticatorData`], the authenticator's data read within bounds:
 //!   attested data and extensions only where the flags say, and nothing
 //!   after them.
@@ -65,10 +72,10 @@
 //! With the `problem` feature, which is off by default, an [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`.
 //!
-//! Nothing is fetched and nothing is kept: the caller stores the ceremony
-//! and the records, hands them back with the browser's answer and the time,
-//! and drops a ceremony once it is answered, taken or refused, so that a
-//! challenge is answered once. Signatures are checked through
+//! Nothing is fetched and nothing is kept: the caller stores the ceremony,
+//! the records and an app's keys, hands them back with the browser's or
+//! the app's answer and the time, and drops a ceremony once it is answered,
+//! taken or refused, so that a challenge is answered once. Signatures are checked through
 //! `lunarlight-crypto`'s [`Verifier`](lunarlight_crypto::Verifier) port,
 //! and CBOR and COSE are read by `lunarlight-cbor` and `lunarlight-crypto`
 //! within their bounds. A TPM made to sign with RSA over SHA-1 is checked
@@ -88,6 +95,7 @@
 // sum is checked or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod app_attest;
 mod attestation;
 mod auth_data;
 mod ceremony;
@@ -107,6 +115,10 @@ mod tables;
 #[cfg(test)]
 mod testing;
 
+pub use app_attest::{
+    APP_ATTESTATION_ROOT, AppAsserted, AppAttest, AppAttestBuilder, AppAttested, AppKey,
+    Environment, MOST_APP_ID_BYTES,
+};
 pub use attestation::MOST_STATEMENTS;
 pub use auth_data::{Attested, AuthenticatorData, MOST_EXTENSION_BYTES};
 pub use ceremony::{

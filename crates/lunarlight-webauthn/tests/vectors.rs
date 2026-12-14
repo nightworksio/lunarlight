@@ -27,6 +27,17 @@
 //!   "counter_regressed", "extensions" }`.
 //! - `record/`: `{ "record" }`, and `ceremony/`: `{ "ceremony" }`. `ok` is
 //!   the text written again.
+//! - `app-attest/configuration/`: `{ "configuration" }`, App Attest's. `ok`
+//!   is `true`.
+//! - `app-attest/attestation/`: `{ "configuration", "key_id",
+//!   "attestation", "client_data_hash", "now" }`, the bytes in base64url.
+//!   `ok` is `{ "key", "receipt", "validation_category", "bundle_version" }`:
+//!   the key as the text it is written as, the receipt in base64url, and
+//!   the category and the version, or `null` where the data names none.
+//! - `app-attest/assertion/`: `{ "configuration", "key", "assertion",
+//!   "client_data_hash" }`. `ok` is `{ "key", "validation_category",
+//!   "bundle_version" }`.
+//! - `app-attest/key/`: `{ "key" }`. `ok` is the text written again.
 //!
 //! `expect` is `{ "ok": … }` or `{ "error": <kind> }`, the kinds of
 //! `lunarlight_webauthn::Kind`, in the order a ceremony is checked in.
@@ -62,6 +73,16 @@
 //!   `https://android.googleapis.com/attestation/status`; the entries a
 //!   case does not name for itself are three of that list's as it was
 //!   served on 2026-12-12.
+//! - `app-attest/attestation/apple-sample*` is the sample attestation of
+//!   Apple's "Attestation object validation guide"
+//!   (<https://developer.apple.com/documentation/devicecheck/attestation-object-validation-guide>),
+//!   with its key id, and with the challenge its app handed over as the
+//!   client data's hash, answered at a moment its credential certificate
+//!   holds, and changed in what it is checked with. Its other cases are it
+//!   changed so that it fails one check as it is read.
+//! - `app-attest/attestation/made/` and `app-attest/assertion/` are made
+//!   for these vectors: a chain under a root of their own, which each
+//!   configuration gives, and a key that signs each assertion.
 //! - Every other ceremony is one of those changed so that it fails one
 //!   check, or holds where a rule allows what it changed; one whose data
 //!   changed is signed again with the example's own private key. A
@@ -75,8 +96,8 @@ mod runner {
     use lunarlight_testkit::vectors::{self, Vector, unhex};
     use lunarlight_testkit::{FakeRandom, answered};
     use lunarlight_webauthn::{
-        AuthenticationResponse, Ceremony, CredentialRecord, Error, RegistrationResponse,
-        RelyingParty, User,
+        AppAttest, AppKey, AuthenticationResponse, Ceremony, CredentialRecord, Error,
+        RegistrationResponse, RelyingParty, User,
     };
     use serde_json::{Value as Json, json};
 
@@ -168,8 +189,66 @@ mod runner {
         }))
     }
 
+    fn bytes(input: &Json, name: &str) -> Vec<u8> {
+        lunarlight_crypto::decode_base64url(text(&input[name])).unwrap()
+    }
+
+    fn app_attest(input: &Json) -> Result<AppAttest, Error> {
+        AppAttest::from_json(text(&input["configuration"]).as_bytes())
+    }
+
+    fn attestation(input: &Json) -> Result<Json, Error> {
+        let check = app_attest(input)?;
+        let verifier = RustCrypto::verifying();
+        let attested = answered(check.attest(
+            &verifier,
+            &bytes(input, "key_id"),
+            &bytes(input, "attestation"),
+            &bytes(input, "client_data_hash"),
+            now(input),
+        ))
+        .unwrap()?;
+        Ok(json!({
+            "key": attested.key().to_json(),
+            "receipt": lunarlight_crypto::encode_base64url(attested.receipt()),
+            "validation_category": attested.validation_category(),
+            "bundle_version": attested.bundle_version(),
+        }))
+    }
+
+    fn assertion(input: &Json) -> Result<Json, Error> {
+        let check = app_attest(input)?;
+        let key = AppKey::from_json(text(&input["key"]).as_bytes())?;
+        let verifier = RustCrypto::verifying();
+        let asserted = answered(check.assert(
+            &verifier,
+            &key,
+            &bytes(input, "assertion"),
+            &bytes(input, "client_data_hash"),
+        ))
+        .unwrap()?;
+        Ok(json!({
+            "key": asserted.key().to_json(),
+            "validation_category": asserted.validation_category(),
+            "bundle_version": asserted.bundle_version(),
+        }))
+    }
+
+    fn app_attest_case(case: &str, input: &Json) -> Result<Json, Error> {
+        match case.split('/').nth(1) {
+            Some("configuration") => app_attest(input).map(|_| json!(true)),
+            Some("attestation") => attestation(input),
+            Some("assertion") => assertion(input),
+            Some("key") => {
+                AppKey::from_json(text(&input["key"]).as_bytes()).map(|key| json!(key.to_json()))
+            }
+            _ => panic!("a case the runner does not know: {case}"),
+        }
+    }
+
     fn answer_case(case: &str, input: &Json) -> Json {
         let answer = match case.split('/').next() {
+            Some("app-attest") => app_attest_case(case, input),
             Some("configuration") => party(input).map(|_| json!(true)),
             Some("registration-options") => registration_options(input),
             Some("authentication-options") => authentication_options(input),

@@ -6,9 +6,10 @@ use lunarlight_crypto::{Algorithm, PublicKey, Reason};
 use super::*;
 
 /// Every kind, in the order a ceremony is checked in.
-const KINDS: [(Kind, &str); 54] = [
+const KINDS: [(Kind, &str); 59] = [
     (Kind::Configuration, "configuration"),
     (Kind::RpId, "rp_id"),
+    (Kind::AppId, "app_id"),
     (Kind::Origins, "origins"),
     (Kind::TopOrigins, "top_origins"),
     (Kind::Algorithms, "algorithms"),
@@ -20,6 +21,7 @@ const KINDS: [(Kind, &str); 54] = [
     (Kind::Listed, "listed"),
     (Kind::Random, "random"),
     (Kind::Record, "record"),
+    (Kind::AppKey, "app_key"),
     (Kind::Response, "response"),
     (Kind::Ceremony, "ceremony"),
     (Kind::Expired, "expired"),
@@ -32,6 +34,7 @@ const KINDS: [(Kind, &str); 54] = [
     (Kind::CrossOrigin, "cross_origin"),
     (Kind::TopOrigin, "top_origin"),
     (Kind::AttestationObject, "attestation_object"),
+    (Kind::Assertion, "assertion"),
     (Kind::AuthenticatorData, "authenticator_data"),
     (Kind::RpIdHash, "rp_id_hash"),
     (Kind::UserPresent, "user_present"),
@@ -47,9 +50,11 @@ const KINDS: [(Kind, &str); 54] = [
     (Kind::Certificate, "certificate"),
     (Kind::AttestationCertificate, "attestation_certificate"),
     (Kind::Aaguid, "aaguid"),
+    (Kind::Environment, "environment"),
     (Kind::AttestationAlgorithm, "attestation_algorithm"),
     (Kind::PubArea, "pub_area"),
     (Kind::AttestedKey, "attested_key"),
+    (Kind::KeyId, "key_id"),
     (Kind::CertInfo, "cert_info"),
     (Kind::Nonce, "nonce"),
     (Kind::KeyDescription, "key_description"),

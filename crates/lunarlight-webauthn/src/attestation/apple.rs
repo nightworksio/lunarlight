@@ -11,8 +11,9 @@ use super::{Signed, Statement, Trust, certificates, rooted, sha256};
 use crate::error::{Error, Kind};
 use crate::record::Attestation;
 
-/// The extension the nonce is written in.
-const NONCE: &str = "1.2.840.113635.100.8.2";
+/// The extension the nonce is written in, in this format and in App
+/// Attest's.
+pub(crate) const NONCE: &str = "1.2.840.113635.100.8.2";
 
 /// Checks an `apple` statement over `signed`, and its chain to `trust`.
 pub(super) async fn checked<V: Verifier + ?Sized>(
@@ -39,7 +40,7 @@ pub(super) async fn checked<V: Verifier + ?Sized>(
 
 /// The nonce the extension's `value` names: a `SEQUENCE` holding an
 /// `OCTET STRING` written inside the tag `[1]`, and nothing else.
-fn nonce(value: &[u8]) -> Option<&[u8]> {
+pub(crate) fn nonce(value: &[u8]) -> Option<&[u8]> {
     let mut fields = Reader::new(der::whole(value, Tag::SEQUENCE)?);
     let nonce = der::whole(fields.element(Tag::explicit(1))?, Tag::OCTET_STRING)?;
     fields.end()?;

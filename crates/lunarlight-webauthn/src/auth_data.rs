@@ -66,11 +66,20 @@ impl<'a> AuthenticatorData<'a> {
     /// part, the attested data or the extensions are not written as their
     /// flags say, or something follows them.
     pub fn read(bytes: &'a [u8]) -> Result<Self, Error> {
-        Self::reading(bytes).ok_or_else(|| Kind::AuthenticatorData.into())
+        Self::reading(bytes, false).ok_or_else(|| Kind::AuthenticatorData.into())
     }
 
-    /// The authenticator data `bytes` hold, where they hold one.
-    fn reading(bytes: &'a [u8]) -> Option<Self> {
+    /// The authenticator data App Attest writes in `bytes`, read as
+    /// [`read`](Self::read) reads one, but for its extensions: App Attest
+    /// writes them after the attested data without the flag that says they
+    /// follow, so whatever follows is read as them.
+    pub(crate) fn read_unflagged(bytes: &'a [u8]) -> Result<Self, Error> {
+        Self::reading(bytes, true).ok_or_else(|| Kind::AuthenticatorData.into())
+    }
+
+    /// The authenticator data `bytes` hold, where they hold one, its
+    /// extensions read wherever bytes follow where `unflagged` says so.
+    fn reading(bytes: &'a [u8], unflagged: bool) -> Option<Self> {
         // The SHA-256 of the relying party's id, the flags and the
         // signature counter say what follows.
         let mut reader = Reader::new(bytes);
@@ -91,9 +100,8 @@ impl<'a> AuthenticatorData<'a> {
             Some(Attested { aaguid, id, key })
         };
         let rest = reader.left();
-        let extensions = if flags & ED == 0 {
-            None
-        } else {
+        let follow = flags & ED != 0 || (unflagged && !rest.is_empty());
+        let extensions = if follow {
             let limits = Limits::new()
                 .bytes(MOST_EXTENSION_BYTES)
                 .depth(EXTENSION_DEPTH)
@@ -102,6 +110,8 @@ impl<'a> AuthenticatorData<'a> {
             // Each extension is named by text.
             let named = read.root().map()?.all(|(name, _)| name.text().is_some());
             named.then_some(rest)
+        } else {
+            None
         };
         if extensions.is_none() && !rest.is_empty() {
             return None;

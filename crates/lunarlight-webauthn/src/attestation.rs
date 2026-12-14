@@ -38,6 +38,8 @@ mod packed;
 mod tpm;
 mod u2f;
 
+pub(crate) use apple::{NONCE, nonce};
+
 /// The most statements a `compound` attestation carries: room for one of
 /// each kind of key an authenticator may hold, with every statement's
 /// chain checked, and no more.
