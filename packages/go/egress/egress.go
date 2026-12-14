@@ -179,11 +179,6 @@ func (e *Egress) lookedUp(name string, request any, secrets []secret.Secret, res
 		}
 		return native.Marshal(map[string][]string{"ok": append([]string{}, addresses...)})
 	}
-	task := native.Task{
-		Question: "lunarlight_lookup_task_question",
-		Answer:   "lunarlight_lookup_task_answer",
-		Free:     "lunarlight_lookup_task_free",
-	}
 	passed, err := native.Run(component, func(f *native.Frame) (Passed, error) {
 		args := []native.Arg{f.Handle(e.handle), f.JSON(request)}
 		if secrets != nil {
@@ -193,7 +188,7 @@ func (e *Egress) lookedUp(name string, request any, secrets []secret.Secret, res
 		if err != nil {
 			return Passed{}, err
 		}
-		if _, err := f.Asked(status, task, f.OutBuffer(), ask); err != nil {
+		if _, err := f.Asked(status, f.OutBuffer(), ask); err != nil {
 			return Passed{}, err
 		}
 		var passed Passed

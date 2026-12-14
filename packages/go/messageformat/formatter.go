@@ -144,18 +144,13 @@ func (f *Formatter) Format(message *Message, arguments map[string]any) (Formatte
 	if f.isolate != nil {
 		request["isolate"] = *f.isolate
 	}
-	task := native.Task{
-		Question: "lunarlight_message_task_question",
-		Answer:   "lunarlight_message_task_answer",
-		Free:     "lunarlight_message_task_free",
-	}
 	formatted, err := native.Run(component, func(frame *native.Frame) (Formatted, error) {
 		var formatted Formatted
 		status, err := frame.Call("lunarlight_message_format", frame.Handle(message.handle), frame.JSON(request), frame.OutBuffer(), frame.OutTask())
 		if err != nil {
 			return formatted, err
 		}
-		if _, err := frame.Asked(status, task, frame.OutBuffer(), f.answer); err != nil {
+		if _, err := frame.Asked(status, frame.OutBuffer(), f.answer); err != nil {
 			return formatted, err
 		}
 		return formatted, frame.TakeJSON(&formatted)

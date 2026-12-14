@@ -121,11 +121,6 @@ func (r *Recorder) Send(request Request) (Response, error) {
 		}
 		return native.Marshal(answer)
 	}
-	task := native.Task{
-		Question: "lunarlight_send_task_question",
-		Answer:   "lunarlight_send_task_answer",
-		Free:     "lunarlight_send_task_free",
-	}
 	now := millis(r.clock)
 	answered, err := native.Run(component, func(f *native.Frame) (response, error) {
 		if err := r.tell(f, now); err != nil {
@@ -135,7 +130,7 @@ func (r *Recorder) Send(request Request) (Response, error) {
 		if err != nil {
 			return response{}, err
 		}
-		if _, err := f.Asked(status, task, f.OutBuffer(), ask); err != nil {
+		if _, err := f.Asked(status, f.OutBuffer(), ask); err != nil {
 			return response{}, err
 		}
 		var answered response

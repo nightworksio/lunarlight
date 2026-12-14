@@ -43,12 +43,6 @@ type owned struct {
 // pointer and a length for what is lent, one value for anything else.
 type Arg []uint64
 
-// Task names the functions of a kind of task: what it asks, how it is
-// answered, and how one the host gives up on is freed.
-type Task struct {
-	Question, Answer, Free string
-}
-
 // End frees what the frame lent and lets go of the engine.
 func (f *Frame) End() {
 	if !f.locked {
@@ -471,26 +465,26 @@ func (f *Frame) ReadStr() (string, error) {
 // ask may call the engine itself, which is why the engine is let go of. An
 // error of ask gives the operation up: the task is freed, and the error is
 // the operation's. A panic of ask frees the task, and goes on.
-func (f *Frame) Asked(status Status, task Task, out Arg, ask func(question []byte) ([]byte, error)) (Status, error) {
+func (f *Frame) Asked(status Status, out Arg, ask func(question []byte) ([]byte, error)) (Status, error) {
 	for status == Asks {
 		ptr, err := f.u32(f.inst.scratch + slotTask)
 		if err != nil {
 			return Failed, err
 		}
-		if _, err := f.Call(task.Question, Arg{uint64(ptr)}, f.OutStr()); err != nil {
-			f.release(task.Free, uint64(ptr))
+		if _, err := f.Call("lunarlight_task_question", Arg{uint64(ptr)}, f.OutStr()); err != nil {
+			f.release("lunarlight_task_free", uint64(ptr))
 			return Failed, err
 		}
 		question, err := f.ReadStr()
 		if err != nil {
-			f.release(task.Free, uint64(ptr))
+			f.release("lunarlight_task_free", uint64(ptr))
 			return Failed, err
 		}
 		answer, refused, panicked := f.unlocked(func() ([]byte, error) { return ask([]byte(question)) })
 		current := f.inst == engine.current
 		if panicked != nil || refused != nil {
 			if current {
-				f.release(task.Free, uint64(ptr))
+				f.release("lunarlight_task_free", uint64(ptr))
 			}
 			if panicked != nil {
 				panic(panicked)
@@ -502,10 +496,10 @@ func (f *Frame) Asked(status Status, task Task, out Arg, ask func(question []byt
 		}
 		lent := f.Bytes(answer)
 		if f.err != nil {
-			f.release(task.Free, uint64(ptr))
+			f.release("lunarlight_task_free", uint64(ptr))
 			return Failed, f.err
 		}
-		status, err = f.Call(task.Answer, Arg{uint64(ptr)}, lent, out, f.OutTask())
+		status, err = f.Call("lunarlight_task_answer", Arg{uint64(ptr)}, lent, out, f.OutTask())
 		if err != nil {
 			return Failed, err
 		}

@@ -361,20 +361,29 @@ func verified(f *native.Frame) (*Verified, error) {
 		f.Free(handle)
 		return nil, err
 	}
-	var proven struct {
+	made, err := proven(f, handle)
+	if err != nil {
+		f.Free(handle)
+		return nil, err
+	}
+	return made, nil
+}
+
+// proven is the delivery handle holds, with what proved it as the call
+// that wrote OutBuffer answers it.
+func proven(f *native.Frame, handle *native.Handle) (*Verified, error) {
+	var said struct {
 		Proof string  `json:"proof"`
 		ID    *string `json:"id"`
 		Until *string `json:"until"`
 	}
-	if err := f.TakeJSON(&proven); err != nil {
-		f.Free(handle)
+	if err := f.TakeJSON(&said); err != nil {
 		return nil, err
 	}
-	made := &Verified{handle: handle, proof: proven.Proof, id: proven.ID}
-	if proven.Until != nil {
-		until, err := time.Parse(time.RFC3339Nano, *proven.Until)
+	made := &Verified{handle: handle, proof: said.Proof, id: said.ID}
+	if said.Until != nil {
+		until, err := time.Parse(time.RFC3339Nano, *said.Until)
 		if err != nil {
-			f.Free(handle)
 			return nil, native.Fault("the engine wrote an instant that is not RFC 3339")
 		}
 		made.until = &until
@@ -407,7 +416,8 @@ func (v *Verified) Close() { v.handle.Close() }
 
 // Once is the delivery, unless seen was told of it before. It is
 // remembered until until, and never for less long than its signed time is
-// accepted.
+// accepted. What it answers holds the same delivery as v: closing either
+// closes both.
 //
 // It refuses, with a [*RefusedError], a delivery the store held as
 // [Replayed], one nothing says which delivery it is of as [Unidentified],
@@ -435,20 +445,15 @@ func (v *Verified) Once(seen Seen, until time.Time) (*Verified, error) {
 		}
 		return native.Marshal(map[string]bool{"ok": fresh})
 	}
-	task := native.Task{
-		Question: "lunarlight_once_task_question",
-		Answer:   "lunarlight_once_task_answer",
-		Free:     "lunarlight_once_task_free",
-	}
 	once, err := native.Run(component, func(f *native.Frame) (*Verified, error) {
-		status, err := f.Call("lunarlight_verified_once", f.Handle(v.handle), f.Text(instant(until)), f.OutHandle(), f.OutTask())
+		status, err := f.Call("lunarlight_verified_once", f.Handle(v.handle), f.Text(instant(until)), f.OutBuffer(), f.OutTask())
 		if err != nil {
 			return nil, err
 		}
-		if _, err := f.Asked(status, task, f.OutHandle(), ask); err != nil {
+		if _, err := f.Asked(status, f.OutBuffer(), ask); err != nil {
 			return nil, err
 		}
-		return verified(f)
+		return proven(f, v.handle)
 	})
 	if err != nil {
 		return nil, refused(err, failed)
