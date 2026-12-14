@@ -274,6 +274,27 @@ fn the_table_names_the_fakes_problem_and_the_runtimes() {
     assert_eq!(component("lunarlight-umbrella"), None);
 }
 
+/// CI makes a job of each name, and standalone.sh finds the workspace as
+/// `standalone/<name>`, so a name is one directory deep.
+#[test]
+fn the_workspaces_under_standalone_are_named_by_their_directory() {
+    let named: Vec<&str> = standalone().collect();
+    assert!(named.contains(&"lunarlight-store-fastly-kv"));
+    assert!(!named.contains(&"fuzz"));
+    assert_eq!(
+        named.len(),
+        WORKSPACES
+            .iter()
+            .filter(|directory| directory.starts_with("standalone/"))
+            .count()
+    );
+    assert!(
+        named
+            .iter()
+            .all(|name| !name.is_empty() && !name.contains('/'))
+    );
+}
+
 /// A layer the list leaves out is held to no list, so a new layer of
 /// core crates would be free to name anything. A core crate whose row
 /// keeps a list of its own is held to that one.

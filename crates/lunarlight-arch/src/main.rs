@@ -19,6 +19,10 @@
 //!
 //! `hosts` prints each of Moth's host crates and the target it runs on, a
 //! pair to a line, which the CI job of the hosts builds each for.
+//!
+//! `standalone` prints the name of each workspace of its own under
+//! `standalone/`, one to a line, which CI runs a job of the same gates for
+//! each of, and `just standalone` runs them over.
 
 #![forbid(unsafe_code)]
 
@@ -104,6 +108,7 @@ fn main() -> ExitCode {
     let names: Vec<&str> = match std::env::args().nth(1).as_deref() {
         Some("core") => table::core_crates().collect(),
         Some("engines") => table::engines().collect(),
+        Some("standalone") => table::standalone().collect(),
         Some("js") => match Workspace::read(Path::new(".")) {
             Ok(read) => {
                 workspace = read;
@@ -116,7 +121,7 @@ fn main() -> ExitCode {
             }
         },
         _ => {
-            let usage = "usage: lunarlight-arch <core|engines|js|hosts|affected|readme <crate directory>|vector-schema <component>>\n";
+            let usage = "usage: lunarlight-arch <core|engines|js|hosts|standalone|affected|readme <crate directory>|vector-schema <component>>\n";
             // Nothing is left to do when the usage itself cannot be written.
             let _ = std::io::stderr().write_all(usage.as_bytes());
             return ExitCode::from(2);

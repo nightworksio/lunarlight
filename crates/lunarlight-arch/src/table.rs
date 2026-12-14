@@ -164,6 +164,18 @@ pub const WORKSPACES: &[&str] = &[
     "standalone/lunarlight-store-fastly-kv",
 ];
 
+/// The workspaces of [`WORKSPACES`] under `standalone/`, each by the name
+/// of its directory, in the list's order. Each asks a machine for what the
+/// main workspace's gates do not, and all of them for the same: CI runs one
+/// job of their gates for each (`standalone.sh`), and one of their mutants,
+/// over this list. So a workspace listed here is gated, and nothing else
+/// has to name it.
+pub fn standalone() -> impl Iterator<Item = &'static str> {
+    WORKSPACES
+        .iter()
+        .filter_map(|directory| directory.strip_prefix("standalone/"))
+}
+
 /// The crate that re-exports every component.
 pub const UMBRELLA: &str = "lunarlight";
 

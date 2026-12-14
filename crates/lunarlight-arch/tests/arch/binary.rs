@@ -75,6 +75,28 @@ fn it_lists_each_host_of_moth_with_the_target_it_runs_on() {
     assert_eq!(output.stderr, b"");
 }
 
+/// CI makes a job of each workspace it names, so one under `standalone/`
+/// that the table leaves out is gated by nothing: the list is every
+/// directory there that holds a workspace.
+#[test]
+fn it_lists_every_workspace_under_standalone_by_its_directory() {
+    let output = asked(&["standalone"]);
+    assert!(output.status.success());
+    assert_eq!(output.stderr, b"");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut found: Vec<String> = std::fs::read_dir(root.join("standalone"))
+        .expect("standalone/ is read")
+        .map(|entry| entry.expect("an entry of standalone/").path())
+        .filter(|path| path.join("Cargo.toml").is_file())
+        .filter_map(|path| Some(path.file_name()?.to_str()?.to_owned()))
+        .collect();
+    found.sort_unstable();
+    let mut named = lines(&output.stdout);
+    named.sort_unstable();
+    assert!(named.contains(&"lunarlight-store-fastly-kv"));
+    assert_eq!(named, found);
+}
+
 #[test]
 fn it_lists_the_engines_one_to_a_line() {
     let output = asked(&["engines"]);
@@ -137,7 +159,7 @@ fn it_says_how_it_is_used_when_asked_anything_else() {
         assert_eq!(
             lines(&output.stderr),
             [
-                "usage: lunarlight-arch <core|engines|js|hosts|affected|readme <crate directory>|vector-schema <component>>"
+                "usage: lunarlight-arch <core|engines|js|hosts|standalone|affected|readme <crate directory>|vector-schema <component>>"
             ]
         );
     }
