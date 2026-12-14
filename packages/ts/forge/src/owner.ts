@@ -98,7 +98,8 @@ export class Owner {
      * public events on GitHub, or a user's, the private ones too where the token is the user's own,
      * each listed up to hours after it happened, as GitHub's documentation warns; an owner's
      * activity feed on Forgejo; and a user's contribution events on GitLab. Each lists only what
-     * the token may see.
+     * the token may see. A poll reads it back by each activity's id, so one GitHub lists late is
+     * found where it is listed on a page the read reaches.
      *
      * @throws {ForgeError} `unsupported` for a GitLab group, whose events GitLab's REST API does not
      *   list

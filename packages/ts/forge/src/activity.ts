@@ -2,9 +2,10 @@
 // events on GitHub, an owner's activity feed on Forgejo, and a user's contribution events on
 // GitLab.
 
+import { Stamped } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 
-import { Account, type Page } from './account.ts';
+import { Account, type Weighed } from './account.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
 import { Listing } from './listing.ts';
@@ -219,10 +220,16 @@ function labEvent(node: Node): ActivityFields {
     };
 }
 
-/** What one page of `forge`'s lists, and how many. */
-function page(forge: Forge, body: string): Page<Activity> {
-    const listed = items(root(body));
-    return [listed.map((node) => Activity.read(forge, node)), listed.length];
+/**
+ * What one page of `forge`'s lists, each weighed as a poll does: by its id alone, as a thing that
+ * happened never changes, and GitHub lists one up to hours after it happened, with a time before
+ * what a poll read since.
+ */
+function page(forge: Forge, body: string): readonly Weighed<Activity>[] {
+    return items(root(body)).map((node): Weighed<Activity> => {
+        const read = Activity.read(forge, node);
+        return [new Stamped(String(read.id()), undefined), read];
+    });
 }
 
 /**
@@ -239,5 +246,5 @@ export function activity(owner: Owner): Listing<Activity> {
     } else if (forge === 'gitlab' && owner.kind() !== 'user') {
         throw new ForgeError('unsupported');
     }
-    return new Listing(owner.api(), first, page);
+    return Listing.weighing(owner.api(), first, page);
 }

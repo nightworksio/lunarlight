@@ -18,16 +18,17 @@
  * - Each of those is a {@link Flow} of the http package, here as there: it hands over each request
  *   and reads each answer, so the caller sends them with any client, in Node, in a Worker or in a
  *   test. Its `run`, or {@link run}, drives one with a function that sends a request.
- * - A listing reads page after page, by the `Link` each page names its next by, and refuses a next
- *   page outside the API it was asked of, where its token would go along, as `elsewhere`.
+ * - A listing reads page after page, by the `Link` each page names its next by, or by the cursor a
+ *   GraphQL connection's page ends at, and refuses a next page outside the API it was asked of,
+ *   where its token would go along, as `elsewhere`.
  * - A listing a service polls: {@link Listing.readBack} makes a {@link Poll} of a listing of
- *   issues, pull requests, commits or releases, which reads it back to where the poll that left a
- *   {@link Cursor} stopped, through the http package's `ReadBack`, up to the most pages the caller
- *   reads, and finds them {@link Polled}: the items made or changed since, the next cursor, and
- *   whether the read was cut, or with {@link Poll.every} each item the pages listed,
- *   {@link Judged} fresh or not, for a caller that sorts them by a record of its own. A cursor is
- *   kept by its parts, its {@link Validators}, its mark and the ids it has seen. Any other listing
- *   refuses to be polled as `unsupported`.
+ *   issues, pull requests, commits, releases, an owner's activity or a repository's alerts, which
+ *   reads it back to where the poll that left a {@link Cursor} stopped, through the http
+ *   package's `ReadBack`, up to the most pages the caller reads, and finds them {@link Polled}:
+ *   the items made or changed since, the next cursor, and whether the read was cut, or with
+ *   {@link Poll.every} each item the pages listed, {@link Judged} fresh or not, for a caller that
+ *   sorts them by a record of its own. A cursor is kept by its parts, its {@link Validators}, its
+ *   mark and the ids it has seen. Any other listing refuses to be polled as `unsupported`.
  * - {@link Repository.file} reads a {@link File} on a branch with the {@link Revision} a write
  *   names to replace it, and {@link Repository.commitFiles} writes a {@link Change} of one file or
  *   several as one commit, each file made only where none is and replaced or removed only at the
@@ -53,10 +54,10 @@
  *   one job again, an {@link Acting} that reads only whether the forge did it; hands a pull
  *   request to its merge queue or takes it out, a {@link Queueing}, through GitHub's GraphQL API
  *   or GitLab's merge trains; and lists its security {@link Alert}s, GitHub's of one
- *   {@link AlertTool} at a time and GitLab's {@link Vulnerabilities} through its GraphQL API, a
- *   secret's value never read into one. An owner lists its {@link Package}s and its
- *   {@link Activity}. A forge without a feature refuses it as `unsupported`, and a refusal a forge
- *   writes in a success's body is `declined`.
+ *   {@link AlertTool} at a time and GitLab's vulnerabilities through its GraphQL API, as one
+ *   {@link Listing}, a secret's value never read into one. An owner lists its {@link Package}s
+ *   and its {@link Activity}. A forge without a feature refuses it as `unsupported`, and a refusal
+ *   a forge writes in a success's body is `declined`.
  * - {@link App} signs a GitHub App's JWT under RS256 through the crypto package's `Sign`; with it
  *   as the token, {@link Api.installation} looks the app's {@link Installation} up and
  *   {@link Api.installationToken} asks for an {@link InstallationToken}, narrowed by a
@@ -182,7 +183,6 @@ export { Package } from './package.ts';
 export { Queueing } from './queue.ts';
 export { Tag, Tagging } from './tag.ts';
 export { Variable } from './variable.ts';
-export { Vulnerabilities } from './vulnerabilities.ts';
 export {
     type Flow,
     type HttpRequest,

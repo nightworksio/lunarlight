@@ -1,22 +1,21 @@
 // GitLab's vulnerabilities, which GitLab lists through its GraphQL API alone, a page at a time by
 // the cursor each page ends at.
 
-import {
-    type Flow,
-    type HttpRequest,
-    type HttpResponse,
-    type Send,
-    type Step,
-    run,
-} from '@nightworksio/lunarlight-http';
+import type { HttpResponse } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 
-import { ALERT_TOOLS, Alert, type AlertState, type AlertTool, severityNamed } from './alert.ts';
-import type { Sent } from './body.ts';
+import {
+    ALERT_TOOLS,
+    Alert,
+    type AlertState,
+    type AlertTool,
+    alertWeighed,
+    severityNamed,
+} from './alert.ts';
 import { ForgeError } from './error.ts';
-import type { Which } from './forge.ts';
-import { data, graphqlRequest } from './graphql.ts';
-import { Listed } from './listing.ts';
+import type { Forge, Which } from './forge.ts';
+import { data } from './graphql.ts';
+import { type Graphed, Listing } from './listing.ts';
 import {
     at,
     atAny,
@@ -219,92 +218,53 @@ function connection(node: Node): Connection | undefined {
 }
 
 /**
- * The flow that lists a GitLab project's vulnerabilities, the newest detected first, page by page
- * by the cursor each ends at, within the limits of its API: every one, or nothing where GitLab has
- * no such project, or lists no vulnerabilities of it to the token, as it does on a tier without
- * them.
+ * One page of a project's vulnerabilities, each weighed as a poll does, and the cursor the next
+ * begins after: nothing where GitLab has no such project, or lists no vulnerabilities of it to the
+ * token, as it does on a tier without them.
+ *
+ * @throws {ForgeError} where GitLab refuses the page, answers one that is too long or not a page of
+ *   vulnerabilities, or lists errors, which `declined` says; and `malformed` where it says there is
+ *   a next page but names no cursor for it
  */
-export class Vulnerabilities implements Flow<Listed<Alert> | undefined> {
-    readonly #repository: Repository;
-    readonly #path: string;
-    readonly #state: Sent;
-    readonly #reportType: Sent;
-    #pages = 0;
-    #found: Alert[] = [];
-
-    /**
-     * The listing of `repository`'s vulnerabilities `tool` raised, or any tool where it names none,
-     * the open ones alone where `which` says.
-     *
-     * @internal
-     * @throws {ForgeError} `unsupported` where `repository` is a project named by its number, as
-     *   GitLab's GraphQL API names a project by its path alone
-     */
-    constructor(repository: Repository, tool: AlertTool | undefined, which: Which) {
-        if (!repository.path().includes('/')) {
-            throw new ForgeError('unsupported');
-        }
-        this.#repository = repository;
-        this.#path = repository.path();
-        this.#state = which === 'open' ? OPEN : null;
-        this.#reportType = tool === undefined ? null : REPORT_TYPES[tool];
+function page(forge: Forge, response: HttpResponse): Graphed<Alert> | undefined {
+    const read = data(forge, response, connection);
+    if (read === undefined) {
+        return undefined;
     }
-
-    start(): HttpRequest {
-        this.#pages = 0;
-        this.#found = [];
-        return this.#page(null);
+    const weighed = read.nodes.map((node) => alertWeighed(vulnerability(node)));
+    if (read.next && read.cursor === undefined) {
+        throw malformed();
     }
+    return { weighed, after: read.next ? read.cursor : undefined };
+}
 
-    /**
-     * @throws {ForgeError} where GitLab refuses a page, answers one that is too long or not a page
-     *   of vulnerabilities, or lists errors, which `declined` says; and `malformed` where it says
-     *   there is a next page but names no cursor for it
-     */
-    answer(response: HttpResponse): Step<Listed<Alert> | undefined> {
-        const page = data('gitlab', response, connection);
-        if (page === undefined) {
-            return { act: 'done', found: undefined };
-        }
-        for (const node of page.nodes) {
-            this.#found.push(vulnerability(node));
-        }
-        if (!page.next) {
-            return { act: 'done', found: this.#done(true) };
-        }
-        if (page.cursor === undefined) {
-            throw malformed();
-        }
-        const limits = this.#repository.api().readWithin();
-        if (this.#found.length >= limits.mostItems() || this.#pages >= limits.mostPages()) {
-            return { act: 'done', found: this.#done(false) };
-        }
-        return { act: 'send', request: this.#page(page.cursor) };
+/**
+ * The listing of `repository`'s vulnerabilities `tool` raised, or any tool where it names none, the
+ * open ones alone where `which` says, the newest detected first, page by page by the cursor each
+ * ends at.
+ *
+ * @internal
+ * @throws {ForgeError} `unsupported` where `repository` is a project named by its number, as
+ *   GitLab's GraphQL API names a project by its path alone
+ */
+export function vulnerabilities(
+    repository: Repository,
+    tool: AlertTool | undefined,
+    which: Which,
+): Listing<Alert> {
+    if (!repository.path().includes('/')) {
+        throw new ForgeError('unsupported');
     }
-
-    /** What the flow finds, each request sent by `send`, as `run` of the http package finds it. */
-    run(send: Send): Promise<Listed<Alert> | undefined> {
-        return run(this, send);
-    }
-
-    /** The request for the page after `cursor`, or the first. */
-    #page(cursor: string | null): HttpRequest {
-        this.#pages++;
-        const api = this.#repository.api();
-        return graphqlRequest(api, QUERY, {
-            path: this.#path,
+    const api = repository.api();
+    return Listing.graphed(api, {
+        query: QUERY,
+        variables: {
+            path: repository.path(),
             first: api.readWithin().pageOn('gitlab'),
-            after: cursor,
-            state: this.#state,
-            reportType: this.#reportType,
-        });
-    }
-
-    /** What was found, whole where it is every vulnerability GitLab lists. */
-    #done(whole: boolean): Listed<Alert> {
-        const most = this.#repository.api().readWithin().mostItems();
-        const found = this.#found;
-        this.#found = [];
-        return new Listed(found.slice(0, most), whole && found.length <= most);
-    }
+            after: null,
+            state: which === 'open' ? OPEN : null,
+            reportType: tool === undefined ? null : REPORT_TYPES[tool],
+        },
+        read: page,
+    });
 }

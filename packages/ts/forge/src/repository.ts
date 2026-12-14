@@ -43,7 +43,7 @@ import {
     variable,
     variables,
 } from './variable.ts';
-import { Vulnerabilities } from './vulnerabilities.ts';
+import { vulnerabilities } from './vulnerabilities.ts';
 import { MOST_NAME, blank, escaped, marked, numbered, queried, segment } from './names.ts';
 
 /** What a GitLab merge request's title of a draft starts with, which is how one is opened as a draft. */
@@ -738,16 +738,18 @@ export class Repository {
     /**
      * The flow that lists its security alerts, the open ones alone where `which` says, raised by
      * `tool`, or by any tool where it names none, the newest raised first: GitHub's code scanning,
-     * Dependabot or secret scanning alerts, and GitLab's vulnerabilities, which GitLab lists
-     * through its GraphQL API alone and to GitLab Ultimate alone.
+     * Dependabot or secret scanning alerts, page by page, and GitLab's vulnerabilities, which
+     * GitLab lists through its GraphQL API alone and to GitLab Ultimate alone, page by page by the
+     * cursor each ends at. Either is a {@link Listing}, read whole within the API's limits or read
+     * back by a poll, which asks GitHub for them by when each last changed.
      *
      * @throws {ForgeError} `unsupported` on Forgejo, which raises none; on GitHub for every tool, as
      *   it lists one at a time, and for a tool it has not; and for a GitLab project named by its
      *   number, as GitLab's GraphQL API names a project by its path alone
      */
-    alerts(which: Which, tool?: AlertTool): Listing<Alert> | Vulnerabilities {
+    alerts(which: Which, tool?: AlertTool): Listing<Alert> {
         return this.forge() === 'gitlab'
-            ? new Vulnerabilities(this, tool, which)
+            ? vulnerabilities(this, tool, which)
             : githubAlerts(this, tool, which);
     }
 

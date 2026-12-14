@@ -1,6 +1,8 @@
-// The flow of a listing, page by page.
+// The flow of a listing, page by page, by each page's `Link` to the next, or by the cursor a
+// GraphQL connection's page ends at.
 
 import {
+    type After,
     Base,
     type Cursor,
     type Flow,
@@ -18,9 +20,11 @@ import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import type { Api } from './api.ts';
 import { checked } from './answer.ts';
+import type { Members } from './body.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
 import type { Page, Weighed } from './account.ts';
+import { endpoint, graphqlRequest } from './graphql.ts';
 import { Moment } from './moment.ts';
 import { Poll } from './poll.ts';
 
@@ -66,8 +70,73 @@ type PageReader<T> = (forge: Forge, body: string) => Page<T> | readonly [readonl
 type Weigher<T> = (forge: Forge, body: string) => readonly Weighed<T>[];
 
 /**
+ * One page of a GraphQL connection: every item it lists, each as a poll weighs it, and the cursor
+ * the next page begins after, where the connection says there is a next page.
+ *
+ * @internal
+ */
+export interface Graphed<T> {
+    readonly weighed: readonly Weighed<T>[];
+    readonly after: string | undefined;
+}
+
+/**
+ * A connection of a GraphQL API: each page asked by `query` with `variables` and the cursor the
+ * page before ended at as their `after`, and read by `read`, which finds nothing where the forge
+ * has no such listing, or shows none to the token.
+ *
+ * @internal
+ */
+export interface Graph<T> {
+    readonly query: string;
+    readonly variables: Members;
+    readonly read: (forge: Forge, response: HttpResponse) => Graphed<T> | undefined;
+}
+
+/**
+ * How a poll reads a listing back: `weigh` weighs each item a page lists; `since` names the query
+ * parameter that asks for the items changed since a moment, where the listing has one; and
+ * `byChange` is the query that asks for them by when each last changed, newest first, where the
+ * forge lists them otherwise unless it is asked so.
+ *
+ * @internal
+ */
+export interface Polling<T> {
+    readonly weigh: Weigher<T>;
+    readonly since?: string | undefined;
+    readonly byChange?: string | undefined;
+}
+
+/**
+ * One page as a listing reads it: the items it lists that are asked for, every item weighed where
+ * a poll reads it, how many it lists in all, and where the listing stands after it, which for a
+ * GraphQL connection is the cursor the next page begins after.
+ *
+ * @internal
+ */
+export interface Read<T> {
+    readonly items: readonly T[];
+    readonly weighed: readonly Weighed<T>[];
+    readonly listed: number;
+    readonly end: End | { readonly after: string };
+}
+
+/**
+ * The page after one a listing read: the one at a URL below the API, or the page of a GraphQL
+ * connection after a cursor.
+ *
+ * @internal
+ */
+export type Next = { readonly at: SecretText } | { readonly after: string };
+
+/**
  * The flow of a listing: every item, in the order the forge lists them, page by page, or nothing
  * where the forge has no such repository or owner, or shows none to the token.
+ *
+ * A listing a forge offers through its GraphQL API alone, as GitLab's vulnerabilities, is asked a
+ * page at a time by the cursor the page before ended at, and ends at a page that says there is no
+ * next; one whose answer names no such project or connection finds nothing. Every other listing is
+ * paged as follows.
  *
  * The next page is the one the page's `Link` names as `next`, read as RFC 8288 writes it, wherever
  * among its links and in whatever case, and only below the API it was asked of, where its token
@@ -79,9 +148,8 @@ type Weigher<T> = (forge: Forge, body: string) => readonly Weighed<T>[];
 export class Listing<T> implements Flow<Listed<T> | undefined> {
     readonly #api: Api;
     readonly #first: string;
-    readonly #read: PageReader<T>;
-    readonly #since: string | undefined;
-    readonly #weigh: Weigher<T> | undefined;
+    readonly #read: PageReader<T> | Graph<T>;
+    readonly #polling: Polling<T> | undefined;
     /**
      * The page last asked for: one the forge led to is held as `nextPageOf` gave it, its origin
      * shown and the rest a secret, since a forge may sign the links it pages with.
@@ -93,30 +161,23 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     /**
      * The listing of `first`, the URL of its first page below `api`, each page read by `read`,
      * which answers the items it lists that are asked for, how many it lists in all, and where the
-     * listing stands after it; `since` names the query parameter that asks for the items changed
-     * since a moment, where the listing has one; and `weigh` weighs each item a page lists, where a
-     * poll can read the listing back.
+     * listing stands after it, or which is the GraphQL connection `first` answers; and `polling`
+     * says how a poll reads it back, where one can.
      *
      * @internal
      */
-    constructor(
-        api: Api,
-        first: string,
-        read: PageReader<T>,
-        since?: string,
-        weigh?: Weigher<T>,
-    ) {
+    constructor(api: Api, first: string, read: PageReader<T> | Graph<T>, polling?: Polling<T>) {
         this.#api = api;
         this.#first = first;
         this.#read = read;
-        this.#since = since;
-        this.#weigh = weigh;
+        this.#polling = polling;
         this.#url = SecretText.of(first);
     }
 
     /**
      * The listing of `first` that a poll can read back, each page weighed by `weigh`: its items
-     * those weighed with one, and all it weighs listed.
+     * those weighed with one, and all it weighs listed. `since` and `byChange` are as
+     * {@link Polling} says.
      *
      * @internal
      */
@@ -125,12 +186,23 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         first: string,
         weigh: Weigher<T>,
         since?: string,
+        byChange?: string,
     ): Listing<T> {
         const read = (forge: Forge, body: string): Page<T> => {
             const all = weigh(forge, body);
-            return [all.flatMap(([, item]) => (item === undefined ? [] : [item])), all.length];
+            return [present(all), all.length];
         };
-        return new Listing(api, first, read, since, weigh);
+        return new Listing(api, first, read, { weigh, since, byChange });
+    }
+
+    /**
+     * The listing of the connection of `api`'s GraphQL API that `graph` asks for, which a poll can
+     * read back.
+     *
+     * @internal
+     */
+    static graphed<T>(api: Api, graph: Graph<T>): Listing<T> {
+        return new Listing(api, endpoint(api), graph);
     }
 
     /**
@@ -148,22 +220,34 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * published since. GitLab lists releases by when each was released, which is the time a poll
      * weighs.
      *
+     * An owner's activity is read back by each activity's id, and a repository's alerts by their
+     * number and when each last changed: GitHub's asked by when each last changed, and GitLab's
+     * vulnerabilities, which GitLab lists by when each was detected, read to the end at every poll.
+     *
      * @throws {ForgeError} `unsupported` where it is not a listing of issues, pull requests,
-     *   commits or releases
+     *   commits, releases, an owner's activity or a repository's alerts
      * @throws {RangeError} where `mostPages` is no whole number of none or more
      */
     readBack(cursor: Cursor, mostPages: number): Poll<T> {
-        if (this.#weigh === undefined) {
+        const graph = typeof this.#read !== 'function';
+        if (this.#polling === undefined && !graph) {
             throw new ForgeError('unsupported');
         }
-        // Forgejo lists issues, the one listing with a `since`, by when each was made.
-        const byMade = this.#since !== undefined && this.forge() === 'forgejo';
+        const since = this.#polling?.since;
+        const byChange = this.#polling?.byChange;
+        // A copy, which the poll pages through as the caller's listing may at once.
+        const listing = this.#with(
+            byChange === undefined ? this.#first : `${this.#first}&${byChange}`,
+        );
+        // Forgejo lists issues, the one listing with a `since`, by when each was made, and GitLab
+        // its vulnerabilities, the one listing of a GraphQL connection, by when each was detected.
+        const byMade = graph || (since !== undefined && this.forge() === 'forgejo');
         const mark = cursor.mark;
-        if (this.#since === undefined || mark === undefined) {
-            return new Poll(this, this.#weigh, cursor, mostPages, byMade, !byMade);
+        if (since === undefined || mark === undefined) {
+            return new Poll(listing, cursor, mostPages, byMade, !byMade);
         }
-        const since = this.asking(this.#since, Moment.at(mark).toString());
-        return new Poll(since, this.#weigh, cursor, mostPages, true, !byMade);
+        const held = listing.asking(since, Moment.at(mark).toString());
+        return new Poll(held, cursor, mostPages, true, !byMade);
     }
 
     /**
@@ -174,11 +258,12 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * @throws {RangeError} where `moment` is an Invalid Date, which is no moment
      */
     since(moment: Moment | Date): Listing<T> {
-        if (this.#since === undefined) {
+        const since = this.#polling?.since;
+        if (since === undefined) {
             throw new ForgeError('unsupported');
         }
         const at = moment instanceof Moment ? moment : Moment.of(moment);
-        return this.asking(this.#since, at.toString());
+        return this.asking(since, at.toString());
     }
 
     /**
@@ -191,7 +276,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * @throws {ForgeError} `unsupported` where it is not a listing of issues
      */
     withoutConfidential(): Listing<T> {
-        if (this.#since === undefined) {
+        if (this.#polling?.since === undefined) {
             throw new ForgeError('unsupported');
         }
         return this.forge() === 'gitlab' ? this.asking('confidential', 'false') : this;
@@ -203,43 +288,37 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * @internal
      */
     asking(name: string, value: string): Listing<T> {
-        const first = `${this.#first}&${name}=${value}`;
-        return new Listing(this.#api, first, this.#read, this.#since, this.#weigh);
+        return this.#with(`${this.#first}&${name}=${value}`);
     }
 
     start(): HttpRequest {
         this.#pages = 1;
         this.#url = SecretText.of(this.#first);
         this.#found = [];
-        return this.request(this.#url);
+        return this.#request(this.#url, undefined);
     }
 
     /**
      * @throws {ForgeError} where the forge refuses a page, answers one that is too long or not a
-     *   listing, or names a next page that cannot be read or is outside its API
+     *   listing, or names a next page that cannot be read or is outside its API; where a GraphQL
+     *   answer lists errors, which `declined` says; and `malformed` where it says there is a next
+     *   page but names no cursor for it
      */
     answer(response: HttpResponse): Step<Listed<T> | undefined> {
-        if (this.#pages === 1 && response.status === 404) {
+        const page = this.read(response, false);
+        if (page === undefined) {
             return { act: 'done', found: undefined };
         }
-        const forge = this.#api.forge();
-        const [items, listed, end] = this.#read(forge, checked(forge, response));
-        this.#found.push(...items);
-        if (end === 'cut') {
-            return { act: 'done', found: this.#done(false) };
+        this.#found.push(...page.items);
+        const next = this.after(response, page.end, page.listed);
+        if (next === 'end' || next === 'unfollowed') {
+            return { act: 'done', found: this.#done(next === 'end') };
         }
         const limits = this.#api.readWithin();
-        const next =
-            end === 'last' ? undefined : this.next(response, listed, this.#url, this.#pages);
-        if (next === undefined) {
-            return { act: 'done', found: this.#done(true) };
-        }
         if (this.#found.length >= limits.mostItems() || this.#pages >= limits.mostPages()) {
             return { act: 'done', found: this.#done(false) };
         }
-        this.#pages++;
-        this.#url = next;
-        return { act: 'send', request: this.request(next) };
+        return { act: 'send', request: this.follow(next.page) };
     }
 
     run(send: Send): Promise<Listed<T> | undefined> {
@@ -256,31 +335,86 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     }
 
     /**
-     * The URL of the first page.
+     * Whether the page last asked for is the first.
      *
      * @internal
      */
-    first(): SecretText {
-        return SecretText.of(this.#first);
+    onFirst(): boolean {
+        return this.#pages === 1;
     }
 
     /**
-     * A request for the page at `url`.
+     * The request for `next`, the page after the one last asked for.
      *
      * @internal
      */
-    request(url: SecretText): HttpRequest {
-        return this.#api.request('GET', url);
+    follow(next: Next): HttpRequest {
+        this.#pages++;
+        if ('at' in next) {
+            this.#url = next.at;
+            return this.#request(next.at, undefined);
+        }
+        return this.#request(this.#url, next.after);
     }
 
     /**
-     * The body of the page `response` answered, where the forge answered with one.
+     * The page `response` answered, every item it lists weighed where `weighing`, as a poll reads
+     * it, or else its items alone; or nothing where the forge has no such listing, or shows none to
+     * the token: a first page not there, or a GraphQL answer that names no such project or
+     * connection.
      *
      * @internal
-     * @throws {ForgeError} where the forge refused the page, or answered one too long
+     * @throws {ForgeError} where the forge refuses the page, or answers one that is too long or not
+     *   a listing, or a GraphQL answer that lists errors
      */
-    body(response: HttpResponse): string {
-        return checked(this.#api.forge(), response);
+    read(response: HttpResponse, weighing: boolean): Read<T> | undefined {
+        const forge = this.#api.forge();
+        const read = this.#read;
+        if (typeof read !== 'function') {
+            const graphed = read.read(forge, response);
+            if (graphed === undefined) {
+                return undefined;
+            }
+            const weighed = graphed.weighed;
+            const end: Read<T>['end'] =
+                graphed.after === undefined ? 'last' : { after: graphed.after };
+            const items = weighing ? [] : present(weighed);
+            return { items, weighed, listed: weighed.length, end };
+        }
+        if (this.onFirst() && response.status === 404) {
+            return undefined;
+        }
+        const body = checked(forge, response);
+        const weigh = this.#polling?.weigh;
+        if (weighing && weigh !== undefined) {
+            const weighed = weigh(forge, body);
+            return { items: [], weighed, listed: weighed.length, end: 'paged' };
+        }
+        const [items, listed, end = 'paged'] = read(forge, body);
+        return { items, weighed: [], listed, end };
+    }
+
+    /**
+     * Where the listing goes after the page `response` answered, which its reader read to `end`
+     * and `listed` items in all: on to the page after it; to its end; or nowhere it can follow,
+     * where the forge listed only part of it and lists no more.
+     *
+     * @internal
+     * @throws {ForgeError} where the page names a next page that cannot be read or is outside its
+     *   API
+     */
+    after(response: HttpResponse, end: Read<T>['end'], listed: number): After<Next> {
+        if (end === 'cut') {
+            return 'unfollowed';
+        }
+        if (end === 'last') {
+            return 'end';
+        }
+        if (end !== 'paged') {
+            return { page: { after: end.after } };
+        }
+        const next = this.#next(response, listed);
+        return next === undefined ? 'end' : { page: { at: next } };
     }
 
     /**
@@ -293,23 +427,16 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     }
 
     /**
-     * The page after the one at `url` that `response` answered, the `pages`th read, which listed
-     * `listed` items in all: none after a page that listed none.
-     *
-     * @internal
+     * The page after the one `response` answered, which listed `listed` items in all: none after a
+     * page that listed none.
      */
-    next(
-        response: HttpResponse,
-        listed: number,
-        url: SecretText,
-        pages: number,
-    ): SecretText | undefined {
+    #next(response: HttpResponse, listed: number): SecretText | undefined {
         if (listed === 0) {
             return undefined;
         }
         let named: SecretText | undefined;
         try {
-            named = nextPageOf(response, url.expose());
+            named = nextPageOf(response, this.#url.expose());
         } catch (error) {
             throw error instanceof NextPageError
                 ? new ForgeError('elsewhere', { origin: error.origin })
@@ -325,8 +452,25 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         const full = this.#api.forge() === 'forgejo' || listed >= this.pageSize();
         // The links were read whole to find no next page among them.
         return linksOf(response).length === 0 && full
-            ? SecretText.of(`${this.#first}&page=${String(pages + 1)}`)
+            ? SecretText.of(`${this.#first}&page=${String(this.#pages + 1)}`)
             : undefined;
+    }
+
+    /**
+     * The request for the page at `url`, or, of a GraphQL connection, for the page after the
+     * cursor `after`, the first where it is none.
+     */
+    #request(url: SecretText, after: string | undefined): HttpRequest {
+        const read = this.#read;
+        if (typeof read === 'function') {
+            return this.#api.request('GET', url);
+        }
+        return graphqlRequest(this.#api, read.query, { ...read.variables, after: after ?? null });
+    }
+
+    /** The same listing, its first page at `first`, and none of its pages read. */
+    #with(first: string): Listing<T> {
+        return new Listing(this.#api, first, this.#read, this.#polling);
     }
 
     /**
@@ -344,4 +488,9 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         this.#found = [];
         return new Listed(found.slice(0, most), whole && found.length <= most);
     }
+}
+
+/** The items of those `weighed` that are asked for: each weighed with one. */
+function present<T>(weighed: readonly Weighed<T>[]): T[] {
+    return weighed.flatMap(([, item]) => (item === undefined ? [] : [item]));
 }

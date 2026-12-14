@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+    type Activity,
+    type Alert,
     Api,
     Cursor,
     type HttpRequest,
@@ -36,7 +38,7 @@ function page(issues: readonly string[], next?: string): HttpResponse {
 const SECOND = 'https://api.github.com/repos/acme/app/issues?state=all&page=2';
 
 describe('a listing read back by a poll', () => {
-    test('only a listing of issues, pull requests, commits or releases is polled', () => {
+    test('only a listing of items a poll can tell apart is polled', () => {
         const tree = repository.tree('main');
         expect(kindOf(() => tree.readBack(new Cursor(), 1))).toBe('unsupported');
         expect(() => repository.issues('all').readBack(new Cursor(), 0.5)).toThrow(RangeError);
@@ -388,5 +390,141 @@ describe('a poll of every item listed', () => {
         ]);
         expect(read.cut()).toBe(false);
         expect(polled([commit('m', ['h', 'f']), commit('h', ['g'])]).cut()).toBe(true);
+    });
+});
+
+/** The nanoseconds since 1970 of `at`. */
+function nanos(at: string): bigint | undefined {
+    return Moment.parse(at)?.epochNanoseconds;
+}
+
+describe("an owner's activity and a repository's alerts read back by a poll", () => {
+    test('an activity is found by its id, though GitHub listed it late', () => {
+        const event = (id: number, at: string): string =>
+            JSON.stringify({ id: String(id), type: 'PushEvent', created_at: at });
+        const before = new Cursor(new Validators('"1"'), undefined, ['10', '9']);
+        const listing = Api.github().organization('acme').activity();
+        const poll = listing.readBack(before, 4);
+        const first = poll.start();
+        expect(first.url.expose()).toBe('https://api.github.com/orgs/acme/events?per_page=100');
+        expect(headerIn(first, 'If-None-Match')?.expose()).toBe('"1"');
+        // Event 11 was made before the events read around it, and is found by its id all the same.
+        const listed = [
+            event(12, '2026-01-05T00:00:00Z'),
+            event(10, '2026-01-04T00:00:00Z'),
+            event(11, '2026-01-01T00:00:00Z'),
+            event(9, '2026-01-03T00:00:00Z'),
+        ];
+        const step = poll.answer({
+            status: 200,
+            headers: [['ETag', '"2"']],
+            body: `[${listed.join(',')}]`,
+        });
+        if (step.act !== 'done' || step.found === undefined) {
+            throw new Error('the read stops at a page with an event read before');
+        }
+        expect(step.found.items().map((found: Activity) => found.id())).toEqual([12, 11]);
+        expect(step.found.cursor().mark).toBeUndefined();
+        expect(step.found.cursor().seen).toEqual(['12', '10', '11', '9']);
+        // The poll pages through a listing of its own: the caller's is not moved.
+        expect(listing.start().url.expose()).toBe(first.url.expose());
+    });
+
+    test("GitHub is asked for a tool's alerts by when each last changed", () => {
+        const alert = (number: number, updated: string): string =>
+            JSON.stringify({
+                number,
+                state: 'open',
+                html_url: `https://github.com/acme/app/security/code-scanning/${String(number)}`,
+                created_at: '2026-01-01T00:00:00Z',
+                updated_at: updated,
+            });
+        const before = new Cursor(new Validators('"1"'), nanos('2026-01-03T00:00:00Z'), ['3']);
+        const listing = repository.alerts('all', 'code_scanning');
+        const poll = listing.readBack(before, 4);
+        const first = poll.start();
+        expect(first.url.expose()).toBe(
+            'https://api.github.com/repos/acme/app/code-scanning/alerts?per_page=100&sort=updated&direction=desc',
+        );
+        expect(headerIn(first, 'If-None-Match')).toBeDefined();
+        // A listing read whole asks in the order GitHub lists alerts unless asked.
+        expect(listing.start().url.expose()).not.toContain('sort=');
+        const listed = [
+            alert(5, '2026-01-05T00:00:00Z'),
+            alert(3, '2026-01-03T00:00:00Z'),
+            alert(2, '2026-01-02T00:00:00Z'),
+        ];
+        const step = poll.answer({ status: 200, headers: [], body: `[${listed.join(',')}]` });
+        if (step.act !== 'done' || step.found === undefined) {
+            throw new Error('the read stops at an alert read before');
+        }
+        expect(step.found.items().map((found: Alert) => found.number())).toEqual([5]);
+        expect(step.found.cursor().mark).toBe(nanos('2026-01-05T00:00:00Z'));
+        expect(step.found.cursor().seen).toEqual(['5', '3', '2']);
+    });
+
+    test("GitLab's vulnerabilities are read whole by their cursors, with no validators", () => {
+        const node = (number: number, updated: string): unknown => ({
+            id: `gid://gitlab/Vulnerability/${String(number)}`,
+            state: 'DETECTED',
+            detectedAt: '2026-01-01T00:00:00Z',
+            updatedAt: updated,
+            webUrl: `https://gitlab.com/acme/app/-/security/vulnerabilities/${String(number)}`,
+        });
+        const answer = (nodes: readonly unknown[], next?: string): HttpResponse => ({
+            status: 200,
+            headers: [],
+            body: JSON.stringify({
+                data: {
+                    project: {
+                        vulnerabilities: {
+                            nodes,
+                            pageInfo: { hasNextPage: next !== undefined, endCursor: next ?? null },
+                        },
+                    },
+                },
+            }),
+        });
+        const after = (asked: HttpRequest): unknown => {
+            const body = typeof asked.body === 'string' ? asked.body : '{}';
+            return (JSON.parse(body) as { variables?: { after?: unknown } }).variables?.after;
+        };
+        const gitlab = Api.gitlab().repository('acme/app');
+        const before = new Cursor(new Validators('"1"'), nanos('2026-01-03T00:00:00Z'), ['3']);
+        const poll = gitlab.alerts('all').readBack(before, 4);
+        const first = poll.start();
+        expect([first.method, first.url.expose()]).toEqual([
+            'POST',
+            'https://gitlab.com/api/graphql',
+        ]);
+        expect(headerIn(first, 'If-None-Match')).toBeUndefined();
+        expect(after(first)).toBeNull();
+        // Vulnerability 1 was detected long ago and changed since: GitLab lists it past those the
+        // poll before had read, and the read whole finds it.
+        const next = poll.answer(
+            answer([node(5, '2026-01-05T00:00:00Z'), node(3, '2026-01-03T00:00:00Z')], 'a'),
+        );
+        if (next.act !== 'send') {
+            throw new Error('a read whole reads on past what was read');
+        }
+        expect(after(next.request)).toBe('a');
+        const step = poll.answer(
+            answer([node(2, '2026-01-02T00:00:00Z'), node(1, '2026-01-04T00:00:00Z')]),
+        );
+        if (step.act !== 'done' || step.found === undefined) {
+            throw new Error('the listing ends');
+        }
+        expect(step.found.items().map((found: Alert) => found.number())).toEqual([5, 1]);
+        expect(step.found.cut()).toBe(false);
+        expect(step.found.cursor().mark).toBe(nanos('2026-01-05T00:00:00Z'));
+        // A project GitLab names no vulnerabilities of finds nothing.
+        const unlisted = gitlab.alerts('all').readBack(new Cursor(), 4);
+        unlisted.start();
+        const none = unlisted.answer({
+            status: 200,
+            headers: [],
+            body: '{"data": {"project": null}}',
+        });
+        expect(none).toEqual({ act: 'done', found: undefined });
     });
 });

@@ -7,9 +7,10 @@
 // prints.
 
 import { lower } from '@nightworksio/lunarlight-bytes';
+import { Stamped } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 
-import type { Page } from './account.ts';
+import type { Weighed } from './account.ts';
 import { ForgeError } from './error.ts';
 import type { Forge, Which } from './forge.ts';
 import { Listing } from './listing.ts';
@@ -356,8 +357,21 @@ const GITHUB_ALERTS: ReadonlyMap<AlertTool, string> = new Map<AlertTool, string>
 ]);
 
 /**
+ * An alert as a poll weighs it: by its number, and by when it last changed, or else when it was
+ * raised.
+ *
+ * @internal
+ */
+export function alertWeighed(alert: Alert): Weighed<Alert> {
+    const at = alert.updated() ?? alert.created();
+    return [new Stamped(String(alert.number()), at.epochNanoseconds), alert];
+}
+
+/**
  * The flow that lists `repository`'s alerts raised by `tool`, the open ones alone where `which`
- * says, where GitHub raises them: GitLab's are its vulnerabilities.
+ * says, where GitHub raises them: GitLab's are its vulnerabilities. A poll asks for them by when
+ * each last changed, newest first, as GitHub lists them by when each was raised unless it is asked
+ * so.
  *
  * @internal
  * @throws {ForgeError} `unsupported` on Forgejo, which raises none, and for every tool or a tool
@@ -374,10 +388,9 @@ export function githubAlerts(
     }
     const size = String(repository.api().readWithin().pageOn('github'));
     const open = which === 'open' ? '&state=open' : '';
-    const read = (_: Forge, body: string): Page<Alert> => {
-        const listed = items(root(body));
-        return [listed.map((node) => hubAlert(tool, node)), listed.length];
-    };
+    const weigh = (_: Forge, body: string): readonly Weighed<Alert>[] =>
+        items(root(body)).map((node) => alertWeighed(hubAlert(tool, node)));
     const first = `${repository.url()}${below}?per_page=${size}${open}`;
-    return new Listing(repository.api(), first, read);
+    const byChange = 'sort=updated&direction=desc';
+    return Listing.weighing(repository.api(), first, weigh, undefined, byChange);
 }

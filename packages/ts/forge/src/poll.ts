@@ -21,6 +21,19 @@
 // had read before, as nothing then proves it reached what the poll before had read. A parent older
 // than the ids a cursor remembers cuts it too, though nothing may be missing.
 //
+// An owner's activity is weighed by its id alone, as a commit is by its sha: a thing that happened
+// never changes, and GitHub lists an event up to hours after it happened, so one listed late
+// carries a time before what the poll before read, and would pass for read by its time. It is found
+// where it is listed on a page the read reaches; past that page it is not, and nothing says so.
+//
+// A security alert is weighed by its number and when it last changed. A poll asks GitHub for a
+// tool's alerts by when each last changed, newest first, which GitHub lists them by where it is
+// asked, so the read stops at an alert the poll before had read as a read of issues does. GitLab
+// lists its vulnerabilities by when each was detected, and its GraphQL API asks no other order and
+// nothing changed since, so a vulnerability detected long ago and resolved since sits past those
+// the poll before had read: the listing is read whole, as Forgejo's issues are, and asked with no
+// validators, which a query sent by `POST` carries none of.
+//
 // A caller that keeps a record of its own of what it has announced, by an identity of its own,
 // reads a poll `every` way: it hands back each item the pages it read listed, `Judged` fresh or not
 // by the cursor, as often as they listed it, and the caller sorts them by its record. It reads the
@@ -38,10 +51,7 @@ import {
     type Step,
     run,
 } from '@nightworksio/lunarlight-http';
-import type { SecretText } from '@nightworksio/lunarlight-secret';
 
-import type { Weighed } from './account.ts';
-import type { Forge } from './forge.ts';
 import { Commit } from './items.ts';
 import type { Listing } from './listing.ts';
 
@@ -71,20 +81,21 @@ export class Judged<T> {
  * repository, or shows none to the token.
  *
  * Its first page asks only for what changed since the cursor's validators, and a `304` to it finds
- * nothing, the cursor kept; a Forgejo listing of issues is asked with none, as the module comment
- * says. Each page after is the one the listing names next, as {@link Listing} finds it, read while
- * the last held nothing the poll before had read, or, for issues held to what changed since the
- * mark and for Forgejo's at a first poll, to the listing's end. An item the listing leaves out, as
+ * nothing, the cursor kept; a Forgejo listing of issues and GitLab's vulnerabilities are asked with
+ * none, as the module comment says. Each page after is the one the listing names next, as
+ * {@link Listing} finds it, read while the last held nothing the poll before had read, or, for
+ * issues held to what changed since the mark, for Forgejo's at a first poll and for GitLab's
+ * vulnerabilities, to the listing's end. An item the listing leaves out, as
  * GitHub's issues leave out its pull requests, is weighed all the same. A read of commits is cut
  * where a commit found names a parent the read neither listed nor had read before. A page the forge
  * refuses is refused as the listing refuses it, and the caller polls again with the cursor it had.
  *
- * The next cursor remembers as many ids as a page lists: every item but a commit is weighed by its
- * time, and a commit read back by its sha is found among the first page's of the poll before.
+ * The next cursor remembers as many ids as a page lists: every item but a commit and an activity is
+ * weighed by its time, and one read back by its id alone is found among the first page's of the
+ * poll before.
  */
 export class Poll<T> implements Flow<Polled<T> | undefined> {
     readonly #listing: Listing<T>;
-    readonly #weigh: (forge: Forge, body: string) => readonly Weighed<T>[];
     readonly #before: Cursor;
     readonly #most: number;
     /**
@@ -98,7 +109,6 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
      */
     readonly #conditional: boolean;
     #read: ReadBack;
-    #url: SecretText;
     #found: Judged<T>[] = [];
     /** Whether {@link Poll.every} took the poll over, which then reads no page itself. */
     #taken = false;
@@ -109,20 +119,17 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
      */
     constructor(
         listing: Listing<T>,
-        weigh: (forge: Forge, body: string) => readonly Weighed<T>[],
         before: Cursor,
         mostPages: number,
         whole: boolean,
         conditional: boolean,
     ) {
         this.#listing = listing;
-        this.#weigh = weigh;
         this.#before = before;
         this.#most = mostPages;
         this.#whole = whole;
         this.#conditional = conditional;
         this.#read = this.#reading();
-        this.#url = listing.first();
     }
 
     /**
@@ -173,12 +180,11 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
     /** The request for the first page, the read begun again. */
     #start(): HttpRequest {
         this.#read = this.#reading();
-        this.#url = this.#listing.first();
         this.#found = [];
         // A read whole asks with no validators of its own, and a listing of issues by when each last
         // changed is asked with them all the same: where its first page did not change, nothing past
         // it did.
-        const first = this.#listing.request(this.#url);
+        const first = this.#listing.start();
         return this.#conditional ? this.#before.asked(first) : first;
     }
 
@@ -194,22 +200,19 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
         every: boolean,
         hand: (judged: Judged<T>) => U,
     ): Step<Polled<U> | undefined> {
-        if (this.#read.pages === 0) {
-            if (response.status === 404) {
-                return { act: 'done', found: undefined };
-            }
-            if (response.status === 304) {
-                this.#read.page(response, []);
-                return this.#done(hand);
-            }
+        if (this.#listing.onFirst() && response.status === 304) {
+            this.#read.page(response, []);
+            return this.#done(hand);
         }
-        const body = this.#listing.body(response);
-        const weighed = this.#weigh(this.#listing.forge(), body);
+        const page = this.#listing.read(response, true);
+        if (page === undefined) {
+            return { act: 'done', found: undefined };
+        }
         const onward = this.#read.page(
             response,
-            weighed.map(([stamp]) => stamp),
+            page.weighed.map(([stamp]) => stamp),
         );
-        for (const [stamp, item] of weighed) {
+        for (const [stamp, item] of page.weighed) {
             if (item === undefined) {
                 continue;
             }
@@ -225,13 +228,11 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
         if (!onward) {
             return this.#done(hand);
         }
-        const next = this.#listing.next(response, weighed.length, this.#url, this.#read.pages);
-        const page = this.#read.onward(next === undefined ? 'end' : { page: next });
-        if (page === undefined) {
+        const next = this.#read.onward(this.#listing.after(response, page.end, page.listed));
+        if (next === undefined) {
             return this.#done(hand);
         }
-        this.#url = page;
-        return { act: 'send', request: this.#listing.request(page) };
+        return { act: 'send', request: this.#listing.follow(next) };
     }
 
     /** The read of the listing, and of every page where it is read whole. */
