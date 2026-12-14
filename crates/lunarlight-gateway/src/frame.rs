@@ -1,6 +1,6 @@
 //! A frame read as one JSON object, and the JSON a frame is written in.
 
-use lunarlight_json::{Document, Kind, Node, Options, Value, parse, quote_into};
+use lunarlight_json::{Document, Kind, Node, Options, Value, parse_unique, quote_into};
 use zeroize::Zeroizing;
 
 use crate::error::{Error, Reason};
@@ -20,27 +20,23 @@ pub type Limits = lunarlight_lines::Limits<{ 4 * 1024 * 1024 }, 128>;
 /// any depth, is named twice.
 ///
 /// A member named twice is read as the first by some readers and the last
-/// by others, so a frame that has one means two things, and is refused.
+/// by others, so a frame that has one means two things, and is refused at
+/// the later of the two keys.
 pub(crate) fn read(text: &str, limits: Limits) -> Result<Document<'_>, Error> {
     let options = Options::new().limits(
         lunarlight_json::Limits::default()
             .bytes(limits.most_bytes())
             .depth(limits.most_depth()),
     );
-    let document = parse(text, &options).map_err(|error| {
+    let document = parse_unique(text, &options).map_err(|error| {
         let reason = match error.reason() {
             Kind::TooLarge { .. } => Reason::TooLarge,
             Kind::TooDeep { .. } => Reason::TooDeep,
+            Kind::Repeated => Reason::Repeated,
             _ => Reason::Unreadable,
         };
         Error::new(reason).at(error.at())
     })?;
-    if let Some((_, again)) = document.duplicates().next() {
-        let at = again
-            .key()
-            .map_or(again.span().start, |key| key.span().start);
-        return Err(Error::new(Reason::Repeated).at(at));
-    }
     if !matches!(document.root().value(), Value::Object(_)) {
         return Err(Error::new(Reason::Malformed).at(0));
     }
