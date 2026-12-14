@@ -5,7 +5,7 @@
 // tokens lie end to end and cover every byte. What state the tokenizer is in, raw text or markup,
 // is the tree's to say: it is the element just opened that decides it.
 
-import { lossy } from '@nightworksio/lunarlight-bytes';
+import { lossy, sameAscii } from '@nightworksio/lunarlight-bytes';
 
 import { PageStop } from '../stop.ts';
 import { unescape } from './decode.ts';
@@ -78,38 +78,23 @@ function skipSpace(bytes: Uint8Array, at: number): number {
 /** The first `byte` at or after `from`, or nothing. */
 function find(bytes: Uint8Array, byte: number, from: number): number | undefined {
     const found = bytes.indexOf(byte, from);
-    return found < 0 ? undefined : found;
+    return found === -1 ? undefined : found;
 }
+
+/**
+ * The `length` bytes at `at`, fewer where the page ends first, each as the character of its number:
+ * an ASCII byte as itself, and any other as no ASCII character.
+ */
+const written = (bytes: Uint8Array, at: number, length: number): string =>
+    String.fromCharCode(...bytes.subarray(at, at + length));
 
 /** Whether `prefix`, ASCII, is written at `at`, whatever its case. */
-export function starts(bytes: Uint8Array, at: number, prefix: string): boolean {
-    if (at + prefix.length > bytes.length) {
-        return false;
-    }
-    for (let index = 0; index < prefix.length; index += 1) {
-        if (fold(bytes[at + index]) !== fold(prefix.charCodeAt(index))) {
-            return false;
-        }
-    }
-    return true;
-}
+export const starts = (bytes: Uint8Array, at: number, prefix: string): boolean =>
+    sameAscii(written(bytes, at, prefix.length), prefix);
 
 /** Whether `prefix`, ASCII, is written at `at` exactly. */
-function startsExactly(bytes: Uint8Array, at: number, prefix: string): boolean {
-    if (at + prefix.length > bytes.length) {
-        return false;
-    }
-    for (let index = 0; index < prefix.length; index += 1) {
-        if (bytes[at + index] !== prefix.charCodeAt(index)) {
-            return false;
-        }
-    }
-    return true;
-}
-
-/** `byte` with an ASCII capital made small. */
-const fold = (byte: number | undefined): number | undefined =>
-    byte !== undefined && byte >= 0x41 && byte <= 0x5a ? byte + 0x20 : byte;
+const startsExactly = (bytes: Uint8Array, at: number, prefix: string): boolean =>
+    written(bytes, at, prefix.length) === prefix;
 
 /**
  * Whether the `<` at `at` starts markup. One before anything else, a space or a digit among them,
@@ -185,7 +170,8 @@ function markup(bytes: Uint8Array, at: number, cdata: boolean): Token {
 
 /** The first `text`, ASCII, at or after `from`, or nothing. */
 function findText(bytes: Uint8Array, text: string, from: number): number | undefined {
-    for (let at = from; at + text.length <= bytes.length; at += 1) {
+    const first = text.charCodeAt(0);
+    for (let at = bytes.indexOf(first, from); at !== -1; at = bytes.indexOf(first, at + 1)) {
         if (startsExactly(bytes, at, text)) {
             return at;
         }
@@ -205,7 +191,7 @@ function comment(bytes: Uint8Array, at: number): Token {
     if (bytes[open] === DASH && bytes[open + 1] === GREATER) {
         return { kind: 'comment', end: open + 2 };
     }
-    for (let from = open; from < bytes.length; from += 1) {
+    for (let from = bytes.indexOf(DASH, open); from !== -1; from = bytes.indexOf(DASH, from + 1)) {
         if (startsExactly(bytes, from, '-->')) {
             return { kind: 'comment', end: from + 3 };
         }
@@ -244,7 +230,7 @@ function doctype(bytes: Uint8Array, at: number): Token {
  */
 function tag(bytes: Uint8Array, name: number, at: number): Tag {
     let next = name;
-    while (next < bytes.length && !endsName(bytes[next])) {
+    while (bytes[next] !== undefined && !endsName(bytes[next])) {
         next += 1;
     }
     const written = lossy(bytes.subarray(name, next));
@@ -268,23 +254,16 @@ function tag(bytes: Uint8Array, name: number, at: number): Tag {
             return finished(next + 1, false);
         }
         if (byte === SLASH) {
-            const after = bytes[next + 1];
-            if (after === GREATER) {
+            if (bytes[next + 1] === GREATER) {
                 return finished(next + 2, true);
-            }
-            if (after === undefined) {
-                throw new PageStop('syntax', at);
             }
             // A slash that does not end the tag is passed over.
             next += 1;
             continue;
         }
-        const read = attribute(bytes, next);
-        if (read === undefined) {
-            throw new PageStop('syntax', at);
-        }
-        attributes.push(read[0]);
-        next = read[1];
+        const [read, after] = attribute(bytes, next);
+        attributes.push(read);
+        next = after;
     }
 }
 
@@ -293,13 +272,13 @@ const endsName = (byte: number | undefined): boolean =>
     isSpace(byte) || byte === SLASH || byte === GREATER;
 
 /**
- * The attribute whose name starts at `at`, and where the tag goes on after it; nothing where the
- * page ends in it. A name runs to a space, `/`, `>` or `=`, but its first character may be `=`. A
- * value may be quoted, unquoted, or not there at all.
+ * The attribute whose name starts at `at`, and where the tag goes on after it: past the end of the
+ * page where the page ends in it, which leaves the tag unended. A name runs to a space, `/`, `>` or
+ * `=`, but its first character may be `=`. A value may be quoted, unquoted, or not there at all.
  */
-function attribute(bytes: Uint8Array, at: number): readonly [Attribute, number] | undefined {
+function attribute(bytes: Uint8Array, at: number): readonly [Attribute, number] {
     let next = at + 1;
-    while (next < bytes.length && !endsName(bytes[next]) && bytes[next] !== EQUALS) {
+    while (bytes[next] !== undefined && !endsName(bytes[next]) && bytes[next] !== EQUALS) {
         next += 1;
     }
     const name = lossy(bytes.subarray(at, next));
@@ -309,29 +288,18 @@ function attribute(bytes: Uint8Array, at: number): readonly [Attribute, number] 
     }
     const opening = skipSpace(bytes, equals + 1);
     const quote = bytes[opening];
-    if (quote === undefined) {
-        return undefined;
-    }
     let value: readonly [number, number];
     let after: number;
     if (quote === 0x22 || quote === 0x27) {
-        const close = find(bytes, quote, opening + 1);
-        if (close === undefined) {
-            return undefined;
-        }
+        const close = find(bytes, quote, opening + 1) ?? bytes.length;
         value = [opening + 1, close];
         after = close + 1;
-    } else if (quote === GREATER) {
-        // `a=>` has an empty value, and the `>` ends the tag.
-        value = [opening, opening];
-        after = opening;
     } else {
+        // An unquoted value runs to a space or a `>`, so `a=>` has an empty value, and the `>` ends
+        // the tag.
         let end = opening;
-        while (end < bytes.length && !isSpace(bytes[end]) && bytes[end] !== GREATER) {
+        while (bytes[end] !== undefined && !isSpace(bytes[end]) && bytes[end] !== GREATER) {
             end += 1;
-        }
-        if (end >= bytes.length) {
-            return undefined;
         }
         value = [opening, end];
         after = end;
@@ -354,7 +322,11 @@ export function rawEnd(bytes: Uint8Array, at: number, raw: Raw, name: string): n
             return bytes.length;
         case 'text':
         case 'escapable':
-            for (let from = at; from < bytes.length; from += 1) {
+            for (
+                let from = bytes.indexOf(LESS, at);
+                from !== -1;
+                from = bytes.indexOf(LESS, from + 1)
+            ) {
                 if (closes(from)) {
                     return from;
                 }
@@ -372,8 +344,9 @@ export function rawEnd(bytes: Uint8Array, at: number, raw: Raw, name: string): n
 function scriptEnd(bytes: Uint8Array, at: number, closes: (from: number) => boolean): number {
     let state: 'data' | 'escaped' | 'doubled' = 'data';
     let from = at;
-    while (from < bytes.length) {
-        const dashed = from >= at + 2 && bytes[from - 2] === DASH && bytes[from - 1] === DASH;
+    while (bytes[from] !== undefined) {
+        // The two dashes are past the `<!--` that started the stretch, which is past `at`.
+        const dashed = bytes[from - 2] === DASH && bytes[from - 1] === DASH;
         if (state === 'data') {
             if (closes(from)) {
                 return from;

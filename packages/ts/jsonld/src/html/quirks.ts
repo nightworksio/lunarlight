@@ -99,10 +99,10 @@ interface Declared {
 const isSpace = (char: string): boolean =>
     char === '\t' || char === '\n' || char === '\f' || char === '\r' || char === ' ';
 
-/** `text` without the space it starts with. */
+/** `text` without the space it starts with. Past its end there is no character, and no space. */
 function trimmedStart(text: string): string {
     let at = 0;
-    while (at < text.length && isSpace(text.charAt(at))) {
+    while (isSpace(text.charAt(at))) {
         at += 1;
     }
     return text.slice(at);
@@ -132,8 +132,9 @@ export function quirky(inner: string): boolean {
  * `SYSTEM` and one.
  */
 function declare(inner: string): Declared {
+    // The name runs to the first space, or to the end, past which there is no character.
     let end = 0;
-    while (end < inner.length && !isSpace(inner.charAt(end))) {
+    while (inner.charAt(end) !== '' && !isSpace(inner.charAt(end))) {
         end += 1;
     }
     const name = inner.slice(0, end);
@@ -174,5 +175,5 @@ function quoted(text: string): readonly [string, string] | undefined {
         return undefined;
     }
     const close = text.indexOf(quote, 1);
-    return close < 0 ? undefined : [text.slice(1, close), text.slice(close + 1)];
+    return close === -1 ? undefined : [text.slice(1, close), text.slice(close + 1)];
 }

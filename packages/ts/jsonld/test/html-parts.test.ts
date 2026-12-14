@@ -1,11 +1,13 @@
 // The parts the HTML reader is built of, each held to what WHATWG writes: the tokens a page is cut
 // into, the document types that put a page in quirks mode, the sets of element names the tree
 // builder reads, and the character references a text holds.
+import { createHash } from 'node:crypto';
+
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { describe, expect, test } from 'vitest';
 
 import { unescape } from '../src/html/decode.ts';
-import { isLegacy, namedCharacters } from '../src/html/entities.ts';
+import { legacyAt, namedCharacters, names } from '../src/html/entities.ts';
 import { isSpace, rawEnd, token } from '../src/html/lex.ts';
 import {
     breaksOut,
@@ -14,8 +16,9 @@ import {
     folded,
     isBoundary,
     isHeadContent,
+    isHeading,
     isImplied,
-    isSection,
+    isMathText,
     isSpecial,
     isTablePart,
     isVoid,
@@ -60,6 +63,7 @@ describe('tokens', () => {
             ["</p a='>'>", 0, 'end p 0..10 false'],
             ['</>x', 0, 'stray ..3'],
             ['<!--a-->', 0, 'comment ..8'],
+            ['<!--a>b-->', 0, 'comment ..10'],
             ['<!-->', 0, 'comment ..5'],
             ['<!--->', 0, 'comment ..6'],
             ['<!--a--', 0, 'comment ..7'],
@@ -71,15 +75,52 @@ describe('tokens', () => {
             ['<![CDATA[a]]>', 0, 'cdata ..13'],
             ['<![CDATA[a', 0, 'cdata ..10'],
             ['<![CDATA[a]]>', 1, 'text 1..13'],
+            ['<![CDATA[]]>', 0, 'cdata ..12'],
+            ['<![CDATA[a]b]]]>c', 0, 'cdata ..16'],
+            ['<!-- a > b -->c', 0, 'comment ..14'],
+            ['<!-- a --!> b -->', 0, 'comment ..11'],
+            ['<!-- a - b -- c -->d', 0, 'comment ..19'],
+            ['<!-->x-->', 0, 'comment ..5'],
+            ['<!--->x-->', 0, 'comment ..6'],
+            ['ab<!--x-->yz', 2, 'comment ..10'],
+            ['<!-xy>a-->', 0, 'comment ..6'],
+            ['<!x-y>-->', 0, 'comment ..6'],
+            ['a></1>', 2, 'comment ..6'],
+            ['<A>', 0, 'start A 0..3 false'],
+            ['<Z>', 0, 'start Z 0..3 false'],
+            ['<z>', 0, 'start z 0..3 false'],
+            ['</Z>', 0, 'end Z 0..4 false'],
+            ['<@>', 0, 'text 0..3'],
+            ['<[>', 0, 'text 0..3'],
+            ['<`>', 0, 'text 0..3'],
+            ['<{>', 0, 'text 0..3'],
+            ['<a\tb\rc\fd\ne>', 0, 'start a 0..11 false'],
         ] as const) {
             const cdata = html.includes('CDATA') && at === 0;
             expect(kind(html, at, cdata), html).toBe(said);
         }
         expect(kind('<![CDATA[a]]>', 0, false)).toBe('comment ..13');
+        expect(kind('<!x>y]]>', 0, true)).toBe('comment ..4');
+        // A section's end is looked for past its own start, never before it.
+        expect(kind('xxxxx]]>x<![CDATA[c]]>', 9, true)).toBe('cdata ..22');
+        expect([0x09, 0x0a, 0x0c, 0x0d, 0x20].every(isSpace)).toBe(true);
+        expect([0x0b, 0x00, 0xa0, undefined].some(isSpace)).toBe(false);
     });
 
     test('a tag the page ends in is refused at its start', () => {
-        for (const html of ['<a', '<a ', '<a b', '<a b=', '<a b="', '<a b=c', '<a/', 'x<a']) {
+        for (const html of [
+            '<a',
+            '<a ',
+            '<a b',
+            '<a b=',
+            '<a b="',
+            "<a b='c",
+            '<a b=c',
+            '<a b = ',
+            '<a/',
+            '<a /',
+            'x<a',
+        ]) {
             const at = html.indexOf('<');
             expect(() => token(utf8(html), at, false), html).toThrow(PageStop);
             try {
@@ -121,6 +162,14 @@ describe('tokens', () => {
         expect(end('<!--</script>', 'script', 'script')).toBe(4);
         expect(end('<!--<script></script>-->x</script>', 'script', 'script')).toBe(25);
         expect(end('x<!--', 'script', 'script')).toBe(5);
+        expect(end('<!--></script>', 'script', 'script')).toBe(5);
+        expect(end('a/style>b</style>', 'text', 'style')).toBe(9);
+        expect(end('a</TEXTAREA>', 'escapable', 'textarea')).toBe(1);
+        expect(end('a<xscript>b</script>', 'script', 'script')).toBe(11);
+        expect(end('<!--<script>->a</script>b</script>', 'script', 'script')).toBe(25);
+        expect(end('<!--<script></title>-->x</title>', 'escapable', 'title')).toBe(12);
+        expect(end('<!--<script></style>-->x</style>', 'text', 'style')).toBe(12);
+        expect(end('<!--<script></script>--></script>', 'script', 'script')).toBe(24);
         expect(isSpace(0x0c) && !isSpace(0x78)).toBe(true);
     });
 });
@@ -140,6 +189,10 @@ describe('document types', () => {
             "html PUBLIC '-//W3C//DTD HTML 4.01//EN' 'x' trailing",
             'html PUBLIC"x""y"',
             "html\tsystem\n'b'",
+            'html\f',
+            'html\r',
+            'html PUBLIC ""',
+            'html \t\n\f\r PUBLIC  \t\n\f\r"-//W3C//DTD HTML 4.01//EN"',
         ]) {
             expect(quirky(inner), inner).toBe(false);
         }
@@ -164,6 +217,11 @@ describe('document types', () => {
             'html SYSTEM x',
             'html other',
             'html éxtras',
+            'html OTHERS "x"',
+            'html PUBLIC "-//W3O//DTD W3 HTML Strict 3.0//EN//"',
+            'html PUBLIC"-//W3C//DTD HTML 4.0 Transitional//EN"',
+            'html\fPUBLIC\f"-//W3C//DTD HTML 4.0 Transitional//EN"',
+            'html\rPUBLIC\r"-//W3C//DTD HTML 4.0 Transitional//EN"',
         ]) {
             expect(quirky(inner), inner).toBe(true);
         }
@@ -199,10 +257,109 @@ describe('names', () => {
         expect(isImplied('rtc') && !isImplied('td')).toBe(true);
         expect(isHeadContent('meta') && !isHeadContent('div')).toBe(true);
         expect(isTablePart('col') && !isTablePart('table')).toBe(true);
-        expect(isSection('thead') && !isSection('tr')).toBe(true);
         expect(breaksOut('h6', false) && breaksOut('var', false)).toBe(true);
         expect(breaksOut('font', true) && !breaksOut('font', false)).toBe(true);
         expect(breaksOut('g', true)).toBe(false);
+    });
+});
+
+describe('every set', () => {
+    /** Each name of `names`, a space between each. */
+    const list = (names: string): readonly string[] => names.split(' ');
+    const HEADINGS = list('h1 h2 h3 h4 h5 h6');
+    const VOID = list(
+        'area base basefont bgsound br col embed frame hr image img input keygen link meta param ' +
+            'source track wbr',
+    );
+    const SPECIAL = list(
+        'address applet area article aside base basefont bgsound blockquote body br button ' +
+            'caption center col colgroup dd details dir div dl dt embed fieldset figcaption ' +
+            'figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hgroup hr html ' +
+            'iframe img input keygen li link listing main marquee menu meta nav noembed noframes ' +
+            'noscript object ol p param plaintext pre script search section select source style ' +
+            'summary table tbody td template textarea tfoot th thead title tr track ul wbr xmp',
+    );
+    const HTML_BOUNDARY = list('applet caption html table td th marquee object template');
+    const MATH_TEXT = list('mi mo mn ms mtext');
+    const MATH_BOUNDARY = [...MATH_TEXT, 'annotation-xml'];
+    const SVG_BOUNDARY = list('foreignobject desc title');
+    const CLOSES_P = [
+        ...HEADINGS,
+        ...list(
+            'address article aside blockquote center details dialog dir div dl fieldset ' +
+                'figcaption figure footer header hgroup listing main menu nav ol p pre search ' +
+                'section summary ul',
+        ),
+    ];
+    const IN_SCOPE = [
+        ...list('applet body button dd dialog dt form html marquee object select'),
+        ...CLOSES_P.filter((name) => !HEADINGS.includes(name) && name !== 'p'),
+    ];
+    const IMPLIED = list('dd dt li optgroup option p rb rp rt rtc');
+    const HEAD_CONTENT = list(
+        'base basefont bgsound link meta noframes noscript script style template title html head',
+    );
+    const TABLE_PART = list('caption col colgroup tbody td tfoot th thead tr');
+    const BREAKS_OUT = [
+        ...HEADINGS,
+        ...list(
+            'b big blockquote body br center code dd div dl dt em embed head hr i img li listing ' +
+                'menu meta nobr ol p pre ruby s small span strong strike sub sup table tt u ul var',
+        ),
+    ];
+    /** Every name above, and some no set holds. */
+    const ALL = [
+        ...new Set([
+            ...SPECIAL,
+            ...VOID,
+            ...MATH_BOUNDARY,
+            ...SVG_BOUNDARY,
+            ...CLOSES_P,
+            ...IN_SCOPE,
+            ...IMPLIED,
+            ...HEAD_CONTENT,
+            ...BREAKS_OUT,
+            ...list('font g svg math mglyph malignmark span x'),
+            '',
+        ]),
+    ];
+
+    test.each([
+        ['isVoid', isVoid, VOID],
+        ['isSpecial in HTML', (name: string) => isSpecial(name, 'html'), SPECIAL],
+        ['isSpecial in MathML', (name: string) => isSpecial(name, 'math'), MATH_BOUNDARY],
+        ['isSpecial in SVG', (name: string) => isSpecial(name, 'svg'), SVG_BOUNDARY],
+        ['isBoundary in HTML', (name: string) => isBoundary(name, 'html'), HTML_BOUNDARY],
+        ['isBoundary in MathML', (name: string) => isBoundary(name, 'math'), MATH_BOUNDARY],
+        ['isBoundary in SVG', (name: string) => isBoundary(name, 'svg'), SVG_BOUNDARY],
+        ['isMathText', isMathText, MATH_TEXT],
+        ['closesP', closesP, CLOSES_P],
+        ['endsInScope', endsInScope, IN_SCOPE],
+        ['isHeading', isHeading, HEADINGS],
+        ['isImplied', isImplied, IMPLIED],
+        ['isHeadContent', isHeadContent, HEAD_CONTENT],
+        ['isTablePart', isTablePart, TABLE_PART],
+        ['breaksOut', (name: string) => breaksOut(name, false), BREAKS_OUT],
+        [
+            'breaksOut where a font is styled',
+            (name: string) => breaksOut(name, true),
+            [...BREAKS_OUT, 'font'],
+        ],
+    ] as const)('%s holds what WHATWG lists and nothing else', (_, holds, names) => {
+        expect(ALL.filter((name) => holds(name))).toEqual(
+            ALL.filter((name) => (names as readonly string[]).includes(name)),
+        );
+    });
+
+    test('each raw text is read as WHATWG says', () => {
+        const raw = (names: string, kind: Raw) => list(names).map((name) => [name, kind] as const);
+        const kinds = new Map<string, Raw>([
+            ...raw('style xmp iframe noembed noframes noscript', 'text'),
+            ...raw('title textarea', 'escapable'),
+            ...raw('script', 'script'),
+            ...raw('plaintext', 'plain'),
+        ]);
+        expect(ALL.map(rawOf)).toEqual(ALL.map((name) => kinds.get(name)));
     });
 });
 
@@ -215,7 +372,27 @@ describe('references', () => {
         for (const name of ['', 'Amp', 'mystery', 'amp;', '&amp', 'copyx', '#38', 'x26']) {
             expect(namedCharacters(name), name).toBeUndefined();
         }
-        expect(isLegacy('amp') && isLegacy('copy') && !isLegacy('hellip')).toBe(true);
+        expect([legacyAt('amp'), legacyAt('copy;'), legacyAt('notin'), legacyAt('hellip')]).toEqual(
+            [['amp', '&'], ['copy', '\u00a9'], ['not', '\u00ac'], undefined],
+        );
+    });
+
+    test('every name is the one WHATWG lists, standing for what it lists', () => {
+        // The digests of WHATWG's list, each name and what it stands for on a line of its own, and
+        // of the names that may be written without their `;`, one to a line, each in the order of
+        // the names' bytes.
+        const digest = (lines: string[]): string =>
+            createHash('sha256').update(lines.join('\n')).digest('hex');
+        const all = [...names()];
+        expect(all).toHaveLength(2125);
+        expect(digest(all.map(([name, said]) => `${name}~${said}`))).toBe(
+            'ef5fd03cbeac0a2dcef89035ed5d2820782439f8007583e21adda73bffb8d25e',
+        );
+        const legacy = all.flatMap(([name]) => (legacyAt(name)?.[0] === name ? [name] : []));
+        expect(legacy).toHaveLength(106);
+        expect(digest(legacy)).toBe(
+            'a0ff6f42f9edb1f2879a377ce8a0e51f4cb15b100bde9f63a385749aa976f196',
+        );
     });
 
     test('a reference is read with its semicolon, or as one of the few without', () => {
@@ -258,6 +435,13 @@ describe('references', () => {
             ['&#x81;', false, 6, '\u0081'],
             ['&#13;', false, 5, '\r'],
             ['&#1a', false, 3, '\u0001'],
+            ['&frac13;', false, 8, '\u2153'],
+            ['&Alpha;', false, 7, '\u0391'],
+            ['&zz amp;', false, undefined, ''],
+            ['&copyX', true, undefined, ''],
+            ['&#xD7FF;', false, 8, '\ud7ff'],
+            ['&#xDFFF;', false, 8, '\ufffd'],
+            ['&#xE000;', false, 8, '\ue000'],
         ];
         for (const [text, attribute, length, said] of cases) {
             const read = length === undefined ? text : said + text.slice(length);

@@ -7,10 +7,7 @@
 
 import { windows1252 } from '@nightworksio/lunarlight-lines';
 
-import { isLegacy, namedCharacters } from './entities.ts';
-
-/** The longest name in the list, without its `;`. */
-const LONGEST = 31;
+import { legacyAt, namedCharacters } from './entities.ts';
 
 /** The character that stands for one a number cannot name. */
 const REPLACEMENT = '\uFFFD';
@@ -18,8 +15,11 @@ const REPLACEMENT = '\uFFFD';
 /** The last character Unicode has. A number past it stays past it, however long it is. */
 const LAST = 0x10ffff;
 
-/** One ASCII letter or digit. */
-const ALPHANUMERIC = /^[0-9A-Za-z]$/u;
+/** An ASCII letter or digit. */
+const ALPHANUMERIC = /[0-9A-Za-z]/u;
+
+/** Anything but an ASCII letter or digit, which ends a name. */
+const NOT_ALPHANUMERIC = /[^0-9A-Za-z]/u;
 
 /**
  * What the reference `rest` starts with says, after its `&`, and how many characters of `rest` it
@@ -32,33 +32,26 @@ function reference(rest: string, attribute: boolean): readonly [number, string] 
     if (body.startsWith('#')) {
         return numbered(body.slice(1));
     }
-    // A name is looked for in no more letters than the longest has: past them no `;` can close
-    // one, and each `&` costs a bounded step however long a run of letters follows it.
-    let run = 0;
-    while (run < LONGEST && ALPHANUMERIC.test(body.charAt(run))) {
-        run += 1;
-    }
-    if (body.charAt(run) === ';') {
-        const said = namedCharacters(body.slice(0, run));
-        if (said !== undefined) {
-            return [run + 2, said];
-        }
+    // A name runs to the first character that is no letter or digit, or to the end, which is at
+    // -1 and closes no name. A run is read once however long it is, and no `&` is in one, so a
+    // page's references cost one pass over it.
+    const run = body.search(NOT_ALPHANUMERIC);
+    const said = body.charAt(run) === ';' ? namedCharacters(body.slice(0, run)) : undefined;
+    if (said !== undefined) {
+        return [run + 2, said];
     }
     // A name written without its `;` is read as the longest of the few that may be, so `&notit;`
     // is `¬` and `it;`.
-    for (let length = run; length >= 1; length -= 1) {
-        const name = body.slice(0, length);
-        const said = isLegacy(name) ? namedCharacters(name) : undefined;
-        if (said === undefined) {
-            continue;
-        }
-        const next = body.charAt(length);
-        if (attribute && (next === '=' || ALPHANUMERIC.test(next))) {
-            return undefined;
-        }
-        return [length + 1, said];
+    const legacy = legacyAt(body);
+    if (legacy === undefined) {
+        return undefined;
     }
-    return undefined;
+    const [name, stands] = legacy;
+    const next = body.charAt(name.length);
+    if (attribute && (next === '=' || ALPHANUMERIC.test(next))) {
+        return undefined;
+    }
+    return [name.length + 1, stands];
 }
 
 /**
@@ -108,24 +101,20 @@ function character(value: number): string {
  * `\r`, made `\n`. A reference HTML does not know is text.
  */
 export function unescape(raw: string, attribute = false): string {
-    if (!raw.includes('&') && !raw.includes('\r')) {
-        return raw;
-    }
     let said = '';
+    // Where the text not yet said starts. What a reference or a line's end is written in holds no
+    // `&` and no `\r`, so each is found past it.
     let at = 0;
-    while (at < raw.length) {
-        const written = raw.charAt(at);
-        if (written === '\r') {
+    for (const { index } of raw.matchAll(/[&\r]/gu)) {
+        said += raw.slice(at, index);
+        if (raw.charAt(index) === '\r') {
             said += '\n';
-            at += raw.charAt(at + 1) === '\n' ? 2 : 1;
-        } else if (written === '&') {
-            const [length, read] = reference(raw.slice(at), attribute) ?? [1, '&'];
-            said += read;
-            at += length;
+            at = index + (raw.charAt(index + 1) === '\n' ? 2 : 1);
         } else {
-            said += written;
-            at += 1;
+            const [length, read] = reference(raw.slice(index), attribute) ?? [1, '&'];
+            said += read;
+            at = index + length;
         }
     }
-    return said;
+    return said + raw.slice(at);
 }

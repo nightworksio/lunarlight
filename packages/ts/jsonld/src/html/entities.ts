@@ -288,22 +288,36 @@ const LEGACY_LIST =
 /** Each name and what it stands for, read from {@link LIST} the first time a name is asked. */
 let named: ReadonlyMap<string, string> | undefined;
 
-/** The names {@link LEGACY_LIST} holds, read the first time one is asked. */
-let legacy: ReadonlySet<string> | undefined;
+/** The names {@link LEGACY_LIST} holds. */
+const LEGACY: readonly string[] = LEGACY_LIST.split(' ');
+
+/** Every name, without its `;`, and what it stands for, in the order WHATWG lists them. */
+export function names(): ReadonlyMap<string, string> {
+    named ??= new Map(
+        LIST.split(' ').map((entry) => {
+            const tilde = entry.indexOf('~');
+            return [entry.slice(0, tilde), entry.slice(tilde + 1)] as const;
+        }),
+    );
+    return named;
+}
 
 /** What `name`, written without its `;`, stands for, or nothing where HTML gives it none. */
 export function namedCharacters(name: string): string | undefined {
-    named ??= new Map(
-        LIST.split(' ').map((entry) => {
-            const [listed = '', said = ''] = entry.split('~');
-            return [listed, said] as const;
-        }),
-    );
-    return named.get(name);
+    return names().get(name);
 }
 
-/** Whether `name` may be written without its `;`, as `&amp` may and `&hellip` may not. */
-export function isLegacy(name: string): boolean {
-    legacy ??= new Set(LEGACY_LIST.split(' '));
-    return legacy.has(name);
+/**
+ * The name `text` starts with that may be written without its `;`, as `&amp` may and `&hellip` may
+ * not, and what it stands for; nothing where it starts with none. No such name starts another, so
+ * it is the longest.
+ */
+export function legacyAt(text: string): readonly [string, string] | undefined {
+    for (const name of LEGACY) {
+        const stands = text.startsWith(name) ? namedCharacters(name) : undefined;
+        if (stands !== undefined) {
+            return [name, stands];
+        }
+    }
+    return undefined;
 }

@@ -24,7 +24,6 @@ import {
     isHeading,
     isImplied,
     isMathText,
-    isSection,
     isSpecial,
     isTablePart,
     isVoid,
@@ -83,7 +82,11 @@ type Scope = 'default' | 'list' | 'button' | 'table';
 type Mode =
     'body' | 'head' | 'table' | 'section' | 'row' | 'cell' | 'caption' | 'columns' | 'select';
 
-/** The mode each HTML element that sets one puts a browser in, while it is the innermost such. */
+/**
+ * The mode each HTML element that sets one puts a browser in, while it is the innermost such. The
+ * `html` element, which WHATWG lists with `body`, is open only outermost, where the mode is `body`
+ * with or without it.
+ */
 const MODES: ReadonlyMap<string, Mode> = new Map([
     ['select', 'select'],
     ['td', 'cell'],
@@ -98,15 +101,16 @@ const MODES: ReadonlyMap<string, Mode> = new Map([
     ['head', 'head'],
     ['template', 'body'],
     ['body', 'body'],
-    ['html', 'body'],
 ]);
 
 /** What a rule does with a start tag: what it does, place it again, or leave it to the body. */
 type Step = Outcome | 'again' | 'body';
 
-const TABLE: readonly string[] = ['table', 'template', 'html'];
-const SECTION: readonly string[] = ['tbody', 'thead', 'tfoot', 'template', 'html'];
-const ROW: readonly string[] = ['tr', 'template', 'html'];
+/**
+ * The elements past which a table's scope does not look. The `html` element, which WHATWG lists
+ * with them, is open only outermost, where the search ends in any case.
+ */
+const TABLE_SCOPE: readonly string[] = ['table', 'template'];
 
 /** The HTML of a page, read an event at a time within a depth of elements. */
 export class HtmlReader {
@@ -202,8 +206,9 @@ export class HtmlReader {
      */
     #text(start: number, end: number): void {
         let until = end;
+        // Text ends where markup starts, or with the page, and neither is space.
         let written = start;
-        while (written < end && isSpace(this.#bytes[written])) {
+        while (isSpace(this.#bytes[written])) {
             written += 1;
         }
         if (written < end) {
@@ -322,34 +327,31 @@ export class HtmlReader {
         }
     }
 
-    /** What the mode the elements open put a browser in does with a start tag of `name`. */
+    /**
+     * What the mode the elements open put a browser in does with a start tag of `name`.
+     *
+     * Where WHATWG closes the element that set the mode only if it is in table scope, it is closed
+     * outright: no `table` or `template` is open inside it, as either would set the mode itself,
+     * and the check falls short only for a fragment, which is never read here.
+     */
     #rule(name: string): Step {
-        const [mode, at] = this.#mode();
+        const found = this.#mode();
+        if (found === undefined) {
+            return 'body';
+        }
+        const [mode, at] = found;
         switch (mode) {
             case 'head':
-                if (isHeadContent(name)) {
-                    return 'body';
-                }
-                this.#popUntil(at);
-                return 'again';
+                return isHeadContent(name) ? 'body' : this.#closeMode(at);
             case 'columns':
-                if (name === 'col' || name === 'template') {
-                    return 'body';
-                }
-                this.#popUntil(at);
-                return 'again';
+                return name === 'col' || name === 'template' ? 'body' : this.#closeMode(at);
             case 'caption':
-                return isTablePart(name)
-                    ? this.#closeScoped((open) => is(open, 'caption'))
-                    : 'body';
             case 'cell':
-                return isTablePart(name)
-                    ? this.#closeScoped((open) => is(open, 'td') || is(open, 'th'))
-                    : 'body';
+                return isTablePart(name) ? this.#closeMode(at) : 'body';
             case 'row':
-                return this.#inRow(name);
+                return this.#inRow(name, at);
             case 'section':
-                return this.#inSection(name);
+                return this.#inSection(name, at);
             case 'table':
                 return this.#inTable(name);
             case 'select':
@@ -371,7 +373,9 @@ export class HtmlReader {
         if (current.space === 'math' && isMathText(current.name)) {
             return name === 'mglyph' || name === 'malignmark' ? current.space : undefined;
         }
-        if (current.space === 'math' && current.name === 'annotation-xml' && name === 'svg') {
+        // An `svg` in an `annotation-xml` is placed by HTML's rules, as WHATWG has it for MathML's:
+        // in SVG's, which has no rule of its own for it, they place it in SVG as SVG's do.
+        if (current.name === 'annotation-xml' && name === 'svg') {
             return undefined;
         }
         return integrates(current) ? undefined : current.space;
@@ -393,20 +397,28 @@ export class HtmlReader {
 
     /**
      * The mode the elements open put a browser in, which the innermost HTML element that sets one
-     * decides, and where that element is open: `body` where none does.
+     * decides, and where that element is open: nothing where none does, and the rules of the body
+     * apply.
      */
-    #mode(): readonly [Mode, number] {
-        const index = this.#open.findLastIndex(
-            (open) => open.space === 'html' && MODES.has(open.name),
-        );
-        return [MODES.get(this.#open[index]?.name ?? '') ?? 'body', index];
+    #mode(): readonly [Mode, number] | undefined {
+        for (
+            let index = this.#open.length - 1, open = this.#open[index];
+            open !== undefined;
+            index -= 1, open = this.#open[index]
+        ) {
+            const mode = open.space === 'html' ? MODES.get(open.name) : undefined;
+            if (mode !== undefined) {
+                return [mode, index];
+            }
+        }
+        return undefined;
     }
 
-    #inRow(name: string): Step {
+    #inRow(name: string, at: number): Step {
         switch (name) {
             case 'td':
             case 'th':
-                this.#clearTo(ROW);
+                this.#clearTo(['tr']);
                 return 'html';
             case 'caption':
             case 'col':
@@ -415,18 +427,18 @@ export class HtmlReader {
             case 'tfoot':
             case 'thead':
             case 'tr':
-                return this.#closeScoped((open) => is(open, 'tr'));
+                return this.#closeMode(at);
             default:
                 return this.#inTable(name);
         }
     }
 
-    #inSection(name: string): Step {
+    #inSection(name: string, at: number): Step {
         switch (name) {
             case 'tr':
             case 'td':
             case 'th':
-                this.#clearTo(SECTION);
+                this.#clearTo(['tbody', 'thead', 'tfoot']);
                 return 'html';
             case 'caption':
             case 'col':
@@ -434,7 +446,7 @@ export class HtmlReader {
             case 'tbody':
             case 'tfoot':
             case 'thead':
-                return this.#closeScoped((open) => open.space === 'html' && isSection(open.name));
+                return this.#closeMode(at);
             default:
                 return this.#inTable(name);
         }
@@ -442,11 +454,11 @@ export class HtmlReader {
 
     #inTable(name: string): Step {
         if (isTablePart(name)) {
-            this.#clearTo(TABLE);
+            this.#clearTo(['table']);
             return 'html';
         }
         if (name === 'table') {
-            return this.#closeScoped((open) => is(open, 'table'));
+            return this.#closeTable();
         }
         if (name === 'form') {
             return this.#formOpen() ? 'stray' : 'closed';
@@ -456,11 +468,10 @@ export class HtmlReader {
 
     /** As {@link HtmlReader.#rule}, in the `select` open at `at`. */
     #inSelect(name: string, at: number): Step {
-        if (name === 'option' || name === 'optgroup' || name === 'hr') {
+        // An option closes the current option, which the rules of the body do.
+        if (name === 'optgroup' || name === 'hr') {
             this.#closeCurrent('option');
-            if (name !== 'option') {
-                this.#closeCurrent('optgroup');
-            }
+            this.#closeCurrent('optgroup');
             return 'html';
         }
         if (name === 'select') {
@@ -595,17 +606,19 @@ export class HtmlReader {
         }
     }
 
-    /**
-     * Closes the innermost element `target` accepts, where it is in table scope, and places the tag
-     * again; otherwise the tag is passed over.
-     */
-    #closeScoped(target: (open: Open) => boolean): Step {
-        const index = this.#scope(target, 'table');
-        if (index === undefined) {
-            return 'stray';
-        }
-        this.#popUntil(index);
+    /** Closes the element open at `at` and what it holds, and places the tag again. */
+    #closeMode(at: number): Step {
+        this.#popUntil(at);
         return 'again';
+    }
+
+    /**
+     * Closes the innermost table, where it is in table scope, and places the tag again; otherwise
+     * the tag is passed over.
+     */
+    #closeTable(): Step {
+        const index = this.#scope((open) => is(open, 'table'), 'table');
+        return index === undefined ? 'stray' : this.#closeMode(index);
     }
 
     /** Closes the innermost element, where it is the HTML element `name`. */
@@ -616,7 +629,10 @@ export class HtmlReader {
         }
     }
 
-    /** Closes elements until the innermost is one of `names`. */
+    /**
+     * Closes elements until the innermost is one of `names`: in the mode one of them sets, which is
+     * the innermost element that sets a mode, so nothing between is passed over.
+     */
     #clearTo(names: readonly string[]): void {
         for (let last = this.#last(); last !== undefined; last = this.#last()) {
             const current = last;
@@ -629,8 +645,10 @@ export class HtmlReader {
 
     /** Closes the elements whose end tags may be left out, from the innermost out, but `except`. */
     #implied(except: string | undefined): void {
+        // HTML's rules place the tag, so the innermost element is HTML or one HTML is read in, and
+        // none of those is any whose end tag may be left out; nor is the element that holds one.
         for (let last = this.#last(); last !== undefined; last = this.#last()) {
-            if (last.space !== 'html' || !isImplied(last.name) || last.name === except) {
+            if (!isImplied(last.name) || last.name === except) {
                 return;
             }
             this.#pop();
@@ -653,7 +671,7 @@ export class HtmlReader {
             const boundary = isBoundary(open.name, open.space);
             const bounded =
                 scope === 'table'
-                    ? TABLE.some((name) => is(open, name))
+                    ? TABLE_SCOPE.some((name) => is(open, name))
                     : boundary ||
                       (scope === 'list' && (is(open, 'ol') || is(open, 'ul'))) ||
                       (scope === 'button' && is(open, 'button'));
@@ -694,6 +712,10 @@ export class HtmlReader {
                 }
             }
         }
+        // An end tag of `head` or `colgroup` closes only the current element, and one of `br` none,
+        // which the searches below come to: what a `head` or a `colgroup` holds is special, void,
+        // or in a `template`, which bounds a table's scope, and no element is named `br`, which is
+        // void in HTML and breaks out of SVG and `MathML`.
         const matching = (open: Open): boolean => open.name === name;
         if (name === 'p') {
             return this.#scope(matching, 'button');
@@ -701,17 +723,9 @@ export class HtmlReader {
         if (name === 'li') {
             return this.#scope(matching, 'list');
         }
-        if (name === 'head' || name === 'colgroup') {
-            const at = this.#open.length - 1;
-            const current = this.#open[at];
-            return current !== undefined && is(current, name) ? at : undefined;
-        }
         if (name === 'template') {
             const index = this.#open.findLastIndex((open) => is(open, 'template'));
             return index < 0 ? undefined : index;
-        }
-        if (name === 'br') {
-            return undefined;
         }
         if (isTablePart(name) || name === 'table') {
             return this.#scope(matching, 'table');
@@ -727,7 +741,9 @@ export class HtmlReader {
 
     /**
      * Where the element an end tag WHATWG has no rule of its own for closes: the innermost HTML
-     * element of its name, unless a special element stands in the way.
+     * element of its name, unless a special element stands in the way. Every element of SVG or
+     * `MathML` before the nearest HTML element was looked at already, and HTML is read in those
+     * past it only inside one that is special.
      */
     #anyOther(written: string): number | undefined {
         for (
@@ -735,7 +751,7 @@ export class HtmlReader {
             open !== undefined;
             index -= 1, open = this.#open[index]
         ) {
-            if (open.space === 'html' && sameAscii(open.written, written)) {
+            if (sameAscii(open.written, written)) {
                 return index;
             }
             if (isSpecial(open.name, open.space)) {

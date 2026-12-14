@@ -67,8 +67,6 @@ const HEAD_CONTENT = set(
 
 const TABLE_PART = set('caption col colgroup tbody td tfoot th thead tr');
 
-const SECTION = set('tbody thead tfoot');
-
 const BREAKS_OUT = set(
     'b big blockquote body br center code dd div dl dt em embed head hr i img li listing menu ' +
         'meta nobr ol p pre ruby s small span strong strike sub sup table tt u ul var',
@@ -80,30 +78,25 @@ const BREAKS_OUT = set(
  */
 export const isVoid = (name: string): boolean => VOID.has(name);
 
+/** Each HTML element whose content is not markup, and what it is read as. */
+const RAW: ReadonlyMap<string, Raw> = new Map([
+    ['style', 'text'],
+    ['xmp', 'text'],
+    ['iframe', 'text'],
+    ['noembed', 'text'],
+    ['noframes', 'text'],
+    ['noscript', 'text'],
+    ['title', 'escapable'],
+    ['textarea', 'escapable'],
+    ['script', 'script'],
+    ['plaintext', 'plain'],
+]);
+
 /**
  * What the content of an HTML element is read as, when it is not markup. `noscript` is read as a
  * browser with scripts on reads it.
  */
-export function rawOf(name: string): Raw | undefined {
-    switch (name) {
-        case 'style':
-        case 'xmp':
-        case 'iframe':
-        case 'noembed':
-        case 'noframes':
-        case 'noscript':
-            return 'text';
-        case 'title':
-        case 'textarea':
-            return 'escapable';
-        case 'script':
-            return 'script';
-        case 'plaintext':
-            return 'plain';
-        default:
-            return undefined;
-    }
-}
+export const rawOf = (name: string): Raw | undefined => RAW.get(name);
 
 /**
  * The elements WHATWG calls special: an end tag for another element does not reach past one, and
@@ -148,9 +141,6 @@ export const isHeadContent = (name: string): boolean => HEAD_CONTENT.has(name);
 
 /** The parts of a table that a table's own rules place. */
 export const isTablePart = (name: string): boolean => TABLE_PART.has(name);
-
-/** `tbody`, `thead` and `tfoot`. */
-export const isSection = (name: string): boolean => SECTION.has(name);
 
 /** An HTML element that ends the SVG or `MathML` it is written in, and everything open in it. */
 export const breaksOut = (name: string, fontStyled: boolean): boolean =>
