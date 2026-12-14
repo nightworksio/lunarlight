@@ -18,7 +18,13 @@ function bytes(text: string, at: number): number {
 const INDENT = /[ \t]*/uy;
 
 /**
- * A TOML file: its text, and the tables, keys and values in it.
+ * A TOML file: its text, and the tables, keys and values in it, edited one edit after another,
+ * each made on the file as the ones before it left it.
+ *
+ * The edits are those of the json package's `Session` and mean what they mean there:
+ * {@link Toml.set} a value the file has, {@link Toml.put} one with the keys on the way added,
+ * {@link Toml.insert} a key a table lacks, {@link Toml.remove} and {@link Toml.rename}, and a path
+ * that names nothing is refused as there. A refused edit leaves the file as it was.
  *
  * A key path names a value as a `ConfigError`'s `path` holds one: each step a key of a table, the
  * empty key `""` among them, or the index of an item of an array or of an array of tables, from
@@ -45,10 +51,12 @@ const INDENT = /[ \t]*/uy;
  */
 export class Toml {
     readonly #limits: Limits;
+    readonly #original: string;
     #text: string;
     #document: Document;
 
     private constructor(text: string, document: Document, limits: Limits) {
+        this.#original = text;
         this.#text = text;
         this.#document = document;
         this.#limits = limits;
@@ -82,6 +90,11 @@ export class Toml {
         return this.#text;
     }
 
+    /** The file as it was read, before any change. */
+    get original(): string {
+        return this.#original;
+    }
+
     /**
      * The value at `path`, where the file holds one this package reads there: text, a boolean, an
      * integer within 64 bits, or an array of them. Nothing for a table, a float, a date or a time, an
@@ -101,58 +114,155 @@ export class Toml {
     }
 
     /**
-     * Sets the value at `path` to `value`, written in place of the value there or added where the
-     * file has none, as {@link Toml} says.
+     * Sets the value at `path`, which the file has, to `value`.
      *
-     * A text written over one in single quotes stays in them where it holds no `'` and no control
-     * character but the tab; any other text is written in double quotes, with TOML's escapes.
+     * A value is written in place of the one there, its key, its spacing and its comment kept. A
+     * text written over one in single quotes stays in them where it holds no `'` and no control
+     * character but the tab; any other text is written in double quotes, with TOML's escapes. A
+     * table, which no value is written over, is taken out as {@link Toml.remove} takes it, and the
+     * key added as {@link Toml.put} adds it.
      *
-     * @throws {ConfigError} `path` for an empty path; and, at the first byte that names it, for a
-     * path that names a table no value writes, or an array of tables, or that steps into a value
-     * that is no table, or to an item an array does not have: no item is added to an array. The
-     * bounds of the limits it was read within over the file it would make.
+     * @throws {ConfigError} `no_path` where the file has no value at `path`, and for the empty path,
+     * the file's own table; `mismatch` where it steps into a value of another kind, or names an item
+     * of an array of tables, which only a table can be. The bounds of the limits it was read within
+     * over the file it would make.
      */
     set(path: readonly string[], value: TomlValue): void {
-        asked(path);
-        const document = this.#document;
-        const walk = document.walk(path);
-        let at: number;
+        this.#written(this.#found(path), path, value);
+    }
+
+    /**
+     * Sets the value at `path` as {@link Toml.set} does, and adds the keys on the way that are
+     * missing, where {@link Toml} says.
+     *
+     * @throws {ConfigError} as {@link Toml.set}. An index that is missing is `no_path`: no item is
+     * added to an array.
+     */
+    put(path: readonly string[], value: TomlValue): void {
+        const walk = this.#document.walk(path);
         if ('missing' in walk) {
             this.#become(this.#added(walk.missing, path.slice(walk.depth), value));
             return;
         }
-        if ('found' in walk) {
-            const held = document.node(walk.found);
-            at = held?.at ?? 0;
-            const table = held?.shape === 'tables' || (held?.table?.how ?? 'inline') !== 'inline';
-            if (held !== undefined && !table) {
-                if (document.valueOf(this.#text, walk.found)?.equals(value) !== true) {
-                    const written = value.written(held.shape === 'literal');
-                    this.#become(this.#spliced(held.value, written));
-                }
-                return;
-            }
-        } else {
-            at = document.node(walk.blocked)?.at ?? 0;
+        this.#written(this.#found(path), path, value);
+    }
+
+    /**
+     * Adds the key `key` with `value` to the table at `path`, the file's own table for the empty
+     * path, where {@link Toml} says.
+     *
+     * @throws {ConfigError} as {@link Toml.set} where the file has no table at `path`, and
+     * `key_exists` where that table has `key`.
+     */
+    insert(path: readonly string[], key: string, value: TomlValue): void {
+        const table = path.length === 0 ? 0 : this.#found(path);
+        const steps = [...path, key];
+        const keys = this.#document.table(table)?.keys;
+        if (keys === undefined) {
+            throw this.#refusal('mismatch', table, steps);
         }
-        throw new ConfigError('path', placed(utf8(this.#text), bytes(this.#text, at)), path);
+        const held = keys.get(key);
+        if (held !== undefined) {
+            throw this.#refusal('key_exists', held, steps);
+        }
+        this.put(steps, value);
     }
 
     /**
      * Takes out what `path` names: a setting's lines, a member of an array or an inline table with
      * the `,` that parts it from the next, or from the one before where it is the last, or a table's
      * header and section with every line and section of what it holds. Every other character
-     * stays, the comments around it among them. Says whether there was anything to take out.
+     * stays, the comments around it among them.
      *
-     * @throws {ConfigError} `path` for an empty path
+     * @throws {ConfigError} `no_path` and `mismatch` as for {@link Toml.set}
      */
-    remove(path: readonly string[]): boolean {
-        asked(path);
-        const walk = this.#document.walk(path);
-        if (!('found' in walk)) {
-            return false;
+    remove(path: readonly string[]): void {
+        this.#cut(this.#found(path));
+    }
+
+    /**
+     * Gives what `path` names the key `key`, written again at every header and dotted key that names
+     * it, and nothing else changed.
+     *
+     * @throws {ConfigError} `no_path` and `mismatch` as for {@link Toml.set}, `mismatch` for an item
+     * of an array, which has no key, and `key_exists` where its table has `key` for another.
+     */
+    rename(path: readonly string[], key: string): void {
+        const document = this.#document;
+        const index = this.#found(path);
+        const held = document.node(index);
+        const siblings = held?.parent === undefined ? undefined : document.table(held.parent);
+        if (held === undefined || siblings === undefined) {
+            throw this.#refusal('mismatch', index, path);
         }
-        const ranges = this.#document.removal(walk.found);
+        if (held.key === key) {
+            return;
+        }
+        const other = siblings.keys.get(key);
+        if (other !== undefined) {
+            throw this.#refusal('key_exists', other, [...path.slice(0, -1), key]);
+        }
+        const written = dottedKey([key]);
+        let text = '';
+        let kept = 0;
+        for (const [start, end] of held.names) {
+            text += this.#text.slice(kept, start) + written;
+            kept = end;
+        }
+        this.#become(text + this.#text.slice(kept));
+    }
+
+    /** The node `path` names. @throws {ConfigError} why it names none */
+    #found(path: readonly string[]): number {
+        const walk = this.#document.walk(path);
+        if ('found' in walk && path.length > 0) {
+            return walk.found;
+        }
+        if ('blocked' in walk) {
+            throw this.#refusal(walk.mismatch ? 'mismatch' : 'no_path', walk.blocked, path);
+        }
+        throw this.#refusal('no_path', 'missing' in walk ? walk.missing : walk.found, path);
+    }
+
+    /** The refusal of `reason`, at the first character that names the node `index`, about `path`. */
+    #refusal(
+        reason: 'no_path' | 'mismatch' | 'key_exists',
+        index: number,
+        path: readonly string[],
+    ) {
+        const at = this.#document.node(index)?.at ?? this.#document.start;
+        const place = placed(utf8(this.#text), bytes(this.#text, at));
+        return new ConfigError(reason, place, path.length === 0 ? undefined : path);
+    }
+
+    /**
+     * Writes `value` at the node `index`, which `path` names: over its value, or in place of a
+     * table, which is taken out and the key added again. An item of an array of tables can be
+     * nothing but a table.
+     */
+    #written(index: number, path: readonly string[], value: TomlValue): void {
+        const document = this.#document;
+        const held = document.node(index);
+        const how = held?.table?.how;
+        if (how === 'item') {
+            throw this.#refusal('mismatch', index, path);
+        }
+        if (held?.shape === 'tables' || (how !== undefined && how !== 'inline')) {
+            const taken = Toml.read(this.#text, this.#limits);
+            taken.#cut(index);
+            taken.put(path, value);
+            this.#become(taken.#text);
+        } else if (
+            held !== undefined &&
+            document.valueOf(this.#text, index)?.equals(value) !== true
+        ) {
+            this.#become(this.#spliced(held.value, value.written(held.shape === 'literal')));
+        }
+    }
+
+    /** Takes out the node `index`, as {@link Toml.remove} says. */
+    #cut(index: number): void {
+        const ranges = this.#document.removal(index);
         // The last line of a text that ends without a line end takes the line end before it, so
         // that no empty line is left at the end.
         const last = ranges.at(-1);
@@ -168,10 +278,9 @@ export class Toml {
         // What is left is shorter and has fewer lines, so it reads within the limits the file was
         // read within.
         this.#become(text + this.#text.slice(kept));
-        return true;
     }
 
-    /** This file made `text`, read within its limits. */
+    /** This file made `text`, read within its limits, as it was read in the first place. */
     #become(text: string): void {
         const file = Toml.read(text, this.#limits);
         this.#text = file.#text;
@@ -251,12 +360,5 @@ export class Toml {
     #ended(at: number): string {
         const before = this.#text.slice(this.#document.start, at);
         return before === '' || before.endsWith('\n') ? '' : lineEnd(this.#text);
-    }
-}
-
-/** Refuses an empty path, which names no value. An empty step is TOML's empty key, `""`. */
-function asked(path: readonly string[]): void {
-    if (path.length === 0) {
-        throw new ConfigError('path');
     }
 }

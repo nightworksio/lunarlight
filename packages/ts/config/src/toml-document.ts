@@ -72,6 +72,8 @@ export interface Node {
     member: [number, number] | undefined;
     /** For an array or an inline table: each member, from its first character to its value's end. */
     readonly members: [number, number][];
+    /** Every key that names it, in a header or a dotted key, in order: a key renamed is written at each. */
+    readonly names: [number, number][];
 }
 
 /** Why and where the file is refused. */
@@ -86,16 +88,21 @@ export class Refusal extends Error {
     }
 }
 
-/** What a path names: a node, a key the table `table` lacks at step `depth`, or nothing past `node`. */
+/**
+ * What a path names: a node, a key the table `missing` lacks at step `depth`, or nothing past the
+ * value or array `blocked`, which the step is of another kind for where `mismatch`, a key into a
+ * value or an array, and otherwise an index past its end.
+ */
 export type Walk =
     | { readonly found: number }
     | { readonly missing: number; readonly depth: number }
-    | { readonly blocked: number };
+    | { readonly blocked: number; readonly mismatch: boolean };
 
-/** A key of a dotted key, and where it starts. */
+/** A key of a dotted key, and where it starts and ends. */
 interface Step {
     readonly key: string;
     readonly start: number;
+    readonly end: number;
 }
 
 /** A dotted key: the keys on its way, and its last, which it names. */
@@ -187,6 +194,7 @@ class Reader {
             line: undefined,
             member: undefined,
             members: [],
+            names: [],
         });
         // The table the lines are written into: the file's own, until a header opens another.
         let into = 0;
@@ -283,11 +291,12 @@ class Reader {
             } else {
                 break;
             }
+            const step = { key, start, end: this.i };
             this.spaces();
             if (this.char() !== '.') {
-                return { path, last: { key, start } };
+                return { path, last: step };
             }
-            path.push({ key, start });
+            path.push(step);
             this.advance(1);
         }
         throw refused(this.i);
@@ -317,6 +326,7 @@ class Reader {
             line: undefined,
             member: undefined,
             members: [],
+            names: [],
         });
         this.node(parent)?.table?.keys.set(key, index);
         return index;
@@ -338,14 +348,14 @@ class Reader {
     open({ path, last }: Keys, array: boolean): number {
         let at = 0;
         for (const step of path) {
-            const child = this.child(at, step.key);
-            const held = child === undefined ? undefined : this.node(child);
-            if (child === undefined) {
-                at = this.add(at, step.key, step.start, 'table', table('implicit', 0));
-            } else if (held?.shape === 'tables') {
-                at = held.items.at(-1) ?? child;
+            const named =
+                this.child(at, step.key) ??
+                this.add(at, step.key, step.start, 'table', table('implicit', 0));
+            const held = this.named(named, step);
+            if (held?.shape === 'tables') {
+                at = held.items.at(-1) ?? named;
             } else if (held?.table !== undefined && held.table.how !== 'inline') {
-                at = child;
+                at = named;
             } else {
                 throw twice(step.start);
             }
@@ -353,19 +363,32 @@ class Reader {
         const child = this.child(at, last.key);
         if (child === undefined) {
             if (!array) {
-                return this.add(at, last.key, last.start, 'table', table('header', 0));
+                const opened = this.add(at, last.key, last.start, 'table', table('header', 0));
+                this.named(opened, last);
+                return opened;
             }
-            return this.item(this.add(at, last.key, last.start, 'tables'), last.start);
+            const tables = this.add(at, last.key, last.start, 'tables');
+            this.named(tables, last);
+            return this.item(tables, last.start);
         }
         const held = this.node(child);
         if (!array && held?.table?.how === 'implicit') {
             held.table.how = 'header';
+            this.named(child, last);
             return child;
         }
         if (array && held?.shape === 'tables') {
+            this.named(child, last);
             return this.item(child, last.start);
         }
         throw twice(last.start);
+    }
+
+    /** Notes that the key `step` names the node `index`, and answers the node. */
+    named(index: number, { start, end }: Step): Node | undefined {
+        const held = this.node(index);
+        held?.names.push([start, end]);
+        return held;
     }
 
     /** Past a setting's line, `key = value` and what may end it, which starts at `line`. */
@@ -419,11 +442,14 @@ class Reader {
             } else {
                 throw twice(step.start);
             }
+            this.named(at, step);
         }
         if (this.child(at, last.key) !== undefined) {
             throw twice(last.start);
         }
-        return this.add(at, last.key, last.start, 'bare');
+        const leaf = this.add(at, last.key, last.start, 'bare');
+        this.named(leaf, last);
+        return leaf;
     }
 
     /** Past the value at the cursor, read into `index`, with the arrays and the inline tables within. */
@@ -792,9 +818,11 @@ export class Document {
                 }
                 at = child;
             } else {
-                const item = /^(?:0|[1-9]\d*)$/u.test(step) ? held?.items[Number(step)] : undefined;
+                const index = /^(?:0|[1-9]\d*)$/u.test(step);
+                const item = index ? held?.items[Number(step)] : undefined;
                 if (item === undefined) {
-                    return { blocked: at };
+                    const array = held?.shape === 'array' || held?.shape === 'tables';
+                    return { blocked: at, mismatch: !index || !array };
                 }
                 at = item;
             }

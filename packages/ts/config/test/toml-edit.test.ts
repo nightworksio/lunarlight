@@ -10,19 +10,41 @@ import { ConfigError, get, Limits, set, Toml, TOML_DEPTH, TomlValue } from '../s
 const int = (value: number): TomlValue => TomlValue.integer(BigInt(value));
 const txt = (value: string): TomlValue => TomlValue.text(value);
 
-/** `text` with `path` set to `value`, which reads back as `value`. */
+/**
+ * `text` with `value` put at `path`, which reads back as `value`. Where `text` has a value at
+ * `path`, setting it there makes the same text, and otherwise is refused.
+ */
 function setIn(text: string, path: readonly string[], value: TomlValue): string {
     const file = Toml.read(text);
-    file.set(path, value);
+    file.put(path, value);
     expect(file.get(path)?.equals(value)).toBe(true);
+    expect(file.original).toBe(text);
+    const set = Toml.read(text);
+    try {
+        set.set(path, value);
+        expect(set.text).toBe(file.text);
+    } catch (error) {
+        expect(error instanceof ConfigError && error.kind).toBe('no_path');
+        expect(set.text).toBe(text);
+    }
     return file.text;
 }
 
 /** `text` with `path` taken out. */
 function removed(text: string, path: readonly string[]): string {
     const file = Toml.read(text);
-    expect(file.remove(path)).toBe(true);
+    file.remove(path);
     return file.text;
+}
+
+/** What `run` refuses `file` for: its kind, its byte and its path, the file left as it was. */
+function refusedOf(file: Toml, run: (file: Toml) => void): unknown[] {
+    const before = file.text;
+    const error = thrown(() => {
+        run(file);
+    });
+    expect(file.text).toBe(before);
+    return [error.kind, error.at, error.path];
 }
 
 /** What `run` throws, as the `ConfigError` it is. */
@@ -501,27 +523,72 @@ describe('a value set in a TOML file', () => {
         );
     });
 
-    test('at a path that names no place for a value is refused where it stops', () => {
+    test('at a path that names no value is refused where it stops, by every edit alike', () => {
         const refused = (text: string, path: readonly string[]): unknown[] => {
-            const file = Toml.read(text);
-            const error = thrown(() => {
+            const edits: ((file: Toml) => void)[] = [
+                (file) => {
+                    file.set(path, int(1));
+                },
+                (file) => {
+                    file.put(path, int(1));
+                },
+                (file) => {
+                    file.remove(path);
+                },
+                (file) => {
+                    file.rename(path, 'renamed');
+                },
+            ];
+            const said = edits.map((edit) => refusedOf(Toml.read(text), edit));
+            for (const each of said) {
+                expect(each).toEqual(said[0]);
+            }
+            return said[0] ?? [];
+        };
+        expect(refused('', [])).toEqual(['no_path', 0, undefined]);
+        expect(refused('\uFEFFa = 1\n', [])).toEqual(['no_path', 3, undefined]);
+        expect(refused('a = [1]\n', ['a', '1'])).toEqual(['no_path', 0, ['a', '1']]);
+        expect(refused('[[p]]\n', ['p', '1', 'x'])).toEqual(['no_path', 2, ['p', '1', 'x']]);
+        expect(refused('x = 1\na = 1\n', ['a', 'b'])).toEqual(['mismatch', 6, ['a', 'b']]);
+        expect(refused("x = 'é'\na = 1\n", ['a', 'b'])).toEqual(['mismatch', 9, ['a', 'b']]);
+        expect(refused('a = [1]\n', ['a', 'b'])).toEqual(['mismatch', 0, ['a', 'b']]);
+        expect(refused('a = [1]\n', ['a', '01'])).toEqual(['mismatch', 0, ['a', '01']]);
+        expect(refused('"" = 1\n', ['', ''])).toEqual(['mismatch', 0, ['', '']]);
+    });
+
+    test('is set only where the file has one', () => {
+        const missing = (text: string, path: readonly string[]): unknown[] =>
+            refusedOf(Toml.read(text), (file) => {
                 file.set(path, int(1));
             });
-            expect(file.text).toBe(text);
-            return [error.kind, error.at, error.path];
-        };
-        expect(refused('', [])).toEqual(['path', undefined, undefined]);
-        expect(refused('[t]\n', ['t'])).toEqual(['path', 1, ['t']]);
-        expect(refused('a.b = 1\n', ['a'])).toEqual(['path', 0, ['a']]);
-        expect(refused('[a.b]\n', ['a'])).toEqual(['path', 1, ['a']]);
-        expect(refused('[[p]]\n', ['p'])).toEqual(['path', 2, ['p']]);
-        expect(refused('[[p]]\n', ['p', '0'])).toEqual(['path', 2, ['p', '0']]);
-        expect(refused('x = 1\na = 1\n', ['a', 'b'])).toEqual(['path', 6, ['a', 'b']]);
-        expect(refused("x = 'é'\na = 1\n", ['a', 'b'])).toEqual(['path', 9, ['a', 'b']]);
-        expect(refused('a = [1]\n', ['a', '1'])).toEqual(['path', 0, ['a', '1']]);
-        expect(refused('a = [1]\n', ['a', 'b'])).toEqual(['path', 0, ['a', 'b']]);
-        expect(refused('[[p]]\n', ['p', '1', 'x'])).toEqual(['path', 2, ['p', '1', 'x']]);
-        expect(refused('"" = 1\n', ['', ''])).toEqual(['path', 0, ['', '']]);
+        expect(missing('a = 1\n', ['b'])).toEqual(['no_path', 0, ['b']]);
+        expect(missing('\n[t]\n', ['t', 'x', 'y'])).toEqual(['no_path', 2, ['t', 'x', 'y']]);
+        expect(missing('t = {}\n', ['t', 'x'])).toEqual(['no_path', 0, ['t', 'x']]);
+    });
+
+    test('is no item of an array of tables, which only a table can be', () => {
+        for (const edit of [
+            (file: Toml) => {
+                file.set(['p', '0'], int(1));
+            },
+            (file: Toml) => {
+                file.put(['p', '0'], int(1));
+            },
+        ]) {
+            expect(refusedOf(Toml.read('[[p]]\n'), edit)).toEqual(['mismatch', 2, ['p', '0']]);
+        }
+    });
+
+    test('over a table takes the table out and adds its key', () => {
+        expect(setIn('[t]\nx = 1\n', ['t'], int(1))).toBe('t = 1\n');
+        expect(setIn('a = 0\n\n[t]\nx = 1\n[t.u]\n[v]\n', ['t'], int(1))).toBe(
+            'a = 0\nt = 1\n\n[v]\n',
+        );
+        expect(setIn('a.b = 1\nc = 2\n', ['a'], txt('x'))).toBe('c = 2\na = "x"\n');
+        expect(setIn('[a.b]\n', ['a'], TomlValue.bool(true))).toBe('a = true\n');
+        expect(setIn('[[p]]\nn = 1\n[[p]]\n', ['p'], TomlValue.list([]))).toBe('p = []\n');
+        expect(setIn('[s]\n[s.t]\nx = 1\n', ['s', 't'], int(2))).toBe('[s]\nt = 2\n');
+        expect(setIn('t = { a = 1 } # c\n', ['t'], int(2))).toBe('t = 2 # c\n');
     });
 
     test('past the limits is refused in the text it would make', () => {
@@ -535,13 +602,13 @@ describe('a value set in a TOML file', () => {
         ).toEqual([['too_large', 8]]);
         expect(
             thrown(() => {
-                file.set(['b'], int(1));
+                file.put(['b'], int(1));
             }).kind,
         ).toBe('too_large');
         expect(file.text).toBe('a = 1\n');
         const lines = Toml.read('a = 1\n', new Limits().lines(1));
         const error = thrown(() => {
-            lines.set(['b'], int(1));
+            lines.put(['b'], int(1));
         });
         expect([error.kind, error.line]).toEqual(['too_many_lines', 2]);
     });
@@ -549,10 +616,10 @@ describe('a value set in a TOML file', () => {
     test('under the empty key is set like any other', () => {
         const file = Toml.read('"" = 1\n[t]\n');
         expect(file.get([''])?.number()).toBe(1n);
-        file.set(['t', ''], TomlValue.bool(true));
-        file.set(['u', '', 'v'], int(3));
+        file.insert(['t'], '', TomlValue.bool(true));
+        file.put(['u', '', 'v'], int(3));
         expect(file.text).toBe('"" = 1\n[t]\n"" = true\n\n[u.""]\nv = 3\n');
-        expect(file.remove([''])).toBe(true);
+        file.remove(['']);
         expect(file.text).toBe('[t]\n"" = true\n\n[u.""]\nv = 3\n');
     });
 });
@@ -601,22 +668,104 @@ describe('a value taken out of a TOML file', () => {
         expect(removed('[t]\nx = 1', ['t'])).toBe('');
     });
 
-    test('that is not there is not taken out, and a path of nothing is refused', () => {
+    test('that is not there is refused, and nothing taken out', () => {
         const text = 'a = [1]\n[t]\nx = 1\n';
-        const file = Toml.read(text);
-        for (const path of [
-            ['b'],
-            ['t', 'y'],
-            ['a', '1'],
-            ['a', 'x'],
-            ['t', 'x', 'y'],
-            ['t', ''],
-        ]) {
-            expect(file.remove(path)).toBe(false);
+        for (const [path, kind] of [
+            [['b'], 'no_path'],
+            [['t', 'y'], 'no_path'],
+            [['a', '1'], 'no_path'],
+            [['a', 'x'], 'mismatch'],
+            [['t', 'x', 'y'], 'mismatch'],
+            [['t', ''], 'no_path'],
+        ] as const) {
+            const said = refusedOf(Toml.read(text), (file) => {
+                file.remove(path);
+            });
+            expect(said[0]).toBe(kind);
         }
-        expect(file.text).toBe(text);
-        const error = thrown(() => file.remove([]));
-        expect([error.kind, error.path]).toEqual(['path', undefined]);
+    });
+});
+
+describe('a key inserted into a TOML file', () => {
+    const inserted = (text: string, path: readonly string[], key: string): string => {
+        const file = Toml.read(text);
+        file.insert(path, key, int(1));
+        expect(file.text).toBe(setIn(text, [...path, key], int(1)));
+        return file.text;
+    };
+    const refused = (text: string, path: readonly string[], key: string): unknown[] =>
+        refusedOf(Toml.read(text), (file) => {
+            file.insert(path, key, int(1));
+        });
+
+    test('goes where a key put there goes', () => {
+        expect(inserted('a = 0\n', [], 'b')).toBe('a = 0\nb = 1\n');
+        expect(inserted('[t]\n', ['t'], 'x y')).toBe('[t]\n"x y" = 1\n');
+        expect(inserted('t = {}\n', ['t'], 'a')).toBe('t = { a = 1 }\n');
+        expect(inserted('[[p]]\n[[p]]\n', ['p', '1'], 'a')).toBe('[[p]]\n[[p]]\na = 1\n');
+        expect(inserted('[a.b]\n', ['a'], 'c')).toBe('[a.b]\n\n[a]\nc = 1\n');
+    });
+
+    test('is refused where the table has it, or where there is no table', () => {
+        expect(refused('a = 0\n[t]\nx = 1\n', ['t'], 'x')).toEqual(['key_exists', 10, ['t', 'x']]);
+        expect(refused('a = 0\n[t.x]\n', [], 't')).toEqual(['key_exists', 7, ['t']]);
+        expect(refused('a = 0\n', ['a'], 'x')).toEqual(['mismatch', 0, ['a', 'x']]);
+        expect(refused('[[p]]\n', ['p'], 'x')).toEqual(['mismatch', 2, ['p', 'x']]);
+        expect(refused('a = 0\n', ['b'], 'x')).toEqual(['no_path', 0, ['b']]);
+    });
+});
+
+describe('a key renamed in a TOML file', () => {
+    const renamed = (text: string, path: readonly string[], key: string): string => {
+        const file = Toml.read(text);
+        file.rename(path, key);
+        return file.text;
+    };
+
+    test('is written again wherever the file writes it', () => {
+        expect(renamed('a = 1 # one\n', ['a'], 'b')).toBe('b = 1 # one\n');
+        expect(renamed('a = 1\n', ['a'], 'b c')).toBe('"b c" = 1\n');
+        expect(renamed('[t]\nx = 1\n[t.u]\n[v.t]\n', ['t'], 's')).toBe(
+            '[s]\nx = 1\n[s.u]\n[v.t]\n',
+        );
+        expect(renamed('a.b = 1\nc = 2\na."d" = 3\n[x]\n', ['a'], 'e')).toBe(
+            'e.b = 1\nc = 2\ne."d" = 3\n[x]\n',
+        );
+        expect(renamed('[[p]]\nn = 1\n[p.s]\n[[p]]\n', ['p'], 'q')).toBe(
+            '[[q]]\nn = 1\n[q.s]\n[[q]]\n',
+        );
+        expect(renamed('[[p]]\n[p.s]\nx = 1\n', ['p', '0', 's'], 't')).toBe(
+            '[[p]]\n[p.t]\nx = 1\n',
+        );
+        expect(renamed('t = { a.b = 1, c = 2 }\n', ['t', 'a'], "'x'")).toBe(
+            't = { "\'x\'".b = 1, c = 2 }\n',
+        );
+        expect(renamed("'a' = 1\n", ['a'], 'a')).toBe("'a' = 1\n");
+    });
+
+    test('is refused where its table has the key, or it is an item', () => {
+        const refused = (text: string, path: readonly string[], key: string): unknown[] =>
+            refusedOf(Toml.read(text), (file) => {
+                file.rename(path, key);
+            });
+        expect(refused('a = 1\n[b]\n', ['a'], 'b')).toEqual(['key_exists', 7, ['b']]);
+        expect(refused('[t]\na = 1\nb = 2\n', ['t', 'b'], 'a')).toEqual([
+            'key_exists',
+            4,
+            ['t', 'a'],
+        ]);
+        expect(refused('a = [1]\n', ['a', '0'], 'b')).toEqual(['mismatch', 5, ['a', '0']]);
+        expect(refused('[[p]]\n', ['p', '0'], 'b')).toEqual(['mismatch', 2, ['p', '0']]);
+    });
+
+    test('keeps the file as it was read through every edit', () => {
+        const file = Toml.read('a = 1\n');
+        file.put(['b'], int(2));
+        file.rename(['a'], 'c');
+        thrown(() => {
+            file.remove(['x']);
+        });
+        expect([file.original, file.text]).toEqual(['a = 1\n', 'c = 1\nb = 2\n']);
     });
 });
 
@@ -646,8 +795,9 @@ describe('a TOML value reached by a dotted path', () => {
         expect(set('toml', 'on = true\n', ['on'], '1')).toBe('on = "1"\n');
         expect(set('toml', 'a = 1\n', ['b'], '2')).toBe('a = 1\nb = "2"\n');
         expect(set('toml', 'a = 1\n', ['s', 't'], 'x')).toBe('a = 1\n\n[s]\nt = "x"\n');
-        const error = thrown(() => set('toml', '[t]\n', ['t'], 'x'));
-        expect([error.kind, error.at, error.path]).toEqual(['path', 1, ['t']]);
+        expect(set('toml', '[t]\nx = 1\n', ['t'], 'x')).toBe('t = "x"\n');
+        const error = thrown(() => set('toml', '[[t]]\n', ['t', '0'], 'x'));
+        expect([error.kind, error.at, error.path]).toEqual(['mismatch', 2, ['t', '0']]);
         expect(thrown(() => set('toml', 'a = \n', ['a'], 'x')).kind).toBe('toml');
     });
 });

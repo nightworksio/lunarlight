@@ -25,7 +25,7 @@ env.get('TOKEN')?.text; // '${OTHER}', which Compose expands nothing in
 
 const manifest = Toml.read('[package]\nversion = "1.0.0" # bumped by CI\n');
 manifest.set(['package', 'version'], TomlValue.text('1.1.0'));
-manifest.set(['tool', 'app', 'strict'], TomlValue.bool(true));
+manifest.put(['tool', 'app', 'strict'], TomlValue.bool(true));
 manifest.text; // '[package]\nversion = "1.1.0" # bumped by CI\n\n[tool.app]\nstrict = true\n'
 
 get('ini', '[Preferences]\nWebUI\\Port=8080\n', dotted('Preferences.WebUI.Port')); // '8080'
@@ -60,9 +60,11 @@ marker.check(written.replace('value', 'mine')).standing; // 'changed'
   kept as written. A key, a section and a value are written as Qt writes
   them.
 - `Toml` reads a TOML file's structure as a TOML reader does, a table or a
-  key defined twice refused among it, and sets a value at a key path, adds
-  one where the file has none, or takes one out, with every other character
-  as it was. A value is a `TomlValue`: text, an integer within 64 bits as a
+  key defined twice refused among it, and edits it with the edits of the
+  json package's `Session`, which mean what they mean there: `set` a value
+  the file has, `put` one with the keys on the way added, `insert` a key a
+  table lacks, `remove` and `rename`, with every other character as it was,
+  and keeps the text it was read from as `original`. A value is a `TomlValue`: text, an integer within 64 bits as a
   `bigint`, a boolean, or a list of them; a float, a date and a time read as
   none. A key added goes where a person would write it: after the last line
   of its table, as a dotted key from the table that makes it, as an entry of
@@ -83,7 +85,9 @@ marker.check(written.replace('value', 'mine')).standing; // 'changed'
   a hundred thousand by default, and hold what a YAML file is read within.
 - A `ConfigError` names its reason, `kind`, by the word every language uses:
   `too_large` or `too_many_lines` with the `limit` passed, `line_break`,
-  `key`, `path`, `marks`, `body`, `nested`, for a list within a list in an
+  `key`, `path`, `no_path`, `mismatch` and `key_exists`, for a TOML path
+  that names no value, steps into a value of another kind, or adds a key a
+  table has, `marks`, `body`, `nested`, for a list within a list in an
   INI file, or `unclosed`, where a `.env` value would close a quote an
   earlier setting leaves open or an INI line left open would take a new
   key, the yaml package's own kind, or for a TOML reader's refusal the

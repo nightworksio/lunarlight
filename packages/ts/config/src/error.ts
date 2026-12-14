@@ -19,8 +19,10 @@ import {
  * what was asked, `nested` for a list within a list in an INI file, `unclosed` for a `.env` value a
  * quote left open would take, `yaml` for a YAML file the yaml package refuses, whose own kind the
  * error carries, and `toml` for a TOML reader's refusal, whose kind is the `TomlReason` its message
- * says, or for a TOML file `Toml` refuses as a TOML reader would. `path` is also a path a TOML
- * file has no place for a value at, at the first byte that names what is in the way.
+ * says, or for a TOML file `Toml` refuses as a TOML reader would. In a TOML file, at the first byte
+ * that names what is in the way, `no_path` is a path that names no value, `mismatch` one that steps
+ * into a value of another kind or sets an item of an array of tables, and `key_exists` a key added
+ * to a table that has it.
  */
 export type Reason =
     | 'too_large'
@@ -28,6 +30,9 @@ export type Reason =
     | 'line_break'
     | 'key'
     | 'path'
+    | 'no_path'
+    | 'mismatch'
+    | 'key_exists'
     | 'marks'
     | 'body'
     | 'nested'
@@ -42,6 +47,9 @@ const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
     line_break: () => 'what is written into one line holds a line end',
     key: () => 'the format cannot write the key or the section',
     path: () => 'the format cannot name the path',
+    no_path: () => 'the path names no value',
+    mismatch: () => 'the path steps into a value of another kind',
+    key_exists: () => 'the table has that key already',
     marks: () => 'the marks could be read as each other or as nothing',
     body: () => "the region's body holds a line that starts as a mark",
     nested: () => 'a list within a list has no place in an INI file',

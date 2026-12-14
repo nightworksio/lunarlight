@@ -120,7 +120,7 @@ function got(
  * it was. In YAML a value keeps its kind: where the value at the path is an integer or a boolean
  * and `value`, read plainly, is one too, it is written as one; anything else is written as text,
  * and the keys on the way a block mapping does not have are added. In TOML a value keeps its kind
- * the same way, `value` read as a bare value of TOML is, and is set as {@link Toml.set} sets it, the
+ * the same way, `value` read as a bare value of TOML is, and is set as {@link Toml.put} sets it, the
  * keys on the way added.
  *
  * @throws {ConfigError} as {@link get}, and whatever the format's writer refuses the value for
@@ -187,7 +187,7 @@ function written(
         const file = Toml.read(text, limits);
         const fresh = bare(value);
         const kept = fresh !== undefined && fresh.kind === file.get(path)?.kind;
-        file.set(path, kept ? fresh : TomlValue.text(value));
+        file.put(path, kept ? fresh : TomlValue.text(value));
         return file.text;
     }
     try {

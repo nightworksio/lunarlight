@@ -268,13 +268,21 @@ function ours(how: string | undefined, input: Fields): unknown {
     return standing === 'ours' ? { standing, rest } : { standing };
 }
 
+/** The kinds of TOML case that read a file and ask it something. */
+const EDITS = new Set(['read', 'get', 'set', 'put', 'insert', 'remove', 'rename']);
+
 /**
- * A TOML file read, a value of it got, set or taken out; or a TOML reader's refusal, or a program's
- * of a setting, which is always answered as one.
+ * A TOML file read, a value of it got, set, put, inserted, taken out or renamed; or a TOML reader's
+ * refusal, or a program's of a setting, which is always answered as one.
  */
 function toml(how: string | undefined, input: Fields, limits: Limits): unknown {
-    if (how === 'read' || how === 'get' || how === 'set' || how === 'remove') {
-        const { text: written, path: steps, typed } = fields(input, ['text', 'path', 'typed']);
+    if (how !== undefined && EDITS.has(how)) {
+        const {
+            text: written,
+            path: steps,
+            key,
+            typed,
+        } = fields(input, ['text', 'path', 'key', 'typed']);
         const file = Toml.read(text(written), limits);
         const named = () => list(steps).map(text);
         switch (how) {
@@ -291,12 +299,20 @@ function toml(how: string | undefined, input: Fields, limits: Limits): unknown {
             }
             case 'set':
                 file.set(named(), tomlTyped(typed));
-                return file.text;
-            default: {
-                const removed = file.remove(named());
-                return { text: file.text, removed };
-            }
+                break;
+            case 'put':
+                file.put(named(), tomlTyped(typed));
+                break;
+            case 'insert':
+                file.insert(named(), text(key), tomlTyped(typed));
+                break;
+            case 'rename':
+                file.rename(named(), text(key));
+                break;
+            default:
+                file.remove(named());
         }
+        return file.text;
     }
     if (how === 'setting') {
         const { text: written, path: steps } = fields(input, ['text', 'path']);
