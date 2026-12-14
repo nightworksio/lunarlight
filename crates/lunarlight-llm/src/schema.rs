@@ -96,8 +96,9 @@ pub const MOST_ENUM: usize = 1_000;
 pub const MOST_TRIALS: usize = 256;
 
 /// The most steps a check takes by default, a step for each schema applied
-/// to a value of the answer and for each pair of values compared, a string
-/// looked up in an `enum` counted as one: an answer as long as is read,
+/// to a value of the answer, each member looked up by its name and each
+/// pair of values compared, a string looked up in an `enum` counted as one,
+/// as `lunarlight_schema` counts its work: an answer as long as is read,
 /// against a schema of a few unions, takes fewer.
 pub const MOST_STEPS: usize = 1 << 22;
 
