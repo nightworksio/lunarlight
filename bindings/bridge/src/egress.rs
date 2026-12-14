@@ -48,7 +48,6 @@
 use std::net::IpAddr;
 use std::sync::Arc;
 
-use lunarlight_egress::outward::Inward;
 use lunarlight_egress::{Egress as Judge, Hosts, Outward, Resolver, SpecialUse, Unresolved};
 use lunarlight_secret::{SecretText, Segment};
 use lunarlight_socket::{Dial, Handshake};
@@ -186,7 +185,12 @@ impl Egress {
         let desk = Arc::new(Desk::default());
         let judge = Judge::new((), Asked(Arc::clone(&desk)), self.0.clone());
         suspended(desk, async move {
-            let dial = judge.dialing(dial).await.map_err(|why| refusal(&why))?;
+            // The host is told the kind, and words that name no address
+            // and no host.
+            let dial = judge
+                .dialing(dial)
+                .await
+                .map_err(|why| Failure::new(why.kind(), why))?;
             Ok(written(
                 &json!({ "host": dial.host(), "addresses": shown(dial.addresses.as_deref()) }),
             ))
@@ -219,7 +223,7 @@ impl Egress {
             let sent = judge
                 .opening(handshake)
                 .await
-                .map_err(|why| refusal(&why))?;
+                .map_err(|why| Failure::new(why.kind(), why))?;
             Ok(written(&json!({
                 "url": pieces(&sent.url, &handed),
                 "addresses": shown(sent.addresses.as_deref()),
@@ -266,12 +270,6 @@ fn pieces(text: &SecretText, handed: &[Secret]) -> Value {
             ),
     });
     Value::Array(pieces.collect())
-}
-
-/// Why a connection may not be made, as the host is told it: the kind,
-/// and the words, which name no address and no host.
-fn refusal(why: &Inward) -> Failure {
-    Failure::new(why.kind(), why)
 }
 
 /// `addresses` as JSON: each as it is written, or `null` where there are
