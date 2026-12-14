@@ -163,6 +163,10 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   refuses what an encoder would not have written, a missing pad, a space,
   another alphabet, a bit set past the last byte or an odd digit, and
   answers `undefined`, so a value has one spelling.
+- `Sealing` is what a value is sealed for, its purpose and the data it is
+  bound to, and the `Cipher` it is sealed with: `'AES-256-GCM'`, where it
+  names none, or `'ChaCha20-Poly1305'` (`CIPHERS`, `cipherNamed`). The
+  adapter package seals and opens the value.
 - `KeyError` says why a key is refused, by the kind every language names it
   with: `armour`, `encoding`, `json`, `unsupported`, `invalid` or
   `too_large`. It names the secret, never the key. `CryptoError` says why
@@ -179,10 +183,10 @@ most ten.
 
 The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
 `jwk-set/`, `jws/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
-`digest/`, `bucket/`, `rollout/`, `base64/`, `hex/` and `jwk-write/`; those of `sign/`, `verify/`,
-`x509/chain/`, `x5c/` and `vapid/token/` are the adapter's.
-Sealing and the sealed box are the ports of the crate, whose
-implementations are Rust's.
+`digest/`, `bucket/`, `rollout/`, `base64/`, `hex/` and `jwk-write/`;
+those of `sign/`, `verify/`, `seal/`, `open/`, `x509/chain/`, `x5c/` and
+`vapid/token/` are the adapter's. The sealed box is a port of the crate
+whose implementations are Rust's.
 
 ## Lunarlight
 

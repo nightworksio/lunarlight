@@ -26,6 +26,9 @@
  *   written as hex whole or half; {@link bucket}, a subject's stable bucket in an experiment, and
  *   {@link rollout}, whether a percentage rollout reaches a subject, read from one with no modulo
  *   bias.
+ * - {@link Sealing}, what a value is sealed for and the {@link Cipher} it is sealed with,
+ *   AES-256-GCM or ChaCha20-Poly1305, found by its name by {@link cipherNamed}; the value is sealed
+ *   by `@nightworksio/lunarlight-crypto-rustcrypto`.
  * - {@link digestBy}, the digest of bytes by a {@link DigestHash}, SHA-1 or a SHA-2 hash by the name
  *   FIPS 180-4 gives it, found by that name in its case alone by {@link digestHashNamed}: a format
  *   that names the hash of a digest of its own maps its names onto these.
@@ -119,6 +122,7 @@ export {
     type Material,
     PublicKey,
 } from './public.ts';
+export { CIPHERS, type Cipher, type Sealing, cipherNamed } from './sealing.ts';
 export {
     Claims,
     HEADER as VAPID_HEADER,
