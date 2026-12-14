@@ -6,6 +6,15 @@ import { isSegmentValue, percentEncode, percentForm } from '@nightworksio/lunarl
 
 import { ForgeError } from './error.ts';
 
+/**
+ * The most bytes of a repository's path read. GitLab's longest, a top group and twenty subgroups
+ * each of 255 bytes, would be longer, and is not one anybody names.
+ */
+export const MOST_PATH = 1024;
+
+/** The most names a GitLab project's path holds: its top group, 20 subgroups and its own name. */
+export const MOST_GITLAB_NAMES = 22;
+
 /** The most bytes of a tag, a branch or a commit read where it is named in a request. */
 export const MOST_NAME = 1024;
 

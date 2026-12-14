@@ -1,6 +1,6 @@
 // A forge's webhook deliveries: which forge sent one and which event it is, told by its headers,
-// and its push, release, pull request or workflow run read from its body into one model, as the
-// Rust crate's `event` module reads them.
+// and its push, release, pull request, workflow run or issue read from its body into one model, as
+// the Rust crate's `event` module reads them.
 
 import { longerThan, lower } from '@nightworksio/lunarlight-bytes';
 import type { Node } from '@nightworksio/lunarlight-json';
@@ -8,6 +8,7 @@ import type { Node } from '@nightworksio/lunarlight-json';
 import { Account, Person } from './account.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
+import { IssueEvent } from './issue-event.ts';
 import { Commit, Release } from './items.ts';
 import { PullRequest } from './pull.ts';
 import {
@@ -74,10 +75,11 @@ const FORGEJO_RUNS = ['workflow_run_', 'action_run_'];
 
 /**
  * Which of the events read here a delivery is: a push (`push`), a release's (`release`), a pull
- * request's (`pull_request`), a workflow run's (`workflow_run`), or any other, which is not read
- * (`other`).
+ * request's (`pull_request`), a workflow run's (`workflow_run`), an issue's (`issue`: `issues`, and
+ * GitLab's `Issue Hook` and `Confidential Issue Hook` alike, the issue telling whether it is
+ * confidential), or any other, which is not read (`other`).
  */
-export type EventKind = 'push' | 'release' | 'pull_request' | 'workflow_run' | 'other';
+export type EventKind = 'push' | 'release' | 'pull_request' | 'workflow_run' | 'issue' | 'other';
 
 /** Every kind, in the order Rust lists them. */
 export const EVENT_KINDS: readonly EventKind[] = [
@@ -85,6 +87,7 @@ export const EVENT_KINDS: readonly EventKind[] = [
     'release',
     'pull_request',
     'workflow_run',
+    'issue',
     'other',
 ];
 
@@ -101,6 +104,9 @@ function kindOf(forge: Forge, name: string): EventKind {
                 return 'pull_request';
             case 'Pipeline Hook':
                 return 'workflow_run';
+            case 'Issue Hook':
+            case 'Confidential Issue Hook':
+                return 'issue';
             default:
                 return 'other';
         }
@@ -111,6 +117,8 @@ function kindOf(forge: Forge, name: string): EventKind {
         case 'pull_request':
         case WORKFLOW_RUN:
             return name;
+        case 'issues':
+            return 'issue';
         default:
             return forge === 'forgejo' && forgejoRun(name) ? 'workflow_run' : 'other';
     }
@@ -173,7 +181,7 @@ export class EventLimits {
 }
 
 /** A delivery's event, read into one model whichever forge wrote it, or `undefined` for an event of no kind read. */
-export type Event = Push | ReleaseEvent | PullEvent | WorkflowRun;
+export type Event = Push | ReleaseEvent | PullEvent | WorkflowRun | IssueEvent;
 
 /**
  * A webhook delivery, as its headers name it: the forge that sent it and its event.
@@ -272,6 +280,8 @@ export class Delivery {
                 return PullEvent.read(forge, within());
             case 'workflow_run':
                 return WorkflowRun.read(forge, this.#name, within());
+            case 'issue':
+                return IssueEvent.read(forge, within());
             default:
                 return undefined;
         }

@@ -145,6 +145,15 @@ export class Issue {
     }
 
     /**
+     * The issue `fields` describe, as a webhook names one.
+     *
+     * @internal
+     */
+    static of(fields: IssueFields): Issue {
+        return new Issue(fields);
+    }
+
+    /**
      * Each item one page of `forge`'s issues lists, pull requests among them, as a poll weighs it,
      * with the issue where it is one.
      *

@@ -7,6 +7,14 @@ import { flag, members, needed, root, text } from './read.ts';
 /** What a branch is named under, as a reference. */
 export const HEADS = 'refs/heads/';
 
+/**
+ * Whether `sha` is written as a commit's full object id: 40 hexadecimal digits for SHA-1, 64 for
+ * SHA-256, in lower case as git writes them.
+ */
+export function fullSha(sha: string): boolean {
+    return /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(sha);
+}
+
 /** A branch, as any of the forges describes it. */
 export class Branch {
     readonly #name: string;

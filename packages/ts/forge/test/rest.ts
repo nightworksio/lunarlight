@@ -1,0 +1,264 @@
+// The calls of a repository's tags, milestones, deployments, variables, runs, merge queue and
+// alerts, and of an owner's packages and activity, with how each item they find is written, as
+// `crates/lunarlight-forge/tests/vectors/rest.rs` writes them.
+
+import { type Fields, fields, number, optional, text } from '../../tools/vectors.ts';
+import {
+    ALERT_TOOLS,
+    Activity,
+    Alert,
+    type AlertTool,
+    Deployment,
+    DeploymentStatus,
+    type Flow,
+    Milestone,
+    type Owner,
+    Package,
+    type Repository,
+    Tag,
+    Variable,
+} from '../src/index.ts';
+import { account, time, whichOf } from './item.ts';
+
+/** What a call of the rest of a repository may be named. */
+export const REST_CALLS = [
+    'tags',
+    'tag',
+    'milestones',
+    'milestone',
+    'deployments',
+    'deployment_statuses',
+    'variables',
+    'variable',
+    'create_variable',
+    'update_variable',
+    'delete_variable',
+    'rerun',
+    'rerun_failed',
+    'rerun_job',
+    'enqueue',
+    'dequeue',
+    'alerts',
+    'packages',
+    'package_versions',
+    'activity',
+];
+
+/** What a call of an owner's names: the owner, and a package's type and name. */
+const OWNED = ['organization', 'user', 'kind', 'name'];
+
+/** The owner `owned` names, on `asked`'s API, where it names one. */
+function ownerOf(asked: Repository, owned: Fields): Owner | undefined {
+    const [organization, user] = [optional(owned['organization']), optional(owned['user'])];
+    if (organization !== undefined && user === undefined) {
+        return asked.api().organization(organization);
+    }
+    if (organization === undefined && user !== undefined) {
+        return asked.api().user(user);
+    }
+    if (organization === undefined && user === undefined) {
+        return undefined;
+    }
+    throw new TypeError('an owner is an organization or a user');
+}
+
+/** The owner `owned` names, which a call of an owner's names. */
+function namedOwner(asked: Repository, owned: Fields): Owner {
+    const owner = ownerOf(asked, owned);
+    if (owner === undefined) {
+        throw new TypeError('the call names no owner');
+    }
+    return owner;
+}
+
+/** The tool `value` names, where it names one. */
+function toolOf(value: unknown): AlertTool | undefined {
+    const named = optional(value);
+    if (named === undefined) {
+        return undefined;
+    }
+    const tool = ALERT_TOOLS.find((one) => one === named);
+    if (tool === undefined) {
+        throw new TypeError(`no such tool: ${named}`);
+    }
+    return tool;
+}
+
+/** The flow the call `name` of the rest of a repository makes of `value`. */
+export function restFlow(asked: Repository, name: string, value: unknown): Flow<unknown> {
+    switch (name) {
+        case 'tags':
+            fields(value, []);
+            return asked.tags();
+        case 'tag':
+            return asked.tag(text(value));
+        case 'milestones':
+            return asked.milestones(whichOf(fields(value, ['which'])['which']));
+        case 'milestone':
+            return asked.milestone(number(value));
+        case 'deployments':
+            return asked.deployments(optional(fields(value, ['environment'])['environment']));
+        case 'deployment_statuses':
+            return asked.deploymentStatuses(number(value));
+        case 'variables':
+            fields(value, []);
+            return asked.variables();
+        case 'variable':
+            return asked.variable(text(value));
+        case 'create_variable':
+        case 'update_variable': {
+            const { name: called, value: held } = fields(value, ['name', 'value']);
+            return name === 'create_variable'
+                ? asked.createVariable(text(called), text(held))
+                : asked.updateVariable(text(called), text(held));
+        }
+        case 'delete_variable':
+            return asked.deleteVariable(text(value));
+        case 'rerun':
+            return asked.rerun(number(value));
+        case 'rerun_failed':
+            return asked.rerunFailed(number(value));
+        case 'rerun_job':
+            return asked.rerunJob(number(value));
+        case 'enqueue': {
+            const { number: pull, head } = fields(value, ['number', 'head']);
+            return asked.enqueue(number(pull), text(head));
+        }
+        case 'dequeue':
+            return asked.dequeue(number(value));
+        case 'alerts': {
+            const { tool, which } = fields(value, ['tool', 'which']);
+            return asked.alerts(whichOf(which), toolOf(tool));
+        }
+        case 'packages': {
+            const owned = fields(value, OWNED);
+            const kind = optional(owned['kind']);
+            const owner = ownerOf(asked, owned);
+            return owner === undefined ? asked.packages(kind) : owner.packages(kind);
+        }
+        case 'package_versions': {
+            const owned = fields(value, OWNED);
+            const kind = optional(owned['kind']) ?? '';
+            const called = optional(owned['name']) ?? '';
+            return namedOwner(asked, owned).packageVersions(kind, called);
+        }
+        case 'activity':
+            return namedOwner(asked, fields(value, OWNED)).activity();
+        default:
+            throw new TypeError(`a call of the rest of a repository is not ${name}`);
+    }
+}
+
+/**
+ * An item of the rest of a repository or an owner, as a vector writes it, or nothing where it is
+ * none.
+ */
+export function restWritten(found: unknown): unknown {
+    if (found instanceof Tag) {
+        return {
+            name: found.name(),
+            commit: found.commit(),
+            message: found.message() ?? null,
+            created: time(found.created()),
+        };
+    }
+    if (found instanceof Milestone) {
+        return {
+            number: found.number(),
+            title: found.title(),
+            description: found.description() ?? null,
+            state: found.state(),
+            due: found.due() ?? null,
+            open_issues: found.openIssues() ?? null,
+            closed_issues: found.closedIssues() ?? null,
+            url: found.url() ?? null,
+            created: time(found.created()),
+            updated: time(found.updated()),
+            closed: time(found.closed()),
+        };
+    }
+    if (found instanceof Deployment) {
+        return {
+            id: found.id(),
+            environment: found.environment(),
+            production: found.production(),
+            ref: found.reference() ?? null,
+            sha: found.sha() ?? null,
+            task: found.task() ?? null,
+            description: found.description() ?? null,
+            creator: account(found.creator()),
+            state: found.state() ?? null,
+            said: found.said() ?? null,
+            environment_url: found.environmentUrl() ?? null,
+            log_url: found.logUrl() ?? null,
+            created: time(found.created()),
+            updated: time(found.updated()),
+        };
+    }
+    if (found instanceof DeploymentStatus) {
+        return {
+            id: found.id(),
+            state: found.state(),
+            said: found.said(),
+            description: found.description() ?? null,
+            environment_url: found.environmentUrl() ?? null,
+            log_url: found.logUrl() ?? null,
+            creator: account(found.creator()),
+            created: time(found.created()),
+        };
+    }
+    if (found instanceof Variable) {
+        return {
+            name: found.name(),
+            value: found.value() ?? null,
+            created: time(found.created()),
+            updated: time(found.updated()),
+        };
+    }
+    if (found instanceof Alert) {
+        return {
+            tool: found.tool(),
+            number: found.number(),
+            state: found.state(),
+            said: found.said(),
+            severity: found.severity() ?? null,
+            rule: found.rule() ?? null,
+            summary: found.summary() ?? null,
+            package: found.package() ?? null,
+            ecosystem: found.ecosystem() ?? null,
+            path: found.path() ?? null,
+            resolution: found.resolution() ?? null,
+            url: found.url(),
+            created: time(found.created()),
+            updated: time(found.updated()),
+            closed: time(found.closed()),
+        };
+    }
+    if (found instanceof Package) {
+        return {
+            id: found.id(),
+            name: found.name(),
+            kind: found.kind(),
+            version: found.version() ?? null,
+            tags: found.tags(),
+            repository: found.repository() ?? null,
+            url: found.url() ?? null,
+            created: time(found.created()),
+            updated: time(found.updated()),
+        };
+    }
+    if (found instanceof Activity) {
+        return {
+            id: found.id(),
+            said: found.said(),
+            action: found.action() ?? null,
+            actor: account(found.actor()),
+            repository: found.repository() ?? null,
+            repository_id: found.repositoryId() ?? null,
+            ref: found.reference() ?? null,
+            ref_kind: found.referenceKind() ?? null,
+            created: time(found.created()),
+        };
+    }
+    return undefined;
+}

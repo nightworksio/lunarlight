@@ -59,11 +59,24 @@ describe('a webhook delivery', () => {
             ['X-Gitea-Event', 'workflow_run', 'workflow_run'],
             ['X-Gitlab-Event', 'push', 'other'],
             ['X-Gitlab-Event', 'Pipeline Hook', 'workflow_run'],
+            ['X-GitHub-Event', 'issues', 'issue'],
+            ['X-Forgejo-Event', 'issues', 'issue'],
+            ['X-GitHub-Event', 'issue', 'other'],
+            ['X-Gitlab-Event', 'Issue Hook', 'issue'],
+            ['X-Gitlab-Event', 'Confidential Issue Hook', 'issue'],
+            ['X-Gitlab-Event', 'issues', 'other'],
         ];
         for (const [header, name, kind] of cases) {
             expect(Delivery.fromHeaders([[header, name]]).kind()).toBe(kind);
         }
-        expect(EVENT_KINDS).toEqual(['push', 'release', 'pull_request', 'workflow_run', 'other']);
+        expect(EVENT_KINDS).toEqual([
+            'push',
+            'release',
+            'pull_request',
+            'workflow_run',
+            'issue',
+            'other',
+        ]);
         expect(RELEASE_ACTIONS).toEqual(['published', 'edited', 'deleted', 'other']);
         expect(PULL_ACTIONS).toEqual(['opened', 'reopened', 'pushed', 'closed', 'merged', 'other']);
     });

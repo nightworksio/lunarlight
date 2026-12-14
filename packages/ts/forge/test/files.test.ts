@@ -160,6 +160,9 @@ describe('files on a branch', () => {
             'Read what the branch holds now, then write again against it.',
         );
         expect(todo('not_a_file')).toBe('Name the path of a file.');
-        expect(todo('missing')).toBe('Make the branch, or name one that is there.');
+        expect(todo('missing')).toBe('Make the branch, or name what is there.');
+        expect(todo('declined')).toBe(
+            'Read what the forge said of it, put that right, then ask again.',
+        );
     });
 });

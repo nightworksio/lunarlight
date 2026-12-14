@@ -84,7 +84,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // was not reached, or every item listed handed back judged fresh or not, and GitLab's issues
     // asked without the confidential; its links, its flows, its timestamps and the poll's reading
     // are `http`'s, base64 `bytes`', a JWS `crypto`'s, and a moment's date `calendar`'s.
-    forge: 20_450,
+    // Raised for a repository's tags followed to their commits, its milestones, deployments and
+    // their statuses, CI variables, runs started again, merge queue and security alerts, GitHub's
+    // GraphQL mutations and GitLab's query of vulnerabilities written out whole, an owner's
+    // packages and activity, and a webhook's issue event, each read as the Rust crate reads it.
+    forge: 29_000,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 9_500,
     // The reader of a glob into its steps, the matcher that walks a path once, the sweep that

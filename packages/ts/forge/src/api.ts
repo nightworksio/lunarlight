@@ -33,20 +33,12 @@ import {
     publicApi,
 } from './forge.ts';
 import type { Create } from './flow.ts';
-import { MOST_NUMBER, escaped } from './names.ts';
+import { MOST_GITLAB_NAMES, MOST_NUMBER, MOST_PATH, escaped } from './names.ts';
+import { type Owner, organization, user } from './owner.ts';
 import { Repository } from './repository.ts';
 
 /** The JSON the forges other than GitHub answer in, and every body is sent as. */
 const JSON_MEDIA = 'application/json';
-
-/**
- * The most bytes of a repository's path read. GitLab's longest, a top group and twenty subgroups
- * each of 255 bytes, would be longer, and is not one anybody names.
- */
-export const MOST_PATH = 1024;
-
-/** The most names a GitLab project's path holds: its top group, 20 subgroups and its own name. */
-export const MOST_GITLAB_NAMES = 22;
 
 /**
  * The token an API's requests carry, checked when it was given: whether it is a job's, which GitLab
@@ -230,6 +222,28 @@ export class Api {
             throw new ForgeError('bad_repository');
         }
         return new Repository(this, String(id), `${this.#base}/projects/${String(id)}`);
+    }
+
+    /**
+     * The organization `login` names: on GitLab the group at the full path `login`, such as
+     * `group/subgroup`, written as one segment, as GitLab names a group by its path.
+     *
+     * @throws {ForgeError} `bad_name` where `login` is empty, `.` or `..`, longer than is read, or
+     *   holds a `/`, or on GitLab where it holds a name that is empty, `.` or `..`, or more names
+     *   than a group's path, one fewer than {@link MOST_GITLAB_NAMES}
+     */
+    organization(login: string): Owner {
+        return organization(this, login);
+    }
+
+    /**
+     * The user `login` names.
+     *
+     * @throws {ForgeError} `bad_name` where `login` is empty, `.` or `..`, longer than is read, or
+     *   holds a `/`
+     */
+    user(login: string): Owner {
+        return user(this, login);
     }
 
     /**

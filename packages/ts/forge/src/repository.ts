@@ -3,9 +3,10 @@
 import { longerThan } from '@nightworksio/lunarlight-bytes';
 import { type HttpRequest, percentForm } from '@nightworksio/lunarlight-http';
 
+import { type Alert, type AlertTool, githubAlerts } from './alert.ts';
 import type { Api, NewIssue, NewPull, NewRelease } from './api.ts';
 import { type Sent, bodyOf } from './body.ts';
-import { Branch, HEADS } from './branch.ts';
+import { Branch, HEADS, fullSha } from './branch.ts';
 import { Check, Checking, Requiring } from './check.ts';
 import {
     type Change,
@@ -19,11 +20,30 @@ import {
 import { Entry } from './tree.ts';
 import { ForgeError } from './error.ts';
 import { type Forge, type Which, sizedBy, stateOf } from './forge.ts';
-import { Create, Get } from './flow.ts';
+import {
+    type Deployment,
+    type DeploymentStatus,
+    deploymentStatuses,
+    deployments,
+} from './deployment.ts';
+import { Acting, Create, Get } from './flow.ts';
 import { Comment, Commit, Issue, Release } from './items.ts';
 import { PullRequest } from './pull.ts';
 import { Keeping, type On } from './keep.ts';
 import { Listing } from './listing.ts';
+import { type Milestone, milestone, milestones } from './milestone.ts';
+import { type Package, projectPackages } from './package.ts';
+import { type Queueing, dequeue, enqueue } from './queue.ts';
+import { type Tag, type Tagging, tag, tags } from './tag.ts';
+import {
+    type Variable,
+    createVariable,
+    deleteVariable,
+    updateVariable,
+    variable,
+    variables,
+} from './variable.ts';
+import { Vulnerabilities } from './vulnerabilities.ts';
 import { MOST_NAME, blank, escaped, marked, numbered, queried, segment } from './names.ts';
 
 /** What a GitLab merge request's title of a draft starts with, which is how one is opened as a draft. */
@@ -81,7 +101,7 @@ export class Repository {
         }[forge];
         const since = forge === 'gitlab' ? 'updated_after' : 'since';
         return Listing.weighing(
-            this,
+            this.#api,
             this.#url + tail,
             (on, body) => Issue.weighed(on, body),
             since,
@@ -148,7 +168,7 @@ export class Repository {
             gitlab: `/merge_requests?state=${state}&order_by=updated_at&sort=desc&per_page=${size}`,
             forgejo: `/pulls?state=${state}&sort=recentupdate&limit=${size}`,
         }[forge];
-        return Listing.weighing(this, this.#url + tail, (on, body) =>
+        return Listing.weighing(this.#api, this.#url + tail, (on, body) =>
             PullRequest.weighed(on, body),
         );
     }
@@ -213,7 +233,7 @@ export class Repository {
             gitlab: `/repository/commits?per_page=${size}`,
             forgejo: `/commits?limit=${size}&stat=false&verification=false&files=false`,
         }[forge];
-        const listing = Listing.weighing(this, this.#url + tail, (on, body) =>
+        const listing = Listing.weighing(this.#api, this.#url + tail, (on, body) =>
             Commit.weighed(on, body),
         );
         if (reference === undefined) {
@@ -245,7 +265,7 @@ export class Repository {
     releases(): Listing<Release> {
         const forge = this.forge();
         const first = `${this.#url}/releases?${sizedBy(forge)}=${this.#size()}`;
-        return Listing.weighing(this, first, (on, body) => Release.weighed(on, body));
+        return Listing.weighing(this.#api, first, (on, body) => Release.weighed(on, body));
     }
 
     /**
@@ -403,7 +423,7 @@ export class Repository {
      */
     createBranch(name: string, from: string): Create<Branch> {
         segment(name);
-        if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(from)) {
+        if (!fullSha(from)) {
             throw new ForgeError('bad_name');
         }
         const forge = this.forge();
@@ -443,7 +463,7 @@ export class Repository {
             const query = forge === 'github' ? 'recursive=1' : `recursive=true&per_page=${size}`;
             tail = `/git/trees/${segment(reference)}${at}?${query}`;
         }
-        return new Listing(this, this.#url + tail, (on, body) => Entry.page(on, below ?? '', body));
+        return new Listing(this.#api, this.#url + tail, (on, body) => Entry.page(on, below ?? '', body));
     }
 
     /**
@@ -464,7 +484,7 @@ export class Repository {
         const runs =
             forge === 'github'
                 ? new Listing(
-                      this,
+                      this.#api,
                       `${this.#url}/commits/${named}/check-runs?per_page=${String(size)}`,
                       (_, body) => Check.runs(body),
                   )
@@ -477,7 +497,7 @@ export class Repository {
         }
         return new Checking(
             runs,
-            new Listing(this, this.#url + tail, (on, body) => Check.statuses(on, body)),
+            new Listing(this.#api, this.#url + tail, (on, body) => Check.statuses(on, body)),
         );
     }
 
@@ -492,7 +512,7 @@ export class Repository {
         const branch =
             this.forge() === 'gitlab' ? `/repository/branches/${named}` : `/branches/${named}`;
         const first = `${this.#url}/rules/branches/${named}?per_page=${String(this.#size())}`;
-        const rules = new Listing(this, first, (_, body) => Requiring.rules(body));
+        const rules = new Listing(this.#api, first, (_, body) => Requiring.rules(body));
         return new Requiring(this, this.#get(branch), rules);
     }
 
@@ -524,8 +544,227 @@ export class Repository {
             tail = `/issues/${number}/comments`;
         }
         const line = `<!-- ${marker} -->`;
-        const list = new Listing(this, this.#url + tail, (at, body) => Comment.page(at, body));
+        const list = new Listing(this.#api, this.#url + tail, (at, body) => Comment.page(at, body));
         return new Keeping(this, on, author, line, `${text}\n\n${line}`, list);
+    }
+
+    /**
+     * The flow that lists the tags: GitHub as it orders them, by name, GitLab the last changed
+     * first, and Forgejo the newest first.
+     */
+    tags(): Listing<Tag> {
+        return tags(this);
+    }
+
+    /**
+     * The flow that reads the tag `name`: it, or nothing where there is none.
+     *
+     * @throws {ForgeError} `bad_name` where `name` is empty, longer than is read, or holds a name
+     *   between its `/`s that is empty, `.` or `..`
+     */
+    tag(name: string): Tagging {
+        return tag(this, name);
+    }
+
+    /**
+     * The flow that lists the milestones `which` names, as each forge orders them: GitHub by when
+     * each is due, the soonest first, GitLab and Forgejo the first made first.
+     */
+    milestones(which: Which): Listing<Milestone> {
+        return milestones(this, which);
+    }
+
+    /**
+     * The flow that reads the milestone `number`: it, or nothing where there is none. GitLab reads
+     * a milestone by an id of its instance, so there its listing is asked for the one with the
+     * number.
+     *
+     * @throws {ForgeError} `bad_name` where `number` is no whole number of none or more up to
+     *   `MOST_NUMBER`
+     */
+    milestone(number: number): Get<Milestone> {
+        return milestone(this, number);
+    }
+
+    /**
+     * The flow that lists its deployments, the newest first, to the environment `environment` alone
+     * where it names one.
+     *
+     * @throws {ForgeError} `unsupported` on Forgejo, which has no deployments, and `bad_name` where
+     *   `environment` is empty or longer than is read
+     */
+    deployments(environment?: string): Listing<Deployment> {
+        return deployments(this, environment);
+    }
+
+    /**
+     * The flow that lists the statuses of the GitHub deployment `id`, the newest first: the states
+     * it reached.
+     *
+     * @throws {ForgeError} `unsupported` on GitLab, whose deployment holds its one state itself, and
+     *   on Forgejo, which has no deployments; and `bad_name` where `id` is no whole number of none
+     *   or more up to `MOST_NUMBER`
+     */
+    deploymentStatuses(id: number): Listing<DeploymentStatus> {
+        return deploymentStatuses(this, id);
+    }
+
+    /**
+     * The flow that lists its CI variables: GitHub's and Forgejo's Actions variables, GitLab's
+     * project variables. GitHub lists at most 30 of them on a page, whatever a page asks for, and
+     * leads to the next.
+     */
+    variables(): Listing<Variable> {
+        return variables(this);
+    }
+
+    /**
+     * The flow that reads the variable `name`: it, or nothing where there is none.
+     *
+     * @throws {ForgeError} `bad_name` where `name` is empty, `.` or `..`, or longer than is read
+     */
+    variable(name: string): Get<Variable> {
+        return variable(this, name);
+    }
+
+    /**
+     * The flow that makes the variable `name`, holding `value`, sent as a `Secret` body. Each forge
+     * refuses one that is there.
+     *
+     * @throws {ForgeError} as {@link Repository.variable} says
+     */
+    createVariable(name: string, value: string): Acting {
+        return createVariable(this, name, value);
+    }
+
+    /**
+     * The flow that sets the variable `name`, which is there, to hold `value`, sent as a `Secret`
+     * body.
+     *
+     * @throws {ForgeError} as {@link Repository.variable} says
+     */
+    updateVariable(name: string, value: string): Acting {
+        return updateVariable(this, name, value);
+    }
+
+    /**
+     * The flow that removes the variable `name`.
+     *
+     * @throws {ForgeError} as {@link Repository.variable} says
+     */
+    deleteVariable(name: string): Acting {
+        return deleteVariable(this, name);
+    }
+
+    /**
+     * The flow that starts every job of the run `id` again: GitHub's workflow run, or Forgejo's,
+     * once it has ended.
+     *
+     * @throws {ForgeError} `unsupported` on GitLab, which starts a pipeline's failed and cancelled
+     *   jobs again but not those that passed, as {@link Repository.rerunFailed} asks, and
+     *   `bad_name` where `id` is no whole number of none or more up to `MOST_NUMBER`
+     */
+    rerun(id: number): Acting {
+        const named = numbered(id);
+        if (this.forge() === 'gitlab') {
+            throw new ForgeError('unsupported');
+        }
+        return this.#act(`/actions/runs/${named}/rerun`);
+    }
+
+    /**
+     * The flow that starts the jobs of the run `id` that failed again, with the jobs that depend on
+     * them: GitHub's `rerun-failed-jobs`, and GitLab's retry of a pipeline, which starts its
+     * cancelled jobs again too.
+     *
+     * @throws {ForgeError} `unsupported` on Forgejo, which starts a whole run again or one job, and
+     *   `bad_name` where `id` is no whole number of none or more up to `MOST_NUMBER`
+     */
+    rerunFailed(id: number): Acting {
+        const named = numbered(id);
+        const forge = this.forge();
+        if (forge === 'forgejo') {
+            throw new ForgeError('unsupported');
+        }
+        return this.#act(
+            forge === 'gitlab'
+                ? `/pipelines/${named}/retry`
+                : `/actions/runs/${named}/rerun-failed-jobs`,
+        );
+    }
+
+    /**
+     * The flow that starts the job `id` again, with the jobs that depend on it on GitHub and
+     * Forgejo: a job is named by its id in the repository on each, as GitHub's
+     * `actions/jobs/{id}/rerun`, GitLab's `jobs/{id}/retry` and Forgejo's `actions/jobs/{id}/rerun`
+     * name it. A Gitea names a job below its run, and answers this one as not there.
+     *
+     * @throws {ForgeError} `bad_name` where `id` is no whole number of none or more up to
+     *   `MOST_NUMBER`
+     */
+    rerunJob(id: number): Acting {
+        const named = numbered(id);
+        return this.#act(
+            this.forge() === 'gitlab' ? `/jobs/${named}/retry` : `/actions/jobs/${named}/rerun`,
+        );
+    }
+
+    /**
+     * The flow that hands the pull request `number` to the merge queue of its base, on the
+     * condition that its head is `head`, a full sha: the forge refuses it where the branch has
+     * moved on. GitHub's merge queue takes it through GitHub's GraphQL API, the pull request read
+     * first for the id that API names it by; GitLab adds the merge request to its train once its
+     * pipeline passes, as GitHub's queue waits for its checks.
+     *
+     * @throws {ForgeError} `unsupported` on Forgejo, which has no merge queue, and `bad_name` where
+     *   `number` is no whole number of none or more up to `MOST_NUMBER` or `head` is not a full sha
+     *   in lower case
+     */
+    enqueue(number: number, head: string): Queueing {
+        return enqueue(this, number, head);
+    }
+
+    /**
+     * The flow that takes the pull request `number` out of its merge queue: through GitHub's
+     * GraphQL API, or by cancelling the merge request's automatic merge on GitLab, which takes it
+     * off its train, the way a GitLab before 19.5 does it where the newer is not routed.
+     *
+     * @throws {ForgeError} as {@link Repository.enqueue} says, but for the head
+     */
+    dequeue(number: number): Queueing {
+        return dequeue(this, number);
+    }
+
+    /**
+     * The flow that lists its security alerts, the open ones alone where `which` says, raised by
+     * `tool`, or by any tool where it names none, the newest raised first: GitHub's code scanning,
+     * Dependabot or secret scanning alerts, and GitLab's vulnerabilities, which GitLab lists
+     * through its GraphQL API alone and to GitLab Ultimate alone.
+     *
+     * @throws {ForgeError} `unsupported` on Forgejo, which raises none; on GitHub for every tool, as
+     *   it lists one at a time, and for a tool it has not; and for a GitLab project named by its
+     *   number, as GitLab's GraphQL API names a project by its path alone
+     */
+    alerts(which: Which, tool?: AlertTool): Listing<Alert> | Vulnerabilities {
+        return this.forge() === 'gitlab'
+            ? new Vulnerabilities(this, tool, which)
+            : githubAlerts(this, tool, which);
+    }
+
+    /**
+     * The flow that lists each version of a GitLab project's packages of the type `kind`, or of
+     * every type where it names none, the newest first.
+     *
+     * @throws {ForgeError} `unsupported` on GitHub and Forgejo, where a package is its owner's,
+     *   which `Owner.packages` lists, and `bad_name` where `kind` is empty or longer than is read
+     */
+    packages(kind?: string): Listing<Package> {
+        return projectPackages(this, kind);
+    }
+
+    /** The flow that posts to `tail` below it, with no body. */
+    #act(tail: string): Acting {
+        return new Acting(this.forge(), this.#api.request('POST', this.#url + tail));
     }
 
     /** How many items a page of its listings asks for. */

@@ -1,5 +1,5 @@
-// The flows that read or make one item, each a `Flow` of the http package: it asks for its request
-// to be sent, reads the answer, and sends nothing itself.
+// The flows that read or make one item, or ask the forge to do one thing, each a `Flow` of the
+// http package: it asks for its request to be sent, reads the answer, and sends nothing itself.
 
 import {
     type Flow,
@@ -10,7 +10,7 @@ import {
     run,
 } from '@nightworksio/lunarlight-http';
 
-import { checked, written } from './answer.ts';
+import { checked, checkedBody, written } from './answer.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
 
@@ -100,6 +100,49 @@ export class Create<T> implements Flow<T> {
 
     /** What the flow finds, each request sent by `send`, as `run` of the http package finds it. */
     run(send: Send): Promise<T> {
+        return run(this, send);
+    }
+}
+
+/**
+ * The flow that asks the forge to do something and reads only whether it did: a run or a job
+ * started again, a variable written or removed.
+ *
+ * Its request is not said to be repeatable: a run started again twice runs twice.
+ */
+export class Acting implements Flow<undefined> {
+    readonly #forge: Forge;
+    readonly #request: HttpRequest;
+
+    /**
+     * The flow that sends `request` and reads whether the forge did what it asks.
+     *
+     * @internal
+     */
+    constructor(forge: Forge, request: HttpRequest) {
+        this.#forge = forge;
+        this.#request = request;
+    }
+
+    start(): HttpRequest {
+        return this.#request;
+    }
+
+    /**
+     * @throws {ForgeError} `missing` where what it names is not there, or the token may not see
+     *   it, as each forge answers both with `404`; and where the forge refuses otherwise, as any
+     *   answer is refused. What the forge answered beside a success is not read.
+     */
+    answer(response: HttpResponse): Step<undefined> {
+        if (response.status === 404) {
+            throw new ForgeError('missing', { status: response.status });
+        }
+        checkedBody(this.#forge, response);
+        return { act: 'done', found: undefined };
+    }
+
+    /** What the flow finds, each request sent by `send`, as `run` of the http package finds it. */
+    run(send: Send): Promise<undefined> {
         return run(this, send);
     }
 }

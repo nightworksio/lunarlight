@@ -27,6 +27,7 @@ export type Kind =
     | 'not_an_event'
     | 'no_token'
     | 'unsigned'
+    | 'declined'
     | 'answered'
     | 'unanswered';
 
@@ -50,10 +51,11 @@ const SAYS: Readonly<Record<Kind, string>> = {
     rate_limited: "the forge's rate limit was reached",
     not_a_file: 'what is at the path is not a file',
     conflict: 'the branch holds other than the write expected',
-    missing: 'the repository, the branch or the commit the write names is not there',
+    missing: 'what the write names is not there',
     not_an_event: "the delivery's headers name no forge's event",
     no_token: 'the forge answered with no token a header can carry',
     unsigned: "the app's JWT could not be signed",
+    declined: 'the forge declined to do what was asked',
     answered: 'the forge answered with a status that is no answer to what was asked',
     unanswered: 'nothing answered',
 };
@@ -116,9 +118,15 @@ function explained(kind: Kind): readonly [string, string, string] {
             ];
         case 'missing':
             return [
-                'The repository, the branch or the commit the write names is not there.',
+                'What the write names is not there: the repository, the branch, the commit, the run, the job, the variable or the pull request.',
                 'Nothing was written.',
-                'Make the branch, or name one that is there.',
+                'Make the branch, or name what is there.',
+            ];
+        case 'declined':
+            return [
+                'The forge declined to do what was asked.',
+                'Nothing was done.',
+                'Read what the forge said of it, put that right, then ask again.',
             ];
         case 'unsupported':
             return [

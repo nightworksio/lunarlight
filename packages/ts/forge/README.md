@@ -3,7 +3,9 @@
 GitHub's, GitLab's and Forgejo's REST APIs as requests and answers: issues,
 pull requests, commits and releases read page by page, the issues, pull
 requests, releases and comments a caller makes, the files on a branch,
-read and written by compare-and-set, and what CI said of a commit, each
+read and written by compare-and-set, what CI said of a commit, and a
+repository's tags, milestones, deployments, CI variables, runs, merge queue
+and security alerts, and an owner's packages and activity, each
 asked the same way of every forge
 and answered with the same types. Nothing here sends a request:
 each call is a flow that hands over the requests and reads the answers, so
@@ -98,6 +100,33 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   is, and one is made where none is within the listing's limits. Anyone who
   may comment may write the marker too, so a comment of anyone else is
   passed over and never edited.
+- A repository lists its `Tag`s and reads one, an annotated tag followed
+  through each tag object to its commit by a `Tagging`; lists and reads its
+  `Milestone`s, a due date written `YYYY-MM-DD`; lists GitHub's and
+  GitLab's `Deployment`s and a GitHub deployment's `DeploymentStatus`es,
+  each state read into one `DeploymentState` with the forge's own word kept;
+  lists, reads, makes, sets and removes its CI `Variable`s, a value shown by
+  its length alone in its JSON and sent as a `Secret` body; and starts a run,
+  its failed jobs or one job again, an `Acting` that reads only whether the
+  forge did it. Forgejo has no deployments, and refuses them as
+  `unsupported`.
+- `enqueue` hands a pull request to the merge queue of its base on the
+  condition that its head is the full sha given, and `dequeue` takes it
+  out, a `Queueing`: GitHub's through its GraphQL API, the pull request read
+  first for the id that API names it by, and GitLab's merge trains, a GitLab
+  before 19.5 asked its older cancel where the newer is not routed. Forgejo
+  has no queue. A refusal a forge writes in a success's body, as GraphQL's
+  errors are, is `declined`, saying what it said.
+- `alerts` lists a repository's security `Alert`s, each read into one
+  `AlertTool`, `AlertState` and `Severity`: GitHub's code scanning,
+  Dependabot or secret scanning alerts, one tool at a time, and GitLab's
+  `Vulnerabilities` through its GraphQL API, page by page by the cursor each
+  ends at. A secret scanning alert's secret is never read into one. Forgejo
+  raises none.
+- `Api.organization` and `Api.user` name an `Owner`, a GitLab group by its
+  full path. An owner lists its `Package`s, GitHub's one type at a time with
+  each package's versions apart, and its `Activity`, as each forge lists
+  them; what a forge lists not of an owner is refused as `unsupported`.
 - `Delivery.fromHeaders` tells which forge sent a webhook delivery and
   which `EventKind` it is, by `X-Forgejo-Event`, `X-Gitea-Event`,
   `X-Gitlab-Event` and `X-GitHub-Event` in that order, as Forgejo and Gitea
@@ -107,8 +136,9 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   reference, the commits before and after, its `PushedCommit`s, every path
   they changed and whether the forge cut the list short (GitHub lists at
   most `GITHUB_PUSHED` and says nothing of the rest; GitLab and Forgejo
-  say how many were pushed), a `ReleaseEvent`, a `PullEvent` or a
-  `WorkflowRun`, each action read into one with the forge's own word kept
+  say how many were pushed), a `ReleaseEvent`, a `PullEvent`, a
+  `WorkflowRun` or an `IssueEvent`, GitLab's `Issue Hook` and `Confidential
+  Issue Hook` alike, each action read into one with the forge's own word kept
   in `said()`; an event of no kind read is `undefined`, its body unread.
   Whether the delivery came from its forge is the webhook package's to
   verify, by the scheme of the forge its headers name (`github`, `gitlab`

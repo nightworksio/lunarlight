@@ -16,7 +16,7 @@ import {
 } from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
-import type { Repository } from './repository.ts';
+import type { Api } from './api.ts';
 import { checked } from './answer.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
@@ -67,7 +67,7 @@ type Weigher<T> = (forge: Forge, body: string) => readonly Weighed<T>[];
 
 /**
  * The flow of a listing: every item, in the order the forge lists them, page by page, or nothing
- * where the forge has no such repository, or shows none to the token.
+ * where the forge has no such repository or owner, or shows none to the token.
  *
  * The next page is the one the page's `Link` names as `next`, read as RFC 8288 writes it, wherever
  * among its links and in whatever case, and only below the API it was asked of, where its token
@@ -77,7 +77,7 @@ type Weigher<T> = (forge: Forge, body: string) => readonly Weighed<T>[];
  * than were asked for. A page that lists nothing ends the listing.
  */
 export class Listing<T> implements Flow<Listed<T> | undefined> {
-    readonly #repository: Repository;
+    readonly #api: Api;
     readonly #first: string;
     readonly #read: PageReader<T>;
     readonly #since: string | undefined;
@@ -91,22 +91,22 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     #found: T[] = [];
 
     /**
-     * The listing of `first`, the URL of its first page, each page read by `read`, which answers
-     * the items it lists that are asked for, how many it lists in all, and where the listing stands
-     * after it; `since` names the query
-     * parameter that asks for the items changed since a moment, where the listing has one; and
-     * `weigh` weighs each item a page lists, where a poll can read the listing back.
+     * The listing of `first`, the URL of its first page below `api`, each page read by `read`,
+     * which answers the items it lists that are asked for, how many it lists in all, and where the
+     * listing stands after it; `since` names the query parameter that asks for the items changed
+     * since a moment, where the listing has one; and `weigh` weighs each item a page lists, where a
+     * poll can read the listing back.
      *
      * @internal
      */
     constructor(
-        repository: Repository,
+        api: Api,
         first: string,
         read: PageReader<T>,
         since?: string,
         weigh?: Weigher<T>,
     ) {
-        this.#repository = repository;
+        this.#api = api;
         this.#first = first;
         this.#read = read;
         this.#since = since;
@@ -121,7 +121,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * @internal
      */
     static weighing<T>(
-        repository: Repository,
+        api: Api,
         first: string,
         weigh: Weigher<T>,
         since?: string,
@@ -130,7 +130,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
             const all = weigh(forge, body);
             return [all.flatMap(([, item]) => (item === undefined ? [] : [item])), all.length];
         };
-        return new Listing(repository, first, read, since, weigh);
+        return new Listing(api, first, read, since, weigh);
     }
 
     /**
@@ -204,7 +204,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      */
     asking(name: string, value: string): Listing<T> {
         const first = `${this.#first}&${name}=${value}`;
-        return new Listing(this.#repository, first, this.#read, this.#since, this.#weigh);
+        return new Listing(this.#api, first, this.#read, this.#since, this.#weigh);
     }
 
     start(): HttpRequest {
@@ -222,13 +222,13 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         if (this.#pages === 1 && response.status === 404) {
             return { act: 'done', found: undefined };
         }
-        const forge = this.#repository.forge();
+        const forge = this.#api.forge();
         const [items, listed, end] = this.#read(forge, checked(forge, response));
         this.#found.push(...items);
         if (end === 'cut') {
             return { act: 'done', found: this.#done(false) };
         }
-        const limits = this.#repository.api().readWithin();
+        const limits = this.#api.readWithin();
         const next =
             end === 'last' ? undefined : this.next(response, listed, this.#url, this.#pages);
         if (next === undefined) {
@@ -252,7 +252,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * @internal
      */
     forge(): Forge {
-        return this.#repository.forge();
+        return this.#api.forge();
     }
 
     /**
@@ -270,7 +270,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * @internal
      */
     request(url: SecretText): HttpRequest {
-        return this.#repository.api().request('GET', url);
+        return this.#api.request('GET', url);
     }
 
     /**
@@ -280,7 +280,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * @throws {ForgeError} where the forge refused the page, or answered one too long
      */
     body(response: HttpResponse): string {
-        return checked(this.#repository.forge(), response);
+        return checked(this.#api.forge(), response);
     }
 
     /**
@@ -289,7 +289,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * @internal
      */
     pageSize(): number {
-        return this.#repository.api().readWithin().pageOn(this.#repository.forge());
+        return this.#api.readWithin().pageOn(this.#api.forge());
     }
 
     /**
@@ -322,7 +322,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
             }
             return named;
         }
-        const full = this.#repository.forge() === 'forgejo' || listed >= this.pageSize();
+        const full = this.#api.forge() === 'forgejo' || listed >= this.pageSize();
         // The links were read whole to find no next page among them.
         return linksOf(response).length === 0 && full
             ? SecretText.of(`${this.#first}&page=${String(pages + 1)}`)
@@ -334,12 +334,12 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * is read here again only to tell what is below it.
      */
     #below(url: string): boolean {
-        return Base.new(this.#repository.api().base(), 'allowed').holds(url);
+        return Base.new(this.#api.base(), 'allowed').holds(url);
     }
 
     /** What was found, whole where it is every item the forge lists. */
     #done(whole: boolean): Listed<T> {
-        const most = this.#repository.api().readWithin().mostItems();
+        const most = this.#api.readWithin().mostItems();
         const found = this.#found;
         this.#found = [];
         return new Listed(found.slice(0, most), whole && found.length <= most);

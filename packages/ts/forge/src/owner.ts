@@ -1,0 +1,152 @@
+// An owner of repositories on a forge: an organization, a GitLab group or a user, and the URLs
+// below it.
+
+import { longerThan } from '@nightworksio/lunarlight-bytes';
+import { isSegmentValue } from '@nightworksio/lunarlight-http';
+
+import { type Activity, activity } from './activity.ts';
+import type { Api } from './api.ts';
+import { ForgeError } from './error.ts';
+import type { Forge } from './forge.ts';
+import type { Listing } from './listing.ts';
+import { MOST_GITLAB_NAMES, MOST_PATH, escaped, segment } from './names.ts';
+import { type Package, packageVersions, packages } from './package.ts';
+
+/**
+ * Which kind of owner one is: an organization, or on GitLab a group, which may be a subgroup; or a
+ * user.
+ */
+export type OwnerKind = 'organization' | 'user';
+
+/** Every kind, in the order Rust lists them. */
+export const OWNER_KINDS: readonly OwnerKind[] = ['organization', 'user'];
+
+/**
+ * An owner of repositories, as its forge's API names it, with what its {@link Api} holds: what it
+ * lists, such as its packages and its activity, is asked below it.
+ */
+export class Owner {
+    readonly #api: Api;
+    readonly #login: string;
+    readonly #kind: OwnerKind;
+    readonly #url: string;
+
+    /** @internal */
+    constructor(api: Api, login: string, kind: OwnerKind, url: string) {
+        this.#api = api;
+        this.#login = login;
+        this.#kind = kind;
+        this.#url = url;
+    }
+
+    /** The API it is asked through. */
+    api(): Api {
+        return this.#api;
+    }
+
+    /** The forge it is on. */
+    forge(): Forge {
+        return this.#api.forge();
+    }
+
+    /** Its login, or a GitLab group's full path, as it was given. */
+    login(): string {
+        return this.#login;
+    }
+
+    /** Which kind of owner it is. */
+    kind(): OwnerKind {
+        return this.#kind;
+    }
+
+    /**
+     * The URL of its API, below which what it lists is asked, but for Forgejo's packages, which
+     * Forgejo lists below its own path.
+     */
+    url(): string {
+        return this.#url;
+    }
+
+    /**
+     * The flow that lists its packages of the type `kind`, or of every type where it names none:
+     * GitHub's an organization's or a user's packages, each with no version; Forgejo's each version
+     * of an owner's packages, the newest first; and GitLab's each version of a group's packages,
+     * the newest first.
+     *
+     * @throws {ForgeError} `unsupported` where GitHub is asked for every type, as it lists one type
+     *   at a time, and where a GitLab user's are asked for, as GitLab keeps packages in projects and
+     *   groups alone; and `bad_name` where `kind` is empty or longer than is read
+     */
+    packages(kind?: string): Listing<Package> {
+        return packages(this, kind);
+    }
+
+    /**
+     * The flow that lists the versions of its GitHub package `name` of the type `kind`, the newest
+     * first, each with its container's tags.
+     *
+     * @throws {ForgeError} `unsupported` on GitLab and Forgejo, whose listing of packages lists each
+     *   version already, and `bad_name` where `kind` or `name` is empty, `.` or `..`, or longer
+     *   than is read, or `kind` holds a `/`
+     */
+    packageVersions(kind: string, name: string): Listing<Package> {
+        return packageVersions(this, kind, name);
+    }
+
+    /**
+     * The flow that lists what happened in its repositories, the newest first: an organization's
+     * public events on GitHub, or a user's, the private ones too where the token is the user's own,
+     * each listed up to hours after it happened, as GitHub's documentation warns; an owner's
+     * activity feed on Forgejo; and a user's contribution events on GitLab. Each lists only what
+     * the token may see.
+     *
+     * @throws {ForgeError} `unsupported` for a GitLab group, whose events GitLab's REST API does not
+     *   list
+     */
+    activity(): Listing<Activity> {
+        return activity(this);
+    }
+}
+
+/**
+ * `login` as one segment of a path.
+ *
+ * @throws {ForgeError} `bad_name` where it is empty, `.` or `..`, longer than is read, or holds a
+ *   `/`
+ */
+function loginSegment(login: string): string {
+    if (login.includes('/')) {
+        throw new ForgeError('bad_name');
+    }
+    return segment(login);
+}
+
+/**
+ * The organization `login` names below `api`: on GitLab the group at that full path.
+ *
+ * @internal
+ */
+export function organization(api: Api, login: string): Owner {
+    if (api.forge() !== 'gitlab') {
+        return new Owner(api, login, 'organization', `${api.base()}/orgs/${loginSegment(login)}`);
+    }
+    // The length is asked first, so a path of millions of slashes is never cut into its names. A
+    // group's path holds one name fewer than a project's, the project's own.
+    if (longerThan(login, MOST_PATH)) {
+        throw new ForgeError('bad_name');
+    }
+    const names = login.split('/');
+    if (names.length >= MOST_GITLAB_NAMES || !names.every(isSegmentValue)) {
+        throw new ForgeError('bad_name');
+    }
+    return new Owner(api, login, 'organization', `${api.base()}/groups/${escaped(login)}`);
+}
+
+/**
+ * The user `login` names below `api`.
+ *
+ * @internal
+ */
+export function user(api: Api, login: string): Owner {
+    return new Owner(api, login, 'user', `${api.base()}/users/${loginSegment(login)}`);
+}

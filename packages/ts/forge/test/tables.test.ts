@@ -5,11 +5,14 @@ import { expect, test } from 'vitest';
 import { tables } from '../../tools/files.ts';
 import {
     AGENT,
+    ALERT_STATES,
+    ALERT_TOOLS,
     APP_JWT_BACKDATED,
     APP_JWT_LASTS,
     CHECK_KINDS,
     CHECK_STATES,
     CODEBERG_API,
+    DEPLOYMENT_STATES,
     ENTRY_KINDS,
     EVENT_KINDS,
     FORGEJO_PAGE,
@@ -19,6 +22,7 @@ import {
     GITHUB_PUSHED,
     GITHUB_VERSION,
     GITLAB_API,
+    ISSUE_ACTIONS,
     MOST_ANSWER_BYTES,
     MOST_APP_JWT,
     MOST_CHANGED,
@@ -34,18 +38,23 @@ import {
     MOST_PUSHED,
     MOST_SAID,
     MOST_TOKEN_REPOSITORIES,
+    OWNER_KINDS,
     PULL_ACTIONS,
     RELEASE_ACTIONS,
+    SEVERITIES,
 } from '../src/index.ts';
 
 test("the constants are the crate's own, each time in whole seconds", () => {
     expect(tables('forge')).toEqual({
         AGENT,
+        ALERT_STATES,
+        ALERT_TOOLS,
         APP_JWT_BACKDATED,
         APP_JWT_LASTS,
         CHECK_KINDS,
         CHECK_STATES,
         CODEBERG_API,
+        DEPLOYMENT_STATES,
         ENTRY_KINDS,
         EVENT_KINDS,
         FORGEJO_PAGE,
@@ -55,6 +64,7 @@ test("the constants are the crate's own, each time in whole seconds", () => {
         GITHUB_PUSHED,
         GITHUB_VERSION,
         GITLAB_API,
+        ISSUE_ACTIONS,
         MOST_ANSWER_BYTES,
         MOST_APP_JWT,
         MOST_CHANGED,
@@ -70,7 +80,9 @@ test("the constants are the crate's own, each time in whole seconds", () => {
         MOST_PUSHED,
         MOST_SAID,
         MOST_TOKEN_REPOSITORIES,
+        OWNER_KINDS,
         PULL_ACTIONS,
         RELEASE_ACTIONS,
+        SEVERITIES,
     });
 });

@@ -9,7 +9,6 @@ import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import {
-    type Account,
     Api,
     App,
     Branch,
@@ -29,6 +28,7 @@ import {
     InstallationToken,
     type Installed,
     Issue,
+    IssueEvent,
     type Judged,
     Kept,
     Limits,
@@ -40,7 +40,6 @@ import {
     NewPull,
     NewRelease,
     On,
-    type Person,
     type Polled,
     PullEvent,
     PullRequest,
@@ -52,10 +51,11 @@ import {
     Revision,
     Token,
     Validators,
-    type Which,
-    WorkflowRun,
+    type WorkflowRun,
     forgeNamed,
 } from '../src/index.ts';
+import { account, person, time, whichOf } from './item.ts';
+import { REST_CALLS, restFlow, restWritten } from './rest.ts';
 
 /** The places a refusal names beside its kind: http's, of a header. */
 export { headerPlaces as places } from '../../tools/vectors.ts';
@@ -146,6 +146,7 @@ const CALLS = [
     'installation',
     'installation_token',
     'revoke_installation_token',
+    ...REST_CALLS,
 ];
 
 /**
@@ -273,7 +274,7 @@ function event(input: Fields): unknown {
 }
 
 /** An event, as a vector writes it. */
-function writtenEvent(found: Push | ReleaseEvent | PullEvent | WorkflowRun): unknown {
+function writtenEvent(found: Push | ReleaseEvent | PullEvent | WorkflowRun | IssueEvent): unknown {
     if (found instanceof Push) {
         return {
             repository: found.repository(),
@@ -310,6 +311,14 @@ function writtenEvent(found: Push | ReleaseEvent | PullEvent | WorkflowRun): unk
             said: found.said(),
             before: found.before() ?? null,
             pull: written(found.pull()),
+        };
+    }
+    if (found instanceof IssueEvent) {
+        return {
+            repository: found.repository(),
+            action: found.action(),
+            said: found.said(),
+            issue: written(found.issue()),
         };
     }
     return {
@@ -697,8 +706,10 @@ function flow(asked: Repository, call: unknown): Flow<unknown> {
         case 'revoke_installation_token':
             fields(value, []);
             return asked.api().revokeInstallationToken();
-        default:
+        case 'keep_comment':
             return keepComment(asked, value);
+        default:
+            return restFlow(asked, name, value);
     }
 }
 
@@ -752,15 +763,6 @@ function commitFiles(asked: Repository, value: unknown): Flow<unknown> {
     return asked.commitFiles(text(branch), change);
 }
 
-/** Which items a listing names: every one where it names none. */
-function whichOf(value: unknown): Which {
-    const which = optional(value) ?? 'all';
-    if (which !== 'open' && which !== 'all') {
-        throw new TypeError('no such which');
-    }
-    return which;
-}
-
 /** What a flow found, as a vector writes it. */
 function written(found: unknown): unknown {
     if (found === undefined) {
@@ -791,6 +793,10 @@ function written(found: unknown): unknown {
                         description: item.description() ?? null,
                         allowed_to_fail: item.allowedToFail(),
                     };
+                }
+                const rest = restWritten(item);
+                if (rest !== undefined) {
+                    return rest;
                 }
                 throw new TypeError('an item no vector writes');
             }),
@@ -913,19 +919,9 @@ function written(found: unknown): unknown {
             within: token.within(narrowing),
         };
     }
-    throw new TypeError('a flow found what no vector writes');
-}
-
-function time(at: Moment | undefined): string | null {
-    return at === undefined ? null : at.toString();
-}
-
-function account(held: Account | undefined): unknown {
-    return held === undefined ? null : { login: held.login(), bot: held.bot() };
-}
-
-function person(held: Person | undefined): unknown {
-    return held === undefined
-        ? null
-        : { name: held.name(), email: held.email(), at: time(held.at()) };
+    const rest = restWritten(found);
+    if (rest === undefined) {
+        throw new TypeError('a flow found what no vector writes');
+    }
+    return rest;
 }

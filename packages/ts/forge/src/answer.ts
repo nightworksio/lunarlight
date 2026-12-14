@@ -132,9 +132,22 @@ function saidIn(response: HttpResponse): string | undefined {
         // Whatever is not read as what the forge said is no words of its.
         return undefined;
     }
-    if (written === undefined) {
-        return undefined;
-    }
-    const kept = excerpt(written, MOST_SAID);
-    return /^\p{White_Space}*$/u.test(kept) ? undefined : kept;
+    return written === undefined ? undefined : kept(written);
+}
+
+/**
+ * At most {@link MOST_SAID} characters of `text`, withheld before they are cut, where it says
+ * anything.
+ */
+function kept(text: string): string | undefined {
+    const cut = excerpt(text, MOST_SAID);
+    return /^\p{White_Space}*$/u.test(cut) ? undefined : cut;
+}
+
+/**
+ * A refusal the forge wrote in a body it answered beside `status`, a success's, saying `text`:
+ * `declined`, what it said kept as a refusal's is.
+ */
+export function declined(status: number, text: string): ForgeError {
+    return new ForgeError('declined', { status, said: kept(text) });
 }

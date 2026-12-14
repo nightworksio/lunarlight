@@ -113,6 +113,25 @@ export function maybeNumber(found: Members, name: string): number | undefined {
     return maybe(found, name) === undefined ? undefined : number(found, name);
 }
 
+/**
+ * The number the digits `written` are, where they are digits alone, at least one, of a number no
+ * larger than 2^53 − 1: an id a forge writes as a text, or at the end of one.
+ */
+export function digits(written: string): number {
+    if (!/^\d+$/u.test(written) || Number(written) > Number.MAX_SAFE_INTEGER) {
+        throw malformed();
+    }
+    return Number(written);
+}
+
+/**
+ * `written`, where it holds something: a forge writes an empty text where it has nothing to say,
+ * as GitHub does of a deployment's description.
+ */
+export function given(written: string | undefined): string | undefined {
+    return written === '' ? undefined : written;
+}
+
 /** The bool `node` is. */
 function flagIn(node: Node): boolean {
     if (node.kind !== 'bool' || typeof node.said !== 'boolean') {
@@ -125,6 +144,11 @@ function flagIn(node: Node): boolean {
 export function flag(found: Members, name: string): boolean {
     const member = found.get(name);
     return member === undefined ? false : flagIn(member);
+}
+
+/** The member `name`, a bool, which is written, and is not `null`. */
+export function needFlag(found: Members, name: string): boolean {
+    return flagIn(needed(found, name));
 }
 
 /** The member `name`, a bool, where it is written and is not `null`. */

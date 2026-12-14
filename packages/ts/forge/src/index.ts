@@ -13,7 +13,8 @@
  * - {@link Repository} is one repository below it, by its path, or a GitLab project by its number
  *   ({@link Api.project}). It lists and reads issues, pull requests, commits and releases, opens
  *   issues and pull requests, publishes releases and comments, reads and writes the files on a
- *   branch, and reads what CI said of a commit.
+ *   branch, and reads what CI said of a commit. {@link Owner} is an organization, a GitLab group or
+ *   a user below it ({@link Api.organization}, {@link Api.user}).
  * - Each of those is a {@link Flow} of the http package, here as there: it hands over each request
  *   and reads each answer, so the caller sends them with any client, in Node, in a Worker or in a
  *   test. Its `run`, or {@link run}, drives one with a function that sends a request.
@@ -44,6 +45,18 @@
  *   marker, as an HTML comment, is edited in place or left as it is, and one is made where none is
  *   within the listing's limits. {@link Keeping.by} takes only a comment the caller's own account
  *   wrote, as anyone who may comment may write the marker too.
+ * - A repository lists and reads its {@link Tag}s, an annotated one followed to its commit by a
+ *   {@link Tagging}, and its {@link Milestone}s; lists GitHub's and GitLab's {@link Deployment}s
+ *   and a GitHub deployment's {@link DeploymentStatus}es, each state read into one
+ *   {@link DeploymentState}; lists, reads, makes, sets and removes its CI {@link Variable}s, a
+ *   value shown by its length alone and sent as a `Secret` body; starts a run, its failed jobs or
+ *   one job again, an {@link Acting} that reads only whether the forge did it; hands a pull
+ *   request to its merge queue or takes it out, a {@link Queueing}, through GitHub's GraphQL API
+ *   or GitLab's merge trains; and lists its security {@link Alert}s, GitHub's of one
+ *   {@link AlertTool} at a time and GitLab's {@link Vulnerabilities} through its GraphQL API, a
+ *   secret's value never read into one. An owner lists its {@link Package}s and its
+ *   {@link Activity}. A forge without a feature refuses it as `unsupported`, and a refusal a forge
+ *   writes in a success's body is `declined`.
  * - {@link App} signs a GitHub App's JWT under RS256 through the crypto package's `Sign`; with it
  *   as the token, {@link Api.installation} looks the app's {@link Installation} up and
  *   {@link Api.installationToken} asks for an {@link InstallationToken}, narrowed by a
@@ -53,9 +66,9 @@
  *   event: by `X-Forgejo-Event`, `X-Gitea-Event`, `X-Gitlab-Event` and `X-GitHub-Event` in that
  *   order, as Forgejo and Gitea send GitHub's header too. Its body is read into one model, a
  *   {@link Push} with its commits, the paths they changed and whether the forge cut them short, a
- *   {@link ReleaseEvent}, a {@link PullEvent} or a {@link WorkflowRun}, within
- *   {@link EventLimits}. Whether the delivery came from the forge is the `webhook` package's to
- *   verify, by the scheme of the forge the headers name, before its body is read.
+ *   {@link ReleaseEvent}, a {@link PullEvent}, a {@link WorkflowRun} or an {@link IssueEvent},
+ *   within {@link EventLimits}. Whether the delivery came from the forge is the `webhook`
+ *   package's to verify, by the scheme of the forge the headers name, before its body is read.
  *
  * Every answer is read as strictly as the Rust crate reads it, and every time is a {@link Moment}
  * to the nanosecond. A refusal is a {@link ForgeError} of the kind it has in every language: a
@@ -63,7 +76,7 @@
  * what the forge said is kept with anything that reads as a credential withheld.
  */
 
-export { MOST_GITLAB_NAMES, MOST_PATH, Api, NewIssue, NewPull, NewRelease } from './api.ts';
+export { Api, NewIssue, NewPull, NewRelease } from './api.ts';
 export { Repository } from './repository.ts';
 export { MOST_SAID } from './answer.ts';
 export {
@@ -80,7 +93,7 @@ export {
     Reached,
     Revoking,
 } from './app.ts';
-export { MOST_NAME, MOST_NUMBER } from './names.ts';
+export { MOST_GITLAB_NAMES, MOST_NAME, MOST_NUMBER, MOST_PATH } from './names.ts';
 export { Branch } from './branch.ts';
 export {
     CHECK_KINDS,
@@ -145,7 +158,31 @@ export {
     forgeNamed,
     publicApi,
 } from './forge.ts';
-export { Create, Get } from './flow.ts';
+export { Acting, Create, Get } from './flow.ts';
+export { Activity } from './activity.ts';
+export {
+    ALERT_STATES,
+    ALERT_TOOLS,
+    SEVERITIES,
+    Alert,
+    type AlertState,
+    type AlertTool,
+    type Severity,
+} from './alert.ts';
+export {
+    DEPLOYMENT_STATES,
+    Deployment,
+    type DeploymentState,
+    DeploymentStatus,
+} from './deployment.ts';
+export { ISSUE_ACTIONS, type IssueAction, IssueEvent } from './issue-event.ts';
+export { Milestone } from './milestone.ts';
+export { OWNER_KINDS, Owner, type OwnerKind } from './owner.ts';
+export { Package } from './package.ts';
+export { Queueing } from './queue.ts';
+export { Tag, Tagging } from './tag.ts';
+export { Variable } from './variable.ts';
+export { Vulnerabilities } from './vulnerabilities.ts';
 export {
     type Flow,
     type HttpRequest,
