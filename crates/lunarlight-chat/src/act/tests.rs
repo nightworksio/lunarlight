@@ -3,19 +3,8 @@ use lunarlight_testkit::exchange::{header, response as answer};
 use serde_json::{Value as Json, json};
 
 use super::*;
+use crate::testing::{discord, mastodon, matrix, secret, slack};
 use crate::{Limits, Mention, Post, Statuses};
-
-fn secret(text: &str) -> Secret<String> {
-    Secret::new(text.to_owned())
-}
-
-fn slack() -> Target {
-    Target::slack(secret("xoxb-hidden"), "C0123").unwrap()
-}
-
-fn discord() -> Target {
-    Target::discord(secret("hidden"), "222").unwrap()
-}
 
 fn discord_hook(url: &str) -> Target {
     Target::discord_webhook(secret(url)).unwrap()
@@ -28,14 +17,6 @@ fn teams() -> Target {
         "19:a@thread.tacv2",
     )
     .unwrap()
-}
-
-fn matrix() -> Target {
-    Target::matrix("https://m.example", secret("hidden"), "!room:m.example").unwrap()
-}
-
-fn mastodon() -> Target {
-    Target::mastodon("https://social.example", secret("hidden"), Statuses::new()).unwrap()
 }
 
 fn posted(vendor: Vendor, id: &str) -> Posted {

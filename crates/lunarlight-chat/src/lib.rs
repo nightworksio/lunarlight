@@ -96,6 +96,8 @@ mod request;
 #[cfg(test)]
 mod tables;
 mod target;
+#[cfg(test)]
+mod testing;
 mod thread;
 mod vendor;
 mod write;
