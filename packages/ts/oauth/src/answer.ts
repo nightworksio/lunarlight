@@ -1,9 +1,8 @@
 // What every answer of an OAuth service is read through: its status, its size, and its body as one
 // JSON object, each member once.
 
-import { textOf } from '@nightworksio/lunarlight-bytes';
 import { retryAfterOf } from '@nightworksio/lunarlight-http';
-import { JsonNumber, JsonObject, Limits, read } from '@nightworksio/lunarlight-json';
+import { JsonNumber, JsonObject, Limits, parseObject } from '@nightworksio/lunarlight-json';
 
 import { Failure } from './failure.ts';
 import { type HttpResponse, bytesOf } from './http.ts';
@@ -165,13 +164,9 @@ export function count(digits: string): number | undefined {
  * a member named twice among them, makes an answer `malformed` alike.
  */
 function objectOf(body: Uint8Array): JsonObject | undefined {
-    const written = textOf(body);
-    if (written === undefined) {
-        return undefined;
-    }
     try {
-        const found = read(written, new Limits().depth(MOST_DEPTH));
-        return found instanceof JsonObject ? found : undefined;
+        // An object, which `parseObject` reads alone, is read as a `JsonObject`.
+        return parseObject(body, new Limits().depth(MOST_DEPTH)).value() as JsonObject;
     } catch {
         return undefined;
     }
