@@ -10,14 +10,14 @@
 // keep a different one.
 
 import type { MediaReading } from '@nightworksio/lunarlight-http';
-import { type Bytes, Limits as BytesLimits, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, Limits as BytesLimits, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     type Json,
     type JsonError,
     JsonNumber,
     JsonObject,
     Limits as JsonLimits,
-    parseUnique,
+    parseObject,
 } from '@nightworksio/lunarlight-json';
 
 import { refused } from './error.ts';
@@ -96,34 +96,24 @@ export function bytesOf(body: Body): Bytes {
 
 /** `body` read as a JSON object within `limits`, with no key written twice. */
 export function object(body: Body, limits: Limits): JsonObject {
-    // The bytes are held to the bound here, before the JSON reader is asked; a text of more UTF-16
-    // code units than the bound is longer in bytes too, and is refused before it is encoded.
+    // A text of more UTF-16 code units than the bound is longer in bytes too, and is refused before
+    // it is encoded.
     if (typeof body === 'string' && body.length > limits.mostBytes()) {
         throw refused('too_large');
     }
-    const bytes = bytesOf(body);
-    if (bytes.length > limits.mostBytes()) {
-        throw refused('too_large');
-    }
-    const text = textOf(bytes);
-    if (text === undefined) {
-        throw refused('not_json');
-    }
     const within = new JsonLimits().bytes(limits.mostBytes()).depth(limits.mostDepth());
-    let document;
     try {
-        document = parseUnique(text, within);
+        // An object, which `parseObject` reads alone, is read as a `JsonObject`.
+        return parseObject(bytesOf(body), within).value() as JsonObject;
     } catch (error) {
-        // The JSON reader refuses a text with a `JsonError`, and nothing else.
+        // The JSON reader refuses bytes with a `JsonError`, and nothing else.
         const { kind } = error as JsonError;
+        if (kind === 'not_an_object') {
+            throw refused('not_object');
+        }
         const named = kind === 'too_large' || kind === 'too_deep' || kind === 'repeated';
         throw refused(named ? kind : 'not_json');
     }
-    const root = document.value();
-    if (!isObject(root)) {
-        throw refused('not_object');
-    }
-    return root;
 }
 
 /**
