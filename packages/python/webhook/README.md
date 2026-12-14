@@ -1,0 +1,54 @@
+# lunarlight-webhook
+
+Verifying a webhook's delivery and accepting it once, checking an OpenID
+Connect ID token, and signing a delivery as its vendor would, in Python,
+with the engine of the Rust crate `lunarlight-webhook`, reached through
+`lunarlight-native`.
+
+```python
+from datetime import UTC, datetime
+from lunarlight.secret import Secret
+from lunarlight.webhook import Key, Refused, verify
+
+try:
+    verified = verify(
+        vendor="stripe",
+        headers=request.headers.items(),
+        body=request.body,
+        keys=[Key(Secret.named("STRIPE_WEBHOOK", "whsec_..."))],
+        now=datetime.now(UTC),
+    ).once(seen, until=datetime.now(UTC))
+except Refused as refused:
+    respond(400, refused.reason)
+```
+
+`verify` holds a delivery to its vendor's scheme, one of `VENDORS`, or a
+`Scheme` of your own (`Scheme.body`, `Scheme.stamped`, `Scheme.token`),
+with the `Key`s it may be signed with, at the instant you read from your
+own clock, and answers what is `Verified`: what proved it, the delivery's
+`id` and `until` when its signed time is accepted. `Verified.once(seen,
+until)` accepts it once, asking your store, anything with
+`insert(id, until) -> bool` that looks and remembers in one step, such as
+an insert a unique key refuses. A store that raises refuses the delivery as
+`unkept`, with what it raised as the cause.
+
+`verify_token` checks a token pushed to you, such as Google's, with the
+issuer's published keys. `check_id_token` checks an ID token against the
+rules you state, issuers, audiences, nonce, hashes, algorithms and claims,
+and `screen_id_token` holds it to them with no key, for a caller that
+fetches the issuer's keys for each token. `sign` writes the headers that
+sign a delivery as its vendor would, with a `Key` or a `PrivateKey`.
+
+A refusal raises `Refused`, by a `Reason` every language shares, with
+`what` it is about and the `Timing` that is not accepted; a delivery that
+is not signed raises `Unsigned`. Keys are held as `Secret`s, so nothing
+prints them. Every answer is the engine's, the answer of the Rust crate,
+the PHP extension and the TypeScript package to the cases of
+`vectors/webhook/`.
+
+## Lunarlight
+
+One of [Lunarlight](../../../README.md)'s independent components. It is
+source-available under the
+[Hippocratic License 3.0](../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../NOTICE.md) says why.

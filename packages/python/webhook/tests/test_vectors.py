@@ -1,0 +1,271 @@
+"""Every vector of ``vectors/webhook/``, answered through this package as the
+bridge's own runner answers it, and the constants of the crate's
+``tables.json``.
+
+A delivery is verified as the package is handed one. Where a vector lists
+what was seen, the delivery is accepted once, of a store this test keeps.
+A token whose vector says ``screen`` is screened first, with no keys. The
+vectors under ``sign/`` are signed and answer their headers, or the kind of
+the refusal; and every delivery a vector accepts as signed is signed again,
+with each of its keys at the time it carries, and verified back to the
+same answer, the two schemes signed with Ed25519 with the key of the first
+example of RFC 8032."""
+
+from __future__ import annotations
+
+import base64
+import json
+from collections import Counter
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from lunarlight.secret import Secret
+from lunarlight.webhook import (
+    VENDORS,
+    Key,
+    PrivateKey,
+    Reason,
+    Refused,
+    Scheme,
+    Timing,
+    Unsigned,
+    Verified,
+    check_id_token,
+    screen_id_token,
+    sign,
+    verify,
+    verify_token,
+)
+from lunarlight_testing import ROOT, answer_every, body, read, tables, vector, without_seams
+
+PEM = (
+    "-----BEGIN PRIVATE KEY-----\n"
+    + (ROOT / "crates/lunarlight-crypto/fixtures/rfc8037-a-pkcs8.b64").read_text("ascii")
+    + "-----END PRIVATE KEY-----\n"
+)
+"""RFC 8032's first key, as PKCS#8 from crypto's fixtures."""
+
+PUBLIC = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
+"""Its public half."""
+
+ED25519 = ("discord", "standard_webhooks_asymmetric")
+"""The schemes signed with Ed25519, whose vectors hold public keys."""
+
+
+class Store:
+    """A store of the deliveries that were accepted."""
+
+    def __init__(self, seen: list[str]) -> None:
+        self.held = set(seen)
+
+    def insert(self, id: str, until: datetime) -> bool:
+        if id in self.held:
+            return False
+        self.held.add(id)
+        return True
+
+
+def scheme(given: dict[str, Any]) -> Scheme:
+    fields = {name: value for name, value in given.items() if name != "kind"}
+    made: Scheme = getattr(Scheme, given["kind"])(**fields)
+    return made
+
+
+def jwks(given: Any) -> Any:
+    """The keys as the package takes them: an object, or the text of any
+    other JSON value."""
+    return given if isinstance(given, dict) else json.dumps(given)
+
+
+def once(given: dict[str, Any], verified: Verified) -> Verified:
+    """The delivery, accepted once where the input lists what was seen."""
+    if "seen" not in given:
+        return verified
+    return verified.once(Store(given["seen"]), given["now"])
+
+
+def delivered(given: dict[str, Any]) -> Verified:
+    if "openid" in given:
+        held = given["openid"]
+        return verify_token(
+            headers=given.get("headers") or [],
+            jwks=jwks(held["jwks"]),
+            audience=held["audience"],
+            email=held["email"],
+            now=given["now"],
+        )
+    if "id_token" in given:
+        presented = dict(given["id_token"])
+        screened = presented.pop("screen", None)
+        token = presented.pop("token")
+        keys = presented.pop("jwks", None)
+        issuers = presented.pop("issuers")
+        audiences = presented.pop("audiences")
+        if screened is True:
+            screen_id_token(token, issuers=issuers, audiences=audiences, now=given["now"], **presented)
+        checked = check_id_token(
+            token,
+            jwks=None if keys is None else jwks(keys),
+            issuers=issuers,
+            audiences=audiences,
+            now=given["now"],
+            **presented,
+        )
+        return once(given, checked.verified)
+    data = body(given, "body")
+    assert data is not None
+    return once(
+        given,
+        verify(
+            body=data,
+            headers=[(name, value) for name, value in given.get("headers") or []],
+            keys=[Key(Secret(key["secret"]), key.get("id")) for key in given.get("keys") or []],
+            now=given["now"],
+            vendor=given.get("vendor"),
+            scheme=scheme(given["scheme"]) if "scheme" in given else None,
+            method=given.get("method"),
+            url=given.get("url"),
+        ),
+    )
+
+
+def proven(verified: Verified) -> dict[str, Any]:
+    return {"proof": verified.proof, "id": verified.id}
+
+
+def key(given: dict[str, Any]) -> Key | PrivateKey:
+    if "pem" in given:
+        return PrivateKey(Secret(given["pem"]), given.get("id"))
+    return Key(Secret(given["secret"]), given.get("id"))
+
+
+def signing(given: dict[str, Any]) -> list[tuple[str, str]]:
+    """The headers a vector of ``sign/`` is signed with."""
+    data = body(given, "body")
+    assert data is not None
+    return sign(
+        body=data,
+        key=key(given["key"]),
+        at=given["at"],
+        vendor=given.get("vendor"),
+        scheme=scheme(given["scheme"]) if "scheme" in given else None,
+        id=given.get("id"),
+        method=given.get("method"),
+        url=given.get("url"),
+    )
+
+
+def answer(given: dict[str, Any]) -> Any:
+    if "sign" in given:
+        try:
+            return {"ok": [[name, value] for name, value in signing(given["sign"])]}
+        except Unsigned as refused:
+            return {"error": refused.kind}
+    try:
+        return {"ok": proven(delivered(given))}
+    except Refused as refused:
+        if refused.timing is None:
+            return {"error": refused.kind}
+        return {"error": refused.kind, "timing": str(refused.timing)}
+
+
+def test_every_vector_is_answered_as_it_expects() -> None:
+    def one(case_text: tuple[str, str]) -> tuple[Any, Any]:
+        case, text = case_text
+        given, expected = vector(without_seams(text), "webhook", case)
+        return expected, answer(given)
+
+    assert answer_every(((case, (case, text)) for case, text in read("webhook")), one) > 0
+
+
+def signed_at(headers: list[tuple[str, str]]) -> datetime | None:
+    """The time a delivery's headers carry, as Unix seconds or, where it is
+    too large to be seconds, milliseconds: in a header of its own, as a
+    ``t=`` entry, or before a ``;``."""
+
+    def digits(text: str) -> int | None:
+        return int(text) if text != "" and text.isascii() and text.isdigit() else None
+
+    found: int | None = None
+    for name, value in headers:
+        if "timestamp" in name.lower():
+            found = digits(value)
+        else:
+            entries = [digits(entry.strip().removeprefix("t=")) for entry in value.split(",") if entry.strip().startswith("t=")]
+            entries = [entry for entry in entries if entry is not None]
+            if entries:
+                found = entries[0]
+            elif ";" in value:
+                found = digits(value.split(";", 1)[0])
+        if found is not None:
+            break
+    if found is None:
+        return None
+    if found > 100_000_000_000:
+        # Counted in whole milliseconds, so that no float rounds the time.
+        return datetime.fromtimestamp(found // 1000, tz=UTC) + timedelta(milliseconds=found % 1000)
+    return datetime.fromtimestamp(found, tz=UTC)
+
+
+def signed_again(case: str, given: dict[str, Any]) -> list[tuple[list[list[str]], list[dict[str, Any]]]]:
+    """The delivery of ``given`` signed again, each time with a key it is to
+    be verified with, and those keys."""
+    carried = [(name, value) for name, value in given["headers"]]
+    at: datetime | str = signed_at(carried) or given["now"]
+    named = {field: given[field] for field in ("vendor", "method", "url") if field in given}
+    if "scheme" in given:
+        named["scheme"] = scheme(given["scheme"])
+    delivery_id = next((value for name, value in carried if name.lower() == "webhook-id"), None)
+    data = body(given, "body")
+    assert data is not None
+    keys = given["keys"]
+    if given.get("vendor") in ED25519:
+        named_id = next((one["id"] for one in keys if isinstance(one.get("id"), str)), None)
+        written = sign(body=data, key=PrivateKey(Secret(PEM), named_id), at=at, id=delivery_id, **named)
+        public = PUBLIC if given["vendor"] == "discord" else "whpk_" + base64.b64encode(bytes.fromhex(PUBLIC)).decode()
+        return [([list(one) for one in written], [{"secret": public, "id": named_id}])]
+    again = []
+    for one in keys:
+        try:
+            written = sign(body=data, key=Key(Secret(one["secret"]), one.get("id")), at=at, id=delivery_id, **named)
+        except Unsigned as refused:
+            if refused.kind == "unusable_key":
+                continue
+            raise AssertionError(f"{case}: {refused}") from refused
+        again.append(([list(header) for header in written], keys))
+    return again
+
+
+def test_every_signed_delivery_is_signed_again_to_the_same_answer() -> None:
+    signed: Counter[str] = Counter()
+    reproduced: Counter[str] = Counter()
+    for case, text in read("webhook"):
+        given, expected = vector(without_seams(text), "webhook", case)
+        by_key = "openid" not in given and "id_token" not in given and "sign" not in given
+        if not by_key or expected.get("ok", {}).get("proof") != "signed":
+            continue
+        name = given.get("vendor") or "own"
+        carried = [(header, value) for header, value in given["headers"]]
+        again = signed_again(case, given)
+        assert again, f"{case}: no key signs it"
+        for written, keys in again:
+            sent = {**given, "headers": written, "keys": keys}
+            assert {"ok": proven(delivered(sent))} == expected, case
+            signed[name] += 1
+            if all(any(own.lower() == header.lower() and its == value for own, its in carried) for header, value in written):
+                reproduced[name] += 1
+    for name in VENDORS:
+        try:
+            sign(body=b"", key=Key(Secret("x")), at="1970-01-01T00:00:00Z", vendor=name)
+        except Unsigned as refused:
+            if refused.kind == "presented":
+                continue
+        assert name in signed, f"{name} is signed by no vector"
+        assert name in ED25519 or name in reproduced, f"{name} is signed as no vector carries it"
+
+
+def test_the_constants_are_the_crates() -> None:
+    held = tables("webhook")
+    assert list(VENDORS) == held["VENDORS"]
+    assert [reason.value for reason in Reason] == [row[0] for row in held["REFUSALS"]]
+    assert [timing.value for timing in Timing] == [row[0] for row in held["TIMINGS"]]

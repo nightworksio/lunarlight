@@ -1,0 +1,707 @@
+"""Verifying a webhook's delivery and accepting it once, checking an
+OpenID Connect ID token, and signing a delivery as its vendor would, with
+the engine of the Rust crate ``lunarlight-webhook``, reached through
+``lunarlight-native``.
+
+:func:`verify` holds a delivery to its vendor's scheme, one of
+:data:`VENDORS` or a :class:`Scheme` of one's own, with the :class:`Key`
+it is signed with, at the instant ``now`` the caller reads from its own
+clock, and answers what is :class:`Verified`; :meth:`Verified.once`
+accepts it once, asking the caller's :class:`Seen` store whether it has
+seen it. :func:`verify_token` checks a token pushed to the caller, such as
+Google's, :func:`check_id_token` an ID token against the rules the caller
+states, and :func:`sign` writes the headers that sign a delivery. A
+refusal is :class:`Refused`, by a :class:`Reason` every language shares.
+
+A key is held as a :class:`~lunarlight.secret.Secret`, so nothing prints
+it.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterable, Mapping
+from datetime import datetime
+from enum import StrEnum
+from typing import Any, Final, NamedTuple, Protocol, final
+
+import lunarlight_native
+from lunarlight_native import Failure, _native
+
+from lunarlight.secret import HoldsSecret, Secret
+
+__all__ = [
+    "VENDORS",
+    "VERSION",
+    "IdToken",
+    "Key",
+    "PrivateKey",
+    "Reason",
+    "Refused",
+    "Scheme",
+    "Screened",
+    "Seen",
+    "Timing",
+    "Unsigned",
+    "Verified",
+    "check_id_token",
+    "check_jwks",
+    "is_token_algorithm",
+    "screen_id_token",
+    "sign",
+    "verify",
+    "verify_token",
+]
+
+VERSION: Final = "0.0.0"
+"""The version of this package, which every package of one release shares."""
+
+lunarlight_native.require("webhook", VERSION)
+
+VENDORS: Final = (
+    "booking_experts",
+    "calendly",
+    "discord",
+    "forgejo_gitea",
+    "github",
+    "gitlab",
+    "gitlab_token",
+    "google_ads",
+    "hubspot",
+    "leat",
+    "linkedin",
+    "mailchimp",
+    "matrix_appservice",
+    "meta",
+    "mollie",
+    "pipedrive",
+    "plug_and_pay",
+    "resos",
+    "shopify",
+    "slack",
+    "standard_webhooks",
+    "standard_webhooks_asymmetric",
+    "stripe",
+    "tally",
+    "trengo",
+    "twilio",
+    "typeform",
+    "webinargeek",
+    "weeztix",
+    "woocommerce",
+    "zapier",
+)
+"""The vendors whose schemes the engine knows, by name."""
+
+
+class Reason(StrEnum):
+    """Why a delivery or a token is refused, by the name every language
+    shares."""
+
+    MISSING = "missing"
+    """the delivery carries no {what}"""
+    REPEATED = "repeated"
+    """the delivery carries {what} more than once"""
+    MALFORMED = "malformed"
+    """the delivery's {what} is not in its form"""
+    WRONG_SIGNATURE = "wrong_signature"
+    """no key verifies the delivery"""
+    OUTSIDE_TOLERANCE = "outside_tolerance"
+    """the delivery's time is not accepted: it {timing}"""
+    REPLAYED = "replayed"
+    """the delivery was accepted before"""
+    UNIDENTIFIED = "unidentified"
+    """nothing signed in the delivery says which delivery it is"""
+    UNKEPT = "unkept"
+    """whether the delivery was accepted before could not be kept: {reason}"""
+    NO_KEY = "no_key"
+    """there is no key to verify the delivery with"""
+    UNUSABLE_KEY = "unusable_key"
+    """a key is not written the way this vendor writes its keys"""
+    UNKNOWN_KEY = "unknown_key"
+    """the delivery names a key that is not known here"""
+    UNADDRESSED = "unaddressed"
+    """the vendor signs the address it sends to, which was not given"""
+    ALGORITHM = "algorithm"
+    """the token is signed with an algorithm that is not accepted"""
+    CRITICAL = "critical"
+    """the token marks a member of its header as critical, an extension that is not understood"""
+    UNFIT_KEY = "unfit_key"
+    """the key the token names is not one for its algorithm, or is shorter than the RSA keys the rules take"""
+    WRONG_ISSUER = "wrong_issuer"
+    """the token was issued by someone else"""
+    WRONG_AUDIENCE = "wrong_audience"
+    """the token was issued for someone else"""
+    WRONG_ACCOUNT = "wrong_account"
+    """the token was issued to another account"""
+    WRONG_NONCE = "wrong_nonce"
+    """the token was issued for another sign-in"""
+    STALE_SIGN_IN = "stale_sign_in"
+    """the token says the user signed in longer ago than is accepted"""
+    WRONG_CLAIM = "wrong_claim"
+    """the token carries no accepted value of the claim {what}"""
+
+
+class Timing(StrEnum):
+    """Which time of a delivery or a token is not accepted."""
+
+    EXPIRED = "expired"
+    """It was signed too long ago, or has expired."""
+    NOT_YET = "not_yet"
+    """It is not valid yet."""
+    ISSUED_AHEAD = "issued_ahead"
+    """It was signed or issued ahead of this clock."""
+    BACKWARD = "backward"
+    """It expires before it was issued."""
+    TOO_LONG = "too_long"
+    """It is valid for longer than is accepted."""
+    NO_EXPIRY = "no_expiry"
+    """It says no time it expires."""
+    NO_ISSUE = "no_issue"
+    """It says no time it was issued."""
+    NOT_WHOLE = "not_whole"
+    """It says a time that is not a whole number of seconds from 1970."""
+
+
+class Refused(Exception):
+    """A delivery or a token that is not accepted, by its :attr:`reason`;
+    :attr:`what` names the header or the claim it is about, or what the
+    store said where a delivery could not be kept, and :attr:`timing` which
+    time is not accepted. The message is the engine's, and quotes no key and
+    no signature."""
+
+    def __init__(self, reason: Reason, message: str, what: str | None = None, timing: Timing | None = None) -> None:
+        super().__init__(message)
+        self.reason = reason
+        self.what = what
+        self.timing = timing
+
+    @property
+    def kind(self) -> str:
+        """The reason's name, which every language shares."""
+        return str(self.reason)
+
+
+class Unsigned(Exception):
+    """A delivery that is not signed: by its ``kind``, ``presented`` for a
+    scheme that is a token presented rather than a signature, ``wrong_key``
+    or ``unusable_key`` for a key the scheme does not sign with, and
+    ``unaddressed`` where the scheme signs an address that was not given."""
+
+    def __init__(self, kind: str, message: str) -> None:
+        super().__init__(message)
+        self.kind = kind
+
+
+def _refused(failure: Failure) -> Exception:
+    said = lunarlight_native.failed(failure)
+    if said.kind in {reason.value for reason in Reason}:
+        timing = said.detail.get("timing")
+        what = said.detail.get("what")
+        return Refused(
+            Reason(said.kind),
+            said.message,
+            None if what is None else str(what),
+            None if timing is None else Timing(timing),
+        )
+    return lunarlight_native.error(failure, {})
+
+
+def _unsigned(failure: Failure) -> Exception:
+    said = lunarlight_native.failed(failure)
+    if said.kind in ("request", "fault"):
+        return lunarlight_native.error(failure, {})
+    return Unsigned(said.kind, said.message)
+
+
+def _instant(moment: datetime | str) -> str:
+    """An instant as the engine reads one, RFC 3339: a ``datetime`` with
+    its zone, or the text of one, which keeps a precision past the
+    microsecond."""
+    if isinstance(moment, str):
+        return moment
+    if moment.tzinfo is None:
+        raise ValueError("a moment without a time zone is no instant")
+    return moment.isoformat()
+
+
+def _read_instant(text: str | None) -> datetime | None:
+    return None if text is None else datetime.fromisoformat(text)
+
+
+@final
+class Key(HoldsSecret):
+    """A shared key a delivery is signed with, as its vendor writes its keys,
+    with the ``id`` a scheme that names its keys gives it."""
+
+    __slots__ = ("_id",)
+
+    def __init__(self, secret: Secret, id: str | None = None) -> None:
+        super().__init__(secret)
+        object.__setattr__(self, "_id", id)
+
+    @property
+    def id(self) -> str | None:
+        """What the scheme names the key by, where it names one."""
+        return self._id
+
+    def _written(self) -> dict[str, Any]:
+        written: dict[str, Any] = {"secret": self._expose_secret().expose()}
+        if self._id is not None:
+            written["id"] = self._id
+        return written
+
+
+@final
+class PrivateKey(HoldsSecret):
+    """The PEM of a private key a delivery is signed with, for a scheme that
+    signs with one, with the ``id`` the scheme names it by."""
+
+    __slots__ = ("_id",)
+
+    def __init__(self, pem: Secret, id: str | None = None) -> None:
+        super().__init__(pem)
+        object.__setattr__(self, "_id", id)
+
+    @property
+    def id(self) -> str | None:
+        """What the scheme names the key by, where it names one."""
+        return self._id
+
+    def _written(self) -> dict[str, Any]:
+        written: dict[str, Any] = {"pem": self._expose_secret().expose()}
+        if self._id is not None:
+            written["id"] = self._id
+        return written
+
+
+@final
+class Scheme:
+    """A scheme of one's own, for a sender no vendor of :data:`VENDORS`
+    describes."""
+
+    __slots__ = ("_written",)
+
+    def __init__(self) -> None:
+        raise TypeError("a Scheme is made with Scheme.body, Scheme.stamped or Scheme.token")
+
+    @classmethod
+    def _of(cls, written: dict[str, Any]) -> Scheme:
+        scheme = cls.__new__(cls)
+        scheme._written = written
+        return scheme
+
+    @classmethod
+    def body(cls, header: str, prefix: str, hash: str, encoding: str) -> Scheme:
+        """An HMAC of the body in ``header``, after ``prefix``, with ``hash``,
+        ``sha1`` or ``sha256``, written in ``encoding``, ``hex`` or
+        ``base64``."""
+        return cls._of({"kind": "body", "header": header, "prefix": prefix, "hash": hash, "encoding": encoding})
+
+    @classmethod
+    def stamped(cls, header: str, label: str | None = None) -> Scheme:
+        """A signed time and signatures in ``header``, as ``t=…,v1=…``, its
+        signatures named ``label``, or ``v1`` where it is left out."""
+        written: dict[str, Any] = {"kind": "stamped", "header": header}
+        if label is not None:
+            written["label"] = label
+        return cls._of(written)
+
+    @classmethod
+    def token(cls, header: str) -> Scheme:
+        """A token presented in ``header``, compared with the key."""
+        return cls._of({"kind": "token", "header": header})
+
+    def __repr__(self) -> str:
+        return f"Scheme({self._written!r})"
+
+
+class Seen(Protocol):
+    """The caller's store of the deliveries it accepted."""
+
+    def insert(self, id: str, until: datetime) -> bool:
+        """Remembers ``id`` until ``until``, and answers whether it is new:
+        ``False`` where it was held already. Looking and remembering are one
+        step, such as an insert that a unique key refuses: with two, two
+        copies that arrive together are both new. A store that fails raises,
+        and the delivery is refused as ``unkept``."""
+        ...
+
+
+@final
+class Verified:
+    """A delivery that is its vendor's: what proved it, ``signed`` or
+    ``presented``, the delivery's ``id`` where something signed says which
+    it is, and the instant ``until`` which its signed time is accepted."""
+
+    __slots__ = ("_native", "_proven")
+
+    def __init__(self) -> None:
+        raise TypeError("a delivery is Verified by verify")
+
+    @classmethod
+    def _of(cls, held: _native.Verified) -> Verified:
+        verified = cls.__new__(cls)
+        verified._native = held
+        verified._proven = json.loads(held.proven())
+        return verified
+
+    @property
+    def proof(self) -> str:
+        """What proved it: ``signed`` or ``presented``."""
+        return str(self._proven["proof"])
+
+    @property
+    def id(self) -> str | None:
+        """Which delivery it is, where something signed says so."""
+        found = self._proven.get("id")
+        return None if found is None else str(found)
+
+    @property
+    def until(self) -> datetime | None:
+        """Until when its signed time is accepted, or ``None`` where nothing
+        signed a time."""
+        return _read_instant(self._proven.get("until"))
+
+    def __repr__(self) -> str:
+        return f"Verified(proof={self.proof!r}, id={self.id!r})"
+
+    def once(self, seen: Seen, until: datetime | str) -> Verified:
+        """The delivery, unless ``seen`` was told of it before. It is
+        remembered until ``until``, and never for less long than its signed
+        time is accepted.
+
+        :raises Refused: ``replayed`` where the store held it,
+            ``unidentified`` where nothing says which delivery it is, and
+            ``unkept`` where the store failed, from what it raised.
+        """
+        failed: list[BaseException] = []
+
+        def answer(question: dict[str, Any]) -> dict[str, Any]:
+            try:
+                return {"ok": bool(seen.insert(str(question["id"]), datetime.fromisoformat(question["until"])))}
+            except Exception as error:  # noqa: BLE001 - what a store says of its failure is never quoted
+                failed.append(error)
+                return {"error": "unkept"}
+
+        try:
+            done = lunarlight_native.asked(self._native.once(_instant(until)), answer)
+        except Failure as failure:
+            raise _refused(failure) from (failed[0] if failed else None)
+        assert isinstance(done, _native.Verified)
+        return Verified._of(done)
+
+
+def _headers(headers: Iterable[tuple[str, str]]) -> list[list[str]]:
+    return [[str(name), str(value)] for name, value in headers]
+
+
+def verify(
+    *,
+    body: bytes,
+    headers: Iterable[tuple[str, str]],
+    keys: Iterable[Key],
+    now: datetime | str,
+    vendor: str | None = None,
+    scheme: Scheme | None = None,
+    method: str | None = None,
+    url: str | None = None,
+) -> Verified:
+    """The delivery whose ``body`` and ``headers`` arrived, verified by the
+    scheme of ``vendor`` or ``scheme`` with one of ``keys`` at ``now``.
+    ``method`` and ``url`` are what the delivery was sent to, for a vendor
+    that signs them too.
+
+    :raises Refused: where the delivery is not its vendor's.
+    """
+    request: dict[str, Any] = {
+        "headers": _headers(headers),
+        "keys": [key._written() for key in keys],
+        "now": _instant(now),
+    }
+    if vendor is not None:
+        request["vendor"] = vendor
+    if scheme is not None:
+        request["scheme"] = scheme._written
+    if method is not None:
+        request["method"] = method
+    if url is not None:
+        request["url"] = url
+    try:
+        return Verified._of(_native.webhook_verify(json.dumps(request), bytes(body)))
+    except Failure as failure:
+        raise _refused(failure) from None
+
+
+def _jwks(jwks: Mapping[str, Any] | str | bytes) -> Any:
+    if isinstance(jwks, bytes):
+        return json.loads(jwks)
+    if isinstance(jwks, str):
+        return json.loads(jwks)
+    return dict(jwks)
+
+
+def verify_token(
+    *,
+    headers: Iterable[tuple[str, str]],
+    jwks: Mapping[str, Any] | str | bytes,
+    audience: str,
+    email: str,
+    now: datetime | str,
+    issuers: Iterable[str] | None = None,
+) -> Verified:
+    """A token pushed to the caller, in its ``Authorization`` header, checked
+    with the issuer's keys ``jwks`` as it publishes them, for ``audience``
+    and the account ``email``. ``issuers`` are the names the issuer calls
+    itself by, Google's where it is left out.
+
+    :raises Refused: where the token is not accepted.
+    """
+    request: dict[str, Any] = {
+        "headers": _headers(headers),
+        "jwks": _jwks(jwks),
+        "audience": audience,
+        "email": email,
+        "now": _instant(now),
+    }
+    if issuers is not None:
+        request["issuers"] = list(issuers)
+    try:
+        return Verified._of(_native.webhook_verify_token(json.dumps(request)))
+    except Failure as failure:
+        raise _refused(failure) from None
+
+
+def check_jwks(jwks: Mapping[str, Any] | str | bytes) -> None:
+    """Checks an issuer's keys where they are read, before they are used.
+
+    :raises Refused: where they cannot be used.
+    """
+    written = jwks if isinstance(jwks, bytes) else (jwks.encode() if isinstance(jwks, str) else json.dumps(dict(jwks)).encode())
+    try:
+        _native.webhook_check_jwks(written)
+    except Failure as failure:
+        raise _refused(failure) from None
+
+
+def _carried(name: str) -> Any:
+    found = getattr(_native, name, None)
+    if found is None:
+        raise NotImplementedError(f"this build of lunarlight-native carries no {name}")
+    return found
+
+
+def is_token_algorithm(name: str) -> bool:
+    """Whether ``name`` names an algorithm an ID token is checked with, as
+    JWS names it."""
+    answered: bool = _carried("webhook_is_token_algorithm")(name)
+    return answered
+
+
+class Screened(NamedTuple):
+    """A token the screen passed: its ``issuer``, and the ``key_id`` it names,
+    or ``None``. Nothing is proven until it is checked whole."""
+
+    issuer: str
+    key_id: str | None
+
+
+@final
+class IdToken:
+    """An ID token that was checked. What it says is asked for, and never
+    shown."""
+
+    __slots__ = ("_native", "_said")
+
+    def __init__(self) -> None:
+        raise TypeError("an IdToken is made by check_id_token")
+
+    @classmethod
+    def _of(cls, held: Any) -> IdToken:
+        token = cls.__new__(cls)
+        token._native = held
+        token._said = json.loads(held.said())
+        return token
+
+    @property
+    def issuer(self) -> str:
+        """Who issued it."""
+        return str(self._said["issuer"])
+
+    @property
+    def subject(self) -> str | None:
+        """Whom it is about, or ``None`` where a bearer token names none."""
+        found = self._said.get("subject")
+        return None if found is None else str(found)
+
+    @property
+    def verified(self) -> Verified:
+        """What was proven, which :meth:`Verified.once` accepts once."""
+        return Verified._of(self._native.verified())
+
+    def claim(self, name: str) -> str | None:
+        """Its claim ``name`` as text, where it carries one a pattern reads."""
+        found: str | None = self._native.claim(name)
+        return found
+
+    def __repr__(self) -> str:
+        return f"IdToken(issuer={self.issuer!r}, subject={self.subject!r})"
+
+
+def _presented(
+    token: str | Secret,
+    issuers: Iterable[str],
+    audiences: Iterable[str],
+    now: datetime | str,
+    rules: Mapping[str, Any],
+) -> dict[str, Any]:
+    presented: dict[str, Any] = {
+        "token": token.expose() if isinstance(token, Secret) else token,
+        "issuers": list(issuers),
+        "audiences": list(audiences),
+        "now": _instant(now),
+    }
+    for name, value in rules.items():
+        if value is not None:
+            presented[name] = value.expose() if isinstance(value, Secret) else value
+    return presented
+
+
+def check_id_token(
+    token: str | Secret,
+    *,
+    jwks: Mapping[str, Any] | str | bytes | None,
+    issuers: Iterable[str],
+    audiences: Iterable[str],
+    now: datetime | str,
+    profile: str | None = None,
+    party: str | None = None,
+    nonce: str | None = None,
+    access_token: str | Secret | None = None,
+    code: str | Secret | None = None,
+    require_hashes: bool | None = None,
+    algorithms: Iterable[str] | None = None,
+    leeway: int | None = None,
+    max_age: int | None = None,
+    lifetime: int | None = None,
+    fewest_rsa_bits: int | None = None,
+    claims: Mapping[str, str] | None = None,
+) -> IdToken:
+    """The ID token ``token``, checked with the issuer's keys ``jwks``
+    against the rules stated: one of ``issuers`` issued it for one of
+    ``audiences``, valid at ``now``. ``profile`` is ``id_token``, or ``jwt``
+    for a bearer token that need not name ``sub`` or ``iat``; the durations
+    are whole seconds; ``claims`` holds each claim named to a pattern.
+
+    :raises Refused: where the token is not accepted.
+    """
+    presented = _presented(
+        token,
+        issuers,
+        audiences,
+        now,
+        {
+            "jwks": None if jwks is None else _jwks(jwks),
+            "profile": profile,
+            "party": party,
+            "nonce": nonce,
+            "access_token": access_token,
+            "code": code,
+            "require_hashes": require_hashes,
+            "algorithms": None if algorithms is None else list(algorithms),
+            "leeway": leeway,
+            "max_age": max_age,
+            "lifetime": lifetime,
+            "fewest_rsa_bits": fewest_rsa_bits,
+            "claims": None if claims is None else dict(claims),
+        },
+    )
+    try:
+        return IdToken._of(_carried("webhook_check_id_token")(json.dumps(presented)))
+    except Failure as failure:
+        raise _refused(failure) from None
+
+
+def screen_id_token(
+    token: str | Secret,
+    *,
+    issuers: Iterable[str],
+    audiences: Iterable[str],
+    now: datetime | str,
+    profile: str | None = None,
+    party: str | None = None,
+    nonce: str | None = None,
+    access_token: str | Secret | None = None,
+    code: str | Secret | None = None,
+    require_hashes: bool | None = None,
+    algorithms: Iterable[str] | None = None,
+    leeway: int | None = None,
+    max_age: int | None = None,
+    lifetime: int | None = None,
+    fewest_rsa_bits: int | None = None,
+    claims: Mapping[str, str] | None = None,
+) -> Screened:
+    """The ID token ``token`` held to the rules stated with no key, as
+    :func:`check_id_token` holds it, for a caller that fetches the issuer's
+    keys for each token: the issuer and the key it names. Nothing is proven:
+    a token the screen passes is checked whole, its signature first.
+
+    :raises Refused: where the token is not accepted.
+    """
+    presented = _presented(
+        token,
+        issuers,
+        audiences,
+        now,
+        {
+            "profile": profile,
+            "party": party,
+            "nonce": nonce,
+            "access_token": access_token,
+            "code": code,
+            "require_hashes": require_hashes,
+            "algorithms": None if algorithms is None else list(algorithms),
+            "leeway": leeway,
+            "max_age": max_age,
+            "lifetime": lifetime,
+            "fewest_rsa_bits": fewest_rsa_bits,
+            "claims": None if claims is None else dict(claims),
+        },
+    )
+    try:
+        screened = json.loads(_carried("webhook_screen_id_token")(json.dumps(presented)))
+    except Failure as failure:
+        raise _refused(failure) from None
+    return Screened(screened["issuer"], screened.get("key_id"))
+
+
+def sign(
+    *,
+    body: bytes,
+    key: Key | PrivateKey,
+    at: datetime | str,
+    vendor: str | None = None,
+    scheme: Scheme | None = None,
+    id: str | None = None,
+    method: str | None = None,
+    url: str | None = None,
+) -> list[tuple[str, str]]:
+    """The headers that sign a delivery of ``body`` at ``at`` as the scheme
+    of ``vendor`` or ``scheme`` signs one, with ``key``. ``id`` is the
+    delivery's own, for a scheme that signs one, and ``method`` and ``url``
+    what it is sent to, for a scheme that signs them.
+
+    :raises Unsigned: where the scheme does not sign with ``key``, or
+        signs nothing.
+    """
+    request: dict[str, Any] = {"key": key._written(), "at": _instant(at)}
+    for name, value in (("vendor", vendor), ("id", id), ("method", method), ("url", url)):
+        if value is not None:
+            request[name] = value
+    if scheme is not None:
+        request["scheme"] = scheme._written
+    try:
+        written = json.loads(_carried("webhook_sign")(json.dumps(request), bytes(body)))
+    except Failure as failure:
+        raise _unsigned(failure) from None
+    return [(name, value) for name, value in written]

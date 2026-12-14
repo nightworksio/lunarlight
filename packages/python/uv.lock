@@ -13,6 +13,7 @@ members = [
     "lunarlight-redact",
     "lunarlight-secret",
     "lunarlight-statement",
+    "lunarlight-webhook",
 ]
 
 [manifest.dependency-groups]
@@ -280,6 +281,21 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "lunarlight-native", directory = "../../bindings/python" }]
+
+[[package]]
+name = "lunarlight-webhook"
+version = "0.0.0"
+source = { editable = "webhook" }
+dependencies = [
+    { name = "lunarlight-native" },
+    { name = "lunarlight-secret" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "lunarlight-native", directory = "../../bindings/python" },
+    { name = "lunarlight-secret", editable = "secret" },
+]
 
 [[package]]
 name = "mypy"
