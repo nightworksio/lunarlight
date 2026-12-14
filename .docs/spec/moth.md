@@ -137,6 +137,69 @@ Its tests serve it on a listener of the machine and ask it with clients
 of HTTP/1.1 and HTTP/2. CI runs its queues against a Postgres server of
 the job's own, as `store-postgres`'s suite.
 
+### Cloudflare Workers
+
+`moth-workers` runs an application as a Worker on
+`wasm32-unknown-unknown`, through the `worker` crate's bindings to the
+runtime and the kit's Workers adapters.
+
+- **One application for each isolate.** The Worker's crate hands
+  `serve!` the function that builds the application from the Worker's
+  `env`, and the crate's `worker.js` is the Worker's main module. The
+  first event an isolate takes builds the application and awaits its
+  start; the events that arrive while it starts wait for that start, and
+  one that fails leaves nothing started, so that the next event tries
+  again.
+- **Requests.** A request's method, URL and headers become an `http`
+  crate `Request`, each header's value a byte for each of its
+  characters, as Fetch holds one, and written back so. A body is read as
+  far as the application reads one: none where its `Content-Length`
+  announces more than the limit, and one byte past the limit otherwise.
+  A status Fetch sends no response with, outside 200 to 599, is answered
+  `500`.
+- **Scheduled jobs.** The Worker has one cron trigger, every minute
+  unless it says how often, and each firing runs the jobs due after the
+  firing before it and no later than its own instant, each for the
+  instant it was due at. A firing whose jobs did not all run throws, the
+  jobs named by their names alone.
+- **Queues.** Each message of a batch is handed to the consumer of its
+  queue. One done is acknowledged; one tried again is retried with its
+  wait as its delay, in whole seconds, rounded up; one set aside is sent
+  to the Worker's dead-letter queue as `DeadLetter::envelope` writes it,
+  and acknowledged once it was. A wait past twelve hours, the longest
+  Workers Queues hold a message back, sets the message aside, and a
+  letter that cannot be sent, or a Worker with no dead-letter queue,
+  retries the message instead. A body that is no envelope is set aside
+  at once, kept as a JSON string, and a batch of a queue no consumer
+  reads is retried whole.
+- **Connections.** A request the Worker names a Durable Object for is
+  sent on to that object of the class `Held`, where the application's
+  connections open a WebSocket, held through the runtime's hibernation
+  API and found again by its tags, or a stream written to over time, or
+  leave it to the application to answer. A socket's messages and its
+  close are handed to the connections with the object, which finds the
+  sockets and the streams of a tag. The class answers the transactions
+  of `store-durable-object`, so that a Worker reaches the object's
+  database.
+- **What it gives.** `store-d1`'s D1 and `store-durable-object`'s
+  database of an object, a sender of Workers Queues, `egress-fetch`'s
+  client and `egress-workers`', each held to an egress policy, the
+  Worker's variables and its secrets, the clock and the random bytes,
+  which each request's id is drawn from as well, and a sink that writes
+  the application's lines to the Worker's console.
+- **What it answers itself.** A status alone, and a line on the console
+  that names no value of the request: `503` where the application could
+  not be built or did not start, its step named and its error withheld;
+  `400` where the request is no `http` request or its body broke off;
+  `426` where a WebSocket is opened for a request that asks for no
+  upgrade; and `500` where a binding the request is sent on through is
+  missing.
+
+Its mappings are tested off the target. CI builds an example Worker,
+serves it in workerd under Miniflare over D1, two queues and a Durable
+Object, fires its cron trigger, and asks it over HTTP and over a
+WebSocket.
+
 ### Spin
 
 `moth-spin` runs an application as a Spin component, over `wasip2`'s
