@@ -118,14 +118,12 @@ function found(id: Id): Id | undefined {
     }
 }
 
-/** Whether two tags have the same language, script and region. */
+/**
+ * Whether `one`, maximized from a trial of `other`'s language, has the script and region of `other`.
+ * Maximizing keeps a language that is there, so the language is the same.
+ */
 function same(one: Id | undefined, other: Id): boolean {
-    return (
-        one !== undefined &&
-        one.language === other.language &&
-        one.script === other.script &&
-        one.region === other.region
-    );
+    return one !== undefined && one.script === other.script && one.region === other.region;
 }
 
 /**

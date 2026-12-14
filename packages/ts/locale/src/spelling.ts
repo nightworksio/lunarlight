@@ -123,7 +123,7 @@ export class Spelling {
         let spelling = Spelling.BCP47;
         if (/[@.]/u.test(text) || text === 'C' || text === 'POSIX') {
             spelling = Spelling.POSIX;
-        } else if (/^[bB]\+/u.test(text) || androidRegion(text)) {
+        } else if (text.slice(0, 2).toLowerCase() === 'b+' || androidRegion(text)) {
             spelling = Spelling.ANDROID;
         } else if (text.includes('_')) {
             try {
