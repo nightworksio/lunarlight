@@ -42,7 +42,7 @@ impl Redactor {
     #[new]
     #[pyo3(signature = (rules, values = Vec::new(), names = Vec::new()))]
     fn new(rules: &str, values: Vec<String>, names: Vec<Option<String>>) -> PyResult<Self> {
-        let secrets = held(&values, &names);
+        let secrets = held(values, &names);
         guarded(|| bridge::Redactor::new(rules, &lent(&secrets)).map(Self))
     }
 
@@ -117,7 +117,7 @@ impl Gate {
     /// A gate for the secrets `values`.
     #[new]
     fn new(values: Vec<String>) -> PyResult<Self> {
-        let secrets = held(&values, &[]);
+        let secrets = held(values, &[]);
         guarded(|| bridge::Gate::new(&lent(&secrets)).map(Self))
     }
 
@@ -177,7 +177,7 @@ impl Learned {
         values: Vec<String>,
         names: Vec<Option<String>>,
     ) -> PyResult<Self> {
-        let secrets = held(&values, &names);
+        let secrets = held(values, &names);
         guarded(|| bridge::Learned::new(rules, shortest, &lent(&secrets)).map(Self))
     }
 
@@ -241,7 +241,7 @@ impl Learned {
     /// `names`, held until it can no longer be valid.
     #[pyo3(signature = (text, values = Vec::new(), names = Vec::new()))]
     fn sent(&self, text: &str, values: Vec<String>, names: Vec<Option<String>>) -> PyResult<()> {
-        let secrets = held(&values, &names);
+        let secrets = held(values, &names);
         guarded(|| self.0.sent(text, &lent(&secrets)))
     }
 

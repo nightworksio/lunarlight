@@ -811,6 +811,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-bridge",
  "pyo3",
+ "zeroize",
 ]
 
 [[package]]
@@ -878,6 +879,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-glob",
  "lunarlight-http",
+ "lunarlight-json",
  "lunarlight-port",
  "lunarlight-secret",
  "serde_json",

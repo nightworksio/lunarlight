@@ -65,7 +65,7 @@ fn webhook_vendors() -> PyResult<String> {
 /// place in `secrets`.
 #[pyfunction]
 fn webhook_verify(request: &str, body: &[u8], secrets: Vec<String>) -> PyResult<Verified> {
-    let secrets = held(&secrets, &[]);
+    let secrets = held(secrets, &[]);
     guarded(|| bridge::verify(request, body, &lent(&secrets)).map(Verified))
 }
 
@@ -74,7 +74,7 @@ fn webhook_verify(request: &str, body: &[u8], secrets: Vec<String>) -> PyResult<
 /// `secrets`.
 #[pyfunction]
 fn webhook_verify_token(request: &str, secrets: Vec<String>) -> PyResult<Verified> {
-    let secrets = held(&secrets, &[]);
+    let secrets = held(secrets, &[]);
     guarded(|| bridge::verify_token(request, &lent(&secrets)).map(Verified))
 }
 
@@ -115,7 +115,7 @@ impl IdToken {
 #[cfg(feature = "webhook-id-token")]
 #[pyfunction]
 fn webhook_check_id_token(request: &str, secrets: Vec<String>) -> PyResult<IdToken> {
-    let secrets = held(&secrets, &[]);
+    let secrets = held(secrets, &[]);
     guarded(|| bridge::check_id_token(request, &lent(&secrets)).map(IdToken))
 }
 
@@ -125,7 +125,7 @@ fn webhook_check_id_token(request: &str, secrets: Vec<String>) -> PyResult<IdTok
 #[cfg(feature = "webhook-id-token")]
 #[pyfunction]
 fn webhook_screen_id_token(request: &str, secrets: Vec<String>) -> PyResult<String> {
-    let secrets = held(&secrets, &[]);
+    let secrets = held(secrets, &[]);
     guarded(|| bridge::screen_id_token(request, &lent(&secrets)))
 }
 
@@ -136,7 +136,7 @@ fn webhook_screen_id_token(request: &str, secrets: Vec<String>) -> PyResult<Stri
 #[cfg(feature = "webhook-id-token")]
 #[pyfunction]
 fn webhook_check_bot_framework(request: &str, secrets: Vec<String>) -> PyResult<IdToken> {
-    let secrets = held(&secrets, &[]);
+    let secrets = held(secrets, &[]);
     guarded(|| bridge::check_bot_framework(request, &lent(&secrets)).map(IdToken))
 }
 
@@ -154,6 +154,6 @@ fn webhook_is_token_algorithm(name: &str) -> PyResult<bool> {
 #[cfg(feature = "webhook-sign")]
 #[pyfunction]
 fn webhook_sign(request: &str, body: &[u8], secrets: Vec<String>) -> PyResult<String> {
-    let secrets = held(&secrets, &[]);
+    let secrets = held(secrets, &[]);
     guarded(|| bridge::sign(request, body, &lent(&secrets)))
 }
