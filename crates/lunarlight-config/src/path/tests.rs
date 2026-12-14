@@ -240,6 +240,10 @@ fn a_toml_value_is_reached_and_set_by_its_path() {
         ),
         ("mismatch", Some(2), Some(2))
     );
-    let refused = get(Format::Toml, "", &["a", ""], &Limits::new()).unwrap_err();
-    assert_eq!(refused.kind(), "path");
+    // TOML's empty key is a step like any other.
+    let file = "\"\" = 1\n[t]\n\"\" = 'a'\n";
+    let got = get(Format::Toml, file, &["t", ""], &Limits::new());
+    assert_eq!(got.ok().flatten().as_deref(), Some("a"));
+    let written = set(Format::Toml, "\"\" = 1\n", &[""], "2", &Limits::new());
+    assert_eq!(written.ok().as_deref(), Some("\"\" = 2\n"));
 }

@@ -14,7 +14,10 @@
 //!   section, which Qt writes under `[General]`.
 //! - In a `.env` file, the one step is the key.
 //! - In TOML, each step is a key of a table, or the index of an item of an
-//!   array or of an array of tables, as [`Toml`] follows one.
+//!   array or of an array of tables, as [`Toml`] follows one. TOML's empty
+//!   key `""` is a step like any other, so that the path of an error about
+//!   a setting is one [`get`] reaches it by; in every other format an
+//!   empty step names nothing.
 
 use lunarlight_yaml::edit::{self, Scalar};
 use lunarlight_yaml::{Node, Value};
@@ -75,8 +78,8 @@ pub fn dotted(path: &str) -> Result<Vec<String>, Error> {
 ///
 /// # Errors
 ///
-/// [`Kind::Path`] for a path with an empty step, or with a number of steps
-/// the format has no place for; whatever the format's reader refuses the
+/// [`Kind::Path`] for a path with an empty step, but in TOML, or with a
+/// number of steps the format has no place for; whatever the format's reader refuses the
 /// file for, within `limits`.
 pub fn get(
     format: Format,
@@ -95,9 +98,7 @@ fn got(
     path: &[&str],
     limits: &Limits,
 ) -> Result<Option<String>, Error> {
-    if path.iter().any(|step| step.is_empty()) {
-        return Err(Error::asked(Kind::Path));
-    }
+    checked(format, path)?;
     match format {
         Format::Dotenv => {
             let key = only(path)?;
@@ -189,9 +190,7 @@ fn written(
     value: &str,
     limits: &Limits,
 ) -> Result<String, Error> {
-    if path.iter().any(|step| step.is_empty()) {
-        return Err(Error::asked(Kind::Path));
-    }
+    checked(format, path)?;
     match format {
         Format::Dotenv => {
             let key = only(path)?;
@@ -221,6 +220,15 @@ fn written(
             Ok(file.text().to_owned())
         }
     }
+}
+
+/// Refuses a path with an empty step, but in TOML, which reads the empty key
+/// `""` as a key like any other.
+fn checked(format: Format, path: &[&str]) -> Result<(), Error> {
+    if format != Format::Toml && path.iter().any(|step| step.is_empty()) {
+        return Err(Error::asked(Kind::Path));
+    }
+    Ok(())
 }
 
 /// `value` as the scalar it is written as at `path` of the YAML `text`: an
