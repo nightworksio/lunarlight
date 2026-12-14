@@ -9,6 +9,8 @@
 //! service. They are written from a build with `id-token`, which holds
 //! them all.
 
+#![cfg(feature = "id-token")]
+
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 

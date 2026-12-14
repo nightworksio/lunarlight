@@ -64,7 +64,7 @@ mod scheme;
 mod seen;
 #[cfg(feature = "sign")]
 mod sign;
-#[cfg(all(test, feature = "id-token"))]
+#[cfg(test)]
 mod tables;
 mod unique;
 pub mod vendors;
