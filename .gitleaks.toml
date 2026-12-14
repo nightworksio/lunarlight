@@ -274,3 +274,12 @@ condition = "AND"
 targetRules = ["generic-api-key"]
 paths = ['''^fuzz/fuzz_targets/webauthn_read\.rs$''']
 regexes = ['''^BDcaE1AJtpCUlaNdIQUmayOQpzbsri_l1nMtR569UcDUA8H1y7CKT1JIijCL2UMz96-Sxdi5JXUFaTqH5wSQPzA$''']
+# crypto's TS key tests: the info a value is sealed under joins its label,
+# `token` in the test, to the cipher's name, which gitleaks reads as that
+# token's value.
+[[allowlists]]
+description = "a cipher's name after the label `token` in crypto's TS key tests"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^packages/ts/crypto/test/crypto(-keys)?\.test\.ts$''']
+regexes = ['''^ChaCha20-Poly1305$''']
