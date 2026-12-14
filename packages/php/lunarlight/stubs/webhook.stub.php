@@ -396,7 +396,12 @@ namespace Lunarlight\Native\Webhook {
         /**
          * The token the activity carries, where one of `$keys` endorsed for `$channel`, such as `msteams`,
          * signed it and it keeps to the cloud's rules for the bot at the time `$clock` tells: PHP's own, where
-         * it is left out. Its `serviceUrl` claim names the service the activity is answered through.
+         * it is left out. Its `serviceurl` claim, in lower case as the Bot Connector writes it, names the
+         * service the activity is answered through, which the activity names too, as its `serviceUrl`.
+         *
+         * Its id is no delivery's id: the Bot Connector sends one token with every activity while it lasts,
+         * about an hour, so `once` is not for a Bot Framework token, and would refuse every activity after
+         * the first. A replay is told by the activity's own `id`, which its body names.
          *
          * @param array<array<?string>|string|null> $headers
          *

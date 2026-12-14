@@ -306,7 +306,9 @@ final class WebhookClassesTest extends TestCase
         self::assertSame('public', $bot->cloud);
         $checked = $bot->verify($headers, $keys, 'msteams', $clock);
         self::assertSame('https://api.botframework.com', $checked->issuer);
-        self::assertSame('https://smba.trafficmanager.net/emea/', $checked->claim('serviceUrl'));
+        // The claim in lower case, as the Bot Connector writes it: a name is read as it is written.
+        self::assertSame('https://smba.trafficmanager.net/emea/', $checked->claim('serviceurl'));
+        self::assertNull($checked->claim('serviceUrl'));
         self::assertSame(Proof::Presented, $checked->verified->proof);
         // Five minutes past its expiry, the leeway the framework names.
         self::assertEquals(new DateTimeImmutable('@1800003900'), $checked->verified->until);

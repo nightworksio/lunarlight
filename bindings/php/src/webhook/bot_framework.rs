@@ -39,9 +39,16 @@ impl BotFramework {
     /// `channel`, such as `msteams`, signed it, and it keeps to the rules of
     /// the cloud for the bot at the time `clock`, a `Lunarlight\Clock\Clock`
     /// or a PSR-20 `ClockInterface`, tells: PHP's own, where it is left out.
-    /// Its `serviceUrl` claim names the service the activity is answered
-    /// through, which the activity names too, and the caller holds the one
+    /// Its `serviceurl` claim, in lower case as the Bot Connector writes it,
+    /// names the service the activity is answered through, which the
+    /// activity names too, as its `serviceUrl`, and the caller holds the one
     /// to the other.
+    ///
+    /// The proof is `Presented`. Its id is written as every ID token's is,
+    /// but it is no delivery's id: the Bot Connector sends one token with
+    /// every activity while it lasts, about an hour, so `once` would refuse
+    /// every activity after the first. A replay is told by the activity's
+    /// own `id`, which its body names.
     ///
     /// # Errors
     ///
