@@ -8,9 +8,10 @@ use http::uri::{Authority, PathAndQuery, Scheme, Uri};
 use http::{Method, Request};
 use lunarlight_moth::Peer;
 
-/// The field Spin names a request's client in, its address and its port:
-/// Spin writes it over whatever the client sent, so it says where the
-/// request came from.
+/// The field Spin names a request's client in, its address and its port.
+/// Spin replaces a header of that name a client sends, so a client cannot
+/// name itself another. It is the address that connected to Spin, so
+/// behind a proxy it is the proxy's.
 const CLIENT_ADDR: &str = "spin-client-addr";
 
 /// What a request's head is, as `wasi:http` hands it over: its method by
