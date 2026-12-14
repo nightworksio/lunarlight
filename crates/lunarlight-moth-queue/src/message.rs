@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use lunarlight_json::{New, Node, Options, Step, parse};
+use lunarlight_json::{New, Node, Options, Step, parse_unique};
 use lunarlight_secret::withheld::Quoted;
 
 use crate::name::{MessageId, QueueName};
@@ -57,9 +57,11 @@ pub(crate) fn written<M: Message>(message: &M) -> String {
     message.json(|value| value.compact())
 }
 
-/// The message `json` holds.
+/// The message `json` holds, each member of each object named once: of
+/// two with one name, which is meant cannot be told, and a queue anyone
+/// may send to is read by no reader that takes either.
 pub(crate) fn read<M: Message>(json: &str) -> Result<M, Unreadable> {
-    let document = parse(json, &Options::new()).map_err(Unreadable::new)?;
+    let document = parse_unique(json, &Options::new()).map_err(Unreadable::new)?;
     M::read(document.root()).map_err(Unreadable::new)
 }
 
@@ -144,10 +146,7 @@ pub(crate) fn envelope(id: &MessageId, json: &str) -> String {
 /// add one; a member written twice is refused, as which one is meant
 /// cannot be told.
 pub(crate) fn opened(text: &str) -> Result<(MessageId, String), Unreadable> {
-    let document = parse(text, &Options::new()).map_err(Unreadable::new)?;
-    if document.duplicates().next().is_some() {
-        return Err(Unreadable::new("the envelope has a member twice"));
-    }
+    let document = parse_unique(text, &Options::new()).map_err(Unreadable::new)?;
     let root = document.root();
     let member = |name| root.get(Step::Key(name));
     let id = member("id").and_then(|id| id.as_str());

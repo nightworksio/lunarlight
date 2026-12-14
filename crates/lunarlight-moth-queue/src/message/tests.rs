@@ -18,6 +18,8 @@ fn what_is_no_json_or_no_such_message_is_unreadable_and_says_why() {
     let broken = read::<Note>("{\"text\":").unwrap_err();
     assert_eq!(broken.kind(), "unreadable");
     assert!(!broken.reason().is_empty());
+    let twice = read::<Note>(r#"{"text":"a","text":"b","count":1}"#).unwrap_err();
+    assert!(twice.reason().ends_with("an object has a key more than once"));
     let unfit = read::<Note>(r#"{"count":1}"#).unwrap_err();
     assert_eq!(
         unfit.to_string(),
@@ -60,10 +62,10 @@ fn what_is_no_envelope_is_refused_with_why() {
     assert_eq!(why(r#"{"id":7,"message":{}}"#), "the envelope has no id");
     assert_eq!(why(r#"["x",{}]"#), "the envelope has no id");
     assert_eq!(why(r#"{"id":"x"}"#), "the envelope has no message");
-    assert_eq!(
-        why(r#"{"id":"x","id":"y","message":{}}"#),
-        "the envelope has a member twice"
-    );
+    let twice = "an object has a key more than once";
+    assert!(why(r#"{"id":"x","id":"y","message":{}}"#).ends_with(twice));
+    let inner = why(r#"{"id":"x","message":{"a":1,"a":2}}"#);
+    assert!(inner.ends_with(twice), "the message's own members too: {inner}");
     assert_eq!(
         why(r#"{"id":"a b","message":{}}"#),
         "a message's id may not hold the byte at 1"
