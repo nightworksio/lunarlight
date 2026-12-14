@@ -83,18 +83,20 @@ impl Consuming<'_> {
         let Ok(queue) = QueueName::new(queue) else {
             return handed_back;
         };
-        if self.queues.tries(&queue).is_none() {
-            return handed_back;
-        }
         let read = body
             .ok_or_else(|| Aside::new(AsideKind::Unreadable, "its body is no text"))
             .and_then(|text| {
                 Delivery::from_envelope(text, attempts)
                     .map_err(|unreadable| Aside::new(AsideKind::Unreadable, unreadable))
             });
+        // A message no consumer here reads is handed back, read or not:
+        // delivered, it is answered as unconsumed.
         let delivery = match read {
             Ok(delivery) => delivery,
-            Err(aside) => return unread(queue, platform, body, attempts, aside),
+            Err(aside) if self.queues.tries(&queue).is_some() => {
+                return unread(queue, platform, body, attempts, aside);
+            }
+            Err(_) => return handed_back,
         };
         let kept = delivery.clone();
         let verdict = match self.once {

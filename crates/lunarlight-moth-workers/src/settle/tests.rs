@@ -140,6 +140,11 @@ fn a_queue_no_consumer_reads_here_is_handed_back() {
         settle(&consuming(&queues()), "Not A Name", Some(&body), 1),
         handed_back
     );
+    // Nor is one it cannot read set aside where no consumer would read it.
+    for body in [Some("plain words"), None] {
+        let settled = settle(&consuming(&queues()), "post", body, 1);
+        assert_eq!(settled, handed_back, "{body:?}");
+    }
 }
 
 #[test]
