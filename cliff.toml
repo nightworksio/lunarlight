@@ -10,15 +10,23 @@
 #
 #   git cliff --include-path 'crates/lunarlight-<component>/**' \
 #     --output crates/lunarlight-<component>/CHANGELOG.md
+#
+# Each crate of Moth, the framework over the components, has one of its own
+# too, released on the same train, its scope the crate's name: `moth`, and
+# `moth-<feature>` or `moth-<host>` for the others.
+#
+#   git cliff --include-path 'crates/moth/**' --output crates/moth/CHANGELOG.md
+#   git cliff --include-path 'crates/moth-<name>/**' \
+#     --output crates/moth-<name>/CHANGELOG.md
 
 [changelog]
 header = """
 # Changelog
 
-Every release of this Lunarlight component, with what changed under the
-scope of each commit. The kinds of change are those of
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions are
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+Every release of this crate of Lunarlight, a component or a crate of Moth,
+with what changed under the scope of each commit. The kinds of change are
+those of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
+versions are [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 """
 body = """
 {% if version -%}
