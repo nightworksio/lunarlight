@@ -10,6 +10,7 @@ import {
     JsonObject,
     Limits,
     parse,
+    parseObject,
     parseUnique,
     quoted,
     read,
@@ -106,6 +107,40 @@ describe('a text', () => {
         const read = parseUnique('[{"a": 1}, {"a": 2}]', narrow, { indent: 'tab' });
         expect(read.duplicates).toEqual([]);
         expect(read.root().children).toHaveLength(2);
+    });
+
+    test('is read from bytes as one object with each key once', () => {
+        const narrow = new Limits().bytes(16).depth(2);
+        const refused = (bytes: Uint8Array): unknown[] => {
+            try {
+                parseObject(bytes, narrow);
+            } catch (thrown) {
+                if (thrown instanceof JsonError) {
+                    return [thrown.kind, thrown.at, thrown.line];
+                }
+                throw thrown;
+            }
+            throw new Error('the bytes were read');
+        };
+        const bytes = (...parts: (string | number)[]): Uint8Array =>
+            Uint8Array.from(
+                parts.flatMap((part) =>
+                    typeof part === 'number' ? [part] : Array.from(new TextEncoder().encode(part)),
+                ),
+            );
+        const read = parseObject(bytes(0xef, 0xbb, 0xbf, ' {"a": [1]}'), narrow);
+        expect(read.root().span).toEqual([4, 14]);
+        // Past the limit, before a byte is read, whatever the bytes are.
+        expect(refused(bytes('{"a": "', 0xff, '", "b": 1}'))).toEqual(['too_large', 16, 1]);
+        // A byte that is no part of a character, where it stands.
+        expect(refused(bytes('{\n"', 0xc3, '": 1}'))).toEqual(['unexpected', 3, 2]);
+        expect(refused(bytes('{"a": 1, "a": 2}'))).toEqual(['repeated', 9, 1]);
+        expect(refused(bytes('{"a": [[1]]}'))).toEqual(['too_deep', 7, 1]);
+        expect(refused(bytes('{"a": 1'))).toEqual(['end', 7, 1]);
+        // Any other value is no object, at where it starts.
+        expect(refused(bytes('\n [1]'))).toEqual(['not_an_object', 2, 2]);
+        expect(refused(bytes('null'))).toEqual(['not_an_object', 0, 1]);
+        expect(parseObject(bytes('{}')).root().kind).toBe('object');
     });
 
     test('is counted in bytes of UTF-8', () => {

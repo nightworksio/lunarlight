@@ -1,6 +1,12 @@
 // The reader: a text, as the bytes of its UTF-8, read into a document as the Rust crate reads it.
 
-import { Limits as BytesLimits, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    Limits as BytesLimits,
+    lossy,
+    textOf,
+    utf8,
+    validUpTo,
+} from '@nightworksio/lunarlight-bytes';
 
 import {
     Document,
@@ -134,6 +140,39 @@ export function parseUnique(
     layout: Layout = {},
 ): Document {
     return unique(parse(text, limits, layout));
+}
+
+/**
+ * `bytes` read as one JSON object, as {@link parseUnique} reads a text: its bytes as UTF-8, each key
+ * once and an object at the root, in one call. What a stranger sends, an answer, a delivery or a
+ * record, is read for its members by name, so this is the one step every reader of one takes,
+ * within the size and the depth of its own limits: a value that is no object names no member, and
+ * a key written twice names two. It is the Rust crate's `parse_object`.
+ *
+ * It throws a {@link JsonError} of `too_large` for more bytes than `limits` allow, before any is
+ * read, as {@link parse} refuses a text; `unexpected` at the first byte that is no part of a UTF-8
+ * character, as JSON is written in UTF-8; as {@link parseUnique} for the text; and `not_an_object`
+ * at the value, where it is no object.
+ */
+export function parseObject(
+    bytes: Uint8Array,
+    limits: Limits = new Limits(),
+    layout: Layout = {},
+): Document {
+    const most = limits.mostBytes();
+    if (bytes.length > most) {
+        throw new JsonError('too_large', bytes, most, most);
+    }
+    const text = textOf(bytes);
+    if (text === undefined) {
+        throw new JsonError('unexpected', bytes, validUpTo(bytes));
+    }
+    const document = parseUnique(text, limits, layout);
+    const root = document.root();
+    if (root.kind !== 'object') {
+        throw new JsonError('not_an_object', bytes, root.span[0]);
+    }
+    return document;
 }
 
 /**
