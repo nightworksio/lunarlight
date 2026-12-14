@@ -113,3 +113,6 @@ P9.96 and P9.100. Before P10.18: P9.97.
 - [ ] **P10.25 The first application.** (M, `lunarlight-adopter`) A draft
       pull request that runs the forge bot on Moth on its three hosts,
       and what it found routed here as boxes.
+      Decided (2026-12-14): it starts once P10.9, P10.14, P10.16,
+      P10.21 and P10.23 are built, so the application is written once
+      against the framework as it is.
