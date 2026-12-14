@@ -41,3 +41,25 @@ test('basic credentials are written as RFC 7617 writes them, or not at all', () 
             ?.map((part) => part.expose()),
     ).toEqual(['token', 'hunter2']);
 });
+
+test('credentials are spaced as RFC 9110 lets them be, and nothing else stands between them', () => {
+    const parameters = (value: string) => {
+        const read = Authorization.parse(value);
+        return read === undefined ? undefined : read.parameter('a')?.expose();
+    };
+    expect(Authorization.parse('Basic,a=b')).toBeUndefined();
+    expect(parameters('Digest ,a=b')).toBe('b');
+    expect(parameters('Digest a =b')).toBe('b');
+    expect(parameters('Digest a= b')).toBe('b');
+    expect(parameters('Digest a=b ,c=d')).toBe('b');
+});
+
+test('a Basic user may be empty, and a pair with no `:` is none', () => {
+    const basic = (pair: string) =>
+        Authorization.parse(`Basic ${btoa(pair)}`)
+            ?.basic()
+            ?.map((part) => part.expose());
+    expect(basic(':pass')).toEqual(['', 'pass']);
+    expect(basic('user:')).toEqual(['user', '']);
+    expect(basic('user')).toBeUndefined();
+});

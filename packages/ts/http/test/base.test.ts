@@ -436,3 +436,68 @@ test("GraphQL is asked where the REST API's version would be", () => {
         expect(graphqlEndpoint(base, version), `${base} ${version}`).toBe(graphql);
     }
 });
+
+test('a fault says what is wrong in a sentence of its own', () => {
+    expect(
+        (['character', 'scheme', 'plain', 'login', 'host', 'query', 'fragment'] as const).map(
+            (kind) => new BaseError(kind).message,
+        ),
+    ).toEqual([
+        'the URL holds a character a URL writes encoded',
+        'the URL is neither https nor http',
+        'the URL is plain http to a host it may not be sent to',
+        'the URL has a login in it',
+        'the URL has no host that every reader finds, or a port that is not a number up to 65535',
+        'the URL has a query',
+        'the URL has a fragment',
+    ]);
+});
+
+test('an endpoint with a query is no origin', () => {
+    expect(Base.endpoint('https://api.example?x=1').isOrigin()).toBe(false);
+    expect(Base.endpoint('https://api.example/?x=1').isOrigin()).toBe(false);
+});
+
+test('a login is found where a WHATWG reader finds an authority, and nowhere else', () => {
+    // A reference with no scheme opens an authority with two of `/` and `\` alone.
+    expect(hasLogin('/user@api.example')).toBe(false);
+    expect(hasLogin('\\\\user@api.example')).toBe(true);
+    // A scheme is a letter and then letters, digits, `+`, `-` and `.`, before the first `:`.
+    expect(hasLogin('http@')).toBe(false);
+    expect(hasLogin('a/b://user@api.example')).toBe(false);
+    expect(hasLogin('\\\\user@api.example/a:')).toBe(true);
+    // After a special scheme, in any case, any run of `/` and `\` opens the authority.
+    for (const scheme of ['https', 'ws', 'wss', 'ftp', 'WSS']) {
+        expect(hasLogin(`${scheme}:\\\\user@api.example`), scheme).toBe(true);
+    }
+    expect(hasLogin('mailto:\\\\user@mail.example')).toBe(false);
+    expect(hasLogin('https:a/b@api.example')).toBe(false);
+    // The authority ends at the first `/`, `\`, `?` or `#`, and runs to the end where none is.
+    expect(hasLogin('https://?@api.example')).toBe(false);
+    expect(hasLogin('\\\\user@')).toBe(true);
+    // Another scheme opens one with `//` alone, a tab dropped from between them, and ends it at
+    // a `/`, `?` or `#`.
+    expect(hasLogin('foo:/\t/user@api.example')).toBe(true);
+    expect(hasLogin('foo:/\t/api.example/@')).toBe(false);
+    expect(hasLogin('foo:\\\\user@api.example')).toBe(false);
+});
+
+test('a login is left out where RFC 3986 finds it, and nowhere else', () => {
+    expect(withoutLogin('https:user@api.example/')).toBeUndefined();
+});
+
+test('a host and a port are read as every reader reads them', () => {
+    expect(originOf('https://api.example:443/')).toBe('https://api.example');
+    expect(originOf('http://api.example:80/')).toBe('http://api.example');
+    expect(originOf('https://api.example:80/')).toBe('https://api.example:80');
+    expect(originOf('//api.example/')).toBeUndefined();
+    expect(originOf('https://[g[::1]/')).toBeUndefined();
+    expect(originOf('https://api.example:1e3/')).toBeUndefined();
+    expect(originOf(`https://api.example:${'0'.repeat(400)}8/`)).toBe('https://api.example:8');
+    expect(originOf(`https://api.example:${'9'.repeat(400)}/`)).toBeUndefined();
+});
+
+test('the GraphQL endpoint of a base that is a query or a fragment alone is at its root', () => {
+    expect(graphqlEndpoint('?a', 'v4')).toBe('/graphql');
+    expect(graphqlEndpoint('#a', 'v4')).toBe('/graphql');
+});

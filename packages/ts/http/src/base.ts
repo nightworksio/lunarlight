@@ -58,13 +58,16 @@ const READ_AS_WRITTEN = /^[\x21-\x5b\x5d-\x7e]*$/;
  */
 const READ_OTHERWISE = /[%<>[\]^|]/;
 
-/** An address in brackets as every reader reads it: hexadecimal digits, `:` and `.` alone. */
-const ADDRESS = /^\[[\da-fA-F:.]+\]$/;
+/**
+ * An address in brackets as every reader reads it: hexadecimal digits, `:` and `.` alone. A host in
+ * brackets ends at its first `]`.
+ */
+const ADDRESS = /^\[[\da-fA-F:.]+\]/;
 
 /** The port each scheme an origin is read for has as its own. */
-const OWN_PORTS: ReadonlyMap<string, string> = new Map([
-    ['https', '443'],
-    ['http', '80'],
+const OWN_PORTS: ReadonlyMap<string, number> = new Map([
+    ['https', 443],
+    ['http', 80],
 ]);
 
 /**
@@ -247,10 +250,9 @@ export function withoutLogin(url: string): string | undefined {
     if (authority === undefined || !/^[!-[\]-~]*$/.test(authority)) {
         return undefined;
     }
+    // Where RFC 3986 finds no `@` in the authority, only a WHATWG reader finds the login, and
+    // nothing is left out: the URL is refused below, as it holds the login still.
     const at = authority.lastIndexOf('@');
-    if (at < 0) {
-        return undefined;
-    }
     // The authority follows the scheme and its `:`, where there is one, and the `//`.
     const opening = (scheme === undefined ? 0 : scheme.length + 1) + 2;
     const without =
@@ -280,11 +282,8 @@ function webAuthority(url: string): string | undefined {
     // Trimmed a code unit at a time: a pattern anchored at the end would read a long run of them
     // again from each of its characters.
     const text = trimmed(url, C0_AND_SPACE).replace(/[\t\n\r]/g, '');
-    const colon = text.indexOf(':');
-    const written = colon < 0 ? undefined : text.slice(0, colon);
-    const scheme =
-        written !== undefined && /^[A-Za-z][A-Za-z0-9+.-]*$/.test(written) ? written : undefined;
-    const rest = scheme === undefined ? text : text.slice(colon + 1);
+    const scheme = /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(text)?.[1];
+    const rest = scheme === undefined ? text : text.slice(scheme.length + 1);
     const special = scheme === undefined || SPECIAL.has(lower(scheme));
     let after: string;
     if (special) {
@@ -323,8 +322,7 @@ export function originOf(url: string): string | undefined {
         return undefined;
     }
     const [scheme, host, port] = found;
-    const own = scheme === 'https' ? 443 : 80;
-    const shownPort = port === undefined || port === own ? '' : `:${port}`;
+    const shownPort = port === undefined || port === OWN_PORTS.get(scheme) ? '' : `:${port}`;
     return `${scheme}://${lower(host)}${shownPort}`;
 }
 
@@ -344,8 +342,8 @@ export function originOf(url: string): string | undefined {
  * a base has none of, is left out. The rest is kept as written.
  */
 export function graphqlEndpoint(base: string, version: string): string {
-    const end = base.search(/[?#]/u);
-    const written = end < 0 ? base : base.slice(0, end);
+    // A text split holds one part at least.
+    const [written] = base.split(/[?#]/u) as [string, ...string[]];
     // What RFC 3986 splits as the path is all of the text after its authority, as nothing follows
     // it here.
     const { path } = split(written);
@@ -399,8 +397,11 @@ export function agreed(
     url: string,
 ): readonly [scheme: string, host: string, port: number | undefined] | undefined {
     const { scheme: written, authority } = split(url);
-    const scheme = lower(written ?? '');
-    if (!OWN_PORTS.has(scheme) || authority === undefined || !READ_AS_WRITTEN.test(authority)) {
+    if (written === undefined || authority === undefined) {
+        return undefined;
+    }
+    const scheme = lower(written);
+    if (!OWN_PORTS.has(scheme) || !READ_AS_WRITTEN.test(authority)) {
         return undefined;
     }
     const found = authorityOf(authority.slice(authority.lastIndexOf('@') + 1));
@@ -491,19 +492,16 @@ function authorityOf(
     if (port === undefined) {
         return [host, undefined];
     }
-    // A port is 16 bits; its digits are counted before any is read as a number, so a long run of
-    // them is refused without overflow.
-    const significant = port.replace(/^0+/, '');
-    const number = Number(significant);
-    return /^\d+$/.test(port) && significant.length <= 5 && number <= 65_535
-        ? [host, number]
-        : 'port';
+    // A port is 16 bits. A long run of digits reads as a number past them, however long, as a
+    // number is never read past its largest.
+    const number = Number(port);
+    return /^\d+$/.test(port) && number <= 65_535 ? [host, number] : 'port';
 }
 
 /** The host in brackets that opens `authority` and the port after it, or which of them is wrong. */
 function bracketed(authority: string): readonly [string, string | undefined] | AuthorityFault {
     const end = authority.indexOf(']');
-    if (end < 0) {
+    if (end === -1) {
         return 'host';
     }
     const after = authority.slice(end + 1);

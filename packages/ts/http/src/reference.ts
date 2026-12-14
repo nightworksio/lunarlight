@@ -103,7 +103,7 @@ function withoutDots(path: string): string {
             input = '';
         } else {
             const end = input.indexOf('/', 1);
-            const cut = end < 0 ? input.length : end;
+            const cut = end === -1 ? input.length : end;
             output += input.slice(0, cut);
             input = input.slice(cut);
         }

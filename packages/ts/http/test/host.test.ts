@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { source } from '../../tools/files.ts';
+import { listed } from '../src/special.ts';
 import {
     HostName,
     HostNameError,
@@ -75,4 +76,27 @@ test('a host says which special-use name it is under', () => {
     expect(specialUse('EXAMPLİ')).toBeUndefined();
     expect(customary('box.localdomain.')).toBe('localdomain');
     expect(customary('plan')).toBeUndefined();
+});
+
+test('a fault says what is wrong in a sentence of its own', () => {
+    expect(
+        (
+            ['empty', 'too_long', 'empty_label', 'label_too_long', 'character', 'hyphen'] as const
+        ).map((kind) => new HostNameError(kind, 1).message),
+    ).toEqual([
+        'the host name is empty, at byte 1',
+        'the host name is longer than a name is, at byte 1',
+        'the host name has an empty label, at byte 1',
+        'the host name has a label longer than a label is, at byte 1',
+        'the host name holds a character other than a letter, digit, hyphen or dot, at byte 1',
+        'the host name has a label that begins or ends with a hyphen, at byte 1',
+    ]);
+    expect(new HostNameError('empty', 0).name).toBe('HostNameError');
+});
+
+test('the longest name a host is under is the one named, in whatever order the sets list them', () => {
+    expect(listed('a.b.c', ['s'], 's c b.c\n')).toBe('b.c');
+    expect(listed('a.b.c', ['s'], 's b.c c\n')).toBe('b.c');
+    expect(listed('a.b.c', ['s'], 't b.c\ns c\n')).toBe('c');
+    expect(listed('B.C.', ['s'], 's b.c')).toBe('b.c');
 });

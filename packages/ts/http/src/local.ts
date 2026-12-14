@@ -9,7 +9,7 @@
 // is held to the names the API answers to: its `Host`, and its `Origin` where it has one, each at
 // the port the API listens on.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { cut, lower } from '@nightworksio/lunarlight-bytes';
 import { Address } from '@nightworksio/lunarlight-ip';
 
 import { hostAndPort } from './base.ts';
@@ -139,12 +139,12 @@ export class Listening {
 
     /** Whether `origin` is `http://` or `https://`, in any case, and an authority this answers at. */
     #answersOrigin(origin: string): boolean {
-        const mark = origin.indexOf('://');
-        if (mark < 0) {
+        const parts = cut(origin, '://');
+        if (parts === undefined) {
             return false;
         }
-        const fallback = SCHEME_PORTS.get(lower(origin.slice(0, mark)));
-        const authority = origin.slice(mark + 3);
+        const [scheme, authority] = parts;
+        const fallback = SCHEME_PORTS.get(lower(scheme));
         return (
             fallback !== undefined &&
             !/[/?#@]/.test(authority) &&
@@ -164,7 +164,8 @@ export class Listening {
         if ((port ?? fallback) !== this.#port) {
             return false;
         }
-        const bracketed = host.startsWith('[') && host.endsWith(']');
+        // A host that opens with `[` is read to its `]`, which ends it.
+        const bracketed = host.startsWith('[');
         const address = addressOf(bracketed ? host.slice(1, -1) : host);
         if (bracketed && address?.version() !== 6) {
             return false;

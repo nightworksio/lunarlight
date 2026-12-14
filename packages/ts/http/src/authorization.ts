@@ -5,6 +5,7 @@
 
 import {
     base64,
+    cut,
     fromBase64,
     longerThan,
     lower,
@@ -24,13 +25,13 @@ import type { Headers } from './retry.ts';
  */
 function parametersAt(text: string, from: number): (readonly [string, Secret])[] | undefined {
     const parameters: (readonly [string, Secret])[] = [];
-    for (let at = skip(text, from, ' \t,'); at < text.length; at = skip(text, at, ' \t,')) {
+    for (let at = skip(text, from, BETWEEN); at < text.length; at = skip(text, at, BETWEEN)) {
         const name = tokenAt(text, at);
-        const equals = name === undefined ? at : skip(text, name[1], ' \t');
+        const equals = name === undefined ? at : skip(text, name[1], SPACE);
         if (name === undefined || text[equals] !== '=') {
             return undefined;
         }
-        const start = skip(text, equals + 1, ' \t');
+        const start = skip(text, equals + 1, SPACE);
         const said = text[start] === '"' ? quotedAt(text, start + 1) : tokenAt(text, start);
         const named = lower(name[0]);
         if (
@@ -42,7 +43,7 @@ function parametersAt(text: string, from: number): (readonly [string, Secret])[]
         }
         parameters.push([named, Secret.of(said[0])]);
         // A parameter is followed by a `,`, which the next turn passes over, or by the end.
-        at = skip(text, said[1], ' \t');
+        at = skip(text, said[1], SPACE);
         if (at < text.length && text[at] !== ',') {
             return undefined;
         }
@@ -92,7 +93,7 @@ export class Authorization {
         if (text[at] !== ' ' && text[at] !== '\t') {
             return undefined;
         }
-        at = skip(text, at, ' \t');
+        at = skip(text, at, SPACE);
         const rest = text.slice(at);
         if (/^[A-Za-z0-9\-._~+/]+=*$/.test(rest)) {
             return new Authorization(scheme[0], Secret.of(rest), []);
@@ -167,10 +168,8 @@ export class Authorization {
         const token = this.is('Basic') ? this.#token68?.expose() : undefined;
         const decoded = token === undefined ? undefined : fromBase64(token);
         const text = decoded === undefined ? undefined : textOf(decoded);
-        const colon = text?.indexOf(':') ?? -1;
-        return text === undefined || colon < 0
-            ? undefined
-            : [Secret.of(text.slice(0, colon)), Secret.of(text.slice(colon + 1))];
+        const pair = text === undefined ? undefined : cut(text, ':');
+        return pair === undefined ? undefined : [Secret.of(pair[0]), Secret.of(pair[1])];
     }
 }
 
@@ -185,10 +184,19 @@ function controlled(text: string): boolean {
     return false;
 }
 
-/** Where the characters of `these` from `at` of `text` end. */
-function skip(text: string, at: number, these: string): number {
+/** The spaces between the parts of a parameter. */
+const SPACE: ReadonlySet<string> = new Set([' ', '\t']);
+
+/** The spaces and commas between two parameters. */
+const BETWEEN: ReadonlySet<string> = new Set([' ', '\t', ',']);
+
+/**
+ * Where the characters of `these` from `at` of `text` end. The end of the text, where no character
+ * is, is none of them.
+ */
+function skip(text: string, at: number, these: ReadonlySet<string>): number {
     let end = at;
-    while (end < text.length && these.includes(text.charAt(end))) {
+    while (these.has(text.charAt(end))) {
         end++;
     }
     return end;

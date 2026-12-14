@@ -91,3 +91,24 @@ test('a refusal says what named elsewhere, and holds no header', () => {
     expect([error.name, error.kind]).toEqual(['NotHere', 'origin']);
     expect(error.message).toBe("the request's Origin names no origin this listens at");
 });
+
+test('a port is any of 16 bits, and the refusal says which was none', () => {
+    expect(Listening.here(0).port()).toBe(0);
+    expect(Listening.here(0xffff).port()).toBe(0xffff);
+    expect(() => Listening.here(0x10000)).toThrow(new RangeError('65536 is no port'));
+    expect(new NotHere('host').message).toBe(
+        "the request's Host names no host this listens as, at its port",
+    );
+});
+
+test('an Origin names its scheme before `://`, and a host in brackets is an address', () => {
+    const listening = Listening.here(80).named(HostName.of('tps'));
+    expect(
+        refused(listening, [
+            ['Host', 'tps'],
+            ['Origin', 'https'],
+        ]),
+    ).toBe('origin');
+    expect(host(Listening.here(80), '[::1]')).toBeUndefined();
+    expect(host(Listening.here(80), '[127.0.0.1]')).toBe('host');
+});

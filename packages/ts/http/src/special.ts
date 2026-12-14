@@ -43,21 +43,25 @@ export function customary(name: string): string | undefined {
     return listed(name, CUSTOMARY);
 }
 
-/** The longest name of the sets `sets` that `name` is or is under. */
-function listed(name: string, sets: readonly string[]): string | undefined {
+/**
+ * The longest name of the sets `sets` of `registry`, a set to a line as {@link SPECIAL_USE} writes
+ * them, that `name` is or is under.
+ *
+ * @internal
+ */
+export function listed(
+    name: string,
+    sets: readonly string[],
+    registry: string = SPECIAL_USE,
+): string | undefined {
     const unrooted = lower(trimmedEnd(name, '.'));
-    let found: string | undefined;
-    for (const line of SPECIAL_USE.trimEnd().split('\n')) {
-        const [set = '', ...names] = line.split(' ');
-        if (!sets.includes(set)) {
-            continue;
-        }
-        for (const listed of names) {
-            const under = unrooted === listed || unrooted.endsWith(`.${listed}`);
-            if (under && listed.length > (found?.length ?? 0)) {
-                found = listed;
-            }
-        }
-    }
-    return found;
+    // A text split holds one part at least.
+    const [longest] = registry
+        .split('\n')
+        .map((line) => line.split(' ') as [string, ...string[]])
+        .filter(([set]) => sets.includes(set))
+        .flatMap(([, ...names]) => names)
+        .filter((one) => unrooted === one || unrooted.endsWith(`.${one}`))
+        .sort((one, other) => other.length - one.length);
+    return longest;
 }

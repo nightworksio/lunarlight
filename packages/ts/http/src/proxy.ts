@@ -9,7 +9,7 @@
 // wrote it. A caller names the one header its proxies write: reading both lets a client write the
 // one the proxies leave alone.
 
-import { lower, trimmed } from '@nightworksio/lunarlight-bytes';
+import { cut, lower, trimmed } from '@nightworksio/lunarlight-bytes';
 import { Address, type Range } from '@nightworksio/lunarlight-ip';
 
 import { hostAndPort } from './base.ts';
@@ -230,8 +230,11 @@ function element(field: string, start: number): readonly [Client, number] | unde
  */
 function pastElement(field: string, start: number): number {
     let quoted = false;
-    for (let at = start; at < field.length; at += 1) {
+    for (let at = start; ; at += 1) {
         const character = field[at];
+        if (character === undefined) {
+            return field.length;
+        }
         if (character === '\\' && quoted) {
             at += 1;
         } else if (character === '"') {
@@ -240,7 +243,6 @@ function pastElement(field: string, start: number): number {
             return at;
         }
     }
-    return field.length;
 }
 
 /**
@@ -261,18 +263,16 @@ function nodeAddress(text: string, obfuscated: boolean): Address | undefined {
     let after: string;
     let family: 4 | 6;
     if (text.startsWith('[')) {
-        const close = text.indexOf(']');
-        if (close < 0) {
+        const parts = cut(text.slice(1), ']');
+        if (parts === undefined) {
             return undefined;
         }
-        inner = text.slice(1, close);
-        after = text.slice(close + 1);
+        [inner, after] = parts;
         family = 6;
     } else {
-        const colon = text.indexOf(':');
-        const end = colon < 0 ? text.length : colon;
-        inner = text.slice(0, end);
-        after = text.slice(end);
+        // An IPv4 address runs to the `:` of its port, or to the end.
+        [inner] = text.split(':') as [string, ...string[]];
+        after = text.slice(inner.length);
         family = 4;
     }
     const address = addressOf(inner);
@@ -309,9 +309,9 @@ function authority(text: string): string | undefined {
     } catch {
         return undefined;
     }
-    const read =
-        host.startsWith('[') && host.endsWith(']')
-            ? addressOf(host.slice(1, -1))?.version() === 6
-            : addressOf(host) !== undefined || HostName.is(host);
+    // A host that opens with `[` is read to its `]`, which ends it.
+    const read = host.startsWith('[')
+        ? addressOf(host.slice(1, -1))?.version() === 6
+        : addressOf(host) !== undefined || HostName.is(host);
     return read ? text : undefined;
 }

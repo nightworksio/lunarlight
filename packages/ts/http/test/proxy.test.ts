@@ -131,3 +131,46 @@ test('the headers of one connection are dropped', () => {
     ]);
     expect(HOP_BY_HOP).toHaveLength(9);
 });
+
+/** The client a trusted proxy names in the `Forwarded` field `value`, or the proxy where it names none. */
+const forwardedBy = (value: string) => client(PROXY, 'Forwarded', [value]).address.toString();
+
+test('a connection drops keep-alive and what Connection lists, and only that', () => {
+    expect(
+        endToEnd([
+            ['Keep-Alive', 'timeout=5'],
+            ['X-A', 'x-b'],
+            ['X-B', '1'],
+            ['Connection', ' , x y'],
+            ['', '2'],
+            ['x y', '3'],
+        ]),
+    ).toEqual([
+        ['X-A', 'x-b'],
+        ['X-B', '1'],
+        ['', '2'],
+        ['x y', '3'],
+    ]);
+});
+
+test('a Forwarded element ends at its comma, after any space or tab, and may end in empty pairs', () => {
+    expect(forwardedBy('for=1.2.3.4 x')).toBe(PROXY);
+    expect(forwardedBy('for=1.2.3.4\t')).toBe('1.2.3.4');
+    for (const ending of [';', '; ', ';\t', ';,']) {
+        expect(forwardedBy(`for=1.2.3.4${ending}`), ending).toBe('1.2.3.4');
+    }
+    expect(forwardedBy('for=1.2.3.4;proto;https')).toBe(PROXY);
+    expect(forwardedBy('for=1.2.3.4;proto="ht tp"')).toBe(PROXY);
+    expect(forwardedBy('for=1.2.3.4, x="a\\",b')).toBe(PROXY);
+});
+
+test('a node is an address and a port, an obfuscated one whole', () => {
+    expect(forwardedBy('for="[::1"')).toBe(PROXY);
+    expect(forwardedBy('for="[::1]:80"')).toBe('::1');
+    expect(forwardedBy('for="1.2.3.4:_ab"')).toBe('1.2.3.4');
+    expect(forwardedBy('for="1.2.3.4:_ab!"')).toBe(PROXY);
+    expect(forwardedBy('for="1.2.3.4:_!_a"')).toBe(PROXY);
+    expect(forwardedBy('for=1.2.3.4;host="[::1]:8080"')).toBe('1.2.3.4');
+    expect(forwardedBy('for=1.2.3.4;host=api.example')).toBe('1.2.3.4');
+    expect(forwardedBy('for=1.2.3.4;host="[a]"')).toBe(PROXY);
+});
