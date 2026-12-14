@@ -105,6 +105,9 @@
     "clock": [
       "port"
     ],
+    "codegen": [
+      "schema"
+    ],
     "crypto": [
       "problem"
     ],
