@@ -21,6 +21,9 @@
 //! - `fetch` sends no `GET` or `HEAD` that has a body, so one is refused.
 //! - `fetch` decompresses. The body is the one it decoded, and is what the most
 //!   bytes are counted of.
+//! - workerd reads a header's bytes as UTF-8 and hands over the text, so a
+//!   byte past ASCII that is no part of a character is U+FFFD, where Fetch
+//!   reads each byte as the character of its own number.
 
 #![forbid(unsafe_code)]
 
