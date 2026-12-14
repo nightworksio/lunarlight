@@ -33,7 +33,11 @@ fn each_byte_of_a_value_is_the_character_of_its_own_number() {
     let value = HeaderValue::from_bytes(b"caf\xe9").unwrap();
     written.headers_mut().insert("x-name", value);
     let outgoing = Outgoing::from(written);
-    let (_, text) = outgoing.headers.iter().find(|(name, _)| name == "x-name").unwrap();
+    let (_, text) = outgoing
+        .headers
+        .iter()
+        .find(|(name, _)| name == "x-name")
+        .unwrap();
     assert_eq!(text, "caf\u{e9}");
 }
 

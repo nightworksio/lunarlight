@@ -2,8 +2,7 @@
 
 use lunarlight_clock::Clock;
 use lunarlight_moth_queue::{
-    Aside, AsideKind, DeadLetter, Delivery, MessageId, Once, QueueName, Queues, Unconsumed,
-    Verdict,
+    Aside, AsideKind, DeadLetter, Delivery, MessageId, Once, QueueName, Queues, Unconsumed, Verdict,
 };
 use lunarlight_port::Boxed;
 use lunarlight_store::Kv;

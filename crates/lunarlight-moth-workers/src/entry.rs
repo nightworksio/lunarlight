@@ -123,9 +123,12 @@ where
         .collect();
     let app = Some(host.app.as_ref());
     let Some(queues) = host.app.queues() else {
-        said(app, format_args!(
-            "the application consumes no queue, so a batch of `{queue}` is handed back"
-        ));
+        said(
+            app,
+            format_args!(
+                "the application consumes no queue, so a batch of `{queue}` is handed back"
+            ),
+        );
         return batch.retry_all(JsValue::UNDEFINED);
     };
     let consuming = Consuming {
@@ -137,7 +140,11 @@ where
         let id = one.id().map(String::from).unwrap_or_default();
         let body = one.body().ok().and_then(|body| text(&body));
         let attempts = one.attempts();
-        settled.push(consuming.settle(&queue, &id, body.as_deref(), attempts).await);
+        settled.push(
+            consuming
+                .settle(&queue, &id, body.as_deref(), attempts)
+                .await,
+        );
     }
     let mut first = First::new();
     for (one, settled) in messages.iter().zip(&settled) {
@@ -205,14 +212,21 @@ async fn set_aside(
     let mut first = First::new();
     let mut settle = |at: &[usize], sent: bool| {
         for one in at.iter().filter_map(|at| messages.get(*at)) {
-            first.keep(if sent { one.ack() } else { one.retry(JsValue::UNDEFINED) });
+            first.keep(if sent {
+                one.ack()
+            } else {
+                one.retry(JsValue::UNDEFINED)
+            });
         }
     };
     let Some(binding) = host.dead_letters.as_deref() else {
-        said(app, format_args!(
-            "the Worker names no dead-letter queue, so {} messages set aside are handed back",
-            aside.len()
-        ));
+        said(
+            app,
+            format_args!(
+                "the Worker names no dead-letter queue, so {} messages set aside are handed back",
+                aside.len()
+            ),
+        );
         settle(&aside, false);
         return first.into_result();
     };
@@ -355,11 +369,14 @@ async fn forwarded(
     match answer {
         Ok(answer) => Ok(answer.unchecked_into()),
         Err(thrown) => {
-            said(Some(app), format_args!(
-                "{}: {}",
-                Unserved::Unforwarded,
-                Quoted::new(thrown_message(&thrown))
-            ));
+            said(
+                Some(app),
+                format_args!(
+                    "{}: {}",
+                    Unserved::Unforwarded,
+                    Quoted::new(thrown_message(&thrown))
+                ),
+            );
             respond(&Unserved::Unforwarded.outgoing())
         }
     }
@@ -390,7 +407,11 @@ impl Held {
 
     /// The parts of the object a call's work holds while it runs.
     fn parts(&self) -> (Env, Rc<Object>, Rc<Build>) {
-        (self.env.clone(), Rc::clone(&self.object), Rc::clone(&self.build))
+        (
+            self.env.clone(),
+            Rc::clone(&self.object),
+            Rc::clone(&self.build),
+        )
     }
 
     /// A request sent on to the object: a connection opened, or the
@@ -438,10 +459,13 @@ impl Held {
     pub fn error(&self, socket: WebSocket, error: JsValue) -> Promise {
         let (env, object, build) = self.parts();
         future_to_promise(async move {
-            said(None, format_args!(
-                "a socket broke off: {}",
-                Quoted::new(thrown_message(&error))
-            ));
+            said(
+                None,
+                format_args!(
+                    "a socket broke off: {}",
+                    Quoted::new(thrown_message(&error))
+                ),
+            );
             closed(&env, &object, &build, &socket, 1006, "").await?;
             Ok(JsValue::UNDEFINED)
         })

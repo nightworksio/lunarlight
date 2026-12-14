@@ -17,8 +17,7 @@ mod worker {
     use lunarlight_json::{New, Node, Step};
     use lunarlight_moth::{App, Fired, Limits, Path, Refusal, Text};
     use lunarlight_moth_queue::{
-        AppQueues, Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Tries,
-        Unfit,
+        AppQueues, Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Tries, Unfit,
     };
     use lunarlight_moth_workers::d1::D1;
     use lunarlight_moth_workers::durable_object::Reached;
@@ -297,7 +296,11 @@ mod worker {
             .post("/kept/{word}", keep)?
             .get("/kept", kept)?
             .schedule("tick", every_five, tick)?
-            .queue(Consumer::new(Queue::new(work).tries(tries), worked, Undrawn))?
+            .queue(Consumer::new(
+                Queue::new(work).tries(tries),
+                worked,
+                Undrawn,
+            ))?
             .queue(Consumer::new(Queue::new(dead), buried, Undrawn))?;
         Ok(Worker::new(app)
             .dead_letters("DEAD")

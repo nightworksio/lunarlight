@@ -1,8 +1,8 @@
 use std::time::{Duration, UNIX_EPOCH};
 
 use jiff::tz::TimeZone;
-use lunarlight_moth::{Fired, Limits};
 use lunarlight_json::{New, Node};
+use lunarlight_moth::{Fired, Limits};
 use lunarlight_moth_queue::{Consumer, Failure, Message, Queue, QueueName, Received, Unfit};
 use lunarlight_rand::Undrawn;
 use lunarlight_schedule::{Cron, Schedule};
@@ -58,7 +58,9 @@ fn its_jobs_are_due_and_fired_by_their_names() {
     let app = kept();
     let at = |minutes: u64| {
         let seconds = minutes.saturating_mul(60).saturating_add(1_800_000_000);
-        UNIX_EPOCH.checked_add(Duration::from_secs(seconds)).unwrap()
+        UNIX_EPOCH
+            .checked_add(Duration::from_secs(seconds))
+            .unwrap()
     };
     let due = [("sweep".to_owned(), at(5)), ("sweep".to_owned(), at(10))];
     assert_eq!(app.due(at(0), at(10)), due);

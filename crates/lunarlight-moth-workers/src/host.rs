@@ -193,7 +193,10 @@ pub(crate) async fn started(env: &Env, build: &Build) -> Option<Rc<Host>> {
         match starting.await {
             Ok(host) => Some(Rc::new(host)),
             Err(failed) => {
-                said(None, format_args!("the application did not start: {failed}"));
+                said(
+                    None,
+                    format_args!("the application did not start: {failed}"),
+                );
                 None
             }
         }

@@ -202,9 +202,7 @@ mod settle;
 mod unserved;
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::connections::{
-    Connections, Handled, Object, Opened, Said, Socket, Stream, Unsent,
-};
+pub use crate::connections::{Connections, Handled, Object, Opened, Said, Socket, Stream, Unsent};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::console::Console;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
@@ -265,10 +263,10 @@ macro_rules! serve {
         /// sent on to the Durable Object that holds its connection.
         #[cfg(all(target_family = "wasm", target_os = "unknown"))]
         #[$crate::__private::wasm_bindgen::prelude::wasm_bindgen(
-            js_name = workerFetch,
-            wasm_bindgen = $crate::__private::wasm_bindgen,
-            wasm_bindgen_futures = $crate::__private::wasm_bindgen_futures
-        )]
+                                    js_name = workerFetch,
+                                    wasm_bindgen = $crate::__private::wasm_bindgen,
+                                    wasm_bindgen_futures = $crate::__private::wasm_bindgen_futures
+                                )]
         pub async fn __lunarlight_moth_workers_fetch(
             request: $crate::__private::web_sys::Request,
             env: $crate::__private::wasm_bindgen::JsValue,
@@ -282,10 +280,10 @@ macro_rules! serve {
         /// The Worker's `scheduled`: the application's jobs that fell due.
         #[cfg(all(target_family = "wasm", target_os = "unknown"))]
         #[$crate::__private::wasm_bindgen::prelude::wasm_bindgen(
-            js_name = workerScheduled,
-            wasm_bindgen = $crate::__private::wasm_bindgen,
-            wasm_bindgen_futures = $crate::__private::wasm_bindgen_futures
-        )]
+                                    js_name = workerScheduled,
+                                    wasm_bindgen = $crate::__private::wasm_bindgen,
+                                    wasm_bindgen_futures = $crate::__private::wasm_bindgen_futures
+                                )]
         pub async fn __lunarlight_moth_workers_scheduled(
             event: $crate::__private::worker_sys::ScheduledEvent,
             env: $crate::__private::wasm_bindgen::JsValue,
@@ -297,10 +295,10 @@ macro_rules! serve {
         /// consumer of its queue.
         #[cfg(all(target_family = "wasm", target_os = "unknown"))]
         #[$crate::__private::wasm_bindgen::prelude::wasm_bindgen(
-            js_name = workerQueue,
-            wasm_bindgen = $crate::__private::wasm_bindgen,
-            wasm_bindgen_futures = $crate::__private::wasm_bindgen_futures
-        )]
+                                    js_name = workerQueue,
+                                    wasm_bindgen = $crate::__private::wasm_bindgen,
+                                    wasm_bindgen_futures = $crate::__private::wasm_bindgen_futures
+                                )]
         pub async fn __lunarlight_moth_workers_queue(
             batch: $crate::__private::worker_sys::MessageBatch,
             env: $crate::__private::wasm_bindgen::JsValue,
@@ -312,18 +310,18 @@ macro_rules! serve {
         /// which `worker.js` calls from its class `Held`.
         #[cfg(all(target_family = "wasm", target_os = "unknown"))]
         #[$crate::__private::wasm_bindgen::prelude::wasm_bindgen(
-            js_name = Held,
-            wasm_bindgen = $crate::__private::wasm_bindgen
-        )]
+                                    js_name = Held,
+                                    wasm_bindgen = $crate::__private::wasm_bindgen
+                                )]
         pub struct __LunarlightMothWorkersHeld {
             held: $crate::__private::Held,
         }
 
         #[cfg(all(target_family = "wasm", target_os = "unknown"))]
         #[$crate::__private::wasm_bindgen::prelude::wasm_bindgen(
-            js_class = Held,
-            wasm_bindgen = $crate::__private::wasm_bindgen
-        )]
+                                    js_class = Held,
+                                    wasm_bindgen = $crate::__private::wasm_bindgen
+                                )]
         impl __LunarlightMothWorkersHeld {
             /// The object of `state`, in the Worker of `env`.
             #[wasm_bindgen(constructor)]

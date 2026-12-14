@@ -44,7 +44,11 @@ pub(crate) fn said(app: Option<&dyn Application>, line: impl fmt::Display) {
     let text = format!("lunarlight-moth-workers: {line}");
     let line = match app {
         Some(app) => app.host_line(Level::Error, &text),
-        None => host_line(Redactor::builder().build().ok().as_ref(), Level::Error, &text),
+        None => host_line(
+            Redactor::builder().build().ok().as_ref(),
+            Level::Error,
+            &text,
+        ),
     };
     Console.write(&line);
 }

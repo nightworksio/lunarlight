@@ -138,7 +138,10 @@ impl Object {
     #[must_use]
     pub fn sockets(&self, tag: &str) -> Vec<Socket> {
         let sockets = self.state.get_websockets_with_tag(tag).unwrap_or_default();
-        sockets.into_iter().map(|socket| self.socket(socket)).collect()
+        sockets
+            .into_iter()
+            .map(|socket| self.socket(socket))
+            .collect()
     }
 
     /// `socket`, with the tags the object accepted it with.
@@ -201,7 +204,9 @@ impl Socket {
     ///
     /// [`Unsent`] where the socket took nothing, as one that is closing.
     pub fn send_text(&self, text: &str) -> Result<(), Unsent> {
-        self.socket.send_with_str(text).map_err(|thrown| Unsent::of(&thrown))
+        self.socket
+            .send_with_str(text)
+            .map_err(|thrown| Unsent::of(&thrown))
     }
 
     /// Sends `bytes` as a binary frame.

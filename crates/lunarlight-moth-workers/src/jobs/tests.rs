@@ -44,12 +44,16 @@ fn every(cron: &str) -> Schedule {
 }
 
 async fn kept(ran: Arc<Ran>, fired: Fired) -> Result<(), Stuck> {
-    ran.lock().unwrap().push((fired.name().to_owned(), fired.due()));
+    ran.lock()
+        .unwrap()
+        .push((fired.name().to_owned(), fired.due()));
     Ok(())
 }
 
 async fn stuck(ran: Arc<Ran>, fired: Fired) -> Result<(), Stuck> {
-    ran.lock().unwrap().push((fired.name().to_owned(), fired.due()));
+    ran.lock()
+        .unwrap()
+        .push((fired.name().to_owned(), fired.due()));
     Err(Stuck)
 }
 
@@ -81,7 +85,10 @@ fn a_firing_runs_each_job_due_since_the_last_for_the_instant_it_was_due() {
 #[test]
 fn a_trigger_that_fires_less_often_runs_what_fell_due_between_in_order_of_instant_then_job() {
     let app = app(false);
-    assert_eq!(answered(fire(&app, at(15), Duration::from_mins(15))).unwrap(), Ok(4));
+    assert_eq!(
+        answered(fire(&app, at(15), Duration::from_mins(15))).unwrap(),
+        Ok(4)
+    );
     assert_eq!(
         ran(&app),
         [
@@ -120,7 +127,10 @@ fn a_firing_near_the_epoch_reads_from_the_epoch() {
     let app = App::new(Ran::default())
         .schedule("sweep", every("* * * * *"), kept)
         .unwrap();
-    assert_eq!(answered(fire(&app, 60_000.0, Duration::from_hours(1))).unwrap(), Ok(1));
+    assert_eq!(
+        answered(fire(&app, 60_000.0, Duration::from_hours(1))).unwrap(),
+        Ok(1)
+    );
 }
 
 #[test]
@@ -133,7 +143,15 @@ fn a_time_is_a_whole_number_of_milliseconds_from_the_epoch() {
         instant(late),
         epoch.checked_add(Duration::from_millis(18_014_398_509_481_984))
     );
-    for none in [-1.0, -0.0, 0.5, 1e300, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+    for none in [
+        -1.0,
+        -0.0,
+        0.5,
+        1e300,
+        f64::NAN,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+    ] {
         assert_eq!(instant(none), None, "{none}");
     }
 }

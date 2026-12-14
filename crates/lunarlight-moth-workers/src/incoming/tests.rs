@@ -36,7 +36,12 @@ fn a_method_of_its_own_is_kept_as_it_is_written() {
 #[test]
 fn each_character_of_a_value_is_the_byte_of_its_own_number() {
     // `é` as Fetch hands over the byte 0xE9.
-    let parts = head("GET", "https://notes.example/", headers(&[("x-name", "caf\u{e9}")])).unwrap();
+    let parts = head(
+        "GET",
+        "https://notes.example/",
+        headers(&[("x-name", "caf\u{e9}")]),
+    )
+    .unwrap();
     assert_eq!(parts.headers.get("x-name").unwrap().as_bytes(), b"caf\xe9");
 }
 
@@ -50,9 +55,16 @@ fn what_cannot_be_held_is_refused_and_says_what() {
         ("GET", url, vec![("x-name", "\u{100}")], Unread::Header),
         ("GET", url, vec![("x-name", "one\ntwo")], Unread::Header),
     ] {
-        assert_eq!(head(method, url, headers(&pairs)).err(), Some(refused), "{method} {url}");
+        assert_eq!(
+            head(method, url, headers(&pairs)).err(),
+            Some(refused),
+            "{method} {url}"
+        );
     }
-    assert_eq!(Unread::Method.to_string(), "the request's method is no token");
+    assert_eq!(
+        Unread::Method.to_string(),
+        "the request's method is no token"
+    );
     assert_eq!(Unread::Target.to_string(), "the request's URL is no URI");
     assert_eq!(
         Unread::Header.to_string(),

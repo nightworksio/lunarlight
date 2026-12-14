@@ -74,7 +74,10 @@ fn letter(settled: Settled) -> DeadLetter {
 #[test]
 fn work_done_is_acknowledged() {
     let body = envelope("n-1", "done");
-    assert_eq!(settle(&consuming(&queues()), "mail", Some(&body), 1), Settled::Ack);
+    assert_eq!(
+        settle(&consuming(&queues()), "mail", Some(&body), 1),
+        Settled::Ack
+    );
 }
 
 #[test]
@@ -129,8 +132,14 @@ fn the_last_try_that_fails_is_set_aside_as_spent() {
 fn a_queue_no_consumer_reads_here_is_handed_back() {
     let body = envelope("n-1", "done");
     let handed_back = Settled::Retry { delay: None };
-    assert_eq!(settle(&consuming(&queues()), "post", Some(&body), 1), handed_back);
-    assert_eq!(settle(&consuming(&queues()), "Not A Name", Some(&body), 1), handed_back);
+    assert_eq!(
+        settle(&consuming(&queues()), "post", Some(&body), 1),
+        handed_back
+    );
+    assert_eq!(
+        settle(&consuming(&queues()), "Not A Name", Some(&body), 1),
+        handed_back
+    );
 }
 
 #[test]
@@ -167,7 +176,11 @@ fn with_marks_a_message_done_is_acknowledged_and_not_handled_again() {
         Ok(())
     };
     let queue = Queue::new(mail());
-    let marks = Once::new(FakeKv::default(), FakeClock::default(), vec!["once".to_owned()]);
+    let marks = Once::new(
+        FakeKv::default(),
+        FakeClock::default(),
+        vec!["once".to_owned()],
+    );
     let queues = Queues::new()
         .with(Consumer::new(queue, handler, Undrawn))
         .unwrap();
@@ -177,7 +190,10 @@ fn with_marks_a_message_done_is_acknowledged_and_not_handled_again() {
     };
     let body = envelope("n-1", "done");
     for attempt in 1..=2 {
-        assert_eq!(settle(&consuming, "mail", Some(&body), attempt), Settled::Ack);
+        assert_eq!(
+            settle(&consuming, "mail", Some(&body), attempt),
+            Settled::Ack
+        );
     }
     assert_eq!(HANDLED.load(Ordering::SeqCst), 1);
 }
@@ -190,7 +206,10 @@ fn its_debug_shows_a_letter_as_a_dead_letter_shows_itself() {
         "Retry { delay: Some(3) }"
     );
     let body = envelope("n-1", "never");
-    let shown = format!("{:?}", settle(&consuming(&queues()), "mail", Some(&body), 1));
+    let shown = format!(
+        "{:?}",
+        settle(&consuming(&queues()), "mail", Some(&body), 1)
+    );
     assert!(shown.starts_with("Aside(DeadLetter {"), "{shown}");
     assert!(!shown.contains("never\""), "{shown}");
 }
@@ -249,8 +268,15 @@ fn a_letter_larger_than_a_message_holds_is_unsent_and_the_others_are_sent() {
         panic!("one letter is unsent: {:?}", letters.unsent);
     };
     assert_eq!(*at, 1);
-    assert_eq!(refused.reason(), lunarlight_moth_queue::SenderErrorKind::Refused);
-    assert!(refused.said().starts_with("the message b is "), "{}", refused.said());
+    assert_eq!(
+        refused.reason(),
+        lunarlight_moth_queue::SenderErrorKind::Refused
+    );
+    assert!(
+        refused.said().starts_with("the message b is "),
+        "{}",
+        refused.said()
+    );
     let [(at, batch)] = letters.batches.as_slice() else {
         panic!("one batch is sent: {:?}", letters.batches);
     };

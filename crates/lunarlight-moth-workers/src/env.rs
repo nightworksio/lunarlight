@@ -4,6 +4,7 @@
 use std::error::Error;
 use std::fmt;
 
+use js_sys::Function;
 use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
 use lunarlight_egress_fetch::FetchHttp;
 use lunarlight_egress_workers::Workers;
@@ -12,7 +13,6 @@ use lunarlight_secret::Secret;
 use lunarlight_store_d1::D1;
 use lunarlight_store_durable_object::Reached;
 use lunarlight_store_js::member;
-use js_sys::Function;
 use wasm_bindgen::prelude::*;
 
 use crate::sender::WorkersQueues;

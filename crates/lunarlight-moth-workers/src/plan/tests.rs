@@ -102,7 +102,10 @@ fn a_batch_holds_the_bytes_a_batch_takes_at_most() {
         planned("f", 1),
     ])
     .unwrap();
-    assert_eq!(named(&batches), [vec!["a", "b"], vec!["c", "d", "e"], vec!["f"]]);
+    assert_eq!(
+        named(&batches),
+        [vec!["a", "b"], vec!["c", "d", "e"], vec!["f"]]
+    );
 }
 
 #[test]
@@ -129,7 +132,10 @@ fn a_message_larger_than_one_is_taken_refuses_the_sending_by_its_id() {
 #[test]
 fn its_debug_measures_its_body() {
     let shown = format!("{:?}", planned("n-1", 4));
-    assert_eq!(shown, r#"Planned { id: MessageId("n-1"), body: 4 bytes, delay: 0 }"#);
+    assert_eq!(
+        shown,
+        r#"Planned { id: MessageId("n-1"), body: 4 bytes, delay: 0 }"#
+    );
 }
 
 /// A message of no fields.
