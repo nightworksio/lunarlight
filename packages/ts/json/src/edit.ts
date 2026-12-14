@@ -269,11 +269,11 @@ export class Planner {
                 if (parse(text, room).root().span.join() === `0,${utf8(text).length}`) {
                     continue;
                 }
-            } catch (refused) {
-                if (refused instanceof JsonError && refused.kind === 'too_deep') {
+            } catch (error_) {
+                if (error_ instanceof JsonError && error_.kind === 'too_deep') {
                     throw this.#error('too_deep', at, limit);
                 }
-                if (refused instanceof JsonError && refused.kind === 'too_large') {
+                if (error_ instanceof JsonError && error_.kind === 'too_large') {
                     throw this.#error('too_large', at, limits.mostBytes());
                 }
             }

@@ -194,7 +194,7 @@ export class Style {
             if (short !== undefined) {
                 out += short;
             } else if (code === 0x2f && this.#shortSlash) {
-                out += '\\/';
+                out += String.raw`\/`;
             } else if (code < 0x20 || this.#escapes(code)) {
                 out += this.#unicode(character);
             } else {
@@ -217,7 +217,7 @@ export class Style {
         let out = '';
         for (let at = 0; at < character.length; at += 1) {
             const hex = character.charCodeAt(at).toString(16).padStart(4, '0');
-            out += `\\u${this.#upper ? hex.toUpperCase() : hex}`;
+            out += String.raw`\u${this.#upper ? hex.toUpperCase() : hex}`;
         }
         return out;
     }
@@ -313,11 +313,11 @@ function step(indent: Indent): string {
 
 /** The escapes a string always writes short. */
 const SHORT: Readonly<Record<string, string>> = {
-    '"': '\\"',
-    '\\': '\\\\',
-    '\n': '\\n',
-    '\r': '\\r',
-    '\t': '\\t',
-    '\b': '\\b',
-    '\f': '\\f',
+    '"': String.raw`\"`,
+    '\\': String.raw`\\`,
+    '\n': String.raw`\n`,
+    '\r': String.raw`\r`,
+    '\t': String.raw`\t`,
+    '\b': String.raw`\b`,
+    '\f': String.raw`\f`,
 };
