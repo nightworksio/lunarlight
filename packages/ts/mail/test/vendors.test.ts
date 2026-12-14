@@ -18,6 +18,7 @@ import {
     VENDOR_KINDS,
     VendorError,
 } from '../src/vendors.ts';
+import { refused } from './vendors.ts';
 
 const key = (): Secret => Secret.named('PROVIDER_KEY', 'k3y-value');
 const ses = (): Api => Api.ses('https://email.eu-west-1.amazonaws.com');
@@ -41,18 +42,6 @@ function letter(
 
 const message = (): Message =>
     letter(['ops@example.org'], ['lead@example.org'], ['hidden@example.org']);
-
-function refused(run: () => unknown): VendorError {
-    try {
-        run();
-    } catch (error) {
-        if (error instanceof VendorError) {
-            return error;
-        }
-        throw error;
-    }
-    throw new Error('it was not refused');
-}
 
 function shown(request: HttpRequest): string {
     return `${inspect(request)} ${JSON.stringify(request)}`;

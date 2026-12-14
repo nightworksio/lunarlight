@@ -22,6 +22,19 @@ import {
 } from '../src/vendors.ts';
 import { letter } from './answer.ts';
 
+/** The {@link VendorError} `run` throws, where it throws one; any other error is thrown on. */
+export function refused(run: () => unknown): VendorError {
+    try {
+        run();
+    } catch (error) {
+        if (error instanceof VendorError) {
+            return error;
+        }
+        throw error;
+    }
+    throw new Error('it was not refused');
+}
+
 /** The API of `provider`, with the credential, domain and user a case may name. */
 function api(provider: unknown, credential?: string, domain?: string, user?: string): Api {
     const key = Secret.named('CREDENTIAL', credential ?? 'test-key');

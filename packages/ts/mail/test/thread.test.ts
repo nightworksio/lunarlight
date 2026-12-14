@@ -3,7 +3,8 @@ import { Secret } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import { Mailbox, Message, MessageId, Recipients } from '../src/index.ts';
-import { Api, MOST_GMAIL_BYTES, MOST_ID, VendorError } from '../src/vendors.ts';
+import { Api, MOST_GMAIL_BYTES, MOST_ID } from '../src/vendors.ts';
+import { refused } from './vendors.ts';
 
 const key = (): Secret => Secret.named('PROVIDER_KEY', 'k3y-value');
 
@@ -16,18 +17,6 @@ function letter(): Message {
     )
         .subject('Version 2.0 is out')
         .text('Read all about it.');
-}
-
-function refused(run: () => unknown): VendorError {
-    try {
-        run();
-    } catch (error) {
-        if (error instanceof VendorError) {
-            return error;
-        }
-        throw error;
-    }
-    throw new Error('it was not refused');
 }
 
 /** The parts of a multipart upload, each its head and its body. */
