@@ -54,7 +54,9 @@ namespace Lunarlight\Native\MessageFormat {
      * function is given, its options, its text or `['error' => …]`, the kind of the error that stops
      * it, its direction, whether it selects, and the kinds of what is wrong though there is an answer.
      * A direction that is null is none; any other field that is null, or that is not named here, is
-     * refused.
+     * refused. A list of strings, as a value, the keys a selector matches and finds bad, and the
+     * kinds of the errors, is a list, or an array of integer keys read in order; an array with a
+     * string key is a map, and is refused.
      *
      * @phpstan-type Resolved string|array{
      *     value: mixed,
@@ -122,6 +124,8 @@ namespace Lunarlight\Native\MessageFormat {
         public function __construct(string $locale, ?bool $isolate = null, ?array $functions = null) {}
 
         /**
+         * An argument that is a list of strings is a list, or an array of integer keys read in order.
+         *
          * @param array<array-key, mixed> $arguments
          *
          * @throws ValueError|TypeError

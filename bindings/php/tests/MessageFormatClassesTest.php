@@ -276,8 +276,7 @@ final class MessageFormatClassesTest extends TestCase
             [['value' => 1, 'text' => 'one', 'options' => null], TypeError::class, $noOptions],
             [['value' => 1, 'text' => 'one', 'errors' => null], TypeError::class, 'a list of strings was expected'],
             [['value' => 1, 'text' => null], TypeError::class, $unwritten],
-            [['value' => ['number' => '1'], 'text' => 'one'], TypeError::class, 'a list of strings was expected'],
-            [['value' => 1, 'text' => 'one', 'errors' => [1 => 'bad_option']], TypeError::class, $noList],
+            [['value' => 1, 'text' => 'one', 'errors' => ['kind' => 'bad_option']], TypeError::class, $noList],
             [
                 ['value' => 1, 'text' => 'one', 'colour' => 'red'],
                 TypeError::class,
@@ -297,6 +296,21 @@ final class MessageFormatClassesTest extends TestCase
             self::assertThrows($class, $message, static fn(): string => self::called($answer));
         }
         self::assertSame('one', self::called(['value' => 1, 'text' => 'one', 'direction' => null]));
+        // An array of integer keys is a list, read in its order, as what `array_filter` leaves is.
+        $gapped = ['value' => [3 => 'b', 1 => 'a'], 'text' => 'one', 'errors' => [2 => 'bad_option']];
+        $handed = [];
+        $formatter = new Formatter('en', false, [
+            'own' => static fn(): array => $gapped,
+            'list' => static function (array $call) use (&$handed): string {
+                $handed = self::input($call['operand'])['value'];
+
+                return 'listed';
+            },
+        ]);
+        $formatted = $formatter->format(Message::parse(".local \$x = {\$y :own}\n{{{\$x :list}}}"), ['y' => 1]);
+        self::assertSame('listed', (string) $formatted);
+        self::assertSame(['b', 'a'], $handed);
+        self::assertSame(['bad_option'], array_column($formatted->errors(), 'kind'));
     }
 
     public function testAFunctionThatSelectsIsAskedOfWithTheKeysOfItsVariants(): void
