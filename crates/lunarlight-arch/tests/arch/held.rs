@@ -211,6 +211,9 @@ fn every_version_written_by_hand_is_the_workspace_s() {
         "packages/ts/redact/src/wasm.ts",
         "packages/ts/statement/src/read.ts",
         "packages/ts/webhook/src/wasm.ts",
+        "bindings/python/pyproject.toml",
+        "packages/python/redact/pyproject.toml",
+        "packages/python/redact/src/lunarlight/redact/__init__.py",
     ] {
         assert!(
             stated.iter().any(|stated| stated.file == file),

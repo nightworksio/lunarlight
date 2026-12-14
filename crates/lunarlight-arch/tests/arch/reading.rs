@@ -449,6 +449,14 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
         "{\n  \"type\": \"php-ext\",\n  \"php-ext\": { \"extension-name\": \"a\" }\n}\n",
     );
     scratch.write("packages/ts/a/README.md", "const VERSION = '9.9.9';\n");
+    scratch.write(
+        "packages/python/a/pyproject.toml",
+        "[project]\nname = \"lunarlight-a\"\nversion = \"1.2.3\"\ndependencies = [\"lunarlight-native==1.2.3\", \"pytest==9.2.0\"]\n",
+    );
+    scratch.write(
+        "packages/python/a/src/lunarlight/a/__init__.py",
+        "VERSION: Final = \"1.2.3\"\nlunarlight_native.require(\"a\", VERSION)\n",
+    );
     for built in ["dist", "node_modules/dep", ".cache", "vendor/dep"] {
         scratch.write(
             &format!("packages/ts/a/{built}/package.json"),
@@ -469,6 +477,9 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
         [
             ("Cargo.toml".to_owned(), 5),
             ("bindings/php/Cargo.toml".to_owned(), 2),
+            ("packages/python/a/pyproject.toml".to_owned(), 3),
+            ("packages/python/a/pyproject.toml".to_owned(), 4),
+            ("packages/python/a/src/lunarlight/a/__init__.py".to_owned(), 1),
             ("packages/ts/a/package.json".to_owned(), 2),
             ("packages/ts/a/src/wasm.ts".to_owned(), 1),
         ]
@@ -493,6 +504,9 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
             "bindings/php/Cargo.toml:2: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/php/a/composer.json:3: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/php/a/composer.json:6: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
+            "packages/python/a/pyproject.toml:3: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
+            "packages/python/a/pyproject.toml:4: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
+            "packages/python/a/src/lunarlight/a/__init__.py:1: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/ts/a/package.json:2: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/ts/a/src/wasm.ts:1: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
         ]

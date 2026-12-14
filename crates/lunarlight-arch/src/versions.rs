@@ -4,10 +4,11 @@
 //! `[workspace.package]`, and an engine answers it when a package of
 //! another language asks which engine it has reached. What cargo cannot
 //! hand on is written by hand: the manifests of the other workspaces, the
-//! `package.json` and `composer.json` files, the constant a TypeScript
-//! package holds the engine's answer against, and the version of the PHP
-//! extension a Composer package requires, whose stubs describe that
-//! release of it. A release that misses one of them turns that package's
+//! `package.json`, `composer.json` and `pyproject.toml` files, the constant
+//! a TypeScript or a Python package holds the engine's answer against, the
+//! version of the PHP extension a Composer package requires, whose stubs
+//! describe that release of it, and the version of a Python package of
+//! ours another one requires. A release that misses one of them turns that package's
 //! hand-off off, or has the stubs describe another extension than the one
 //! loaded, and nothing fails.
 //! [`stated`] finds every such place, and [`check`] names each that says
@@ -65,6 +66,66 @@ fn in_manifest(manifest: &str) -> Vec<(usize, &str, &str)> {
         }
     }
     found
+}
+
+/// Every version a `pyproject.toml` writes by hand, in the order of its
+/// lines: the `version` of `[project]`, and each `lunarlight-<name>==<version>`
+/// it requires, which pins a package of ours to the release it was written
+/// beside. A requirement of any other package is not ours to hold.
+fn in_pyproject(text: &str) -> Vec<(usize, &str)> {
+    let mut table = "";
+    let mut found = Vec::new();
+    for (index, line) in text.lines().enumerate() {
+        let line = line.split('#').next().unwrap_or(line).trim();
+        if let Some(header) = line
+            .strip_prefix('[')
+            .and_then(|rest| rest.strip_suffix(']'))
+        {
+            table = header.trim();
+            continue;
+        }
+        let version = line
+            .split_once('=')
+            .filter(|(key, _)| table == "project" && key.trim() == "version")
+            .and_then(|(_, value)| quoted(value));
+        found.extend(version.map(|version| (index + 1, version)));
+        found.extend(
+            line.split('"')
+                .skip(1)
+                .step_by(2)
+                .filter_map(pinned)
+                .map(|version| (index + 1, version)),
+        );
+    }
+    found
+}
+
+/// The version a requirement such as `lunarlight-redact==1.2.3` pins a
+/// package of ours to.
+fn pinned(requirement: &str) -> Option<&str> {
+    let (name, version) = requirement.strip_prefix("lunarlight-")?.split_once("==")?;
+    let name = name.trim_end();
+    let ours = !name.is_empty()
+        && name
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || character == '-');
+    ours.then_some(version.trim())
+}
+
+/// Every engine version a Python module holds: a name `VERSION` bound at
+/// its top to a string, as `VERSION: Final = "1.2.3"` writes it.
+fn in_python(text: &str) -> Vec<(usize, &str)> {
+    text.lines()
+        .enumerate()
+        .filter_map(|(index, line)| {
+            let rest = line.strip_prefix("VERSION")?.trim_start();
+            let value = match rest.strip_prefix(':') {
+                Some(annotated) => annotated.split_once('=')?.1,
+                None => rest.strip_prefix('=')?,
+            };
+            quoted(value).map(|version| (index + 1, version))
+        })
+        .collect()
 }
 
 /// The text between the quotes that `text` opens with, single or double.
@@ -149,7 +210,7 @@ fn in_source(text: &str) -> Vec<(usize, &str)> {
 /// Every place under `root` a version is written by hand, in the order of
 /// their paths: in a `Cargo.toml`, a `package.json`, a `composer.json`, its
 /// requirement of an extension a `composer.json` of type `php-ext` builds,
-/// and a `.ts` source. A directory whose name starts with a dot is not
+/// a `pyproject.toml`, and a `.ts` or a `.py` source. A directory whose name starts with a dot is not
 /// looked in, nor is one a build writes or a package manager fills.
 ///
 /// # Errors
@@ -168,7 +229,9 @@ pub fn stated(root: &Path) -> Result<Vec<Stated>, ReadError> {
             (Some("Cargo.toml"), _) => Kind::Manifest,
             (Some("package.json"), _) => Kind::Json,
             (Some("composer.json"), _) => Kind::Composer,
+            (Some("pyproject.toml"), _) => Kind::Pyproject,
             (_, Some("ts")) => Kind::Source,
+            (_, Some("py")) => Kind::Python,
             _ => continue,
         };
         let text = std::fs::read_to_string(&path).map_err(|source| ReadError::Io {
@@ -212,6 +275,16 @@ pub fn stated(root: &Path) -> Result<Vec<Stated>, ReadError> {
                     .into_iter()
                     .map(|(line, version)| at(line, version)),
             ),
+            Kind::Pyproject => found.extend(
+                in_pyproject(&text)
+                    .into_iter()
+                    .map(|(line, version)| at(line, version)),
+            ),
+            Kind::Python => found.extend(
+                in_python(&text)
+                    .into_iter()
+                    .map(|(line, version)| at(line, version)),
+            ),
         }
     }
     Ok(found)
@@ -227,6 +300,10 @@ enum Kind {
     Composer,
     /// A TypeScript source.
     Source,
+    /// A `pyproject.toml`.
+    Pyproject,
+    /// A Python source.
+    Python,
 }
 
 /// Every file at or under `path` that is the repository's own.
@@ -349,6 +426,28 @@ mod tests {
         assert_eq!(in_source(ts), [(1, "0.4.0")]);
         assert_eq!(in_source("const  VERSION='2';"), [(1, "2")]);
         assert_eq!(in_source("public const string VERSION = '2';"), []);
+    }
+
+    #[test]
+    fn a_pyproject_states_its_version_and_each_package_of_ours_it_pins() {
+        let pyproject = "[build-system]\nrequires = [\"hatchling>=1.27,<2\"]\nversion = \"9\"\n\n[project]\nname = \"lunarlight-a\"\nversion = \"1.2.3\" # Why.\ndependencies = [\"lunarlight-native==1.2.3\", \"lunarlight-secret == 1.2.4\"]\n\n[dependency-groups]\ntest = [\"pytest==9.2.0\", \"lunarlight-b==1.2.5\"]\n";
+        assert_eq!(
+            in_pyproject(pyproject),
+            [(7, "1.2.3"), (8, "1.2.3"), (8, "1.2.4"), (11, "1.2.5")]
+        );
+        for nothing in [
+            "[tool.uv]\nversion = \"1\"\n",
+            "[project]\nversion = 1\ndependencies = [\"lunarlight->=1\", \"lunarlight-==1\", \"lunarlight-a>=1\"]\n",
+            "[project]\n# version = \"1\"\nx = \"lunarlight-a.b==1\"\n",
+        ] {
+            assert_eq!(in_pyproject(nothing), [], "{nothing}");
+        }
+    }
+
+    #[test]
+    fn a_python_module_states_the_version_its_top_binds() {
+        let py = "VERSION: Final = \"0.4.0\"\nVERSION = '0.4.1'\n    VERSION = \"9\"\nVERSIONS = \"9\"\nVERSION == \"9\"\nVERSION: Final = 1\nrequire(\"a\", VERSION)\nVERSION: str\n";
+        assert_eq!(in_python(py), [(1, "0.4.0"), (2, "0.4.1")]);
     }
 
     #[test]
