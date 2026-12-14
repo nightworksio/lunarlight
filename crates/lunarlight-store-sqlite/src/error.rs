@@ -21,13 +21,13 @@ pub(crate) fn unread(place: usize, error: Error) -> StoreError {
         Error::SqlInputError { msg, .. } => msg.clone(),
         error => error.to_string(),
     };
-    told(error, &format!("statement {place}: {said}"))
+    told(error, &said).at_statement(place)
 }
 
 /// The statement at `place` failed as it ran.
 pub(crate) fn unrun(place: usize, error: Error) -> StoreError {
-    let reason = format!("statement {place}: {}", named(&error));
-    told(error, &reason)
+    let reason = named(&error);
+    told(error, &reason).at_statement(place)
 }
 
 /// The name of `error`, and not its message: once a statement runs, SQLite may

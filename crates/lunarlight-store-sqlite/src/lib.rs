@@ -184,10 +184,6 @@ fn bound(value: &Value) -> ToSqlOutput<'_> {
 /// error's [`Said`] names it and what it held, for a caller that words it.
 fn read(row: &Row<'_>, index: usize, place: usize) -> Result<Value, StoreError> {
     let name = || row.as_ref().column_name(index).unwrap_or_default();
-    let at = |error: StoreError| {
-        let reason = format!("statement {place}: {}", error.reason());
-        Err(error.with_reason(reason))
-    };
     match row.get_ref(index).map_err(|error| unrun(place, error))? {
         ValueRef::Null => Ok(Value::Null),
         ValueRef::Integer(integer) => Ok(Value::Integer(integer)),
@@ -200,10 +196,12 @@ fn read(row: &Row<'_>, index: usize, place: usize) -> Result<Value, StoreError> 
                     name: name().to_owned(),
                     held: Unreadable::TextNotUtf8,
                 };
-                at(StoreError::refused(why).with_said(Said::new(why).with_column(column)))
+                let refused =
+                    StoreError::refused(why).with_said(Said::new(why).with_column(column));
+                Err(refused.at_statement(place))
             },
             |text| Ok(Value::Text(text.to_owned())),
         ),
-        ValueRef::Real(_) => at(sqlite::fraction(index, name())),
+        ValueRef::Real(_) => Err(sqlite::fraction(index, name()).at_statement(place)),
     }
 }
