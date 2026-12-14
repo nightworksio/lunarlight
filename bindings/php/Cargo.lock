@@ -1317,6 +1317,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-named",
  "lunarlight-secret",
+ "lunarlight-shown",
  "serde",
  "serde_json",
 ]
@@ -1357,6 +1358,13 @@ dependencies = [
  "lunarlight-port",
  "serde",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-shown"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-lines",
 ]
 
 [[package]]

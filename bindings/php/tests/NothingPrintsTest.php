@@ -49,6 +49,7 @@ use Lunarlight\Redact\TooMany;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use Lunarlight\Secret\Withholder;
+use Lunarlight\Shown\Shown;
 use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Stopped;
 use Lunarlight\Tests\Support\Vector;
@@ -121,6 +122,8 @@ final class NothingPrintsTest extends TestCase
             // named
             Budget::class => [static fn(): object => Budget::of(1, 3), self::SHOWN],
             Nearest::class => [null, self::SHOWN],
+            // shown
+            Shown::class => [null, self::SHOWN],
             // locale
             TagError::class => [static fn(): object => new TagError(Fault::Malformed, 'x'), self::SHOWN],
             Tag::class => [static fn(): object => Tag::parse('en-US'), self::SHOWN],

@@ -7,6 +7,8 @@
 //! - `clock`: the interface a component is told the time through, the
 //!   host's clock, and one that stands still for a test;
 //! - `named`: the known name a misspelt one most likely meant;
+//! - `shown`: text from elsewhere, written so that a terminal or a log
+//!   shows what it is;
 //! - `secret`: a secret, a text with secrets in it, and the withholder that
 //!   keeps credentials out of another service's words;
 //! - `redact`: keys, shapes, a redactor, its stream and its report;
@@ -25,7 +27,7 @@
 //! store a delivery is accepted once by, is asked through the bridge's
 //! question loop, and answered by the callable or the object PHP handed
 //! over. A component the extension alone carries, as `secret`, `cbor`,
-//! `clock` or `named`, is glue over its crate, which calls what PHP handed
+//! `clock`, `named` or `shown`, is glue over its crate, which calls what PHP handed
 //! over as it calls its own port.
 //!
 //! The classes of those five are under `Lunarlight\Native\<Component>\`,
@@ -107,6 +109,8 @@ mod php;
 mod redact;
 #[cfg(feature = "secret")]
 mod secret;
+#[cfg(feature = "shown")]
+mod shown;
 #[cfg(feature = "statement")]
 mod statement;
 #[cfg(any(

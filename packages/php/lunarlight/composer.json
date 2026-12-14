@@ -1,8 +1,8 @@
 {
   "name": "nightworksio/lunarlight",
-  "description": "The classes of ext-lunarlight, declared for an analysis and an editor: secret, clock, cbor, named, redact, webhook, statement, locale and messageformat",
+  "description": "The classes of ext-lunarlight, declared for an analysis and an editor: secret, clock, cbor, named, shown, redact, webhook, statement, locale and messageformat",
   "type": "library",
-  "keywords": ["stubs", "extension", "secret", "clock", "cbor", "named", "redact", "webhook", "statement", "locale", "messageformat"],
+  "keywords": ["stubs", "extension", "secret", "clock", "cbor", "named", "shown", "redact", "webhook", "statement", "locale", "messageformat"],
   "license": "LicenseRef-Hippocratic-3.0",
   "require": {
     "php": "^8.4",
