@@ -1,7 +1,6 @@
 //! A transaction as the batch D1 runs, and its results as answers.
 
 use lunarlight_store::{Answer, Answers, Statement, StoreError, Value, sqlite};
-use lunarlight_store_js::at;
 
 /// What D1 says of one statement of a batch.
 pub(crate) struct Ran {
@@ -38,14 +37,18 @@ pub(crate) fn answers(statements: &[Statement], ran: Vec<Ran>) -> Result<Vec<Ans
     let answers = (1..).zip(statements).map(|(place, statement)| {
         let one = next(&mut ran)?;
         match statement.answers {
-            Answers::Rows => at(place, one.rows).map(Answer::rows),
+            Answers::Rows => one
+                .rows
+                .map(Answer::rows)
+                .map_err(|error| error.at_statement(place)),
             Answers::Changes => {
                 let counted = next(&mut ran)?.rows?;
                 let counted = counted.first().and_then(|row| row.first());
                 // D1 says whether any row was changed, which is whether
                 // SQLite's total moved.
                 let counted = sqlite::changed(one.changes, counted.unwrap_or(&Value::Null));
-                at(place, counted).map(Answer::changed)
+                let counted = counted.map_err(|error| error.at_statement(place));
+                counted.map(Answer::changed)
             }
         }
     });
