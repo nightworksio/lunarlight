@@ -1,7 +1,7 @@
 // Cutting a file into rows of cells.
 
 import { longerThan, trimmedWhiteEnd, utf8, widthOf } from '@nightworksio/lunarlight-bytes';
-import { DecodeError, type Decoded, Decoding, type Encoding } from '@nightworksio/lunarlight-lines';
+import { type DecodeError, type Decoded, Decoding, type Encoding } from '@nightworksio/lunarlight-lines';
 
 import { CsvError, decodeRefused } from './error.ts';
 import { Limits } from './limits.ts';
@@ -168,7 +168,8 @@ export class Reading {
         try {
             return (this.#windows1252 ? decoding.windows1252() : decoding).decode(bytes);
         } catch (error) {
-            throw error instanceof DecodeError ? decodeRefused(error, most) : error;
+            // A decoding refuses bytes with a `DecodeError` and throws nothing else.
+            throw decodeRefused(error as DecodeError, most);
         }
     }
 
