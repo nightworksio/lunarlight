@@ -1,0 +1,246 @@
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
+
+use lunarlight_json::{New, Node, Step};
+use lunarlight_moth_queue::{Consumer, Failure, Message, Queue, Received, Tries, Unfit};
+use lunarlight_rand::Undrawn;
+use lunarlight_testkit::{FakeClock, FakeKv, answered};
+
+use super::*;
+
+/// A note of one text.
+struct Note(String);
+
+impl Message for Note {
+    fn json<R>(&self, write: impl FnOnce(&New<'_>) -> R) -> R {
+        write(&New::Object(vec![("text", New::String(&self.0))]))
+    }
+
+    fn read(node: Node<'_>) -> Result<Self, Unfit> {
+        let text = node.get(Step::Key("text")).and_then(|text| text.as_str());
+        let text = text.ok_or_else(|| Unfit::new("it has no text"))?;
+        Ok(Self(text.to_owned()))
+    }
+}
+
+fn mail() -> QueueName {
+    QueueName::new("mail").unwrap()
+}
+
+/// The queue `mail`, tried three times, whose handler answers as its note
+/// says: `done`, `later` for a wait of 90 seconds, `days` for a wait of two
+/// days, `never`, and `again` for the queue's own wait.
+fn queues() -> Queues {
+    let handler = |received: Received<Note>| async move {
+        match received.message().0.as_str() {
+            "done" => Ok(()),
+            "later" => Err(Failure::after("busy", Duration::from_secs(90))),
+            "days" => Err(Failure::after("closed", Duration::from_hours(48))),
+            "never" => Err(Failure::never("gone")),
+            _ => Err(Failure::again("down")),
+        }
+    };
+    let queue = Queue::new(mail()).tries(Tries {
+        attempts: 3,
+        longest_named: Duration::from_hours(72),
+        ..Tries::STANDARD
+    });
+    Queues::new()
+        .with(Consumer::new(queue, handler, Undrawn))
+        .unwrap()
+}
+
+/// The consumers of [`queues`], without marks.
+fn consuming(queues: &Queues) -> Consuming<'_> {
+    Consuming { queues, once: None }
+}
+
+fn envelope(id: &str, text: &str) -> String {
+    format!(r#"{{"id":"{id}","message":{{"text":"{text}"}}}}"#)
+}
+
+fn settle(consuming: &Consuming<'_>, queue: &str, body: Option<&str>, attempts: u32) -> Settled {
+    answered(consuming.settle(queue, "0a1b2c", body, attempts)).unwrap()
+}
+
+/// The letter a message was set aside as.
+fn letter(settled: Settled) -> DeadLetter {
+    match settled {
+        Settled::Aside(letter) => letter,
+        other => panic!("not set aside: {other:?}"),
+    }
+}
+
+#[test]
+fn work_done_is_acknowledged() {
+    let body = envelope("n-1", "done");
+    assert_eq!(settle(&consuming(&queues()), "mail", Some(&body), 1), Settled::Ack);
+}
+
+#[test]
+fn work_that_may_pass_is_retried_after_its_wait_in_whole_seconds() {
+    let queues = queues();
+    let consuming = consuming(&queues);
+    let later = envelope("n-1", "later");
+    assert_eq!(
+        settle(&consuming, "mail", Some(&later), 1),
+        Settled::Retry { delay: Some(90) }
+    );
+    let again = envelope("n-2", "again");
+    assert_eq!(
+        settle(&consuming, "mail", Some(&again), 2),
+        Settled::Retry { delay: Some(60) }
+    );
+}
+
+#[test]
+fn a_wait_past_twelve_hours_is_set_aside_as_too_long() {
+    let body = envelope("n-1", "days");
+    let letter = letter(settle(&consuming(&queues()), "mail", Some(&body), 1));
+    assert_eq!(letter.aside().kind(), AsideKind::TooLong);
+    assert_eq!(
+        letter.aside().reason(),
+        "it is to wait 172800s, longer than the 43200s Workers Queues hold a message"
+    );
+    assert_eq!(letter.id().as_str(), "n-1");
+    assert_eq!(letter.attempts(), 1);
+}
+
+#[test]
+fn work_that_never_will_pass_is_set_aside_with_its_message_and_its_reason() {
+    let body = envelope("n-1", "never");
+    let letter = letter(settle(&consuming(&queues()), "mail", Some(&body), 2));
+    assert_eq!(letter.queue(), &mail());
+    assert_eq!(letter.id().as_str(), "n-1");
+    assert_eq!(letter.json(), r#"{"text":"never"}"#);
+    assert_eq!(letter.attempts(), 2);
+    assert_eq!(letter.aside().kind(), AsideKind::Refused);
+    assert_eq!(letter.aside().reason(), "gone");
+}
+
+#[test]
+fn the_last_try_that_fails_is_set_aside_as_spent() {
+    let body = envelope("n-1", "again");
+    let letter = letter(settle(&consuming(&queues()), "mail", Some(&body), 3));
+    assert_eq!(letter.aside().kind(), AsideKind::Spent);
+}
+
+#[test]
+fn a_queue_no_consumer_reads_here_is_handed_back() {
+    let body = envelope("n-1", "done");
+    let handed_back = Settled::Retry { delay: None };
+    assert_eq!(settle(&consuming(&queues()), "post", Some(&body), 1), handed_back);
+    assert_eq!(settle(&consuming(&queues()), "Not A Name", Some(&body), 1), handed_back);
+}
+
+#[test]
+fn a_body_that_is_no_envelope_is_set_aside_unread_under_the_platform_id() {
+    let queues = queues();
+    let consuming = consuming(&queues);
+    for (body, json) in [
+        (Some("plain words"), r#""plain words""#),
+        (Some(r#"{"message":{}}"#), r#""{\"message\":{}}""#),
+        (None, "null"),
+    ] {
+        let letter = letter(settle(&consuming, "mail", body, 2));
+        assert_eq!(letter.id().as_str(), "0a1b2c", "{body:?}");
+        assert_eq!(letter.json(), json, "{body:?}");
+        assert_eq!(letter.attempts(), 2, "{body:?}");
+        assert_eq!(letter.aside().kind(), AsideKind::Unreadable, "{body:?}");
+    }
+    let letter = letter(settle(&consuming, "mail", None, 1));
+    assert_eq!(letter.aside().reason(), "its body is no text");
+}
+
+#[test]
+fn a_message_unread_under_a_platform_id_that_is_no_id_is_handed_back() {
+    let queues = queues();
+    let settling = consuming(&queues).settle("mail", "has space", Some("words"), 1);
+    assert_eq!(answered(settling).unwrap(), Settled::Retry { delay: None });
+}
+
+#[test]
+fn with_marks_a_message_done_is_acknowledged_and_not_handled_again() {
+    static HANDLED: AtomicU32 = AtomicU32::new(0);
+    let handler = |_: Received<Note>| async {
+        HANDLED.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    };
+    let queue = Queue::new(mail());
+    let marks = Once::new(FakeKv::default(), FakeClock::default(), vec!["once".to_owned()]);
+    let queues = Queues::new()
+        .with(Consumer::new(queue, handler, Undrawn))
+        .unwrap();
+    let consuming = Consuming {
+        queues: &queues,
+        once: Some(&marks),
+    };
+    let body = envelope("n-1", "done");
+    for attempt in 1..=2 {
+        assert_eq!(settle(&consuming, "mail", Some(&body), attempt), Settled::Ack);
+    }
+    assert_eq!(HANDLED.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn its_debug_shows_a_letter_as_a_dead_letter_shows_itself() {
+    assert_eq!(format!("{:?}", Settled::Ack), "Ack");
+    assert_eq!(
+        format!("{:?}", Settled::Retry { delay: Some(3) }),
+        "Retry { delay: Some(3) }"
+    );
+    let body = envelope("n-1", "never");
+    let shown = format!("{:?}", settle(&consuming(&queues()), "mail", Some(&body), 1));
+    assert!(shown.starts_with("Aside(DeadLetter {"), "{shown}");
+    assert!(!shown.contains("never\""), "{shown}");
+}
+
+/// A message set aside as a letter of `bytes` bytes of message.
+fn aside(id: &str, bytes: usize) -> Settled {
+    Settled::Aside(DeadLetter::new(
+        mail(),
+        MessageId::new(id).unwrap(),
+        format!("\"{}\"", "x".repeat(bytes)),
+        1,
+        Aside::new(AsideKind::Refused, "gone"),
+    ))
+}
+
+#[test]
+fn the_letters_of_a_batch_are_sent_in_batches_that_say_where_each_message_is() {
+    let settled = vec![
+        Settled::Ack,
+        aside("a", 1),
+        Settled::Retry { delay: None },
+        aside("b", 127_900),
+        aside("c", 127_900),
+        aside("d", 1),
+    ];
+    let letters = letters(&settled).unwrap();
+    let at: Vec<&[usize]> = letters.iter().map(|(at, _)| at.as_slice()).collect();
+    assert_eq!(at, [&[1, 3][..], &[4, 5][..]]);
+    let ids: Vec<Vec<&str>> = letters
+        .iter()
+        .map(|(_, batch)| batch.iter().map(|one| one.id.as_str()).collect())
+        .collect();
+    assert_eq!(ids, [vec!["a", "b"], vec!["c", "d"]]);
+    let Settled::Aside(first) = &settled[1] else {
+        panic!("set aside")
+    };
+    assert_eq!(letters[0].1[0].body, first.envelope());
+    assert_eq!(letters[0].1[0].delay, 0);
+}
+
+#[test]
+fn a_batch_with_nothing_set_aside_has_no_letters() {
+    let settled = [Settled::Ack, Settled::Retry { delay: Some(3) }];
+    assert!(letters(&settled).unwrap().is_empty());
+}
+
+#[test]
+fn a_letter_larger_than_a_message_holds_sends_none() {
+    let settled = vec![aside("a", 1), aside("b", 128_000)];
+    let refused = letters(&settled).unwrap_err();
+    assert_eq!(refused.failed(), lunarlight_moth_queue::QueueErrorKind::Refused);
+    assert!(refused.reason().starts_with("the message b is "), "{}", refused.reason());
+}

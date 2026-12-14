@@ -1,0 +1,309 @@
+//! A small application served as a Worker, which `tests/workerd.mjs` runs
+//! inside workerd: its routes over D1 and a Durable Object's database, a
+//! job a cron trigger fires, a queue whose messages are done, tried again
+//! and set aside, and a room of sockets and streams held in a Durable
+//! Object.
+
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+mod worker {
+    use std::error::Error;
+    use std::sync::Arc;
+    use std::time::{Duration, UNIX_EPOCH};
+
+    use http::header::CONTENT_TYPE;
+    use http::request::Parts;
+    use http::{HeaderMap, HeaderValue, StatusCode};
+    use jiff::tz::TimeZone;
+    use lunarlight_json::{New, Node, Step};
+    use lunarlight_moth::{App, Fired, Limits, Path, Refusal, Text};
+    use lunarlight_moth_queue::{
+        AppQueues, Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Tries,
+        Unfit,
+    };
+    use lunarlight_moth_workers::d1::D1;
+    use lunarlight_moth_workers::durable_object::Reached;
+    use lunarlight_moth_workers::{
+        Connections, Console, Env, Handled, Object, Opened, Said, Socket, Worker, WorkersQueues,
+        serve,
+    };
+    use lunarlight_rand::Undrawn;
+    use lunarlight_schedule::{Cron, Schedule};
+    use lunarlight_store::{Answer, Sql, Statement, StoreError, Value};
+
+    /// What the handlers use: the D1 database, the queue it sends to, and
+    /// the database of the Durable Object `kept`.
+    struct Notes {
+        db: Arc<D1>,
+        queues: WorkersQueues,
+        kept: Reached,
+    }
+
+    /// A word on a queue.
+    struct Word(String);
+
+    impl Message for Word {
+        fn json<R>(&self, write: impl FnOnce(&New<'_>) -> R) -> R {
+            write(&New::Object(vec![("word", New::String(&self.0))]))
+        }
+
+        fn read(node: Node<'_>) -> Result<Self, Unfit> {
+            let word = node.get(Step::Key("word")).and_then(|word| word.as_str());
+            let word = word.ok_or_else(|| Unfit::new("it has no word"))?;
+            Ok(Self(word.to_owned()))
+        }
+    }
+
+    /// The texts of the first column of `answer`'s rows, joined by commas.
+    fn joined(answer: Answer) -> String {
+        let texts: Vec<String> = answer
+            .rows
+            .into_iter()
+            .filter_map(|row| match row.into_iter().next() {
+                Some(Value::Text(text)) => Some(text),
+                _ => None,
+            })
+            .collect();
+        texts.join(",")
+    }
+
+    /// Writes `said` down in the table the queue's work is kept in.
+    async fn kept_said(db: &D1, said: String) -> Result<(), StoreError> {
+        let insert = "INSERT INTO queued (said) VALUES (?1)";
+        db.transaction(vec![Statement::change(insert, vec![Value::Text(said)])])
+            .await
+            .map(drop)
+    }
+
+    async fn hello() -> &'static str {
+        "hello from a Worker"
+    }
+
+    async fn room(path: Path) -> Result<String, Refusal> {
+        let room: String = path.parse("room")?;
+        Ok(format!("hello from {room}"))
+    }
+
+    async fn note(notes: Arc<Notes>, Text(word): Text) -> Result<StatusCode, StatusCode> {
+        let insert = "INSERT INTO notes (word) VALUES (?1)";
+        let statement = Statement::change(insert, vec![Value::Text(word)]);
+        notes
+            .db
+            .transaction(vec![statement])
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        Ok(StatusCode::CREATED)
+    }
+
+    async fn listed(notes: Arc<Notes>, sql: &'static str) -> Result<String, StatusCode> {
+        let answers = notes
+            .db
+            .transaction(vec![Statement::query(sql, Vec::new())])
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        Ok(joined(Answer::first(answers)))
+    }
+
+    async fn notes(notes: Arc<Notes>) -> Result<String, StatusCode> {
+        listed(notes, "SELECT word FROM notes ORDER BY rowid").await
+    }
+
+    async fn queued(notes: Arc<Notes>) -> Result<String, StatusCode> {
+        listed(notes, "SELECT said FROM queued ORDER BY said").await
+    }
+
+    async fn fired(notes: Arc<Notes>) -> Result<String, StatusCode> {
+        listed(notes, "SELECT name || ' ' || due FROM fired ORDER BY due").await
+    }
+
+    async fn send(notes: Arc<Notes>, path: Path) -> Result<StatusCode, StatusCode> {
+        let word: String = path.parse("word").map_err(|_| StatusCode::BAD_REQUEST)?;
+        let id = MessageId::new(&word).map_err(|_| StatusCode::BAD_REQUEST)?;
+        let work = QueueName::new("work").map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        Queue::new(work)
+            .send(&notes.queues, id, &Word(word))
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        Ok(StatusCode::ACCEPTED)
+    }
+
+    /// The table of the Durable Object's database, made where it is not.
+    const KEPT: &str = "CREATE TABLE IF NOT EXISTS kept (word TEXT NOT NULL)";
+
+    async fn keep(notes: Arc<Notes>, path: Path) -> Result<StatusCode, StatusCode> {
+        let word: String = path.parse("word").map_err(|_| StatusCode::BAD_REQUEST)?;
+        let insert = "INSERT INTO kept (word) VALUES (?1)";
+        let statements = vec![
+            Statement::change(KEPT, Vec::new()),
+            Statement::change(insert, vec![Value::Text(word)]),
+        ];
+        notes
+            .kept
+            .transaction(statements)
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        Ok(StatusCode::CREATED)
+    }
+
+    async fn kept(notes: Arc<Notes>) -> Result<String, StatusCode> {
+        let statements = vec![
+            Statement::change(KEPT, Vec::new()),
+            Statement::query("SELECT word FROM kept ORDER BY rowid", Vec::new()),
+        ];
+        let answers = notes
+            .kept
+            .transaction(statements)
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        Ok(answers.into_iter().nth(1).map(joined).unwrap_or_default())
+    }
+
+    /// The job: writes down that it ran, and the instant it was due at.
+    async fn tick(notes: Arc<Notes>, fired: Fired) -> Result<(), StoreError> {
+        let due = fired.due().duration_since(UNIX_EPOCH).unwrap_or_default();
+        let due = i64::try_from(due.as_millis()).unwrap_or(i64::MAX);
+        let insert = "INSERT INTO fired (name, due) VALUES (?1, ?2)";
+        let params = vec![Value::Text(fired.name().to_owned()), Value::Integer(due)];
+        notes
+            .db
+            .transaction(vec![Statement::change(insert, params)])
+            .await
+            .map(drop)
+    }
+
+    /// The room a request names, `/rooms/{room}/…`, whose object holds it.
+    fn room_of(head: &Parts) -> Option<String> {
+        let mut segments = head.uri.path().split('/').skip(1);
+        match (segments.next(), segments.next()) {
+            (Some("rooms"), Some(room)) => Some(room.to_owned()),
+            _ => None,
+        }
+    }
+
+    /// The rooms: a socket or a stream for each, and every text a socket
+    /// sends handed to each socket and each stream of its room.
+    struct Rooms;
+
+    impl Connections for Rooms {
+        fn opening(&self, head: &Parts) -> Opened {
+            let mut segments = head.uri.path().split('/').skip(2);
+            match (segments.next(), segments.next()) {
+                (Some(room), Some("socket")) => Opened::Socket {
+                    tags: vec![room.to_owned()],
+                },
+                (Some(room), Some("stream")) => {
+                    let mut headers = HeaderMap::new();
+                    let events = HeaderValue::from_static("text/event-stream");
+                    headers.insert(CONTENT_TYPE, events);
+                    Opened::Stream {
+                        tags: vec![room.to_owned()],
+                        headers,
+                    }
+                }
+                _ => Opened::Answer,
+            }
+        }
+
+        fn said<'a>(&'a self, object: &'a Object, socket: Socket, said: Said) -> Handled<'a> {
+            Box::pin(async move {
+                let Said::Text(text) = said else {
+                    return;
+                };
+                for room in socket.tags() {
+                    for one in object.sockets(room) {
+                        // A socket that is closing takes nothing, and needs
+                        // nothing more.
+                        let _sent = one.send_text(&text);
+                    }
+                    let event = format!("data: {text}\n\n");
+                    for stream in object.streams(room) {
+                        // A stream whose client went is let go of.
+                        let _written = stream.write(event.as_bytes()).await;
+                    }
+                }
+            })
+        }
+    }
+
+    fn build(env: &Env) -> Result<Worker<Notes>, Box<dyn Error>> {
+        let db = Arc::new(env.d1("DB")?);
+        let work = QueueName::new("work")?;
+        let dead = QueueName::new("dead")?;
+        let context = Notes {
+            db: Arc::clone(&db),
+            queues: env.queues(&[(work.clone(), "WORK")])?,
+            kept: env.object_sql("HELD", "kept")?,
+        };
+        let tables = Arc::clone(&db);
+        let made = async move {
+            let tables_of = [
+                "CREATE TABLE IF NOT EXISTS notes (word TEXT NOT NULL)",
+                "CREATE TABLE IF NOT EXISTS queued (said TEXT NOT NULL)",
+                "CREATE TABLE IF NOT EXISTS fired (name TEXT NOT NULL, due INTEGER NOT NULL)",
+            ];
+            let statements = tables_of
+                .into_iter()
+                .map(|table| Statement::change(table, Vec::new()))
+                .collect();
+            tables.transaction(statements).await
+        };
+        let worked = {
+            let db = Arc::clone(&db);
+            move |received: Received<Word>| {
+                let db = Arc::clone(&db);
+                async move {
+                    let attempt = received.attempt();
+                    let word = received.into_message().0;
+                    match word.as_str() {
+                        "never" => return Err(Failure::never("gone")),
+                        "again" if attempt == 1 => {
+                            return Err(Failure::after("busy", Duration::from_secs(1)));
+                        }
+                        _ => {}
+                    }
+                    kept_said(&db, format!("{word}:{attempt}"))
+                        .await
+                        .map_err(Failure::again)
+                }
+            }
+        };
+        let buried = {
+            let db = Arc::clone(&db);
+            move |received: Received<Word>| {
+                let db = Arc::clone(&db);
+                async move {
+                    let word = received.into_message().0;
+                    kept_said(&db, format!("dead:{word}"))
+                        .await
+                        .map_err(Failure::again)
+                }
+            }
+        };
+        let tries = Tries {
+            attempts: 3,
+            ..Tries::STANDARD
+        };
+        let every_five = Schedule::new(Cron::parse("*/5 * * * *")?, TimeZone::UTC);
+        let app = App::new(context)
+            .log(Console)
+            .limits(Limits::new().body(16))
+            .starting("tables", made)
+            .get("/hello", hello)?
+            .get("/rooms/{room}/hello", room)?
+            .post("/notes", note)?
+            .get("/notes", notes)?
+            .post("/queue/{word}", send)?
+            .get("/queued", queued)?
+            .get("/fired", fired)?
+            .post("/kept/{word}", keep)?
+            .get("/kept", kept)?
+            .schedule("tick", every_five, tick)?
+            .queue(Consumer::new(Queue::new(work).tries(tries), worked, Undrawn))?
+            .queue(Consumer::new(Queue::new(dead), buried, Undrawn))?;
+        Ok(Worker::new(app)
+            .dead_letters("DEAD")
+            .forward("HELD", room_of)
+            .connections(Rooms))
+    }
+
+    serve!(build);
+}

@@ -1,0 +1,53 @@
+// The main module of a Worker served by lunarlight-moth-workers: the
+// application's glue, as `wasm-bindgen --target web --out-name app` writes
+// it, instantiated once for the isolate, and each event the runtime hands
+// the Worker handed on to it.
+import { DurableObject } from "cloudflare:workers";
+import * as app from "./app.js";
+import module from "./app_bg.wasm";
+
+app.initSync({ module });
+
+// The Durable Object that holds the application's connections. It extends
+// the runtime's own class, so that a Worker can call `transaction` on it,
+// and it hands each call to the application's object.
+export class Held extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.held = new app.Held(ctx, env);
+  }
+
+  fetch(request) {
+    return this.held.fetch(request);
+  }
+
+  webSocketMessage(socket, message) {
+    return this.held.message(socket, message);
+  }
+
+  webSocketClose(socket, code, reason) {
+    return this.held.close(socket, code, reason);
+  }
+
+  webSocketError(socket, error) {
+    return this.held.error(socket, error);
+  }
+
+  transaction(asked) {
+    return this.held.transaction(asked);
+  }
+}
+
+export default {
+  fetch(request, env) {
+    return app.workerFetch(request, env);
+  },
+
+  scheduled(event, env) {
+    return app.workerScheduled(event, env);
+  },
+
+  queue(batch, env) {
+    return app.workerQueue(batch, env);
+  },
+};

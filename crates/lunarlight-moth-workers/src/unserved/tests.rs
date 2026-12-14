@@ -1,0 +1,47 @@
+use super::*;
+
+#[test]
+fn each_is_answered_with_its_status_and_no_body() {
+    for (unserved, status) in [
+        (Unserved::Unstarted, 503),
+        (Unserved::Head(Unread::Target), 400),
+        (Unserved::Body, 400),
+        (Unserved::Unbound("ROOMS".to_owned()), 500),
+        (Unserved::Unforwarded, 500),
+        (Unserved::Unupgraded, 426),
+    ] {
+        let outgoing = unserved.outgoing();
+        assert_eq!(outgoing.status, status, "{unserved}");
+        assert_eq!(outgoing.body, None, "{unserved}");
+    }
+}
+
+#[test]
+fn only_a_websocket_without_its_upgrade_names_a_header() {
+    assert_eq!(
+        Unserved::Unupgraded.outgoing().headers,
+        [("upgrade".to_owned(), "websocket".to_owned())]
+    );
+    assert!(Unserved::Unstarted.outgoing().headers.is_empty());
+    assert!(Unserved::Body.outgoing().headers.is_empty());
+}
+
+#[test]
+fn each_says_why_and_names_no_value_of_the_request() {
+    for (unserved, said) in [
+        (Unserved::Unstarted, "the application is not started"),
+        (Unserved::Head(Unread::Method), "the request's method is no token"),
+        (Unserved::Body, "the request's body broke off before it was read"),
+        (Unserved::Unbound("ROOMS".to_owned()), "the Worker has no binding `ROOMS`"),
+        (
+            Unserved::Unforwarded,
+            "the Durable Object the request was sent on to did not answer it",
+        ),
+        (
+            Unserved::Unupgraded,
+            "a WebSocket was opened for a request that asks for no upgrade",
+        ),
+    ] {
+        assert_eq!(unserved.to_string(), said);
+    }
+}

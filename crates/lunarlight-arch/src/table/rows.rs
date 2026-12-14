@@ -487,9 +487,19 @@ pub(super) const ROWS: &[Component] = &[
         outside: Some(&["http", "hyper", "hyper-util", "tokio"]),
         ..Row::new("lunarlight-moth-tokio", Layer::MothHosts, Role::Host)
     },
-    // A Worker, through `worker`.
+    // A Worker, through `worker`, and through the crates the kit's Workers
+    // adapters reach the runtime with: `js-sys`, `wasm-bindgen` and its
+    // futures, and `send_wrapper`'s claim that a value is used on the
+    // thread it was made on.
     Component {
-        outside: Some(&["http", "worker"]),
+        outside: Some(&[
+            "http",
+            "js-sys",
+            "send_wrapper",
+            "wasm-bindgen",
+            "wasm-bindgen-futures",
+            "worker",
+        ]),
         ..Row::new("lunarlight-moth-workers", Layer::MothHosts, Role::Host)
     },
     // A Spin component, through `wasip2`'s `wasi:http` and the world of

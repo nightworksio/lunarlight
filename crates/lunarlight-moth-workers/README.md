@@ -1,18 +1,163 @@
 # lunarlight-moth-workers
 
-Moth on Cloudflare Workers: requests through `worker`, egress through
-`egress-workers`, the store in `store-d1` or `store-durable-object`, cron
-triggers, Workers Queues, and connections held in a Durable Object.
+Moth on Cloudflare Workers: each request a Worker receives answered by
+an application, its scheduled jobs fired by a cron trigger, its queues
+consumed from Workers Queues, and connections held in a Durable Object.
 
-A host crate turns its own request into an `http` crate `Request`, and a
-`Response` back into its own, and gives the application what its host
-has. Its row in the architecture table lists `http` and `worker`, and it
-is built for `wasm32-unknown-unknown`, where a Worker runs. A Worker's
-values are not `Send`, so it wraps them as `egress-workers` does. It
-names `moth`, the feature crates whose ports it gives, and the kit's
-adapters for its host.
+A Worker is a module the runtime calls by name: `fetch` for a request,
+`scheduled` for a cron trigger, `queue` for a batch of messages, and a
+class of its own for each Durable Object. An application names none of
+that. Its crate builds as a `cdylib` for `wasm32-unknown-unknown`, hands
+`serve!` the function that builds it, and this crate's `ENTRY`
+module, `worker.js`, is the Worker's main module, which hands each
+event to the application. It reaches the runtime through the `worker`
+crate's bindings; anywhere else this crate holds the entry module and
+nothing a program can call.
 
-The crate is empty: it is TODO's P10.5.
+```rust
+use std::error::Error;
+
+use lunarlight_moth::App;
+use lunarlight_moth_workers::d1::D1;
+use lunarlight_moth_workers::{Console, Env, Worker, serve};
+
+/// What the application's handlers use, as this host gives it.
+struct Context {
+    notes: D1,
+}
+
+async fn home() -> &'static str {
+    "hello"
+}
+
+fn build(env: &Env) -> Result<Worker<Context>, Box<dyn Error>> {
+    let context = Context { notes: env.d1("NOTES")? };
+    let app = App::new(context).log(Console).get("/", home)?;
+    Ok(Worker::new(app))
+}
+
+serve!(build);
+```
+
+The crate is built and bound to its glue as a Worker's module is:
+
+```text
+cargo build --release --target wasm32-unknown-unknown
+wasm-bindgen --target web --out-dir build --out-name app target/wasm32-unknown-unknown/release/notes.wasm
+```
+
+and `build/` holds `worker.js`, written from `ENTRY`, beside the
+`app.js` and `app_bg.wasm` that `wasm-bindgen` wrote. The Worker's
+configuration names `worker.js` as its main module.
+
+## One application for each isolate
+
+An isolate takes one event after another, and several at once while
+one waits. The first event builds the application, with the Worker's
+`Env`, and starts it, its start steps run; those that arrive while it
+starts wait for that start, and every later one finds it started. A
+build or a start that fails leaves nothing started, so the next event
+tries again.
+
+## What the application is given
+
+`Env` is the Worker's bindings, read by their names in the Worker's
+configuration:
+
+- **SQL**: `Env::d1`, a D1 database through `lunarlight-store-d1`,
+  and `Env::object_sql`, the SQLite database of a Durable Object of
+  this Worker's through `lunarlight-store-durable-object`, which the
+  object answers in itself. A key-value store is a table of either,
+  through `lunarlight-store`'s `SqlKv`.
+- **Queues**: `Env::queues`, a sender of `lunarlight-moth-queue`'s
+  that sends each queue's messages through the producer binding it is
+  named with.
+- **Egress**: `http`, a client of `lunarlight-egress-fetch` that sends
+  through the runtime's `fetch`, and `sockets`, one of
+  `lunarlight-egress-workers` that opens connections through
+  `cloudflare:sockets`, each held to an egress policy.
+- **Configuration**: `Env::var`, a variable, and `Env::secret`, a
+  secret, kept where it cannot be printed.
+- **The time and random bytes**: `SystemClock` and `SystemRandom`,
+  which `Worker::new` draws each request's id from as well.
+
+The application's lines are written where it names a sink with
+`App::log`; `Console` writes them to the
+Worker's console, which the platform's logs and `wrangler tail` read.
+
+## Requests
+
+A request is read into an `http` crate request, its body as far as the
+application reads one: none where its `Content-Length` announces more
+than `App::most_body`, and otherwise
+one byte past it at most, so that the application refuses it `413` as
+it refuses every body too long. A header's value is read a byte for
+each of its characters, as Fetch holds one, and written back so.
+
+Each is answered by the host, with no body and a line on the console
+that names no value of the request, where the application cannot
+answer it: `503` where it did not build or start, `400` where the
+request cannot be held as an `http` request or its body broke off, and
+`500` where the Worker's configuration lacks a binding the request is
+sent on through. A status Fetch sends no response with, outside 200 to
+599, is answered `500`.
+
+## Scheduled jobs
+
+The application's jobs are its own, each a schedule read on a zone's
+wall clock, and a cron trigger is the platform's, read in UTC. So the
+Worker has one cron trigger, `* * * * *`, and each time it fires the
+jobs due since it last fired run, each for the instant it was due at,
+in the order they are due. A Worker whose trigger fires less often says
+how often with `Worker::every`. A firing whose jobs did not all run
+throws, naming the jobs that failed, so that the platform counts it as
+failed; the application logged each failure as it happened.
+
+## Queues
+
+A batch Workers Queues hand the Worker is consumed by the application's
+consumers, which it adds with `lunarlight-moth-queue`'s `AppQueues`,
+each message by the consumer of its queue. Each message's body is the
+envelope that `Outgoing::envelope` writes, and what its consumer said is
+done with it:
+
+- **Done**: the message is acknowledged.
+- **Tried again after a wait**: it is retried with that wait as its
+  delay, in whole seconds, rounded up. A wait longer than twelve hours,
+  the longest Workers Queues hold a message back, sets it aside.
+- **Set aside**: its letter, as `DeadLetter::envelope` writes it, with
+  the reason it was set aside, is sent to the dead-letter queue the
+  Worker names with `Worker::dead_letters`, and the message is then
+  acknowledged. Where the Worker names none, or the letter cannot be
+  sent, the message is retried instead, so that it is not lost.
+
+A message whose body is no envelope is set aside at once, as no try
+would read it. A batch of a queue the application consumes none of is
+retried whole, until the version that consumes it takes it.
+
+The queue's own configuration tries a message at least as often as the
+application's queue does, so that its last try is the application's to
+decide. A message may be delivered twice; `Worker::once` has each
+done once by the marks of `lunarlight-moth-queue`'s `Once`.
+
+## Connections held in a Durable Object
+
+A WebSocket, or a stream a response is written to over time, is held in
+a Durable Object: a request that `Worker::forward` names an object
+for is sent on to that object of the Worker's class `Held`, and there
+the application's `Connections` say what it opens: a WebSocket the
+object holds through the runtime's hibernation API, with tags it is
+found by again, a stream, or the application's answer, as any request
+has. A message a socket sends, and its close, are handed to the
+connections with the `Object` that holds them, which finds the
+sockets and the streams of a tag.
+
+The class's `transaction` answers the SQL of `Env::object_sql`, so a
+Worker reaches the object's database through it.
+
+A frame, a stream's chunk and a request's body are the application's,
+and may hold a credential, so nothing here prints one: a socket's
+message shows its length alone, and the host's own lines name none.
 
 ## Moth
 

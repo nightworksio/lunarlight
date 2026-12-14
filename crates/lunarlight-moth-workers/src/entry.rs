@@ -1,0 +1,511 @@
+//! What the runtime's events are handed to: a request, a cron trigger's
+//! firing, a batch of messages, and the calls of the Durable Object. This
+//! file compiles only for a Worker, and is proved by the example Worker,
+//! which tests/workerd.mjs serves in workerd.
+
+use std::rc::Rc;
+
+use http::request::Parts;
+use js_sys::{Array, ArrayBuffer, JSON, Object as Dictionary, Promise, Reflect, Uint8Array};
+use lunarlight_secret::withheld::Quoted;
+use lunarlight_store_js::{member, message as thrown_message};
+use wasm_bindgen::prelude::*;
+use wasm_bindgen_futures::{JsFuture, future_to_promise};
+use worker::web_sys::{
+    Headers, ReadableStream, ReadableStreamDefaultReader, Request, Response, ResponseInit,
+    TransformStream, WebSocket,
+};
+use worker::worker_sys::ext::ResponseInitExt;
+use worker::worker_sys::{
+    DurableObjectNamespace, DurableObjectState, Message, MessageBatch, Queue, ScheduledEvent,
+    WebSocketPair,
+};
+
+use crate::application::Application;
+use crate::connections::{Object, Opened, Said, Stream};
+use crate::console::said;
+use crate::env::Env;
+use crate::host::{Build, Host, Worker, erased, started};
+use crate::incoming::{Taken, Unread, head, upgrades};
+use crate::jobs::fire;
+use crate::outgoing::Outgoing;
+use crate::sender::sent;
+use crate::settle::{Consuming, Settled, letters};
+use crate::unserved::Unserved;
+
+/// What a request is answered with: the application's answer, or the
+/// host's own, or what the runtime threw.
+type Answered = Result<Response, JsValue>;
+
+/// The Worker's `fetch`: `request`, answered by the application that
+/// `build` makes, or sent on to the Durable Object that holds its
+/// connection.
+///
+/// # Errors
+///
+/// What the runtime threw as the response was made.
+pub async fn fetch<C, E, F>(build: F, request: &Request, env: JsValue) -> Answered
+where
+    C: Send + Sync + 'static,
+    F: Fn(&Env) -> Result<Worker<C>, E> + 'static,
+{
+    let env = Env::new(env);
+    let Some(host) = started(&env, &*erased(build)).await else {
+        return unserved(&Unserved::Unstarted);
+    };
+    let head = match head_of(request) {
+        Ok(head) => head,
+        Err(unread) => return unserved(&Unserved::Head(unread)),
+    };
+    if let Some(forward) = &host.forward
+        && let Some(object) = (forward.by)(&head)
+    {
+        return forwarded(&env, &forward.binding, &object, request).await;
+    }
+    answered(host.app.as_ref(), head, request).await
+}
+
+/// The Worker's `scheduled`: the jobs of the application that `build`
+/// makes that fell due since the trigger last fired.
+///
+/// # Errors
+///
+/// An error naming the jobs that failed, so that the platform counts the
+/// firing as failed, or saying that the application did not start.
+pub async fn scheduled<C, E, F>(
+    build: F,
+    event: &ScheduledEvent,
+    env: JsValue,
+) -> Result<(), JsValue>
+where
+    C: Send + Sync + 'static,
+    F: Fn(&Env) -> Result<Worker<C>, E> + 'static,
+{
+    let env = Env::new(env);
+    let host = started(&env, &*erased(build))
+        .await
+        .ok_or_else(|| thrown(&Unserved::Unstarted))?;
+    let at = event.scheduled_time()?;
+    fire(host.app.as_ref(), at, host.every)
+        .await
+        .map(drop)
+        .map_err(|unfired| thrown(&unfired))
+}
+
+/// The Worker's `queue`: each message of `batch` handed to the consumer of
+/// its queue in the application that `build` makes, and done with as it
+/// said.
+///
+/// # Errors
+///
+/// An error saying that the application did not start, so that the
+/// platform delivers the batch again; or what the runtime threw.
+pub async fn queue<C, E, F>(build: F, batch: &MessageBatch, env: JsValue) -> Result<(), JsValue>
+where
+    C: Send + Sync + 'static,
+    F: Fn(&Env) -> Result<Worker<C>, E> + 'static,
+{
+    let env = Env::new(env);
+    let host = started(&env, &*erased(build))
+        .await
+        .ok_or_else(|| thrown(&Unserved::Unstarted))?;
+    let queue = String::from(batch.queue()?);
+    let messages: Vec<Message> = batch
+        .messages()?
+        .iter()
+        .map(JsCast::unchecked_into)
+        .collect();
+    let Some(queues) = host.app.queues() else {
+        said(format_args!(
+            "the application consumes no queue, so a batch of `{queue}` is handed back"
+        ));
+        return batch.retry_all(JsValue::UNDEFINED);
+    };
+    let consuming = Consuming {
+        queues,
+        once: host.once.as_deref(),
+    };
+    let mut settled = Vec::with_capacity(messages.len());
+    for one in &messages {
+        let id = one.id().map(String::from).unwrap_or_default();
+        let body = one.body().ok().and_then(|body| text(&body));
+        let attempts = one.attempts();
+        settled.push(consuming.settle(&queue, &id, body.as_deref(), attempts).await);
+    }
+    for (one, settled) in messages.iter().zip(&settled) {
+        match settled {
+            Settled::Ack => one.ack()?,
+            Settled::Retry { delay } => one.retry(delayed(*delay))?,
+            Settled::Aside(_) => {}
+        }
+    }
+    set_aside(&host, &env, &messages, &settled).await
+}
+
+/// The body of a message as text: itself where it is one, nothing where it
+/// is bytes, and its JSON where it is another value, as a producer that
+/// sends JSON sends it.
+fn text(body: &JsValue) -> Option<String> {
+    if let Some(text) = body.as_string() {
+        return Some(text);
+    }
+    if body.is_instance_of::<ArrayBuffer>() || ArrayBuffer::is_view(body) {
+        return None;
+    }
+    JSON::stringify(body).ok().and_then(|json| json.as_string())
+}
+
+/// The options of a retry held back `delay` seconds, or none, which holds
+/// it back the delay its consumer is configured with.
+fn delayed(delay: Option<u32>) -> JsValue {
+    let Some(delay) = delay else {
+        return JsValue::UNDEFINED;
+    };
+    let options = Dictionary::new();
+    let set = Reflect::set(&options, &"delaySeconds".into(), &JsValue::from(delay));
+    if set.is_err() {
+        return JsValue::UNDEFINED;
+    }
+    options.into()
+}
+
+/// Sends the letter of each message of `messages` that was set aside to
+/// the Worker's dead-letter queue, and acknowledges the message once its
+/// letter was sent; a message whose letter was not sent is retried, so
+/// that it is not lost.
+async fn set_aside(
+    host: &Host,
+    env: &Env,
+    messages: &[Message],
+    settled: &[Settled],
+) -> Result<(), JsValue> {
+    let aside: Vec<usize> = settled
+        .iter()
+        .enumerate()
+        .filter(|(_, one)| matches!(one, Settled::Aside(_)))
+        .map(|(at, _)| at)
+        .collect();
+    if aside.is_empty() {
+        return Ok(());
+    }
+    let handed_back = |at: &[usize]| -> Result<(), JsValue> {
+        for one in at.iter().filter_map(|at| messages.get(*at)) {
+            one.retry(JsValue::UNDEFINED)?;
+        }
+        Ok(())
+    };
+    let Some(binding) = host.dead_letters.as_deref() else {
+        said(format_args!(
+            "the Worker names no dead-letter queue, so {} messages set aside are handed back",
+            aside.len()
+        ));
+        return handed_back(&aside);
+    };
+    let Ok(dead) = env.binding(binding) else {
+        said(Unserved::Unbound(binding.to_owned()));
+        return handed_back(&aside);
+    };
+    let dead: Queue = dead.unchecked_into();
+    let batches = match letters(settled) {
+        Ok(batches) => batches,
+        Err(refused) => {
+            said(format_args!("the letters were not sent: {refused}"));
+            return handed_back(&aside);
+        }
+    };
+    for (at, batch) in batches {
+        match sent(&dead, &batch).await {
+            Ok(()) => {
+                for one in at.iter().filter_map(|at| messages.get(*at)) {
+                    one.ack()?;
+                }
+            }
+            Err(failed) => {
+                said(format_args!("the letters were not sent: {failed}"));
+                handed_back(&at)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The head of `request`, as the `http` crate holds one.
+fn head_of(request: &Request) -> Result<Parts, Unread> {
+    let headers = request
+        .headers()
+        .entries()
+        .into_iter()
+        .filter_map(Result::ok)
+        .map(|entry| {
+            let pair = Array::from(&entry);
+            let name = pair.get(0).as_string().unwrap_or_default();
+            let value = pair.get(1).as_string().unwrap_or_default();
+            (name, value)
+        });
+    head(&request.method(), &request.url(), headers)
+}
+
+/// `app`'s answer to the request of `head`, its body read from `request`
+/// as far as the application reads one.
+async fn answered(app: &dyn Application, head: Parts, request: &Request) -> Answered {
+    let mut taken = Taken::new(app.most_body());
+    if taken.reads(&head.headers)
+        && let Some(body) = request.body()
+        && read(&body, &mut taken).await.is_err()
+    {
+        return unserved(&Unserved::Body);
+    }
+    let response = app
+        .answer(http::Request::from_parts(head, taken.body()))
+        .await;
+    respond(&Outgoing::from(response))
+}
+
+/// Reads `body` into `taken`, chunk by chunk, until it ends or `taken`
+/// holds the byte past the application's limit, when the rest is let go.
+async fn read(body: &ReadableStream, taken: &mut Taken) -> Result<(), JsValue> {
+    let reader: ReadableStreamDefaultReader = body.get_reader().unchecked_into();
+    loop {
+        let chunk = JsFuture::from(reader.read()).await?;
+        if member(&chunk, "done").is_truthy() {
+            return Ok(());
+        }
+        let bytes = Uint8Array::new(&member(&chunk, "value"));
+        let length = usize::try_from(bytes.length()).unwrap_or(usize::MAX);
+        let room = taken.room().map_or(length, |room| room.min(length));
+        let room = u32::try_from(room).unwrap_or(u32::MAX);
+        taken.push(&bytes.subarray(0, room).to_vec());
+        if taken.room() == Some(0) {
+            // The application refuses the body by what it holds, so the
+            // rest is not read; a stream that cannot be cancelled is
+            // dropped all the same.
+            let _cancelled = JsFuture::from(reader.cancel()).await;
+            return Ok(());
+        }
+    }
+}
+
+/// The `ResponseInit` of `outgoing`: its status and its headers.
+fn init(outgoing: &Outgoing) -> Result<ResponseInit, JsValue> {
+    let headers = Headers::new()?;
+    for (name, value) in &outgoing.headers {
+        headers.append(name, value)?;
+    }
+    let init = ResponseInit::new();
+    init.set_status(outgoing.status);
+    init.set_headers(&headers);
+    Ok(init)
+}
+
+/// The runtime's response of `outgoing`.
+fn respond(outgoing: &Outgoing) -> Answered {
+    let init = init(outgoing)?;
+    let Some(body) = &outgoing.body else {
+        return Response::new_with_opt_str_and_init(None, &init);
+    };
+    let body = Uint8Array::from(body.as_slice());
+    Response::new_with_opt_js_u8_array_and_init(Some(&body), &init)
+}
+
+/// The host's own answer, `unserved` says why, with a line on the console.
+fn unserved(unserved: &Unserved) -> Answered {
+    said(unserved);
+    respond(&unserved.outgoing())
+}
+
+/// What a handler of an event throws: an error that says why, which the
+/// platform counts the event as failed by.
+fn thrown(why: &impl std::fmt::Display) -> JsValue {
+    js_sys::Error::new(&format!("lunarlight-moth-workers: {why}")).into()
+}
+
+/// `request`, sent on to the object `object` of the namespace bound as
+/// `binding`, and the object's answer.
+async fn forwarded(env: &Env, binding: &str, object: &str, request: &Request) -> Answered {
+    let Ok(namespace) = env.binding(binding) else {
+        return unserved(&Unserved::Unbound(binding.to_owned()));
+    };
+    let namespace: DurableObjectNamespace = namespace.unchecked_into();
+    let sending = namespace
+        .get_by_name(object)
+        .and_then(|stub| stub.fetch_with_request(request));
+    let answer = match sending {
+        Ok(sending) => JsFuture::from(sending).await,
+        Err(thrown) => Err(thrown),
+    };
+    match answer {
+        Ok(answer) => Ok(answer.unchecked_into()),
+        Err(thrown) => {
+            said(format_args!(
+                "{}: {}",
+                Unserved::Unforwarded,
+                Quoted::new(thrown_message(&thrown))
+            ));
+            respond(&Unserved::Unforwarded.outgoing())
+        }
+    }
+}
+
+/// The Durable Object that holds an application's connections: what the
+/// class `Held` of [`ENTRY`](crate::ENTRY) hands each of its calls to.
+pub struct Held {
+    env: Env,
+    object: Rc<Object>,
+    build: Rc<Build>,
+}
+
+impl Held {
+    /// The object of `state`, in the Worker of `env`, serving the
+    /// application that `build` makes.
+    pub fn new<C, E, F>(state: DurableObjectState, env: JsValue, build: F) -> Self
+    where
+        C: Send + Sync + 'static,
+        F: Fn(&Env) -> Result<Worker<C>, E> + 'static,
+    {
+        Self {
+            env: Env::new(env),
+            object: Rc::new(Object::new(state)),
+            build: erased(build),
+        }
+    }
+
+    /// The parts of the object a call's work holds while it runs.
+    fn parts(&self) -> (Env, Rc<Object>, Rc<Build>) {
+        (self.env.clone(), Rc::clone(&self.object), Rc::clone(&self.build))
+    }
+
+    /// A request sent on to the object: a connection opened, or the
+    /// application's answer.
+    pub fn fetch(&self, request: Request) -> Promise {
+        let (env, object, build) = self.parts();
+        future_to_promise(async move {
+            held_fetch(&env, &object, &build, &request)
+                .await
+                .map(JsValue::from)
+        })
+    }
+
+    /// A message `socket` sent.
+    pub fn message(&self, socket: WebSocket, message: JsValue) -> Promise {
+        let (env, object, build) = self.parts();
+        future_to_promise(async move {
+            let host = started(&env, &build)
+                .await
+                .ok_or_else(|| thrown(&Unserved::Unstarted))?;
+            if let Some(connections) = &host.connections {
+                let socket = object.socket(socket);
+                connections.said(&object, socket, Said::of(&message)).await;
+            }
+            Ok(JsValue::UNDEFINED)
+        })
+    }
+
+    /// `socket`, closed by its client with `code` and `reason`.
+    pub fn close(&self, socket: WebSocket, code: u16, reason: String) -> Promise {
+        let (env, object, build) = self.parts();
+        future_to_promise(async move {
+            closed(&env, &object, &build, &socket, code, &reason).await?;
+            // A socket the client closed waits for the server's close
+            // where the runtime does not answer one itself; one that is
+            // closed already, or a code no endpoint sends, is refused,
+            // which is nothing to act on.
+            let _answered = socket.close_with_code_and_reason(code, &reason);
+            Ok(JsValue::UNDEFINED)
+        })
+    }
+
+    /// `socket`, broken off as `error` says: closed with `1006`, as a
+    /// WebSocket reports a close that sent no frame.
+    pub fn error(&self, socket: WebSocket, error: JsValue) -> Promise {
+        let (env, object, build) = self.parts();
+        future_to_promise(async move {
+            said(format_args!(
+                "a socket broke off: {}",
+                Quoted::new(thrown_message(&error))
+            ));
+            closed(&env, &object, &build, &socket, 1006, "").await?;
+            Ok(JsValue::UNDEFINED)
+        })
+    }
+
+    /// The answer to the transaction a Worker sent the object's database,
+    /// as `lunarlight-store-durable-object` writes it.
+    ///
+    /// # Errors
+    ///
+    /// An error where the object's storage cannot be reached.
+    pub fn transaction(&self, asked: &JsValue) -> Result<JsValue, JsValue> {
+        let sql = self
+            .object
+            .sql()
+            .ok_or_else(|| thrown(&"the object's storage cannot be reached"))?;
+        Ok(sql.answer(asked))
+    }
+}
+
+/// `request`, sent on to `object`: the connection it opens, or the
+/// application's answer.
+async fn held_fetch(env: &Env, object: &Object, build: &Build, request: &Request) -> Answered {
+    let Some(host) = started(env, build).await else {
+        return unserved(&Unserved::Unstarted);
+    };
+    let head = match head_of(request) {
+        Ok(head) => head,
+        Err(unread) => return unserved(&Unserved::Head(unread)),
+    };
+    let opened = host
+        .connections
+        .as_ref()
+        .map_or(Opened::Answer, |connections| connections.opening(&head));
+    match opened {
+        Opened::Socket { tags } if upgrades(&head) => accepted(object, tags),
+        Opened::Socket { .. } => unserved(&Unserved::Unupgraded),
+        Opened::Stream { tags, headers } => streamed(object, tags, headers),
+        Opened::Answer => answered(host.app.as_ref(), head, request).await,
+    }
+}
+
+/// A WebSocket the object accepts with `tags`, and the `101` that hands its
+/// other end to the client.
+fn accepted(object: &Object, tags: Vec<String>) -> Answered {
+    let mut pair = WebSocketPair::new()?;
+    let client = pair.client()?;
+    let server = pair.server()?;
+    let tags = tags.into_iter().map(JsValue::from).collect();
+    object.state().accept_websocket_with_tags(&server, tags)?;
+    let mut init = ResponseInit::new();
+    init.set_status(101);
+    init.websocket(&client)?;
+    Response::new_with_opt_str_and_init(None, &init)
+}
+
+/// A stream the object holds with `tags`, and the `200` with `headers`
+/// whose body it is.
+fn streamed(object: &Object, tags: Vec<String>, headers: http::HeaderMap) -> Answered {
+    let pipe = TransformStream::new()?;
+    let writer = pipe.writable().get_writer()?;
+    object.hold(Stream::new(writer, tags));
+    let mut response = http::Response::new(Vec::new());
+    *response.headers_mut() = headers;
+    let init = init(&Outgoing::from(response))?;
+    Response::new_with_opt_readable_stream_and_init(Some(&pipe.readable()), &init)
+}
+
+/// Hands `socket`'s close to the application's connections.
+async fn closed(
+    env: &Env,
+    object: &Object,
+    build: &Build,
+    socket: &WebSocket,
+    code: u16,
+    reason: &str,
+) -> Result<(), JsValue> {
+    let host = started(env, build)
+        .await
+        .ok_or_else(|| thrown(&Unserved::Unstarted))?;
+    if let Some(connections) = &host.connections {
+        let socket = object.socket(socket.clone());
+        connections.closed(object, socket, code, reason).await;
+    }
+    Ok(())
+}

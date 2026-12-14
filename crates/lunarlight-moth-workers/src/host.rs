@@ -1,0 +1,202 @@
+//! What an application is served with on a Worker, and the one that each
+//! isolate starts and keeps.
+
+use std::fmt;
+use std::future::Future;
+use std::pin::Pin;
+use std::rc::Rc;
+use std::time::Duration;
+
+use http::request::Parts;
+use lunarlight_clock::Clock;
+use lunarlight_moth::{App, StartError};
+use lunarlight_moth_queue::Once;
+use lunarlight_rand::SystemRandom;
+use lunarlight_store::Kv;
+
+use crate::application::Application;
+use crate::connections::Connections;
+use crate::console::said;
+use crate::env::Env;
+use crate::gate::Gate;
+use crate::jobs::MINUTE;
+use crate::settle::Marked;
+
+/// An application as a Worker serves it: the application, and what the
+/// Worker does beside it with its cron trigger, its queues and its Durable
+/// Object.
+///
+/// The function a Worker's crate hands `serve!` builds one, with the
+/// Worker's `Env`.
+pub struct Worker<C> {
+    app: App<C>,
+    every: Duration,
+    once: Option<Box<dyn Marked>>,
+    dead_letters: Option<String>,
+    forward: Option<Forward>,
+    connections: Option<Box<dyn Connections>>,
+}
+
+impl<C> fmt::Debug for Worker<C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Worker")
+            .field("every", &self.every)
+            .field("dead_letters", &self.dead_letters)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<C: Send + Sync + 'static> Worker<C> {
+    /// `app`, served with each request's id drawn from the runtime's random
+    /// bytes, its jobs fired by a cron trigger of every minute, its
+    /// messages set aside retried for want of a dead-letter queue, and no
+    /// Durable Object.
+    #[must_use]
+    pub fn new(app: App<C>) -> Self {
+        Self {
+            app: app.random(SystemRandom),
+            every: MINUTE,
+            once: None,
+            dead_letters: None,
+            forward: None,
+            connections: None,
+        }
+    }
+
+    /// The same, its cron trigger firing every `every`: each firing runs
+    /// the jobs that fell due since the one before it.
+    #[must_use]
+    pub const fn every(mut self, every: Duration) -> Self {
+        self.every = every;
+        self
+    }
+
+    /// The same, each message of its queues done once by the marks `once`
+    /// keeps, as Workers Queues may deliver a message twice.
+    #[must_use]
+    pub fn once<K, T>(mut self, once: Once<K, T>) -> Self
+    where
+        K: Kv + Send + 'static,
+        T: Clock + Send + 'static,
+    {
+        self.once = Some(Box::new(once));
+        self
+    }
+
+    /// The same, a message set aside sent as a letter to the queue whose
+    /// producer binding is `binding`, and acknowledged once it was.
+    #[must_use]
+    pub fn dead_letters(mut self, binding: impl Into<String>) -> Self {
+        self.dead_letters = Some(binding.into());
+        self
+    }
+
+    /// The same, each request `by` names an object for sent on to that
+    /// object of the Durable Object namespace bound as `binding`, whose
+    /// class is `Held`: a request whose connection the object holds.
+    ///
+    /// The object is named by what `by` answers, as one room's sockets are
+    /// all held by the object of its name.
+    #[must_use]
+    pub fn forward(
+        mut self,
+        binding: impl Into<String>,
+        by: impl Fn(&Parts) -> Option<String> + 'static,
+    ) -> Self {
+        self.forward = Some(Forward {
+            binding: binding.into(),
+            by: Box::new(by),
+        });
+        self
+    }
+
+    /// The same, the requests the Durable Object is sent opened as
+    /// `connections` say.
+    #[must_use]
+    pub fn connections(mut self, connections: impl Connections) -> Self {
+        self.connections = Some(Box::new(connections));
+        self
+    }
+
+    /// The same, started: its start steps run.
+    async fn start(self) -> Result<Host, StartError> {
+        let app = self.app.start().await?;
+        Ok(Host {
+            app: Box::new(app),
+            every: self.every,
+            once: self.once,
+            dead_letters: self.dead_letters,
+            forward: self.forward,
+            connections: self.connections,
+        })
+    }
+}
+
+/// Which requests are sent on to a Durable Object, and the namespace of
+/// the objects.
+pub(crate) struct Forward {
+    /// The binding of the namespace.
+    pub(crate) binding: String,
+    /// The object a request is sent on to, where it is sent on.
+    pub(crate) by: Box<dyn Fn(&Parts) -> Option<String>>,
+}
+
+/// A started application, and what the Worker does beside it.
+pub(crate) struct Host {
+    pub(crate) app: Box<dyn Application>,
+    pub(crate) every: Duration,
+    pub(crate) once: Option<Box<dyn Marked>>,
+    pub(crate) dead_letters: Option<String>,
+    pub(crate) forward: Option<Forward>,
+    pub(crate) connections: Option<Box<dyn Connections>>,
+}
+
+/// A start under way, its context's type forgotten.
+type Starting = Pin<Box<dyn Future<Output = Result<Host, StartError>>>>;
+
+/// What builds the application with a Worker's `Env` and starts it: no
+/// start where it could not be built.
+pub(crate) type Build = dyn Fn(&Env) -> Option<Starting>;
+
+/// `build`, its context's type forgotten.
+pub(crate) fn erased<C, E, F>(build: F) -> Rc<Build>
+where
+    C: Send + Sync + 'static,
+    F: Fn(&Env) -> Result<Worker<C>, E> + 'static,
+{
+    Rc::new(move |env: &Env| {
+        let worker = build(env).ok()?;
+        let starting: Starting = Box::pin(worker.start());
+        Some(starting)
+    })
+}
+
+thread_local! {
+    /// The application this isolate serves, once it started.
+    static STARTED: Rc<Gate<Rc<Host>>> = Rc::new(Gate::new());
+}
+
+/// The application this isolate serves, built with `env` and started by
+/// the first event that finds none, as `Gate` says; `None` where it could
+/// not be built or did not start, which the event that tried logged.
+///
+/// A build's error is not written: its words may quote whatever a binding
+/// answered. A start's names its step and not its error, as Moth's own
+/// explanation of a start withholds it.
+pub(crate) async fn started(env: &Env, build: &Build) -> Option<Rc<Host>> {
+    let gate = STARTED.with(Rc::clone);
+    gate.started(|| async {
+        let Some(starting) = build(env) else {
+            said("the application could not be built");
+            return None;
+        };
+        match starting.await {
+            Ok(host) => Some(Rc::new(host)),
+            Err(failed) => {
+                said(format_args!("the application did not start: {failed}"));
+                None
+            }
+        }
+    })
+    .await
+}

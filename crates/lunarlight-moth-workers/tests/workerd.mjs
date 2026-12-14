@@ -1,0 +1,140 @@
+// Builds the example application into a Worker, with this crate's worker.js as
+// its main module, runs it inside workerd, and prints what failed of it, or
+// that it conforms: its requests, its job fired by a cron trigger, its queue's
+// messages done, tried again and set aside, the SQL of its Durable Object, and
+// a room of sockets and streams the object holds.
+//
+// Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, which is where
+// `npm install miniflare` ran. The wasm-bindgen on the PATH must be the version in
+// Cargo.lock, and says so where it is not.
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const { Miniflare } = createRequire(join(process.env.LUNARLIGHT_MINIFLARE, "from.js"))("miniflare");
+
+const crate = join(import.meta.dirname, "..");
+const built = execFileSync(
+  "cargo",
+  ["build", "--example", "moth_worker", "--target", "wasm32-unknown-unknown", "--message-format", "json"],
+  { cwd: crate, encoding: "utf8", maxBuffer: 2 ** 30, stdio: ["ignore", "pipe", "inherit"] },
+);
+const wasm = built.match(/"[^"]*moth_worker\.wasm"/)[0];
+
+// What failed, each in a line of its own.
+const failed = [];
+const check = (what, held) => {
+  if (!held) failed.push(what);
+};
+
+// What `promise` comes to, or `undefined` where it takes longer than five
+// seconds.
+const within = (promise) => Promise.race([promise, sleep(5000).then(() => undefined)]);
+
+const out = mkdtempSync(join(tmpdir(), "lunarlight-"));
+try {
+  execFileSync("wasm-bindgen", ["--target", "web", "--out-dir", out, "--out-name", "app", JSON.parse(wasm)]);
+  const worker = new Miniflare({
+    modules: [
+      { type: "ESModule", path: "worker.js", contents: readFileSync(join(crate, "worker.js"), "utf8") },
+      { type: "ESModule", path: "app.js", contents: readFileSync(join(out, "app.js"), "utf8") },
+      { type: "CompiledWasm", path: "app_bg.wasm", contents: readFileSync(join(out, "app_bg.wasm")) },
+    ],
+    d1Databases: ["DB"],
+    durableObjects: { HELD: { className: "Held", useSQLite: true } },
+    queueProducers: { WORK: { queueName: "work" }, DEAD: { queueName: "dead" } },
+    queueConsumers: { work: { maxBatchTimeout: 1, maxRetries: 5 }, dead: { maxBatchTimeout: 1 } },
+    compatibilityDate: "2026-07-01",
+    unsafeTriggerHandlers: true,
+    cf: false,
+    // What the Worker writes to its console goes to the standard error, so
+    // that the standard output holds what this script says alone.
+    handleRuntimeStdio(stdout, stderr) {
+      stdout.pipe(process.stderr);
+      stderr.pipe(process.stderr);
+    },
+    handleStructuredLogs({ level, message }) {
+      process.stderr.write(`${level} ${message}\n`);
+    },
+  });
+  const ask = (path, init) => worker.dispatchFetch(`http://localhost${path}`, init);
+  try {
+    // A request, answered by the application, which the first event started.
+    let answer = await ask("/hello");
+    check("a request is answered by the application", answer.status === 200 && (await answer.text()) === "hello from a Worker");
+    check("a request is answered with its id", answer.headers.has("x-request-id"));
+
+    // D1, whose table the start made, and the application's body limit.
+    answer = await ask("/notes", { method: "POST", body: "milk" });
+    check("a note is written to D1", answer.status === 201);
+    await answer.arrayBuffer();
+    answer = await ask("/notes");
+    check("the notes are read back from D1, in the table the start made", (await answer.text()) === "milk");
+    answer = await ask("/notes", { method: "POST", body: "x".repeat(17) });
+    check("a body past the application's limit is refused 413", answer.status === 413);
+    await answer.arrayBuffer();
+
+    // A cron trigger of every minute, which runs the job of every five.
+    const due = Date.UTC(2027, 0, 15, 8, 5);
+    for (const time of [due, due + 60_000]) {
+      answer = await ask(`/cdn-cgi/handler/scheduled?cron=${encodeURIComponent("* * * * *")}&time=${time}`);
+      check(`the firing at ${time} runs`, (await answer.text()) === "ok");
+    }
+    answer = await ask("/fired");
+    check("the job due at a firing ran once, for the instant it was due at", (await answer.text()) === `tick ${due}`);
+
+    // A queue: a message done, one tried again after the wait its handler
+    // named, and one set aside, whose letter the dead-letter queue takes.
+    for (const word of ["done", "again", "never"]) {
+      answer = await ask(`/queue/${word}`, { method: "POST" });
+      check(`the message ${word} is sent`, answer.status === 202);
+      await answer.arrayBuffer();
+    }
+    let queued = "";
+    for (let tries = 0; tries < 60 && queued !== "again:2,dead:never,done:1"; tries += 1) {
+      await sleep(500);
+      queued = await (await ask("/queued")).text();
+    }
+    check(`the messages are done, tried again and set aside, not ${JSON.stringify(queued)}`, queued === "again:2,dead:never,done:1");
+
+    // The SQL of a Durable Object, from the Worker.
+    answer = await ask("/kept/plum", { method: "POST" });
+    check("a word is written to the Durable Object's database", answer.status === 201);
+    await answer.arrayBuffer();
+    answer = await ask("/kept");
+    check("the words are read back from the Durable Object's database", (await answer.text()) === "plum");
+
+    // A room in a Durable Object: a request answered there, a stream, and a
+    // socket whose text reaches both.
+    answer = await ask("/rooms/lobby/hello");
+    check("a request sent on to the object is answered by the application", (await answer.text()) === "hello from lobby");
+    answer = await ask("/rooms/lobby/socket");
+    check("a socket asked for without its upgrade is refused 426", answer.status === 426);
+    await answer.arrayBuffer();
+    const stream = await ask("/rooms/lobby/stream");
+    check("a stream is opened as its headers say", stream.headers.get("content-type") === "text/event-stream");
+    const events = stream.body.getReader();
+    const opened = await ask("/rooms/lobby/socket", { headers: { Upgrade: "websocket" } });
+    const socket = opened.webSocket;
+    check("a socket is opened", opened.status === 101 && socket);
+    if (socket) {
+      socket.accept();
+      const echoed = new Promise((resolve) => socket.addEventListener("message", (event) => resolve(event.data), { once: true }));
+      socket.send("hi");
+      check("a socket's text reaches the sockets of its room", (await within(echoed)) === "hi");
+      const event = await within(events.read());
+      check("a socket's text reaches the streams of its room", new TextDecoder().decode(event?.value) === "data: hi\n\n");
+      socket.close(1000, "done");
+    }
+    await events.cancel();
+  } finally {
+    await worker.dispose();
+  }
+} finally {
+  rmSync(out, { recursive: true });
+}
+
+console.log(failed.length === 0 ? "it conforms" : failed.join("\n"));

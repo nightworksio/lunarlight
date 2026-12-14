@@ -138,6 +138,11 @@ js-sys = { version = "0.3", default-features = false, features = ["std"] }
 send_wrapper = { version = "0.6", default-features = false, features = ["futures"] }
 wasm-bindgen = { version = "0.2", default-features = false, features = ["std"] }
 wasm-bindgen-futures = { version = "0.4", default-features = false, features = ["std"] }
+# Cloudflare's own library for a Worker, which `lunarlight-moth-workers` reaches
+# the runtime's queues, Durable Objects, scheduled events and WebSocket pairs
+# through. It has no default features; `queue` is the batch a Worker consumes.
+# Its `wasm-bindgen`, `js-sys` and `web-sys` are the ones the graph holds.
+worker = { version = "0.9", default-features = false, features = ["queue"] }
 # The host of a component: its `wasi:http`, for `lunarlight-egress-spin`. Its
 # bindings are generated, so there is no `unsafe` here.
 wasip2 = { version = "2.0", default-features = false, features = ["std"] }
