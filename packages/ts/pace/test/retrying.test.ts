@@ -9,6 +9,7 @@ import {
 import { SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
+import { Scripted } from '../../tools/flows.ts';
 import { drawing } from '../../tools/vectors.ts';
 import {
     type Answer,
@@ -22,7 +23,7 @@ import {
     Retrying,
     type Wait,
 } from '../src/index.ts';
-import { NOTES, Scripted, answer, answering, heard, request } from './scripted.ts';
+import { NOTES, answer, answering, heard, request } from './scripted.ts';
 
 const SECOND = 1000;
 const START = 1_700_000_000_000;

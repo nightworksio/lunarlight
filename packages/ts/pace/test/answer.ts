@@ -10,6 +10,7 @@ import {
     type Unanswered,
 } from '@nightworksio/lunarlight-http';
 
+import { Scripted } from '../../tools/flows.ts';
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import {
     Allowance,
@@ -22,7 +23,7 @@ import {
     Unit,
     outcome,
 } from '../src/index.ts';
-import { Scripted, request } from './scripted.ts';
+import { request } from './scripted.ts';
 
 /** Where the run of a `send/` case starts, on a clock only its waits move. */
 const START = 1_700_000_000_000;

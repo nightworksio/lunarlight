@@ -1,8 +1,11 @@
-// What the tests share: a sender that answers as it is told, in turn, and a request of the notes.
+// What the tests share: a request of the notes, its answers, and a sender that answers with
+// statuses in turn, the tools' `Scripted`.
 
-import type { HttpRequest, HttpResponse, Send } from '@nightworksio/lunarlight-http';
+import type { HttpRequest, HttpResponse } from '@nightworksio/lunarlight-http';
 import { HttpError, httpRequest } from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';
+
+import { Scripted } from '../../tools/flows.ts';
 
 /** Where the requests of the tests go. */
 export const NOTES = 'https://api.example/notes';
@@ -19,38 +22,6 @@ export function answer(
     body: string | Uint8Array | null = '',
 ): HttpResponse {
     return { status, headers, body };
-}
-
-/**
- * A sender that answers each request with the next of what it was told, a response, or an error it
- * throws, and refuses a request it was told nothing for: every request a test sends is one it said
- * would be sent, and {@link Scripted.finish} says every answer it told was asked for.
- */
-export class Scripted {
-    readonly sent: HttpRequest[] = [];
-    readonly #answers: (HttpResponse | HttpError | Error)[];
-
-    constructor(...answers: (HttpResponse | HttpError | Error)[]) {
-        this.#answers = answers;
-    }
-
-    readonly send: Send = (request) => {
-        this.sent.push(request);
-        const next = this.#answers.shift();
-        if (next === undefined) {
-            return Promise.reject(
-                new Error(`a request nobody told an answer for: ${request.method}`),
-            );
-        }
-        return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
-    };
-
-    /** Throws where an answer it was told was never asked for. */
-    finish(): void {
-        if (this.#answers.length > 0) {
-            throw new Error(`${this.#answers.length} answers were never asked for`);
-        }
-    }
 }
 
 /** A sender that answers with each of `statuses` in turn. */

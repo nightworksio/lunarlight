@@ -7,6 +7,7 @@ import { Address, Range } from '@nightworksio/lunarlight-ip';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { wholeMilliseconds } from '@nightworksio/lunarlight-units';
 
+import { driven, each } from '../../tools/flows.ts';
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import {
     type After,
@@ -99,10 +100,8 @@ import {
     retryAfter,
     customary,
     specialUse,
-    type Flow,
     Session,
     SessionError,
-    type Step,
     headerIn,
 } from '../src/index.ts';
 
@@ -709,25 +708,6 @@ function admits(input: Fields): unknown {
     return true;
 }
 
-/** Asks for each of `urls` in turn with `GET`, and finds the status each was answered with. */
-function eachOf(urls: readonly string[]): Flow<number[]> {
-    let found: number[] = [];
-    const get = (url: string) => httpRequest({ method: 'GET', url: SecretText.of(url) });
-    return {
-        start: () => {
-            found = [];
-            return get(text(urls[0]));
-        },
-        answer: (response): Step<number[]> => {
-            found.push(response.status);
-            const next = urls[found.length];
-            return next === undefined
-                ? { act: 'done', found }
-                : { act: 'send', request: get(next) };
-        },
-    };
-}
-
 /**
  * What the flows of a case below `session/signed/` came to, sent one after another through one
  * session: each request sent, with its `Cookie` and the header the session rides in, and what each
@@ -761,39 +741,28 @@ function signed(input: Fields): unknown {
         name === undefined ? null : (headerIn(request, name)?.expose() ?? null);
     const sent: unknown[] = [];
     const runs: unknown[] = [];
-    let at = 0;
+    const answered = answers[Symbol.iterator]();
     for (const urls of list(input['runs'])) {
-        const flow = session.signed(eachOf(list(urls).map(text)));
-        let request = flow.start();
-        for (;;) {
-            sent.push({
+        const ran = driven(session.signed(each(...list(urls).map(text))), answered);
+        sent.push(
+            ...ran.sent.map((request) => ({
                 request: `${request.method} ${request.url.expose()}`,
                 cookie: shown(request, 'Cookie'),
                 header: shown(request, header),
-            });
-            const response = answers[at];
-            if (response === undefined) {
-                throw new TypeError('the vector answers each request sent');
-            }
-            at += 1;
-            let step: Step<number[]>;
-            try {
-                step = flow.answer(response);
-            } catch (error) {
-                if (!(error instanceof SessionError)) {
-                    throw error;
-                }
-                runs.push({ error: error.kind, status: error.status });
-                break;
-            }
-            if (step.act === 'done') {
-                runs.push({ found: step.found });
-                break;
-            }
-            request = step.request;
+            })),
+        );
+        if (ran.came === undefined) {
+            throw new TypeError('the vector answers each request sent');
+        }
+        if ('found' in ran.came) {
+            runs.push({ found: ran.came.found });
+        } else if (ran.came.failed instanceof SessionError) {
+            runs.push({ error: ran.came.failed.kind, status: ran.came.failed.status });
+        } else {
+            throw ran.came.failed;
         }
     }
-    if (at !== answers.length) {
+    if (answered.next().done !== true) {
         throw new TypeError('the vector answers more than was sent');
     }
     return { sent, runs };

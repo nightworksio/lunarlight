@@ -4,6 +4,7 @@ import { Code } from '@nightworksio/lunarlight-problem';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
+import { Scripted } from '../../tools/flows.ts';
 import { drawing } from '../../tools/vectors.ts';
 import {
     Backoff,
@@ -20,7 +21,7 @@ import {
     Tripped,
     outcome,
 } from '../src/index.ts';
-import { NOTES, Scripted, answer, answering, heard, request } from './scripted.ts';
+import { NOTES, answer, answering, heard, request } from './scripted.ts';
 
 const SECOND = 1000;
 const TRIP = new Trip(2, new Backoff(10 * SECOND, 40 * SECOND, false), 5 * SECOND);

@@ -3,8 +3,9 @@ import { StoppedClock, StoppedTimer, type Timer } from '@nightworksio/lunarlight
 import type { HttpRequest, HttpResponse, Send, Sending } from '@nightworksio/lunarlight-http';
 import { expect, test } from 'vitest';
 
+import { Scripted } from '../../tools/flows.ts';
 import { AtOnce, Backoff, Breaking, Held, Pace, Rate, Retrying, Trip } from '../src/index.ts';
-import { Scripted, answer, answering, request } from './scripted.ts';
+import { answer, answering, request } from './scripted.ts';
 
 const SECOND = 1000;
 const GIVEN_UP = new Error('given up');

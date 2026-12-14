@@ -5,6 +5,7 @@ import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
+import { driven, each } from '../../tools/flows.ts';
 import {
     type Flow,
     HANDED,
@@ -14,29 +15,10 @@ import {
     SIGNED_OUT,
     Session,
     SessionError,
-    type Step,
     headerIn,
     httpRequest,
     replacing,
 } from '../src/index.ts';
-
-/** Asks for each URL in turn, and finds the status each was answered with. */
-function each(...urls: string[]): Flow<number[]> {
-    let found: number[] = [];
-    return {
-        start: () => {
-            found = [];
-            return get(urls[0] ?? '');
-        },
-        answer: (response): Step<number[]> => {
-            found.push(response.status);
-            const next = urls[found.length];
-            return next === undefined
-                ? { act: 'done', found }
-                : { act: 'send', request: get(next) };
-        },
-    };
-}
 
 function get(url: string): HttpRequest {
     return httpRequest({ method: 'GET', url: SecretText.of(url) });
@@ -76,20 +58,14 @@ function ran<T>(
     header: string,
     answers: readonly HttpResponse[],
 ): { sent: Seen[]; found?: T; failed?: SessionError } {
-    const sent = [seen(flow.start(), header)];
-    for (const response of answers) {
-        let step: Step<T>;
-        try {
-            step = flow.answer(response);
-        } catch (error) {
-            return { sent, failed: error as SessionError };
-        }
-        if (step.act === 'done') {
-            return { sent, found: step.found };
-        }
-        sent.push(seen(step.request, header));
+    const { sent, came } = driven(flow, answers[Symbol.iterator]());
+    const seenOf = sent.map((request) => seen(request, header));
+    if (came === undefined) {
+        throw new Error(`the flow asked for more than was answered: ${JSON.stringify(seenOf)}`);
     }
-    throw new Error(`the flow asked for more than was answered: ${JSON.stringify(sent)}`);
+    return 'found' in came
+        ? { sent: seenOf, found: came.found }
+        : { sent: seenOf, failed: came.failed as SessionError };
 }
 
 const LOGIN = 'POST https://api.example/login';

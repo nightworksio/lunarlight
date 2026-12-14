@@ -3,8 +3,9 @@ import { StoppedClock, StoppedTimer } from '@nightworksio/lunarlight-clock';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
+import { Scripted } from '../../tools/flows.ts';
 import { AtOnce, Budget, Pace, Rate } from '../src/index.ts';
-import { NOTES, Scripted, answer, request } from './scripted.ts';
+import { NOTES, answer, request } from './scripted.ts';
 
 const SECOND = 1000;
 
