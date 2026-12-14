@@ -141,14 +141,14 @@ params! {
 /// A type a column of a row is read as.
 pub trait Field: Sized {
     /// What it is, in the words an error says it was wanted in.
-    const WANTED: &'static str;
+    const WANTED: &str;
 
     /// It, from `value`, or `None` where `value` holds no such thing.
     fn field(value: Value) -> Option<Self>;
 }
 
 impl Field for Value {
-    const WANTED: &'static str = "a value";
+    const WANTED: &str = "a value";
 
     fn field(value: Value) -> Option<Self> {
         Some(value)
@@ -156,7 +156,7 @@ impl Field for Value {
 }
 
 impl Field for i64 {
-    const WANTED: &'static str = "an integer";
+    const WANTED: &str = "an integer";
 
     fn field(value: Value) -> Option<Self> {
         match value {
@@ -170,7 +170,7 @@ impl Field for i64 {
 macro_rules! narrowed {
     ($($integer:ty => $wanted:literal),+) => {$(
         impl Field for $integer {
-            const WANTED: &'static str = $wanted;
+            const WANTED: &str = $wanted;
 
             fn field(value: Value) -> Option<Self> {
                 Self::try_from(i64::field(value)?).ok()
@@ -190,7 +190,7 @@ narrowed! {
 }
 
 impl Field for bool {
-    const WANTED: &'static str = "1 or 0";
+    const WANTED: &str = "1 or 0";
 
     fn field(value: Value) -> Option<Self> {
         match i64::field(value)? {
@@ -202,7 +202,7 @@ impl Field for bool {
 }
 
 impl Field for String {
-    const WANTED: &'static str = "text";
+    const WANTED: &str = "text";
 
     fn field(value: Value) -> Option<Self> {
         match value {
@@ -213,7 +213,7 @@ impl Field for String {
 }
 
 impl Field for Vec<u8> {
-    const WANTED: &'static str = "bytes";
+    const WANTED: &str = "bytes";
 
     fn field(value: Value) -> Option<Self> {
         match value {
@@ -225,7 +225,7 @@ impl Field for Vec<u8> {
 
 /// `NULL` is nothing.
 impl<F: Field> Field for Option<F> {
-    const WANTED: &'static str = F::WANTED;
+    const WANTED: &str = F::WANTED;
 
     fn field(value: Value) -> Option<Self> {
         match value {
