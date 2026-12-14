@@ -1,7 +1,7 @@
-//! The `migrate` commands over SQLite in memory, through the runner of
-//! `moth-sql` that runs the migrations as an application starts: run list
-//! by list, read without running, repaired after one failed, and each
-//! refused or failed as an operator would meet it.
+//! The `migrate` commands over SQLite in memory, through the runners of
+//! `moth-sql` that the application keeps and runs its migrations through
+//! as it starts: run list by list, read without running, repaired after
+//! one failed, and each refused or failed as an operator would meet it.
 
 #![cfg(feature = "sql")]
 
@@ -12,11 +12,11 @@ mod migrate {
     use std::time::Duration;
 
     use lunarlight_moth::App;
-    use lunarlight_moth_cli::{Cli, CommandError, Outcome};
-    use lunarlight_moth_sql::{Ddl, Migration, Migrations, Migrator};
+    use lunarlight_moth_cli::{Cli, Outcome};
+    use lunarlight_moth_sql::{AppSql, Ddl, Migration, Migrations, Migrator};
     use lunarlight_store::{Leases, SqlKv};
     use lunarlight_store_sqlite::Sqlite;
-    use lunarlight_testkit::{FakeClock, FakeTimer};
+    use lunarlight_testkit::{FakeClock, FakeTimer, answered};
 
     /// The store of `lunarlight_kv` the leases are kept in.
     const LEASES: &str = "leases";
@@ -24,7 +24,7 @@ mod migrate {
     type Runner = Migrator<Arc<Sqlite>, SqlKv<Arc<Sqlite>>, FakeClock, FakeTimer>;
 
     /// A runner over `sqlite`, whose leases are kept in the table its
-    /// program lays out first.
+    /// application lays out before its migrations.
     fn runner(sqlite: &Arc<Sqlite>) -> Runner {
         let clock = FakeClock::default();
         let kv = SqlKv::new(Arc::clone(sqlite), LEASES);
@@ -66,16 +66,29 @@ mod migrate {
         )
     }
 
-    /// The program `notes` over `sqlite`, laying the leases' table out
-    /// before each `migrate` command, with each of `lists`.
-    fn cli(sqlite: &Arc<Sqlite>, lists: Vec<Migrations>) -> Cli<()> {
+    /// The application over `sqlite`, laying the leases' table out before
+    /// its migrations.
+    fn laid_out(sqlite: &Arc<Sqlite>) -> App<()> {
         let kv = SqlKv::new(Arc::clone(sqlite), LEASES);
-        let mut cli = Cli::new("notes", App::new(()), FakeClock::default())
-            .preparing("leases", async move { kv.lay_out().await });
+        App::new(()).before_migrations(LEASES, move || {
+            let kv = kv.clone();
+            async move { kv.lay_out().await }
+        })
+    }
+
+    /// The program `notes` of `app`.
+    fn program(app: App<()>) -> Cli<()> {
+        Cli::new("notes", app, FakeClock::default())
+    }
+
+    /// The program `notes` over `sqlite`, whose application lays the
+    /// leases' table out and keeps each of `lists`.
+    fn cli(sqlite: &Arc<Sqlite>, lists: Vec<Migrations>) -> Cli<()> {
+        let mut app = laid_out(sqlite);
         for migrations in lists {
-            cli = cli.migrations(runner(sqlite), migrations).unwrap();
+            app = app.migrate(runner(sqlite), migrations).unwrap();
         }
-        cli
+        program(app)
     }
 
     /// What the command `args` name came to, the program's name first.
@@ -148,11 +161,8 @@ mod migrate {
             )
         };
         let kept = |sqlite: &Arc<Sqlite>| {
-            let kv = SqlKv::new(Arc::clone(sqlite), LEASES);
-            Cli::new("notes", App::new(()), FakeClock::default())
-                .preparing("leases", async move { kv.lay_out().await })
-                .migrations(runner(sqlite).ddl(Ddl::Kept), broken())
-                .unwrap()
+            let app = laid_out(sqlite).migrate(runner(sqlite).ddl(Ddl::Kept), broken());
+            program(app.unwrap())
         };
         let failed = run(kept(&sqlite), &["migrate", "run"]).await;
         assert_eq!(failed.code(), 1);
@@ -197,17 +207,9 @@ mod migrate {
     async fn a_migration_begun_is_repaired_as_done_and_runs_no_more() {
         let sqlite = sqlite();
         let failing = list("app", &[(1, "notes", "INSERT INTO nowhere VALUES (1);")]);
-        let kv = SqlKv::new(Arc::clone(&sqlite), LEASES);
-        let cli = Cli::new("notes", App::new(()), FakeClock::default())
-            .preparing("leases", async move { kv.lay_out().await })
-            .migrations(runner(&sqlite).ddl(Ddl::Kept), failing.clone())
-            .unwrap();
-        assert_eq!(run(cli, &["migrate", "run"]).await.code(), 1);
-        let kv = SqlKv::new(Arc::clone(&sqlite), LEASES);
-        let cli = Cli::new("notes", App::new(()), FakeClock::default())
-            .preparing("leases", async move { kv.lay_out().await })
-            .migrations(runner(&sqlite), failing)
-            .unwrap();
+        let app = laid_out(&sqlite).migrate(runner(&sqlite).ddl(Ddl::Kept), failing.clone());
+        assert_eq!(run(program(app.unwrap()), &["migrate", "run"]).await.code(), 1);
+        let cli = program(laid_out(&sqlite).migrate(runner(&sqlite), failing).unwrap());
         let repaired = run(cli, &["migrate", "repair", "1", "--done"]).await;
         assert_eq!(repaired.out(), "app: migration 1 repaired as done\n");
         let status = run(
@@ -295,23 +297,35 @@ mod migrate {
     #[tokio::test]
     async fn a_step_that_fails_fails_the_command_before_any_migration_is_read() {
         let sqlite = sqlite();
-        let cli = Cli::new("notes", App::new(()), FakeClock::default())
-            .preparing("leases", async {
+        let app = App::new(())
+            .before_migrations(LEASES, || async {
                 Err::<(), _>(io::Error::other("no room"))
             })
-            .migrations(runner(&sqlite), app_list())
+            .migrate(runner(&sqlite), app_list())
             .unwrap();
-        let failed = run(cli, &["migrate", "status"]).await;
+        let failed = run(program(app), &["migrate", "status"]).await;
         assert_eq!(failed.code(), 1);
         assert_eq!(failed.err(), "error the step `leases` failed: no room\n");
     }
 
     #[tokio::test]
+    async fn a_command_runs_the_steps_and_the_lists_the_application_keeps_and_starts_it_not() {
+        let sqlite = sqlite();
+        let app = laid_out(&sqlite)
+            .starting("never", async {
+                Err::<(), _>(io::Error::other("the application was started"))
+            })
+            .migrate(runner(&sqlite), app_list())
+            .unwrap();
+        let ran = run(program(app), &["migrate", "run"]).await;
+        assert_eq!(ran.code(), 0, "{}", ran.err());
+        assert_eq!(ran.out(), "app: ran 1 notes\napp: ran 2 tags\n");
+    }
+
+    #[tokio::test]
     async fn a_run_whose_leases_are_not_laid_out_fails_as_unreached() {
         let sqlite = sqlite();
-        let cli = Cli::new("notes", App::new(()), FakeClock::default())
-            .migrations(runner(&sqlite), app_list())
-            .unwrap();
+        let cli = program(App::new(()).migrate(runner(&sqlite), app_list()).unwrap());
         let failed = run(cli, &["migrate", "run"]).await;
         assert_eq!(failed.code(), 1);
         assert!(
@@ -340,18 +354,10 @@ mod migrate {
     }
 
     #[test]
-    fn a_list_of_a_history_given_twice_is_refused() {
+    fn a_program_whose_application_keeps_steps_and_no_list_offers_no_migrate_command() {
         let sqlite = sqlite();
-        let refused = Cli::new("notes", App::new(()), FakeClock::default())
-            .migrations(runner(&sqlite), app_list())
-            .unwrap()
-            .migrations(runner(&sqlite), app_list())
-            .unwrap_err();
-        assert_eq!(
-            refused,
-            CommandError::History {
-                history: "app".to_owned()
-            }
-        );
+        let help = answered(program(laid_out(&sqlite)).run(["notes", "--help"])).unwrap();
+        assert_eq!(help.code(), 0);
+        assert!(!help.out().contains("migrate"), "{}", help.out());
     }
 }

@@ -23,12 +23,6 @@ pub enum CommandError {
         /// The name.
         name: String,
     },
-    /// Two lists of migrations have one history, which the program could
-    /// not tell apart, and which would be run twice over one record.
-    History {
-        /// The history.
-        history: String,
-    },
 }
 
 impl CommandError {
@@ -39,7 +33,6 @@ impl CommandError {
         match self {
             Self::Reserved { .. } => "reserved",
             Self::Repeated { .. } => "repeated",
-            Self::History { .. } => "history",
         }
     }
 }
@@ -53,12 +46,6 @@ impl fmt::Display for CommandError {
                 RESERVED.join(", ")
             ),
             Self::Repeated { name } => write!(f, "the program has a command `{name}` already"),
-            Self::History { history } => {
-                write!(
-                    f,
-                    "the program has a list of migrations of `{history}` already"
-                )
-            }
         }
     }
 }
@@ -85,13 +72,6 @@ mod tests {
                 },
                 "repeated",
                 "the program has a command `seed` already",
-            ),
-            (
-                CommandError::History {
-                    history: "app".to_owned(),
-                },
-                "history",
-                "the program has a list of migrations of `app` already",
             ),
         ];
         for (error, kind, said) in errors {

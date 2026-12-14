@@ -16,11 +16,11 @@ default = ["problem", "sql"]
 # application answers each error as a problem; the crate of problems stays
 # an optional dependency, for an application that answers otherwise.
 problem = ["dep:lunarlight-problem", "lunarlight-moth/problem", "lunarlight-moth-sql?/problem"]
-# The `migrate` commands: the migrations of `lunarlight-moth-sql` run, read
-# and repaired. On by default, as every part of an application is; an
-# application that keeps no SQL database leaves out the runner and its
-# store.
-sql = ["dep:lunarlight-moth-sql", "dep:lunarlight-store"]
+# The `migrate` commands: the migrations an application keeps through
+# `lunarlight-moth-sql` run, read and repaired. On by default, as every
+# part of an application is; an application that keeps no SQL database
+# leaves out the crate of migrations.
+sql = ["dep:lunarlight-moth-sql"]
 
 [dependencies]
 # The command line read: the program's commands, their arguments, their
@@ -28,20 +28,18 @@ sql = ["dep:lunarlight-moth-sql", "dep:lunarlight-store"]
 clap = { workspace = true, features = ["error-context", "help", "string", "usage"] }
 # The instant a job is run for, read from the command line in RFC 3339.
 jiff.workspace = true
-# The clock a job is run by where no instant is given, and the timer the
-# runner of migrations waits through.
+# The clock a job is run by where no instant is given.
 lunarlight-clock.workspace = true
 # The application driven, its routes, its jobs and its start.
 lunarlight-moth = { workspace = true, features = ["schedule"] }
-# The runner of the migrations, the one the application starts with.
+# The migrations the application keeps, each list with the runner it
+# starts with.
 lunarlight-moth-sql = { workspace = true, optional = true }
 # The future a command's work is boxed as.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What every line of a failure passes through before it is said.
 lunarlight-redact.workspace = true
-# The key-value store the leases of the migrations are kept in.
-lunarlight-store = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The tests' jobs' schedules, read in UTC.
@@ -49,6 +47,8 @@ lunarlight-schedule.workspace = true
 # A secret an application's own redactor knows, in the tests of what a
 # failure says.
 lunarlight-secret.workspace = true
+# The leases of the tests' migrations, kept in a table of their database.
+lunarlight-store.workspace = true
 # SQLite in memory, the database the migrations are proved on, which runs
 # each transaction on one of tokio's blocking threads.
 lunarlight-store-sqlite.workspace = true

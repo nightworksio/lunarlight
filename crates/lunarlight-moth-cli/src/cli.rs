@@ -12,20 +12,14 @@ use clap::builder::PossibleValuesParser;
 use clap::{Arg, ArgMatches, Command};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
-#[cfg(feature = "sql")]
-use lunarlight_clock::Timer;
 use lunarlight_moth::{App, Level, host_line};
 #[cfg(feature = "sql")]
-use lunarlight_moth_sql::{Migrations, Migrator, Sql};
+use lunarlight_moth_sql::Migrating;
 use lunarlight_port::Boxed;
 use lunarlight_redact::Redactor;
-#[cfg(feature = "sql")]
-use lunarlight_store::Kv;
 
 use crate::error::{CommandError, RESERVED};
 use crate::outcome::Outcome;
-#[cfg(feature = "sql")]
-use crate::sql::Lists;
 
 /// A fault of the application's, its type forgotten.
 pub(crate) type Fault = Box<dyn Error + Send + Sync + 'static>;
@@ -65,10 +59,12 @@ struct Own<C> {
 /// - `job NAME [--at INSTANT]`: the application started, and the job run
 ///   once, for the instant given in RFC 3339 or for the clock's now, as a
 ///   host runs it when its schedule fires.
-/// - `migrate run|status|repair`, where the program was given lists of
-///   migrations with [`Cli::migrations`]: run through `moth-sql`'s runner,
-///   which says where each stands and repairs one, without starting the
-///   application.
+/// - `migrate run|status|repair`, where the application keeps lists of
+///   migrations, each given with its runner to `moth-sql`'s
+///   `AppSql::migrate`: run, read and repaired through that runner, after
+///   each step given with `AppSql::before_migrations`, without starting the
+///   application. The program reads them from the application, so they are
+///   given once, for its start and its commands alike.
 /// - Each command of the application's own, added with [`Cli::command`]:
 ///   the application started, and the command handed its context and what
 ///   `clap` read of its arguments.
@@ -88,8 +84,6 @@ pub struct Cli<C> {
     redactor: Option<Redactor>,
     serving: Option<Serving<C>>,
     own: Vec<Own<C>>,
-    #[cfg(feature = "sql")]
-    lists: Lists,
 }
 
 /// Its name and its commands' names: the application, its host and its
@@ -129,8 +123,6 @@ impl<C: Send + Sync + 'static> Cli<C> {
             redactor: Redactor::builder().build().ok(),
             serving: None,
             own: Vec::new(),
-            #[cfg(feature = "sql")]
-            lists: Lists::default(),
         }
     }
 
@@ -226,54 +218,6 @@ impl<C: Send + Sync + 'static> Cli<C> {
         Ok(self)
     }
 
-    /// The program, running, reading and repairing `migrations` through
-    /// `migrator` with its `migrate` commands: the runner of `moth-sql`
-    /// that `AppSql::migrate` runs them through as the application starts,
-    /// over the same database.
-    ///
-    /// Each list is run in the order it was given, as each is a start step
-    /// of its own in that order.
-    ///
-    /// # Errors
-    ///
-    /// [`CommandError::History`] where a list of the same history was
-    /// given before.
-    #[cfg(feature = "sql")]
-    pub fn migrations<S, K, L, T>(
-        mut self,
-        migrator: Migrator<S, K, L, T>,
-        migrations: Migrations,
-    ) -> Result<Self, CommandError>
-    where
-        S: Sql + Send + 'static,
-        K: Kv + Send + 'static,
-        L: Clock + Send + 'static,
-        T: Timer + Send + 'static,
-    {
-        self.lists.add(migrator, migrations)?;
-        Ok(self)
-    }
-
-    /// The program, running `work` as the step `name` before each
-    /// `migrate` command reads a migration: the store the migrations'
-    /// leases are kept in, laid out, as the application lays it out with a
-    /// start step before its migrations'. The steps run in the order they
-    /// were added, what each answers is dropped, and the first that fails
-    /// fails the command.
-    #[cfg(feature = "sql")]
-    #[must_use]
-    pub fn preparing<T, E>(
-        mut self,
-        name: impl Into<String>,
-        work: impl Future<Output = Result<T, E>> + Send + 'static,
-    ) -> Self
-    where
-        E: Error + Send + Sync + 'static,
-    {
-        self.lists.prepare(name.into(), work);
-        self
-    }
-
     /// The command `args` name, run: what it came to.
     ///
     /// `args` are the program's arguments, its own name first, as
@@ -347,7 +291,7 @@ impl<C: Send + Sync + 'static> Cli<C> {
                 );
         }
         #[cfg(feature = "sql")]
-        if let Some(migrate) = self.lists.command() {
+        if let Some(migrate) = crate::sql::command(self.app.extension::<Migrating>()) {
             command = command.subcommand(migrate);
         }
         for own in &self.own {
@@ -367,8 +311,6 @@ impl<C: Send + Sync + 'static> Cli<C> {
             redactor,
             serving,
             own,
-            #[cfg(feature = "sql")]
-            lists,
             ..
         } = self;
         match name.as_str() {
@@ -380,7 +322,7 @@ impl<C: Send + Sync + 'static> Cli<C> {
             "jobs" => Box::pin(ready(jobs(&app, &*clock))),
             "job" => job(app, &matches, &*clock, redactor),
             #[cfg(feature = "sql")]
-            "migrate" => lists.chosen(matches, redactor),
+            "migrate" => crate::sql::chosen(app.extension::<Migrating>(), matches, redactor),
             _ => match own.into_iter().find(|own| own.command.get_name() == name) {
                 Some(own) => owned(app, own.run, matches, redactor),
                 None => unoffered(&name),

@@ -15,9 +15,6 @@ impl Explain for CommandError {
             Self::Repeated { .. } => {
                 "Give each command of the application's, and each of its aliases, a name of its own."
             }
-            Self::History { .. } => {
-                "Give the program each list of migrations once, each under a history of its own."
-            }
         };
         let said = [
             "A command of the program cannot be added.",
@@ -45,9 +42,6 @@ mod tests {
             },
             CommandError::Repeated {
                 name: "seed".to_owned(),
-            },
-            CommandError::History {
-                history: "app".to_owned(),
             },
         ] {
             let problem = error.explain(FAILED);

@@ -42,29 +42,31 @@ assert_eq!(outcome.out(), "hello, Ada\n");
 ## A program
 
 An application's `main` builds its context from what its host hands
-out, builds the application over it, and hands both to a `Cli`: the
-host's serving with `Cli::serve`, each list of migrations with
-`Cli::migrations`, and each command of its own with `Cli::command`.
-It then runs the command the program's arguments name, writes what it
-came to, and ends with its code. On a native process, whose migrations
-run as it starts and from `notes migrate run` alike, each through a
-runner over the host's database and the leases in its `lunarlight_kv`:
+out, builds the application over it, and hands both to a `Cli`, with
+the host's serving, `Cli::serve`, and each command of its own,
+`Cli::command`. The migrations it runs are those the application
+keeps: each list given once, with its runner, to `moth-sql`'s
+`AppSql::migrate`, and each step before them to
+`AppSql::before_migrations`, which its start and the program's
+commands both read. It then runs the command the program's arguments
+name, writes what it came to, and ends with its code. On a native
+process, whose migrations run as it starts and from `notes migrate
+run` alike, through one runner over the host's database and the leases
+in its `lunarlight_kv`:
 
 ```text
 let host = Host::open(Config::from_environment(|name| std::env::var(name).ok())?).await?;
 let migrations = migrations!("notes", "migrations", ["0001_notes.sql"])?;
-let runner = |host: &Host| -> Result<_, NoLifetime> {
-    let leases = Leases::new(host.kv("leases"), host.clock(), vec!["migrations".to_owned()], LIFETIME)?;
-    Ok(Migrator::new(host.store(), leases, host.timer(), "notes-1"))
-};
-let (started, prepared) = (host.kv("leases"), host.kv("leases"));
+let leases = Leases::new(host.kv("leases"), host.clock(), vec!["migrations".to_owned()], LIFETIME)?;
+let kv = host.kv("leases");
 let app = App::new(Context { store: host.store() })
-    .starting("leases", async move { started.lay_out().await })
-    .migrate(runner(&host)?, migrations.clone())
+    .before_migrations("leases", move || {
+        let kv = kv.clone();
+        async move { kv.lay_out().await }
+    })
+    .migrate(Migrator::new(host.store(), leases, host.timer(), "notes-1"), migrations)?
     .get("/health", health)?;
 let outcome = Cli::new("notes", app, host.clock())
-    .preparing("leases", async move { prepared.lay_out().await })
-    .migrations(runner(&host)?, migrations)?
     .serve(move |app| host.serve(app))
     .run(std::env::args_os())
     .await;
@@ -87,9 +89,10 @@ command of the application's takes one (`RESERVED`):
   instant it is due at; and the application started and one job run
   once, for the instant given in RFC 3339 or for the clock's now.
 - `migrate run`, `migrate status` and `migrate repair VERSION --undone`
-  or `--done`, each with `--history` to name one list: the migrations of
-  `moth-sql` run, read and repaired through the runner that runs them
-  as the application starts, without starting it. With the `sql`
+  or `--done`, each with `--history` to name one list, where the
+  application keeps lists of `moth-sql`'s migrations: run, read and
+  repaired through the runner that runs them as the application starts,
+  after the steps before them, without starting it. With the `sql`
   feature, on by default.
 - Each command of the application's own: the application started, and
   the command handed its context and what `clap` read of its arguments.
