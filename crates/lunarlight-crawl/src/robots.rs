@@ -55,8 +55,9 @@ impl Availability {
 pub struct Rule {
     allows: bool,
     /// The pattern as it is matched, percent-encoded as a path is.
+    encoded: String,
+    /// The pattern as the file writes it, its white space trimmed.
     pattern: String,
-    written: String,
     line: usize,
 }
 
@@ -70,7 +71,7 @@ impl Rule {
     /// Its pattern as the file writes it, its white space trimmed.
     #[must_use]
     pub fn pattern(&self) -> &str {
-        &self.written
+        &self.pattern
     }
 
     /// The line it is on, counted from 1.
@@ -82,7 +83,7 @@ impl Rule {
     /// How specific it is: RFC 9309's "most octets" of its pattern, as it
     /// is matched.
     fn octets(&self) -> usize {
-        self.pattern.len()
+        self.encoded.len()
     }
 }
 
@@ -398,8 +399,8 @@ impl Reading {
         }
         robots.rules.push(Rule {
             allows,
-            pattern,
-            written: value.to_owned(),
+            encoded: pattern,
+            pattern: value.to_owned(),
             line,
         });
         let end = robots.rules.len();

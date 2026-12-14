@@ -120,12 +120,12 @@ impl<'r> Agent<'r> {
                     .any(|name| matches!(name, Name::Token(held) if held == token))
         };
         let star = |group: &Group| group.names.contains(&Name::Star);
-        let named = robots.groups.iter().any(names);
+        let any_named = robots.groups.iter().any(names);
         let groups: Vec<&Group> = robots
             .groups
             .iter()
             .filter(|&group| match grouping {
-                Grouping::Named if named => names(group),
+                Grouping::Named if any_named => names(group),
                 Grouping::Named => star(group),
                 Grouping::Merged => names(group) || star(group),
             })
@@ -134,7 +134,7 @@ impl<'r> Agent<'r> {
         Self {
             robots,
             groups,
-            named,
+            named: any_named,
             delay,
         }
     }
@@ -190,7 +190,7 @@ impl<'r> Agent<'r> {
             .iter()
             .flat_map(|group| robots.rules.get(group.rules.clone()).unwrap_or_default());
         for rule in rules {
-            let Some(matched) = matches(&rule.pattern, path.as_bytes(), &mut left) else {
+            let Some(matched) = matches(&rule.encoded, path.as_bytes(), &mut left) else {
                 return Verdict::Spent;
             };
             let better = best.is_none_or(|held| {

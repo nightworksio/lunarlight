@@ -388,7 +388,7 @@ fn a_hostile_file_is_answered_within_its_steps_and_then_disallows() {
     let bound: usize = robots
         .rules
         .iter()
-        .map(|rule| (rule.pattern.len() + 1) * (path.len() + 1))
+        .map(|rule| (rule.encoded.len() + 1) * (path.len() + 1))
         .sum();
     let unbounded = Robots::read(&text, Limits::new().steps(bound));
     assert_eq!(
