@@ -1,4 +1,4 @@
-use lunarlight_testkit::exchange::response;
+use lunarlight_testkit::exchange::{driven, response};
 
 use super::*;
 use crate::api::{Api, Limits};
@@ -30,26 +30,25 @@ fn read(
     mut list: List<Release>,
     pages: &[(u16, Option<&str>, String)],
 ) -> Result<(Found, Vec<String>), Error> {
-    let mut asked = vec![url(&list.start())];
-    for (status, link, body) in pages {
+    let mut answers = pages.iter().map(|(status, link, body)| {
         let linked: Vec<_> = link.iter().map(|link| ("Link", *link)).collect();
-        match list.answer(response(*status, &linked, body))? {
-            Step::Send(next) => asked.push(url(&next)),
-            Step::Done(found) => {
-                let found = found.map(|listed| {
-                    let whole = listed.whole();
-                    let tags = listed
-                        .into_items()
-                        .iter()
-                        .map(|r| r.tag().to_owned())
-                        .collect();
-                    (tags, whole)
-                });
-                return Ok((found, asked));
-            }
-        }
-    }
-    panic!("the listing asked for more pages than were given: {asked:?}");
+        response(*status, &linked, body)
+    });
+    let ran = driven(&mut list, &mut answers);
+    let asked: Vec<String> = ran.sent.iter().map(url).collect();
+    let Some(came) = ran.came else {
+        panic!("the listing asked for more pages than were given: {asked:?}");
+    };
+    let found = came?.map(|listed| {
+        let whole = listed.whole();
+        let tags = listed
+            .into_items()
+            .iter()
+            .map(|r| r.tag().to_owned())
+            .collect();
+        (tags, whole)
+    });
+    Ok((found, asked))
 }
 
 #[test]

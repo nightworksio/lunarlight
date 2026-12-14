@@ -7,10 +7,11 @@ use lunarlight_forge::{
     Acting, Activity, Alert, Branch, Change, Checking, Comment, Commit, Committing, Create,
     Deployment, DeploymentStatus, Entry, Error, Finding, Flow, Get, InstallationToken, Issue,
     Keeping, List, Listed, Milestone, Narrowing, NewIssue, NewPull, NewRelease, On, Package,
-    PullRequest, Queueing, ReadFile, Release, Repository, Requiring, Revision, Revoking, Step, Tag,
+    PullRequest, Queueing, ReadFile, Release, Repository, Requiring, Revision, Revoking, Tag,
     Tagging, Variable, Which,
 };
 use lunarlight_http::{Request, Response};
+use lunarlight_testkit::exchange;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
@@ -355,16 +356,12 @@ pub(crate) fn driven<F: Flow<Error = Error>>(
     answers: Vec<Response>,
     write: impl Fn(F::Output) -> Json,
 ) -> (Result<Json, Error>, Vec<Request>) {
-    let mut asked = vec![flow.start()];
-    for response in answers {
-        match flow.answer(response) {
-            Err(error) => return (Err(error), asked),
-            Ok(Step::Send(next)) => asked.push(next),
-            Ok(Step::Done(found)) => return (Ok(write(found)), asked),
-        }
-    }
-    let urls: Vec<String> = asked.iter().map(url).collect();
-    panic!("the flow asked for more than was answered: {urls:?}");
+    let ran = exchange::driven(&mut flow, &mut answers.into_iter());
+    let Some(came) = ran.came else {
+        let urls: Vec<String> = ran.sent.iter().map(url).collect();
+        panic!("the flow asked for more than was answered: {urls:?}");
+    };
+    (came.map(write), ran.sent)
 }
 
 pub(crate) fn one<T>(write: fn(&T) -> Json) -> impl Fn(Option<T>) -> Json {

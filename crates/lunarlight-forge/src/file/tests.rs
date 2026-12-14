@@ -1,5 +1,5 @@
 use lunarlight_http::Flow;
-use lunarlight_testkit::exchange::{done, response};
+use lunarlight_testkit::exchange::{self, done, response};
 use serde_json::json;
 
 use super::*;
@@ -392,20 +392,22 @@ type Asked = (Method, String, Value);
 /// The method, the URL and the body of each request `flow` asks for, each
 /// handed the next of `answers`, and what it found.
 fn driven(mut flow: Committing, answers: &[(u16, &str)]) -> (Vec<Asked>, Result<Committed, Error>) {
-    let request = flow.start();
-    let (url, body) = shown(&request);
-    let mut asked = vec![(request.method, url, body)];
-    for (status, body) in answers {
-        match flow.answer(response(*status, &[], body)) {
-            Err(error) => return (asked, Err(error)),
-            Ok(Step::Done(found)) => return (asked, Ok(found)),
-            Ok(Step::Send(request)) => {
-                let (url, body) = shown(&request);
-                asked.push((request.method, url, body));
-            }
-        }
+    let mut given = answers
+        .iter()
+        .map(|(status, body)| response(*status, &[], body));
+    let ran = exchange::driven(&mut flow, &mut given);
+    let asked: Vec<Asked> = ran
+        .sent
+        .into_iter()
+        .map(|request| {
+            let (url, body) = shown(&request);
+            (request.method, url, body)
+        })
+        .collect();
+    match ran.came {
+        Some(came) => (asked, came),
+        None => panic!("the flow asked for more than was answered: {asked:?}"),
     }
-    panic!("the flow asked for more than was answered: {asked:?}");
 }
 
 const BRANCH: &str = r#"{"name":"main","commit":{"sha":"h1","commit":{"tree":{"sha":"t1"}}}}"#;

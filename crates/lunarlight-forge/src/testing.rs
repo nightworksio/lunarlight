@@ -1,7 +1,7 @@
 //! What the tests of several flows share.
 
 use lunarlight_http::{Flow, Request, Response};
-use lunarlight_testkit::exchange::{done, response};
+use lunarlight_testkit::exchange::{driven, response};
 use serde_json::Value;
 
 use crate::Error;
@@ -50,8 +50,8 @@ pub(crate) fn found<F: Flow<Error = Error>>(
     mut flow: F,
     answer: Response,
 ) -> Result<F::Output, Error> {
-    flow.start();
-    Ok(done(flow.answer(answer)?).expect("the flow asks for more"))
+    let ran = driven(&mut flow, &mut std::iter::once(answer));
+    ran.came.expect("the flow asks for more")
 }
 
 /// What `flow` finds once it is handed an answer of `status` with `body`
@@ -70,15 +70,15 @@ pub(crate) fn asked<F: Flow<Error = Error>>(
     mut flow: F,
     answers: &[(u16, &str)],
 ) -> (Vec<String>, Result<F::Output, Error>) {
-    let mut asked = vec![described(&flow.start())];
-    for (status, body) in answers {
-        match flow.answer(response(*status, &[], *body)) {
-            Err(error) => return (asked, Err(error)),
-            Ok(lunarlight_http::Step::Send(next)) => asked.push(described(&next)),
-            Ok(lunarlight_http::Step::Done(found)) => return (asked, Ok(found)),
-        }
+    let mut given = answers
+        .iter()
+        .map(|(status, body)| response(*status, &[], *body));
+    let ran = driven(&mut flow, &mut given);
+    let asked: Vec<String> = ran.sent.iter().map(described).collect();
+    match ran.came {
+        Some(came) => (asked, came),
+        None => panic!("the flow asks for more: {asked:?}"),
     }
-    panic!("the flow asks for more: {asked:?}");
 }
 
 /// A request's method and URL, as `GET https://…`.

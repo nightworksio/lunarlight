@@ -3,9 +3,9 @@
 
 use lunarlight_forge::{
     Commit, Error, Flow, Issue, Judged, List, Pollable, Polled, PullRequest, Release, Repository,
-    Step,
 };
-use lunarlight_http::{Request, Response};
+use lunarlight_http::Response;
+use lunarlight_testkit::exchange::driven;
 use lunarlight_testkit::vectors::{PollCursor, conditional_headers};
 use serde_json::{Value as Json, json};
 
@@ -47,22 +47,16 @@ fn polled<T, F>(
 where
     F: Flow<Output = Option<Polled<T>>, Error = Error>,
 {
-    let first = poll.start();
-    let conditional = conditional_headers(&first);
-    let mut asked: Vec<Request> = vec![first];
-    for answer in answers {
-        match poll.answer(answer)? {
-            Step::Send(next) => asked.push(next),
-            Step::Done(found) => {
-                let mut written = written(found.as_ref(), key);
-                written["asked"] = json!(asked.iter().map(url).collect::<Vec<_>>());
-                written["conditional"] = conditional;
-                return Ok(written);
-            }
-        }
-    }
-    let urls: Vec<String> = asked.iter().map(url).collect();
-    panic!("the poll asked for more than was answered: {urls:?}");
+    let ran = driven(&mut poll, &mut answers.into_iter());
+    let urls: Vec<String> = ran.sent.iter().map(url).collect();
+    let Some(came) = ran.came else {
+        panic!("the poll asked for more than was answered: {urls:?}");
+    };
+    let found = came?;
+    let mut written = written(found.as_ref(), key);
+    written["asked"] = json!(urls);
+    written["conditional"] = ran.sent.first().map_or(Json::Null, conditional_headers);
+    Ok(written)
 }
 
 /// What a poll found, as a case writes it.

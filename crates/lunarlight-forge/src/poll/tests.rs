@@ -1,4 +1,4 @@
-use lunarlight_testkit::exchange::response;
+use lunarlight_testkit::exchange::{Driven, driven, response};
 
 use lunarlight_http::Validators;
 
@@ -54,14 +54,18 @@ fn polled<T: Pollable>(
     mut poll: Poll<T>,
     answers: Vec<Response>,
 ) -> (Option<Polled<T>>, Vec<String>) {
-    let mut asked = vec![url(&poll.start())];
-    for answer in answers {
-        match poll.answer(answer).unwrap() {
-            Step::Send(next) => asked.push(url(&next)),
-            Step::Done(found) => return (found, asked),
-        }
+    let ran = driven(&mut poll, &mut answers.into_iter());
+    read_through(ran)
+}
+
+/// What a poll driven over its answers found, and the URL of each page it
+/// asked for.
+fn read_through<T>(ran: Driven<Option<T>, Error>) -> (Option<T>, Vec<String>) {
+    let asked: Vec<String> = ran.sent.iter().map(url).collect();
+    match ran.came {
+        Some(came) => (came.unwrap(), asked),
+        None => panic!("the poll asked for more pages than were given: {asked:?}"),
     }
-    panic!("the poll asked for more pages than were given: {asked:?}");
 }
 
 fn numbers(found: &Polled<Issue>) -> Vec<u64> {
@@ -500,14 +504,7 @@ fn every<T: Pollable>(
     answers: Vec<Response>,
 ) -> (Option<Polled<Judged<T>>>, Vec<String>) {
     let mut poll = poll.every();
-    let mut asked = vec![url(&poll.start())];
-    for answer in answers {
-        match poll.answer(answer).unwrap() {
-            Step::Send(next) => asked.push(url(&next)),
-            Step::Done(found) => return (found, asked),
-        }
-    }
-    panic!("the poll asked for more pages than were given: {asked:?}");
+    read_through(driven(&mut poll, &mut answers.into_iter()))
 }
 
 #[test]
