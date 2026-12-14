@@ -61,7 +61,7 @@ pub const MOST_VALUES: usize = lunarlight_redact::MOST_VALUES;
 /// The rules of a redactor, as JSON gives them.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Rules {
+pub(crate) struct Rules {
     marker: Option<String>,
     keys: Option<GivenKeys>,
     shapes: Option<Vec<Given>>,
@@ -179,7 +179,26 @@ impl From<Known> for Secret<String> {
 /// The rules `rules` describe, before a redactor is made of them: a marker
 /// it cannot have is refused only then.
 fn builder(rules: &str) -> Result<Builder, Failure> {
-    let rules: Rules = read(rules)?;
+    built(read(rules)?)
+}
+
+#[cfg(feature = "cassette")]
+impl Rules {
+    /// Whether they know values: a cassette's scrub is told of each as a
+    /// secret handle, so its rules know none.
+    pub(crate) const fn knows(&self) -> bool {
+        !self.known.is_empty()
+    }
+}
+
+/// The rules `rules` read as, before a redactor is made of them.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `pattern` for a shape that cannot be made, and of
+/// kind `request` for a checksum there is none of or a place no shape ships
+/// at.
+pub(crate) fn built(rules: Rules) -> Result<Builder, Failure> {
     let mut builder = lunarlight_redact::Redactor::builder();
     if let Some(marker) = &rules.marker {
         builder = builder.marker(marker);
@@ -776,7 +795,7 @@ impl Learned {
 }
 
 /// The host's clock, read through the function a host hands over.
-struct Read<F>(F);
+pub(crate) struct Read<F>(pub(crate) F);
 
 impl<F: Fn() -> f64 + Send + Sync> Clock for Read<F> {
     fn now(&self) -> Timestamp {

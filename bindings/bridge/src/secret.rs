@@ -17,10 +17,10 @@
 
 use std::fmt;
 
-#[cfg(any(feature = "doctor", feature = "egress"))]
+#[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
 use serde::Deserialize;
 
-#[cfg(any(feature = "doctor", feature = "egress"))]
+#[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
 use crate::failure::Failure;
 
 /// A secret's value, with the name its configuration gives it where it has
@@ -76,7 +76,7 @@ impl Secret {
     ///
     /// A [`Failure`] of kind `request` where its value is not UTF-8. It
     /// quotes nothing of it.
-    #[cfg(any(feature = "doctor", feature = "egress"))]
+    #[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
     pub(crate) fn text(&self) -> Result<lunarlight_secret::Secret<String>, Failure> {
         let value = std::str::from_utf8(self.expose()).map_err(|_| {
             Failure::new(Failure::REQUEST, "a secret held in a text is not UTF-8")
@@ -97,7 +97,7 @@ impl fmt::Debug for Secret {
 
 /// A text as a request writes one: plain, or its pieces, where a secret is
 /// one of them.
-#[cfg(any(feature = "doctor", feature = "egress"))]
+#[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
 #[derive(Deserialize)]
 #[serde(untagged)]
 pub(crate) enum Written {
@@ -109,7 +109,7 @@ pub(crate) enum Written {
 
 /// One piece of a text: plain, or the secret at a place among those the
 /// call is handed.
-#[cfg(any(feature = "doctor", feature = "egress"))]
+#[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub(crate) enum Piece {
@@ -125,7 +125,7 @@ pub(crate) enum Piece {
 ///
 /// A [`Failure`] of kind `request` where a piece names a place `secrets`
 /// has no secret at, or a secret whose value is not UTF-8.
-#[cfg(any(feature = "doctor", feature = "egress"))]
+#[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
 pub(crate) fn text(
     written: Written,
     secrets: &[&Secret],
@@ -148,7 +148,7 @@ pub(crate) fn text(
 
 /// The refusal of a piece that names the secret at `place`, where the call
 /// was handed none.
-#[cfg(any(feature = "doctor", feature = "egress"))]
+#[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
 fn unhanded(place: usize) -> Failure {
     Failure::new(
         Failure::REQUEST,
@@ -185,7 +185,7 @@ mod tests {
         assert!(!one.same(&Secret::new(KEY, None)));
     }
 
-    #[cfg(any(feature = "doctor", feature = "egress"))]
+    #[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
     #[test]
     fn a_text_takes_each_secret_it_names_by_its_place() {
         let read = |json: &str, secrets: &[&Secret]| {

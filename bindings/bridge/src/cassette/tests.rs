@@ -1,0 +1,360 @@
+use serde_json::{Value, json};
+
+use super::*;
+use crate::testing::{asked, done};
+
+const TOKEN: &[u8] = b"tok-9f8e7d6c5b4a";
+
+/// A cassette of one exchange: `GET https://api.example/v1/notes/7`,
+/// answered with a note.
+fn one() -> Cassette {
+    let file = json!({
+        "version": 1,
+        "recorded_at": "2026-12-14T09:00:00Z",
+        "exchanges": [{
+            "request": {
+                "method": "GET",
+                "url": "https://api.example/v1/notes/7",
+                "headers": [["accept", "application/json"]],
+                "body": { "text": [] },
+            },
+            "response": {
+                "status": 200,
+                "headers": [["content-type", "application/json"]],
+                "body": { "text": ["{\"id\":7}"] },
+            },
+        }],
+    });
+    Cassette::read(&file.to_string(), "{}").unwrap()
+}
+
+fn sent(url: &str) -> String {
+    json!({ "method": "GET", "url": url, "headers": [] }).to_string()
+}
+
+fn parsed(text: &str) -> Value {
+    serde_json::from_str(text).unwrap()
+}
+
+#[test]
+fn a_cassette_is_read_and_written_again() {
+    let cassette = one();
+    let held = parsed(&cassette.exchanges());
+    assert_eq!(held["recorded_at"], "2026-12-14T09:00:00Z");
+    let exchange = &held["exchanges"][0];
+    assert_eq!(exchange["request"]["url"], "https://api.example/v1/notes/7");
+    assert_eq!(
+        exchange["request"]["body"],
+        json!({ "text": "", "scrubbed": false })
+    );
+    assert_eq!(exchange["response"]["status"], 200);
+    assert_eq!(exchange["latency_ms"], Value::Null);
+    let again = Cassette::read(&cassette.written().unwrap(), "{}").unwrap();
+    assert_eq!(again.exchanges(), cassette.exchanges());
+    assert!(format!("{cassette:?}").contains("Cassette"));
+}
+
+#[test]
+fn a_body_that_is_no_text_is_held_in_base64_and_one_left_out_says_why() {
+    assert_eq!(
+        held(&Body::new(vec![0xff, 0])),
+        json!({ "base64": "/wA=", "scrubbed": false })
+    );
+    assert_eq!(
+        held(&Body::Omitted(lunarlight_cassette::OmittedKind::Secret)),
+        json!({ "omitted": "secret" })
+    );
+    let failed = json!({
+        "version": 1,
+        "exchanges": [{
+            "request": { "method": "GET", "url": "https://api.example/", "headers": [],
+                         "body": { "text": [] } },
+            "failure": "timed_out",
+        }],
+    });
+    let failed = Cassette::read(&failed.to_string(), "{}").unwrap();
+    assert_eq!(parsed(&failed.exchanges())["exchanges"][0]["failure"], "timed_out");
+}
+
+#[test]
+fn a_file_that_is_no_cassette_says_why_and_what_it_meant() {
+    let refused = Cassette::read("[", "{}").unwrap_err();
+    assert_eq!(refused.kind, "not_json");
+    let misspelt = json!({
+        "version": 1,
+        "exchanges": [{
+            "request": { "method": "GET", "url": "https://api.example/", "headers": [],
+                         "body": { "text": [] } },
+            "failure": "timed_ot",
+        }],
+    });
+    let refused = Cassette::read(&misspelt.to_string(), "{}").unwrap_err();
+    assert_eq!(
+        (refused.kind, &refused.detail["meant"]),
+        ("invalid", &json!("timed_out"))
+    );
+    let long = Cassette::read(&one().written().unwrap(), r#"{ "bytes": 10 }"#).unwrap_err();
+    assert_eq!(long.kind, "too_long");
+    let limits = Cassette::read("{}", r#"{ "lines": 1 }"#).unwrap_err();
+    assert_eq!(limits.kind, "request");
+}
+
+#[test]
+fn a_scrub_takes_out_what_it_is_told_of_and_refuses_what_it_cannot() {
+    let token = Secret::new(b"n0tAr3alKn0wnS3cr3t", None);
+    let file = json!({
+        "version": 1,
+        "exchanges": [{
+            "request": { "method": "GET",
+                         "url": "https://files.example/v1/n0tAr3alKn0wnS3cr3t/r.pdf",
+                         "headers": [], "body": { "text": [] } },
+            "response": { "status": 200, "headers": [], "body": { "text": ["acct-829"] } },
+        }],
+    });
+    let cassette = Cassette::read(&file.to_string(), "{}").unwrap();
+    let account = Secret::new(b"acct-829", None);
+    let scrub = json!({ "knowing": [0], "replacing": [[1, "acct-1"]] });
+    let scrubbed = cassette
+        .scrubbed(&scrub.to_string(), &[&token, &account])
+        .unwrap();
+    let text = scrubbed.exchanges();
+    assert!(!text.contains("n0tAr3al"), "{text}");
+    assert!(text.contains("acct-1") && !text.contains("acct-829"), "{text}");
+    let unhanded = cassette.scrubbed(r#"{ "knowing": [2] }"#, &[]).unwrap_err();
+    assert_eq!(
+        unhanded.message,
+        "the scrub names the secret at 2, which it was not handed"
+    );
+    let known = json!({ "rules": { "known": [{ "value": "hunter2" }] } });
+    let refused = cassette.scrubbed(&known.to_string(), &[]).unwrap_err();
+    assert_eq!(refused.kind, "request");
+    let shape = json!({ "rules": { "shapes": [{ "name": "bad", "pattern": "(" }] } });
+    assert_eq!(
+        cassette.scrubbed(&shape.to_string(), &[]).unwrap_err().kind,
+        "pattern"
+    );
+    let all = json!({
+        "rules": { "shapes": [{ "standard": 0 }] },
+        "renumbering": { "digits": [3, 3], "first": 100 },
+        "keeping": ["x-request-id"],
+        "at_most": 4,
+    });
+    let scrubbed = cassette.scrubbed(&all.to_string(), &[]).unwrap();
+    let body = &parsed(&scrubbed.exchanges())["exchanges"][0]["response"]["body"];
+    assert_eq!(body, &json!({ "omitted": "too_long" }));
+    assert_eq!(cassette.scrubbed("[]", &[]).unwrap_err().kind, "request");
+}
+
+#[test]
+fn a_leak_is_refused_by_the_places_it_is_at_and_never_by_the_secret() {
+    let token = Secret::new(TOKEN, None);
+    // The token in hex, a spelling the redactor does not take out and the
+    // gate still finds.
+    let file = json!({
+        "version": 1,
+        "exchanges": [{
+            "request": { "method": "GET", "url": "https://api.example/", "headers": [],
+                         "body": { "text": [] } },
+            "response": { "status": 200, "headers": [],
+                          "body": { "text": ["746f6b2d396638653764366335623461"] } },
+        }],
+    });
+    let cassette = Cassette::read(&file.to_string(), "{}").unwrap();
+    let refused = cassette
+        .scrubbed(r#"{ "knowing": [0] }"#, &[&token])
+        .unwrap_err();
+    assert_eq!(refused.kind, "leak");
+    let places = refused.detail["places"].as_array().unwrap();
+    assert!(!places.is_empty());
+    let shown = refused.json();
+    assert!(!shown.contains("tok-9f8e") && !shown.contains("746f6b2d396638653764366335623461"), "{shown}");
+}
+
+#[test]
+fn a_replay_answers_what_matches_and_says_what_strayed() {
+    let replay = Replay::new(&one(), r#"{ "matching": { "paths": ["/v1/notes/{id}"] } }"#).unwrap();
+    let answer = parsed(
+        &replay
+            .send(&sent("https://api.example/v1/notes/8"), b"", &[])
+            .unwrap(),
+    );
+    assert_eq!(answer["status"], 200);
+    assert_eq!(answer["body"], json!({ "text": "{\"id\":7}" }));
+    assert_eq!(
+        answer["headers"],
+        json!([["content-type", "application/json"]])
+    );
+    let stray = replay
+        .send(&sent("https://api.example/v1/other"), b"", &[])
+        .unwrap_err();
+    assert_eq!(stray.kind, "refused");
+    let strayed = replay.finish().unwrap_err();
+    assert_eq!(strayed.kind, "strayed");
+    assert_eq!(
+        strayed.detail["unmatched"],
+        json!(["GET https://api.example/v1/other"])
+    );
+    assert_eq!(strayed.detail["unused"], json!([]));
+    let unused = Replay::new(&one(), "{}").unwrap().finish().unwrap_err();
+    assert_eq!(
+        unused.detail["unused"],
+        json!([{ "place": 0, "request": "GET https://api.example/v1/notes/7" }])
+    );
+    assert!(format!("{replay:?}").starts_with("Replay"));
+}
+
+#[test]
+fn a_replay_takes_its_rules_and_refuses_what_it_cannot_read() {
+    let rules = json!({
+        "matching": { "query": ["page"], "headers": ["accept"] },
+        "repeating": true,
+        "in_order": true,
+        "strays_answered": true,
+    });
+    let replay = Replay::new(&one(), &rules.to_string()).unwrap();
+    let accepted = json!({
+        "method": "GET",
+        "url": "https://api.example/v1/notes/7?ignored=1",
+        "headers": [["accept", "application/json"]],
+    });
+    for _ in 0..2 {
+        assert!(replay.send(&accepted.to_string(), b"", &[]).is_ok());
+    }
+    assert!(replay.send(&sent("https://api.example/v1/notes/7"), b"", &[]).is_err());
+    assert_eq!(replay.finish(), Ok(()));
+    let template = Replay::new(&one(), r#"{ "matching": { "paths": ["relative"] } }"#);
+    let template = template.unwrap_err();
+    assert_eq!((template.kind, &template.detail["place"]), ("relative", &json!(0)));
+    assert_eq!(Replay::new(&one(), "[]").unwrap_err().kind, "request");
+}
+
+#[test]
+fn a_request_takes_each_secret_by_its_place_and_a_method_http_sends() {
+    let token = Secret::new(TOKEN, Some("API_TOKEN"));
+    let written = json!({
+        "method": "POST",
+        "url": [{ "plain": "https://api.example/v1/notes?key=" }, { "secret": 0 }],
+        "headers": [["authorization", [{ "plain": "Bearer " }, { "secret": 0 }]]],
+        "sealed": true,
+    });
+    let made = request(&written.to_string(), b"{}", &[&token]).unwrap();
+    assert_eq!(made.method, Method::Post);
+    assert!(made.sealed);
+    assert_eq!(made.body, b"{}");
+    assert!(made.url.holds_secret());
+    let shown = format!("{made:?}");
+    assert!(!shown.contains("tok-9f8e"), "{shown}");
+    for method in ["GET", "HEAD", "PUT", "PATCH", "DELETE"] {
+        let given = json!({ "method": method, "url": "https://api.example/" });
+        assert!(request(&given.to_string(), b"", &[]).is_ok(), "{method}");
+    }
+    let lower = json!({ "method": "get", "url": "https://api.example/" });
+    let refused = request(&lower.to_string(), b"", &[]).unwrap_err();
+    assert_eq!(
+        refused.message,
+        "the method is none of GET, HEAD, POST, PUT, PATCH and DELETE"
+    );
+    let unhanded = json!({ "method": "GET", "url": [{ "secret": 0 }] });
+    assert_eq!(request(&unhanded.to_string(), b"", &[]).unwrap_err().kind, "request");
+}
+
+/// A recorder that records by a clock standing at the start of 2027.
+fn recorder(recording: &Value, secrets: &[&Secret]) -> Recorder {
+    Recorder::new(&recording.to_string(), secrets, || 1_798_761_600_000.0).unwrap()
+}
+
+#[test]
+fn a_recorder_asks_the_host_to_send_and_hands_over_no_secret_it_sent() {
+    let token = Secret::new(TOKEN, Some("API_TOKEN"));
+    let recorder = recorder(&json!({ "naming": true, "timing": true }), &[]);
+    let signed = json!({
+        "method": "GET",
+        "url": "https://api.example/v1/notes/7",
+        "headers": [["authorization", [{ "plain": "Bearer " }, { "secret": 0 }]]],
+    });
+    let task = asked(recorder.send(&signed.to_string(), b"", &[&token]));
+    assert_eq!(task.question(), r#"{"call":"send","port":"http"}"#);
+    let echoed = json!({ "ok": {
+        "status": 200,
+        "headers": [["content-type", "text/plain"]],
+        "body": { "text": "your token is tok-9f8e7d6c5b4a" },
+    } });
+    let answer = parsed(&done(task.answer(&echoed.to_string())).unwrap());
+    assert_eq!(answer["body"], json!({ "text": "your token is tok-9f8e7d6c5b4a" }));
+    let binary = json!({ "ok": { "status": 204, "body": { "base64": "/wA=" } } });
+    let task = asked(recorder.send(&sent("https://api.example/v1/bytes"), b"", &[]));
+    let answer = parsed(&done(task.answer(&binary.to_string())).unwrap());
+    assert_eq!(answer["body"], json!({ "base64": "/wA=" }));
+    let unkept = json!({ "ok": { "status": 200, "body": null } });
+    let task = asked(recorder.send(&sent("https://api.example/v1/long"), b"", &[]));
+    assert_eq!(parsed(&done(task.answer(&unkept.to_string())).unwrap())["body"], Value::Null);
+    let cassette = recorder.cassette().unwrap();
+    let file = cassette.written().unwrap();
+    assert!(!file.contains("tok-9f8e"), "{file}");
+    assert!(file.contains("[REDACTED:API_TOKEN]"), "{file}");
+    let held = parsed(&cassette.exchanges());
+    assert_eq!(held["recorded_at"], "2027-01-01T00:00:00Z");
+    assert_eq!(held["exchanges"][0]["latency_ms"], 0);
+    assert_eq!(held["exchanges"].as_array().map(Vec::len), Some(3));
+    assert!(format!("{recorder:?}").starts_with("Recorder"));
+}
+
+#[test]
+fn a_recorder_records_how_a_request_went_unanswered() {
+    let recorder = recorder(&json!({}), &[]);
+    let task = asked(recorder.send(&sent("https://api.example/"), b"", &[]));
+    let refused = done(task.answer(r#"{ "error": "timed_out" }"#)).unwrap_err();
+    assert_eq!(refused.kind, "timed_out");
+    let task = asked(recorder.send(&sent("https://api.example/"), b"", &[]));
+    let unknown = done(task.answer(r#"{ "error": "gone" }"#)).unwrap_err();
+    assert_eq!(
+        (unknown.kind, unknown.message.as_str()),
+        (
+            "request",
+            "the answer cannot be read: the way a request went unanswered"
+        )
+    );
+    let task = asked(recorder.send(&sent("https://api.example/"), b"", &[]));
+    let unread = done(task.answer(r#"{ "ok": { "status": 200, "body": { "base64": "%" } } }"#));
+    assert_eq!(unread.unwrap_err().kind, "request");
+    let task = asked(recorder.send(&sent("https://api.example/"), b"", &[]));
+    let unread = done(task.answer(r#"{ "ok": { "status": "200" } }"#));
+    assert_eq!(unread.unwrap_err().kind, "request");
+    let held = parsed(&recorder.cassette().unwrap().exchanges());
+    assert_eq!(held["exchanges"][0]["failure"], "timed_out");
+}
+
+#[test]
+fn a_request_no_client_sends_is_refused_before_the_host_is_asked() {
+    let recorder = recorder(&json!({}), &[]);
+    let broken = json!({
+        "method": "GET",
+        "url": "https://api.example/",
+        "headers": [["bad name", "x"]],
+    });
+    let refused = done(recorder.send(&broken.to_string(), b"", &[])).unwrap_err();
+    assert_eq!(refused.kind, "unsendable");
+    assert!(recorder.host.taken().is_none());
+    let task = asked(recorder.send(&sent("https://api.example/"), b"", &[]));
+    let answer = done(task.answer(r#"{ "ok": { "status": 200, "body": { "text": "" } } }"#));
+    assert!(answer.is_ok());
+    assert_eq!(
+        done(recorder.send("{}", b"", &[])).unwrap_err().kind,
+        "request"
+    );
+    let client = Sender(Arc::new(Host::default()));
+    let request = Request::new(Method::Get, "https://api.example/".into());
+    let alone = lunarlight_port::poll_once(client.send(request));
+    assert!(matches!(
+        alone,
+        Poll::Ready(Err(error)) if error.unanswered() == UnansweredKind::Unconnected
+    ));
+}
+
+#[test]
+fn a_recorder_refuses_rules_it_cannot_read() {
+    let wrong = Recorder::new(r#"{ "scrubs": {} }"#, &[], || 0.0).unwrap_err();
+    assert_eq!(wrong.kind, "request");
+    let unhanded = Recorder::new(r#"{ "scrub": { "knowing": [0] } }"#, &[], || 0.0);
+    assert_eq!(unhanded.unwrap_err().kind, "request");
+}

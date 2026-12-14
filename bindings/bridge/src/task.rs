@@ -17,7 +17,7 @@
 
 #[cfg(feature = "messageformat")]
 mod replayed;
-#[cfg(any(feature = "egress", feature = "webhook"))]
+#[cfg(any(feature = "cassette", feature = "egress", feature = "webhook"))]
 mod suspended;
 
 use serde::Deserialize;
@@ -117,5 +117,5 @@ fn step<T>(mut machine: Box<dyn Machine<T>>, answer: Option<Answer>) -> Step<T> 
 
 #[cfg(feature = "messageformat")]
 pub(crate) use replayed::{Answers, replayed};
-#[cfg(any(feature = "egress", feature = "webhook"))]
+#[cfg(any(feature = "cassette", feature = "egress", feature = "webhook"))]
 pub(crate) use suspended::{Desk, suspended};

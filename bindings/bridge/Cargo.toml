@@ -31,8 +31,21 @@ default = [
 base = ["secret"]
 edges = ["egress"]
 engines = ["messageformat", "redact", "statement", "webhook"]
-proof = ["doctor"]
+proof = ["cassette", "doctor"]
 values = ["locale", "problem"]
+cassette = [
+  # The rules of a scrub are a redactor's, read as `redact` reads them, and
+  # the host's clock is read as `redact` reads it.
+  "redact",
+  "secret",
+  # A body that is no text is written in base64.
+  "dep:base64",
+  "dep:lunarlight-cassette",
+  # The requests a replay answers and a recorder sends, and how a replay is
+  # polled once.
+  "dep:lunarlight-http",
+  "dep:lunarlight-port",
+]
 doctor = ["secret", "dep:lunarlight-doctor"]
 egress = [
   "secret",
@@ -102,7 +115,9 @@ webhook-sign = [
 ]
 
 [dependencies]
+base64 = { workspace = true, optional = true }
 jiff = { workspace = true, optional = true }
+lunarlight-cassette = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 # The Ed25519 and RSA of the catalogue and of a token: nothing the catalogue

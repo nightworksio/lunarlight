@@ -22,6 +22,10 @@ writes, and bytes where the engine reads bytes, and answers JSON, bytes,
 a number or another object. Each component is behind a feature of its
 name, so a binding carries the components it chooses:
 
+- `cassette`: reading a cassette of recorded HTTP exchanges, scrubbing
+  it, replaying it, and recording one through the host's own client,
+  asked through the question loop, with the gate that hands over no
+  recording that still holds a secret;
 - `doctor`: a doctor's report, from what its checks found, and its six
   renderings;
 - `egress`: the address check, where a connection may be made by a
@@ -86,9 +90,10 @@ its own code where the build leaves it out.
 
 An engine may take a port that only the host can answer: a store asked
 whether a delivery was seen before, an application's own functions
-asked to write a value, or a resolver asked what a name stands for. A
-host that cannot be called back, as a C caller or a module with no
-imports cannot, answers it in a loop instead.
+asked to write a value, a resolver asked what a name stands for, or a
+client asked to send a request. A host that cannot be called back, as
+a C caller or a module with no imports cannot, answers it in a loop
+instead.
 An operation that may ask answers a `Step`: `Step::Done` with its
 answer or its failure, or `Step::Asks` with a `Task`. The task's `Task::question` is JSON that names the port, the
 call of it, and what the call is given:

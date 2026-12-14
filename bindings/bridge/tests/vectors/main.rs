@@ -22,6 +22,8 @@ mod surface {
 }
 
 #[cfg(test)]
+mod cassette;
+#[cfg(test)]
 mod doctor;
 #[cfg(test)]
 mod egress;
