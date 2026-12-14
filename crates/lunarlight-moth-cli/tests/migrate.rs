@@ -5,47 +5,24 @@
 
 #![cfg(feature = "sql")]
 
+/// The application's migrations over SQLite in memory, as `moth-sql`'s own
+/// tests build them.
+#[cfg(test)]
+#[path = "../../lunarlight-moth-sql/tests/support/migrations.rs"]
+mod support;
+
 #[cfg(test)]
 mod migrate {
     use std::io;
     use std::sync::Arc;
-    use std::time::Duration;
 
     use lunarlight_moth::App;
     use lunarlight_moth_cli::{Cli, Outcome};
-    use lunarlight_moth_sql::{AppSql, Ddl, Migration, Migrations, Migrator};
-    use lunarlight_store::{Leases, SqlKv};
+    use lunarlight_moth_sql::{AppSql, Ddl, Migrations};
     use lunarlight_store_sqlite::Sqlite;
-    use lunarlight_testkit::{FakeClock, FakeTimer, answered};
+    use lunarlight_testkit::{FakeClock, answered};
 
-    /// The store of `lunarlight_kv` the leases are kept in.
-    const LEASES: &str = "leases";
-
-    type Runner = Migrator<Arc<Sqlite>, SqlKv<Arc<Sqlite>>, FakeClock, FakeTimer>;
-
-    /// A runner over `sqlite`, whose leases are kept in the table its
-    /// application lays out before its migrations.
-    fn runner(sqlite: &Arc<Sqlite>) -> Runner {
-        let clock = FakeClock::default();
-        let kv = SqlKv::new(Arc::clone(sqlite), LEASES);
-        let leases = Leases::new(
-            kv,
-            clock.clone(),
-            vec!["migrations".to_owned()],
-            Duration::from_secs(300),
-        )
-        .unwrap();
-        Migrator::new(Arc::clone(sqlite), leases, FakeTimer::new(&clock), "cli-1")
-    }
-
-    /// The list `history` of `migrations`, each a version, a name and a
-    /// text.
-    fn list(history: &str, migrations: &[(i64, &str, &str)]) -> Migrations {
-        let migrations = migrations
-            .iter()
-            .map(|(version, name, text)| Migration::new(*version, *name, *text).unwrap());
-        Migrations::new(history, migrations).unwrap()
-    }
+    use super::support::{LEASES, laid_out, list, runner, sqlite};
 
     /// The application's own migrations.
     fn app_list() -> Migrations {
@@ -64,16 +41,6 @@ mod migrate {
             "queues",
             &[(1, "jobs", "CREATE TABLE jobs (id INTEGER PRIMARY KEY);")],
         )
-    }
-
-    /// The application over `sqlite`, laying the leases' table out before
-    /// its migrations.
-    fn laid_out(sqlite: &Arc<Sqlite>) -> App<()> {
-        let kv = SqlKv::new(Arc::clone(sqlite), LEASES);
-        App::new(()).before_migrations(LEASES, move || {
-            let kv = kv.clone();
-            async move { kv.lay_out().await }
-        })
     }
 
     /// The program `notes` of `app`.
@@ -95,11 +62,6 @@ mod migrate {
     async fn run(cli: Cli<()>, args: &[&str]) -> Outcome {
         cli.run(std::iter::once("notes").chain(args.iter().copied()))
             .await
-    }
-
-    /// A database in memory.
-    fn sqlite() -> Arc<Sqlite> {
-        Arc::new(Sqlite::in_memory().unwrap())
     }
 
     #[tokio::test]
@@ -347,7 +309,9 @@ mod migrate {
         assert_eq!(said.len(), 2, "{said:?}");
         assert_eq!(said[0], "info queues: ran 1 jobs before it stopped");
         assert!(
-            said[1].starts_with("error queues: migration 2, \"runs\", failed, and nothing of it was kept"),
+            said[1].starts_with(
+                "error queues: migration 2, \"runs\", failed, and nothing of it was kept"
+            ),
             "{}",
             said[1]
         );
