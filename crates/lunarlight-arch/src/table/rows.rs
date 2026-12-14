@@ -581,14 +581,14 @@ pub(super) const ROWS: &[Component] = &[
         readme_by_hand: true,
         ..Row::new("lunarlight-wasm", Layer::Bindings, Role::Host)
     },
-    // The fuzz targets, the workspace `fuzz`: each reports a fault by
-    // reaching a panic, so the ban on stopping the process is not theirs.
     // Every component in one dependency, each behind a feature of its short
     // name. It holds no code, and its README is its crate doc. It reaches
     // the runtimes its adapters do, so it is no core crate: its layer
     // features build for wasm32, and `umbrella` holds what it names.
     Row::new(UMBRELLA, Layer::Umbrella, Role::Host),
     Component {
+        // The fuzz targets, the workspace `fuzz`: each reports a fault by
+        // reaching a panic, so the ban on stopping the process is not theirs.
         stops_allowed: true,
         ..harness("lunarlight-fuzz")
     },
