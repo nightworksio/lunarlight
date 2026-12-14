@@ -56,8 +56,9 @@
 //!   of, each with why, and the list only shrinks.
 //! - [`versions`] reads every version written by hand, in a manifest, a
 //!   `package.json`, a `composer.json`, its requirement of the extension
-//!   built here, or a constant of a TypeScript package, and holds each to
-//!   the root manifest's.
+//!   built here, a `pyproject.toml` and the pins of our packages it
+//!   requires, or a constant of a TypeScript, Python or Go package, and
+//!   holds each to the root manifest's.
 //!
 //! [`affected`] is no rule: it names what a change reaches, the crates, the
 //! TypeScript packages and the vectors, so CI runs a push's

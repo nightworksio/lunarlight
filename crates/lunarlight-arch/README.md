@@ -22,7 +22,7 @@ empty, and names each place when it is not.
 | `scratch`   | No test names what it writes by `process::id`, which a fresh runner hands out again: no file of a package that is not shipped, and no item under `#[cfg(test)]`, names it. |
 | `strays`    | Every test that makes testkit's `ScriptedHttp` or cassette's `Replay`, itself or through a helper of its own, ends it with `finish()`, or builds it with `.strays_answered()`, which says the test lets a stray request be refused. |
 | `twice`     | No function body, its locals renamed, written in two files of the workspace but those `twice.txt` knows of, each with why; and no line of `twice.txt` that is no copy any more. |
-| `versions`  | Every version written by hand, in a manifest, a `package.json`, a `composer.json` or a constant, is the root manifest's.                                                      |
+| `versions`  | Every version written by hand, in a manifest, a `package.json`, a `composer.json`, a `pyproject.toml` and the pins of ours it requires, or a TypeScript, Python or Go constant, is the root manifest's. |
 
 Lunarlight's own table is `table::TABLE`, in `src/table.rs`, and the
 binary prints lists from it for the build steps:
