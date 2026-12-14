@@ -15,7 +15,7 @@ use std::time::Duration;
 use lunarlight_secret::Secret;
 use lunarlight_store::{Answer, Column, FailedKind, Sql, Statement, StoreError, Unreadable, Value};
 use lunarlight_store_postgres::{Columns, Options, Postgres, Timeout};
-use lunarlight_testkit::conformance::{Spread, sql_conformance};
+use lunarlight_testkit::conformance::{Spread, sql_conformance, sql_kv_conformance};
 
 /// The address of the server.
 const ADDRESS: &str = "LUNARLIGHT_TEST_POSTGRES";
@@ -59,6 +59,20 @@ async fn a_database_passes_the_suite_from_two_connections_and_from_one() {
     let spread = Spread::new(&one, &other);
     sql_conformance().run(&spread).await.unwrap();
     sql_conformance().run(&one).await.unwrap();
+}
+
+/// The names of the keys are compared byte by byte whatever the database's
+/// own order of text is, which the listing under a prefix proves.
+#[tokio::test]
+#[ignore = "needs a Postgres server"]
+async fn a_key_value_store_in_a_table_passes_its_suite_from_two_connections_and_from_one() {
+    let one = fresh("kv").await;
+    let other = connected("kv", &Options::default()).await;
+    sql_kv_conformance()
+        .run(&Spread::new(&one, &other))
+        .await
+        .unwrap();
+    sql_kv_conformance().run(&one).await.unwrap();
 }
 
 #[tokio::test]

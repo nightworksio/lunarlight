@@ -23,7 +23,9 @@ tokio-postgres.workspace = true
 tokio-rustls.workspace = true
 
 [dev-dependencies]
-lunarlight-testkit.workspace = true
+# The suite of a key-value store kept in a table, which holds it to those of
+# every key-value store, of a lease and of limits on requests coming in.
+lunarlight-testkit = { workspace = true, features = ["lease", "limit"] }
 rcgen.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread"] }
 
