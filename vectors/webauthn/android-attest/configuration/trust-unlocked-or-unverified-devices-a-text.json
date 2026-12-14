@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "android-attest/configuration/trust-unlocked-or-unverified-devices-a-text",
+  "input": {
+    "configuration": "{\"apps\":[{\"package\":\"com.example.app\",\"signatures\":[\"gTpcK3EMMRNeQNLkXRZKX44sFrKwoCQyVX4bG3ELMK0\"]}],\"trust_unlocked_or_unverified_devices\":\"true\"}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

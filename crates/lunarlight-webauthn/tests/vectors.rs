@@ -96,9 +96,12 @@
 //!   of its own, each made with the challenge `abc` for the system's apps,
 //!   answered at a moment their authorities hold and changed in what they
 //!   are checked with; its sample of a key on P-256 in `StrongBox` names an
-//!   issuer that is not the certificate after it. `android-attest/attestation/made/`
-//!   are chains made for these vectors under a root of their own, each
-//!   with the key's description a case needs.
+//!   issuer that is not the certificate after it. Each sample is of a phone
+//!   whose bootloader is unlocked and whose boot is unverified, so each is
+//!   checked trusting such a phone, and one is checked without and
+//!   refused. `android-attest/attestation/made/` are chains made for these
+//!   vectors under a root of their own, each with the key's description,
+//!   and in it the root of trust, a case needs.
 //! - `app-attest/attestation/made/` and `app-attest/assertion/` are made
 //!   for these vectors: a chain under a root of their own, which each
 //!   configuration gives, and a key that signs each assertion.
