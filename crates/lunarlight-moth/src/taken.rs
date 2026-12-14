@@ -125,13 +125,13 @@ pub(crate) fn over(most: usize, length: usize, announced: Option<u64>) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use http::HeaderValue;
 
     use super::*;
 
     /// Headers whose `Content-Length` is `length`, as it is written.
-    fn announcing(length: &str) -> HeaderMap {
+    pub(crate) fn announcing(length: &str) -> HeaderMap {
         let mut headers = HeaderMap::new();
         headers.insert(CONTENT_LENGTH, HeaderValue::from_str(length).unwrap());
         headers

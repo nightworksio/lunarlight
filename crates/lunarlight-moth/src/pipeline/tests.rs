@@ -1,8 +1,9 @@
-use http::header::{ALLOW, CONTENT_LENGTH, WWW_AUTHENTICATE};
+use http::header::{ALLOW, WWW_AUTHENTICATE};
 
 use super::*;
 use crate::answer::Answer;
 use crate::log::{Line, kept};
+use crate::taken::tests::announcing;
 
 /// What `pipeline` answers `answer` to a `method` of `/notes/{id}` with the
 /// id `id`.
@@ -19,13 +20,6 @@ fn finished(
         id: id.as_ref(),
     };
     pipeline.finish(answer.answer(), &said)
-}
-
-/// Headers of a `Content-Length` of `length`.
-fn announcing(length: &str) -> HeaderMap {
-    let mut headers = HeaderMap::new();
-    headers.insert(CONTENT_LENGTH, HeaderValue::from_str(length).unwrap());
-    headers
 }
 
 #[test]
