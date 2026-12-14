@@ -143,6 +143,10 @@ describe('a YAML edit', () => {
         expect(refused('a: &x 1\n')).toEqual(['shared', ['a']]);
         expect(refused('b: &x 1\na: *x\n')).toEqual(['shared', ['a']]);
     });
+
+    test('writes a value that does not read as YAML as text', () => {
+        expect(set('yaml', 'a: 1\n', ['a'], '[')).toBe("a: '['\n");
+    });
 });
 
 describe('a marker', () => {
@@ -273,6 +277,9 @@ describe('an INI file', () => {
     test('reads a header nothing closes, and a comment a lone `\\r` ends', () => {
         expect(read('[s\nk=1', 's')?.said()).toBe('1');
         expect(read(';c\rk=1')?.said()).toBe('1');
+        expect(read(';c\n\v\f k=1')?.said()).toBe('1');
+        expect(read(';c\n\x0e k=1')).toBeUndefined();
+        expect(read(';c\n\b k=1')).toBeUndefined();
     });
 
     test('reads each escape', () => {

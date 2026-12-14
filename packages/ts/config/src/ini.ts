@@ -387,8 +387,9 @@ function logical(text: string, at: number): Logical | undefined {
 }
 
 function skipBlank(text: string, at: number): number {
-    // Past the end is no character, which is no blank.
-    while (/[ \t\n\r\v\f]/u.test(text.charAt(at))) {
+    // Past the end is no character, which is no blank. `\t` to `\r` are the tab, the line feed, the
+    // vertical tab, the form feed and the carriage return.
+    while (/[\t-\r ]/u.test(text.charAt(at))) {
         at += 1;
     }
     return at;

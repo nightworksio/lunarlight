@@ -272,6 +272,14 @@ describe('a TOML file read', () => {
     test('throws back what reading a text that is no string throws', () => {
         // A caller in JavaScript may hand over anything.
         expect(() => Toml.read(42 as unknown as string)).toThrow(TypeError);
+        // One whose lines are counted, and that fails as the reader asks it, fails as it does.
+        const failure = new RangeError('no');
+        const odd = Object.assign(new String('a = 1\n'), {
+            startsWith: () => {
+                throw failure;
+            },
+        });
+        expect(() => Toml.read(odd as unknown as string)).toThrow(failure);
     });
 
     test('names a node and a table only where the reader made one', () => {
