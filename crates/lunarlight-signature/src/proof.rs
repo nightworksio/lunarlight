@@ -22,6 +22,7 @@
 //! One proof is read: a document whose `proof` is a list, a set or a chain
 //! of proofs, is refused.
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use jiff::{SignedDuration, Timestamp};
@@ -351,8 +352,10 @@ pub fn unproved(
 /// that must be what the key signed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Shown {
-    /// Every option of the proof that is a string, as it reads.
-    options: Vec<(String, String)>,
+    /// Every option of the proof that is a string, as it reads, by its
+    /// name. A name is there once: a proof that repeats one is refused
+    /// before it is shown, as its canonical form refuses the object.
+    options: BTreeMap<String, String>,
     signature: Vec<u8>,
     message: Vec<u8>,
 }
@@ -363,10 +366,7 @@ impl Shown {
     /// that asked for one compares with what it asked for.
     #[must_use]
     pub fn option(&self, name: &str) -> Option<&str> {
-        self.options
-            .iter()
-            .find(|(held, _)| held == name)
-            .map(|(_, value)| value.as_str())
+        self.options.get(name).map(String::as_str)
     }
 
     /// The verification method the proof names: the signing key's id.
