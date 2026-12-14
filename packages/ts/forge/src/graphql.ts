@@ -107,8 +107,11 @@ export function data<T>(
  * refusing the query: one of them is of the type {@link GRAPHQL_RATE_LIMITED}, as GitHub writes its
  * primary limit's, or on GitHub says in its message that a rate limit was exceeded, as GitHub
  * writes its secondary limit's; or the answer asks to retry after a while, or says that no request
- * is left. GitHub answers a query its limit refused with `200` and these errors, where a REST call
- * is answered `403` or `429`, which `checked` reads alike.
+ * is left, and no error names a kind of its own that is not the rate limit's. GitHub answers a
+ * query its limit refused with `200` and these errors, where a REST call is answered `403` or
+ * `429`, which `checked` reads alike; but the fields say no request is left on any answer, and an
+ * error that names its kind, as a field that is not there or a repository the token may not see
+ * does, is that error and not the limit, which would wait for nothing.
  */
 function limited(forge: Forge, response: HttpResponse, errors: readonly Node[]): boolean {
     const told = errors.some((error) => {
@@ -118,7 +121,23 @@ function limited(forge: Forge, response: HttpResponse, errors: readonly Node[]):
             (message !== undefined && tellsLimit(forge, message))
         );
     });
-    return told || retryAfterOf(response) !== undefined || rateLimitRemainingOf(response) === 0n;
+    const other = errors.some((error) => {
+        const kind = kindOf(error);
+        return kind !== undefined && kind !== GRAPHQL_RATE_LIMITED;
+    });
+    const waits = retryAfterOf(response) !== undefined || rateLimitRemainingOf(response) === 0n;
+    return told || (waits && !other);
+}
+
+/**
+ * The kind an error names itself by: its `type`, as GitHub writes one, or else the `code` of its
+ * `extensions`, as GraphQL's convention has a server write one and GitHub writes a query it cannot
+ * run.
+ */
+function kindOf(error: Node): string | undefined {
+    const extensions = lastIn(error, 'extensions');
+    const code = extensions === undefined ? undefined : textOf(extensions, 'code');
+    return textOf(error, 'type') ?? code;
 }
 
 /** The text an error writes as its `key`, the last of them, where it writes one. */

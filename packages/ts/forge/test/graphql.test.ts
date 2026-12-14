@@ -153,6 +153,33 @@ describe('a GraphQL answer', () => {
     });
 });
 
+describe('a GraphQL error', () => {
+    const login = (node: Node): string => text(members(node), 'login');
+
+    test('that names a kind of its own is not the limit the fields say', () => {
+        const read = (body: string): string | undefined =>
+            kindOf(() =>
+                data('github', response(200, body, [['x-ratelimit-remaining', '0']]), login),
+            );
+        for (const typed of [
+            '{"errors": [{"type": "FORBIDDEN", "message": "Resource not accessible"}]}',
+            '{"errors": [{"extensions": {"code": "undefinedField"}, "message": "Field \'x\' doesn\'t exist"}]}',
+            '{"errors": [{"message": "x"}, {"type": "NOT_FOUND"}]}',
+        ]) {
+            expect(read(typed), typed).toBe('declined');
+        }
+        for (const untyped of [
+            '{"errors": [{"message": "x"}]}',
+            '{"errors": [{"type": "RATE_LIMITED"}, {"type": "FORBIDDEN"}]}',
+            '{"errors": [{"extensions": {"code": "RATE_LIMITED"}}]}',
+            '{"errors": [{"type": 1, "extensions": {"code": ["X"]}}]}',
+            '{"errors": [{"extensions": "X"}]}',
+        ]) {
+            expect(read(untyped), untyped).toBe('rate_limited');
+        }
+    });
+});
+
 describe("a GraphQL connection's page", () => {
     const read = (body: string): Graphed<string> => {
         const connection = connectionIn(root(body), textIn);
