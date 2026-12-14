@@ -30,6 +30,7 @@ use crate::refusal::Refusal;
 use crate::router::{Found, RouteError, Router};
 use crate::start::{self, StartError, Step};
 use crate::taken::Taken;
+use crate::watch::{self, Ended, Watch};
 #[cfg(feature = "webhook")]
 use crate::webhook::{Hooked, Webhook};
 
@@ -229,6 +230,20 @@ impl<C: Send + Sync + 'static> App<C> {
     #[must_use]
     pub fn redactor(mut self, redactor: Redactor) -> Self {
         self.pipeline.logs = Arc::new((*self.pipeline.logs).clone().through(redactor));
+        self
+    }
+
+    /// The application, telling `watch` of each request it answers and
+    /// each job it runs, as each begins and how it ended, after the watches
+    /// it took before: tracing, or metrics, which a feature crate gives.
+    ///
+    /// A watch is told of a request before it is routed, so a request
+    /// refused before any route answers it is told of too, and of how it
+    /// was answered once its response is written; and of a job its host
+    /// fires, once its work has run or failed.
+    #[must_use]
+    pub fn watch(mut self, watch: impl Watch + 'static) -> Self {
+        self.pipeline.watches.push(Box::new(watch));
         self
     }
 
@@ -503,6 +518,11 @@ impl<C: Send + Sync + 'static> App<C> {
             .iter()
             .find(|job| job.name == name)
             .map(|job| job.run(Arc::clone(&self.context), Fired::new(name, due, &logs)));
+        let watching = if running.is_some() {
+            self.pipeline.watching_job(name, due)
+        } else {
+            Vec::new()
+        };
         let name = name.to_owned();
         async move {
             let Some(running) = running else {
@@ -511,11 +531,13 @@ impl<C: Send + Sync + 'static> App<C> {
             match running.await {
                 Ok(()) => {
                     logs.write(Level::Info, None, &format!("the job `{name}` ran"));
+                    watch::ended(watching, &Ended::Ran);
                     Ok(())
                 }
                 Err(fault) => {
                     let failed = JobError::Failed { name, fault };
                     logs.write(Level::Error, None, &failed.to_string());
+                    watch::ended(watching, &Ended::Failed { fault: &failed });
                     Err(failed)
                 }
             }
@@ -538,31 +560,37 @@ impl<C: Send + Sync + 'static> App<C> {
 
     /// The answer to `request`, which a host received.
     ///
-    /// It passes through the pipeline: its id is read or drawn, and a body
-    /// longer than the limit is refused `413`. The route its method and its
-    /// path find answers it; a path no route matches is answered `404`, and
-    /// one routed for other methods alone `405`, with an `Allow` that names
-    /// them. The body is whatever the host read of it, whole. A refusal and
-    /// a problem are answered as problem documents, the answer carries the
-    /// request's id, and the request and its answer are logged. The answer
-    /// to a `HEAD` has no body.
+    /// It passes through the pipeline: its id is read or drawn, each watch
+    /// is told it began, and a body longer than the limit is refused `413`.
+    /// The route its method and its path find answers it; a path no route
+    /// matches is answered `404`, and one routed for other methods alone
+    /// `405`, with an `Allow` that names them. The body is whatever the
+    /// host read of it, whole. A refusal and a problem are answered as
+    /// problem documents, the answer carries the request's id, the request
+    /// and its answer are logged, and each watch is told how it was
+    /// answered. The answer to a `HEAD` has no body.
     pub fn answer<B: Into<Vec<u8>>>(
         &self,
         request: Request<B>,
     ) -> impl Future<Output = Response> + Send + '_ {
-        let (parts, body) = request.into_parts();
+        let (mut parts, body) = request.into_parts();
         let body: Vec<u8> = body.into();
         let pipeline = &self.pipeline;
         let id = pipeline.id(&parts.headers);
+        let watching = pipeline.watching(&mut parts, id.as_ref());
         let method = parts.method.clone();
         let path = parts.uri.path().to_owned();
         let started = match pipeline.oversized(&parts.headers, body.len()) {
             Some(refusal) => Err(refusal),
             None => self.begin(parts, body, id.clone()),
         };
-        let routed = match &started {
-            Ok((_, template)) => template.as_str().to_owned(),
-            Err(_) => path,
+        let route = started
+            .as_ref()
+            .ok()
+            .map(|(_, template)| Arc::clone(template));
+        let routed = match &route {
+            Some(template) => template.as_str().to_owned(),
+            None => path,
         };
         async move {
             let answered = match started {
@@ -574,7 +602,13 @@ impl<C: Send + Sync + 'static> App<C> {
                 routed: &routed,
                 id: id.as_ref(),
             };
-            pipeline.finish(answered, &said)
+            let response = pipeline.finish(answered, &said);
+            let ended = Ended::Answered {
+                status: response.status(),
+                route: route.as_deref(),
+            };
+            watch::ended(watching, &ended);
+            response
         }
     }
 

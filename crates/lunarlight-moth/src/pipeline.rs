@@ -2,10 +2,13 @@
 //! answer on its way back to the host.
 
 use std::sync::Arc;
+#[cfg(feature = "schedule")]
+use std::time::SystemTime;
 
 use http::header::CONTENT_TYPE;
 #[cfg(feature = "problem")]
 use http::header::RETRY_AFTER;
+use http::request::Parts;
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 use lunarlight_http::media;
 use lunarlight_json::Limits as JsonLimits;
@@ -16,6 +19,7 @@ use crate::ids::{Ids, RequestId};
 use crate::log::{Level, Logs};
 use crate::refusal::Refusal;
 use crate::taken;
+use crate::watch::{Watch, Watching};
 
 /// A part of the pipeline every request passes through. Each is on unless
 /// the application takes it out by its name with `App::without`.
@@ -144,6 +148,9 @@ pub(crate) struct Pipeline {
     pub(crate) logs: Arc<Logs>,
     /// What turns a refusal into the application's own problem.
     pub(crate) explainer: Option<Explainer>,
+    /// What is told of each request and each job, in the order the
+    /// application took them.
+    pub(crate) watches: Vec<Box<dyn Watch>>,
 }
 
 impl Pipeline {
@@ -156,6 +163,7 @@ impl Pipeline {
             ids: Ids::new(),
             logs: Arc::new(Logs::new()),
             explainer: None,
+            watches: Vec::new(),
         }
     }
 
@@ -177,6 +185,27 @@ impl Pipeline {
     /// The id of the request with `headers`, where ids are on.
     pub(crate) fn id(&self, headers: &HeaderMap) -> Option<RequestId> {
         self.is_on(Stage::RequestIds).then(|| self.ids.of(headers))
+    }
+
+    /// What each watch follows the request of `parts` and `id` with, as it
+    /// begins.
+    pub(crate) fn watching(
+        &self,
+        parts: &mut Parts,
+        id: Option<&RequestId>,
+    ) -> Vec<Box<dyn Watching>> {
+        let watches = self.watches.iter();
+        watches
+            .filter_map(|watch| watch.request(parts, id))
+            .collect()
+    }
+
+    /// What each watch follows the job `name`, run for `due`, with, as it
+    /// begins.
+    #[cfg(feature = "schedule")]
+    pub(crate) fn watching_job(&self, name: &str, due: SystemTime) -> Vec<Box<dyn Watching>> {
+        let watches = self.watches.iter();
+        watches.filter_map(|watch| watch.job(name, due)).collect()
     }
 
     /// The refusal of a request with `headers` and a body of `length`

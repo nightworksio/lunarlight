@@ -109,6 +109,10 @@ assert_eq!(response.body(), b"Buy milk");
   not know keeps in it, one value of each type, which a feature crate
   adds through an extension trait of its own and a host reads with
   `App::extension` as it sets up.
+- `App::watch`: a `Watch` told of each request and each job as it
+  begins, which follows it with a `Watching` told how it `Ended`:
+  how a feature crate traces or counts them, which the core knows
+  nothing of.
 - `Unserved`: why a host answers a request in its application's
   place, which every host answers alike, with its status alone.
 
