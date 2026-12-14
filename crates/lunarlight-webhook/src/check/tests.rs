@@ -133,3 +133,24 @@ fn the_clock_is_read_once_a_signature_holds_and_only_for_a_signed_time() {
     let body = Scheme::body("x-signature", "", Hash::Sha256, Encoding::Hex);
     assert_eq!(read(&body, &hmac(b"{}")), (true, 0));
 }
+
+#[test]
+fn a_delivery_names_the_scheme_it_was_checked_under() {
+    let keys = Keys::from(Secret::new("hs-token"));
+    let checked = |scheme: &Scheme<'_>, headers: &[(&str, &str)]| {
+        let headers = Headers::received(headers.iter().copied());
+        let verifier = RustCrypto::verifying();
+        answered(verify(&verifier, scheme, &headers, b"{}", &keys, &at()))
+            .unwrap()
+            .unwrap()
+    };
+    // Two credentials that sign nothing name no id, and their schemes tell
+    // them apart.
+    let matrix = checked(&vendors::MATRIX_APPSERVICE, &[("authorization", "Bearer hs-token")]);
+    let gitlab = checked(&vendors::GITLAB_TOKEN, &[("x-gitlab-token", "hs-token")]);
+    assert_eq!((matrix.proof(), matrix.id()), (ProofKind::Presented, None));
+    assert_eq!((gitlab.proof(), gitlab.id()), (ProofKind::Presented, None));
+    assert_eq!(matrix.scheme(), "matrix_appservice");
+    assert_eq!(gitlab.scheme(), "gitlab_token");
+    assert_ne!(matrix, gitlab);
+}

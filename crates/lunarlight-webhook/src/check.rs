@@ -136,6 +136,7 @@ async fn check(
             (proof == ProofKind::Signed).then(|| lunarlight_crypto::Digest::of(&content).hex())
         });
         return Ok(Verified {
+            scheme: scheme.name.to_owned(),
             proof,
             id: id.map(|id| format!("{}:{id}", scheme.name)),
             until: claim.at.and_then(|at| at.checked_add(tolerance).ok()),

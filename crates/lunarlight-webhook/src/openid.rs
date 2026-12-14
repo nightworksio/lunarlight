@@ -74,6 +74,9 @@ pub const FEWEST_RSA_BITS: usize = 8 * 255 + 1;
 
 /// The header the token is in, as a bearer token of any case.
 const HEADER: &str = crate::delivery::AUTHORIZATION;
+/// The name of the scheme a token is checked under, and what the id of an
+/// ID token starts with.
+pub(crate) const SCHEME: &str = "openid";
 /// The one algorithm that is accepted. A list would let the token choose.
 const ALGORITHM: Algorithm = Algorithm::RsaPkcs1Sha256;
 /// The most bytes a token is read from.
@@ -213,6 +216,7 @@ async fn pushed(
     signed(verifier, &token, keys, (algorithm, FEWEST_RSA_BITS), HEADER).await?;
     believed(&claims, expected, clock.now())?;
     Ok(Verified {
+        scheme: SCHEME.to_owned(),
         proof: ProofKind::Presented,
         id: None,
         until: None,

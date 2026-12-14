@@ -31,6 +31,7 @@ impl ProofKind {
 /// A delivery that is its vendor's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Verified {
+    pub(crate) scheme: String,
     pub(crate) proof: ProofKind,
     pub(crate) id: Option<String>,
     /// When the signed time stops being accepted.
@@ -38,6 +39,20 @@ pub struct Verified {
 }
 
 impl Verified {
+    /// The name of the scheme it was checked under: a vendor's of the
+    /// catalogue, or one the caller described, or `openid` for a token
+    /// checked as an `OpenID` token is, Pub/Sub's or one [`Rules`] hold.
+    ///
+    /// A reader that takes deliveries from one service alone asks it: a
+    /// delivery whose proof was presented names no id, and nothing else
+    /// tells one service's credential from another's.
+    ///
+    /// [`Rules`]: crate::openid::Rules
+    #[must_use]
+    pub fn scheme(&self) -> &str {
+        &self.scheme
+    }
+
     /// What the vendor proved.
     #[must_use]
     pub const fn proof(&self) -> ProofKind {

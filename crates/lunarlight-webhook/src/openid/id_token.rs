@@ -47,15 +47,13 @@ use lunarlight_crypto::{Algorithm, Hash, JwkSet, Verifier};
 use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 
-use super::{FEWEST_RSA_BITS, MOST, instant, pattern, refused, signed, time, whole};
+use super::{FEWEST_RSA_BITS, MOST, SCHEME, instant, pattern, refused, signed, time, whole};
 use crate::refused::{Refused, Timing};
 use crate::seen::Seen;
 use crate::verified::{ProofKind, Verified};
 
 /// What a refusal of a token that is not in its form names.
 const WHAT: &str = "id_token";
-/// What the id of a checked token starts with.
-const SCHEME: &str = "openid";
 /// How far the issuer's clock and this one may differ, unless the caller
 /// says otherwise.
 pub(crate) const LEEWAY: Duration = Duration::from_secs(60);
@@ -348,6 +346,7 @@ impl Rules {
             subject,
             claims,
             verified: Verified {
+                scheme: SCHEME.to_owned(),
                 proof: ProofKind::Presented,
                 id: Some(format!("{SCHEME}:{digest}")),
                 until: Some(until),
