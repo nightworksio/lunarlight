@@ -9,6 +9,8 @@ import {
     MOST_TITLE_BYTES,
     MOST_UPDATES,
     readBumps,
+    type Bump,
+    type Update,
 } from '../src/index.ts';
 
 const GROUP = 'Bump the x group with 1 update\n\nUpdates `a` from 1 to 2\n';
@@ -86,6 +88,8 @@ test('a declared count is what a u32 holds', () => {
     expect(declared('4294967296')).toBeUndefined();
     expect(declared('+3')).toBe(3);
     expect(declared('-3')).toBeUndefined();
+    expect(declared('1e3')).toBeUndefined();
+    expect(declared('0x10')).toBeUndefined();
 });
 
 test("a body's sentence is read in each form a bot writes it, and refused where one falls short", () => {
@@ -140,4 +144,114 @@ test('a subject that lists the packages is read with the ones the block names', 
     ]);
     // A subject whose opening bracket is never closed is no bot's.
     expect(readBumps(`[deps Bump a and b\n\n${block}`)).toBeUndefined();
+});
+
+/** The updates of a group's message whose body is `body`. */
+function grouped(body: string): readonly Update[] | undefined {
+    return readBumps(`Bump the x group with 1 update\n\n${body}\n`)?.updates;
+}
+
+/** The bumps of a group's message whose body is `body`. */
+function bumped(body: string): readonly Bump[] | undefined {
+    return grouped(body)?.map(({ bump }) => bump);
+}
+
+/** A block of the entries `entries`, each a name and a version. */
+function blocked(...entries: readonly (readonly [string, string])[]): string {
+    const listed = entries.map(
+        ([name, version]) => `- dependency-name: ${name}\n  dependency-version: ${version}\n`,
+    );
+    return `---\nupdated-dependencies:\n${listed.join('')}`;
+}
+
+test("a sentence's versions are read with no space inside, and what follows its name in two fields' bytes", () => {
+    expect(bumped('Updates `a` from   1   to   2')).toEqual([{ package: 'a', from: '1', to: '2' }]);
+    expect(bumped('Updates `a` from 1 2 to 3')).toBeUndefined();
+    expect(bumped('Updates `a` from 1 to 2 3')).toBeUndefined();
+    expect(bumped('Updates `a` from 1.2.3')).toBeUndefined();
+    expect(bumped('Updates `a` at 2')).toBeUndefined();
+    const to = (bytes: number): string => `2${'x'.repeat(bytes - ' from 1 to 2'.length)}`;
+    expect(bumped(`Updates \`a\` from 1 to ${to(MOST_FIELD_BYTES * 2)}`)?.[0]?.to).toBe(
+        to(MOST_FIELD_BYTES * 2),
+    );
+    expect(bumped(`Updates \`a\` from 1 to ${to(MOST_FIELD_BYTES * 2 + 1)}`)).toBeUndefined();
+});
+
+test("a `Bumps` sentence is a bot's only where it opens so, names no group and ends in a stop", () => {
+    expect(bumped('Bumps [a)](https://a.example) from 1 to 2.')?.[0]?.package).toBe('a)');
+    expect(bumped('Bumps a from 1 to 2x')).toBeUndefined();
+    expect(bumped('Bumps a.')).toBeUndefined();
+    expect(bumped('Hello a from 1 to 2.')).toBeUndefined();
+    expect(bumped('Bumps the from 1 to 2.')).toBeUndefined();
+});
+
+test('the same bump is kept once, and one that differs in either version is another', () => {
+    const lines = [
+        'Updates `a` from 1 to 2',
+        'Updates `a` from 0 to 2',
+        'Updates `a` from 1 to 3',
+        'Updates `a` from 1 to 2',
+    ];
+    expect(bumped(lines.join('\n'))).toHaveLength(3);
+});
+
+test("a block's version with a space in it is none", () => {
+    const updates = grouped(`Updates \`a\` from 1 to 2\n${blocked(['a', '2 3'], ['b', '1 2'])}`);
+    expect(updates?.map(({ evidence }) => evidence)).toEqual(['text']);
+});
+
+test('the text and the block together keep the most updates', () => {
+    const names = Array.from({ length: MOST_UPDATES }, (_, at): [string, string] => [
+        `e${at}`,
+        '2',
+    ]);
+    expect(grouped(`Updates \`t\` from 1 to 2\n${blocked(...names)}`)).toHaveLength(MOST_UPDATES);
+});
+
+test('an entry past the most of a block is none the text can be told by', () => {
+    const names = Array.from({ length: MOST_UPDATES + 1 }, (_, at): [string, string] => [
+        `e${at}`,
+        '2',
+    ]);
+    const updates = grouped(`Updates \`e${MOST_UPDATES}\` from 1 to 2\n${blocked(...names)}`);
+    expect(updates?.[0]?.evidence).toBe('text');
+});
+
+test('a block opens with a `---` line and its `updated-dependencies:` line, and no other two', () => {
+    const entry = blocked(['b', '3']).split('\n').slice(2).join('\n');
+    const text = 'Updates `a` from 1 to 2';
+    expect(grouped(`${text}\n---\nupdated-dependencies:\n${entry}`)).toHaveLength(2);
+    expect(grouped(`${text}\nnot a rule\nupdated-dependencies:\n${entry}`)).toHaveLength(1);
+    expect(grouped(`${text}\n---\nnot the block\n${entry}`)).toHaveLength(1);
+});
+
+test("a block's line with no colon, and an entry with no name, say nothing", () => {
+    const text = 'Updates `a` from 1 to 2';
+    expect(
+        grouped(`${text}\n---\nupdated-dependencies:\n- dependency-namea\n  dependency-version: 3`),
+    ).toHaveLength(1);
+    expect(grouped(`${text}\n---\nupdated-dependencies:\n- dependency-version: 3`)).toHaveLength(1);
+});
+
+test("a block's value is taken out of the quotes around it, and only of both", () => {
+    const typed = (value: string): string | undefined =>
+        grouped(
+            `Updates \`a\` from 1 to 2\n${blocked(['a', '2'])}  dependency-type: ${value}\n`,
+        )?.[0]?.dependencyType;
+    expect(typed('"x"')).toBe('x');
+    expect(typed("'x'")).toBe('x');
+    expect(typed('""')).toBeUndefined();
+    expect(typed('"')).toBe('"');
+    expect(typed('x"')).toBe('x"');
+    expect(typed('"x')).toBe('"x');
+    expect(typed('xy')).toBe('xy');
+});
+
+test("a subject is a group's or a list of every package the body names, in its words", () => {
+    const text = 'Updates `a` from 1 to 2\nUpdates `b` from 1 to 2\n';
+    expect(readBumps(` Bump\tthe x group with 1 update\n\n${text}`)?.group).toBe('x');
+    expect(readBumps(`Update the x group with 1 update\n\n${text}`)?.group).toBe('x');
+    expect(readBumps(`Bump a\n\nUpdates \`a\` from 1 to 2\n`)).toBeUndefined();
+    expect(readBumps(`Bump a and b in /\n\n${text}`)?.updates).toHaveLength(2);
+    expect(readBumps(`Bump a and b\n\n${text}Updates \`c\` from 1 to 2\n`)).toBeUndefined();
 });

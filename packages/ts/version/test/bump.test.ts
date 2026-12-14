@@ -35,3 +35,29 @@ test('an arrow opens a title with its presentation selector or without', () => {
     expect(readBump('⬆️ Bump a from 1 to 2')?.package).toBe('a');
     expect(readBump('⬆ Bump a from 1 to 2')?.package).toBe('a');
 });
+
+test('a title is read as its words between single spaces, whatever white space parts them', () => {
+    expect(readBump(' \tBump a\ffrom 1  to 2\n')).toEqual({ package: 'a', from: '1', to: '2' });
+});
+
+test('a pinned title says no version it goes from, and its requirement is no exception', () => {
+    expect(readBump('Pin a to 2')?.to).toBe('2');
+    expect(readBump('Pin a requirement to ~> 2 from 1')).toBeUndefined();
+});
+
+test('the tags, the type, the gitmoji and the arrow are taken off in any order', () => {
+    expect(readBump('[Bump a from 1 to 2')).toBeUndefined();
+    expect(readBump('[] Bump a from 1 to 2')?.package).toBe('a');
+    expect(readBump('Bump :a: from 1 to 2')?.package).toBe(':a:');
+    expect(readBump(':arrow_up: Bump a from 1 to 2')?.package).toBe('a');
+    expect(readBump('⬆Bump a from 1 to 2')?.package).toBe('a');
+    expect(readBump('⬆️Bump a from 1 to 2')?.package).toBe('a');
+    expect(readBump('⬆️ [deps] Bump a from 1 to 2')?.package).toBe('a');
+    expect(readBump('chore: Bump a from 1 to 2')?.package).toBe('a');
+    expect(readBump('chore(deps)!: Bump a from 1 to 2')?.package).toBe('a');
+});
+
+test("a version ends at the first of a bot's suffixes", () => {
+    expect(readBump('Bump a from 1 to 2 in /x (y)')?.to).toBe('2');
+    expect(readBump('Bump a from 1 to 2 (y) in /x')?.to).toBe('2');
+});
