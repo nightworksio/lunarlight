@@ -306,64 +306,77 @@ class Walk {
             this.steps += 1;
             if (next.keep) {
                 reached.push([next.place, next.trail]);
-                continue;
+            } else {
+                this.#follow(next, at, ahead, reached);
             }
-            const here = next.place;
-            const token = this.#read.tokens[here];
-            // Where a slot here started: where the path comes to it, or where its trail says it came.
-            const started = next.arrives ? at : next.trail.at;
-            if (!this.#first(here, token, started, next.arrives)) {
-                continue;
-            }
-            const kept = next.arrives ? { at, place: here, before: next.trail } : next.trail;
-            // The path comes to `place` from here without taking a character.
-            const onward = (place: number): Next => ({
-                keep: false,
-                place,
-                trail: kept,
-                arrives: true,
-            });
-            // Each is pushed after what it gives way to, so that the less a wildcard takes, the
-            // sooner its places are reached.
-            switch (token?.kind) {
-                case 'star':
-                case 'rest':
-                    ahead.push({ keep: true, place: here, trail: kept });
+        }
+    }
+
+    /**
+     * Follows the place `next` names at `at` past what its token may take nothing of: adds to
+     * `ahead` each place the path comes to from it without taking a character, each pushed after
+     * what it gives way to, so that the less a wildcard takes, the sooner its places are reached;
+     * and to `reached` the place itself where it waits for a character. A place met before in this
+     * step is not followed again.
+     */
+    #follow(
+        next: Next & { readonly keep: false },
+        at: number,
+        ahead: Next[],
+        reached: Reached[],
+    ): void {
+        const here = next.place;
+        const token = this.#read.tokens[here];
+        // Where a slot here started: where the path comes to it, or where its trail says it came.
+        const started = next.arrives ? at : next.trail.at;
+        if (!this.#first(here, token, started, next.arrives)) {
+            return;
+        }
+        const kept = next.arrives ? { at, place: here, before: next.trail } : next.trail;
+        // The path comes to `place` from here without taking a character.
+        const onward = (place: number): Next => ({
+            keep: false,
+            place,
+            trail: kept,
+            arrives: true,
+        });
+        switch (token?.kind) {
+            case 'star':
+            case 'rest':
+                ahead.push({ keep: true, place: here, trail: kept }, onward(here + 1));
+                break;
+            case 'skip':
+                ahead.push(onward(here + 1), onward(token.past));
+                break;
+            case 'slot': {
+                ahead.push({ keep: true, place: here, trail: kept });
+                const candidate: Candidate = {
+                    name: token.name,
+                    text: this.#path.slice(started, at),
+                    start: started,
+                    end: at,
+                    after: this.#path.slice(at),
+                };
+                if (this.#accepts(candidate)) {
                     ahead.push(onward(here + 1));
-                    break;
-                case 'skip':
-                    ahead.push(onward(here + 1));
-                    ahead.push(onward(token.past));
-                    break;
-                case 'slot':
-                    ahead.push({ keep: true, place: here, trail: kept });
-                    const candidate: Candidate = {
-                        name: token.name,
-                        text: this.#path.slice(started, at),
-                        start: started,
-                        end: at,
-                        after: this.#path.slice(at),
-                    };
-                    if (this.#accepts(candidate)) {
-                        ahead.push(onward(here + 1));
-                    }
-                    break;
-                case 'word': {
-                    // A word takes a character at least, and then every one it can: the character
-                    // after it alone says whether it ends here. Each that ends a word is one code
-                    // unit, so the one at `at` says.
-                    const following = this.#path[at];
-                    const more = following !== undefined && inWord(following, this.#read.segments);
-                    if (next.arrives || more) {
-                        reached.push([here, kept]);
-                    } else {
-                        ahead.push(onward(here + 1));
-                    }
-                    break;
                 }
-                default:
-                    reached.push([here, kept]);
+                break;
             }
+            case 'word': {
+                // A word takes a character at least, and then every one it can: the character
+                // after it alone says whether it ends here. Each that ends a word is one code
+                // unit, so the one at `at` says.
+                const following = this.#path[at];
+                const more = following !== undefined && inWord(following, this.#read.segments);
+                if (next.arrives || more) {
+                    reached.push([here, kept]);
+                } else {
+                    ahead.push(onward(here + 1));
+                }
+                break;
+            }
+            default:
+                reached.push([here, kept]);
         }
     }
 

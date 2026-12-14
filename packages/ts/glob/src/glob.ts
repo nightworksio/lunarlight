@@ -23,7 +23,7 @@ const SLOT_OPEN = '{';
 /** What closes a named slot. */
 const SLOT_CLOSE = '}';
 /** What a slot's name is written with, asked of one character at a time. */
-const NAMED = /[A-Za-z0-9_]/u;
+const NAMED = /\w/u;
 /** What parts a slot's name from its form: `{name:word}`. */
 const FORM = ':';
 /** The form of a slot that is a word. */
@@ -39,6 +39,18 @@ function itself(character: string): Token {
     return token('char', { character });
 }
 
+/** Where the run of characters a slot's name or form is written with, from `at` on, ends. */
+function namedTo(characters: readonly string[], at: number): number {
+    let end = at;
+    for (let written = characters[end]; written !== undefined; written = characters[end]) {
+        if (!NAMED.test(written)) {
+            break;
+        }
+        end += 1;
+    }
+    return end;
+}
+
 /**
  * The token of the slot `characters` hold from `at`, just past its `{`, up to its `}`, a word where
  * its form is `word`, and the place past it; `unknown` where it has a name and another form, and
@@ -48,27 +60,107 @@ function slot(
     characters: readonly string[],
     at: number,
 ): readonly [Token, number] | 'unknown' | undefined {
-    let name = '';
-    let form: string | undefined;
-    for (const [offset, written] of characters.slice(at).entries()) {
-        const on = at + offset;
-        if (written === SLOT_CLOSE && form === undefined && name !== '') {
-            return [token('slot', { name }), on + 1];
+    const named = namedTo(characters, at);
+    if (named === at) {
+        return undefined;
+    }
+    const name = characters.slice(at, named).join('');
+    if (characters[named] === SLOT_CLOSE) {
+        return [token('slot', { name }), named + 1];
+    }
+    if (characters[named] !== FORM) {
+        return undefined;
+    }
+    const formed = namedTo(characters, named + 1);
+    if (formed === named + 1 || characters[formed] !== SLOT_CLOSE) {
+        return undefined;
+    }
+    const form = characters.slice(named + 1, formed).join('');
+    return form === WORD ? [token('word', { name }), formed + 1] : 'unknown';
+}
+
+/**
+ * The token of the class `characters` hold from `on`, just past its `[`, and the place past it;
+ * `undefined` where it never closes, and its `[` stands for itself.
+ *
+ * @throws {GlobError} where `settings` are strict, `unclosed` for a class that never closes, and
+ * `backward` for a range whose end is below its start
+ */
+function classAt(
+    characters: readonly string[],
+    on: number,
+    settings: Settings,
+): readonly [Token, number] | undefined {
+    const read = readClass(characters, on, settings.escapes);
+    if (read === undefined) {
+        if (settings.strict) {
+            throw new GlobError('unclosed');
         }
-        if (written === SLOT_CLOSE && form !== undefined && form !== '') {
-            return form === WORD ? [token('word', { name }), on + 1] : 'unknown';
-        }
-        if (written === FORM && form === undefined && name !== '') {
-            form = '';
-        } else if (!NAMED.test(written)) {
-            return undefined;
-        } else if (form === undefined) {
-            name += written;
-        } else {
-            form += written;
-        }
+        return undefined;
+    }
+    const [found, after] = read;
+    if (settings.strict && found.backward()) {
+        throw new GlobError('backward');
+    }
+    return [token('class', { class: found }), after];
+}
+
+/**
+ * The token of the slot `characters` hold from `on`, just past its `{`, of a segment that starts
+ * `offset` bytes into its glob, and the place past it; `undefined` where it is no slot, and its
+ * `{` stands for itself.
+ *
+ * @throws {GlobError} where `settings` are strict, `unknown_form` for a slot of a form other than
+ * `word`
+ */
+function slotAt(
+    characters: readonly string[],
+    on: number,
+    offset: number,
+    settings: Settings,
+): readonly [Token, number] | undefined {
+    const read = slot(characters, on);
+    if (read !== 'unknown') {
+        return read;
+    }
+    if (settings.strict) {
+        // Where its `{` is in the glob: what of the segment is read, but the `{`.
+        const before = byteLength(characters.slice(0, on - 1).join(''));
+        throw new GlobError('unknown_form', offset + before);
     }
     return undefined;
+}
+
+/**
+ * The token that `written`, of a segment's `characters` that starts `offset` bytes into its glob,
+ * starts, read as `settings` say, and the place past it; `on` is the place just past `written`.
+ *
+ * @throws {GlobError} as {@link segment} says
+ */
+function stepOf(
+    written: string,
+    characters: readonly string[],
+    on: number,
+    offset: number,
+    settings: Settings,
+): readonly [Token, number] {
+    if (written === STAR) {
+        return [STAR_TOKEN, on];
+    }
+    if (written === ONE) {
+        return [ONE_TOKEN, on];
+    }
+    if (written === ESCAPE && settings.escapes) {
+        // A `\` that ends its segment escapes nothing, and stands for itself.
+        return [itself(characters[on] ?? ESCAPE), on + 1];
+    }
+    if (written === OPEN && settings.classes) {
+        return classAt(characters, on, settings) ?? [itself(written), on];
+    }
+    if (written === SLOT_OPEN && settings.slots) {
+        return slotAt(characters, on, offset, settings) ?? [itself(written), on];
+    }
+    return [itself(written), on];
 }
 
 /**
@@ -83,40 +175,8 @@ function segment(text: string, offset: number, settings: Settings, tokens: Token
     const characters = Array.from(text);
     let on = 0;
     for (let written = characters[on]; written !== undefined; written = characters[on]) {
-        on += 1;
-        let step = itself(written);
-        if (written === STAR) {
-            step = STAR_TOKEN;
-        } else if (written === ONE) {
-            step = ONE_TOKEN;
-        } else if (written === ESCAPE && settings.escapes) {
-            // A `\` that ends its segment escapes nothing, and stands for itself.
-            step = itself(characters[on] ?? ESCAPE);
-            on += 1;
-        } else if (written === OPEN && settings.classes) {
-            const read = readClass(characters, on, settings.escapes);
-            if (read === undefined && settings.strict) {
-                throw new GlobError('unclosed');
-            }
-            if (read !== undefined) {
-                const [found, after] = read;
-                if (settings.strict && found.backward()) {
-                    throw new GlobError('backward');
-                }
-                step = token('class', { class: found });
-                on = after;
-            }
-        } else if (written === SLOT_OPEN && settings.slots) {
-            const read = slot(characters, on);
-            if (read === 'unknown' && settings.strict) {
-                // Where its `{` is in the glob: what of the segment is read, but the `{`.
-                const before = byteLength(characters.slice(0, on - 1).join(''));
-                throw new GlobError('unknown_form', offset + before);
-            }
-            if (read !== undefined && read !== 'unknown') {
-                [step, on] = read;
-            }
-        }
+        let step: Token;
+        [step, on] = stepOf(written, characters, on + 1, offset, settings);
         // A run of stars is one star: both take the same runs.
         if (!(step === STAR_TOKEN && tokens.at(-1) === STAR_TOKEN)) {
             tokens.push(step);
@@ -389,29 +449,7 @@ export class Glob {
         reached[0] = 1;
         skipEmpty(tokens, reached);
         for (const character of wellFormed(path)) {
-            steps += 1;
-            next.fill(0);
-            const within = !segments || character !== SLASH;
-            for (const [at, token] of tokens.entries()) {
-                if (reached[at] !== 1) {
-                    continue;
-                }
-                steps += 1;
-                // A glob with a slot or a word is walked as it is captured above, so neither is met
-                // here.
-                if (token.kind === 'rest' || (within && isRun(token))) {
-                    next[at] = 1;
-                }
-                // A token of another step holds no character, and a class that takes nothing.
-                if (
-                    token.character === character ||
-                    (token.kind === 'one' && within) ||
-                    token.class.takes(character, segments)
-                ) {
-                    next[at + 1] = 1;
-                }
-            }
-            skipEmpty(tokens, next);
+            steps += 1 + advance(tokens, segments, character, reached, next);
             // A path that leaves the glob reaches nothing more, and the rest of it is not read.
             if (!next.includes(1)) {
                 return [false, steps];
@@ -492,6 +530,43 @@ export class Glob {
         }
         return written;
     }
+}
+
+/**
+ * Marks in `next`, cleared first, each place of `tokens` a path at the places `reached` marks comes
+ * to as it takes `character`, read over segments where `segments` says, and each place past those
+ * that takes nothing; and how many places it read to say so.
+ */
+function advance(
+    tokens: readonly Token[],
+    segments: boolean,
+    character: string,
+    reached: Uint8Array,
+    next: Uint8Array,
+): number {
+    let steps = 0;
+    next.fill(0);
+    const within = !segments || character !== SLASH;
+    for (const [at, token] of tokens.entries()) {
+        if (reached[at] !== 1) {
+            continue;
+        }
+        steps += 1;
+        // A glob with a slot or a word is walked as it is captured, so neither is met here.
+        if (token.kind === 'rest' || (within && isRun(token))) {
+            next[at] = 1;
+        }
+        // A token of another step holds no character, and a class that takes nothing.
+        if (
+            token.character === character ||
+            (token.kind === 'one' && within) ||
+            token.class.takes(character, segments)
+        ) {
+            next[at + 1] = 1;
+        }
+    }
+    skipEmpty(tokens, next);
+    return steps;
 }
 
 /**

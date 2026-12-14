@@ -12,7 +12,7 @@ export const ESCAPE = '\\';
 export type Range = readonly [number, number];
 
 /** The largest Unicode scalar value. */
-const LAST = 0x10_ffff;
+const LAST = 0x10ffff;
 /** The code points that are no character, which no text holds: the halves of a pair in UTF-16. */
 const SURROGATES: Range = [0xd800, 0xdfff];
 /**
