@@ -5,7 +5,10 @@
 //! plain text to anyone who answers that they know no TLS. So an address
 //! that says no mode, or that one, is given `sslmode=require`, which the
 //! host reads in its place: of a setting given twice, the host keeps the
-//! last.
+//! last. A URL's query is read as the host reads it, each key and value
+//! percent-decoded, so `sslmode=pr%65fer` is `prefer` here too.
+
+use lunarlight_http::percent;
 
 /// `address` with `sslmode=require` after it, where it says no `sslmode`
 /// or says `prefer`.
@@ -14,7 +17,7 @@ pub(crate) fn secured(address: &str) -> String {
         .iter()
         .any(|scheme| address.starts_with(scheme));
     let mode = if url {
-        url_mode(address).map(str::to_owned)
+        url_mode(address)
     } else {
         pairs_mode(address)
     };
@@ -33,15 +36,23 @@ pub(crate) fn secured(address: &str) -> String {
     format!("{address}{joined}sslmode=require")
 }
 
-/// The last `sslmode` the query of the URL `address` sets.
-fn url_mode(address: &str) -> Option<&str> {
+/// The last `sslmode` the query of the URL `address` sets, its key and its
+/// value percent-decoded as the host's driver decodes them. A value that
+/// decodes to no UTF-8 is no mode: the host refuses the address it is in.
+fn url_mode(address: &str) -> Option<String> {
     let (_, query) = address.split_once('?')?;
     query
         .split('&')
         .filter_map(|pair| pair.split_once('='))
-        .filter(|(key, _)| *key == "sslmode")
-        .map(|(_, mode)| mode)
+        .filter(|(key, _)| decoded(key).as_deref() == Some("sslmode"))
         .next_back()
+        .and_then(|(_, mode)| decoded(mode))
+}
+
+/// `text` with its percent-escapes read, or none where what they write is
+/// no UTF-8.
+fn decoded(text: &str) -> Option<String> {
+    String::from_utf8(percent::decode(text)).ok()
 }
 
 /// The last `sslmode` the `key=value` pairs of `address` set, or none
@@ -131,6 +142,19 @@ mod tests {
                 "host=db.example password='sslmode=disable' sslmode=require",
             ),
             ("", " sslmode=require"),
+            // The host decodes a key and a value before it reads them.
+            (
+                "postgres://db.example/n?sslmode=pr%65fer",
+                "postgres://db.example/n?sslmode=pr%65fer&sslmode=require",
+            ),
+            (
+                "postgres://db.example/n?ssl%6Dode=prefer",
+                "postgres://db.example/n?ssl%6Dode=prefer&sslmode=require",
+            ),
+            (
+                "postgres://db.example/n?sslmode=disable&sslmode=%FF",
+                "postgres://db.example/n?sslmode=disable&sslmode=%FF&sslmode=require",
+            ),
         ] {
             assert_eq!(secured(address), secured_as, "{address}");
         }
@@ -145,6 +169,8 @@ mod tests {
             "host=localhost sslmode=disable",
             "host=db.example sslmode='require' password='a b\\'c'",
             "host=db.example password=a\\ b sslmode=require",
+            "postgres://db.example/n?ssl%6dode=disabl%65",
+            "postgres://db.example/n?sslmode=%72equire",
         ] {
             assert_eq!(secured(address), address, "{address}");
         }

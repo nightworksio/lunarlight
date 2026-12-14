@@ -16,6 +16,8 @@ crate-type = ["cdylib"]
 
 [dependencies]
 base16ct.workspace = true
+# Percent-decoding, which reads a Postgres address's query as the host does.
+lunarlight-http.workspace = true
 lunarlight-rand.workspace = true
 # The marker a value of the database shows in its place.
 lunarlight-secret.workspace = true
