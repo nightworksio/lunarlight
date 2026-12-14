@@ -75,7 +75,7 @@ pub struct Cors {
     methods: Vec<Method>,
     headers: Vec<HeaderName>,
     exposed: Vec<HeaderName>,
-    credentials: bool,
+    credentialed: bool,
     max_age: Option<Duration>,
 }
 
@@ -120,7 +120,7 @@ impl Cors {
             methods: Vec::new(),
             headers: Vec::new(),
             exposed: Vec::new(),
-            credentials: false,
+            credentialed: false,
             max_age: None,
         }
     }
@@ -164,7 +164,7 @@ impl Cors {
         if self.origins == Origins::Any {
             return Err(CorsError::Credentials);
         }
-        self.credentials = true;
+        self.credentialed = true;
         Ok(self)
     }
 
@@ -280,7 +280,7 @@ impl Cors {
         if let Some(allowed) = allowed {
             headers.insert(ACCESS_CONTROL_ALLOW_ORIGIN, allowed);
         }
-        if self.credentials {
+        if self.credentialed {
             headers.insert(
                 ACCESS_CONTROL_ALLOW_CREDENTIALS,
                 HeaderValue::from_static("true"),
