@@ -39,8 +39,8 @@ class Reading(unittest.TestCase):
             with self.assertRaises(ValueError):
                 flags.mutant_sets(root)
 
-    def test_fastly_kv_s_mutants_step_is_read(self):
-        self.assertIn("--in-place", flags.fastly_kv(flags.ROOT))
+    def test_standalone_s_mutants_step_is_read(self):
+        self.assertIn("--in-place", flags.standalone_mutants(flags.ROOT))
 
     def test_php_ext_s_features_step_is_read_with_its_manifest(self):
         argv = flags.hack_features(flags.ROOT)

@@ -62,8 +62,7 @@ jobs:
       contents: read
       actions: read
     outputs:
-      fastly-kv: ${{ steps.bases.outputs.fastly-kv }}
-      egress-fastly: ${{ steps.bases.outputs.egress-fastly }}
+      standalone: ${{ steps.bases.outputs.standalone }}
       commits: ${{ steps.bases.outputs.commits }}
       ts: ${{ steps.bases.outputs.ts }}
     steps:
@@ -81,7 +80,9 @@ jobs:
           BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
-          for tier in "fastly-kv=fastly-kv-mutants" "egress-fastly=egress-fastly-mutants" "commits=commits" "ts=ts"; do
+          # Every workspace's job of mutants under standalone/ is held to
+          # the last push where all of them passed.
+          for tier in "standalone=standalone-mutants .+" "commits=commits" "ts=ts"; do
             base="$BASE"
             # Whether a commit builds cannot change, so the commits a run
             # found broken are not asked again (green-base.sh, ANSWERED).
@@ -117,7 +118,9 @@ jobs:
 
   # What changed since the TypeScript job's base reaches (`lunarlight-arch
   # affected`, affected.sh), which that job checks alone; everything on a
-  # nightly run, and where a change reaches every check.
+  # nightly run, and where a change reaches every check. It names the
+  # workspaces under standalone/ too, as lunarlight-arch's table lists
+  # them, which the jobs of their gates take one each.
   reach:
     needs: bases
     runs-on: ubuntu-latest
@@ -125,6 +128,7 @@ jobs:
     outputs:
       ts-everything: ${{ steps.reach.outputs.ts-everything }}
       ts: ${{ steps.reach.outputs.ts-ts }}
+      standalone: ${{ steps.standalone.outputs.standalone }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -138,6 +142,12 @@ jobs:
         env:
           TS: ${{ needs.bases.outputs.ts }}
         run: .github/scripts/affected.sh ts "$TS"
+      - id: standalone
+        run: |
+          set -euo pipefail
+          listed="$(cargo run --quiet --locked -p lunarlight-arch -- standalone | jq -Rnc '[inputs | select(length > 0)]')"
+          echo "The workspaces under standalone/: ${listed}"
+          echo "standalone=${listed}" >> "$GITHUB_OUTPUT"
 
   # Every commit since the base builds, not only the last (commits.sh): a
   # push of a batch is checked commit by commit, and a commit that changed
@@ -468,81 +478,20 @@ jobs:
           node: "26"
       - run: pnpm --dir packages/ts run temporal
 
-  # lunarlight-store-fastly-kv is a workspace of its own, which no other job
-  # reaches. fastly-kv.sh runs each gate from inside it, the suite in Viceroy
-  # among them. `just fastly-kv` runs the same.
-  fastly-kv:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-        with:
-          target: standalone/lunarlight-store-fastly-kv/target
-          lock: standalone/lunarlight-store-fastly-kv/Cargo.lock
-      - run: rustup target add wasm32-wasip1
-      - run: .github/scripts/install-tool.sh cargo-nextest
-      - run: .github/scripts/install-tool.sh cargo-llvm-cov
-      - run: .github/scripts/install-tool.sh cargo-deny
-      - run: .github/scripts/install-tool.sh viceroy
-      - run: .github/scripts/fastly-kv.sh
-      - *save
-
-  # Every mutant of the fastly-kv workspace, made in place, when the main
-  # workspace's mutants run. It is small enough to need no shards, and to be
-  # mutated whole: a push that left the workspace as it was mutates
-  # nothing of it.
-  fastly-kv-mutants:
-    needs: bases
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - id: changed
-        env:
-          EVENT: ${{ github.event_name }}
-          BEFORE: ${{ needs.bases.outputs.fastly-kv }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT" = push ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null \
-            && git diff --quiet "$BEFORE" HEAD -- standalone/lunarlight-store-fastly-kv; then
-            echo "The push left standalone/lunarlight-store-fastly-kv as it was."
-            echo "mutate=no" >> "$GITHUB_OUTPUT"
-          else
-            echo "mutate=yes" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.changed.outputs.mutate == 'yes'
-        uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-        with:
-          target: ""
-          lock: standalone/lunarlight-store-fastly-kv/Cargo.lock
-      - if: steps.changed.outputs.mutate == 'yes'
-        run: .github/scripts/install-tool.sh cargo-nextest
-      - if: steps.changed.outputs.mutate == 'yes'
-        run: .github/scripts/install-tool.sh cargo-mutants
-      - if: steps.changed.outputs.mutate == 'yes'
-        run: .github/scripts/fastly-kv.sh mutants
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: fastly-kv-mutants
-          path: standalone/lunarlight-store-fastly-kv/mutants.out
-          retention-days: 7
-      - *save
-
-  # lunarlight-egress-fastly is a workspace of its own, which no other job
-  # reaches. egress-fastly.sh runs each gate from inside it: its tests in
-  # Viceroy, and the suite of every host that connects by itself, built into
-  # a Compute program and run in Viceroy against egress's service on node.
-  # `just egress-fastly` runs the same.
-  egress-fastly:
+  # Each workspace of its own under standalone/, which no other job reaches,
+  # one job each: standalone.sh runs each gate from inside it, the tests in
+  # Viceroy among them, and what the workspace runs there besides. node is
+  # for egress-fastly's hosted suite, which runs egress's service on it. The
+  # list is lunarlight-arch's (the reach job), so a workspace its table
+  # lists joins with nothing here changed. `just standalone <name>` runs the
+  # same.
+  standalone:
+    needs: reach
+    name: standalone ${{ matrix.workspace }}
+    strategy:
+      fail-fast: false
+      matrix:
+        workspace: ${{ fromJSON(needs.reach.outputs.standalone) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -556,21 +505,30 @@ jobs:
           package-manager-cache: false
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          target: standalone/lunarlight-egress-fastly/target
-          lock: standalone/lunarlight-egress-fastly/Cargo.lock
+          kind: standalone-${{ matrix.workspace }}
+          target: standalone/${{ matrix.workspace }}/target
+          lock: standalone/${{ matrix.workspace }}/Cargo.lock
       - run: rustup target add wasm32-wasip1
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: .github/scripts/install-tool.sh cargo-llvm-cov
       - run: .github/scripts/install-tool.sh cargo-deny
       - run: .github/scripts/install-tool.sh viceroy
-      - run: .github/scripts/egress-fastly.sh
+      - env:
+          WORKSPACE: ${{ matrix.workspace }}
+        run: .github/scripts/standalone.sh "$WORKSPACE"
       - *save
 
-  # Every mutant of the egress-fastly workspace, made in place, as
-  # fastly-kv-mutants makes fastly-kv's: a push that left the workspace as
-  # it was mutates nothing of it.
-  egress-fastly-mutants:
-    needs: bases
+  # Every mutant of each workspace under standalone/, made in place, when
+  # the main workspace's mutants run. Each is small enough to need no
+  # shards, and to be mutated whole: a push that left a workspace as it was
+  # since they all last passed mutates nothing of it.
+  standalone-mutants:
+    needs: [bases, reach]
+    name: standalone-mutants ${{ matrix.workspace }}
+    strategy:
+      fail-fast: false
+      matrix:
+        workspace: ${{ fromJSON(needs.reach.outputs.standalone) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -582,12 +540,13 @@ jobs:
       - id: changed
         env:
           EVENT: ${{ github.event_name }}
-          BEFORE: ${{ needs.bases.outputs.egress-fastly }}
+          BEFORE: ${{ needs.bases.outputs.standalone }}
+          WORKSPACE: ${{ matrix.workspace }}
         run: |
           set -euo pipefail
           if [ "$EVENT" = push ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null \
-            && git diff --quiet "$BEFORE" HEAD -- standalone/lunarlight-egress-fastly; then
-            echo "The push left standalone/lunarlight-egress-fastly as it was."
+            && git diff --quiet "$BEFORE" HEAD -- "standalone/${WORKSPACE}"; then
+            echo "The push left standalone/${WORKSPACE} as it was."
             echo "mutate=no" >> "$GITHUB_OUTPUT"
           else
             echo "mutate=yes" >> "$GITHUB_OUTPUT"
@@ -595,19 +554,22 @@ jobs:
       - if: steps.changed.outputs.mutate == 'yes'
         uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
+          kind: standalone-mutants-${{ matrix.workspace }}
           target: ""
-          lock: standalone/lunarlight-egress-fastly/Cargo.lock
+          lock: standalone/${{ matrix.workspace }}/Cargo.lock
       - if: steps.changed.outputs.mutate == 'yes'
         run: .github/scripts/install-tool.sh cargo-nextest
       - if: steps.changed.outputs.mutate == 'yes'
         run: .github/scripts/install-tool.sh cargo-mutants
       - if: steps.changed.outputs.mutate == 'yes'
-        run: .github/scripts/egress-fastly.sh mutants
+        env:
+          WORKSPACE: ${{ matrix.workspace }}
+        run: .github/scripts/standalone.sh "$WORKSPACE" mutants
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: egress-fastly-mutants
-          path: standalone/lunarlight-egress-fastly/mutants.out
+          name: standalone-mutants-${{ matrix.workspace }}
+          path: standalone/${{ matrix.workspace }}/mutants.out
           retention-days: 7
       - *save
 
@@ -856,6 +818,8 @@ jobs:
       - run: python3 -m unittest discover .github/scripts
       # cargo-mutants reads the workspace's metadata, which names every
       # crate's manifest, so the registry the mutant shards keep is restored.
+      # flags.py builds lunarlight-arch, which names the workspaces under
+      # standalone/ it asks cargo-mutants in.
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           kind: mutants
@@ -868,7 +832,7 @@ jobs:
   # Every job's result, as a table in the run's summary and as ci-report.json,
   # kept for a month (report.py). It fails where a job failed.
   report:
-    needs: [bases, clippy, reach, commits, rust, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, ts, temporal, fastly-kv, fastly-kv-mutants, egress-fastly, egress-fastly-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, alone, unused, links, markdown, lines, signed-off, scripts]
+    needs: [bases, clippy, reach, commits, rust, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, ts, temporal, standalone, standalone-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, alone, unused, links, markdown, lines, signed-off, scripts]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

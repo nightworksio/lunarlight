@@ -14,9 +14,9 @@ default:
 # The rest each need a tool or a backend that `ci` does not ask a machine to
 # have, and each has a recipe of its own: the adapters' suites against their
 # backends (`postgres`, `dynamodb`, `workerd`, `wasmtime`, `spin`,
-# `deno-kv`), the TypeScript packages (`ts`), the Fastly and
-# ext-lunarlight workspaces (`fastly-kv`, `egress-fastly`, `php-ext`), each crate built
-# by itself (`alone`), Moth's hosts, which need the target of each
+# `deno-kv`), the TypeScript packages (`ts`), the workspaces under
+# standalone/ and ext-lunarlight's (`standalone`, `php-ext`), each crate
+# built by itself (`alone`), Moth's hosts, which need the target of each
 # (`moth-hosts`), and what runs nightly: the benchmarks (`bench`) and
 # the fuzz targets (`fuzz-each`).
 
@@ -324,22 +324,25 @@ deno-kv *ARGS:
     .github/scripts/wasm-bindgen.sh {{ARGS}}
     cargo nextest run --locked -p lunarlight-store-deno-kv --run-ignored only
 
-# Not part of `ci`, and part of CI: it is a workspace of its own, and its
-# suite runs in the Viceroy install-tool.sh pins, on wasm32-wasip1.
-# fastly-kv.sh names the steps: `just fastly-kv fmt clippy` runs two. Its
-# mutants are made in place, so only CI runs them.
+# Not part of `ci`, and part of CI: each is a workspace of its own, whose
+# tests run in the Viceroy install-tool.sh pins, on wasm32-wasip1, and
+# egress-fastly's hosted suite needs node as well. standalone.sh names the
+# steps: `just standalone lunarlight-store-fastly-kv fmt clippy` runs two
+# of one, and `just standalone` every step but the mutants of each
+# workspace lunarlight-arch's table lists, as CI does. The mutants are
+# made in place, so only CI runs them.
 
-# The gates of the fastly-kv workspace, run from inside it.
-fastly-kv *STEPS:
-    .github/scripts/fastly-kv.sh {{STEPS}}
-
-# Not part of `ci`, and part of CI, as fastly-kv is: a workspace of its own
-# whose tests run in Viceroy, and whose hosted suite needs node as well.
-# egress-fastly.sh names the steps, as fastly-kv.sh does.
-
-# The gates of the egress-fastly workspace, run from inside it.
-egress-fastly *STEPS:
-    .github/scripts/egress-fastly.sh {{STEPS}}
+# The gates of one workspace under standalone/, or of every one.
+standalone NAME='' *STEPS:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ -n "{{NAME}}" ]]; then
+        exec .github/scripts/standalone.sh "{{NAME}}" {{STEPS}}
+    fi
+    names="$(cargo run --quiet --locked -p lunarlight-arch -- standalone)"
+    for name in ${names}; do
+        .github/scripts/standalone.sh "${name}"
+    done
 
 # Not part of `ci`, and part of CI: ext-lunarlight is a workspace of its
 # own, which builds against PHP 8.4 with php-config and against libclang.

@@ -92,15 +92,13 @@ class Bounded(unittest.TestCase):
 
     def test_every_mutants_command_runs_under_the_bound(self):
         # The kit's commands go through kit-mutants.sh, and mutants.sh, the
-        # gate's and whole.yml's, through that; fastly-kv.sh's and
-        # egress-fastly.sh's call it themselves.
+        # gate's and whole.yml's, through that; standalone.sh's, each
+        # workspace's under standalone/, calls it itself.
         self.assertIn('exec "${here}/bounded.sh" "$@" ',
                       (HERE / "kit-mutants.sh").read_text())
         self.assertIn('exec "${here}/kit-mutants.sh" cargo mutants ', (HERE / "mutants.sh").read_text())
         self.assertIn("mutants) NEXTEST_PROFILE=mutants ../../.github/scripts/bounded.sh cargo mutants ",
-                      (HERE / "fastly-kv.sh").read_text())
-        self.assertIn("mutants) NEXTEST_PROFILE=mutants ../../.github/scripts/bounded.sh cargo mutants ",
-                      (HERE / "egress-fastly.sh").read_text())
+                      (HERE / "standalone.sh").read_text())
 
     @unittest.skipUnless(platform.system() == "Linux" and shutil.which("prlimit"), "prlimit is Linux's")
     def test_a_test_that_allocates_past_the_bound_fails_and_one_within_it_passes(self):

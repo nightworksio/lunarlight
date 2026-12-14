@@ -35,7 +35,10 @@ it needs, or loosen a rule for all crates so that one passes.
 
 2. **No command of the main workspace needs what such a crate needs.**
    `just ci` runs without PHP, libclang, the nightly toolchain or Fastly's
-   tools. Each workspace has a recipe and a CI job of its own.
+   tools. Each workspace has a recipe and a CI job of its own, but those
+   under `standalone/`, which all ask for the same: they share one script
+   of gates (`standalone.sh <name>`), one recipe and one CI job run for
+   each, over the list `lunarlight-arch standalone` prints from the table.
 
 3. **A workspace of its own keeps the rules, apart from what it names.** Its
    lints are the main workspace's, but for the ones its manifest lifts and

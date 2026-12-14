@@ -1,14 +1,16 @@
 """The flags the scripts pass to cargo-mutants and cargo-hack, asked of the
-pinned tools themselves without building anything:
+pinned tools themselves, building nothing but lunarlight-arch, which names
+the workspaces under standalone/:
 python3 .github/scripts/flags.py   (the scripts job runs it)
 
 A flag one of them refuses, or two it refuses together, fails every shard
 of a run only once the run has built for many minutes, so each flag set is
 asked here first. cargo-mutants is run on each set as a workflow passes it
-to mutants.sh, and as fastly-kv.sh passes it, with `--list` and a diff that
-touches nothing: it reads its options and its configuration, and tests no
-mutant. A shard's command is asked too as kit-mutants.sh hands it its
-names, and has to list those names and no other.
+to mutants.sh, and as standalone.sh passes it in each workspace under
+standalone/, with `--list` and a diff that touches nothing: it reads its
+options and its configuration, and tests no mutant. A shard's command is
+asked too as kit-mutants.sh hands it its names, and has to list those
+names and no other.
 
 cargo-hack is asked to list the commands php-ext.sh's features step would
 run, and runs none.
@@ -46,15 +48,23 @@ def mutant_sets(root: pathlib.Path) -> list[tuple[str, list[str]]]:
     return found
 
 
-def fastly_kv(root: pathlib.Path) -> list[str]:
-    """The arguments fastly-kv.sh's mutants step passes cargo mutants, after
+def standalone_mutants(root: pathlib.Path) -> list[str]:
+    """The arguments standalone.sh's mutants step passes cargo mutants, after
     the variables it sets for it, such as nextest's profile, and bounded.sh,
     which it runs cargo mutants under."""
-    text = (root / ".github/scripts/fastly-kv.sh").read_text()
+    text = (root / ".github/scripts/standalone.sh").read_text()
     called = re.search(r"^\s*mutants\) (?:[A-Z_]+=\S+ )*(?:\S*/bounded\.sh )?cargo mutants (.*?) ;;$", text, re.M)
     if called is None:
-        raise ValueError("fastly-kv.sh has no `mutants) cargo mutants ... ;;` step")
+        raise ValueError("standalone.sh has no `mutants) cargo mutants ... ;;` step")
     return shlex.split(called.group(1))
+
+
+def standalone(root: pathlib.Path) -> list[str]:
+    """The workspaces under standalone/, by name, as lunarlight-arch's table
+    lists them for CI's jobs of their gates."""
+    listed = subprocess.run(["cargo", "run", "--quiet", "--locked", "-p", "lunarlight-arch", "--", "standalone"],
+                            cwd=root, capture_output=True, text=True, check=True)
+    return listed.stdout.split()
 
 
 def hack_features(root: pathlib.Path) -> list[str]:
@@ -131,12 +141,16 @@ def main() -> int:
         if listed.returncode != 0 or sorted(listed.stdout.splitlines()) != sorted(handed(every)):
             problems.append(f"cargo-mutants lists {listed.stdout.splitlines()} where a shard is handed "
                             f"{handed(every)}: {listed.stderr.strip()}")
-        argv = fastly_kv(ROOT)
-        said = ask_mutants(["cargo", "mutants", *argv, "--list", "--in-diff", str(empty)],
-                           ROOT / "standalone/lunarlight-store-fastly-kv", dict(os.environ))
-        print(f"flags: cargo mutants {' '.join(argv)} (fastly-kv.sh): {said or 'taken'}")
-        if said:
-            problems.append(f"cargo-mutants refuses fastly-kv.sh's {' '.join(argv)}: {said}")
+        argv = standalone_mutants(ROOT)
+        names = standalone(ROOT)
+        if not names:
+            problems.append("lunarlight-arch names no workspace under standalone/ to ask cargo-mutants in")
+        for name in names:
+            said = ask_mutants(["cargo", "mutants", *argv, "--list", "--in-diff", str(empty)],
+                               ROOT / "standalone" / name, dict(os.environ))
+            print(f"flags: cargo mutants {' '.join(argv)} (standalone.sh {name}): {said or 'taken'}")
+            if said:
+                problems.append(f"cargo-mutants refuses standalone.sh's {' '.join(argv)} in {name}: {said}")
     # cargo hack names the commands it would run, and runs none.
     argv = hack_features(ROOT)
     said = ask_mutants(["cargo", "hack", *argv, "--print-command-list"], ROOT, dict(os.environ))
