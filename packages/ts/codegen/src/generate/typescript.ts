@@ -73,13 +73,25 @@ function written(plan: Plan, id: number, item: Item): string {
             interfaceOf(writer, plan, name, [body.tag, body.value], body.fields);
             break;
         case 'tagged':
-            alias(writer, name, body.variants.map((choice) => plan.name(choice.item)));
+            alias(
+                writer,
+                name,
+                body.variants.map((choice) => plan.name(choice.item)),
+            );
             break;
         case 'untagged':
-            alias(writer, name, body.options.map((option) => typed(plan, option)));
+            alias(
+                writer,
+                name,
+                body.options.map((option) => typed(plan, option)),
+            );
             break;
         case 'words':
-            alias(writer, name, body.words.map((word) => quoted(word.value)));
+            alias(
+                writer,
+                name,
+                body.words.map((word) => quoted(word.value)),
+            );
             break;
         case 'alias':
             writer.line(`export type ${name} = ${typed(plan, body.type)};`);

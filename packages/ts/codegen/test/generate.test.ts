@@ -132,7 +132,8 @@ describe.each(['typescript', 'php', 'python'] as const)('every file %s writes', 
 
     test('of each vector is read back by its grammar', () => {
         const generated = cases().filter(
-            (vector) => vector.input['kind'] === 'generate' && vector.input['language'] === language,
+            (vector) =>
+                vector.input['kind'] === 'generate' && vector.input['language'] === language,
         );
         expect(generated.length).toBeGreaterThanOrEqual(3);
         for (const vector of generated) {
@@ -142,7 +143,6 @@ describe.each(['typescript', 'php', 'python'] as const)('every file %s writes', 
             }
         }
     });
-
 });
 
 test.each(LANGUAGES)('the files %s writes are in the order of their paths', (language) => {
@@ -244,7 +244,7 @@ test('php writes what its own types cannot say for phpstan', () => {
     const pet = find(php, 'Pet.php');
     expect(pet).toContain('        public string|_Unset|null $nickname = _Unset::Unset,\n');
     expect(pet).toContain('     * @param list<Toy>|_Unset $toys\n');
-    expect(pet).toContain('     * @param 1|float|\'x\'|true|_Unset|null $score\n');
+    expect(pet).toContain("     * @param 1|float|'x'|true|_Unset|null $score\n");
     expect(pet).toContain('        public mixed $anything = _Unset::Unset,\n');
     expect(find(php, 'ToyStick.php')).toContain('     * @param array<string, int> $rest\n');
     const paths = php.map((file) => file.path);
