@@ -177,8 +177,9 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   read it: Argon2id in the PHC string format, bcrypt in its modular crypt
   form (`$2b$`, and `$2a$` and `$2y$` read and written back as they were),
   and PBKDF2-SHA512 in a Qt program's `@ByteArray(salt:hash)`. `read` holds
-  a hash to `password.READING`'s bounds, each moved where its `Reading`
-  names it, with a Qt hash read at its `qtIterations`; `make` hashes a
+  a hash to a `password.Limits`, the Rust crate's bounds where it is given
+  none, and reads a Qt hash at the iterations given it,
+  `password.QT_ITERATIONS` where none are; `make` hashes a
   `Secret` with a salt drawn from the host, `salted` with the one given,
   and `verifies` checks a password, comparing in constant time; `written`
   is the hash in its form, a `Secret`. `password.ARGON2ID` (OWASP's 19 MiB,

@@ -8,7 +8,7 @@ import { blake2b } from '../src/password/argon2.ts';
 
 // Held to the answers the Rust crate's unit tests hold it to; the shared vectors hold the rest.
 
-const { PasswordError, PasswordHash } = password;
+const { Limits, PasswordError, PasswordHash, QT_ITERATIONS } = password;
 
 /**
  * An Argon2id hash of `correct horse battery staple` at 64 KiB, one pass and one lane, salted with
@@ -123,17 +123,35 @@ test('what is no form or another variant is refused by name', async () => {
 });
 
 test('a caller moves each bound and the iterations of a Qt hash', async () => {
-    const lowered = { memory: 63, passes: 0, lanes: 0, cost: 3, qtIterations: 1 };
+    const lowered = new Limits().memory(63).passes(0).lanes(0).cost(3);
+    expect(lowered.mostMemory()).toBe(63);
+    expect(lowered.mostPasses()).toBe(0);
+    expect(lowered.mostLanes()).toBe(0);
+    expect(lowered.mostCost()).toBe(3);
     expect(await refusal(() => PasswordHash.read(ARGON2ID, lowered))).toBe('too_costly');
-    expect(await refusal(() => PasswordHash.read(ARGON2ID, { passes: 0 }))).toBe('too_costly');
-    expect(await refusal(() => PasswordHash.read(ARGON2ID, { lanes: 0 }))).toBe('too_costly');
+    const [passes, lanes] = [new Limits().passes(0), new Limits().lanes(0)];
+    expect(await refusal(() => PasswordHash.read(ARGON2ID, passes))).toBe('too_costly');
+    expect(await refusal(() => PasswordHash.read(ARGON2ID, lanes))).toBe('too_costly');
     expect(await refusal(() => PasswordHash.read(BCRYPT, lowered))).toBe('too_costly');
-    expect(PasswordHash.read(QT, lowered).hashing()).toEqual({
+    expect(PasswordHash.read(QT, lowered, 1).hashing()).toEqual({
         name: 'qt-pbkdf2-sha512',
         iterations: 1,
     });
-    expect(await refusal(() => PasswordHash.read(QT, { qtIterations: 0 }))).toBe('invalid');
-    expect(await refusal(() => PasswordHash.read(QT, { qtIterations: 1.5 }))).toBe('invalid');
+    expect(PasswordHash.read(QT).hashing()).toEqual(password.QT_PBKDF2_SHA512);
+    expect(QT_ITERATIONS).toBe(password.QT_PBKDF2_SHA512.iterations);
+    expect(await refusal(() => PasswordHash.read(QT, new Limits(), 0))).toBe('invalid');
+    expect(await refusal(() => PasswordHash.read(QT, new Limits(), 1.5))).toBe('invalid');
+});
+
+test('the limits are counts, as in Rust', () => {
+    const limits = new Limits();
+    const most = [limits.mostMemory(), limits.mostPasses(), limits.mostLanes(), limits.mostCost()];
+    expect(most).toEqual([262_144, 32, 16, 16]);
+    expect(() => new Limits(-1)).toThrow(RangeError);
+    expect(() => limits.memory(1.5)).toThrow(RangeError);
+    expect(() => limits.passes(-1)).toThrow(RangeError);
+    expect(() => limits.lanes(Number.NaN)).toThrow(RangeError);
+    expect(() => limits.cost(Number.POSITIVE_INFINITY)).toThrow(RangeError);
 });
 
 test('each refusal has its name and says what is wrong', () => {
@@ -160,7 +178,7 @@ test('each form checks the password it was made of and no other', async () => {
         expect(await read.verifies(PASSWORD), written).toBe(true);
         expect(await read.verifies(Secret.of('correct horse battery staple.'))).toBe(false);
     }
-    expect(await PasswordHash.read(QT, { qtIterations: 1 }).verifies(PASSWORD)).toBe(true);
+    expect(await PasswordHash.read(QT, new Limits(), 1).verifies(PASSWORD)).toBe(true);
     expect(await PasswordHash.read(QT).verifies(PASSWORD)).toBe(false);
 });
 
@@ -173,7 +191,7 @@ test('a hash made with a salt is the one another program makes', async () => {
     for (const [hashing, written] of cases) {
         const made = await PasswordHash.salted(hashing, PASSWORD, counting(16));
         expect(made.written().expose()).toBe(written);
-        expect(made.sameAs(PasswordHash.read(written, { qtIterations: 1 }))).toBe(true);
+        expect(made.sameAs(PasswordHash.read(written, new Limits(), 1))).toBe(true);
         expect(made.sameAs(PasswordHash.read(BCRYPT))).toBe(written === BCRYPT);
     }
 });
@@ -195,7 +213,7 @@ test('a hash is salted with what the source draws, and none without it', async (
 
 test('bcrypt makes no hash of a part of a password', async () => {
     const salt = new Uint8Array(password.SALT_LENGTH);
-    const long = Secret.of('a'.repeat(password.BCRYPT_MOST_BYTES + 1));
+    const long = Secret.of('a'.repeat(password.MOST_BCRYPT_BYTES + 1));
     expect(await refusal(() => PasswordHash.salted(password.BCRYPT, long, salt))).toBe('too_long');
     const nul = Secret.of('pass\0word');
     expect(await refusal(() => PasswordHash.salted(password.BCRYPT, nul, salt))).toBe('nul_byte');

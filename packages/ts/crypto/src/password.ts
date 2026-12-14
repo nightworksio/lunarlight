@@ -18,14 +18,14 @@
 //   caller did not choose; a password is checked as every implementation checks it, on its first
 //   72 bytes.
 // - PBKDF2-HMAC-SHA512 in Qt's form, `@ByteArray(<salt>:<hash>)` in standard base64. The form names
-//   no count of iterations, so it is read with the count the caller's `Reading` gives, 100,000
-//   where it gives none, which is the count such a program checks with. It is worked out by Web
-//   Crypto; Argon2id and bcrypt, which no platform carries, are worked out here.
+//   no count of iterations, so it is read with the count the caller gives, `QT_ITERATIONS` where
+//   it gives none, which is the count such a program checks with. It is worked out by Web Crypto;
+//   Argon2id and bcrypt, which no platform carries, are worked out here.
 //
 // A hash is no password, but whoever holds it can guess against it with no one watching, so it is
 // held as a secret: its string, its JSON and what Node's inspector prints are a redaction, and its
-// written form leaves it only as a `Secret`. A hash that is read is held to the `Reading`'s bounds
-// before anything is worked out, so a stranger's text cannot make a check cost more than the caller
+// written form leaves it only as a `Secret`. A hash that is read is held to its `Limits` before
+// anything is worked out, so a stranger's text cannot make a check cost more than the caller
 // allows.
 
 import {
@@ -36,6 +36,7 @@ import {
     type Random,
     base64,
     byteLength,
+    counts,
     fromBase64,
     utf8,
 } from '@nightworksio/lunarlight-bytes';
@@ -52,9 +53,15 @@ import { bcrypt } from './password/bcrypt.ts';
 export const SALT_LENGTH = 16;
 
 /** The most bytes of a password bcrypt reads. */
-export const BCRYPT_MOST_BYTES = 72;
+export const MOST_BCRYPT_BYTES = 72;
 
-/** The most bytes of a written hash that are read. Every form within the bounds is far shorter. */
+/**
+ * The iterations a Qt hash is made and read at where the caller names no other count: the count a
+ * Qt program checks with.
+ */
+export const QT_ITERATIONS = 100_000;
+
+/** The most bytes of a written hash that are read. Every form within the limits is far shorter. */
 export const MOST_WRITTEN_BYTES = 256;
 
 /** The fewest bytes of salt an Argon2id or a Qt hash is read or made with, as Argon2 takes. */
@@ -126,38 +133,88 @@ export const BCRYPT: Bcrypt = Object.freeze({ name: 'bcrypt', cost: 10 });
 /** Qt's PBKDF2-SHA512 at the 100,000 iterations a Qt program checks it with. */
 export const QT_PBKDF2_SHA512: QtPbkdf2Sha512 = Object.freeze({
     name: 'qt-pbkdf2-sha512',
-    iterations: 100_000,
+    iterations: QT_ITERATIONS,
 });
 
 /**
- * The bounds a hash is read within, and how a Qt hash is read. A hash that is read was written by
- * someone else, and checking a password against it costs what it says: these bounds keep that cost
- * the caller's.
+ * The bounds a hash is read within, as in Rust: Argon2id of at most 256 MiB, 32 passes and 16
+ * lanes, and bcrypt of at most cost 16. A hash that is read was written by someone else, and
+ * checking a password against it costs what it says: these bounds keep that cost the caller's.
+ *
+ * `new Limits()` gives those, and each method that sets a bound answers new limits.
  */
-export interface Reading {
-    /** The most memory of an Argon2id hash, in KiB. */
-    readonly memory: number;
-    /** The most passes of an Argon2id hash. */
-    readonly passes: number;
-    /** The most lanes of an Argon2id hash. */
-    readonly lanes: number;
-    /** The highest cost of a bcrypt hash. */
-    readonly cost: number;
-    /** The iterations a Qt hash is read with. */
-    readonly qtIterations: number;
+export class Limits {
+    readonly #memory: number;
+    readonly #passes: number;
+    readonly #lanes: number;
+    readonly #cost: number;
+
+    /**
+     * Argon2id of at most `memory` KiB, `passes` passes and `lanes` lanes, and bcrypt of at most
+     * `cost`.
+     *
+     * @throws {RangeError} where one is not a whole number, or is negative
+     */
+    constructor(memory = 262_144, passes = 32, lanes = 16, cost = 16) {
+        [this.#memory, this.#passes, this.#lanes, this.#cost] = counts(memory, passes, lanes, cost);
+    }
+
+    /**
+     * The same limits, with Argon2id's memory at most `memory` KiB.
+     *
+     * @throws {RangeError} where it is not a whole number, or is negative
+     */
+    memory(memory: number): Limits {
+        return new Limits(memory, this.#passes, this.#lanes, this.#cost);
+    }
+
+    /**
+     * The same limits, with Argon2id's passes at most `passes`.
+     *
+     * @throws {RangeError} where it is not a whole number, or is negative
+     */
+    passes(passes: number): Limits {
+        return new Limits(this.#memory, passes, this.#lanes, this.#cost);
+    }
+
+    /**
+     * The same limits, with Argon2id's lanes at most `lanes`.
+     *
+     * @throws {RangeError} where it is not a whole number, or is negative
+     */
+    lanes(lanes: number): Limits {
+        return new Limits(this.#memory, this.#passes, lanes, this.#cost);
+    }
+
+    /**
+     * The same limits, with bcrypt's cost at most `cost`.
+     *
+     * @throws {RangeError} where it is not a whole number, or is negative
+     */
+    cost(cost: number): Limits {
+        return new Limits(this.#memory, this.#passes, this.#lanes, cost);
+    }
+
+    /** The most memory of an Argon2id hash that is read, in KiB. */
+    mostMemory(): number {
+        return this.#memory;
+    }
+
+    /** The most passes of an Argon2id hash that is read. */
+    mostPasses(): number {
+        return this.#passes;
+    }
+
+    /** The most lanes of an Argon2id hash that is read. */
+    mostLanes(): number {
+        return this.#lanes;
+    }
+
+    /** The highest cost of a bcrypt hash that is read. */
+    mostCost(): number {
+        return this.#cost;
+    }
 }
-
-/**
- * The bounds by default: Argon2id of at most 256 MiB, 32 passes and 16 lanes, bcrypt of at most
- * cost 16, and a Qt hash read at 100,000 iterations.
- */
-export const READING: Reading = Object.freeze({
-    memory: 262_144,
-    passes: 32,
-    lanes: 16,
-    cost: 16,
-    qtIterations: 100_000,
-});
 
 /** Why a hash is not read or made, by the name a vector expects. */
 export type PasswordReason =
@@ -175,7 +232,7 @@ const SAYS: Readonly<Record<PasswordReason, string>> = {
         'the hash is of a variant or a version not read here: Argon2id is read at version 19',
     too_costly: 'the hash costs more to check than is allowed here',
     invalid: 'no hash is made with these parameters or this salt',
-    too_long: `the password is longer than the ${BCRYPT_MOST_BYTES} bytes bcrypt reads`,
+    too_long: `the password is longer than the ${MOST_BCRYPT_BYTES} bytes bcrypt reads`,
     nul_byte: 'the password holds a NUL, where bcrypt stops reading',
     unsalted: 'no random bytes could be drawn for the salt',
 };
@@ -276,17 +333,17 @@ function copied(hashing: Hashing): Hashing {
     }
 }
 
-/** Whether a hash costs no more than `reading` allows. */
-function within(hashing: Hashing, reading: Reading): boolean {
+/** Whether a hash costs no more than `limits` allow. */
+function within(hashing: Hashing, limits: Limits): boolean {
     switch (hashing.name) {
         case 'argon2id':
             return (
-                hashing.memory <= reading.memory &&
-                hashing.passes <= reading.passes &&
-                hashing.lanes <= reading.lanes
+                hashing.memory <= limits.mostMemory() &&
+                hashing.passes <= limits.mostPasses() &&
+                hashing.lanes <= limits.mostLanes()
             );
         case 'bcrypt':
-            return hashing.cost <= reading.cost;
+            return hashing.cost <= limits.mostCost();
         case 'qt-pbkdf2-sha512':
             return true;
     }
@@ -463,16 +520,20 @@ export class PasswordHash extends HoldsSecret {
     }
 
     /**
-     * The hash `text` writes, in any of the three forms, held to the bounds of {@link READING},
-     * each moved where `reading` names it, with a Qt hash read at its iterations.
+     * The hash `text` writes, in any of the three forms, held to `limits`, with a Qt hash read at
+     * `qtIterations`, for a program that checks it with another count than {@link QT_ITERATIONS}:
+     * the form names none.
      *
      * @throws {PasswordError} `malformed` where the text is none of the forms or is longer than
      *   {@link MOST_WRITTEN_BYTES}, `unsupported` where it is a form of another variant or
      *   version, `invalid` where no hash is made with its parameters, salt or hash, and
-     *   `too_costly` where it costs more than the bounds allow. They are asked in that order.
+     *   `too_costly` where it costs more than the limits allow. They are asked in that order.
      */
-    static read(text: string, reading: Partial<Reading> = {}): PasswordHash {
-        const bounds: Reading = { ...READING, ...reading };
+    static read(
+        text: string,
+        limits: Limits = new Limits(),
+        qtIterations: number = QT_ITERATIONS,
+    ): PasswordHash {
         if (byteLength(text) > MOST_WRITTEN_BYTES) {
             throw new PasswordError('malformed');
         }
@@ -482,7 +543,7 @@ export class PasswordHash extends HoldsSecret {
         } else if (text.startsWith('$2')) {
             read = bcryptRead(text.slice('$2'.length));
         } else if (text.startsWith('@ByteArray(')) {
-            read = qtRead(text.slice('@ByteArray('.length), bounds.qtIterations);
+            read = qtRead(text.slice('@ByteArray('.length), qtIterations);
         } else {
             throw new PasswordError('malformed');
         }
@@ -492,7 +553,7 @@ export class PasswordHash extends HoldsSecret {
         ) {
             throw new PasswordError('invalid');
         }
-        if (!within(read.hashing, bounds)) {
+        if (!within(read.hashing, limits)) {
             throw new PasswordError('too_costly');
         }
         return new PasswordHash(read);
@@ -537,7 +598,7 @@ export class PasswordHash extends HoldsSecret {
         let length = ARGON2_HASH_BYTES;
         let saltFits = saltBetween(salt.length);
         if (hashing.name === 'bcrypt') {
-            if (bytes.length > BCRYPT_MOST_BYTES) {
+            if (bytes.length > MOST_BCRYPT_BYTES) {
                 throw new PasswordError('too_long');
             }
             if (bytes.includes(0)) {

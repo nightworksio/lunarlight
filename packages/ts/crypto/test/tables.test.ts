@@ -30,24 +30,25 @@ test('an ML-DSA key is as long, and a tag number as large, as the Rust crate rea
 });
 
 test('a password’s hash is made and read within the bounds the Rust crate holds it to', () => {
-    const { ARGON2ID, BCRYPT, QT_PBKDF2_SHA512, READING } = password;
+    const { ARGON2ID, BCRYPT, QT_PBKDF2_SHA512 } = password;
+    const limits = new password.Limits();
+    expect(QT_PBKDF2_SHA512.iterations).toBe(password.QT_ITERATIONS);
     expect(tables('crypto')['PASSWORD']).toEqual({
         argon2id: { lanes: ARGON2ID.lanes, memory: ARGON2ID.memory, passes: ARGON2ID.passes },
         bcrypt_cost: BCRYPT.cost,
-        bcrypt_most_bytes: password.BCRYPT_MOST_BYTES,
         fewest_hash_bytes: password.FEWEST_HASH_BYTES,
         fewest_salt_bytes: password.FEWEST_SALT_BYTES,
+        limits: {
+            cost: limits.mostCost(),
+            lanes: limits.mostLanes(),
+            memory: limits.mostMemory(),
+            passes: limits.mostPasses(),
+        },
+        most_bcrypt_bytes: password.MOST_BCRYPT_BYTES,
         most_hash_bytes: password.MOST_HASH_BYTES,
         most_salt_bytes: password.MOST_SALT_BYTES,
         most_written_bytes: password.MOST_WRITTEN_BYTES,
-        qt_iterations: QT_PBKDF2_SHA512.iterations,
-        reading: {
-            cost: READING.cost,
-            lanes: READING.lanes,
-            memory: READING.memory,
-            passes: READING.passes,
-            qt_iterations: READING.qtIterations,
-        },
+        qt_iterations: password.QT_ITERATIONS,
         salt_length: password.SALT_LENGTH,
     });
 });

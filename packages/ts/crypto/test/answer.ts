@@ -544,33 +544,32 @@ async function passwordMade(input: Fields): Promise<string> {
     }
     const written = made.written().expose();
     const iterations =
-        hashing.name === 'qt-pbkdf2-sha512' ? { qtIterations: hashing.iterations } : {};
-    if (!password.PasswordHash.read(written, iterations).sameAs(made)) {
+        hashing.name === 'qt-pbkdf2-sha512' ? hashing.iterations : password.QT_ITERATIONS;
+    if (!password.PasswordHash.read(written, new password.Limits(), iterations).sameAs(made)) {
         throw new TypeError('the hash made is not read back as itself');
     }
     return written;
 }
 
-/** The names `password/check/` gives the bounds a hash is read within, and their names here. */
-const BOUNDS = {
-    memory: 'memory',
-    passes: 'passes',
-    lanes: 'lanes',
-    cost: 'cost',
-    qt_iterations: 'qtIterations',
-} as const;
+/** The names `password/check/` gives the bounds a hash is read within, each one's setter here. */
+const BOUNDS = ['memory', 'passes', 'lanes', 'cost'] as const;
 
 /**
  * What `password/check/` answers: how the hash was made, whether the password checks against it,
- * and the hash written back.
+ * and the hash written back. The case reads it within the default limits, each moved where it
+ * names it, and a Qt hash at the iterations it names or the default.
  */
 async function passwordChecked(input: Fields): Promise<unknown> {
-    const given = fields(input['reading'] ?? {}, Object.keys(BOUNDS));
-    const reading: Partial<Record<keyof password.Reading, number>> = {};
-    for (const [name, value] of Object.entries(given)) {
-        reading[BOUNDS[name as keyof typeof BOUNDS]] = Number(value);
+    const given = fields(input['reading'] ?? {}, [...BOUNDS, 'qt_iterations']);
+    let limits = new password.Limits();
+    for (const bound of BOUNDS) {
+        if (given[bound] !== undefined) {
+            limits = limits[bound](Number(given[bound]));
+        }
     }
-    const read = password.PasswordHash.read(text(input['written']), reading);
+    const qt = given['qt_iterations'];
+    const iterations = qt === undefined ? password.QT_ITERATIONS : Number(qt);
+    const read = password.PasswordHash.read(text(input['written']), limits, iterations);
     return {
         hashing: read.hashing(),
         verifies: await read.verifies(Secret.of(text(input['password']))),
