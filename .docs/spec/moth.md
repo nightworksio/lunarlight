@@ -133,8 +133,8 @@ An application is built with `App::new(context)` and its builders:
 - **Routes.** A method and a template of `http`'s, and a handler. The
   router is Moth's own, over `http` crate types, with no outside router in
   the core.
-- **Scheduled jobs.** A schedule of `schedule`'s, and a handler; each host
-  maps it to its own trigger.
+- **Scheduled jobs.** A name, a schedule of `schedule`'s, and a handler;
+  each host maps it to its own trigger.
 - **Queues.** A queue's name, the type of its messages, and a handler;
   a failed message is tried again by `backoff`'s and `pace`'s rules, and
   set aside after its last try.
@@ -144,6 +144,14 @@ An application is built with `App::new(context)` and its builders:
 - **Commands.** The same application built as a command-line program, for
   migrations, administration and a tool's own commands, with `clap` in
   `moth-cli`.
+
+The core names no feature crate. A feature crate adds to an application
+through an extension trait of its own, `app.queue(consumer)` of
+`moth-queue` and `app.migrate(migrator, migrations)` of `moth-sql`, and
+keeps what it adds beside the application, one value of each type, which
+a host reads by its type as it sets up and never while a request is
+answered; `moth-queue` keeps the consumers of its queues so, and
+`moth-sql` runs the migrations as a start step.
 
 ### Routes and handlers
 
@@ -172,18 +180,34 @@ An application is built with `App::new(context)` and its builders:
   An extractor reads the request and the context and does not wait.
 - The extractors: a `Part<T>` of the context, which the context
   `Holds<T>`; the context whole; the `Path`'s values, each decoded
-  strictly; the `Query`, read as a form, `+` a space; the `Body` as bytes
-  or as `Text`; and the method, the target, the version and the headers,
-  as the `http` crate holds them, or the headers as `http`'s received
-  ones, for a verifier.
+  strictly; the `Query`, read as `http`'s form reads one, `+` a space,
+  within its bound on fields, and refused where a name or a value does
+  not decode to text, or where a name the handler reads one value of is
+  given twice; the `Body` as bytes, as `Text` or as `Json` of a type of
+  the application's; and the method, the target, the version and the
+  headers, as the `http` crate holds them, or the headers as `http`'s
+  received ones, for a verifier.
+- A `Json` body is taken from a request whose one `Content-Type` is JSON,
+  so that a form another site posts is not read as one. It is read as a
+  stranger's text is, through `json`'s parser, within the depth, the
+  length and the members the application's limits give and each member
+  named once, and then into the application's type through `json`'s
+  strict reader, which reads a struct from an object alone.
 - A handler answers with a text (`200`, `text/plain`), bytes (`200`,
-  `application/octet-stream`), a status, a response, nothing (`204`), a
+  `application/octet-stream`), `Json` of a type of the application's
+  (`200`, `application/json`), a status, a response, nothing (`204`), a
   status beside an answer, a `Refusal`, or a `Result` of them.
 - Each refusal is its own kind with its own status: `not_found` (404),
   `method_not_allowed` (405), `parameter`, `query`, `missing`,
-  `unreadable` and `text` (400), `too_large` (413), and `unnamed` (500), a
-  handler that asks for a parameter its route does not name. Each names a parameter and
-  never a value the request wrote, and explains itself as a problem.
+  `repeated`, `unreadable` and `text` (400), `json` (400, and 413 where
+  the body passes a bound), `too_large` (413), `media` (415), a body
+  that is not of the type the handler reads, `unfit` (422), a JSON body
+  that is not of the application's type, `unverified` (as below),
+  `unnamed` (500), a handler that asks for a parameter its route does
+  not name, `unwritten` (500), an answer that cannot be written as JSON,
+  and `unhooked` (500), a handler that asks for a webhook's delivery on a
+  route that verifies none. Each names a parameter and never a value the
+  request wrote, and explains itself as a problem.
 
 ## The pipeline
 
@@ -197,8 +221,9 @@ on for each part below):
   refusal answers under the code the application names for it, or else
   as `about:blank`, the status's reason its title, the refusal's sentence
   its detail and its kind beside it. Without the part, each answers by
-  its status alone. A document is written through `json`'s quoting and
-  holds the members a problem's own serialisation holds, in its order.
+  its status alone. A problem's document is the one `problem` writes of
+  it, and a refusal's of `about:blank` is written through `json`'s
+  quoting.
 - **Request ids and logs.** Every request carries an id, answered in a
   header (`x-request-id` unless the application names another). The id a
   request arrives with is kept where it is the one such header and a token
@@ -213,7 +238,9 @@ on for each part below):
 - **A body limit.** A body longer than the limit, 1 MiB unless the
   application sets its own, or a `Content-Length` that announces one, is
   refused `too_large` before the request is routed, and the limit is what
-  a host reads of a body before it hands the request over.
+  a host reads of a body before it hands the request over. A `Json` body
+  is held to `json`'s bounds as well, which the application sets beside
+  it.
 - **Auth.** Bearer tokens checked by `token`; sign-in by OAuth and OpenID
   Connect through `oauth` and `webhook`'s ID tokens; passkeys through
   `webauthn`; sessions in a cookie of `http`'s, with a CSRF check on every
@@ -234,6 +261,50 @@ on for each part below):
   The start's own error names the step and not the error's words, which
   may quote what the step connected to; explained as a problem, they are
   its detail, withheld as every problem's detail is.
+
+### Scheduled jobs
+
+- A job is a name, a schedule of `schedule`'s, a cron expression read on
+  a zone's wall clock, and an `async fn` of the context and what fired
+  it: the job's name, the instant it was due at and a logger. A name is
+  the application's once; a second job of it is refused as `repeated`.
+- The core keeps no clock and no timer. A host reads the application's
+  jobs and maps each to a trigger of its own, a platform's cron or a
+  timer it sleeps on; it asks which jobs are due in a stretch, in the
+  order of their instants and then of the jobs, or which is due first,
+  and fires a job by its name with the instant it was due at, so that a
+  run that is late does the work of its own instant. Instants are the
+  standard library's at that boundary.
+- A run is logged as run or as failed. A job the application does not
+  have is `unknown`, and one whose work failed is `failed`, its error
+  kept as the source; the error's own words name the job and not the
+  fault's, which may quote what it connected to, and its log line is the
+  same. Each explains itself as a problem, the fault its detail.
+
+### Inbound webhooks
+
+- A webhook route is a `POST` whose request is checked by `webhook`
+  before any extractor reads it: the vendor's scheme, the keys that are
+  active, the `crypto` port that checks a signature and the clock a
+  signed time is judged by. A vendor that signs the address it sends to
+  is checked against the origin it was given, never one the request's
+  `Host` names. The body is checked as it was received, byte for byte,
+  and the handler then reads it as any other does, with what was proven
+  as an argument; a handler of another route that asks for that is
+  refused as `unhooked`, and what was proven is carried under a type of
+  the core's own, so that no host can put one beside a request.
+- A delivery that fails reaches no handler and is refused as
+  `unverified`: `403`, `500` where the application's keys or its
+  address can verify none, and `503` where the store of deliveries did
+  not answer, so that the vendor sends it again. Its answer says that it
+  was refused and never why, which would help whoever forged it; its log
+  line and its problem's detail, withheld as every problem's is, say why.
+- A webhook that remembers what it verified refuses a delivery sent
+  again: each delivery verified is kept in a `Seen` store, under the id
+  its vendor signed or a digest of all it signed, for as long as the
+  application says and never less than its signed time is accepted,
+  before its handler runs. A handler that fails tries again on its own,
+  as the vendor's next attempt of the same delivery is refused.
 
 ## Data
 
@@ -288,8 +359,9 @@ its own.
   migration as begun before it runs it, reports one that fails as begun,
   and runs none until an operator has repaired it as undone or as done.
 - **From a command or at start.** An application runs its migrations as
-  it starts, before it serves, and `moth-cli` runs them, says where each
-  stands and repairs one from a command, each through the same runner.
+  it starts, before it serves, as a start step `app.migrate` adds, and
+  `moth-cli` runs them, says where each stands and repairs one from a
+  command, each through the same runner.
 
 ## Queues
 
@@ -299,7 +371,9 @@ id, and handed to its queue's handler with that id and the number of its
 try. The handler answers that the work was done, that it failed in a way
 that may pass, naming its wait or not, or that it never will; a handler
 whose work was a request answers as `pace` decides whether that request
-would be sent again.
+would be sent again. An application adds a consumer for each queue with
+`app.queue`, a queue's name taken once, and a host reads the consumers
+it was given and hands each batch its queue delivers to its consumer.
 
 A message that failed in a way that may pass is tried again after
 `backoff`'s doubling wait, spread at random, or after the wait it named.
