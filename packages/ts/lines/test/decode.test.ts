@@ -332,3 +332,38 @@ test('a lone nul is utf-8 where no first character is named', () => {
     const beyond = new Decoding(64).startingWith('\u0080');
     expect(refused(beyond, bytes([0x80, 0, 0x61, 0]))).toEqual(['not_utf8', 0, 1]);
 });
+
+test('half of a mark of utf-16 is no mark', () => {
+    const marked = new Decoding(64).utf16();
+    expect(refused(marked, bytes([0xff, 0x41]))).toEqual(['not_utf8', 0, 1]);
+    expect(refused(marked, bytes([0xfe, 0x41]))).toEqual(['not_utf8', 0, 1]);
+    expect(refused(marked, bytes([0x41, 0xfe]))).toEqual(['not_utf8', 1, 1]);
+    expect(refused(marked, bytes([0x41, 0xff]))).toEqual(['not_utf8', 1, 1]);
+});
+
+test('the first character tells utf-16 only beside a zero', () => {
+    const told = new Decoding(64).startingWith('a');
+    expect(decoded(told, bytes('ba'))).toEqual(['ba', 'utf-8', false]);
+    expect(decoded(told, bytes('ab'))).toEqual(['ab', 'utf-8', false]);
+    // Two characters are no first character, though the first of them is one byte of ascii.
+    expect(decoded(new Decoding(64).startingWith('<<'), bytes('<', [0]))).toEqual([
+        '<\u0000',
+        'utf-8',
+        false,
+    ]);
+});
+
+test('only a high half of a surrogate pair leads one', () => {
+    const marked = new Decoding(64).utf16();
+    // A character before a low half, and a low half before another.
+    expect(refused(marked, bytes([0xfe, 0xff, 0, 0x41, 0xdc, 0]))).toEqual([
+        'lone_surrogate',
+        4,
+        1,
+    ]);
+    expect(refused(marked, bytes([0xfe, 0xff, 0xdc, 0, 0xdc, 0]))).toEqual([
+        'lone_surrogate',
+        2,
+        1,
+    ]);
+});

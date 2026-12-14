@@ -32,14 +32,28 @@ function parts(measure: Measure, text: string): Iterable<unknown> {
     return measure === 'chars' ? text : GRAPHEMES.segment(text);
 }
 
-/** How many of `items` there are, counted no further than one past `most`. */
-function countedTo(items: Iterable<unknown>, most: number): number {
+/** How many of `items` there are. */
+function countOf(items: Iterable<unknown>): number {
     const iterator = items[Symbol.iterator]();
     let count = 0;
-    while (count <= most && iterator.next().done !== true) {
+    while (iterator.next().done !== true) {
         count++;
     }
     return count;
+}
+
+/**
+ * Whether there are no more of `items` than `most`, taken no further than one past it, so a long
+ * text is refused for what it costs to count to the limit.
+ */
+function within(items: Iterable<unknown>, most: number): boolean {
+    const iterator = items[Symbol.iterator]();
+    for (let left = most; left >= 0; left--) {
+        if (iterator.next().done === true) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /**
@@ -53,7 +67,7 @@ export function measured(text: string, measure: Measure): number {
         case 'utf16':
             return text.length;
         default:
-            return countedTo(parts(measure, text), Infinity);
+            return countOf(parts(measure, text));
     }
 }
 
@@ -68,6 +82,6 @@ export function fits(text: string, measure: Measure, most: number): boolean {
         case 'utf16':
             return text.length <= most;
         default:
-            return countedTo(parts(measure, text), most) <= most;
+            return within(parts(measure, text), most);
     }
 }

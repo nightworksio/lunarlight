@@ -41,8 +41,10 @@ export class Lines {
         this.#starts = Array.from(linesIn(this.#bytes, ends), (line) => line.whole[0]);
         let before: Counts = { byte: 0, char: 0, utf16: 0 };
         this.#steps = [before];
-        for (let at = 0; at < this.#bytes.length; at += STEP) {
-            const chunk = this.#bytes.subarray(at, at + STEP);
+        // The counts before each whole step: no offset is past the end of the text, so the step an
+        // offset falls in starts after whole steps alone.
+        for (let at = STEP; at <= this.#bytes.length; at += STEP) {
+            const chunk = this.#bytes.subarray(at - STEP, at);
             before = {
                 byte: before.byte + chunk.length,
                 char: before.char + counted('char', chunk),

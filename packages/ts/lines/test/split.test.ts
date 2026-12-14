@@ -147,6 +147,9 @@ test('a text fits up to and at its limit and not past it', () => {
         expect(fits(MIXED, measure, length - 1), measure).toBe(false);
         expect(fits('', measure, 0), measure).toBe(true);
         expect(fits('a', measure, 0), measure).toBe(false);
+        expect(fits('', measure, -1), measure).toBe(false);
+        expect(fits('ab', measure, 1.5), measure).toBe(false);
+        expect(fits('a', measure, 1.5), measure).toBe(true);
     }
 });
 
