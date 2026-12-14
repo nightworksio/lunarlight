@@ -56,6 +56,11 @@ def shown(value: Any) -> list[str]:
     ]
 
 
+def extend(base: type) -> type:
+    """A class made from ``base`` only for the refusal of making it."""
+    return type(f"Extended{base.__name__}", (base,), {})
+
+
 def every() -> list[Any]:
     secret = Secret(VALUE)
     named = Secret.named("STRIPE", VALUE)
@@ -116,13 +121,13 @@ def test_a_secret_is_not_changed_nor_extended() -> None:
     with pytest.raises(AttributeError):
         del secret._name
     with pytest.raises(TypeError):
-        type("Shown", (Secret,), {})
+        extend(Secret)
 
     address = Login("postgres", f"app:{VALUE}", "@db/app")
     with pytest.raises(AttributeError):
         address._rest = "x"
     with pytest.raises(TypeError):
-        type("Opened", (Login,), {})
+        extend(Login)
 
 
 def test_the_value_leaves_through_expose() -> None:
