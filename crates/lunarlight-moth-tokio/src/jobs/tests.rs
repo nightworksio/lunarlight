@@ -253,7 +253,8 @@ async fn a_stop_cuts_a_wait_and_no_run_begins_after_it() {
 
 #[tokio::test]
 async fn a_schedule_that_fires_no_more_ends_its_job_with_a_warning() {
-    let clock = FakeClock::at(at("9999-12-31T23:59:30Z"));
+    // Past the last minute an instant can be: the next is past the end of time.
+    let clock = FakeClock::at(at("9999-12-30T22:00:00.5Z"));
     let timer = FakeTimer::new(&clock);
     let (stop, told) = watch::channel(false);
     let job = scheduled("last", "* * * * *", &clock, stop, usize::MAX, DONE);
