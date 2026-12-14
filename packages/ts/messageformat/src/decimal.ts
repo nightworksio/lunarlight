@@ -27,7 +27,7 @@ export type SignDisplay = 'auto' | 'always' | 'exceptZero' | 'negative' | 'never
  */
 export const DIGITS = 400;
 
-/** A position no number reaches: the bound of ICU4X's, which a number never comes near. */
+/** The highest position ICU4X holds, in 16 bits. */
 const MOST = 32767;
 
 /** The largest 128-bit signed integer, which the Rust engine adds numbers in. */
@@ -60,7 +60,7 @@ export class Decimal {
         if (!Decimal.isNumber(text)) {
             return undefined;
         }
-        const number = Decimal.read(text.replaceAll('+', ''));
+        const number = Decimal.read(text);
         if (number === undefined) {
             return undefined;
         }
@@ -87,37 +87,21 @@ export class Decimal {
         if (digits.startsWith('-')) {
             number.sign = '-';
         }
-        const whole = digits.replace(/^-?0*/, '');
-        number.#upper = Math.max(whole.length - 1, 0);
+        const whole = digits.slice(number.sign.length);
+        number.#upper = whole.length - 1;
         number.#magnitude = number.#upper;
         number.#digits = Array.from(trimmedEnd(whole, '0'), Number);
         return number;
     }
 
     /**
-     * The shortest number that is `number`, as Rust writes a float: without an exponent, and `-0`
-     * for the zero below zero. Nothing for infinity and what is no number.
+     * The shortest number that is `number`, as Rust writes a float, and `-0` for the zero below
+     * zero. Nothing for infinity and what is no number, which are written as no number is.
      */
     static float(number: number): Decimal | undefined {
-        if (!Number.isFinite(number)) {
-            return undefined;
-        }
-        // The fewest digits that are read back as the float, which are the digits nearest to it.
-        const [mantissa = '', exponent = ''] = Math.abs(number).toExponential().split('e');
-        const negative = number < 0 || Object.is(number, -0);
-        const digits = trimmedEnd(mantissa.replace('.', ''), '0');
-        const point = Number(exponent) + 1;
-        let plain: string;
-        if (digits === '') {
-            plain = '0';
-        } else if (point <= 0) {
-            plain = `0.${'0'.repeat(-point)}${digits}`;
-        } else if (point >= digits.length) {
-            plain = digits + '0'.repeat(point - digits.length);
-        } else {
-            plain = `${digits.slice(0, point)}.${digits.slice(point)}`;
-        }
-        return Decimal.number((negative ? '-' : '') + plain);
+        // JavaScript writes the fewest digits that are read back as the float, as Rust does, though
+        // with an exponent where the float is very large or very small, which a number may have.
+        return Decimal.number(Object.is(number, -0) ? '-0' : String(number));
     }
 
     /** A number as ICU4X reads one, with a sign, a point and an exponent, and with every zero that is written. */
@@ -128,34 +112,32 @@ export class Decimal {
             number.sign = '-';
             text = text.slice(1);
         }
-        const e = text.search(/[eE]/);
-        const written = e < 0 ? text : text.slice(0, e);
-        const exponent = e < 0 ? undefined : text.slice(e + 1);
-        const dot = written.indexOf('.');
-        const point = dot < 0 ? written.length : dot;
-        const whole = written.slice(0, point);
-        const fraction = written.slice(point + 1);
-        if (whole.length > MOST + 1 || fraction.length > MOST + 1) {
+        // An exponent may have a `+`, which `Number` reads.
+        const [written, exponent] = text.split(/[eE]/) as [string, string?];
+        const [whole, fraction = ''] = written.split('.') as [string, string?];
+        // ICU4X holds a position in 16 bits, so more digits after the point are no number. More
+        // before it are too many for a message whatever its exponent is.
+        if (fraction.length > MOST + 1) {
             return undefined;
         }
-        number.#upper = Math.max(whole.length - 1, 0);
+        number.#upper = whole.length - 1;
         number.#lower = -fraction.length;
         const all = whole + fraction;
         const first = all.search(/[^0]/);
         if (first < 0) {
-            return exponent === undefined ? number : undefined;
+            // ICU4X reads a zero without its exponent.
+            return number;
         }
         number.#digits = Array.from(trimmedEnd(all.slice(first), '0'), Number);
         number.#magnitude = whole.length - 1 - first;
         if (exponent !== undefined) {
             const power = Number(exponent);
-            if (Math.abs(power) > MOST) {
+            // A power, and the last zero that is written, past the 16 bits ICU4X holds them in make
+            // it no number.
+            if (power > MOST || number.#lower + power < -MOST - 1) {
                 return undefined;
             }
             number.multiplyPow10(power);
-            if (number.#magnitude > 0) {
-                number.#upper = number.#magnitude;
-            }
             const end = number.end();
             if (end < 0) {
                 number.#lower = end;
@@ -189,22 +171,11 @@ export class Decimal {
         return this.#digits.length === 0 ? 0 : this.#magnitude - this.#digits.length + 1;
     }
 
+    /** Moves the number by `delta` places, which `read` holds within what ICU4X holds. */
     multiplyPow10(delta: number): void {
-        if (this.#upper + delta > MOST || this.#lower + delta < -MOST - 1) {
-            // Past what ICU4X holds, the number is zero.
-            this.#digits = [];
-            this.#magnitude = 0;
-            this.#upper = 0;
-            this.#lower = 0;
-            return;
-        }
-        if (delta > 0) {
-            this.#upper += delta;
-            this.#lower = Math.min(0, this.#lower + delta);
-        } else if (delta < 0) {
-            this.#lower += delta;
-            this.#upper = Math.max(0, this.#upper + delta);
-        }
+        // The zeros that are written move with the digits, and the ones are always written.
+        this.#upper = Math.max(0, this.#upper + delta);
+        this.#lower = Math.min(0, this.#lower + delta);
         if (this.#digits.length > 0) {
             this.#magnitude += delta;
         }
@@ -229,11 +200,9 @@ export class Decimal {
         }
     }
 
-    /** Writes zeros after the digits down to `position`. */
+    /** Writes zeros after the digits down to `position`, after `trimEnd` has left them out. */
     padEnd(position: number): void {
-        if (position <= 0) {
-            this.#lower = Math.min(position, this.end());
-        }
+        this.#lower = Math.min(position, this.#lower);
     }
 
     /** The number without the zeros that change nothing. */
@@ -256,8 +225,8 @@ export class Decimal {
      */
     plus(other: number): Decimal | undefined {
         const written = this.toString();
-        const dot = written.indexOf('.');
-        const power = dot < 0 ? 0 : written.length - dot - 1;
+        // As many digits as are written after the point.
+        const power = -this.#lower;
         // The other number is shifted by a power of ten, which a 128-bit integer holds to 10^38.
         if (power > 38) {
             return undefined;
@@ -334,7 +303,7 @@ export class Decimal {
 
     /** The digit at `position`. */
     #digit(position: number): number {
-        return position > this.#magnitude ? 0 : (this.#digits[this.#magnitude - position] ?? 0);
+        return this.#digits[this.#magnitude - position] ?? 0;
     }
 
     /** Whether what is after the digit at `position` is below half of 1 there (-1), half (0) or above it (1). */
@@ -390,8 +359,9 @@ export class Decimal {
         );
     }
 
-    /** The digits that are kept at `position`, with zeros where there are none. */
+    /** The digits that are kept at `position`, with zeros where there are none, and none above the first. */
     #kept(position: number): number[] {
+        // A length below zero is none.
         const kept = this.#magnitude - position + 1;
         return Array.from({ length: kept }, (_, at) => this.#digits[at] ?? 0);
     }
@@ -403,8 +373,9 @@ export class Decimal {
         if (this.#isRounded(position, increment)) {
             return;
         }
-        if (position > this.#magnitude) {
-            // The position is above the first digit: the number is the increment there.
+        if (position > this.#magnitude || (increment === 25 && position === this.#magnitude)) {
+            // The position is above the first digit, or a quarter is asked of the first digit
+            // alone: the number is the increment there.
             this.#digits = increment === 25 ? [2, 5] : [increment];
             this.#magnitude = increment === 25 ? position + 1 : position;
             this.#upper = Math.max(this.#upper, this.#magnitude);
@@ -421,9 +392,8 @@ export class Decimal {
                 digits[last] = at(last) < 5 ? 5 : 10;
                 break;
             case 25:
-                if (this.#quarterUp(digits)) {
-                    return;
-                }
+                // 100 carries into the digit before.
+                digits.splice(-2, 2, ...quarter(quarters(digits) + 1));
                 last--;
                 break;
             default:
@@ -440,41 +410,18 @@ export class Decimal {
     #carry(digits: number[], last: number): void {
         const at = (index: number): number => item(digits, index, 0);
         let index = last;
-        for (; index >= 0 && at(index) >= 10; index--) {
+        while (at(index) >= 10) {
             digits[index] = 0;
-            if (index > 0) {
-                digits[index - 1] = at(index - 1) + 1;
+            index--;
+            if (index < 0) {
+                this.#digits = [1];
+                this.#magnitude++;
+                this.#upper = Math.max(this.#upper, this.#magnitude);
+                return;
             }
-        }
-        if (index < 0) {
-            this.#digits = [1];
-            this.#magnitude++;
-            this.#upper = Math.max(this.#upper, this.#magnitude);
-            return;
+            digits[index] = at(index) + 1;
         }
         this.#digits = trimmed(digits);
-    }
-
-    /**
-     * Raises the last two of `digits` to the quarter above them, and says whether that is the
-     * number: not where they carry into the digit before, as 0.80 does into 1.00.
-     */
-    #quarterUp(digits: number[]): boolean {
-        if (digits.length === 1) {
-            this.#digits = [2, 5];
-            this.#magnitude++;
-            this.#upper = Math.max(this.#upper, this.#magnitude);
-            return true;
-        }
-        const last = digits.length - 1;
-        const both = item(digits, last - 1, 0) * 10 + item(digits, last, 0);
-        if (both < 75) {
-            [digits[last - 1], digits[last]] = quarter(Math.floor(both / 25) + 1);
-            this.#digits = trimmed(digits);
-            return true;
-        }
-        [digits[last - 1], digits[last]] = [10, 0];
-        return false;
     }
 
     /** Rounds toward zero. */
@@ -484,20 +431,16 @@ export class Decimal {
         if (this.#isRounded(position, increment)) {
             return;
         }
-        if (position > this.#magnitude) {
-            this.#digits = [];
-            this.#magnitude = 0;
-            return;
-        }
+        // Above the first digit none is kept, and the number is zero.
         const digits = this.#kept(position);
-        const last = digits.length - 1;
-        const at = (index: number): number => item(digits, index, 0);
+        const last = item(digits, digits.length - 1, 0);
         if (increment === 2) {
-            digits[last] = at(last) & 0xfe;
+            digits.splice(-1, 1, last & 0xfe);
         } else if (increment === 5) {
-            digits[last] = at(last) < 5 ? 0 : 5;
+            digits.splice(-1, 1, last < 5 ? 0 : 5);
         } else if (increment === 25) {
-            quarterDown(digits);
+            // One digit alone is below a quarter, and so two zeros.
+            digits.splice(-2, 2, ...quarter(quarters(digits)));
         }
         this.#digits = trimmed(digits);
         if (this.#digits.length === 0) {
@@ -541,27 +484,22 @@ export class Decimal {
     }
 }
 
-/** The digits without the zeros at their end. */
-/** The two digits of `quarters` quarters of a hundred: 00, 25, 50 or 75. */
+/** How many whole quarters of a hundred the last two of `digits` are, or the one of them. */
+function quarters(digits: readonly number[]): number {
+    const last = digits.length - 1;
+    return Math.floor((item(digits, last - 1, 0) * 10 + item(digits, last, 0)) / 25);
+}
+
+/** The two digits of `quarters` quarters of a hundred: 00, 25, 50 or 75, and 100 as ten and zero. */
 function quarter(quarters: number): [number, number] {
     const value = quarters * 25;
     return [Math.floor(value / 10), value % 10];
 }
 
-/** `digits` with their last two lowered to the quarter below them, or the one digit to zero. */
-function quarterDown(digits: number[]): void {
-    const last = digits.length - 1;
-    if (last === 0) {
-        digits[0] = 0;
-        return;
-    }
-    const both = item(digits, last - 1, 0) * 10 + item(digits, last, 0);
-    [digits[last - 1], digits[last]] = quarter(Math.floor(both / 25));
-}
-
+/** The digits without the zeros at their end. */
 function trimmed(digits: number[]): number[] {
     let end = digits.length;
-    while (end > 0 && digits[end - 1] === 0) {
+    while (digits[end - 1] === 0) {
         end--;
     }
     return digits.slice(0, end);

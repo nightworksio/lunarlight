@@ -18,6 +18,11 @@ const ROUNDING: readonly (readonly [string, string, number, Mode, number, string
     ['half expand', '1.25', -1, 'halfExpand', 1, '1.3'],
     ['half trunc', '1.25', -1, 'halfTrunc', 1, '1.2'],
     ['half trunc above half', '1.251', -1, 'halfTrunc', 1, '1.3'],
+    ['half trunc, half above an odd digit', '1.35', -1, 'halfTrunc', 1, '1.3'],
+    ['half even above half', '1.26', -1, 'halfEven', 1, '1.3'],
+    ['half even below half, after an odd digit', '1.31', -1, 'halfEven', 1, '1.3'],
+    ['expand at the first digit', '1.5', 0, 'expand', 1, '2'],
+    ['expand above the first digit to its ten', '7', 1, 'expand', 1, '10'],
     ['expand', '1.21', -1, 'expand', 1, '1.3'],
     ['trunc', '1.29', -1, 'trunc', 1, '1.2'],
     ['ceil below zero', '-1.21', -1, 'ceil', 1, '-1.2'],
@@ -49,6 +54,11 @@ const ROUNDING: readonly (readonly [string, string, number, Mode, number, string
     ['by 5, half to the even multiple below', '1.25', -1, 'halfEven', 5, '1.0'],
     ['by 5, half to the even multiple above', '1.75', -1, 'halfEven', 5, '2.0'],
     ['by 5, above half', '1.4', -1, 'halfExpand', 5, '1.5'],
+    ['by 5, below half past five', '1.61', -1, 'halfExpand', 5, '1.5'],
+    ['by 5, rounded at five, expand', '1.5', -1, 'expand', 5, '1.5'],
+    ['by 5, rounded far above', '1.4', -2, 'expand', 5, '1.40'],
+    ['by 5, expand from five', '1.55', -1, 'expand', 5, '2.0'],
+    ['by 5, trunc from five', '1.55', -1, 'trunc', 5, '1.5'],
     ['by 5, expand to five', '1.2', -1, 'expand', 5, '1.5'],
     ['by 5, expand to ten', '1.6', -1, 'expand', 5, '2.0'],
     ['by 5, trunc to five', '1.6', -1, 'trunc', 5, '1.5'],
@@ -56,6 +66,15 @@ const ROUNDING: readonly (readonly [string, string, number, Mode, number, string
     ['by 5, rounded already', '1.5', -1, 'trunc', 5, '1.5'],
     ['by 5, above the first digit', '0.007', -1, 'expand', 5, '0.5'],
     ['by 25, below half', '1.3', -2, 'halfExpand', 25, '1.25'],
+    ['by 25, above half', '1.38', -2, 'halfExpand', 25, '1.50'],
+    ['by 25, half, and above it a digit further', '1.126', -2, 'halfTrunc', 25, '1.25'],
+    ['by 25, expand from 75 and more', '1.751', -2, 'expand', 25, '2.00'],
+    ['by 25, expand one digit to a quarter', '7', 0, 'expand', 25, '25'],
+    ['by 25, trunc a digit after the quarter', '1.37', -2, 'trunc', 25, '1.25'],
+    ['by 25, trunc one digit at the first', '7', 0, 'trunc', 25, '0'],
+    ['by 2, trunc above the first digit', '0.007', -1, 'trunc', 2, '0.0'],
+    ['by 5, trunc above the first digit', '0.007', -1, 'trunc', 5, '0.0'],
+    ['by 25, trunc above the first digit', '0.007', -2, 'trunc', 25, '0.00'],
     ['by 25, half to the even multiple above', '1.375', -2, 'halfEven', 25, '1.50'],
     ['by 25, half to the even multiple below', '1.125', -2, 'halfEven', 25, '1.00'],
     ['by 25, half at 87.5', '1.875', -2, 'halfEven', 25, '2.00'],
@@ -95,11 +114,67 @@ test('a number with too many digits is none', () => {
     expect(Decimal.number('1'.repeat(32769))).toBeUndefined();
     expect(Decimal.number(`0.${'1'.repeat(32769)}`)).toBeUndefined();
     expect(Decimal.number('1e40000')).toBeUndefined();
-    expect(Decimal.number('0e1')).toBeUndefined();
+    expect(Decimal.number(`0.${'0'.repeat(399)}1`)?.toString()).toBe(`0.${'0'.repeat(399)}1`);
     expect(Decimal.number('01')).toBeUndefined();
     expect(Decimal.number('1e3')?.toString()).toBe('1000');
     expect(Decimal.number('12e-4')?.toString()).toBe('0.0012');
     expect(Decimal.number('1.5e+1')?.toString()).toBe('15');
+    expect(Decimal.number('1E3')?.toString()).toBe('1000');
+});
+
+test('a number with an exponent keeps the zeros written after its digits, as ICU4X does', () => {
+    expect(Decimal.number('1.50e1')?.toString()).toBe('15.0');
+    expect(Decimal.number('0.150e1')?.toString()).toBe('1.5');
+});
+
+test('a zero is read without its exponent, as ICU4X reads it', () => {
+    expect(['0e1', '0.00e5', '-0e1', '0e99999999999'].map((text) => read(text).toString())).toEqual(
+        ['0', '0.00', '-0', '0'],
+    );
+});
+
+test('a position past the 16 bits ICU4X holds it in is no number', () => {
+    const zeros = (count: number) => '0'.repeat(count);
+    expect(Decimal.number(`0.${zeros(32767)}1e32767`)?.toString()).toBe('0.1');
+    expect(Decimal.number(`0.${zeros(32768)}1e32767`)).toBeUndefined();
+    expect(Decimal.number(`0.${zeros(32767)}1e32768`)).toBeUndefined();
+    expect(Decimal.number(`1.${zeros(32767)}e-1`)?.toString()).toBe('0.1');
+    expect(Decimal.number(`1.${zeros(32768)}e-1`)).toBeUndefined();
+    expect(Decimal.number('10e32767')).toBeUndefined();
+    expect(Decimal.number('0.01e-32767')).toBeUndefined();
+});
+
+test('a whole number is read with no bound', () => {
+    expect(['0', '-0', '7', '-5', '120'].map((text) => Decimal.integer(text).toString())).toEqual([
+        '0',
+        '-0',
+        '7',
+        '-5',
+        '120',
+    ]);
+    // Its zeros at the end are no digits: 150 is half way between 100 and 200.
+    const number = Decimal.integer('150');
+    number.round(2, 'halfTrunc', 1);
+    expect(number.toString()).toBe('100');
+});
+
+test('zero starts and ends at the ones', () => {
+    expect([read('0').start(), read('0').end()]).toEqual([0, 0]);
+    const moved = read('0.0');
+    moved.multiplyPow10(2);
+    expect([moved.start(), moved.end(), moved.toString()]).toEqual([0, 0, '000']);
+    const truncated = read('0.12');
+    truncated.round(-1, 'trunc', 2);
+    expect([truncated.start(), truncated.toString()]).toEqual([0, '0.0']);
+    const zero = read('0');
+    zero.round(1, 'expand', 1);
+    expect(zero.toString()).toBe('0');
+});
+
+test('the zeros a rounding leaves at the end are no digits', () => {
+    const number = read('1.2');
+    number.round(-2, 'trunc', 25);
+    expect([number.toString(), number.shortest()]).toEqual(['1.00', '1']);
 });
 
 test('a float is written as Rust writes it', () => {
@@ -115,9 +190,12 @@ test('a float is written as Rust writes it', () => {
     expect(Decimal.float(1e20)?.toString()).toBe('100000000000000000000');
     expect(Decimal.float(0.1 + 0.2)?.toString()).toBe('0.30000000000000004');
     expect(Decimal.float(Number.MAX_VALUE)?.toString()).toBe(`17976931348623157${'0'.repeat(292)}`);
+    expect(Decimal.float(1e21)?.toString()).toBe(`1${'0'.repeat(21)}`);
+    expect(Decimal.float(-1.5e-7)?.toString()).toBe('-0.00000015');
+    expect(Decimal.float(-Infinity)).toBeUndefined();
 });
 
-test('a number is moved by powers of ten until none is left', () => {
+test('a number is moved by powers of ten', () => {
     const number = read('1.5');
     number.multiplyPow10(2);
     expect(number.toString()).toBe('150');
@@ -125,9 +203,6 @@ test('a number is moved by powers of ten until none is left', () => {
     expect(number.toString()).toBe('0.150');
     number.multiplyPow10(0);
     expect(number.toString()).toBe('0.150');
-    number.multiplyPow10(40_000);
-    expect(number.isZero()).toBe(true);
-    expect(number.toString()).toBe('0');
     const zero = read('0.0');
     zero.multiplyPow10(1);
     expect(zero.toString()).toBe('00');
@@ -183,6 +258,7 @@ test('a number is added to as a 128-bit integer', () => {
     expect(read('-5').plus(5)?.toString()).toBe('0');
     expect(read(`0.${'0'.repeat(38)}1`).plus(1)).toBeUndefined();
     expect(read(`0.${'0'.repeat(37)}1`).plus(1)).toBeDefined();
+    expect(read(`0.${'0'.repeat(38)}1`).plus(0)).toBeUndefined();
     expect(read(most).plus(0)?.toString()).toBe(most);
     expect(read(most).plus(1)).toBeUndefined();
     expect(read(`-${most}`).plus(-1)?.toString()).toBe(`-${BigInt(most) + 1n}`);
