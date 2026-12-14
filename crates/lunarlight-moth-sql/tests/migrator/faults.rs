@@ -6,7 +6,7 @@
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use lunarlight_moth_sql::Dialect;
-use lunarlight_store::{Answer, Kv, Pair, Stamped, Statement, Versionstamp};
+use lunarlight_store::{Answer, Kv, Pair, Stamped, Statement, Value, Versionstamp};
 
 use super::*;
 
@@ -292,10 +292,13 @@ async fn a_lease_that_cannot_be_renewed_stops_the_run_and_is_let_go() {
 }
 
 /// A database on which another runner runs the first transaction that
-/// records a migration just before this one does.
+/// records a migration just before this one does: as this one would, or,
+/// `finishing`, recording it done, as a runner that ran it in one
+/// transaction does.
 struct Beaten<'a> {
     sqlite: &'a Sqlite,
-    beaten: AtomicBool,
+    raced: AtomicBool,
+    finishing: bool,
 }
 
 impl Sql for Beaten<'_> {
@@ -311,8 +314,17 @@ impl Sql for Beaten<'_> {
             .first()
             .is_some_and(|statement| statement.sql.starts_with("INSERT INTO moth_migrations"));
         async move {
-            if records && !self.beaten.swap(true, Ordering::SeqCst) {
-                self.sqlite.transaction(statements.clone()).await.unwrap();
+            if records && !self.raced.swap(true, Ordering::SeqCst) {
+                let mut theirs = statements.clone();
+                for param in theirs
+                    .iter_mut()
+                    .flat_map(|statement| &mut statement.params)
+                {
+                    if self.finishing && *param == Value::Text("started".to_owned()) {
+                        *param = Value::Text("done".to_owned());
+                    }
+                }
+                self.sqlite.transaction(theirs).await.unwrap();
             }
             self.sqlite.transaction(statements).await
         }
@@ -344,7 +356,8 @@ async fn a_migration_recorded_by_another_runner_first_is_read_from_its_record() 
         let (sqlite, timer) = (database().await, Passing::default());
         let beaten = Beaten {
             sqlite: &sqlite,
-            beaten: AtomicBool::new(false),
+            raced: AtomicBool::new(false),
+            finishing: false,
         };
         let runner = migrator(&beaten, &sqlite, &timer, "web-1").ddl(ddl);
         assert_eq!(runner.run(&list(&[NOTES, TAGS])).await, answer, "{ddl:?}");
@@ -355,6 +368,22 @@ async fn a_migration_recorded_by_another_runner_first_is_read_from_its_record() 
         assert_eq!(recorded(&sqlite).await, states, "{ddl:?}");
         assert_eq!(tables(&sqlite).await, made, "{ddl:?}");
     }
+    // Where DDL is kept and the other runner finished it first, it is done
+    // and did not run here, and the run goes on.
+    let (sqlite, timer) = (database().await, Passing::default());
+    let beaten = Beaten {
+        sqlite: &sqlite,
+        raced: AtomicBool::new(false),
+        finishing: true,
+    };
+    let runner = migrator(&beaten, &sqlite, &timer, "web-1").ddl(Ddl::Kept);
+    let done = Ok(Migrated {
+        ran: applied(&[(2, "tags")]),
+        lapses: 0,
+    });
+    assert_eq!(runner.run(&list(&[NOTES, TAGS])).await, done);
+    let both = [(1, "done".to_owned()), (2, "done".to_owned())];
+    assert_eq!(recorded(&sqlite).await, both);
 }
 
 /// A database whose transactions that record a migration are kept and
