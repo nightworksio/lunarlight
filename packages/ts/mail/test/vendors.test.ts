@@ -14,6 +14,7 @@ import {
     MOST_ANSWER_BYTES,
     MOST_CODE,
     MOST_ID,
+    MOST_NAMED_TAG,
     type Provider,
     VENDOR_KINDS,
     VendorError,
@@ -468,4 +469,146 @@ test('gmail names its refusal by the reason of its first error alone', () => {
     expect(answered('gmail', 200, '{"id":"18c2f1e0a1b2c3d4","threadId":"18c2"}')).toBe(
         '18c2f1e0a1b2c3d4',
     );
+});
+
+test('each code a provider names is the kind it names, whatever the status', () => {
+    const cases: readonly [Provider, string, string][] = [
+        ['postmark', '{"ErrorCode":406}', 'rejected_recipient'],
+        ['postmark', '{"ErrorCode":10}', 'auth_failed'],
+        ['postmark', '{"ErrorCode":1480}', 'auth_failed'],
+        ['graph', '{"error":{"code":"ErrorInvalidRecipients"}}', 'rejected_recipient'],
+        ['graph', '{"error":{"code":"ErrorMessageSizeExceeded"}}', 'too_large'],
+        ['gmail', '{"error":{"errors":[{"reason":"dailyLimitExceeded"}]}}', 'rate_limited'],
+        ['gmail', '{"error":{"errors":[{"reason":"rateLimitExceeded"}]}}', 'rate_limited'],
+        ['gmail', '{"error":{"errors":[{"reason":"userRateLimitExceeded"}]}}', 'rate_limited'],
+        ['resend', '{"name":"concurrent_idempotent_requests"}', 'transient'],
+        ...[
+            'AccessDeniedException',
+            'ExpiredTokenException',
+            'IncompleteSignature',
+            'InvalidSignatureException',
+            'MissingAuthenticationTokenException',
+            'NotAuthorized',
+            'UnrecognizedClientException',
+        ].map((code): [Provider, string, string] => ['ses', `{"__type":"${code}"}`, 'auth_failed']),
+        ['ses', '{"__type":"ThrottlingException"}', 'rate_limited'],
+        ['ses', '{"__type":"TooManyRequestsException"}', 'rate_limited'],
+    ];
+    for (const [provider, body, kind] of cases) {
+        expect((answered(provider, 400, body) as VendorError).kind, body).toBe(kind);
+    }
+    // A code of one provider names nothing at another.
+    expect((answered('resend', 400, '{"name":"NotAuthorized"}') as VendorError).kind).toBe(
+        'refused',
+    );
+});
+
+test('a validation error of Resend is a refusal at 403 alone, and at another provider none', () => {
+    const kind = (provider: Provider, status: number, body: string): string =>
+        (answered(provider, status, body) as VendorError).kind;
+    expect(kind('resend', 403, '{"name":"validation_error"}')).toBe('refused');
+    expect(kind('resend', 401, '{"name":"validation_error"}')).toBe('auth_failed');
+    expect(kind('graph', 403, '{"error":{"code":"validation_error"}}')).toBe('auth_failed');
+});
+
+test('a code is a word, of at most its bound, and a number of Postmark is digits alone', () => {
+    const code = (provider: Provider, body: string): string | undefined =>
+        (answered(provider, 400, body) as VendorError).answered.code;
+    expect(code('resend', `{"name":"${'c'.repeat(MOST_CODE)}"}`)).toBe('c'.repeat(MOST_CODE));
+    expect(code('resend', '{"name":"a-b"}')).toBeUndefined();
+    expect(code('resend', '{"name":"a b"}')).toBeUndefined();
+    expect(code('postmark', '{"ErrorCode":300}')).toBe('300');
+    expect(code('postmark', '{"ErrorCode":1e3}')).toBeUndefined();
+    expect(code('postmark', '{"ErrorCode":"300"}')).toBeUndefined();
+});
+
+test('an answer is read up to its bound, and past it not at all', () => {
+    const body = (length: number): string => {
+        const start = '{"name":"limited","pad":"';
+        return `${start}${' '.repeat(length - start.length - 2)}"}`;
+    };
+    const code = (length: number): string | undefined =>
+        (answered('resend', 400, body(length)) as VendorError).answered.code;
+    expect(code(MOST_ANSWER_BYTES)).toBe('limited');
+    expect(code(MOST_ANSWER_BYTES + 1)).toBeUndefined();
+});
+
+test('the wait a provider asks for is kept where trying again helps, and nowhere else', () => {
+    const wait = [['Retry-After', '60']] as const;
+    const retry = (status: number): bigint | undefined =>
+        (answered('resend', status, null, wait) as VendorError).answered.retryAfter;
+    expect([408, 429, 503].map(retry)).toEqual([60_000_000_000n, 60_000_000_000n, 60_000_000_000n]);
+    expect([400, 401, 413].map(retry)).toEqual([undefined, undefined, undefined]);
+});
+
+test('Microsoft Graph gives no id, whatever its body holds', () => {
+    expect(answered('graph', 202, '{"id":"abc"}')).toBeUndefined();
+    expect(answered('postmark', 200, '{"MessageID":"abc"}')).toBe('abc');
+});
+
+test('a vendor error is named as one', () => {
+    expect(new VendorError('refused', 'resend').name).toBe('VendorError');
+});
+
+test('a tag or a metadata entry at each bound a provider takes is sent', () => {
+    const mailgun = Api.mailgun('mg.example.org', key());
+    const sent = (api: Api, extras: Extras): string => String(api.request(message(), extras).body);
+    const most = 'v'.repeat(vendors.MOST_MAILGUN_OPTIONS - 'v:k'.length);
+    const cases: [Api, Extras][] = [
+        [ses(), { metadata: [['n'.repeat(MOST_NAMED_TAG), 'v'.repeat(MOST_NAMED_TAG)]] }],
+        [
+            ses(),
+            {
+                metadata: [
+                    ['k', '1'],
+                    ['K', '2'],
+                ],
+            },
+        ],
+        [Api.postmark(key()), { metadata: [['k', '']] }],
+        [
+            Api.postmark(key()),
+            { metadata: Array.from({ length: 10 }, (_, at): [string, string] => [`k${at}`, 'v']) },
+        ],
+        [mailgun, { tags: ['a', 't'.repeat(vendors.MOST_MAILGUN_TAG)] }],
+        [
+            mailgun,
+            {
+                metadata: [
+                    ['k', '1'],
+                    ['K', '2'],
+                ],
+            },
+        ],
+        [mailgun, { metadata: [['k', most]] }],
+    ];
+    for (const [api, extras] of cases) {
+        expect(sent(api, extras).length, JSON.stringify(extras).slice(0, 80)).toBeGreaterThan(0);
+    }
+    for (const [api, extras] of [
+        [Api.postmark(key()), { tags: [''] }],
+        [mailgun, { metadata: [['k', `${most}v`]] }],
+    ] as const) {
+        expect(refused(() => api.request(message(), extras)).kind).toBe('bad_tag');
+    }
+    // No tag is sent where none is given.
+    expect(sent(Api.postmark(key()), {})).not.toContain('"Tag"');
+    expect(sent(mailgun, {})).not.toContain('o:tag');
+});
+
+test('Postmark is sent an empty text where it is the only body', () => {
+    const empty = message().text('');
+    const body = JSON.parse(String(Api.postmark(key()).request(empty).body)) as {
+        TextBody?: string;
+    };
+    expect(body.TextBody).toBe('');
+});
+
+test('each base a provider names is its own', () => {
+    const mailgun = Api.mailgun('mg.example.org', key()).at(vendors.MAILGUN_EU_API);
+    expect(mailgun.request(message()).url.expose()).toBe(
+        'https://api.eu.mailgun.net/v3/mg.example.org/messages.mime',
+    );
+    // Amazon SES's endpoint in a region is `https://email.<region>.amazonaws.com`, signed for `ses`.
+    expect([vendors.SES_ENDPOINT, vendors.SES_SERVICE]).toEqual(['email', 'ses']);
 });

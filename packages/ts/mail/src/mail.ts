@@ -119,11 +119,14 @@ export function date(at: Date): string {
 
 /** `text` as one line: every run of whitespace one space, every other control character removed, no space at either end. */
 export function oneLine(text: string): string {
-    return wellFormed(text)
-        .split(/\p{White_Space}+/u)
-        .map((word) => word.replace(/\p{Cc}/gu, ''))
-        .filter((word) => word !== '')
-        .join(' ');
+    return (
+        wellFormed(text)
+            // The empty words between two white spaces are dropped with those at either end.
+            .split(/\p{White_Space}/u)
+            .map((word) => word.replace(/\p{Cc}/gu, ''))
+            .filter((word) => word !== '')
+            .join(' ')
+    );
 }
 
 /**

@@ -107,11 +107,11 @@ const SENTENCES: Readonly<Record<Kind, string>> = {
 /** Every kind of error. */
 export const KINDS: readonly Kind[] = Object.keys(SENTENCES) as Kind[];
 
-/** What each stage says it was, as a sentence names it. */
 /** Where in a dialogue a server answered, as an error names it. */
 export type Stage =
     'greeting' | 'hello' | 'starttls' | 'auth' | 'mail' | 'recipient' | 'data' | 'message';
 
+/** What each stage says it was, as a sentence names it. */
 const STAGES: Readonly<Record<Stage, string>> = {
     greeting: 'in its greeting',
     hello: 'in its answer to EHLO',

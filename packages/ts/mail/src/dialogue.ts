@@ -93,12 +93,14 @@ export class Dialogue {
     #cleartext = false;
     #envelope: Envelope | undefined;
     #length = 0;
-    #data = '';
+    // The message is set with the envelope, and read once the envelope is sent.
+    #data!: string;
     readonly #replies = new Replies();
     #awaiting: Awaiting | undefined = 'greeting';
     #upgrading = false;
     #recipient = 0;
-    #offered: string[] = [];
+    // What the server offers is read from its answer to EHLO, before anything asks for it.
+    #offered!: readonly string[];
 
     private constructor(hello: string, opening: Opening) {
         this.#hello = hello;
@@ -246,7 +248,6 @@ export class Dialogue {
 
     #ehlo(): Step {
         this.#awaiting = 'hello';
-        this.#offered = [];
         return send(`EHLO ${this.#hello}\r\n`);
     }
 
@@ -254,6 +255,7 @@ export class Dialogue {
         if (reply.code !== 250) {
             return failed(reply, 'hello');
         }
+        // What it offers replaces what it offered before TLS began.
         this.#offered = reply.lines.slice(1).map((line) => upper(line));
         if (this.#opening === 'starttls') {
             if (!this.#offers('STARTTLS')) {
@@ -284,16 +286,17 @@ export class Dialogue {
      */
     #size(): number | undefined {
         for (const line of this.#offered) {
-            const words = line.split(' ');
-            if (words[0] !== 'SIZE') {
-                continue;
-            }
-            const digits = /^\+?(\d+)$/.exec(words[1] ?? '')?.[1]?.replace(/^0+/, '') ?? '';
+            // The bound is the word after `SIZE`, digits with a sign or not; zeros in front of
+            // them say nothing.
+            const digits = /^SIZE \+?0*(\d+)(?: |$)/.exec(line)?.[1];
             // Zero names no bound, and beyond 64 bits a bound is no number the Rust crate reads.
-            if (digits === '' || BigInt(digits) > 0xff_ff_ff_ff_ff_ff_ff_ffn) {
-                continue;
+            if (
+                digits !== undefined &&
+                digits !== '0' &&
+                BigInt(digits) <= 0xff_ff_ff_ff_ff_ff_ff_ffn
+            ) {
+                return Math.min(Number(digits), Number.MAX_SAFE_INTEGER);
             }
-            return Math.min(Number(digits), Number.MAX_SAFE_INTEGER);
         }
         return undefined;
     }
@@ -310,8 +313,9 @@ export class Dialogue {
         if (!this.#offersMechanism(auth.mechanism)) {
             return { next: 'quit', outcome: new MailError('no_mechanism', { stage: 'hello' }) };
         }
-        this.#awaiting =
-            auth.mechanism === 'PLAIN' ? 'proving' : { signing: 'authenticating', auth };
+        // PLAIN sends its whole credential in its first line, so every answer but 235 refuses it,
+        // as one refuses the last line of the others.
+        this.#awaiting = { signing: 'authenticating', auth };
         return send(auth.first());
     }
 

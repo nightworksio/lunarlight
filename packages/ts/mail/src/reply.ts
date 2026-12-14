@@ -92,12 +92,7 @@ export class Replies {
 
 /** Where the first CRLF of `bytes` starts, or -1 where none does. */
 function lineEnd(bytes: Uint8Array): number {
-    for (let at = 0; at + 1 < bytes.length; at += 1) {
-        if (bytes[at] === 0x0d && bytes[at + 1] === 0x0a) {
-            return at;
-        }
-    }
-    return -1;
+    return bytes.findIndex((byte, at) => byte === 0x0d && bytes[at + 1] === 0x0a);
 }
 
 /**

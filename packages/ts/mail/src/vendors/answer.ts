@@ -182,8 +182,7 @@ function coded(
             named = written?.split(':')[0]?.split('#').pop();
             break;
         }
-        case 'mailgun':
-            break;
+        // Mailgun names no code of its own.
     }
     return named !== undefined && /^\w+$/u.test(named) && named.length <= MOST_CODE
         ? named
@@ -220,7 +219,8 @@ function classified(provider: Provider, status: number, code: string | undefined
     if (provider === 'resend' && code === 'validation_error' && status === 403) {
         return 'refused';
     }
-    const named = code === undefined ? undefined : NAMED.get(`${provider} ${code}`);
+    // No code is named `undefined`, as \w alone is taken.
+    const named = NAMED.get(`${provider} ${String(code)}`);
     if (named !== undefined) {
         return named;
     }

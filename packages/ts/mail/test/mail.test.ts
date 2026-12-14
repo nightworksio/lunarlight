@@ -2,7 +2,7 @@ import { inspect } from 'node:util';
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { Secret } from '@nightworksio/lunarlight-secret';
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import { ATEXT } from '../src/characters.ts';
@@ -14,6 +14,7 @@ import {
     Dialogue,
     Envelope,
     KINDS,
+    MOST_RECIPIENTS,
     MOST_REPLY_LINE,
     MailError,
     Mailbox,
@@ -24,6 +25,7 @@ import {
     type Step,
     addressField,
     date,
+    oneLine,
     port,
     quotedPrintable,
     unstructuredField,
@@ -294,7 +296,36 @@ test('a field is named as a field is', () => {
 });
 
 test('a mailbox closed by an angle bracket it never opened has no address', () => {
-    expect(() => Mailbox.parse('Name a@example.org>')).toThrow(MailError);
+    expect(() => Mailbox.parse('Name a@example.org>')).toThrow(
+        expect.objectContaining({ kind: 'unaddressed' }),
+    );
+});
+
+test('an address with nothing before its @ has a local part that is no dot-atom', () => {
+    expect(() => Address.parse('@example.org')).toThrow(
+        expect.objectContaining({ kind: 'bad_local' }),
+    );
+    expect(() => Mailbox.parse('  ')).toThrow(expect.objectContaining({ kind: 'empty' }));
+    expect(Address.parse('a@example.org').same(Address.parse('a@example.net'))).toBe(false);
+});
+
+test('a name quoted on one side alone keeps its quote, which no name holds', () => {
+    for (const text of ['"Name <a@example.org>', 'Name" <a@example.org>', '" <a@example.org>']) {
+        expect(() => Mailbox.parse(text), text).toThrow(
+            expect.objectContaining({ kind: 'bad_name' }),
+        );
+    }
+    expect(Mailbox.parse('"Name" <a@example.org>').name).toBe('Name');
+});
+
+test('a content id is read inside its angle brackets, or whole without them', () => {
+    const at = (id: string): string | undefined =>
+        Attachment.of('a.png', 'image/png', new Uint8Array()).inline(id).contentId;
+    expect(at('<a@example.org>')).toBe('a@example.org');
+    expect(at('a@example.org')).toBe('a@example.org');
+    for (const wrong of ['xa@example.org>', '<xa@example.org', '@example.org', '<@example.org>']) {
+        expect(() => at(wrong), wrong).toThrow(expect.objectContaining({ kind: 'bad_content_id' }));
+    }
 });
 
 test('a sign-in answered at once ends where its answer says', () => {
@@ -328,6 +359,21 @@ test('a name that hides a tag character is refused', () => {
     );
 });
 
+test('each character that hides or reorders text is refused, to each end of its range', () => {
+    const name = (point: number): string => `a${String.fromCodePoint(point)}b.txt`;
+    const hiding = [0xad, 0x61c, 0x180e, 0x200b, 0x200f, 0x202a, 0x202e, 0x2060, 0x206f, 0xfeff];
+    for (const point of [...hiding, 0xfff9, 0xfffb, 0xe0000, 0xe007f]) {
+        expect(() => Attachment.of(name(point), 'text/plain', new Uint8Array())).toThrow(
+            expect.objectContaining({ kind: 'bad_filename' }),
+        );
+    }
+    for (const point of [0xac, 0xae, 0x2010, 0x2070, 0xfff8, 0xfffc, 0xdffff, 0xe0080]) {
+        expect(Attachment.of(name(point), 'text/plain', new Uint8Array()).filename).toBe(
+            name(point),
+        );
+    }
+});
+
 test('an id that is no dot-atom at a host is refused', () => {
     expect(() => MessageId.of('a b', 'example.org')).toThrow(
         expect.objectContaining({ kind: 'bad_message_id' }),
@@ -338,4 +384,206 @@ test('a keyword the server offers in small letters is offered', () => {
     const dialogue = Dialogue.probing('client.example.org', 'starttls');
     const asked = after(dialogue, '220 ready\r\n', '250-mx.example.org\r\n250 starttls\r\n');
     expect(asked.next === 'send' && asked.line.expose()).toBe('STARTTLS\r\n');
+});
+
+test('a dialogue that ended on more after STARTTLS is not secured, nor one secured once again', () => {
+    const unasked = { kind: 'unasked' };
+    const offered = '250-mx.example.org\r\n250 STARTTLS\r\n';
+    const injected = Dialogue.probing('client.example.org', 'starttls');
+    after(injected, '220 ready\r\n', offered);
+    expect(() => injected.receive(utf8('220 go\r\n250 more\r\n'))).toThrow(
+        expect.objectContaining({ kind: 'injected' }),
+    );
+    expect(() => injected.secured()).toThrow(expect.objectContaining(unasked));
+    const asked = Dialogue.probing('client.example.org', 'starttls');
+    expect(after(asked, '220 ready\r\n', offered, '220 go\r\n')).toEqual({ next: 'starttls' });
+    expect(asked.secured().next).toBe('send');
+    expect(() => asked.secured()).toThrow(expect.objectContaining(unasked));
+});
+
+describe('the size a server takes', () => {
+    const from = Address.parse('a@example.org');
+    const envelope = Envelope.of(from, [Address.parse('b@example.org')]);
+    /** What the dialogue sending 11 bytes says once the server offers `lines`. */
+    const offering = (...lines: string[]): Step => {
+        const dialogue = Dialogue.sending('client.example.org', 'tls', envelope, 'hello world');
+        const hello = ['mx.example.org', ...lines].map(
+            (line, at) => `250${at === lines.length ? ' ' : '-'}${line}\r\n`,
+        );
+        return after(dialogue, '220 ready\r\n', hello.join(''));
+    };
+    const sent = (step: Step): string | false => step.next === 'send' && step.line.expose();
+
+    test('is the word after SIZE, its sign and its zeros in front taken off', () => {
+        expect(sent(offering('SIZE 100'))).toBe('MAIL FROM:<a@example.org> SIZE=11\r\n');
+        expect(sent(offering('SIZE +0011 more'))).toBe('MAIL FROM:<a@example.org> SIZE=11\r\n');
+        const step = offering('SIZE 0010');
+        const refused = step.next === 'quit' && step.outcome instanceof MailError && step.outcome;
+        expect(refused && [refused.kind, refused.context.sizes]).toEqual(['too_large', [11, 10]]);
+    });
+
+    test('is none where zero, no number or of another keyword', () => {
+        for (const line of [
+            'SIZE 0',
+            'SIZE 00',
+            'SIZE 10x',
+            'SIZE',
+            'SIZE  10',
+            'XSIZE 10',
+            'LIMIT 10',
+        ]) {
+            expect(sent(offering(line)), line).toBe('MAIL FROM:<a@example.org>\r\n');
+        }
+    });
+});
+
+test('a sign-in is refused by every answer its mechanism does not go on from', () => {
+    const answered = (auth: Auth, ...replies: string[]): string | undefined =>
+        stage(
+            after(
+                Dialogue.probing('client.example.org', 'tls').signingIn(auth),
+                '220 ready\r\n',
+                '250-mx.example.org\r\n250 AUTH PLAIN LOGIN XOAUTH2\r\n',
+                ...replies,
+            ),
+        );
+    const secret = Secret.of('secret');
+    expect(answered(Auth.plain('user', secret), '334 \r\n')).toBe('auth');
+    expect(answered(Auth.login('user', secret), '535 no\r\n')).toBe('auth');
+    expect(answered(Auth.login('user', secret), '334 VXNlcm5hbWU6\r\n', '535 no\r\n')).toBe('auth');
+});
+
+test('a reply is read to the CR LF that ends each line, a CR or an LF alone held in it', () => {
+    const replies = new Replies();
+    replies.take(utf8('250-a\rb\nc\r\n'));
+    expect(replies.reply()).toBeUndefined();
+    // A line of a reply read, and the rest not yet sent.
+    expect(replies.pending).toBe(true);
+    replies.take(utf8('250 2.10.100 ok\r\n'));
+    expect(replies.reply()).toEqual({
+        code: 250,
+        enhanced: undefined,
+        lines: ['a\rb\nc', '2.10.100 ok'],
+    });
+    expect(replies.pending).toBe(false);
+    const enhanced = new Replies();
+    enhanced.take(utf8('550 5.100.100 no\r\n'));
+    expect(enhanced.reply()?.enhanced).toBe('5.100.100');
+    const empty = new Replies();
+    empty.take(utf8('\r\n'));
+    expect(() => empty.reply()).toThrow(expect.objectContaining({ kind: 'unreadable_reply' }));
+});
+
+test('a date names each day and month as RFC 5322 does, and a year in four digits', () => {
+    const days = [0, 1, 2, 3, 4, 5, 6].map((day) => date(new Date(Date.UTC(2026, 0, 4 + day))));
+    expect(days.map((written) => written.slice(0, 3))).toEqual([
+        'Sun',
+        'Mon',
+        'Tue',
+        'Wed',
+        'Thu',
+        'Fri',
+        'Sat',
+    ]);
+    const months = Array.from({ length: 12 }, (_, month) => date(new Date(Date.UTC(2026, month))));
+    expect(months.map((written) => written.slice(8, 11))).toEqual([
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+    ]);
+    const early = new Date(Date.UTC(2000, 0, 1));
+    early.setUTCFullYear(999);
+    expect(date(early)).toBe('Tue, 01 Jan 0999 00:00:00 +0000');
+});
+
+test('one line holds no control character and one space between its words', () => {
+    expect(oneLine(' a\u0007b \t\r\n c ')).toBe('ab c');
+});
+
+test('a control character other than a tab is encoded', () => {
+    expect(quotedPrintable('a\u0001b\u001fc')).toBe('a=01b=1Fc\r\n');
+});
+
+test('unstructured text of an empty word is encoded, as it would read as one space', () => {
+    expect(unstructuredField('Subject', 'a  b')).toContain('=?');
+    expect(unstructuredField('Subject', 'a b')).toBe('Subject: a b\r\n');
+});
+
+test('a filename beyond ASCII keeps each attr-char as it is', () => {
+    const part = Attachment.of('é!#$&+^`|.txt', 'text/plain', new Uint8Array()).part();
+    expect(part).toContain('%C3%A9!#$&+^`|.txt');
+});
+
+test('each field a message writes itself is refused, in any case, as is one added twice', () => {
+    const message = Message.of(
+        Mailbox.parse('a@example.org'),
+        Recipients.of([Mailbox.parse('b@example.org')]),
+        MessageId.of('x', 'example.org'),
+        new Date('2026-11-28T08:04:11Z'),
+    );
+    const reserved = ['bcc', 'cc', 'date', 'from', 'in-reply-to', 'mime-version', 'message-id'];
+    for (const name of [...reserved, 'references', 'reply-to', 'sender', 'subject', 'to']) {
+        for (const written of [name, name.toUpperCase()]) {
+            expect(() => message.field(written, 'x'), written).toThrow(
+                expect.objectContaining({ kind: 'reserved_field' }),
+            );
+        }
+    }
+    const added = message.field('X-A', 'a').field('X-B', 'b');
+    expect(added.written(Infinity).text).toContain('X-A: a\r\nX-B: b\r\n');
+    expect(() => added.field('x-a', 'c')).toThrow(
+        expect.objectContaining({ kind: 'reserved_field' }),
+    );
+});
+
+test('the recipients are counted as they are named', () => {
+    const named = (count: number): Mailbox[] =>
+        Array.from({ length: count }, (_, at) => Mailbox.parse(`r${String(at)}@example.org`));
+    expect(Recipients.of(named(MOST_RECIPIENTS)).envelope()).toHaveLength(MOST_RECIPIENTS);
+    for (const [to, kind] of [
+        [[], 'no_recipient'],
+        [named(MOST_RECIPIENTS + 1), 'too_many_recipients'],
+        [[...named(1), ...named(1)], 'repeated_recipient'],
+    ] as const) {
+        expect(() => Recipients.of(to), kind).toThrow(expect.objectContaining({ kind }));
+    }
+    const ascii = Address.parse('a@example.org');
+    const wide = Address.parseUtf8('ä@example.org');
+    expect(Envelope.of(ascii, [ascii, wide]).needsUtf8).toBe(true);
+});
+
+test('a refusal names the stage it came at', () => {
+    expect(
+        (
+            [
+                'greeting',
+                'hello',
+                'starttls',
+                'auth',
+                'mail',
+                'recipient',
+                'data',
+                'message',
+            ] as const
+        ).map((stage) => new MailError('refused', { stage }).message),
+    ).toEqual([
+        'the SMTP server refused in its greeting',
+        'the SMTP server refused in its answer to EHLO',
+        'the SMTP server refused in its answer to STARTTLS',
+        'the SMTP server refused in its answer to AUTH',
+        'the SMTP server refused in its answer to MAIL FROM',
+        'the SMTP server refused in its answer to RCPT TO',
+        'the SMTP server refused in its answer to DATA',
+        'the SMTP server refused in its answer to the message',
+    ]);
+    expect(new MailError('empty').name).toBe('MailError');
 });

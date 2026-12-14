@@ -33,7 +33,8 @@ export function named(name: string): boolean {
 export class Head {
     #text = '';
     #width = 0;
-    #encoded = false;
+    // Set as each field starts, which is before anything is written.
+    #encoded!: boolean;
 
     /** Starts the field `name`, written until {@link Head.end}. */
     start(name: string): void {
@@ -161,7 +162,8 @@ function qEncoded(character: string): string {
     let written = '';
     for (const byte of utf8(character)) {
         const text = String.fromCodePoint(byte);
-        if (/^[A-Za-z0-9!*+/-]$/.test(text)) {
+        // One byte is one character.
+        if (/[A-Za-z0-9!*+/-]/.test(text)) {
             written += text;
         } else if (byte === 0x20) {
             written += '_';

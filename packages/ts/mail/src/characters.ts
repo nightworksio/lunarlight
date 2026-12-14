@@ -7,9 +7,12 @@ import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 /** The printable ASCII an atom holds besides letters and digits (RFC 5322 §3.2.3, `atext`). */
 export const ATEXT = "!#$%&'*+-/=?^_`{|}~";
 
-/** `text` as a string of Rust holds it: half a character as U+FFFD. */
+/**
+ * `text` as a string of Rust holds it: half a character as U+FFFD. A text with none comes back
+ * through UTF-8 as it was.
+ */
 export function wellFormed(text: string): string {
-    return /[\uD800-\uDFFF]/.test(text) ? lossy(utf8(text)) : text;
+    return lossy(utf8(text));
 }
 
 /** Whether `text` holds a control character. */
@@ -22,9 +25,9 @@ export function whitespace(text: string): boolean {
     return /\p{White_Space}/u.test(text);
 }
 
-/** Whether `character` is a letter or a digit of ASCII. */
+/** Whether `character`, one character, is a letter or a digit of ASCII. */
 export function alphanumeric(character: string): boolean {
-    return /^[A-Za-z0-9]$/.test(character);
+    return /[A-Za-z0-9]/.test(character);
 }
 
 /**
@@ -67,18 +70,17 @@ export function hostName(text: string): boolean {
  * ASCII, joined by single dots (RFC 5322 §3.2.3, RFC 6532 §3.2).
  */
 export function dotAtom(text: string, utf8Allowed: boolean): boolean {
-    return text
-        .split('.')
-        .every(
-            (run) =>
-                run !== '' &&
-                Array.from(run).every(
-                    (character) =>
-                        alphanumeric(character) ||
-                        (character.length === 1 && ATEXT.includes(character)) ||
-                        (utf8Allowed && beyondAscii(character)),
-                ),
-        );
+    return text.split('.').every(
+        (run) =>
+            run !== '' &&
+            Array.from(run).every(
+                (character) =>
+                    alphanumeric(character) ||
+                    // A character of two code units is part of no string of ASCII.
+                    ATEXT.includes(character) ||
+                    (utf8Allowed && beyondAscii(character)),
+            ),
+    );
 }
 
 /**
@@ -86,12 +88,7 @@ export function dotAtom(text: string, utf8Allowed: boolean): boolean {
  * character that hides or reorders text, so an address reads as what it is.
  */
 function beyondAscii(character: string): boolean {
-    return (
-        Number(character.codePointAt(0)) > 0x7f &&
-        !control(character) &&
-        !whitespace(character) &&
-        !hides(character)
-    );
+    return !ascii(character) && !control(character) && !whitespace(character) && !hides(character);
 }
 
 /** Whether `text` is ASCII alone. */

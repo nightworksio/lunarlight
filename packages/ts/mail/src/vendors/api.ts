@@ -126,7 +126,7 @@ export interface Extras {
 }
 
 /** What the caller sets of an API, beside its provider. */
-interface Settings {
+interface Common {
     readonly provider: Provider;
     readonly base: string;
     /**
@@ -134,7 +134,6 @@ interface Settings {
      * credential is given, so that one it cannot carry is refused there and never sent without.
      */
     readonly credential: readonly [string, SecretText] | undefined;
-    readonly domain: string;
     readonly user: string | undefined;
     readonly agent: string | undefined;
     readonly most: number;
@@ -143,6 +142,15 @@ interface Settings {
     readonly requireTls: boolean;
     readonly tracking: boolean | undefined;
 }
+
+/** Mailgun's settings, which name the domain it sends as. */
+interface Mailgun extends Common {
+    readonly provider: 'mailgun';
+    readonly domain: string;
+}
+
+/** The settings of an API: Mailgun's, or another provider's, which names no domain. */
+type Settings = Mailgun | (Common & { readonly provider: Exclude<Provider, 'mailgun'> });
 
 /**
  * A provider's API at its base, with the credential its requests carry and what the caller sets
@@ -157,16 +165,25 @@ export class Api {
     }
 
     static #named(
-        provider: Provider,
+        provider: Exclude<Provider, 'mailgun'>,
         base: string,
         credential: readonly [string, SecretText] | undefined,
         most: number,
     ): Api {
-        return new Api({
+        return new Api(Api.#common(provider, base, credential, most));
+    }
+
+    /** What every provider's API starts from: its base and credential, and nothing the caller sets. */
+    static #common<P extends Provider>(
+        provider: P,
+        base: string,
+        credential: readonly [string, SecretText] | undefined,
+        most: number,
+    ): Common & { readonly provider: P } {
+        return {
             provider,
             base,
             credential,
-            domain: '',
             user: undefined,
             agent: undefined,
             most,
@@ -174,7 +191,7 @@ export class Api {
             configurationSet: undefined,
             requireTls: false,
             tracking: undefined,
-        });
+        };
     }
 
     /**
@@ -216,13 +233,13 @@ export class Api {
         if (basic === undefined) {
             throw new VendorError('bad_credentials', 'mailgun');
         }
-        const api = Api.#named(
+        const common = Api.#common(
             'mailgun',
             MAILGUN_API,
             ['Authorization', basic],
             MOST_MAILGUN_BYTES,
         );
-        return new Api({ ...api.#settings, domain });
+        return new Api({ ...common, domain });
     }
 
     /**
@@ -276,7 +293,8 @@ export class Api {
      * `bad_url` {@link VendorError} as {@link Api.at} does.
      */
     static ses(base: string): Api {
-        return Api.#named('ses', '', undefined, MOST_SES_BYTES).at(base);
+        // The base is held to what `at` takes.
+        return Api.#named('ses', base, undefined, MOST_SES_BYTES).at(base);
     }
 
     /**
@@ -730,7 +748,7 @@ function resend(settings: Settings, parts: Parts, extras: Extras): HttpRequest {
 }
 
 /** The request sending a message through Mailgun's `POST /v3/{domain}/messages.mime`, as a form. */
-function mailgun(settings: Settings, message: Message, extras: Extras): HttpRequest {
+function mailgun(settings: Mailgun, message: Message, extras: Extras): HttpRequest {
     const tags = extras.tags ?? [];
     const metadata = extras.metadata ?? [];
     const options: (readonly [string, string])[] = [

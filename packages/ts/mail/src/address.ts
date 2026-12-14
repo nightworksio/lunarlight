@@ -134,10 +134,8 @@ export class Mailbox {
         if (control(whole)) {
             throw new MailError('control');
         }
+        // An empty text is refused as the empty address it would hold.
         const text = trimmedWhite(whole);
-        if (text === '') {
-            throw new MailError('empty');
-        }
         if (!text.endsWith('>')) {
             if (/[<>]/.test(text) || whitespace(text)) {
                 throw new MailError('unaddressed');
@@ -222,8 +220,9 @@ function identity(left: string, domain: string): string | undefined {
 
 /** @internal The id `text` writes, with its angle brackets or without them, as {@link identity} takes one. */
 export function identified(text: string): string | undefined {
-    const inside =
-        text.length >= 2 && text.startsWith('<') && text.endsWith('>') ? text.slice(1, -1) : text;
+    // No text of one character both opens and closes an angle bracket.
+    const inside = text.startsWith('<') && text.endsWith('>') ? text.slice(1, -1) : text;
     const at = inside.lastIndexOf('@');
-    return at < 0 ? undefined : identity(inside.slice(0, at), inside.slice(at + 1));
+    // An id with nothing before its `@` is none, as one without an `@` is not.
+    return at < 1 ? undefined : identity(inside.slice(0, at), inside.slice(at + 1));
 }
