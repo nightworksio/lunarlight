@@ -7,6 +7,7 @@ use lunarlight_port::poll_once;
 
 use super::*;
 use crate::extract::{Body, Holds, Part, Path, Query, Text};
+use crate::json::Json;
 use crate::log::{Line, kept};
 
 /// The application's context in these tests: a greeting it holds, and how
@@ -226,6 +227,27 @@ fn an_application_s_answer_can_be_sent_to_another_thread() {
         panic!("the handler answers at once");
     };
     assert_eq!(response.status(), StatusCode::OK);
+}
+
+async fn counted(Json(numbers): Json<Vec<u32>>) -> Json<usize> {
+    Json(numbers.len())
+}
+
+#[test]
+fn a_json_body_is_read_and_a_json_answer_written() {
+    let app = app().post("/count", counted).unwrap();
+    let mut asked = request(Method::POST, "/count", b"[1,2,3]");
+    asked.headers_mut().insert(
+        http::header::CONTENT_TYPE,
+        http::HeaderValue::from_static("application/json"),
+    );
+    let response = answered(&app, asked);
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.body(), b"3");
+    let unsaid = answered(&app, request(Method::POST, "/count", b"[1]"));
+    assert_eq!(unsaid.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+    let document = String::from_utf8(unsaid.body().clone()).unwrap();
+    assert!(document.ends_with(r#","kind":"media"}"#));
 }
 
 /// What a feature crate keeps in an application, of a type of its own.

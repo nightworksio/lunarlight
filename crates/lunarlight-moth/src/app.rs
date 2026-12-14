@@ -396,7 +396,9 @@ impl<C: Send + Sync + 'static> App<C> {
                     .collect();
                 let template = Arc::clone(&route.template);
                 let logger = Logger::new(Arc::clone(&self.pipeline.logs), id);
-                let incoming = Incoming::new(parts, body, Arc::clone(&template), values, logger);
+                let limits = self.pipeline.limits;
+                let incoming =
+                    Incoming::new(parts, body, Arc::clone(&template), values, logger, limits);
                 Ok(((route.handler)(incoming, &self.context), template))
             }
             Found::Unrouted => Err(Refusal::NotFound),

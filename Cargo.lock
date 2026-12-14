@@ -2480,6 +2480,7 @@ dependencies = [
  "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-secret",
+ "serde",
  "serde_json",
 ]
 

@@ -8,6 +8,7 @@ use http::header::RETRY_AFTER;
 use http::header::{CONTENT_LENGTH, CONTENT_TYPE};
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 use lunarlight_http::media;
+use lunarlight_json::Limits as JsonLimits;
 
 use crate::answer::{Answered, Outcome, Response, allow, empty};
 use crate::document;
@@ -56,18 +57,28 @@ impl Stage {
 /// no more of one than this, and hands over a request whose body it cut,
 /// or whose `Content-Length` announced more than this, for the application
 /// to refuse.
+///
+/// A JSON body is read within limits of its own, its bytes and its depth,
+/// so an application that takes files with a body limit of its own still
+/// reads a document no longer and no deeper than it expects one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
     body: usize,
+    json: JsonLimits,
 }
 
 impl Limits {
-    /// The bound an application has unless it sets its own: a body of 1
-    /// MiB. A form or a JSON document is a few kilobytes; an application
-    /// that takes files sets its own, for the routes that do.
+    /// The bounds an application has unless it sets its own: a body of 1
+    /// MiB, and a JSON document as `lunarlight-json` reads one unless told
+    /// otherwise, of 1 MiB nested 128 deep. A form or a JSON document is a
+    /// few kilobytes; an application that takes files sets its own, for
+    /// the routes that do.
     #[must_use]
     pub const fn new() -> Self {
-        Self { body: 1_048_576 }
+        Self {
+            body: 1_048_576,
+            json: JsonLimits::new(),
+        }
     }
 
     /// The same limits, reading a body of at most `body` bytes.
@@ -77,10 +88,25 @@ impl Limits {
         self
     }
 
+    /// The same limits, reading a JSON body within `json`: as many bytes
+    /// and as deep as it says. A depth past 128 reads no deeper, as that is
+    /// as deep as `serde_json` reads.
+    #[must_use]
+    pub const fn json(mut self, json: JsonLimits) -> Self {
+        self.json = json;
+        self
+    }
+
     /// The most bytes of a body that are read.
     #[must_use]
     pub const fn most_body(self) -> usize {
         self.body
+    }
+
+    /// The most bytes of a JSON body that are read, and how deep.
+    #[must_use]
+    pub const fn most_json(self) -> JsonLimits {
+        self.json
     }
 }
 

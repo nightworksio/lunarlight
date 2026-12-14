@@ -44,6 +44,28 @@ pub enum Refusal {
     },
     /// The body is not UTF-8 text, which the handler reads it as. `400`.
     Text,
+    /// The request does not say, in one `Content-Type`, that its body is of
+    /// the type the handler reads it as. `415`.
+    Media {
+        /// The type the handler reads, such as `application/json`.
+        expected: &'static str,
+    },
+    /// The body is not JSON as the application reads it: no JSON, longer
+    /// or deeper than it reads, or with an object that names a member
+    /// twice. `413` where it is too long, `400` otherwise.
+    Json {
+        /// Why, and where: the kind and the line of `lunarlight-json`'s
+        /// refusal, which holds nothing the body wrote.
+        fault: lunarlight_json::Error,
+    },
+    /// The body is JSON, and not the document the handler reads: a member
+    /// it needs is missing, or one is of another kind. `422`.
+    Unfit {
+        /// The line the document first differs at, counted from one.
+        line: usize,
+        /// The column on that line, counted from one.
+        column: usize,
+    },
     /// The body is longer than the application reads, or its
     /// `Content-Length` announces that it is. `413`.
     TooLarge {
@@ -57,6 +79,10 @@ pub enum Refusal {
         /// The parameter.
         name: String,
     },
+    /// The handler answered with a value that cannot be written as JSON,
+    /// such as a map whose keys are not text: the application's fault.
+    /// `500`.
+    Unwritten,
 }
 
 impl Refusal {
@@ -72,8 +98,12 @@ impl Refusal {
             Self::Missing { .. } => "missing",
             Self::Unreadable { .. } => "unreadable",
             Self::Text => "text",
+            Self::Media { .. } => "media",
+            Self::Json { .. } => "json",
+            Self::Unfit { .. } => "unfit",
             Self::TooLarge { .. } => "too_large",
             Self::Unnamed { .. } => "unnamed",
+            Self::Unwritten => "unwritten",
         }
     }
 
@@ -88,8 +118,14 @@ impl Refusal {
             | Self::Missing { .. }
             | Self::Unreadable { .. }
             | Self::Text => StatusCode::BAD_REQUEST,
+            Self::Media { .. } => StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            Self::Json { fault } => match fault.reason() {
+                lunarlight_json::Kind::TooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,
+                _ => StatusCode::BAD_REQUEST,
+            },
+            Self::Unfit { .. } => StatusCode::UNPROCESSABLE_ENTITY,
             Self::TooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,
-            Self::Unnamed { .. } => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::Unnamed { .. } | Self::Unwritten => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
 
@@ -127,6 +163,16 @@ impl fmt::Display for Refusal {
                 write!(f, "the value of `{name}` is not one the handler reads")
             }
             Self::Text => f.write_str("the body is not UTF-8 text"),
+            Self::Media { expected } => {
+                write!(f, "the body is not said to be `{expected}`, which the handler reads it as")
+            }
+            Self::Json { fault } => {
+                write!(f, "the body is not JSON the application reads: {fault}")
+            }
+            Self::Unfit { line, column } => write!(
+                f,
+                "the body's JSON is not the document the handler reads, at line {line}, column {column}"
+            ),
             Self::TooLarge { most } => {
                 write!(f, "the body is longer than the {most} bytes the application reads")
             }
@@ -134,6 +180,7 @@ impl fmt::Display for Refusal {
                 f,
                 "the handler asks for the path's value of `{name}`, which its route does not name"
             ),
+            Self::Unwritten => f.write_str("the handler's answer cannot be written as JSON"),
         }
     }
 }
@@ -183,6 +230,44 @@ mod tests {
             ),
             (Refusal::Text, "text", 400, "the body is not UTF-8 text"),
             (
+                Refusal::Media {
+                    expected: "application/json",
+                },
+                "media",
+                415,
+                "the body is not said to be `application/json`, which the handler reads it as",
+            ),
+            (
+                Refusal::Json {
+                    fault: lunarlight_json::Error::new(
+                        lunarlight_json::Kind::Repeated,
+                        "{\n\"a\":1,\"a\":2}",
+                        9,
+                    ),
+                },
+                "json",
+                400,
+                "the body is not JSON the application reads: line 2: an object has a key more than once",
+            ),
+            (
+                Refusal::Json {
+                    fault: lunarlight_json::Error::new(
+                        lunarlight_json::Kind::TooLarge { limit: 2 },
+                        "[1]",
+                        2,
+                    ),
+                },
+                "json",
+                413,
+                "the body is not JSON the application reads: line 1: the text is longer than 2 bytes",
+            ),
+            (
+                Refusal::Unfit { line: 3, column: 7 },
+                "unfit",
+                422,
+                "the body's JSON is not the document the handler reads, at line 3, column 7",
+            ),
+            (
                 Refusal::TooLarge { most: 10 },
                 "too_large",
                 413,
@@ -193,6 +278,12 @@ mod tests {
                 "unnamed",
                 500,
                 "the handler asks for the path's value of `id`, which its route does not name",
+            ),
+            (
+                Refusal::Unwritten,
+                "unwritten",
+                500,
+                "the handler's answer cannot be written as JSON",
             ),
         ];
         for (refusal, kind, status, sentence) in cases {

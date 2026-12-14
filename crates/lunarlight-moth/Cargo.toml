@@ -25,8 +25,10 @@ http.workspace = true
 # values and a query's, and the headers received a verifier reads.
 lunarlight-http = { workspace = true, features = ["http"] }
 # The one way a string is quoted in JSON, which a problem document is
-# written with, so that answering one brings in no serialiser.
-lunarlight-json.workspace = true
+# written with; and a JSON body read as a stranger's text is, within bounds
+# and each member named once, before serde reads it, a struct from an
+# object alone.
+lunarlight-json = { workspace = true, features = ["serde"] }
 # The future a handler's answer is boxed as, which every port's twin
 # answers.
 lunarlight-port.workspace = true
@@ -35,12 +37,17 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand.workspace = true
 # What every line a request logs passes through before it is written.
 lunarlight-redact.workspace = true
+# The types a JSON body is read into and an answer written from, which are
+# the application's own.
+serde.workspace = true
+# An answer written as JSON.
+serde_json.workspace = true
 
 [dev-dependencies]
 # A secret an application's own redactor knows, in the tests of its logs.
 lunarlight-secret.workspace = true
-# A problem's own serialisation, which its document is held to.
-serde_json.workspace = true
+# The types the tests read a JSON body into and write an answer from.
+serde = { workspace = true, features = ["derive", "std"] }
 
 [lints]
 workspace = true

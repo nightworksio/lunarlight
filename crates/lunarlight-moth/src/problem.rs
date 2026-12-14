@@ -56,6 +56,21 @@ impl Explain for Refusal {
                 UNDONE,
                 "Send the body as UTF-8 text.",
             ),
+            Self::Media { .. } => (
+                "The request's body is not said to be of the type the application reads.",
+                UNDONE,
+                "Send the body with the one Content-Type the detail names.",
+            ),
+            Self::Json { .. } => (
+                "The request's body is not JSON the application reads.",
+                UNDONE,
+                "Send the body as one JSON document, each member of an object named once, within the bounds the detail names.",
+            ),
+            Self::Unfit { .. } => (
+                "The request's JSON is not the document the application reads.",
+                UNDONE,
+                "Send the document the route reads: the detail says where the one sent first differs from it.",
+            ),
             Self::TooLarge { .. } => (
                 "The request's body is longer than the application reads.",
                 UNDONE,
@@ -65,6 +80,11 @@ impl Explain for Refusal {
                 "The application asked for a value its route does not have.",
                 FAULTED,
                 "Report it to whoever runs the application: a handler asks for a parameter its route's template does not name.",
+            ),
+            Self::Unwritten => (
+                "The application's answer could not be written.",
+                FAULTED,
+                "Report it to whoever runs the application: a handler answered with a value that cannot be written as JSON.",
             ),
         };
         Problem::new(code, what, means, todo).with_detail(&self.to_string())
@@ -139,9 +159,29 @@ mod tests {
             (Refusal::Query, "The request's query cannot", UNDONE),
             (Refusal::Missing { name: name() }, "The request's query lacks", UNDONE),
             (Refusal::Unreadable { name: name() }, "A value of the request", UNDONE),
-            (Refusal::Text, "The request's body is not", UNDONE),
+            (Refusal::Text, "The request's body is not text", UNDONE),
+            (
+                Refusal::Media {
+                    expected: "application/json",
+                },
+                "The request's body is not said",
+                UNDONE,
+            ),
+            (
+                Refusal::Json {
+                    fault: lunarlight_json::Error::new(lunarlight_json::Kind::End, "", 0),
+                },
+                "The request's body is not JSON",
+                UNDONE,
+            ),
+            (
+                Refusal::Unfit { line: 1, column: 1 },
+                "The request's JSON",
+                UNDONE,
+            ),
             (Refusal::TooLarge { most: 1 }, "The request's body is longer", UNDONE),
             (Refusal::Unnamed { name: name() }, "The application asked", FAULTED),
+            (Refusal::Unwritten, "The application's answer", FAULTED),
         ] {
             let explained = refusal.explain(REFUSED);
             assert_eq!(explained.code(), REFUSED);

@@ -39,8 +39,7 @@ pub(crate) fn blank(refusal: &Refusal) -> String {
 /// in its order, its cause a document of its own where it has one.
 ///
 /// It is written here, through `lunarlight-json`'s one way of quoting a
-/// string, so that answering a problem brings in no serialiser; the
-/// tests hold it to the problem's own serialisation.
+/// string; the tests hold it to the problem's own serialisation.
 #[cfg(feature = "problem")]
 pub(crate) fn explained(problem: &Problem) -> String {
     let declared = problem.code().declaration();

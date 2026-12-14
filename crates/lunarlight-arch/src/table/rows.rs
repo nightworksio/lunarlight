@@ -436,9 +436,11 @@ pub(super) const ROWS: &[Component] = &[
     // Moth, the framework built over the components (ADR-0012): no crate
     // above names one of its crates, and each keeps the list of outside
     // crates it may name in its row, so that taking another is a change
-    // to that row alone. Its core routes over the `http` crate's types.
+    // to that row alone. Its core routes over the `http` crate's types, and
+    // reads a JSON body into an application's types and writes an answer
+    // from them through `serde` and `serde_json`.
     Component {
-        outside: Some(&["http"]),
+        outside: Some(&["http", "serde", "serde_json"]),
         ..core("lunarlight-moth", Layer::Moth)
     },
     // Its feature crates, each a part an application may leave out, built

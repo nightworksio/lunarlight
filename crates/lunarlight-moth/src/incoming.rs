@@ -9,28 +9,32 @@ use lunarlight_http::PathTemplate;
 
 use crate::ids::RequestId;
 use crate::log::Logger;
+use crate::pipeline::Limits;
 
 /// A request a route answers, as its extractors read it: what the `http`
 /// crate holds of it, its whole body, the values its path gives the
-/// route's parameters, its id and what it logs through.
+/// route's parameters, its id, what it logs through, and how much of it
+/// the application reads.
 pub struct Incoming {
     parts: Parts,
     body: Vec<u8>,
     template: Arc<PathTemplate>,
     values: Vec<(String, String)>,
     logger: Logger,
+    limits: Limits,
 }
 
 impl Incoming {
     /// The request of `parts` and `body`, which `template` matched with
-    /// `values`, each as the path writes it, and which logs through
-    /// `logger`.
+    /// `values`, each as the path writes it, which logs through `logger`,
+    /// and of which the application reads as much as `limits` say.
     pub(crate) const fn new(
         parts: Parts,
         body: Vec<u8>,
         template: Arc<PathTemplate>,
         values: Vec<(String, String)>,
         logger: Logger,
+        limits: Limits,
     ) -> Self {
         Self {
             parts,
@@ -38,7 +42,15 @@ impl Incoming {
             template,
             values,
             logger,
+            limits,
         }
+    }
+
+    /// How much of it the application reads: what an extractor that reads
+    /// its body holds the body to.
+    #[must_use]
+    pub const fn limits(&self) -> Limits {
+        self.limits
     }
 
     /// Its id, where the application gives requests one.

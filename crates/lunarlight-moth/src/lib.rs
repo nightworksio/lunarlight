@@ -11,8 +11,10 @@
 //! The core keeps the components' rules, so that it runs wherever they do:
 //! it builds for `wasm32-unknown-unknown` and `wasm32-wasip2`, reaches no
 //! runtime, and a handler returns `impl Future + Send`, as a component's
-//! port does. The one outside crate its row in the architecture table lists
-//! is `http`, whose types the router routes over.
+//! port does. The outside crates its row in the architecture table lists
+//! are `http`, whose types the router routes over, and `serde` and
+//! `serde_json`, through which a JSON body is read into a type of the
+//! application's and an answer written from one.
 //!
 //! # An application
 //!
@@ -75,13 +77,13 @@
 //!   extractors, up to eight, and whose future can be sent.
 //! - [`Extract`], and the extractors: a [`Part`] of the context, which the
 //!   context [`Holds`], the context whole as an `Arc`, the [`Path`]'s
-//!   values, the [`Query`] read as a form, the [`Body`] as bytes or as
-//!   [`Text`], and the request's method, target, version and headers, as
-//!   the `http` crate holds them or as `lunarlight-http`'s headers
-//!   received.
-//! - [`Answer`]: what a handler returns, a text, bytes, a status, a
-//!   response, a [`Refusal`], a `lunarlight_problem::Problem`, or a
-//!   `Result` of them.
+//!   values, the [`Query`] read as a form, the [`Body`] as bytes, as
+//!   [`Text`] or as a [`Json`] document of a type of the application's,
+//!   and the request's method, target, version and headers, as the `http`
+//!   crate holds them or as `lunarlight-http`'s headers received.
+//! - [`Answer`]: what a handler returns, a text, bytes, a [`Json`]
+//!   document, a status, a response, a [`Refusal`], a
+//!   `lunarlight_problem::Problem`, or a `Result` of them.
 //! - [`Refusal`]: each way a request is answered in its handler's place,
 //!   or refused by it, its own kind with its own status, and
 //!   [`RouteError`], each way a route is not added.
@@ -163,6 +165,7 @@ mod extract;
 mod handler;
 mod ids;
 mod incoming;
+mod json;
 mod log;
 mod pipeline;
 #[cfg(feature = "problem")]
@@ -177,6 +180,7 @@ pub use extract::{Body, Extract, Holds, Part, Path, Query, Text};
 pub use handler::{Answering, Handler};
 pub use ids::{MOST_ID_BYTES, RequestId, RequestIds};
 pub use incoming::Incoming;
+pub use json::Json;
 pub use log::{Level, Line, Log, Logger};
 pub use pipeline::{Limits, Stage};
 pub use refusal::Refusal;

@@ -54,8 +54,9 @@ impl fmt::Debug for Answered {
 ///
 /// A response is sent as it is. A text answers `200` as
 /// `text/plain; charset=utf-8`, bytes answer `200` as
-/// `application/octet-stream`, a status alone answers with no body, and
-/// `()` answers `204`. A [`Refusal`] is answered as the application answers
+/// `application/octet-stream`, a [`Json`](crate::Json) answers `200` as
+/// `application/json`, a status alone answers with no body, and `()`
+/// answers `204`. A [`Refusal`] is answered as the application answers
 /// its own, a `lunarlight_problem::Problem` as the application's pipeline
 /// writes one, and a `Result` as whichever it holds, so a handler returns
 /// `Result<T, Refusal>` or `Result<T, Problem>` and refuses with `?`. A
@@ -160,7 +161,7 @@ pub(crate) fn empty(status: StatusCode) -> Response {
 
 /// A `200` of `body`, said to be `media`, which is a media type a header
 /// holds as it is.
-fn written(media: &'static str, body: Vec<u8>) -> Response {
+pub(crate) fn written(media: &'static str, body: Vec<u8>) -> Response {
     let mut response = Response::new(body);
     response
         .headers_mut()

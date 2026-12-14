@@ -2,6 +2,7 @@ use lunarlight_http::PathTemplate;
 
 use super::*;
 use crate::log::Logs;
+use crate::pipeline::Limits;
 
 /// The application's context in these tests: a name it holds.
 struct Context {
@@ -36,7 +37,8 @@ fn incoming(method: Method, uri: &str, template: &str, body: &[u8]) -> Incoming 
         .map(|(name, value)| (name.to_owned(), value.to_owned()))
         .collect();
     let logger = Logger::new(Arc::new(Logs::new()), Some(RequestId("r-1".to_owned())));
-    Incoming::new(parts, body.to_vec(), Arc::new(template), values, logger)
+    let limits = Limits::new();
+    Incoming::new(parts, body.to_vec(), Arc::new(template), values, logger, limits)
 }
 
 /// A `GET` of `uri` that the route of `template` answers, with no body.
