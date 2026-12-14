@@ -90,7 +90,7 @@ function fake(
             const verified = answer();
             return {
                 said: () => JSON.stringify({ issuer: 'i', subject: null, proven }),
-                claim: (name: string) => (name === 'serviceUrl' ? 'https://s.example/' : undefined),
+                claim: (name: string) => (name === 'serviceurl' ? 'https://s.example/' : undefined),
                 verified: () => verified,
             };
         },
@@ -664,7 +664,7 @@ test('a Bot Framework delivery is handed over with its keys, its cloud and its b
     expect(token).toBeInstanceOf(IdToken);
     expect(token.issuer).toBe('i');
     expect(token.subject()).toBeUndefined();
-    expect(token.claim('serviceUrl')).toBe('https://s.example/');
+    expect(token.claim('serviceurl')).toBe('https://s.example/');
     expect(token.verified).toEqual({ ...proven, until: new Date(proven.until) });
     await verifyBotFramework({ ...delivery, jwks: undefined, cloud: 'us_government' });
     // The module reads the whole set, and keeps the keys endorsed for the channel itself.

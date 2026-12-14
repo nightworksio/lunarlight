@@ -37,8 +37,14 @@ export const BOT_FRAMEWORK_CLOUDS: Readonly<Record<BotFrameworkCloud, BotFramewo
     },
 };
 
-/** The claim that names the service the activity a token came with is answered through. */
-export const SERVICE_URL = 'serviceUrl';
+/**
+ * The claim that names the service the activity a token came with is answered through. It is
+ * written in lower case, as the Bot Connector writes it and Microsoft's own SDKs read it
+ * (`AuthenticationConstants.ServiceUrlClaim`), though the authentication page spells it
+ * `serviceUrl`. A claim's name is compared as it is written, so a token that names `serviceUrl`
+ * vouches for no service. The activity's own `serviceUrl` member is spelt as the page spells it.
+ */
+export const SERVICE_URL = 'serviceurl';
 
 /** How far, in seconds, the Bot Framework's clock and this one may differ: five minutes. */
 export const BOT_FRAMEWORK_LEEWAY = 300;

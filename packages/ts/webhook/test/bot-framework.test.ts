@@ -52,7 +52,7 @@ describe('a cloud', () => {
             expect(() => cloudOf(none as 'public')).toThrow(TypeError);
         }
         expect(BOT_FRAMEWORK_LEEWAY).toBe(300);
-        expect(SERVICE_URL).toBe('serviceUrl');
+        expect(SERVICE_URL).toBe('serviceurl');
     });
 });
 
@@ -98,6 +98,8 @@ describe('a delivery', () => {
         expect(token.issuer).toBe('https://api.botframework.com');
         expect(token.subject()).toBeUndefined();
         expect(token.claim(SERVICE_URL)).toBe('https://smba.trafficmanager.net/emea/');
+        // A claim's name is compared as it is written.
+        expect(token.claim('serviceUrl')).toBeUndefined();
         expect(token.verified.proof).toBe('presented');
         const lower = [['authorization', authorization.replace('Bearer', 'bearer')]];
         await verifyBotFramework({ ...delivery, headers: lower as [string, string][] });

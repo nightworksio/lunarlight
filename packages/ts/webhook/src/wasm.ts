@@ -272,9 +272,9 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
  * The token the Bot Framework sent with the activity `delivery` carries, where one of the keys of
  * its set endorsed for its channel signed it and it says what its cloud's rules for the bot ask: a
  * bearer token of RFC 7519 the cloud's issuer issued for the bot's app id, signed with RS256 alone,
- * its times held give or take five minutes. Its `serviceUrl` claim is the service the activity is
- * answered through: the activity names one in its body too, and its caller holds the one to the
- * other.
+ * its times held give or take five minutes. Its `serviceurl` claim, `SERVICE_URL`, is the
+ * service the activity is answered through: the activity names one in its body too, as its
+ * `serviceUrl`, and its caller holds the one to the other.
  *
  * The proof is `presented`, and its id that of every ID token, so that {@link once} can refuse it
  * a second time.
