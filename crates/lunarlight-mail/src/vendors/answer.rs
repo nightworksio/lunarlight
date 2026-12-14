@@ -10,7 +10,7 @@
 use std::time::Duration;
 
 use lunarlight_http::{MediaReading, Response};
-use lunarlight_json::{Document, Limits, Options, Step, Value, parse_unique};
+use lunarlight_json::{Document, Limits, Options, Step, Value, parse_object};
 
 use super::{Api, Error, Kind, MOST_ANSWER_BYTES, MOST_CODE, Provider, Sent, kept_id};
 
@@ -107,13 +107,8 @@ impl Api {
 /// it is one: a member named twice is read as the first by some readers and
 /// the last by others, so such an answer names nothing.
 fn object(body: &[u8]) -> Option<Document<'_>> {
-    let text = std::str::from_utf8(body).ok()?;
-    let read = parse_unique(
-        text,
-        &Options::new().limits(Limits::default().bytes(MOST_ANSWER_BYTES).depth(MOST_DEPTH)),
-    )
-    .ok()?;
-    matches!(read.root().value(), Value::Object(_)).then_some(read)
+    let limits = Limits::default().bytes(MOST_ANSWER_BYTES).depth(MOST_DEPTH);
+    parse_object(body, &Options::new().limits(limits)).ok()
 }
 
 /// The text of the member at `path` of `read`, where there is one.
