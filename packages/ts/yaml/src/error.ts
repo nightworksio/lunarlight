@@ -66,7 +66,7 @@ export class YamlError extends RefusedOnLine<Reason> {
 
     /** @internal */
     constructor(kind: Reason, bytes: Uint8Array, at: number, limit?: number) {
-        super(kind, SAYS[kind](limit), bytes, at);
+        super(kind, SAYS[kind](limit), bytes, at, 'all');
         this.limit = limit;
     }
 }
