@@ -274,7 +274,10 @@ impl Ini {
     /// where `section` does not set `key`.
     pub fn remove(&mut self, section: Option<&str>, key: &str) -> Result<(), Error> {
         self.found(section, key)?;
-        let text = taken(&self.text, self.of(section, key).map(|entry| entry.start..entry.end));
+        let text = taken(
+            &self.text,
+            self.of(section, key).map(|entry| entry.start..entry.end),
+        );
         // What is left is shorter and has fewer lines, so it reads within
         // the limits the file was read within.
         *self = Self::read(&text, self.limits)?;
