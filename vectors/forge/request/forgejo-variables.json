@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-variables",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "variables": {}
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/actions/variables?limit=50",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

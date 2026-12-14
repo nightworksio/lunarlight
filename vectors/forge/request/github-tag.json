@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/github-tag",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tag": "release/v1"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/acme/app/git/ref/tags/release/v1",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

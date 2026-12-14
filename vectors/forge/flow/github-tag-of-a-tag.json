@@ -1,0 +1,54 @@
+{
+  "component": "forge",
+  "case": "flow/github-tag-of-a-tag",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tag": "v1"
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"ref\": \"refs/tags/v1\", \"object\": {\"type\": \"tag\", \"sha\": \"7a90000000000000000000000000000000000003\"}}"
+      },
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"tag\": \"v1\", \"message\": \"Outer\", \"tagger\": {\"name\": \"n\", \"date\": \"2026-03-02T00:00:00Z\"}, \"object\": {\"type\": \"tag\", \"sha\": \"7a90000000000000000000000000000000000002\"}}"
+      },
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"tag\": \"v1\", \"message\": \"Inner\", \"tagger\": {\"name\": \"n\", \"date\": \"2026-03-01T00:00:00Z\"}, \"object\": {\"type\": \"commit\", \"sha\": \"0123456789abcdef0123456789abcdef01234567\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "name": "v1",
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "message": "Outer",
+        "created": "2026-03-02T00:00:00Z"
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/git/ref/tags/v1",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/git/tags/7a90000000000000000000000000000000000003",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/git/tags/7a90000000000000000000000000000000000002",
+          "body": null
+        }
+      ]
+    }
+  }
+}

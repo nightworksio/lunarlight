@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "pages/tags-of-no-repository",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tags": {}
+    },
+    "answers": [
+      {
+        "status": 404,
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://api.github.com/repos/acme/app/tags?per_page=100"
+      ]
+    }
+  }
+}

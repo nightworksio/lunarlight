@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-deployment-statuses",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "deployment_statuses": 41
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

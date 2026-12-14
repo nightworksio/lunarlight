@@ -1,0 +1,48 @@
+{
+  "component": "forge",
+  "case": "event/github-issue-closed",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "X-GitHub-Event",
+        "issues"
+      ]
+    ],
+    "body": "{\"action\": \"closed\", \"issue\": {\"number\": 5, \"title\": \"It breaks\", \"body\": \"Steps\", \"state\": \"closed\", \"html_url\": \"https://github.com/acme/app/issues/5\", \"user\": {\"login\": \"octocat\", \"type\": \"User\"}, \"labels\": [{\"name\": \"bug\"}], \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"closed_at\": \"2026-01-03T00:00:00Z\", \"state_reason\": \"completed\"}, \"repository\": {\"full_name\": \"acme/app\"}, \"sender\": {\"login\": \"octocat\"}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "github",
+      "name": "issues",
+      "kind": "issue",
+      "event": {
+        "repository": "acme/app",
+        "action": "closed",
+        "said": "closed",
+        "issue": {
+          "number": 5,
+          "title": "It breaks",
+          "body": "Steps",
+          "state": "closed",
+          "author": {
+            "login": "octocat",
+            "bot": false
+          },
+          "labels": [
+            "bug"
+          ],
+          "url": "https://github.com/acme/app/issues/5",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "closed": "2026-01-03T00:00:00Z",
+          "confidential": false,
+          "reason": "completed"
+        }
+      }
+    }
+  }
+}

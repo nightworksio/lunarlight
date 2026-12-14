@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-variable-hidden",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "variable": "TOKEN"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"key\": \"TOKEN\", \"value\": null, \"hidden\": true, \"masked\": true}"
+  },
+  "expect": {
+    "ok": {
+      "name": "TOKEN",
+      "value": null,
+      "created": null,
+      "updated": null
+    }
+  }
+}

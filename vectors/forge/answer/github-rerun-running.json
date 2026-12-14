@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-rerun-running",
+  "input": {
+    "forge": "github",
+    "call": {
+      "rerun": 5
+    },
+    "status": 403,
+    "headers": [],
+    "body": "{\"message\": \"This workflow is already running\"}"
+  },
+  "expect": {
+    "error": "forbidden"
+  }
+}

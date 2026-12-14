@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-rerun-failed",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "rerun_failed": 5
+    },
+    "status": 201,
+    "headers": [],
+    "body": "{\"id\": 5}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

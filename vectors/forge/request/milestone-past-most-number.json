@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/milestone-past-most-number",
+  "input": {
+    "forge": "github",
+    "call": {
+      "milestone": 9007199254740992
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

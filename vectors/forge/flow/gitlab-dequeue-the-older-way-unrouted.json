@@ -1,0 +1,39 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-dequeue-the-older-way-unrouted",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "dequeue": 5
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 405,
+        "body": "{}"
+      },
+      {
+        "headers": [],
+        "status": 201,
+        "body": "{\"iid\": 5, \"title\": \"x\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/5/cancel_auto_merge",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/5/cancel_merge_when_pipeline_succeeds",
+          "body": null
+        }
+      ]
+    }
+  }
+}

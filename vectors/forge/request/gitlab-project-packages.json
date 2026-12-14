@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-project-packages",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "packages": {
+        "kind": "npm"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/packages?order_by=created_at&sort=desc&per_page=100&package_type=npm",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

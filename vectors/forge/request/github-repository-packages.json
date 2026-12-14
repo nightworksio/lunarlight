@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/github-repository-packages",
+  "input": {
+    "forge": "github",
+    "call": {
+      "packages": {
+        "kind": "npm"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

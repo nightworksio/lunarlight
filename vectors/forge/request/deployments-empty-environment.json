@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/deployments-empty-environment",
+  "input": {
+    "forge": "github",
+    "call": {
+      "deployments": {
+        "environment": ""
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

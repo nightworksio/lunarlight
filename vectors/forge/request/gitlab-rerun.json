@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-rerun",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "rerun": 5
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

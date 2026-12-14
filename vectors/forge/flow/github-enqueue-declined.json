@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "flow/github-enqueue-declined",
+  "input": {
+    "forge": "github",
+    "call": {
+      "enqueue": {
+        "number": 5,
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"number\": 5, \"node_id\": \"PR_kw\"}"
+      },
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"enqueuePullRequest\": null}, \"errors\": [{\"type\": \"UNPROCESSABLE\", \"message\": \"Pull request is not mergeable\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "declined"
+  }
+}

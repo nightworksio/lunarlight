@@ -1,0 +1,64 @@
+{
+  "component": "forge",
+  "case": "pages/github-activity",
+  "input": {
+    "forge": "github",
+    "call": {
+      "activity": {
+        "organization": "acme"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": \"22249084947\", \"type\": \"CreateEvent\", \"public\": true, \"actor\": {\"id\": 1, \"login\": \"octocat\"}, \"repo\": {\"id\": 3, \"name\": \"acme/app\", \"url\": \"u\"}, \"payload\": {\"ref\": \"v1.0\", \"ref_type\": \"tag\", \"master_branch\": \"main\"}, \"created_at\": \"2026-01-01T00:00:00Z\"}, {\"id\": \"22249084946\", \"type\": \"ReleaseEvent\", \"payload\": {\"action\": \"published\"}}, {\"id\": \"9007199254740991\", \"type\": \"WatchEvent\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 22249084947,
+          "said": "CreateEvent",
+          "action": null,
+          "actor": {
+            "login": "octocat",
+            "bot": false
+          },
+          "repository": "acme/app",
+          "repository_id": 3,
+          "ref": "v1.0",
+          "ref_kind": "tag",
+          "created": "2026-01-01T00:00:00Z"
+        },
+        {
+          "id": 22249084946,
+          "said": "ReleaseEvent",
+          "action": "published",
+          "actor": null,
+          "repository": null,
+          "repository_id": null,
+          "ref": null,
+          "ref_kind": null,
+          "created": null
+        },
+        {
+          "id": 9007199254740991,
+          "said": "WatchEvent",
+          "action": null,
+          "actor": null,
+          "repository": null,
+          "repository_id": null,
+          "ref": null,
+          "ref_kind": null,
+          "created": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/orgs/acme/events?per_page=100"
+      ]
+    }
+  }
+}

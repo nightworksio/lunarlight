@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-user-activity",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "activity": {
+        "user": "octo"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/users/octo/activities/feeds?limit=50",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

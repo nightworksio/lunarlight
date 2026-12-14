@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-user-with-a-slash",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "activity": {
+        "user": "acme/root"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

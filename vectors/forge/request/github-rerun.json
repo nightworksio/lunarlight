@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/github-rerun",
+  "input": {
+    "forge": "github",
+    "call": {
+      "rerun": 5
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.github.com/repos/acme/app/actions/runs/5/rerun",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

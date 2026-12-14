@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/activity-of-dot-dot",
+  "input": {
+    "forge": "github",
+    "call": {
+      "activity": {
+        "user": ".."
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

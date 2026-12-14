@@ -1,0 +1,43 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-tags",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "tags": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"name\": \"v2\", \"message\": \"Second\", \"id\": \"7a90000000000000000000000000000000000002\", \"commit\": {\"sha\": \"0123456789abcdef0123456789abcdef01234567\", \"created\": \"2026-01-01T00:00:00Z\"}}, {\"name\": \"v1\", \"message\": \"the commit's own\", \"id\": \"0123456789abcdef0123456789abcdef01234567\", \"commit\": {\"sha\": \"0123456789abcdef0123456789abcdef01234567\"}}]"
+      },
+      {
+        "status": 200,
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "name": "v2",
+          "commit": "0123456789abcdef0123456789abcdef01234567",
+          "message": "Second",
+          "created": null
+        },
+        {
+          "name": "v1",
+          "commit": "0123456789abcdef0123456789abcdef01234567",
+          "message": null,
+          "created": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/tags?limit=50",
+        "https://codeberg.org/api/v1/repos/acme/app/tags?limit=50&page=2"
+      ]
+    }
+  }
+}

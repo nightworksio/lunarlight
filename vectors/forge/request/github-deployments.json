@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "request/github-deployments",
+  "input": {
+    "forge": "github",
+    "call": {
+      "deployments": {
+        "environment": "eu west"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/acme/app/deployments?per_page=100&environment=eu+west",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

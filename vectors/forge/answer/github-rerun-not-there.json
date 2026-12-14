@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-rerun-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "rerun": 5
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

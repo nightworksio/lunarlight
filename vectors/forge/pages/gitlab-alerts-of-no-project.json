@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-alerts-of-no-project",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "alerts": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"project\": null}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://gitlab.com/api/graphql"
+      ]
+    }
+  }
+}

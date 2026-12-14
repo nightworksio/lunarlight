@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/package-versions-empty-name",
+  "input": {
+    "forge": "github",
+    "call": {
+      "package_versions": {
+        "user": "octo",
+        "kind": "npm",
+        "name": ""
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

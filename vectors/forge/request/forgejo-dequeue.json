@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-dequeue",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "dequeue": 5
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

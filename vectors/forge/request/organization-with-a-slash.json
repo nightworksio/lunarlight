@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/organization-with-a-slash",
+  "input": {
+    "forge": "github",
+    "call": {
+      "packages": {
+        "organization": "acme/app",
+        "kind": "npm"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

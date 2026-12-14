@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "request/github-user-packages",
+  "input": {
+    "forge": "github",
+    "call": {
+      "packages": {
+        "user": "octo",
+        "kind": "npm"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/users/octo/packages?per_page=100&package_type=npm",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-rerun-failed",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "rerun_failed": 5
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

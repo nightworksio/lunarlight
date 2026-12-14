@@ -86,6 +86,20 @@
 //! - `checks`: a commit's sha; `required_checks`: a branch's name;
 //!   `keep_comment` `{ "issue" }` or `{ "pull" }` with its number, and `{
 //!   "by", "marker", "body" }`, `by` the login of its author.
+//! - `tags` `{}`; `tag`: a name; `milestones` `{ "which" }`; `milestone`:
+//!   a number; `deployments` `{ "environment" }`; `deployment_statuses`: a
+//!   deployment's id.
+//! - `variables` `{}`; `variable` and `delete_variable`: a name;
+//!   `create_variable` and `update_variable` `{ "name", "value" }`.
+//! - `rerun`, `rerun_failed`: a run's id; `rerun_job`: a job's id;
+//!   `enqueue` `{ "number", "head" }`; `dequeue`: a number.
+//! - `alerts` `{ "tool", "which" }`, `tool` an alert tool's name, every
+//!   tool where it is left out.
+//! - `packages` `{ "organization", "user", "kind" }`, a GitLab project's
+//!   own where it names neither owner; `package_versions` `{
+//!   "organization", "user", "kind", "name" }`; `activity` `{
+//!   "organization", "user" }`. An owner is an organization or a user,
+//!   the other left out.
 //!
 //! An item is written as JSON, each time as RFC 3339 in UTC or `null`:
 //!
@@ -108,6 +122,27 @@
 //!   "allowed_to_fail" }`; what a branch requires: `{ "checks", "pipeline"
 //!   }`; and a comment kept: `{ "kept", "comment" }`, `kept` `made`,
 //!   `edited` or `unchanged`.
+//! - a tag: `{ "name", "commit", "message", "created" }`; a milestone: `{
+//!   "number", "title", "description", "state", "due", "open_issues",
+//!   "closed_issues", "url", "created", "updated", "closed" }`, `due` a
+//!   date as `YYYY-MM-DD`;
+//! - a deployment: `{ "id", "environment", "production", "ref", "sha",
+//!   "task", "description", "creator", "state", "said", "environment_url",
+//!   "log_url", "created", "updated" }`; a deployment's status: `{ "id",
+//!   "state", "said", "description", "environment_url", "log_url",
+//!   "creator", "created" }`;
+//! - a variable: `{ "name", "value", "created", "updated" }`;
+//! - an alert: `{ "tool", "number", "state", "said", "severity", "rule",
+//!   "summary", "package", "ecosystem", "path", "resolution", "url",
+//!   "created", "updated", "closed" }`;
+//! - a package: `{ "id", "name", "kind", "version", "tags", "repository",
+//!   "url", "created", "updated" }`; and an owner's activity: `{ "id",
+//!   "said", "action", "actor", "repository", "repository_id", "ref",
+//!   "ref_kind", "created" }`.
+//!
+//! Each of these listings finds its items written whole among the `found`
+//! of `pages/…`. A write that reads only whether the forge did it, a
+//! variable's, a run started again or a pull request queued, finds `null`.
 //!
 //! An event is written as JSON too:
 //!
@@ -120,7 +155,8 @@
 //!   }`;
 //! - a workflow run: `{ "repository", "id", "number", "attempt",
 //!   "workflow", "event", "reference", "sha", "state", "said", "url",
-//!   "title" }`.
+//!   "title" }`;
+//! - an issue's: `{ "repository", "action", "said", "issue" }`.
 //!
 //! `app/…` is a GitHub App's, in three kinds, each told by its second
 //! directory:
@@ -179,6 +215,10 @@ mod item;
 #[cfg(test)]
 #[path = "vectors/poll.rs"]
 mod poll;
+
+#[cfg(test)]
+#[path = "vectors/rest.rs"]
+mod rest;
 
 #[cfg(test)]
 mod runner {

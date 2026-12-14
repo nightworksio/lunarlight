@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "flow/github-tag-object-not-a-sha",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tag": "v1"
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"ref\": \"refs/tags/v1\", \"object\": {\"type\": \"tag\", \"sha\": \"../x\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

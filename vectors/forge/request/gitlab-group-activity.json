@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-group-activity",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "activity": {
+        "organization": "acme"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

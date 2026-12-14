@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/tag-empty-name",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "tag": "a//b"
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

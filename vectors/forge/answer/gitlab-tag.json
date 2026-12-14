@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-tag",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "tag": "v1"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"name\": \"v1\", \"message\": \"One\", \"commit\": {\"id\": \"0123456789abcdef0123456789abcdef01234567\"}, \"created_at\": \"2026-01-02T00:00:00Z\"}"
+  },
+  "expect": {
+    "ok": {
+      "name": "v1",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "message": "One",
+      "created": "2026-01-02T00:00:00Z"
+    }
+  }
+}

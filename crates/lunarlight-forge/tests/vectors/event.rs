@@ -4,7 +4,7 @@ use lunarlight_forge::{Delivery, Error, Event, EventLimits, Forge, Push, Workflo
 use lunarlight_http::Headers;
 use serde_json::{Value as Json, json};
 
-use crate::item::{commit, pull, release};
+use crate::item::{commit, issue, pull, release};
 use crate::runner::Input;
 
 pub(crate) fn event(input: Input) -> Result<Json, Error> {
@@ -35,6 +35,10 @@ pub(crate) fn event(input: Input) -> Result<Json, Error> {
             "said": event.said(), "before": event.before(), "pull": pull(event.pull()),
         }),
         Event::WorkflowRun(run) => ran(&run),
+        Event::Issue(event) => json!({
+            "repository": event.repository(), "action": event.action().name(),
+            "said": event.said(), "issue": issue(event.issue()),
+        }),
         _ => Json::Null,
     };
     Ok(json!({

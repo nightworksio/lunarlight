@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-tag",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "tag": "release/v1"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/tags/release%2Fv1",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-user-packages",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "packages": {
+        "user": "root"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

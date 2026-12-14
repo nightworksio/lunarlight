@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "pages/packages-of-no-owner",
+  "input": {
+    "forge": "github",
+    "call": {
+      "packages": {
+        "user": "ghost",
+        "kind": "npm"
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://api.github.com/users/ghost/packages?per_page=100&package_type=npm"
+      ]
+    }
+  }
+}

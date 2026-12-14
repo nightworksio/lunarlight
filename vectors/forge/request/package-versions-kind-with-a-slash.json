@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/package-versions-kind-with-a-slash",
+  "input": {
+    "forge": "github",
+    "call": {
+      "package_versions": {
+        "user": "octo",
+        "kind": "a/b",
+        "name": "app"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

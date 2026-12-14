@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-variables",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "variables": {}
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/variables?per_page=100",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

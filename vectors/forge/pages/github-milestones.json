@@ -1,0 +1,41 @@
+{
+  "component": "forge",
+  "case": "pages/github-milestones",
+  "input": {
+    "forge": "github",
+    "call": {
+      "milestones": {
+        "which": "open"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"number\": 3, \"id\": 1002, \"title\": \"1.0\", \"description\": \"The first\", \"state\": \"open\", \"open_issues\": 4, \"closed_issues\": 8, \"html_url\": \"https://github.com/acme/app/milestone/3\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"closed_at\": null, \"due_on\": \"2026-03-31T23:30:00-02:00\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "number": 3,
+          "title": "1.0",
+          "description": "The first",
+          "state": "open",
+          "due": "2026-04-01",
+          "open_issues": 4,
+          "closed_issues": 8,
+          "url": "https://github.com/acme/app/milestone/3",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "closed": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/milestones?state=open&per_page=100"
+      ]
+    }
+  }
+}

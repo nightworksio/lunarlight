@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "pages/github-packages-without-type",
+  "input": {
+    "forge": "github",
+    "call": {
+      "packages": {
+        "organization": "acme",
+        "kind": "npm"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 1, \"name\": \"a\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

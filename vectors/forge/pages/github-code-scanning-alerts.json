@@ -1,0 +1,62 @@
+{
+  "component": "forge",
+  "case": "pages/github-code-scanning-alerts",
+  "input": {
+    "forge": "github",
+    "call": {
+      "alerts": {
+        "tool": "code_scanning"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"number\": 4, \"state\": \"dismissed\", \"html_url\": \"https://github.com/acme/app/security/code-scanning/4\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-03T00:00:00Z\", \"dismissed_at\": \"2026-01-02T00:00:00Z\", \"fixed_at\": null, \"rule\": {\"id\": \"js/xss\", \"severity\": \"error\", \"security_severity_level\": \"high\", \"description\": \"Cross-site scripting\"}, \"most_recent_instance\": {\"ref\": \"refs/heads/main\", \"location\": {\"path\": \"src/app.js\", \"start_line\": 3}}}, {\"number\": 5, \"state\": \"open\", \"html_url\": \"https://github.com/acme/app/security/code-scanning/5\", \"created_at\": \"2026-01-04T00:00:00Z\", \"rule\": {\"id\": \"js/unused\", \"severity\": \"note\", \"security_severity_level\": null}}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "tool": "code_scanning",
+          "number": 4,
+          "state": "dismissed",
+          "said": "dismissed",
+          "severity": "high",
+          "rule": "js/xss",
+          "summary": "Cross-site scripting",
+          "package": null,
+          "ecosystem": null,
+          "path": "src/app.js",
+          "resolution": null,
+          "url": "https://github.com/acme/app/security/code-scanning/4",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-03T00:00:00Z",
+          "closed": "2026-01-02T00:00:00Z"
+        },
+        {
+          "tool": "code_scanning",
+          "number": 5,
+          "state": "open",
+          "said": "open",
+          "severity": "note",
+          "rule": "js/unused",
+          "summary": null,
+          "package": null,
+          "ecosystem": null,
+          "path": null,
+          "resolution": null,
+          "url": "https://github.com/acme/app/security/code-scanning/5",
+          "created": "2026-01-04T00:00:00Z",
+          "updated": null,
+          "closed": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/code-scanning/alerts?per_page=100"
+      ]
+    }
+  }
+}

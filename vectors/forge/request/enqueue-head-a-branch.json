@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/enqueue-head-a-branch",
+  "input": {
+    "forge": "github",
+    "call": {
+      "enqueue": {
+        "number": 5,
+        "head": "main"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

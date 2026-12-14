@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "flow/github-tag-object-gone",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tag": "v1"
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"ref\": \"refs/tags/v1\", \"object\": {\"type\": \"tag\", \"sha\": \"7a90000000000000000000000000000000000002\"}}"
+      },
+      {
+        "headers": [],
+        "status": 404,
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered"
+  }
+}

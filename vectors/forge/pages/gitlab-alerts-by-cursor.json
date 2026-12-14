@@ -1,0 +1,133 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-alerts-by-cursor",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "alerts": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"project\": {\"vulnerabilities\": {\"nodes\": [{\"id\": \"gid://gitlab/Vulnerability/31\", \"title\": \"Prototype pollution in lodash\", \"state\": \"DETECTED\", \"severity\": \"HIGH\", \"reportType\": \"DEPENDENCY_SCANNING\", \"detectedAt\": \"2026-01-01T00:00:00Z\", \"resolvedAt\": null, \"dismissedAt\": null, \"updatedAt\": \"2026-01-02T00:00:00Z\", \"webUrl\": \"https://gitlab.com/acme/app/-/security/vulnerabilities/31\", \"primaryIdentifier\": {\"name\": \"CVE-2026-0001\"}, \"location\": {\"file\": \"package-lock.json\", \"dependency\": {\"package\": {\"name\": \"lodash\"}, \"version\": \"4.0.0\"}}}, {\"id\": \"gid://gitlab/Vulnerability/30\", \"title\": \"Prototype pollution in lodash\", \"state\": \"CONFIRMED\", \"severity\": \"Critical\", \"reportType\": \"SARIF\", \"detectedAt\": \"2026-01-01T00:00:00Z\", \"resolvedAt\": null, \"dismissedAt\": null, \"updatedAt\": \"2026-01-02T00:00:00Z\", \"webUrl\": \"https://gitlab.com/acme/app/-/security/vulnerabilities/30\", \"primaryIdentifier\": {\"name\": \"CVE-2026-0001\"}, \"location\": {\"file\": \"package-lock.json\", \"dependency\": {\"package\": {\"name\": \"lodash\"}, \"version\": \"4.0.0\"}}}], \"pageInfo\": {\"hasNextPage\": true, \"endCursor\": \"Mw\"}}}}}"
+      },
+      {
+        "status": 200,
+        "body": "{\"data\": {\"project\": {\"vulnerabilities\": {\"nodes\": [{\"id\": \"gid://gitlab/Vulnerability/29\", \"title\": \"Prototype pollution in lodash\", \"state\": \"RESOLVED\", \"severity\": \"HIGH\", \"reportType\": \"SAST\", \"detectedAt\": \"2026-01-01T00:00:00Z\", \"resolvedAt\": \"2026-01-03T00:00:00Z\", \"dismissedAt\": null, \"updatedAt\": \"2026-01-02T00:00:00Z\", \"webUrl\": \"https://gitlab.com/acme/app/-/security/vulnerabilities/29\", \"primaryIdentifier\": {\"name\": \"CVE-2026-0001\"}, \"location\": {\"file\": \"src/app.js\"}}, {\"id\": \"gid://gitlab/Vulnerability/28\", \"title\": \"Prototype pollution in lodash\", \"state\": \"DISMISSED\", \"severity\": null, \"reportType\": \"CLUSTER_IMAGE_SCANNING\", \"detectedAt\": \"2026-01-01T00:00:00Z\", \"resolvedAt\": null, \"dismissedAt\": \"2026-01-04T00:00:00Z\", \"updatedAt\": \"2026-01-02T00:00:00Z\", \"webUrl\": \"https://gitlab.com/acme/app/-/security/vulnerabilities/28\", \"primaryIdentifier\": null, \"location\": {\"image\": \"registry.example/app:1\", \"dependency\": {\"package\": {\"name\": \"openssl\"}}}}, {\"id\": \"gid://gitlab/Vulnerability/27\", \"title\": \"Prototype pollution in lodash\", \"state\": \"ARCHIVED\", \"severity\": \"HIGH\", \"reportType\": null, \"detectedAt\": \"2026-01-01T00:00:00Z\", \"resolvedAt\": null, \"dismissedAt\": null, \"updatedAt\": \"2026-01-02T00:00:00Z\", \"webUrl\": \"https://gitlab.com/acme/app/-/security/vulnerabilities/27\", \"primaryIdentifier\": {\"name\": \"CVE-2026-0001\"}, \"location\": {\"path\": \"/login?next=x\"}}, {\"id\": \"gid://gitlab/Vulnerability/26\", \"title\": \"Prototype pollution in lodash\", \"state\": \"DETECTED\", \"severity\": \"HIGH\", \"reportType\": \"GENERIC\", \"detectedAt\": \"2026-01-01T00:00:00Z\", \"resolvedAt\": null, \"dismissedAt\": null, \"updatedAt\": \"2026-01-02T00:00:00Z\", \"webUrl\": \"https://gitlab.com/acme/app/-/security/vulnerabilities/26\", \"primaryIdentifier\": {\"name\": \"CVE-2026-0001\"}, \"location\": null}], \"pageInfo\": {\"hasNextPage\": false, \"endCursor\": null}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "tool": "dependency_scanning",
+          "number": 31,
+          "state": "open",
+          "said": "DETECTED",
+          "severity": "high",
+          "rule": "CVE-2026-0001",
+          "summary": "Prototype pollution in lodash",
+          "package": "lodash",
+          "ecosystem": null,
+          "path": "package-lock.json",
+          "resolution": null,
+          "url": "https://gitlab.com/acme/app/-/security/vulnerabilities/31",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "closed": null
+        },
+        {
+          "tool": "code_scanning",
+          "number": 30,
+          "state": "open",
+          "said": "CONFIRMED",
+          "severity": "critical",
+          "rule": "CVE-2026-0001",
+          "summary": "Prototype pollution in lodash",
+          "package": "lodash",
+          "ecosystem": null,
+          "path": "package-lock.json",
+          "resolution": null,
+          "url": "https://gitlab.com/acme/app/-/security/vulnerabilities/30",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "closed": null
+        },
+        {
+          "tool": "code_scanning",
+          "number": 29,
+          "state": "fixed",
+          "said": "RESOLVED",
+          "severity": "high",
+          "rule": "CVE-2026-0001",
+          "summary": "Prototype pollution in lodash",
+          "package": null,
+          "ecosystem": null,
+          "path": "src/app.js",
+          "resolution": null,
+          "url": "https://gitlab.com/acme/app/-/security/vulnerabilities/29",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "closed": "2026-01-03T00:00:00Z"
+        },
+        {
+          "tool": "container_scanning",
+          "number": 28,
+          "state": "dismissed",
+          "said": "DISMISSED",
+          "severity": null,
+          "rule": null,
+          "summary": "Prototype pollution in lodash",
+          "package": "openssl",
+          "ecosystem": null,
+          "path": "registry.example/app:1",
+          "resolution": null,
+          "url": "https://gitlab.com/acme/app/-/security/vulnerabilities/28",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "closed": "2026-01-04T00:00:00Z"
+        },
+        {
+          "tool": "other",
+          "number": 27,
+          "state": "other",
+          "said": "ARCHIVED",
+          "severity": "high",
+          "rule": "CVE-2026-0001",
+          "summary": "Prototype pollution in lodash",
+          "package": null,
+          "ecosystem": null,
+          "path": "/login?next=x",
+          "resolution": null,
+          "url": "https://gitlab.com/acme/app/-/security/vulnerabilities/27",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "closed": null
+        },
+        {
+          "tool": "other",
+          "number": 26,
+          "state": "open",
+          "said": "DETECTED",
+          "severity": "high",
+          "rule": "CVE-2026-0001",
+          "summary": "Prototype pollution in lodash",
+          "package": null,
+          "ecosystem": null,
+          "path": null,
+          "resolution": null,
+          "url": "https://gitlab.com/acme/app/-/security/vulnerabilities/26",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "closed": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/graphql",
+        "https://gitlab.com/api/graphql"
+      ]
+    }
+  }
+}

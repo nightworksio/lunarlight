@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-rerun-job",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "rerun_job": 9
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/actions/jobs/9/rerun",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

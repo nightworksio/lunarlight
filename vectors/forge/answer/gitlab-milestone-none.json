@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-milestone-none",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "milestone": 3
+    },
+    "status": 200,
+    "headers": [],
+    "body": "[]"
+  },
+  "expect": {
+    "ok": null
+  }
+}

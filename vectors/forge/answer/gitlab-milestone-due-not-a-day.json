@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-milestone-due-not-a-day",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "milestone": 3
+    },
+    "status": 200,
+    "headers": [],
+    "body": "[{\"id\": 12, \"iid\": 3, \"project_id\": 1, \"title\": \"1.0\", \"description\": null, \"state\": \"active\", \"due_date\": \"2026-3-31\", \"start_date\": \"2026-01-01\", \"web_url\": \"https://gitlab.com/acme/app/-/milestones/3\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\"}]"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

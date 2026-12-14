@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/github-create-variable-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "create_variable": {
+        "name": "A",
+        "value": "b"
+      }
+    },
+    "status": 409,
+    "headers": [],
+    "body": "{\"message\": \"Already exists\"}"
+  },
+  "expect": {
+    "error": "answered"
+  }
+}

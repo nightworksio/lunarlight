@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "pages/github-variables-as-a-list",
+  "input": {
+    "forge": "github",
+    "call": {
+      "variables": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"name\": \"A\", \"value\": \"b\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

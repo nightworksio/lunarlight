@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-user-activity",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "activity": {
+        "user": "root"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/users/root/events?per_page=100",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

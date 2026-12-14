@@ -1,0 +1,45 @@
+{
+  "component": "forge",
+  "case": "event/gitlab-issue-closed",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "X-Gitlab-Event",
+        "Issue Hook"
+      ]
+    ],
+    "body": "{\"object_kind\": \"issue\", \"event_type\": \"issue\", \"user\": {\"username\": \"root\"}, \"project\": {\"path_with_namespace\": \"acme/app\"}, \"object_attributes\": {\"id\": 301, \"iid\": 5, \"title\": \"It breaks\", \"description\": \"Steps\", \"state\": \"closed\", \"url\": \"https://gitlab.com/acme/app/-/issues/5\", \"confidential\": false, \"created_at\": \"2026-01-01 00:00:00 UTC\", \"updated_at\": \"2026-01-02 00:00:00 UTC\", \"closed_at\": \"2026-01-03 00:00:00 UTC\", \"action\": \"close\"}, \"labels\": [{\"id\": 1, \"title\": \"bug\"}]}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "gitlab",
+      "name": "Issue Hook",
+      "kind": "issue",
+      "event": {
+        "repository": "acme/app",
+        "action": "closed",
+        "said": "close",
+        "issue": {
+          "number": 5,
+          "title": "It breaks",
+          "body": "Steps",
+          "state": "closed",
+          "author": null,
+          "labels": [
+            "bug"
+          ],
+          "url": "https://gitlab.com/acme/app/-/issues/5",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "closed": "2026-01-03T00:00:00Z",
+          "confidential": false,
+          "reason": null
+        }
+      }
+    }
+  }
+}

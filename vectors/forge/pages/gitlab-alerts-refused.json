@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-alerts-refused",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "alerts": {}
+    },
+    "answers": [
+      {
+        "status": 401,
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unauthorized"
+  }
+}

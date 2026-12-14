@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/rerun-past-most-number",
+  "input": {
+    "forge": "github",
+    "call": {
+      "rerun": 9007199254740992
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

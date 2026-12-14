@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-dequeue",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "dequeue": 5
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/5/cancel_auto_merge",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

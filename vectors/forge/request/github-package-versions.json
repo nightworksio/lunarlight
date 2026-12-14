@@ -1,0 +1,26 @@
+{
+  "component": "forge",
+  "case": "request/github-package-versions",
+  "input": {
+    "forge": "github",
+    "call": {
+      "package_versions": {
+        "organization": "acme",
+        "kind": "npm",
+        "name": "@acme/app"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/orgs/acme/packages/npm/%40acme%2Fapp/versions?per_page=100",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

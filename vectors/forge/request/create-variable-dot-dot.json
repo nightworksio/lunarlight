@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/create-variable-dot-dot",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "create_variable": {
+        "name": "..",
+        "value": "v"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

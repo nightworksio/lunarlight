@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "event/body-gitlab-issue-state-locked",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "X-Gitlab-Event",
+        "Issue Hook"
+      ]
+    ],
+    "body": "{\"object_kind\": \"issue\", \"event_type\": \"issue\", \"user\": {\"username\": \"root\"}, \"project\": {\"path_with_namespace\": \"acme/app\"}, \"object_attributes\": {\"id\": 301, \"iid\": 5, \"title\": \"It breaks\", \"description\": \"Steps\", \"state\": \"locked\", \"url\": \"https://gitlab.com/acme/app/-/issues/5\", \"confidential\": false, \"created_at\": \"2026-01-01 00:00:00 UTC\", \"updated_at\": \"2026-01-02 00:00:00 UTC\", \"closed_at\": null, \"action\": \"open\"}, \"labels\": [{\"id\": 1, \"title\": \"bug\"}]}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

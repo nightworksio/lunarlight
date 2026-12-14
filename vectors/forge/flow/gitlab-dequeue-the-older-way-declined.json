@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-dequeue-the-older-way-declined",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "dequeue": 5
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 404,
+        "body": "{}"
+      },
+      {
+        "headers": [],
+        "status": 201,
+        "body": "{\"status\": \"failed\", \"message\": \"Can't cancel the automatic merge\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "declined"
+  }
+}

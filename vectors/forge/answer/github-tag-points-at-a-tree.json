@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-tag-points-at-a-tree",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tag": "v1"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"ref\": \"refs/tags/v1\", \"object\": {\"type\": \"tree\", \"sha\": \"0123456789abcdef0123456789abcdef01234567\"}}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

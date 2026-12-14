@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-rerun-job",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "rerun_job": 9
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/jobs/9/retry",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

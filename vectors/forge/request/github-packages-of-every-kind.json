@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/github-packages-of-every-kind",
+  "input": {
+    "forge": "github",
+    "call": {
+      "packages": {
+        "organization": "acme"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

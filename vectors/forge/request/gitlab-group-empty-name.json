@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-group-empty-name",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "packages": {
+        "organization": "acme//sub"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

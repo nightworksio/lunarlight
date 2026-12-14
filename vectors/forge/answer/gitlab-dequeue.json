@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-dequeue",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "dequeue": 5
+    },
+    "status": 201,
+    "headers": [],
+    "body": "{\"iid\": 5}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

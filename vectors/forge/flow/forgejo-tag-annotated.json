@@ -1,0 +1,44 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-tag-annotated",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "tag": "v1"
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"name\": \"v1\", \"message\": \"One\", \"id\": \"7a90000000000000000000000000000000000002\", \"commit\": {\"sha\": \"0123456789abcdef0123456789abcdef01234567\"}}"
+      },
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"tag\": \"v1\", \"message\": \"One\", \"tagger\": {\"name\": \"n\", \"date\": \"2026-03-01T00:00:00+02:00\"}, \"object\": {\"type\": \"commit\", \"sha\": \"0123456789abcdef0123456789abcdef01234567\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "name": "v1",
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "message": "One",
+        "created": "2026-02-28T22:00:00Z"
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/tags/v1",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/git/tags/7a90000000000000000000000000000000000002",
+          "body": null
+        }
+      ]
+    }
+  }
+}

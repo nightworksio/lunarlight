@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-group-packages",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "packages": {
+        "organization": "acme/sub"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/groups/acme%2Fsub/packages?order_by=created_at&sort=desc&per_page=100",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

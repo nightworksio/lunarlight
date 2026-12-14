@@ -4,9 +4,11 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use lunarlight_forge::{
-    Branch, Change, Checking, Comment, Commit, Committing, Create, Entry, Error, Finding, Flow,
-    Get, InstallationToken, Issue, Keeping, List, Listed, Narrowing, NewIssue, NewPull, NewRelease,
-    On, PullRequest, ReadFile, Release, Repository, Requiring, Revision, Revoking, Step, Which,
+    Acting, Activity, Alerts, Branch, Change, Checking, Comment, Commit, Committing, Create,
+    Deployment, DeploymentStatus, Entry, Error, Finding, Flow, Get, InstallationToken, Issue,
+    Keeping, List, Listed, Milestone, Narrowing, NewIssue, NewPull, NewRelease, On, Package,
+    PullRequest, Queueing, ReadFile, Release, Repository, Requiring, Revision, Revoking, Step, Tag,
+    Tagging, Variable, Which,
 };
 use lunarlight_http::{Request, Response};
 use serde::Deserialize;
@@ -15,6 +17,10 @@ use serde_json::{Value as Json, json};
 use crate::app::{Installing, Minting, app_flow, installation, token};
 use crate::item::{
     branch, check, comment, commit, committed, entry, file, issue, kept, pull, release, required,
+};
+use crate::rest::{
+    Alerted, Deployed, Owned, Queued, Valued, activity, alert, deployment, deployment_status,
+    milestone, package, rest_flow, tag, variable,
 };
 
 #[derive(Deserialize, Default)]
@@ -144,6 +150,26 @@ pub(crate) enum Call {
     Installation(Installing),
     InstallationToken(Minting),
     RevokeInstallationToken {},
+    Tags {},
+    Tag(String),
+    Milestones(Listing),
+    Milestone(u64),
+    Deployments(Deployed),
+    DeploymentStatuses(u64),
+    Variables {},
+    Variable(String),
+    CreateVariable(Valued),
+    UpdateVariable(Valued),
+    DeleteVariable(String),
+    Rerun(u64),
+    RerunFailed(u64),
+    RerunJob(u64),
+    Enqueue(Queued),
+    Dequeue(u64),
+    Alerts(Alerted),
+    Packages(Owned),
+    PackageVersions(Owned),
+    Activity(Owned),
 }
 
 /// A flow of any call.
@@ -171,6 +197,19 @@ pub(crate) enum Flowing {
     Installation(Finding),
     Minted(Create<InstallationToken>, Narrowing),
     Revoked(Revoking),
+    Tags(List<Tag>),
+    Tag(Tagging),
+    Milestones(List<Milestone>),
+    Milestone(Get<Milestone>),
+    Deployments(List<Deployment>),
+    DeploymentStatuses(List<DeploymentStatus>),
+    Variables(List<Variable>),
+    Variable(Get<Variable>),
+    Acted(Acting),
+    Queued(Queueing),
+    Alerts(Alerts),
+    Packages(List<Package>),
+    Activity(List<Activity>),
 }
 
 pub(crate) fn text(text: Option<&String>) -> &str {
@@ -282,7 +321,10 @@ pub(crate) fn flow(repository: &Repository, call: Call) -> Result<Flowing, Error
         Call::Checks(sha) => Flowing::Checks(repository.checks(&sha)?),
         Call::RequiredChecks(name) => Flowing::Required(repository.required_checks(&name)?),
         Call::KeepComment(keep) => Flowing::Kept(keeping(repository, &keep)?),
-        app => app_flow(repository.api(), app)?,
+        app @ (Call::Installation(_)
+        | Call::InstallationToken(_)
+        | Call::RevokeInstallationToken {}) => app_flow(repository.api(), app)?,
+        rest => rest_flow(repository, rest)?,
     })
 }
 pub(crate) fn keeping(repository: &Repository, keep: &Keep) -> Result<Keeping, Error> {
@@ -365,6 +407,19 @@ impl Flowing {
             Self::Installation(flow) => flow.start(),
             Self::Minted(flow, _) => flow.start(),
             Self::Revoked(flow) => flow.start(),
+            Self::Tags(flow) => flow.start(),
+            Self::Tag(flow) => flow.start(),
+            Self::Milestones(flow) => flow.start(),
+            Self::Milestone(flow) => flow.start(),
+            Self::Deployments(flow) => flow.start(),
+            Self::DeploymentStatuses(flow) => flow.start(),
+            Self::Variables(flow) => flow.start(),
+            Self::Variable(flow) => flow.start(),
+            Self::Acted(flow) => flow.start(),
+            Self::Queued(flow) => flow.start(),
+            Self::Alerts(flow) => flow.start(),
+            Self::Packages(flow) => flow.start(),
+            Self::Activity(flow) => flow.start(),
         }
     }
 
@@ -395,6 +450,19 @@ impl Flowing {
                 driven(flow, answers, move |found| token(&found, &narrowing))
             }
             Self::Revoked(flow) => driven(flow, answers, |()| Json::Null),
+            Self::Tags(flow) => driven(flow, answers, listed(tag)),
+            Self::Tag(flow) => driven(flow, answers, one(tag)),
+            Self::Milestones(flow) => driven(flow, answers, listed(milestone)),
+            Self::Milestone(flow) => driven(flow, answers, one(milestone)),
+            Self::Deployments(flow) => driven(flow, answers, listed(deployment)),
+            Self::DeploymentStatuses(flow) => driven(flow, answers, listed(deployment_status)),
+            Self::Variables(flow) => driven(flow, answers, listed(variable)),
+            Self::Variable(flow) => driven(flow, answers, one(variable)),
+            Self::Acted(flow) => driven(flow, answers, |()| Json::Null),
+            Self::Queued(flow) => driven(flow, answers, |()| Json::Null),
+            Self::Alerts(flow) => driven(flow, answers, listed(alert)),
+            Self::Packages(flow) => driven(flow, answers, listed(package)),
+            Self::Activity(flow) => driven(flow, answers, listed(activity)),
         }
     }
 }

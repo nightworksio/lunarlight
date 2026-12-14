@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/github-alerts-of-every-tool",
+  "input": {
+    "forge": "github",
+    "call": {
+      "alerts": {}
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

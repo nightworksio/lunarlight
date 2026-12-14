@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-rerun-job-not-retryable",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "rerun_job": 9
+    },
+    "status": 403,
+    "headers": [],
+    "body": "{\"message\": \"403 Forbidden  - Job is not retryable\"}"
+  },
+  "expect": {
+    "error": "forbidden"
+  }
+}

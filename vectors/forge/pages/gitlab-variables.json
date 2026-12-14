@@ -1,0 +1,38 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-variables",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "variables": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"key\": \"REGION\", \"value\": \"eu\", \"masked\": false}, {\"key\": \"TOKEN\", \"value\": null, \"hidden\": true}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "name": "REGION",
+          "value": "eu",
+          "created": null,
+          "updated": null
+        },
+        {
+          "name": "TOKEN",
+          "value": null,
+          "created": null,
+          "updated": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/variables?per_page=100"
+      ]
+    }
+  }
+}

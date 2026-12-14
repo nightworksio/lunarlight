@@ -1,0 +1,64 @@
+{
+  "component": "forge",
+  "case": "pages/github-deployments",
+  "input": {
+    "forge": "github",
+    "call": {
+      "deployments": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 41, \"sha\": \"0123456789abcdef0123456789abcdef01234567\", \"ref\": \"main\", \"task\": \"deploy\", \"environment\": \"staging\", \"description\": \"\", \"creator\": {\"login\": \"octocat\", \"type\": \"User\"}, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-01T00:01:00Z\", \"production_environment\": false, \"payload\": {}}, {\"id\": 40, \"sha\": \"0123456789abcdef0123456789abcdef01234567\", \"ref\": \"v1\", \"task\": \"deploy\", \"environment\": \"production\", \"description\": \"Release\", \"creator\": {\"login\": \"deployer[bot]\", \"type\": \"Bot\"}, \"created_at\": \"2026-01-01T00:00:00Z\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 41,
+          "environment": "staging",
+          "production": false,
+          "ref": "main",
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "task": "deploy",
+          "description": null,
+          "creator": {
+            "login": "octocat",
+            "bot": false
+          },
+          "state": null,
+          "said": null,
+          "environment_url": null,
+          "log_url": null,
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-01T00:01:00Z"
+        },
+        {
+          "id": 40,
+          "environment": "production",
+          "production": true,
+          "ref": "v1",
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "task": "deploy",
+          "description": "Release",
+          "creator": {
+            "login": "deployer[bot]",
+            "bot": true
+          },
+          "state": null,
+          "said": null,
+          "environment_url": null,
+          "log_url": null,
+          "created": "2026-01-01T00:00:00Z",
+          "updated": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/deployments?per_page=100"
+      ]
+    }
+  }
+}

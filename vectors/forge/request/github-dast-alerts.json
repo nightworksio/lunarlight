@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/github-dast-alerts",
+  "input": {
+    "forge": "github",
+    "call": {
+      "alerts": {
+        "tool": "dast"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

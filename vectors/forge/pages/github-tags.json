@@ -1,0 +1,38 @@
+{
+  "component": "forge",
+  "case": "pages/github-tags",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tags": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"name\": \"v1.1.0\", \"commit\": {\"sha\": \"0123456789abcdef0123456789abcdef01234567\", \"url\": \"u\"}, \"zipball_url\": \"z\"}, {\"name\": \"v1.0.0\", \"commit\": {\"sha\": \"7a90000000000000000000000000000000000002\"}}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "name": "v1.1.0",
+          "commit": "0123456789abcdef0123456789abcdef01234567",
+          "message": null,
+          "created": null
+        },
+        {
+          "name": "v1.0.0",
+          "commit": "7a90000000000000000000000000000000000002",
+          "message": null,
+          "created": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/tags?per_page=100"
+      ]
+    }
+  }
+}

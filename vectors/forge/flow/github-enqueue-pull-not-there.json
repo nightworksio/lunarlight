@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "flow/github-enqueue-pull-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "enqueue": {
+        "number": 5,
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 404,
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

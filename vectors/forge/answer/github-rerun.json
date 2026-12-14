@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-rerun",
+  "input": {
+    "forge": "github",
+    "call": {
+      "rerun": 5
+    },
+    "status": 201,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-update-variable",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "update_variable": {
+        "name": "A",
+        "value": "b"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"key\": \"A\", \"value\": \"b\"}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

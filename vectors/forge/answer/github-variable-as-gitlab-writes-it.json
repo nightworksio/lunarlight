@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-variable-as-gitlab-writes-it",
+  "input": {
+    "forge": "github",
+    "call": {
+      "variable": "REGION"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"key\": \"REGION\", \"value\": \"eu\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

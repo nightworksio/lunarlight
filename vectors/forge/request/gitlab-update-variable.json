@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-update-variable",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "update_variable": {
+        "name": "REGION",
+        "value": "us"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/variables/REGION",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "value": "us"
+      }
+    }
+  }
+}

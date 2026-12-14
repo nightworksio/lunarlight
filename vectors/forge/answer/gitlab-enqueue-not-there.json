@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-enqueue-not-there",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "enqueue": {
+        "number": 5,
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

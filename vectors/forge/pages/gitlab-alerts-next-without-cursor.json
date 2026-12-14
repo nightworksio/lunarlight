@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-alerts-next-without-cursor",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "alerts": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"project\": {\"vulnerabilities\": {\"nodes\": [], \"pageInfo\": {\"hasNextPage\": true, \"endCursor\": null}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

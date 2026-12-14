@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "pages/github-activity-id-signed",
+  "input": {
+    "forge": "github",
+    "call": {
+      "activity": {
+        "user": "octo"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": \"+1\", \"type\": \"WatchEvent\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

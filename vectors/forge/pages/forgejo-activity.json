@@ -1,0 +1,58 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-activity",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "activity": {
+        "user": "octo"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 12, \"op_type\": \"commit_repo\", \"act_user\": {\"login\": \"octo\"}, \"repo\": {\"id\": 3, \"full_name\": \"octo/app\"}, \"repo_id\": 3, \"ref_name\": \"refs/heads/main\", \"content\": \"{}\", \"created\": \"2026-01-01T00:00:00Z\", \"is_private\": false}, {\"id\": 11, \"op_type\": \"create_repo\", \"ref_name\": \"\"}]"
+      },
+      {
+        "status": 200,
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 12,
+          "said": "commit_repo",
+          "action": null,
+          "actor": {
+            "login": "octo",
+            "bot": false
+          },
+          "repository": "octo/app",
+          "repository_id": 3,
+          "ref": "refs/heads/main",
+          "ref_kind": null,
+          "created": "2026-01-01T00:00:00Z"
+        },
+        {
+          "id": 11,
+          "said": "create_repo",
+          "action": null,
+          "actor": null,
+          "repository": null,
+          "repository_id": null,
+          "ref": null,
+          "ref_kind": null,
+          "created": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/users/octo/activities/feeds?limit=50",
+        "https://codeberg.org/api/v1/users/octo/activities/feeds?limit=50&page=2"
+      ]
+    }
+  }
+}

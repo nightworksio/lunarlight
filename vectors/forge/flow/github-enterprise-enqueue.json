@@ -1,0 +1,49 @@
+{
+  "component": "forge",
+  "case": "flow/github-enterprise-enqueue",
+  "input": {
+    "forge": "github",
+    "call": {
+      "enqueue": {
+        "number": 5,
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"number\": 5, \"node_id\": \"PR_kw\"}"
+      },
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"enqueuePullRequest\": {\"mergeQueueEntry\": {\"id\": \"MQE_1\"}}}}"
+      }
+    ],
+    "api": "https://ghe.example/api/v3"
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://ghe.example/api/v3/repos/acme/app/pulls/5",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "https://ghe.example/api/graphql",
+          "body": {
+            "query": "mutation($id: ID!, $head: GitObjectID!) { enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $head }) { mergeQueueEntry { id } } }",
+            "variables": {
+              "id": "PR_kw",
+              "head": "0123456789abcdef0123456789abcdef01234567"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

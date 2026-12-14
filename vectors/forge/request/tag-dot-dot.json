@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/tag-dot-dot",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tag": "release/.."
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

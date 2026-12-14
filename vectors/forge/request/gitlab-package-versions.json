@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-package-versions",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "package_versions": {
+        "organization": "acme",
+        "kind": "npm",
+        "name": "app"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

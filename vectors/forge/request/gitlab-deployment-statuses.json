@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-deployment-statuses",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "deployment_statuses": 41
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

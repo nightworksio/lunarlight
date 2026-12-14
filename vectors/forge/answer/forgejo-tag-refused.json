@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-tag-refused",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "tag": "v1"
+    },
+    "status": 403,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "error": "forbidden"
+  }
+}

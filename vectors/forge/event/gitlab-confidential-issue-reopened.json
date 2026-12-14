@@ -1,0 +1,43 @@
+{
+  "component": "forge",
+  "case": "event/gitlab-confidential-issue-reopened",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "X-Gitlab-Event",
+        "Confidential Issue Hook"
+      ]
+    ],
+    "body": "{\"object_kind\": \"issue\", \"event_type\": \"confidential_issue\", \"user\": {\"username\": \"root\"}, \"project\": {\"path_with_namespace\": \"acme/app\"}, \"object_attributes\": {\"id\": 301, \"iid\": 5, \"title\": \"It breaks\", \"description\": \"Steps\", \"state\": \"opened\", \"url\": \"https://gitlab.com/acme/app/-/issues/5\", \"confidential\": true, \"created_at\": \"2026-01-01 00:00:00 UTC\", \"updated_at\": \"2026-01-02 00:00:00 UTC\", \"closed_at\": null, \"action\": \"reopen\"}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "gitlab",
+      "name": "Confidential Issue Hook",
+      "kind": "issue",
+      "event": {
+        "repository": "acme/app",
+        "action": "reopened",
+        "said": "reopen",
+        "issue": {
+          "number": 5,
+          "title": "It breaks",
+          "body": "Steps",
+          "state": "open",
+          "author": null,
+          "labels": [],
+          "url": "https://gitlab.com/acme/app/-/issues/5",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "closed": null,
+          "confidential": true,
+          "reason": null
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/packages-empty-kind",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "packages": {
+        "kind": ""
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

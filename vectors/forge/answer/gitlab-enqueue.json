@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-enqueue",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "enqueue": {
+        "number": 5,
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 201,
+    "headers": [],
+    "body": "[]"
+  },
+  "expect": {
+    "ok": null
+  }
+}

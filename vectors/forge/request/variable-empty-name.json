@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/variable-empty-name",
+  "input": {
+    "forge": "github",
+    "call": {
+      "variable": ""
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-alerts-past-the-pages",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "alerts": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"project\": {\"vulnerabilities\": {\"nodes\": [{\"id\": \"gid://gitlab/Vulnerability/31\", \"title\": \"Prototype pollution in lodash\", \"state\": \"DETECTED\", \"severity\": \"HIGH\", \"reportType\": \"SAST\", \"detectedAt\": \"2026-01-01T00:00:00Z\", \"resolvedAt\": null, \"dismissedAt\": null, \"updatedAt\": \"2026-01-02T00:00:00Z\", \"webUrl\": \"https://gitlab.com/acme/app/-/security/vulnerabilities/31\", \"primaryIdentifier\": {\"name\": \"CVE-2026-0001\"}, \"location\": {\"file\": \"package-lock.json\", \"dependency\": {\"package\": {\"name\": \"lodash\"}, \"version\": \"4.0.0\"}}}], \"pageInfo\": {\"hasNextPage\": true, \"endCursor\": \"Mw\"}}}}}"
+      }
+    ],
+    "pages": 1
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "tool": "code_scanning",
+          "number": 31,
+          "state": "open",
+          "said": "DETECTED",
+          "severity": "high",
+          "rule": "CVE-2026-0001",
+          "summary": "Prototype pollution in lodash",
+          "package": "lodash",
+          "ecosystem": null,
+          "path": "package-lock.json",
+          "resolution": null,
+          "url": "https://gitlab.com/acme/app/-/security/vulnerabilities/31",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "closed": null
+        }
+      ],
+      "whole": false,
+      "asked": [
+        "https://gitlab.com/api/graphql"
+      ]
+    }
+  }
+}

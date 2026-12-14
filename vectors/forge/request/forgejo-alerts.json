@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-alerts",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "alerts": {
+        "tool": "code_scanning"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

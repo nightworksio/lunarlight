@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-tag-empty",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "tag": ""
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

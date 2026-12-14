@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-variable",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "variable": "REGION"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"owner_id\": 0, \"repo_id\": 1, \"name\": \"REGION\", \"data\": \"eu\"}"
+  },
+  "expect": {
+    "ok": {
+      "name": "REGION",
+      "value": "eu",
+      "created": null,
+      "updated": null
+    }
+  }
+}

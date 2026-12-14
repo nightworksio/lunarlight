@@ -1,0 +1,56 @@
+{
+  "component": "forge",
+  "case": "event/forgejo-issue-reopened",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "X-Forgejo-Event",
+        "issues"
+      ],
+      [
+        "X-Gitea-Event",
+        "issues"
+      ],
+      [
+        "X-GitHub-Event",
+        "issues"
+      ]
+    ],
+    "body": "{\"action\": \"reopened\", \"issue\": {\"number\": 5, \"title\": \"It breaks\", \"body\": \"Steps\", \"state\": \"open\", \"html_url\": \"https://codeberg.org/acme/app/issues/5\", \"user\": {\"login\": \"octocat\", \"type\": \"User\"}, \"labels\": [{\"name\": \"bug\"}], \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"closed_at\": null, \"state_reason\": null}, \"repository\": {\"full_name\": \"acme/app\"}, \"sender\": {\"login\": \"octocat\"}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "forgejo",
+      "name": "issues",
+      "kind": "issue",
+      "event": {
+        "repository": "acme/app",
+        "action": "reopened",
+        "said": "reopened",
+        "issue": {
+          "number": 5,
+          "title": "It breaks",
+          "body": "Steps",
+          "state": "open",
+          "author": {
+            "login": "octocat",
+            "bot": false
+          },
+          "labels": [
+            "bug"
+          ],
+          "url": "https://codeberg.org/acme/app/issues/5",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "closed": null,
+          "confidential": false,
+          "reason": null
+        }
+      }
+    }
+  }
+}

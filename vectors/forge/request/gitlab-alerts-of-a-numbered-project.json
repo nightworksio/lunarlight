@@ -1,0 +1,14 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-alerts-of-a-numbered-project",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "alerts": {}
+    },
+    "project": 7
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

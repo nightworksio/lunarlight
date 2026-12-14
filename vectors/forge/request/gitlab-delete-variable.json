@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-delete-variable",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "delete_variable": "A B"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "DELETE",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/variables/A%20B",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

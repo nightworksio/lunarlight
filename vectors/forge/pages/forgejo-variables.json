@@ -1,0 +1,37 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-variables",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "variables": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"name\": \"REGION\", \"data\": \"eu\"}]"
+      },
+      {
+        "status": 200,
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "name": "REGION",
+          "value": "eu",
+          "created": null,
+          "updated": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/actions/variables?limit=50",
+        "https://codeberg.org/api/v1/repos/acme/app/actions/variables?limit=50&page=2"
+      ]
+    }
+  }
+}

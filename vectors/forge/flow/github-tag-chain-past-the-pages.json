@@ -1,0 +1,26 @@
+{
+  "component": "forge",
+  "case": "flow/github-tag-chain-past-the-pages",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tag": "v1"
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"ref\": \"refs/tags/v1\", \"object\": {\"type\": \"tag\", \"sha\": \"7a90000000000000000000000000000000000003\"}}"
+      },
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"tag\": \"v1\", \"message\": \"Outer\", \"tagger\": {\"name\": \"n\", \"date\": \"2026-03-02T00:00:00Z\"}, \"object\": {\"type\": \"tag\", \"sha\": \"7a90000000000000000000000000000000000002\"}}"
+      }
+    ],
+    "pages": 1
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

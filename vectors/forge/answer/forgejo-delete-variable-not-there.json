@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-delete-variable-not-there",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "delete_variable": "A"
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

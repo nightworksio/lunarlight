@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/enqueue-head-upper-case",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "enqueue": {
+        "number": 5,
+        "head": "0123456789ABCDEF0123456789ABCDEF01234567"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

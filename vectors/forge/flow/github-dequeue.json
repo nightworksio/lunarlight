@@ -1,0 +1,44 @@
+{
+  "component": "forge",
+  "case": "flow/github-dequeue",
+  "input": {
+    "forge": "github",
+    "call": {
+      "dequeue": 5
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"number\": 5, \"node_id\": \"PR_kw\"}"
+      },
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"dequeuePullRequest\": {\"mergeQueueEntry\": {\"id\": \"MQE_1\"}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/pulls/5",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "mutation($id: ID!) { dequeuePullRequest(input: { id: $id }) { mergeQueueEntry { id } } }",
+            "variables": {
+              "id": "PR_kw"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
