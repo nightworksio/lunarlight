@@ -158,7 +158,10 @@ fn a_value_opens_only_with_the_cipher_it_was_sealed_with() {
         let sealed = pure.sealed(&key, with, b"ghs_minted").unwrap();
         assert_eq!(sealed.len(), NONCE_LENGTH + 10 + TAG_LENGTH);
         assert_eq!(
-            pure.opened(&key, with, &sealed).unwrap().expose().as_slice(),
+            pure.opened(&key, with, &sealed)
+                .unwrap()
+                .expose()
+                .as_slice(),
             b"ghs_minted"
         );
         assert_eq!(pure.opened(&key, other, &sealed).map(drop), refused);

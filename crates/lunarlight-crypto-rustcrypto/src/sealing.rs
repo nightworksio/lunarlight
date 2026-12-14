@@ -8,7 +8,9 @@ use aes_gcm::aead::{Nonce, Tag};
 use aes_gcm::{AeadInOut, Aes256Gcm, KeyInit};
 use chacha20poly1305::ChaCha20Poly1305;
 use hkdf::Hkdf;
-use lunarlight_crypto::{Cipher, CryptoError, NONCE_LENGTH, Sealer, Sealing, SharedKey, TAG_LENGTH};
+use lunarlight_crypto::{
+    Cipher, CryptoError, NONCE_LENGTH, Sealer, Sealing, SharedKey, TAG_LENGTH,
+};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use sha2::Sha256;
@@ -44,7 +46,12 @@ fn opened_with<C: AeadInOut + KeyInit>(
     let tag: &Tag<C> = tag.try_into().ok()?;
     let mut held = Zeroizing::new(held.to_vec());
     derived::<C>(key, sealing)?
-        .decrypt_inout_detached(nonce, sealing.bound, InOutBuf::from(held.as_mut_slice()), tag)
+        .decrypt_inout_detached(
+            nonce,
+            sealing.bound,
+            InOutBuf::from(held.as_mut_slice()),
+            tag,
+        )
         .ok()?;
     Some(Secret::new(std::mem::take(&mut *held)))
 }
@@ -72,7 +79,11 @@ fn sealed_with<C: AeadInOut + KeyInit>(
     out.extend_from_slice(nonce);
     out.extend_from_slice(plain);
     let tag = cipher
-        .encrypt_inout_detached(drawn, sealing.bound, InOutBuf::from(out.get_mut(NONCE_LENGTH..)?))
+        .encrypt_inout_detached(
+            drawn,
+            sealing.bound,
+            InOutBuf::from(out.get_mut(NONCE_LENGTH..)?),
+        )
         .ok()?;
     out.extend_from_slice(&tag);
     Some(std::mem::take(&mut *out))
