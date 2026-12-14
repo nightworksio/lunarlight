@@ -115,7 +115,12 @@ test('a doubled quote is one byte of its cell', () => {
 
 test('a file past its rows is refused at the row past them, before the rest is read', () => {
     const one = new Reading(new Limits().rows(1).rowBytes(1), ',');
-    expect(refused(() => one.text('a\nb\nccc'))).toEqual(['too_many_rows', undefined, undefined, 1]);
+    expect(refused(() => one.text('a\nb\nccc'))).toEqual([
+        'too_many_rows',
+        undefined,
+        undefined,
+        1,
+    ]);
 });
 
 test('a line end counts toward no bound, whether it is crlf or lf', () => {
