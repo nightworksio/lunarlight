@@ -138,16 +138,39 @@ final class JsonVectorsTest extends VectorsTestCase
         ];
     }
 
-    /** Where the vector's text is refused, or `null` where it is read. */
+    /**
+     * Where the vector's text is refused, or `null` where it is read: its bytes as one object where
+     * it asks so.
+     */
     private static function where(Input $input): mixed
     {
+        $object = $input->any('object') ?? false;
+        if (!\is_bool($object)) {
+            throw new RuntimeException('object is a flag');
+        }
         try {
-            self::document($input);
+            if ($object) {
+                Json::parseObject(self::bytes($input), self::limits($input));
+            } else {
+                self::document($input);
+            }
 
             return null;
         } catch (JsonError $refused) {
             return ['error' => $refused->kind(), 'at' => $refused->at, 'line' => $refused->textLine];
         }
+    }
+
+    /** The vector's bytes: its `base64`, for bytes that are no UTF-8, or its `text`. */
+    private static function bytes(Input $input): string
+    {
+        $base64 = $input->maybe('base64');
+        if ($base64 === null) {
+            return $input->text('text');
+        }
+        $bytes = base64_decode($base64, true);
+
+        return $bytes === false ? throw new RuntimeException("{$base64} is no base64") : $bytes;
     }
 
     /**
