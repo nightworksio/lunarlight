@@ -158,9 +158,11 @@ export class Options {
     /**
      * Whether a class that is written wrongly is refused rather than read as a reader of `fnmatch`
      * reads it: a `[` its segment never closes, `[]` and `[!]` among them, is `unclosed`, and a
-     * range whose end is below its start, which would hold nothing, is `backward`. Each is a typo
-     * more often than a meaning. It says nothing where classes are not read. Off by default, so that
-     * a glob written for `fnmatch` is read as `fnmatch` reads it.
+     * range whose end is below its start, which would hold nothing, is `backward`. Where slots
+     * are read, a slot written with a form other than `word`, such as `{to:wrod}`, which would
+     * stand for itself, is `unknown_form`. Each is a typo more often than a meaning. It says
+     * nothing of classes or slots where they are not read. Off by default, so that a glob written
+     * for `fnmatch` is read as `fnmatch` reads it.
      */
     strict(strict: boolean): Options {
         return this.#with({ strict });

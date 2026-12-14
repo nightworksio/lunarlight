@@ -12,6 +12,7 @@ export type Kind =
     | 'backslash'
     | 'unclosed'
     | 'backward'
+    | 'unknown_form'
     | 'unfilled'
     | 'slash'
     | 'slot_too_long'
@@ -20,14 +21,14 @@ export type Kind =
 /** The kinds said with a length and a bound. */
 type Measured = 'too_long' | 'slot_too_long';
 
-/** What each kind not said with a length says, in the order the Rust crate declares them. */
-const WORDS: Readonly<Record<Exclude<Kind, Measured>, string>> = {
+/** What each kind not said with a number says, in the order the Rust crate declares them. */
+const WORDS: Readonly<Record<Exclude<Kind, Measured | 'unknown_form'>, string>> = {
     absolute: 'it starts at the root of a file system, not below it',
     parent: 'a segment of it is `..`, which climbs out of its root',
     backslash: 'it holds a `\\`, which one file system reads as a separator and another does not',
     unclosed: 'a class of it opens with `[` and never closes',
     backward: 'a range of a class of it ends below where it starts, and holds nothing',
-    unfilled: 'a `?` or a class of the glob has no text to be written back with',
+    unfilled: 'a `?`, a class or a word of the glob has no text to be written back with',
     slash: 'a text given a wildcard within a segment holds a `/`',
     untaken: 'a text given a wildcard of the glob is not one it takes',
 };
@@ -54,19 +55,29 @@ export class GlobError extends Error {
     readonly length: number | undefined;
     /** Of `too_long` and `slot_too_long`, the most bytes taken; otherwise `undefined`. */
     readonly most: number | undefined;
+    /** Of `unknown_form`, where the slot's `{` is in the glob, in bytes; otherwise `undefined`. */
+    readonly at: number | undefined;
 
     /** @internal */
-    constructor(kind: Exclude<Kind, Measured>);
+    constructor(kind: Exclude<Kind, Measured | 'unknown_form'>);
+    /** @internal */
+    constructor(kind: 'unknown_form', at: number);
     /** @internal */
     constructor(kind: Measured, length: number, most: number);
-    constructor(kind: Kind, length?: number, most?: number) {
-        super(
-            kind === 'too_long' || kind === 'slot_too_long'
-                ? measured(kind, String(length), String(most))
-                : WORDS[kind],
-        );
+    constructor(kind: Kind, first?: number, most?: number) {
+        let said: string;
+        if (kind === 'too_long' || kind === 'slot_too_long') {
+            said = measured(kind, String(first), String(most));
+        } else if (kind === 'unknown_form') {
+            const at = String(first);
+            said = `a slot of it at byte ${at} is written with a form other than \`word\``;
+        } else {
+            said = WORDS[kind];
+        }
+        super(said);
         this.kind = kind;
-        this.length = length;
+        this.length = kind === 'unknown_form' ? undefined : first;
         this.most = most;
+        this.at = kind === 'unknown_form' ? first : undefined;
     }
 }

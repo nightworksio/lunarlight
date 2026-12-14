@@ -46,6 +46,9 @@ test("the bounds and each kind's words are the Rust crate's", () => {
         if (kind === 'too_long') {
             return new GlobError(kind, 5000, 4096);
         }
+        if (kind === 'unknown_form') {
+            return new GlobError(kind, 4);
+        }
         return kind === 'slot_too_long' ? new GlobError(kind, 300, 255) : new GlobError(kind);
     };
     expect((kinds as [Kind, string][]).map(([kind]) => [kind, made(kind).message])).toEqual(kinds);
@@ -57,7 +60,10 @@ test("the bounds and each kind's words are the Rust crate's", () => {
         4096,
     ]);
     const parent = new GlobError('parent');
-    expect([parent.length, parent.most]).toEqual([undefined, undefined]);
+    expect([parent.length, parent.most, parent.at]).toEqual([undefined, undefined, undefined]);
+    const form = new GlobError('unknown_form', 4);
+    expect([form.length, form.most, form.at]).toEqual([undefined, undefined, 4]);
+    expect(long.at).toBeUndefined();
     expect(parent).toBeInstanceOf(Error);
 });
 
@@ -619,6 +625,40 @@ test('read strictly, a class written wrongly is refused', () => {
     const overAName = strict.segments(false);
     expect(Glob.with('a[b/c]', overAName).matches('a/')).toBe(true);
     expect(refused(() => Glob.with('a[b', overAName))).toBe('unclosed');
+});
+
+test('read strictly, a slot of an unknown form is refused where it is', () => {
+    const strict = new Options().slots(true).strict(true);
+    for (const [glob, at] of [
+        ['{to:wrod}', 0],
+        ['a/b{to:Word}', 3],
+        ['é/{w:words}', 3],
+        ['{a}/{b:word}/{c:x1_}', 13],
+    ] as const) {
+        for (const options of [strict, strict.segments(false)]) {
+            let thrown: unknown;
+            try {
+                Glob.with(glob, options);
+            } catch (error) {
+                thrown = error;
+            }
+            expect(thrown, glob).toBeInstanceOf(GlobError);
+            expect([(thrown as GlobError).kind, (thrown as GlobError).at], glob).toEqual([
+                'unknown_form',
+                at,
+            ]);
+        }
+        // Read as `fnmatch` reads it, it stands for itself.
+        expect(Glob.with(glob, strict.strict(false)).matches(glob), glob).toBe(true);
+    }
+    // Only a name and a form, closed, is a form: anything else stands for itself, strict or not.
+    for (const glob of ['{w:}', '{:word}', '{w:word', '{w:a-b}', '{w:word:x}', '{w word}']) {
+        const read = Glob.with(glob, strict);
+        expect([read.isLiteral(), read.matches(glob)], glob).toEqual([true, true]);
+    }
+    expect(refused(() => Glob.with('{w:word}', strict))).toBeUndefined();
+    // Without slots there is no slot to write wrongly.
+    expect(Glob.with('{to:wrod}', new Options().strict(true)).isLiteral()).toBe(true);
 });
 
 test('a glob counts the characters every path it matches holds', () => {

@@ -24,8 +24,10 @@ const SLOT_OPEN = '{';
 const SLOT_CLOSE = '}';
 /** What a slot's name is written with. */
 const NAMED = /^[A-Za-z0-9_]$/u;
-/** What follows a slot's name where the slot is a word: `{name:word}`. */
-const WORD = ':word}';
+/** What parts a slot's name from its form: `{name:word}`. */
+const FORM = ':';
+/** The form of a slot that is a word. */
+const WORD = 'word';
 
 /** Each token that holds nothing but its kind, made once. */
 const STAR_TOKEN: Token = token('star');
@@ -39,33 +41,45 @@ function itself(character: string): Token {
 
 /**
  * The token of the slot `characters` hold from `at`, just past its `{`, up to its `}`, a word where
- * `:word` follows its name, and the place past it; `undefined` where they hold no name and its `}`.
+ * its form is `word`, and the place past it; `unknown` where it has a name and another form, and
+ * `undefined` where they hold no name and its `}`, or no form.
  */
-function slot(characters: readonly string[], at: number): readonly [Token, number] | undefined {
+function slot(
+    characters: readonly string[],
+    at: number,
+): readonly [Token, number] | 'unknown' | undefined {
     let name = '';
+    let form: string | undefined;
     for (let on = at; on < characters.length; on += 1) {
         const written = characters[on] ?? '';
-        if (written === SLOT_CLOSE && name !== '') {
+        if (written === SLOT_CLOSE && form === undefined && name !== '') {
             return [token('slot', { name }), on + 1];
         }
-        if (name !== '' && characters.slice(on, on + WORD.length).join('') === WORD) {
-            return [token('word', { name }), on + WORD.length];
+        if (written === SLOT_CLOSE && form !== undefined && form !== '') {
+            return form === WORD ? [token('word', { name }), on + 1] : 'unknown';
         }
-        if (!NAMED.test(written)) {
+        if (written === FORM && form === undefined && name !== '') {
+            form = '';
+        } else if (!NAMED.test(written)) {
             return undefined;
+        } else if (form === undefined) {
+            name += written;
+        } else {
+            form += written;
         }
-        name += written;
     }
     return undefined;
 }
 
 /**
- * The tokens of one segment, read as `settings` say, added to `tokens`.
+ * The tokens of one segment, which starts `offset` bytes into its glob, read as `settings` say,
+ * added to `tokens`.
  *
- * @throws {GlobError} where `settings` are strict, `unclosed` for a class that never closes and
- * `backward` for a range whose end is below its start
+ * @throws {GlobError} where `settings` are strict, `unclosed` for a class that never closes,
+ * `backward` for a range whose end is below its start, and `unknown_form` for a slot of a form
+ * other than `word`
  */
-function segment(text: string, settings: Settings, tokens: Token[]): void {
+function segment(text: string, offset: number, settings: Settings, tokens: Token[]): void {
     const characters = Array.from(text);
     let on = 0;
     while (on < characters.length) {
@@ -95,7 +109,12 @@ function segment(text: string, settings: Settings, tokens: Token[]): void {
             }
         } else if (written === SLOT_OPEN && settings.slots) {
             const read = slot(characters, on);
-            if (read !== undefined) {
+            if (read === 'unknown' && settings.strict) {
+                // Where its `{` is in the glob: what of the segment is read, but the `{`.
+                const before = byteLength(characters.slice(0, on - 1).join(''));
+                throw new GlobError('unknown_form', offset + before);
+            }
+            if (read !== undefined && read !== 'unknown') {
                 [step, on] = read;
             }
         }
@@ -208,7 +227,8 @@ export class Glob {
      * The glob `text`, read as `options` say.
      *
      * @throws {GlobError} `too_long` where it is longer than its limits take, where it is confined,
-     * the reason it leaves its root, and where it is strict, a class that is written wrongly
+     * the reason it leaves its root, and where it is strict, a class that is written wrongly or a
+     * slot of a form other than `word`
      */
     static with(text: string, options: Options): Glob {
         const settings = options.settings();
@@ -229,7 +249,7 @@ export class Glob {
         };
         const product = settings.limits.mostProduct();
         if (!settings.segments) {
-            segment(written, settings, tokens);
+            segment(written, 0, settings, tokens);
             return new Glob(written, read, spelt(tokens).join(''), undefined, product);
         }
         const segments = written.split(SLASH);
@@ -237,7 +257,11 @@ export class Glob {
         let wild = false;
         let deep = false;
         let directories = false;
+        // Where the next segment starts in the glob, in bytes.
+        let start = 0;
         for (const [at, piece] of segments.entries()) {
+            const offset = start;
+            start += byteLength(piece) + 1;
             // The `/` before this segment, unless the `**/` before it took it.
             if (at > 0 && !directories) {
                 tokens.push(itself(SLASH));
@@ -255,7 +279,7 @@ export class Glob {
                 continue;
             }
             const from = tokens.length;
-            segment(piece, settings, tokens);
+            segment(piece, offset, settings, tokens);
             const characters = spelt(tokens.slice(from));
             wild ||= characters.length !== tokens.length - from;
             if (!wild) {
