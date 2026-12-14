@@ -66,15 +66,17 @@ final class BackoffClassesTest extends TestCase
 
     public function testAWaitDoublesUpToTheLongestAndAJitteredOneFallsWithinHalf(): void
     {
-        $backoff = new Backoff(1000, 60_000, false);
+        $backoff = new Backoff(1000, 60_000);
+        // Made with no jitter named, it is not jittered: a draw does not move its wait.
         self::assertSame([1000, 60_000, false], [$backoff->first, $backoff->longest, $backoff->jitter]);
         self::assertSame([1000, 8000, 60_000], [$backoff->wait(0), $backoff->wait(3), $backoff->wait(9)]);
         self::assertSame(4000, $backoff->wait(2, 0));
+        self::assertTrue(new Backoff(1000, 60_000, true)->jitter);
         $standard = Backoff::standard();
         self::assertSame([1000, 60_000, true], [$standard->first, $standard->longest, $standard->jitter]);
         self::assertSame([3000, 4000, 2000], [$standard->wait(2, 32_768), $standard->wait(2), $standard->wait(2, 0)]);
-        self::assertSame(5000, new Backoff(5000, 1000, false)->wait(4));
-        self::assertSame(Backoff::MOST, new Backoff(Backoff::MOST, 0, false)->wait(Backoff::MOST_FAILURES));
+        self::assertSame(5000, new Backoff(5000, 1000)->wait(4));
+        self::assertSame(Backoff::MOST, new Backoff(Backoff::MOST, 0)->wait(Backoff::MOST_FAILURES));
         self::assertSame(500, Draw::share(1000, 32_768));
         self::assertSame(999, Draw::share(1000, 65_535));
     }
@@ -99,11 +101,11 @@ final class BackoffClassesTest extends TestCase
         $most = Backoff::MOST;
         $past = $most + 1;
         yield 'a first wait below 0' => [
-            static fn(): Backoff => new Backoff(-1, 0, false),
+            static fn(): Backoff => new Backoff(-1, 0),
             "the first wait is a count of milliseconds from 0 to {$most}, not -1",
         ];
         yield 'a longest wait past the most' => [
-            static fn(): Backoff => new Backoff(0, $past, false),
+            static fn(): Backoff => new Backoff(0, $past),
             "the longest wait is a count of milliseconds from 0 to {$most}, not {$past}",
         ];
         yield 'failures below 0' => [
@@ -206,11 +208,11 @@ final class BackoffClassesTest extends TestCase
 
     public function testATripIsWhatItWasMadeOf(): void
     {
-        $pause = new Backoff(10, 40, false);
+        $pause = new Backoff(10, 40);
         $trip = new Trip(3, $pause, 5);
         self::assertSame([3, 10, 40, 5], [$trip->failures, $trip->pause->first, $trip->pause->longest, $trip->trial]);
         self::assertSame(40, $trip->longest());
-        self::assertSame(50, new Trip(0, new Backoff(50, 40, false), 0)->longest());
+        self::assertSame(50, new Trip(0, new Backoff(50, 40), 0)->longest());
     }
 
     public function testAnOutcomeSaysWhatARequestCameTo(): void
@@ -229,7 +231,7 @@ final class BackoffClassesTest extends TestCase
 
     public function testABreakerOpensPausesAndClosesAsTheExtensionsClockMoves(): void
     {
-        $trip = new Trip(2, new Backoff(30_000, 1_800_000, false), 60_000);
+        $trip = new Trip(2, new Backoff(30_000, 1_800_000), 60_000);
         $clock = self::at(self::AT);
         $breaker = Breaker::closed();
         foreach (['a.example', 'b.example'] as $site) {
@@ -255,7 +257,7 @@ final class BackoffClassesTest extends TestCase
 
     public function testABreakerIsToldTheTimeByAClockOfPsr20OrByPhpsOwn(): void
     {
-        $trip = new Trip(1, new Backoff(1000, 1000, false), 1);
+        $trip = new Trip(1, new Backoff(1000, 1000), 1);
         $admission = Breaker::closed()->admit($trip);
         $open = $admission->breaker->settle($trip, $admission, Outcome::failed(), Stopped::at('2027-01-15T08:00:00Z'));
         self::assertSame(self::AT + 1000, $open->openUntil);

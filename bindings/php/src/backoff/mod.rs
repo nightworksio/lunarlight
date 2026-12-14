@@ -153,12 +153,14 @@ impl Backoff {
     const MOST_FAILURES: i64 = MOST_COUNT;
 
     /// The wait after the first failure and the longest, in milliseconds,
-    /// and whether each wait is jittered. A longest shorter than the first
-    /// is taken as the first.
+    /// and whether each wait is jittered, which it is not where `jitter` is
+    /// left out, as in every language. A longest shorter than the first is
+    /// taken as the first.
     ///
     /// # Errors
     ///
     /// A `ValueError` where a wait is below 0 or above `MOST`.
+    #[php(defaults(jitter = false))]
     pub fn __construct(first: i64, longest: i64, jitter: bool) -> PhpResult<Self> {
         Ok(Self(lunarlight_backoff::Backoff {
             first: millis(first, "the first wait")?,

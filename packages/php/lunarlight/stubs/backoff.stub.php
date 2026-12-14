@@ -55,8 +55,13 @@ namespace Lunarlight\Backoff {
         /** Whether each wait falls between half of it and all of it. */
         public readonly bool $jitter;
 
-        /** @throws ValueError where `first` or `longest` is below 0 or above {@see Backoff::MOST} */
-        public function __construct(int $first, int $longest, bool $jitter) {}
+        /**
+         * Waits from `first` to `longest`, jittered only where `jitter` asks for it: one that names
+         * no jitter is taken as it was worked out, in every language alike.
+         *
+         * @throws ValueError where `first` or `longest` is below 0 or above {@see Backoff::MOST}
+         */
+        public function __construct(int $first, int $longest, bool $jitter = false) {}
 
         /**
          * A second at first, a minute at most, jittered: a client that lost its connection is back
