@@ -46,10 +46,7 @@ class Unreadable(Exception):
 def _raised(failure: Failure) -> Exception:
     """A reader's refusal as :class:`Unreadable`, by its kind; a request that
     could not be read, or a fault, as every package raises one."""
-    said = lunarlight_native.failed(failure)
-    if said.kind in ("request", "fault"):
-        return lunarlight_native.error(failure, {})
-    return Unreadable(said.kind, said.message)
+    return lunarlight_native.error(failure, {}, default=lambda said: Unreadable(said.kind, said.message))
 
 
 def detect(data: bytes) -> str | None:

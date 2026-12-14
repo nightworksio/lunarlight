@@ -22,13 +22,13 @@ it.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
 from enum import StrEnum
 from typing import Any, Final, NamedTuple, Protocol, final
 
 import lunarlight_native
-from lunarlight_native import Failure
+from lunarlight_native import Failed, Failure
 from lunarlight_native import _native as native
 
 from lunarlight.secret import HoldsSecret, Secret
@@ -197,25 +197,26 @@ class Unsigned(Exception):
         self.kind = kind
 
 
+def _refusal(said: Failed) -> Exception:
+    timing = said.detail.get("timing")
+    what = said.detail.get("what")
+    return Refused(
+        Reason(said.kind),
+        said.message,
+        None if what is None else str(what),
+        None if timing is None else Timing(timing),
+    )
+
+
+_REFUSALS: Final[Mapping[str, Callable[[Failed], Exception]]] = {reason.value: _refusal for reason in Reason}
+
+
 def _refused(failure: Failure) -> Exception:
-    said = lunarlight_native.failed(failure)
-    if said.kind in {reason.value for reason in Reason}:
-        timing = said.detail.get("timing")
-        what = said.detail.get("what")
-        return Refused(
-            Reason(said.kind),
-            said.message,
-            None if what is None else str(what),
-            None if timing is None else Timing(timing),
-        )
-    return lunarlight_native.error(failure, {})
+    return lunarlight_native.error(failure, _REFUSALS)
 
 
 def _unsigned(failure: Failure) -> Exception:
-    said = lunarlight_native.failed(failure)
-    if said.kind in ("request", "fault"):
-        return lunarlight_native.error(failure, {})
-    return Unsigned(said.kind, said.message)
+    return lunarlight_native.error(failure, {}, default=lambda said: Unsigned(said.kind, said.message))
 
 
 def _instant(moment: datetime | str) -> str:

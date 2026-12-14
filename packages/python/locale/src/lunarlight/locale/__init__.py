@@ -20,7 +20,7 @@ from enum import StrEnum
 from typing import Any, Final, TypeVar, final
 
 import lunarlight_native
-from lunarlight_native import Failure
+from lunarlight_native import Failed, Failure
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -65,10 +65,11 @@ def _called(call: Callable[..., _T], *arguments: Any) -> _T:
     try:
         return call(*arguments)
     except Failure as failure:
-        said = lunarlight_native.failed(failure)
-        if said.kind in ("request", "fault"):
-            raise lunarlight_native.error(failure, {}) from None
-        raise TagError(said.kind, said.message, str(said.detail.get("subtag", ""))) from None
+        raise lunarlight_native.error(failure, {}, default=_refused) from None
+
+
+def _refused(said: Failed) -> TagError:
+    return TagError(said.kind, said.message, str(said.detail.get("subtag", "")))
 
 
 def _bytes(text: str | bytes) -> bytes:

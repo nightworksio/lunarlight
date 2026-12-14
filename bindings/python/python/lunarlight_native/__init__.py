@@ -44,18 +44,27 @@ class Fault(RuntimeError):
     the process."""
 
 
-def error(failure: Failure, kinds: Mapping[str, Callable[[Failed], Exception]]) -> Exception:
+def error(
+    failure: Failure,
+    kinds: Mapping[str, Callable[[Failed], Exception]],
+    *,
+    default: Callable[[Failed], Exception] | None = None,
+) -> Exception:
     """The exception a package raises for ``failure``: the one ``kinds``
-    makes of its kind, a :class:`Fault` where the library panicked, and a
+    makes of its kind, a :class:`Fault` where the library panicked, a
     ``ValueError`` where the request itself could not be read, which a
-    package's own types keep from happening."""
+    package's own types keep from happening, and the one ``default`` makes
+    of any other kind, or a ``ValueError`` where it is not given. Every
+    package raises what it refuses through this one place."""
     said = failed(failure)
     made = kinds.get(said.kind)
     if made is not None:
         return made(said)
     if said.kind == "fault":
         return Fault(said.message)
-    return ValueError(said.message)
+    if said.kind == "request" or default is None:
+        return ValueError(said.message)
+    return default(said)
 
 
 def carried() -> dict[str, str]:

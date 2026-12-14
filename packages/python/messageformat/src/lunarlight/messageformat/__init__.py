@@ -214,10 +214,7 @@ class Message:
         try:
             message._native = native.Message.parse(text, syntax)
         except Failure as failure:
-            said = lunarlight_native.failed(failure)
-            if said.kind in ("request", "fault"):
-                raise _raised(failure) from None
-            raise _unreadable(said) from None
+            raise lunarlight_native.error(failure, {}, default=_unreadable) from None
         return message
 
     def arguments(self) -> dict[str, Argument]:
@@ -467,10 +464,7 @@ class PluralForms:
         try:
             return read(text)
         except Failure as failure:
-            said = lunarlight_native.failed(failure)
-            if said.kind in ("request", "fault"):
-                raise _raised(failure) from None
-            raise _unreadable(said) from None
+            raise lunarlight_native.error(failure, {}, default=_unreadable) from None
 
     @classmethod
     def _of(cls, held: Any) -> PluralForms:
