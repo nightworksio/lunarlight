@@ -182,6 +182,15 @@ fn an_end_with_no_beginning_runs_back_over_the_body_above_it() {
             )),
             "[X]1 [X]".to_owned(),
         ),
+        // With a line between the one that cut it short and the end, the
+        // first reading runs back over both, the cut line included: no
+        // second reading is left to take it.
+        (
+            joined(&format!(
+                "-----BEGIN PRIV<>ATE KEY-----\n{full}\n1 {full}\n1 {full}\n1 {end}"
+            )),
+            "[X]1 [X]".to_owned(),
+        ),
         (
             joined(&format!("{full}\n-----BEGIN PRIV<>ATE KEY-----QUJD{end}")),
             format!("{full}\n[X]"),
