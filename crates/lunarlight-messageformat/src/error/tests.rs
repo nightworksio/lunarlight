@@ -72,7 +72,7 @@ fn an_error_says_what_is_wrong_and_where() {
         (
             "bad_variant_key",
             ErrorKind::BadVariantKey,
-            "the key is neither a number nor a plural category",
+            "the key is none the selector chooses by",
         ),
         (
             "unsupported_operation",
@@ -91,7 +91,7 @@ fn an_error_says_what_is_wrong_and_where() {
 }
 
 #[test]
-fn a_function_answers_with_every_kind_but_the_reader_s_and_the_formatter_s() {
+fn a_function_answers_with_mf2_s_five_kinds_of_a_function_s_error() {
     let names: Vec<&str> = FunctionErrorKind::ALL
         .iter()
         .map(|kind| kind.name())
@@ -99,16 +99,6 @@ fn a_function_answers_with_every_kind_but_the_reader_s_and_the_formatter_s() {
     assert_eq!(
         names,
         [
-            "too_long",
-            "too_deep",
-            "variant_key_mismatch",
-            "missing_fallback_variant",
-            "missing_selector_annotation",
-            "duplicate_declaration",
-            "duplicate_option_name",
-            "duplicate_variant",
-            "unresolved_variable",
-            "unknown_function",
             "bad_selector",
             "bad_operand",
             "bad_option",

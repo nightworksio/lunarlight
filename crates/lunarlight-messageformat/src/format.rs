@@ -7,7 +7,8 @@ use std::rc::Rc;
 
 use lunarlight_locale::Tag;
 
-use crate::function::{self, Call, Direction, Functions, Options, Resolved};
+use crate::function::{self, Call, Direction, Input, MessageFunction, Options, Own, Selection};
+use crate::name::normal;
 use crate::number::is_number;
 use crate::tree::{Expression, Function, Key, Markup, Operand, Part, Setting, Span, Variant};
 use crate::{
@@ -30,7 +31,8 @@ use crate::{
 pub struct Formatter<'f> {
     locale: Tag,
     isolate: Option<bool>,
-    functions: &'f dyn Functions,
+    /// The application's functions, by their names.
+    functions: BTreeMap<String, &'f dyn MessageFunction>,
 }
 
 impl<'f> Formatter<'f> {
@@ -38,12 +40,13 @@ impl<'f> Formatter<'f> {
     /// short message can use a long value very often.
     pub const MOST_BYTES: usize = 1_048_576;
 
-    /// How many times one message calls the application's functions: a
-    /// call past it is not made, and is an error of its own. No message a
-    /// translator writes calls them as often, and a host that is asked each
-    /// call across a boundary that cannot call back writes the message once
-    /// for each one, so the bound is what keeps a message of
-    /// [`Message::MOST_BYTES`] from being written thousands of times.
+    /// How many times one message calls the application's functions, to
+    /// format a value or to select by one: a call past it is not made, and
+    /// is an error of its own. No message a translator writes calls them as
+    /// often, and a host that is asked each call across a boundary that
+    /// cannot call back writes the message once for each one, so the bound
+    /// is what keeps a message of [`Message::MOST_BYTES`] from being
+    /// written thousands of times.
     pub const MOST_CALLS: usize = 64;
 
     /// Writes messages of this locale.
@@ -52,7 +55,7 @@ impl<'f> Formatter<'f> {
         Self {
             locale,
             isolate: None,
-            functions: &(),
+            functions: BTreeMap::new(),
         }
     }
 
@@ -66,10 +69,13 @@ impl<'f> Formatter<'f> {
         self
     }
 
-    /// The functions messages can use beside those every message can.
+    /// The function of the application's that messages call by `name`,
+    /// beside those every message can use, in the place of another of that
+    /// name. A name is the same name in any form Unicode gives it, as in a
+    /// message.
     #[must_use]
-    pub fn with(mut self, functions: &'f dyn Functions) -> Self {
-        self.functions = functions;
+    pub fn with(mut self, name: &str, function: &'f dyn MessageFunction) -> Self {
+        self.functions.insert(normal(name), function);
         self
     }
 
@@ -80,7 +86,7 @@ impl<'f> Formatter<'f> {
     #[must_use]
     pub fn format(&self, message: &Message, arguments: &Arguments) -> Formatted {
         let counted = Counted {
-            functions: self.functions,
+            functions: &self.functions,
             left: Cell::new(Self::MOST_CALLS),
         };
         let mut writing = Writing {
@@ -152,18 +158,51 @@ pub enum FormattedPart {
         name: String,
         /// The `u:id` the message gives it.
         id: Option<String>,
-        /// Its options.
-        options: Options,
+        /// Its options, as text.
+        options: BTreeMap<String, String>,
     },
     /// The source of a value there is none of, such as `$name`.
     Fallback(String),
+}
+
+/// A value, how it is written, and how a variant is chosen by it.
+struct Held<'w> {
+    /// The value and its options, as the next function is given them.
+    input: Input,
+    /// How it is written, or the error that stops it being written.
+    text: Result<String, FunctionErrorKind>,
+    /// How a variant is chosen by it.
+    chooser: Chooser<'w>,
+}
+
+impl Held<'_> {
+    /// A value that is written as `text`, by which nothing can be chosen.
+    fn plain(value: Value, text: String) -> Self {
+        Self {
+            input: Input::new(value),
+            text: Ok(text),
+            chooser: Chooser::Nothing,
+        }
+    }
+}
+
+/// How a variant is chosen by a value.
+enum Chooser<'w> {
+    /// Nothing can be chosen by it.
+    Nothing,
+    /// One of the functions every message can use resolved it: the keys it
+    /// matches, best first, and whether it is a number, by which a key that
+    /// is neither a number nor a plural category is bad.
+    Keys { keys: Vec<String>, number: bool },
+    /// The application's function of this name resolved it, and is asked.
+    Function(&'w str),
 }
 
 /// What an expression is.
 #[derive(Default)]
 struct Found<'w> {
     /// Nothing, when there is no value.
-    value: Option<Rc<Resolved>>,
+    value: Option<Rc<Held<'w>>>,
     /// Its `u:id`.
     id: Option<String>,
     /// Which way it is read, when that is known.
@@ -175,26 +214,36 @@ struct Found<'w> {
     from: Vec<&'w str>,
 }
 
-/// The application's functions, each call of them counted, and none made
-/// once [`Formatter::MOST_CALLS`] were.
+/// The application's functions, each call of them counted, to format or to
+/// select, and none made once [`Formatter::MOST_CALLS`] were.
 struct Counted<'f> {
-    functions: &'f dyn Functions,
+    functions: &'f BTreeMap<String, &'f dyn MessageFunction>,
     left: Cell<usize>,
 }
 
-impl Counted<'_> {
-    /// What the application's function of this name answers: a function it
-    /// does not have is unknown, and each call past the bound is too many,
-    /// which is the formatter's to say and no function's.
-    fn call(&self, name: &str, call: &Call) -> Result<Resolved, ErrorKind> {
-        let Some(left) = self.left.get().checked_sub(1) else {
-            return Err(ErrorKind::TooManyCalls);
-        };
-        self.left.set(left);
-        let answer = self.functions.call(name, call);
-        answer
-            .unwrap_or(Err(FunctionErrorKind::UnknownFunction))
-            .map_err(ErrorKind::from)
+impl<'f> Counted<'f> {
+    /// The application's function of this name, to be called once: a name
+    /// it has no function of is unknown, and no call, and each call past
+    /// the bound is too many, which is the formatter's to say and no
+    /// function's.
+    fn function(&self, name: &str) -> Result<&'f dyn MessageFunction, ErrorKind> {
+        let function = self.functions.get(name).ok_or(ErrorKind::UnknownFunction)?;
+        let left = self.left.get().checked_sub(1);
+        self.left.set(left.ok_or(ErrorKind::TooManyCalls)?);
+        Ok(*function)
+    }
+
+    /// What the application's function of this name makes of `call`.
+    fn format(&self, name: &str, call: &Call) -> Result<function::Resolved, ErrorKind> {
+        let function = self.function(name)?;
+        function.format(call).map_err(ErrorKind::from)
+    }
+
+    /// The keys among `keys` that `value` matches, as the application's
+    /// function of this name answers.
+    fn select(&self, name: &str, value: &Input, keys: &[String]) -> Result<Selection, ErrorKind> {
+        let function = self.function(name)?;
+        function.select(value, keys).map_err(ErrorKind::from)
     }
 }
 
@@ -224,8 +273,8 @@ impl<'w> Writing<'w> {
                 Part::Expression(expression) => self.expression(expression),
                 Part::Markup(markup) => self.markup(markup),
                 Part::Select(select) => {
-                    let keys = self.selectors(&select.selectors);
-                    if let Some(variant) = self.choose(&keys, &select.variants) {
+                    let chosen = self.selectors(&select.selectors, &select.variants);
+                    if let Some(variant) = self.choose(&chosen, &select.variants) {
                         self.pattern(&variant.pattern);
                     }
                 }
@@ -235,7 +284,7 @@ impl<'w> Writing<'w> {
 
     fn expression(&mut self, expression: &'w Expression) {
         let found = self.resolve(expression);
-        match found.value.as_deref().map(|value| &value.text) {
+        match found.value.as_deref().map(|held| &held.text) {
             Some(Ok(text)) => {
                 let part = FormattedPart::Value {
                     text: text.clone(),
@@ -271,7 +320,20 @@ impl<'w> Writing<'w> {
 
     fn markup(&mut self, markup: &'w Markup) {
         let mut found = Found::default();
-        let (mut options, _) = self.options(&markup.options, &mut found);
+        let mut options = BTreeMap::new();
+        for setting in &markup.options {
+            let text = self
+                .option(setting, &mut found)
+                .and_then(|input| input.text());
+            if let Some(text) = text {
+                options.insert(setting.name.clone(), text);
+            } else {
+                found.errors.push(MessageError {
+                    reason: ErrorKind::BadOption,
+                    span: setting.span.clone(),
+                });
+            }
+        }
         if options.remove("u:dir").is_some() {
             self.error(ErrorKind::BadOption, &markup.span);
         }
@@ -284,42 +346,49 @@ impl<'w> Writing<'w> {
         self.tell(found);
     }
 
-    /// The keys each selector chooses, best first, and whether they are those
-    /// of a number.
-    fn selectors(&mut self, selectors: &'w [Expression]) -> Vec<(Vec<String>, bool)> {
-        let mut keys = Vec::new();
-        for selector in selectors {
+    /// What each selector answers of the keys its variants have for it: the
+    /// keys it matches, best first, and those it finds bad. A selector
+    /// nothing can be chosen by matches none.
+    fn selectors(
+        &mut self,
+        selectors: &'w [Expression],
+        variants: &'w [Variant],
+    ) -> Vec<Selection> {
+        let mut chosen = Vec::new();
+        for (at, selector) in selectors.iter().enumerate() {
             let found = self.resolve(selector);
-            let value = found.value.as_deref();
-            let number = value.is_some_and(|value| matches!(value.value, Value::Number(_)));
-            let chooses = value.and_then(|value| value.chooses.clone());
+            let value = found.value.clone();
             self.tell(found);
-            if chooses.is_none() {
-                self.error(ErrorKind::BadSelector, &selector.span);
-            }
-            keys.push((chooses.unwrap_or_default(), number));
+            let answer = match value.as_deref().map(|held| (&held.chooser, &held.input)) {
+                Some((Chooser::Keys { keys, number }, _)) => Ok(own(keys, *number, variants, at)),
+                Some((Chooser::Function(name), input)) => {
+                    self.functions.select(name, input, &offered(variants, at))
+                }
+                Some((Chooser::Nothing, _)) | None => Err(ErrorKind::BadSelector),
+            };
+            chosen.push(answer.unwrap_or_else(|kind| {
+                self.error(kind, &selector.span);
+                Selection::default()
+            }));
         }
-        keys
+        chosen
     }
 
     /// The best variant: the one whose first key is the best, then its second.
-    fn choose(
-        &mut self,
-        keys: &[(Vec<String>, bool)],
-        variants: &'w [Variant],
-    ) -> Option<&'w Variant> {
+    fn choose(&mut self, chosen: &[Selection], variants: &'w [Variant]) -> Option<&'w Variant> {
         let mut matching = Vec::new();
         for variant in variants {
             let mut ranks = Vec::new();
-            for ((chooses, number), key) in keys.iter().zip(&variant.keys) {
+            for (selection, key) in chosen.iter().zip(&variant.keys) {
                 let Key::Literal(key) = key else {
                     ranks.push(Some(usize::MAX));
                     continue;
                 };
-                if *number && !is_number(key) && Category::named(key).is_none() {
+                if selection.bad.contains(key) {
                     self.error(ErrorKind::BadVariantKey, &variant.span);
                 }
-                ranks.push(chooses.iter().position(|chosen| chosen == key));
+                let matches = &selection.matches;
+                ranks.push(matches.iter().position(|matched| matched == key));
             }
             let ranks: Option<Vec<_>> = ranks.into_iter().collect();
             matching.extend(ranks.map(|ranks| (ranks, variant)));
@@ -332,7 +401,7 @@ impl<'w> Writing<'w> {
         let mut found = match &expression.operand {
             None => Found::default(),
             Some(Operand::Literal(text)) => Found {
-                value: Some(Rc::new(Resolved::new(text.as_str().into(), text.clone()))),
+                value: Some(Rc::new(Held::plain(text.as_str().into(), text.clone()))),
                 ..Found::default()
             },
             Some(Operand::Variable(name)) => self.variable(name, &expression.span),
@@ -367,9 +436,9 @@ impl<'w> Writing<'w> {
                 from: vec![name],
             }
         } else if let Some(value) = self.arguments.get(name) {
-            let value = self.given(value);
+            let (value, direction) = self.given(value);
             Found {
-                direction: value.direction,
+                direction,
                 value: Some(Rc::new(value)),
                 ..Found::default()
             }
@@ -383,38 +452,78 @@ impl<'w> Writing<'w> {
         found
     }
 
-    /// A value the message was given, as it is when no function says how.
-    fn given(&self, value: &Value) -> Resolved {
+    /// A value the message was given, as it is when no function says how,
+    /// and which way it is read where that is known.
+    fn given(&self, value: &Value) -> (Held<'w>, Option<Direction>) {
         let locale = &self.formatter.locale;
-        match value {
-            Value::Text(text) => Resolved::new(value.clone(), text.clone()),
-            Value::List(items) => Resolved::new(value.clone(), localize::list(locale, items, "")),
-            Value::Number(number) => numeric::plain(number, locale),
-        }
+        let text = match value {
+            Value::Text(text) => text.clone(),
+            Value::List(items) => localize::list(locale, items, ""),
+            Value::Number(number) => {
+                let plain = numeric::plain(number, locale);
+                let held = Held {
+                    input: Input::new(plain.value),
+                    text: plain.text,
+                    chooser: Chooser::Nothing,
+                };
+                return (held, plain.direction);
+            }
+        };
+        (Held::plain(value.clone(), text), None)
     }
 
     /// Makes of `found` what a function makes of it.
     fn call(&mut self, function: &'w Function, span: &Span, found: &mut Found<'w>) {
         let (mut options, variable) = self.options(&function.options, found);
-        let id = options.remove("u:id");
-        let asked = options.remove("u:dir");
+        let mut errors = Vec::new();
+        // What the message says of a value itself is text, and a value that
+        // is none is a bad option.
+        let mut said = |name: &str| {
+            let text = options.remove(name).map(|input| input.text());
+            if matches!(text, Some(None)) {
+                errors.push(ErrorKind::BadOption);
+            }
+            text.flatten()
+        };
+        let id = said("u:id");
+        let asked = said("u:dir");
         let call = Call {
             locale: &self.formatter.locale,
-            operand: found.value.as_deref(),
+            operand: found.value.as_deref().map(|held| &held.input),
             options,
             variable,
         };
-        let answer = function::built_in(&function.name, &call).map_or_else(
-            || self.functions.call(&function.name, &call),
-            |answer| answer.map_err(ErrorKind::from),
-        );
-        let mut errors = Vec::new();
+        let name = function.name.as_str();
+        let answer = match function::built_in(name, &call) {
+            Some(answer) => answer.map_err(ErrorKind::from).map(|own| {
+                let Own { resolved, keys } = own;
+                let number = matches!(resolved.value, Value::Number(_));
+                let chooser = keys.map_or(Chooser::Nothing, |keys| Chooser::Keys { keys, number });
+                (resolved, chooser)
+            }),
+            None => self.functions.format(name, &call).map(|resolved| {
+                let selects = resolved.selects;
+                let chooser = if selects {
+                    Chooser::Function(name)
+                } else {
+                    Chooser::Nothing
+                };
+                (resolved, chooser)
+            }),
+        };
         found.id = id;
         found.value = match answer {
-            Ok(resolved) => {
+            Ok((resolved, chooser)) => {
                 errors.extend(resolved.errors.iter().map(|&kind| ErrorKind::from(kind)));
                 found.direction = resolved.direction;
-                Some(Rc::new(resolved))
+                Some(Rc::new(Held {
+                    input: Input {
+                        value: resolved.value,
+                        options: resolved.options,
+                    },
+                    text: resolved.text,
+                    chooser,
+                }))
             }
             Err(kind) => {
                 errors.push(kind);
@@ -441,8 +550,10 @@ impl<'w> Writing<'w> {
             }));
     }
 
-    /// The options that have a value, and the names of those that have it
-    /// from a variable. What is wrong with the others is added to `found`.
+    /// The options that have a value, each as a function is given an
+    /// operand, and the names of those that have it from a variable. An
+    /// option of a variable that has no value is a bad option, which is
+    /// added to `found` with what is wrong with the variable.
     fn options(
         &mut self,
         options: &'w [Setting],
@@ -450,31 +561,35 @@ impl<'w> Writing<'w> {
     ) -> (Options, BTreeSet<String>) {
         let mut known = Options::new();
         let mut variable = BTreeSet::new();
-        for Setting { name, value, span } in options {
-            let text = match value {
-                Operand::Literal(text) => Some(text.clone()),
-                Operand::Variable(other) => {
-                    variable.insert(name.clone());
-                    let value = self.variable(other, span);
-                    found.errors.extend(value.errors);
-                    found.from.extend(value.from);
-                    value.value.and_then(|value| match &value.value {
-                        Value::Text(text) => Some(text.clone()),
-                        Value::Number(number) => Some(number.to_string()),
-                        Value::List(_) => None,
-                    })
-                }
-            };
-            if let Some(text) = text {
-                known.insert(name.clone(), text);
+        for setting in options {
+            if matches!(setting.value, Operand::Variable(_)) {
+                variable.insert(setting.name.clone());
+            }
+            if let Some(input) = self.option(setting, found) {
+                known.insert(setting.name.clone(), input);
             } else {
                 found.errors.push(MessageError {
                     reason: ErrorKind::BadOption,
-                    span: span.clone(),
+                    span: setting.span.clone(),
                 });
             }
         }
         (known, variable)
+    }
+
+    /// The value of an option, as a function is given an operand, or
+    /// nothing where it is a variable that has none. What is wrong with the
+    /// variable is added to `found`.
+    fn option(&mut self, setting: &'w Setting, found: &mut Found<'w>) -> Option<Input> {
+        match &setting.value {
+            Operand::Literal(text) => Some(Input::new(Value::Text(text.clone()))),
+            Operand::Variable(other) => {
+                let value = self.variable(other, &setting.span);
+                found.errors.extend(value.errors);
+                found.from.extend(value.from);
+                value.value.map(|held| held.input.clone())
+            }
+        }
     }
 
     /// Adds what was wrong with something that is used, and with the declared
@@ -496,6 +611,34 @@ impl<'w> Writing<'w> {
         self.written
             .errors
             .push(MessageError { reason: kind, span });
+    }
+}
+
+/// The keys the variants have for the selector at `at`, each once, in the
+/// order the message has them: those a selector is asked about.
+fn offered(variants: &[Variant], at: usize) -> Vec<String> {
+    let mut keys: Vec<String> = Vec::new();
+    for variant in variants {
+        if let Some(Key::Literal(key)) = variant.keys.get(at)
+            && !keys.contains(key)
+        {
+            keys.push(key.clone());
+        }
+    }
+    keys
+}
+
+/// What one of the functions every message can use answers of the keys the
+/// variants have for the selector at `at`: those it matches, best first,
+/// and, by a number, the keys that are neither a number nor a plural
+/// category.
+fn own(keys: &[String], number: bool, variants: &[Variant], at: usize) -> Selection {
+    let bad = offered(variants, at)
+        .into_iter()
+        .filter(|key| number && !is_number(key) && Category::named(key).is_none());
+    Selection {
+        matches: keys.to_vec(),
+        bad: bad.collect(),
     }
 }
 

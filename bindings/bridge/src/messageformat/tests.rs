@@ -129,17 +129,23 @@ fn an_applications_function_is_asked_through_the_question_loop() {
     let task = asked(priced(&message));
     let question = read_json(task.question());
     assert_eq!(question["port"], "functions");
-    assert_eq!(question["call"], "call");
+    assert_eq!(question["call"], "format");
     assert_eq!(question["name"], "shop:price");
     assert_eq!(question["locale"], "nl");
-    assert_eq!(question["options"], json!({ "currency": "EUR" }));
+    assert_eq!(
+        question["options"],
+        json!({ "currency": { "value": "EUR", "options": {} } })
+    );
     assert_eq!(question["variable"], json!([]));
-    assert_eq!(question["operand"]["value"], json!({ "number": "2" }));
+    assert_eq!(
+        question["operand"],
+        json!({ "value": { "number": "2" }, "options": {} })
+    );
     let answer = json!({ "ok": {
         "value": { "number": "2" },
         "text": "€ 2,00",
-        "options": { "currency": "EUR" },
-        "chooses": null,
+        "options": { "currency": { "value": "EUR" } },
+        "selects": false,
         "direction": "ltr",
         "errors": [],
     } });
@@ -154,39 +160,81 @@ fn an_applications_function_is_asked_through_the_question_loop() {
 }
 
 #[test]
-fn a_function_the_host_has_not_is_unknown_and_one_it_was_not_told_of_is_never_asked() {
+fn a_function_answers_with_text_alone_for_a_value_that_selects_nothing() {
     let message = Message::parse("{$n :shop:price}", "mf2").unwrap();
-    let unknown = done(asked(priced(&message)).answer(r#"{ "ok": null }"#)).unwrap();
-    assert_eq!(unknown["errors"][0]["kind"], "unknown_function");
-    let unasked = Message::parse("{$n :shop:other}", "mf2").unwrap();
-    let written = done(priced(&unasked)).unwrap();
-    assert_eq!(written["errors"][0]["kind"], "unknown_function");
+    let written = done(asked(priced(&message)).answer(r#"{ "ok": "€ 2,00" }"#)).unwrap();
+    assert_eq!(written["text"], "€ 2,00");
+    assert_eq!(written["errors"], json!([]));
 }
 
 #[test]
-fn a_host_that_answers_for_every_function_is_asked_for_each_the_engine_has_not() {
+fn a_value_that_selects_is_asked_of_with_the_keys_of_its_variants() {
+    let text = ".local $g = {$n :shop:gender} .match $g f {{she}} m {{he}} * {{they}}";
+    let message = Message::parse(text, "mf2").unwrap();
+    let request =
+        json!({ "locale": "en", "arguments": { "n": "a" }, "functions": ["shop:gender"] });
+    let format = |answer: Json| {
+        let task = asked(message.format(&request.to_string()));
+        let resolved = json!({ "ok": { "value": "a", "text": "a", "selects": true } });
+        let task = asked(task.answer(&resolved.to_string()));
+        let question = read_json(task.question());
+        assert_eq!(question["call"], "select");
+        assert_eq!(question["name"], "shop:gender");
+        assert_eq!(question["value"], json!({ "value": "a", "options": {} }));
+        assert_eq!(question["keys"], json!(["f", "m"]));
+        done(task.answer(&answer.to_string())).unwrap()
+    };
+    let chosen = format(json!({ "ok": { "matches": ["m", "f"] } }));
+    assert_eq!(
+        (&chosen["text"], &chosen["errors"]),
+        (&json!("he"), &json!([]))
+    );
+    let bad = format(json!({ "ok": { "matches": [], "bad": ["f"] } }));
+    assert_eq!(bad["text"], "they");
+    assert_eq!(bad["errors"][0]["kind"], "bad_variant_key");
+    let refused = format(json!({ "error": "bad_selector" }));
+    assert_eq!(refused["text"], "they");
+    assert_eq!(refused["errors"][0]["kind"], "bad_selector");
+    let task = asked(message.format(&request.to_string()));
+    let resolved = json!({ "ok": { "value": "a", "text": "a", "selects": true } });
+    let task = asked(task.answer(&resolved.to_string()));
+    let unread = done(task.answer(r#"{ "ok": { "bad": [] } }"#)).unwrap_err();
+    assert_eq!(
+        (unread.kind, unread.message.as_str()),
+        (
+            "request",
+            "a function selects with the keys it matches and those it finds bad"
+        )
+    );
+}
+
+#[test]
+fn a_function_the_host_did_not_name_is_unknown_and_never_asked() {
+    let unasked = Message::parse("{$n :shop:other}", "mf2").unwrap();
+    let written = done(priced(&unasked)).unwrap();
+    assert_eq!(written["errors"][0]["kind"], "unknown_function");
     let message = Message::parse("{$n :number} {$n :shop:other}", "mf2").unwrap();
     let every = json!({ "locale": "en", "arguments": { "n": 1 }, "functions": true });
-    let task = asked(message.format(&every.to_string()));
-    assert_eq!(read_json(task.question())["name"], "shop:other");
-    let written = done(task.answer(r#"{ "ok": null }"#)).unwrap();
-    assert_eq!(written["errors"][0]["kind"], "unknown_function");
-    let none = json!({ "locale": "en", "arguments": { "n": 1 }, "functions": false });
-    let written = done(message.format(&none.to_string())).unwrap();
-    assert_eq!(written["errors"][0]["kind"], "unknown_function");
+    let refused = done(message.format(&every.to_string())).unwrap_err();
+    assert_eq!(refused.kind, "request");
 }
 
 #[test]
 fn an_answer_the_bridge_cannot_read_is_the_hosts_mistake() {
     let message = Message::parse("{$n :shop:price}", "mf2").unwrap();
     for answer in [
+        json!({ "ok": null }),
         json!({ "ok": { "text": "x" } }),
         json!({ "ok": { "value": "x" } }),
-        json!({ "ok": { "value": "x", "text_error": "nothing" } }),
+        json!({ "ok": { "value": "x", "text": { "error": "nothing" } } }),
+        json!({ "ok": { "value": "x", "text": { "error": "bad_option", "more": 1 } } }),
         json!({ "ok": { "value": "x", "text": "x", "direction": "up" } }),
         json!({ "ok": { "value": "x", "text": "x", "errors": ["late"] } }),
+        json!({ "ok": { "value": "x", "text": "x", "options": { "k": "v" } } }),
+        json!({ "ok": { "value": "x", "text": "x", "options": { "k": { "value": { "number": "x" } } } } }),
         json!({ "ok": { "value": { "number": "one" }, "text": "x" } }),
         json!({ "error": "syntax_error" }),
+        json!({ "error": "unknown_function" }),
     ] {
         let failure = done(asked(priced(&message)).answer(&answer.to_string())).unwrap_err();
         assert!(
@@ -204,39 +252,52 @@ fn an_answer_the_bridge_cannot_read_is_the_hosts_mistake() {
         "up is no direction; it is ltr or rtl"
     );
     assert_eq!(
+        said(json!({ "ok": { "value": "x" } })),
+        "a function resolves to text, or to a value with its text or the error that stops it"
+    );
+    assert_eq!(
         said(json!({ "error": "syntax_error" })),
         "syntax_error is no kind of error a function gives"
     );
     let resolved = json!({ "ok": {
-        "value": ["a"], "text_error": "bad_operand", "chooses": ["one"], "errors": ["bad_option"]
+        "value": ["a"], "text": { "error": "bad_operand" }, "selects": true, "errors": ["bad_option"]
     } });
     let written = done(asked(priced(&message)).answer(&resolved.to_string())).unwrap();
-    assert!(
-        !written["errors"].as_array().unwrap().is_empty(),
-        "{written}"
-    );
+    let kinds: Vec<&str> = written["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|error| error["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["bad_operand", "bad_option"]);
 }
 
 #[test]
 fn a_value_is_handed_to_a_function_as_it_was_resolved() {
     let resolved = Resolved {
         value: Value::Text("a".to_owned()),
-        options: BTreeMap::from([("k".to_owned(), "v".to_owned())]),
+        options: BTreeMap::from([("k".to_owned(), Input::new(Value::Number(Number::from(2))))]),
         text: Err(FunctionErrorKind::BadOperand),
-        chooses: Some(vec!["one".to_owned()]),
         direction: Some(Direction::Rtl),
+        selects: true,
         errors: vec![FunctionErrorKind::BadOption],
     };
+    let given = Input {
+        value: resolved.value.clone(),
+        options: resolved.options.clone(),
+    };
     assert_eq!(
-        super::resolved(&resolved),
-        json!({
-            "value": "a", "options": { "k": "v" }, "text": null, "text_error": "bad_operand",
-            "chooses": ["one"], "direction": "rtl", "errors": ["bad_option"],
-        })
+        input(&given),
+        json!({ "value": "a", "options": { "k": { "value": { "number": "2" }, "options": {} } } })
     );
-    let list = Resolved::new(Value::List(vec!["a".to_owned()]), "a".to_owned());
-    assert_eq!(super::resolved(&list)["value"], json!(["a"]));
-    assert_eq!(read_resolved(&super::resolved(&resolved)), Ok(resolved));
+    let answered = json!({
+        "value": "a", "options": { "k": { "value": { "number": "2" } } },
+        "text": { "error": "bad_operand" }, "direction": "rtl", "selects": true,
+        "errors": ["bad_option"],
+    });
+    assert_eq!(read_resolved(&answered), Ok(resolved));
+    let list = Input::new(Value::List(vec!["a".to_owned()]));
+    assert_eq!(input(&list)["value"], json!(["a"]));
 }
 
 #[test]

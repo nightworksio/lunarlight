@@ -6,8 +6,6 @@
 
 #![cfg(feature = "messageformat")]
 
-use std::collections::BTreeMap;
-
 use crate::surface::messageformat::{Message, PluralForms, PluralRules};
 use crate::surface::{Failure, Step};
 use lunarlight_testkit::vectors::{answer_every, described};
@@ -159,66 +157,106 @@ fn plural_categories(asked: &Value) -> Value {
     })
 }
 
+/// The text of an input's option: empty where it is not there, and `[]`
+/// where it is a list, which is none of the values an option of theirs
+/// takes.
+fn option(input: &Value, name: &str) -> String {
+    match &input["options"][name]["value"] {
+        Value::Null => String::new(),
+        Value::String(text) => text.clone(),
+        Value::Object(number) => number["number"].as_str().unwrap().to_owned(),
+        _ => "[]".to_owned(),
+    }
+}
+
+/// The number an input's value is, as MF2 writes one, where it is one or
+/// text that is one.
+fn number(input: &Value) -> Option<String> {
+    let written = match &input["value"] {
+        Value::Object(number) => number["number"].as_str().unwrap().to_owned(),
+        Value::String(text) => text.clone(),
+        _ => return None,
+    };
+    // A text that is no number is a bad operand, as MF2 reads a number.
+    let rules = PluralRules::cardinal("en").unwrap();
+    rules.category(&written).is_ok().then_some(written)
+}
+
 /// The functions of the conformance suite, answered as a host answers the
-/// bridge's question about one.
+/// bridge's questions about one.
 fn tested(question: &Value) -> Value {
-    let (writes, chooses) = match question["name"].as_str().unwrap() {
+    let refused = |kind: &str| json!({ "error": kind });
+    if question["call"] == "select" {
+        let value = &question["value"];
+        if ["select", "always"].contains(&option(value, "fails").as_str()) {
+            return refused("bad_selector");
+        }
+        let Some(written) = number(value) else {
+            return refused("bad_operand");
+        };
+        let best: &[&str] = match option(value, "decimalPlaces").as_str() {
+            "1" => &["1.0", "1"],
+            _ => &["1"],
+        };
+        let keys: Vec<&str> = question["keys"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|key| key.as_str().unwrap())
+            .collect();
+        let matches: Vec<&str> = best
+            .iter()
+            .copied()
+            .filter(|key| written == "1" && keys.contains(key))
+            .collect();
+        let rules = PluralRules::cardinal("en").unwrap();
+        let bad: Vec<&str> = keys
+            .into_iter()
+            .filter(|key| rules.category(key).is_err())
+            .collect();
+        return json!({ "ok": { "matches": matches, "bad": bad } });
+    }
+    let (writes, selects) = match question["name"].as_str().unwrap() {
         "test:function" => (true, true),
         "test:format" => (true, false),
         "test:select" => (false, true),
-        _ => return json!({ "ok": null }),
+        other => panic!("{other} was never named"),
     };
-    let refused = |kind: &str| json!({ "error": kind });
     let operand = &question["operand"];
-    let written = match &operand["value"] {
-        Value::Object(number) => number["number"].as_str().unwrap().to_owned(),
-        Value::String(text) => text.clone(),
-        _ => return refused("bad_operand"),
-    };
-    // A text that is no number is a bad operand, as MF2 reads a number.
-    if PluralRules::cardinal("en")
-        .unwrap()
-        .category(&written)
-        .is_err()
-    {
+    let Some(written) = number(operand) else {
         return refused("bad_operand");
-    }
-    let mut options: BTreeMap<String, String> =
-        serde_json::from_value(operand["options"].clone()).unwrap_or_default();
-    options.extend(
-        serde_json::from_value::<BTreeMap<String, String>>(question["options"].clone()).unwrap(),
-    );
-    let option = |name: &str| options.get(name).map_or("", String::as_str);
+    };
+    let mut options: Map<String, Value> =
+        operand["options"].as_object().cloned().unwrap_or_default();
+    options.extend(question["options"].as_object().unwrap().clone());
+    let given = json!({ "options": options });
     let (whole, fraction) = written.split_once('.').unwrap_or((&written, "0"));
-    let (text, keys) = match option("decimalPlaces") {
-        "" | "0" => (whole.to_owned(), vec!["1"]),
-        "1" => (format!("{whole}.{}", &fraction[..1]), vec!["1.0", "1"]),
+    let text = match option(&given, "decimalPlaces").as_str() {
+        "" | "0" => whole.to_owned(),
+        "1" => format!("{whole}.{}", &fraction[..1]),
         _ => return refused("bad_option"),
     };
-    let keys: Vec<&str> = keys.into_iter().filter(|_| written == "1").collect();
     let mut errors = Vec::new();
-    let (writes, chooses) = match option("fails") {
-        "" | "never" => (writes, chooses),
-        "format" => (false, chooses),
-        "select" => (writes, false),
-        "always" => (false, false),
+    let writes = match option(&given, "fails").as_str() {
+        "" | "never" | "select" => writes,
+        "format" | "always" => false,
         _ => {
             errors.push("bad_option");
-            (writes, chooses)
+            writes
         }
     };
-    let mut resolved = json!({
+    let text = if writes {
+        json!(text)
+    } else {
+        json!({ "error": "bad_option" })
+    };
+    json!({ "ok": {
         "value": { "number": written },
         "options": options,
-        "chooses": chooses.then_some(keys),
+        "text": text,
+        "selects": selects,
         "errors": errors,
-    });
-    if writes {
-        resolved["text"] = json!(text);
-    } else {
-        resolved["text_error"] = json!("bad_option");
-    }
-    json!({ "ok": resolved })
+    } })
 }
 
 /// `message` written with `request`, every question answered by

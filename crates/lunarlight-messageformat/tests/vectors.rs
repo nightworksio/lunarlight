@@ -11,8 +11,9 @@ mod runner {
     use lunarlight_messageformat::placeholder::{self, Placeholder, PlaceholderKind, Style};
     use lunarlight_messageformat::{
         Arguments, Call, Category, Direction, Finding, FormFinding, Formatted, FormattedPart,
-        Formatter, FunctionErrorKind, Functions, Message, MessageError, Number, PluralForms,
-        PluralFormsError, PluralRules, Resolved, Sample, Span, Syntax, Value as Given,
+        Formatter, FunctionErrorKind, Input, Message, MessageError, MessageFunction, Number,
+        Options, PluralForms, PluralFormsError, PluralRules, Resolved, Sample, Selection, Span,
+        Syntax, Value as Given,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Map, Value, json};
@@ -196,58 +197,106 @@ mod runner {
             .collect()
     }
 
-    /// The functions of the conformance suite, which are in the README.
-    struct Tested;
+    /// A function of the conformance suite, which are in the README: whether
+    /// it writes its value and whether it selects by it.
+    struct Tested {
+        writes: bool,
+        selects: bool,
+    }
 
-    impl Functions for Tested {
-        fn call(&self, name: &str, call: &Call) -> Option<Result<Resolved, FunctionErrorKind>> {
-            let (writes, chooses) = match name {
-                "test:function" => (true, true),
-                "test:format" => (true, false),
-                "test:select" => (false, true),
-                _ => return None,
-            };
-            Some(tested(call, writes, chooses))
+    /// `:test:function`, `:test:format` and `:test:select`.
+    static TESTED: [(&str, Tested); 3] = [
+        (
+            "test:function",
+            Tested {
+                writes: true,
+                selects: true,
+            },
+        ),
+        (
+            "test:format",
+            Tested {
+                writes: true,
+                selects: false,
+            },
+        ),
+        (
+            "test:select",
+            Tested {
+                writes: false,
+                selects: true,
+            },
+        ),
+    ];
+
+    /// The number a value is, where it is one or text that is one.
+    fn number(value: &Given) -> Result<Number, FunctionErrorKind> {
+        match value {
+            Given::Number(number) => Ok(number.clone()),
+            Given::Text(text) => text.parse().map_err(|_| FunctionErrorKind::BadOperand),
+            Given::List(_) => Err(FunctionErrorKind::BadOperand),
         }
     }
 
-    fn tested(call: &Call, writes: bool, chooses: bool) -> Result<Resolved, FunctionErrorKind> {
-        let operand = call.operand.ok_or(FunctionErrorKind::BadOperand)?;
-        let number: Number = match &operand.value {
-            Given::Number(number) => number.clone(),
-            Given::Text(text) => text.parse().map_err(|_| FunctionErrorKind::BadOperand)?,
-            Given::List(_) => return Err(FunctionErrorKind::BadOperand),
-        };
-        let mut options = operand.options.clone();
-        options.extend(call.options.clone());
-        let option = |name| options.get(name).map_or("", String::as_str);
-        let written = number.to_string();
-        let (whole, fraction) = written.split_once('.').unwrap_or((&written, "0"));
-        let (text, keys) = match option("decimalPlaces") {
-            "" | "0" => (whole.to_owned(), vec!["1"]),
-            "1" => (format!("{whole}.{}", &fraction[..1]), vec!["1.0", "1"]),
-            _ => return Err(FunctionErrorKind::BadOption),
-        };
-        let keys = keys.into_iter().filter(|_| written == "1");
-        let mut errors = Vec::new();
-        let (writes, chooses) = match option("fails") {
-            "" | "never" => (writes, chooses),
-            "format" => (false, chooses),
-            "select" => (writes, false),
-            "always" => (false, false),
-            _ => {
-                errors.push(FunctionErrorKind::BadOption);
-                (writes, chooses)
-            }
-        };
-        Ok(Resolved {
-            value: number.into(),
-            text: writes.then_some(text).ok_or(FunctionErrorKind::BadOption),
-            chooses: chooses.then(|| keys.map(str::to_owned).collect()),
-            options,
-            direction: None,
-            errors,
+    /// The text of an option: empty where it is not there, and `[]` where
+    /// it is a list, which is none of the values an option of theirs takes.
+    fn option(options: &Options, name: &str) -> String {
+        options.get(name).map_or_else(String::new, |option| {
+            option.text().unwrap_or_else(|| "[]".to_owned())
         })
+    }
+
+    impl MessageFunction for Tested {
+        fn format(&self, call: &Call) -> Result<Resolved, FunctionErrorKind> {
+            let operand = call.operand.ok_or(FunctionErrorKind::BadOperand)?;
+            let number = number(&operand.value)?;
+            let mut options = operand.options.clone();
+            options.extend(call.options.clone());
+            let written = number.to_string();
+            let (whole, fraction) = written.split_once('.').unwrap_or((&written, "0"));
+            let text = match option(&options, "decimalPlaces").as_str() {
+                "" | "0" => whole.to_owned(),
+                "1" => format!("{whole}.{}", &fraction[..1]),
+                _ => return Err(FunctionErrorKind::BadOption),
+            };
+            let mut errors = Vec::new();
+            let writes = match option(&options, "fails").as_str() {
+                "" | "never" | "select" => self.writes,
+                "format" | "always" => false,
+                _ => {
+                    errors.push(FunctionErrorKind::BadOption);
+                    self.writes
+                }
+            };
+            Ok(Resolved {
+                value: number.into(),
+                text: writes.then_some(text).ok_or(FunctionErrorKind::BadOption),
+                selects: self.selects,
+                options,
+                direction: None,
+                errors,
+            })
+        }
+
+        fn select(&self, value: &Input, keys: &[String]) -> Result<Selection, FunctionErrorKind> {
+            if ["select", "always"].contains(&option(&value.options, "fails").as_str()) {
+                return Err(FunctionErrorKind::BadSelector);
+            }
+            let number = number(&value.value)?.to_string();
+            let best: &[&str] = match option(&value.options, "decimalPlaces").as_str() {
+                "1" => &["1.0", "1"],
+                _ => &["1"],
+            };
+            let matches = best
+                .iter()
+                .filter(|key| number == "1" && keys.iter().any(|offered| offered == *key))
+                .map(|key| (*key).to_owned());
+            let bad = keys.iter().filter(|key| key.parse::<Number>().is_err());
+            Ok(Selection {
+                matches: matches.collect(),
+                bad: bad.cloned().collect(),
+            })
+        }
     }
 
     fn given(value: &Value) -> Given {
@@ -309,7 +358,10 @@ mod runner {
             return expected.clone();
         }
         let locale = asked["locale"].as_str().unwrap_or("en");
-        let mut formatter = Formatter::new(locale.parse().unwrap()).with(&Tested);
+        let mut formatter = Formatter::new(locale.parse().unwrap());
+        for (name, function) in &TESTED {
+            formatter = formatter.with(name, function);
+        }
         if let Some(isolate) = asked["isolate"].as_bool() {
             formatter = formatter.isolating(isolate);
         }

@@ -26,33 +26,47 @@
 //! `open`, `close` and `standalone`, and where there are any its `id`,
 //! `direction` and `options`.
 //!
-//! `functions` names the application's own functions, which only the host
-//! can answer, or is `true` where the host answers for every function the
-//! engine has not of its own, as a host that is handed one callable does.
-//! The engine asks each call of one through the question loop, and the
-//! message is written again with every answer given so far until it asks
-//! nothing new:
+//! `functions` lists the names of the application's own functions, which
+//! only the host can answer. The engine asks each call of one through the
+//! question loop, and the message is written again with every answer given
+//! so far until it asks nothing new. A function is asked to format a value:
 //!
 //! ```text
-//! { "port": "functions", "call": "call", "name": "shop:price", "locale": "nl",
-//!   "operand": <resolved> | null, "options": { "currency": "EUR" }, "variable": ["currency"] }
+//! { "port": "functions", "call": "format", "name": "shop:price", "locale": "nl",
+//!   "operand": <input> | null, "options": { "currency": <input> }, "variable": ["currency"] }
 //! ```
 //!
-//! `variable` names the options whose value is a variable's. The host
-//! answers `{ "ok": <resolved> }`, `{ "ok": null }` where it has no function
-//! of that name, or `{ "error": "<kind>" }` where the function refuses, a
-//! kind of a message's error such as `bad_operand`, which
-//! [`is_function_error`] tells. A resolved value is
-//! `{ "value", "text", "options", "chooses", "direction", "errors" }`: the
-//! value another function is given, how it is written or `text_error` in
-//! place of `text` where it cannot be, the options another function is given
-//! with it, the keys it chooses best first or `null`, `ltr` or `rtl` or
-//! `null`, and the kinds of what is wrong though there is an answer. Only
-//! `value` and `text` or `text_error` are needed. A function is asked of
-//! again with the same question each time the message is written, so it
-//! answers the same. A message calls the application's functions
-//! `Formatter::MOST_CALLS` times at most, so it asks no more questions than
-//! that, and is written no more often.
+//! An input is a value as a function is given it, `{ "value", "options" }`:
+//! the value, and the options the function that resolved it gives the next
+//! with it, each an input itself. An option is resolved as an operand is,
+//! so its value is a number where a variable's is one. `variable` names the
+//! options whose value is a variable's. The host answers `{ "ok": <resolved> }`,
+//! or `{ "error": "<kind>" }` where the function cannot resolve a value,
+//! one of the five kinds [`is_function_error`] tells. A resolved value is a
+//! string, which is text that is written as itself and selects nothing, or
+//! `{ "value", "options", "text", "direction", "selects", "errors" }`: the
+//! value another function is given, the options it is given with it, how it
+//! is written or `{ "error": "<kind>" }` where it cannot be, `ltr` or `rtl`,
+//! whether a variant can be chosen by it, and the kinds of what is wrong
+//! though there is an answer. Only `value` and `text` are needed.
+//!
+//! A value a function resolved and said it selects by is asked of again,
+//! with the keys the variants have for it, each once, in the message's order:
+//!
+//! ```text
+//! { "port": "functions", "call": "select", "name": "shop:gender",
+//!   "value": <input>, "keys": ["feminine", "masculine"] }
+//! ```
+//!
+//! The host answers `{ "ok": { "matches", "bad" } }`, the keys it matches,
+//! best first, and those it finds bad, each a `bad_variant_key` error at
+//! every variant that has it; or `{ "error": "<kind>" }` where it cannot
+//! choose by the value. Only `matches` is needed. A function is asked again
+//! with the same question each time the message is written, so it answers
+//! the same. A message calls the application's functions, to format and to
+//! select, `Formatter::MOST_CALLS` times at most, so it asks no more
+//! questions than that, and is written no more often. A name it was not
+//! told of is an `unknown_function`, and asks nothing.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -60,7 +74,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use lunarlight_locale::Tag;
 use lunarlight_messageformat::{
     Arguments, Call, Category, Direction, Finding, FormFinding, FormattedPart, Formatter,
-    FunctionErrorKind, Functions, MessageError, Number, Resolved, Sample, Syntax, Value,
+    FunctionErrorKind, Input, MessageError, MessageFunction, Number, Options, Resolved, Sample,
+    Selection, Syntax, Value,
 };
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -231,33 +246,9 @@ struct Request {
     isolate: Option<bool>,
     #[serde(default)]
     arguments: BTreeMap<String, Given>,
+    /// The names of the application's functions, which the host answers.
     #[serde(default)]
-    functions: Named,
-}
-
-/// The application's functions the host answers for: those named, or every
-/// one the engine has not of its own.
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Named {
-    Every(bool),
-    Names(BTreeSet<String>),
-}
-
-impl Default for Named {
-    fn default() -> Self {
-        Self::Names(BTreeSet::new())
-    }
-}
-
-impl Named {
-    /// Whether the host is asked for the function `name`.
-    fn asks(&self, name: &str) -> bool {
-        match self {
-            Self::Every(every) => *every,
-            Self::Names(names) => names.contains(name),
-        }
-    }
+    functions: BTreeSet<String>,
 }
 
 /// A value a message is given, as JSON writes it.
@@ -286,7 +277,7 @@ struct Writing {
     locale: Tag,
     isolate: Option<bool>,
     arguments: Arguments,
-    functions: Named,
+    functions: BTreeSet<String>,
 }
 
 impl Writing {
@@ -307,12 +298,22 @@ impl Writing {
     /// One run of writing `message` with every answer given so far.
     fn write(&self, message: &lunarlight_messageformat::Message, answers: &Answers) -> Ran<String> {
         let asked = Asked {
-            names: &self.functions,
             answers,
             missing: RefCell::new(None),
             unreadable: RefCell::new(None),
         };
-        let mut engine = Formatter::new(self.locale.clone()).with(&asked);
+        let hosted: Vec<Hosted> = self
+            .functions
+            .iter()
+            .map(|name| Hosted {
+                name,
+                asked: &asked,
+            })
+            .collect();
+        let mut engine = Formatter::new(self.locale.clone());
+        for function in &hosted {
+            engine = engine.with(function.name, function);
+        }
         if let Some(isolate) = self.isolate {
             engine = engine.isolating(isolate);
         }
@@ -336,49 +337,70 @@ impl Writing {
 /// that has no answer yet is asked, and the run that asked it is thrown
 /// away: what it wrote stands in for the answer that is not there.
 struct Asked<'a> {
-    names: &'a Named,
     answers: &'a Answers,
     missing: RefCell<Option<String>>,
     unreadable: RefCell<Option<Failure>>,
 }
 
-impl Functions for Asked<'_> {
-    fn call(&self, name: &str, call: &Call) -> Option<Result<Resolved, FunctionErrorKind>> {
-        if !self.names.asks(name) {
-            return None;
-        }
+impl Asked<'_> {
+    /// The answer to `question`, read by `read`, or the error the host gave.
+    fn ask<T>(
+        &self,
+        question: &Json,
+        read: impl FnOnce(&Json) -> Result<T, Failure>,
+    ) -> Result<T, FunctionErrorKind> {
         // What no answer would be, which the run that is thrown away writes.
-        let standing = Some(Err(FunctionErrorKind::UnsupportedOperation));
+        let standing = Err(FunctionErrorKind::UnsupportedOperation);
         // A run that asks or fails is thrown away, so no question is written
         // for a call after it: each run costs one question at most.
         if self.missing.borrow().is_some() || self.unreadable.borrow().is_some() {
             return standing;
         }
-        let question = written(&json!({
-            "port": "functions",
-            "call": "call",
-            "name": name,
-            "locale": call.locale.as_str(),
-            "operand": call.operand.map(resolved),
-            "options": call.options,
-            "variable": call.variable,
-        }));
+        let question = written(question);
         let answered = match self.answers.get(&question) {
-            Some(Answer::Ok(Json::Null)) => return None,
-            Some(Answer::Ok(given)) => read_resolved(given).map(Ok),
+            Some(Answer::Ok(given)) => read(given).map(Ok),
             Some(Answer::Error(kind)) => self::kind(kind).map(Err),
             None => {
                 self.missing.borrow_mut().get_or_insert(question);
                 return standing;
             }
         };
-        match answered {
-            Ok(answer) => Some(answer),
-            Err(failure) => {
-                self.unreadable.borrow_mut().get_or_insert(failure);
-                standing
-            }
-        }
+        answered.unwrap_or_else(|failure| {
+            self.unreadable.borrow_mut().get_or_insert(failure);
+            standing
+        })
+    }
+}
+
+/// One of the application's functions, by its name, which the host answers.
+struct Hosted<'a> {
+    name: &'a str,
+    asked: &'a Asked<'a>,
+}
+
+impl MessageFunction for Hosted<'_> {
+    fn format(&self, call: &Call) -> Result<Resolved, FunctionErrorKind> {
+        let question = json!({
+            "port": "functions",
+            "call": "format",
+            "name": self.name,
+            "locale": call.locale.as_str(),
+            "operand": call.operand.map(input),
+            "options": options(&call.options),
+            "variable": call.variable,
+        });
+        self.asked.ask(&question, read_resolved)
+    }
+
+    fn select(&self, value: &Input, keys: &[String]) -> Result<Selection, FunctionErrorKind> {
+        let question = json!({
+            "port": "functions",
+            "call": "select",
+            "name": self.name,
+            "value": input(value),
+            "keys": keys,
+        });
+        self.asked.ask(&question, read_selection)
     }
 }
 
@@ -395,27 +417,27 @@ fn kind(name: &str) -> Result<FunctionErrorKind, Failure> {
         })
 }
 
-/// `resolved` as a function is given it.
-fn resolved(resolved: &Resolved) -> Json {
-    let value = match &resolved.value {
+/// `value` as a host is given it, and as it gives one back.
+fn value(value: &Value) -> Json {
+    match value {
         Value::Text(text) => json!(text),
         Value::Number(number) => json!({ "number": number.to_string() }),
         Value::List(texts) => json!(texts),
-    };
-    let (text, text_error) = match &resolved.text {
-        Ok(text) => (Some(text.as_str()), None),
-        Err(kind) => (None, Some(kind.name())),
-    };
-    let errors: Vec<_> = resolved.errors.iter().map(|kind| kind.name()).collect();
-    json!({
-        "value": value,
-        "options": resolved.options,
-        "text": text,
-        "text_error": text_error,
-        "chooses": resolved.chooses,
-        "direction": resolved.direction.map(direction),
-        "errors": errors,
-    })
+    }
+}
+
+/// `input` as a function is given it: `{ "value", "options" }`.
+fn input(input: &Input) -> Json {
+    json!({ "value": value(&input.value), "options": options(&input.options) })
+}
+
+/// `options` as a function is given them, each an input.
+fn options(options: &Options) -> Json {
+    let options: serde_json::Map<String, Json> = options
+        .iter()
+        .map(|(name, option)| (name.clone(), input(option)))
+        .collect();
+    Json::Object(options)
 }
 
 fn direction(direction: Direction) -> &'static str {
@@ -425,35 +447,89 @@ fn direction(direction: Direction) -> &'static str {
     }
 }
 
-/// What a function resolved to, as the host answers it.
+/// An input as the host answers it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Answered {
+struct GivenInput {
     value: Given,
     #[serde(default)]
-    options: BTreeMap<String, String>,
-    text: Option<String>,
-    text_error: Option<String>,
-    chooses: Option<Vec<String>>,
+    options: BTreeMap<String, GivenInput>,
+}
+
+impl GivenInput {
+    fn input(self) -> Result<Input, Failure> {
+        Ok(Input {
+            value: self.value.value()?,
+            options: read_options(self.options)?,
+        })
+    }
+}
+
+/// Options as the host answers them.
+fn read_options(options: BTreeMap<String, GivenInput>) -> Result<Options, Failure> {
+    options
+        .into_iter()
+        .map(|(name, option)| Ok((name, option.input()?)))
+        .collect()
+}
+
+/// How a resolved value is written, as the host answers it: its text, or
+/// the error that stops it being written.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Shown {
+    Text(String),
+    Stopped(Stopped),
+}
+
+/// The error that stops a value being written, as the host answers it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Stopped {
+    error: String,
+}
+
+/// What a function resolved to, as the host answers it: text alone, or
+/// the whole of it.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Answered {
+    Text(String),
+    Whole(Whole),
+}
+
+/// What a function resolved to, the whole of it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Whole {
+    value: Given,
+    #[serde(default)]
+    options: BTreeMap<String, GivenInput>,
+    text: Shown,
     direction: Option<String>,
+    #[serde(default)]
+    selects: bool,
     #[serde(default)]
     errors: Vec<String>,
 }
 
 /// `given` read as what a function resolved to.
 fn read_resolved(given: &Json) -> Result<Resolved, Failure> {
-    let answered = Answered::deserialize(given).map_err(|error| Failure::request(&error))?;
-    let text = match (answered.text, answered.text_error) {
-        (Some(text), _) => Ok(text),
-        (None, Some(error)) => Err(kind(&error)?),
-        (None, None) => {
-            return Err(Failure::new(
-                Failure::REQUEST,
-                "a function resolves to a text or a text_error",
-            ));
-        }
+    let answered = Answered::deserialize(given).map_err(|_| {
+        Failure::new(
+            Failure::REQUEST,
+            "a function resolves to text, or to a value with its text or the error that stops it",
+        )
+    })?;
+    let whole = match answered {
+        Answered::Text(text) => return Ok(Resolved::from(text)),
+        Answered::Whole(whole) => whole,
     };
-    let direction = match answered.direction.as_deref() {
+    let text = match whole.text {
+        Shown::Text(text) => Ok(text),
+        Shown::Stopped(stopped) => Err(kind(&stopped.error)?),
+    };
+    let direction = match whole.direction.as_deref() {
         Some("ltr") => Some(Direction::Ltr),
         Some("rtl") => Some(Direction::Rtl),
         Some(other) => {
@@ -465,16 +541,39 @@ fn read_resolved(given: &Json) -> Result<Resolved, Failure> {
         None => None,
     };
     Ok(Resolved {
-        value: answered.value.value()?,
-        options: answered.options,
+        value: whole.value.value()?,
+        options: read_options(whole.options)?,
         text,
-        chooses: answered.chooses,
         direction,
-        errors: answered
+        selects: whole.selects,
+        errors: whole
             .errors
             .iter()
             .map(|name| kind(name))
             .collect::<Result<_, _>>()?,
+    })
+}
+
+/// What a function answered of the keys, as the host answers it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Selected {
+    matches: Vec<String>,
+    #[serde(default)]
+    bad: Vec<String>,
+}
+
+/// `given` read as what a function answered of the keys.
+fn read_selection(given: &Json) -> Result<Selection, Failure> {
+    let selected = Selected::deserialize(given).map_err(|_| {
+        Failure::new(
+            Failure::REQUEST,
+            "a function selects with the keys it matches and those it finds bad",
+        )
+    })?;
+    Ok(Selection {
+        matches: selected.matches,
+        bad: selected.bad,
     })
 }
 

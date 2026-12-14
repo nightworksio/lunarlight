@@ -39,7 +39,8 @@ pub(crate) fn format(name: &str, call: &Call) -> Result<Resolved, FunctionErrorK
             asked.errors.push(FunctionErrorKind::BadOption);
         }
     }
-    match (asked.options.get("timeZone").map(String::as_str), offset) {
+    let zone = asked.take("timeZone", |zone| Some(zone.to_owned()));
+    match (zone.as_deref(), offset) {
         (Some("input"), None) => asked.errors.push(FunctionErrorKind::BadOperand),
         // Another zone means another time, and the rules of every time zone
         // are not here to say which.

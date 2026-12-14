@@ -114,29 +114,37 @@ and for markup `open`, `close` and `standalone`. It can have an `id`, a
 `direction` (`ltr` or `rtl`) and `options`.
 
 A message calls the application's functions, those that are not MF2's own, at
-most 64 times when it is written, whether or not there is one of the name: a
-call past that is not made, and is a `too_many_calls` error at its place, written
-as its fallback. `format/calls.json` holds the bound and one past it.
+most 64 times when it is written, to format a value and to select by one: a
+call past that is not made, and is a `too_many_calls` error at its place. A value
+it was to format is written as its fallback, and a selector it was to select by
+matches no key. A name the application has no function of is an
+`unknown_function`, and no call. `format/calls.json` holds the bound and one
+past it, of each kind of call.
 
 ## The conformance suite
 
 The files in `conformance/` are Unicode's own tests of MessageFormat 2, under
 the [Unicode License V3](conformance/LICENSE.txt). `convert.py` there makes them,
 and says which tests are left out. They use three functions an application would
-add, so a runner has to have them:
+add, so a runner has to have them, by their names, as an application has its
+functions:
 
-- `:test:function` takes a number, or text that is one, and else gives
+- `:test:function` takes a number, or text that is one, and else fails with
   `bad_operand`. It writes the whole part of it, and with `decimalPlaces=1` also
-  the first digit after the point. It chooses the key `1` when the number is 1,
-  and with `decimalPlaces=1` the keys `1.0` and then `1`. Another value of
-  `decimalPlaces` than `0` and `1` gives `bad_option` and no answer. With `fails`
-  it cannot `select`, cannot `format`, or neither (`always`). Another value of
-  `fails` than these and `never` gives `bad_option`. A function after it has its
-  options too.
-- `:test:format` is the same, but nothing is chosen by it.
+  the first digit after the point. Another value of `decimalPlaces` than `0` and
+  `1`, a list among them, fails with `bad_option`. It resolves to the number,
+  with its own options and those of the value it was given, its own first, and
+  it selects. With `fails=format` or `fails=always` it cannot be written. Another
+  value of `fails` than these, `select` and `never` is a `bad_option` it
+  recovers from.
+- Asked to select by a value it resolved, with keys, it matches `1` when the
+  number is 1, and with `decimalPlaces=1` `1.0` and then `1`, of those that are
+  among the keys, and finds each key bad that is no number as MF2 writes one.
+  With `fails=select` or `fails=always` it fails with `bad_selector`.
+- `:test:format` is the same, but it does not select.
 - `:test:select` is the same, but it cannot be written.
 
-A value that cannot be written gives `bad_option`.
+A value that cannot be written has `bad_option` as the error that stops it.
 
 ## Placeholders
 

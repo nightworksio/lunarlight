@@ -1,0 +1,41 @@
+{
+  "component": "messageformat",
+  "case": "format/functions",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {
+        "message": ".local $x = {1 :test:select} .match $x one {{one}} 1 {{1}} * {{other}}",
+        "locale": "en"
+      },
+      {
+        "message": ".local $x = {1 :test:select} .local $y = {1 :test:select} .match $x $y one 1 {{a}} one * {{b}} 1 1 {{c}} * * {{d}}",
+        "locale": "en"
+      },
+      {
+        "message": ".local $x = {1 :test:select fails=select} .match $x 1 {{1}} * {{other}}",
+        "locale": "en"
+      },
+      {
+        "message": ".local $d = {1 :integer} {{{1 :test:function decimalPlaces=$d}}}",
+        "locale": "en",
+        "isolate": false
+      },
+      {
+        "message": "{1 :test:function decimalPlaces=$d}",
+        "locale": "en",
+        "isolate": false,
+        "arguments": {"d": ["1"]}
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"errors": [["bad_variant_key", 39, 50]], "text": "1"},
+      {"errors": [["bad_variant_key", 71, 82], ["bad_variant_key", 83, 94]], "text": "c"},
+      {"errors": [["bad_selector", 49, 51]], "text": "other"},
+      {"errors": [], "text": "1.0"},
+      {"errors": [["bad_option", 0, 35]], "text": "{|1|}"}
+    ]
+  }
+}

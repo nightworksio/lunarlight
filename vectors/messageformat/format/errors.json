@@ -29,7 +29,7 @@
       {"errors": [["bad_option", 42, 66], ["unknown_function", 12, 18]], "text": "1"},
       {"errors": [["unresolved_variable", 11, 35], ["bad_option", 11, 35]], "text": "1"},
       {"errors": [], "text": "1.00"},
-      {"errors": [["bad_option", 11, 35]], "text": "1"},
+      {"errors": [["bad_option", 0, 36]], "text": "1"},
       {
         "errors": [["bad_operand", 12, 21], ["unknown_function", 22, 35]],
         "text": "⁨a⁩ ⁨{:string}⁩ ⁨{|a\\|b\\\\|}⁩"

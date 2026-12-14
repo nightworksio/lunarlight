@@ -6,7 +6,7 @@ use fixed_decimal::{
 
 use lunarlight_locale::Tag;
 
-use crate::function::{Asked, Call, Resolved};
+use crate::function::{self, Asked, Call, Input, Own, Resolved};
 use crate::localize::{self, Grouping};
 use crate::{FunctionErrorKind, Number, PluralRules, Value, locales};
 
@@ -51,7 +51,7 @@ pub(crate) fn plain(number: &Number, locale: &Tag) -> Resolved {
 }
 
 /// `:number`, `:integer`, `:offset` and `:percent`
-pub(crate) fn number(name: &str, call: &Call) -> Result<Resolved, FunctionErrorKind> {
+pub(crate) fn number(name: &str, call: &Call) -> Result<Own, FunctionErrorKind> {
     let operand = call.operand.ok_or(FunctionErrorKind::BadOperand)?;
     let number = match &operand.value {
         Value::Number(number) => number.clone(),
@@ -75,19 +75,22 @@ pub(crate) fn number(name: &str, call: &Call) -> Result<Resolved, FunctionErrorK
         let pattern = locales::find("percent", call.locale).unwrap_or("0%");
         text = pattern.replace('0', &text);
     }
-    Ok(Resolved {
-        options: asked.options,
-        chooses: (!hidden).then_some(chooses),
-        direction: Some(call.locale.direction()),
-        errors: asked.errors,
-        ..Resolved::new(Value::Number(number), text)
+    Ok(Own {
+        keys: (!hidden).then_some(chooses),
+        resolved: Resolved {
+            options: asked.options,
+            direction: Some(call.locale.direction()),
+            selects: !hidden,
+            errors: asked.errors,
+            ..Resolved::new(Value::Number(number), text)
+        },
     })
 }
 
 impl Asked {
     /// The options a number is asked for with, its own before those of the
     /// function before it. And whether nothing can be chosen by it.
-    fn of(name: &str, operand: &Resolved, call: &Call) -> (Self, bool) {
+    fn of(name: &str, operand: &Input, call: &Call) -> (Self, bool) {
         let unknown: &[&str] = match name {
             "integer" => &[
                 "maximumFractionDigits",
@@ -212,10 +215,11 @@ impl Asked {
 
 /// The number an `:offset` makes of `number`.
 fn offset(number: &Number, call: &Call) -> Result<Number, FunctionErrorKind> {
-    let (add, subtract) = (call.options.get("add"), call.options.get("subtract"));
+    let add = function::option(&call.options, "add");
+    let subtract = function::option(&call.options, "subtract");
     let offset = match (add, subtract) {
-        (Some(add), None) => digits(add),
-        (None, Some(subtract)) => digits(subtract).and_then(i16::checked_neg),
+        (Some(add), None) => digits(&add),
+        (None, Some(subtract)) => digits(&subtract).and_then(i16::checked_neg),
         _ => None,
     };
     let offset = offset.ok_or(FunctionErrorKind::BadOption)?;

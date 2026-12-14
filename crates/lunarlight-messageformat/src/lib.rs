@@ -6,10 +6,11 @@
 //! - [`Message::arguments`] is what a message needs, [`Message::check`] what is
 //!   wrong with it in its language, and [`Message::compare`] what is wrong with
 //!   it as a translation.
-//! - [`Formatter`] writes a message, as text or in parts. The application's
-//!   [`Functions`] answer with a [`FunctionErrorKind`], which is any kind of
-//!   error but a syntax error, the reader's, and too many calls, the
-//!   formatter's.
+//! - [`Formatter`] writes a message, as text or in parts, with the
+//!   application's own [`MessageFunction`]s by their names. A function resolves a
+//!   value, says whether it selects, and is asked to select by the keys of
+//!   the variants; it fails by one of MF2's five kinds of a function's
+//!   error, a [`FunctionErrorKind`].
 //! - [`PluralRules`] are those of every language in CLDR, with CLDR's
 //!   samples of the numbers each category is for.
 //! - [`PluralForms`] is gettext's `Plural-Forms` header of a PO file: read
@@ -62,7 +63,7 @@ pub use arguments::{Argument, ArgumentKind};
 pub use check::{Finding, FindingKind};
 pub use error::{ErrorKind, FunctionErrorKind, MessageError};
 pub use format::{Formatted, FormattedPart, Formatter};
-pub use function::{Call, Direction, Functions, Options, Resolved};
+pub use function::{Call, Direction, Input, MessageFunction, Options, Resolved, Selection};
 pub use gettext::{
     EvaluationError, FormFinding, FormMapping, NotACount, PluralForms, PluralFormsError,
     PluralFormsErrorKind,

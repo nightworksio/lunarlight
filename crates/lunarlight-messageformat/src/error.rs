@@ -51,7 +51,8 @@ pub enum ErrorKind {
     BadOperand,
     /// The function cannot take this option, or needs one that is not there.
     BadOption,
-    /// The key is neither a number nor a plural category.
+    /// The key is none the selector chooses by, as a key that is neither a
+    /// number nor a plural category is none a number chooses by.
     BadVariantKey,
     /// The function cannot do what this option asks.
     UnsupportedOperation,
@@ -61,42 +62,24 @@ pub enum ErrorKind {
     TooManyCalls,
 }
 
-/// What is wrong with what a function was asked: any [`ErrorKind`] but a
-/// syntax error, which is the reader's alone, and too many calls, which is
-/// the formatter's. A function that could answer either would read as the
-/// message being unreadable, or as the bound on calls, so it has no way to.
+/// What is wrong with what a function was asked, by MF2's names for the
+/// errors of a function: the value, an option, the value as a selector, a
+/// key of a variant, or what is asked of it at all.
+///
+/// The other kinds of [`ErrorKind`] are the reader's, which says a message
+/// cannot be read, and the formatter's, which says a value or a function is
+/// not there or that a message calls too often. A function has no way to say
+/// either.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum FunctionErrorKind {
-    /// The message is longer than [`Message::MOST_BYTES`], or its values than
-    /// [`Formatter::MOST_BYTES`](crate::Formatter::MOST_BYTES).
-    TooLong,
-    /// The message has messages within messages, over [`Message::MOST_DEPTH`] of
-    /// them.
-    TooDeep,
-    /// The variant has more keys than there are selectors, or fewer.
-    VariantKeyMismatch,
-    /// No variant is there for every value: `*`, or `other`.
-    MissingFallbackVariant,
-    /// Nothing says how to choose by this variable.
-    MissingSelectorAnnotation,
-    /// The variable is declared twice, or after it was used.
-    DuplicateDeclaration,
-    /// The option is there twice.
-    DuplicateOptionName,
-    /// Two variants have the same keys.
-    DuplicateVariant,
-    /// There is no value for the variable.
-    UnresolvedVariable,
-    /// There is no such function.
-    UnknownFunction,
     /// Nothing can be chosen by this value.
     BadSelector,
     /// The function cannot take this value.
     BadOperand,
     /// The function cannot take this option, or needs one that is not there.
     BadOption,
-    /// The key is neither a number nor a plural category.
+    /// The key is none the selector chooses by.
     BadVariantKey,
     /// The function cannot do what this option asks.
     UnsupportedOperation,
@@ -105,17 +88,7 @@ pub enum FunctionErrorKind {
 impl FunctionErrorKind {
     /// Every kind a function answers with, so that a host that reads a
     /// function's answer from names of its own knows each of them.
-    pub const ALL: [Self; 15] = [
-        Self::TooLong,
-        Self::TooDeep,
-        Self::VariantKeyMismatch,
-        Self::MissingFallbackVariant,
-        Self::MissingSelectorAnnotation,
-        Self::DuplicateDeclaration,
-        Self::DuplicateOptionName,
-        Self::DuplicateVariant,
-        Self::UnresolvedVariable,
-        Self::UnknownFunction,
+    pub const ALL: [Self; 5] = [
         Self::BadSelector,
         Self::BadOperand,
         Self::BadOption,
@@ -127,16 +100,6 @@ impl FunctionErrorKind {
     #[must_use]
     pub const fn kind(self) -> ErrorKind {
         match self {
-            Self::TooLong => ErrorKind::TooLong,
-            Self::TooDeep => ErrorKind::TooDeep,
-            Self::VariantKeyMismatch => ErrorKind::VariantKeyMismatch,
-            Self::MissingFallbackVariant => ErrorKind::MissingFallbackVariant,
-            Self::MissingSelectorAnnotation => ErrorKind::MissingSelectorAnnotation,
-            Self::DuplicateDeclaration => ErrorKind::DuplicateDeclaration,
-            Self::DuplicateOptionName => ErrorKind::DuplicateOptionName,
-            Self::DuplicateVariant => ErrorKind::DuplicateVariant,
-            Self::UnresolvedVariable => ErrorKind::UnresolvedVariable,
-            Self::UnknownFunction => ErrorKind::UnknownFunction,
             Self::BadSelector => ErrorKind::BadSelector,
             Self::BadOperand => ErrorKind::BadOperand,
             Self::BadOption => ErrorKind::BadOption,
@@ -210,7 +173,7 @@ impl fmt::Display for ErrorKind {
             Self::BadSelector => "nothing can be chosen by this value",
             Self::BadOperand => "the function cannot take this value",
             Self::BadOption => "the function cannot take these options",
-            Self::BadVariantKey => "the key is neither a number nor a plural category",
+            Self::BadVariantKey => "the key is none the selector chooses by",
             Self::UnsupportedOperation => "the function cannot do what its options ask",
             Self::TooManyCalls => {
                 let most = crate::Formatter::MOST_CALLS;
