@@ -225,15 +225,26 @@ pub(super) fn files(calls: &[Call<'_>], untyped: bool) -> Vec<Source> {
     files
 }
 
-/// A name of the contract as a Python variable.
+/// The name a method's receiver has, which Python does not keep for
+/// itself, so a parameter of that name is kept clear of it as a word
+/// Python keeps would be.
+const RECEIVER: &str = "self";
+
+/// A name of the contract as a Python variable, kept clear of the
+/// receiver.
 fn variable(name: &str) -> String {
-    named(Language::Python, name, Casing::Snake, Place::Variable)
+    let variable = named(Language::Python, name, Casing::Snake, Place::Variable);
+    if variable == RECEIVER {
+        format!("{variable}_")
+    } else {
+        variable
+    }
 }
 
 /// Writes the method of `call`.
 fn operation(writer: &mut Writer, call: &Call<'_>) {
     let operation = call.operation;
-    let mut parameters: Vec<String> = vec!["self".to_owned()];
+    let mut parameters: Vec<String> = vec![RECEIVER.to_owned()];
     parameters.extend(
         call.path
             .iter()

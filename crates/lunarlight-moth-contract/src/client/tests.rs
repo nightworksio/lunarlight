@@ -253,6 +253,36 @@ fn python_sends_each_operation_through_the_caller_s_transport() {
 }
 
 #[test]
+fn a_parameter_named_as_a_method_s_receiver_is_kept_clear_of_it() {
+    let contract = Contract::new()
+        .with(Operation::get("show", "/users/{self}").query("this", false))
+        .unwrap();
+    let client = |language: Language, path: &str| {
+        let files = Client::new(language).files(&contract).unwrap();
+        if language != Language::Python {
+            assert_eq!(unread(language, &files), Vec::<String>::new());
+        }
+        text(&files, path).to_owned()
+    };
+    assert!(
+        client(Language::Python, "client.py")
+            .contains("    def show(self, self_: str, *, this: str | None = None) -> None:\n")
+    );
+    assert!(
+        client(Language::Rust, "client.rs")
+            .contains("pub async fn show(&self, self_: &str, this: Option<&str>)")
+    );
+    assert!(
+        client(Language::TypeScript, "client.ts")
+            .contains("async show(self: string, this_?: string)")
+    );
+    assert!(
+        client(Language::Php, "Client.php")
+            .contains("public function show(string $self, ?string $this_ = null): void")
+    );
+}
+
+#[test]
 fn a_template_is_cut_into_its_text_and_its_parameters() {
     assert_eq!(
         pieces("/v1/{name}:cancel/{id}"),
