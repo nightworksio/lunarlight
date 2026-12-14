@@ -5,7 +5,6 @@
 # it, and a new copy is never added here: call the one there is.
 
 # Q13.5: the strict JSON reader in bytes asks whether a value is an object.
-packages/ts/redact/src/comparison.ts:isObject
 packages/ts/webhook/src/id-token.ts:isObject
 
 # Q13.5: hex is read once, in bytes; the tests call it.

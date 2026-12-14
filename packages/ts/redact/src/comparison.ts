@@ -32,6 +32,7 @@ export class Comparison {
                 return [step.at.toString()];
             }
             const { held, taken, at } = step;
+            const [heldMembers, takenMembers] = [jsonMembers(held), jsonMembers(taken)];
             if (typeof held === 'string' && typeof taken === 'string') {
                 const within = this.#texts(held, taken);
                 if (within !== undefined) {
@@ -39,8 +40,8 @@ export class Comparison {
                 }
             } else if (Array.isArray(held) && Array.isArray(taken)) {
                 items(unread, held, taken, at);
-            } else if (isObject(held) && isObject(taken)) {
-                members(unread, held, taken, at);
+            } else if (heldMembers !== undefined && takenMembers !== undefined) {
+                members(unread, heldMembers, takenMembers, at);
             } else if (held !== taken) {
                 // Equal as numbers, so that `-0` is `0`, as every language has it.
                 return [at.toString()];
@@ -115,10 +116,6 @@ function members(
                 : { at: place },
         );
     }
-}
-
-function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** The names of both objects, once each, in the order of their bytes of UTF-8. */
