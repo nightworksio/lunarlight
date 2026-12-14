@@ -313,5 +313,6 @@ export function macKeyOf(password: string, salt: Bytes, iterations: number): Byt
 /** `bytes` repeated to the least whole number of SHA-256's blocks that holds them. */
 function filled(bytes: Bytes): Bytes {
     const length = Math.ceil(bytes.length / SHA256_BLOCK) * SHA256_BLOCK;
-    return Uint8Array.from({ length }, (_, at) => bytes[at % bytes.length] ?? 0);
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    return Uint8Array.from({ length }, (_, at) => view.getUint8(at % bytes.length));
 }
