@@ -5,7 +5,7 @@ use lunarlight_bridge::webhook as bridge;
 #[cfg(feature = "webhook-id-token")]
 use lunarlight_c::webhook::id_token::{
     lunarlight_id_token_claim, lunarlight_id_token_said, lunarlight_id_token_verified,
-    lunarlight_webhook_is_token_algorithm,
+    lunarlight_webhook_check_bot_framework, lunarlight_webhook_is_token_algorithm,
 };
 #[cfg(feature = "webhook-sign")]
 use lunarlight_c::webhook::sign::lunarlight_webhook_refused_to_sign;
@@ -185,4 +185,44 @@ fn an_id_token_is_asked_what_it_says_as_the_bridge_s_is() {
     assert_eq!(token.verified().proven(), bridged.verified().proven());
     let none = called(|out, failure| lunarlight_id_token_verified(None, out, failure));
     assert_eq!(said(&declined(none)), ("request", "the token is null"));
+}
+
+#[cfg(feature = "webhook-id-token")]
+#[test]
+fn the_bot_framework_s_token_is_checked_as_the_bridge_checks_it() {
+    use super::surface::webhook::check_bot_framework;
+
+    let text = include_str!("../../../../vectors/webhook/bot-framework/accepted.json");
+    let vector: serde_json::Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
+    let input = &vector["input"];
+    let mut framed = input["bot_framework"].clone();
+    framed["headers"] = input["headers"].clone();
+    framed["now"] = input["now"].clone();
+    let request = framed.to_string();
+    let token = check_bot_framework(&request).unwrap();
+    let bridged = bridge::check_bot_framework(&request).unwrap();
+    let said_now = called(|out, failure| lunarlight_id_token_said(token.0.lent(), out, failure));
+    assert_eq!(surface::text(said_now.unwrap()), bridged.said());
+    let name = "serviceUrl";
+    let claim = called(|out, failure| {
+        // SAFETY: the name is lent for the call.
+        unsafe { lunarlight_id_token_claim(token.0.lent(), name.as_ptr(), name.len(), out, failure) }
+    });
+    assert_eq!(surface::text_or_none(claim.unwrap()), bridged.claim(name));
+    assert_eq!(token.verified().proven(), bridged.verified().proven());
+    framed["channel"] = json!("webchat");
+    let refused = check_bot_framework(&framed.to_string()).map(|_| ()).unwrap_err();
+    assert_eq!(refused.kind, "unknown_key");
+    let lost = nowhere(|failure| {
+        // SAFETY: the request is lent for the call.
+        unsafe {
+            lunarlight_webhook_check_bot_framework(
+                request.as_ptr(),
+                request.len(),
+                None,
+                failure,
+            )
+        }
+    });
+    assert_eq!(said(&lost), ("request", NOWHERE));
 }

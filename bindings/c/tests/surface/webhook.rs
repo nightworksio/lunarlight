@@ -3,7 +3,8 @@
 #[cfg(feature = "webhook-id-token")]
 use lunarlight_c::webhook::id_token::{
     LunarlightIdToken, lunarlight_id_token_free, lunarlight_id_token_verified,
-    lunarlight_webhook_check_id_token, lunarlight_webhook_screen_id_token,
+    lunarlight_webhook_check_bot_framework, lunarlight_webhook_check_id_token,
+    lunarlight_webhook_screen_id_token,
 };
 #[cfg(feature = "webhook-sign")]
 use lunarlight_c::webhook::sign::lunarlight_webhook_sign;
@@ -127,6 +128,17 @@ pub fn check_id_token(request: &str) -> Result<IdToken, Failure> {
     called(|out, failure| {
         // SAFETY: the request is lent for the call.
         unsafe { lunarlight_webhook_check_id_token(request.as_ptr(), request.len(), out, failure) }
+    })
+    .map(|made| IdToken(Owned::new(made, lunarlight_id_token_free)))
+}
+
+#[cfg(feature = "webhook-id-token")]
+pub fn check_bot_framework(request: &str) -> Result<IdToken, Failure> {
+    called(|out, failure| {
+        // SAFETY: the request is lent for the call.
+        unsafe {
+            lunarlight_webhook_check_bot_framework(request.as_ptr(), request.len(), out, failure)
+        }
     })
     .map(|made| IdToken(Owned::new(made, lunarlight_id_token_free)))
 }

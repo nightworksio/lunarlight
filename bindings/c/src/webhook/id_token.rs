@@ -1,6 +1,8 @@
 //! Checking an ID token, or a bearer token, against the rules a caller
-//! states, in a build with `webhook-id-token`, over the bridge's
-//! `webhook` module, whose doc writes the request and every answer.
+//! states, and the token Microsoft's Bot Framework sends with an activity
+//! under the framework's rules, in a build with `webhook-id-token`, over
+//! the bridge's `webhook` module, whose doc writes the request and every
+//! answer.
 
 use std::mem::MaybeUninit;
 
@@ -73,6 +75,27 @@ pub unsafe extern "C" fn lunarlight_webhook_screen_id_token(
         // SAFETY: the caller lends `request_len` bytes at `request`.
         let request = unsafe { text(request, request_len) }?;
         answered(out, webhook::screen_id_token(request)?)
+    })
+}
+
+/// Checks the token Microsoft's Bot Framework sent with the delivery the
+/// JSON at `request` describes, under the rules of its cloud for its bot,
+/// with the keys of its set endorsed for its channel.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_webhook_check_bot_framework(
+    request: *const u8,
+    request_len: usize,
+    out: Option<&mut MaybeUninit<Option<Box<LunarlightIdToken>>>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        // SAFETY: the caller lends `request_len` bytes at `request`.
+        let request = unsafe { text(request, request_len) }?;
+        handed(out, LunarlightIdToken(webhook::check_bot_framework(request)?))
     })
 }
 

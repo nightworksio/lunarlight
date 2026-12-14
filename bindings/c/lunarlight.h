@@ -1200,6 +1200,18 @@ enum LunarlightStatus lunarlight_webhook_screen_id_token(const uint8_t *request,
                                                          struct LunarlightBuffer *out,
                                                          struct LunarlightFailure *failure);
 
+// Checks the token Microsoft's Bot Framework sent with the delivery the
+// JSON at `request` describes, under the rules of its cloud for its bot,
+// with the keys of its set endorsed for its channel.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_webhook_check_bot_framework(const uint8_t *request,
+                                                             size_t request_len,
+                                                             struct LunarlightIdToken **out,
+                                                             struct LunarlightFailure *failure);
+
 // What it says, as JSON: `{ "issuer", "subject", "proven" }`.
 enum LunarlightStatus lunarlight_id_token_said(const struct LunarlightIdToken *token,
                                                struct LunarlightBuffer *out,
