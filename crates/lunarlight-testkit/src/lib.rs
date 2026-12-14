@@ -114,11 +114,11 @@ pub mod golden;
 ))]
 mod held;
 pub mod hosted;
-mod key;
 #[cfg(feature = "http")]
 mod http;
 #[cfg(feature = "pace")]
 mod kept;
+mod key;
 #[cfg(feature = "store")]
 mod kv;
 pub mod live;
@@ -168,9 +168,9 @@ pub use files::FakeFiles;
 pub use http::ScriptedHttp;
 #[cfg(feature = "pace")]
 pub use kept::FakeKept;
+pub use key::key;
 #[cfg(feature = "store")]
 pub use kv::FakeKv;
-pub use key::key;
 pub use mix::Seeded;
 pub use polled::{StillWaiting, answered, poll_once};
 #[cfg(feature = "rand")]

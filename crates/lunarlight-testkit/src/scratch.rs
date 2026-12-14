@@ -167,16 +167,10 @@ mod tests {
         let made = Scratch::new("lunarlight-testkit-scratch").unwrap();
         made.write("a/b/c.txt", "deep").unwrap();
         made.write("top.txt", b"top").unwrap();
-        assert_eq!(
-            std::fs::read(made.join("a/b/c.txt")).unwrap(),
-            b"deep"
-        );
+        assert_eq!(std::fs::read(made.join("a/b/c.txt")).unwrap(), b"deep");
         assert_eq!(std::fs::read(made.join("top.txt")).unwrap(), b"top");
         made.write("a/b/c.txt", "again").unwrap();
-        assert_eq!(
-            std::fs::read(made.join("a/b/c.txt")).unwrap(),
-            b"again"
-        );
+        assert_eq!(std::fs::read(made.join("a/b/c.txt")).unwrap(), b"again");
         assert!(made.write("top.txt/below.txt", "").is_err());
         assert!(!made.join("top.txt/below.txt").exists());
     }

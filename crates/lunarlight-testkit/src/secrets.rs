@@ -55,7 +55,10 @@ pub fn kept_secrets() -> [Secret<String>; 2] {
 /// list of secrets a component made holds.
 #[must_use]
 pub fn exposed(secrets: &[Secret<String>]) -> Vec<String> {
-    secrets.iter().map(|secret| secret.expose().clone()).collect()
+    secrets
+        .iter()
+        .map(|secret| secret.expose().clone())
+        .collect()
 }
 
 impl Secrets for FakeSecrets {
