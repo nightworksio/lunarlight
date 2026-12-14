@@ -36,7 +36,7 @@ type Call struct {
 // another function is given with it, its Direction, `ltr` or `rtl`, whether
 // a variant is chosen by it (Selects), and the kinds of the Errors wrong
 // with it though there is an answer. One with no Value is its Text alone,
-// which is written as itself and selects nothing.
+// which is written as itself and selects nothing, and has nothing else.
 type Resolved struct {
 	Value     any
 	Text      string
@@ -228,12 +228,9 @@ func (g handed) input() Input {
 	}
 }
 
-// sent is an input a function answered, as the engine reads one.
+// sent is an input a function answered, as the engine reads one, its
+// value read last.
 func sent(answered Input) (map[string]any, error) {
-	held, err := value(answered.Value)
-	if err != nil {
-		return nil, err
-	}
 	options := map[string]any{}
 	for name, one := range answered.Options {
 		option, err := sent(one)
@@ -242,24 +239,29 @@ func sent(answered Input) (map[string]any, error) {
 		}
 		options[name] = option
 	}
+	held, err := value(answered.Value)
+	if err != nil {
+		return nil, err
+	}
 	return map[string]any{"value": held, "options": options}, nil
 }
 
 // resolved is what a function resolved a call to, as the engine reads it:
 // its text alone, or its value with its text or the error that stops it,
-// and what it has besides.
+// and what it has besides. One with no Value but more than its Text is
+// refused, as an answer with no value is in every language. The value is
+// read last, as everywhere, so that of an answer with two faults the other
+// is the one refused.
 func resolved(answered Resolved) (any, error) {
 	if answered.Value == nil {
+		more := answered.Stopped != "" || len(answered.Options) > 0 || answered.Direction != "" ||
+			answered.Selects || len(answered.Errors) > 0
+		if more {
+			return nil, lunarlight.NewError(lunarlight.Request, "a function resolves to a value", nil)
+		}
 		return answered.Text, nil
 	}
-	held, err := value(answered.Value)
-	if err != nil {
-		return nil, err
-	}
-	read := map[string]any{"value": held, "text": answered.Text}
-	if answered.Stopped != "" {
-		read["text"] = map[string]string{"error": answered.Stopped}
-	}
+	read := map[string]any{"text": answered.Text}
 	if len(answered.Options) > 0 {
 		options := map[string]any{}
 		for name, one := range answered.Options {
@@ -271,15 +273,34 @@ func resolved(answered Resolved) (any, error) {
 		}
 		read["options"] = options
 	}
+	if answered.Stopped != "" {
+		if _, err := NewFunctionError(answered.Stopped); err != nil {
+			return nil, err
+		}
+		read["text"] = map[string]string{"error": answered.Stopped}
+	}
 	if answered.Direction != "" {
+		if answered.Direction != "ltr" && answered.Direction != "rtl" {
+			return nil, lunarlight.NewError(lunarlight.Request, answered.Direction+" is no direction; it is ltr or rtl", nil)
+		}
 		read["direction"] = answered.Direction
 	}
 	if answered.Selects {
 		read["selects"] = true
 	}
+	for _, kind := range answered.Errors {
+		if _, err := NewFunctionError(kind); err != nil {
+			return nil, err
+		}
+	}
 	if len(answered.Errors) > 0 {
 		read["errors"] = answered.Errors
 	}
+	held, err := value(answered.Value)
+	if err != nil {
+		return nil, err
+	}
+	read["value"] = held
 	return read, nil
 }
 

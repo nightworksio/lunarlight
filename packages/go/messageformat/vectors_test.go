@@ -329,6 +329,142 @@ func (localed) Select(_ messageformat.Input, keys []string, locale string) (mess
 	return selection, nil
 }
 
+// answering is `:test:answer`, which answers what a message holds: its
+// answer when it is asked to format, and its selection when it is asked to
+// select.
+type answering struct {
+	resolved  messageformat.Resolved
+	selection messageformat.Selection
+}
+
+// Format is the answer the message holds.
+func (a answering) Format(messageformat.Call) (messageformat.Resolved, error) {
+	return a.resolved, nil
+}
+
+// Select is the selection the message holds.
+func (a answering) Select(messageformat.Input, []string, string) (messageformat.Selection, error) {
+	return a.selection, nil
+}
+
+// heldValue is a value an answer holds, a list a []string, and false where
+// it is null, which a value of Go's is not.
+func heldValue(given any) (any, bool) {
+	if list, ok := vectors.Texts(given); ok && given != nil {
+		return list, true
+	}
+	return given, given != nil
+}
+
+// heldInput is an option an answer holds, as an Input, and false where an
+// Input cannot hold it.
+func heldInput(given any) (messageformat.Input, bool) {
+	object, ok := given.(map[string]any)
+	if !ok {
+		return messageformat.Input{}, false
+	}
+	var input messageformat.Input
+	for name, field := range object {
+		held := false
+		switch name {
+		case "value":
+			input.Value, held = heldValue(field)
+		case "options":
+			input.Options, held = heldOptions(field)
+		}
+		if !held {
+			return messageformat.Input{}, false
+		}
+	}
+	return input, input.Value != nil
+}
+
+// heldOptions is the options an answer holds, and false where they cannot
+// be held.
+func heldOptions(given any) (map[string]messageformat.Input, bool) {
+	object, ok := given.(map[string]any)
+	if !ok {
+		return nil, false
+	}
+	options := map[string]messageformat.Input{}
+	for name, field := range object {
+		option, ok := heldInput(field)
+		if !ok {
+			return nil, false
+		}
+		options[name] = option
+	}
+	return options, true
+}
+
+// heldResolved is an answer a message holds as a Resolved, and false where
+// a Resolved cannot hold it: where it is neither text nor an object, or has
+// a null, a field of another name or of another type than its own, or no
+// text.
+func heldResolved(given any) (messageformat.Resolved, bool) {
+	if text, ok := given.(string); ok {
+		return messageformat.Resolved{Text: text}, true
+	}
+	object, ok := given.(map[string]any)
+	if !ok {
+		return messageformat.Resolved{}, false
+	}
+	var resolved messageformat.Resolved
+	for name, field := range object {
+		held := false
+		switch name {
+		case "value":
+			resolved.Value, held = heldValue(field)
+		case "text":
+			resolved.Text, held = field.(string)
+			if stopped, ok := field.(map[string]any); ok && len(stopped) == 1 {
+				resolved.Stopped, held = stopped["error"].(string)
+			}
+		case "options":
+			resolved.Options, held = heldOptions(field)
+		case "direction":
+			resolved.Direction, held = field.(string)
+		case "selects":
+			resolved.Selects, held = field.(bool)
+		case "errors":
+			resolved.Errors, held = vectors.Texts(field)
+			held = held && field != nil
+		}
+		if !held {
+			return messageformat.Resolved{}, false
+		}
+	}
+	_, written := object["text"]
+	return resolved, written
+}
+
+// heldSelection is a selection a message holds as a Selection, and false
+// where a Selection cannot hold it: where it is no object, or has a null, a
+// field of another name or of another type than its own, or no matches.
+func heldSelection(given any) (messageformat.Selection, bool) {
+	object, ok := given.(map[string]any)
+	if !ok {
+		return messageformat.Selection{}, false
+	}
+	var selection messageformat.Selection
+	for name, field := range object {
+		keys, ok := vectors.Texts(field)
+		if !ok || field == nil {
+			return messageformat.Selection{}, false
+		}
+		switch name {
+		case "matches":
+			selection.Matches = keys
+		case "bad":
+			selection.Bad = keys
+		default:
+			return messageformat.Selection{}, false
+		}
+	}
+	_, matched := object["matches"]
+	return selection, matched
+}
+
 // operandNumber is the number a conformance function is called on, and a
 // bad operand where the value is none.
 func operandNumber(value any) (messageformat.Number, error) {
@@ -388,16 +524,30 @@ func formatted(asked map[string]any, syntax messageformat.Syntax, expected map[s
 	if !ok {
 		locale = "en"
 	}
+	// An answer or a selection the types of Go cannot hold is passed over.
+	var answered answering
+	if given, ok := asked["answer"]; ok {
+		if answered.resolved, ok = heldResolved(given); !ok {
+			return expected, nil
+		}
+	}
+	if given, ok := asked["selection"]; ok {
+		if answered.selection, ok = heldSelection(given); !ok {
+			return expected, nil
+		}
+	}
 	formatter := messageformat.NewFormatter(locale).
 		WithFunction("test:function", conformance{writes: true, selects: true}).
 		WithFunction("test:format", conformance{writes: true}).
 		WithFunction("test:select", conformance{selects: true}).
-		WithFunction("test:locale", localed{})
+		WithFunction("test:locale", localed{}).
+		WithFunction("test:answer", answered)
 	if isolate, ok := asked["isolate"].(bool); ok {
 		formatter = formatter.WithIsolate(isolate)
 	}
 	text, _ := asked["message"].(string)
 	answer := messageformat.Formatted{Parts: []any{}}
+	var refusal any
 	message, err := messageformat.Parse(text, syntax)
 	var refused *messageformat.UnreadableError
 	switch {
@@ -406,8 +556,16 @@ func formatted(asked map[string]any, syntax messageformat.Syntax, expected map[s
 	case err != nil:
 		return nil, err
 	default:
-		if answer, err = formatter.Format(message, values); err != nil {
+		written, err := formatter.Format(message, values)
+		switch {
+		case errors.Is(err, lunarlight.ErrRequest):
+			// An answer of a function's in no shape an answer has is
+			// refused by a `request` error, as the bridge refuses it.
+			refusal = lunarlight.Request
+		case err != nil:
 			return nil, err
+		default:
+			answer = written
 		}
 	}
 	kinds := []string{}
@@ -422,6 +580,8 @@ func formatted(asked map[string]any, syntax messageformat.Syntax, expected map[s
 			return answer.Parts, nil
 		case "errors":
 			return problems(answer.Problems), nil
+		case "refused":
+			return refusal, nil
 		case "an_error":
 			listed, _ := vectors.Texts(wanted)
 			if slices.ContainsFunc(listed, func(kind string) bool { return slices.Contains(kinds, kind) }) {
