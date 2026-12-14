@@ -32,11 +32,11 @@ const UNSET = [
 export function pythonFiles(plan: Plan): File[] {
     const files: File[] = [];
     let unset = false;
-    plan.items.forEach((item, id) => {
+    for (const [id, item] of plan.items.entries()) {
         const [text, wanted] = written(plan, id, item);
         unset ||= wanted;
         files.push({ path: `${item.stem}.py`, text });
-    });
+    }
     if (unset) {
         const writer = new Writer('python');
         writer.comment(HEADER);
