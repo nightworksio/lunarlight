@@ -14,7 +14,8 @@ mod component {
         fn handle(request: IncomingRequest, out: ResponseOutparam) {
             let path = request.path_with_query().unwrap_or_default();
             let (_, service) = path.split_once('?').unwrap_or_default();
-            let suite = hosted::egress_conformance(lunarlight_egress_spin::client, service);
+            let reads = hosted::HeaderBytes::Latin1;
+            let suite = hosted::egress_conformance(lunarlight_egress_spin::client, service, reads);
             hosted::serve(out, suite);
         }
     }
