@@ -15,8 +15,9 @@
 # vectors builds the extension into the packages' environment, as uv builds
 # it with maturin, and runs every package's tests, which answer the vectors
 # of each component and show that nothing prints a secret. lint is ruff
-# over the packages and the extension's own Python, and mypy, strict, over
-# each package with its tests. features is clippy once with each feature
+# over the packages and the extension's own Python, all by the packages'
+# configuration, since ruff would find none above the extension's, and
+# mypy, strict, over each package with its tests. features is clippy once with each feature
 # alone, by cargo hack, so a component a build takes alone builds clean by
 # itself. It needs uv, and features needs cargo-hack.
 set -euo pipefail
@@ -32,7 +33,7 @@ step() {
   case "$name" in
     fmt)
       cargo fmt --check "${manifest[@]}"
-      (cd packages/python && uv run --locked ruff format --check . ../../bindings/python/python)
+      (cd packages/python && uv run --locked ruff format --config pyproject.toml --check . ../../bindings/python/python)
       ;;
     clippy) cargo clippy "${manifest[@]}" --all-targets --locked -- -D warnings ;;
     deny) cargo deny "${manifest[@]}" --locked check --config deny.toml bans licenses sources ;;
@@ -43,7 +44,7 @@ step() {
     lint)
       (
         cd packages/python
-        uv run --locked ruff check . ../../bindings/python/python
+        uv run --locked ruff check --config pyproject.toml . ../../bindings/python/python
         uv run --locked mypy ../../bindings/python/python/lunarlight_native testing
         for package in "${packages[@]}"; do
           uv run --locked mypy "${package}/src" "${package}/tests"
