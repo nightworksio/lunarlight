@@ -20,12 +20,10 @@ fn bytes(input: &Value, name: &str) -> Vec<u8> {
 /// The input of the vector at `path` under `vectors/webauthn/app-attest/`,
 /// read as the test runs, as the vectors' runner reads it.
 fn input(path: &str) -> Value {
-    let file = format!(
-        "{}/../../vectors/webauthn/app-attest/{path}.json",
-        env!("CARGO_MANIFEST_DIR")
-    );
-    let json = std::fs::read_to_string(file).unwrap();
-    serde_json::from_str::<Value>(&json).unwrap()["input"].clone()
+    let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/webauthn/app-attest");
+    let vectors = lunarlight_testkit::vectors::read(directory).unwrap();
+    let (_, json) = vectors.iter().find(|(case, _)| case == path).unwrap();
+    serde_json::from_str::<Value>(json).unwrap()["input"].clone()
 }
 
 /// A moment in seconds.
