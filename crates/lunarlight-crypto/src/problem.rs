@@ -1,6 +1,7 @@
 //! A key that cannot be read, a signature or a sealed value that cannot be
-//! made, a token that is refused, a VAPID token that cannot be signed, and a
-//! password hash that cannot be read or made, explained.
+//! made, a token that is refused, a VAPID token that cannot be signed, a
+//! certificate that cannot be read, trusted or made, and a password hash
+//! that cannot be read or made, explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
@@ -8,7 +9,7 @@ use crate::jws::JwsError;
 use crate::password::PasswordError;
 use crate::pem::PemError;
 use crate::vapid::VapidError;
-use crate::x509::{ChainError, X509Error};
+use crate::x509::{ChainError, MOST_COMMON_NAME, MadeError, X509Error};
 use crate::{CryptoError, KeyError, Reason};
 
 /// What it means that a key cannot be read.
@@ -261,6 +262,42 @@ impl Explain for ChainError {
     }
 }
 
+impl Explain for MadeError {
+    fn explain(&self, code: Code) -> Problem {
+        let common_name;
+        let (what, todo) = match self {
+            Self::NoName => (
+                "The certificate is made out to no one.",
+                "Name each host and address the server is reached by, such as localhost and 127.0.0.1.",
+            ),
+            Self::Name => (
+                "A name is not a host's name in DNS.",
+                "Give each name as the host is looked up, such as example.org or *.example.org, without a trailing dot, in letters, digits and hyphens; give an address as an address.",
+            ),
+            Self::CommonName => {
+                common_name = format!(
+                    "Give a common name of one to {MOST_COMMON_NAME} characters on one line, or none, and the first name is taken."
+                );
+                ("The common name cannot be written.", common_name.as_str())
+            }
+            Self::Dates => (
+                "The certificate's dates cannot be written.",
+                "Give a first date before the last, each between the years 0 and 9999, or none, and it holds from 1970 to the end of 9999.",
+            ),
+            Self::Algorithm => (
+                "The certificate cannot be signed under that algorithm with this key.",
+                "Choose RSA with PKCS#1 v1.5, ECDSA on the key's curve or Ed25519, as the key is, or none, and the key's own is taken.",
+            ),
+            Self::Unread(_) => (
+                "The certificate would be one no reader takes.",
+                "Make it out to fewer names, of a key of RSA, EC on P-256 or P-384, or Ed25519.",
+            ),
+            Self::Signing(error) => return error.explain(code),
+        };
+        Problem::new(code, what, "No certificate was made.", todo).with_detail(&self.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -429,6 +466,28 @@ mod tests {
             assert!(problem.todo().contains(todo), "{error:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
         }
+    }
+
+    #[test]
+    fn a_certificate_not_made_says_what_to_give_instead() {
+        let cases = [
+            (MadeError::NoName, "localhost and 127.0.0.1"),
+            (MadeError::Name, "without a trailing dot"),
+            (MadeError::CommonName, "one to 64 characters"),
+            (MadeError::Dates, "the years 0 and 9999"),
+            (MadeError::Algorithm, "the key's own"),
+            (MadeError::Unread(X509Error::TooLarge), "fewer names"),
+        ];
+        for (error, todo) in cases {
+            let problem = error.explain(NO_KEY);
+            assert_eq!(problem.means(), "No certificate was made.");
+            assert!(problem.todo().contains(todo), "{error:?}");
+            assert_ne!(problem.what(), "");
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        }
+        let refused = CryptoError::Refused { name: None };
+        let problem = MadeError::Signing(refused.clone()).explain(NO_KEY);
+        assert_eq!(problem, refused.explain(NO_KEY));
     }
 
     #[test]
