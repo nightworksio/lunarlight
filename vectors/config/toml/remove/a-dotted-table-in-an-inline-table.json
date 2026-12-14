@@ -9,9 +9,6 @@
     ]
   },
   "expect": {
-    "ok": {
-      "removed": true,
-      "text": "t = { d = 3 }\n"
-    }
+    "ok": "t = { d = 3 }\n"
   }
 }

@@ -8,9 +8,6 @@
     ]
   },
   "expect": {
-    "ok": {
-      "removed": true,
-      "text": "\n[v]\nc = 3\n"
-    }
+    "ok": "\n[v]\nc = 3\n"
   }
 }

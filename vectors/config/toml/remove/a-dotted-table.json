@@ -8,9 +8,6 @@
     ]
   },
   "expect": {
-    "ok": {
-      "removed": true,
-      "text": "c = 2\n"
-    }
+    "ok": "c = 2\n"
   }
 }

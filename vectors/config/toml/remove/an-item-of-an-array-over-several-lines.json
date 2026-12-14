@@ -9,9 +9,6 @@
     ]
   },
   "expect": {
-    "ok": {
-      "removed": true,
-      "text": "a = [\n  2,\n]\n"
-    }
+    "ok": "a = [\n  2,\n]\n"
   }
 }

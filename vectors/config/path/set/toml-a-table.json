@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "path/set/toml-a-table",
+  "input": {
+    "format": "toml",
+    "text": "[t]\n",
+    "path": [
+      "t"
+    ],
+    "value": "x"
+  },
+  "expect": {
+    "ok": "t = \"x\"\n"
+  }
+}

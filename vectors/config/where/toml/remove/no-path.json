@@ -7,10 +7,10 @@
   },
   "expect": {
     "ok": {
-      "error": "path",
-      "at": null,
-      "line": null,
-      "column": null,
+      "at": 0,
+      "column": 1,
+      "error": "no_path",
+      "line": 1,
       "path": null
     }
   }

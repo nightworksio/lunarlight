@@ -2,15 +2,15 @@
   "component": "config",
   "case": "toml/set/a-value-written-over-keeps-its-comment",
   "input": {
-    "text": "port = 80 # the web\n",
+    "text": "a = 1 # one\nb = 2\n",
     "path": [
-      "port"
+      "a"
     ],
     "typed": {
-      "integer": 8080
+      "integer": 5
     }
   },
   "expect": {
-    "ok": "port = 8080 # the web\n"
+    "ok": "a = 5 # one\nb = 2\n"
   }
 }

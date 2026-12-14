@@ -9,14 +9,14 @@
   },
   "expect": {
     "ok": {
-      "error": "duplicate_key",
       "at": 5,
-      "line": 2,
       "column": 2,
+      "error": "duplicate_key",
+      "fix": "Keep one of the two, or move one into the table it belongs in.",
+      "line": 2,
       "path": [
         "a"
-      ],
-      "fix": "Keep one of the two, or move one into the table it belongs in."
+      ]
     }
   }
 }

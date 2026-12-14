@@ -8,9 +8,6 @@
     ]
   },
   "expect": {
-    "ok": {
-      "removed": true,
-      "text": "a = \"\"\"\nx\ny\"\"\"\nc = 3\n"
-    }
+    "ok": "a = \"\"\"\nx\ny\"\"\"\nc = 3\n"
   }
 }
