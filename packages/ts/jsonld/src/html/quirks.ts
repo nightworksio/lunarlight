@@ -6,9 +6,7 @@
 // quirks mode, as is one whose document type names an old version of HTML. The lists are WHATWG's,
 // from "The initial insertion mode" of the HTML Living Standard, under CC BY 4.0.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
-
-import { sameAscii } from './names.ts';
+import { lower, sameAscii } from '@nightworksio/lunarlight-bytes';
 
 /** The public identifiers that start a document type in quirks mode, whatever their case. */
 const PREFIXES: readonly string[] = [

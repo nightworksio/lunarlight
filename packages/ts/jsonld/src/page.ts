@@ -1,12 +1,18 @@
 // The JSON-LD blocks of a page, found as a browser finds them, as the Rust crate finds them.
 
-import { byteLength, longerThan, lossy, trimmed, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    byteLength,
+    longerThan,
+    lossy,
+    sameAscii,
+    trimmed,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { Data } from './data.ts';
 import { unescape } from './html/decode.ts';
 import type { Tag } from './html/lex.ts';
-import { sameAscii } from './html/names.ts';
 import { type Event, HtmlReader } from './html/tree.ts';
 import { Options } from './options.ts';
 import { repaired } from './repair.ts';

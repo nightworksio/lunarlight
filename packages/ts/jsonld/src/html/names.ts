@@ -16,11 +16,6 @@ export function folded(written: string, length: number): string {
     return length > LONGEST ? '' : lower(written);
 }
 
-/** Whether `one` and `other` are the same, whatever their ASCII case, as HTML compares a name. */
-export function sameAscii(one: string, other: string): boolean {
-    return lower(one) === lower(other);
-}
-
 /**
  * The namespace an element is in. HTML's parser puts the elements of an `<svg>` or a `<math>` in a
  * namespace of their own, where a tag can close itself and none holds raw text.

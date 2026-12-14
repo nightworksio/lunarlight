@@ -8,6 +8,8 @@
 // `head` decides it, and otherwise the rules of the body apply. A rule that would move a part or
 // make one up is left out, and the tag stays where it is written.
 
+import { sameAscii } from '@nightworksio/lunarlight-bytes';
+
 import { PageStop } from '../stop.ts';
 import { type Tag, isSpace, rawEnd, token } from './lex.ts';
 import {
@@ -27,7 +29,6 @@ import {
     isTablePart,
     isVoid,
     rawOf,
-    sameAscii,
 } from './names.ts';
 import { quirky } from './quirks.ts';
 
