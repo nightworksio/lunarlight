@@ -1,4 +1,5 @@
 use super::*;
+use crate::glob::short::every;
 use crate::{Limits, Options};
 
 fn glob(text: &str, options: Options) -> Glob {
@@ -145,20 +146,6 @@ fn a_confined_glob_writes_no_path_that_leaves_its_root() {
         filled(&open, "a/x", &[("dir", "..")]),
         Ok("../x".to_owned())
     );
-}
-
-/// Every text of up to `longest` of `pieces`, each joined as it is.
-fn every(pieces: &[&str], longest: usize) -> Vec<String> {
-    let mut all = vec![String::new()];
-    let mut last = all.clone();
-    for _ in 0..longest {
-        last = last
-            .iter()
-            .flat_map(|text| pieces.iter().map(move |piece| format!("{text}{piece}")))
-            .collect();
-        all.extend(last.iter().cloned());
-    }
-    all
 }
 
 /// Every short glob writes back each short path it captures, and given a

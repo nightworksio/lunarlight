@@ -924,4 +924,6 @@ pub use captures::{Candidate, Capture, Captures, Wildcard};
 #[cfg(test)]
 mod reference;
 #[cfg(test)]
+mod short;
+#[cfg(test)]
 mod tests;

@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::ops::Range;
 
 use super::*;
+use crate::glob::short::every;
 use crate::{Limits, MOST_SLOT, Options};
 
 fn glob(text: &str, options: Options) -> Glob {
@@ -455,20 +456,6 @@ fn reference(
         return None;
     }
     walk(glob, 0, path, accepts)
-}
-
-/// Every text of up to `longest` of `pieces`, each joined as it is.
-fn every(pieces: &[&str], longest: usize) -> Vec<String> {
-    let mut all = vec![String::new()];
-    let mut last = all.clone();
-    for _ in 0..longest {
-        last = last
-            .iter()
-            .flat_map(|text| pieces.iter().map(move |piece| format!("{text}{piece}")))
-            .collect();
-        all.extend(last.iter().cloned());
-    }
-    all
 }
 
 /// Every short glob of each wildcard against every short path: what the
