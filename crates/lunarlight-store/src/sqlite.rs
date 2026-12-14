@@ -20,9 +20,7 @@
 //! column that holds a fraction, which [`fraction`] words alike for every
 //! backend.
 
-mod text;
-
-use crate::{Column, Said, Statement, StoreError, Unreadable, Value};
+use crate::{Column, Dialect, Said, Statement, StoreError, Unreadable, Value, scan};
 
 /// A result code of SQLite: its number, as the C library returns it, and
 /// its name, as SQLite's documentation and every binding write it.
@@ -199,7 +197,7 @@ pub fn quotes_the_text(said: &str, statements: &[Statement]) -> bool {
 }
 
 /// Whether each of `statements` is one statement, which a binding does not
-/// ask.
+/// ask, as [`scan`] reads a text of SQLite's.
 ///
 /// It runs every statement of a text it was given, and binds the values to
 /// the last of them. A second one is how a value that was spliced into the
@@ -211,8 +209,12 @@ pub fn quotes_the_text(said: &str, statements: &[Statement]) -> bool {
 /// statement it is, counted from 1.
 pub fn checked(statements: &[Statement]) -> Result<(), StoreError> {
     (1..).zip(statements).try_for_each(|(place, statement)| {
-        text::one_statement(&statement.sql)
-            .map_err(|why| StoreError::refused(why).at_statement(place))
+        let why = match scan::statements(&statement.sql, Dialect::Sqlite).len() {
+            1 => return Ok(()),
+            0 => "the text holds no statement",
+            _ => "the text holds more than one statement",
+        };
+        Err(StoreError::refused(why).at_statement(place))
     })
 }
 

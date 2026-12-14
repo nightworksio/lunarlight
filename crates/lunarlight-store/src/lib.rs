@@ -40,6 +40,14 @@
 //!   how many parameters a statement has, counted in its text; and the
 //!   refusal of a column of a type no value holds, for every backend over
 //!   Postgres to read alike.
+//! - [`scan`], one reading of a text of SQL in either [`Dialect`]: where
+//!   each statement ends, where it names a parameter, `$n` in both and
+//!   `?n` in SQLite's, and what is text that ends nothing and names none,
+//!   its strings, Postgres's `E'…'` strings, quoted names, comments,
+//!   nested in Postgres, and bodies between dollar quotes. A file of
+//!   statements is cut by it, `$n` written as each dialect numbers its
+//!   parameters, and [`sqlite`] and [`postgres`] read each statement
+//!   through it.
 //! - [`names`], the name of the item at a key, for every backend whose
 //!   store names an item by one text, so that each reads and writes its
 //!   names alike, and a name another program wrote otherwise is no key.
@@ -105,6 +113,7 @@ pub mod postgres;
 mod problem;
 mod records;
 mod said;
+pub mod scan;
 #[cfg(feature = "seal")]
 mod seal;
 mod sql;

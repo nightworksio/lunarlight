@@ -21,13 +21,12 @@
 //! The refusal of a column of a type no [`Value`](crate::Value) holds is
 //! here too, which [`typed`] words alike for every backend.
 
-mod text;
-
 use std::fmt;
 
 use lunarlight_secret::REDACTED;
 
-use crate::{Column, Said, Statement, StoreError, Unreadable};
+use crate::scan::{Kind, Tokens};
+use crate::{Column, Dialect, Said, Statement, StoreError, Unreadable};
 
 /// The classes of SQLSTATE whose errors are about the moment and not about
 /// the statement: a connection, a conflict with another transaction,
@@ -165,9 +164,25 @@ pub fn bound(parameters: usize, given: usize) -> Result<(), StoreError> {
 /// it is, counted from 1.
 pub fn checked(statements: &[Statement]) -> Result<(), StoreError> {
     (1..).zip(statements).try_for_each(|(place, statement)| {
-        let parameters = text::parameters(&statement.sql);
-        bound(parameters, statement.params.len()).map_err(|error| error.at_statement(place))
+        let count = parameters(&statement.sql);
+        bound(count, statement.params.len()).map_err(|error| error.at_statement(place))
     })
+}
+
+/// How many parameters Postgres gives the statement `sql`, as [`scan`]
+/// reads it: as many as the highest `$n` it names, or none. One below that
+/// which it does not name is a parameter all the same, which Postgres
+/// refuses, as nothing tells its type.
+///
+/// [`scan`]: crate::scan
+fn parameters(sql: &str) -> usize {
+    Tokens::new(sql, Dialect::Postgres)
+        .filter_map(|token| match token.kind {
+            Kind::Dollar(number) => Some(number),
+            _ => None,
+        })
+        .max()
+        .unwrap_or(0)
 }
 
 /// What reading the column at `index` of a row, called `name`, of `kind`,
