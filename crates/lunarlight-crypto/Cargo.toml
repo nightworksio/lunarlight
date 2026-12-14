@@ -59,9 +59,10 @@ sha2.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
-# The ports carried out, for the vectors that sign, verify, seal and agree: the
-# vectors hold every implementation to the same answers, this one first.
-lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdh", "ecdsa", "ed25519", "ml-dsa", "push", "rsa", "seal", "sealed-box", "sha1"] }
+# The ports carried out, for the vectors that sign, verify, seal, agree and
+# bundle: the vectors hold every implementation to the same answers, this
+# one first.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdh", "ecdsa", "ed25519", "ml-dsa", "pkcs12", "push", "rsa", "seal", "sealed-box", "sha1"] }
 # Every vector answered, and every wrong answer named at once, random bytes
 # a vector chose, and the tables the twins read, written.
 lunarlight-testkit = { workspace = true, features = ["described", "rand", "tables", "vectors"] }

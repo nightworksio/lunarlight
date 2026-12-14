@@ -230,6 +230,13 @@
 //!   to a signature the key's public half checks. The errors are `name`,
 //!   `no_name`, `common_name`, `dates` and `algorithm`, asked in that
 //!   order.
+//! - `pkcs12/…`: `input` is `{ "certificate", "key", "password", "drawn"
+//!   }`: a certificate's DER and a private key's PKCS#8 in base64, the
+//!   password, and the eighty bytes the bundle draws, in hex; and `name`
+//!   and `iterations` where it is filed under a name and where its keys
+//!   are derived with other than 10,000. `expect` is `{ "ok": "<the
+//!   bundle's DER in base64>" }`, or the error `iterations`, `name`,
+//!   `unpaired`, or the error of the ports, asked in that order.
 //! - `x5c/…`: `input` is `{ "token", "algorithm", "roots", "now" }`: a token
 //!   in the compact form that carries its key's certificates in `x5c`, the
 //!   name JWS gives the algorithm it is checked under, and the roots and the
@@ -389,7 +396,9 @@
 //! were written byte by byte by Python from the rules above, and signed by
 //! OpenSSL with RFC 7515's A.2 and A.3 keys and RFC 8037's, ECDSA with RFC
 //! 6979's nonces; `openssl verify` takes each as its own root, but where
-//! its dates do not hold. The tokens of `x5c/` were signed
+//! its dates do not hold. The bundles of `pkcs12/` were written by Python
+//! from RFC 7292 and RFC 8018, with OpenSSL's AES-256-CBC, and each is read
+//! back whole by `openssl pkcs12`. The tokens of `x5c/` were signed
 //! by OpenSSL with ECDSA's nonces of RFC 6979. Every hash of `password/`
 //! was made outside this crate: bcrypt's by PHP's `crypt`, Argon2id's by
 //! OpenSSL's `ARGON2ID` and, where it takes the parameters (one lane and a
@@ -883,6 +892,7 @@ mod runner {
         ("x509/read/", |_, input, _| x509::read(input)),
         ("x509/chain/", |_, input, _| x509::chain(input)),
         ("x509/make/", |_, input, _| x509::make(input)),
+        ("pkcs12/", |_, input, _| x509::pkcs12(input)),
         ("x5c/", |_, input, _| x509::x5c(input)),
         ("vapid/key/", |_, input, _| vapid_key(input)),
         ("vapid/subject/", |_, input, _| {

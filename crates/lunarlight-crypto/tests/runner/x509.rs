@@ -1,19 +1,20 @@
-//! What `x509/read/`, `x509/chain/`, `x509/make/` and `x5c/` answer, as the
-//! head of the runner writes each.
+//! What `x509/read/`, `x509/chain/`, `x509/make/`, `pkcs12/` and `x5c/`
+//! answer, as the head of the runner writes each.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use lunarlight_crypto::Algorithm;
 use lunarlight_crypto::jws::{Compact, JwsError};
 use lunarlight_crypto::x509::{
     Certificate, ChainError, Check, MadeError, Name, Named, Purpose, Reading, SelfSigned, X509Error,
 };
-use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_crypto::{Algorithm, PrivateKey};
+use lunarlight_crypto_rustcrypto::{Bundling, RustCrypto};
+use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
-use super::{algorithm, bytes, hex, jwk, seeded, text, unhex};
+use super::{algorithm, bytes, hex, jwk, pure, seeded, text, unhex};
 
 /// The attributes of `name` as `x509/read/` writes them.
 fn attributes(name: &Name) -> Value {
@@ -182,4 +183,22 @@ pub(super) fn make(input: &Value) -> Result<Value, &'static str> {
     assert_eq!(made.key(), &signer.public_half(&key).unwrap());
     assert_eq!(Certificate::read(made.der()).as_ref(), Ok(&made));
     Ok(json!(STANDARD.encode(made.der())))
+}
+
+/// What `pkcs12/` answers.
+pub(super) fn pkcs12(input: &Value) -> Result<Value, &'static str> {
+    let certificate = Certificate::read(&bytes(&input["certificate"])).unwrap();
+    let key = PrivateKey::from_pkcs8(Secret::new(bytes(&input["key"]))).unwrap();
+    let password = Secret::new(text(&input["password"]).to_owned());
+    let mut bundling = Bundling::new(&password);
+    if let Some(name) = input.get("name") {
+        bundling = bundling.named(text(name));
+    }
+    if let Some(iterations) = input.get("iterations") {
+        bundling = bundling.iterated(u32::try_from(iterations.as_u64().unwrap()).unwrap());
+    }
+    let bundle = pure(unhex(&input["drawn"]))
+        .bundled(&certificate, &key, &bundling)
+        .map_err(|error| error.kind())?;
+    Ok(json!(STANDARD.encode(bundle.expose())))
 }
