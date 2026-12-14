@@ -107,6 +107,15 @@
 //!   caller that needs it as a trait object, and [`HttpError`] for why
 //!   nothing answered.
 //!
+//! With the `http` feature, which is off by default, a server built on the
+//! `http` crate hands its requests and answers through as this crate's: a
+//! request it received is read as a [`Request`], its URL put together from
+//! its target, its `Host` and the connection's scheme as RFC 9110 puts a
+//! target URI together, and a request or a response is handed back as
+//! that crate's, each header value going across as the bytes it was read
+//! as, and a secret one marked sensitive. Nothing of a runtime comes with
+//! it.
+//!
 //! With the `problem` feature, which is off by default, every error of this
 //! crate, an [`HttpError`] among them, explains itself as a
 //! `lunarlight_problem::Problem`.
@@ -125,6 +134,8 @@ pub mod base;
 pub mod call;
 mod capped;
 pub mod challenge;
+#[cfg(feature = "http")]
+mod converted;
 pub mod cookie;
 mod credential;
 mod date;
@@ -160,6 +171,8 @@ pub use base::{Base, BaseError, Plain};
 pub use call::{CallError, CallKind};
 pub use capped::{Capped, TooLong};
 pub use challenge::{Challenge, ChallengeError};
+#[cfg(feature = "http")]
+pub use converted::ConversionError;
 pub use cookie::{CookieError, CookieKind, SameSite, SetCookie, cookie_header, cookies};
 pub use credential::{Credential, CredentialError, CredentialKind};
 pub use date::{http_date, mail_date};

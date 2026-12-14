@@ -206,6 +206,13 @@ impl Headers {
         self.all(name).next()
     }
 
+    /// The first header given that could not be written as one header,
+    /// and so was not held, where one was.
+    #[cfg(feature = "http")]
+    pub(crate) const fn refused(&self) -> Option<HeaderError> {
+        self.refused
+    }
+
     /// Every value of the header `name`, in the order they were sent.
     pub fn all<'h>(&'h self, name: &str) -> impl Iterator<Item = &'h SecretText> {
         self.held
@@ -280,7 +287,7 @@ pub struct HeaderError {
 
 impl HeaderError {
     /// The error of `kind` at the byte `at`.
-    const fn new(kind: HeaderKind, at: usize) -> Self {
+    pub(crate) const fn new(kind: HeaderKind, at: usize) -> Self {
         Self { kind, at }
     }
 

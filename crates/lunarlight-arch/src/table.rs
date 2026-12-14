@@ -281,6 +281,9 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             // The digest of framed parts `crypto` takes, in hexadecimal.
             "base16ct",
             "base64",
+            // The `http` crate's request and response, which `http` hands
+            // a server built on it through as, behind its `http` feature.
+            "http",
             "jiff",
             "quick-xml",
             // YAML's syntax as events, beneath `yaml`, which reads what

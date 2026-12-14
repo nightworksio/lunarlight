@@ -10,6 +10,8 @@ use crate::error::{HttpError, UnansweredKind};
 use crate::host::HostNameError;
 use crate::link::{LinkError, NextPageError};
 
+#[cfg(feature = "http")]
+mod converted;
 mod values;
 
 /// What it means that nothing of the request left.
