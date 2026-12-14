@@ -370,3 +370,169 @@ test('php keeps a field’s JSON name where it is named apart', () => {
     const plain = files('php', JSON.stringify({ type: 'object', properties: { name: {} } }));
     expect(plain.map((file) => file.path)).not.toContain('_Json.php');
 });
+
+test('rust names a variant of an untagged union by what it holds', () => {
+    const union = {
+        oneOf: [{}, { enum: [1, 2] }, { type: ['boolean', 'null'] }, { allOf: [{ type: 'null' }] }],
+    };
+    expect(find(files('rust', JSON.stringify(union)), 'root.rs')).toContain(
+        'pub enum Root {\n    Value(::serde_json::Value),\n    Value2(::serde_json::Value),\n' +
+            '    Boolean(::std::option::Option<bool>),\n    Null,\n}\n',
+    );
+});
+
+test('an alias is told from one that names itself, however many ways reach a type', () => {
+    const lists = {
+        $defs: {
+            A: { $ref: '#/$defs/B' },
+            B: { type: 'array', items: { $ref: '#/$defs/C' } },
+            C: { type: 'array', items: { $ref: '#/$defs/B' } },
+        },
+    };
+    const rust = files('rust', JSON.stringify(lists));
+    expect(find(rust, 'a.rs')).toContain('\npub type A = super::B;\n');
+    expect(find(rust, 'b.rs')).toContain(
+        '#[serde(transparent)]\npub struct B(pub ::std::vec::Vec<super::C>);\n',
+    );
+    const pair = {
+        $defs: {
+            A: { prefixItems: [{ $ref: '#/$defs/B' }, { $ref: '#/$defs/C' }] },
+            B: { $ref: '#/$defs/D' },
+            C: { $ref: '#/$defs/D' },
+            D: { type: 'string' },
+        },
+    };
+    expect(find(files('rust', JSON.stringify(pair)), 'a.rs')).toContain(
+        '\npub type A = (super::B, super::C);\n',
+    );
+    const unions = {
+        $defs: {
+            A: { oneOf: [{ $ref: '#/$defs/B' }, { $ref: '#/$defs/C' }] },
+            B: { oneOf: [{ $ref: '#/$defs/D' }, { type: 'string' }] },
+            C: { oneOf: [{ $ref: '#/$defs/D' }, { type: 'integer' }] },
+            D: { type: 'boolean' },
+        },
+    };
+    expect(find(files('typescript', JSON.stringify(unions)), 'a.ts')).toContain(
+        '\nexport type A = B | C;\n',
+    );
+});
+
+test('rust boxes a union that holds by value what holds it', () => {
+    const tree = {
+        $defs: {
+            Node: {
+                type: 'object',
+                properties: { shape: { $ref: '#/$defs/Shape' } },
+                required: ['shape'],
+            },
+            Shape: {
+                oneOf: [
+                    { type: 'object', properties: { kind: { const: 'leaf' } }, required: ['kind'] },
+                    {
+                        type: 'object',
+                        properties: { kind: { const: 'branch' }, node: { $ref: '#/$defs/Node' } },
+                        required: ['kind', 'node'],
+                    },
+                ],
+            },
+        },
+    };
+    expect(find(files('rust', JSON.stringify(tree)), 'node.rs')).toContain(
+        '    pub shape: ::std::boxed::Box<super::Shape>,\n',
+    );
+});
+
+test('a list of what may be null, and members beside fields of any value, are written whole', () => {
+    const schema = JSON.stringify({
+        type: 'object',
+        properties: { tags: { type: 'array', items: { type: ['string', 'null'] } }, a: {} },
+        required: ['tags'],
+        additionalProperties: { type: 'string' },
+    });
+    expect(find(files('rust', schema), 'root.rs')).toContain(
+        '    pub tags: ::std::vec::Vec<::std::option::Option<::std::string::String>>,\n',
+    );
+    expect(find(files('typescript', schema), 'root.ts')).toContain(
+        '  tags: (string | null)[];\n  a?: unknown;\n  [key: string]: unknown;\n',
+    );
+});
+
+test('rust reads a tab as an indented block, and a fence of a backtick after its marks as prose', () => {
+    const description = 'Example:\n\n\tlet x = 1;\n\n```a`b\nnot a fence';
+    const schema = JSON.stringify({ $defs: { Pet: { type: 'string', description } } });
+    expect(find(files('rust', schema), 'pet.rs')).toContain(
+        '/// Example:\n///\n/// ```text\n/// let x = 1;\n/// ```\n///\n/// ```a`b\n' +
+            '/// not a fence\npub type Pet',
+    );
+});
+
+test('a tag named apart from its field, a doc with no members and a set of no literal', () => {
+    const schema = JSON.stringify({
+        $defs: {
+            Id: { type: 'string', description: 'An id.' },
+            Empty: {
+                type: 'object',
+                description: 'Nothing.',
+                properties: {},
+                additionalProperties: false,
+            },
+            Shape: {
+                oneOf: [
+                    {
+                        type: 'object',
+                        properties: {
+                            Kind: { const: 'a' },
+                            size: { enum: [1.5, null] },
+                            flag: { enum: [false, 'x'] },
+                        },
+                        required: ['Kind'],
+                    },
+                    { type: 'object', properties: { Kind: { const: 'b' } }, required: ['Kind'] },
+                ],
+            },
+        },
+    });
+    const python = files('python', schema);
+    expect(find(python, 'id.py')).toContain('\ntype Id = str\n"""An id."""\n');
+    expect(find(python, 'empty.py').endsWith('class Empty:\n    """Nothing."""\n')).toBe(true);
+    expect(find(python, 'shape_a.py')).toContain(
+        '    kind: _typing.Literal["a"] = _dataclasses.field(default="a", metadata={"json": "Kind"})\n' +
+            '    size: float | None | _Unset = _UNSET\n',
+    );
+    const php = find(files('php', schema), 'ShapeA.php');
+    expect(php).toContain("     * @param false|'x'|_Unset $flag\n");
+    expect(php).toContain("        #[_Json('Kind')]\n        public string $kind = 'a',\n");
+});
+
+test('a name taken twice over takes the next number, and a text of no word its fallback', () => {
+    const roots = JSON.stringify({
+        $defs: { Root: { type: 'string' }, Root2: { type: 'string' } },
+        type: 'string',
+    });
+    expect(files('rust', roots).map((file) => file.path)).toEqual([
+        'mod.rs',
+        'root.rs',
+        'root2.rs',
+        'root3.rs',
+    ]);
+    const words = JSON.stringify({
+        type: 'object',
+        properties: { '-': { type: 'string' }, w: { enum: ['', '+'] } },
+    });
+    const rust = files('rust', words);
+    expect(find(rust, 'root.rs')).toContain('    #[serde(rename = "-")]\n');
+    expect(find(rust, 'root.rs')).toContain('    pub field: ::std::option::Option<');
+    expect(find(rust, 'root_w.rs')).toContain(
+        '    #[serde(rename = "")]\n    Value,\n    #[serde(rename = "+")]\n    Value2,\n',
+    );
+});
+
+test('a set of null alone is written as its value', () => {
+    const schema = JSON.stringify({ const: null });
+    expect(find(files('rust', schema), 'root.rs')).toContain(
+        'pub type Root = ::serde_json::Value;\n',
+    );
+    expect(find(files('typescript', schema), 'root.ts')).toContain('export type Root = null;\n');
+    expect(find(files('python', schema), 'root.py')).toContain('\ntype Root = None\n');
+});
