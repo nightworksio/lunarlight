@@ -34,10 +34,10 @@
 //! nanoseconds since 1970 in decimal, what the first page says of the feed
 //! as `{ "format", "title", "link" }`, read as a feed's are, or `null`
 //! where it answered that nothing changed, when the first page was
-//! answered by its `Date`, a time as above or `null`, the URL of every
-//! page asked for, and the headers the address is asked only for a change
-//! with, `[name, value]` pairs. An error is the kind of a page that is no
-//! feed, or `refused`.
+//! answered by its `Date`, an RFC 3339 time as `Timestamp` writes it, or
+//! `null`, the URL of every page asked for, and the headers the address is
+//! asked only for a change with, `[name, value]` pairs. An error is the
+//! kind of a page that is no feed, or `refused`.
 
 #[cfg(test)]
 #[path = "vectors/poll.rs"]
