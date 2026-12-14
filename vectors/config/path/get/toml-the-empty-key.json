@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "path/get/toml-the-empty-key",
+  "input": {
+    "format": "toml",
+    "text": "\"\" = 1\n[t]\n\"\" = 'a'\n",
+    "path": [
+      "t",
+      ""
+    ]
+  },
+  "expect": {
+    "ok": "a"
+  }
+}
