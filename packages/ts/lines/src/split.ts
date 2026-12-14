@@ -1,0 +1,124 @@
+// Where a text's lines are, one after another, without an index.
+
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
+/**
+ * Which line ends a text's lines end at.
+ *
+ * `\n` and `\r\n` end a line under both, so a text written on Windows has the lines the same text
+ * has anywhere else, and `\r\n` is one line end, never two. What they differ on is a lone `\r`, the
+ * line end of classic Mac OS, which some tools count and others read as a character of the line. A
+ * position agrees with the tool it is shown beside only when both count the same ends, so the
+ * caller says which.
+ *
+ * - `all`: `\n`, `\r\n` and a lone `\r`, the ends the Language Server Protocol and CommonMark
+ *   count, so a line is the one an editor shows and a Markdown parser reads.
+ * - `newline`: `\n`, and `\r\n` as one; a lone `\r` is a character of its line. These are the ends
+ *   compilers, tree-sitter, `git` and `wc -l` count.
+ *
+ * No other character ends a line, U+2028, U+2029 and U+0085 included: the Language Server Protocol
+ * counts none of them, so an editor's line numbers do not either.
+ */
+export type Ends = 'all' | 'newline';
+
+/** A part of a text, its bytes of UTF-8 from `start` up to `end`, as `[start, end]`. */
+export type Range = readonly [start: number, end: number];
+
+/** One line of a text: its number, and its bytes with and without the line end. */
+export interface Line {
+    /** Its number, from 1. */
+    readonly number: number;
+    /** Its bytes without its line end: what an editor shows as the line. */
+    readonly content: Range;
+    /**
+     * Its bytes with its line end. The next line starts where this ends. The last line has no line
+     * end, so for it the two are the same.
+     */
+    readonly whole: Range;
+}
+
+const NEWLINE = 0x0a;
+const RETURN = 0x0d;
+
+/** Whether `byte` ends a line under `ends`, or begins the `\r\n` that does. */
+function endsAt(ends: Ends, byte: number | undefined): boolean {
+    return byte === NEWLINE || (ends === 'all' && byte === RETURN);
+}
+
+/**
+ * Where the content of the line `start` to `end` of `bytes` ends: before the line end it ends in,
+ * if it ends in one.
+ */
+export function contentEnd(ends: Ends, bytes: Uint8Array, start: number, end: number): number {
+    const last = end > start ? bytes[end - 1] : undefined;
+    if (last === NEWLINE) {
+        // A `\r` just before a line's `\n` is in the line: had it ended the line before, the two
+        // would have been one line end, `\r\n`.
+        return bytes[end - 2] === RETURN ? end - 2 : end - 1;
+    }
+    return ends === 'all' && last === RETURN ? end - 1 : end;
+}
+
+/** The lines of `bytes`, first to last, as `ends` ends them. */
+export function* linesIn(bytes: Uint8Array, ends: Ends): Generator<Line, void, undefined> {
+    let start = 0;
+    for (let number = 1; ; number++) {
+        let at = start;
+        while (at < bytes.length && !endsAt(ends, bytes[at])) {
+            at++;
+        }
+        const last = at === bytes.length;
+        const crlf = bytes[at] === RETURN && bytes[at + 1] === NEWLINE;
+        const end = last ? at : at + (crlf ? 2 : 1);
+        yield {
+            number,
+            content: [start, contentEnd(ends, bytes, start, end)],
+            whole: [start, end],
+        };
+        if (last) {
+            return;
+        }
+        start = end;
+    }
+}
+
+/**
+ * The lines of `text`, first to last, as `ends` ends them, every line end where left out, each in
+ * bytes of its UTF-8.
+ *
+ * A text has one line more than it has line ends: an empty text is one empty line, and a text that
+ * ends in a line end has an empty last line after it, where an editor puts the cursor at its end.
+ * For a text asked about more than once, `Lines` finds a line without walking the ones before it.
+ */
+export function split(text: string, ends: Ends = 'all'): Generator<Line, void, undefined> {
+    return linesIn(utf8(text), ends);
+}
+
+/**
+ * The line of `bytes`, which need not all be UTF-8, that the byte `offset` is on, from 1. A line end
+ * is a byte of ASCII, which UTF-8 never puts inside a character, so a line ends where it does
+ * whatever the bytes around it are.
+ */
+export function lineIn(bytes: Uint8Array, ends: Ends, offset: number): number {
+    let line = 1;
+    for (const { content, whole } of linesIn(bytes, ends)) {
+        if (content[1] === whole[1] || whole[1] > offset) {
+            break;
+        }
+        line++;
+    }
+    return line;
+}
+
+/**
+ * The line the byte `offset` of `text`'s UTF-8 is on, from 1, as `ends` ends them, without building
+ * an index.
+ *
+ * A line end is on the line it ends. A byte inside a character is on the character's line. An
+ * offset past the end of the text is on the last line, where the text ends: an error found where a
+ * text stops short is shown there. It reads the text up to the offset, so it is for one question
+ * about a text; `Lines.lineOf` answers many.
+ */
+export function lineOf(text: string, ends: Ends, offset: number): number {
+    return lineIn(utf8(text), ends, offset);
+}

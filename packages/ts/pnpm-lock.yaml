@@ -523,6 +523,12 @@ importers:
         specifier: workspace:^
         version: link:../units
 
+  lines:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+
   locale:
     dependencies:
       '@nightworksio/lunarlight-bytes':

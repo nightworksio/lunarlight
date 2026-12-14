@@ -137,6 +137,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // read as it is read, the six edits planned by path with their limits and their refusals, the
     // changes they are made of, and a session of several, kept as pieces of the text it was given.
     json: 7_800,
+    // The index of a text's lines with its counts in steps, the line ends of either choice, the
+    // four measures of a length, and bytes read as UTF-8, UTF-16 or Windows-1252 with the bytes each
+    // part was read from; the refusal and the limits are `bytes`', as is reading UTF-8.
+    lines: 3_000,
     // The five files every implementation reads, whole: IANA's subtag registry, and CLDR's likely
     // subtags, aliases, and names of languages with the table a name is folded by. They are near
     // 40,000 of it; the code that reads a tag is the rest.
