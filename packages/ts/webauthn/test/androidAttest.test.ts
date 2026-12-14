@@ -91,6 +91,10 @@ test('a check is built where its configuration holds', () => {
         `{"apps":[{"package":"com.example.app","signatures":["${SIGNER}"]}]}`,
     );
     expect(json.apps()).toEqual([APP]);
+    const bytes = AndroidAttest.fromJson(
+        utf8(`{"apps":[{"package":"com.example.app","signatures":["${SIGNER}"]}]}`),
+    );
+    expect(bytes.apps()).toEqual([APP]);
     const listed = StatusList.read(utf8('{"entries":{"2a5":{}}}'));
     const strict = AndroidAttest.of({
         apps: [APP],
@@ -126,6 +130,7 @@ test('a check that could not hold is refused', () => {
     expect(built({ apps: [APP], roots: [madeRoot(), madeRoot()] })).toBe('roots');
     expect(built({ apps: APP })).toBe('configuration');
     expect(built({ apps: [{ package: 1, signatures: [] }] })).toBe('configuration');
+    expect(built({ apps: [null] })).toBe('configuration');
     expect(built({ apps: [{ package: 'com.example', signatures: ['a'] }] })).toBe('configuration');
     expect(built({ apps: [APP], securityLevel: 'tee' })).toBe('configuration');
     expect(built({ apps: [APP], trustUnlockedOrUnverifiedDevices: 'yes' })).toBe('configuration');

@@ -2,6 +2,7 @@
 // first check it fails, the shapes read before anything is checked, assertions counted, and a
 // check and a key refused where they could not hold.
 import { fromBase64, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { Document } from '@nightworksio/lunarlight-cbor';
 import { fromBase64url, x509 } from '@nightworksio/lunarlight-crypto';
 import { expect, test } from 'vitest';
 
@@ -18,7 +19,7 @@ import {
     MOST_RECORD_BYTES,
     WebAuthnError,
 } from '../src/index.ts';
-import { ROOT, fromHex, input } from './make.ts';
+import { ROOT, cborBytes, cborMap, cborText, fromHex, input } from './make.ts';
 import { thrown } from './thrown.ts';
 
 /** The App ID of Apple's sample. */
@@ -95,6 +96,43 @@ test('Apple’s sample is refused by the first check it fails', async () => {
         environments: ['development', 'production'],
     });
     expect((await sample(either)).key.appId).toBe(APP);
+});
+
+/** The authenticator data of Apple's sample, which attests its key. */
+function sampleData(): Uint8Array {
+    const pairs = Document.read(bytes(SAMPLE, 'attestation')).root().map()?.pairs() ?? [];
+    const [, data] = pairs.find(([name]) => name.text() === 'authData') ?? [];
+    return Uint8Array.from(data?.bytes() ?? []);
+}
+
+test('a credential certificate that names no nonce is refused as no nonce', async () => {
+    // A chain to its own root that is no Apple one, so its first certificate has no nonce in it.
+    const made = input('android-attest/attestation/made/taken-with-the-root');
+    const [own, above, root] = (made['chain'] as unknown[]).map((one) =>
+        Uint8Array.from(fromBase64url(String(one)) ?? []),
+    );
+    const chain = [own, above].map((one) => cborBytes(one ?? new Uint8Array()));
+    const object = cborMap([
+        [cborText('fmt'), cborText('apple-appattest')],
+        [
+            cborText('attStmt'),
+            cborMap([
+                [cborText('x5c'), [0x82, ...chain.flat()]],
+                [cborText('receipt'), cborBytes(new Uint8Array())],
+            ]),
+        ],
+        [cborText('authData'), cborBytes(sampleData())],
+    ]);
+    const check = AppAttest.of({
+        appIds: [APP],
+        roots: [x509.Certificate.read(root ?? new Uint8Array())],
+    });
+    const now = new Date(Number(made['now']) * 1000);
+    expect(
+        await rejected(
+            check.attest(new Uint8Array(32), Uint8Array.from(object), new Uint8Array(), now),
+        ),
+    ).toBe('nonce');
 });
 
 test('an attestation is an App Attest object with a chain and a receipt', async () => {
@@ -203,6 +241,11 @@ test('the extensions say how the app was launched where they say', async () => {
             'authenticator_data',
         );
     }
+    // Data that attests a key is an attestation's, never an assertion's.
+    const attesting = asserting(Uint8Array.of(1), sampleData());
+    expect(await rejected(check.assert(key, attesting, new Uint8Array()))).toBe(
+        'authenticator_data',
+    );
     // {"other": 1}: passed over, so the signature is what refuses it.
     const passed = written(bytes(ASSERTED, 'assertion'), hex('a1656f7468657201'));
     expect(await rejected(check.assert(key, passed, new Uint8Array()))).toBe('signature');
@@ -214,17 +257,17 @@ test('the extensions say how the app was launched where they say', async () => {
  */
 function written(assertion: Uint8Array<ArrayBuffer>, extensions: Uint8Array): Uint8Array {
     const [signature, authData] = readAssertion(assertion);
-    const data = Uint8Array.from([...authData, ...extensions]);
-    const head = (length: number) => (length < 24 ? [0x40 + length] : [0x58, length]);
-    return Uint8Array.from([
-        0xa2,
-        ...hex('697369676e6174757265'),
-        ...head(signature.length),
-        ...signature,
-        ...hex('7161757468656e74696361746f7244617461'),
-        ...head(data.length),
-        ...data,
-    ]);
+    return asserting(signature, Uint8Array.from([...authData, ...extensions]));
+}
+
+/** An assertion of `signature` and `data`, the signature first, as CBOR's canonical order sorts them. */
+function asserting(signature: Uint8Array, data: Uint8Array): Uint8Array {
+    return Uint8Array.from(
+        cborMap([
+            [cborText('signature'), cborBytes(signature)],
+            [cborText('authenticatorData'), cborBytes(data)],
+        ]),
+    );
 }
 
 test('a check is built where its configuration holds', () => {
@@ -234,6 +277,7 @@ test('a check is built where its configuration holds', () => {
         x509.Certificate.read(fromBase64(APP_ATTESTATION_ROOT) ?? new Uint8Array()).der(),
     ]);
     expect(AppAttest.fromJson(`{"app_ids":["${APP}"]}`).appIds()).toEqual([APP]);
+    expect(AppAttest.fromJson(utf8(`{"app_ids":["${APP}"]}`)).appIds()).toEqual([APP]);
     const built = (configuration: Parameters<typeof AppAttest.of>[0]) =>
         thrown(() => AppAttest.of(configuration));
     expect(built({ appIds: [APP, APP] })).toBe('app_id');
