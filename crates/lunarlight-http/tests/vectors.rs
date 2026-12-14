@@ -676,10 +676,7 @@ mod runner {
             .credential
             .clone()
             .expect("the vector names a credential");
-        let held = match &input.named {
-            Some(name) => Secret::named(name.clone(), text),
-            None => Secret::new(text),
-        };
+        let held = Secret::named_if(input.named.as_deref(), text);
         let credential = match Credential::new(held) {
             Ok(credential) => credential,
             Err(refused) => return json!({ "error": refused.kind(), "at": refused.at() }),
@@ -699,10 +696,7 @@ mod runner {
     /// The answer to a vector below `authorization/write/`.
     fn basic(input: &Input) -> Json {
         let password = input.password.clone().expect("the vector names a password");
-        let password = match &input.named {
-            Some(name) => Secret::named(name.clone(), password),
-            None => Secret::new(password),
-        };
+        let password = Secret::named_if(input.named.as_deref(), password);
         let user = input.user.as_deref().expect("the vector names a user");
         let written = Authorization::basic_header(user, &password)
             .map(|value| json!({ "value": value.expose().as_str(), "shown": value.redacted() }));
