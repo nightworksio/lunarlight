@@ -68,6 +68,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/json/value.rs", 250),
     ("bindings/php/src/jsonld/duration.rs", 250),
     ("bindings/php/src/jsonld/mod.rs", 100),
+    ("bindings/php/src/jsonld/node.rs", 200),
     ("bindings/php/src/jsonld/options.rs", 200),
     ("bindings/php/src/jsonld/page.rs", 400),
     ("bindings/php/src/jsonld/script.rs", 150),

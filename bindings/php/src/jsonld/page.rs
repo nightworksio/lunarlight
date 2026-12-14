@@ -1,16 +1,13 @@
 //! `Lunarlight\JsonLd\Page`, each `Block` of it, where reading it stopped,
-//! each block `Skipped`, and each `Node` its blocks describe.
+//! and each block `Skipped`.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use ext_php_rs::binary_slice::BinarySlice;
-use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::ZendHashTable;
-use lunarlight_json::Step;
 
-use super::Options;
+use super::{Node, Options};
 use crate::json::{JsonError, Reason};
 use crate::php::whole;
 use crate::thrown::made_by_factories;
@@ -159,145 +156,70 @@ impl Skipped {
     }
 }
 
-/// One step of the path to a node: a key, or an index.
-#[derive(Clone)]
-enum Taken {
-    Key(String),
-    Index(usize),
+/// What a page's blocks say, read as JSON once, when it is first asked:
+/// the nodes, each sharing its block's text, and the blocks skipped with
+/// `json`'s refusal of each.
+struct Read {
+    nodes: Vec<Node>,
+    skipped: Vec<(usize, lunarlight_json::Error)>,
 }
 
-/// A thing a block describes: an object of its JSON, the block it is in
-/// and how deep. Its JSON, its path and its types are methods, and no
-/// properties, so that a node that is dumped shows where it is and not
-/// what it says. Only the extension makes one.
-#[php_class]
-#[php(name = "Lunarlight\\JsonLd\\Node")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
-#[derive(Clone, Default)]
-pub struct Node {
-    block: usize,
-    depth: usize,
-    start: usize,
-    end: usize,
-    pointer: String,
-    path: Vec<Taken>,
-    json: String,
-    types: Vec<String>,
-    options: Arc<lunarlight_jsonld::Options>,
-}
-
-#[php_impl]
-impl Node {
-    /// The index of its block among the page's blocks, counted from 0.
-    #[php(getter)]
-    pub fn get_block(&self) -> i64 {
-        whole(self.block)
-    }
-
-    /// How many members below its block's own value it is, the items of
-    /// arrays and the nodes of `@graph` not counted: 0 for what a block
-    /// states at its top.
-    #[php(getter)]
-    pub fn get_depth(&self) -> i64 {
-        whole(self.depth)
-    }
-
-    /// Where its object starts, in bytes of its block's text.
-    #[php(getter)]
-    pub fn get_start(&self) -> i64 {
-        whole(self.start)
-    }
-
-    /// Where its object ends, in bytes of its block's text.
-    #[php(getter)]
-    pub fn get_end(&self) -> i64 {
-        whole(self.end)
-    }
-
-    /// The JSON text of its object, as its block writes it.
-    pub fn json(&self) -> String {
-        self.json.clone()
-    }
-
-    /// The JSON pointer to its object from its block's own value, as RFC
-    /// 6901 writes one: empty for the value itself.
-    pub fn pointer(&self) -> String {
-        self.pointer.clone()
-    }
-
-    /// The path to its object from its block's own value: each key a
-    /// string, and each index of an array an integer.
-    ///
-    /// # Errors
-    ///
-    /// None in practice: memory for the array.
-    pub fn path(&self) -> PhpResult<ZBox<ZendHashTable>> {
-        let mut path = ZendHashTable::new();
-        for step in &self.path {
-            match step {
-                Taken::Key(key) => path.push(key.as_str())?,
-                Taken::Index(index) => path.push(whole(*index))?,
-            }
-        }
-        Ok(path)
-    }
-
-    /// The types its `@type` names, in order: the string it is, or each
-    /// string of the array it is, and none for anything else. A type named
-    /// by a full IRI in one of the options' vocabularies is its name.
-    pub fn types(&self) -> Vec<String> {
-        self.types.clone()
-    }
-
-    /// Whether one of its types is `name`, written as its name or as its
-    /// full IRI in one of the options' vocabularies. Case counts, as it
-    /// does in JSON-LD.
-    pub fn is(&self, name: &str) -> bool {
-        let wanted = self.options.term(name);
-        self.types.iter().any(|named| named == wanted)
-    }
-}
-
-impl Node {
-    /// The crate's `node`, read with `options`.
-    fn of(
-        node: &lunarlight_jsonld::Node<'_>,
-        options: &Arc<lunarlight_jsonld::Options>,
-    ) -> Self {
-        let json = node.json();
-        let span = json.span();
-        let path = json.path().into_iter().map(|step| match step {
-            Step::Key(key) => Taken::Key(key.to_owned()),
-            Step::Index(index) => Taken::Index(index),
+impl Read {
+    /// The blocks of `page`, read with its options.
+    fn of(page: &lunarlight_jsonld::Page) -> Self {
+        let options = Arc::new(page.options().clone());
+        let texts: Vec<Arc<str>> = page
+            .blocks()
+            .iter()
+            .map(|block| Arc::from(block.text()))
+            .collect();
+        let data = page.data();
+        let found = data.nodes();
+        let nodes = found.iter().map(|node| {
+            // Every node is of one of the page's blocks.
+            let text = texts.get(node.block()).cloned().unwrap_or_default();
+            Node::of(node, text, &options)
         });
         Self {
-            block: node.block(),
-            depth: node.depth(),
-            start: span.start,
-            end: span.end,
-            pointer: json.pointer().to_string(),
-            path: path.collect(),
-            json: json.raw().to_owned(),
-            types: node.types().into_iter().map(str::to_owned).collect(),
-            options: Arc::clone(options),
+            nodes: nodes.collect(),
+            skipped: data.skipped().collect(),
         }
     }
 }
 
 /// A page's JSON-LD blocks, in the order they are written, and where
-/// reading it stopped. Only `Page::read()` makes one.
+/// reading it stopped. Only `Page::read()` makes one. Its blocks are read
+/// as JSON once, the first time its nodes or the blocks skipped are asked
+/// for.
 #[php_class]
 #[php(name = "Lunarlight\\JsonLd\\Page")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-pub struct Page(lunarlight_jsonld::Page);
+pub struct Page {
+    page: lunarlight_jsonld::Page,
+    read: OnceLock<Read>,
+}
 
 /// A page with nothing on it: what an object PHP makes with no constructor
 /// holds, which PHP never makes of a final class of an extension.
 impl Default for Page {
     fn default() -> Self {
-        Self(lunarlight_jsonld::read("", &lunarlight_jsonld::Options::new()))
+        Self::of(lunarlight_jsonld::read("", &lunarlight_jsonld::Options::new()))
+    }
+}
+
+impl Page {
+    /// The crate's `page`, its blocks not yet read as JSON.
+    fn of(page: lunarlight_jsonld::Page) -> Self {
+        Self {
+            page,
+            read: OnceLock::new(),
+        }
+    }
+
+    /// What its blocks say, read the first time it is asked.
+    fn data(&self) -> &Read {
+        self.read.get_or_init(|| Read::of(&self.page))
     }
 }
 
@@ -315,20 +237,20 @@ impl Page {
     /// text is raw is no block.
     pub fn read(html: BinarySlice<u8>, options: Option<&Options>) -> Self {
         let html = String::from_utf8_lossy(html.into());
-        Self(lunarlight_jsonld::read(&html, &Options::or_own(options)))
+        Self::of(lunarlight_jsonld::read(&html, &Options::or_own(options)))
     }
 
     /// Every block found, in order.
     #[php(getter)]
     pub fn get_blocks(&self) -> Vec<Block> {
-        self.0.blocks().iter().map(Block::of).collect()
+        self.page.blocks().iter().map(Block::of).collect()
     }
 
     /// Where reading the page stopped before its end, or `null` where the
     /// whole page was read. Every block before the stop is kept.
     #[php(getter)]
     pub fn get_stop(&self) -> Option<Stop> {
-        self.0.stop().map(|stop| Stop {
+        self.page.stop().map(|stop| Stop {
             kind: stop.kind(),
             at: stop.at(),
             line: stop.line(),
@@ -337,7 +259,7 @@ impl Page {
 
     /// The options it was read with, which its data is read with.
     pub fn options(&self) -> Options {
-        Options(self.0.options().clone())
+        Options(self.page.options().clone())
     }
 
     /// Each block that is not JSON, or is past the options' limits, in
@@ -349,9 +271,11 @@ impl Page {
     /// for, as `JsonError` makes one, which no build of the extension's own
     /// crate does.
     pub fn skipped(&self) -> PhpResult<Vec<Skipped>> {
-        let data = self.0.data();
-        let skipped = data.skipped().map(|(block, error)| {
-            JsonError::read(&error).map(|refusal| Skipped { block, refusal })
+        let skipped = self.data().skipped.iter().map(|(block, error)| {
+            JsonError::read(error).map(|refusal| Skipped {
+                block: *block,
+                refusal,
+            })
         });
         skipped.collect()
     }
@@ -362,9 +286,6 @@ impl Page {
     /// step deeper, to the options' depth. What `@context` holds is no
     /// node, and a member a later one of its key hides is passed over.
     pub fn nodes(&self) -> Vec<Node> {
-        let options = Arc::new(self.0.options().clone());
-        let data = self.0.data();
-        let nodes = data.nodes();
-        nodes.iter().map(|node| Node::of(node, &options)).collect()
+        self.data().nodes.clone()
     }
 }
