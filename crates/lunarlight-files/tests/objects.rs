@@ -4,80 +4,15 @@
 
 #[cfg(test)]
 mod objects {
-    use std::collections::BTreeMap;
-    use std::future::{Future, ready};
-    use std::sync::Mutex;
-
     use lunarlight_files::{
-        Below, DynObjects, Files, FilesErrorKind, Kept, ObjectFiles, Objects, ObjectsError,
+        Below, DynObjects, Files, FilesErrorKind, Kept, ObjectFiles, ObjectsError,
     };
-    use lunarlight_testkit::answered;
     use lunarlight_testkit::conformance::files_conformance;
+    use lunarlight_testkit::{FakeObjects, answered};
 
-    /// A bucket in memory: what each key holds, and the keys asked after,
-    /// in order.
-    #[derive(Default)]
-    struct Bucket {
-        held: Mutex<BTreeMap<String, Vec<u8>>>,
-        asked: Mutex<Vec<String>>,
-        refusing: Mutex<bool>,
-    }
-
-    impl Bucket {
-        fn keys(&self) -> Vec<String> {
-            self.held.lock().unwrap().keys().cloned().collect()
-        }
-
-        fn asked(&self) -> Vec<String> {
-            std::mem::take(&mut *self.asked.lock().unwrap())
-        }
-
-        /// What the store answers for `key`, or its refusal.
-        fn answered<T>(
-            &self,
-            key: &str,
-            answer: impl FnOnce(&mut BTreeMap<String, Vec<u8>>) -> T,
-        ) -> Result<T, ObjectsError> {
-            self.asked.lock().unwrap().push(key.to_owned());
-            if *self.refusing.lock().unwrap() {
-                return Err(ObjectsError::refused("the bucket is not there"));
-            }
-            Ok(answer(&mut self.held.lock().unwrap()))
-        }
-    }
-
-    impl Objects for Bucket {
-        fn get(
-            &self,
-            key: &str,
-            most: u64,
-        ) -> impl Future<Output = Result<Option<Vec<u8>>, ObjectsError>> + Send {
-            let held = self.answered(key, |held| held.get(key).cloned());
-            ready(held.and_then(|held| match held {
-                Some(bytes) if bytes.len() as u64 > most => Err(ObjectsError::too_large(most)),
-                held => Ok(held),
-            }))
-        }
-
-        fn exists(&self, key: &str) -> impl Future<Output = Result<bool, ObjectsError>> + Send {
-            ready(self.answered(key, |held| held.contains_key(key)))
-        }
-
-        fn put(
-            &self,
-            key: &str,
-            contents: Vec<u8>,
-        ) -> impl Future<Output = Result<(), ObjectsError>> + Send {
-            ready(self.answered(key, |held| {
-                held.insert(key.to_owned(), contents);
-            }))
-        }
-
-        fn delete(&self, key: &str) -> impl Future<Output = Result<(), ObjectsError>> + Send {
-            ready(self.answered(key, |held| {
-                held.remove(key);
-            }))
-        }
+    /// The keys `objects` was asked after its first `from` calls, in order.
+    fn asked_since(objects: &FakeObjects, from: usize) -> Vec<String> {
+        objects.asked().split_off(from)
     }
 
     fn path(text: &str) -> Below {
@@ -86,7 +21,7 @@ mod objects {
 
     #[test]
     fn files_in_a_bucket_pass_again_and_again() {
-        let files = ObjectFiles::new(Bucket::default());
+        let files = ObjectFiles::new(FakeObjects::new());
         for _ in 0..2 {
             assert_eq!(answered(files_conformance().run(&files)).unwrap(), Ok(()));
         }
@@ -94,14 +29,14 @@ mod objects {
 
     #[test]
     fn a_store_reached_through_its_twin_passes_too() {
-        let chosen: Box<dyn DynObjects> = Box::new(Bucket::default());
+        let chosen: Box<dyn DynObjects> = Box::new(FakeObjects::new());
         let files = ObjectFiles::new(chosen);
         assert_eq!(answered(files_conformance().run(&files)).unwrap(), Ok(()));
     }
 
     #[test]
     fn each_directory_is_a_marker_that_outlives_its_files() {
-        let files = ObjectFiles::new(Bucket::default());
+        let files = ObjectFiles::new(FakeObjects::new());
         let kept = path("state/deep/kept.json");
         answered(files.write(&kept, b"kept".to_vec(), Kept::OWNER))
             .unwrap()
@@ -116,26 +51,27 @@ mod objects {
 
     #[test]
     fn a_write_into_a_directory_there_looks_at_its_marker_and_its_name_s() {
-        let files = ObjectFiles::new(Bucket::default());
+        let files = ObjectFiles::new(FakeObjects::new());
         let kept = path("state/kept.json");
         answered(files.write(&kept, b"1".to_vec(), Kept::OWNER))
             .unwrap()
             .unwrap();
-        files.objects().asked();
+        let before = files.objects().asked().len();
         answered(files.write(&kept, b"2".to_vec(), Kept::OWNER))
             .unwrap()
             .unwrap();
         assert_eq!(
-            files.objects().asked(),
+            asked_since(files.objects(), before),
             ["state/", "state/kept.json/", "state/kept.json"]
         );
+        let before = files.objects().asked().len();
         answered(files.read(&kept, 1)).unwrap().unwrap();
-        assert_eq!(files.objects().asked(), ["state/kept.json"]);
+        assert_eq!(asked_since(files.objects(), before), ["state/kept.json"]);
     }
 
     #[test]
     fn a_removal_of_a_file_that_is_not_there_looks_at_each_key_once() {
-        let files = ObjectFiles::new(Bucket::default());
+        let files = ObjectFiles::new(FakeObjects::new());
         let gone = path("state/deep/gone.json");
         assert!(!answered(files.remove(&gone)).unwrap().unwrap());
         assert_eq!(
@@ -151,12 +87,8 @@ mod objects {
 
     #[test]
     fn a_file_another_tool_wrote_with_no_marker_is_read_and_written_beside() {
-        let bucket = Bucket::default();
-        bucket
-            .held
-            .lock()
-            .unwrap()
-            .insert("in/kept".to_owned(), b"theirs".to_vec());
+        let bucket = FakeObjects::new();
+        bucket.hold("in/kept", *b"theirs");
         let files = ObjectFiles::new(bucket);
         assert_eq!(
             answered(files.read(&path("in/kept"), 6)).unwrap(),
@@ -176,24 +108,29 @@ mod objects {
 
     #[test]
     fn a_refusal_of_the_store_is_said_of_the_path() {
-        let bucket = Bucket::default();
-        *bucket.refusing.lock().unwrap() = true;
-        let files = ObjectFiles::new(bucket);
+        let files = ObjectFiles::new(FakeObjects::new());
+        let refuse = || {
+            let absent = ObjectsError::refused("the bucket is not there");
+            files.objects().fail_next(absent);
+        };
         let kept = path("kept");
+        refuse();
         let refused = answered(files.read(&kept, 1)).unwrap().unwrap_err();
         assert_eq!(
             (refused.reason(), refused.path(), refused.detail()),
             (FilesErrorKind::Refused, "kept", "the bucket is not there")
         );
+        refuse();
         let write = answered(files.write(&kept, vec![], Kept::OWNER)).unwrap();
         assert_eq!(write.unwrap_err().reason(), FilesErrorKind::Refused);
+        refuse();
         let remove = answered(files.remove(&kept)).unwrap();
         assert_eq!(remove.unwrap_err().reason(), FilesErrorKind::Refused);
     }
 
     #[test]
     fn a_file_on_the_way_and_a_directory_at_the_name_are_said() {
-        let files = ObjectFiles::new(Bucket::default());
+        let files = ObjectFiles::new(FakeObjects::new());
         answered(files.write(&path("a/b"), vec![], Kept::OWNER))
             .unwrap()
             .unwrap();
