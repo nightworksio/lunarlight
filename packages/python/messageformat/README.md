@@ -24,10 +24,15 @@ one after the last.
 A `Formatter(locale, isolate=None, functions=None)` writes a message with
 arguments: texts, lists of texts, numbers, and a `Number` or a `Decimal`
 where the spelling of a number matters. The application's own functions
-are a callable, or a mapping of them by name, handed a `Call` and
-answering a `Resolved` value, `None` where it has no such function, or
-raising `FunctionError` with one of `FUNCTION_ERROR_KINDS`. The answer is a
-`Formatted` text with its parts and the errors found while writing it.
+are a mapping of them by name, each a `MessageFunction` or a callable that
+only formats. Its `format` is handed a `Call`, whose operand and options
+are each an `Input`, a value and its options, and answers text alone or a
+`Resolved` value with its text or `{"error": kind}` and whether it
+`selects`; its `select` is handed such a value and the keys of the
+variants, and answers a `Selection`, the keys it matches, best first, and
+those it finds bad. A function fails by raising `FunctionError` with one of
+`FUNCTION_ERROR_KINDS`, MF2's five. The answer is a `Formatted` text with
+its parts and the errors found while writing it.
 
 `PluralRules.cardinal` and `PluralRules.ordinal` give a locale's category
 of a number, its rules and CLDR's samples. `PluralForms` reads a

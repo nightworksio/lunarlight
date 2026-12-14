@@ -2,11 +2,11 @@
 package as the bridge's own runner answers it, and the constants of the
 crate's ``tables.json``. The functions of the conformance suite, which its
 README describes, are the application's own: this test answers them as an
-application's callable does."""
+application's ``MessageFunction`` does."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 from lunarlight.messageformat import (
@@ -14,11 +14,13 @@ from lunarlight.messageformat import (
     Call,
     Formatter,
     FunctionError,
+    Input,
     Message,
     Number,
     PluralForms,
     PluralRules,
     Resolved,
+    Selection,
     Unevaluable,
     Unreadable,
     is_function_error,
@@ -111,85 +113,82 @@ def plural_categories(asked: dict[str, Any]) -> Any:
     return each(asked, lambda locale, values: under_texts(values, lambda value: mapped(locale, value)))
 
 
-def conformance(call: Call) -> Resolved | None:
-    """The functions of the conformance suite, as an application's callable
-    answers a call of one."""
-    kinds = {"test:function": (True, True), "test:format": (True, False), "test:select": (False, True)}
-    if call.name not in kinds:
-        return None
-    kind_writes, kind_chooses = kinds[call.name]
-    operand = call.operand or {}
-    written = operand_number(operand)
-    options = called_options(operand, call.options)
-    text, keys = rounded(written, options.get("decimalPlaces", ""))
-    fails = options.get("fails", "")
-    can_write, can_choose = FAILS.get(fails, (True, True))
-    writes, chooses = kind_writes and can_write, kind_chooses and can_choose
-    resolved: Resolved = {
-        "value": {"number": written},
-        "options": options,
-        "chooses": keys if chooses else None,
-        "errors": [] if fails in FAILS else ["bad_option"],
-    }
-    if writes:
-        resolved["text"] = text
-    else:
-        resolved["text_error"] = "bad_option"
-    return resolved
+class Conformance:
+    """A function of the conformance suite: ``test:function`` writes and
+    selects, ``test:format`` only writes, and ``test:select`` only selects."""
+
+    def __init__(self, writes: bool, selects: bool) -> None:
+        self.writes = writes
+        self.selects = selects
+
+    def format(self, call: Call) -> Resolved:
+        if call.operand is None:
+            raise FunctionError("bad_operand")
+        number = operand_number(call.operand.value)
+        options = {**call.operand.options, **call.options}
+        whole, _, fraction = str(number).partition(".")
+        places = option(options, "decimalPlaces")
+        if places in ("", "0"):
+            text = whole
+        elif places == "1":
+            text = f"{whole}.{(fraction or '0')[:1]}"
+        else:
+            raise FunctionError("bad_option")
+        fails = option(options, "fails")
+        writes = self.writes and fails not in ("format", "always")
+        return {
+            "value": number,
+            "options": options,
+            "text": text if writes else {"error": "bad_option"},
+            "selects": self.selects,
+            "errors": [] if fails in ("", "never", "select", "format", "always") else ["bad_option"],
+        }
+
+    def select(self, value: Input, keys: list[str]) -> Selection:
+        if option(value.options, "fails") in ("select", "always"):
+            raise FunctionError("bad_selector")
+        number = str(operand_number(value.value))
+        best = ["1.0", "1"] if option(value.options, "decimalPlaces") == "1" else ["1"]
+        return Selection([key for key in best if number == "1" and key in keys], [key for key in keys if bad(key)])
 
 
-FAILS: dict[str, tuple[bool, bool]] = {
-    "": (True, True),
-    "never": (True, True),
-    "format": (False, True),
-    "select": (True, False),
-    "always": (False, False),
+CONFORMANCE = {
+    "test:function": Conformance(True, True),
+    "test:format": Conformance(True, False),
+    "test:select": Conformance(False, True),
 }
-"""What the conformance functions' ``fails`` option leaves one able to do,
-by its value: write, and choose."""
+"""The functions of the conformance suite, by their names."""
 
 
-def operand_number(operand: dict[str, Any]) -> str:
-    """The number a conformance function is called on, as text, and a bad
-    operand where the operand holds none."""
-    held = operand.get("value")
-    if isinstance(held, dict) and isinstance(held.get("number"), str):
-        written: str = held["number"]
-    elif isinstance(held, str):
-        written = held
-    else:
+def operand_number(value: Any) -> Number:
+    """The number a conformance function is called on, and a bad operand
+    where the value is none."""
+    if isinstance(value, Number):
+        return value
+    if not isinstance(value, str):
         raise FunctionError("bad_operand")
-    # A text that is no number is a bad operand, as MF2 reads a number.
     try:
-        PluralRules.cardinal("en").category(written)
+        return Number(value)
     except ValueError:
         raise FunctionError("bad_operand") from None
-    return written
 
 
-def called_options(operand: dict[str, Any], given: dict[str, Any]) -> dict[str, str]:
-    """The options a conformance function is called with: the operand's
-    own, where every one of them is a text, under those ``given``."""
-    options: dict[str, str] = {}
-    if isinstance(operand.get("options"), dict) and all(isinstance(one, str) for one in operand["options"].values()):
-        options.update(operand["options"])
-    options.update(given)
-    return options
+def option(options: Mapping[str, Input], name: str) -> str:
+    """The text of an option: empty where it is not there, and ``[]`` where
+    it is a list, which is none of the values an option of theirs takes."""
+    given = options.get(name)
+    if given is None:
+        return ""
+    return given.value if isinstance(given.value, str) else "[]" if isinstance(given.value, list) else str(given.value)
 
 
-def rounded(written: str, places: str) -> tuple[str, list[str]]:
-    """``written`` as a conformance function writes it to ``places`` decimal
-    places, and the keys it chooses for it, which only 1 has; a bad option
-    where ``places`` is neither 0 nor 1."""
-    whole, _, fraction = written.partition(".")
-    fraction = fraction or "0"
-    if places in ("", "0"):
-        text, keys = whole, ["1"]
-    elif places == "1":
-        text, keys = f"{whole}.{fraction[:1]}", ["1.0", "1"]
-    else:
-        raise FunctionError("bad_option")
-    return text, keys if written == "1" else []
+def bad(key: str) -> bool:
+    """Whether ``key`` is no number, which a conformance function finds bad."""
+    try:
+        Number(key)
+    except ValueError:
+        return True
+    return False
 
 
 def written(asked: dict[str, Any], syntax: str, expected: dict[str, Any]) -> Any:
@@ -198,7 +197,7 @@ def written(asked: dict[str, Any], syntax: str, expected: dict[str, Any]) -> Any
         name: Number(value["number"]) if isinstance(value, dict) else value
         for name, value in (asked.get("arguments") or {}).items()
     }
-    formatter = Formatter(asked.get("locale", "en"), asked.get("isolate"), conformance)
+    formatter = Formatter(asked.get("locale", "en"), asked.get("isolate"), CONFORMANCE)
     try:
         formatted = formatter.format(Message.parse(asked["message"], syntax), arguments)
         answer = {"text": formatted.text, "parts": formatted.parts, "errors": formatted.errors}

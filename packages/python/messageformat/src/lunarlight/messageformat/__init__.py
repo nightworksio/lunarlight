@@ -6,7 +6,7 @@
 A :class:`Message` is read once and then asked about: its arguments, what a
 translator should look at in it, and how it differs from its source. A
 :class:`Formatter` writes it for a locale, with arguments, and asks the
-application's own functions through a callable. A place is the first byte
+application's own functions by their names. A place is the first byte
 of the message in UTF-8 and the one after the last, as in the vectors.
 """
 
@@ -15,7 +15,8 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Mapping, Sequence
 from decimal import Decimal
-from typing import Any, Final, NamedTuple, TypedDict, final
+from types import MappingProxyType
+from typing import Any, Final, NamedTuple, NotRequired, Protocol, TypedDict, final, runtime_checkable
 
 import lunarlight_native
 from lunarlight_native import Failed, Failure, Fault
@@ -28,14 +29,18 @@ __all__ = [
     "Call",
     "Error",
     "Finding",
+    "FormatFunction",
     "Formatted",
     "Formatter",
     "FunctionError",
+    "Input",
     "Message",
+    "MessageFunction",
     "Number",
     "PluralForms",
     "PluralRules",
     "Resolved",
+    "Selection",
     "Unevaluable",
     "Unreadable",
     "is_function_error",
@@ -47,23 +52,13 @@ VERSION: Final = "0.0.0"
 lunarlight_native.require("messageformat", VERSION)
 
 FUNCTION_ERROR_KINDS: Final = (
-    "too_long",
-    "too_deep",
-    "variant_key_mismatch",
-    "missing_fallback_variant",
-    "missing_selector_annotation",
-    "duplicate_declaration",
-    "duplicate_option_name",
-    "duplicate_variant",
-    "unresolved_variable",
-    "unknown_function",
     "bad_selector",
     "bad_operand",
     "bad_option",
     "bad_variant_key",
     "unsupported_operation",
 )
-"""The kinds of error an application's function may answer with."""
+"""The kinds of error an application's function fails by: MF2's five."""
 
 
 class Error(NamedTuple):
@@ -114,8 +109,8 @@ class Unevaluable(ArithmeticError):
 
 
 class FunctionError(Exception):
-    """What an application's function raises to refuse a call, by one of
-    :data:`FUNCTION_ERROR_KINDS`, such as ``bad_operand``: the message is
+    """What an application's function raises where it cannot answer, by one
+    of :data:`FUNCTION_ERROR_KINDS`, such as ``bad_operand``: the message is
     written with the error, as it is for a function of the engine's own."""
 
     def __init__(self, kind: str) -> None:
@@ -243,39 +238,68 @@ def _findings(written: str) -> list[Finding]:
     ]
 
 
+class Input(NamedTuple):
+    """A value as a function is given it: the ``value``, a text, a list of
+    texts or a :class:`Number`, and the ``options`` the function that
+    resolved it gives the next with it, each an input itself. A function
+    answers its options as inputs too, whose value is any value a message
+    takes."""
+
+    value: Value
+    options: Mapping[str, Input] = MappingProxyType({})
+
+
 class Call(NamedTuple):
     """A call of an application's function, as the engine asks it: the
-    function's ``name``, the ``locale``, the resolved ``operand`` or
-    ``None``, the ``options`` by name, and the names of those whose value is
-    a variable's."""
+    ``locale``, the ``operand`` or ``None``, the ``options`` by name, each
+    resolved as an operand is, and the names of those whose value is a
+    variable's."""
 
-    name: str
     locale: str
-    operand: dict[str, Any] | None
-    options: dict[str, Any]
+    operand: Input | None
+    options: dict[str, Input]
     variable: list[str]
 
 
-class Resolved(TypedDict, total=False):
-    """What an application's function resolves to: the ``value`` another
-    function is given, how it is written as ``text``, or ``text_error`` where
-    it cannot be, the ``options`` another function is given with it, the
-    keys it ``chooses`` best first, its ``direction``, ``ltr`` or ``rtl``,
-    and the kinds of the ``errors`` wrong with it though there is an answer.
-    Only ``value`` and ``text`` or ``text_error`` are needed."""
+class Resolved(TypedDict):
+    """What an application's function resolves a value to: the ``value``
+    another function is given, how it is written as ``text``, or ``{"error":
+    kind}`` where it cannot be, the ``options`` another function is given
+    with it, its ``direction``, ``ltr`` or ``rtl``, whether it ``selects``, and
+    the kinds of the ``errors`` wrong with it though there is an answer."""
 
-    value: Any
-    text: str
-    text_error: str
-    options: dict[str, Any]
-    chooses: list[str] | None
-    direction: str | None
-    errors: list[str]
+    value: Value
+    text: str | dict[str, str]
+    options: NotRequired[Mapping[str, Input]]
+    direction: NotRequired[str | None]
+    selects: NotRequired[bool]
+    errors: NotRequired[list[str]]
 
 
-Function = Callable[[Call], "Resolved | None"]
-"""An application's function: what it resolves a call to, ``None`` where it
-has no function of that name, or a :class:`FunctionError` raised."""
+class Selection(NamedTuple):
+    """What a selector answers: the keys it ``matches``, best first, and those
+    it finds ``bad``, each a ``bad_variant_key`` error at every variant that
+    has it."""
+
+    matches: Sequence[str]
+    bad: Sequence[str] = ()
+
+
+FormatFunction = Callable[[Call], "str | Resolved"]
+"""An application's function that only formats: what it resolves a call to,
+text alone where that selects nothing, or a :class:`FunctionError` raised."""
+
+
+@runtime_checkable
+class MessageFunction(Protocol):
+    """An application's function: ``format`` resolves a call, as a
+    :data:`FormatFunction` does, and ``select`` is asked of a value it
+    resolved and said it ``selects`` by, with the keys of the variants. Each
+    raises a :class:`FunctionError` where it cannot answer."""
+
+    def format(self, call: Call) -> str | Resolved: ...
+
+    def select(self, value: Input, keys: list[str]) -> Selection: ...
 
 
 class Formatted(NamedTuple):
@@ -315,37 +339,28 @@ class Formatter:
 
     Where ``isolate`` is ``None``, the characters that keep the direction of
     a value from moving the text around it are written in MF2 and not in
-    MF1. ``functions`` are the application's own: a callable that answers
-    every function the engine has not of its own, or a mapping of each by
-    its name. A function is asked again with the same call each time the
-    message is written, so it answers the same.
+    MF1. ``functions`` are the application's own, by their names: each a
+    :class:`MessageFunction`, or a :data:`FormatFunction` that only formats.
+    A function is asked again with the same call each time the message is
+    written, so it answers the same.
+
+    :raises TypeError: where a function is neither.
     """
 
-    __slots__ = ("_functions", "_isolate", "_locale", "_named")
+    __slots__ = ("_functions", "_isolate", "_locale")
 
     def __init__(
         self,
         locale: str,
         isolate: bool | None = None,
-        functions: Function | Mapping[str, Function] | None = None,
+        functions: Mapping[str, MessageFunction | FormatFunction] | None = None,
     ) -> None:
         self._locale = locale
         self._isolate = isolate
-        self._named: list[str] | bool
-        self._functions: Function | None
-        if functions is None:
-            self._named, self._functions = [], None
-        elif isinstance(functions, Mapping):
-            table = dict(functions)
-            self._named = list(table)
-
-            def call(asked: Call) -> Resolved | None:
-                function = table.get(asked.name)
-                return None if function is None else function(asked)
-
-            self._functions = call
-        else:
-            self._named, self._functions = True, functions
+        self._functions = dict(functions or {})
+        for function in self._functions.values():
+            if not isinstance(function, MessageFunction) and not callable(function):
+                raise TypeError("a function is a MessageFunction or a callable")
 
     def format(self, message: Message, arguments: Mapping[str, Value] | None = None) -> Formatted:
         """``message`` written with ``arguments``, by name.
@@ -355,7 +370,7 @@ class Formatter:
         request: dict[str, Any] = {
             "locale": self._locale,
             "arguments": {name: _value(value) for name, value in (arguments or {}).items()},
-            "functions": self._named,
+            "functions": list(self._functions),
         }
         if self._isolate is not None:
             request["isolate"] = self._isolate
@@ -368,19 +383,49 @@ class Formatter:
 
     def _answer(self, question: dict[str, Any]) -> dict[str, Any]:
         """The answer to the engine's question about a call of a function."""
-        if self._functions is None:
-            return {"ok": None}
-        call = Call(
-            question["name"],
-            question["locale"],
-            question.get("operand"),
-            question.get("options") or {},
-            question.get("variable") or [],
-        )
+        function = self._functions[question["name"]]
         try:
-            return {"ok": self._functions(call)}
+            if question["call"] == "select":
+                if not isinstance(function, MessageFunction):
+                    raise TypeError("a function that selects is a MessageFunction")
+                selected = function.select(_input(question["value"]), list(question["keys"]))
+                return {"ok": {"matches": list(selected.matches), "bad": list(selected.bad)}}
+            operand = question.get("operand")
+            call = Call(
+                question["locale"],
+                None if operand is None else _input(operand),
+                {name: _input(option) for name, option in question["options"].items()},
+                question["variable"],
+            )
+            answered = function.format(call) if isinstance(function, MessageFunction) else function(call)
+            return {"ok": _resolved(answered)}
         except FunctionError as refused:
             return {"error": refused.kind}
+
+
+def _input(given: Mapping[str, Any]) -> Input:
+    """An input the engine handed out: a number as a :class:`Number`."""
+    value = given["value"]
+    if isinstance(value, dict):
+        value = Number(value["number"])
+    return Input(value, {name: _input(option) for name, option in given["options"].items()})
+
+
+def _given(given: Input) -> dict[str, Any]:
+    """An input a function answered, as the engine reads one."""
+    return {"value": _value(given.value), "options": {name: _given(one) for name, one in given.options.items()}}
+
+
+def _resolved(answered: str | Resolved) -> Any:
+    """What a function resolved a value to, as the engine reads it: text
+    alone, or the value with its text, and what it has besides."""
+    if isinstance(answered, str):
+        return answered
+    resolved = dict(answered)
+    resolved["value"] = _value(answered["value"])
+    if "options" in answered:
+        resolved["options"] = {name: _given(one) for name, one in answered["options"].items()}
+    return resolved
 
 
 @final
