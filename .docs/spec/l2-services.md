@@ -380,7 +380,10 @@ whose work is another service's requests and answers; the others are in
   it runs in any runtime and against a recording.
 - `Api` is a forge's API at its public instance or at the base a
   self-hosted one answers at, with the token its requests carry, each
-  forge's own way, and the `Limits` its answers are read within. A base is
+  forge's own way, and the `Limits` its answers are read within. The
+  forge is `gitconfig`'s `Forge`, re-exported, so every component names a
+  forge by the one value; `public_api(forge)` and `page_of(forge)` say
+  where each forge's public API is and how many items its page asks for. A base is
   `https` unless the caller allows plain `http` with
   `Api::at_allowing_http`. A `Repository` is named by its path, and a
   GitLab project may be named by its number.
@@ -418,10 +421,11 @@ whose work is another service's requests and answers; the others are in
   automatic merge, which a GitLab before 19.5 answers at
   `cancel_merge_when_pipeline_succeeds`, asked where `cancel_auto_merge`
   is answered `404` or `405`. Forgejo has no queue. `vectors/forge/flow/`.
-- `alerts` lists a repository's security alerts: GitHub's code scanning,
-  Dependabot or secret scanning alerts, one tool at a time, and GitLab's
-  vulnerabilities through its GraphQL API, page by page by the cursor each
-  ends at, of a project named by its path. Each is an `Alert` read into
+- `alerts` lists a repository's security alerts as one `List`: GitHub's
+  code scanning, Dependabot or secret scanning alerts, one tool at a time,
+  and GitLab's vulnerabilities through its GraphQL API, page by page by
+  the cursor each ends at, of a project named by its path, within the
+  listing's limits as any listing is. Each is an `Alert` read into
   one `AlertTool`, `AlertState` and `Severity`, and a secret scanning
   alert's secret is never read. Forgejo raises none.
 - `Api::organization` and `Api::user` name an `Owner`, a GitLab group by
@@ -437,8 +441,9 @@ whose work is another service's requests and answers; the others are in
   `/api/v4`, and at the base's `/graphql` otherwise. Errors it lists in a
   success are `declined`, saying their messages, as is GitLab's older
   cancel where it says it cancelled nothing.
-- A listing of issues, pull requests, commits or releases is read back by
-  a poll with `List::read_back`, a `Flow` through `http`'s `ReadBack`, as
+- A listing of issues, pull requests, commits, releases, an owner's
+  activity or a repository's alerts is read back by a poll with
+  `List::read_back`, a `Flow` through `http`'s `ReadBack`, as
   every listing a service polls is read: its first page asked only for
   what changed since the `Cursor`'s validators (a `304` finds nothing and
   keeps the cursor, a `404` is `None`), then each next page while the
@@ -456,12 +461,20 @@ whose work is another service's requests and answers; the others are in
   them past the head read. A release is found where the forge lists it
   ahead of one read before: GitHub and Forgejo list releases by when each
   was made, so one published long after it was made, past the page the
-  read stops at, is not found.
+  read stops at, is not found. A poll asks GitHub for a tool's alerts by
+  when each last changed (`sort=updated&direction=desc`), and reads
+  GitLab's vulnerabilities, which it lists by when each was detected,
+  `whole` with no validators at every poll, so one detected long ago and
+  resolved since is found. An activity GitHub lists late, up to hours
+  after it happened, is found where it is listed on a page the read
+  reaches.
   It finds http's `Polled`: the items the poll before had not read, each once,
   the next cursor, which remembers a page of ids, and whether the read was
   cut. An issue or a pull request is weighed by its number and when it
-  last changed, a release by its tag and when it was published, and a
-  commit by its sha alone, its dates being its author's to write; a pull
+  last changed, a release by its tag and when it was published, an alert
+  by its number and when it last changed, and a commit and an activity by
+  its sha or its id alone, a commit's dates being its author's to write
+  and an activity listed late with a time before what was read; a pull
   request GitHub lists among issues is weighed but not found. A later
   page refused is an error, and the cursor is the caller's as it was.
   `Poll::every` reads the same pages and leaves the same cursor, and

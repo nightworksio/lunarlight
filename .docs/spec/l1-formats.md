@@ -510,6 +510,11 @@ others are in [L1 values](l1.md).
   `/` comes before the `:`. A path on the machine, a `file://` URL and a
   path of fewer than two names, or with an empty one, are none. It keeps
   no user or password.
+- `Forge` is the forge a repository is kept on, GitHub, GitLab or Forgejo
+  (a Gitea read as Forgejo), named `github`, `gitlab` and `forgejo` in
+  every language: the one value `codeowners` and `forge` both name a forge
+  by, kept here, below both, as neither engine may use the other. The set
+  is closed, so each caller answers for every forge it names.
 - `author` and `committer` are `author.*` or `committer.*` where the config
   gives them, else `user.name` and `user.email`, a name with no value
   passed over; the environment, which git reads first, is the caller's.
