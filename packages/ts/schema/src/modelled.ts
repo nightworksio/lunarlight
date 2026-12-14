@@ -1,5 +1,7 @@
 // A schema read into its types, as the Rust crate reads them.
 
+import { byBytes } from '@nightworksio/lunarlight-bytes';
+
 import type { Keywords, Schema } from './compile.ts';
 import type { SchemaError } from './error.ts';
 import { TYPES } from './keyword.ts';
@@ -94,7 +96,7 @@ export function modelOf(schema: Schema): Model {
     }
     const reader = new Reader(schema, names);
     const definitions = [...taken]
-        .sort(([one], [other]) => byCodePoints(one, other))
+        .sort(([one], [other]) => byBytes(one, other))
         .map(([called, id]): Definition => {
             const body = reader.body(id);
             const shape: Shape =
@@ -102,25 +104,6 @@ export function modelOf(schema: Schema): Model {
             return { name: called, doc: reader.doc(id), shape };
         });
     return new Model(definitions, reader.refer(schema.entry));
-}
-
-/**
- * How `one` and `other` are ordered by their code points, as the bytes of their UTF-8 order them
- * and the Rust crate orders its names: below zero where `one` comes first.
- */
-function byCodePoints(one: string, other: string): number {
-    const left = Array.from(one, (character) => character.codePointAt(0) ?? 0);
-    const right = Array.from(other, (character) => character.codePointAt(0) ?? 0);
-    for (const [at, code] of left.entries()) {
-        const theirs = right[at];
-        if (theirs === undefined) {
-            return 1;
-        }
-        if (code !== theirs) {
-            return code - theirs;
-        }
-    }
-    return left.length - right.length;
 }
 
 /** The last segment of a document's name, without its extension. */
