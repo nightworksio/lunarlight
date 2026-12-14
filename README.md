@@ -53,7 +53,11 @@ handle beside them. Python gets `lunarlight-native`, one extension of the
 engines, and over it a typed package per component, `lunarlight-redact`,
 `lunarlight-webhook`, `lunarlight-statement`, `lunarlight-messageformat`
 and `lunarlight-locale`, with `lunarlight-secret`, a secret of Python's own
-that nothing prints.
+that nothing prints. Go gets one module,
+`github.com/nightworksio/lunarlight-go`, with a package per component the C
+ABI carries, over its WebAssembly build, which the module embeds and wazero
+runs, so it builds without cgo on every platform Go does, and a `secret`
+package of Go's own.
 
 In PHP the extension is the one implementation, and a host that cannot
 load it, as shared hosting or NativePHP, is not served. A TypeScript
