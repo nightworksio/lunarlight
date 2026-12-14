@@ -28,10 +28,10 @@ const KEYWORDS = [
 const BIC = 'BIC ';
 
 /** A keyword and the `+` after it, wherever it stands. */
-const KEYWORD = new RegExp(`(${KEYWORDS.join('|')})\\+`);
+const KEYWORD = new RegExp(String.raw`(${KEYWORDS.join('|')})\+`);
 
 /** Where a keyword's value ends: at a `BIC `, or at a keyword between two `+`. */
-const BOUNDARY = new RegExp(`${BIC}|\\+${KEYWORD.source}`);
+const BOUNDARY = new RegExp(String.raw`${BIC}|\+${KEYWORD.source}`);
 
 /** What a narrative says. */
 export interface Narrative {
