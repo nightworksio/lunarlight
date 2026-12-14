@@ -9,7 +9,7 @@ use crate::{DEPTH, DurationError, HTML_DEPTH, TYPE, VOCABULARIES};
 
 #[test]
 fn the_tables_are_the_constants() {
-    let kinds = DurationError::ALL.map(|kind| json!([kind.name(), kind.to_string()]));
+    let kinds = DurationError::ALL.map(|error| json!([error.kind(), error.to_string()]));
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
             "DEPTH": DEPTH,

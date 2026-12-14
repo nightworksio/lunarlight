@@ -3,7 +3,7 @@ use std::time::Duration;
 use super::*;
 
 fn read(text: &str) -> Result<Duration, &'static str> {
-    read_duration(text).map_err(DurationError::name)
+    read_duration(text).map_err(DurationError::kind)
 }
 
 #[test]
@@ -93,7 +93,7 @@ fn a_duration_past_the_most_is_refused() {
 #[test]
 fn a_kind_names_itself_and_says_what_it_is() {
     assert_eq!(
-        DurationError::ALL.map(DurationError::name),
+        DurationError::ALL.map(DurationError::kind),
         ["syntax", "calendar", "too_long"]
     );
     assert_eq!(

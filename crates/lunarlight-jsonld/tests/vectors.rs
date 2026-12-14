@@ -195,7 +195,7 @@ mod runner {
                 let Text { text } = serde_json::from_value(given).unwrap();
                 match read_duration(&text) {
                     Ok(duration) => json!({ "ok": duration.as_nanos().to_string() }),
-                    Err(error) => json!({ "error": error.name() }),
+                    Err(error) => json!({ "error": error.kind() }),
                 }
             }
             "duration/write" => {

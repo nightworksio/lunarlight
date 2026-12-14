@@ -18,6 +18,7 @@ pub const MOST_SECONDS: u64 = 9_223_372_036_854_775_807;
 
 /// Why a text is not read as a duration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum DurationError {
     /// It is not written as ISO 8601 writes a duration: `P`, then the
     /// years, months, weeks and days that are given, then `T` and the
@@ -38,7 +39,7 @@ impl DurationError {
     /// The kind's name, in `snake_case`: what a caller logs and matches on,
     /// whatever the message is worded as, and what a vector expects.
     #[must_use]
-    pub const fn name(self) -> &'static str {
+    pub const fn kind(self) -> &'static str {
         match self {
             Self::Syntax => "syntax",
             Self::Calendar => "calendar",
