@@ -159,7 +159,10 @@ impl fmt::Debug for Webhook {
         f.debug_struct("Webhook")
             .field("scheme", &self.scheme.name())
             .field("sent_to", &self.origin.is_some())
-            .field("once", &self.once.as_ref().map(|remembered| remembered.kept))
+            .field(
+                "once",
+                &self.once.as_ref().map(|remembered| remembered.kept),
+            )
             .finish_non_exhaustive()
     }
 }

@@ -154,7 +154,11 @@ mod tests {
     #[test]
     fn steps_run_in_their_order_until_one_fails() {
         let ran = Arc::new(Mutex::new(Vec::new()));
-        let steps = vec![step("a", &ran, false), step("b", &ran, true), step("c", &ran, false)];
+        let steps = vec![
+            step("a", &ran, false),
+            step("b", &ran, true),
+            step("c", &ran, false),
+        ];
         let Poll::Ready(Err(failed)) = poll_once(run(steps)) else {
             panic!("the second step fails at once");
         };

@@ -38,7 +38,14 @@ fn incoming(method: Method, uri: &str, template: &str, body: &[u8]) -> Incoming 
         .collect();
     let logger = Logger::new(Arc::new(Logs::new()), Some(RequestId("r-1".to_owned())));
     let limits = Limits::new();
-    Incoming::new(parts, body.to_vec(), Arc::new(template), values, logger, limits)
+    Incoming::new(
+        parts,
+        body.to_vec(),
+        Arc::new(template),
+        values,
+        logger,
+        limits,
+    )
 }
 
 /// A `GET` of `uri` that the route of `template` answers, with no body.
@@ -151,7 +158,10 @@ fn a_name_given_twice_is_refused_where_one_value_is_asked() {
     });
     assert_eq!(query.get("page"), repeated.clone().map(|_: ()| None));
     assert_eq!(query.parse::<u32>("page"), repeated.clone().map(|_: ()| 0));
-    assert_eq!(query.parse_optional::<u32>("page"), repeated.map(|_: ()| None));
+    assert_eq!(
+        query.parse_optional::<u32>("page"),
+        repeated.map(|_: ()| None)
+    );
     assert_eq!(query.parse::<u32>("size"), Ok(2));
     assert_eq!(query.repeated(), Some("page"));
 }
@@ -185,7 +195,13 @@ fn a_query_value_is_read_as_what_is_asked() {
 
 #[test]
 fn a_query_that_does_not_decode_to_text_refuses_the_request() {
-    for uri in ["/?a=100%", "/?a=%FF", "/?%zz=1", "/?a=%E2%82&b=%AC", "/?a+%=1"] {
+    for uri in [
+        "/?a=100%",
+        "/?a=%FF",
+        "/?%zz=1",
+        "/?a=%E2%82&b=%AC",
+        "/?a+%=1",
+    ] {
         assert_eq!(taken::<Query>(&get(uri, "/")), Err(Refusal::Query), "{uri}");
     }
 }
@@ -217,9 +233,17 @@ fn what_may_carry_a_credential_shows_its_names_or_its_length_alone() {
     assert_eq!(format!("{query:?}"), r#"Query(["code"])"#);
     assert_eq!(format!("{:?}", Body(b"s3cret".to_vec())), "Body(6 bytes)");
     assert_eq!(format!("{:?}", Text("s3cret".to_owned())), "Text(6 bytes)");
-    let request = incoming(Method::POST, "/reset/s3cret?code=s3cret", "/reset/{key}", b"s3cret");
+    let request = incoming(
+        Method::POST,
+        "/reset/s3cret?code=s3cret",
+        "/reset/{key}",
+        b"s3cret",
+    );
     let shown = format!("{request:?}");
-    assert_eq!(shown, r#"Incoming { method: POST, template: "/reset/{key}", .. }"#);
+    assert_eq!(
+        shown,
+        r#"Incoming { method: POST, template: "/reset/{key}", .. }"#
+    );
 }
 
 #[test]

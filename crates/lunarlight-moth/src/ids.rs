@@ -162,7 +162,10 @@ impl Ids {
                     .collect(),
             );
         }
-        let count = self.counted.fetch_add(1, Ordering::Relaxed).saturating_add(1);
+        let count = self
+            .counted
+            .fetch_add(1, Ordering::Relaxed)
+            .saturating_add(1);
         RequestId(count.to_string())
     }
 }
@@ -223,7 +226,11 @@ mod tests {
     fn a_request_s_own_id_is_kept_where_it_is_one_token_short_enough() {
         let ids = Ids::new();
         let longest = "a".repeat(MOST_ID_BYTES);
-        for kept in ["abc-123", "1-5759e988-bd862e3fe1be46a994272793", longest.as_str()] {
+        for kept in [
+            "abc-123",
+            "1-5759e988-bd862e3fe1be46a994272793",
+            longest.as_str(),
+        ] {
             let id = ids.of(&headers(&[("x-request-id", kept)]));
             assert_eq!(id.as_str(), kept);
         }

@@ -256,7 +256,10 @@ mod tests {
         assert_eq!(refused.cause(), Some("expired"));
         assert_eq!(refused.detailed(), "the request carries no pass (expired)");
         assert_eq!(refused.headers().get(WWW_AUTHENTICATE).unwrap(), "Pass");
-        assert_eq!(refused.explanation(), ["No pass.", "Not let in.", "Show a pass."]);
+        assert_eq!(
+            refused.explanation(),
+            ["No pass.", "Not let in.", "Show a pass."]
+        );
         assert_eq!(refused.refused::<Unseen>(), Some(&Unseen));
         assert_eq!(refused.refused::<String>(), None);
         assert_eq!(
@@ -278,7 +281,10 @@ mod tests {
     fn two_feature_refusals_are_alike_where_they_say_the_same() {
         assert_eq!(unseen(), unseen());
         assert_ne!(unseen(), unseen().because(None));
-        assert_ne!(unseen(), FeatureRefusal::new(Unseen, "no_pass", StatusCode::UNAUTHORIZED));
+        assert_ne!(
+            unseen(),
+            FeatureRefusal::new(Unseen, "no_pass", StatusCode::UNAUTHORIZED)
+        );
         let refusal = Refusal::from(unseen());
         assert_eq!(refusal.clone(), refusal);
         assert_eq!(refusal.kind(), "no_pass");

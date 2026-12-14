@@ -220,11 +220,27 @@ mod tests {
                 "The request's method",
                 UNDONE,
             ),
-            (Refusal::Parameter { name: name() }, "A value in the request's path", UNDONE),
+            (
+                Refusal::Parameter { name: name() },
+                "A value in the request's path",
+                UNDONE,
+            ),
             (Refusal::Query, "The request's query cannot", UNDONE),
-            (Refusal::Missing { name: name() }, "The request's query lacks", UNDONE),
-            (Refusal::Repeated { name: name() }, "The request's query gives", UNDONE),
-            (Refusal::Unreadable { name: name() }, "A value of the request", UNDONE),
+            (
+                Refusal::Missing { name: name() },
+                "The request's query lacks",
+                UNDONE,
+            ),
+            (
+                Refusal::Repeated { name: name() },
+                "The request's query gives",
+                UNDONE,
+            ),
+            (
+                Refusal::Unreadable { name: name() },
+                "A value of the request",
+                UNDONE,
+            ),
             (Refusal::Text, "The request's body is not text", UNDONE),
             (
                 Refusal::Media {
@@ -245,8 +261,16 @@ mod tests {
                 "The request's JSON",
                 UNDONE,
             ),
-            (Refusal::TooLarge { most: 1 }, "The request's body is longer", UNDONE),
-            (Refusal::Unnamed { name: name() }, "The application asked", FAULTED),
+            (
+                Refusal::TooLarge { most: 1 },
+                "The request's body is longer",
+                UNDONE,
+            ),
+            (
+                Refusal::Unnamed { name: name() },
+                "The application asked",
+                FAULTED,
+            ),
             (Refusal::Unwritten, "The application's answer", FAULTED),
         ] {
             let explained = refusal.explain(REFUSED);
@@ -256,7 +280,11 @@ mod tests {
             assert!(!explained.todo().is_empty());
             // The detail is withheld as every problem's is, which leaves a
             // sentence of the refusal's own as it is.
-            assert_eq!(explained.detail(), Some(refusal.detailed().as_str()), "{what}");
+            assert_eq!(
+                explained.detail(),
+                Some(refusal.detailed().as_str()),
+                "{what}"
+            );
         }
     }
 
@@ -277,7 +305,11 @@ mod tests {
             )
         );
         let unhooked = Refusal::Unhooked.explain(REFUSED);
-        assert!(unhooked.what().starts_with("The application asked for a webhook's"));
+        assert!(
+            unhooked
+                .what()
+                .starts_with("The application asked for a webhook's")
+        );
         assert_eq!(unhooked.means(), FAULTED);
     }
 
@@ -294,7 +326,10 @@ mod tests {
         assert_eq!(explained.what(), "No pass.");
         assert_eq!(explained.means(), "Not let in.");
         assert_eq!(explained.todo(), "Show a pass.");
-        assert_eq!(explained.detail(), Some("the request carries no pass (expired)"));
+        assert_eq!(
+            explained.detail(),
+            Some("the request carries no pass (expired)")
+        );
         assert_eq!(Refusal::from(refused).explain(REFUSED), explained);
     }
 
@@ -305,9 +340,16 @@ mod tests {
             fault: TemplateError::Relative,
         }
         .explain(REFUSED);
-        assert_eq!(template.what(), "A route of the application cannot be added.");
+        assert_eq!(
+            template.what(),
+            "A route of the application cannot be added."
+        );
         assert!(template.todo().starts_with("Write the route's template"));
-        assert!(template.detail().is_some_and(|detail| detail.contains("`notes`")));
+        assert!(
+            template
+                .detail()
+                .is_some_and(|detail| detail.contains("`notes`"))
+        );
         let repeated = RouteError::Repeated {
             method: Method::GET,
             written: "/notes/{id}".to_owned(),
@@ -343,7 +385,10 @@ mod tests {
         .explain(REFUSED);
         assert_eq!(repeated.what(), "A job of the application cannot be added.");
         assert!(repeated.todo().starts_with("Give each"));
-        assert_eq!(repeated.detail(), Some("the application has a job `sweep` already"));
+        assert_eq!(
+            repeated.detail(),
+            Some("the application has a job `sweep` already")
+        );
         let unknown = JobError::Unknown {
             name: "sweep".to_owned(),
         }
@@ -357,6 +402,9 @@ mod tests {
         .explain(REFUSED);
         assert_eq!(failed.what(), "A job of the application failed.");
         assert!(failed.todo().starts_with("Mend what the job"));
-        assert_eq!(failed.detail(), Some("the job `sweep` failed: the disk is full"));
+        assert_eq!(
+            failed.detail(),
+            Some("the job `sweep` failed: the disk is full")
+        );
     }
 }

@@ -254,9 +254,7 @@ impl<H> Router<H> {
     /// Every route, in the order it was added.
     pub(crate) fn routes(&self) -> impl Iterator<Item = &Route<H>> {
         self.added.iter().filter_map(move |(at, place)| {
-            self.nodes
-                .get(*at)
-                .and_then(|node| node.routes.get(*place))
+            self.nodes.get(*at).and_then(|node| node.routes.get(*place))
         })
     }
 

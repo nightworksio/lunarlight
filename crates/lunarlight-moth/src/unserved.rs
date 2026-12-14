@@ -84,9 +84,24 @@ mod tests {
     #[test]
     fn each_is_answered_alike_with_its_status_and_no_body() {
         for (unserved, kind, status, said) in [
-            (Unserved::Unbuilt, "unbuilt", 503, "the application could not be built"),
-            (Unserved::Unstarted, "unstarted", 503, "the application did not start"),
-            (Unserved::Unread, "unread", 400, "the request could not be read"),
+            (
+                Unserved::Unbuilt,
+                "unbuilt",
+                503,
+                "the application could not be built",
+            ),
+            (
+                Unserved::Unstarted,
+                "unstarted",
+                503,
+                "the application did not start",
+            ),
+            (
+                Unserved::Unread,
+                "unread",
+                400,
+                "the request could not be read",
+            ),
             (
                 Unserved::Waited,
                 "waited",

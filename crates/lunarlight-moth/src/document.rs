@@ -18,7 +18,10 @@ pub(crate) fn blank(refusal: &Refusal) -> String {
     let (code, detail) = (status.as_u16().to_string(), refusal.to_string());
     New::Object(vec![
         ("type", New::String(BLANK)),
-        ("title", New::String(status.canonical_reason().unwrap_or_default())),
+        (
+            "title",
+            New::String(status.canonical_reason().unwrap_or_default()),
+        ),
         ("status", New::Number(&code)),
         ("detail", New::String(&detail)),
         ("kind", New::String(refusal.kind())),

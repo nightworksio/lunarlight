@@ -186,7 +186,8 @@ impl<C: Send + Sync + 'static> App<C> {
     /// application to refuse.
     #[must_use]
     pub fn most_body(&self) -> Option<usize> {
-        self.is_on(Stage::BodyLimit).then(|| self.pipeline.limits.most_body())
+        self.is_on(Stage::BodyLimit)
+            .then(|| self.pipeline.limits.most_body())
     }
 
     /// What a host reads of the body of a request with `headers` before it
@@ -288,8 +289,7 @@ impl<C: Send + Sync + 'static> App<C> {
     where
         H: Handler<C, Args>,
     {
-        let erased: Erased<C> =
-            Box::new(move |incoming, context| handler.call(incoming, context));
+        let erased: Erased<C> = Box::new(move |incoming, context| handler.call(incoming, context));
         self.router.add(method, template, erased)?;
         Ok(self)
     }
@@ -438,7 +438,9 @@ impl<C: Send + Sync + 'static> App<C> {
     /// added: what a host maps to its triggers.
     #[cfg(feature = "schedule")]
     pub fn jobs(&self) -> impl Iterator<Item = (&str, &Schedule)> {
-        self.jobs.iter().map(|job| (job.name.as_str(), &job.schedule))
+        self.jobs
+            .iter()
+            .map(|job| (job.name.as_str(), &job.schedule))
     }
 
     /// Each job and the instant it is due at, for every instant one fires

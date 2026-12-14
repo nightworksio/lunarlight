@@ -279,7 +279,12 @@ mod tests {
     fn each_refusal_has_its_own_kind_status_and_sentence() {
         let name = || "id".to_owned();
         let cases = [
-            (Refusal::NotFound, "not_found", 404, "no route answers the request's path"),
+            (
+                Refusal::NotFound,
+                "not_found",
+                404,
+                "no route answers the request's path",
+            ),
             (
                 Refusal::MethodNotAllowed {
                     allowed: vec![Method::GET, Method::HEAD],

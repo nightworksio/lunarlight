@@ -83,7 +83,8 @@ impl Taken {
     /// byte past the limit; any after it are let go of.
     pub fn took(&mut self, part: &[u8]) {
         let room = self.wanted().unwrap_or(0);
-        self.body.extend_from_slice(part.get(..room).unwrap_or(part));
+        self.body
+            .extend_from_slice(part.get(..room).unwrap_or(part));
     }
 
     /// The body as it was read, which the host hands the application.
@@ -150,7 +151,16 @@ mod tests {
 
     #[test]
     fn an_announcement_within_the_limit_or_unread_is_no_reason_to_read_less() {
-        for length in ["4", "0", "five", "-1", "4 ", "0x9", "", "99999999999999999999999"] {
+        for length in [
+            "4",
+            "0",
+            "five",
+            "-1",
+            "4 ",
+            "0x9",
+            "",
+            "99999999999999999999999",
+        ] {
             let taken = Taken::new(Some(4), &announcing(length));
             assert!(!taken.announced_over(), "{length:?}");
             assert_eq!(taken.wanted(), Some(5), "{length:?}");

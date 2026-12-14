@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
+use http::header::CONTENT_TYPE;
 #[cfg(feature = "problem")]
 use http::header::RETRY_AFTER;
-use http::header::CONTENT_TYPE;
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 use lunarlight_http::media;
 use lunarlight_json::Limits as JsonLimits;
@@ -198,10 +198,17 @@ impl Pipeline {
         if let Some(id) = said.id
             && let Ok(value) = HeaderValue::from_str(id.as_str())
         {
-            response.headers_mut().insert(self.ids.header().clone(), value);
+            response
+                .headers_mut()
+                .insert(self.ids.header().clone(), value);
         }
         let status = response.status();
-        let line = format!("{} {} answered {}", said.method, said.routed, status.as_u16());
+        let line = format!(
+            "{} {} answered {}",
+            said.method,
+            said.routed,
+            status.as_u16()
+        );
         self.logs.write(Level::Info, said.id, &line);
         if let Some(told) = told {
             self.logs.write(level(status), said.id, &told);

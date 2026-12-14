@@ -300,7 +300,10 @@ mod tests {
         assert!(first.text().starts_with("signed in with password"));
         assert!(!first.text().contains("Abc123Def456"));
         let levels: Vec<Level> = lines.iter().map(Line::level).collect();
-        assert_eq!(levels, [Level::Info, Level::Debug, Level::Warning, Level::Error]);
+        assert_eq!(
+            levels,
+            [Level::Info, Level::Debug, Level::Warning, Level::Error]
+        );
         assert_eq!(lines.get(1).unwrap().to_string(), "debug r-1 one");
     }
 

@@ -28,7 +28,9 @@ type Ran = Mutex<Vec<(String, SystemTime)>>;
 /// The instant `minutes` past 08:00 UTC on 15 January 2027.
 fn at(minutes: u64) -> SystemTime {
     let seconds = minutes.saturating_mul(60).saturating_add(1_800_000_000);
-    UNIX_EPOCH.checked_add(Duration::from_secs(seconds)).unwrap()
+    UNIX_EPOCH
+        .checked_add(Duration::from_secs(seconds))
+        .unwrap()
 }
 
 /// `cron` on UTC's wall clock.
@@ -39,7 +41,9 @@ fn every(cron: &str) -> Schedule {
 /// A job that writes down that it ran, and logs a line of its own.
 async fn sweep(ran: Arc<Ran>, fired: Fired) -> Result<(), Stuck> {
     fired.logger().info("swept");
-    ran.lock().unwrap().push((fired.name().to_owned(), fired.due()));
+    ran.lock()
+        .unwrap()
+        .push((fired.name().to_owned(), fired.due()));
     Ok(())
 }
 
@@ -70,13 +74,22 @@ fn fired(app: &App<Ran>, name: &str, due: SystemTime) -> Result<(), JobError> {
 fn an_application_lists_its_jobs_for_its_host_in_the_order_they_were_added() {
     let app = app();
     let jobs: Vec<(&str, &Schedule)> = app.jobs().collect();
-    assert_eq!(jobs, [("sweep", &every("*/5 * * * *")), ("report", &every("10 8 * * *"))]);
+    assert_eq!(
+        jobs,
+        [
+            ("sweep", &every("*/5 * * * *")),
+            ("report", &every("10 8 * * *"))
+        ]
+    );
     let Err(repeated) = app.schedule("sweep", every("0 * * * *"), sweep) else {
         panic!("a second job of a name is not added");
     };
     assert_eq!(repeated.kind(), "repeated");
     assert_eq!(repeated.name(), "sweep");
-    assert_eq!(repeated.to_string(), "the application has a job `sweep` already");
+    assert_eq!(
+        repeated.to_string(),
+        "the application has a job `sweep` already"
+    );
 }
 
 #[test]
@@ -84,7 +97,12 @@ fn the_jobs_due_in_a_stretch_are_in_the_order_of_their_instants_and_of_the_jobs(
     let app = app();
     assert_eq!(
         app.due(at(0), at(15)),
-        [("sweep", at(5)), ("sweep", at(10)), ("report", at(10)), ("sweep", at(15))]
+        [
+            ("sweep", at(5)),
+            ("sweep", at(10)),
+            ("report", at(10)),
+            ("sweep", at(15))
+        ]
     );
     assert!(app.due(at(0), at(4)).is_empty());
     assert_eq!(app.next_due(at(0)), Some(("sweep", at(5))));
@@ -95,7 +113,9 @@ fn the_jobs_due_in_a_stretch_are_in_the_order_of_their_instants_and_of_the_jobs(
 #[test]
 fn an_instant_past_what_a_schedule_reads_has_nothing_due() {
     let schedule = every("*/5 * * * *");
-    let far = UNIX_EPOCH.checked_add(Duration::from_secs(400_000_000_000)).unwrap();
+    let far = UNIX_EPOCH
+        .checked_add(Duration::from_secs(400_000_000_000))
+        .unwrap();
     assert_eq!(next(&schedule, far), None);
     assert_eq!(fires(&schedule, far, far).count(), 0);
 }
@@ -105,11 +125,22 @@ fn a_job_fired_is_handed_its_instant_and_its_run_is_logged() {
     let (lines, sink) = kept();
     let app = app().log(move |line: &Line| sink.write(line));
     fired(&app, "report", at(10)).unwrap();
-    assert_eq!(*app.context().lock().unwrap(), [("report".to_owned(), at(10))]);
+    assert_eq!(
+        *app.context().lock().unwrap(),
+        [("report".to_owned(), at(10))]
+    );
     let lines = lines.lock().unwrap();
-    let written: Vec<(Level, &str)> =
-        lines.iter().map(|line| (line.level(), line.text())).collect();
-    assert_eq!(written, [(Level::Info, "swept"), (Level::Info, "the job `report` ran")]);
+    let written: Vec<(Level, &str)> = lines
+        .iter()
+        .map(|line| (line.level(), line.text()))
+        .collect();
+    assert_eq!(
+        written,
+        [
+            (Level::Info, "swept"),
+            (Level::Info, "the job `report` ran")
+        ]
+    );
     assert!(lines.iter().all(|line| line.id().is_none()));
 }
 
@@ -125,12 +156,18 @@ fn a_job_that_fails_keeps_its_fault_out_of_its_line_and_its_words() {
     };
     assert_eq!(failed.kind(), "failed");
     assert_eq!(failed.to_string(), "the job `stuck` failed");
-    assert_eq!(format!("{failed:?}"), r#"JobError { kind: "failed", name: "stuck", .. }"#);
+    assert_eq!(
+        format!("{failed:?}"),
+        r#"JobError { kind: "failed", name: "stuck", .. }"#
+    );
     let fault = failed.source().unwrap().downcast_ref::<Stuck>().unwrap();
     assert_eq!(fault.0, "postgres://admin:hunter2@db refused");
     let lines = lines.lock().unwrap();
     let line = lines.first().unwrap();
-    assert_eq!((line.level(), line.text()), (Level::Error, "the job `stuck` failed"));
+    assert_eq!(
+        (line.level(), line.text()),
+        (Level::Error, "the job `stuck` failed")
+    );
 }
 
 #[test]
@@ -149,6 +186,12 @@ fn a_job_the_application_does_not_have_is_not_run() {
 fn what_fired_a_job_shows_its_name_its_instant_and_its_logger() {
     let fired = Fired::new("sweep", at(0), &Arc::new(Logs::new()));
     let shown = format!("{fired:?}");
-    assert!(shown.starts_with(r#"Fired { name: "sweep", due: "#), "{shown}");
-    assert!(shown.ends_with("logger: Logger { id: None, .. } }"), "{shown}");
+    assert!(
+        shown.starts_with(r#"Fired { name: "sweep", due: "#),
+        "{shown}"
+    );
+    assert!(
+        shown.ends_with("logger: Logger { id: None, .. } }"),
+        "{shown}"
+    );
 }

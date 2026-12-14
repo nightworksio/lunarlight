@@ -28,7 +28,12 @@ fn clock() -> FakeClock {
 /// GitHub's deliveries, signed under [`SECRET`].
 fn github(clock: &FakeClock) -> Webhook {
     let keys = Keys::from(Secret::new(SECRET));
-    Webhook::new(vendors::GITHUB, keys, RustCrypto::verifying(), clock.clone())
+    Webhook::new(
+        vendors::GITHUB,
+        keys,
+        RustCrypto::verifying(),
+        clock.clone(),
+    )
 }
 
 /// What the handler of a delivery answers: what was proven, and the body
@@ -74,7 +79,11 @@ fn a_delivery_that_fails_its_check_reaches_no_handler_and_says_not_why() {
         .webhook("/hooks/github", github(&clock()), delivered)
         .unwrap();
     let forged = format!("sha256={}", "00".repeat(32));
-    let deliveries = [(Some(forged.as_str()), BODY), (None, BODY), (Some(SIGNATURE), "{}")];
+    let deliveries = [
+        (Some(forged.as_str()), BODY),
+        (None, BODY),
+        (Some(SIGNATURE), "{}"),
+    ];
     for (signature, body) in deliveries {
         let refused = answered(&app, delivery("/hooks/github", signature, body));
         assert_eq!(refused.status(), StatusCode::FORBIDDEN);
@@ -95,7 +104,9 @@ fn a_delivery_verified_once_is_refused_the_second_time() {
     let clock = clock();
     let seen = FakeSeen::new(&clock);
     let hook = github(&clock).once(seen, Duration::from_secs(3_600));
-    let app = App::new(()).webhook("/hooks/github", hook, delivered).unwrap();
+    let app = App::new(())
+        .webhook("/hooks/github", hook, delivered)
+        .unwrap();
     let first = answered(&app, delivery("/hooks/github", Some(SIGNATURE), BODY));
     assert_eq!(first.status(), StatusCode::OK);
     let again = answered(&app, delivery("/hooks/github", Some(SIGNATURE), BODY));
@@ -112,7 +123,9 @@ fn a_store_of_deliveries_that_does_not_answer_has_the_vendor_send_it_again() {
     let seen = FakeSeen::new(&clock);
     seen.fail_next(SeenError::new("the store is down"));
     let hook = github(&clock).once(seen, Duration::from_secs(60));
-    let app = App::new(()).webhook("/hooks/github", hook, delivered).unwrap();
+    let app = App::new(())
+        .webhook("/hooks/github", hook, delivered)
+        .unwrap();
     let unkept = answered(&app, delivery("/hooks/github", Some(SIGNATURE), BODY));
     assert_eq!(unkept.status(), StatusCode::SERVICE_UNAVAILABLE);
     let kept = answered(&app, delivery("/hooks/github", Some(SIGNATURE), BODY));
@@ -123,8 +136,13 @@ fn a_store_of_deliveries_that_does_not_answer_has_the_vendor_send_it_again() {
 fn a_vendor_that_signs_its_address_is_verified_with_the_origin_it_was_given() {
     let keys = Keys::from(Secret::new("an invented auth token"));
     let twilio = |origin: &str| {
-        Webhook::new(vendors::TWILIO, keys.clone(), RustCrypto::verifying(), clock())
-            .sent_to(origin)
+        Webhook::new(
+            vendors::TWILIO,
+            keys.clone(),
+            RustCrypto::verifying(),
+            clock(),
+        )
+        .sent_to(origin)
     };
     let posted = |app: &App<()>| {
         let request = Request::builder()
@@ -176,14 +194,20 @@ fn a_verified_delivery_put_beside_a_request_by_another_is_not_taken() {
     let mut request = delivery("/plain", None, BODY);
     request.extensions_mut().insert(verified);
     let app = App::new(()).post("/plain", delivered).unwrap();
-    assert_eq!(answered(&app, request).status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(
+        answered(&app, request).status(),
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
 }
 
 #[test]
 fn a_webhook_shows_its_vendor_and_neither_its_keys_nor_its_ports() {
     let hook = github(&clock()).once(FakeSeen::default(), Duration::from_secs(5));
     let shown = format!("{hook:?}");
-    assert_eq!(shown, r#"Webhook { scheme: "github", sent_to: false, once: Some(5s), .. }"#);
+    assert_eq!(
+        shown,
+        r#"Webhook { scheme: "github", sent_to: false, once: Some(5s), .. }"#
+    );
     assert!(!shown.contains(SECRET));
     let keys = Keys::from(Secret::new("an invented auth token"));
     let twilio = Webhook::new(vendors::TWILIO, keys, RustCrypto::verifying(), clock())

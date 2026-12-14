@@ -146,7 +146,10 @@ fn a_path_routed_for_other_methods_names_each_once_and_head_beside_get() {
         found(&router, &Method::POST, "/notes/a.txt"),
         "unallowed: GET HEAD DELETE PUT"
     );
-    assert_eq!(found(&router, &Method::POST, "/notes/a"), "unallowed: GET HEAD PUT");
+    assert_eq!(
+        found(&router, &Method::POST, "/notes/a"),
+        "unallowed: GET HEAD PUT"
+    );
     assert_eq!(found(&router, &Method::POST, "/elsewhere"), "unrouted");
 }
 
@@ -161,7 +164,10 @@ fn a_head_is_answered_by_its_own_route_or_else_by_the_get() {
     assert_eq!(found(&router, &Method::HEAD, "/a"), "get");
     assert_eq!(found(&router, &Method::HEAD, "/b"), "head");
     assert_eq!(found(&router, &Method::HEAD, "/c"), "unallowed: POST");
-    assert_eq!(found(&router, &Method::OPTIONS, "/a"), "unallowed: GET HEAD");
+    assert_eq!(
+        found(&router, &Method::OPTIONS, "/a"),
+        "unallowed: GET HEAD"
+    );
 }
 
 #[test]
@@ -173,7 +179,13 @@ fn a_head_route_is_named_once_beside_a_get() {
 #[test]
 fn a_parameter_takes_one_character_or_more_and_no_dot_segment() {
     let router = table(&[(Method::GET, "/notes/{id}", "show")]);
-    for path in ["/notes/", "/notes/.", "/notes/..", "/notes/%2e", "/notes/%2E%2e"] {
+    for path in [
+        "/notes/",
+        "/notes/.",
+        "/notes/..",
+        "/notes/%2e",
+        "/notes/%2E%2e",
+    ] {
         assert_eq!(found(&router, &Method::GET, path), "unrouted", "{path}");
     }
     assert_eq!(found(&router, &Method::GET, "/notes/%41"), "show");
@@ -201,7 +213,10 @@ fn a_route_is_refused_for_a_template_that_is_none() {
     );
     assert_eq!(
         refused.to_string(),
-        format!("`notes` is not a path template: {}", TemplateError::Relative)
+        format!(
+            "`notes` is not a path template: {}",
+            TemplateError::Relative
+        )
     );
     assert!(std::error::Error::source(&refused).is_some());
     assert_eq!(router.routes().count(), 0);
@@ -211,7 +226,9 @@ fn a_route_is_refused_for_a_template_that_is_none() {
 fn a_method_routed_to_a_template_written_alike_is_refused_and_changes_nothing() {
     let mut router: Router<&str> = Router::new();
     router.add(Method::GET, "/notes/{id}", "show").unwrap();
-    let refused = router.add(Method::GET, "/notes/{key}", "again").unwrap_err();
+    let refused = router
+        .add(Method::GET, "/notes/{key}", "again")
+        .unwrap_err();
     assert_eq!(refused.kind(), "repeated");
     assert_eq!(
         refused.to_string(),
@@ -230,7 +247,12 @@ fn a_method_routed_to_a_template_written_alike_is_refused_and_changes_nothing() 
         .collect();
     assert_eq!(
         added,
-        [("GET", "show"), ("PUT", "put"), ("GET", "text"), ("GET", "list")]
+        [
+            ("GET", "show"),
+            ("PUT", "put"),
+            ("GET", "text"),
+            ("GET", "list")
+        ]
     );
 }
 
@@ -315,7 +337,10 @@ fn a_search_takes_no_more_steps_than_twice_the_nodes_of_its_table() {
         let bound = router.nodes().saturating_mul(2);
         let path = format!("{}/nowhere", "/a".repeat(depth.saturating_mul(2)));
         let taken = steps(&router, &Method::GET, &path);
-        assert!(taken <= bound, "{taken} steps over {bound} at depth {depth}");
+        assert!(
+            taken <= bound,
+            "{taken} steps over {bound} at depth {depth}"
+        );
         assert_eq!(found(&router, &Method::GET, &path), "unrouted");
         let end = format!("{}/end", "/a".repeat(depth.saturating_mul(2)));
         assert_eq!(found(&router, &Method::GET, &end), "end");

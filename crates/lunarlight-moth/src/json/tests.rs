@@ -53,7 +53,10 @@ fn a_body_said_to_be_json_is_read_as_the_type() {
     let suffixed = read("application/merge-patch+json; charset=utf-8", body);
     assert_eq!(suffixed.map(|Json(note)| note.count), Ok(2));
     // A byte order mark before the document is passed over.
-    let marked = read("application/json", "\u{feff}{\"text\":\"a\",\"count\":1}".as_bytes());
+    let marked = read(
+        "application/json",
+        "\u{feff}{\"text\":\"a\",\"count\":1}".as_bytes(),
+    );
     assert_eq!(marked.map(|Json(note)| note.text), Ok("a".to_owned()));
 }
 
@@ -68,7 +71,11 @@ fn a_body_not_said_to_be_json_in_one_content_type_is_not_read() {
     assert_eq!(read("not a type", body), refused);
     let unsaid = incoming(&[], body, Limits::new());
     assert_eq!(Json::<Note>::extract(&unsaid, &Arc::new(())), refused);
-    let twice = incoming(&["application/json", "application/json"], body, Limits::new());
+    let twice = incoming(
+        &["application/json", "application/json"],
+        body,
+        Limits::new(),
+    );
     assert_eq!(Json::<Note>::extract(&twice, &Arc::new(())), refused);
 }
 
@@ -79,7 +86,11 @@ fn a_body_that_is_not_json_the_application_reads_is_refused_by_its_kind() {
     let twice = br#"{"text":"hi","count":1,"count":2}"#;
     assert_eq!(fault(read("application/json", twice)), Some("repeated"));
     let deep = Limits::new().json(lunarlight_json::Limits::new().depth(1));
-    let nested = incoming(&["application/json"], br#"{"text":{"a":1},"count":1}"#, deep);
+    let nested = incoming(
+        &["application/json"],
+        br#"{"text":{"a":1},"count":1}"#,
+        deep,
+    );
     let refused = Json::<Note>::extract(&nested, &Arc::new(()));
     assert_eq!(fault(refused), Some("too_deep"));
     let short = Limits::new().json(lunarlight_json::Limits::new().bytes(8));
@@ -91,7 +102,10 @@ fn a_body_that_is_not_json_the_application_reads_is_refused_by_its_kind() {
 
 #[test]
 fn json_that_is_not_the_type_is_refused_by_where_it_differs() {
-    let wrong = read("application/json", b"{\"text\":\"s3cret\",\n\"count\":\"many\"}");
+    let wrong = read(
+        "application/json",
+        b"{\"text\":\"s3cret\",\n\"count\":\"many\"}",
+    );
     let Err(Refusal::Unfit { line, column }) = wrong else {
         panic!("a count that is no number is not a note");
     };
@@ -101,7 +115,10 @@ fn json_that_is_not_the_type_is_refused_by_where_it_differs() {
     let array = read("application/json", br#"["hi", 2]"#);
     assert!(matches!(array, Err(Refusal::Unfit { line: 1, .. })));
     let missing = read("application/json", br#"{"text":"hi"}"#);
-    assert_eq!(missing.unwrap_err().status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        missing.unwrap_err().status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
 }
 
 /// The response `answer` is written as, where it is one.
@@ -120,7 +137,10 @@ fn a_json_answer_is_written_as_json_with_its_status() {
     };
     let written = response(Json(note)).unwrap();
     assert_eq!(written.status(), StatusCode::OK);
-    assert_eq!(written.headers().get(CONTENT_TYPE).unwrap(), "application/json");
+    assert_eq!(
+        written.headers().get(CONTENT_TYPE).unwrap(),
+        "application/json"
+    );
     assert_eq!(written.body(), br#"{"text":"hi","count":2}"#);
     let created = response((StatusCode::CREATED, Json(vec![1, 2]))).unwrap();
     assert_eq!(created.status(), StatusCode::CREATED);

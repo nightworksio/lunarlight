@@ -175,7 +175,10 @@ fn a_head_is_answered_as_its_get_with_no_body() {
 #[test]
 fn a_target_in_absolute_form_is_routed_by_its_path() {
     let app = app().get("/greet/{name}", greet).unwrap();
-    let response = answered(&app, request(Method::GET, "https://example.com/greet/b?x=1", b""));
+    let response = answered(
+        &app,
+        request(Method::GET, "https://example.com/greet/b?x=1", b""),
+    );
     assert_eq!(response.body(), b"hello b");
 }
 
@@ -270,13 +273,21 @@ fn an_application_keeps_one_value_of_each_type_for_its_host_to_read() {
     );
     assert_eq!(app.take_extension::<Consumers>(), None);
     assert_eq!(app.extension_mut::<Consumers>(), None);
-    let app = app.extend(Consumers(Vec::new())).extend(Consumers(vec!["again"]));
-    assert_eq!(app.extension::<Consumers>(), Some(&Consumers(vec!["again"])));
+    let app = app
+        .extend(Consumers(Vec::new()))
+        .extend(Consumers(vec!["again"]));
+    assert_eq!(
+        app.extension::<Consumers>(),
+        Some(&Consumers(vec!["again"]))
+    );
     // What it keeps travels with it through its start.
     let Poll::Ready(Ok(started)) = poll_once(app.start()) else {
         panic!("an application with no step starts at once");
     };
-    assert_eq!(started.extension::<String>().map(String::as_str), Some("kept"));
+    assert_eq!(
+        started.extension::<String>().map(String::as_str),
+        Some("kept")
+    );
 }
 
 /// A source that answers each byte as `7`.
@@ -327,10 +338,19 @@ fn a_body_longer_than_the_limit_is_refused_before_it_is_routed() {
         .header(http::header::CONTENT_LENGTH, "4")
         .body(Vec::new())
         .unwrap();
-    assert_eq!(answered(&app, announced).status(), StatusCode::PAYLOAD_TOO_LARGE);
-    assert_eq!(answered(&app, request(Method::PUT, "/size", b"abc")).body(), b"3");
+    assert_eq!(
+        answered(&app, announced).status(),
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
+    assert_eq!(
+        answered(&app, request(Method::PUT, "/size", b"abc")).body(),
+        b"3"
+    );
     let unlimited = app.without(Stage::BodyLimit);
-    assert_eq!(answered(&unlimited, request(Method::PUT, "/size", b"four")).body(), b"4");
+    assert_eq!(
+        answered(&unlimited, request(Method::PUT, "/size", b"four")).body(),
+        b"4"
+    );
 }
 
 #[test]
@@ -340,7 +360,10 @@ fn a_host_reads_a_body_as_far_as_the_application_reads_one() {
     taken.took(b"four!");
     assert_eq!(taken.into_body(), b"four");
     let mut announced = http::HeaderMap::new();
-    announced.insert(http::header::CONTENT_LENGTH, http::HeaderValue::from_static("4"));
+    announced.insert(
+        http::header::CONTENT_LENGTH,
+        http::HeaderValue::from_static("4"),
+    );
     assert!(app.taken(&announced).announced_over());
     let unlimited = app.without(Stage::BodyLimit);
     assert!(!unlimited.taken(&announced).announced_over());
@@ -389,8 +412,16 @@ fn an_application_names_its_id_header_its_redactor_and_takes_ids_out() {
     assert_eq!(response.headers().get("x-trace").unwrap(), "t-1");
     let missing = answered(&app, request(Method::GET, "/hunter2", b""));
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
-    let texts: Vec<String> = lines.lock().unwrap().iter().map(ToString::to_string).collect();
-    assert_eq!(texts.first().unwrap(), "info t-1 GET /greet/{name} answered 200");
+    let texts: Vec<String> = lines
+        .lock()
+        .unwrap()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        texts.first().unwrap(),
+        "info t-1 GET /greet/{name} answered 200"
+    );
     assert_eq!(texts.get(1).unwrap(), "info 1 GET /[REDACTED] answered 404");
     let unnamed = app.without(Stage::RequestIds);
     let response = answered(&unnamed, request(Method::GET, "/greet/a", b""));
@@ -447,7 +478,9 @@ fn an_application_runs_its_start_steps_once_before_it_serves() {
 #[test]
 fn a_step_that_fails_fails_the_start_with_its_error_kept() {
     let app = app()
-        .starting("migrations", async { Err::<(), _>(std::io::Error::other("no database")) })
+        .starting("migrations", async {
+            Err::<(), _>(std::io::Error::other("no database"))
+        })
         .starting("never", async { Ok::<_, std::io::Error>(1) });
     let Poll::Ready(Err(failed)) = poll_once(app.start()) else {
         panic!("a step that fails at once fails the start");
@@ -471,7 +504,12 @@ mod problems {
     }
 
     async fn full() -> Result<String, Problem> {
-        Err(Problem::new(FULL, "The store is full.", "Nothing was kept.", "Delete some."))
+        Err(Problem::new(
+            FULL,
+            "The store is full.",
+            "Nothing was kept.",
+            "Delete some.",
+        ))
     }
 
     #[test]
@@ -479,7 +517,12 @@ mod problems {
         let app = app().post("/keep", full).unwrap();
         let response = answered(&app, request(Method::POST, "/keep", b""));
         assert_eq!(response.status(), StatusCode::INSUFFICIENT_STORAGE);
-        let written = Problem::new(FULL, "The store is full.", "Nothing was kept.", "Delete some.");
+        let written = Problem::new(
+            FULL,
+            "The store is full.",
+            "Nothing was kept.",
+            "Delete some.",
+        );
         assert_eq!(response.body(), written.document().as_bytes());
         let document = String::from_utf8(response.body().clone()).unwrap();
         assert!(document.contains(r#""code":"ACME-507""#));
@@ -502,7 +545,11 @@ mod problems {
 
     async fn closed() -> Result<String, crate::FeatureRefusal> {
         let sentence = "the shop is closed".to_owned();
-        Err(crate::FeatureRefusal::new(sentence, "closed", StatusCode::FORBIDDEN))
+        Err(crate::FeatureRefusal::new(
+            sentence,
+            "closed",
+            StatusCode::FORBIDDEN,
+        ))
     }
 
     #[test]
