@@ -21,17 +21,11 @@ const UNAGREED: &str = "Nothing was done: the application and its database do no
 /// What it means that the migrations did not run.
 const UNMIGRATED: &str = "The application does not start, so it serves nothing.";
 
-/// The problem of `code`, saying `what`, `means` and `todo`, its detail
-/// the error's own sentence.
-fn explained(code: Code, [what, means, todo]: [&str; 3], error: &impl fmt::Display) -> Problem {
-    Problem::new(code, what, means, todo).with_detail(&error.to_string())
-}
-
 /// The problem of `code` that the store explains `fault` as, its detail
 /// `error`'s own sentence, which holds the fault's.
 fn stored(code: Code, fault: &impl Explain, error: &impl fmt::Display) -> Problem {
     let store = fault.explain(code);
-    explained(code, [store.what(), store.means(), store.todo()], error)
+    Problem::of(code, [store.what(), store.means(), store.todo()], error)
 }
 
 /// A statement written against another layout than its database's, or a
@@ -56,7 +50,7 @@ impl Explain for SqlError {
                 "Ask for as many rows as the statement can answer, as the detail says.",
             ],
         };
-        explained(code, said, self)
+        Problem::of(code, said, self)
     }
 }
 
@@ -75,7 +69,7 @@ impl Explain for SetError {
             UNMIGRATED,
             todo,
         ];
-        explained(code, said, self)
+        Problem::of(code, said, self)
     }
 }
 
@@ -124,7 +118,7 @@ impl Explain for MigrationError {
                 "Name the version of a migration the program lists.",
             ),
         };
-        explained(code, [what, UNMIGRATED, todo], self)
+        Problem::of(code, [what, UNMIGRATED, todo], self)
     }
 }
 
