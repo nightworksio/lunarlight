@@ -1,4 +1,4 @@
-use super::{civil, days, days_in, leap, weekday};
+use super::{ERA, civil, days, days_in, leap, weekday};
 
 #[test]
 fn the_calendar_counts_days_both_ways_across_every_century() {
@@ -96,5 +96,16 @@ fn each_day_is_the_weekday_after_the_one_before_and_an_era_repeats_them() {
             weekday(count),
             "{count}"
         );
+    }
+}
+
+#[test]
+fn every_date_and_weekday_repeats_after_an_era() {
+    for (year, month, day) in [(1970, 1, 1), (2000, 2, 29), (-1, 12, 31), (2024, 7, 15)] {
+        let count = days(year, month, day);
+        let later = count.saturating_add(ERA);
+        assert_eq!(days(year.saturating_add(400), month, day), later);
+        assert_eq!(civil(later), (year.saturating_add(400), month, day));
+        assert_eq!(weekday(later), weekday(count));
     }
 }

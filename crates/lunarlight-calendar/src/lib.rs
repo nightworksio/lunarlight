@@ -9,8 +9,9 @@
 //! the days of a month in a year, and 0 for a month there is not: the one
 //! leap-year rule every component that holds a date to the calendar asks,
 //! `ident` a birth date in a personal number and `ical` the days a
-//! recurrence walks through. [`weekday`] is the day of
-//! the week a count is, Monday as 0, the one rule `ical` walks a week by.
+//! recurrence walks through. [`weekday`] is the day of the week a count
+//! is, Monday as 0, the one rule `ical` walks a week by, and [`ERA`] the
+//! days of 400 years, after which every date and weekday repeats.
 //!
 //! ```rust
 //! use lunarlight_calendar::{civil, days, days_in, leap, weekday};
@@ -39,8 +40,16 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 /// The days of a 400-year era, after which the calendar's dates and
-/// weekdays repeat.
-const ERA: i64 = 146_097;
+/// weekdays repeat: a walk through dates that has met no day it looks
+/// for within one era will meet none, as a recurrence that names no day
+/// the calendar holds does not.
+///
+/// ```rust
+/// use lunarlight_calendar::{ERA, days};
+///
+/// assert_eq!(days(2400, 1, 1) - days(2000, 1, 1), ERA);
+/// ```
+pub const ERA: i64 = 146_097;
 
 /// The days from 1 March of the year 0 to 1 January 1970.
 const EPOCH: i64 = 719_468;

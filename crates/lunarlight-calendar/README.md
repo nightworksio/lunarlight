@@ -11,8 +11,9 @@ algorithms. `leap` is whether a year has a 29 February, and `days_in`
 the days of a month in a year, and 0 for a month there is not: the one
 leap-year rule every component that holds a date to the calendar asks,
 `ident` a birth date in a personal number and `ical` the days a
-recurrence walks through. `weekday` is the day of
-the week a count is, Monday as 0, the one rule `ical` walks a week by.
+recurrence walks through. `weekday` is the day of the week a count
+is, Monday as 0, the one rule `ical` walks a week by, and `ERA` the
+days of 400 years, after which every date and weekday repeats.
 
 ```rust
 use lunarlight_calendar::{civil, days, days_in, leap, weekday};
