@@ -378,6 +378,13 @@ are Rust's alone (L1 `crypto`).
 Each feature of the module has a size budget, gzipped, and
 `bindings/wasm/vectors.sh` fails a build that is over its own.
 
+No engine panics on purpose, and a panic does not cross a binding's
+boundary: it is a failure of kind `fault`, the bridge's `Failure::FAULT`,
+in every language. The C ABI catches it and answers it as a failure whose
+message quotes nothing the panic said. The module cannot unwind, so a panic
+there traps, and a TypeScript package throws its `Fault` for the trap. The
+extension throws the `Error` that ext-php-rs makes of a panic it catches.
+
 #### PHP: `bindings/php`
 
 - `ext-lunarlight`, built with `ext-php-rs`. Cargo features pick the
