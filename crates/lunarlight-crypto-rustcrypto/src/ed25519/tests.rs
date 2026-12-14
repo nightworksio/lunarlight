@@ -131,37 +131,3 @@ fn what_a_lenient_verifier_takes_is_refused() {
         );
     }
 }
-
-#[test]
-fn a_coordinate_is_canonical_below_the_prime_whatever_the_sign_bit_says() {
-    let prime_less = |less: u8, sign: u8| {
-        let mut point = [0xff; ED25519_LENGTH];
-        point[0] = 0xed - less;
-        point[31] = 0x7f | sign;
-        point
-    };
-    for sign in [0, 0x80] {
-        assert!(canonical(&prime_less(1, sign)), "the prime less one");
-        assert!(!canonical(&prime_less(0, sign)), "the prime");
-        let mut most = [0xff; ED25519_LENGTH];
-        most[31] = 0x7f | sign;
-        assert!(!canonical(&most), "2^255 - 1");
-        let mut above = prime_less(0, sign);
-        above[0] = 0xee;
-        assert!(!canonical(&above), "the prime and one");
-        // The first byte is large, and a byte above it is not at its most.
-        for at in [1, 15, 30] {
-            let mut below = most;
-            below[at] = 0xfe;
-            assert!(canonical(&below), "{at}");
-        }
-        let mut below = most;
-        below[31] = 0x7e | sign;
-        assert!(canonical(&below), "the last byte");
-        let mut low = [0; ED25519_LENGTH];
-        low[0] = 0xff;
-        low[31] = sign;
-        assert!(canonical(&low));
-    }
-    assert!(canonical(&key(KEY)));
-}

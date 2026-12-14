@@ -9,42 +9,31 @@
 //! the port answers the same.
 
 use ed25519_dalek::{Signature, VerifyingKey};
-use lunarlight_crypto::ED25519_LENGTH;
+use lunarlight_crypto::{ED25519_LENGTH, ed25519_weak};
 
 /// The bytes of an Ed25519 signature: a point and a scalar.
 const SIGNATURE_LENGTH: usize = 64;
 
-/// The first byte of the field's prime, 2^255 - 19, written as a coordinate
-/// is: least byte first. Every byte after it is `0xff`, and the last `0x7f`.
-const PRIME_FIRST: u8 = 0xed;
-
 /// Whether `signature` is the signature of `message` by `key`.
 ///
-/// The library's strict check refuses a point of small order in the key or
-/// the signature, a scalar that is not reduced, and a signature's point that
-/// is not written canonically, since it compares the point's bytes. A key
-/// that is not written canonically it would take, so that is refused first.
+/// A key or a signature's point that [`ed25519_weak`] names, of small
+/// order or not written canonically, is refused first, as every
+/// implementation of the port refuses it. The library's strict check then
+/// refuses a scalar that is not reduced, and would refuse the weak points
+/// of a signature itself; a key that is not written canonically it would
+/// take.
 pub(crate) fn holds(key: &[u8; ED25519_LENGTH], message: &[u8], signature: &[u8]) -> bool {
     let Ok(signature) = <&[u8; SIGNATURE_LENGTH]>::try_from(signature) else {
         return false;
     };
-    if !canonical(key) {
+    let point = signature.get(..ED25519_LENGTH);
+    if ed25519_weak(key) || point.is_none_or(ed25519_weak) {
         return false;
     }
     VerifyingKey::from_bytes(key).is_ok_and(|key| {
         key.verify_strict(message, &Signature::from_bytes(signature))
             .is_ok()
     })
-}
-
-/// Whether the coordinate a point is written with is reduced: less than the
-/// field's prime, once the bit that carries the other coordinate's sign is
-/// taken off. One that is not is a second spelling of another point.
-pub(crate) fn canonical(point: &[u8; ED25519_LENGTH]) -> bool {
-    let [first, middle @ .., last] = point;
-    // Every byte but the first is as large as it can be, as the prime's are.
-    let full = *last & 0x7f == 0x7f && middle.iter().all(|byte| *byte == 0xff);
-    !(full && *first >= PRIME_FIRST)
 }
 
 #[cfg(test)]
