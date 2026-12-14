@@ -492,3 +492,30 @@ fn an_ml_dsa_key_has_no_jwk_to_publish() {
     let key = PublicKey::ml_dsa(KeyKind::MlDsa44, &[7; crate::ML_DSA_44_LENGTH]).unwrap();
     assert!(Jwk::public_of(key).is_none());
 }
+
+/// Bytes read as the text they are read as `serde_json` reads bytes: what
+/// is not UTF-8, in a string or out of one, is no JSON, and what is reads
+/// to the same value.
+#[test]
+fn json_is_read_from_bytes_as_serde_json_reads_bytes() {
+    let cases: [&[u8]; 8] = [
+        br#"{"kty":"oct","k":"AAAA"}"#,
+        b"{\"kty\":\"oct\",\"k\":\"\xff\"}",
+        b"{\"kty\":\"oct\",\"k\":\"\xc3\"}",
+        b"\xef\xbb\xbf{}",
+        b"{} \xff",
+        br#"{"a":"\ud800"}"#,
+        br#"[1,2.5e3,"\u00e9"]"#,
+        b"",
+    ];
+    for bytes in cases {
+        let from_bytes = serde_json::from_slice::<Value>(bytes).ok();
+        assert_eq!(read_json(bytes), from_bytes, "{bytes:?}");
+    }
+    assert_eq!(read_json(br#"{"a":1}"#), Some(serde_json::json!({"a": 1})));
+    assert_eq!(
+        reason(Jwk::read(b"{\"kty\":\"oct\",\"k\":\"\xff\"}")),
+        Reason::Json
+    );
+    assert_eq!(reason(JwkSet::read(b"{\"keys\":[\"\xff\"]}")), Reason::Json);
+}

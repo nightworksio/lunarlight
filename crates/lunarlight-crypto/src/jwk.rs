@@ -114,8 +114,8 @@ impl Jwk {
         if json.len() > MOST_TEXT_BYTES {
             return Err(KeyError::new(Reason::TooLarge).named(name));
         }
-        match serde_json::from_slice(json) {
-            Ok(Value::Object(object)) => Self::object(object, name),
+        match read_json(json) {
+            Some(Value::Object(object)) => Self::object(object, name),
             _ => Err(Reason::Json.into()),
         }
         .map_err(|error: KeyError| error.named(name))
@@ -347,8 +347,8 @@ impl JwkSet {
         if json.len() > limits.most_bytes() {
             return Err(Reason::TooLarge.into());
         }
-        let keys = match serde_json::from_slice::<Value>(json) {
-            Ok(Value::Object(mut set)) => match set.remove("keys") {
+        let keys = match read_json(json) {
+            Some(Value::Object(mut set)) => match set.remove("keys") {
                 Some(Value::Array(keys)) => keys,
                 _ => return Err(Reason::Json.into()),
             },
@@ -587,6 +587,15 @@ fn required(object: &mut Map<String, Value>, name: &str) -> Result<Zeroizing<Vec
 /// The bytes a zeroing buffer holds, moved out of it and not copied.
 fn moved(mut bytes: Zeroizing<Vec<u8>>) -> Vec<u8> {
     std::mem::take(&mut *bytes)
+}
+
+/// The JSON value `bytes` hold, read as the text they are. What
+/// `serde_json` reads from bytes is UTF-8 throughout, so this reads what
+/// it reads from them; read from text, a key, a set and a token share the
+/// reader of JSON a binding carries for the text it is handed, and a build
+/// carries no second one for bytes.
+pub(crate) fn read_json(bytes: &[u8]) -> Option<Value> {
+    serde_json::from_str(std::str::from_utf8(bytes).ok()?).ok()
 }
 
 #[cfg(test)]

@@ -49,7 +49,7 @@ use serde_json::{Map, Value};
 use crate::algorithm::Algorithm;
 use crate::base64url::{decode_base64url, encode_base64url};
 use crate::error::CryptoError;
-use crate::jwk::{Jwk, JwkSet};
+use crate::jwk::{Jwk, JwkSet, read_json};
 use crate::port::{Signer, Verifier};
 use crate::private::{SigningKey, VerifyingKey};
 use crate::public::MOST_RSA_BITS;
@@ -228,7 +228,7 @@ impl<'a> Compact<'a> {
             return Err(JwsError::Malformed);
         };
         let decoded = |part: &str| decode_base64url(part).ok_or(JwsError::Malformed);
-        let Ok(Value::Object(header)) = serde_json::from_slice(&decoded(head)?) else {
+        let Some(Value::Object(header)) = read_json(&decoded(head)?) else {
             return Err(JwsError::Malformed);
         };
         // A key is named by text alone (RFC 7515, section 4.1.4): a `kid`
@@ -297,8 +297,8 @@ impl<'a> Compact<'a> {
         if self.signature.is_empty() {
             return Err(JwsError::Malformed);
         }
-        match serde_json::from_slice(&self.payload) {
-            Ok(Value::Object(claims)) => Ok(claims),
+        match read_json(&self.payload) {
+            Some(Value::Object(claims)) => Ok(claims),
             _ => Err(JwsError::Malformed),
         }
     }
