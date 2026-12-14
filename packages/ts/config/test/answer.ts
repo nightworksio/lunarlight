@@ -3,7 +3,15 @@
 
 import { Options as YamlOptions } from '@nightworksio/lunarlight-yaml';
 
-import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
+import {
+    type Fields,
+    fields,
+    hexBytes,
+    list,
+    number,
+    optional,
+    text,
+} from '../../tools/vectors.ts';
 import {
     ConfigError,
     dotted,
@@ -187,11 +195,7 @@ function typedOf(json: unknown): IniValue {
         case 'kept':
             return IniValue.kept(text(held));
         case 'bytes_hex':
-            return IniValue.bytes(
-                Uint8Array.from(text(held).match(/../gu) ?? [], (pair) =>
-                    Number.parseInt(pair, 16),
-                ),
-            );
+            return IniValue.bytes(hexBytes(held));
         case 'list':
             return IniValue.list(list(held).map(typedOf));
         case 'rect':
