@@ -15,13 +15,7 @@ import {
     once,
     screenIdToken,
 } from '../src/index.ts';
-import {
-    LEEWAY,
-    MOST_PATTERN_BYTES,
-    TOKEN_ALGORITHMS,
-    matches,
-    rulesOf,
-} from '../src/id-token.ts';
+import { LEEWAY, MOST_PATTERN_BYTES, TOKEN_ALGORITHMS, matches, rulesOf } from '../src/id-token.ts';
 import { FEWEST_RSA_BITS, MOST, SKEW } from '../src/openid.ts';
 
 const RSA = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };

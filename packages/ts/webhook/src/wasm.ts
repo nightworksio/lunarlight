@@ -174,7 +174,10 @@ export async function verify(scheme: Vendor | Scheme, delivery: Delivery): Promi
         method: delivery.sent?.method,
         url: delivery.sent?.url,
     };
-    return kept(under, through(() => asked.verify(JSON.stringify(request), body, secrets)));
+    return kept(
+        under,
+        through(() => asked.verify(JSON.stringify(request), body, secrets)),
+    );
 }
 
 /**
@@ -249,7 +252,10 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
         issuers: delivery.issuers,
         now: told(delivery.clock),
     };
-    return kept(SCHEME, through(() => asked.verifyToken(JSON.stringify(request), secrets)));
+    return kept(
+        SCHEME,
+        through(() => asked.verifyToken(JSON.stringify(request), secrets)),
+    );
 }
 
 /**
