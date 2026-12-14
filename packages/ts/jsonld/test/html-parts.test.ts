@@ -1,0 +1,303 @@
+// The parts the HTML reader is built of, each held to what WHATWG writes: the tokens a page is cut
+// into, the document types that put a page in quirks mode, the sets of element names the tree
+// builder reads, and the character references a text holds.
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { describe, expect, test } from 'vitest';
+
+import { unescape } from '../src/html/decode.ts';
+import { isLegacy, namedCharacters } from '../src/html/entities.ts';
+import { isSpace, rawEnd, token } from '../src/html/lex.ts';
+import {
+    breaksOut,
+    closesP,
+    endsInScope,
+    folded,
+    isBoundary,
+    isHeadContent,
+    isImplied,
+    isSection,
+    isSpecial,
+    isTablePart,
+    isVoid,
+    type Raw,
+    rawOf,
+} from '../src/html/names.ts';
+import { quirky } from '../src/html/quirks.ts';
+import { PageStop } from '../src/stop.ts';
+
+describe('tokens', () => {
+    /** The token at `at` of `html`, as what it is and where it ends. */
+    function kind(html: string, at: number, cdata: boolean): string {
+        const read = token(utf8(html), at, cdata);
+        switch (read.kind) {
+            case 'text':
+                return `text ${String(read.start)}..${String(read.end)}`;
+            case 'start':
+            case 'end': {
+                const { name, start, end, slash } = read.tag;
+                return `${read.kind} ${name} ${String(start)}..${String(end)} ${String(slash)}`;
+            }
+            case 'doctype':
+                return `doctype ..${String(read.end)} ${read.inner}`;
+            case 'comment':
+            case 'cdata':
+            case 'stray':
+                return `${read.kind} ..${String(read.end)}`;
+            case 'eof':
+                return 'eof';
+        }
+    }
+
+    test('each token says where it ends', () => {
+        for (const [html, at, said] of [
+            ['a<b>', 0, 'text 0..1'],
+            ['a<b>', 1, 'start b 1..4 false'],
+            ['a<b>', 4, 'eof'],
+            ['a < b <', 0, 'text 0..7'],
+            ['<br/>', 0, 'start br 0..5 true'],
+            ['<br / >', 0, 'start br 0..7 false'],
+            ['</p >', 0, 'end p 0..5 false'],
+            ["</p a='>'>", 0, 'end p 0..10 false'],
+            ['</>x', 0, 'stray ..3'],
+            ['<!--a-->', 0, 'comment ..8'],
+            ['<!-->', 0, 'comment ..5'],
+            ['<!--->', 0, 'comment ..6'],
+            ['<!--a--', 0, 'comment ..7'],
+            ['<?a>b', 0, 'comment ..4'],
+            ['</ a>b', 0, 'comment ..5'],
+            ['<!a', 0, 'comment ..3'],
+            ['<!DocType  html >', 0, 'doctype ..17 html '],
+            ['<!doctype', 0, 'doctype ..9 '],
+            ['<![CDATA[a]]>', 0, 'cdata ..13'],
+            ['<![CDATA[a', 0, 'cdata ..10'],
+            ['<![CDATA[a]]>', 1, 'text 1..13'],
+        ] as const) {
+            const cdata = html.includes('CDATA') && at === 0;
+            expect(kind(html, at, cdata), html).toBe(said);
+        }
+        expect(kind('<![CDATA[a]]>', 0, false)).toBe('comment ..13');
+    });
+
+    test('a tag the page ends in is refused at its start', () => {
+        for (const html of ['<a', '<a ', '<a b', '<a b=', '<a b="', '<a b=c', '<a/', 'x<a']) {
+            const at = html.indexOf('<');
+            expect(() => token(utf8(html), at, false), html).toThrow(PageStop);
+            try {
+                token(utf8(html), at, false);
+            } catch (error) {
+                expect([(error as PageStop).kind, (error as PageStop).at], html).toEqual([
+                    'syntax',
+                    at,
+                ]);
+            }
+        }
+    });
+
+    test('an attribute is read as a browser reads it', () => {
+        const read = token(utf8('<a b c=d e = \'f\' =g h="i"j k="&amp;&copy=1">'), 0, false);
+        expect(read.kind === 'start' ? read.tag.attributes : []).toEqual([
+            { name: 'b', value: '' },
+            { name: 'c', value: 'd' },
+            { name: 'e', value: 'f' },
+            { name: '=g', value: '' },
+            { name: 'h', value: 'i' },
+            { name: 'j', value: '' },
+            { name: 'k', value: '&&copy=1' },
+        ]);
+        const unquoted = token(utf8('<input value={{ $v }}>'), 0, false);
+        expect(
+            unquoted.kind === 'start' ? unquoted.tag.attributes.map(({ name }) => name) : [],
+        ).toEqual(['value', '$v', '}}']);
+    });
+
+    test('raw text ends at the end tag of its element', () => {
+        const end = (html: string, raw: Raw, name: string): number =>
+            rawEnd(utf8(html), 0, raw, name);
+        expect(end('a</sty></style x>', 'text', 'style')).toBe(7);
+        expect(end('a</STYLE>', 'escapable', 'style')).toBe(1);
+        expect(end('a</style', 'text', 'style')).toBe(8);
+        expect(end('a</stylex>', 'text', 'style')).toBe(10);
+        expect(end('a</style>', 'plain', 'plaintext')).toBe(9);
+        expect(end('<!--</script>', 'script', 'script')).toBe(4);
+        expect(end('<!--<script></script>-->x</script>', 'script', 'script')).toBe(25);
+        expect(end('x<!--', 'script', 'script')).toBe(5);
+        expect(isSpace(0x0c) && !isSpace(0x78)).toBe(true);
+    });
+});
+
+describe('document types', () => {
+    test('a document type of HTML is not quirky', () => {
+        for (const inner of [
+            'html',
+            'HTML',
+            'html SYSTEM "about:legacy-compat"',
+            'html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" ' +
+                '"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"',
+            'html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "x.dtd"',
+            'html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" ' +
+                '"http://www.w3.org/TR/html4/loose.dtd"',
+            'html PUBLIC "-//W3C//DTD HTML 4.01//EN"',
+            "html PUBLIC '-//W3C//DTD HTML 4.01//EN' 'x' trailing",
+            'html PUBLIC"x""y"',
+            "html\tsystem\n'b'",
+        ]) {
+            expect(quirky(inner), inner).toBe(false);
+        }
+    });
+
+    test('an old or odd document type is quirky', () => {
+        for (const inner of [
+            '',
+            'svg',
+            'html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN"',
+            'html PUBLIC "-//W3C//DTD HTML 4.01 Frameset//EN"',
+            'html PUBLIC "-//W3C//DTD HTML 3.2 Final//EN"',
+            'html PUBLIC "-//IETF//DTD HTML//EN" "x"',
+            'html PUBLIC "HTML"',
+            'html PUBLIC "-/W3C/DTD HTML 4.0 Transitional/EN"',
+            'html SYSTEM "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd"',
+            'html PUBLIC',
+            'html PUBLIC x',
+            'html PUBLIC "x',
+            'html PUBLIC "x" y',
+            'html SYSTEM',
+            'html SYSTEM x',
+            'html other',
+            'html éxtras',
+        ]) {
+            expect(quirky(inner), inner).toBe(true);
+        }
+    });
+});
+
+describe('names', () => {
+    test('a name is folded to lower case, and one too long to be treated apart is empty', () => {
+        expect(folded('TaBlE', 5)).toBe('table');
+        expect(folded('annotation-XML', 14)).toBe('annotation-xml');
+        expect(folded('éT', 3)).toBe('ét');
+        expect(folded('abcdefghijklmnop', 16)).toBe('abcdefghijklmnop');
+        expect(folded('abcdefghijklmnopq', 17)).toBe('');
+        expect(isSpecial(folded('my-long-custom-element', 22), 'html')).toBe(false);
+    });
+
+    test('the sets hold what WHATWG lists', () => {
+        expect(isVoid('br') && isVoid('image') && !isVoid('p')).toBe(true);
+        expect(['noscript', 'title', 'script', 'plaintext', 'div'].map(rawOf)).toEqual([
+            'text',
+            'escapable',
+            'script',
+            'plain',
+            undefined,
+        ]);
+        expect(isSpecial('div', 'html') && !isSpecial('span', 'html')).toBe(true);
+        expect(isSpecial('mi', 'math') && !isSpecial('mi', 'svg')).toBe(true);
+        expect(isSpecial('foreignobject', 'svg')).toBe(true);
+        expect(isBoundary('annotation-xml', 'math') && !isBoundary('div', 'html')).toBe(true);
+        expect(closesP('h3') && closesP('ul') && !closesP('table')).toBe(true);
+        expect(endsInScope('div') && endsInScope('select')).toBe(true);
+        expect(endsInScope('p') || endsInScope('h1') || endsInScope('b')).toBe(false);
+        expect(isImplied('rtc') && !isImplied('td')).toBe(true);
+        expect(isHeadContent('meta') && !isHeadContent('div')).toBe(true);
+        expect(isTablePart('col') && !isTablePart('table')).toBe(true);
+        expect(isSection('thead') && !isSection('tr')).toBe(true);
+        expect(breaksOut('h6', false) && breaksOut('var', false)).toBe(true);
+        expect(breaksOut('font', true) && !breaksOut('font', false)).toBe(true);
+        expect(breaksOut('g', true)).toBe(false);
+    });
+});
+
+describe('references', () => {
+    test('a name HTML gives a character is told from one it does not', () => {
+        for (const name of ['amp', 'AMP', 'copy', 'nbsp', 'lt', 'notin']) {
+            expect(namedCharacters(name), name).toBeDefined();
+        }
+        expect(namedCharacters('CounterClockwiseContourIntegral')).toBe('\u2233');
+        for (const name of ['', 'Amp', 'mystery', 'amp;', '&amp', 'copyx', '#38', 'x26']) {
+            expect(namedCharacters(name), name).toBeUndefined();
+        }
+        expect(isLegacy('amp') && isLegacy('copy') && !isLegacy('hellip')).toBe(true);
+    });
+
+    test('a reference is read with its semicolon, or as one of the few without', () => {
+        // Each text, whether in a value, and how much of it the reference is and what it says;
+        // nothing where the `&` is only itself.
+        const cases: readonly (readonly [string, boolean, number | undefined, string])[] = [
+            ['&amp;', false, 5, '&'],
+            ['&amp', false, 4, '&'],
+            ['&nbsp;x', false, 6, '\u00a0'],
+            ['&hellip;', false, 8, '\u2026'],
+            ['&hellip', false, undefined, ''],
+            ['&notit;', false, 4, '\u00ac'],
+            ['&notin;', false, 7, '\u2209'],
+            ['&AMP;', false, 5, '&'],
+            ['&Amp;', false, undefined, ''],
+            ['&CounterClockwiseContourIntegral;', false, 33, '\u2233'],
+            ['&CounterClockwiseContourIntegralX;', false, undefined, ''],
+            [`&amp${'x'.repeat(40)};`, false, 4, '&'],
+            [`&amp${'x'.repeat(40)};`, true, undefined, ''],
+            ['&bne;', false, 5, '=\u20e5'],
+            ['&copy=2', true, undefined, ''],
+            ['&copyx', true, undefined, ''],
+            ['&copy9', true, undefined, ''],
+            ['&copy 2', true, 5, '\u00a9'],
+            ['&copy', true, 5, '\u00a9'],
+            ['&copy;=2', true, 6, '\u00a9'],
+            ['&copy=2', false, 5, '\u00a9'],
+            ['&#65;', false, 5, 'A'],
+            ['&#65', false, 4, 'A'],
+            ['&#x41;', false, 6, 'A'],
+            ['&#X41', false, 5, 'A'],
+            ['&#xfF;', false, 6, '\u00ff'],
+            ['&#0;', false, 4, '\ufffd'],
+            ['&#xD800;', false, 8, '\ufffd'],
+            ['&#x10FFFF;', false, 10, '\u{10FFFF}'],
+            ['&#x110000;', false, 10, '\ufffd'],
+            ['&#99999999999999999999;', false, 23, '\ufffd'],
+            ['&#128;', false, 6, '\u20ac'],
+            ['&#x9F;', false, 6, '\u0178'],
+            ['&#x81;', false, 6, '\u0081'],
+            ['&#13;', false, 5, '\r'],
+            ['&#1a', false, 3, '\u0001'],
+        ];
+        for (const [text, attribute, length, said] of cases) {
+            const read = length === undefined ? text : said + text.slice(length);
+            expect(unescape(text, attribute), text).toBe(read);
+        }
+        for (const text of ['&', '&;', '& x', '&foo;', '&#', '&#;', '&#x', '&#x;', '&#xg', '&é;']) {
+            expect(unescape(text), text).toBe(text);
+        }
+    });
+
+    test('a number from 128 to 159 is the character Windows-1252 gives it', () => {
+        const windows =
+            '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008DŽ\u008F\u0090‘’“”•–—˜™š›œ\u009DžŸ';
+        [...windows].forEach((char, index) => {
+            expect(unescape(`&#${String(0x80 + index)};`), String(0x80 + index)).toBe(char);
+        });
+        expect(unescape('&#127;&#160;')).toBe('\u007f\u00a0');
+    });
+
+    test('a text says what HTML reads between tags', () => {
+        for (const [raw, said] of [
+            ['Tom &amp; Jerry', 'Tom & Jerry'],
+            ['&quot;a&quot;', '"a"'],
+            ['&lt;b&gt;', '<b>'],
+            ['&amp &copy2026', '& \u00a92026'],
+            ['&#38;&#x26;&#X26;', '&&&'],
+            ['&#150;', '\u2013'],
+            ['&mystery; & &#; &#x;', '&mystery; & &#; &#x;'],
+            ['a\r\nb\rc\nd', 'a\nb\nc\nd'],
+            ['a&#13;b', 'a\rb'],
+            ['', ''],
+            [
+                '&nbsp;&copy;&amp;&lt; &notit; &notin; &copy 2024 &foo; & &#169;&#xA9;&#Xa9 ' +
+                    '&#x; &#; &#0; &#128; &#129; &#xD800; &#1114112; &#99999999999; ' +
+                    '&NotEqualTilde;',
+                '\u00a0\u00a9&< \u00acit; \u2209 \u00a9 2024 &foo; & \u00a9\u00a9\u00a9 &#x; &#; ' +
+                    '\ufffd \u20ac \u0081 \ufffd \ufffd \ufffd \u2242\u0338',
+            ],
+        ] as const) {
+            expect(unescape(raw), raw).toBe(said);
+        }
+    });
+});
