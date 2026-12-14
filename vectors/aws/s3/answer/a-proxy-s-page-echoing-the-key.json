@@ -1,0 +1,15 @@
+{
+  "component": "aws",
+  "case": "s3/answer/a-proxy-s-page-echoing-the-key",
+  "input": {
+    "s3_answer": {
+      "operation": "put",
+      "status": 502,
+      "body": "<html><body><h1>502 Bad Gateway</h1><p>PUT /media/photos/ada-passport.jpg</p></body></html>"
+    }
+  },
+  "expect": {
+    "error": "refused",
+    "status": 502
+  }
+}

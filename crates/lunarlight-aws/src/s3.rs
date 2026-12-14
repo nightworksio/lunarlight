@@ -40,8 +40,7 @@ pub const SERVICE_ID: &str = "S3";
 pub const MOST_KEY_BYTES: usize = 1024;
 
 /// The most bytes of a refusal that are read: S3's error document is a few
-/// hundred bytes, so this reads its code and its message whole, and a
-/// page a proxy answered with in part.
+/// hundred bytes, so this reads its code and its message whole.
 pub const MOST_REFUSAL_BYTES: usize = 8 * 1024;
 
 /// The most characters of what a refusal says that its error quotes. A
@@ -251,35 +250,38 @@ pub fn done(response: &Response) -> Result<(), S3Error> {
     }
 }
 
-/// Whether a `404` says the key is not there: it names `NoSuchKey`, or no
-/// code at all.
+/// Whether a `404` says the key is not there: its error document names
+/// `NoSuchKey`, or no code at all.
 fn absent(response: &Response) -> bool {
     let text = response.body.as_deref().map(said).unwrap_or_default();
-    code(&text).is_none_or(|code| code == NO_SUCH_KEY)
+    document(&text)
+        .and_then(code)
+        .is_none_or(|code| code == NO_SUCH_KEY)
 }
 
-/// The refusal `response` is: its status, the code its error document
-/// names, and what it says, from its `Message`, or the body itself where
-/// it is no error document, withheld before it is cut to [`MOST_SAID`]
-/// characters.
+/// The refusal `response` is: its status, and the code S3's error
+/// document names and what its `Message` says, withheld and cut to
+/// [`MOST_SAID`] characters. A body that is no such document is quoted
+/// not at all: a page a proxy answered with may echo the request, and so
+/// the key.
 fn refusal(response: &Response) -> S3Error {
     let mut refused = S3Error::new(S3Kind::Refused);
     refused.status = Some(response.status);
-    let Some(body) = response.body.as_deref().filter(|body| !body.is_empty()) else {
+    let text = response.body.as_deref().map(said).unwrap_or_default();
+    let Some(document) = document(&text) else {
         return refused;
     };
-    let text = said(body);
-    refused.code = code(&text).map(str::to_owned);
-    let named = refused.code.is_some();
-    let quoted = match element(&text, "Message") {
-        Some(message) => message,
-        // An error document that names its code and says nothing more has
-        // said what it had to.
-        None if named => return refused,
-        None => text.as_str(),
-    };
-    refused.said = Some(Quoted::excerpt(quoted, MOST_SAID));
+    refused.code = code(document).map(str::to_owned);
+    refused.said = element(document, "Message")
+        .filter(|message| !message.is_empty())
+        .map(|message| Quoted::excerpt(message, MOST_SAID));
     refused
+}
+
+/// What S3's error document in `text` holds, between its `<Error>` and
+/// its `</Error>`, where `text` is one.
+fn document(text: &str) -> Option<&str> {
+    element(text, "Error")
 }
 
 /// At most [`MOST_REFUSAL_BYTES`] of `body`, read as UTF-8.
@@ -381,8 +383,8 @@ impl S3Error {
         self.code.as_deref()
     }
 
-    /// What a refusal said, at most [`MOST_SAID`] characters of it with
-    /// every credential withheld.
+    /// What a refusal's error document said in its `Message`, at most
+    /// [`MOST_SAID`] characters of it with every credential withheld.
     #[must_use]
     pub const fn said(&self) -> Option<&Quoted> {
         self.said.as_ref()

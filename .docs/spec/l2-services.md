@@ -56,8 +56,10 @@ whose work is another service's requests and answers; the others are in
   answer within the bound, a `404` that names no code but `NoSuchKey`
   being a key that is not there and `NoSuchBucket` a refusal; `found`
   and `done` read the others. A refusal is told by its status and the
-  code its error document names, and what S3 said is quoted withheld,
-  cut to `MOST_SAID` characters. Each is signed under `Rules::S3`.
+  code its error document names, and what its `Message` says is quoted
+  withheld, cut to `MOST_SAID` characters; nothing of a body that is no
+  such document is, as a proxy's page may echo the key. Each is signed
+  under `Rules::S3`.
 - `lambda`: the HTTP payload 2.0 a function URL or an API Gateway HTTP API
   hands a function, read into a `RequestPayload` within `Limits` (6 MiB,
   the most Lambda hands a function it waits for, and 128 deep), its

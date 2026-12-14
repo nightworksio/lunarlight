@@ -11,6 +11,7 @@
   "expect": {
     "error": "refused",
     "status": 404,
-    "code": "NoSuchBucket"
+    "code": "NoSuchBucket",
+    "said": "The specified bucket does not exist"
   }
 }

@@ -484,7 +484,8 @@ mod runner {
         }))
     }
 
-    /// An answer read, a refusal with its status and the code it names.
+    /// An answer read, a refusal with its status, the code it names and
+    /// what it says.
     fn s3_answer(answered: &AnsweredObject) -> Result<Json, Json> {
         let mut response = Response::new(answered.status, Headers::new(), "");
         response.body = answered.body.clone().map(String::into_bytes);
@@ -503,6 +504,9 @@ mod runner {
             }
             if let Some(code) = error.code() {
                 refused["code"] = json!(code);
+            }
+            if let Some(said) = error.said() {
+                refused["said"] = json!(said.as_str());
             }
             refused
         })

@@ -11,6 +11,7 @@
   "expect": {
     "error": "refused",
     "status": 503,
-    "code": "SlowDown"
+    "code": "SlowDown",
+    "said": "Please reduce your request rate."
   }
 }

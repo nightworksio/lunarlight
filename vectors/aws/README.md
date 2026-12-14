@@ -223,15 +223,21 @@ has a segment that is `.` or `..`.
 where the key holds none; for `head`, `found`; and for `put` and `delete`,
 `done`, `true`.
 
+A body names a code and says something only where it is S3's error
+document: what is between its first `<Error>` and the `</Error>` after
+it. Its code is the text between the first `<Code>` in it and the
+`</Code>` after it, where that is 1 to 64 ASCII letters and digits, and
+what it says the text of its `<Message>`, where that is not empty. A
+body that is no error document, such as a proxy's page, says nothing.
+
 A `404` to `get` is a key that is not there unless its body names a code
-other than `NoSuchKey`, the code being the text between the first
-`<Code>` and the `</Code>` after it, where that is 1 to 64 ASCII letters
-and digits; a `404` to `head` is one whatever it says, as an answer to
-`HEAD` has no body. Any status from 200 to 299 is a success.
+other than `NoSuchKey`; a `404` to `head` is one whatever it says, as an
+answer to `HEAD` has no body. Any status from 200 to 299 is a success.
 
 The kinds are `refused`, for any other status, with `status` beside it,
-and `code` where the body names one; and `too_large`, for an object of
-`get` longer than `most`, or longer than was read.
+`code` where the body names one, and `said` where it says something; and
+`too_large`, for an object of `get` longer than `most`, or longer than
+was read.
 
 ## Where the cases come from
 

@@ -174,12 +174,23 @@ fn a_write_or_a_removal_is_done_or_refused() {
 
 #[test]
 fn a_refusal_says_what_it_can_and_withholds_a_credential() {
-    let page = done(&answer(502, "<html><body>Bad Gateway</body></html>")).unwrap_err();
-    assert_eq!(page.code(), None);
-    assert_eq!(
-        page.said().map(Quoted::as_str),
-        Some("<html><body>Bad Gateway</body></html>")
-    );
+    // A proxy's page may echo the key: none of it is quoted.
+    let page = done(&answer(
+        502,
+        "<html><body>PUT /photos/ada.jpg</body></html>",
+    ))
+    .unwrap_err();
+    assert_eq!((page.code(), page.said()), (None, None));
+    assert_eq!(page.to_string(), "S3 answered 502");
+    let outside = "<html><Code>InternalError</Code><Message>/photos/ada.jpg</Message></html>";
+    let outside = done(&answer(500, outside)).unwrap_err();
+    assert_eq!((outside.code(), outside.said()), (None, None));
+    let empty = "<Error><Code>InternalError</Code><Message></Message></Error>";
+    let empty = done(&answer(500, empty)).unwrap_err();
+    assert_eq!((empty.code(), empty.said()), (Some("InternalError"), None));
+    let mut dropped = answer(500, "");
+    dropped.body = None;
+    assert_eq!(done(&dropped).unwrap_err().to_string(), "S3 answered 500");
     let bare = done(&answer(500, "<Error><Code>InternalError</Code></Error>")).unwrap_err();
     assert_eq!((bare.code(), bare.said()), (Some("InternalError"), None));
     let odd = done(&answer(400, "<Error><Code>Not a code</Code></Error>")).unwrap_err();

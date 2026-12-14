@@ -11,6 +11,7 @@
   "expect": {
     "error": "refused",
     "status": 403,
-    "code": "AccessDenied"
+    "code": "AccessDenied",
+    "said": "Access Denied"
   }
 }
