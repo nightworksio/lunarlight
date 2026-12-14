@@ -1,7 +1,8 @@
 // The main module of a Worker served by lunarlight-moth-workers: the
 // application's glue, as `wasm-bindgen --target web --out-name app` writes
 // it, instantiated once for the isolate, and each event the runtime hands
-// the Worker handed on to it.
+// the Worker handed on to it, with the event's context, whose `waitUntil`
+// keeps the isolate running for the work after an answer.
 import { DurableObject, WorkflowEntrypoint } from "cloudflare:workers";
 import * as app from "./app.js";
 import module from "./app_bg.wasm";
@@ -48,15 +49,15 @@ export class Flow extends WorkflowEntrypoint {
 }
 
 export default {
-  fetch(request, env) {
-    return app.workerFetch(request, env);
+  fetch(request, env, ctx) {
+    return app.workerFetch(request, env, ctx);
   },
 
-  scheduled(event, env) {
-    return app.workerScheduled(event, env);
+  scheduled(event, env, ctx) {
+    return app.workerScheduled(event, env, ctx);
   },
 
-  queue(batch, env) {
-    return app.workerQueue(batch, env);
+  queue(batch, env, ctx) {
+    return app.workerQueue(batch, env, ctx);
   },
 };

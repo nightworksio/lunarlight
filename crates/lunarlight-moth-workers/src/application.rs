@@ -4,14 +4,15 @@
 use std::time::SystemTime;
 
 use http::{HeaderMap, Request};
-use lunarlight_moth::{App, JobError, Level, Line, Response, Taken};
+use lunarlight_moth::{App, JobError, Level, Line, Response, Taken, Then};
 use lunarlight_moth_queue::{AppQueues, Queues};
 use lunarlight_moth_workflow::{AppWorkflows, Workflows};
 use lunarlight_port::Boxed;
 
 /// What a Worker asks of its application: a request's body read and the
 /// request answered, the consumers of its queues, its workflows, its jobs
-/// due and fired, and a line of the host's own through its redactor.
+/// due and fired, the work it does once it has answered, and a line of the
+/// host's own through its redactor.
 ///
 /// An isolate keeps one application for all its events, and the code that
 /// takes an event is no generic of the application's context, as the
@@ -40,6 +41,10 @@ pub(crate) trait Application {
 
     /// The run of the job `name` for the instant `due`.
     fn fire(&self, name: &str, due: SystemTime) -> Boxed<'static, Result<(), JobError>>;
+
+    /// The work it does once it has answered, `then` saying whether the
+    /// isolate goes on once it is done.
+    fn afterwards(&self, then: Then) -> Option<Boxed<'static, ()>>;
 }
 
 impl<C: Send + Sync + 'static> Application for App<C> {
@@ -72,6 +77,10 @@ impl<C: Send + Sync + 'static> Application for App<C> {
 
     fn fire(&self, name: &str, due: SystemTime) -> Boxed<'static, Result<(), JobError>> {
         Box::pin(App::fire(self, name, due))
+    }
+
+    fn afterwards(&self, then: Then) -> Option<Boxed<'static, ()>> {
+        App::afterwards(self, then)
     }
 }
 

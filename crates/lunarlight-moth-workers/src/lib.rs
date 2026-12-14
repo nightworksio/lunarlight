@@ -123,6 +123,16 @@
 //! throws, naming the jobs that failed, so that the platform counts it as
 //! failed; the application logged each failure as it happened.
 //!
+//! # Work after an answer
+//!
+//! Once a request is answered, a cron trigger's jobs have run or a batch
+//! of messages is handled, the work the application does once it has
+//! answered, `lunarlight_moth::App::afterwards`, is handed to the event's
+//! `waitUntil`, which keeps the isolate running until it is done; as all
+//! that is held, as the platform may evict an isolate once its events are
+//! done. A Durable Object begins it beside the answer, as an object runs
+//! until the work it began is done.
+//!
 //! # Queues
 //!
 //! A batch Workers Queues hand the Worker is consumed by the application's
@@ -248,9 +258,9 @@ pub use crate::sender::WorkersQueues;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::workflows::WorkersWorkflows;
 pub use lunarlight_clock::SystemClock;
-pub use lunarlight_rand::SystemRandom;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use lunarlight_files_r2 as files_r2;
+pub use lunarlight_rand::SystemRandom;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use lunarlight_store_d1 as d1;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
@@ -310,11 +320,12 @@ macro_rules! serve {
         pub async fn __lunarlight_moth_workers_fetch(
             request: $crate::__private::web_sys::Request,
             env: $crate::__private::wasm_bindgen::JsValue,
+            ctx: $crate::__private::worker_sys::Context,
         ) -> ::core::result::Result<
             $crate::__private::web_sys::Response,
             $crate::__private::wasm_bindgen::JsValue,
         > {
-            $crate::__private::fetch($build, &request, env).await
+            $crate::__private::fetch($build, &request, env, &ctx).await
         }
 
         /// The Worker's `scheduled`: the application's jobs that fell due.
@@ -327,8 +338,9 @@ macro_rules! serve {
         pub async fn __lunarlight_moth_workers_scheduled(
             event: $crate::__private::worker_sys::ScheduledEvent,
             env: $crate::__private::wasm_bindgen::JsValue,
+            ctx: $crate::__private::worker_sys::Context,
         ) -> ::core::result::Result<(), $crate::__private::wasm_bindgen::JsValue> {
-            $crate::__private::scheduled($build, &event, env).await
+            $crate::__private::scheduled($build, &event, env, &ctx).await
         }
 
         /// The Worker's `queue`: a batch, each message handed to the
@@ -342,8 +354,9 @@ macro_rules! serve {
         pub async fn __lunarlight_moth_workers_queue(
             batch: $crate::__private::worker_sys::MessageBatch,
             env: $crate::__private::wasm_bindgen::JsValue,
+            ctx: $crate::__private::worker_sys::Context,
         ) -> ::core::result::Result<(), $crate::__private::wasm_bindgen::JsValue> {
-            $crate::__private::queue($build, &batch, env).await
+            $crate::__private::queue($build, &batch, env, &ctx).await
         }
 
         /// A run of an instance of the application's workflows, which

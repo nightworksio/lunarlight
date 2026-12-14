@@ -8,21 +8,21 @@ use std::rc::Rc;
 
 use http::request::Parts;
 use js_sys::{Array, ArrayBuffer, JSON, Object as Dictionary, Promise, Reflect, Uint8Array};
-use lunarlight_moth::Taken;
+use lunarlight_moth::{Taken, Then};
 use lunarlight_moth_workflow::{InstanceId, WorkflowName};
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_store_js::{member, message as thrown_message};
 use wasm_bindgen::prelude::*;
-use wasm_bindgen_futures::{JsFuture, future_to_promise};
+use wasm_bindgen_futures::{JsFuture, future_to_promise, spawn_local};
 use worker::web_sys::{
     Headers, ReadableStream, ReadableStreamDefaultReader, Request, Response, ResponseInit,
     TransformStream, WebSocket,
 };
 use worker::worker_sys::ext::ResponseInitExt;
 use worker::worker_sys::{
-    DurableObjectNamespace, DurableObjectState, Message, MessageBatch, Queue, ScheduledEvent,
-    WebSocketPair,
+    Context, DurableObjectNamespace, DurableObjectState, Message, MessageBatch, Queue,
+    ScheduledEvent, WebSocketPair,
 };
 
 use crate::application::Application;
@@ -45,12 +45,14 @@ type Answered = Result<Response, JsValue>;
 
 /// The Worker's `fetch`: `request`, answered by the application that
 /// `build` makes, or sent on to the Durable Object that holds its
-/// connection.
+/// connection. The work the application does once it has answered is
+/// handed to `ctx`, the event's, which keeps the isolate running until it
+/// is done.
 ///
 /// # Errors
 ///
 /// What the runtime threw as the response was made.
-pub async fn fetch<C, E, F>(build: F, request: &Request, env: JsValue) -> Answered
+pub async fn fetch<C, E, F>(build: F, request: &Request, env: JsValue, ctx: &Context) -> Answered
 where
     C: Send + Sync + 'static,
     F: Fn(&Env) -> Result<Worker<C>, E> + 'static,
@@ -69,11 +71,14 @@ where
         let app = host.app.as_ref();
         return forwarded(app, &env, &forward.binding, &object, request).await;
     }
-    answered(host.app.as_ref(), head, request).await
+    let answer = answered(host.app.as_ref(), head, request).await;
+    afterwards(host.app.as_ref(), ctx);
+    answer
 }
 
 /// The Worker's `scheduled`: the jobs of the application that `build`
-/// makes that fell due since the trigger last fired.
+/// makes that fell due since the trigger last fired, and then the work the
+/// application does once they have run, handed to `ctx`.
 ///
 /// # Errors
 ///
@@ -83,6 +88,7 @@ pub async fn scheduled<C, E, F>(
     build: F,
     event: &ScheduledEvent,
     env: JsValue,
+    ctx: &Context,
 ) -> Result<(), JsValue>
 where
     C: Send + Sync + 'static,
@@ -93,15 +99,15 @@ where
         .await
         .ok_or_else(|| thrown(&Unserved::Unstarted))?;
     let at = event.scheduled_time()?;
-    fire(host.app.as_ref(), at, host.every)
-        .await
-        .map(drop)
-        .map_err(|unfired| thrown(&unfired))
+    let fired = fire(host.app.as_ref(), at, host.every).await;
+    afterwards(host.app.as_ref(), ctx);
+    fired.map(drop).map_err(|unfired| thrown(&unfired))
 }
 
 /// The Worker's `queue`: each message of `batch` handed to the consumer of
 /// its queue in the application that `build` makes, and done with as it
-/// said.
+/// said; and then the work the application does once it has handled them,
+/// handed to `ctx`.
 ///
 /// Each message is settled, and each letter sent, even after the runtime
 /// threw at one: what was decided of the others stands, and is not spent
@@ -111,7 +117,12 @@ where
 ///
 /// An error saying that the application did not start, so that the
 /// platform delivers the batch again; or the first that the runtime threw.
-pub async fn queue<C, E, F>(build: F, batch: &MessageBatch, env: JsValue) -> Result<(), JsValue>
+pub async fn queue<C, E, F>(
+    build: F,
+    batch: &MessageBatch,
+    env: JsValue,
+    ctx: &Context,
+) -> Result<(), JsValue>
 where
     C: Send + Sync + 'static,
     F: Fn(&Env) -> Result<Worker<C>, E> + 'static,
@@ -160,6 +171,7 @@ where
         });
     }
     first.keep(set_aside(&host, &env, &messages, &settled).await);
+    afterwards(host.app.as_ref(), ctx);
     first.into_result()
 }
 
@@ -214,6 +226,21 @@ where
         );
         thrown(&stopped)
     })
+}
+
+/// Hands the work `app` does once it has answered to `ctx`, which keeps
+/// the isolate running until it is done, as all that is held: the
+/// platform may evict an isolate once its events are done.
+fn afterwards(app: &dyn Application, ctx: &Context) {
+    if let Some(work) = app.afterwards(Then::Stops) {
+        let promise = future_to_promise(async move {
+            work.await;
+            Ok(JsValue::UNDEFINED)
+        });
+        // A runtime that refuses the work lets it go: nothing waits on it,
+        // and what sends it counts what was not sent.
+        ctx.wait_until(&promise).ok();
+    }
 }
 
 /// The body of a message as text: itself where it is one, nothing where it
@@ -563,7 +590,15 @@ async fn held_fetch(env: &Env, object: &Object, build: &Build, request: &Request
         Opened::Socket { tags } if upgrades(&head) => accepted(object, tags),
         Opened::Socket { .. } => unserved(Some(app), &Unserved::Unupgraded),
         Opened::Stream { tags, headers } => streamed(object, tags, headers),
-        Opened::Answer => answered(app, head, request).await,
+        Opened::Answer => {
+            let answer = answered(app, head, request).await;
+            // An object runs until the work it began is done, so the work
+            // after the answer is begun beside it.
+            if let Some(work) = app.afterwards(Then::Stops) {
+                spawn_local(work);
+            }
+            answer
+        }
     }
 }
 

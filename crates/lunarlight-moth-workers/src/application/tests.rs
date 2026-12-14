@@ -1,8 +1,10 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, UNIX_EPOCH};
 
 use jiff::tz::TimeZone;
 use lunarlight_json::{New, Node};
-use lunarlight_moth::{Fired, Limits};
+use lunarlight_moth::{After, Fired, Limits};
 use lunarlight_moth_queue::{Consumer, Failure, Message, Queue, QueueName, Received, Unfit};
 use lunarlight_moth_workflow::{Flow, Steps, Stop, Workflow, WorkflowName};
 use lunarlight_rand::Undrawn;
@@ -109,4 +111,28 @@ impl Message for Note {
     fn read(_: Node<'_>) -> Result<Self, Unfit> {
         Ok(Self)
     }
+}
+
+/// What counts the times its work was done where the isolate may stop.
+struct Counted(Arc<AtomicUsize>);
+
+impl After for Counted {
+    fn after(&self, then: Then) -> Option<Boxed<'static, ()>> {
+        let counted = Arc::clone(&self.0);
+        (then == Then::Stops).then(|| -> Boxed<'static, ()> {
+            Box::pin(async move {
+                counted.fetch_add(1, Ordering::SeqCst);
+            })
+        })
+    }
+}
+
+#[test]
+fn the_work_after_an_answer_is_the_application_s() {
+    assert!(kept().afterwards(Then::Stops).is_none());
+    let counted = Arc::<AtomicUsize>::default();
+    let app: Box<dyn Application> = Box::new(App::new(()).after(Counted(Arc::clone(&counted))));
+    assert!(app.afterwards(Then::Runs).is_none());
+    answered(app.afterwards(Then::Stops).unwrap()).unwrap();
+    assert_eq!(counted.load(Ordering::SeqCst), 1);
 }

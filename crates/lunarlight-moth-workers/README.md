@@ -125,6 +125,16 @@ how often with `Worker::every`. A firing whose jobs did not all run
 throws, naming the jobs that failed, so that the platform counts it as
 failed; the application logged each failure as it happened.
 
+## Work after an answer
+
+Once a request is answered, a cron trigger's jobs have run or a batch
+of messages is handled, the work the application does once it has
+answered, `lunarlight_moth::App::afterwards`, is handed to the event's
+`waitUntil`, which keeps the isolate running until it is done; as all
+that is held, as the platform may evict an isolate once its events are
+done. A Durable Object begins it beside the answer, as an object runs
+until the work it began is done.
+
 ## Queues
 
 A batch Workers Queues hand the Worker is consumed by the application's
