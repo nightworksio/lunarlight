@@ -3,6 +3,8 @@
 
 use std::fmt;
 
+use lunarlight_crypto::is_lower_hex;
+
 /// How many hexadecimal digits name a commit in full.
 const COMMIT_DIGITS: usize = 40;
 
@@ -215,10 +217,7 @@ impl Docker {
 
 /// Whether `text` is `digits` hexadecimal digits in lower case.
 fn lower_hex(text: &str, digits: usize) -> bool {
-    text.len() == digits
-        && text
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    text.len() == digits && is_lower_hex(text)
 }
 
 /// Why a `uses:` names nothing a runner runs.
