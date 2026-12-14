@@ -9,7 +9,7 @@ fn matched(pattern: &str, path: &str) -> (bool, usize) {
         encoded(path, true, usize::MAX).as_bytes(),
         &mut left,
     );
-    (answer.unwrap(), usize::MAX - left)
+    (answer.unwrap(), usize::MAX.checked_sub(left).unwrap())
 }
 
 #[test]

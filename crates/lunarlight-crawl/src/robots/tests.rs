@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::time::Duration;
 
 use super::*;
@@ -372,9 +373,16 @@ fn a_hostile_file_is_answered_within_its_steps_and_then_disallows() {
     // every byte of the path, and the digits it ends in are never found:
     // some 3500 steps a rule, past a million for the file.
     const RULES: usize = 400;
-    let rules: String = (0..RULES)
-        .map(|n| format!("Disallow: /{}{}{n}$\n", "a".repeat(250), "*a".repeat(8)))
-        .collect();
+    let rules = (0..RULES).fold(String::new(), |mut rules, n| {
+        writeln!(
+            rules,
+            "Disallow: /{}{}{n}$",
+            "a".repeat(250),
+            "*a".repeat(8)
+        )
+        .unwrap();
+        rules
+    });
     let text = format!("User-agent: *\n{rules}");
     let path = format!("/{}", "a".repeat(1900));
     let robots = Robots::read(&text, Limits::new());

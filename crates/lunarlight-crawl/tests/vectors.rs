@@ -96,8 +96,8 @@ mod runner {
     #[serde(deny_unknown_fields)]
     struct Asked {
         text: String,
-        #[serde(default = "success")]
-        status: Option<u16>,
+        #[serde(default)]
+        status: Status,
         agent: String,
         #[serde(default)]
         grouping: Option<String>,
@@ -106,8 +106,16 @@ mod runner {
         paths: Vec<String>,
     }
 
-    fn success() -> Option<u16> {
-        Some(200)
+    /// The status the file was answered with, `null` where it could not be
+    /// reached, and `200` where a vector names none.
+    #[derive(Deserialize)]
+    #[serde(transparent)]
+    struct Status(Option<u16>);
+
+    impl Default for Status {
+        fn default() -> Self {
+            Self(Some(200))
+        }
     }
 
     /// What a vector of `sitemap/read/` reads.
@@ -145,9 +153,9 @@ mod runner {
         serde_json::from_value(input).expect("the input is of its kind's shape")
     }
 
-    fn robots(asked: Asked) -> Json {
+    fn robots(asked: &Asked) -> Json {
         let limits = asked.limits.limits();
-        let robots = match asked.status {
+        let robots = match asked.status.0 {
             Some(status) => Robots::answered(status, &asked.text, limits),
             None => Robots::unreachable(),
         };
@@ -224,10 +232,7 @@ mod runner {
                 if let Some(priority) = written.priority {
                     entry = entry.with_priority(priority);
                 }
-                written
-                    .images
-                    .into_iter()
-                    .fold(entry, |entry, image| entry.with_image(image))
+                written.images.into_iter().fold(entry, Entry::with_image)
             })
             .collect();
         let sitemap = if asked.index {
@@ -244,7 +249,7 @@ mod runner {
     /// The answer to the vector of `case`, as a vector holds it.
     fn answer(case: &str, given: Json) -> Json {
         if case.starts_with("robots/") {
-            robots(input(given))
+            robots(&input(given))
         } else if case.starts_with("sitemap/read/") {
             read(input(given))
         } else if case.starts_with("sitemap/write/") {
