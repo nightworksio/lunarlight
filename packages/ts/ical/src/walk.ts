@@ -18,8 +18,7 @@
 // the periods it examined would pass a 400-year cycle of the calendar, and then says it was cut
 // short.
 
-import { civil, days as fromCivil, daysIn } from '@nightworksio/lunarlight-calendar';
-import { leap, weekday as sundayFirst } from '@nightworksio/lunarlight-schedule';
+import { civil, days as fromCivil, daysIn, weekday } from '@nightworksio/lunarlight-calendar';
 
 import type { Frequency, Rule } from './rule.ts';
 
@@ -53,15 +52,9 @@ export interface Ends {
     readonly pastUntil: (wall: number) => boolean;
 }
 
-/** The day of the week of the day `day` from 1970, Monday as 0. */
-export function weekdayOf(day: number): number {
-    const [year, month, date] = civil(day);
-    return (sundayFirst(year, month, date) + 6) % 7;
-}
-
 /** The days of `year`. */
 function yearLength(year: number): number {
-    return leap(year) ? 366 : 365;
+    return daysIn(year, 2) === 29 ? 366 : 365;
 }
 
 /** The `BY` parts about days, with the defaults from the start. */
@@ -91,7 +84,7 @@ class Filter {
         } else if (!named && rule.frequency === 'MONTHLY') {
             this.monthDays = [startDate];
         } else if (!named && rule.frequency === 'WEEKLY') {
-            this.days = [[weekdayOf(startDay), 0]];
+            this.days = [[weekday(startDay), 0]];
         }
     }
 
@@ -124,7 +117,7 @@ class Filter {
                 : [monthFirst, monthLast];
         const nth = Math.floor((day - first) / 7) + 1;
         const back = -(Math.floor((last - day) / 7) + 1);
-        const today = weekdayOf(day);
+        const today = weekday(day);
         return this.days.some(
             ([weekday, ordinal]) =>
                 weekday === today && (ordinal === 0 || ordinal === nth || ordinal === back),
@@ -139,7 +132,7 @@ class Filter {
     /** The first day of week 1 of `year`: the week, starting on the week's first day, that holds the 4th of January. */
     #weekOne(year: number): number {
         const fourth = fromCivil(year, 1, 4);
-        return fourth - ((weekdayOf(fourth) - this.weekStart + 7) % 7);
+        return fourth - ((weekday(fourth) - this.weekStart + 7) % 7);
     }
 
     /** Whether `day`, of the calendar year `year`, is in a week `BYWEEKNO` names, by the week's own year. */
