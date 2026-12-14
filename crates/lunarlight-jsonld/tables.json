@@ -15,7 +15,22 @@
     ]
   ],
   "HTML_DEPTH": 512,
+  "MOST_SECONDS": "9223372036854775807",
   "PAGE_BYTES": 10485760,
+  "STOP_KINDS": [
+    [
+      "too_large",
+      "the page is larger than 0 bytes"
+    ],
+    [
+      "too_deep",
+      "the page nests its elements deeper than 0"
+    ],
+    [
+      "syntax",
+      "the page ends inside a tag"
+    ]
+  ],
   "TYPE": "application/ld+json",
   "VOCABULARIES": [
     "https://schema.org/",
