@@ -7,6 +7,7 @@ use std::time::Duration;
 use lunarlight_egress::{Policy, Timeout, Unkept};
 use lunarlight_http::{Credential, Http, HttpError, Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
+use lunarlight_testkit::hosted::said;
 
 /// How long a service is waited for that never answers to the end.
 const BRIEF: Duration = Duration::from_millis(400);
@@ -23,8 +24,7 @@ pub async fn conformance<H: Http>(
     };
     match suite.run().await {
         Err(unkept) => unkept.to_string(),
-        Ok(()) if suite.failures.is_empty() => "it conforms".to_owned(),
-        Ok(()) => suite.failures.join("\n"),
+        Ok(()) => said(suite.failures.into_iter().map(Err::<(), String>)),
     }
 }
 
