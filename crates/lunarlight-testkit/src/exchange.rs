@@ -195,6 +195,22 @@ mod tests {
         assert_eq!(header(&request, "Range"), None);
     }
 
+    /// A flow that fails at its first answer.
+    struct Refusing;
+
+    impl Flow for Refusing {
+        type Output = ();
+        type Error = &'static str;
+
+        fn start(&mut self) -> Request {
+            get("https://a.example/")
+        }
+
+        fn answer(&mut self, _: Response) -> Result<Step<()>, &'static str> {
+            Err("refused")
+        }
+    }
+
     #[test]
     fn a_flow_is_driven_until_it_is_done_fails_or_is_answered_no_more() {
         let urls = ["https://a.example/1", "https://a.example/2"];
@@ -221,17 +237,6 @@ mod tests {
         let short = driven(&mut Each::<String>::new(urls), &mut answers);
         assert_eq!((short.sent.len(), short.came), (1, None));
         // A flow that fails stops there.
-        struct Refusing;
-        impl Flow for Refusing {
-            type Output = ();
-            type Error = &'static str;
-            fn start(&mut self) -> Request {
-                get("https://a.example/")
-            }
-            fn answer(&mut self, _: Response) -> Result<Step<()>, &'static str> {
-                Err("refused")
-            }
-        }
         let mut two = [response(500, &[], ""), response(500, &[], "")].into_iter();
         let failed = driven(&mut Refusing, &mut two);
         assert_eq!((failed.sent.len(), failed.came), (1, Some(Err("refused"))));
