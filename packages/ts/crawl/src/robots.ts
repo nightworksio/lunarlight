@@ -47,6 +47,18 @@ export class Rule {
     }
 }
 
+/** What was read of a robots.txt: its groups and rules, the sitemaps it names, and how much not. */
+interface Read {
+    readonly groups: readonly Group[];
+    readonly rules: readonly Rule[];
+    readonly sitemaps: readonly string[];
+    readonly cut: boolean;
+    readonly skipped: number;
+}
+
+/** What is read of a robots.txt that was not: nothing. */
+const UNREAD: Read = { groups: [], rules: [], sitemaps: [], cut: false, skipped: 0 };
+
 /** What RFC 9309 counts as white space around a record's key and value. */
 const SPACE = ' \t';
 
@@ -88,17 +100,7 @@ export class Robots {
     /** @internal */
     readonly limits: Limits;
 
-    private constructor(
-        availability: Availability,
-        limits: Limits,
-        read: {
-            readonly groups: readonly Group[];
-            readonly rules: readonly Rule[];
-            readonly sitemaps: readonly string[];
-            readonly cut: boolean;
-            readonly skipped: number;
-        } = { groups: [], rules: [], sitemaps: [], cut: false, skipped: 0 },
-    ) {
+    private constructor(availability: Availability, limits: Limits, read: Read = UNREAD) {
         this.availability = availability;
         this.limits = limits;
         this.groups = read.groups;

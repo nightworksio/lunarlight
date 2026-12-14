@@ -30,7 +30,7 @@ export const MOST_SITEMAP_BYTES = 52_428_800;
 /** The most entries of a sitemap, as the sitemap protocol has it. */
 export const MOST_ENTRIES = 50_000;
 
-/** The bounds of `Limits`, in the order its constructor takes them. */
+/** The bounds of `Limits`, in the order of the methods that set them. */
 type Bounds = [
     bytes: number,
     rules: number,
@@ -57,30 +57,16 @@ type Bounds = [
  * `new Limits()` gives the defaults, and each method that sets a bound answers new limits.
  */
 export class Limits {
-    readonly #bounds: Readonly<Bounds>;
-
-    /** @throws {RangeError} where a bound is not a whole number, or is negative */
-    constructor(
-        bytes: number = MOST_BYTES,
-        rules: number = MOST_RULES,
-        ruleBytes: number = MOST_RULE_BYTES,
-        wildcards: number = MOST_WILDCARDS,
-        pathBytes: number = MOST_PATH_BYTES,
-        steps: number = MOST_STEPS,
-        sitemapBytes: number = MOST_SITEMAP_BYTES,
-        entries: number = MOST_ENTRIES,
-    ) {
-        this.#bounds = counts(
-            bytes,
-            rules,
-            ruleBytes,
-            wildcards,
-            pathBytes,
-            steps,
-            sitemapBytes,
-            entries,
-        );
-    }
+    #bounds: Readonly<Bounds> = [
+        MOST_BYTES,
+        MOST_RULES,
+        MOST_RULE_BYTES,
+        MOST_WILDCARDS,
+        MOST_PATH_BYTES,
+        MOST_STEPS,
+        MOST_SITEMAP_BYTES,
+        MOST_ENTRIES,
+    ];
 
     /**
      * The same limits, reading at most `bytes` of a robots.txt, its byte order mark left out. The
@@ -204,6 +190,8 @@ export class Limits {
     #with(at: number, bound: number): Limits {
         const bounds: Bounds = [...this.#bounds];
         bounds[at] = bound;
-        return new Limits(...bounds);
+        const limits = new Limits();
+        limits.#bounds = counts(...bounds);
+        return limits;
     }
 }

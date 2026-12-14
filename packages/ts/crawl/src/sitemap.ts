@@ -143,15 +143,7 @@ export class Sitemap {
             throw new SitemapError('encoding', bytes, validUpTo(bytes));
         }
         const source = new Source(bytes, text);
-        let event = source.read();
-        while (!('start' in event)) {
-            event = source.read();
-        }
-        const root = event.start;
-        if (root.local !== 'urlset' && root.local !== 'sitemapindex') {
-            throw source.refused('not_a_sitemap', root.start);
-        }
-        const index = root.local === 'sitemapindex';
+        const index = source.root().local === 'sitemapindex';
         const named = index ? 'sitemap' : 'url';
         const entries: Entry[] = [];
         let skipped = 0;
@@ -310,6 +302,22 @@ class Source {
         } catch (error) {
             throw this.#xml(error as XmlRefusal);
         }
+    }
+
+    /**
+     * The root element, the first the document starts, refused where it is neither a sitemap's
+     * `urlset` nor an index's `sitemapindex`.
+     */
+    root(): XmlElement {
+        let event = this.read();
+        while (!('start' in event)) {
+            event = this.read();
+        }
+        const root = event.start;
+        if (root.local !== 'urlset' && root.local !== 'sitemapindex') {
+            throw this.refused('not_a_sitemap', root.start);
+        }
+        return root;
     }
 
     /** `element`, which was just read, read to its end. */

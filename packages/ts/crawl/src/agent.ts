@@ -48,6 +48,18 @@ function verdict(by: Exclude<By, 'matched'>): Verdict {
 }
 
 /**
+ * Whether `rule` decides over `best`, the rule that decided so far, as RFC 9309 has the most
+ * specific match decide: the one with the most bytes, and an `Allow` over a `Disallow` of as many.
+ */
+function outranks(rule: Rule, best: Rule | undefined): boolean {
+    if (best === undefined) {
+        return true;
+    }
+    const [length, bestLength] = [rule.matched.length, best.matched.length];
+    return length > bestLength || (length === bestLength && rule.allows && !best.allows);
+}
+
+/**
  * The rules of a robots.txt that apply to one crawler, from `Robots.agent`: those of the groups
  * that apply to it, in the order the file writes them.
  */
@@ -112,11 +124,7 @@ export class Agent {
                 if (matched === undefined) {
                     return verdict('spent');
                 }
-                const better =
-                    best === undefined ||
-                    rule.matched.length > best.matched.length ||
-                    (rule.matched.length === best.matched.length && rule.allows && !best.allows);
-                if (matched && better) {
+                if (matched && outranks(rule, best)) {
                     best = rule;
                 }
             }

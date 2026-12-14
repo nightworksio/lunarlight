@@ -51,16 +51,15 @@ function limitsOf(value: unknown): Limits {
         return given ?? otherwise;
     };
     const defaults = new Limits();
-    return new Limits(
-        bound('bytes', defaults.mostBytes()),
-        bound('rules', defaults.mostRules()),
-        bound('rule_bytes', defaults.mostRuleBytes()),
-        bound('wildcards', defaults.mostWildcards()),
-        bound('path_bytes', defaults.mostPathBytes()),
-        bound('steps', defaults.mostSteps()),
-        bound('sitemap_bytes', defaults.mostSitemapBytes()),
-        bound('entries', defaults.mostEntries()),
-    );
+    return defaults
+        .bytes(bound('bytes', defaults.mostBytes()))
+        .rules(bound('rules', defaults.mostRules()))
+        .ruleBytes(bound('rule_bytes', defaults.mostRuleBytes()))
+        .wildcards(bound('wildcards', defaults.mostWildcards()))
+        .pathBytes(bound('path_bytes', defaults.mostPathBytes()))
+        .steps(bound('steps', defaults.mostSteps()))
+        .sitemapBytes(bound('sitemap_bytes', defaults.mostSitemapBytes()))
+        .entries(bound('entries', defaults.mostEntries()));
 }
 
 /** What a robots.txt answered with a status says of each path asked, for one crawler. */

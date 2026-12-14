@@ -50,6 +50,18 @@ export type WriteKind = 'unwritable' | 'too_many' | 'too_large';
 /** Every kind of `WriteError`, in the order the Rust crate declares them. */
 export const WRITE_KINDS: readonly WriteKind[] = ['unwritable', 'too_many', 'too_large'];
 
+/** What a sitemap not written for `kind` says, with the entry or the limit `count` is. */
+function writeWords(kind: WriteKind, count: number): string {
+    switch (kind) {
+        case 'unwritable':
+            return `entry ${count} holds a character XML cannot hold`;
+        case 'too_many':
+            return `a sitemap holds at most ${count} entries`;
+        case 'too_large':
+            return `a sitemap is at most ${count} bytes`;
+    }
+}
+
 /**
  * Why a sitemap was not written. It names the entry at fault by where it is in the list it was
  * handed, and holds nothing of it.
@@ -71,13 +83,7 @@ export class WriteError extends Error {
 
     /** @internal */
     constructor(kind: WriteKind, count: number) {
-        super(
-            kind === 'unwritable'
-                ? `entry ${count} holds a character XML cannot hold`
-                : kind === 'too_many'
-                  ? `a sitemap holds at most ${count} entries`
-                  : `a sitemap is at most ${count} bytes`,
-        );
+        super(writeWords(kind, count));
         this.kind = kind;
         this.entry = kind === 'unwritable' ? count : undefined;
         this.limit = kind === 'unwritable' ? undefined : count;
