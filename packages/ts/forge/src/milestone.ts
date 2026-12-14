@@ -212,7 +212,8 @@ function day(written: string): string {
         throw malformed();
     }
     const [year, month, date] = parts.slice(1).map(Number) as [number, number, number];
-    if (month < 1 || month > 12 || date < 1 || date > daysIn(year, month)) {
+    // A month that is none has no days, so no date is of it.
+    if (date < 1 || date > daysIn(year, month)) {
         throw malformed();
     }
     return written;
