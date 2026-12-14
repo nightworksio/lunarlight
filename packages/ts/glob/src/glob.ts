@@ -402,10 +402,11 @@ export class Glob {
                 if (token.kind === 'rest' || (within && isRun(token))) {
                     next[at] = 1;
                 }
+                // A token of another step holds no character, and a class that takes nothing.
                 if (
-                    (token.kind === 'char' && token.character === character) ||
+                    token.character === character ||
                     (token.kind === 'one' && within) ||
-                    (token.kind === 'class' && token.class.takes(character, segments))
+                    token.class.takes(character, segments)
                 ) {
                     next[at + 1] = 1;
                 }
