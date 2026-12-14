@@ -8,7 +8,8 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_secret::Segment;
 
-use super::{Asked, Secret};
+use super::Secret;
+use crate::asked::Asked;
 use crate::entries::json_serializable;
 use crate::failure;
 

@@ -15,16 +15,14 @@
 mod text;
 mod withholder;
 
-use std::cell::RefCell;
-
 use ext_php_rs::binary::Binary;
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::{FunctionBuilder, ModuleBuilder};
-use ext_php_rs::convert::{IntoZval, IntoZvalDyn};
+use ext_php_rs::convert::IntoZval;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::{ClassFlags, DataType};
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ZendCallable, Zval};
+use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ce;
 use lunarlight_secret::REDACTED;
 
@@ -188,65 +186,5 @@ impl Secret {
         Self::made(value, secret.name().map(str::to_owned))
             .into_zval(false)
             .map_err(PhpException::from)
-    }
-}
-
-/// A callable of the application's, asked something for each piece the
-/// crate walks, and the first thing that failed as it was asked: the
-/// crate's walk cannot stop, so what failed is kept, nothing more is asked,
-/// and it is thrown once the walk is done, in place of what the walk made.
-pub(crate) struct Asked<'a> {
-    callable: ZendCallable<'a>,
-    failed: RefCell<Option<PhpException>>,
-}
-
-impl<'a> Asked<'a> {
-    /// `callable`, to be asked.
-    ///
-    /// # Errors
-    ///
-    /// A `TypeError` that says `refused` where it is no callable.
-    pub(crate) fn of(callable: &'a Zval, refused: &str) -> PhpResult<Self> {
-        let callable = ZendCallable::new(callable).map_err(|_| failure::type_error(refused))?;
-        Ok(Self {
-            callable,
-            failed: RefCell::new(None),
-        })
-    }
-
-    /// What the callable answers for `argument`, as `read` reads it, or the
-    /// default once anything failed. An answer `read` reads nothing of is a
-    /// `TypeError` that says `wanted`.
-    pub(crate) fn ask<T: Default>(
-        &self,
-        argument: &dyn IntoZvalDyn,
-        read: fn(&Zval) -> Option<T>,
-        wanted: &str,
-    ) -> T {
-        if self.failed.borrow().is_some() {
-            return T::default();
-        }
-        let answer = self.callable.try_call(vec![argument]);
-        match answer.map(|answer| read(&answer)) {
-            Ok(Some(answer)) => answer,
-            Ok(None) => self.failed(failure::type_error(wanted)),
-            Err(_) => self.failed(failure::thrown()),
-        }
-    }
-
-    /// Keeps `failed`, where nothing failed before it, and answers the
-    /// default in place of what failed.
-    pub(crate) fn failed<T: Default>(&self, failed: PhpException) -> T {
-        self.failed.borrow_mut().get_or_insert(failed);
-        T::default()
-    }
-
-    /// `answer`, or what failed first as it was made.
-    ///
-    /// # Errors
-    ///
-    /// That.
-    pub(crate) fn answered<T>(self, answer: T) -> PhpResult<T> {
-        self.failed.into_inner().map_or(Ok(answer), Err)
     }
 }

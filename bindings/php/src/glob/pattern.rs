@@ -4,9 +4,10 @@ use std::sync::Arc;
 
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ZendCallable, ZendHashTable, Zval};
+use ext_php_rs::types::{ZendHashTable, Zval};
 
 use super::{Candidate, Captures, GlobError, Options};
+use crate::asked::Asked;
 use crate::failure;
 use crate::php::whole;
 
@@ -58,19 +59,27 @@ impl Glob {
     /// a bool, and whatever `accepts` throws.
     pub fn captures(&self, path: &str, accepts: Option<&Zval>) -> PhpResult<Option<Captures>> {
         let accepts = accepts.filter(|accepts| !accepts.is_null());
-        let uncallable = failure::type_error("a glob's predicate is a callable");
-        let callable = accepts.map(ZendCallable::new).transpose().or(Err(uncallable))?;
-        let mut asked = Asked {
-            callable,
-            path: Arc::from(path),
-            answers: Vec::new(),
-            failed: None,
+        let asked = accepts
+            .map(|accepts| Asked::of(accepts, "a glob's predicate is a callable"))
+            .transpose()?;
+        // The path each candidate is of, and each answer in turn, which the
+        // captures are read back by. With no predicate a slot takes any text.
+        let candidates_of: Arc<str> = Arc::from(path);
+        let mut answers = Vec::new();
+        let found = self.0.captures_with(path, |candidate| {
+            let Some(asked) = &asked else {
+                return true;
+            };
+            let candidate = Candidate::of(&candidates_of, candidate);
+            let accepted = asked.ask(&candidate, Zval::bool, "a glob's predicate answers a bool");
+            answers.push(accepted);
+            accepted
+        });
+        let found = match asked {
+            Some(asked) => asked.answered(found)?,
+            None => found,
         };
-        let found = self.0.captures_with(path, |candidate| asked.ask(candidate));
-        if let Some(failed) = asked.failed {
-            return Err(failed);
-        }
-        Ok(found.map(|found| Captures::of(&self.0, path, &found, asked.answers)))
+        Ok(found.map(|found| Captures::of(&self.0, path, &found, answers)))
     }
 
     /// The path this glob matches whose wildcards take what `captures`
@@ -150,39 +159,5 @@ impl Glob {
     /// The glob as it is written.
     pub fn __to_string(&self) -> String {
         self.0.as_str().to_owned()
-    }
-}
-
-/// What a predicate is asked of a glob's named slots: the callable, if
-/// one is given, the path its candidates are of, each answer it gave in
-/// turn, and what it threw, after which it is asked nothing more.
-struct Asked<'a> {
-    callable: Option<ZendCallable<'a>>,
-    path: Arc<str>,
-    answers: Vec<bool>,
-    failed: Option<PhpException>,
-}
-
-impl Asked<'_> {
-    /// Whether the slot may take `candidate`: what the callable answers,
-    /// which is kept, or any text where none is given, and none once it
-    /// failed.
-    fn ask(&mut self, candidate: lunarlight_glob::Candidate<'_>) -> bool {
-        let Some(callable) = &self.callable else {
-            return true;
-        };
-        if self.failed.is_some() {
-            return false;
-        }
-        let unanswered = failure::type_error("a glob's predicate answers a bool");
-        let answer = callable.try_call(vec![&Candidate::of(&self.path, candidate)]);
-        let accepted = answer
-            .or(Err(failure::thrown()))
-            .and_then(|answer| answer.bool().ok_or(unanswered));
-        self.answers.push(accepted.as_ref().is_ok_and(|accepted| *accepted));
-        accepted.unwrap_or_else(|failed| {
-            self.failed = Some(failed);
-            false
-        })
     }
 }

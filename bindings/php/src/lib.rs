@@ -74,6 +74,8 @@
 //! principle 6). It holds it only where PHP's memory is read or written
 //! without a safe wrapper, and every block says why that is sound.
 
+#[cfg(any(feature = "glob", feature = "secret"))]
+mod asked;
 #[cfg(feature = "backoff")]
 mod backoff;
 #[cfg(any(

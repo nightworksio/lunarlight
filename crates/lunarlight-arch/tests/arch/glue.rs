@@ -25,6 +25,7 @@ use crate::held::held;
 /// and a file past its cap is split, or gives its decisions to the bridge,
 /// before its cap is raised.
 const CAPS: &[(&str, usize)] = &[
+    ("bindings/php/src/asked.rs", 150),
     ("bindings/php/src/backoff/breaker.rs", 500),
     ("bindings/php/src/backoff/bucket.rs", 350),
     ("bindings/php/src/backoff/kept.rs", 200),

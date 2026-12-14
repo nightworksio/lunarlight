@@ -10,7 +10,7 @@ use ext_php_rs::types::Zval;
 use lunarlight_secret::REDACTED;
 use lunarlight_secret::withheld::{self, JWT};
 
-use super::Asked;
+use crate::asked::Asked;
 use crate::failure;
 
 /// Keeping a credential out of anything an operator is shown.
