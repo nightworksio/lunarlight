@@ -3,8 +3,9 @@
 //! itself with every other setting as it was, a value taken out is gone,
 //! a region put is found holding its body and taken out again, a file
 //! marked is the caller's until a byte of it changes, a TOML file read
-//! as the same text with a value put, renamed and taken out as only that
-//! edit, and any byte of the text read as where a TOML reader refused it.
+//! as the same text with a value put, inserted at an index, renamed and
+//! taken out as only that edit, and any byte of the text read as where a
+//! TOML reader refused it.
 
 #![no_main]
 
@@ -172,7 +173,7 @@ fn toml_file(text: &str, limits: Limits, which: u8, value: &str) {
     let new = toml::Value::Text(value.to_owned());
     let mut put = file.clone();
     if put.put(&path, &new).is_ok() {
-        assert_eq!(put.get(&path), Some(new), "a value put reads back");
+        assert_eq!(put.get(&path), Some(new.clone()), "a value put reads back");
         assert_eq!(others(&put, &path), kept, "and nothing else changed");
         assert_eq!(put.original(), text);
     }
@@ -183,6 +184,27 @@ fn toml_file(text: &str, limits: Limits, which: u8, value: &str) {
     let Some((_, within)) = path.split_last() else {
         return;
     };
+    let mut inserted = within.to_vec();
+    inserted.push("inserted by the fuzzer".to_owned());
+    let mut at = file.clone();
+    let index = usize::from(which) % 4;
+    if at
+        .insert_at(within, index, "inserted by the fuzzer", &new)
+        .is_ok()
+    {
+        assert_eq!(
+            at.get(&inserted),
+            Some(new),
+            "a key inserted at an index reads back"
+        );
+        assert_eq!(
+            others(&at, &inserted),
+            others(&file, &inserted),
+            "and nothing else changed"
+        );
+    } else {
+        assert_eq!(at.text(), text, "a refused insertion leaves the file");
+    }
     let mut to = within.to_vec();
     to.push("renamed by the fuzzer".to_owned());
     if renamed.rename(&path, "renamed by the fuzzer").is_ok() {
