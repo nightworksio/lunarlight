@@ -387,6 +387,14 @@ class Reader {
             if (joined && own.reference !== undefined) {
                 throw this.#refused(id, keyword);
             }
+            // A type written beside a `$ref` says it twice, as it does anywhere else, and a tag
+            // read from the fields beside it would pass over what the reference says.
+            if (
+                own.reference !== undefined &&
+                own.present.some((key) => key !== '$ref' && SHAPING.includes(key))
+            ) {
+                throw this.#refused(option, '$ref');
+            }
             const properties: [string, number][] = joined
                 ? keywords.properties.map(([name, schema]): [string, number] => [name, schema])
                 : [];
