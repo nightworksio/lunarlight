@@ -27,9 +27,9 @@ interface Learned {
     retained(seconds: number): Learned;
     crowdedPast(many: number): Learned;
     spelled(): Learned;
-    keep(value: string, name?: string): void;
+    keep(value: string, name?: string, expires?: number): void;
     keepUntil(value: string, name: string | undefined, expires: number): void;
-    sent(text: string, values: string[], names: Names): void;
+    sent(text: string, values: string[], names: Names, expires?: (number | undefined)[]): void;
     crowded(): number | undefined;
     redactor(): Redactor;
 }
@@ -182,9 +182,17 @@ function redact(engines: Engines, input: Fields): unknown {
 }
 
 /** The secret `given` names, as the module reads one. */
-function secretOf(given: unknown): { value: string; name: string | undefined } {
-    const { value, name } = fields(given, ['value', 'name', 'expires']);
-    return { value: text(value), name: optional(name) };
+function secretOf(given: unknown): {
+    value: string;
+    name: string | undefined;
+    expires: number | undefined;
+} {
+    const { value, name, expires } = fields(given, ['value', 'name', 'expires']);
+    return {
+        value: text(value),
+        name: optional(name),
+        expires: expires === undefined ? undefined : new Date(text(expires)).getTime(),
+    };
 }
 
 /**
@@ -241,8 +249,8 @@ function learning(Made: NonNullable<Engines['Learned']>, input: Fields): unknown
         const [[what, held] = []] = Object.entries(fields(step));
         switch (what) {
             case 'keep': {
-                const { value, name } = secretOf(held);
-                learned.keep(value, name);
+                const { value, name, expires } = secretOf(held);
+                learned.keep(value, name, expires);
                 return null;
             }
             case 'keep_until': {
@@ -253,16 +261,18 @@ function learning(Made: NonNullable<Engines['Learned']>, input: Fields): unknown
             case 'sent': {
                 const lent: string[] = [];
                 const named: Names = [];
+                const expiring: (number | undefined)[] = [];
                 const pieces = list(held).map((piece) => {
                     const { plain, secret } = fields(piece, ['plain', 'secret']);
                     if (plain !== undefined) {
                         return { plain: text(plain) };
                     }
-                    const { value, name } = secretOf(secret);
+                    const { value, name, expires } = secretOf(secret);
                     named.push(name);
+                    expiring.push(expires);
                     return { secret: lent.push(value) - 1 };
                 });
-                learned.sent(JSON.stringify(pieces), lent, named);
+                learned.sent(JSON.stringify(pieces), lent, named, expiring);
                 return null;
             }
             case 'at':
