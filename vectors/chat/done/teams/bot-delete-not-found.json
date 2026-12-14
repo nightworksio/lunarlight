@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "done/teams/bot-delete-not-found",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "19:abc@thread.tacv2"
+    },
+    "act": "delete",
+    "status": 404,
+    "headers": [],
+    "body": null
+  },
+  "expect": {
+    "ok": {}
+  }
+}

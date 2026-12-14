@@ -1,0 +1,37 @@
+{
+  "component": "chat",
+  "case": "act/mastodon/edit",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token",
+      "statuses": {
+        "language": "en",
+        "warning": "release notes"
+      }
+    },
+    "act": "edit",
+    "message": "109372843234",
+    "post": {
+      "title": "Release 2",
+      "markdown": "Now ready"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://mastodon.example/api/v1/statuses/109372843234",
+      "headers": [
+        "Authorization: Bearer test-token",
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "body": {
+        "status": "Release 2\n\nNow ready",
+        "language": "en",
+        "spoiler_text": "release notes"
+      },
+      "repeatable": false
+    }
+  }
+}

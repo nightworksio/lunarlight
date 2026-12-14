@@ -7,7 +7,10 @@ head of `crates/lunarlight-chat/tests/vectors.rs`.
 
 `post/<vendor>/…` cuts a post and writes the request for each of its
 messages, each with the ids the vendor answered the messages before it
-with; `answer/<vendor>/…` reads one answer. A case named `documented-…` is
+with; `answer/<vendor>/…` reads one answer. `act/<vendor>/…` writes the
+request that edits, deletes, pins or unpins a message posted, and
+`done/<vendor>/…` reads its answer, where a message already as asked is
+done; `pins/<vendor>/…` reads and writes a Matrix room's pinned events. A case named `documented-…` is
 the example the vendor's own page gives. The others are the answers the
 vendors were seen to give, and posts that hold each limit, written so that
 a small text crosses it where the case lowers the vendor's own bound.
@@ -25,6 +28,11 @@ truth, and the vectors and every implementation follow it together.
 | Discord | the error codes and a rate limit's `retry_after` | [JSON error codes](https://discord.com/developers/docs/topics/opcodes-and-status-codes#json-json-error-codes); [Rate limits](https://discord.com/developers/docs/topics/rate-limits) |
 | Microsoft Teams | a Workflows webhook, its Adaptive Card and its 28 KB | [Create an Incoming Webhook](https://learn.microsoft.com/en-us/microsoftteams/platform/webhooks-and-connectors/how-to/add-incoming-webhook); [Format cards](https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-format) |
 | Microsoft Teams | a bot's activity posted to its conversation, its 80 KB counted as UTF-16, and its status codes | [Send and receive messages](https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-send-and-receive-messages?view=azure-bot-service-4.0); [Format your bot messages](https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/format-your-bot-messages); [Status codes from bot conversational APIs](https://learn.microsoft.com/en-us/microsoftteams/platform/bots/build-conversational-capability#status-codes-from-bot-conversational-apis) |
+| Slack | `chat.update`, `chat.delete`, `pins.add` and `pins.remove`, and the words they refuse with | [chat.update](https://docs.slack.dev/reference/methods/chat.update/); [chat.delete](https://docs.slack.dev/reference/methods/chat.delete/); [pins.add](https://docs.slack.dev/reference/methods/pins.add/); [pins.remove](https://docs.slack.dev/reference/methods/pins.remove/) |
+| Discord | a message edited, deleted, pinned and unpinned, by a bot and through a webhook in its thread | [Edit Message](https://discord.com/developers/docs/resources/message#edit-message); [Delete Message](https://discord.com/developers/docs/resources/message#delete-message); [Pin Message](https://discord.com/developers/docs/resources/message#pin-message); [Edit Webhook Message](https://discord.com/developers/docs/resources/webhook#edit-webhook-message) |
+| Microsoft Teams | a bot's activity updated and deleted | [Update and delete messages](https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/update-and-delete-bot-messages) |
+| Matrix | an edit as `m.replace` with its fallback, a redaction, and `m.room.pinned_events` | [Event replacements](https://spec.matrix.org/latest/client-server-api/#event-replacements); [Redactions](https://spec.matrix.org/latest/client-server-api/#redactions); [m.room.pinned_events](https://spec.matrix.org/latest/client-server-api/#mroompinned_events) |
+| Mastodon | a status edited, deleted, pinned and unpinned | [statuses](https://docs.joinmastodon.org/methods/statuses/#edit) |
 | Matrix | sending `m.room.message` under a transaction id, threads, mentions, and an event's 65,536 bytes | [Client-server API](https://spec.matrix.org/latest/client-server-api/) |
 | Mastodon | posting a status, its options, `in_reply_to_id` and `Idempotency-Key` | [statuses](https://docs.joinmastodon.org/methods/statuses/#create) |
 | Mastodon | 500 characters, each web address counted as 23 | [instance](https://docs.joinmastodon.org/methods/instance/#v2), `configuration.statuses` |

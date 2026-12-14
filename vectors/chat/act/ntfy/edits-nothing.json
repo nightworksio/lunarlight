@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "act/ntfy/edits-nothing",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys_42"
+    },
+    "act": "edit",
+    "message": "sPs71M8A2T",
+    "post": {
+      "title": "Release 2",
+      "markdown": "Now ready"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

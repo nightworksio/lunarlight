@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "done/slack/pin-of-a-message-not-found",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "act": "pin",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":false,\"error\":\"message_not_found\"}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 200,
+    "code": "message_not_found"
+  }
+}

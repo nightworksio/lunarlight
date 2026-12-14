@@ -1,0 +1,28 @@
+{
+  "component": "chat",
+  "case": "act/mastodon/delete",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token",
+      "statuses": {
+        "language": "en",
+        "warning": "release notes"
+      }
+    },
+    "act": "delete",
+    "message": "109372843234"
+  },
+  "expect": {
+    "ok": {
+      "method": "DELETE",
+      "url": "https://mastodon.example/api/v1/statuses/109372843234",
+      "headers": [
+        "Authorization: Bearer test-token"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "pins/matrix/forbidden",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "status": 403,
+    "headers": [],
+    "body": "{\"errcode\":\"M_FORBIDDEN\",\"error\":\"You don't have permission to access that event.\"}"
+  },
+  "expect": {
+    "error": "auth_failed",
+    "status": 403,
+    "code": "M_FORBIDDEN"
+  }
+}

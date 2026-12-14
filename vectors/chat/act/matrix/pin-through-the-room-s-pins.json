@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "act/matrix/pin-through-the-room-s-pins",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "act": "pin",
+    "message": "$YUwRidLecu:matrix.example"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

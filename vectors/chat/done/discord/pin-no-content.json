@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "done/discord/pin-no-content",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "pin",
+    "status": 204,
+    "headers": [],
+    "body": null
+  },
+  "expect": {
+    "ok": {}
+  }
+}

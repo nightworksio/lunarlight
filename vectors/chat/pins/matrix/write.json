@@ -1,0 +1,33 @@
+{
+  "component": "chat",
+  "case": "pins/matrix/write",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "pinned": [
+      "$a:matrix.example",
+      "$b:matrix.example"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/state/m.room.pinned_events",
+      "headers": [
+        "Authorization: Bearer syt_test_token",
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "body": {
+        "pinned": [
+          "$a:matrix.example",
+          "$b:matrix.example"
+        ]
+      },
+      "repeatable": true
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "chat",
+  "case": "act/matrix/redact",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "act": "delete",
+    "message": "$YUwRidLecu:matrix.example"
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/redact/%24YUwRidLecu%3Amatrix.example/9930af5c9b1c5db75e4b1878f13c00fa",
+      "headers": [
+        "Authorization: Bearer syt_test_token",
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "body": {},
+      "repeatable": true
+    }
+  }
+}

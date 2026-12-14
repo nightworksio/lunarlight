@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "act/matrix/edit-without-a-key",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "act": "edit",
+    "message": "$YUwRidLecu:matrix.example",
+    "post": {
+      "title": "Release 2",
+      "markdown": "Now ready"
+    }
+  },
+  "expect": {
+    "error": "no_key"
+  }
+}

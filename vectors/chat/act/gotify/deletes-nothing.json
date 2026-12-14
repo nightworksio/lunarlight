@@ -1,0 +1,16 @@
+{
+  "component": "chat",
+  "case": "act/gotify/deletes-nothing",
+  "input": {
+    "target": {
+      "vendor": "gotify",
+      "base": "https://gotify.example",
+      "token": "AbCdEf.123"
+    },
+    "act": "delete",
+    "message": "25"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

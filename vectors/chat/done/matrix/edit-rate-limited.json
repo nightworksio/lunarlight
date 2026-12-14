@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "done/matrix/edit-rate-limited",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "act": "edit",
+    "status": 429,
+    "headers": [],
+    "body": "{\"errcode\":\"M_LIMIT_EXCEEDED\",\"error\":\"Too many requests\",\"retry_after_ms\":2000}"
+  },
+  "expect": {
+    "error": "rate_limited",
+    "status": 429,
+    "code": "M_LIMIT_EXCEEDED",
+    "wait_ms": 2000
+  }
+}

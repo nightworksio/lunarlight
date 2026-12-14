@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "done/mastodon/edit-not-found",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token",
+      "statuses": {
+        "language": "en",
+        "warning": "release notes"
+      }
+    },
+    "act": "edit",
+    "status": 404,
+    "headers": [],
+    "body": "{\"error\":\"Record not found\"}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 404
+  }
+}

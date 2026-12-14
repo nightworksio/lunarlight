@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "done/discord/unpin-unknown-message",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "unpin",
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\":\"Unknown Message\",\"code\":10008}"
+  },
+  "expect": {
+    "ok": {}
+  }
+}

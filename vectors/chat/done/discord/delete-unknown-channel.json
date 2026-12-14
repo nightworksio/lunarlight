@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "done/discord/delete-unknown-channel",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "delete",
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\":\"Unknown Channel\",\"code\":10003}"
+  },
+  "expect": {
+    "error": "gone",
+    "status": 404,
+    "code": "10003"
+  }
+}

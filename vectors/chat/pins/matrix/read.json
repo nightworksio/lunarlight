@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "pins/matrix/read",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"pinned\":[\"$a:matrix.example\",\"$b:matrix.example\"]}"
+  },
+  "expect": {
+    "ok": {
+      "pinned": [
+        "$a:matrix.example",
+        "$b:matrix.example"
+      ]
+    }
+  }
+}

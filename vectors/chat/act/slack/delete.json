@@ -1,0 +1,28 @@
+{
+  "component": "chat",
+  "case": "act/slack/delete",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "act": "delete",
+    "message": "1503435956.000247"
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://slack.com/api/chat.delete",
+      "headers": [
+        "Authorization: Bearer xoxb-test-token",
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "body": {
+        "channel": "C0123456789",
+        "ts": "1503435956.000247"
+      },
+      "repeatable": false
+    }
+  }
+}

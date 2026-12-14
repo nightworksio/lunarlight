@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "done/slack/pin-already-pinned",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "act": "pin",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":false,\"error\":\"already_pinned\"}"
+  },
+  "expect": {
+    "ok": {}
+  }
+}

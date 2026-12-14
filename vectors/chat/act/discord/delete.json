@@ -1,0 +1,26 @@
+{
+  "component": "chat",
+  "case": "act/discord/delete",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "delete",
+    "message": "1566200000000000021"
+  },
+  "expect": {
+    "ok": {
+      "method": "DELETE",
+      "url": "https://discord.com/api/v10/channels/1566184281406177531/messages/1566200000000000021",
+      "headers": [
+        "Authorization: Bot bot-test-token",
+        "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

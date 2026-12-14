@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "done/slack/edit-documented",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "act": "edit",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"channel\":\"C0123456789\",\"ts\":\"1503435956.000247\",\"text\":\"Release 2\"}"
+  },
+  "expect": {
+    "ok": {}
+  }
+}

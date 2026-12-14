@@ -1,0 +1,14 @@
+{
+  "component": "chat",
+  "case": "pins/slack/a-room-s-pins-alone",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

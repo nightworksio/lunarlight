@@ -1,0 +1,38 @@
+{
+  "component": "chat",
+  "case": "act/discord/webhook-edit-in-its-thread",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/123/token-abc?thread_id=456"
+    },
+    "act": "edit",
+    "message": "1566200000000000020",
+    "post": {
+      "title": "Release 2",
+      "markdown": "Now ready"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PATCH",
+      "url": "https://discord.com/api/webhooks/123/token-abc/messages/1566200000000000020?thread_id=456",
+      "headers": [
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "body": {
+        "content": "",
+        "embeds": [
+          {
+            "title": "Release 2",
+            "description": "Now ready"
+          }
+        ],
+        "allowed_mentions": {
+          "parse": []
+        }
+      },
+      "repeatable": false
+    }
+  }
+}

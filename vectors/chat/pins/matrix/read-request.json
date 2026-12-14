@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "pins/matrix/read-request",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/state/m.room.pinned_events",
+      "headers": [
+        "Authorization: Bearer syt_test_token"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

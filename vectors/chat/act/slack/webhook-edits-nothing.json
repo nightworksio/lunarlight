@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "act/slack/webhook-edits-nothing",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T0/B0/x"
+    },
+    "act": "edit",
+    "message": "1503435956.000247",
+    "post": {
+      "title": "Release 2",
+      "markdown": "Now ready"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "act/discord/webhook-delete-in-its-thread",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/123/token-abc?thread_id=456"
+    },
+    "act": "delete",
+    "message": "1566200000000000020"
+  },
+  "expect": {
+    "ok": {
+      "method": "DELETE",
+      "url": "https://discord.com/api/webhooks/123/token-abc/messages/1566200000000000020?thread_id=456",
+      "headers": [],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

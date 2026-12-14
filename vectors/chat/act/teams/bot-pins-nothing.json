@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "act/teams/bot-pins-nothing",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "19:abc@thread.tacv2"
+    },
+    "act": "pin",
+    "message": "1:1fJ-x_Yz0aBcD"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
