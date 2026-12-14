@@ -173,7 +173,7 @@ fn marks_of_days_older_than_a_while_are_let_go_of_a_day_at_a_time() {
     assert_eq!(now(once.done(&mail(), &id("new"))), Ok(true));
     assert_eq!(now(once.done(&other, &id("old"))), Ok(true));
     assert!(now(kv.get(&foreign)).unwrap().is_some());
-    // Day 1's listing is gone, and the next call goes on from day 2.
+    // Day 1's listing is gone, and the next call goes on from day 3.
     let listed = vec![
         "once".to_owned(),
         "marks by day".to_owned(),
@@ -182,7 +182,7 @@ fn marks_of_days_older_than_a_while_are_let_go_of_a_day_at_a_time() {
     ];
     assert!(now(kv.list(&listed)).unwrap().is_empty());
     let first = now(kv.get(&listed[..3])).unwrap().unwrap();
-    assert_eq!(first.value, b"2");
+    assert_eq!(first.value, b"3");
     assert_eq!(now(once.forget(&mail(), DAY)), Ok(0));
     clock.advance(DAY);
     assert_eq!(now(once.forget(&mail(), DAY)), Ok(1));

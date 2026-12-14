@@ -135,10 +135,10 @@ impl<K: Kv, C: Clock> Once<K, C> {
         let day = day_of(now);
         let mut listed = self.on(queue, day);
         listed.push(id.as_str().to_owned());
-        self.kv.set_if(&listed, Vec::new(), None).await?;
+        let _listed = self.kv.set_if(&listed, Vec::new(), None).await?;
         // The first day of the queue's marks, where none is kept yet.
         let first = day.to_string().into_bytes();
-        self.kv.set_if(&self.by_day(queue), first, None).await?;
+        let _first = self.kv.set_if(&self.by_day(queue), first, None).await?;
         let set = self.kv.set_if(&self.key(queue, id.as_str()), written(now), None).await?;
         Ok(set.is_some())
     }
@@ -224,9 +224,8 @@ impl<K: Kv, C: Clock> Once<K, C> {
             // The next call goes on from the day after this one.
             if let Some(stamped) = self.kv.get(&by_day).await? {
                 let next = day.saturating_add(1).to_string().into_bytes();
-                self.kv
-                    .set_if(&by_day, next, Some(stamped.versionstamp))
-                    .await?;
+                let stamp = Some(stamped.versionstamp);
+                let _went_on = self.kv.set_if(&by_day, next, stamp).await?;
             }
         }
         Ok(forgotten)
@@ -258,7 +257,7 @@ impl<K: Kv, C: Clock> Once<K, C> {
                 forgotten = forgotten.saturating_add(1);
             }
             if let Some(entry) = self.kv.get(&pair.key).await? {
-                self.kv.delete_if(&pair.key, entry.versionstamp).await?;
+                let _gone = self.kv.delete_if(&pair.key, entry.versionstamp).await?;
             }
         }
         Ok(forgotten)
