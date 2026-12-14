@@ -20,7 +20,7 @@ which is taken when; each box earns its place by P8's rule.
       unpinned; a channel's history read back to find a marker; the
       commands and button presses a chat service sends in, each checked
       as `webhook` checks a delivery; and the Bot Framework's bot, in the
-      crate and its TS twin, with vectors.
+      crate, with vectors.
 - [ ] **P9.66 `mail`: Gmail's API.** (agent: `lunarlight-extractor`, S)
       A message sent through Gmail's API beside the other vendors, in
       the crate and its TS twin, with vectors.
@@ -137,8 +137,8 @@ which is taken when; each box earns its place by P8's rule.
       2.0 and 1.0 requests, answers and errors, in a module of `json` or
       `http`, in the crate and its TS twin, with vectors.
 - [ ] **P9.92 `chat`: ntfy and Gotify.** (agent: `lunarlight-extractor`,
-      S) Their messages beside the other services', in the crate and its
-      TS twin, with vectors.
+      S) Their messages beside the other services', in the crate, with
+      vectors.
 - [ ] **P9.93 `codegen`: an API's clients written.** (agent:
       `lunarlight-extractor`, L) From P9.74's type model, the types of a
       client in Rust (serde), TypeScript, PHP (classes with phpstan types)
