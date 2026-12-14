@@ -78,7 +78,7 @@ final class FaultTest extends TestCase
     #[DataProvider('functions')]
     public function testAPanicWritesNothingToStandardError(string $function): void
     {
-        [$answered, $written] = self::run(sprintf(
+        [$answered, $written] = self::ranAlone(sprintf(
             'try { %s(); } catch (Error $error) { echo $error::class, ": ", $error->getMessage(); }',
             $function,
         ));
@@ -88,7 +88,7 @@ final class FaultTest extends TestCase
 
     public function testAPanicNotTheExtensionsIsToldByTheHookBeforeIt(): void
     {
-        [$answered, $written] = self::run(
+        [$answered, $written] = self::ranAlone(
             'Lunarlight\Native\Tests\panickedOnAnotherThread(); echo "answered";',
         );
         self::assertSame('answered', $answered);
@@ -101,7 +101,7 @@ final class FaultTest extends TestCase
 
     public function testAPanicOfTheExtensionAfterOneNotItsIsStillSaidInNoWords(): void
     {
-        [$answered, $written] = self::run(
+        [$answered, $written] = self::ranAlone(
             'Lunarlight\Native\Tests\panickedOnAnotherThread();'
             . ' try { Lunarlight\Native\Tests\panickedWhereExtPhpRsCatches(); }'
             . ' catch (Error $error) { echo $error->getMessage(); }',
@@ -117,7 +117,7 @@ final class FaultTest extends TestCase
      *
      * @return array{string, string}
      */
-    private static function run(string $code): array
+    private static function ranAlone(string $code): array
     {
         $library = getenv(self::LIBRARY);
         self::assertIsString($library, self::LIBRARY . ' names no library');
