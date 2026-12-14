@@ -9,8 +9,8 @@
 # `yanked = "deny"` is read here and nowhere else: every other check of a
 # workspace's dependencies asks cargo deny for bans, licences and sources
 # only, so an advisory or a yanked crate published today turns this one job
-# red and hides nothing another job says. pnpm, npm and Composer read their
-# own lockfiles with nothing installed.
+# red and hides nothing another job says. pnpm, npm, Composer and uv read
+# their own lockfiles with nothing installed.
 #
 # Every lockfile is read even after one has failed, and the run fails naming
 # each that did, as shipped or as tooling. Both fail it, and they are told
@@ -39,6 +39,7 @@ reader() {
     pnpm-lock.yaml) echo pnpm ;;
     package-lock.json) echo npm ;;
     composer.lock) echo composer ;;
+    uv.lock) echo uv ;;
     *) return 1 ;;
   esac
 }
@@ -81,6 +82,7 @@ read_one() {
     pnpm) pnpm --dir "$directory" audit "--${3:-prod}" ;;
     npm) (cd "$directory" && npm audit --package-lock-only) ;;
     composer) composer audit --locked --working-dir "$directory" ;;
+    uv) (cd "$directory" && uv audit --locked) ;;
     *)
       echo "advisories: no reading is written for ${kind}" >&2
       return 1

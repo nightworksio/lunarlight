@@ -226,6 +226,7 @@ jobs:
       # nightly too, so one published today is known the next morning. `just
       # deny` and `just advisories` run the same.
       supply-chain-setup: php node
+      supply-chain-tools: cargo-deny cargo-audit uv
       supply-chain: |
         cargo deny --locked check bans licenses sources
         .github/scripts/advisories.sh

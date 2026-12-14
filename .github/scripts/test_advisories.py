@@ -35,11 +35,12 @@ class Lockfiles(unittest.TestCase):
         read = {path: reader for reader, path, _ in lines}
         purposes = {path: purpose for _, path, purpose in lines}
         self.assertEqual(sorted(read), sorted(path for path in tracked() if LOCKFILE.search(path)))
-        for path in ["Cargo.lock", "bindings/php/Cargo.lock", "fuzz/Cargo.lock",
+        for path in ["Cargo.lock", "bindings/php/Cargo.lock", "bindings/python/Cargo.lock", "fuzz/Cargo.lock",
                      "standalone/lunarlight-egress-fastly/Cargo.lock",
                      "standalone/lunarlight-moth-fastly/Cargo.lock",
                      "standalone/lunarlight-store-fastly-kv/Cargo.lock",
                      "packages/ts/redact/test/rust/probe/Cargo.lock", "packages/ts/pnpm-lock.yaml",
+                     "packages/python/uv.lock",
                      "bindings/php/tests/composer.lock",
                      ".github/workerd/package-lock.json"]:
             self.assertIn(path, read)
@@ -47,15 +48,16 @@ class Lockfiles(unittest.TestCase):
         self.assertEqual(purposes["bindings/php/tests/composer.lock"], "tooling")
         self.assertEqual(read["fuzz/Cargo.lock"], "cargo")
         self.assertEqual(read["packages/ts/pnpm-lock.yaml"], "pnpm")
+        self.assertEqual(read["packages/python/uv.lock"], "uv")
         # The projects kit.yml holds the kit to are tooling, whatever their kind.
         for path in ["examples/ci/rust/Cargo.lock", "examples/ci/ts/pnpm-lock.yaml", "examples/ci/php/composer.lock"]:
             self.assertEqual(purposes[path], "tooling")
         # What a user installs is told apart from the tools that build and test it.
         self.assertEqual({path for path, purpose in purposes.items() if purpose == "shipped"}, {
-            "Cargo.lock", "bindings/php/Cargo.lock", "standalone/lunarlight-egress-fastly/Cargo.lock",
-            "standalone/lunarlight-moth-fastly/Cargo.lock",
+            "Cargo.lock", "bindings/php/Cargo.lock", "bindings/python/Cargo.lock",
+            "standalone/lunarlight-egress-fastly/Cargo.lock", "standalone/lunarlight-moth-fastly/Cargo.lock",
             "standalone/lunarlight-store-fastly-kv/Cargo.lock",
-            "packages/ts/pnpm-lock.yaml"})
+            "packages/ts/pnpm-lock.yaml", "packages/python/uv.lock"})
 
     def test_a_lockfile_no_reader_knows_fails_the_run(self):
         with tempfile.TemporaryDirectory() as directory:
