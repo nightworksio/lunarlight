@@ -38,24 +38,41 @@ impl Api {
     ///
     /// [`Kind::BadModel`], [`Kind::BadMessages`] and [`Kind::BadSetting`]
     /// where the ask is not one every provider takes, and
-    /// [`Kind::Unsupported`] where this provider takes no part of it.
+    /// [`Kind::Unsupported`] where this provider takes no part of it, or is
+    /// not asked by a request of an ask: `TypeSafe`, which is asked
+    /// [`Questions`](crate::Questions) by [`decide`](Self::decide), and a
+    /// model a host runs, which is asked by [`infer`](Self::infer).
     pub fn call(&self, ask: &Ask) -> Result<Call, Error> {
         ask.checked()?;
-        let request = match self.provider() {
-            Provider::Anthropic => anthropic::request(self, ask)?,
-            Provider::OpenAi => openai::request(self, ask),
-            Provider::Chat => chat::request(self, ask),
-            Provider::Gemini => gemini::request(self, ask)?,
-            Provider::Bedrock => bedrock::request(self, ask),
+        let (reader, request) = match self.provider() {
+            Provider::Anthropic => (Reader::Anthropic, anthropic::request(self, ask)?),
+            Provider::OpenAi => (Reader::OpenAi, openai::request(self, ask)),
+            Provider::Chat => (Reader::Chat(self.format()), chat::request(self, ask)),
+            Provider::Gemini => (Reader::Gemini, gemini::request(self, ask)?),
+            Provider::Bedrock => (Reader::Bedrock, bedrock::request(self, ask)),
+            Provider::TypeSafe | Provider::WorkersAi | Provider::Spin => {
+                return Err(Error::new(Kind::Unsupported));
+            }
         };
         Ok(Call {
             provider: self.provider(),
-            format: self.format(),
+            reader,
             limits: self.read_within(),
             schema: ask.schema().clone(),
             request,
         })
     }
+}
+
+/// How a call's answer is read: by the API it asked, and a chat server's
+/// by how it was asked to hold the answer to the schema.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reader {
+    Anthropic,
+    OpenAi,
+    Chat(ChatFormat),
+    Gemini,
+    Bedrock,
 }
 
 /// One question to one model, held as values: the request to send, and the
@@ -68,7 +85,7 @@ impl Api {
 #[derive(Debug, Clone)]
 pub struct Call {
     provider: Provider,
-    format: ChatFormat,
+    reader: Reader,
     limits: Limits,
     schema: Schema,
     request: Request,
@@ -98,25 +115,37 @@ impl Call {
     /// read, or not its API's JSON; and where the model declined, was cut
     /// off, or wrote what is not JSON or does not meet the schema.
     pub fn read(&self, response: &Response) -> Result<Answer, Error> {
-        if !response.succeeded() {
-            return Err(refusal::refused(response, &self.limits));
-        }
-        let body = response
-            .body
-            .as_deref()
-            .ok_or_else(|| Error::new(Kind::TooLong))?;
-        let text = std::str::from_utf8(body).map_err(|_| Error::new(Kind::Malformed))?;
-        let envelope = json(text, &self.limits).map_err(Error::new)?;
+        let envelope = envelope(response, &self.limits)?;
         let limits = &self.limits;
-        let said = match self.provider {
-            Provider::Anthropic => anthropic::said(envelope, limits),
-            Provider::OpenAi => openai::said(envelope, limits),
-            Provider::Chat => chat::said(envelope, self.format, limits),
-            Provider::Gemini => gemini::said(envelope, limits),
-            Provider::Bedrock => bedrock::said(envelope, limits),
+        let said = match self.reader {
+            Reader::Anthropic => anthropic::said(envelope, limits),
+            Reader::OpenAi => openai::said(envelope, limits),
+            Reader::Chat(format) => chat::said(envelope, format, limits),
+            Reader::Gemini => gemini::said(envelope, limits),
+            Reader::Bedrock => bedrock::said(envelope, limits),
         }?;
         said.answer(&self.schema, limits)
     }
+}
+
+/// The JSON a provider answered with, read within `limits`.
+///
+/// # Errors
+///
+/// The refusal it is where it did not succeed, as [`refusal::refused`]
+/// tells it; [`Kind::TooLong`] where it is longer than was read;
+/// [`Kind::Malformed`] where it is not JSON, or holds a key twice;
+/// [`Kind::TooDeep`] where it nests deeper than is read.
+pub(crate) fn envelope(response: &Response, limits: &Limits) -> Result<serde_json::Value, Error> {
+    if !response.succeeded() {
+        return Err(refusal::refused(response, limits));
+    }
+    let body = response
+        .body
+        .as_deref()
+        .ok_or_else(|| Error::new(Kind::TooLong))?;
+    let text = std::str::from_utf8(body).map_err(|_| Error::new(Kind::Malformed))?;
+    json(text, limits).map_err(Error::new)
 }
 
 impl Flow for Call {

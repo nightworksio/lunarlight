@@ -3,8 +3,9 @@
 //! Each provider names a failure its own way: Anthropic by its `error.type`
 //! and an `error_code` beside it, `OpenAI` and the chat servers by
 //! `error.type` and `error.code`, Gemini by the gRPC `status` and the
-//! `reason` of its details, and Bedrock by the exception it names in
-//! `x-amzn-ErrorType`. The status alone does not tell them apart: a 429 is
+//! `reason` of its details, Bedrock by the exception it names in
+//! `x-amzn-ErrorType`, and `TypeSafe` by its `detail`, a sentence, an object
+//! or a list of what failed to validate. The status alone does not tell them apart: a 429 is
 //! a rate limit to every provider but a spent budget to `OpenAI` and
 //! Anthropic, and the one asks for a wait where the other asks for money;
 //! Gemini answers a key that is not valid with a 400; Bedrock answers a
@@ -74,7 +75,11 @@ const RATE_LIMITED: [&str; 6] = [
 ];
 
 /// The words that say the prompt is too long.
-const TOO_LONG: [&str; 2] = ["context_length_exceeded", "request_too_large"];
+const TOO_LONG: [&str; 3] = [
+    "context_length_exceeded",
+    "request_too_large",
+    "max_tokens_exceeded",
+];
 
 /// The words that say the provider failed on its side.
 const FAILED: [&str; 8] = [
@@ -90,15 +95,18 @@ const FAILED: [&str; 8] = [
 
 /// What the providers write, in lower case, of a prompt longer than the
 /// model takes: Anthropic's "prompt is too long", `OpenAI`'s and vLLM's
-/// "maximum context length", Gemini's "input token count … exceeds", and
-/// Bedrock's "input is too long" and "too many input tokens".
-const TOO_LONG_SAID: [&str; 6] = [
+/// "maximum context length", Gemini's "input token count … exceeds",
+/// Bedrock's "input is too long" and "too many input tokens", and the
+/// word `TypeSafe` names it by, `max_tokens_exceeded`, where its detail is a
+/// sentence alone.
+pub(crate) const TOO_LONG_SAID: [&str; 7] = [
     "prompt is too long",
     "maximum context length",
     "context window",
     "input token count",
     "input is too long",
     "too many input tokens",
+    "max_tokens_exceeded",
 ];
 
 /// What a refusal's body says of itself: its message and the words that
@@ -121,12 +129,31 @@ fn told(body: &Value) -> Told {
     let mut told = Told::default();
     let error = body.get("error").filter(|error| error.is_object());
     let inner = error.unwrap_or(body);
+    // TypeSafe's `detail`: a sentence, an object, or a list of what failed
+    // to validate, the first of which is told.
+    let detail = match body.get("detail") {
+        Some(Value::Array(items)) => items.first(),
+        detail => detail,
+    };
     told.message = inner
         .get("message")
         .and_then(Value::as_str)
         .or_else(|| body.get("Message").and_then(Value::as_str))
         .or_else(|| body.get("error").and_then(Value::as_str))
+        .or_else(|| detail.and_then(Value::as_str))
+        .or_else(|| {
+            detail.and_then(|detail| {
+                ["message", "msg"]
+                    .iter()
+                    .find_map(|key| detail.get(key).and_then(Value::as_str))
+            })
+        })
         .map(str::to_owned);
+    for key in ["type", "code"] {
+        if let Some(word) = detail.and_then(|detail| detail.get(key).and_then(Value::as_str)) {
+            told.words.push(word.to_owned());
+        }
+    }
     for key in ["type", "code", "status", "__type"] {
         if let Some(word) = inner
             .get(key)

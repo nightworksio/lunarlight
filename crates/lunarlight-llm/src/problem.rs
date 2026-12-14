@@ -37,10 +37,15 @@ impl Explain for Error {
                 UNASKED,
                 "Make every object list each property as required and set `additionalProperties` to `false`, use `anyOf` and `[\"type\", \"null\"]` for a choice, and move bounds and formats into a `description`.",
             ),
+            Kind::BadQuestions => (
+                "The questions are not what the provider takes.",
+                UNASKED,
+                "Ask at least one question, give each choice 1 to 255 options and each score 1 to 10 levels, nest the state no deeper than 64, and write each image's reference where the image belongs.",
+            ),
             Kind::Unsupported => (
                 "The provider takes nothing of the kind asked for.",
                 UNASKED,
-                "Leave it out for this provider, such as the temperature for Anthropic.",
+                "Leave it out for this provider, such as the temperature for Anthropic, or ask it the way it is asked.",
             ),
             Kind::Unauthorized => (
                 "The provider refused the key.",
@@ -124,6 +129,7 @@ mod tests {
             (Kind::BadModel, "The provider, the model"),
             (Kind::BadKey, "A credential could not be carried"),
             (Kind::BadSchema, "The schema is outside"),
+            (Kind::BadQuestions, "The questions are not"),
             (Kind::Unsupported, "The provider takes nothing"),
             (Kind::Unauthorized, "The provider refused the key"),
             (Kind::RateLimited, "The provider asks to be left alone"),

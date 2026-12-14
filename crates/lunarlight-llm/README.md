@@ -1,9 +1,10 @@
 # lunarlight-llm
 
 Layer 2, engines: requests to language models that answer within a JSON
-schema, for Anthropic, `OpenAI`, chat-completions servers, Gemini and
-Bedrock, and each answer read as one answer or a refusal of a known
-kind.
+schema, for Anthropic, `OpenAI`, chat-completions servers, Gemini,
+Bedrock, and the models Workers AI and Spin run beside their caller;
+questions to `TypeSafe`'s decision models; and each answer read as one
+answer or a refusal of a known kind.
 
 Nothing here sends a request. A `Call` is the request a provider's API
 reads and the reading of what it answers, so the same code runs on any
@@ -36,12 +37,19 @@ assert_eq!(
 // `lunarlight_llm::run(call, &client).await?.value()` is the answer.
 ```
 
+A model a host runs beside its caller, Workers AI's through a Worker's
+binding and Spin's through its `llm` interface, is reached with no URL:
+`Api::infer` writes an `Inference`, what the binding is handed, and
+the caller hands what it gave back to `read`, and
+what it threw to `failed`.
+
 What is here:
 
 - `Api`, a `Provider`'s API at its base, with the key its requests
   carry, each provider's own way, as a `Secret`,
-  and the `Limits` its answers are read within. A model is never a
-  default, and neither is a chat server's or Bedrock's base.
+  and the `Limits` its answers are read within, or a model Workers AI
+  or Spin runs, with neither base nor key. A model is never a default,
+  and neither is a chat server's or Bedrock's base.
 - `Ask`, what a model is asked: the model's id, the instructions, the
   `Message`s, which carry texts and `Image`s, the `Schema`, the most
   tokens, and a temperature where the caller sets one.
@@ -51,6 +59,11 @@ What is here:
 - `Answer`, the JSON value the model wrote, which meets the schema,
   with the `Usage` the provider counted, its word for why the model
   stopped, and the model it says answered.
+- `Questions`, what a decision model is asked: a state and named
+  `Question`s, each a yes-or-no question, a choice, a score or a box
+  to find in an image, which `Api::decide` asks of `TypeSafe`'s System
+  One API and whose `Decision` holds a `Judgement` of each, with
+  the probability of every option.
 - `Error`, whose `Kind` tells a refused key, a rate limit with the
   wait the provider asked for, a spent budget, an overloaded provider, a
   prompt longer than the model's context, a refusal by the model or its
@@ -61,11 +74,12 @@ Each provider holds the answer to the schema its own way: Anthropic by
 `output_config.format`, `OpenAI`'s Responses API by `text.format`, a
 chat-completions server by `response_format`, or by telling the model
 the schema where it holds none (`ChatFormat`), Gemini by
-`responseJsonSchema`, and Bedrock's Converse API by
-`outputConfig.textFormat`. None needs a stream to do so, so none is
-read as one. Whatever the provider promises, every answer is checked
-against the schema here, so a server that holds it less strictly is
-held to it all the same.
+`responseJsonSchema`, Bedrock's Converse API by
+`outputConfig.textFormat`, Workers AI by `response_format` as a chat
+server does, and Spin not at all, its model told the schema in the
+prompt. None needs a stream to do so, so none is read as one. Whatever
+the provider promises, every answer is checked against the schema here,
+so a server that holds it less strictly is held to it all the same.
 
 An answer is read within bounds: its bytes, how deep its JSON nests, the
 provider's and the model's alike, and how much of what was said an

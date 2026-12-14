@@ -14,7 +14,7 @@
 
 use lunarlight_http::Request;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::answer::{Said, Usage};
 use crate::api::{Api, ChatFormat, Limits};
@@ -24,10 +24,26 @@ use crate::write::{KeyIn, data_url, post, shape, total};
 
 /// The request asking `ask` of a chat-completions server.
 pub(crate) fn request(api: &Api, ask: &Ask) -> Request {
+    let mut body = Map::new();
+    body.insert("model".to_owned(), Value::from(ask.model()));
+    body.extend(inputs(api, ask));
+    post(
+        api,
+        "/chat/completions",
+        &Value::Object(body),
+        &[],
+        KeyIn::Bearer,
+    )
+}
+
+/// What a chat-completions server is asked but the model: the messages,
+/// the instructions first, the most tokens, the temperature, and how the
+/// answer is held to the schema. A model Workers AI runs is given the same,
+/// the model named apart from it.
+pub(crate) fn inputs(api: &Api, ask: &Ask) -> Map<String, Value> {
     let schema = ask.schema();
     let format = api.format();
-    let told = (format != ChatFormat::JsonSchema)
-        .then(|| format!("{}\n{}", api.told(), schema.canonical()));
+    let told = (!format.holds()).then(|| format!("{}\n{}", api.told(), schema.canonical()));
     let system = match (ask.instructions(), told) {
         (Some(system), Some(told)) => Some(format!("{system}\n\n{told}")),
         (system, told) => system.map(str::to_owned).or(told),
@@ -56,26 +72,28 @@ pub(crate) fn request(api: &Api, ask: &Ask) -> Request {
             .collect();
         json!({ "role": role, "content": content })
     }));
-    let mut body = json!({
-        "model": ask.model(),
-        "messages": messages,
-        "max_tokens": ask.most_tokens(),
-    });
-    if let (Some(temperature), Some(fields)) = (ask.at_temperature(), body.as_object_mut()) {
-        fields.insert("temperature".to_owned(), Value::from(temperature));
+    let mut body = Map::new();
+    body.insert("messages".to_owned(), Value::Array(messages));
+    body.insert("max_tokens".to_owned(), Value::from(ask.most_tokens()));
+    if let Some(temperature) = ask.at_temperature() {
+        body.insert("temperature".to_owned(), Value::from(temperature));
     }
     let response_format = match format {
         ChatFormat::JsonSchema => Some(json!({
             "type": "json_schema",
             "json_schema": { "name": schema.name(), "strict": true, "schema": schema.value() },
         })),
+        ChatFormat::SchemaAlone => Some(json!({
+            "type": "json_schema",
+            "json_schema": schema.value(),
+        })),
         ChatFormat::JsonObject => Some(json!({ "type": "json_object" })),
         ChatFormat::Told => None,
     };
-    if let (Some(response_format), Some(fields)) = (response_format, body.as_object_mut()) {
-        fields.insert("response_format".to_owned(), response_format);
+    if let Some(response_format) = response_format {
+        body.insert("response_format".to_owned(), response_format);
     }
-    post(api, "/chat/completions", &body, &[], KeyIn::Bearer)
+    body
 }
 
 #[derive(Deserialize)]
@@ -152,14 +170,21 @@ pub(crate) fn said(envelope: Value, format: ChatFormat, limits: &Limits) -> Resu
         Some("content_filter") => return Err(said.refusal(Kind::Refused, None, limits)),
         _ => {}
     }
-    said.text = message.and_then(|message| message.content).map(|content| {
-        if format == ChatFormat::JsonSchema {
-            content
-        } else {
-            unfenced(&content).to_owned()
-        }
-    });
+    said.text = message
+        .and_then(|message| message.content)
+        .map(|content| held(content, format));
     Ok(said)
+}
+
+/// What the model wrote, `content`, as JSON is read from it: as it is
+/// where the server held it to the schema, and [`unfenced`] where it was
+/// told the schema.
+pub(crate) fn held(content: String, format: ChatFormat) -> String {
+    if format.holds() {
+        content
+    } else {
+        unfenced(&content).to_owned()
+    }
 }
 
 /// `text` without one Markdown fence around it, such as ```` ```json ````

@@ -21,6 +21,11 @@ pub const ANTHROPIC_VERSION: &str = "2026-10-21";
 /// `OpenAI`'s API, whose Responses API is asked.
 pub const OPENAI_API: &str = "https://api.openai.com/v1";
 
+/// `TypeSafe`'s API, whose System One endpoint is asked.
+///
+/// <https://docs.typesafe.ai/api/system-one>
+pub const TYPESAFE_API: &str = "https://api.typesafe.ai/v1";
+
 /// Gemini's API, the Gemini Developer API's `v1beta`, the version that
 /// takes a JSON Schema in `responseJsonSchema`.
 pub const GEMINI_API: &str = "https://generativelanguage.googleapis.com/v1beta";
@@ -88,20 +93,43 @@ pub enum Provider {
     ///
     /// <https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html>
     Bedrock,
+    /// `TypeSafe`'s System One API, which answers [`Questions`](crate::Questions)
+    /// of a few fixed kinds, each with the probability of every option,
+    /// rather than an answer within a schema.
+    ///
+    /// <https://docs.typesafe.ai/api/system-one>
+    TypeSafe,
+    /// The models Cloudflare Workers AI runs, asked through a Worker's
+    /// binding, `env.AI.run(model, inputs)`, the answer held to the schema
+    /// by `response_format`, as [`ChatFormat`] says. Its REST API is a
+    /// chat-completions server at
+    /// `https://api.cloudflare.com/client/v4/accounts/<account>/ai/v1`.
+    ///
+    /// <https://developers.cloudflare.com/workers-ai/features/json-mode/>
+    WorkersAi,
+    /// The models Spin runs, asked through its `llm` interface,
+    /// `infer(model, prompt, params)`, which takes one prompt and holds the
+    /// answer to no schema: the model is told the schema in the prompt.
+    ///
+    /// <https://spinframework.dev/v3/serverless-ai-api-guide>
+    Spin,
 }
 
 impl Provider {
     /// Every provider.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 8] = [
         Self::Anthropic,
         Self::OpenAi,
         Self::Chat,
         Self::Gemini,
         Self::Bedrock,
+        Self::TypeSafe,
+        Self::WorkersAi,
+        Self::Spin,
     ];
 
-    /// Its name, in lower case: `anthropic`, `openai`, `chat`, `gemini` or
-    /// `bedrock`.
+    /// Its name, in lower case: `anthropic`, `openai`, `chat`, `gemini`,
+    /// `bedrock`, `typesafe`, `workers-ai` or `spin`.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -110,23 +138,46 @@ impl Provider {
             Self::Chat => "chat",
             Self::Gemini => "gemini",
             Self::Bedrock => "bedrock",
+            Self::TypeSafe => "typesafe",
+            Self::WorkersAi => "workers-ai",
+            Self::Spin => "spin",
         }
+    }
+
+    /// Whether its host runs the model beside the caller, reached through a
+    /// binding rather than a URL: Workers AI and Spin. Such a model is
+    /// asked by an [`Inference`](crate::Inference), which has no URL, no
+    /// header and no status.
+    #[must_use]
+    pub const fn bound(self) -> bool {
+        matches!(self, Self::WorkersAi | Self::Spin)
     }
 }
 
-/// How a chat-completions server is asked to hold the answer to the schema.
+/// How a chat-completions server, or a model Workers AI runs, is asked to
+/// hold the answer to the schema.
 ///
 /// Most compatible servers take a JSON Schema in `response_format`, as
-/// `OpenAI`'s own chat completions do; some take only JSON of any shape, and
-/// some nothing at all. Where the server cannot hold the answer to the
-/// schema, the model is told it, after the instructions, and the answer is
-/// checked against it all the same.
+/// `OpenAI`'s own chat completions do, under a name; Workers AI's JSON Mode
+/// takes the schema alone in its place, and the models it runs in
+/// `OpenAI`'s shape take it under a name, as their inputs' schemas say.
+/// Some servers take only JSON of any shape, and some nothing at all. Where
+/// the server cannot hold the answer to the schema, the model is told it,
+/// after the instructions, and the answer is checked against it all the
+/// same.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub enum ChatFormat {
-    /// `response_format` of `json_schema`, strictly.
+    /// `response_format` of `json_schema`, the schema under its name,
+    /// strictly. A chat server's default.
     #[default]
     JsonSchema,
+    /// `response_format` of `json_schema`, the schema alone in
+    /// `json_schema`, as Workers AI's JSON Mode takes it. Workers AI's
+    /// default.
+    ///
+    /// <https://developers.cloudflare.com/workers-ai/features/json-mode/>
+    SchemaAlone,
     /// `response_format` of `json_object`, and the schema told.
     JsonObject,
     /// No `response_format`, and the schema told.
@@ -135,16 +186,29 @@ pub enum ChatFormat {
 
 impl ChatFormat {
     /// Every format.
-    pub const ALL: [Self; 3] = [Self::JsonSchema, Self::JsonObject, Self::Told];
+    pub const ALL: [Self; 4] = [
+        Self::JsonSchema,
+        Self::SchemaAlone,
+        Self::JsonObject,
+        Self::Told,
+    ];
 
-    /// Its name, in `snake_case`: `json_schema`, `json_object` or `told`.
+    /// Its name, in `snake_case`: `json_schema`, `schema_alone`,
+    /// `json_object` or `told`.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::JsonSchema => "json_schema",
+            Self::SchemaAlone => "schema_alone",
             Self::JsonObject => "json_object",
             Self::Told => "told",
         }
+    }
+
+    /// Whether the server is asked to hold the answer to the schema, so
+    /// the model is not told it.
+    pub(crate) const fn holds(self) -> bool {
+        matches!(self, Self::JsonSchema | Self::SchemaAlone)
     }
 }
 
@@ -250,7 +314,8 @@ impl Limits {
 }
 
 /// A provider's API at its base, with the key its requests carry and the
-/// limits its answers are read within.
+/// limits its answers are read within; or a model a host runs, reached
+/// through its binding with neither.
 ///
 /// Its `Debug` shows no key: the key is a [`Secret`], checked as `http`'s
 /// [`Credential`] checks one.
@@ -314,6 +379,34 @@ impl Api {
         Self::public(Provider::Gemini, GEMINI_API)
     }
 
+    /// `TypeSafe`'s API, at [`TYPESAFE_API`], which is asked
+    /// [`Questions`](crate::Questions) by [`decide`](Self::decide), its key
+    /// as a bearer token.
+    #[must_use]
+    pub fn typesafe() -> Self {
+        Self::public(Provider::TypeSafe, TYPESAFE_API)
+    }
+
+    /// The models Cloudflare Workers AI runs, reached through a Worker's
+    /// binding and asked by [`infer`](Self::infer): it has no base and no
+    /// key, and holds the answer to the schema as
+    /// [`ChatFormat::SchemaAlone`] says until
+    /// [`chat_format`](Self::chat_format) says otherwise.
+    #[must_use]
+    pub fn workers_ai() -> Self {
+        Self {
+            chat: ChatFormat::SchemaAlone,
+            ..Self::public(Provider::WorkersAi, "")
+        }
+    }
+
+    /// The models Spin runs, reached through its `llm` interface and asked
+    /// by [`infer`](Self::infer): it has no base and no key.
+    #[must_use]
+    pub fn spin() -> Self {
+        Self::public(Provider::Spin, "")
+    }
+
     /// A chat-completions server at `base`, below which it answers
     /// `/chat/completions`: `https`, or plain `http` to this machine, where
     /// Ollama, LM Studio, vLLM and `llama.cpp` listen. There is no default
@@ -350,8 +443,10 @@ impl Api {
     ///
     /// # Errors
     ///
-    /// [`Kind::BadUrl`] where `base` is no such URL.
+    /// [`Kind::BadUrl`] where `base` is no such URL, and
+    /// [`Kind::Unsupported`] for a model a host runs, which has no URL.
     pub fn at(self, base: &str) -> Result<Self, Error> {
+        self.reached()?;
         let moved = Self::new(self.provider, base, self.plain)?;
         Ok(Self {
             base: moved.base,
@@ -365,8 +460,10 @@ impl Api {
     ///
     /// # Errors
     ///
-    /// [`Kind::BadUrl`] where `base` is no URL of a host.
+    /// [`Kind::BadUrl`] where `base` is no URL of a host, and
+    /// [`Kind::Unsupported`] for a model a host runs, which has no URL.
     pub fn at_allowing_http(self, base: &str) -> Result<Self, Error> {
+        self.reached()?;
         let moved = Self::new(self.provider, base, Plain::Allowed)?;
         Ok(Self {
             base: moved.base,
@@ -384,8 +481,10 @@ impl Api {
     /// [`Kind::BadKey`] where `key` is empty, or holds a byte that is not
     /// printable ASCII or a space, or a space at an end: its header would
     /// not carry it as it is, and a line end in it would end the header and
-    /// write another.
+    /// write another. [`Kind::Unsupported`] for a model a host runs, which
+    /// its binding reaches with no key.
     pub fn key(self, key: Secret<String>) -> Result<Self, Error> {
+        self.reached()?;
         let key = Credential::new(key).map_err(|_| Error::new(Kind::BadKey))?;
         Ok(Self {
             key: Some(key),
@@ -409,8 +508,9 @@ impl Api {
         Self { limits, ..self }
     }
 
-    /// The same API, a chat-completions server asked to hold the answer to
-    /// the schema as `format` says. Another provider holds it its own way.
+    /// The same API, a chat-completions server or a model Workers AI runs
+    /// asked to hold the answer to the schema as `format` says. Another
+    /// provider holds it its own way.
     #[must_use]
     pub fn chat_format(self, format: ChatFormat) -> Self {
         Self {
@@ -420,8 +520,8 @@ impl Api {
     }
 
     /// The same API, telling a model the schema with `text` in place of
-    /// [`SCHEMA_TOLD`], where a chat-completions server is not asked to
-    /// hold the answer to it.
+    /// [`SCHEMA_TOLD`], where a chat-completions server or Workers AI is
+    /// not asked to hold the answer to it, and always to a model Spin runs.
     #[must_use]
     pub fn schema_told(self, text: &str) -> Self {
         Self {
@@ -436,10 +536,24 @@ impl Api {
         self.provider
     }
 
-    /// The base, as written, without a `/` at its end.
+    /// The base, as written, without a `/` at its end; empty for a model a
+    /// host runs, which has none.
     #[must_use]
     pub fn base(&self) -> &str {
         &self.base
+    }
+
+    /// Whether it is reached at a URL, as every provider is but a model a
+    /// host runs.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] where its host runs it.
+    fn reached(&self) -> Result<(), Error> {
+        if self.provider.bound() {
+            return Err(Error::new(Kind::Unsupported));
+        }
+        Ok(())
     }
 
     /// The limits its answers are read within.

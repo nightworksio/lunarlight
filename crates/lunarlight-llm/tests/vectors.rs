@@ -8,7 +8,8 @@ mod runner {
     use base64::engine::general_purpose::STANDARD;
     use lunarlight_http::{Headers, Response};
     use lunarlight_llm::{
-        Api, Ask, ChatFormat, Error, Image, ImageType, Limits, Message, Provider, Schema,
+        Api, Ask, ChatFormat, Decision, Error, Image, ImageType, Judgement, Limits, Message,
+        Provider, Question, QuestionType, Questions, Schema, Usage,
     };
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::Vector;
@@ -32,6 +33,51 @@ mod runner {
         schema: Option<Json>,
         name: Option<String>,
         value: Option<Json>,
+        questions: Option<Polled>,
+        answered: Option<Json>,
+        usage: Option<Counted>,
+        thrown: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Polled {
+        model: String,
+        state: Json,
+        questions: Vec<Posed>,
+        #[serde(default)]
+        images: Vec<Referred>,
+        #[serde(default)]
+        long_context: bool,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Posed {
+        id: String,
+        #[serde(rename = "type")]
+        kind: String,
+        instructions: Json,
+        #[serde(default)]
+        options: Vec<(String, Json)>,
+        #[serde(default)]
+        levels: Vec<Json>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Referred {
+        reference: String,
+        #[serde(rename = "type")]
+        kind: String,
+        base64: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Counted {
+        input: u64,
+        output: u64,
     }
 
     #[derive(Deserialize)]
@@ -111,6 +157,125 @@ mod runner {
         }
     }
 
+    fn image(kind: &str, base64: &str) -> Image {
+        let kind = ImageType::ALL
+            .into_iter()
+            .find(|known| known.name() == kind)
+            .unwrap();
+        Image::new(kind, STANDARD.decode(base64).unwrap())
+    }
+
+    fn questions(polled: Polled) -> Questions {
+        let mut questions = Questions::new(polled.model, polled.state);
+        for posed in polled.questions {
+            let kind = QuestionType::ALL
+                .into_iter()
+                .find(|known| known.name() == posed.kind)
+                .unwrap();
+            let mut question = match kind {
+                QuestionType::Noul => Question::noul(posed.instructions),
+                QuestionType::Choice => Question::choice(posed.instructions),
+                QuestionType::Score => Question::score(posed.instructions),
+                _ => Question::locate(posed.instructions),
+            };
+            for (name, meaning) in posed.options {
+                question = question.option(name, meaning);
+            }
+            for meaning in posed.levels {
+                question = question.level(meaning);
+            }
+            questions = questions.question(posed.id, question);
+        }
+        for referred in polled.images {
+            questions =
+                questions.image(referred.reference, image(&referred.kind, &referred.base64));
+        }
+        if polled.long_context {
+            questions = questions.long_context();
+        }
+        questions
+    }
+
+    /// A decision as a vector expects it: each answer in the shape
+    /// `TypeSafe` writes it, its legend left out.
+    fn decided(decision: &Decision) -> Json {
+        let answers: serde_json::Map<String, Json> = decision
+            .answers()
+            .iter()
+            .map(|(id, judgement)| {
+                let written = match judgement {
+                    Judgement::Noul { yes } => json!({ "type": "noul", "noul": yes }),
+                    Judgement::Choice {
+                        choice,
+                        confidence,
+                        probabilities,
+                    } => json!({
+                        "type": "choice", "choice": choice, "confidence": confidence,
+                        "probabilities": probabilities,
+                    }),
+                    Judgement::Score {
+                        score,
+                        confidence,
+                        probabilities,
+                    } => json!({
+                        "type": "score", "score": score, "confidence": confidence,
+                        "probabilities": probabilities,
+                    }),
+                    Judgement::Box {
+                        top,
+                        bottom,
+                        left,
+                        right,
+                        confidence,
+                    } => json!({
+                        "type": "box",
+                        "box": { "top": top, "bottom": bottom, "left": left, "right": right },
+                        "confidence": confidence,
+                    }),
+                    other => panic!("no judgement {other:?}"),
+                };
+                (id.clone(), written)
+            })
+            .collect();
+        json!({
+            "answers": answers,
+            "usage": usage(decision.usage()),
+            "model": decision.model(),
+        })
+    }
+
+    fn usage(usage: Option<Usage>) -> Json {
+        usage.map_or(
+            Json::Null,
+            |usage| json!({ "input": usage.input, "output": usage.output }),
+        )
+    }
+
+    /// A request as a vector expects it.
+    fn sent(request: &lunarlight_http::Request) -> Json {
+        let headers: Vec<String> = request
+            .headers
+            .iter()
+            .map(|(name, value)| format!("{name}: {}", value.expose().as_str()))
+            .collect();
+        let body: Json = serde_json::from_slice(&request.body).unwrap();
+        json!({
+            "method": request.method.as_str(),
+            "url": request.url.expose().as_str(),
+            "headers": headers,
+            "body": body,
+        })
+    }
+
+    /// What a host's binding answered, as its bytes: a text as it is, any
+    /// other value as its compact JSON.
+    fn bytes(answered: Json) -> Vec<u8> {
+        match answered {
+            Json::String(text) => text.into_bytes(),
+            other => other.to_string().into_bytes(),
+        }
+    }
+
     fn ask(asked: Asked) -> Result<Ask, Error> {
         let mut ask = Ask::new(
             asked.model,
@@ -129,12 +294,8 @@ mod runner {
                 "model" => Message::model(said.text),
                 other => panic!("no role {other}"),
             };
-            for image in said.images {
-                let kind = ImageType::ALL
-                    .into_iter()
-                    .find(|kind| kind.name() == image.kind)
-                    .unwrap();
-                message = message.image(Image::new(kind, STANDARD.decode(image.base64).unwrap()));
+            for pictured in said.images {
+                message = message.image(image(&pictured.kind, &pictured.base64));
             }
             ask = ask.message(message);
         }
@@ -151,6 +312,9 @@ mod runner {
             Provider::Anthropic => Api::anthropic(),
             Provider::OpenAi => Api::openai(),
             Provider::Gemini => Api::gemini(),
+            Provider::TypeSafe => Api::typesafe(),
+            Provider::WorkersAi => Api::workers_ai(),
+            Provider::Spin => Api::spin(),
             Provider::Chat if input.http => Api::chat("https://chat.example/v1")?,
             Provider::Chat => {
                 Api::chat(input.base.as_deref().unwrap_or("https://chat.example/v1"))?
@@ -164,7 +328,12 @@ mod runner {
         };
         let moved = matches!(
             provider,
-            Provider::Anthropic | Provider::OpenAi | Provider::Gemini
+            Provider::Anthropic
+                | Provider::OpenAi
+                | Provider::Gemini
+                | Provider::TypeSafe
+                | Provider::WorkersAi
+                | Provider::Spin
         );
         api = match &input.base {
             Some(base) if input.http => api.at_allowing_http(base)?,
@@ -215,32 +384,67 @@ mod runner {
         }
     }
 
+    /// Whether the case's provider is a model its host runs.
+    fn bound(input: &Input) -> bool {
+        matches!(input.provider.as_deref(), Some("workers-ai" | "spin"))
+    }
+
     fn answer(case: &str, mut input: Input) -> Result<Json, Error> {
         match case.split('/').next() {
+            Some("request") if input.questions.is_some() => {
+                let questions = questions(input.questions.take().unwrap());
+                Ok(sent(api(&input)?.decide(&questions)?.request()))
+            }
+            Some("request") if bound(&input) => {
+                let ask = ask(input.ask.take().unwrap())?;
+                let inference = api(&input)?.infer(&ask)?;
+                Ok(match inference.inputs() {
+                    Some(inputs) => json!({ "model": inference.model(), "inputs": inputs }),
+                    None => json!({
+                        "model": inference.model(),
+                        "prompt": inference.prompt(),
+                        "max_tokens": inference.most_tokens(),
+                        "temperature": inference.temperature(),
+                    }),
+                })
+            }
             Some("request") => {
                 let ask = ask(input.ask.take().unwrap())?;
-                let call = api(&input)?.call(&ask)?;
-                let request = call.request();
-                let headers: Vec<String> = request
-                    .headers
-                    .iter()
-                    .map(|(name, value)| format!("{name}: {}", value.expose().as_str()))
-                    .collect();
-                let body: Json = serde_json::from_slice(&request.body).unwrap();
-                Ok(json!({
-                    "method": request.method.as_str(),
-                    "url": request.url.expose().as_str(),
-                    "headers": headers,
-                    "body": body,
-                }))
+                Ok(sent(api(&input)?.call(&ask)?.request()))
+            }
+            Some("answer") if input.questions.is_some() => {
+                let questions = questions(input.questions.take().unwrap());
+                let decide = api(&input)?.decide(&questions)?;
+                Ok(decided(
+                    &decide.read(&response(input.response.take().unwrap()))?,
+                ))
             }
             Some("answer") => {
                 let ask = ask(input.ask.take().unwrap_or_else(asked))?;
-                let call = api(&input)?.call(&ask)?;
-                let answer = call.read(&response(input.response.take().unwrap()))?;
+                let answer = if bound(&input) {
+                    let inference = api(&input)?.infer(&ask)?;
+                    if let Some(thrown) = &input.thrown {
+                        return Err(inference.failed(thrown));
+                    }
+                    let answered = bytes(input.answered.take().unwrap());
+                    match &input.usage {
+                        Some(counted) => inference.read_counted(
+                            &answered,
+                            Usage {
+                                input: counted.input,
+                                output: counted.output,
+                            },
+                        ),
+                        None => inference.read(&answered),
+                    }?
+                } else {
+                    api(&input)?
+                        .call(&ask)?
+                        .read(&response(input.response.take().unwrap()))?
+                };
                 Ok(json!({
                     "value": answer.value(),
-                    "usage": answer.usage().map(|usage| json!({ "input": usage.input, "output": usage.output })),
+                    "usage": usage(answer.usage()),
                     "stop": answer.stop(),
                     "model": answer.model(),
                 }))

@@ -43,8 +43,17 @@ pub enum Kind {
     /// The most tokens is none, or the temperature is not a number from 0
     /// to 2.
     BadSetting,
-    /// The provider takes nothing of the kind asked for, as Anthropic takes
-    /// no temperature at the version the requests are written for.
+    /// The [`Questions`](crate::Questions) are not what `TypeSafe` takes, as
+    /// [`Questions`](crate::Questions) says: none at all, a question's id
+    /// empty, a choice or a score with no option or too many, the state or
+    /// a question nested too deep, or an image's reference unfit or found
+    /// nowhere.
+    BadQuestions,
+    /// The provider takes nothing of the kind asked for: a temperature of
+    /// Anthropic at the version the requests are written for, an ask of a
+    /// provider asked otherwise (`TypeSafe`'s questions, or a model a host
+    /// runs), a URL or a key for a model a host runs, more than one message
+    /// or an image for Spin, or an image `TypeSafe` does not read.
     Unsupported,
     /// The provider refused the key: none was given, it is not valid, or
     /// it may not do what was asked.
@@ -78,7 +87,9 @@ pub enum Kind {
     CutOff,
     /// What the model wrote is not one JSON value, or holds a key twice.
     NotJson,
-    /// What the model wrote is JSON that does not meet the schema.
+    /// What the model wrote is JSON that does not meet the schema, or
+    /// `TypeSafe`'s answer to a question is not of the question's kind, or
+    /// names an option it was not offered.
     OffSchema,
     /// What the model wrote takes more steps to check against the schema
     /// than the [`Limits`](crate::Limits) take: an answer longer than its
@@ -101,6 +112,7 @@ impl Kind {
             Self::BadSchema => "bad_schema",
             Self::BadMessages => "bad_messages",
             Self::BadSetting => "bad_setting",
+            Self::BadQuestions => "bad_questions",
             Self::Unsupported => "unsupported",
             Self::Unauthorized => "unauthorized",
             Self::RateLimited => "rate_limited",
@@ -134,6 +146,7 @@ impl Kind {
                 | Self::BadSchema
                 | Self::BadMessages
                 | Self::BadSetting
+                | Self::BadQuestions
                 | Self::Unsupported
         )
     }
@@ -153,6 +166,7 @@ impl fmt::Display for Kind {
                 "the messages do not take turns from the user's to the user's, each with something in it"
             }
             Self::BadSetting => "the most tokens or the temperature is out of its range",
+            Self::BadQuestions => "the questions are not what the provider takes",
             Self::Unsupported => "the provider takes nothing of the kind asked for",
             Self::Unauthorized => "the provider refused the key",
             Self::RateLimited => "the provider's rate limit was reached",

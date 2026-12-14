@@ -13,6 +13,20 @@ pub const MOST_MODEL: usize = 512;
 /// The highest temperature taken: no provider takes more.
 pub const MOST_TEMPERATURE: f64 = 2.0;
 
+/// Whether `model` is an id every provider names a model by.
+///
+/// # Errors
+///
+/// [`Kind::BadModel`] where it is empty, `.` or `..`, longer than
+/// [`MOST_MODEL`] bytes, or holds a control character.
+pub(crate) fn named(model: &str) -> Result<(), Error> {
+    // Gemini and Bedrock put the model in a URL's path as one segment.
+    if !is_segment_value(model) || model.len() > MOST_MODEL || model.chars().any(char::is_control) {
+        return Err(Error::new(Kind::BadModel));
+    }
+    Ok(())
+}
+
 /// Who wrote a message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Role {
@@ -352,14 +366,7 @@ impl Ask {
     /// [`Kind::BadModel`], [`Kind::BadMessages`] and [`Kind::BadSetting`],
     /// as they say.
     pub(crate) fn checked(&self) -> Result<(), Error> {
-        let model = self.model.as_str();
-        // Gemini and Bedrock put the model in a URL's path as one segment.
-        if !is_segment_value(model)
-            || model.len() > MOST_MODEL
-            || model.chars().any(char::is_control)
-        {
-            return Err(Error::new(Kind::BadModel));
-        }
+        named(&self.model)?;
         if self.longest == 0
             || self
                 .temperature

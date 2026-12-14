@@ -227,3 +227,40 @@ fn what_the_provider_said_is_kept_short_and_withheld() {
     assert_eq!((cut.reason(), cut.said()), (Kind::ServerError, None));
     assert_eq!(cut.status(), Some(500));
 }
+
+#[test]
+fn typesafe_s_detail_is_told_as_a_sentence_an_object_or_a_list() {
+    let limits = Limits::default();
+    let said = |body: &str| {
+        refused(&response(400, &[], body), &limits)
+            .said()
+            .map(ToString::to_string)
+    };
+    assert_eq!(
+        said(r#"{"detail":"Bad body."}"#).as_deref(),
+        Some("Bad body.")
+    );
+    assert_eq!(
+        said(r#"{"detail":{"message":"Too long.","type":"x"}}"#).as_deref(),
+        Some("Too long.")
+    );
+    assert_eq!(
+        said(r#"{"detail":[{"loc":["body"],"msg":"Field required","type":"missing"},{"msg":"Other"}]}"#)
+            .as_deref(),
+        Some("Field required")
+    );
+    assert_eq!(said(r#"{"detail":[]}"#), None);
+    assert_eq!(said(r#"{"detail":{"type":"x"}}"#), None);
+    for body in [
+        r#"{"detail":{"type":"max_tokens_exceeded"}}"#,
+        r#"{"detail":{"code":"max_tokens_exceeded"}}"#,
+        r#"{"detail":[{"msg":"long","type":"max_tokens_exceeded"}]}"#,
+        r#"{"detail":"max_tokens_exceeded"}"#,
+    ] {
+        assert_eq!(kind(400, &[], body), Kind::ContextTooLong, "{body}");
+    }
+    assert_eq!(
+        kind(400, &[], r#"{"detail":{"type":"missing"}}"#),
+        Kind::Rejected
+    );
+}

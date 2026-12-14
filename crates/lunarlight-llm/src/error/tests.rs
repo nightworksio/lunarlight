@@ -14,6 +14,7 @@ fn every_kind_has_its_name_and_a_sentence_of_its_own() {
         (Kind::BadSchema, "bad_schema", true),
         (Kind::BadMessages, "bad_messages", true),
         (Kind::BadSetting, "bad_setting", true),
+        (Kind::BadQuestions, "bad_questions", true),
         (Kind::Unsupported, "unsupported", true),
         (Kind::Unauthorized, "unauthorized", false),
         (Kind::RateLimited, "rate_limited", false),

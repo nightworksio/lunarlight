@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-llm"
-description = "Requests to language models that answer within a JSON schema, for Anthropic, OpenAI, chat-completions servers, Gemini and Bedrock, and their answers read as one answer or a refusal of a known kind"
+description = "Requests to language models that answer within a JSON schema, for Anthropic, OpenAI, chat-completions servers, Gemini, Bedrock and the models Workers AI and Spin run, questions to TypeSafe's decision models, and their answers read as one answer or a refusal of a known kind"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

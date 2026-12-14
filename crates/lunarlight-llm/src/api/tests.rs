@@ -5,21 +5,82 @@ fn a_public_api_is_at_its_provider_s_base() {
     assert_eq!(Api::anthropic().base(), ANTHROPIC_API);
     assert_eq!(Api::openai().base(), OPENAI_API);
     assert_eq!(Api::gemini().base(), GEMINI_API);
+    assert_eq!(Api::typesafe().base(), TYPESAFE_API);
     for (api, provider) in [
         (Api::anthropic(), Provider::Anthropic),
         (Api::openai(), Provider::OpenAi),
         (Api::gemini(), Provider::Gemini),
+        (Api::typesafe(), Provider::TypeSafe),
     ] {
         assert_eq!(api.provider(), provider);
         assert!(!api.signed_by_caller());
+        assert_eq!(api.format(), ChatFormat::JsonSchema);
     }
     let names: Vec<&str> = Provider::ALL
         .iter()
         .map(|provider| provider.name())
         .collect();
-    assert_eq!(names, ["anthropic", "openai", "chat", "gemini", "bedrock"]);
+    assert_eq!(
+        names,
+        [
+            "anthropic",
+            "openai",
+            "chat",
+            "gemini",
+            "bedrock",
+            "typesafe",
+            "workers-ai",
+            "spin"
+        ]
+    );
+    let bound: Vec<Provider> = Provider::ALL
+        .into_iter()
+        .filter(|provider| provider.bound())
+        .collect();
+    assert_eq!(bound, [Provider::WorkersAi, Provider::Spin]);
     let formats: Vec<&str> = ChatFormat::ALL.iter().map(|format| format.name()).collect();
-    assert_eq!(formats, ["json_schema", "json_object", "told"]);
+    assert_eq!(
+        formats,
+        ["json_schema", "schema_alone", "json_object", "told"]
+    );
+    let held: Vec<bool> = ChatFormat::ALL
+        .iter()
+        .map(|format| format.holds())
+        .collect();
+    assert_eq!(held, [true, true, false, false]);
+}
+
+#[test]
+fn a_model_a_host_runs_has_no_base_and_takes_no_url_or_key() {
+    for (api, provider) in [
+        (Api::workers_ai(), Provider::WorkersAi),
+        (Api::spin(), Provider::Spin),
+    ] {
+        assert_eq!(api.provider(), provider);
+        assert_eq!(api.base(), "");
+        assert!(!api.signed_by_caller());
+        let refused = |result: Result<Api, Error>| result.unwrap_err().reason();
+        assert_eq!(
+            refused(api.clone().at("https://x.example")),
+            Kind::Unsupported
+        );
+        assert_eq!(
+            refused(api.clone().at_allowing_http("http://x.example")),
+            Kind::Unsupported
+        );
+        assert_eq!(
+            refused(api.clone().key(Secret::new("k".to_owned()))),
+            Kind::Unsupported
+        );
+    }
+    assert_eq!(Api::workers_ai().format(), ChatFormat::SchemaAlone);
+    assert_eq!(Api::spin().format(), ChatFormat::JsonSchema);
+    assert_eq!(
+        Api::workers_ai()
+            .chat_format(ChatFormat::JsonSchema)
+            .format(),
+        ChatFormat::JsonSchema
+    );
 }
 
 #[test]

@@ -82,6 +82,24 @@ fn a_call_is_run_through_any_client_and_read_as_one_answer() {
 const MOST_ANSWER_FOR_TEST: usize = crate::MOST_ANSWER_BYTES;
 
 #[test]
+fn an_ask_is_no_call_of_typesafe_or_of_a_model_a_host_runs() {
+    for api in [Api::typesafe(), Api::workers_ai(), Api::spin()] {
+        assert_eq!(
+            api.call(&ask()).unwrap_err().reason(),
+            Kind::Unsupported,
+            "{:?}",
+            api.provider()
+        );
+    }
+    // What is wrong with the ask is told before the provider is.
+    let empty = Ask::new("", schema(), 8).message(Message::user("hi"));
+    assert_eq!(
+        Api::typesafe().call(&empty).unwrap_err().reason(),
+        Kind::BadModel
+    );
+}
+
+#[test]
 fn nothing_answering_is_the_call_s_own_error() {
     let call = Api::openai().key(key()).unwrap().call(&ask()).unwrap();
     let http = ScriptedHttp::default().failing(
