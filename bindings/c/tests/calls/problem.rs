@@ -19,7 +19,12 @@ fn declared(code: &str) -> Value {
 
 /// A problem of the code `code`, which says `what`.
 fn problem(code: &str, what: &str) -> Value {
-    json!({ "declared": declared(code), "what": what, "means": "m", "todo": "t" })
+    json!({
+        "declared": declared(code),
+        "what": what,
+        "means": "Nothing was sent.",
+        "todo": "Return it instead.",
+    })
 }
 
 #[test]

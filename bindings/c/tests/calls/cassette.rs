@@ -56,9 +56,10 @@ fn one() -> String {
     .to_string()
 }
 
-/// A request for `url`, which carries no secret.
+/// A request for `url`, which carries no secret, written as a C caller
+/// writes one: as text.
 fn sent(url: &str) -> String {
-    json!({ "method": "GET", "url": url, "headers": [] }).to_string()
+    format!(r#"{{"method":"GET","url":"{url}","headers":[]}}"#)
 }
 
 /// The message of the failure, of kind `request`, a call that must fail

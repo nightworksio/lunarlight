@@ -15,24 +15,17 @@ use super::surface::messageformat::{Message, PluralForms, PluralRules};
 use super::surface::{Step, called};
 use super::{NOT_UTF8, NOWHERE, answered, declined, said};
 
+/// A request that names the function `shop:price`, written as a C caller
+/// writes one: as text.
+const PRICED: &str =
+    r#"{"locale":"nl","isolate":false,"arguments":{"n":2},"functions":["shop:price"]}"#;
+
 fn priced(message: &Message) -> Step<String> {
-    let request = json!({
-        "locale": "nl",
-        "isolate": false,
-        "arguments": { "n": 2 },
-        "functions": ["shop:price"],
-    });
-    message.format(&request.to_string())
+    message.format(PRICED)
 }
 
 fn bridged_priced(message: &bridge::Message) -> lunarlight_bridge::Step<String> {
-    let request = json!({
-        "locale": "nl",
-        "isolate": false,
-        "arguments": { "n": 2 },
-        "functions": ["shop:price"],
-    });
-    message.format(&request.to_string())
+    message.format(PRICED)
 }
 
 #[test]
