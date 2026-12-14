@@ -205,7 +205,8 @@ pub(super) const ROWS: &[Component] = &[
     // HLS playlists read, their addresses resolved and rewritten, over
     // `lines` and `secret`.
     core("lunarlight-hls", Layer::Engines),
-    // Which CI a job runs in, and what it writes to the CI's log.
+    // Which CI a job runs in, and what it writes to the CI's log, with
+    // the repository of a Jenkins job read from its remote by `gitconfig`.
     core("lunarlight-ci", Layer::Engines),
     // The OCI Distribution API as requests and answers, over `http`'s
     // request and challenges, with a tag read by `version`.

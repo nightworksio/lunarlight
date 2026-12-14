@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use lunarlight_gitconfig::Remote;
 use lunarlight_http::percent::{self, Kept};
 use serde_json::Value;
 
@@ -549,10 +550,11 @@ fn azure(job: &mut Job, variables: &Variables) {
     job.pipeline = get("BUILD_DEFINITIONNAME");
 }
 
-/// Jenkins: the repository is the last two parts of its remote's URL, or
-/// the whole URL where it has fewer; the ref is the tag a build builds,
-/// else the branch a pull request comes from, else the branch; the
-/// pipeline is the job.
+/// Jenkins: the repository is the path its remote's URL names on its
+/// forge, read as git reads a remote, a GitLab project's whole path as
+/// GitLab CI names it, or the whole URL where it names none; the ref is
+/// the tag a build builds, else the branch a pull request comes from, else
+/// the branch; the pipeline is the job.
 fn jenkins(job: &mut Job, variables: &Variables) {
     let get = |name: &str| variables.get(name).map(str::to_owned);
     let branch = variables
@@ -561,9 +563,9 @@ fn jenkins(job: &mut Job, variables: &Variables) {
     // A multibranch build of a pull request from a fork names the fork's
     // owner here; what leaves it unset does not say.
     let fork = variables.get("CHANGE_FORK").map(|_| true);
-    job.repository = variables
-        .get("GIT_URL")
-        .map(|remote| owner_and_name(remote).unwrap_or(remote).to_owned());
+    job.repository = variables.get("GIT_URL").map(|url| {
+        Remote::read(url).map_or_else(|| url.to_owned(), |remote| remote.path().to_owned())
+    });
     job.reference = match (variables.get("TAG_NAME"), branch) {
         (Some(tag), _) => Some(format!("refs/tags/{tag}")),
         (None, Some(branch)) => Some(format!("refs/heads/{branch}")),
@@ -573,25 +575,6 @@ fn jenkins(job: &mut Job, variables: &Variables) {
     job.pull_request = pull(variables.get("CHANGE_ID"), get("CHANGE_TARGET"), fork);
     job.url = get("BUILD_URL");
     job.pipeline = get("JOB_NAME");
-}
-
-/// The repository a remote's URL names by its last two parts, the owner
-/// and the name, without `.git` and a `/` after it.
-fn owner_and_name(remote: &str) -> Option<&str> {
-    let remote = remote.strip_suffix('/').unwrap_or(remote);
-    let unsuffixed = remote
-        .strip_suffix(".git")
-        .filter(|left| !left.ends_with(['/', ':']));
-    let remote = unsuffixed.unwrap_or(remote);
-    let (before, name) = remote.rsplit_once('/')?;
-    let owner = before.rsplit(['/', ':']).next().unwrap_or(before);
-    if owner.is_empty() || name.is_empty() || name.contains(':') {
-        return None;
-    }
-    let start = remote
-        .len()
-        .saturating_sub(name.len().saturating_add(owner.len()).saturating_add(1));
-    remote.get(start..)
 }
 
 /// The ref of the tag `tag` names, or else of the branch `branch` names.

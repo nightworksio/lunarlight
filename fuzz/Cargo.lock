@@ -741,6 +741,7 @@ name = "lunarlight-ci"
 version = "0.0.0"
 dependencies = [
  "lunarlight-crypto",
+ "lunarlight-gitconfig",
  "lunarlight-http",
  "lunarlight-lines",
  "lunarlight-secret",
