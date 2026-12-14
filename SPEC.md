@@ -750,7 +750,10 @@ lunarlight/
   authenticator data, attestation object, response, ceremony, record and
   configuration read within bounds, and any registration and sign-in made
   of them checked against a verifier that takes every signature, by a
-  relying party that takes every format too, a counter never going down),
+  relying party that takes every format too, a counter never going down,
+  and App Attest's configuration, stored key, attestation and assertion,
+  a key read back as itself, one attested of the id asked for and one
+  asserted with its counter gone up),
   `aws_read` (any answer of Secrets Manager read with its named values,
   a secret's value never shown, any event read as a request of Lambda's
   payload 2.0, written again and read as itself, and any body written as
