@@ -32,13 +32,14 @@ P9.96 and P9.100. Before P10.18: P9.97.
 ## Hosts
 
 - [ ] **P10.4 `moth-tokio`.** (M) A native process over `hyper`, with
-      `egress-tokio`, `store-postgres` and `store-sqlite`, and a timer for
-      scheduled jobs.
+      `egress-reqwest` and `egress-tokio`, `store-postgres` and
+      `store-sqlite`, and a timer for scheduled jobs.
 - [ ] **P10.5 `moth-workers`.** (M) Workers over `worker`, with
       `egress-workers`, `store-d1` and `store-durable-object`, cron
       triggers, Workers Queues and connections held in a Durable Object.
-- [ ] **P10.6 `moth-spin`.** (M) Spin over `spin-sdk`, with `egress-spin`,
-      `store-spin`, Spin's SQLite and its cron trigger.
+- [ ] **P10.6 `moth-spin`.** (M) Spin over `wasip2` and `wit-bindgen`, as
+      the kit's Spin adapters, with `egress-spin`, `store-spin`, Spin's
+      SQLite and its cron trigger.
 - [ ] **P10.7 `moth-fastly`.** (M) Fastly Compute over `fastly`, with
       `store-fastly-kv`, moving `lunarlight-moth-fastly` into a workspace
       of its own when it takes `fastly`, as `store-fastly-kv` is.
