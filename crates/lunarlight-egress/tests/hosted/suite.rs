@@ -116,10 +116,14 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
             let headers = answered
                 .map(|response| response.headers)
                 .unwrap_or_default();
-            let header = headers
-                .get("x-test")
-                .map(|value| value.expose().to_string());
-            self.check("a header", &header.unwrap_or_default(), "yes");
+            let header = |name| {
+                let value = headers.get(name).map(|value| value.expose().to_string());
+                value.unwrap_or_default()
+            };
+            self.check("a header", &header("x-test"), "yes");
+            // A byte past ASCII is read as the character of its own number,
+            // as Fetch reads it, on every host.
+            self.check("a header past ASCII", &header("x-note"), "caf\u{e9}");
         }
         let large = "a".repeat(1 << 20);
         let request = Request {

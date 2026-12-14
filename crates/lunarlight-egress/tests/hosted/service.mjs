@@ -9,7 +9,8 @@ const paths = {
     let body = "";
     for await (const part of request) body += part;
     const { authorization, "content-length": length = "0" } = request.headers;
-    response.writeHead(201, { "X-Test": "yes" });
+    // A value past ASCII goes out as its Latin-1 byte, as Node writes every header.
+    response.writeHead(201, { "X-Test": "yes", "X-Note": "caf\u00e9" });
     response.end(`${request.method} ${request.url} ${authorization} ${length} ${body}`);
   },
   moved: (_, response) => response.writeHead(302, { Location: "/echo" }).end("over there"),
