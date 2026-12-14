@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use lunarlight_store::{Answer, Column, FailedKind, Sql, Statement, Unreadable, Value};
 use lunarlight_store_sqlite::Sqlite;
 use lunarlight_testkit::Scratch;
-use lunarlight_testkit::conformance::{Spread, sql_conformance};
+use lunarlight_testkit::conformance::{Spread, sql_conformance, sql_kv_conformance};
 
 const BUSY: Duration = Duration::from_secs(30);
 
@@ -51,6 +51,24 @@ async fn a_database_file_passes_the_suite_from_one_connection_and_from_two() {
     sql_conformance().run(&sql).await.unwrap();
     let sql = Spread::new(sql, opened(&path));
     sql_conformance().run(&sql).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_key_value_store_in_a_table_passes_its_suite_in_memory() {
+    let sql = Sqlite::in_memory().unwrap();
+    sql_kv_conformance().run(&sql).await.unwrap();
+}
+
+/// Twice over one file, as a second run of an application's tests has it,
+/// and then from two connections at once.
+#[tokio::test]
+async fn a_key_value_store_in_a_table_passes_its_suite_in_a_file() {
+    let directory = Directory::new("kv");
+    let path = directory.file();
+    sql_kv_conformance().run(&opened(&path)).await.unwrap();
+    sql_kv_conformance().run(&opened(&path)).await.unwrap();
+    let spread = Spread::new(opened(&path), opened(&path));
+    sql_kv_conformance().run(&spread).await.unwrap();
 }
 
 #[tokio::test]
