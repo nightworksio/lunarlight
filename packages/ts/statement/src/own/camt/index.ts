@@ -10,7 +10,14 @@
 // entry, a balance or the account, each of which is small and bounded by the limits. The text has
 // to be UTF-8, which is what banks write.
 
-import { textOf } from '@nightworksio/lunarlight-bytes';
+import {
+    textOf,
+    type XmlElement as Element,
+    xmlChild as child,
+    xmlOwnText as ownText,
+    XmlReader as Reader,
+    type XmlRefusal as Refusal,
+} from '@nightworksio/lunarlight-bytes';
 
 import type { Account, Balance } from '../../statement.ts';
 import { admit, admitEntries, type Held, type Told } from '../limit.ts';
@@ -31,7 +38,6 @@ import {
     tooDeep,
 } from '../refused.ts';
 import { bytesOf, lineOf, stated as said, trim, trimStart, withoutBom } from '../text.ts';
-import { type Element, Reader, type Refusal, child, ownText } from '../xml.ts';
 import { Context, read as entries, stated } from './entry.ts';
 
 /** The element each kind of message is in, under `Document`. */

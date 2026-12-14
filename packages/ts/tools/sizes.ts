@@ -25,8 +25,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // to a date, a binary structure read big-endian, a UUID as text and back, Unicode's white space
     // and any characters named trimmed a character at a time, a text cut at its first separator, a
     // reader's refusal at a byte and on its line, and the host's source of random bytes.
-    // Raised to hold what the packages share.
-    bytes: 4_400,
+    // Raised to hold what the packages share, and for the XML reader the readers of a format
+    // written in it share, near 2,000 of it.
+    bytes: 6_400,
     // A date as the days from 1970 and back, by Howard Hinnant's algorithms, and the days of a
     // month.
     calendar: 400,

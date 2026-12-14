@@ -1,4 +1,4 @@
-// The XML the CAMT reader asks for, read as the Rust crate reads it.
+// The XML the readers of a format written in it ask for, read as the Rust crate reads it.
 import { expect, test } from 'vitest';
 
 import {
@@ -10,7 +10,7 @@ import {
     children,
     ownText,
     path,
-} from '../src/own/xml.ts';
+} from '../src/xml.ts';
 
 /** Every event of `text`, read at a depth of `depth`, to its end. */
 function events(text: string, depth = 64): Event[] {

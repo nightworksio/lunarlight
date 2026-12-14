@@ -5,6 +5,14 @@
 // entry of its own, because that is what a ledger matches against. Where it does not, the total is
 // booked once and whole, since the account moved by the total whatever the list says.
 
+import {
+    type XmlElement as Element,
+    xmlChild as child,
+    xmlChildren as children,
+    xmlOwnText as ownText,
+    xmlPath as path,
+} from '@nightworksio/lunarlight-bytes';
+
 import type { Money } from '../../statement.ts';
 import { iso, type Day } from '../date.ts';
 import { xml } from '../amount.ts';
@@ -12,7 +20,6 @@ import { type Building, copied, entry as building, note, party } from '../model.
 import { currency, directed } from '../money.ts';
 import { badCurrency, badDirection, malformed, noDate, sure } from '../refused.ts';
 import { collapse, lineOf, reference, stated as said, trim } from '../text.ts';
-import { type Element, child, children, ownText, path } from '../xml.ts';
 
 /** The statuses of an entry that is not on the account yet: pending, and for information only. */
 const NOT_BOOKED: ReadonlySet<string> = new Set(['PDNG', 'INFO']);

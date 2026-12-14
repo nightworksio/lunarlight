@@ -1,10 +1,11 @@
-// The XML of a CAMT message, read an event at a time. A document type is refused where it stands,
-// and a reference resolves only where it is one of the five XML itself defines or a character by its
-// number, so nothing a document declares is ever expanded and nothing outside it is ever named.
+// An XML document, read an event at a time, as the `xml` crate reads it for the readers of a format
+// written in it. A document type is refused where it stands, and a reference resolves only where it
+// is one of the five XML itself defines or a character by its number, so nothing a document declares
+// is ever expanded and nothing outside it is ever named.
 
 /**
- * Why a document cannot be read, and where: the CAMT reader words it as the package's refusal, so
- * this one is never seen outside it.
+ * Why a document cannot be read, and where: each reader words it as its package's refusal, so this
+ * one is never seen outside them.
  */
 export class Refusal extends Error {
     override readonly name = 'Refusal';
@@ -49,7 +50,7 @@ export type Event =
 const UNALLOWED = /[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\ud800-\udfff]/;
 /** The space between the parts of a tag. */
 const SPACE = /[ \t\n\r]/;
-/** A name, read where it starts: the characters of names that a CAMT message can hold. */
+/** A name, read where it starts: the characters of names that a format read here holds. */
 const NAME =
     /[A-Za-z_:\u00c0-\ud7ff\uf900-\ufffd\ud800-\udfff][-A-Za-z0-9_:.\u00b7\u00c0-\ud7ff\uf900-\ufffd\ud800-\udfff]*/y;
 const NAMED: Readonly<Record<string, string>> = {

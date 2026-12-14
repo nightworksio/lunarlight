@@ -1,8 +1,8 @@
 /**
  * Text as bytes, bytes as text, Base64, SHA-256, JSON as serde_json reads it, a count and the bounds
  * a reader's limits hold, the moments a timestamp holds, an instant to the nanosecond, a
- * structure's bytes read big-endian, a UUID as text, and a source of random bytes with the draw a
- * wait is spread by.
+ * structure's bytes read big-endian, a UUID as text, a source of random bytes with the draw a
+ * wait is spread by, and an XML document read an event at a time.
  *
  * Internal to the Lunarlight packages. Every implementation reads a text as its bytes of UTF-8,
  * so a length, half a character and a byte order mark mean the same in each of them: this is the
@@ -63,3 +63,15 @@ export {
     widthOf,
 } from './text.ts';
 export { uuidBytes, uuidText } from './uuid.ts';
+export {
+    type Attribute as XmlAttribute,
+    type Element as XmlElement,
+    type Event as XmlEvent,
+    Reader as XmlReader,
+    Refusal as XmlRefusal,
+    type Text as XmlText,
+    child as xmlChild,
+    children as xmlChildren,
+    ownText as xmlOwnText,
+    path as xmlPath,
+} from './xml.ts';
