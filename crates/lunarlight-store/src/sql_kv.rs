@@ -23,9 +23,11 @@
 //! in its `WHERE`: a key is made where there is none, and its value is
 //! replaced or deleted where it is still at the epoch and the version that
 //! were read, and the count of the rows the statement changed says whether
-//! it was. The database draws the epoch, sixteen random bytes as
-//! hexadecimal digits, so a key deleted and made again never takes an
-//! earlier versionstamp back, and one that is replaced counts up from it.
+//! it was. The database draws the epoch as 32 hexadecimal digits: sixteen
+//! random bytes in SQLite, and a random UUID's digits, 122 random bits, in
+//! Postgres, whose core has no call for random bytes. So a key deleted and
+//! made again never takes an earlier versionstamp back, and one that is
+//! replaced counts up from it.
 
 use std::fmt;
 
@@ -73,8 +75,10 @@ const fn table(dialect: Dialect) -> &'static str {
     }
 }
 
-/// An expression the database answers a new epoch with: sixteen random
-/// bytes as 32 lower-case hexadecimal digits.
+/// An expression the database answers a new epoch with, as 32 lower-case
+/// hexadecimal digits: sixteen random bytes in SQLite, and a random UUID's
+/// digits in Postgres, of which 122 bits are random and the version's and
+/// the variant's are fixed.
 const fn epoch(dialect: Dialect) -> &'static str {
     match dialect {
         Dialect::Sqlite => "lower(hex(randomblob(16)))",
