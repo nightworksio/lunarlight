@@ -10,7 +10,8 @@
 //! length of its sentence and the sentence, and nothing else. Every tunnel
 //! read is judged without waiting: held to the one address every name stands
 //! for here, or refused by the policy's own kind with the status that kind
-//! is answered with.
+//! is answered with, and refused as the host's own wherever its host is
+//! written as the address the policy names so, in any spelling.
 
 #![no_main]
 
@@ -22,6 +23,10 @@ use lunarlight_egress::{Egress, Policy, Refused, Resolver, Tunnels, Unresolved};
 
 /// An address out on the internet, which every name stands for here.
 const OUTSIDE: IpAddr = IpAddr::V4(Ipv4Addr::new(1, 1, 1, 1));
+
+/// Another address out on the internet, which the policy names as the
+/// host's own.
+const OWN: IpAddr = IpAddr::V4(Ipv4Addr::new(1, 0, 0, 1));
 
 /// Answers every name with [`OUTSIDE`].
 struct Outside;
@@ -60,7 +65,8 @@ fuzz_target!(|data: &[u8]| {
                 assert_eq!(tunnels.read(head), Ok(Some(tunnel.clone())));
                 let longer = [data, b"\r\n\r\nmore"].concat();
                 assert_eq!(tunnels.read(&longer), Ok(Some(tunnel.clone())));
-                let egress = Egress::new((), Outside, Policy::STANDARD);
+                let written = tunnel.dial().address().map(|one| one.to_canonical());
+                let egress = Egress::new((), Outside, Policy::STANDARD.own([OWN]));
                 let mut judging = std::pin::pin!(egress.tunnelling(tunnel));
                 let waker = std::task::Waker::noop();
                 let mut context = std::task::Context::from_waker(waker);
@@ -75,9 +81,13 @@ fuzz_target!(|data: &[u8]| {
                             addresses == [OUTSIDE] || literal.is_some_and(|one| addresses == [one]),
                             "{addresses:?}"
                         );
+                        assert_ne!(written, Some(OWN), "the host's own address is refused");
                     }
                     Err(refused) => {
                         assert!(matches!(refused, Refused::Inward(_)), "{refused:?}");
+                        if written == Some(OWN) {
+                            assert_eq!(refused.kind(), "own", "{refused:?}");
+                        }
                         assert!([400, 403].contains(&refused.status()), "{refused:?}");
                         answered(&refused);
                     }
