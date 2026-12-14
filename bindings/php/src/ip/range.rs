@@ -40,7 +40,9 @@ impl Range {
     const MOST_BYTES: i64 = 49;
     /// The prefix an IPv6 client is counted by: a household or a phone has
     /// a whole `/64` at least (RFC 6177, RFC 7934), and picks a new address
-    /// in it as often as it likes.
+    /// in it as often as it likes. Named as it is, since ext-php-rs would
+    /// part the `V` from the `6`.
+    #[php(name = "KEY_PREFIX_V6")]
     const KEY_PREFIX_V6: i64 = 64;
 
     /// `text`, where it is a range: an address and a prefix after a slash,
