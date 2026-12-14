@@ -2965,6 +2965,7 @@ dependencies = [
  "lunarlight-store",
  "lunarlight-testkit",
  "rusqlite",
+ "serde_json",
  "tokio",
 ]
 

@@ -18,6 +18,8 @@ tokio = { workspace = true, features = ["rt"] }
 # The suite of a key-value store kept in a table, which holds it to those of
 # every key-value store, of a lease and of limits on requests coming in.
 lunarlight-testkit = { workspace = true, features = ["lease", "limit"] }
+# `scan`'s cases, which SQLite's own parser reads too, are JSON.
+serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "time"] }
 
 [lints]
