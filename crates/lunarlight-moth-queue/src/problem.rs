@@ -21,16 +21,6 @@ const UNSENT: &str = "The message was not sent, and nothing it asks for is done.
 /// does not run as it was written until it is mended.
 const UNSET: &str = "The application does not run as it was written.";
 
-/// The problem of `code`, saying `what`, `means` and `todo`, its detail
-/// the error's own sentence.
-fn explained(
-    code: Code,
-    [what, means, todo]: [&'static str; 3],
-    error: &impl std::fmt::Display,
-) -> Problem {
-    Problem::new(code, what, means, todo).with_detail(&error.to_string())
-}
-
 /// A value that is no message of its queue's: the message was written by
 /// another version of the application, or by something else.
 impl Explain for Unfit {
@@ -40,7 +30,7 @@ impl Explain for Unfit {
             "Its work is not done, and it is set aside after its tries.",
             "Send the message as the version of the application that reads it writes it.",
         ];
-        explained(code, said, self)
+        Problem::of(code, said, self)
     }
 }
 
@@ -52,7 +42,7 @@ impl Explain for Unreadable {
             "Its work is not done, and it is set aside, as no try would read it.",
             "Send each message through the application's queue, which writes it as it is read.",
         ];
-        explained(code, said, self)
+        Problem::of(code, said, self)
     }
 }
 
@@ -71,7 +61,7 @@ impl Explain for SenderError {
                 "Try again later; a message sent again under its id is sent once.",
             ],
         };
-        explained(code, said, self)
+        Problem::of(code, said, self)
     }
 }
 
@@ -88,7 +78,7 @@ impl Explain for Failure {
             means,
             "Read why in the detail, and mend what its handler needs.",
         ];
-        explained(code, said, self)
+        Problem::of(code, said, self)
     }
 }
 
@@ -100,7 +90,7 @@ impl Explain for Doubled {
             UNSET,
             "Add one consumer for each queue.",
         ];
-        explained(code, said, self)
+        Problem::of(code, said, self)
     }
 }
 
@@ -112,7 +102,7 @@ impl Explain for Unconsumed {
             "It is left for the version of the application that consumes it.",
             "Add a consumer for the queue, or send it nothing.",
         ];
-        explained(code, said, self)
+        Problem::of(code, said, self)
     }
 }
 
@@ -124,7 +114,7 @@ impl Explain for NoVisibility {
             UNSET,
             "Claim each message for at least a millisecond.",
         ];
-        explained(code, said, self)
+        Problem::of(code, said, self)
     }
 }
 
@@ -136,7 +126,7 @@ impl Explain for Misnamed {
             UNSET,
             "Name each queue in lower-case letters, digits and `-`, and each id in ASCII.",
         ];
-        explained(code, said, self)
+        Problem::of(code, said, self)
     }
 }
 
