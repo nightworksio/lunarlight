@@ -5,6 +5,7 @@ import {
     ByteReader,
     type Bytes,
     HOST_RANDOM,
+    halves,
     joined,
     type Random,
     utf8,
@@ -81,14 +82,16 @@ async function keys(keying: Bytes, salt: Bytes): Promise<readonly [CryptoKey, By
     ];
 }
 
-/** The nonce of record `number`: its number, big-endian, put by exclusive or into the last bytes. */
+/**
+ * The nonce of record `number`: its number, big-endian, put by exclusive or into the last eight
+ * bytes, which hold every number a record can have.
+ */
 function nonce(first: Bytes, number: number): Bytes {
     const made = first.slice();
-    let left = number;
-    for (let at = made.length - 1; at >= 4 && left > 0; at -= 1) {
-        made[at] = Number(made[at]) ^ (left % 256);
-        left = Math.floor(left / 256);
-    }
+    const view = new DataView(made.buffer);
+    const [high, low] = halves(number);
+    view.setUint32(4, view.getUint32(4) ^ high);
+    view.setUint32(8, view.getUint32(8) ^ low);
     return made;
 }
 
@@ -176,10 +179,8 @@ async function opened(
     const plain: Uint8Array[] = [];
     const count = Math.ceil(body.length / recordSize);
     for (let number = 0; number < count; number += 1) {
+        // A record shorter than its tag is refused by the cipher.
         const record = body.slice(number * recordSize, (number + 1) * recordSize);
-        if (record.length < TAG) {
-            return undefined;
-        }
         let text: Uint8Array;
         try {
             text = new Uint8Array(
@@ -192,14 +193,12 @@ async function opened(
         } catch {
             return undefined;
         }
-        let at = text.length - 1;
-        while (at >= 0 && text[at] === 0) {
-            at -= 1;
-        }
-        if (at < 0 || text[at] !== (number === count - 1 ? 2 : 1)) {
+        // The delimiter is the last byte that is not padding; a record of padding alone has none.
+        const end = text.findLastIndex((byte) => byte !== 0);
+        if (text[end] !== (number === count - 1 ? 2 : 1)) {
             return undefined;
         }
-        plain.push(text.subarray(0, at));
+        plain.push(text.subarray(0, end));
     }
     return joined(plain);
 }

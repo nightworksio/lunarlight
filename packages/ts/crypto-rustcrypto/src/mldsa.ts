@@ -195,15 +195,12 @@ function product(a: number, b: number): number {
 function unpacked(bytes: Bytes, from: number, bits: number): Int32Array {
     const mask = (1 << bits) - 1;
     return Int32Array.from({ length: N }, (_, i) => {
-        // A coefficient is at most 20 bits, and starts within its first byte, so the four bytes
-        // from that one hold it.
+        // A coefficient is of 10 bits, or of 18 or 20 starting at an even bit of its first byte,
+        // so the three bytes from that one hold it.
         const start = i * bits;
         const first = from + (start >>> 3);
         const window =
-            at(bytes, first) |
-            (at(bytes, first + 1) << 8) |
-            (at(bytes, first + 2) << 16) |
-            (at(bytes, first + 3) << 24);
+            at(bytes, first) | (at(bytes, first + 1) << 8) | (at(bytes, first + 2) << 16);
         return (window >>> (start & 7)) & mask;
     });
 }

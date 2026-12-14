@@ -108,5 +108,13 @@ describe('Ed25519', () => {
         expect(
             await ed25519Verifies(PublicKey.ed25519(notAPoint), message, new Uint8Array(64)),
         ).toBe(false);
+        // Node imports it and finds that nothing verifies; a runtime that refuses it is the same.
+        const refusing = vi
+            .spyOn(crypto.subtle, 'importKey')
+            .mockRejectedValueOnce(new DOMException('no point', 'DataError'));
+        const signature = new Uint8Array(64).fill(5);
+        expect(await ed25519Verifies(PublicKey.ed25519(notAPoint), message, signature)).toBe(false);
+        expect(refusing).toHaveBeenCalledOnce();
+        refusing.mockRestore();
     });
 });
