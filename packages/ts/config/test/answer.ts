@@ -297,16 +297,7 @@ function ours(how: string | undefined, input: Fields): unknown {
 }
 
 /** The kinds of TOML case that read a file and ask it something. */
-const EDITS = new Set([
-    'read',
-    'get',
-    'set',
-    'put',
-    'insert',
-    'insert_at',
-    'remove',
-    'rename',
-]);
+const EDITS = new Set(['read', 'get', 'set', 'put', 'insert', 'insert_at', 'remove', 'rename']);
 
 /**
  * A TOML file read, a value of it got, set, put, inserted, inserted at an index, taken out or
