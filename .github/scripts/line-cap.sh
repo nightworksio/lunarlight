@@ -3,8 +3,9 @@
 # that is not. A lockfile is written by its tool, an image has no lines, a
 # vector holds whatever bytes its case needs, a table under a `data/` is
 # written by the script beside it, a fixture is what a test is handed as
-# it was published, and a project in examples/ci is one kit.yml holds the
-# kit to, so none of those is counted.
+# it was published, a project in examples/ci is one kit.yml holds the
+# kit to, and the C header is what cbindgen writes from the crate, which
+# `c.sh header` holds it to, so none of those is counted.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -17,6 +18,8 @@ while IFS= read -r -d '' file; do
     # The data every tool leaves out alike (test_data.py).
     vectors/*/* | */fixtures/* | examples/ci/*) continue ;;
     */data/*.txt) continue ;;
+    # cbindgen writes it, one declaration for each function of the crate.
+    bindings/c/lunarlight.h) continue ;;
     *.png | *.jpg | *.jpeg | *.gif | *.ico | *.svg | *.webp) continue ;;
     *) ;;
   esac
