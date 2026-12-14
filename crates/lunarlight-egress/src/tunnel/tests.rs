@@ -321,6 +321,18 @@ fn an_answer_never_names_the_internal_address_a_host_stands_for() {
 }
 
 #[test]
+fn an_answer_never_says_what_the_resolver_said() {
+    let unresolved = Unresolved::new("no answer from 10.0.0.53 for api.corp.internal");
+    let refused = Refused::Inward(Inward::Unresolved(unresolved));
+    let answer = String::from_utf8(refused.answer()).unwrap();
+    assert!(!answer.contains("10.0.0.53"), "{answer}");
+    assert!(!answer.contains("corp.internal"), "{answer}");
+    assert!(answer.starts_with("HTTP/1.1 502 Bad Gateway\r\n"), "{answer}");
+    assert!(answer.ends_with("\r\n\r\nthe tunnel's host could not be looked up"));
+    assert_eq!(refused.kind(), "unresolved");
+}
+
+#[test]
 fn each_refusal_says_what_is_wrong_and_never_what_the_head_says() {
     for (refusal, said) in [
         (Refused::Head, "the request's head is not one of HTTP/1"),

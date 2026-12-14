@@ -359,8 +359,10 @@ impl<C, R: Resolver> Egress<C, R> {
 ///
 /// Each says it by its kind and its status, and its answer's body says it
 /// in a sentence: never the internal address a host stands for, as
-/// [`Inward`] never says it, since whoever asked for the tunnel would learn
-/// the network's layout from it one name at a time.
+/// [`Inward`] never says it, nor what the resolver said of a name it could
+/// not look up, which may name the network's nameservers, since whoever
+/// asked for the tunnel would learn the network's layout from it one name
+/// at a time.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Refused {
@@ -524,6 +526,11 @@ impl fmt::Display for Refused {
             Self::HostHeader => f.write_str("the request has no one Host that names a host"),
             Self::Content => f.write_str("a CONNECT carries no content"),
             Self::UnlistedPort => f.write_str("no tunnel is opened to that port"),
+            // A resolver's own words may name the network's nameservers or
+            // its search domains, which the client is not to learn.
+            Self::Inward(Inward::Unresolved(_)) => {
+                f.write_str("the tunnel's host could not be looked up")
+            }
             Self::Inward(why) => write!(f, "the tunnel may not be opened: {why}"),
             Self::Unreached => f.write_str("the tunnel's host could not be reached"),
             Self::TimedOut => f.write_str("the tunnel's host did not answer in time"),
