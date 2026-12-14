@@ -1,5 +1,7 @@
 // A repository's branches: one read with the commit it is at, and one made from a commit.
 
+import { isLowerHex } from '@nightworksio/lunarlight-crypto';
+
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
 import { flag, members, needed, root, text } from './read.ts';
@@ -12,7 +14,7 @@ export const HEADS = 'refs/heads/';
  * SHA-256, in lower case as git writes them.
  */
 export function fullSha(sha: string): boolean {
-    return /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(sha);
+    return (sha.length === 40 || sha.length === 64) && isLowerHex(sha);
 }
 
 /** A branch, as any of the forges describes it. */
