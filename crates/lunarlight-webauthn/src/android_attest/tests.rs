@@ -119,6 +119,14 @@ fn a_check_is_built_where_its_configuration_holds() {
         AndroidAttest::from_json(unsure.as_bytes()).map_err(|error| error.reason()),
         Err(Kind::Configuration)
     );
+    let long = format!(
+        r#"{{"apps":[{{"package":"{}","signatures":["{SIGNER}"]}}]}}"#,
+        "a".repeat(MOST_CONFIGURATION_BYTES)
+    );
+    assert_eq!(
+        AndroidAttest::from_json(long.as_bytes()).map_err(|error| error.reason()),
+        Err(Kind::Configuration)
+    );
     assert_eq!(strict.roots(), [root()]);
     assert_eq!(strict.status_list(), Some(&listed));
     let built = |builder: AndroidAttestBuilder| builder.build().map_err(|error| error.reason());

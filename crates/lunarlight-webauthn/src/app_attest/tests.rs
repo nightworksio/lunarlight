@@ -228,6 +228,26 @@ fn an_assertion_counts_up_and_holds_to_the_key_s_app_and_environment() {
 }
 
 #[test]
+fn an_assertion_whose_data_attests_a_key_is_refused() {
+    let input = input(ASSERTED);
+    let configuration = input["configuration"].as_str().unwrap();
+    let check = AppAttest::from_json(configuration.as_bytes()).unwrap();
+    let key = AppKey::from_json(input["key"].as_str().unwrap().as_bytes()).unwrap();
+    // The data of Apple's sample attestation, which attests its key, as an
+    // assertion's: {"signature": h'01', "authenticatorData": h'…'}.
+    let attested = AttestationObject::read(&bytes(&self::input(SAMPLE), "attestation"))
+        .unwrap()
+        .auth_data;
+    let length = u8::try_from(attested.len()).unwrap();
+    let mut assertion = hex("a2697369676e617475726541017161757468656e74696361746f7244617461");
+    assertion.extend([0x58, length]);
+    assertion.extend(attested);
+    let hash = bytes(&input, "client_data_hash");
+    let refused = run(check.assert(&verifier(), &key, &assertion, &hash));
+    assert_eq!(refused.unwrap_err().reason(), Kind::AuthenticatorData);
+}
+
+#[test]
 fn the_extensions_say_how_the_app_was_launched_where_they_say() {
     assert_eq!(Launched::read(None), Ok(Launched::default()));
     // {"apple_bundle_version_01": "2.1", "apple_validation_category_01": h'04000000'}
