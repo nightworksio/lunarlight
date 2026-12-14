@@ -281,7 +281,7 @@ impl Decoding {
             }),
             Err(error) => {
                 let read = error.valid_up_to();
-                let place = self.place(utf8_start(body), mark.saturating_add(read));
+                let place = self.place(utf8_start(body, read), mark.saturating_add(read));
                 Err(DecodeError::new(DecodeKind::NotUtf8, Some(place)))
             }
         }
@@ -447,17 +447,15 @@ impl fmt::Debug for Decoded<'_> {
     }
 }
 
-/// The longest start of `bytes` that is UTF-8: where the bytes are not all
+/// The first `read` bytes of `bytes`, the longest start of them that is
+/// UTF-8 as the error of reading them says: where the bytes are not all
 /// text, a fault's line is counted in the text before the first that is
 /// not.
-pub(crate) fn utf8_start(bytes: &[u8]) -> &str {
-    match std::str::from_utf8(bytes) {
-        Ok(text) => text,
-        Err(error) => bytes
-            .get(..error.valid_up_to())
-            .and_then(|valid| std::str::from_utf8(valid).ok())
-            .unwrap_or_default(),
-    }
+fn utf8_start(bytes: &[u8], read: usize) -> &str {
+    bytes
+        .get(..read)
+        .and_then(|valid| std::str::from_utf8(valid).ok())
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
