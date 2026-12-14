@@ -159,6 +159,17 @@ async fn a_wait_is_cut_into_minutes_and_the_clock_read_after_each() {
     assert_eq!(waits.iter().sum::<Duration>(), Duration::from_secs(86_370));
 }
 
+#[tokio::test]
+async fn an_instant_the_clock_has_passed_is_waited_for_no_more() {
+    // A clock that leaps, as one does where the machine slept, can pass an
+    // instant between two readings.
+    let clock = FakeClock::at(at("2026-01-01T00:01:00Z"));
+    let timer = FakeTimer::new(&clock);
+    let due = at("2026-01-01T00:00:59Z").as_millisecond();
+    until(due, &clock, &timer).await;
+    assert_eq!(timer.waits(), Vec::<Duration>::new());
+}
+
 /// Sets the clock back ten seconds on the first run.
 const SET_BACK: Each = |run, clock| {
     if run == 1 {

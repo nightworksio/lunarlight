@@ -52,7 +52,7 @@ pub(crate) async fn stopped(mut stop: watch::Receiver<bool>) {
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::task::Poll;
 
     use lunarlight_port::poll_once;
 
@@ -73,16 +73,21 @@ mod tests {
     #[tokio::test]
     async fn work_whose_answer_is_dropped_is_stopped() {
         let (tell, began) = tokio::sync::oneshot::channel();
-        let finished = Arc::new(AtomicBool::new(false));
+        // What the work holds, which is let go of where the work is stopped.
+        let finished = Arc::new(());
         let marked = Arc::clone(&finished);
-        let waiting = isolated(async move {
-            tell.send(()).ok();
-            tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
-            marked.store(true, Ordering::SeqCst);
-        });
+        let mut tell = Some(tell);
+        // Work that never ends: it says it began, and how many hold what
+        // it holds, and waits.
+        let waiting = isolated(std::future::poll_fn(move |_| {
+            let _told = tell
+                .take()
+                .map(|tell| tell.send(Arc::strong_count(&marked)));
+            Poll::<()>::Pending
+        }));
         let mut waiting = Box::pin(waiting);
         assert!(poll_once(waiting.as_mut()).is_pending());
-        began.await.unwrap();
+        assert_eq!(began.await.unwrap(), 2);
         drop(waiting);
         for _ in 0..100 {
             if Arc::strong_count(&finished) == 1 {
@@ -90,7 +95,6 @@ mod tests {
             }
             tokio::task::yield_now().await;
         }
-        assert!(!finished.load(Ordering::SeqCst));
         assert_eq!(
             Arc::strong_count(&finished),
             1,

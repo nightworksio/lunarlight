@@ -54,9 +54,8 @@ mod tests {
         let (notes, written) = kept(Redactor::builder().build().ok());
         notes.write(Level::Warning, "the job failed: password=hunter2");
         let written = written.lock().unwrap();
-        let [line] = written.as_slice() else {
-            panic!("one line is written");
-        };
+        assert_eq!(written.len(), 1, "one line is written");
+        let line = &written[0];
         assert_eq!(line.level(), Level::Warning);
         assert!(line.text().starts_with("the job failed: password="));
         assert!(!line.text().contains("hunter2"));
@@ -72,9 +71,7 @@ mod tests {
             *written,
             [host_line(None, Level::Info, "listening on 127.0.0.1:8080")]
         );
-        let [line] = written.as_slice() else {
-            panic!("one line is written");
-        };
+        let line = &written[0];
         assert_eq!(line.level(), Level::Error);
         assert!(!line.text().contains("127.0.0.1"));
     }

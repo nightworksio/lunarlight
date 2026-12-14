@@ -96,10 +96,8 @@ mod tests {
                 Err::<(), _>(io::Error::other("postgres://admin:hunter2@db"))
             })
             .start();
-        match lunarlight_testkit::answered(start) {
-            Ok(Err(failed)) => failed,
-            _ => panic!("the step fails at once"),
-        }
+        // The step fails at once.
+        lunarlight_testkit::answered(start).unwrap().unwrap_err()
     }
 
     #[test]
