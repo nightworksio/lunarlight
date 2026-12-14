@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/http/date/`, `mail-date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `poll/read/`, `proxy/`, `range/`, `local/`, `session/` and `token/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `form/`, `poll/read/`, `proxy/`, `range/`, `local/`, `session/` and `token/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
@@ -25,6 +25,8 @@ import {
     type Part,
     Base,
     CallError,
+    Form,
+    FormLimits,
     Credential,
     CredentialError,
     HeaderError,
@@ -127,6 +129,9 @@ export function places(error: unknown): Readonly<Record<string, unknown>> {
 export function answer(input: Fields): unknown {
     if (typeof input['case'] === 'string' && input['case'].startsWith('cookie/')) {
         return cookie(input, input['case']);
+    }
+    if (typeof input['case'] === 'string' && input['case'].startsWith('form/')) {
+        return form(input, input['case']);
     }
     if ('name' in input) {
         return host(input);
@@ -338,6 +343,33 @@ function host(input: Fields): unknown {
         }
         throw refused;
     }
+}
+
+/**
+ * What a case below `form/` asks: each field of a form read within its limits and the first name
+ * given twice, or the one value of a name.
+ */
+function form(input: Fields, path: string): unknown {
+    fields(input, ['case', 'text', 'name', 'most_bytes', 'most_fields']);
+    let limits = new FormLimits();
+    if (input['most_bytes'] !== undefined) {
+        limits = limits.bytes(number(input['most_bytes']));
+    }
+    if (input['most_fields'] !== undefined) {
+        limits = limits.fields(number(input['most_fields']));
+    }
+    // A refusal is a `FormError`, whose kind the runner answers with.
+    const read = Form.read(text(input['text']), limits);
+    if (path.startsWith('form/get/')) {
+        return read.get(text(input['name']))?.expose() ?? null;
+    }
+    if (!path.startsWith('form/read/')) {
+        throw new TypeError(`${path} is no case of a form`);
+    }
+    return {
+        fields: read.fields().map(([name, value]) => [name, value.expose()]),
+        repeated: read.repeated() ?? null,
+    };
 }
 
 /**

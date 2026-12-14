@@ -313,6 +313,14 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   names the byte and never the text. `isSegmentValue` tells whether a value
   can be a whole segment of a path: not empty, `.` or `..`, which no
   encoding keeps from reading as no segment or as climbing out of one.
+- `Form.read` reads a form's body, or a query written as one, as the URL
+  standard reads `application/x-www-form-urlencoded`, within the bytes and
+  fields of a `FormLimits` (a mebibyte and a thousand by default), each
+  value a `Secret`; `fields` and `all` give each field, a name given twice
+  among them, `get` the one value of a name and a `FormError` of the kind
+  `repeated` where it is given twice, and `repeated` the first such name.
+  A form past its limits is a `FormError` of the kind `too_long` or
+  `too_many`.
 
 A URL to be read and written as a browser does is the platform's `URL`, which
 every runtime this runs in has; nothing here stands in for it.
@@ -320,7 +328,7 @@ every runtime this runs in has; nothing here stands in for it.
 The answers are those of `vectors/http/date/`, `retry-after/`,
 `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`,
 `link/`, `percent/`, `media/read/`, `cookie/`, `idempotency/`,
-`unanswered/`, `call/`, `authorization/read/`, `target/read/` and
+`unanswered/`, `call/`, `authorization/read/`, `target/read/`, `form/`,
 `proxy/`, `range/` and `local/admits/`. The rest of the crate, its other fields, its request builders and
 its port for a client, is Rust's alone.
 

@@ -9,7 +9,7 @@
 // read and written, and kept in a jar
 // by origin or by host; a JSON call sent and read; an idempotency key made, carried and read, and
 // a UUID's text; how a request went unanswered; a media type read; whether a text is a token of
-// RFC 9110; percent-encoding written and read; a listing read back by a poll to where the poll
+// RFC 9110; percent-encoding written and read; a form's fields read within bounds; a listing read back by a poll to where the poll
 // before stopped; byte ranges read, written and answered; the client a request came from as the
 // proxies a server trusts name it, and the headers a proxy drops; a request held to where a local
 // API listens; a conversation with a service held as values, which sends nothing itself; and a
@@ -63,6 +63,14 @@ export {
     withHeader,
     withHeaders,
 } from './flow.ts';
+export {
+    FORM_BYTES,
+    FORM_FIELDS,
+    Form,
+    FormError,
+    type FormKind,
+    FormLimits,
+} from './form.ts';
 export { HeaderError, type HeaderKind, malformed, unsendable, unwritable } from './header.ts';
 export {
     HostName,

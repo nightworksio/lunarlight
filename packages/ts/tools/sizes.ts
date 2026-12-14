@@ -134,8 +134,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // proxies a server trusts name it, `Forwarded` read as RFC 7239 writes it, and the headers a
     // proxy drops; the addresses and ranges are `ip`'s. Raised for a local API's guard, which holds
     // a request's `Host` and `Origin` to where it listens, and for a session carried on each request
-    // of a flow and opened again where one is refused for it.
-    http: 23_400,
+    // of a flow and opened again where one is refused for it. Raised for the GraphQL endpoint beside
+    // a REST API, and a form's fields read within bounds, each value a secret.
+    http: 24_000,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the
