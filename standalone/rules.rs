@@ -57,9 +57,14 @@ fn skipped(deny: &str) -> Option<(Vec<&str>, Vec<&str>)> {
 pub fn dependencies(ours: &str) {
     let (rest, skip) = skipped(ours).unwrap_or_default();
     let (root, _) = skipped(ROOT_DENY).unwrap_or_default();
-    assert!(!skip.is_empty() && !root.is_empty(), "each deny.toml skips a list");
+    assert!(
+        !skip.is_empty() && !root.is_empty(),
+        "each deny.toml skips a list"
+    );
     assert_eq!(rest, root);
-    let named = skip.get(1..skip.len().saturating_sub(1)).unwrap_or_default();
+    let named = skip
+        .get(1..skip.len().saturating_sub(1))
+        .unwrap_or_default();
     for line in named {
         assert!(line.contains('@') && line.contains("reason = "), "{line}");
     }
