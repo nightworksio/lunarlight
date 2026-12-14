@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "seal/with-chacha20-poly1305",
+  "input": {
+    "under": "YSBrZXkgZXZlcnkgaW1wbGVtZW50YXRpb24gc2VhbHMgdGhlc2UgdW5kZXI=",
+    "purpose": "token",
+    "bound": "aW5zdGFsbGF0aW9uOjQy",
+    "plain": "YSB0b2tlbiB0aGF0IHdhcyBtaW50ZWQ=",
+    "nonce": "000102030405060708090a0b",
+    "cipher": "ChaCha20-Poly1305"
+  },
+  "expect": {
+    "ok": "AAECAwQFBgcICQoLZx1RtGbJiRPHtLM5wunPqZxG2x+4j+7hCkdUihMhjzPxkuFgDOOL"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "seal/bytes-that-are-no-text-with-chacha20-poly1305",
+  "input": {
+    "under": "YSBrZXkgZXZlcnkgaW1wbGVtZW50YXRpb24gc2VhbHMgdGhlc2UgdW5kZXI=",
+    "purpose": "blob",
+    "bound": "AP+A",
+    "plain": "AAEC/f7/",
+    "nonce": "ffeeddccbbaa998877665544",
+    "cipher": "ChaCha20-Poly1305"
+  },
+  "expect": {
+    "ok": "/+7dzLuqmYh3ZlVEv+X/5CQvJCe1mN5E7F75nVneRFuBZA=="
+  }
+}

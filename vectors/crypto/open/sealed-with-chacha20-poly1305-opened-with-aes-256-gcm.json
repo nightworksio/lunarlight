@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "open/sealed-with-chacha20-poly1305-opened-with-aes-256-gcm",
+  "input": {
+    "under": "YSBrZXkgZXZlcnkgaW1wbGVtZW50YXRpb24gc2VhbHMgdGhlc2UgdW5kZXI=",
+    "purpose": "token",
+    "bound": "aW5zdGFsbGF0aW9uOjQy",
+    "sealed": "AAECAwQFBgcICQoLZx1RtGbJiRPHtLM5wunPqZxG2x+4j+7hCkdUihMhjzPxkuFgDOOL"
+  },
+  "expect": {
+    "error": "unsealed"
+  }
+}

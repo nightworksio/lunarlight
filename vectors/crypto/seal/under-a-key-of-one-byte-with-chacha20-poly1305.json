@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "seal/under-a-key-of-one-byte-with-chacha20-poly1305",
+  "input": {
+    "under": "aw==",
+    "purpose": "token",
+    "bound": "aW5zdGFsbGF0aW9uOjQy",
+    "plain": "YSB0b2tlbiB0aGF0IHdhcyBtaW50ZWQ=",
+    "nonce": "000102030405060708090a0b",
+    "cipher": "ChaCha20-Poly1305"
+  },
+  "expect": {
+    "ok": "AAECAwQFBgcICQoLOB5puj/aNyuexQbDaTzTOUz0TqelKFaaXBbovMRbm7X0HNdN7220"
+  }
+}

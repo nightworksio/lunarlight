@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "open/with-chacha20-poly1305-its-text-changed",
+  "input": {
+    "under": "YSBrZXkgZXZlcnkgaW1wbGVtZW50YXRpb24gc2VhbHMgdGhlc2UgdW5kZXI=",
+    "purpose": "token",
+    "bound": "aW5zdGFsbGF0aW9uOjQy",
+    "sealed": "AAECAwQFBgcICQoLZh1RtGbJiRPHtLM5wunPqZxG2x+4j+7hCkdUihMhjzPxkuFgDOOL",
+    "cipher": "ChaCha20-Poly1305"
+  },
+  "expect": {
+    "error": "unsealed"
+  }
+}

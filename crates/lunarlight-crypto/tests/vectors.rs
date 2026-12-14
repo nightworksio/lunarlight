@@ -99,12 +99,14 @@
 //!   `SubjectPublicKeyInfo`. `expect` is `{ "ok": true }`
 //!   where the signature holds and `{ "ok": false }` where it does not, and
 //!   the errors are those of `sign/`.
-//! - `seal/…`: `input` is `{ "under", "purpose", "bound", "plain", "nonce" }`:
-//!   the bytes of the key it is sealed under, and the nonce in hex, which
-//!   is the twelve bytes the implementation draws. `expect`
-//!   is `{ "ok": "<the sealed value>" }`.
-//! - `open/…`: `input` is `{ "under", "purpose", "bound", "sealed" }`, and
-//!   `expect` is `{ "ok": "<what was sealed>" }` or the error `unsealed`.
+//! - `seal/…`: `input` is `{ "under", "purpose", "bound", "plain", "nonce",
+//!   "cipher" }`: the bytes of the key it is sealed under, the nonce in hex,
+//!   which is the twelve bytes the implementation draws, and the cipher by
+//!   its name, `AES-256-GCM` or `ChaCha20-Poly1305`, AES-256-GCM where it is
+//!   left out. `expect` is `{ "ok": "<the sealed value>" }`.
+//! - `open/…`: `input` is `{ "under", "purpose", "bound", "sealed", "cipher"
+//!   }`, the cipher as `seal/` names it, and `expect` is `{ "ok": "<what was
+//!   sealed>" }` or the error `unsealed`.
 //! - `box-seal/…`: `input` is `{ "to", "plain", "drawn" }`: the public key
 //!   a value is sealed in a sealed box for, the value, and in hex the 32
 //!   bytes the implementation draws as the private half of the box's own
@@ -298,7 +300,10 @@
 //! that are refused were made for these vectors and are public halves
 //! alone. The signatures the RFCs print are theirs; every other expected
 //! value was made by OpenSSL, so no vector expects what the library under
-//! test made itself. Every digest, hash, bucket and rollout was worked out by
+//! test made itself. Every value of `seal/` and `open/` was sealed by
+//! PHP's `hash_hkdf` with OpenSSL's AES-256-GCM or libsodium's
+//! ChaCha20-Poly1305 of RFC 8439, and those with ChaCha20-Poly1305 sealed
+//! again alike by Node's OpenSSL. Every digest, hash, bucket and rollout was worked out by
 //! Python's `hashlib` from the rules above. The cases of `base64/` and `hex/` named
 //! after RFC 4648 are its section 10's; every other was written and read by
 //! Python's `base64` and `binascii`, held to the one spelling by writing
@@ -360,7 +365,7 @@ mod runner {
     use lunarlight_crypto::vapid::{self, Claims, Subject, VapidError, VapidKey};
     use lunarlight_crypto::{
         AgreementPrivateKey, AgreementPublicKey, Algorithm, AuthSecret, BoxPrivateKey,
-        BoxPublicKey, Coding, Curve, Jwk, JwkSet, Limits, PrivateKey, PublicKey, Sealing,
+        BoxPublicKey, Cipher, Coding, Curve, Jwk, JwkSet, Limits, PrivateKey, PublicKey, Sealing,
         SharedKey, SigningKey, Subscription, bucket, rollout,
     };
     use lunarlight_crypto_rustcrypto::RustCrypto;
@@ -581,9 +586,16 @@ mod runner {
         SharedKey::new(Secret::new(bytes(&input["under"]))).unwrap()
     }
 
+    /// The cipher a case names, AES-256-GCM where it names none.
+    fn cipher(input: &Value) -> Cipher {
+        input
+            .get("cipher")
+            .map_or(Cipher::Aes256Gcm, |name| Cipher::named(text(name)).unwrap())
+    }
+
     fn seal(input: &Value) -> Result<Value, &'static str> {
         let bound = bytes(&input["bound"]);
-        let sealing = Sealing::new(text(&input["purpose"]), &bound);
+        let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher(input));
         pure(unhex(&input["nonce"]))
             .sealed(&shared(input), sealing, &bytes(&input["plain"]))
             .map(|sealed| json!(STANDARD.encode(sealed)))
@@ -592,7 +604,7 @@ mod runner {
 
     fn open(input: &Value) -> Result<Value, &'static str> {
         let bound = bytes(&input["bound"]);
-        let sealing = Sealing::new(text(&input["purpose"]), &bound);
+        let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher(input));
         pure(Vec::new())
             .opened(&shared(input), sealing, &bytes(&input["sealed"]))
             .map(|plain| json!(STANDARD.encode(plain.expose())))
