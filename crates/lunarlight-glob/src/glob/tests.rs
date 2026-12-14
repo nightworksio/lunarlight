@@ -628,7 +628,14 @@ fn read_strictly_a_slot_of_an_unknown_form_is_refused_where_it_is() {
     }
     // Only a name and a form, closed, is a form: anything else stands for
     // itself, strict or not.
-    for glob in ["{w:}", "{:word}", "{w:word", "{w:a-b}", "{w:word:x}", "{w word}"] {
+    for glob in [
+        "{w:}",
+        "{:word}",
+        "{w:word",
+        "{w:a-b}",
+        "{w:word:x}",
+        "{w word}",
+    ] {
         let read = Glob::with(glob, strict).unwrap();
         assert!(read.is_literal(), "{glob}");
         assert!(read.matches(glob), "{glob}");
