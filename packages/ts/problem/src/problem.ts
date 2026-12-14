@@ -182,8 +182,8 @@ export class Problem extends Error {
 
     /**
      * The problem document as the text a surface answers with: its members in their order, its
-     * cause a document of its own, and its detail left out, as the Rust crate's `document` writes
-     * it.
+     * cause a document of its own, and the detail given with `withDetail` left out, as the Rust
+     * crate's `document` writes it; `what` is the document's `detail`.
      */
     document(): string {
         return JSON.stringify(this);
