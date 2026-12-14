@@ -291,9 +291,12 @@ type Activity struct {
 }
 
 // CheckBotFramework is the token the Bot Framework sent with the activity,
-// checked. Its `serviceUrl` claim names the service the activity is
-// answered through, which the activity names too, and the caller holds the
-// one to the other. It refuses one that is not accepted with a
+// checked. Its `serviceurl` claim, in lower case as the Bot Connector
+// writes it, names the service the activity is answered through, which the
+// activity names too, as its `serviceUrl`, and the caller holds the one to
+// the other. The token is sent with every activity while it lasts, about
+// an hour, so it says nothing of which activity this is: a replay is told
+// by the activity's own `id`. It refuses one that is not accepted with a
 // [*RefusedError].
 func CheckBotFramework(activity Activity) (*IDToken, error) {
 	request := map[string]any{
