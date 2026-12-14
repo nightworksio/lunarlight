@@ -1,7 +1,7 @@
 // What this package answers for a case, here and inside workerd, where the encoder and the decoders
 // are the runtime's own.
 
-import { type Fields, fields, list, number, text } from '../../tools/vectors.ts';
+import { type Fields, fields, hexBytes, list, number, text } from '../../tools/vectors.ts';
 import {
     base64,
     ByteReader,
@@ -53,12 +53,9 @@ class Refused extends Error {
  */
 function read(written: string, reads: readonly unknown[]): unknown[] {
     let refusal: Refused['kind'] = 'short';
-    const reader = new ByteReader(
-        Uint8Array.from(written.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16)),
-        () => {
-            throw new Refused(refusal);
-        },
-    );
+    const reader = new ByteReader(hexBytes(written), () => {
+        throw new Refused(refusal);
+    });
     return reads.map((one) => {
         refusal = one === 'end' ? 'trailing' : 'short';
         if (typeof one === 'object') {
