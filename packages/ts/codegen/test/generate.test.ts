@@ -322,6 +322,42 @@ test('typescript writes an alias that names itself bare as unknown', () => {
     expect(find(tree, 'tree.ts').endsWith('export type Tree = Tree[];\n')).toBe(true);
 });
 
+test('null, a false constant, a word written twice and a list of a union are written in each language', () => {
+    const rare = JSON.stringify({
+        $defs: {
+            Nothing: { type: 'null' },
+            No: { const: false },
+            Twice: { enum: ['a', 'a', 'b'] },
+            Mixed: { type: 'array', items: { type: ['string', 'integer'] } },
+            Holder: {
+                type: 'object',
+                properties: { n: { type: 'null' }, w: { enum: ['x', 'y'] }, any: {} },
+                required: ['n'],
+            },
+        },
+    });
+    const typescript = files('typescript', rare);
+    expect(find(typescript, 'nothing.ts')).toContain('export type Nothing = null;\n');
+    expect(find(typescript, 'no.ts')).toContain('export type No = false;\n');
+    expect(find(typescript, 'twice.ts')).toContain('export type Twice = "a" | "b";\n');
+    expect(find(typescript, 'mixed-item.ts')).toContain(
+        'export type MixedItem = string | number;\n',
+    );
+    expect(find(typescript, 'holder.ts')).toContain(
+        '  n: null;\n  w?: HolderW;\n  any?: unknown;\n',
+    );
+    const php = files('php', rare);
+    expect(find(php, 'Twice.php')).toContain("    case A = 'a';\n    case B = 'b';\n}\n");
+    expect(find(php, 'Holder.php')).toContain('        public null $n,\n');
+    const python = files('python', rare);
+    expect(find(python, 'nothing.py')).toContain('type Nothing = None\n');
+    expect(find(python, 'no.py')).toContain('type No = _typing.Literal[False]\n');
+    expect(find(python, 'holder.py')).toContain('    n: None\n');
+    const rust = files('rust', rare);
+    expect(find(rust, 'nothing.rs')).toContain('pub type Nothing = ();\n');
+    expect(find(rust, 'holder.rs')).toContain('    pub n: (),\n');
+});
+
 test('php keeps a field’s JSON name where it is named apart', () => {
     const php = files('php', EVERY);
     expect(find(php, 'Pet.php')).toContain(
