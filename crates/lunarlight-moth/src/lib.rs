@@ -218,7 +218,7 @@ mod watch;
 #[cfg(feature = "webhook")]
 mod webhook;
 
-pub use after::{After, Then};
+pub use after::{After, DynAfter, Then};
 pub use answer::{Answer, Answered, Response};
 pub use app::App;
 pub use extract::{Body, Extract, Holds, Part, Path, Query, Text};

@@ -256,7 +256,7 @@ impl<C: Send + Sync + 'static> App<C> {
     /// the work it took before: what a watch kept, sent on, which no
     /// request waits for.
     #[must_use]
-    pub fn after(mut self, after: impl After + 'static) -> Self {
+    pub fn after(mut self, after: impl After + Send + 'static) -> Self {
         self.afters.push(Box::new(after));
         self
     }

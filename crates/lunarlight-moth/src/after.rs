@@ -17,34 +17,41 @@ pub enum Then {
     Stops,
 }
 
-/// Work an application does after it has answered a request or run a job,
-/// which no request waits for: a feature crate's spans sent to their
-/// collector, or its metrics written.
-///
-/// The core names no feature crate, so an application hands each to
-/// [`App::after`](crate::App::after), and its host asks for the work
-/// through [`App::afterwards`](crate::App::afterwards) where it can do work
-/// that answers no one: after a Worker's answer, through `waitUntil`; after
-/// a Compute service or a Spin component has sent its answer; between two
-/// of Lambda's invocations; and each second, and once more as it stops, in
-/// a native process.
-pub trait After: Send + Sync {
-    /// The work to do now, or `None` where there is none: `then` says what
-    /// the host does once it is done, so whether what is held may wait.
+lunarlight_port::port! {
+    /// Work an application does after it has answered a request or run a
+    /// job, which no request waits for: a feature crate's spans sent to
+    /// their collector, or its metrics written.
     ///
-    /// The work is asked for while the host keeps serving, so it holds what
-    /// it needs and borrows nothing; and it may be cut, where the host is
-    /// stopped before it is done.
-    fn after(&self, then: Then) -> Option<Boxed<'static, ()>>;
+    /// The core names no feature crate, so an application hands each to
+    /// [`App::after`](crate::App::after), and its host asks for the work
+    /// through [`App::afterwards`](crate::App::afterwards) where it can do
+    /// work that answers no one: after a Worker's answer, through
+    /// `waitUntil`; after a Compute service or a Spin component has sent
+    /// its answer; between two of Lambda's invocations; and each second,
+    /// and once more as it stops, in a native process.
+    pub trait After: Sync {
+        /// The work to do now, or `None` where there is none: `then` says
+        /// what the host does once it is done, so whether what is held may
+        /// wait.
+        ///
+        /// The work is asked for while the host keeps serving, so it holds
+        /// what it needs and borrows nothing; and it may be cut, where the
+        /// host is stopped before it is done.
+        fn after(&self, then: Then) -> Option<Boxed<'static, ()>> => after_erased;
+    }
+
+    /// [`After`] as a trait object: every `After` is one, which is how an
+    /// application keeps the work of the feature crates it is handed.
+    pub trait DynAfter;
 }
 
 /// The work an application was handed, in the order it was handed it.
 #[derive(Default)]
-pub(crate) struct Afters(Vec<Box<dyn After>>);
+pub(crate) struct Afters(Vec<Box<dyn DynAfter + Send>>);
 
 impl Afters {
     /// The same, doing `after` once those before it are done.
-    pub(crate) fn push(&mut self, after: Box<dyn After>) {
+    pub(crate) fn push(&mut self, after: Box<dyn DynAfter + Send>) {
         self.0.push(after);
     }
 
