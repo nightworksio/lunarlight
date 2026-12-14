@@ -33,6 +33,17 @@ impl Failure {
     /// the host, so it is a fault of the surface, and never the caller's.
     pub const UNANSWERED: &str = "unanswered";
 
+    /// The kind of a call that broke off where the library panicked, which
+    /// no code of it does on purpose: a fault of the library, never the
+    /// caller's. The surface panics nowhere itself; each binding catches a
+    /// panic at its boundary, which it cannot cross, and tells it as this
+    /// kind, with [`Failure::FAULT_SAID`] as its message, which quotes
+    /// nothing a panic said.
+    pub const FAULT: &str = "fault";
+
+    /// The message of every failure of kind [`Failure::FAULT`].
+    pub const FAULT_SAID: &str = "the library broke off where it panicked";
+
     /// A failure of `kind`, said with `message`.
     #[must_use]
     pub fn new(kind: &'static str, message: impl fmt::Display) -> Self {
