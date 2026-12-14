@@ -2,7 +2,7 @@
 
 **Internal.** This package is a part of the Lunarlight packages that read
 bytes, which are `@nightworksio/lunarlight-activitypub`, `-backoff`,
-`-cassette`, `-cbor`, `-ci`, `-codegen`, `-config`, `-crypto`,
+`-cassette`, `-cbor`, `-ci`, `-codegen`, `-config`, `-crawl`, `-crypto`,
 `-crypto-rustcrypto`, `-csv`, `-doctor`, `-forge`, `-gateway`, `-http`,
 `-ical`, `-ip`, `-json`, `-locale`, `-mail`, `-messageformat`, `-named`,
 `-oauth`, `-problem`, `-redact`, `-schedule`, `-secret`, `-sse`, `-statement`,

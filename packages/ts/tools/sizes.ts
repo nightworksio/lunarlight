@@ -53,6 +53,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The four languages' reserved words, each casing, the literal of each and the writer; the
     // characters that show as nothing are `shown`'s.
     codegen: 3_500,
+    // A robots.txt read line by line, its groups gathered for a crawler, a path and a rule
+    // percent-encoded alike and matched with one place to go back to, its steps counted; a sitemap
+    // read through the XML reader and written with its escapes. UTF-8, the XML reader and a
+    // refusal on its line are `bytes`'.
+    crawl: 4_800,
     // The DER and PEM of every key, the DER reader with its tags of any number, the JWK reader
     // with its strict JSON, a COSE key with the CBOR reader beneath it, the algorithm table, the
     // keys of an agreement and of a push subscription, the JWK set and JWS compact reader, a JWT's

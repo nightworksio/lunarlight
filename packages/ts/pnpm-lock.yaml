@@ -359,6 +359,12 @@ importers:
         specifier: workspace:^
         version: link:../yaml
 
+  crawl:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+
   crypto:
     dependencies:
       '@nightworksio/lunarlight-bytes':
