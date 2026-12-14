@@ -46,7 +46,7 @@ const NAMES: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /// earlier is the earliest it can take in, as taking in an earlier one would
 /// need the same minutes of the week skipped twice, a week apart, and no
 /// zone of the time zone database does that.
-const DAYS_BEFORE: i8 = 14;
+pub(crate) const DAYS_BEFORE: i8 = 14;
 
 /// How many days after the one an instant falls on the stretch after it is
 /// looked for: two weeks. The next run ends within a week of the instant,
@@ -55,7 +55,7 @@ const DAYS_BEFORE: i8 = 14;
 /// after, the next run ends within a week of it. No zone of the time zone
 /// database skips or repeats more than a day, and in none do two changes of
 /// its clocks fall close enough together for a third week to be needed.
-const DAYS_AFTER: i8 = 14;
+pub(crate) const DAYS_AFTER: i8 = 14;
 
 /// A set of the days of the week.
 ///

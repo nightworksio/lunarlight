@@ -26,9 +26,9 @@ lunarlight-problem = { workspace = true, optional = true }
 # The zones the tests and the vectors read, from the database `jiff` bundles,
 # so that every machine reads the same rules.
 jiff = { workspace = true, features = ["tzdb-bundle-always"] }
-# Every vector answered, and every wrong answer named at once, and a clock
-# that stands still.
-lunarlight-testkit = { workspace = true, features = ["clock", "vectors"] }
+# Every vector answered, and every wrong answer named at once, a clock that
+# stands still, and the constants written for the twins.
+lunarlight-testkit = { workspace = true, features = ["clock", "tables", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 

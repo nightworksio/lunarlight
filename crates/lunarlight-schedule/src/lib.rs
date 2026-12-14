@@ -64,6 +64,8 @@ mod error;
 mod problem;
 mod quiet;
 mod schedule;
+#[cfg(test)]
+mod tables;
 mod weekly;
 mod zone;
 

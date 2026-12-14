@@ -1,0 +1,24 @@
+{
+  "MOST_BYTES": 1024,
+  "QUIET_DAYS_AHEAD": 2,
+  "SHORTCUTS": [
+    [
+      "@hourly",
+      "0 * * * *"
+    ],
+    [
+      "@daily",
+      "0 0 * * *"
+    ],
+    [
+      "@weekly",
+      "0 0 * * 0"
+    ],
+    [
+      "@monthly",
+      "0 0 1 * *"
+    ]
+  ],
+  "WEEKLY_DAYS_AFTER": 14,
+  "WEEKLY_DAYS_BEFORE": 14
+}

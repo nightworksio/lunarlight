@@ -32,7 +32,7 @@ pub(crate) const DAY: u16 = 1440;
 /// repeats more than a day, as Samoa skipped 30 December 2011 and Alaska
 /// lived a day of October 1867 twice, and none changes its clocks twice
 /// within six days, so that day is never skipped as well.
-const DAYS_AHEAD: i8 = 2;
+pub(crate) const DAYS_AHEAD: i8 = 2;
 
 /// A window someone asked not to be disturbed in: from one time of day to
 /// another, every day, in a zone.
