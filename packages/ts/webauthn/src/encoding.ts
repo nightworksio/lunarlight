@@ -2,13 +2,7 @@
 // reads it: bytes in base64url, an AAGUID as the text of a UUID in lower case, an integer, a COSE
 // algorithm and a passkey's key.
 
-import {
-    LEAST_I64,
-    MOST_I64,
-    MOST_U64,
-    uuidBytes,
-    uuidText,
-} from '@nightworksio/lunarlight-bytes';
+import { LEAST_I64, MOST_I64, MOST_U64, uuidBytes, uuidText } from '@nightworksio/lunarlight-bytes';
 import {
     type Algorithm,
     type CoseKey,
