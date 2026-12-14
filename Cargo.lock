@@ -2479,6 +2479,20 @@ version = "0.0.0"
 [[package]]
 name = "lunarlight-moth-queue"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-backoff",
+ "lunarlight-clock",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-pace",
+ "lunarlight-port",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-store",
+ "lunarlight-store-sqlite",
+ "lunarlight-testkit",
+ "tokio",
+]
 
 [[package]]
 name = "lunarlight-moth-spin"

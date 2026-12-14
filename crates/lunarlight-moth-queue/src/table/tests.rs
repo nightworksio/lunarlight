@@ -1,0 +1,286 @@
+//! The statements the queue sends, the values it binds and what it makes
+//! of each answer, through a database that answers what each test
+//! scripted. That a real database keeps what they say is
+//! `tests/table.rs`'s to prove, over SQLite.
+
+use lunarlight_store::Answer;
+use lunarlight_testkit::{FakeClock, ScriptedSql};
+
+use super::*;
+use crate::testing::{id, mail, now};
+
+const CLAIM: &str = "UPDATE lunarlight_queue SET attempts = attempts + 1, visible_at = ?3 WHERE queue = ?1 AND state = 'waiting' AND visible_at <= ?2 AND id IN (SELECT id FROM lunarlight_queue WHERE queue = ?1 AND state = 'waiting' AND visible_at <= ?2 ORDER BY visible_at, sent_at, id LIMIT ?4) RETURNING id, body, attempts, sent_at";
+const CLAIM_POSTGRES: &str = "UPDATE lunarlight_queue SET attempts = attempts + 1, visible_at = $3 WHERE queue = $1 AND state = 'waiting' AND visible_at <= $2 AND id IN (SELECT id FROM lunarlight_queue WHERE queue = $1 AND state = 'waiting' AND visible_at <= $2 ORDER BY visible_at, sent_at, id LIMIT $4 FOR UPDATE SKIP LOCKED) RETURNING id, body, attempts, sent_at";
+const DONE: &str = "UPDATE lunarlight_queue SET state = 'done', body = '', settled_at = ?4 WHERE queue = ?1 AND id = ?2 AND attempts = ?3 AND state = 'waiting'";
+const AGAIN: &str = "UPDATE lunarlight_queue SET visible_at = ?4 WHERE queue = ?1 AND id = ?2 AND attempts = ?3 AND state = 'waiting'";
+const ASIDE: &str = "UPDATE lunarlight_queue SET state = 'aside', settled_at = ?4, aside = ?5, reason = ?6 WHERE queue = ?1 AND id = ?2 AND attempts = ?3 AND state = 'waiting'";
+const SENT: &str = "INSERT INTO lunarlight_queue (queue, id, body, state, attempts, sent_at, visible_at) VALUES (?1, ?2, ?3, 'waiting', 0, ?4, ?5) ON CONFLICT (queue, id) DO NOTHING";
+const LISTED: &str = "SELECT id, body, attempts, aside, reason FROM lunarlight_queue WHERE queue = ?1 AND state = 'aside' ORDER BY settled_at, id";
+const REVIVED: &str = "UPDATE lunarlight_queue SET state = 'waiting', attempts = 0, visible_at = ?3, settled_at = NULL, aside = NULL, reason = NULL WHERE queue = ?1 AND id = ?2 AND state = 'aside'";
+const FORGOTTEN: &str =
+    "DELETE FROM lunarlight_queue WHERE queue = ?1 AND state = 'done' AND settled_at < ?2";
+
+/// A clock a thousand seconds past the epoch.
+fn clock() -> FakeClock {
+    let clock = FakeClock::default();
+    clock.advance(Duration::from_secs(1_000));
+    clock
+}
+
+/// The queue over `sql`, each message claimed for a minute.
+fn queue(sql: &ScriptedSql) -> SqlQueue<&ScriptedSql, FakeClock> {
+    SqlQueue::new(sql, clock(), Duration::from_mins(1)).unwrap()
+}
+
+fn row(id: &str, body: &str, attempts: i64, sent_at: i64) -> Vec<Value> {
+    vec![id.into(), body.into(), attempts.into(), sent_at.into()]
+}
+
+#[test]
+fn a_claim_takes_a_batch_of_what_is_due_for_the_visibility() {
+    let rows = vec![
+        row("b", "{}", 1, 20),
+        row("c", "[]", 3, 10),
+        row("a", "{\"x\":1}", 2, 20),
+    ];
+    let sql = ScriptedSql::new(Dialect::Sqlite).answering([(CLAIM, Answer::rows(rows))]);
+    let claimed = now(queue(&sql).batch(25).claim(&mail())).unwrap();
+    assert_eq!(
+        claimed,
+        [
+            Delivery::new(id("c"), "[]", 3),
+            Delivery::new(id("a"), "{\"x\":1}", 2),
+            Delivery::new(id("b"), "{}", 1),
+        ]
+    );
+    let params = vec![
+        "mail".into(),
+        Value::Integer(1_000_000),
+        Value::Integer(1_060_000),
+        Value::Integer(25),
+    ];
+    assert_eq!(sql.sent(), [vec![Statement::query(CLAIM, params)]]);
+    sql.finish().unwrap();
+}
+
+#[test]
+fn postgres_passes_over_what_another_consumer_is_claiming() {
+    let sql = ScriptedSql::new(Dialect::Postgres)
+        .answering([(CLAIM_POSTGRES, Answer::rows(vec![]))]);
+    assert_eq!(now(queue(&sql).claim(&mail())), Ok(vec![]));
+    let batch = &sql.sent()[0][0].params[3];
+    assert_eq!(batch, &Value::Integer(10));
+    sql.finish().unwrap();
+}
+
+#[test]
+fn a_batch_takes_one_at_least() {
+    let sql = ScriptedSql::new(Dialect::Sqlite).answering([(CLAIM, Answer::rows(vec![]))]);
+    now(queue(&sql).batch(0).claim(&mail())).unwrap();
+    assert_eq!(sql.sent()[0][0].params[3], Value::Integer(1));
+}
+
+#[test]
+fn a_row_the_queue_did_not_write_is_refused() {
+    let claimed = |rows| {
+        let sql = ScriptedSql::new(Dialect::Sqlite).answering([(CLAIM, Answer::rows(rows))]);
+        now(queue(&sql).claim(&mail())).unwrap_err().reason().to_owned()
+    };
+    assert_eq!(
+        claimed(vec![vec!["a".into(), "{}".into(), Value::Integer(1)]]),
+        "a row of lunarlight_queue is not an id, a message, a count of tries and an instant"
+    );
+    assert_eq!(
+        claimed(vec![row("a b", "{}", 1, 0)]),
+        "a row of lunarlight_queue is not a message's id"
+    );
+    assert_eq!(
+        claimed(vec![row("a", "{}", -1, 0)]),
+        "a row of lunarlight_queue is not a count of tries"
+    );
+    assert_eq!(
+        claimed(vec![row("a", "{}", i64::from(u32::MAX) + 1, 0)]),
+        "a row of lunarlight_queue is not a count of tries"
+    );
+}
+
+#[test]
+fn a_verdict_is_written_where_the_claim_still_holds() {
+    let delivery = Delivery::new(id("n-1"), "{}", 2);
+    let claimed = || vec!["mail".into(), "n-1".into(), Value::Integer(2)];
+    let with = |more: Vec<Value>| [claimed(), more].concat();
+    let sql = ScriptedSql::new(Dialect::Sqlite)
+        .answering([(DONE, Answer::changed(1))])
+        .answering([(AGAIN, Answer::changed(1))])
+        .answering([(ASIDE, Answer::changed(0))]);
+    let table = queue(&sql);
+    assert_eq!(now(table.settle(&mail(), &delivery, &Verdict::Done)), Ok(true));
+    let again = Verdict::Again {
+        after: Duration::from_secs(30),
+    };
+    assert_eq!(now(table.settle(&mail(), &delivery, &again)), Ok(true));
+    let aside = Verdict::Aside(Aside::new(AsideKind::Spent, "down"));
+    assert_eq!(now(table.settle(&mail(), &delivery, &aside)), Ok(false));
+    assert_eq!(
+        sql.sent(),
+        [
+            vec![Statement::change(DONE, with(vec![Value::Integer(1_000_000)]))],
+            vec![Statement::change(AGAIN, with(vec![Value::Integer(1_030_000)]))],
+            vec![Statement::change(
+                ASIDE,
+                with(vec![
+                    Value::Integer(1_000_000),
+                    "spent".into(),
+                    "down".into()
+                ])
+            )],
+        ]
+    );
+    sql.finish().unwrap();
+}
+
+#[test]
+fn a_wait_past_what_every_host_carries_is_held_to_it() {
+    let delivery = Delivery::new(id("n-1"), "{}", 1);
+    let sql = ScriptedSql::new(Dialect::Sqlite).answering([(AGAIN, Answer::changed(1))]);
+    let forever = Verdict::Again {
+        after: Duration::MAX,
+    };
+    now(queue(&sql).settle(&mail(), &delivery, &forever)).unwrap();
+    assert_eq!(sql.sent()[0][0].params[3], Value::Integer(EXACT_INTEGER));
+}
+
+#[test]
+fn messages_are_sent_in_one_transaction_each_due_after_its_delay() {
+    let sql = ScriptedSql::new(Dialect::Sqlite)
+        .answering([(SENT, Answer::changed(1)), (SENT, Answer::changed(0))]);
+    let first = crate::Queue::new(mail()).outgoing(id("n-1"), &crate::testing::note("a"));
+    let second = crate::Queue::new(mail())
+        .outgoing(id("n-2"), &crate::testing::note("b"))
+        .after(Duration::from_secs(5));
+    let messages = vec![first.clone(), second.clone()];
+    now(queue(&sql).send(&mail(), messages)).unwrap();
+    let params = |outgoing: &Outgoing, due: i64| {
+        vec![
+            "mail".into(),
+            outgoing.id().as_str().into(),
+            outgoing.json().into(),
+            Value::Integer(1_000_000),
+            Value::Integer(due),
+        ]
+    };
+    assert_eq!(
+        sql.sent(),
+        [vec![
+            Statement::change(SENT, params(&first, 1_000_000)),
+            Statement::change(SENT, params(&second, 1_005_000)),
+        ]]
+    );
+    sql.finish().unwrap();
+}
+
+#[test]
+fn nothing_to_send_asks_nothing() {
+    let sql = ScriptedSql::new(Dialect::Sqlite);
+    now(queue(&sql).send(&mail(), vec![])).unwrap();
+    assert!(sql.sent().is_empty());
+}
+
+#[test]
+fn a_database_that_failed_is_a_queue_that_failed() {
+    let sql = ScriptedSql::new(Dialect::Sqlite)
+        .failing([SENT], StoreError::unavailable("no answer in 5s"));
+    let outgoing = crate::Queue::new(mail()).outgoing(id("n-1"), &crate::testing::note("a"));
+    let failed = now(queue(&sql).send(&mail(), vec![outgoing])).unwrap_err();
+    assert_eq!(failed.kind(), "unavailable");
+}
+
+#[test]
+fn the_messages_set_aside_are_listed_with_their_reasons() {
+    let rows = vec![vec![
+        "n-1".into(),
+        "{}".into(),
+        Value::Integer(5),
+        "spent".into(),
+        "its last try, 5 of 5, failed: down".into(),
+    ]];
+    let sql = ScriptedSql::new(Dialect::Sqlite).answering([(LISTED, Answer::rows(rows))]);
+    let letters = now(queue(&sql).aside(&mail())).unwrap();
+    let aside = Aside::new(AsideKind::Spent, "its last try, 5 of 5, failed: down");
+    assert_eq!(
+        letters,
+        [DeadLetter::new(mail(), id("n-1"), "{}".to_owned(), 5, aside)]
+    );
+    assert_eq!(sql.sent(), [vec![Statement::query(LISTED, vec!["mail".into()])]]);
+}
+
+#[test]
+fn a_row_set_aside_the_queue_did_not_write_is_refused() {
+    let listed = |rows| {
+        let sql = ScriptedSql::new(Dialect::Sqlite).answering([(LISTED, Answer::rows(rows))]);
+        now(queue(&sql).aside(&mail())).unwrap_err().reason().to_owned()
+    };
+    let letter = |kind: &str, attempts: i64, id: &str| {
+        vec![
+            id.into(),
+            "{}".into(),
+            attempts.into(),
+            kind.into(),
+            "why".into(),
+        ]
+    };
+    assert_eq!(
+        listed(vec![letter("dead", 1, "a")]),
+        "a row of lunarlight_queue is not a kind of aside"
+    );
+    assert_eq!(
+        listed(vec![letter("spent", -1, "a")]),
+        "a row of lunarlight_queue is not a count of tries"
+    );
+    assert_eq!(
+        listed(vec![letter("spent", 1, "")]),
+        "a row of lunarlight_queue is not a message's id"
+    );
+    assert_eq!(
+        listed(vec![vec!["a".into(), Value::Null]]),
+        "a row of lunarlight_queue is not an id, a message, a count of tries, a kind of aside and a reason"
+    );
+}
+
+#[test]
+fn a_message_set_aside_is_taken_up_again_from_its_first_try() {
+    let sql = ScriptedSql::new(Dialect::Sqlite)
+        .answering([(REVIVED, Answer::changed(1))])
+        .answering([(REVIVED, Answer::changed(0))]);
+    let table = queue(&sql);
+    assert_eq!(now(table.revive(&mail(), &id("n-1"))), Ok(true));
+    assert_eq!(now(table.revive(&mail(), &id("n-2"))), Ok(false));
+    let params = vec!["mail".into(), "n-1".into(), Value::Integer(1_000_000)];
+    assert_eq!(sql.sent()[0], [Statement::change(REVIVED, params)]);
+}
+
+#[test]
+fn what_was_done_long_ago_is_let_go_of() {
+    let sql = ScriptedSql::new(Dialect::Sqlite).answering([(FORGOTTEN, Answer::changed(3))]);
+    let forgotten = now(queue(&sql).forget(&mail(), Duration::from_secs(400)));
+    assert_eq!(forgotten, Ok(3));
+    let params = vec!["mail".into(), Value::Integer(600_000)];
+    assert_eq!(sql.sent(), [vec![Statement::change(FORGOTTEN, params)]]);
+}
+
+#[test]
+fn a_message_is_claimed_for_a_while_that_is_more_than_none() {
+    let sql = ScriptedSql::new(Dialect::Sqlite);
+    let refused = SqlQueue::new(&sql, clock(), Duration::from_micros(999)).unwrap_err();
+    assert_eq!(refused, NoVisibility);
+    assert_eq!(refused.kind(), "no_visibility");
+    assert_eq!(
+        refused.to_string(),
+        "a message is claimed for at least a millisecond"
+    );
+    let least = SqlQueue::new(&sql, clock(), Duration::from_millis(1)).unwrap();
+    assert_eq!(
+        format!("{least:?}"),
+        "SqlQueue { visibility: 1, batch: 10, .. }"
+    );
+}

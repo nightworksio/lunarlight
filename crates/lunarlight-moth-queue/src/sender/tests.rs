@@ -1,0 +1,110 @@
+use std::sync::Mutex;
+
+use super::*;
+use crate::testing::{Note, id, mail, note, now};
+
+/// A sender that keeps what it was sent, or refuses it.
+#[derive(Default)]
+struct Kept {
+    sent: Mutex<Vec<(QueueName, Vec<Outgoing>)>>,
+    refusing: bool,
+}
+
+impl Sender for Kept {
+    async fn send(&self, queue: &QueueName, messages: Vec<Outgoing>) -> Result<(), QueueError> {
+        if self.refusing {
+            return Err(QueueError::refused("the message is too large"));
+        }
+        self.sent.lock().unwrap().push((queue.clone(), messages));
+        Ok(())
+    }
+}
+
+#[test]
+fn a_queue_is_its_name_and_its_tries() {
+    let queue = Queue::<Note>::new(mail());
+    assert_eq!(queue.name(), &mail());
+    assert_eq!(queue.held_to(), Tries::STANDARD);
+    let once = queue.clone().tries(Tries::ONCE);
+    assert_eq!(once.held_to(), Tries::ONCE);
+    assert_eq!(queue.held_to(), Tries::STANDARD);
+    let shown = format!("{once:?}");
+    assert!(shown.contains("mail"), "{shown}");
+}
+
+#[test]
+fn a_message_goes_out_as_its_json_under_its_id() {
+    let queue = Queue::new(mail());
+    let outgoing = queue.outgoing(id("n-1"), &note("hi"));
+    assert_eq!(outgoing.id(), &id("n-1"));
+    assert_eq!(outgoing.json(), r#"{"text":"hi","count":1}"#);
+    assert_eq!(outgoing.delay(), Duration::ZERO);
+    let later = outgoing.clone().after(Duration::from_secs(90));
+    assert_eq!(later.delay(), Duration::from_secs(90));
+    assert_eq!(later.json(), outgoing.json());
+    assert_eq!(
+        outgoing.envelope(),
+        r#"{"id":"n-1","message":{"text":"hi","count":1}}"#
+    );
+}
+
+#[test]
+fn an_outgoing_message_shows_its_length_and_not_what_it_says() {
+    let outgoing = Queue::new(mail()).outgoing(id("n-1"), &note("hunter2"));
+    let shown = format!("{outgoing:?}");
+    assert!(!shown.contains("hunter2"), "{shown}");
+    assert!(shown.contains("28 bytes"), "{shown}");
+    assert!(shown.contains("n-1"), "{shown}");
+}
+
+#[test]
+fn a_queue_sends_through_any_sender() {
+    let sender = Kept::default();
+    let queue = Queue::new(mail());
+    now(queue.send(&sender, id("n-1"), &note("hi"))).unwrap();
+    let chosen: Box<dyn DynSender> = Box::new(Kept::default());
+    now(queue.send(&*chosen, id("n-2"), &note("there"))).unwrap();
+    let sent = sender.sent.lock().unwrap();
+    assert_eq!(sent.len(), 1);
+    let (to, messages) = &sent[0];
+    assert_eq!(to, &mail());
+    assert_eq!(messages, &[queue.outgoing(id("n-1"), &note("hi"))]);
+}
+
+#[test]
+fn a_refusal_is_the_senders() {
+    let sender = Kept {
+        refusing: true,
+        ..Kept::default()
+    };
+    let refused = now(Queue::new(mail()).send(&sender, id("n-1"), &note("hi"))).unwrap_err();
+    assert_eq!(refused.failed(), QueueErrorKind::Refused);
+    assert_eq!(refused.kind(), "refused");
+    assert_eq!(refused.reason(), "the message is too large");
+    assert_eq!(
+        refused.to_string(),
+        "the messages were not sent: the message is too large"
+    );
+}
+
+#[test]
+fn a_store_that_failed_is_a_queue_that_failed_alike() {
+    let away = QueueError::from(StoreError::unavailable("no answer in 5s"));
+    assert_eq!(away.failed(), QueueErrorKind::Unavailable);
+    assert_eq!(away.kind(), "unavailable");
+    let refused = QueueError::from(StoreError::refused("UNIQUE constraint failed"));
+    assert_eq!(refused.kind(), "refused");
+    let unaddressed = QueueError::from(StoreError::unaddressed("no address"));
+    assert_eq!(unaddressed.kind(), "refused");
+    assert_eq!(QueueErrorKind::Unavailable.name(), "unavailable");
+    assert_eq!(QueueErrorKind::Refused.name(), "refused");
+}
+
+#[test]
+fn a_queues_own_words_are_kept_without_a_credential() {
+    let said = "connect failed: postgres://app:hunter2@db/app password=hunter2";
+    let error = QueueError::unavailable(said);
+    assert!(!error.reason().contains("hunter2"));
+    assert!(!error.to_string().contains("hunter2"));
+    assert!(!format!("{error:?}").contains("hunter2"));
+}

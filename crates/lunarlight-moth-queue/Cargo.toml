@@ -9,5 +9,38 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[dependencies]
+# The doubling wait between two tries of a message, spread at random.
+lunarlight-backoff.workspace = true
+# The time a claim on a message in a table runs out at, and a mark of work
+# done was written at.
+lunarlight-clock.workspace = true
+# An answer to a request, which a handler's failure is decided by, and the
+# version 4 UUID a drawn id is written as.
+lunarlight-http.workspace = true
+# A message written as JSON and read back.
+lunarlight-json.workspace = true
+# Whether a request that failed would be sent again, which a handler's
+# failure is decided by.
+lunarlight-pace.workspace = true
+# The boxed future a consumer of any type of message answers.
+lunarlight-port.workspace = true
+# The draws that spread a wait, and the bytes of a drawn id.
+lunarlight-rand.workspace = true
+# A reason kept with every credential in it withheld.
+lunarlight-secret.workspace = true
+# The table a queue is kept in, and the marks of work done.
+lunarlight-store.workspace = true
+
+[dev-dependencies]
+# What a real database keeps of the table's statements, which no fake of
+# one can stand in for. It runs each transaction on one of tokio's
+# blocking threads.
+lunarlight-store-sqlite.workspace = true
+# The fakes: a database that answers what a test scripted, a key-value
+# store, a clock and random bytes.
+lunarlight-testkit = { workspace = true, features = ["clock", "rand", "store"] }
+tokio = { workspace = true, features = ["macros", "rt"] }
+
 [lints]
 workspace = true

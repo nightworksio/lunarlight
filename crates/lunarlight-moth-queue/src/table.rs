@@ -1,0 +1,514 @@
+//! A queue kept in one table of a SQL database.
+//!
+//! A native process and a Spin component have a database and no queue of
+//! their own, so their queue is a table: `lunarlight_queue`, a row for each
+//! message of every queue, by the queue's name and the message's id. The
+//! names are values bound to each statement, never part of one.
+//!
+//! A consumer claims a message for a while, the visibility: the claim
+//! counts a try and moves the time the message is due to the end of that
+//! while, in one statement whose `WHERE` holds it to a message that is
+//! due. So of the consumers that ask at once, one claims each message, and
+//! a message whose consumer stopped half way is due again once the while
+//! is over, and is claimed again with its try counted. The count of tries
+//! is the claim's own name: what a consumer does with a message it claimed
+//! is written only where the count is still the one it claimed at, so a
+//! consumer whose while ran out and whose message another claimed changes
+//! nothing. Each consumer judges the while by its own clock, so it is
+//! chosen well beyond a handler's longest run and the difference between
+//! the clocks.
+//!
+//! A message is claimed once it is due, those due first first, and those
+//! due together in the order they were sent; a message tried again is due
+//! once its wait is over, behind those already due. Two consumers each
+//! claim a batch of their own and handle them at once, so no order holds
+//! between the batches: the table is a queue in the order it can keep, and
+//! not first in, first out.
+//!
+//! A message whose work is done keeps its row, without its message, so
+//! that the same id sent again is not taken for a new message, until it
+//! is let go of. A message set aside keeps its row with its message and
+//! its reason, until it is taken up again or let go of.
+
+use std::fmt;
+use std::time::Duration;
+
+use lunarlight_clock::Clock;
+use lunarlight_store::{
+    Dialect, EXACT_INTEGER, MigrateError, Migration, Sql, Statement, StoreError, Value, migrate,
+};
+
+use crate::consumer::Delivery;
+use crate::message::DeadLetter;
+use crate::name::{MessageId, QueueName};
+use crate::queues::Queues;
+use crate::sender::{Outgoing, QueueError, Sender};
+use crate::tries::{Aside, AsideKind, Verdict};
+
+/// The name of the list the table's layout is migrated by.
+const HISTORY: &str = "lunarlight-queue";
+
+/// The statement that makes the table in `dialect`. Postgres orders the
+/// ids byte by byte only where their columns say so, as SQLite does.
+const fn table(dialect: Dialect) -> &'static str {
+    match dialect {
+        Dialect::Sqlite => {
+            "CREATE TABLE lunarlight_queue (queue TEXT NOT NULL, id TEXT NOT NULL, body TEXT NOT NULL, state TEXT NOT NULL, attempts BIGINT NOT NULL, sent_at BIGINT NOT NULL, visible_at BIGINT NOT NULL, settled_at BIGINT, aside TEXT, reason TEXT, PRIMARY KEY (queue, id))"
+        }
+        Dialect::Postgres => {
+            "CREATE TABLE lunarlight_queue (queue TEXT COLLATE \"C\" NOT NULL, id TEXT COLLATE \"C\" NOT NULL, body TEXT NOT NULL, state TEXT NOT NULL, attempts BIGINT NOT NULL, sent_at BIGINT NOT NULL, visible_at BIGINT NOT NULL, settled_at BIGINT, aside TEXT, reason TEXT, PRIMARY KEY (queue, id))"
+        }
+    }
+}
+
+/// The index a claim finds the messages that are due by.
+const INDEX: &str =
+    "CREATE INDEX lunarlight_queue_due ON lunarlight_queue (queue, state, visible_at)";
+
+/// What a claim adds to the query that picks its messages in `dialect`:
+/// in Postgres, a message another consumer is claiming is passed over
+/// rather than waited for, so two consumers claim two batches at once.
+/// SQLite runs one transaction that writes at a time, and has no such
+/// words.
+const fn passing_over(dialect: Dialect) -> &'static str {
+    match dialect {
+        Dialect::Sqlite => "",
+        Dialect::Postgres => " FOR UPDATE SKIP LOCKED",
+    }
+}
+
+/// `duration` in whole milliseconds, held to the largest integer every
+/// host carries exactly.
+fn millis(duration: Duration) -> i64 {
+    i64::try_from(duration.as_millis()).map_or(EXACT_INTEGER, |millis| millis.min(EXACT_INTEGER))
+}
+
+/// The error of a row that is not what a statement asks for, which
+/// something other than this queue wrote.
+fn unlike(what: &str) -> StoreError {
+    StoreError::refused(format!("a row of lunarlight_queue is not {what}"))
+}
+
+/// The count a row holds as a try's number.
+fn attempt(attempts: i64) -> Result<u32, StoreError> {
+    u32::try_from(attempts).map_err(|_| unlike("a count of tries"))
+}
+
+/// The id a row holds.
+fn id(text: &str) -> Result<MessageId, StoreError> {
+    MessageId::new(text).map_err(|_| unlike("a message's id"))
+}
+
+/// A queue kept in the table `lunarlight_queue` of a SQL database, its
+/// time read through a [`Clock`]: what sends to it, claims its messages,
+/// and settles each as its consumer's verdict says.
+pub struct SqlQueue<S, C> {
+    sql: S,
+    clock: C,
+    visibility: i64,
+    batch: u32,
+}
+
+/// Neither the database nor the clock is shown.
+impl<S, C> fmt::Debug for SqlQueue<S, C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SqlQueue")
+            .field("visibility", &self.visibility)
+            .field("batch", &self.batch)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Why a queue in a table cannot be made: a message claimed for no time
+/// would be due again at once, for every consumer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct NoVisibility;
+
+impl NoVisibility {
+    /// The word for this refusal, `no_visibility`, the one a caller
+    /// matches.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "no_visibility"
+    }
+}
+
+impl fmt::Display for NoVisibility {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a message is claimed for at least a millisecond")
+    }
+}
+
+impl std::error::Error for NoVisibility {}
+
+/// What one [`SqlQueue::poll`] came to: how many messages were done, held
+/// back to be tried again, set aside, and lost, their claim taken over
+/// before their verdict was written; and whether a queue had more due
+/// than its batch took.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct Polled {
+    /// Messages whose work was done.
+    pub done: u32,
+    /// Messages held back to be tried again.
+    pub again: u32,
+    /// Messages set aside.
+    pub aside: u32,
+    /// Messages whose claim another consumer took over before their
+    /// verdict was written, which is that consumer's to write.
+    pub lost: u32,
+    /// Whether a queue gave as many messages as a batch holds, so that
+    /// more may be due: a host polls again at once rather than after its
+    /// pause.
+    pub more: bool,
+}
+
+impl<S: Sql, C: Clock> SqlQueue<S, C> {
+    /// The queue in the table `lunarlight_queue` of `sql`, its time read
+    /// from `clock`, each message claimed for `visibility` and ten in each
+    /// batch. Nothing is asked of the database until the queue is used;
+    /// [`lay_out`](Self::lay_out) makes the table.
+    ///
+    /// # Errors
+    ///
+    /// [`NoVisibility`] where `visibility` is less than a millisecond.
+    pub fn new(sql: S, clock: C, visibility: Duration) -> Result<Self, NoVisibility> {
+        let visibility = millis(visibility);
+        if visibility < 1 {
+            return Err(NoVisibility);
+        }
+        Ok(Self {
+            sql,
+            clock,
+            visibility,
+            batch: 10,
+        })
+    }
+
+    /// The same, claiming at most `most` messages of a queue at a time,
+    /// and at least one.
+    #[must_use]
+    pub fn batch(mut self, most: u32) -> Self {
+        self.batch = most.max(1);
+        self
+    }
+
+    /// Makes the table `lunarlight_queue` where it is not made, through
+    /// the store's [`migrate`], under the history `lunarlight-queue`, and
+    /// answers how many of its migrations this call ran. Any number of
+    /// programs may call it at once, as any number may migrate.
+    ///
+    /// # Errors
+    ///
+    /// As [`migrate`] says.
+    pub async fn lay_out(&self) -> Result<usize, MigrateError> {
+        let layout = Migration::new("a queue's table", [table(self.sql.dialect()), INDEX]);
+        migrate(&self.sql, HISTORY, &[layout]).await
+    }
+
+    /// How a statement names its parameter at `place`.
+    fn at(&self, place: usize) -> String {
+        self.sql.dialect().at(place)
+    }
+
+    /// Now, in milliseconds since the Unix epoch.
+    fn now(&self) -> i64 {
+        self.clock.now().as_millisecond()
+    }
+
+    /// The instant `by` after `now`, held to the largest integer every
+    /// host carries exactly.
+    fn later(now: i64, by: i64) -> i64 {
+        now.saturating_add(by).min(EXACT_INTEGER)
+    }
+
+    /// Claims the messages of `queue` that are due, the batch's worth at
+    /// most, the first due first, each for the visibility and with its try
+    /// counted, and hands them over in the order they were sent.
+    ///
+    /// A delivery past its queue's last try is claimed as any other, and
+    /// set aside by its consumer, as
+    /// [`AsideKind::Lapsed`](crate::AsideKind::Lapsed) says.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails, as [`StoreError`] says, or holds a row this
+    /// queue did not write.
+    pub async fn claim(&self, queue: &QueueName) -> Result<Vec<Delivery>, StoreError> {
+        let dialect = self.sql.dialect();
+        let (name, now, until, most) = (self.at(1), self.at(2), self.at(3), self.at(4));
+        let claimed = format!(
+            "UPDATE lunarlight_queue SET attempts = attempts + 1, visible_at = {until} WHERE queue = {name} AND state = 'waiting' AND visible_at <= {now} AND id IN (SELECT id FROM lunarlight_queue WHERE queue = {name} AND state = 'waiting' AND visible_at <= {now} ORDER BY visible_at, sent_at, id LIMIT {most}{}) RETURNING id, body, attempts, sent_at",
+            passing_over(dialect)
+        );
+        let at = self.now();
+        let params = vec![
+            queue.as_str().into(),
+            Value::Integer(at),
+            Value::Integer(Self::later(at, self.visibility)),
+            Value::Integer(i64::from(self.batch)),
+        ];
+        let answers = self
+            .sql
+            .transaction(vec![Statement::query(claimed, params)])
+            .await?;
+        // The transaction is one statement, so its rows are the claim's.
+        let mut claimed = answers
+            .into_iter()
+            .flat_map(|answer| answer.rows)
+            .map(|row| match row.as_slice() {
+                [
+                    Value::Text(text),
+                    Value::Text(body),
+                    Value::Integer(attempts),
+                    Value::Integer(sent_at),
+                ] => {
+                    let delivery = Delivery::new(id(text)?, body.clone(), attempt(*attempts)?);
+                    Ok((*sent_at, delivery))
+                }
+                _ => Err(unlike("an id, a message, a count of tries and an instant")),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        claimed.sort_by(|(one, first), (other, second)| {
+            one.cmp(other).then_with(|| first.id().cmp(second.id()))
+        });
+        Ok(claimed.into_iter().map(|(_, delivery)| delivery).collect())
+    }
+
+    /// Writes `verdict` on `delivery`, a message of `queue` this queue
+    /// claimed: lets it go, without its message, where it is done; makes
+    /// it due after the wait where it is tried again; and sets it aside,
+    /// with its message and its reason, where it is set aside. Answers
+    /// whether the claim still held: `false` where another consumer
+    /// claimed the message since, and then nothing is written.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails, as [`StoreError`] says.
+    pub async fn settle(
+        &self,
+        queue: &QueueName,
+        delivery: &Delivery,
+        verdict: &Verdict,
+    ) -> Result<bool, StoreError> {
+        self.settled(queue, delivery.id(), delivery.attempt(), verdict)
+            .await
+    }
+
+    /// Writes `verdict` on the message `id` of `queue` claimed on its try
+    /// numbered `attempt`, as [`settle`](Self::settle) says.
+    async fn settled(
+        &self,
+        queue: &QueueName,
+        id: &MessageId,
+        attempt: u32,
+        verdict: &Verdict,
+    ) -> Result<bool, StoreError> {
+        let claimed = format!(
+            "queue = {} AND id = {} AND attempts = {} AND state = 'waiting'",
+            self.at(1),
+            self.at(2),
+            self.at(3)
+        );
+        let mut params = vec![
+            queue.as_str().into(),
+            id.as_str().into(),
+            Value::Integer(i64::from(attempt)),
+        ];
+        let now = self.now();
+        let written = match verdict {
+            Verdict::Done => {
+                params.push(Value::Integer(now));
+                format!(
+                    "UPDATE lunarlight_queue SET state = 'done', body = '', settled_at = {} WHERE {claimed}",
+                    self.at(4)
+                )
+            }
+            Verdict::Again { after } => {
+                params.push(Value::Integer(Self::later(now, millis(*after))));
+                format!(
+                    "UPDATE lunarlight_queue SET visible_at = {} WHERE {claimed}",
+                    self.at(4)
+                )
+            }
+            Verdict::Aside(aside) => {
+                params.push(Value::Integer(now));
+                params.push(aside.kind().name().into());
+                params.push(aside.reason().into());
+                format!(
+                    "UPDATE lunarlight_queue SET state = 'aside', settled_at = {}, aside = {}, reason = {} WHERE {claimed}",
+                    self.at(4),
+                    self.at(5),
+                    self.at(6)
+                )
+            }
+        };
+        let answers = self
+            .sql
+            .transaction(vec![Statement::change(written, params)])
+            .await?;
+        Ok(answers.first().is_some_and(|answer| answer.changed > 0))
+    }
+
+    /// Claims a batch of each queue of `queues`, in the order of their
+    /// names, hands each message to its consumer, and writes what each
+    /// came to: what a host runs from its timer or its cron trigger.
+    ///
+    /// The messages of a batch are handled one after the other. A host
+    /// that handles more at once polls from as many tasks, each of which
+    /// claims a batch of its own.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails, as [`StoreError`] says. The messages
+    /// claimed and not yet settled are due again once their visibility is
+    /// over, their try counted.
+    pub async fn poll(&self, queues: &Queues) -> Result<Polled, StoreError> {
+        let mut polled = Polled::default();
+        for (queue, consumer) in queues.each() {
+            let claimed = self.claim(queue).await?;
+            polled.more |= claimed.len() >= usize::try_from(self.batch).unwrap_or(usize::MAX);
+            for delivery in claimed {
+                let (id, attempt) = (delivery.id().clone(), delivery.attempt());
+                let verdict = consumer.delivered(delivery).await;
+                let count = if self.settled(queue, &id, attempt, &verdict).await? {
+                    match verdict {
+                        Verdict::Done => &mut polled.done,
+                        Verdict::Again { .. } => &mut polled.again,
+                        Verdict::Aside(_) => &mut polled.aside,
+                    }
+                } else {
+                    &mut polled.lost
+                };
+                *count = count.saturating_add(1);
+            }
+        }
+        Ok(polled)
+    }
+
+    /// Every message of `queue` that is set aside, the first set aside
+    /// first, each with its message, its tries and its reason.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails, as [`StoreError`] says, or holds a row this
+    /// queue did not write.
+    pub async fn aside(&self, queue: &QueueName) -> Result<Vec<DeadLetter>, StoreError> {
+        let listed = format!(
+            "SELECT id, body, attempts, aside, reason FROM lunarlight_queue WHERE queue = {} AND state = 'aside' ORDER BY settled_at, id",
+            self.at(1)
+        );
+        let statement = Statement::query(listed, vec![queue.as_str().into()]);
+        let answers = self.sql.transaction(vec![statement]).await?;
+        answers
+            .into_iter()
+            .flat_map(|answer| answer.rows)
+            .map(|row| match row.as_slice() {
+                [
+                    Value::Text(text),
+                    Value::Text(body),
+                    Value::Integer(attempts),
+                    Value::Text(kind),
+                    Value::Text(reason),
+                ] => {
+                    let kind = AsideKind::named(kind).ok_or_else(|| unlike("a kind of aside"))?;
+                    Ok(DeadLetter::new(
+                        queue.clone(),
+                        id(text)?,
+                        body.clone(),
+                        attempt(*attempts)?,
+                        Aside::new(kind, reason),
+                    ))
+                }
+                _ => Err(unlike(
+                    "an id, a message, a count of tries, a kind of aside and a reason",
+                )),
+            })
+            .collect()
+    }
+
+    /// Takes the message `id` of `queue` up again where it is set aside:
+    /// due at once, its tries counted from none. Answers whether it was set
+    /// aside.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails, as [`StoreError`] says.
+    pub async fn revive(&self, queue: &QueueName, id: &MessageId) -> Result<bool, StoreError> {
+        let revived = format!(
+            "UPDATE lunarlight_queue SET state = 'waiting', attempts = 0, visible_at = {}, settled_at = NULL, aside = NULL, reason = NULL WHERE queue = {} AND id = {} AND state = 'aside'",
+            self.at(3),
+            self.at(1),
+            self.at(2)
+        );
+        let params = vec![
+            queue.as_str().into(),
+            id.as_str().into(),
+            Value::Integer(self.now()),
+        ];
+        let answers = self
+            .sql
+            .transaction(vec![Statement::change(revived, params)])
+            .await?;
+        Ok(answers.first().is_some_and(|answer| answer.changed > 0))
+    }
+
+    /// Lets go of every message of `queue` whose work was done more than
+    /// `older_than` ago, and answers how many. A message sent again under
+    /// the id of one let go of is a new message.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails, as [`StoreError`] says.
+    pub async fn forget(&self, queue: &QueueName, older_than: Duration) -> Result<u64, StoreError> {
+        let forgotten = format!(
+            "DELETE FROM lunarlight_queue WHERE queue = {} AND state = 'done' AND settled_at < {}",
+            self.at(1),
+            self.at(2)
+        );
+        let before = self.now().saturating_sub(millis(older_than));
+        let params = vec![queue.as_str().into(), Value::Integer(before)];
+        let answers = self
+            .sql
+            .transaction(vec![Statement::change(forgotten, params)])
+            .await?;
+        Ok(answers.first().map_or(0, |answer| answer.changed))
+    }
+}
+
+/// Each message is a row of the queue, due once its delay is over; one
+/// whose id the queue holds already is kept once, as it was first sent.
+/// All of them are sent in one transaction, or none.
+impl<S: Sql, C: Clock> Sender for SqlQueue<S, C> {
+    async fn send(&self, queue: &QueueName, messages: Vec<Outgoing>) -> Result<(), QueueError> {
+        if messages.is_empty() {
+            return Ok(());
+        }
+        let sent = format!(
+            "INSERT INTO lunarlight_queue (queue, id, body, state, attempts, sent_at, visible_at) VALUES ({}, {}, {}, 'waiting', 0, {}, {}) ON CONFLICT (queue, id) DO NOTHING",
+            self.at(1),
+            self.at(2),
+            self.at(3),
+            self.at(4),
+            self.at(5)
+        );
+        let now = self.now();
+        let statements = messages
+            .iter()
+            .map(|message| {
+                let params = vec![
+                    queue.as_str().into(),
+                    message.id().as_str().into(),
+                    message.json().into(),
+                    Value::Integer(now),
+                    Value::Integer(Self::later(now, millis(message.delay()))),
+                ];
+                Statement::change(sent.clone(), params)
+            })
+            .collect();
+        self.sql.transaction(statements).await?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;
