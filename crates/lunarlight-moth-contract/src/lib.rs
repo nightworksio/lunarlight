@@ -1,5 +1,5 @@
 //! Moth's contract: each route's request and response types read as a
-//! contract in the JSON Schema subset `schema` reads, written as an OpenAPI
+//! contract in the JSON Schema subset `schema` reads, written as an `OpenAPI`
 //! 3.1 document, held by a diff against the contract last released that
 //! fails a change that would break a client, and written as a client in
 //! Rust, TypeScript, PHP and Python through `codegen`'s emitters.
