@@ -566,7 +566,7 @@ const BOUNDS = {
  */
 async function passwordChecked(input: Fields): Promise<unknown> {
     const given = fields(input['reading'] ?? {}, Object.keys(BOUNDS));
-    const reading: Record<string, number> = {};
+    const reading: Partial<Record<keyof password.Reading, number>> = {};
     for (const [name, value] of Object.entries(given)) {
         reading[BOUNDS[name as keyof typeof BOUNDS]] = Number(value);
     }
