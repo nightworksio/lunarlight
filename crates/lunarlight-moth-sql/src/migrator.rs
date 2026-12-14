@@ -23,12 +23,11 @@ use std::time::Duration;
 use lunarlight_clock::{Clock, Timer};
 use lunarlight_store::{
     Dialect, Held, Kv, Lease, Leases, MigrateError, Sql, Statement, StoreError, Taken, Value,
-    migrate,
+    migrate, scan,
 };
 
 use crate::database::{Database, SqlError};
 use crate::migration::{Migration, Migrations};
-use crate::text;
 
 /// Makes the table the migrations that ran are recorded in. Its name is
 /// fixed and the list a row belongs to is a value, so no name a caller
@@ -372,7 +371,7 @@ fn recorded_checksum(migration: &Migration) -> String {
 /// names as many parameters as it is given, so it is not checked as an
 /// application's is.
 fn own(dialect: Dialect, sql: &str, params: Vec<Value>) -> Statement {
-    Statement::change(text::numbered(sql, dialect).0, params)
+    Statement::change(scan::numbered(sql, dialect).0, params)
 }
 
 /// Where each migration of `migrations` and of `recorded` stands, in the
@@ -713,7 +712,7 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
             .collect();
         let controlling = pending.iter().find(|migration| {
             let statements = migration.statements(dialect);
-            statements.iter().any(|statement| text::controls(statement, dialect))
+            statements.iter().any(|statement| scan::controls(statement, dialect))
         });
         if let Some(migration) = controlling {
             return Err(MigrationError::Control {

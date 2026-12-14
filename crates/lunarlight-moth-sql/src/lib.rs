@@ -73,7 +73,6 @@
 mod database;
 mod migration;
 mod migrator;
-mod text;
 mod value;
 
 pub use database::{Bound, Database, SqlError};

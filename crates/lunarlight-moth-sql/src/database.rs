@@ -3,9 +3,8 @@
 use std::fmt;
 use std::future::Future;
 
-use lunarlight_store::{Answer, Answers, Dialect, Sql, Statement, StoreError, Value};
+use lunarlight_store::{Answer, Answers, Dialect, Sql, Statement, StoreError, Value, scan};
 
-use crate::text;
 use crate::value::{Params, Row};
 
 /// Why a statement was not run, or its rows not read.
@@ -157,7 +156,7 @@ impl Bound {
     /// given for, and [`SqlError::Unused`] where a value is given that it
     /// names no parameter for.
     pub fn statement(&self, dialect: Dialect) -> Result<Statement, SqlError> {
-        let (sql, named) = text::numbered(&self.sql, dialect);
+        let (sql, named) = scan::numbered(&self.sql, dialect);
         let given = self.params.len();
         if let Some(&number) = named.iter().find(|&&number| number == 0 || number > given) {
             return Err(SqlError::Unbound { number });
@@ -213,7 +212,7 @@ impl<S: Sql> Database<S> {
     /// Runs `bound` alone, and answers what it answered.
     async fn alone(&self, bound: Result<Statement, SqlError>) -> Result<Answer, SqlError> {
         let answers = self.sql.transaction(vec![bound?]).await?;
-        Ok(answers.into_iter().next().unwrap_or_default())
+        Ok(Answer::first(answers))
     }
 
     /// Every row `sql` answers with `params` bound to it, each read as an

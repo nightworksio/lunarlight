@@ -3,9 +3,7 @@
 
 use std::fmt;
 
-use lunarlight_store::{Dialect, EXACT_INTEGER};
-
-use crate::text;
+use lunarlight_store::{Dialect, EXACT_INTEGER, scan};
 
 /// Where FNV-1a starts, its offset basis for 64 bits.
 const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
@@ -131,7 +129,7 @@ impl Migration {
     /// Its statements, as a database that speaks `dialect` reads the text.
     #[must_use]
     pub fn statements(&self, dialect: Dialect) -> Vec<&str> {
-        text::statements(&self.text, dialect)
+        scan::statements(&self.text, dialect)
     }
 }
 
