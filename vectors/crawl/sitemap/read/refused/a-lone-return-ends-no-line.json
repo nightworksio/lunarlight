@@ -1,0 +1,11 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/refused/a-lone-return-ends-no-line",
+  "input": {
+    "text": "<!-- a -->\r<!-- b -->\n<rss/>"
+  },
+  "expect": {
+    "error": "not_a_sitemap",
+    "line": 2
+  }
+}

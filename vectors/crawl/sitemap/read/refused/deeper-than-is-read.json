@@ -5,6 +5,7 @@
     "text": "<urlset><url><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></url></urlset>"
   },
   "expect": {
-    "error": "too_deep"
+    "error": "too_deep",
+    "line": 1
   }
 }

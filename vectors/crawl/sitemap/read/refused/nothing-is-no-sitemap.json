@@ -5,6 +5,7 @@
     "text": " \n"
   },
   "expect": {
-    "error": "not_a_sitemap"
+    "error": "not_a_sitemap",
+    "line": 2
   }
 }

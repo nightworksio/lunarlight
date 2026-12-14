@@ -5,6 +5,7 @@
     "base64": "PHVybHNldD7/PC91cmxzZXQ+"
   },
   "expect": {
-    "error": "encoding"
+    "error": "encoding",
+    "line": 1
   }
 }

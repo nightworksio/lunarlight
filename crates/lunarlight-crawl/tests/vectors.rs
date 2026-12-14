@@ -24,7 +24,9 @@
 //!   is `{ "ok": { "index", "skipped", "entries" } }`, each entry `{ "loc",
 //!   "lastmod", "changefreq", "priority", "images" }`, a text it does not
 //!   say `null`; or the kind of the refusal: `too_large`, `encoding`,
-//!   `xml`, `too_deep`, `not_a_sitemap` or `too_many`.
+//!   `xml`, `too_deep`, `not_a_sitemap` or `too_many`, with `"line"`, the
+//!   line its byte is on, for every kind but `xml`, whose byte each reader
+//!   says for itself.
 //! - `sitemap/write/…`: `input` is `{ "index", "entries" }`, `index`
 //!   `false` where it is left out and each entry as read, where every key
 //!   but `loc` may be left out. `expect` is `{ "ok": <the text written> }`,
@@ -202,7 +204,8 @@ mod runner {
                 "skipped": sitemap.skipped(),
                 "entries": sitemap.entries().iter().map(entry).collect::<Vec<_>>(),
             } }),
-            Err(error) => json!({ "error": error.kind() }),
+            Err(error) if error.kind() == "xml" => json!({ "error": error.kind() }),
+            Err(error) => json!({ "error": error.kind(), "line": error.line() }),
         }
     }
 
