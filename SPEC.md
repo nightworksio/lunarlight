@@ -82,7 +82,8 @@ HTTP fixtures, and `doctor` reports.
   source-available, not OSI open source, and the README says so, with a
   `NOTICE.md` that explains the choice.
 - Crates: `publish = false` until 0.1.0. At 0.1.0, publish to crates.io,
-  Packagist (`nightworksio/lunarlight`) and npm (TS + wasm). The extension is installed with
+  Packagist (`nightworksio/lunarlight`), npm (TS + wasm) and PyPI (the
+  Python extension and packages, by trusted publishing). The extension is installed with
   PIE, from the archives a release builds. A release builds and attaches the
   default of the extension and of the module, which is every component each
   carries; a variant is one command (2.3).
@@ -348,7 +349,7 @@ wraps a crate, called as the crate calls its port.
 | `statement` | package | yes | yes | yes | yes | An engine: every reader of every bank's dialect, written once. |
 | `messageformat` | package | yes | no | yes | yes | An engine: two syntaxes, one validator and CLDR's plural rules. In TypeScript the package is the engine on its own, and the module carries no glue for it. The `placeholder` module is Rust alone, so its vectors (`placeholder/`) are the crate's only. |
 | `locale` | package | yes | no | yes | yes | The registry's and CLDR's data, read one way. In TypeScript it is small and fast on its own, and crossing into the module would cost more than the work. |
-| `secret` | package | yes | no | yes | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| `secret` | package | yes | no | yes | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. In Python it is a package of Python's own, which no binding carries. |
 | `clock` | package | yes | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and its `Clock` is asked as PSR-20's is, so one class of an application's can be both. |
 | `shown` | package | yes | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `backoff` | package | yes | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and a breaker and a bucket are told the time by a clock, its `Clock` or PSR-20's. |
@@ -491,6 +492,29 @@ would be without it.
   each request lent as a C caller lends it and each answer read back from
   what the library handed over.
 
+#### Python: `bindings/python` + `packages/python`
+
+- `lunarlight-native` is the engines the bridge carries as one Python
+  extension, built by PyO3 and maturin against the stable ABI of Python
+  3.11, so one wheel of a platform serves every Python from 3.11. A feature
+  per component and one per layer, every one by default, as the bridge's.
+  It holds no `unsafe`; failure crosses as the kind every language shares,
+  and a port only the host can answer is asked through a task, the
+  bridge's question loop.
+- A package per component, `lunarlight-<component>` (`lunarlight.redact`,
+  `lunarlight.webhook`, `lunarlight.statement`, `lunarlight.messageformat`,
+  `lunarlight.locale`), is the component's Python API over the extension:
+  typed (`py.typed`, strict mypy), and refusing to load beside an extension
+  of another version.
+- `lunarlight-secret` is Python's own: `Secret` and `SecretText`, whose
+  `repr`, `str`, `format` and every printer answer the redaction marker,
+  which refuse to pickle and leave only through `expose()`, and the
+  withholder, which takes credentials out of a text as the crate does.
+- Each package's tests answer `vectors/<component>/`, and hold its
+  constants to the crate's `tables.json`. CI builds the wheels for
+  manylinux and musllinux on x86_64 and aarch64, macOS on arm64 and x86_64
+  and Windows on x64, and runs the vectors with one of them installed.
+
 #### TypeScript / Workers: `bindings/wasm` + `packages/ts`
 
 - `@nightworksio/lunarlight-wasm`: `wasm-bindgen`, with a feature per engine
@@ -581,6 +605,7 @@ lunarlight/
     php/                  ext-lunarlight (ext-php-rs), a workspace of its own
     bridge/               the engines as JSON and bytes, which wasm reads through
     c/                    the engines as a C ABI, and its header lunarlight.h
+    python/               lunarlight-native (PyO3), a workspace of its own
     wasm/                 wasm-bindgen crate
   standalone/
     lunarlight-egress-fastly/     a workspace of its own (ADR-0006)
@@ -588,6 +613,7 @@ lunarlight/
   packages/
     php/lunarlight/       nightworksio/lunarlight: the extension's stubs
     ts/<component>/       npm packages (pnpm workspace)
+    python/<component>/   PyPI packages (uv workspace)
   vectors/<component>/    shared JSON test vectors
   vectors/README.md run.sh  the vector format, each component's kinds, and a
                           runner's contract; the runner behind `just vectors`
@@ -597,10 +623,10 @@ lunarlight/
   .docs/                  ADRs (adr/), each layer's components (spec/), the
                           parts of TODO.md (todo/), component guides
   .github/                workflows (ci, codeql, fuzz, kit, kit-php, kit-rust,
-                          kit-ts, php, pins, promote, red, release, scorecard,
-                          security, sonar, trend, whole), the scripts they
-                          share with the justfile, and the tools' pins
-                          (tools.json)
+                          kit-ts, php, pins, promote, python, red, release,
+                          scorecard, security, sonar, trend, whole), the
+                          scripts they share with the justfile, and the
+                          tools' pins (tools.json)
   examples/ci/            the projects the kit is held to, and their twins
   .config/nextest.toml    the suite's profiles
   fuzz/                   own workspace (nightly): redact, statement, webhook, outward,
