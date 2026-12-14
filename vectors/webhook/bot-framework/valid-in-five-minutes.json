@@ -35,14 +35,14 @@
     "headers": [
       [
         "Authorization",
-        "Bearer ey<>JhbGciOiJSUzI1NiIsImtpZCI6ImJmLXRlYW1zIiwidHlwIjoiSldUIn0.ey<>JzZXJ2aWNlVXJsIjoiaHR0cHM6Ly9zbWJhLnRyYWZmaWNtYW5hZ2VyLm5ldC9lbWVhLyIsIm5iZiI6MTgwMDAwMDMwMCwiZXhwIjoxODAwMDAzNjAwLCJpc3MiOiJodHRwczovL2FwaS5ib3RmcmFtZXdvcmsuY29tIiwiYXVkIjoiYjA3ZjAwMDAtMTExMS0yMjIyLTMzMzMtNDQ0NDU1NTU2NjY2In0.SWvOo-ljIS4q0aGyFBymssTpHGj7T75GNqMAnTqMD_FF0qBTzzOSLStCvqwa0lWxKYu-5BLqNgqGSrSem0DZz4NpWD5UaceLk2Lm0C_dfiqKmNJdmsNZMklFwWc-GxIoP5hlRiinyuCL5MksBCA7T8HYzLDrwGGyPCW7kPOR93RL5-LiWX-tLAjtvJwNIN3e0Y1JFkUHgJNUx-cT1TUlaChM8iR9zqIH6Yt1PcsIwdAckBilyfPdEFKlGoRfYnTX9Ob_fyjywUfXEl3dWDtEyQV_wApggpFxO2eimbiwuwiqjPZNtyK81CGTOAPWMa4P2ouaNdi90TbOsGD1CDsV0g"
+        "Bearer ey<>JhbGciOiJSUzI1NiIsImtpZCI6ImJmLXRlYW1zIiwidHlwIjoiSldUIn0.ey<>JzZXJ2aWNldXJsIjoiaHR0cHM6Ly9zbWJhLnRyYWZmaWNtYW5hZ2VyLm5ldC9lbWVhLyIsIm5iZiI6MTgwMDAwMDMwMCwiZXhwIjoxODAwMDAzNjAwLCJpc3MiOiJodHRwczovL2FwaS5ib3RmcmFtZXdvcmsuY29tIiwiYXVkIjoiYjA3ZjAwMDAtMTExMS0yMjIyLTMzMzMtNDQ0NDU1NTU2NjY2In0.dz5SYniSLiIYxaURoSlirihlb-_5CQAMaodE8VgPzA1OP6wkhAI2go3jv2n0-UqMrBySzYG98hpCr-B2mUVb16ucgAv1om7PQkapugxz1pzlgJaKA_Gio8YMz3lm771PRlxJF7VeP6-XGRdHu31NoNyolawbUEthUC0QJh6_nguMs99_EIF10UBbSF21_A4VlwU-iLz6w-jYmLy7BE6fydX1KfPlytgAD4YD2qQNHaKuFtWE2SGOy-pSyNHGwycrVSAZCcY-QDhtAbgftAmKu9hfzrwO87rcv-LT_7rWPtyAP0yqtU-qkk3p3LSom36f2MB6ZFPzlvxOmUOeycaAEg"
       ]
     ]
   },
   "expect": {
     "ok": {
       "proof": "presented",
-      "id": "openid:719d33854ffa177d6d8f9c4679094d928a68e98f4233312931b55341e737bf85"
+      "id": "openid:7b288c1d0415fab5b6db4b6344467f96f525ff682b799f68f06aed3d2bdeedb6"
     }
   }
 }

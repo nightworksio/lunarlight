@@ -80,10 +80,13 @@ fn a_token_is_held_to_its_cloud_s_rules_for_the_bot() {
     let accepted = checked(BotFramework::Public, APP).unwrap();
     assert_eq!(accepted.issuer(), "https://api.botframework.com");
     assert_eq!(accepted.subject(), None);
+    assert_eq!(SERVICE_URL, "serviceurl");
     assert_eq!(
         accepted.claim(SERVICE_URL).as_deref(),
         Some("https://smba.trafficmanager.net/emea/")
     );
+    // A claim's name is compared as it is written.
+    assert_eq!(accepted.claim("serviceUrl"), None);
     assert_eq!(accepted.verified().proof(), ProofKind::Presented);
     assert_eq!(
         checked(BotFramework::UsGovernment, APP).unwrap_err(),

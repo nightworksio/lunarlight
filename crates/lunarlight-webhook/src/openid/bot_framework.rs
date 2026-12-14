@@ -35,7 +35,14 @@ use crate::refused::Refused;
 
 /// The claim of a Bot Framework token that names the service the activity
 /// it came with is answered through.
-pub const SERVICE_URL: &str = "serviceUrl";
+///
+/// It is written in lower case, `serviceurl`, as the Bot Connector writes
+/// it and Microsoft's own SDKs read it (`AuthenticationConstants.ServiceUrlClaim`),
+/// though the authentication page spells it `serviceUrl`. A claim's name is
+/// compared as it is written, so a token that names `serviceUrl` vouches
+/// for no service. The activity's own `serviceUrl` member is spelt as the
+/// page spells it.
+pub const SERVICE_URL: &str = "serviceurl";
 
 /// How far the Bot Framework's clock and this one may differ: the five
 /// minutes its authentication page names ("Step 4").

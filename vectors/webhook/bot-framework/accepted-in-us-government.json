@@ -36,14 +36,14 @@
     "headers": [
       [
         "Authorization",
-        "Bearer ey<>JhbGciOiJSUzI1NiIsImtpZCI6ImJmLXRlYW1zIiwidHlwIjoiSldUIn0.ey<>JzZXJ2aWNlVXJsIjoiaHR0cHM6Ly9zbWJhLnRyYWZmaWNtYW5hZ2VyLm5ldC9lbWVhLyIsIm5iZiI6MTc5OTk5OTcwMCwiZXhwIjoxODAwMDAzNjAwLCJpc3MiOiJodHRwczovL2FwaS5ib3RmcmFtZXdvcmsudXMiLCJhdWQiOiJiMDdmMDAwMC0xMTExLTIyMjItMzMzMy00NDQ0NTU1NTY2NjYifQ.Mz2FxcRj55-JaXwK3vywHvVxVxGdPtMU-XGPxwaNBf301ocKani-MNxjwsSCLfLutp_rg5VWnJZbqlkzWEeLiiFh5mDOhfysbmWkq9q6obk_yqUgJelo5pQ1A8TuPLHg5H7g9mx1wGPAMyWyr1IIJJuUIXpaWqCAgKaVVy9h8ODQD09noSOFdvhghYPjhRISE1hRvN1Nyqm-gDQK5uUBhZGDv0hxhEa2vXoymVbM6D3aW2npJltpJwe-qYOrvUaPjYg-9KCGcQ98BKSFqlONR28lh4_k_D8YxA4Fu6dgS4oYuHLy4wZsBLbRKaMwFqAKghpP5pH6njPwV-LzjyOQsw"
+        "Bearer ey<>JhbGciOiJSUzI1NiIsImtpZCI6ImJmLXRlYW1zIiwidHlwIjoiSldUIn0.ey<>JzZXJ2aWNldXJsIjoiaHR0cHM6Ly9zbWJhLnRyYWZmaWNtYW5hZ2VyLm5ldC9lbWVhLyIsIm5iZiI6MTc5OTk5OTcwMCwiZXhwIjoxODAwMDAzNjAwLCJpc3MiOiJodHRwczovL2FwaS5ib3RmcmFtZXdvcmsudXMiLCJhdWQiOiJiMDdmMDAwMC0xMTExLTIyMjItMzMzMy00NDQ0NTU1NTY2NjYifQ.YW_fPP8vQExWYRFv7jglZI3yZ4A2g8NQ2o3htO75Oi0N0-YnjGy0R0_msfiqmTdqAXFYNdvs5KfV1uXGVs87276CaYgyLyxGJ8uRDzhvheqdwaTl-ip7Qnq7-B_ltFWMbl38vNDB_M-SJ8VbisuycrqgT-r6rRyhxkNfscuHdlZ66F0KE3b3-Qy8TYAXD6Q4m65sa4uRZtCjmbRt8nl4Aj-5D-qmFsu0838dhvMl-JqlYaQadgOrFH4mcaLcRtLc-QwClbP43BCNa5nH8fZuzrYiqKGt_6QFr2U4E2YJDol4Wa9FpeckCjo0vINeyfdVzuoCAxyxGAdpqJWd-qABeQ"
       ]
     ]
   },
   "expect": {
     "ok": {
       "proof": "presented",
-      "id": "openid:fe655ed03ac85d0bfae465829c4eda34db10a7cade63e18d7018c7027a43dc8d"
+      "id": "openid:539fb0021a59deb9d7b993fbae5e64dc4f3ad0f22449dd9f849f0817fab40824"
     }
   }
 }
