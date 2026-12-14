@@ -167,7 +167,7 @@ fuzz_target!(|body: &[u8]| {
         Vouched::Delivery(&made.slack),
         Vouched::Delivery(&made.discord),
         Vouched::Delivery(&made.matrix),
-        Vouched::Token(&made.teams),
+        Vouched::Bot(&made.teams),
     ];
     for (at, inbox) in inboxes(&made.app).iter().enumerate() {
         let own = vouched[at];
