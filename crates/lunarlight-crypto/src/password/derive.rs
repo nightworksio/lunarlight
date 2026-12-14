@@ -25,7 +25,7 @@ const ORPHEAN: [u32; 6] = [
 
 impl PasswordHash {
     /// `password` hashed as `hashing` says, salted with
-    /// [`SALT_LENGTH`](super::SALT_LENGTH) bytes drawn from `random`.
+    /// [`SALT_LENGTH`] bytes drawn from `random`.
     ///
     /// # Errors
     ///
