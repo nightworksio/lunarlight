@@ -7,7 +7,7 @@ import {
     type Bytes,
     lossy,
     RefusedAt,
-    upper,
+    upperHex,
     utf8,
     validUpTo,
 } from '@nightworksio/lunarlight-bytes';
@@ -58,7 +58,7 @@ export function percentEncode(
     let encoded = '';
     for (const byte of typeof bytes === 'string' ? utf8(bytes) : bytes) {
         const character = String.fromCodePoint(byte);
-        encoded += held.has(character) ? character : `%${hex(byte)}`;
+        encoded += held.has(character) ? character : `%${upperHex(byte, 2)}`;
     }
     return encoded;
 }
@@ -200,9 +200,4 @@ function digit(byte: number | undefined): number | undefined {
     // Only `A` to `F` and `a` to `f` fold to `a` to `f`.
     const lower = byte | 0x20;
     return lower >= 0x61 && lower <= 0x66 ? lower - 0x57 : undefined;
-}
-
-/** `byte` as two upper-case hexadecimal digits. */
-function hex(byte: number): string {
-    return upper(byte.toString(16)).padStart(2, '0');
 }

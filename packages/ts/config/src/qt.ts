@@ -3,7 +3,7 @@
 // with `stringToVariant`, and `variantToString` with `iniEscapedString` and `iniEscapedStringList`.
 // A JavaScript string is UTF-16, as the text Qt works on is, so a value is read a unit at a time.
 
-import { lower, trimmedEnd, trimmedWhite, upper } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmedEnd, trimmedWhite, upperHex } from '@nightworksio/lunarlight-bytes';
 
 /** What an {@link IniValue} is. */
 export type IniKind = 'text' | 'list' | 'bytes' | 'rect' | 'size' | 'point' | 'invalid' | 'kept';
@@ -143,17 +143,12 @@ export function escapedKey(key: string): string {
         } else if (/[A-Za-z0-9_.-]/u.test(character)) {
             out += character;
         } else if (unit <= 0xff) {
-            out += `%${hex(unit, 2)}`;
+            out += `%${upperHex(unit, 2)}`;
         } else {
-            out += `%U${hex(unit, 4)}`;
+            out += `%U${upperHex(unit, 4)}`;
         }
     }
     return out;
-}
-
-/** `unit` in upper-case hex, `width` digits at least. */
-function hex(unit: number, width: number): string {
-    return upper(unit.toString(16)).padStart(width, '0');
 }
 
 /** @internal The value the text after a key's `=` says, as Qt reads it. */

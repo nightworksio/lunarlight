@@ -299,6 +299,14 @@ export function upper(text: string): string {
 }
 
 /**
+ * `value` in hexadecimal with capitals, `width` digits at least, as a percent-encoding, a
+ * Q-encoding and an escape write a byte or a character's code.
+ */
+export function upperHex(value: number, width: number): string {
+    return upper(value.toString(16)).padStart(width, '0');
+}
+
+/**
  * Whether `one` and `other` are the same text, whatever the case of their ASCII letters alone, as
  * a header's name, an HTML name and a calendar's name are compared: the Kelvin sign is no `k`.
  */

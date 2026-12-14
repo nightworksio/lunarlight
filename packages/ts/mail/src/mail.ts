@@ -1,11 +1,11 @@
 // The parts of a message written alone, and a message as `DATA` carries it.
 
-import { byteLength, utf8 } from '@nightworksio/lunarlight-bytes';
+import { byteLength, upperHex, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import type { Mailbox } from './address.ts';
 import { wellFormed } from './characters.ts';
 import { MailError } from './error.ts';
-import { Head, hex, named } from './head.ts';
+import { Head, named } from './head.ts';
 
 /** The most characters of a quoted-printable line, its soft line break's `=` among them (RFC 2045 §6.7, rule 5). */
 export const MOST_QUOTED_LINE = 76;
@@ -67,7 +67,9 @@ export function quotedPrintable(text: string): string {
         let width = 0;
         bytes.forEach((byte, at) => {
             const last = at === bytes.length - 1;
-            const encoded = literal(byte, last) ? String.fromCodePoint(byte) : `=${hex(byte)}`;
+            const encoded = literal(byte, last)
+                ? String.fromCodePoint(byte)
+                : `=${upperHex(byte, 2)}`;
             const room = last ? MOST_QUOTED_LINE : MOST_QUOTED_LINE - 1;
             if (width + encoded.length > room) {
                 written += '=\r\n';

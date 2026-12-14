@@ -30,6 +30,7 @@ import {
     MOST_U64,
     Numbers,
     upper,
+    upperHex,
     same,
     sameAscii,
     Sha256,
@@ -370,6 +371,13 @@ test('a digest taken as its bytes come is that of them all, and may be asked for
     expect(hex(new Sha256().update(inside).digest())).toBe(
         hex(sha256(new Uint8Array(128).fill(0x61))),
     );
+});
+
+test('a number is written in hexadecimal with capitals, as wide as it is asked at least', () => {
+    expect(upperHex(0x0a, 2)).toBe('0A');
+    expect(upperHex(0xff, 4)).toBe('00FF');
+    expect(upperHex(0xabc, 2)).toBe('ABC');
+    expect(upperHex(0, 1)).toBe('0');
 });
 
 test('bytes are written in lower-case hexadecimal, two digits to a byte', () => {

@@ -27,6 +27,9 @@ the Rust crates do:
   character at the place of its value.
 - `sha256` and `hex`: the SHA-256 of bytes, worked out at once where the
   platform's digest is waited for, and bytes as lower-case hexadecimal.
+  `upperHex` writes a number in hexadecimal with capitals, as wide as it is
+  asked at least, as a percent-encoding, a Q-encoding and an escape write a
+  byte or a character's code.
 - `lower` and `upper`: a text in the lower or the upper case of ASCII alone,
   which is how every package folds a name: JavaScript's own case makes a
   Kelvin sign a `k`. `sameAscii` says whether two texts are the same in any
