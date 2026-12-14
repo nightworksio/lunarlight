@@ -731,6 +731,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-markdown",
+ "lunarlight-oauth",
  "lunarlight-secret",
  "lunarlight-slack",
  "unicode-segmentation",

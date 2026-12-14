@@ -146,6 +146,8 @@ fn an_id_kept_by_the_caller_is_held_to_its_vendor_s_shape() {
         (Vendor::Discord, "1"),
         (Vendor::Matrix, "$a:b"),
         (Vendor::Mastodon, "01HZ-x_y"),
+        (Vendor::Teams, "1:1fJ-x_Y.z"),
+        (Vendor::Teams, "1481567603816"),
     ] {
         let posted = Posted::kept(vendor, id).unwrap();
         assert_eq!(
@@ -163,7 +165,10 @@ fn an_id_kept_by_the_caller_is_held_to_its_vendor_s_shape() {
         (Vendor::Matrix, "$a\\b"),
         (Vendor::Mastodon, ""),
         (Vendor::Mastodon, "a.b"),
-        (Vendor::Teams, "1"),
+        (Vendor::Teams, ""),
+        (Vendor::Teams, "a b"),
+        (Vendor::Teams, "a\"b"),
+        (Vendor::Teams, "a\\b"),
     ] {
         assert_eq!(
             Posted::kept(vendor, id).unwrap_err().reason(),
@@ -697,4 +702,70 @@ fn an_ntfy_or_gotify_refusal_is_read_by_its_status_and_ntfy_s_code() {
         let (kind, code, wait) = refused(target, &response);
         assert_eq!((kind, code.as_deref(), wait), expected);
     }
+}
+
+fn bot() -> Target {
+    Target::teams_bot(
+        "https://smba.trafficmanager.net/teams/",
+        secret("t"),
+        "19:abc@thread.tacv2",
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_teams_bot_s_message_is_read_with_its_activity_id() {
+    let posted = bot()
+        .read(&answer(201, &[], r#"{"id":"1:1fJ-x_Yz"}"#))
+        .unwrap();
+    assert_eq!(
+        (posted.vendor(), posted.id(), posted.permalink()),
+        (Vendor::Teams, Some("1:1fJ-x_Yz"), None)
+    );
+    assert_eq!(bot().read(&answer(200, &[], "{}")).unwrap().id(), None);
+}
+
+#[test]
+fn a_teams_bot_s_refusal_is_read_by_the_bot_framework_s_code() {
+    let error = |code: &str| format!(r#"{{"error":{{"code":"{code}","message":"x"}}}}"#);
+    for (response, expected) in [
+        (
+            answer(412, &[], error("PreconditionFailed")),
+            (Kind::Down, Some("PreconditionFailed"), None),
+        ),
+        (
+            answer(412, &[("Retry-After", "2")], ""),
+            (Kind::Down, None, Some(Duration::from_secs(2))),
+        ),
+        (
+            answer(404, &[], error("ConversationNotFound")),
+            (Kind::Gone, Some("ConversationNotFound"), None),
+        ),
+        (
+            answer(403, &[], error("BotNotInConversationRoster")),
+            (Kind::Gone, Some("BotNotInConversationRoster"), None),
+        ),
+        (
+            answer(403, &[], error("ConversationBlockedByUser")),
+            (Kind::Gone, Some("ConversationBlockedByUser"), None),
+        ),
+        (
+            answer(403, &[], error("BotDisabledByAdmin")),
+            (Kind::AuthFailed, Some("BotDisabledByAdmin"), None),
+        ),
+        (
+            answer(413, &[], error("MessageSizeTooBig")),
+            (Kind::TooLarge, Some("MessageSizeTooBig"), None),
+        ),
+        (
+            answer(429, &[("Retry-After", "3")], ""),
+            (Kind::RateLimited, None, Some(Duration::from_secs(3))),
+        ),
+        (answer(404, &[], ""), (Kind::Refused, None, None)),
+    ] {
+        let (kind, code, wait) = refused(&bot(), &response);
+        assert_eq!((kind, code.as_deref(), wait), expected);
+    }
+    let [.., teams, _, _] = targets();
+    assert_eq!(refused(&teams, &answer(412, &[], "")).0, Kind::Refused);
 }

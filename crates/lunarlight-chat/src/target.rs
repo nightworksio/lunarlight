@@ -378,6 +378,34 @@ impl Target {
         })
     }
 
+    /// A Teams bot posting to the conversation `conversation` through the
+    /// Bot Framework's service at `service`, with the access token `token`
+    /// its [`Cloud::sign_in`](crate::Cloud::sign_in) was answered
+    /// (<https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-send-and-receive-messages?view=azure-bot-service-4.0>).
+    /// The service is the one an activity from Teams named as its
+    /// `serviceUrl`, or the cloud's own
+    /// [`Cloud::service`](crate::Cloud::service) for a message no activity
+    /// asked for. The token lasts about an hour, so a target is made anew
+    /// with each token the bot signs in for. A message after the first is
+    /// posted after it in the conversation, and each is held to
+    /// [`MOST_TEAMS_BOT_BYTES`](crate::MOST_TEAMS_BOT_BYTES) as UTF-16.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where `service` is no base, as
+    /// [`matrix`](Self::matrix) refuses one; [`Kind::BadPlace`] where
+    /// `conversation` is empty, longer than [`MOST_PLACE_BYTES`], or holds
+    /// a byte that is not printable ASCII; [`Kind::BadToken`] as
+    /// [`slack`](Self::slack).
+    pub fn teams_bot(
+        service: &str,
+        token: Secret<String>,
+        conversation: &str,
+    ) -> Result<Self, Error> {
+        let service = base(service, Vendor::Teams)?;
+        Self::api(Vendor::Teams, &service, token, conversation, printable)
+    }
+
     /// The topic `topic` on the ntfy server at `server`, such as
     /// `https://ntfy.sh`, published to as JSON, with the access token
     /// `token` where the topic is guarded by one
@@ -536,6 +564,22 @@ impl Target {
     #[must_use]
     pub const fn is_webhook(&self) -> bool {
         matches!(self.way, Way::Webhook { .. })
+    }
+
+    /// Whether it is a Teams bot, which posts through the Bot Framework.
+    pub(crate) const fn is_teams_bot(&self) -> bool {
+        matches!((self.vendor, &self.way), (Vendor::Teams, Way::Api { .. }))
+    }
+
+    /// The most of a whole message where its limits name none: a Teams
+    /// bot's [`MOST_TEAMS_BOT_BYTES`](crate::MOST_TEAMS_BOT_BYTES), and the
+    /// vendor's own otherwise.
+    pub(crate) const fn most_message(&self) -> Option<usize> {
+        if self.is_teams_bot() {
+            Some(crate::bot::MOST_TEAMS_BOT_BYTES)
+        } else {
+            self.vendor.message()
+        }
     }
 
     /// The limits each message is held to.

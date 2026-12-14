@@ -31,8 +31,8 @@ impl Target {
     /// Slack's Web API in the thread of the first (`thread_ts`), on Matrix
     /// in the thread the first opens and in reply to the one before it, on
     /// Mastodon in reply to the one before it. Through a webhook, on
-    /// Discord, ntfy and Gotify, it is posted after the one before it. A Matrix message is
-    /// sent under a transaction id, a Mastodon status under an
+    /// Discord, a Teams bot, ntfy and Gotify, it is posted after the one
+    /// before it. A Matrix message is sent under a transaction id, a Mastodon status under an
     /// `Idempotency-Key` and a Discord bot's message under a nonce, each
     /// drawn from the post's [`key`](crate::Post::key), and such a request
     /// may be sent again where its answer was lost.
@@ -98,6 +98,15 @@ impl Target {
                         .header("Content-Type", SecretText::plain(JSON))
                         .repeatable()
                 }
+                Vendor::Teams => Request::new(
+                    Method::Post,
+                    SecretText::plain(format!(
+                        "{base}/v3/conversations/{}/activities",
+                        encode(place.as_bytes(), Kept::UNRESERVED)
+                    )),
+                )
+                .bearer(token)
+                .header("Content-Type", SecretText::plain(JSON)),
                 _ => Request::new(
                     Method::Post,
                     SecretText::plain(format!("{base}/chat.postMessage")),

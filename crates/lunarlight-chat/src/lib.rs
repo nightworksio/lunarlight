@@ -8,7 +8,8 @@
 //! each refuses one that is a character too long, so every application
 //! that writes the payloads by hand learns each limit from a refusal. Each
 //! limit is counted the vendor's way, too: Slack's and Discord's in
-//! characters, Teams' in the bytes of the whole request, Matrix's in the
+//! characters, Teams' in the bytes of the whole request, as UTF-16 for a
+//! bot, Matrix's in the
 //! bytes of an event, ntfy's in the bytes of a notice's message, Mastodon's
 //! in what a reader sees as characters, with a web address counted as 23
 //! of them however long it is. That is written
@@ -23,7 +24,9 @@
 //!   and each [`Mention`] of a person or a group it pings.
 //! - [`Target`], where it is said and how: an incoming webhook of Slack,
 //!   Discord or Teams, whose URL is a credential, Slack's Web API or a
-//!   Discord bot posting to a channel, a Matrix room, a Mastodon account
+//!   Discord bot posting to a channel, a Teams bot posting to a
+//!   conversation through the Bot Framework, which signs in at its
+//!   [`Cloud`], a Matrix room, a Mastodon account
 //!   with its [`Statuses`], an ntfy topic, whose name is a credential, or
 //!   a Gotify server, each notice of the priority the caller gives. Its
 //!   [`Limits`] are the vendor's own
@@ -61,6 +64,7 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod answer;
+mod bot;
 mod error;
 mod limits;
 mod mention;
@@ -76,6 +80,7 @@ mod vendor;
 mod write;
 
 pub use answer::{MOST_ANSWER_BYTES, MOST_CODE, MOST_ID_BYTES, Posted};
+pub use bot::{Cloud, MOST_TEAMS_BOT_BYTES};
 pub use error::{Error, Kind};
 pub use limits::{Limits, MOST_PARTS};
 pub use mention::{MOST_MENTION_NAME_CHARS, MOST_MENTIONS, Mention, Whom};

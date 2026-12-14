@@ -48,6 +48,18 @@ const DISCORD_LARGE: &str = "40005";
 /// Matrix's codes of a token not taken or a room the account may not post
 /// to (<https://spec.matrix.org/latest/client-server-api/#standard-error-response>).
 const MATRIX_AUTH: [&str; 3] = ["M_FORBIDDEN", "M_MISSING_TOKEN", "M_UNKNOWN_TOKEN"];
+/// The Bot Framework's codes of a conversation a bot can post to no more:
+/// one that is not there, one the bot was taken out of, and one whose
+/// person blocked the bot
+/// (<https://learn.microsoft.com/en-us/microsoftteams/platform/bots/build-conversational-capability#status-codes-from-bot-conversational-apis>).
+const TEAMS_GONE: [&str; 3] = [
+    "ConversationNotFound",
+    "BotNotInConversationRoster",
+    "ConversationBlockedByUser",
+];
+/// The status a Teams bot is answered where its request met another at
+/// once, which Microsoft says to send again (same page).
+const PRECONDITION_FAILED: u16 = 412;
 
 /// A message a vendor took: the vendor, its id for the message where it
 /// gives one, and where the message can be read, where that is known.
@@ -85,9 +97,9 @@ impl Posted {
 
     /// The vendor's id for the message: Slack's timestamp through its Web
     /// API, Discord's snowflake, Matrix's event id, Mastodon's status id,
-    /// ntfy's and Gotify's notice id;
-    /// nothing through a Slack or a Teams webhook, which answer with none,
-    /// or where the id is not written as the vendor writes one.
+    /// a Teams bot's activity id, ntfy's and Gotify's notice id; nothing
+    /// through a Slack or a Teams webhook, which answer with none, or where
+    /// the id is not written as the vendor writes one.
     #[must_use]
     pub fn id(&self) -> Option<&str> {
         self.id.as_deref()
@@ -126,12 +138,14 @@ impl Target {
     ///   token, Discord's `50001` and `50013`, and Matrix's `M_FORBIDDEN`,
     ///   `M_MISSING_TOKEN` and `M_UNKNOWN_TOKEN`.
     /// - [`Kind::Gone`] for a webhook's `404` and `410`, Slack's errors of
-    ///   a webhook or a channel that is no more, and Discord's `10003` and
-    ///   `10015`.
+    ///   a webhook or a channel that is no more, Discord's `10003` and
+    ///   `10015`, and the Bot Framework's `ConversationNotFound`,
+    ///   `BotNotInConversationRoster` and `ConversationBlockedByUser`.
     /// - [`Kind::TooLarge`] for `413`, Slack's `msg_too_long`, Discord's
     ///   `40005` and Matrix's `M_TOO_LARGE`.
-    /// - [`Kind::Down`] for `5xx` and Slack's errors of its own failure,
-    ///   with the wait its `Retry-After` asks for.
+    /// - [`Kind::Down`] for `5xx`, Slack's errors of its own failure and a
+    ///   Teams bot's `412`, which Microsoft says to send again, with the
+    ///   wait its `Retry-After` asks for.
     /// - [`Kind::Refused`] for any other, a redirect among them, which is
     ///   never followed with a credential.
     pub fn read(&self, response: &Response) -> Result<Posted, Error> {
@@ -245,7 +259,13 @@ fn shaped(vendor: Vendor, id: &str) -> bool {
             }
             Vendor::Ntfy => !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_alphanumeric()),
             Vendor::Gotify => digits(id),
-            Vendor::Teams => false,
+            // A Teams bot's activity id; a Teams webhook gives none.
+            Vendor::Teams => {
+                !id.is_empty()
+                    && id
+                        .bytes()
+                        .all(|byte| byte.is_ascii_graphic() && byte != b'"' && byte != b'\\')
+            }
         }
 }
 
@@ -321,8 +341,12 @@ fn classified(target: &Target, status: u16, code: Option<&str>) -> Kind {
         Vendor::Matrix if code == "M_LIMIT_EXCEEDED" => Some(Kind::RateLimited),
         Vendor::Matrix if MATRIX_AUTH.contains(&code) => Some(Kind::AuthFailed),
         Vendor::Matrix if code == "M_TOO_LARGE" => Some(Kind::TooLarge),
+        Vendor::Teams if TEAMS_GONE.contains(&code) => Some(Kind::Gone),
         _ => None,
     });
+    if target.is_teams_bot() && status == PRECONDITION_FAILED {
+        return Kind::Down;
+    }
     named.unwrap_or(match status {
         401 | 403 => Kind::AuthFailed,
         404 | 410 if target.is_webhook() => Kind::Gone,

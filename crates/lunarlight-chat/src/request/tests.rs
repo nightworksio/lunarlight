@@ -245,3 +245,33 @@ fn a_gotify_notice_is_posted_to_its_message_with_the_application_s_key() {
     assert!(!request.sealed);
     assert!(!format!("{request:?}{request}").contains("AbCd"));
 }
+
+#[test]
+fn a_teams_bot_posts_each_message_to_its_conversation() {
+    let target = split(
+        Target::teams_bot(
+            "https://smba.trafficmanager.net/teams/",
+            secret("hidden-token"),
+            "19:abc@thread.tacv2;messageid=1",
+        )
+        .unwrap(),
+    );
+    let thread = target.cut(&post()).unwrap();
+    for index in 0..2 {
+        let request = target.request(&thread, index, &[]).unwrap();
+        assert_eq!(request.method, Method::Post);
+        assert_eq!(
+            request.url.expose().as_str(),
+            "https://smba.trafficmanager.net/teams/v3/conversations/19%3Aabc%40thread.tacv2%3Bmessageid%3D1/activities"
+        );
+        assert_eq!(
+            header(&request, "authorization").as_deref(),
+            Some("Bearer hidden-token")
+        );
+        assert_eq!(header(&request, "content-type").as_deref(), Some(JSON));
+        assert!(!request.repeatable);
+        assert!(!format!("{request:?}{request}").contains("hidden"));
+        let body: Json = serde_json::from_slice(&request.body).unwrap();
+        assert_eq!(body["type"], "message");
+    }
+}

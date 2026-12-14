@@ -300,13 +300,17 @@ impl Target {
                 true
             }
         };
-        let message = self.limits.most_message().or_else(|| vendor.message());
+        let message = self.limits.most_message().or_else(|| self.most_message());
         fields
             && within(message, {
                 let ids = Ids::longest(self, first);
                 match vendor {
                     Vendor::Mastodon => write::counted(self, head, part, first),
                     Vendor::Ntfy => write::notice(head, part, first).len(),
+                    // The Bot Framework counts a message in bytes of UTF-16.
+                    Vendor::Teams if self.is_teams_bot() => Measure::Utf16
+                        .count(&write::body(self, head, part, first, &ids))
+                        .saturating_mul(2),
                     _ => write::body(self, head, part, first, &ids).len(),
                 }
             })

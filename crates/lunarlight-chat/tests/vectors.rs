@@ -8,9 +8,10 @@
 //! - `target` is `{ "vendor" }`, the vendor `slack`, `discord`, `teams`,
 //!   `matrix`, `mastodon`, `ntfy` or `gotify`, with `webhook`, a webhook's
 //!   URL, or else `token`, which ntfy may go without, with `place`, a Slack
-//!   or a Discord channel, a Matrix room or an ntfy topic, and `base`, the
-//!   API's base, which Matrix, Mastodon, ntfy and Gotify need and Slack and
-//!   Discord take in place of their own. It may have `agent`, the
+//!   or a Discord channel, a Teams bot's conversation, a Matrix room or an
+//!   ntfy topic, and `base`, the API's base, which a Teams bot, Matrix,
+//!   Mastodon, ntfy and Gotify need and Slack and Discord take in place of
+//!   their own. It may have `agent`, the
 //!   `User-Agent`; `priority`, each ntfy or Gotify notice's;
 //!   `statuses`, Mastodon's `{ "visibility", "language",
 //!   "warning", "url_length" }`, each of which may be left out;
@@ -215,6 +216,11 @@ mod runner {
                 aimed.base.as_deref().unwrap_or_default(),
                 secret(aimed.token),
                 statuses(aimed.statuses)?,
+            )?,
+            (Vendor::Teams, None) => Target::teams_bot(
+                aimed.base.as_deref().unwrap_or_default(),
+                secret(aimed.token),
+                aimed.place.as_deref().unwrap_or_default(),
             )?,
             (Vendor::Ntfy, None) => Target::ntfy(
                 aimed.base.as_deref().unwrap_or_default(),

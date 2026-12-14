@@ -361,3 +361,36 @@ fn an_ntfy_or_gotify_target_takes_another_base() {
         "http://localhost:8080/message"
     );
 }
+
+#[test]
+fn a_teams_bot_names_its_service_and_its_conversation() {
+    let target = Target::teams_bot(
+        "https://smba.trafficmanager.net/emea/",
+        secret("t"),
+        "a:1x-Y_z",
+    )
+    .unwrap();
+    assert_eq!(target.vendor(), Vendor::Teams);
+    assert!(!target.is_webhook());
+    for conversation in ["", "a b", "é", &"c".repeat(MOST_PLACE_BYTES + 1)] {
+        assert_eq!(
+            Target::teams_bot("https://smba.example", secret("t"), conversation)
+                .unwrap_err()
+                .reason(),
+            Kind::BadPlace,
+            "{conversation}"
+        );
+    }
+    assert_eq!(
+        Target::teams_bot("smba.example", secret("t"), "a")
+            .unwrap_err()
+            .reason(),
+        Kind::BadUrl
+    );
+    assert_eq!(
+        Target::teams_bot("https://smba.example", secret("t\n"), "a")
+            .unwrap_err()
+            .reason(),
+        Kind::BadToken
+    );
+}

@@ -1782,6 +1782,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-markdown",
+ "lunarlight-oauth",
  "lunarlight-problem",
  "lunarlight-secret",
  "lunarlight-slack",

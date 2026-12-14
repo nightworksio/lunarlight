@@ -433,3 +433,27 @@ fn an_ntfy_notice_is_cut_by_the_bytes_of_its_message() {
         assert!(notice(&thread.head, part, index == 0).len() <= crate::MOST_NTFY_MESSAGE_BYTES);
     }
 }
+
+#[test]
+fn a_teams_bot_s_message_is_held_to_its_bytes_as_utf16() {
+    let bot = Target::teams_bot("https://smba.example", secret("t"), "a").unwrap();
+    assert_eq!(bot.most_message(), Some(crate::MOST_TEAMS_BOT_BYTES));
+    let webhook = Target::teams_webhook(secret("https://h.example/x")).unwrap();
+    assert_eq!(webhook.most_message(), Some(crate::MOST_TEAMS_BYTES));
+    // Each `é` is two bytes in UTF-8 and in UTF-16 alike, and each `a` one
+    // in UTF-8 and two in UTF-16: a bound between the two counts tells them
+    // apart.
+    let post = Post::new("t", &"a".repeat(600)).unwrap();
+    let single = |target: Target, most: usize| {
+        target
+            .limits(Limits::new().message(most))
+            .cut(&post)
+            .map(|thread| thread.len())
+    };
+    let body = bodies(&bot, &post, &Ids::default())[0].to_string();
+    let utf8 = body.len();
+    let utf16 = body.encode_utf16().count() * 2;
+    assert_eq!(single(bot.clone(), utf16), Ok(1));
+    assert!(single(bot.clone(), utf8).unwrap() > 1);
+    assert_eq!(single(webhook, utf8), Ok(1));
+}
