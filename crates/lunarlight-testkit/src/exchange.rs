@@ -1,6 +1,6 @@
 //! The answer a test hands a flow, the header it reads of what was asked,
-//! the step a flow takes, a flow driven over answers scripted in turn, and
-//! a flow that asks for pages in turn.
+//! why a request was refused, the step a flow takes, a flow driven over
+//! answers scripted in turn, and a flow that asks for pages in turn.
 //!
 //! A test of a flow hands it answers and reads what it asked, and each
 //! crate's tests wrote the same few lines for both, and the same loop that
@@ -10,7 +10,7 @@
 use std::fmt;
 use std::marker::PhantomData;
 
-use lunarlight_http::{Flow, Headers, Method, Request, Response, Step};
+use lunarlight_http::{Flow, Headers, HttpError, Method, Request, Response, Step, UnansweredKind};
 use lunarlight_secret::SecretText;
 
 /// An answer of `status` with `headers`, as a server sends them, and
@@ -29,6 +29,21 @@ pub fn header(request: &Request, name: &str) -> Option<String> {
         .headers
         .get(name)
         .map(|value| value.expose().to_string())
+}
+
+/// Why a request came to `sent`, where it was refused: the reason of its
+/// error, which must be a refusal, as a policy that judges a request before
+/// it is sent refuses it. Nothing where it was not refused.
+///
+/// # Panics
+///
+/// Where `sent` is an error of another kind, which no refusal is.
+#[must_use]
+pub fn refusal<T>(sent: Result<T, HttpError>) -> Option<String> {
+    sent.err().map(|refused| {
+        assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+        refused.reason().to_owned()
+    })
 }
 
 /// The request `step` sends, where the flow asks for more. A test that

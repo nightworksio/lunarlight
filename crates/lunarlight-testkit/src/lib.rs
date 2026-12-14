@@ -45,8 +45,8 @@
 //!   where the variables it needs are set and its hosts reached, and is
 //!   otherwise skipped, naming what was missing, or refused where the run
 //!   must not skip. It reads a map it is handed, never the environment.
-//! - [`exchange`], the answer a test hands a flow and the header it reads
-//!   of what the flow asked, a flow driven over answers scripted in turn
+//! - [`exchange`], the answer a test hands a flow, the header it reads of
+//!   what the flow asked and why a request was refused, a flow driven over answers scripted in turn
 //!   ([`exchange::driven`]), and [`exchange::Each`], a flow that asks for
 //!   pages in turn, for the test of what wraps a flow.
 //! - [`answered`] and [`poll_once`], which poll a future once with a waker
@@ -140,10 +140,10 @@ mod http;
 #[cfg(feature = "pace")]
 mod kept;
 mod key;
-#[cfg(feature = "aws-lambda")]
-mod lambda;
 #[cfg(feature = "store")]
 mod kv;
+#[cfg(feature = "aws-lambda")]
+mod lambda;
 pub mod live;
 mod mix;
 pub mod mutate;
@@ -194,10 +194,10 @@ pub use http::ScriptedHttp;
 #[cfg(feature = "pace")]
 pub use kept::FakeKept;
 pub use key::key;
-#[cfg(feature = "aws-lambda")]
-pub use lambda::{FakeFunction, FakeServe};
 #[cfg(feature = "store")]
 pub use kv::FakeKv;
+#[cfg(feature = "aws-lambda")]
+pub use lambda::{FakeFunction, FakeServe};
 pub use mix::Seeded;
 pub use polled::{StillWaiting, answered, poll_once};
 #[cfg(feature = "rand")]
