@@ -41,8 +41,16 @@ pub(super) enum Held {
 #[php(name = "Lunarlight\\Json\\NewValue")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct NewValue(pub(super) Arc<Held>);
+
+/// `null`: what `null()` answers, and what the object holds that PHP makes
+/// before it refuses `new`.
+impl Default for NewValue {
+    fn default() -> Self {
+        Self::null()
+    }
+}
 
 #[php_impl]
 impl NewValue {
@@ -77,8 +85,7 @@ impl NewValue {
     /// A `TypeError` where an item is not a `NewValue`.
     #[php(sensitive(items))]
     pub fn array(items: &ZendHashTable) -> PhpResult<Self> {
-        let items = items.values().map(held).collect::<PhpResult<_>>()?;
-        Ok(Self(Arc::new(Held::Array(items))))
+        Ok(Self(Arc::new(Held::Array(self::items(items)?))))
     }
 
     /// An array of the strings `texts`, in their order, as the crate's
@@ -100,8 +107,7 @@ impl NewValue {
     /// A `TypeError` where a member is not a key and a `NewValue`.
     #[php(sensitive(members))]
     pub fn object(members: &ZendHashTable) -> PhpResult<Self> {
-        let members = members.values().map(member).collect::<PhpResult<_>>()?;
-        Ok(Self(Arc::new(Held::Object(members))))
+        Ok(Self(Arc::new(Held::Object(self::members(members)?))))
     }
 
     /// A value written as JSON already, such as one read from another
@@ -134,6 +140,25 @@ impl NewValue {
         let line_end = line_end.unwrap_or_default().read();
         Ok(new(&self.0).indented(indented(indent)?, line_end))
     }
+}
+
+/// The values PHP holds in `items`, each a `NewValue`, in their order.
+///
+/// # Errors
+///
+/// A `TypeError` where an item is not a `NewValue`.
+pub(super) fn items(items: &ZendHashTable) -> PhpResult<Vec<Arc<Held>>> {
+    items.values().map(held).collect()
+}
+
+/// The members PHP holds in `members`, each `[key, NewValue]`, in their
+/// order.
+///
+/// # Errors
+///
+/// A `TypeError` where a member is not a key and a `NewValue`.
+pub(super) fn members(members: &ZendHashTable) -> PhpResult<Vec<(String, Arc<Held>)>> {
+    members.values().map(member).collect()
 }
 
 /// The value PHP holds in `value`, which is a `NewValue`.

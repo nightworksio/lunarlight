@@ -2,6 +2,8 @@
 //! `JsonObject`, and lists of them.
 
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
+use std::mem;
 use std::sync::Arc;
 use std::vec::IntoIter;
 
@@ -86,22 +88,31 @@ impl JsonObject {
     ///
     /// None in practice: memory for the values.
     pub fn members(&self) -> PhpResult<Zval> {
-        let mut names: Vec<&str> = Vec::new();
-        let mut last: HashMap<&str, usize> = HashMap::new();
+        // Each name with the member written last under it, in the order the
+        // names are first written, and where in that order each name is.
+        let mut last: Vec<(&str, usize)> = Vec::new();
+        let mut place: HashMap<&str, usize> = HashMap::new();
         for member in self.tree.children(self.at) {
             let name = self.tree.name(member);
-            if last.insert(name, member).is_none() {
-                names.push(name);
+            match place.entry(name) {
+                Entry::Occupied(written) => {
+                    if let Some(earlier) = last.get_mut(*written.get()) {
+                        earlier.1 = member;
+                    }
+                }
+                Entry::Vacant(first) => {
+                    first.insert(last.len());
+                    last.push((name, member));
+                }
             }
         }
         let mut members = ZendHashTable::new();
-        for name in names {
+        for (name, member) in last {
             let mut pair = ZendHashTable::new();
             let mut key = Zval::new();
             key.set_string(name, false)?;
             pair.push(key)?;
-            let value = last.get(name).copied();
-            pair.push(value.map_or_else(|| Ok(Zval::null()), |member| of(&self.tree, member))?)?;
+            pair.push(of(&self.tree, member)?)?;
             members.push(listed(pair)?)?;
         }
         listed(members)
@@ -122,29 +133,26 @@ pub(super) fn of(tree: &Arc<Tree>, at: usize) -> PhpResult<Zval> {
     if tree.kind(at) != "array" {
         return scalar(tree, at);
     }
-    let mut open: Vec<(IntoIter<usize>, ZBox<ZendHashTable>)> =
-        vec![(children(tree, at), ZendHashTable::new())];
+    // The array being built, what is left of its elements, and the arrays
+    // it is within, each with what is left of its own.
+    let mut left = children(tree, at);
+    let mut list = ZendHashTable::new();
+    let mut within: Vec<(IntoIter<usize>, ZBox<ZendHashTable>)> = Vec::new();
     loop {
-        let next = open.last_mut().and_then(|(left, _)| left.next());
-        match next {
+        match left.next() {
             Some(child) if tree.kind(child) == "array" => {
-                open.push((children(tree, child), ZendHashTable::new()));
+                let outer = mem::replace(&mut left, children(tree, child));
+                within.push((outer, mem::replace(&mut list, ZendHashTable::new())));
             }
-            Some(child) => {
-                let value = scalar(tree, child)?;
-                if let Some((_, list)) = open.last_mut() {
-                    list.push(value)?;
-                }
-            }
+            Some(child) => list.push(scalar(tree, child)?)?,
             None => {
-                let Some((_, list)) = open.pop() else {
-                    return Ok(Zval::null());
-                };
                 let done = listed(list)?;
-                match open.last_mut() {
-                    Some((_, outer)) => outer.push(done)?,
-                    None => return Ok(done),
-                }
+                let Some((outer, mut enclosing)) = within.pop() else {
+                    return Ok(done);
+                };
+                enclosing.push(done)?;
+                left = outer;
+                list = enclosing;
             }
         }
     }
@@ -157,24 +165,20 @@ fn children(tree: &Tree, at: usize) -> IntoIter<usize> {
 
 /// What the value at `at` says, where it is no array.
 fn scalar(tree: &Arc<Tree>, at: usize) -> PhpResult<Zval> {
-    let mut said = Zval::new();
     match tree.kind(at) {
-        "bool" => said.set_bool(tree.flag(at)),
         "number" => {
-            let written = tree.said(at).unwrap_or_default().to_owned();
-            return JsonNumber(written)
+            let written = tree.number(at).unwrap_or_default().to_owned();
+            JsonNumber(written)
                 .into_zval(false)
-                .map_err(PhpException::from);
+                .map_err(PhpException::from)
         }
-        "string" => said.set_string(tree.said(at).unwrap_or_default(), false)?,
         "object" => {
             let object = JsonObject {
                 tree: Arc::clone(tree),
                 at,
             };
-            return object.into_zval(false).map_err(PhpException::from);
+            object.into_zval(false).map_err(PhpException::from)
         }
-        _ => said.set_null(),
+        _ => tree.said(at),
     }
-    Ok(said)
 }

@@ -51,11 +51,13 @@ struct Value {
 enum Saying {
     Nothing,
     Bool(bool),
-    Words(Words),
+    /// A number, as its bytes write it.
+    Number(Range<usize>),
+    String(Words),
 }
 
-/// What a string, a key or a number says: the bytes of the text that spell
-/// it as they are, or, where an escape is read, what it reads as.
+/// What a string or a key says: the bytes of the text that spell it as
+/// they are, or, where an escape is read, what it reads as.
 enum Words {
     At(Range<usize>),
     Read(String),
@@ -88,8 +90,8 @@ impl Tree {
             let (kind, said) = match node.value() {
                 Said::Null => ("null", Saying::Nothing),
                 Said::Bool(flag) => ("bool", Saying::Bool(flag)),
-                Said::Number(_) => ("number", Saying::Words(Words::At(span.clone()))),
-                Said::String(said) => ("string", Saying::Words(Words::of(text, inner, said))),
+                Said::Number(_) => ("number", Saying::Number(span.clone())),
+                Said::String(said) => ("string", Saying::String(Words::of(text, inner, said))),
                 Said::Array(_) => ("array", Saying::Nothing),
                 Said::Object(_) => ("object", Saying::Nothing),
             };
@@ -181,7 +183,14 @@ impl Tree {
         self.values.get(at).map_or(0..0, |value| value.span.clone())
     }
 
-    /// What the string, the number or the key `words` says.
+    /// The bytes of the key of the value at `at`, its quotes among them,
+    /// and none for a value that has no key.
+    pub(super) fn key_span(&self, at: usize) -> Range<usize> {
+        let key = self.values.get(at).and_then(|value| value.key.as_ref());
+        key.map_or(0..0, |(range, _)| range.clone())
+    }
+
+    /// What the string or the key `words` says.
     fn words<'a>(&'a self, words: &'a Words) -> &'a str {
         match words {
             Words::At(range) => self.text.get(range.clone()).unwrap_or_default(),
@@ -198,19 +207,33 @@ impl Tree {
             .map_or("", |(_, name)| self.words(name))
     }
 
-    /// What a string at `at` says, or a number as it is written.
-    pub(super) fn said(&self, at: usize) -> Option<&str> {
+    /// The number at `at`, as it is written, or nothing where the value
+    /// there is no number.
+    pub(super) fn number(&self, at: usize) -> Option<&str> {
         match &self.values.get(at)?.said {
-            Saying::Words(words) => Some(self.words(words)),
-            Saying::Nothing | Saying::Bool(_) => None,
+            Saying::Number(range) => self.text.get(range.clone()),
+            _ => None,
         }
     }
 
-    /// Whether the bool at `at` is `true`.
-    pub(super) fn flag(&self, at: usize) -> bool {
-        self.values
-            .get(at)
-            .is_some_and(|value| matches!(value.said, Saying::Bool(true)))
+    /// What the value at `at` says, as PHP's value: what a string says once
+    /// its escapes are read, a number as it is written, or a bool; `null`
+    /// for any other value.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: memory for the text.
+    pub(super) fn said(&self, at: usize) -> PhpResult<Zval> {
+        let mut said = Zval::new();
+        match self.values.get(at).map(|value| &value.said) {
+            Some(Saying::String(words)) => said.set_string(self.words(words), false)?,
+            Some(Saying::Number(_)) => {
+                said.set_string(self.number(at).unwrap_or_default(), false)?;
+            }
+            Some(Saying::Bool(flag)) => said.set_bool(*flag),
+            Some(Saying::Nothing) | None => said.set_null(),
+        }
+        Ok(said)
     }
 
     /// The members or elements of the value at `at`, by their places, in
@@ -344,13 +367,7 @@ impl Node {
     ///
     /// None in practice: memory for the text.
     pub fn said(&self) -> PhpResult<Zval> {
-        let mut said = Zval::new();
-        match self.tree.values.get(self.at).map(|value| &value.said) {
-            Some(Saying::Words(words)) => said.set_string(self.tree.words(words), false)?,
-            Some(Saying::Bool(flag)) => said.set_bool(*flag),
-            Some(Saying::Nothing) | None => said.set_null(),
-        }
-        Ok(said)
+        self.tree.said(self.at)
     }
 
     /// Its members' values or its elements, in the order they are written;
@@ -394,9 +411,7 @@ impl Node {
     /// be asked for, or `null` for any other value, a number below nothing,
     /// or one past 2⁶⁴ seconds.
     pub fn nanoseconds(&self, unit: TimeUnit) -> Option<String> {
-        let number = (self.tree.kind(self.at) == "number")
-            .then(|| self.tree.said(self.at))
-            .flatten()?;
+        let number = self.tree.number(self.at)?;
         lunarlight_units::time::decimal(number, unit.read())
             .map(|length| length.as_nanos().to_string())
     }
@@ -461,9 +476,7 @@ impl Key {
     /// Its bytes, `[start, end]`, its quotes among them.
     #[php(getter)]
     pub fn get_span(&self) -> Vec<i64> {
-        let value = self.tree.values.get(self.at);
-        let key = value.and_then(|value| value.key.as_ref());
-        key.map_or_else(|| span(&(0..0)), |(range, _)| span(range))
+        span(&self.tree.key_span(self.at))
     }
 
     /// What it says, its escapes read.

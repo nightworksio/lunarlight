@@ -9,8 +9,7 @@ use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_json::rpc::{Call, Failure, Params, Reply};
 
 use super::{HeldId, RpcVersion};
-use crate::failure;
-use crate::json::edit::{Held, NewValue, new};
+use crate::json::edit::{Held, NewValue, items, members, new};
 use crate::thrown::made_by_factories;
 
 /// The parameters of a call, as PHP holds them.
@@ -53,12 +52,8 @@ impl RpcCall {
     /// A `TypeError` where an item is not a `NewValue`.
     #[php(sensitive(params))]
     pub fn with_positional(&self, params: &ZendHashTable) -> PhpResult<Self> {
-        let made = NewValue::array(params)?;
-        let Held::Array(items) = &*made.0 else {
-            return Err(failure::type_error("parameters are a list of NewValues"));
-        };
         Ok(Self {
-            params: Some(HeldParams::Positional(items.clone())),
+            params: Some(HeldParams::Positional(items(params)?)),
             ..self.clone()
         })
     }
@@ -71,12 +66,8 @@ impl RpcCall {
     /// A `TypeError` where a member is not a name and a `NewValue`.
     #[php(sensitive(params))]
     pub fn with_named(&self, params: &ZendHashTable) -> PhpResult<Self> {
-        let made = NewValue::object(params)?;
-        let Held::Object(members) = &*made.0 else {
-            return Err(failure::type_error("parameters are [name, NewValue] pairs"));
-        };
         Ok(Self {
-            params: Some(HeldParams::Named(members.clone())),
+            params: Some(HeldParams::Named(members(params)?)),
             ..self.clone()
         })
     }

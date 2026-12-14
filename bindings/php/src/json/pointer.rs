@@ -14,8 +14,16 @@ use crate::thrown::made_by_factories;
 #[php(name = "Lunarlight\\Json\\Pointer")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct Pointer(pub(super) lunarlight_json::Pointer);
+
+/// The pointer to the whole document: what `root()` answers, and what the
+/// object holds that PHP makes before it refuses `new`.
+impl Default for Pointer {
+    fn default() -> Self {
+        Self::root()
+    }
+}
 
 #[php_impl]
 impl Pointer {

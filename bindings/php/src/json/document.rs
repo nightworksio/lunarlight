@@ -11,6 +11,7 @@ use super::edit::{index_of, new, path, steps};
 use super::options::{options, text};
 use super::tree::{Node, Tree, span};
 use super::{Edits, Integers, JsonError, Layout, Limits, NewValue, Pointer, value};
+use crate::failure;
 use crate::thrown::made_by_factories;
 
 /// JSON as RFC 8259 defines it, read as the crate reads it: every value
@@ -121,11 +122,7 @@ impl Document {
     /// order the later ones are written.
     #[php(getter)]
     pub fn get_duplicates(&self) -> Vec<Vec<Vec<i64>>> {
-        let key = |at: usize| {
-            let node = Node::at(&self.tree, at);
-            node.key()
-                .map_or_else(|| span(&(0..0)), |key| key.get_span())
-        };
+        let key = |at: usize| span(&self.tree.key_span(at));
         self.tree
             .duplicates()
             .iter()
@@ -157,10 +154,12 @@ impl Document {
     pub fn value(&self) -> PhpResult<Zval> {
         if !self.tree.duplicates().is_empty() {
             let document = self.tree.read()?;
+            // Made before it is known to be needed, as the crate refuses
+            // every text with a key twice, and a closure for it would be
+            // code no text runs.
+            let unrefused = failure::failed("a text with a key twice is refused", "it was read");
             let unique = lunarlight_json::parse_unique(document.text(), self.tree.options());
-            if let Err(repeated) = unique {
-                return Err(JsonError::thrown(repeated));
-            }
+            return Err(unique.err().map_or(unrefused, JsonError::thrown));
         }
         value::of(&self.tree, 0)
     }
