@@ -16,6 +16,7 @@ set -euo pipefail
 crates=(
   lunarlight-egress-fetch
   lunarlight-egress-workers
+  lunarlight-moth-workers
   lunarlight-store-d1
   lunarlight-store-durable-object
 )
