@@ -16,10 +16,10 @@
 //! read on a stack of their own, at most [`DEPTH`] deep.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::ops::Range;
+use std::ops::{Deref, DerefMut, Range};
 
-use super::Reason;
 use super::value::{Value, bare_key, control, integer};
+use super::{Cursor, Reason};
 
 /// How deep arrays and inline tables may be nested in one another before
 /// the file is refused: as deep as `toml_edit` reads them. A value is held
@@ -143,8 +143,7 @@ pub(super) enum Walk {
 /// The structure of the TOML `text`.
 pub(super) fn read(text: &str) -> Result<Document, Refusal> {
     let mut reader = Reader {
-        text,
-        i: 0,
+        cursor: Cursor::new(text),
         nodes: Vec::new(),
         sections: Vec::new(),
     };
@@ -204,45 +203,28 @@ struct Frame {
 }
 
 struct Reader<'t> {
-    text: &'t str,
-    /// The next byte to read.
-    i: usize,
+    /// Where it is in the file's text.
+    cursor: Cursor<'t>,
     nodes: Vec<Node>,
     sections: Vec<usize>,
 }
 
-impl Reader<'_> {
-    fn byte(&self) -> Option<u8> {
-        self.byte_at(0)
-    }
+impl<'t> Deref for Reader<'t> {
+    type Target = Cursor<'t>;
 
-    fn byte_at(&self, ahead: usize) -> Option<u8> {
-        self.text
-            .as_bytes()
-            .get(self.i.saturating_add(ahead))
-            .copied()
+    fn deref(&self) -> &Cursor<'t> {
+        &self.cursor
     }
+}
 
-    fn advance(&mut self, by: usize) {
-        self.i = self.i.saturating_add(by).min(self.text.len());
+impl DerefMut for Reader<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.cursor
     }
+}
 
-    /// How many bytes from the cursor on `holds` holds for.
-    fn run(&self, holds: impl Fn(u8) -> bool) -> usize {
-        self.text
-            .as_bytes()
-            .get(self.i..)
-            .unwrap_or_default()
-            .iter()
-            .take_while(|&&byte| holds(byte))
-            .count()
-    }
-
-    fn spaces(&mut self) {
-        self.advance(self.run(|byte| matches!(byte, b' ' | b'\t')));
-    }
-
-    fn slice(&self, range: Range<usize>) -> &str {
+impl<'t> Reader<'t> {
+    fn slice(&self, range: Range<usize>) -> &'t str {
         self.text.get(range).unwrap_or_default()
     }
 
@@ -394,7 +376,7 @@ impl Reader<'_> {
                     self.slice(between).to_owned()
                 }
                 Some(byte) if bare_key(byte) => {
-                    self.advance(self.run(bare_key));
+                    self.pass(bare_key);
                     self.slice(start..self.i).to_owned()
                 }
                 _ => break,
@@ -747,7 +729,7 @@ impl Reader<'_> {
     /// starts as, and a time after a date and a space.
     fn bare(&mut self) -> Result<(), Refusal> {
         let start = self.i;
-        self.advance(self.run(bare_value));
+        self.pass(bare_value);
         let first = self.slice(start..self.i);
         let said = matches!(first, "true" | "false" | "inf" | "nan")
             || first
@@ -762,7 +744,7 @@ impl Reader<'_> {
             && self.byte_at(1).is_some_and(|byte| byte.is_ascii_digit())
         {
             self.advance(1);
-            self.advance(self.run(bare_value));
+            self.pass(bare_value);
         }
         Ok(())
     }
@@ -775,7 +757,7 @@ impl Reader<'_> {
         let mut from = None;
         while from != Some(self.i) {
             from = Some(self.i);
-            self.advance(self.run(|byte| byte != b'"' && byte != b'\\' && !control(byte)));
+            self.pass(|byte| byte != b'"' && byte != b'\\' && !control(byte));
             match self.byte() {
                 Some(b'"') => {
                     let end = self.i;
@@ -796,9 +778,7 @@ impl Reader<'_> {
         let mut from = None;
         while from != Some(self.i) {
             from = Some(self.i);
-            self.advance(
-                self.run(|byte| byte != b'"' && byte != b'\\' && (byte == b'\n' || !control(byte))),
-            );
+            self.pass(|byte| byte != b'"' && byte != b'\\' && (byte == b'\n' || !control(byte)));
             match self.byte() {
                 Some(b'"') => {
                     if self.closing(b'"') {
@@ -818,7 +798,7 @@ impl Reader<'_> {
     fn literal(&mut self) -> Result<Range<usize>, Refusal> {
         self.advance(1);
         let start = self.i;
-        self.advance(self.run(|byte| byte != b'\'' && !control(byte)));
+        self.pass(|byte| byte != b'\'' && !control(byte));
         if self.byte() != Some(b'\'') {
             return refused(self.i);
         }
@@ -834,7 +814,7 @@ impl Reader<'_> {
         let mut from = None;
         while from != Some(self.i) {
             from = Some(self.i);
-            self.advance(self.run(|byte| byte != b'\'' && (byte == b'\n' || !control(byte))));
+            self.pass(|byte| byte != b'\'' && (byte == b'\n' || !control(byte)));
             match self.byte() {
                 Some(b'\'') => {
                     if self.closing(b'\'') {

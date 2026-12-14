@@ -38,7 +38,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::ops::Range;
+use std::ops::{Deref, DerefMut, Range};
 
 pub use document::DEPTH;
 pub(crate) use document::bare;
@@ -513,6 +513,75 @@ impl Frame {
     }
 }
 
+/// A reader's place in the text of a TOML file: the next byte it reads,
+/// passed a byte or a run of bytes at a time, and never past the end. The
+/// lenient scan that finds a refusal's setting and the reader of a file's
+/// whole structure read the text the same way, a run of bytes of one kind
+/// counted rather than read a byte a turn.
+struct Cursor<'t> {
+    text: &'t str,
+    /// The next byte to read.
+    i: usize,
+}
+
+impl<'t> Cursor<'t> {
+    const fn new(text: &'t str) -> Self {
+        Self { text, i: 0 }
+    }
+
+    fn byte(&self) -> Option<u8> {
+        self.byte_at(0)
+    }
+
+    fn byte_at(&self, ahead: usize) -> Option<u8> {
+        self.text
+            .as_bytes()
+            .get(self.i.saturating_add(ahead))
+            .copied()
+    }
+
+    fn advance(&mut self, by: usize) {
+        self.i = self.i.saturating_add(by).min(self.text.len());
+    }
+
+    /// How many bytes from the cursor on `holds` holds for, up to the
+    /// first it does not: a run read by counting, which ends at the end of
+    /// the text.
+    fn run(&self, holds: impl Fn(u8) -> bool) -> usize {
+        self.text
+            .as_bytes()
+            .get(self.i..)
+            .unwrap_or_default()
+            .iter()
+            .take_while(|&&byte| holds(byte))
+            .count()
+    }
+
+    /// Past the run of bytes from the cursor on that `holds` holds for.
+    fn pass(&mut self, holds: impl Fn(u8) -> bool) {
+        self.advance(self.run(holds));
+    }
+
+    /// Past the spaces and tabs at the cursor.
+    fn spaces(&mut self) {
+        self.pass(|byte| matches!(byte, b' ' | b'\t'));
+    }
+}
+
+impl<'t> Deref for Scan<'t> {
+    type Target = Cursor<'t>;
+
+    fn deref(&self) -> &Cursor<'t> {
+        &self.cursor
+    }
+}
+
+impl DerefMut for Scan<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.cursor
+    }
+}
+
 /// A reader of a TOML file's structure, up to the byte asked about.
 ///
 /// Each loop of the reader takes another turn only where the one before
@@ -521,9 +590,8 @@ impl Frame {
 /// it bounds each loop by the bytes it reads, so one whose reading goes
 /// wrong ends at once rather than turning on the same byte for ever.
 struct Scan<'t> {
-    text: &'t str,
-    /// The next byte to read.
-    i: usize,
+    /// Where it is in the file's text.
+    cursor: Cursor<'t>,
     /// The byte asked about.
     at: usize,
     /// The key path of what is being read.
@@ -533,8 +601,7 @@ struct Scan<'t> {
 impl<'t> Scan<'t> {
     const fn new(text: &'t str, at: usize, sought: &'t [&'t str]) -> Self {
         Self {
-            text,
-            i: 0,
+            cursor: Cursor::new(text),
             at,
             trail: Trail::new(sought),
         }
@@ -608,44 +675,11 @@ impl<'t> Scan<'t> {
         }
     }
 
-    fn byte(&self) -> Option<u8> {
-        self.byte_at(0)
-    }
-
-    fn byte_at(&self, ahead: usize) -> Option<u8> {
-        self.text
-            .as_bytes()
-            .get(self.i.saturating_add(ahead))
-            .copied()
-    }
-
-    fn advance(&mut self, by: usize) {
-        self.i = self.i.saturating_add(by).min(self.text.len());
-    }
-
-    /// How many bytes from the cursor on `holds` holds for, up to the
-    /// first it does not: a run read by counting, which ends at the end of
-    /// the text.
-    fn run(&self, holds: impl Fn(u8) -> bool) -> usize {
-        self.text
-            .as_bytes()
-            .get(self.i..)
-            .unwrap_or_default()
-            .iter()
-            .take_while(|&&byte| holds(byte))
-            .count()
-    }
-
     /// Whether what was read holds the byte asked about: it is behind the
     /// cursor, or the cursor is at the end of the text, where a byte past
     /// it is taken to be.
     const fn passed(&self) -> bool {
-        self.at < self.i || self.i >= self.text.len()
-    }
-
-    /// Past the spaces and tabs at the cursor.
-    fn spaces(&mut self) {
-        self.advance(self.run(|byte| matches!(byte, b' ' | b'\t')));
+        self.at < self.cursor.i || self.cursor.i >= self.cursor.text.len()
     }
 
     /// Past the white space, the line ends and the comments at the cursor:
@@ -657,7 +691,7 @@ impl<'t> Scan<'t> {
             from = Some(self.i);
             match self.byte() {
                 Some(b' ' | b'\t' | b'\r' | b'\n') => self.advance(1),
-                Some(b'#') => self.advance(self.run(|byte| byte != b'\n')),
+                Some(b'#') => self.pass(|byte| byte != b'\n'),
                 _ => {}
             }
         }
@@ -666,7 +700,7 @@ impl<'t> Scan<'t> {
     /// Past the rest of the line, its line end among it. Whether there was
     /// one, or the text ended first.
     fn line(&mut self) -> bool {
-        self.advance(self.run(|byte| byte != b'\n'));
+        self.pass(|byte| byte != b'\n');
         let ends = self.byte() == Some(b'\n');
         self.advance(1);
         ends
@@ -674,7 +708,7 @@ impl<'t> Scan<'t> {
 
     /// Past a word: up to a byte that ends one.
     fn word(&mut self) {
-        self.advance(self.run(|byte| !TOKEN_ENDS.contains(&byte)));
+        self.pass(|byte| !TOKEN_ENDS.contains(&byte));
     }
 
     /// Past the string at the cursor, which `quote`, a `"` or a `'`, opens,
