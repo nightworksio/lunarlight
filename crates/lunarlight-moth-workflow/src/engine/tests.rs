@@ -169,6 +169,61 @@ fn an_instance_started_twice_under_one_id_runs_once_with_its_first_input() {
 }
 
 #[test]
+fn a_start_while_its_instance_comes_to_its_end_does_not_start_it_again() {
+    let (shared, log) = (Shared::new(), Log::default());
+    started(&shared.engine("a"), "o-1");
+    // The runner of `o-1` marks it done and lets its record go where a
+    // second start reads whether it is done before it writes.
+    let finished = |kv: &FakeKv| {
+        let done = key("orders", "done", "o-1");
+        answered(kv.set_if(&done, b"0".to_vec(), None))
+            .unwrap()
+            .unwrap();
+        let at = key("orders", "instances", "o-1");
+        let found = kept_at(kv, &at).unwrap();
+        assert!(
+            answered(kv.delete_if(&at, found.versionstamp))
+                .unwrap()
+                .unwrap()
+        );
+    };
+    let engine = Meddling::new(&shared.kv, "done", finished).engine(&shared.clock);
+    let again = answered(engine.create(&name(), &id("o-1"), b"other".to_vec())).unwrap();
+    assert_eq!(again, Ok(Started::Already));
+    // The record it found is the first start's, which runs once.
+    let plain = shared.engine("a");
+    let pass = answered(plain.run_due(&workflows(&log, Duration::ZERO, None))).unwrap();
+    assert_eq!(pass.map(|ran| ran.done), Ok(1));
+    assert_eq!(*log.lock().unwrap(), ["charge 1", "ship 1"]);
+}
+
+#[test]
+fn a_record_written_once_its_instance_came_to_its_end_is_let_go_of_and_not_run() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    let done = key("orders", "done", "o-1");
+    answered(shared.kv.set_if(&done, b"0".to_vec(), None))
+        .unwrap()
+        .unwrap();
+    let kept = Kept {
+        failed: None,
+        wake: 0,
+        input: b"input".to_vec(),
+    };
+    let at = key("orders", "instances", "o-1");
+    answered(shared.kv.set_if(&at, kept.written(), None))
+        .unwrap()
+        .unwrap();
+    let workflows = workflows(&log, Duration::ZERO, None);
+    let came = answered(engine.run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Idle));
+    assert!(log.lock().unwrap().is_empty());
+    assert_eq!(shared.keys(), ["moth-workflow|orders|done|o-1"]);
+    assert_eq!(started(&engine, "o-1"), Started::Already);
+    assert_eq!(shared.keys(), ["moth-workflow|orders|done|o-1"]);
+}
+
+#[test]
 fn a_run_that_stopped_goes_on_at_the_first_step_it_did_not_record() {
     let (shared, log) = (Shared::new(), Log::default());
     let engine = shared.engine("a");
@@ -311,24 +366,44 @@ fn an_instance_another_runner_holds_is_left_to_it() {
     assert!(log.lock().unwrap().is_empty());
 }
 
-/// A store that, once the record of an instance is first read, has it
-/// written again, as by another runner between that read and the take of
-/// the lease.
-struct Racing {
+/// What another runner does to the store, once.
+type Meddle = Box<dyn FnOnce(&FakeKv) + Send>;
+
+/// A store that, once a key whose third part is `part` is first read, does
+/// what `meddle` does, as another runner would between that read and what
+/// comes after it.
+struct Meddling {
     kv: Arc<FakeKv>,
-    raced: std::sync::atomic::AtomicBool,
+    part: &'static str,
+    meddle: Mutex<Option<Meddle>>,
 }
 
-impl Kv for Racing {
+impl Meddling {
+    fn new(
+        kv: &Arc<FakeKv>,
+        part: &'static str,
+        meddle: impl FnOnce(&FakeKv) + Send + 'static,
+    ) -> Self {
+        Self {
+            kv: Arc::clone(kv),
+            part,
+            meddle: Mutex::new(Some(Box::new(meddle))),
+        }
+    }
+
+    /// The engine `a` over this store.
+    fn engine(self, clock: &FakeClock) -> Engine<Self, FakeClock, FakeRandom> {
+        Engine::new(self, clock.clone(), FakeRandom::seeded(1), "a", LEASE).unwrap()
+    }
+}
+
+impl Kv for Meddling {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
         let found = self.kv.get(key).await?;
-        let instance = key.get(2).is_some_and(|part| part == "instances");
-        if instance
-            && !self.raced.swap(true, std::sync::atomic::Ordering::SeqCst)
-            && let Some(found) = &found
+        if key.get(2).is_some_and(|part| part == self.part)
+            && let Some(meddle) = self.meddle.lock().unwrap().take()
         {
-            let expected = Some(found.versionstamp.clone());
-            self.kv.set_if(key, found.value.clone(), expected).await?;
+            meddle(&self.kv);
         }
         Ok(found)
     }
@@ -351,16 +426,26 @@ impl Kv for Racing {
     }
 }
 
+/// What `kv` keeps at `key`, at once.
+fn kept_at(kv: &FakeKv, key: &[String]) -> Option<Stamped> {
+    answered(kv.get(key)).unwrap().unwrap()
+}
+
 #[test]
 fn a_runner_that_finds_the_instance_changed_once_it_holds_the_lease_leaves_it() {
     let (shared, log) = (Shared::new(), Log::default());
     started(&shared.engine("a"), "o-1");
-    let racing = Racing {
-        kv: Arc::clone(&shared.kv),
-        raced: std::sync::atomic::AtomicBool::new(false),
+    // Another runner writes the record again between the first read and
+    // the take of the lease.
+    let rewritten = |kv: &FakeKv| {
+        let at = key("orders", "instances", "o-1");
+        let found = kept_at(kv, &at).unwrap();
+        let expected = Some(found.versionstamp);
+        answered(kv.set_if(&at, found.value, expected))
+            .unwrap()
+            .unwrap();
     };
-    let random = FakeRandom::seeded(1);
-    let engine = Engine::new(racing, shared.clock.clone(), random, "a", LEASE).unwrap();
+    let engine = Meddling::new(&shared.kv, "instances", rewritten).engine(&shared.clock);
     let workflows = workflows(&log, Duration::ZERO, None);
     let came = answered(engine.run(&workflows, &name(), &id("o-1"))).unwrap();
     assert_eq!(came, Ok(Came::Elsewhere));

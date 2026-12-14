@@ -406,6 +406,17 @@ where
             drop(lease.release(held).await);
             return again.map(|_| Came::Elsewhere);
         }
+        // A record written as the instance came to its end, by a start that
+        // read no mark of it before, is let go of rather than run again.
+        let ended = self.ended_mark(workflow.as_str(), id.as_str()).await;
+        if !matches!(ended, Ok(false)) {
+            let deleted = match ended {
+                Ok(_) => self.kv.delete_if(&at, found.versionstamp).await,
+                Err(error) => Err(error),
+            };
+            drop(lease.release(held).await);
+            return deleted.map(|_| Came::Idle).map_err(Stop::unreached);
+        }
         let lapses = held.lapses();
         let (came, held) = if lapses >= self.most_lapses {
             let stopped = Stop::failed(format!(
@@ -514,6 +525,13 @@ where
         })
     }
 
+    /// Whether the instance `id` of `workflow` came to its end before: a
+    /// record of it kept now is one written after, which is not run.
+    async fn ended_mark(&self, workflow: &str, id: &str) -> Result<bool, StoreError> {
+        let done = self.kv.get(&key(workflow, "done", id)).await?;
+        Ok(done.is_some())
+    }
+
     /// Deletes each value under `prefix`, at the versionstamp it is read
     /// at.
     async fn removed(&self, prefix: &[String]) -> Result<(), StoreError> {
@@ -584,32 +602,34 @@ where
         input: Vec<u8>,
     ) -> Result<Started, InstanceError> {
         let (name, id) = (workflow.as_str(), id.as_str());
-        let done = key(name, "done", id);
-        if self
-            .kv
-            .get(&done)
-            .await
-            .map_err(InstanceError::unreached)?
-            .is_some()
-        {
-            return Ok(Started::Already);
-        }
         let kept = Kept {
             failed: None,
             wake: self.now(),
             input,
         };
         let at = key(name, "instances", id);
+        let unreached = InstanceError::unreached;
         let written = self
             .kv
             .set_if(&at, kept.written(), None)
             .await
-            .map_err(InstanceError::unreached)?;
-        Ok(if written.is_some() {
-            Started::Created
-        } else {
-            Started::Already
-        })
+            .map_err(unreached)?;
+        let Some(written) = written else {
+            return Ok(Started::Already);
+        };
+        // The record is written before the mark of an end is read: an
+        // instance that came to its end and let its record go between a
+        // read of no mark and the write would otherwise be started again
+        // from its first step. A mark found now is that instance's, and
+        // the record just written is let go of.
+        let ended = self.ended_mark(name, id).await;
+        if !matches!(ended, Ok(false)) {
+            // A record left where the delete fails is let go of by the run
+            // that finds the mark.
+            drop(self.kv.delete_if(&at, written).await);
+            return ended.map(|_| Started::Already).map_err(unreached);
+        }
+        Ok(Started::Created)
     }
 
     async fn status(
