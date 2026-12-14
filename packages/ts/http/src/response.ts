@@ -28,6 +28,13 @@ export interface HttpResponse {
     readonly status: number;
     readonly headers: Headers;
     readonly body: Uint8Array | string | null;
+    /**
+     * The most bytes of the body the client read, which a body of `null` was longer than: the
+     * request's `mostBytes` as the client that sent it read it, which may be less than the request
+     * asked for where what sent it on reads less. A client that names it has a body too long named
+     * by the limit that held, as the Rust crate's `Response::most` names it.
+     */
+    readonly mostBytes?: number;
 }
 
 /** Whether the status of `response` is a success, `2xx`. */

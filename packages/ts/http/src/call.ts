@@ -21,13 +21,19 @@ const MOST_READ = 4096;
 /** Why the answer to a JSON call is not the JSON it should be, by its name in every language. */
 export type CallKind = 'status' | 'too_long' | 'not_json';
 
-/** What a refusal of each kind but `status` says, which says the status and what the body said. */
+/**
+ * What a refusal of each kind but `status` says, which says the status and what the body said: one
+ * too long names the most bytes that were read, where the answer names them.
+ */
 const CALL_SAYS: Readonly<Record<Exclude<CallKind, 'status'>, string>> = {
-    too_long: 'the answer is longer than the request reads',
+    too_long: 'the answer is longer than is read',
     not_json: 'the answer is not JSON',
 };
 
-/** The answer to a JSON call is not the JSON it should be: why, its status, and what a refusal said. */
+/**
+ * The answer to a JSON call is not the JSON it should be: why, its status, what a refusal said, and
+ * for an answer too long the most bytes of it that were read.
+ */
 export class CallError extends Error {
     override readonly name = 'CallError';
     /** The kind's name, the same in every language. */
@@ -36,15 +42,33 @@ export class CallError extends Error {
     readonly status: number;
     /** What a refusal's body says, withheld and cut short; nothing for another kind or a body not read. */
     readonly said: string | undefined;
+    /**
+     * The most bytes of the body that were read, as the answer's `mostBytes` names them, for
+     * `too_long`: the limit that held, which may be less than the request asked for. Nothing for
+     * another kind, or where the answer names none.
+     */
+    readonly mostBytes: number | undefined;
 
     /** @internal */
-    constructor(kind: CallKind, status: number, body?: Uint8Array | string | null) {
+    constructor(
+        kind: CallKind,
+        status: number,
+        body?: Uint8Array | string | null,
+        mostBytes?: number,
+    ) {
         const said = body === undefined || body === null ? undefined : excerptOf(body);
         const detail = said === undefined ? '' : `: ${said}`;
-        super(kind === 'status' ? `the service answered ${status}${detail}` : CALL_SAYS[kind]);
+        const most = kind === 'too_long' ? mostBytes : undefined;
+        const read = most === undefined ? '' : `, which is ${most} bytes`;
+        super(
+            kind === 'status'
+                ? `the service answered ${status}${detail}`
+                : `${CALL_SAYS[kind]}${read}`,
+        );
         this.kind = kind;
         this.status = status;
         this.said = said;
+        this.mostBytes = most;
     }
 }
 
@@ -60,9 +84,9 @@ export function withJson(request: HttpRequest, body: string): HttpRequest {
 /**
  * The body of `response`, an answer to a JSON call, for the caller's own JSON reader. A
  * {@link CallError} where the status is no success, quoting at most {@link MOST_SAID} characters of
- * the body, withheld; where the body was longer than the request reads; and where its
- * `Content-Type`, read as `reading` says, names a media type that is not JSON, or none that can be
- * read. An answer that names no type is read as JSON.
+ * the body, withheld; where the body was longer than was read, naming the response's `mostBytes`;
+ * and where its `Content-Type`, read as `reading` says, names a media type that is not JSON, or none
+ * that can be read. An answer that names no type is read as JSON.
  */
 export function jsonBodyOf(
     response: HttpResponse,
@@ -76,7 +100,7 @@ export function jsonBodyOf(
         throw new CallError('not_json', response.status);
     }
     if (response.body === null) {
-        throw new CallError('too_long', response.status);
+        throw new CallError('too_long', response.status, undefined, response.mostBytes);
     }
     return response.body;
 }

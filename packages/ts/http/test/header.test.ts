@@ -181,3 +181,39 @@ test('a header refused says which part is wrong, and at which byte', () => {
         "a header's value is ASCII, with no control byte but a tab and no white space at either end, at byte 0",
     );
 });
+
+test('a fault in a named secret names the secret and never its value', () => {
+    const token = ['tok', '\u0001', 'en'].join('');
+    const bearing = (value: string, name?: string): SecretText =>
+        SecretText.of('Bearer ').andSecret(new Secret(value, name));
+    const named = refused(() => withHeader(get(), 'Authorization', bearing(token, 'FORGE_TOKEN')));
+    expect([named.kind, named.at, named.secret]).toEqual(['value', 10, 'FORGE_TOKEN']);
+    expect(named.message).toBe(
+        "a header's value is ASCII, with no control byte but a tab and no white space at either end, at byte 10, in the secret FORGE_TOKEN",
+    );
+    expect(named.message).not.toContain('tok');
+    // A value written as one is refused the same where the request is asked about.
+    const written = get([['Authorization', bearing(token, 'FORGE_TOKEN')]]);
+    expect(unsendable(written)?.secret).toBe('FORGE_TOKEN');
+    // A secret past ASCII is named at its first byte, after a scheme counted in UTF-8 bytes.
+    const wide = SecretText.of('Kéy ').andSecret(Secret.named('API_KEY', 'caf\u00e9'));
+    expect(refused(() => withHeader(get(), 'X-Key', wide)).at).toBe(1);
+    const after = SecretText.of('Key ').andSecret(Secret.named('API_KEY', 'caf\u00e9'));
+    const past = refused(() => withHeader(get(), 'X-Key', after));
+    expect([past.at, past.secret]).toEqual([7, 'API_KEY']);
+});
+
+test('a fault outside a named secret names none', () => {
+    const fault = (name: string, value: SecretText): string | undefined =>
+        refused(() => withHeader(get(), name, value)).secret;
+    const token = (value: string): SecretText =>
+        SecretText.of('Bearer ').andSecret(Secret.named('TOKEN', value));
+    expect(fault('Authorization', token(''))).toBeUndefined();
+    expect(fault('Authorization', token('abc').and('\n'))).toBeUndefined();
+    expect(
+        fault('Authorization', SecretText.of('Bearer ').andSecret(Secret.of('a\u0001b'))),
+    ).toBeUndefined();
+    expect(fault('X Key', token('\n'))).toBeUndefined();
+    expect(unwritable('X', 'a\n')?.secret).toBeUndefined();
+    expect(unsendable(get([['Authorization', token('abc')]]))).toBeUndefined();
+});

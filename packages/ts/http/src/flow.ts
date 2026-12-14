@@ -10,7 +10,7 @@
 import { lower } from '@nightworksio/lunarlight-bytes';
 import { Secret, type SecretText } from '@nightworksio/lunarlight-secret';
 
-import { unsendable, unwritable } from './header.ts';
+import { unsendable, unwritableText } from './header.ts';
 import type { HttpResponse } from './response.ts';
 
 /**
@@ -212,7 +212,7 @@ export async function run<T>(flow: Flow<T>, send: Send, sending?: Sending): Prom
 
 /** Nothing where the header `name: value` can be written as one header; its fault thrown where not. */
 function refuse(name: string, value: SecretText): void {
-    const fault = unwritable(name, value.expose());
+    const fault = unwritableText(name, value);
     if (fault !== undefined) {
         throw fault;
     }

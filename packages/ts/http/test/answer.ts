@@ -135,6 +135,9 @@ export function answer(input: Fields): unknown {
     if (typeof input['case'] === 'string' && input['case'].startsWith('form/')) {
         return form(input, input['case']);
     }
+    if (typeof input['case'] === 'string' && input['case'].startsWith('call/unsendable/')) {
+        return unsendableCall(input);
+    }
     if ('name' in input) {
         return host(input);
     }
@@ -431,7 +434,7 @@ function readingOf(input: Fields): MediaReading {
 
 /** What a case below `call/` asks: an answer's body read, or a request made to send JSON. */
 function call(input: Fields, path: string): unknown {
-    fields(input, ['case', 'status', 'headers', 'body', 'reading']);
+    fields(input, ['case', 'status', 'headers', 'body', 'reading', 'most_bytes']);
     const headers = headersOf(input);
     if (path.startsWith('call/request/')) {
         // Each header is given as the Rust runner gives it, and a refused one is thrown.
@@ -458,14 +461,57 @@ function call(input: Fields, path: string): unknown {
     if (typeof status !== 'number' || (body !== null && typeof body !== 'string')) {
         throw new TypeError('an answer has a status and a body or none');
     }
+    const read =
+        input['most_bytes'] === undefined ? {} : { mostBytes: number(input['most_bytes']) };
     try {
-        return { body: jsonBodyOf({ status, headers, body }, readingOf(input)) };
+        return { body: jsonBodyOf({ status, headers, body, ...read }, readingOf(input)) };
     } catch (refused) {
         if (refused instanceof CallError) {
-            return { kind: refused.kind, status: refused.status, said: refused.said ?? null };
+            return {
+                kind: refused.kind,
+                status: refused.status,
+                said: refused.said ?? null,
+                most_bytes: refused.mostBytes ?? null,
+            };
         }
         throw refused;
     }
+}
+
+/**
+ * What a case below `call/unsendable/` asks: the refusal of the first header given that cannot be
+ * written, naming the secret the fault is in, and the reason of the `unsendable` error a client
+ * gives up with, or `null` where the request is sent.
+ */
+function unsendableCall(input: Fields): unknown {
+    fields(input, ['case', 'url', 'headers', 'name', 'text', 'value', 'named']);
+    const url = SecretText.of(text(input['url']));
+    const secret = new Secret(text(input['value']), optional(input['named']));
+    const given: [string, SecretText][] = [
+        ...headersOf(input).map(
+            ([name, value]) => [name, SecretText.of(value)] as [string, SecretText],
+        ),
+        [text(input['name']), SecretText.of(text(input['text'])).andSecret(secret)],
+    ];
+    let request: HttpRequest = { method: 'GET', url, headers: [], body: undefined, mostBytes: 1 };
+    try {
+        for (const [name, value] of given) {
+            request = withHeader(request, name, value);
+        }
+    } catch (fault) {
+        if (!(fault instanceof HeaderError)) {
+            throw fault;
+        }
+        const error = new HttpError('unsendable', url, fault.message);
+        return {
+            kind: fault.kind,
+            at: fault.at,
+            secret: fault.secret ?? null,
+            says: fault.message,
+            reason: error.reason,
+        };
+    }
+    return null;
 }
 
 /** What a case below `unanswered/` asks: what a way to go unanswered says, or the error it makes. */

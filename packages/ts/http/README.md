@@ -93,7 +93,9 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   order sent, as the crate's `Headers::all` gives them.
 - `HttpResponse` is what a request came to, as the caller's client received
   it: the status, the headers in order, and the body, or `null` where it was
-  longer than the client reads. `headerOf`, `retryAfterOf` and `succeeded`
+  longer than the client reads, with `mostBytes`, the most bytes the client
+  read, the limit that held, which may be less than the request asked for.
+  `headerOf`, `retryAfterOf` and `succeeded`
   read one. `announcedLengthOf` is the length its `Content-Length` announces
   for the body, as a `bigint`, for a client that reads a stream and reads
   none of a body announced as longer than it reads: nothing for `1xx`, `204`
@@ -240,7 +242,8 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   one that can be written as one header, a name that is a token and a value
   that is a field-value of RFC 9110 (no control character but a tab, and no
   space or tab at either end), as `unwritable` says, or a `HeaderError`
-  names the byte of its fault and neither the name nor the value;
+  names the byte of its fault and neither the name nor the value, and its
+  `secret` names the secret the fault is in, where that has a name;
   `unsendable` says why a request written as a value cannot be sent, and
   `run` sends none it answers for.
 - A `Session` keeps a session with one service, and its `signed` wraps a
@@ -273,7 +276,7 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   throws a `CallError` for a refusal, one too long or one that is not JSON,
   its `Content-Type` read strictly unless told to read it leniently. A
   refusal quotes at most 300 characters of its body, withheld whole before
-  it is cut.
+  it is cut, and one too long names the response's `mostBytes`.
 - `HttpError` is nothing answering a request, by the way it went unanswered:
   `unsent` says the request never left, `refusedBeforeSending` that it was
   refused before it left, which asking again does not mend, `connected`

@@ -64,9 +64,34 @@ test('a success hands over its bytes as they are', () => {
 
 test('a refusal says what it is, and what the service said where it said something', () => {
     expect(new CallError('status', 503, 'busy').message).toBe('the service answered 503: busy');
-    expect(new CallError('too_long', 200).message).toBe(
-        'the answer is longer than the request reads',
+    expect(new CallError('too_long', 200).message).toBe('the answer is longer than is read');
+    expect(new CallError('too_long', 200, null, 1_048_576).message).toBe(
+        'the answer is longer than is read, which is 1048576 bytes',
     );
     expect(new CallError('not_json', 200).message).toBe('the answer is not JSON');
     expect(new CallError('not_json', 200).name).toBe('CallError');
+});
+
+test('an answer too long names the limit its client read it within, not the one asked for', () => {
+    const typed = [['content-type', 'application/json']] as const;
+    const refused = (status: number, body: string | null, mostBytes?: number): CallError => {
+        try {
+            const read = mostBytes === undefined ? {} : { mostBytes };
+            jsonBodyOf({ status, headers: typed, body, ...read });
+        } catch (error) {
+            if (error instanceof CallError) {
+                return error;
+            }
+            throw error;
+        }
+        throw new Error('the answer was read');
+    };
+    const long = refused(200, null, 65_536);
+    expect([long.kind, long.mostBytes]).toEqual(['too_long', 65_536]);
+    expect(long.message).toBe('the answer is longer than is read, which is 65536 bytes');
+    expect(refused(200, null).mostBytes).toBeUndefined();
+    // Only a body too long names a limit.
+    expect(refused(503, null, 65_536).mostBytes).toBeUndefined();
+    expect(new CallError('not_json', 200, undefined, 4).message).toBe('the answer is not JSON');
+    expect(new CallError('not_json', 200, undefined, 4).mostBytes).toBeUndefined();
 });

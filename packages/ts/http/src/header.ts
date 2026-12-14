@@ -8,6 +8,7 @@
 // here, where it is given, and a request carrying one is not sent.
 
 import { RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
+import type { SecretText } from '@nightworksio/lunarlight-secret';
 
 import type { HttpRequest } from './flow.ts';
 
@@ -20,15 +21,29 @@ const SAYS: Readonly<Record<HeaderKind, string>> = {
 };
 
 /**
- * Why a header cannot be written as one header, and the byte of its name or its value the fault is
- * at. It holds neither: the value may be a credential, and the name be made of one.
+ * Why a header cannot be written as one header, the byte of its name or its value the fault is at,
+ * and the name of the secret the fault is in, where it is in one that has a name. It holds neither
+ * the header's name nor its value: the value may be a credential, and the name be made of one. A
+ * secret's name is no secret: it is what the secret is shown as wherever it would be, and it tells
+ * whoever reads the refusal which credential to mend.
  */
 export class HeaderError extends RefusedAt<HeaderKind> {
     override readonly name = 'HeaderError';
+    /**
+     * The name of the secret the fault is in, where the value was given as a `SecretText` and the
+     * byte the fault is at is one of a secret that has a name: nothing where the fault is in plain
+     * text, in a secret with no name, or in a header's name, and nothing from {@link unwritable},
+     * which is given the value as text.
+     */
+    readonly secret: string | undefined;
 
     /** @internal */
-    constructor(kind: HeaderKind, at: number) {
+    constructor(kind: HeaderKind, at: number, secret?: string) {
         super(kind, SAYS[kind], at);
+        this.secret = secret;
+        if (secret !== undefined) {
+            this.message = `${this.message}, in the secret ${secret}`;
+        }
     }
 }
 
@@ -90,10 +105,35 @@ function faultOf(name: string, value: string, refused: RegExp): HeaderError | un
  */
 export function unsendable(request: HttpRequest): HeaderError | undefined {
     for (const [name, value] of request.headers) {
-        const fault = unwritable(name, value.expose());
+        const fault = unwritableText(name, value);
         if (fault !== undefined) {
             return fault;
         }
     }
     return undefined;
+}
+
+/**
+ * Why the header `name: value` cannot be written, as {@link unwritable} says, naming the secret of
+ * `value` the fault is in, where it is in one that has a name.
+ *
+ * @internal
+ */
+export function unwritableText(name: string, value: SecretText): HeaderError | undefined {
+    const fault = unwritable(name, value.expose());
+    if (fault?.kind !== 'value') {
+        return fault;
+    }
+    const secret = secretAt(value, fault.at);
+    return secret === undefined ? fault : new HeaderError('value', fault.at, secret);
+}
+
+/** The name of the secret of `value` whose bytes hold the byte `at`, where that secret has one. */
+function secretAt(value: SecretText, at: number): string | undefined {
+    let end = 0;
+    const holding = value.segments.find((segment) => {
+        end += utf8(typeof segment === 'string' ? segment : segment.expose()).length;
+        return at < end;
+    });
+    return typeof holding === 'object' ? holding.name : undefined;
 }
