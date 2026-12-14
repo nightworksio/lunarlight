@@ -76,8 +76,8 @@ const BMP_STRING: Tag = Tag::new(der::Class::Universal, false, 30);
 /// that holds its certificate and its key, and reads it with a password,
 /// which may be empty: the server is often handed no password at all, and
 /// then the file's permissions are what keep the key. The bundle is laid
-/// out, and encrypted, as OpenSSL's `pkcs12` writes one by default, so
-/// that OpenSSL, .NET, the JVM and Windows read it alike:
+/// out as RFC 7292 has it, under algorithms that OpenSSL, .NET, the JVM
+/// and Windows each read:
 ///
 /// - The certificate, in a `certBag`, is encrypted under PBES2 (RFC 8018):
 ///   PBKDF2 with HMAC-SHA256 over the password's UTF-8 and a salt of
@@ -86,12 +86,16 @@ const BMP_STRING: Tag = Tag::new(der::Class::Universal, false, 30);
 /// - The private key, its PKCS#8, is a `pkcs8ShroudedKeyBag` encrypted the
 ///   same way under a salt and an IV of its own, in a `data`.
 /// - Both bags carry a `localKeyId`, the SHA-256 of the certificate's DER,
-///   by which a reader pairs the key with its certificate, and a
+///   by which a reader pairs the key with its certificate: OpenSSL's
+///   `pkcs12` writes its SHA-1 there, and a reader only compares the two
+///   bags' identifiers, so either pairs them. They also carry a
 ///   `friendlyName` in a `BMPString` where the caller names one, which a
 ///   key store files the pair under.
 /// - The whole is held to an HMAC-SHA256 under the key RFC 7292's
 ///   appendix B derives from the password with SHA-256, as a `BMPString`
 ///   ending in two zero bytes, and a salt of [`PKCS12_SALT_LENGTH`] bytes.
+///   Its iterations are left out where they are one, as `macData` takes
+///   one by default.
 ///
 /// Each derivation takes [`PKCS12_ITERATIONS`] unless the caller names
 /// another, from 1 to [`MOST_PKCS12_ITERATIONS`]. The bytes are drawn from

@@ -22,9 +22,9 @@
 //!
 //! Beside the ports it writes a certificate and its private key in a
 //! PKCS#12 bundle ([`RustCrypto::bundled`]), as a server that takes the two
-//! as one file reads it: encrypted as OpenSSL writes one by default, with
-//! AES-256-CBC under keys PBKDF2 derives from a password that may be empty,
-//! and held to an HMAC-SHA256, its salts and IVs drawn from the same
+//! as one file reads it: encrypted under PBES2, with AES-256-CBC under
+//! keys PBKDF2-HMAC-SHA256 derives from a password that may be empty, and
+//! held to an HMAC-SHA256, its salts and IVs drawn from the same
 //! [`Random`](lunarlight_rand::Random).
 //!
 //! It draws a private key from that source too ([`RustCrypto::drawn`]), so
