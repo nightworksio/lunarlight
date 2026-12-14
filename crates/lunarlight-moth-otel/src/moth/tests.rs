@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use http::{Request, StatusCode};
-use lunarlight_testkit::{FakeRandom, answered};
+use lunarlight_testkit::{FakeRandom, ScriptedHttp, answered};
 use serde_json::{Value as Json, json};
 
 use super::*;
@@ -30,7 +30,7 @@ async fn broken() -> StatusCode {
 /// An application traced by `tracer`.
 fn app(tracer: &Tracer) -> App<()> {
     App::new(())
-        .traced(tracer)
+        .traced(tracer, ScriptedHttp::default())
         .get("/notes/{id}", read)
         .unwrap()
         .get("/broken", broken)
@@ -135,7 +135,10 @@ fn a_request_no_route_answers_is_named_by_its_method_and_a_fault_is_an_error() {
 #[test]
 fn a_restarting_tracer_begins_a_trace_of_its_own_for_every_request() {
     let (tracer, _) = started(tracing().restarting(), FakeRandom::seeded(9));
-    let app = App::new(()).traced(&tracer).get("/", read).unwrap();
+    let app = App::new(())
+        .traced(&tracer, ScriptedHttp::default())
+        .get("/", read)
+        .unwrap();
     let response = answered(app.answer(request("GET", "/", Some(PARENT)))).unwrap();
     assert_ne!(response.body(), b"4bf92f3577b34da6a3ce929d0e0e4736");
     let sent = spans(&tracer.take().unwrap());
@@ -152,7 +155,10 @@ fn a_request_traced_by_none_carries_an_empty_trace() {
         b""
     );
     let (tracer, _) = started(tracing(), FakeRandom::of([]));
-    let app = App::new(()).traced(&tracer).get("/", read).unwrap();
+    let app = App::new(())
+        .traced(&tracer, ScriptedHttp::default())
+        .get("/", read)
+        .unwrap();
     assert_eq!(
         answered(app.answer(request("GET", "/", None)))
             .unwrap()
@@ -204,7 +210,7 @@ fn a_job_is_an_internal_span_of_its_own_trace_and_an_error_where_it_failed() {
 fn a_trace_shows_its_context() {
     let (tracer, _) = tracer();
     let app = App::new(())
-        .traced(&tracer)
+        .traced(&tracer, ScriptedHttp::default())
         .get("/", |trace: Trace| async move { format!("{trace:?}") })
         .unwrap();
     let shown = answered(app.answer(request("GET", "/", None))).unwrap();

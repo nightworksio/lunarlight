@@ -22,12 +22,13 @@
 //! work and to carry the trace on to a request it sends.
 //!
 //! ```
-//! use std::task::Poll;
+//! use std::sync::Arc;
 //!
-//! use lunarlight_moth::App;
+//! use lunarlight_http::{Headers, Method, Response};
+//! use lunarlight_moth::{App, Then};
 //! use lunarlight_moth_otel::{Endpoint, Kind, Trace, Traced, Tracing};
 //! use lunarlight_redact::Redactor;
-//! use lunarlight_testkit::{FakeClock, FakeRandom};
+//! use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp, answered};
 //!
 //! async fn show(trace: Trace) -> &'static str {
 //!     if let Some(mut span) = trace.span("read the note", Kind::Internal) {
@@ -37,26 +38,28 @@
 //!     "a note"
 //! }
 //!
-//! let tracing = Tracing::new(
-//!     "notes",
-//!     Endpoint::new("https://collector.example/v1/traces"),
-//!     Redactor::builder().build()?,
-//! );
+//! const COLLECTOR: &str = "https://collector.example/v1/traces";
+//! let tracing = Tracing::new("notes", Endpoint::new(COLLECTOR), Redactor::builder().build()?);
 //! let clock = FakeClock::at("2026-12-14T09:00:00Z".parse()?);
 //! let tracer = tracing.start(clock, FakeRandom::seeded(7));
-//! let app = App::new(()).traced(&tracer).get("/notes/{id}", show)?;
+//! let took = Response::new(200, Headers::new(), "{}");
+//! let collector = Arc::new(ScriptedHttp::default().answering(Method::Post, COLLECTOR, took));
+//! let app = App::new(())
+//!     .traced(&tracer, Arc::clone(&collector))
+//!     .get("/notes/{id}", show)?;
 //!
 //! let request = http::Request::get("/notes/7").body(Vec::<u8>::new())?;
-//! let Poll::Ready(response) = lunarlight_port::poll_once(app.answer(request)) else {
-//!     return Err("the handler answers at once".into());
-//! };
+//! let response = answered(app.answer(request))?;
 //! assert_eq!(response.status(), 200);
 //! assert_eq!(tracer.pending(), 2);
 //!
-//! let export = tracer.take().ok_or("two spans are held")?;
-//! let body = String::from_utf8(export.request().body.clone())?;
-//! assert!(body.contains(r#""name":"GET /notes/{id}""#));
-//! assert!(!body.contains("hunter2"));
+//! // What a host that may stop once it is done runs after its answer.
+//! let after = app.afterwards(Then::Stops).ok_or("two spans are held")?;
+//! answered(after)?;
+//! assert_eq!(tracer.counts().sent, 2);
+//! let sent = String::from_utf8(collector.sent()[0].body.clone())?;
+//! assert!(sent.contains(r#""name":"GET /notes/{id}""#));
+//! assert!(!sent.contains("hunter2"));
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
@@ -83,8 +86,8 @@
 //!   its answer says came of it, in [`Counts`]; and [`Tracer::flush`],
 //!   both over a client of `lunarlight_http::Http`, an egress policy's
 //!   among them. [`Tracer::due`] says when a flush is worth it.
-//! - [`Traced`] and [`Trace`]: an application traced, and the trace a
-//!   handler takes.
+//! - [`Traced`] and [`Trace`]: an application traced, what it holds sent
+//!   once it has answered, and the trace a handler takes.
 //!
 //! With the `problem` feature, on by default, an [`ExportError`], a
 //! [`TraceparentError`] and a [`TraceStateError`] each explain themselves
@@ -92,12 +95,20 @@
 //!
 //! # Sending what is held
 //!
-//! The crate reaches no runtime, so nothing here sends a span on its own:
-//! whoever holds the client does, as its host allows. A native process
-//! flushes from a timer, a Worker as its event ends, and any host after a
-//! request where the tracer is due. Spans that the collector does not take
-//! are counted as failed and not sent again, and [`ExportError::may_pass`]
-//! says whether to wait before the next flush.
+//! The crate reaches no runtime, so nothing here sends a span in its own
+//! time: [`Traced::traced`] hands the application, beside the tracer, a
+//! `lunarlight_moth::After` that sends what is held through the client it
+//! is given, and every host runs that work where it can do work that
+//! answers no one. A Worker runs it after its answer, through `waitUntil`;
+//! a Compute service and a Spin component after their answer is sent;
+//! Lambda between two invocations; and a native process each second, and
+//! once more as it stops. Where the host goes on, what is due is sent, one
+//! send at a time; where it may stop once it is done, all that is held.
+//!
+//! Spans that the collector does not take are counted as failed and not
+//! sent again. [`Tracer::flush`], or [`Tracer::take`] and
+//! [`Tracer::settle`], send by hand, and [`ExportError::may_pass`] says
+//! whether to wait before the next.
 //!
 //! # Not traced
 //!
@@ -119,6 +130,7 @@ mod moth;
 mod otlp;
 #[cfg(feature = "problem")]
 mod problem;
+mod sending;
 mod span;
 #[cfg(test)]
 mod testing;

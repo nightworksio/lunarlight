@@ -9,9 +9,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use http::Method;
 use http::request::Parts;
+use lunarlight_http::Http;
 use lunarlight_moth::{App, Ended, Extract, Incoming, RequestId, Watch, Watching};
 
 use crate::context::SpanContext;
+use crate::sending::Sending;
 use crate::span::{Kind, Span, Status};
 use crate::tracer::Tracer;
 
@@ -34,15 +36,22 @@ const KNOWN: [Method; 9] = [
 pub trait Traced {
     /// The application, with a span for each request it answers and each
     /// job it runs, begun as it begins and ended once it is answered or
-    /// has run, and the tracer kept beside it for its host to find by its
-    /// type, as it sets up, and send what it holds.
+    /// has run, and what the tracer holds sent through `http` once it has
+    /// answered, where its host can do work that answers no one: what is
+    /// due where the host goes on, and all of it where the host may stop.
+    /// The tracer is kept beside it too, for its host to find by its type.
+    ///
+    /// `http` is the client the application's own requests go through, its
+    /// host's, so a collector is reached as the egress policy allows.
     #[must_use]
-    fn traced(self, tracer: &Tracer) -> Self;
+    fn traced<H: Http + Send + 'static>(self, tracer: &Tracer, http: H) -> Self;
 }
 
 impl<C: Send + Sync + 'static> Traced for App<C> {
-    fn traced(self, tracer: &Tracer) -> Self {
-        self.watch(tracer.clone()).extend(tracer.clone())
+    fn traced<H: Http + Send + 'static>(self, tracer: &Tracer, http: H) -> Self {
+        self.watch(tracer.clone())
+            .after(Sending::new(tracer.clone(), http))
+            .extend(tracer.clone())
     }
 }
 
