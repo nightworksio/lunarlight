@@ -195,7 +195,7 @@ fn the_device_authorization_answer_of_rfc_8628_section_3_2() {
 }
 
 #[test]
-fn an_unsaid_interval_is_five_seconds_and_a_said_one_is_taken() {
+fn an_unsaid_interval_is_five_seconds_and_a_said_one_a_second_at_least() {
     let unsaid = r#"{"device_code":"d","user_code":"u","verification_uri":"https://example.com/device","expires_in":"600"}"#;
     let device = read(unsaid).unwrap();
     assert_eq!(device.interval(), Device::INTERVAL);
@@ -204,9 +204,24 @@ fn an_unsaid_interval_is_five_seconds_and_a_said_one_is_taken() {
     assert_eq!(device.verification_uri_complete(), None);
     let said = r#"{"device_code":"d","user_code":"u","verification_uri":"https://example.com/device","expires_in":-1,"interval":"0","verification_uri_complete":null}"#;
     let device = read(said).unwrap();
-    assert_eq!(device.interval(), Duration::ZERO);
+    assert_eq!(device.interval(), Polling::SHORTEST);
+    assert_eq!(Polling::SHORTEST, Duration::from_secs(1));
     assert_eq!(device.expires_in(), Duration::ZERO);
-    assert_eq!(device.polling().interval(), Duration::ZERO);
+    assert_eq!(device.polling().interval(), Polling::SHORTEST);
+    let said = r#"{"device_code":"d","user_code":"u","verification_uri":"https://example.com/device","expires_in":60,"interval":2}"#;
+    assert_eq!(read(said).unwrap().interval(), Duration::from_secs(2));
+}
+
+#[test]
+fn a_polling_waits_a_second_at_least() {
+    for under in [Duration::ZERO, Duration::from_millis(999)] {
+        assert_eq!(Polling::every(under).interval(), Polling::SHORTEST);
+    }
+    let second = Duration::from_millis(1001);
+    assert_eq!(Polling::every(second).interval(), second);
+    let mut none = Polling::every(Duration::ZERO);
+    assert_eq!(none.read(refused("authorization_pending")), Ok(None));
+    assert_eq!(none.interval(), Polling::SHORTEST);
 }
 
 #[test]
@@ -470,8 +485,8 @@ fn a_timed_out_request_doubles_every_wait_after_it() {
     assert_eq!(polling.timed_out(), Duration::from_secs(20));
     assert_eq!(polling.interval(), Duration::from_secs(20));
     let mut none = Polling::every(Duration::ZERO);
-    assert_eq!(none.timed_out(), Duration::from_secs(1));
     assert_eq!(none.timed_out(), Duration::from_secs(2));
+    assert_eq!(none.timed_out(), Duration::from_secs(4));
     let mut most = Polling::every(Duration::MAX);
     assert_eq!(most.timed_out(), Duration::MAX);
     assert_eq!(most.read(refused("slow_down")), Ok(None));

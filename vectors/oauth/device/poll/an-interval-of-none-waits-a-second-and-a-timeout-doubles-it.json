@@ -1,6 +1,6 @@
 {
   "component": "oauth",
-  "case": "device/poll/a-timeout-after-an-interval-of-none-waits-a-second",
+  "case": "device/poll/an-interval-of-none-waits-a-second-and-a-timeout-doubles-it",
   "input": {
     "steps": [
       {
@@ -25,13 +25,13 @@
   "expect": {
     "ok": [
       {
-        "wait": 0
-      },
-      {
         "wait": 1
       },
       {
         "wait": 2
+      },
+      {
+        "wait": 4
       }
     ]
   }

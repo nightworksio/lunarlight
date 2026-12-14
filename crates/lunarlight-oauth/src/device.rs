@@ -265,7 +265,9 @@ impl Device {
             .map(|complete| secure(complete, Tail::Query, http))
             .transpose()?;
         let lasts = seconds(&root, "expires_in")?.ok_or_else(malformed)?;
-        let interval = seconds(&root, "interval")?.unwrap_or(Self::INTERVAL);
+        let interval = seconds(&root, "interval")?
+            .unwrap_or(Self::INTERVAL)
+            .max(Polling::SHORTEST);
         Ok(Self {
             code: Secret::named("device_code", device_code),
             user: Secret::named("user_code", user_code),
@@ -312,7 +314,8 @@ impl Device {
     }
 
     /// How long the device waits at least between two requests for its
-    /// token: as the service said, or [`INTERVAL`](Self::INTERVAL).
+    /// token: as the service said, or [`INTERVAL`](Self::INTERVAL), and
+    /// [`Polling::SHORTEST`] at least.
     #[must_use]
     pub const fn interval(&self) -> Duration {
         self.interval
@@ -355,9 +358,21 @@ impl Polling {
     /// asks too often (RFC 8628, section 3.5).
     pub const SLOWER: Duration = Duration::from_secs(5);
 
-    /// The polling that waits `interval` between two requests.
+    /// The shortest wait between two requests, whatever the service says:
+    /// an interval of none would have the device ask again at once, and
+    /// on, until its codes end.
+    pub const SHORTEST: Duration = Duration::from_secs(1);
+
+    /// The polling that waits `interval` between two requests, and
+    /// [`SHORTEST`](Self::SHORTEST) at least.
     #[must_use]
     pub const fn every(interval: Duration) -> Self {
+        // Under a second is less than the shortest wait, which is a second.
+        let interval = if interval.as_secs() == 0 {
+            Self::SHORTEST
+        } else {
+            interval
+        };
         Self { interval }
     }
 
@@ -398,10 +413,9 @@ impl Polling {
 
     /// It, after a request that had no answer for the time the caller
     /// allowed, which the device asks less often after (RFC 8628, section
-    /// 3.5): every wait is twice as long, and one second where it was
-    /// none. How long it waits now.
+    /// 3.5): every wait is twice as long. How long it waits now.
     pub fn timed_out(&mut self) -> Duration {
-        self.interval = self.interval.saturating_mul(2).max(Duration::from_secs(1));
+        self.interval = self.interval.saturating_mul(2);
         self.interval
     }
 }

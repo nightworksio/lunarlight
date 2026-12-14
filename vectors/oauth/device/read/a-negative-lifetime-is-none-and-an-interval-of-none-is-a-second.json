@@ -1,6 +1,6 @@
 {
   "component": "oauth",
-  "case": "device/read/a-negative-lifetime-is-none-and-an-interval-of-none-is-taken",
+  "case": "device/read/a-negative-lifetime-is-none-and-an-interval-of-none-is-a-second",
   "input": {
     "status": 200,
     "headers": [
@@ -19,7 +19,7 @@
         "verification_uri": "https://example.com/device",
         "verification_uri_complete": null,
         "expires_in": 0,
-        "interval": 0
+        "interval": 1
       }
     }
   }

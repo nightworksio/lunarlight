@@ -119,7 +119,8 @@ whose work is another service's requests and answers; the others are in
   as an endpoint is, and a `verification_url` read where there is no
   `verification_uri`, as some services name it. `Polling` reads each
   answer of the token endpoint as the token, or as none, and the device
-  waits its interval, five seconds unless the service said: a pending
+  waits its interval, five seconds unless the service said and a second
+  at least, since an interval of none would ask again at once: a pending
   answer keeps it, `slow_down` lengthens it and every one after by five
   seconds, or to the interval the answer states where that is longer, a
   request with no answer doubles it, and every other refusal ends the
