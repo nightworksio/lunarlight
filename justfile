@@ -310,7 +310,7 @@ dynamodb ADDRESS='localhost:8000':
 wasmtime *ARGS:
     .github/scripts/wasmtime.sh {{ARGS}}
 
-# It needs node, Spin 4.3.0 with its cron trigger 0.6.8, and a Postgres
+# It needs node, Spin 4.3.1 with its cron trigger 0.6.8, and a Postgres
 # server at ADDRESS, as `just postgres` does. wasmtime hosts a key-value
 # store without the swap the adapter's conditional writes are made of, so
 # this suite is served by Spin itself.
