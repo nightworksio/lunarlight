@@ -29,13 +29,7 @@ export type Grouping = 'named' | 'merged';
  * one that disallows it.
  */
 export type By =
-    | 'matched'
-    | 'unmatched'
-    | 'robots_txt'
-    | 'unavailable'
-    | 'unreachable'
-    | 'too_long'
-    | 'spent';
+    'matched' | 'unmatched' | 'robots_txt' | 'unavailable' | 'unreachable' | 'too_long' | 'spent';
 
 /** What a robots.txt says of a path, and why. */
 export interface Verdict {

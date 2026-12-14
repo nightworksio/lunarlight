@@ -221,7 +221,12 @@ export function delay(value: string): number | undefined {
     }
     const millis =
         point >= 0 && seconds < MOST_CRAWL_DELAY_SECONDS
-            ? Number(value.slice(point + 1).padEnd(3, '0').slice(0, 3))
+            ? Number(
+                  value
+                      .slice(point + 1)
+                      .padEnd(3, '0')
+                      .slice(0, 3),
+              )
             : 0;
     return seconds * 1000 + millis;
 }

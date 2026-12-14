@@ -99,13 +99,9 @@ test('a sitemap is read entry by entry', () => {
     expect(sitemap.isIndex).toBe(false);
     expect(sitemap.skipped).toBe(2);
     expect(sitemap.entries).toEqual([
-        new Entry(
-            'https://www.example.com/a?x=1&y=2',
-            '2026-11-23',
-            'weekly',
-            '0.8',
-            ['https://cdn.example.com/a.jpg'],
-        ),
+        new Entry('https://www.example.com/a?x=1&y=2', '2026-11-23', 'weekly', '0.8', [
+            'https://cdn.example.com/a.jpg',
+        ]),
         new Entry('https://www.example.com/b', undefined, undefined, undefined, []),
     ]);
 });
@@ -168,11 +164,7 @@ test('a sitemap past its limits is refused whole', () => {
     const exact = new Limits().sitemapBytes(text.length);
     expect(Sitemap.read(utf8(text), exact).entries).toHaveLength(2);
     const many = refused(utf8(text), new Limits().entries(1));
-    expect([many.kind, many.limit, many.at]).toEqual([
-        'too_many',
-        1,
-        text.indexOf('<url><loc>/b'),
-    ]);
+    expect([many.kind, many.limit, many.at]).toEqual(['too_many', 1, text.indexOf('<url><loc>/b')]);
     // An entry with no address counts, and what is no entry does not.
     const one = new Limits().entries(1);
     const skipped = utf8('<urlset><url/><other/><url><loc>/a</loc></url></urlset>');

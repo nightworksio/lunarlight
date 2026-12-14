@@ -37,11 +37,4 @@ export {
     MOST_WILDCARDS,
 } from './limits.ts';
 export { type Availability, MOST_CRAWL_DELAY_SECONDS, Robots, Rule } from './robots.ts';
-export {
-    Entry,
-    IMAGE_NAMESPACE,
-    MOST_DEPTH,
-    MOST_IMAGES,
-    NAMESPACE,
-    Sitemap,
-} from './sitemap.ts';
+export { Entry, IMAGE_NAMESPACE, MOST_DEPTH, MOST_IMAGES, NAMESPACE, Sitemap } from './sitemap.ts';
