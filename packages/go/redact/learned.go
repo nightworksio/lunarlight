@@ -141,7 +141,8 @@ func (l *Learned) Spelled() (*Learned, error) {
 	return l.derived("lunarlight_learned_spelled", func(*native.Frame) []native.Arg { return nil })
 }
 
-// Keep holds held for as long as the process runs.
+// Keep holds held for as long as the process runs, or until it can no
+// longer be valid where it carries when it expires.
 func (l *Learned) Keep(held secret.Secret) error {
 	return l.run(func(f *native.Frame) error {
 		_, err := f.Call("lunarlight_learned_keep", f.Handle(l.handle), f.Secret(held))
@@ -158,7 +159,9 @@ func (l *Learned) KeepUntil(held secret.Secret, expires time.Time) error {
 	})
 }
 
-// Sent holds every secret of text until it can no longer be valid.
+// Sent holds every secret of text until it can no longer be valid: one
+// that carries when it expires [Margin] past it, however often it is sent,
+// and any other for [Retained] after it was last sent.
 func (l *Learned) Sent(text secret.Text) error {
 	var secrets []secret.Secret
 	pieces := native.Pieces(text, &secrets)

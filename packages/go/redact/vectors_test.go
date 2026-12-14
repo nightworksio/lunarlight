@@ -93,6 +93,18 @@ func known(given any) secret.Secret {
 	return secret.New(value)
 }
 
+// carried is the secret given names, carrying when it expires where it
+// says.
+func carried(given any) (secret.Secret, error) {
+	held := known(given)
+	written, ok := vectors.Object(given)["expires"]
+	if !ok {
+		return held, nil
+	}
+	expires, err := moment(written)
+	return held.WithExpires(expires), err
+}
+
 // rules is the rules of a vector, as this package's options: none is what
 // ships.
 func rules(given map[string]any) ([]redact.Option, error) {
@@ -240,7 +252,11 @@ func learnedOf(given map[string]any, now *time.Time) (*redact.Learned, error) {
 func step(learned *redact.Learned, now *time.Time, what string, one any) (any, error) {
 	switch what {
 	case "keep":
-		return nil, learned.Keep(known(one))
+		held, err := carried(one)
+		if err != nil {
+			return nil, err
+		}
+		return nil, learned.Keep(held)
 	case "keep_until":
 		expires, err := moment(vectors.Object(one)["expires"])
 		if err != nil {
@@ -252,8 +268,12 @@ func step(learned *redact.Learned, now *time.Time, what string, one any) (any, e
 		var text secret.Text
 		for _, piece := range pieces {
 			written := vectors.Object(piece)
-			if held, ok := written["secret"]; ok {
-				text = text.AndSecret(known(held))
+			if given, ok := written["secret"]; ok {
+				held, err := carried(given)
+				if err != nil {
+					return nil, err
+				}
+				text = text.AndSecret(held)
 			} else {
 				plain, _ := written["plain"].(string)
 				text = text.And(plain)

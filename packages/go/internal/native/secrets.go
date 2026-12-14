@@ -1,6 +1,10 @@
 package native
 
-import "github.com/nightworksio/lunarlight-go/secret"
+import (
+	"time"
+
+	"github.com/nightworksio/lunarlight-go/secret"
+)
 
 // Present lends s as a pointer and a length that is never null, so an
 // empty text is a text and not none.
@@ -17,8 +21,26 @@ func (f *Frame) Present(s string) Arg {
 }
 
 // secretHandle is held as the library's secret handle, made for the call
-// and freed at the frame's End.
+// and freed at the frame's End, carrying when it expires where it does.
 func (f *Frame) secretHandle(held secret.Secret) uint32 {
+	handle := f.plainHandle(held)
+	expires, timed := held.Expires()
+	if !timed || f.err != nil {
+		return handle
+	}
+	status, err := f.Call("lunarlight_secret_with_expires", Arg{uint64(handle)}, f.F64(millis(expires)), f.OutHandle())
+	return f.made(status, err)
+}
+
+// millis is moment as a host's date gives it: the milliseconds since the
+// Unix epoch, to the microsecond.
+func millis(moment time.Time) float64 {
+	return float64(moment.UnixMicro()) / 1000
+}
+
+// plainHandle is held as the library's secret handle, its value and its
+// name, made for the call and freed at the frame's End.
+func (f *Frame) plainHandle(held secret.Secret) uint32 {
 	if f.err != nil {
 		return 0
 	}
@@ -30,6 +52,12 @@ func (f *Frame) secretHandle(held secret.Secret) uint32 {
 		given = append(given, 0)
 	}
 	status, err := f.Call("lunarlight_secret_new", f.Bytes([]byte(held.Expose())), given, f.OutHandle())
+	return f.made(status, err)
+}
+
+// made is the secret handle a call that makes one wrote, owned by the
+// frame and freed at its End.
+func (f *Frame) made(status Status, err error) uint32 {
 	if err != nil {
 		f.fail(err)
 		return 0
