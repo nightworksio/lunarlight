@@ -1,7 +1,6 @@
 //! What a Worker does with each message of a batch Workers Queues hand it.
 
 use lunarlight_clock::Clock;
-use lunarlight_json::quoted;
 use lunarlight_moth_queue::{
     Aside, AsideKind, DeadLetter, Delivery, MessageId, Once, QueueName, Queues, Unconsumed,
     Verdict,
@@ -143,9 +142,9 @@ fn settled(verdict: Verdict, queue: QueueName, delivery: Delivery) -> Settled {
 /// as `aside` says.
 ///
 /// Its letter is named by the platform's id, as it has none of its own,
-/// and keeps the body as a JSON string, or `null` where it is no text. A
-/// platform's id that is no message's id is handed back, as it cannot
-/// name a letter; Workers Queues name each message with one that is.
+/// and keeps the body as [`DeadLetter::unread`] does. A platform's id that
+/// is no message's id is handed back, as it cannot name a letter; Workers
+/// Queues name each message with one that is.
 fn unread(
     queue: QueueName,
     platform: &str,
@@ -156,8 +155,7 @@ fn unread(
     let Ok(id) = MessageId::new(platform) else {
         return Settled::Retry { delay: None };
     };
-    let json = body.map_or_else(|| "null".to_owned(), quoted);
-    Settled::Aside(DeadLetter::new(queue, id, json, attempts, aside))
+    Settled::Aside(DeadLetter::unread(queue, id, body, attempts, aside))
 }
 
 /// The letters of the messages of a batch that were set aside, as their

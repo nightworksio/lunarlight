@@ -22,8 +22,6 @@ http.workspace = true
 # id is drawn from as well; on a Worker each reaches the JavaScript host.
 lunarlight-clock.workspace = true
 lunarlight-rand = { workspace = true, features = ["system"] }
-# A message's body that is no envelope, kept in its letter as JSON.
-lunarlight-json.workspace = true
 # The application, whose scheduled jobs a cron trigger fires.
 lunarlight-moth = { workspace = true, features = ["schedule"] }
 # The consumers of the application's queues, the marks that have a message
@@ -67,6 +65,8 @@ worker.workspace = true
 # clock, and a future made of them answered at once.
 [dev-dependencies]
 jiff.workspace = true
+# The tests' messages, written as JSON and read back.
+lunarlight-json.workspace = true
 lunarlight-schedule.workspace = true
 lunarlight-testkit = { workspace = true, features = ["clock", "store"] }
 
