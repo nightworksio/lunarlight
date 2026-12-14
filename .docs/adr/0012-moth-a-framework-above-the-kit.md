@@ -82,7 +82,7 @@ ADR-0001's lists, runtimes, and decisions about an application's shape.
 
 ## Consequences
 
-- The kit's prerequisites for Moth are taken first: the `http` crate
+- Moth stands on components of the kit made for it: the `http` crate
   conversion (P9.94), the JSON Schema contract (P9.74), the code emitters
   (P9.93), the inbound rate limit (P9.96) and the store's lease (P9.97).
 - SPEC 2.2's diagram has Moth's three lines, and `lunarlight-arch`'s table
