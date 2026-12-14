@@ -17,6 +17,7 @@ import { SecretBytes } from '@nightworksio/lunarlight-secret';
 import { throwing } from './agreement.ts';
 import { chacha20Poly1305Opened, chacha20Poly1305Sealed } from './chacha.ts';
 import { hkdf } from './push.ts';
+import { withBytes } from './wiping.ts';
 
 /** The bytes of a nonce, of a tag and of a key. */
 const NONCE = 12;
@@ -35,10 +36,15 @@ function cipherOf(sealing: Sealing): Cipher {
     return cipher;
 }
 
-/** The key HKDF-SHA256 derives from `key` for `purpose` and `cipher`, with no salt. */
+/**
+ * The key HKDF-SHA256 derives from `key` for `purpose` and `cipher`, with no salt, from a copy of
+ * its bytes that is wiped once it is derived.
+ */
 function derived(key: SharedKey, purpose: string, cipher: Cipher): Promise<Bytes> {
     // An empty salt is the salt of zeros RFC 5869 takes where none is given.
-    return hkdf(key.exposeBytes(), new Uint8Array(), sealingInfo(purpose, cipher), KEY);
+    return withBytes(key.exposeBytes(), (bytes) =>
+        hkdf(bytes, new Uint8Array(), sealingInfo(purpose, cipher), KEY),
+    );
 }
 
 /** `plain` sealed with AES-256-GCM under `key` with `nonce`, bound to `bound`: text and tag. */
@@ -94,19 +100,15 @@ export async function seal(
     } catch {
         return throwing(new CryptoError('unsealable', key.name()));
     }
-    const under = await derived(key, sealing.purpose, cipher);
-    try {
-        const sealed =
-            cipher === 'AES-256-GCM'
-                ? await aesSealed(under, nonce, sealing.bound, plain)
-                : chacha20Poly1305Sealed(under, nonce, sealing.bound, plain);
-        const out = new Uint8Array(NONCE + sealed.length);
-        out.set(nonce);
-        out.set(sealed, NONCE);
-        return out;
-    } finally {
-        under.fill(0);
-    }
+    const sealed = await withBytes(await derived(key, sealing.purpose, cipher), (under) =>
+        cipher === 'AES-256-GCM'
+            ? aesSealed(under, nonce, sealing.bound, plain)
+            : chacha20Poly1305Sealed(under, nonce, sealing.bound, plain),
+    );
+    const out = new Uint8Array(NONCE + sealed.length);
+    out.set(nonce);
+    out.set(sealed, NONCE);
+    return out;
 }
 
 /**
@@ -123,14 +125,10 @@ export async function open(key: SharedKey, sealing: Sealing, sealed: Bytes): Pro
     }
     const nonce = sealed.subarray(0, NONCE);
     const body = sealed.subarray(NONCE);
-    const under = await derived(key, sealing.purpose, cipher);
-    try {
-        const plain =
-            cipher === 'AES-256-GCM'
-                ? await aesOpened(under, nonce, sealing.bound, body)
-                : chacha20Poly1305Opened(under, nonce, sealing.bound, body);
-        return plain === undefined ? unsealed() : SecretBytes.of(plain);
-    } finally {
-        under.fill(0);
-    }
+    const plain = await withBytes(await derived(key, sealing.purpose, cipher), (under) =>
+        cipher === 'AES-256-GCM'
+            ? aesOpened(under, nonce, sealing.bound, body)
+            : chacha20Poly1305Opened(under, nonce, sealing.bound, body),
+    );
+    return plain === undefined ? unsealed() : SecretBytes.of(plain);
 }

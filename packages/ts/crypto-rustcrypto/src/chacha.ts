@@ -2,11 +2,10 @@
 // sealed with it here is the one the Rust adapter seals. Every step works on fixed-width words,
 // with no branch and no index on a byte of the key or the text, and the tag is compared in full.
 
-import { type Bytes, halves, turned32 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, turned32 } from '@nightworksio/lunarlight-bytes';
 
-/** The bytes of a key, of a nonce and of a tag. */
+/** The bytes of a key and of a tag. */
 const KEY = 32;
-const NONCE = 12;
 const TAG = 16;
 
 /** The bytes of one block of ChaCha20 and of Poly1305. */
@@ -18,7 +17,8 @@ const SIGMA = [0x61707865, 0x3320646e, 0x79622d32, 0x6b206574];
 
 /** Poly1305's limbs: ten of 13 bits are its 130, and 2^130 is 5 modulo its prime. */
 const LIMBS = 10;
-const LIMB = 0x2000;
+const BITS = 13;
+const LIMB = 2 ** BITS;
 const WRAP = 5;
 
 /** `bytes` read as a `DataView`, which reads a byte or a word at any place as a number. */
@@ -72,17 +72,24 @@ function block(key: Bytes, counter: number, nonce: Bytes): Bytes {
     return out;
 }
 
-/** `text` under the key stream from block `first` on, under `key` and `nonce` (section 2.4). */
+/**
+ * `text` under the key stream from block `first` on, under `key` and `nonce` (section 2.4). Each
+ * block is drawn at the first byte it covers, and wiped once the next is drawn and at the end.
+ */
 export function chacha20(key: Bytes, first: number, nonce: Bytes, text: Bytes): Bytes {
     const out = new Uint8Array(text.length);
-    for (let at = 0; at < text.length; at += BLOCK) {
-        const stream = block(key, (first + at / BLOCK) >>> 0, nonce);
-        const streamed = viewOf(stream);
-        text.subarray(at, at + BLOCK).forEach((byte, on) => {
-            out[at + on] = byte ^ streamed.getUint8(on);
-        });
-        stream.fill(0);
-    }
+    let counter = first;
+    let stream = new Uint8Array(BLOCK);
+    text.forEach((byte, at) => {
+        const on = at % BLOCK;
+        if (on === 0) {
+            stream.fill(0);
+            stream = block(key, counter, nonce);
+            counter = (counter + 1) >>> 0;
+        }
+        out[at] = byte ^ viewOf(stream).getUint8(on);
+    });
+    stream.fill(0);
     return out;
 }
 
@@ -91,7 +98,8 @@ export function chacha20(key: Bytes, first: number, nonce: Bytes, text: Bytes): 
  * by its place.
  */
 class Limbs {
-    readonly #view = new DataView(new ArrayBuffer(LIMBS * 8));
+    readonly #bytes = new Uint8Array(LIMBS * 8);
+    readonly #view = viewOf(this.#bytes);
 
     /** The limb at `limb`. */
     at(limb: number): number {
@@ -106,17 +114,13 @@ class Limbs {
     /** The same limbs, held apart. */
     copied(): Limbs {
         const copy = new Limbs();
-        for (let limb = 0; limb < LIMBS; limb += 1) {
-            copy.set(limb, this.at(limb));
-        }
+        copy.#bytes.set(this.#bytes);
         return copy;
     }
 
     /** Every limb set to 0, so that nothing of a key or a tag is left. */
     wipe(): void {
-        for (let limb = 0; limb < LIMBS; limb += 1) {
-            this.set(limb, 0);
-        }
+        this.#bytes.fill(0);
     }
 }
 
@@ -128,7 +132,7 @@ function limbs(bytes: Bytes): Limbs {
     const view = viewOf(padded);
     const out = new Limbs();
     for (let limb = 0; limb < LIMBS; limb += 1) {
-        const bit = limb * 13;
+        const bit = limb * BITS;
         const at = bit >>> 3;
         const held =
             view.getUint8(at) | (view.getUint8(at + 1) << 8) | (view.getUint8(at + 2) << 16);
@@ -203,7 +207,9 @@ export function poly1305(key: Bytes, message: Bytes): Bytes {
     }
     chunk.fill(0);
     r.wipe();
-    carried(h);
+    // The last product's carry leaves every limb below 2^13 but the second, which it may take
+    // less than 2^11 past it; one more carry passes the last limb only by way of that one, so
+    // what it leaves is below 2^13 throughout.
     carried(h);
     // h is below 2^130 and so below twice the prime: h + 5 − 2^130 is h less the prime, taken
     // where it is not negative, chosen by arithmetic rather than a branch.
@@ -215,46 +221,37 @@ export function poly1305(key: Bytes, message: Bytes): Bytes {
         carry = Math.floor(sum / LIMB);
         less.set(limb, sum - carry * LIMB);
     }
-    // The low 128 bits, and s added to them modulo 2^128.
-    const tag = new Uint8Array(TAG);
-    let held = 0;
-    let bits = 0;
-    let written = 0;
-    for (let limb = 0; limb < LIMBS; limb += 1) {
-        held |= (h.at(limb) * (1 - carry) + less.at(limb) * carry) << bits;
-        bits += 13;
-        while (bits >= 8 && written < TAG) {
-            tag[written] = held & 0xff;
-            held >>>= 8;
-            bits -= 8;
-            written += 1;
-        }
-    }
+    // The limb of h less the prime where that is not negative, else of h, and 0 past the last.
+    const chosen = (limb: number): number =>
+        limb < LIMBS ? h.at(limb) * (1 - carry) + less.at(limb) * carry : 0;
+    // The low 128 bits, each byte from the limb it starts in and the next, and s added to them
+    // modulo 2^128.
+    const s = viewOf(key);
+    let sum = 0;
+    const tag = Uint8Array.from({ length: TAG }, (_, at) => {
+        const bit = at * 8;
+        const limb = Math.floor(bit / BITS);
+        const pair = chosen(limb) + chosen(limb + 1) * LIMB;
+        const byte = Math.floor(pair / 2 ** (bit % BITS)) & 0xff;
+        sum = byte + s.getUint8(CHUNK + at) + (sum >>> 8);
+        return sum & 0xff;
+    });
     h.wipe();
     less.wipe();
-    const s = viewOf(key);
-    const tagged = viewOf(tag);
-    let sum = 0;
-    for (let at = 0; at < TAG; at += 1) {
-        sum = tagged.getUint8(at) + s.getUint8(CHUNK + at) + (sum >>> 8);
-        tagged.setUint8(at, sum & 0xff);
-    }
     return tag;
 }
 
 /** `length` as the eight little-endian bytes section 2.8 writes it in. */
 function length64(length: number): Bytes {
     const out = new Uint8Array(8);
-    const view = new DataView(out.buffer);
-    const [high, low] = halves(length);
-    view.setUint32(0, low, true);
-    view.setUint32(4, high, true);
+    new DataView(out.buffer).setBigUint64(0, BigInt(length), true);
     return out;
 }
 
 /** The tag of `sealed` bound to `bound` under `key` and `nonce` (section 2.8). */
 function tagOf(key: Bytes, nonce: Bytes, bound: Bytes, sealed: Bytes): Bytes {
-    const oneTime = block(key, 0, nonce).subarray(0, KEY);
+    // The first block's first 32 bytes are the one-time key; all 64 are wiped once it is used.
+    const first = block(key, 0, nonce);
     const padding = (length: number): number => (CHUNK - (length % CHUNK)) % CHUNK;
     const data = new Uint8Array(
         bound.length + padding(bound.length) + sealed.length + padding(sealed.length) + 16,
@@ -265,21 +262,21 @@ function tagOf(key: Bytes, nonce: Bytes, bound: Bytes, sealed: Bytes): Bytes {
     const lengths = at + sealed.length + padding(sealed.length);
     data.set(length64(bound.length), lengths);
     data.set(length64(sealed.length), lengths + 8);
-    const tag = poly1305(oneTime, data);
-    oneTime.fill(0);
+    const tag = poly1305(first.subarray(0, KEY), data);
+    first.fill(0);
     return tag;
 }
 
-/** `plain` sealed under `key` with `nonce`, bound to `bound`: the ciphertext and then the tag. */
+/**
+ * `plain` sealed under `key` with `nonce`, bound to `bound`: the ciphertext and then the tag. The key
+ * is of 32 bytes and the nonce of 12, as the `Sealer` port hands them.
+ */
 export function chacha20Poly1305Sealed(
     key: Bytes,
     nonce: Bytes,
     bound: Bytes,
     plain: Bytes,
 ): Bytes {
-    if (key.length !== KEY || nonce.length !== NONCE) {
-        throw new RangeError('ChaCha20-Poly1305 takes a key of 32 bytes and a nonce of 12');
-    }
     const sealed = chacha20(key, 1, nonce, plain);
     const out = new Uint8Array(sealed.length + TAG);
     out.set(sealed);
@@ -290,7 +287,8 @@ export function chacha20Poly1305Sealed(
 /**
  * What `sealed`, the ciphertext and then the tag, holds under `key` with `nonce`, bound to
  * `bound`; nothing where its tag does not hold, which is compared in full before anything is
- * deciphered.
+ * deciphered. The key is of 32 bytes, the nonce of 12 and `sealed` at least as long as a tag, as
+ * the `Sealer` port hands them.
  */
 export function chacha20Poly1305Opened(
     key: Bytes,
@@ -298,9 +296,6 @@ export function chacha20Poly1305Opened(
     bound: Bytes,
     sealed: Bytes,
 ): Bytes | undefined {
-    if (key.length !== KEY || nonce.length !== NONCE || sealed.length < TAG) {
-        return undefined;
-    }
     const text = sealed.subarray(0, sealed.length - TAG);
     const expected = tagOf(key, nonce, bound, text);
     const given = sealed.subarray(sealed.length - TAG);

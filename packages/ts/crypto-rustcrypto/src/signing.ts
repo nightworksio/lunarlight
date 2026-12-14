@@ -23,6 +23,7 @@ import {
 
 import { ed25519Signed, ed25519Verifies } from './ed25519.ts';
 import { mlDsaHolds } from './mldsa.ts';
+import { withBytes } from './wiping.ts';
 
 /** A hash an HMAC is made over: SHA-1 beside the ports' three, for the senders that still sign with it. */
 export type MacHash = Hash | 'SHA-1';
@@ -76,22 +77,23 @@ export async function sign(
     if (!signs(algorithm)) {
         throw new CryptoError('unsupported', undefined, algorithm);
     }
-    const refused = new CryptoError('refused', name);
-    let signature: Bytes | undefined;
-    try {
-        if (key instanceof SharedKey) {
-            signature = await withBytes(key.exposeBytes(), (secret) =>
-                mac(hashOf(algorithm), secret, message),
-            );
-        } else if (algorithm === 'Ed25519') {
-            signature = await ed25519Signed(key, message);
-        } else {
-            signature = await signedBy(algorithm, key, message);
-        }
-    } catch {
-        throw refused;
+    // What throws on the way is refused as what signs nothing is.
+    const signature = await signedWith(algorithm, key, message).catch(() => undefined);
+    return signature ?? reject(new CryptoError('refused', name));
+}
+
+/** The signature of `message` by `key` under `algorithm`, which fits it, or nothing. */
+async function signedWith(
+    algorithm: Algorithm,
+    key: SharedKey | PrivateKey,
+    message: Bytes,
+): Promise<Bytes | undefined> {
+    if (key instanceof SharedKey) {
+        return withBytes(key.exposeBytes(), (secret) => mac(hashOf(algorithm), secret, message));
     }
-    return signature ?? reject(refused);
+    return algorithm === 'Ed25519'
+        ? ed25519Signed(key, message)
+        : signedBy(algorithm, key, message);
 }
 
 /**
@@ -170,9 +172,9 @@ export async function publicOf(key: PrivateKey): Promise<PublicKey> {
 }
 
 /**
- * The signature of `message` by the RSA or ECDSA key `key`, or nothing where it is refused. An RSA
- * key is taken where its public half is; an ECDSA key signs only what its public half checks, as a
- * key whose public half is not its own would sign what no one checks.
+ * The signature of `message` by the RSA or ECDSA key `key`, or nothing where it is refused. A key
+ * signs only what its public half checks, as the Rust crate's keys do: one whose public half is
+ * not its own, or a runtime that signs wrong, would sign what no one checks.
  */
 async function signedBy(
     algorithm: Algorithm,
@@ -185,9 +187,7 @@ async function signedBy(
         crypto.subtle.importKey('pkcs8', pkcs8, scheme[0], false, ['sign']),
     );
     const signature = new Uint8Array(await crypto.subtle.sign(scheme[1], made, message));
-    return keyOf(algorithm) === 'rsa' || (await holds(scheme, half, message, signature))
-        ? signature
-        : undefined;
+    return (await holds(scheme, half, message, signature)) ? signature : undefined;
 }
 
 /**
@@ -274,15 +274,6 @@ function kindOf(key: SharedKey | PrivateKey | PublicKey): KeyKind {
 function hmacKey(hash: MacHash, key: Bytes): Promise<CryptoKey> {
     const raw = key.length === 0 ? new Uint8Array(1) : key;
     return crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash }, false, ['sign', 'verify']);
-}
-
-/** What `use` makes of the copy of a secret `bytes`, which is wiped once it is done. */
-async function withBytes<T>(bytes: Bytes, use: (bytes: Bytes) => Promise<T>): Promise<T> {
-    try {
-        return await use(bytes);
-    } finally {
-        bytes.fill(0);
-    }
 }
 
 function reject(error: CryptoError): never {

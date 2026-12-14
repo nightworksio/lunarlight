@@ -12,6 +12,7 @@ import { describe, expect, test, vi } from 'vitest';
 
 import { source, vectorsOf } from '../../tools/files.ts';
 import { mac, macHolds, publicOf, sign, verify } from '../src/index.ts';
+import { handed, wiped } from './handed.ts';
 
 /** The JWK the vector `path` of `vectors/crypto/` signs or verifies with, as JSON. */
 function keyOf(path: string): Record<string, unknown> {
@@ -246,4 +247,77 @@ test('an ML-DSA signature is checked by a key of its parameter set only', async 
     await expect(verify('MlDsa65', key, message, signature)).rejects.toThrow(
         expect.objectContaining({ kind: 'wrong_key' }),
     );
+});
+
+describe('what WebCrypto is handed', () => {
+    test('no key that can be exported but the one whose public half is read', async () => {
+        const flags = async (run: () => Promise<unknown>): Promise<unknown[]> =>
+            (await handed(run)).imported.map(({ format, algorithm, extractable }) => [
+                format,
+                algorithm,
+                extractable,
+            ]);
+        const shared = SharedKey.of(SecretBytes.of(utf8('Jefe')));
+        expect(await flags(() => sign('HmacSha256', shared, message))).toEqual([
+            ['raw', 'HMAC', false],
+        ]);
+        expect(await flags(() => sign('EcdsaP256Sha256', signing(EC), message))).toEqual([
+            ['pkcs8', 'ECDSA', true],
+            ['pkcs8', 'ECDSA', false],
+            ['spki', 'ECDSA', false],
+        ]);
+        expect(await flags(() => sign('Ed25519', signing(ED), message))).toEqual([
+            ['pkcs8', 'Ed25519', false],
+        ]);
+        expect(await flags(() => verify('Ed25519', verifying(ED), message, message))).toEqual([]);
+        const signature = await sign('Ed25519', signing(ED), message);
+        expect(await flags(() => verify('Ed25519', verifying(ED), message, signature))).toEqual([
+            ['raw', 'Ed25519', false],
+        ]);
+    });
+
+    test('the copy of a secret key it is handed is wiped once it is used', async () => {
+        const shared = SharedKey.of(SecretBytes.of(utf8('Jefe')));
+        const signed = await handed(async () =>
+            verify('HmacSha256', shared, message, await sign('HmacSha256', shared, message)),
+        );
+        expect(signed.imported.map(({ bytes }) => bytes)).toEqual(['00000000', '00000000']);
+        const ec = await handed(() => sign('EcdsaP256Sha256', signing(EC), message));
+        expect(ec.imported.map(({ bytes }) => wiped(bytes))).toEqual([true, true, false]);
+        expect(ec.imported[2]?.bytes).toBe(hex(verifying(EC).toSpki()));
+        const half = await handed(() => publicOf(signing(RSA)));
+        expect(half.imported.map(({ bytes }) => wiped(bytes))).toEqual([true]);
+    });
+
+    test('nothing a runtime signs is handed out where the public half does not check it', async () => {
+        for (const [members, algorithm, length] of [
+            [EC, 'EcdsaP256Sha256', 64],
+            [RSA, 'RsaPkcs1Sha256', 256],
+        ] as const) {
+            const signed = vi
+                .spyOn(crypto.subtle, 'sign')
+                .mockResolvedValueOnce(new ArrayBuffer(length));
+            expect(await why(sign(algorithm, signing(members), message))).toEqual([
+                'refused',
+                'SIGNING_JWK',
+            ]);
+            signed.mockRestore();
+        }
+    });
+
+    test('no signature of another length than its key writes is taken, whatever a runtime takes', async () => {
+        const verified = vi.spyOn(crypto.subtle, 'verify').mockResolvedValue(true);
+        expect(await verify('EcdsaP256Sha256', verifying(EC), message, new Uint8Array(63))).toBe(
+            false,
+        );
+        expect(await verify('RsaPkcs1Sha256', verifying(RSA), message, new Uint8Array(255))).toBe(
+            false,
+        );
+        expect(await verify('Ed25519', verifying(ED), message, new Uint8Array(63))).toBe(false);
+        // A signature of its length is the runtime's to judge.
+        expect(await verify('EcdsaP256Sha256', verifying(EC), message, new Uint8Array(64))).toBe(
+            true,
+        );
+        verified.mockRestore();
+    });
 });

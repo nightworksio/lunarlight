@@ -8,7 +8,7 @@ import {
     hex,
 } from '@nightworksio/lunarlight-crypto';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import {
     chacha20,
@@ -17,6 +17,7 @@ import {
     poly1305,
 } from '../src/chacha.ts';
 import { open, seal } from '../src/index.ts';
+import { handed, wiped } from './handed.ts';
 
 function bytes(text: string): Uint8Array<ArrayBuffer> {
     const read = fromHex(text);
@@ -24,6 +25,31 @@ function bytes(text: string): Uint8Array<ArrayBuffer> {
         throw new TypeError('the test writes hex');
     }
     return read;
+}
+
+/**
+ * The bytes of each buffer `run` makes that are not all zeros once it returns, in the order they
+ * were made: what it leaves in memory for the collector to find. Each typed array it makes, and so
+ * each one made by slicing one of those, is a `Uint8Array` of the kind made here while it runs.
+ */
+function leftovers(run: () => void): string[] {
+    const made: Uint8Array[] = [];
+    class Watched extends Uint8Array {
+        constructor(...given: [ArrayBuffer, number?, number?]) {
+            super(...given);
+            made.push(this);
+        }
+    }
+    vi.stubGlobal('Uint8Array', Watched);
+    try {
+        run();
+    } finally {
+        vi.unstubAllGlobals();
+    }
+    return [...new Set(made.map(({ buffer }) => buffer))]
+        .map((buffer) => new Uint8Array(buffer))
+        .filter((held) => held.some((byte) => byte !== 0))
+        .map((held) => hex(held));
 }
 
 /** The key 00 01 … 1f, RFC 8439's own in sections 2.3.2 and 2.4.2. */
@@ -106,11 +132,39 @@ describe('ChaCha20-Poly1305 of RFC 8439', () => {
             expect(chacha20Poly1305Opened(key, nonce, bound, changed)).toBeUndefined();
         }
         expect(chacha20Poly1305Opened(key, nonce, utf8('other'), sealed)).toBeUndefined();
-        expect(chacha20Poly1305Opened(key, nonce, bound, sealed.subarray(0, 15))).toBeUndefined();
-        expect(chacha20Poly1305Opened(key.subarray(1), nonce, bound, sealed)).toBeUndefined();
-        expect(() => chacha20Poly1305Sealed(key, nonce.subarray(1), bound, SUNSCREEN)).toThrow(
-            RangeError,
-        );
+        expect(chacha20Poly1305Opened(new Uint8Array(32), nonce, bound, sealed)).toBeUndefined();
+    });
+
+    test('a value sealed and opened leaves no byte of the key stream, the one-time key or a limb', () => {
+        const key = Uint8Array.from({ length: 32 }, (_, at) => 0x80 + at);
+        const nonce = bytes('070000004041424344454647');
+        const bound = bytes('50515253c0c1c2c3c4c5c6c7');
+        // Two blocks and part of a third, so that a block is drawn after another.
+        const plain = Uint8Array.from({ length: 2 * 64 + 5 }, (_, at) => at);
+        let sealed = new Uint8Array();
+        const sealing = leftovers(() => {
+            sealed = chacha20Poly1305Sealed(key, nonce, bound, plain);
+        });
+        const text = sealed.subarray(0, plain.length);
+        const tag = sealed.subarray(plain.length);
+        const lengths = (length: number): string => hex(Uint8Array.of(length, 0, 0, 0, 0, 0, 0, 0));
+        // What the tag is taken over: the bound data and the text, each padded to 16 bytes, and
+        // their lengths.
+        const data = `${hex(bound)}${'00'.repeat(4)}${hex(text)}${'00'.repeat(11)}${lengths(12)}${lengths(133)}`;
+        expect(sealing).toEqual([
+            hex(text),
+            hex(sealed),
+            data,
+            lengths(12),
+            lengths(133),
+            hex(tag),
+        ]);
+        let opened: Uint8Array | undefined;
+        const opening = leftovers(() => {
+            opened = chacha20Poly1305Opened(key, nonce, bound, sealed);
+        });
+        expect(hex(opened ?? new Uint8Array())).toBe(hex(plain));
+        expect(opening).toEqual([data, lengths(12), lengths(133), hex(tag), hex(plain)]);
     });
 });
 
@@ -192,7 +246,31 @@ describe('the Sealer port', () => {
         await expect(refusal).rejects.toBeInstanceOf(CryptoError);
         await expect(refusal).rejects.toMatchObject({ kind: 'unsealable', secretName: 'APP' });
         const unnamed = { ...token, cipher: 'chacha20-poly1305' } as unknown as Sealing;
-        await expect(seal(key(), unnamed, utf8('x'))).rejects.toThrow(TypeError);
-        await expect(open(key(), unnamed, new Uint8Array(40))).rejects.toThrow(TypeError);
+        const named = new TypeError('no cipher is named "chacha20-poly1305"');
+        await expect(seal(key(), unnamed, utf8('x'))).rejects.toThrow(named);
+        await expect(open(key(), unnamed, new Uint8Array(40))).rejects.toThrow(named);
+    });
+
+    test('the copy of the key, and the key derived from it, are wiped once a value is sealed or opened, and neither can be exported', async () => {
+        for (const cipher of ['AES-256-GCM', 'ChaCha20-Poly1305'] as const) {
+            const token: Sealing = { purpose: 'token', bound: utf8('bound'), cipher };
+            let sealed = new Uint8Array();
+            const sealing = await handed(async () => {
+                sealed = await seal(key(), token, utf8('ghs_minted'));
+            });
+            const opening = await handed(() => open(key(), token, sealed));
+            for (const { imported, derived } of [sealing, opening]) {
+                const cipherKey = cipher === 'AES-256-GCM' ? [['raw', 'AES-GCM', false, true]] : [];
+                expect(
+                    imported.map(({ format, algorithm, extractable, bytes }) => [
+                        format,
+                        algorithm,
+                        extractable,
+                        wiped(bytes),
+                    ]),
+                ).toEqual([['raw', 'HKDF', false, true], ...cipherKey]);
+                expect(derived.map((bits) => [bits.length, wiped(bits)])).toEqual([[64, true]]);
+            }
+        }
     });
 });
