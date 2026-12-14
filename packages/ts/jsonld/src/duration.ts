@@ -6,6 +6,7 @@
 // years or months is refused rather than guessed at. A day is 24 hours and a week 7 days, as a
 // length of time that is not placed on a calendar has them.
 
+import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
 import { type TimeUnit, readDecimalDuration } from '@nightworksio/lunarlight-units';
 
 /**
@@ -216,7 +217,7 @@ export function writeDuration(nanoseconds: bigint): string {
     if (seconds !== 0n || part !== 0n || (hours === 0n && minutes === 0n)) {
         written += String(seconds);
         if (part !== 0n) {
-            written += `.${String(part).padStart(9, '0').replace(/0+$/u, '')}`;
+            written += `.${trimmedEnd(String(part).padStart(9, '0'), '0')}`;
         }
         written += 'S';
     }

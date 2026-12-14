@@ -1,6 +1,6 @@
 // The JSON-LD blocks of a page, found as a browser finds them, as the Rust crate finds them.
 
-import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lossy, trimmed, utf8 } from '@nightworksio/lunarlight-bytes';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { Data } from './data.ts';
@@ -84,12 +84,8 @@ function holdsJsonLd(tag: Tag): boolean {
     }
     // The first attribute of the name counts, as a browser keeps the first of two.
     const type = tag.attributes.find((attribute) => sameAscii(attribute.name, 'type'));
-    return type !== undefined && sameAscii(trimmed(type.value), TYPE);
-}
-
-/** `text` without the space HTML counts around it. */
-function trimmed(text: string): string {
-    return text.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/gu, '');
+    // Without the space HTML counts around it.
+    return type !== undefined && sameAscii(trimmed(type.value, '\t\n\f\r '), TYPE);
 }
 
 /** Whether `one` and `other` are the same, whatever their ASCII case. */
