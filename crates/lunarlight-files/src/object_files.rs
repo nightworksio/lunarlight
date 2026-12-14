@@ -96,6 +96,11 @@ impl<O: Objects> ObjectFiles<O> {
         if self.holds(path, &marker(path.as_str())).await? {
             return Err(directory_at(path));
         }
+        self.clear_way(path).await
+    }
+
+    /// Nothing, where no file stands on the way to `path`.
+    async fn clear_way(&self, path: &Below) -> Result<(), FilesError> {
         for key in on_the_way(path) {
             if self.holds(path, &key).await? {
                 return Err(file_on_the_way(path, &key));
@@ -197,7 +202,9 @@ impl<O: Objects> Files for ObjectFiles<O> {
                 "a directory stands at its name, and is not taken away as a file",
             ));
         }
-        self.nothing_at(path).await?;
+        // The marker was looked at: what is left of a file that is not
+        // there is the way to it.
+        self.clear_way(path).await?;
         Ok(false)
     }
 }

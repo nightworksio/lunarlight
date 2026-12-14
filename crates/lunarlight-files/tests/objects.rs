@@ -134,6 +134,22 @@ mod objects {
     }
 
     #[test]
+    fn a_removal_of_a_file_that_is_not_there_looks_at_each_key_once() {
+        let files = ObjectFiles::new(Bucket::default());
+        let gone = path("state/deep/gone.json");
+        assert!(!answered(files.remove(&gone)).unwrap().unwrap());
+        assert_eq!(
+            files.objects().asked(),
+            [
+                "state/deep/gone.json",
+                "state/deep/gone.json/",
+                "state",
+                "state/deep"
+            ]
+        );
+    }
+
+    #[test]
     fn a_file_another_tool_wrote_with_no_marker_is_read_and_written_beside() {
         let bucket = Bucket::default();
         bucket
