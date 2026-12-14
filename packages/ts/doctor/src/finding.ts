@@ -15,9 +15,16 @@ export const STATUSES: readonly Status[] = Object.freeze(['fail', 'warn', 'ok', 
  * skipped check ranks below one that holds: it found nothing wrong, and it also found nothing.
  */
 export function worst(one: Status, other: Status): Status {
-    // The first of the two in the order a summary counts them, which is from the worst.
-    return STATUSES.find((status) => status === one || status === other) ?? one;
+    return WORSE[one].includes(other) ? other : one;
 }
+
+/** The statuses worse than each, so two of them are told apart by asking, with no rank to tie. */
+const WORSE: Readonly<Record<Status, readonly Status[]>> = {
+    fail: [],
+    warn: ['fail'],
+    ok: ['fail', 'warn'],
+    skip: ['fail', 'warn', 'ok'],
+};
 
 const LARGEST = 0xff_ff_ff_ff;
 
