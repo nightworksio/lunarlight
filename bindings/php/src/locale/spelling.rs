@@ -129,8 +129,10 @@ extern "C" fn read_any(call: &mut ExecuteData, answered: &mut Zval) {
             let (tag, name) = bridge::read_any_spelled(text.into()).map_err(refusal)?;
             // The bridge names a system by the word of its case, which the
             // enum is declared from.
-            let told = Spelling::try_from(name)
-                .map_err(|_| failure::failed("a spelling", format_args!("no case is {name:?}")))?;
+            // Made before it is known to be needed, as the bridge names no
+            // system the enum has no case for.
+            let unknown = failure::failed("a spelling", format_args!("no case is {name:?}"));
+            let told = Spelling::try_from(name).or(Err(unknown))?;
             Ok(vec![Tag(tag).into_zval(false)?, told.into_zval(false)?])
         });
         cases::answer(answered, read);
