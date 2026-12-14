@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { civil, days, daysIn, leap, weekday } from '../src/index.ts';
+import { civil, days, daysIn, ERA, leap, weekday } from '../src/index.ts';
 
 /** The milliseconds of a day. */
 const DAY = 86_400_000;
@@ -76,4 +76,18 @@ test('a weekday is Monday as 0, a week each side of 1970, and never a negative z
     expect([-1, -2, -3, -4, -7, -10].map(weekday)).toEqual([2, 1, 0, 6, 3, 0]);
     expect(Object.is(weekday(-10), 0)).toBe(true);
     expect(weekday(days(2026, 12, 21))).toBe(0);
+});
+
+test('every date and weekday repeats after an era', () => {
+    for (const [year, month, day] of [
+        [1970, 1, 1],
+        [2000, 2, 29],
+        [-1, 12, 31],
+        [2024, 7, 15],
+    ] as const) {
+        const count = days(year, month, day);
+        expect(days(year + 400, month, day)).toBe(count + ERA);
+        expect(civil(count + ERA)).toEqual([year + 400, month, day]);
+        expect(weekday(count + ERA)).toBe(weekday(count));
+    }
 });

@@ -5,8 +5,12 @@
 // The days are counted in eras of 400 years, each of the same length, from a year that starts in
 // March, so that a leap day is the last of its year and the months before it never move.
 
-/** The days of a 400-year era. */
-const ERA = 146_097;
+/**
+ * The days of a 400-year era, after which the calendar's dates and weekdays repeat: a walk through
+ * dates that has met no day it looks for within one era will meet none, as a recurrence that names
+ * no day the calendar holds does not.
+ */
+export const ERA = 146_097;
 
 /** The days from 1 March of the year 0 to 1 January 1970. */
 const EPOCH = 719_468;
