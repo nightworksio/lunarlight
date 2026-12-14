@@ -351,6 +351,7 @@ test('rustdoc reads no fence of a description as Rust, and no other line as a fe
         expect(prose(`\`\`\`${info}\nx\n\`\`\``), info).toBe(`\`\`\`${info}\nx\n\`\`\``);
     }
     expect(prose('   ```\nx\n   ```')).toBe('   ```text\nx\n   ```');
+    expect(prose('   ```\nx\n   ```\n```\ny\n```')).toBe('   ```text\nx\n   ```\n```text\ny\n```');
     expect(prose('  ```\nx\n  ```\ny')).toBe('  ```text\nx\n  ```\ny');
     expect(prose('a\n    ```\nb')).toBe('a\n    ```\nb');
     expect(prose('``\nb')).toBe('``\nb');

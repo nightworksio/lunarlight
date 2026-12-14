@@ -199,10 +199,10 @@ export class Writer {
     /**
      * Writes `line` of a comment or a doc comment at the current depth. PEP 263 reads a comment on
      * either of Python's first two lines that matches `coding[:=]` as the encoding of the file, so
-     * one written there names none.
+     * one written there names none. Only Python's comments start with `#`.
      */
     #said(line: string): void {
-        if (this.#language === 'python' && this.#lines < 2 && /^[ \t]*#/.test(line)) {
+        if (this.#lines < 2 && /^[ \t]*#/.test(line)) {
             this.#push(line.replaceAll('coding:', 'coding :').replaceAll('coding=', 'coding ='));
         } else {
             this.#push(line);

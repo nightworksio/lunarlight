@@ -303,8 +303,9 @@ function union(written: readonly string[]): string {
 /** A union as PHP declares one: a type or `null` as `?type`. */
 function declared(written: readonly string[]): string {
     const all = parts(written);
-    // `null` is the last part of a union, where it is one.
-    return all.length === 2 && all.at(-1) === 'null' ? `?${String(all[0])}` : all.join('|');
+    // `null` is the last part of a union, where it is one, so a second part that is `null` is the
+    // last of two.
+    return all[1] === 'null' ? `?${String(all[0])}` : all.join('|');
 }
 
 function kindOf(value: Constant): string {
