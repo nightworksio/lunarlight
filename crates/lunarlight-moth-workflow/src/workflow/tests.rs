@@ -20,6 +20,10 @@ use crate::tries::Tries;
 struct Forgetful;
 
 impl Journal for Forgetful {
+    fn start(&self) -> &'static str {
+        "s1"
+    }
+
     async fn record(&self, _: &str, work: Work) -> Result<Vec<u8>, Stop> {
         Ok(work.done().await)
     }

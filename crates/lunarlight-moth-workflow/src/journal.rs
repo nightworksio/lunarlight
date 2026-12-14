@@ -56,10 +56,8 @@ lunarlight_port::port! {
         /// start of an instance has of its own, kept by the host, which
         /// each try's [`Attempt::key`](crate::Attempt::key) carries, so
         /// that an instance forgotten and started again under its id
-        /// keys its work afresh. Empty where the host gives none.
-        fn start(&self) -> &str => start_erased {
-            ""
-        }
+        /// keys its work afresh. It is the same on every run of one start.
+        fn start(&self) -> &str => start_erased;
 
         /// The record kept under `step`, or else `work`'s, recorded first.
         ///
