@@ -1,0 +1,26 @@
+{
+  "component": "chat",
+  "case": "answer/teams/bot-activity",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "19:abc@thread.tacv2"
+    },
+    "status": 201,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json; charset=utf-8"
+      ]
+    ],
+    "body": "{\"id\":\"1:1fJ-x_Yz0aBcD\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1:1fJ-x_Yz0aBcD",
+      "permalink": null
+    }
+  }
+}

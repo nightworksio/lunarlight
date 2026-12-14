@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "answer/teams/bot-blocked-by-user",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "19:abc@thread.tacv2"
+    },
+    "status": 403,
+    "headers": [],
+    "body": "{\"error\":{\"code\":\"ConversationBlockedByUser\",\"message\":\"User blocked the conversation with the bot.\"}}"
+  },
+  "expect": {
+    "error": "gone",
+    "status": 403,
+    "code": "ConversationBlockedByUser"
+  }
+}

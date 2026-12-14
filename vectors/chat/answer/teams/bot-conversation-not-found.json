@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "answer/teams/bot-conversation-not-found",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "19:abc@thread.tacv2"
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"error\":{\"code\":\"ConversationNotFound\",\"message\":\"Conversation not found.\"}}"
+  },
+  "expect": {
+    "error": "gone",
+    "status": 404,
+    "code": "ConversationNotFound"
+  }
+}

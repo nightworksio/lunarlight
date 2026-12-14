@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "answer/teams/bot-throttled",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "19:abc@thread.tacv2"
+    },
+    "status": 429,
+    "headers": [
+      [
+        "Retry-After",
+        "2"
+      ]
+    ],
+    "body": null
+  },
+  "expect": {
+    "error": "rate_limited",
+    "status": 429,
+    "wait_ms": 2000
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "post/teams/bot-a-byte-short-in-utf16",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "19:abc@thread.tacv2",
+      "limits": {
+        "message": 629
+      }
+    },
+    "post": {
+      "title": "Release",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "error": "too_narrow"
+  }
+}

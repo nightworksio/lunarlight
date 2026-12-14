@@ -1,0 +1,58 @@
+{
+  "component": "chat",
+  "case": "post/teams/bot-counted-in-utf16-bytes",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "19:abc@thread.tacv2",
+      "limits": {
+        "message": 630
+      }
+    },
+    "post": {
+      "title": "Release",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Release",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://smba.trafficmanager.net/teams/v3/conversations/19%3Aabc%40thread.tacv2/activities",
+          "headers": [
+            "Authorization: Bearer test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "type": "message",
+            "attachments": [
+              {
+                "contentType": "application/vnd.microsoft.card.adaptive",
+                "contentUrl": null,
+                "content": {
+                  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                  "type": "AdaptiveCard",
+                  "version": "1.0",
+                  "body": [
+                    {
+                      "type": "TextBlock",
+                      "text": "Release",
+                      "size": "Large",
+                      "weight": "Bolder",
+                      "wrap": true
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

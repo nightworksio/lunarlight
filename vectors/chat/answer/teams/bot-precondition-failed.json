@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "answer/teams/bot-precondition-failed",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "19:abc@thread.tacv2"
+    },
+    "status": 412,
+    "headers": [],
+    "body": "{\"error\":{\"code\":\"PreconditionFailed\",\"message\":\"Conflict, retry the request\"}}"
+  },
+  "expect": {
+    "error": "down",
+    "status": 412,
+    "code": "PreconditionFailed"
+  }
+}
