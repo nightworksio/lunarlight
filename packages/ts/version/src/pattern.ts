@@ -1,8 +1,8 @@
 // A pattern a configuration writes for a bot's title, read as the Rust crate `lunarlight-version`
 // reads it, whose `pattern` module says why each rule is as it is; and the size of a bump.
 
-import { isWhite, longerThan, lower } from '@nightworksio/lunarlight-bytes';
-import { type Candidate, Glob, Limits, Options } from '@nightworksio/lunarlight-glob';
+import { longerThan, lower } from '@nightworksio/lunarlight-bytes';
+import { Glob, Options } from '@nightworksio/lunarlight-glob';
 
 import { type Bump, MOST_TITLE_BYTES, bare } from './bump.ts';
 
@@ -20,14 +20,10 @@ const PLACEHOLDERS = ['package', 'from', 'to'] as const;
 
 /**
  * How a pattern's glob is read: over a name, so a `/` in a title is a character like any other;
- * with slots for the placeholders and escapes for the characters a glob would read otherwise; and
- * with a slot that takes the longest title read, as a package or a version may be all of one.
+ * with slots for the versions, each a word; and with escapes for the characters a glob would read
+ * otherwise.
  */
-const OPTIONS = new Options()
-    .segments(false)
-    .slots(true)
-    .escapes(true)
-    .limits(new Limits().slot(MOST_TITLE_BYTES));
+const OPTIONS = new Options().segments(false).slots(true).escapes(true);
 
 /** Why a text is not a bump pattern, the same in every language. */
 export type PatternKind = 'too_long' | 'unclosed' | 'unknown' | 'repeated' | 'no_package';
@@ -76,6 +72,8 @@ export class BumpPattern {
     /** The pattern, as written. */
     readonly text: string;
     readonly #glob: Glob;
+    /** The part each wildcard of the glob is of, in order. */
+    readonly #wildcards: readonly Part[];
 
     /**
      * The pattern `text` writes. Throws a {@link PatternError}: `too_long` past
@@ -117,9 +115,11 @@ export class BumpPattern {
             throw new PatternError('no_package');
         }
         this.text = text;
+        const [glob, wildcards] = written(parts);
         // A pattern at its most bytes is a glob of twice as many at most, each character escaped,
         // which is fewer than a glob reads.
-        this.#glob = Glob.with(written(parts), OPTIONS);
+        this.#glob = Glob.with(glob, OPTIONS);
+        this.#wildcards = wildcards;
     }
 
     /**
@@ -132,58 +132,57 @@ export class BumpPattern {
             return undefined;
         }
         // Lower-cased as ASCII, each character stays where it is, so each run is the title's.
-        const captures = this.#glob.capturesWith(lower(title), takes);
+        const captures = this.#glob.captures(lower(title));
         if (captures === undefined) {
             return undefined;
         }
-        // Every pattern names its package, so this is taken from the title below.
-        let pkg = title;
+        // Where the package starts and ends: its `?` and the `*` after it. Every pattern names its
+        // package, so both are set below.
+        let first = -1;
+        let last = 0;
         let from: string | undefined;
         let to: string | undefined;
-        for (const { name, start, end } of captures) {
-            const run = title.slice(start, end);
-            if (name === 'package') {
-                pkg = run;
-            } else if (name === 'from') {
-                from = bare(run);
-            } else if (name === 'to') {
-                to = bare(run);
+        for (const [at, { start, end }] of Array.from(captures).entries()) {
+            const part = this.#wildcards[at];
+            if (part === 'package') {
+                first = first < 0 ? start : first;
+                last = end;
+            } else if (part === 'from') {
+                from = bare(title.slice(start, end));
+            } else if (part === 'to') {
+                to = bare(title.slice(start, end));
             }
         }
-        return { package: pkg, from, to };
+        return { package: title.slice(first, last), from, to };
     }
 }
 
 /**
- * The glob `parts` are matched by: each character lower-cased as ASCII, `?` and `\` escaped, which
- * the glob reads as a wildcard and an escape, and each placeholder a slot of its name.
+ * The glob `parts` are matched by, and the part each of its wildcards is of: each character
+ * lower-cased as ASCII, `?` and `\` escaped, which the glob reads as a wildcard and an escape; the
+ * package a `?`, one character, and a `*`, as few more as the rest lets it, but where any run
+ * follows it, which takes those; and each version a word of its name.
  */
-function written(parts: readonly Part[]): string {
-    return parts
-        .map((part) => {
-            if (part === 'any') {
-                return '*';
-            }
-            if (typeof part === 'string') {
-                return `{${part}}`;
-            }
+function written(parts: readonly Part[]): readonly [string, Part[]] {
+    let glob = '';
+    const wildcards: Part[] = [];
+    for (const [at, part] of parts.entries()) {
+        if (part === 'any') {
+            glob += '*';
+            wildcards.push(part);
+        } else if (part === 'package') {
+            const alone = parts[at + 1] === 'any';
+            glob += alone ? '?' : '?*';
+            wildcards.push(...(alone ? [part] : [part, part]));
+        } else if (typeof part === 'string') {
+            glob += `{${part}:word}`;
+            wildcards.push(part);
+        } else {
             const { character } = part;
-            return character === '?' || character === '\\' ? `\\${character}` : lower(character);
-        })
-        .join('');
-}
-
-/**
- * Whether a placeholder may take `candidate`: the package a run of one character or more, and a
- * version the whole run of characters up to white space, never part of one. What follows is asked
- * first: one character, where the text may be as long as the title.
- */
-function takes({ name, text, after }: Candidate): boolean {
-    return (
-        text !== '' &&
-        (name === 'package' ||
-            ((after === '' || isWhite(after.charAt(0))) && !Array.from(text).some(isWhite)))
-    );
+            glob += character === '?' || character === '\\' ? `\\${character}` : lower(character);
+        }
+    }
+    return [glob, wildcards];
 }
 
 /** How far a bump moves its package, as the crate's `Step` names it. */
