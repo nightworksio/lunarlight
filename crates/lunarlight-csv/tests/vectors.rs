@@ -32,7 +32,7 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_csv::{Delimiter, Limits, Reading, Writer, guarded, unguarded};
-    use lunarlight_testkit::vectors::{Vector, unhex};
+    use lunarlight_testkit::vectors::{Vector, error_on_line, unhex};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -131,10 +131,7 @@ mod runner {
                 } })
             }
             Err(error) => {
-                let mut refused = json!({ "error": error.kind() });
-                if let Some(line) = error.line() {
-                    refused["line"] = json!(line);
-                }
+                let mut refused = error_on_line(error.kind(), error.line());
                 if let Some(at) = error.at() {
                     refused["at"] = json!(at);
                 }
