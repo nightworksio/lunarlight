@@ -77,7 +77,9 @@ fn unserved<C>(built: Result<App<C>, RouteError>, method: &Method, path: &str) -
 where
     C: Send + Sync + 'static,
 {
-    answered(built, method, path, &[], Broken).unwrap_err().unserved
+    answered(built, method, path, &[], Broken)
+        .unwrap_err()
+        .unserved
 }
 
 #[test]
@@ -115,7 +117,10 @@ fn a_body_is_handed_over_as_far_as_the_application_reads_one() {
     assert_eq!(response.status(), 200);
     assert_eq!(response.body(), b"abcd");
     // One byte past the limit is read, and the application refuses it.
-    assert_eq!(answer(&Method::POST, "/echo", &b"abcdefgh"[..]).status(), 413);
+    assert_eq!(
+        answer(&Method::POST, "/echo", &b"abcdefgh"[..]).status(),
+        413
+    );
     // None of a body announced as longer is read.
     let announced = [(CONTENT_LENGTH, HeaderValue::from_static("9"))];
     let response = answered(app(), &Method::POST, "/echo", &announced, Broken);
@@ -127,7 +132,10 @@ fn an_application_that_was_not_built_answers_nothing() {
     let built = Err::<App<Context>, _>("the store could not be opened");
     let received = received(&Method::GET, "https://notes.example/started", &[], Broken);
     let unanswered = respond(built, SystemRandom, received).unwrap_err();
-    assert!(matches!(unanswered.unserved, Unserved::Unbuilt), "{unanswered:?}");
+    assert!(
+        matches!(unanswered.unserved, Unserved::Unbuilt),
+        "{unanswered:?}"
+    );
     assert_eq!(unanswered.line.level(), Level::Error);
     assert_eq!(
         unanswered.line.text(),
@@ -138,13 +146,18 @@ fn an_application_that_was_not_built_answers_nothing() {
 #[test]
 fn the_line_of_a_request_unanswered_says_why_as_this_host_s_own() {
     let unanswered = answered(app(), &Method::GET, "/a b", &[], NONE).unwrap_err();
-    assert!(matches!(unanswered.unserved, Unserved::Target), "{unanswered:?}");
+    assert!(
+        matches!(unanswered.unserved, Unserved::Target),
+        "{unanswered:?}"
+    );
     assert_eq!(unanswered.line.level(), Level::Error);
     assert_eq!(
         unanswered.line.text(),
         "lunarlight-moth-fastly: the request's URL is no URI the http crate reads"
     );
-    let failing = future::ready(Err::<(), _>(io::Error::other("postgres://admin:hunter2@db")));
+    let failing = future::ready(Err::<(), _>(io::Error::other(
+        "postgres://admin:hunter2@db",
+    )));
     let built = app().map(|app| app.starting("migrate", failing));
     let unanswered = answered(built, &Method::GET, "/started", &[], NONE).unwrap_err();
     assert_eq!(
@@ -155,7 +168,9 @@ fn the_line_of_a_request_unanswered_says_why_as_this_host_s_own() {
 
 #[test]
 fn an_application_whose_start_failed_answers_nothing_and_its_request_is_not_read() {
-    let failing = future::ready(Err::<(), _>(io::Error::other("postgres://admin:hunter2@db")));
+    let failing = future::ready(Err::<(), _>(io::Error::other(
+        "postgres://admin:hunter2@db",
+    )));
     let built = app().map(|app| app.starting("migrate", failing));
     let unserved = unserved(built, &Method::POST, "/echo");
     assert!(
@@ -175,7 +190,10 @@ fn an_application_whose_start_waits_answers_nothing_and_its_request_is_not_read(
 #[test]
 fn a_request_that_cannot_be_read_is_answered_in_the_application_s_place() {
     let unserved_target = unserved(app(), &Method::GET, "/a b");
-    assert!(matches!(unserved_target, Unserved::Target), "{unserved_target}");
+    assert!(
+        matches!(unserved_target, Unserved::Target),
+        "{unserved_target}"
+    );
     let unserved_body = unserved(app(), &Method::POST, "/echo");
     assert!(matches!(unserved_body, Unserved::Body), "{unserved_body}");
 }
@@ -183,6 +201,9 @@ fn a_request_that_cannot_be_read_is_answered_in_the_application_s_place() {
 #[test]
 fn an_answer_that_waits_is_answered_in_the_application_s_place() {
     let waited = answered(app(), &Method::GET, "/waits", &[], NONE).unwrap_err();
-    assert!(matches!(waited.unserved, Unserved::AnswerWaiting), "{waited:?}");
+    assert!(
+        matches!(waited.unserved, Unserved::AnswerWaiting),
+        "{waited:?}"
+    );
     assert_eq!(waited.line.level(), Level::Error);
 }

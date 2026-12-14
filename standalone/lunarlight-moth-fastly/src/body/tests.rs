@@ -17,8 +17,14 @@ fn a_body_is_read_whole_where_the_application_has_no_limit() {
     assert_eq!(read(&b"hello"[..], &none, None).unwrap(), b"hello");
     assert_eq!(read(&b""[..], &none, None).unwrap(), b"");
     // An announcement is no reason to read less, where nothing is too long.
-    assert_eq!(read(&b"hello"[..], &announcing("1"), None).unwrap(), b"hello");
-    assert_eq!(read(&b"hello"[..], &announcing("99"), None).unwrap(), b"hello");
+    assert_eq!(
+        read(&b"hello"[..], &announcing("1"), None).unwrap(),
+        b"hello"
+    );
+    assert_eq!(
+        read(&b"hello"[..], &announcing("99"), None).unwrap(),
+        b"hello"
+    );
 }
 
 #[test]
@@ -36,16 +42,28 @@ fn a_body_is_read_to_one_byte_past_the_limit() {
 fn a_body_announced_longer_than_the_limit_is_not_read() {
     assert_eq!(read(Broken, &announcing("5"), Some(4)).unwrap(), b"");
     assert_eq!(read(Broken, &announcing("1"), Some(0)).unwrap(), b"");
-    assert_eq!(read(Broken, &announcing("18446744073709551615"), Some(4)).unwrap(), b"");
+    assert_eq!(
+        read(Broken, &announcing("18446744073709551615"), Some(4)).unwrap(),
+        b""
+    );
 }
 
 #[test]
 fn a_body_announced_within_the_limit_is_read_and_measured_as_it_is() {
-    assert_eq!(read(&b"abcd"[..], &announcing("4"), Some(4)).unwrap(), b"abcd");
+    assert_eq!(
+        read(&b"abcd"[..], &announcing("4"), Some(4)).unwrap(),
+        b"abcd"
+    );
     assert_eq!(read(&b"ab"[..], &announcing("2"), Some(4)).unwrap(), b"ab");
     // The announcement is the client's word alone.
-    assert_eq!(read(&b"abcdefgh"[..], &announcing("4"), Some(4)).unwrap(), b"abcde");
-    assert_eq!(read(&b"abcdefgh"[..], &announcing("0"), Some(4)).unwrap(), b"abcde");
+    assert_eq!(
+        read(&b"abcdefgh"[..], &announcing("4"), Some(4)).unwrap(),
+        b"abcde"
+    );
+    assert_eq!(
+        read(&b"abcdefgh"[..], &announcing("0"), Some(4)).unwrap(),
+        b"abcde"
+    );
 }
 
 #[test]
@@ -53,7 +71,11 @@ fn an_announcement_that_cannot_be_read_announces_nothing() {
     for written in ["five", "-1", "4 ", "0x9", "", "99999999999999999999999"] {
         let mut headers = HeaderMap::new();
         headers.insert(CONTENT_LENGTH, HeaderValue::from_str(written).unwrap());
-        assert_eq!(read(&b"abcdefgh"[..], &headers, Some(4)).unwrap(), b"abcde", "{written:?}");
+        assert_eq!(
+            read(&b"abcdefgh"[..], &headers, Some(4)).unwrap(),
+            b"abcde",
+            "{written:?}"
+        );
     }
     // Bytes past ASCII are no number either.
     let mut headers = HeaderMap::new();
@@ -64,12 +86,21 @@ fn an_announcement_that_cannot_be_read_announces_nothing() {
 #[test]
 fn a_limit_past_every_body_reads_it_whole() {
     let mut headers = announcing("3");
-    assert_eq!(read(&b"abc"[..], &headers, Some(usize::MAX)).unwrap(), b"abc");
+    assert_eq!(
+        read(&b"abc"[..], &headers, Some(usize::MAX)).unwrap(),
+        b"abc"
+    );
     // The most a `usize` holds, on every target, is no more than the limit.
     let most = HeaderValue::from_str(&usize::MAX.to_string()).unwrap();
     headers.insert(CONTENT_LENGTH, most);
-    assert_eq!(read(&b"abc"[..], &headers, Some(usize::MAX)).unwrap(), b"abc");
-    assert_eq!(read(&b"abc"[..], &HeaderMap::new(), Some(usize::MAX)).unwrap(), b"abc");
+    assert_eq!(
+        read(&b"abc"[..], &headers, Some(usize::MAX)).unwrap(),
+        b"abc"
+    );
+    assert_eq!(
+        read(&b"abc"[..], &HeaderMap::new(), Some(usize::MAX)).unwrap(),
+        b"abc"
+    );
 }
 
 #[test]

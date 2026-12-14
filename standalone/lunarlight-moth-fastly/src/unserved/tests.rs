@@ -13,7 +13,9 @@ use crate::testing::{Broken, received};
 /// Why the host answered in the place of an application whose start step
 /// `migrate` failed, quoting what it connected to.
 fn unstarted() -> Unserved {
-    let failing = future::ready(Err::<(), _>(io::Error::other("postgres://admin:hunter2@db")));
+    let failing = future::ready(Err::<(), _>(io::Error::other(
+        "postgres://admin:hunter2@db",
+    )));
     let built = Ok::<_, Infallible>(App::new(()).starting("migrate", failing));
     let received = received(&Method::GET, "https://notes.example/", &[], Broken);
     respond(built, SystemRandom, received).unwrap_err().unserved
@@ -50,8 +52,14 @@ fn each_says_why_and_names_no_value_of_the_request_or_of_a_step_s_error() {
             Unserved::StartWaiting,
             "the application's start waited for what nothing here wakes",
         ),
-        (Unserved::Target, "the request's URL is no URI the http crate reads"),
-        (Unserved::Body, "the request's body broke off before it was read"),
+        (
+            Unserved::Target,
+            "the request's URL is no URI the http crate reads",
+        ),
+        (
+            Unserved::Body,
+            "the request's body broke off before it was read",
+        ),
         (
             Unserved::AnswerWaiting,
             "the application's answer waited for what nothing here wakes",

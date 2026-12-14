@@ -58,7 +58,11 @@ fn its_body_is_read_as_far_as_the_application_reads_one() {
 
 #[test]
 fn a_url_that_is_no_uri_is_refused() {
-    for url in ["", "https://notes.example/a b", "https://notes.example/\u{e9}"] {
+    for url in [
+        "",
+        "https://notes.example/a b",
+        "https://notes.example/\u{e9}",
+    ] {
         let received = Received {
             method: &Method::GET,
             url,
@@ -66,7 +70,10 @@ fn a_url_that_is_no_uri_is_refused() {
             headers: Vec::<(&HeaderName, &HeaderValue)>::new(),
             body: Broken,
         };
-        assert!(matches!(received.request(None), Err(Unserved::Target)), "{url:?}");
+        assert!(
+            matches!(received.request(None), Err(Unserved::Target)),
+            "{url:?}"
+        );
     }
 }
 
