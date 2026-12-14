@@ -39,22 +39,28 @@ function isBlank(code: number): boolean {
 
 /** What formats a value of this type in this style. */
 function formatted(kind: string, style: string, start: number, end: number): Annotation {
-    const [name, options] = FORMATS[`${kind},${style}`] ?? [`icu:${kind}`, { style }];
-    return annotation(name, options, start, end);
+    const name = FORMATS[`${kind},${style}`];
+    return name === undefined
+        ? annotation(`icu:${kind}`, { style }, start, end)
+        : annotation(name, {}, start, end);
 }
 
-const FORMATS: Readonly<Record<string, readonly [string, Readonly<Record<string, string>>]>> = {
-    'number,': ['number', {}],
-    'number,integer': ['integer', {}],
-    'number,percent': ['percent', {}],
-    'date,': ['date', {}],
-    'date,medium': ['date', {}],
-    'date,short': ['date', { length: 'short' }],
-    'date,long': ['date', { length: 'long' }],
-    'date,full': ['date', { fields: 'year-month-day-weekday', length: 'long' }],
-    'time,': ['time', { precision: 'second' }],
-    'time,medium': ['time', { precision: 'second' }],
-    'time,short': ['time', {}],
+/**
+ * The function of MF2 that formats a value of a type in a style. How a locale writes a date or a
+ * time is data that is not here, so neither is asked for with the options that choose its length.
+ */
+const FORMATS: Readonly<Record<string, string>> = {
+    'number,': 'number',
+    'number,integer': 'integer',
+    'number,percent': 'percent',
+    'date,': 'date',
+    'date,medium': 'date',
+    'date,short': 'date',
+    'date,long': 'date',
+    'date,full': 'date',
+    'time,': 'time',
+    'time,medium': 'time',
+    'time,short': 'time',
 };
 
 function annotation(
