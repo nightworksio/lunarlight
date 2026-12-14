@@ -102,9 +102,11 @@ fn a_trial_closes_it_and_one_at_a_time_is_let_through() {
 
 #[test]
 fn a_trial_given_up_as_it_goes_says_nothing_and_the_next_is_the_trial() {
-    let http = answering(&[503, 503])
-        .silent(Method::Get, NOTES)
-        .answering(Method::Get, NOTES, status(200));
+    let http = answering(&[503, 503]).silent(Method::Get, NOTES).answering(
+        Method::Get,
+        NOTES,
+        status(200),
+    );
     let clock = FakeClock::default();
     let held = Held::default();
     let breaking = Breaking::new(&http, &clock, &held, TRIP);

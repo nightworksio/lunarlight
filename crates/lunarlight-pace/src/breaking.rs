@@ -181,7 +181,9 @@ impl<H, C, K> Breaking<H, C, K> {
     /// Nothing panics while it holds the admissions given up, and a list
     /// that was held by a thread that panicked elsewhere is still right.
     fn unsettled(&self) -> MutexGuard<'_, Vec<Admission>> {
-        self.unsettled.lock().unwrap_or_else(PoisonError::into_inner)
+        self.unsettled
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 }
 
