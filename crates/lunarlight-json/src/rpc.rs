@@ -203,12 +203,7 @@ pub struct Invalid<'d> {
 }
 
 impl<'d> Invalid<'d> {
-    pub(crate) const fn new(
-        reason: Flaw,
-        at: usize,
-        version: Version,
-        id: Option<Id<'d>>,
-    ) -> Self {
+    pub(crate) const fn new(reason: Flaw, at: usize, version: Version, id: Option<Id<'d>>) -> Self {
         Self {
             reason,
             at,

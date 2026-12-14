@@ -38,7 +38,10 @@ fn refused_answer(text: &str) -> (&'static str, usize) {
 #[test]
 fn a_call_of_2_0_writes_what_it_has_in_the_specifications_order() {
     let call = Call::new(Version::Two, "subtract")
-        .params(Params::Positional(vec![New::Number("42"), New::Number("23")]))
+        .params(Params::Positional(vec![
+            New::Number("42"),
+            New::Number("23"),
+        ]))
         .id(Id::Number("1"));
     assert_eq!(
         call.compact(),
@@ -53,17 +56,26 @@ fn a_call_of_2_0_writes_what_it_has_in_the_specifications_order() {
         r#"{"jsonrpc":"2.0","method":"subtract","params":{"minuend":42},"id":"a\"b"}"#
     );
     let notification = Call::new(Version::Two, "update");
-    assert_eq!(notification.compact(), r#"{"jsonrpc":"2.0","method":"update"}"#);
+    assert_eq!(
+        notification.compact(),
+        r#"{"jsonrpc":"2.0","method":"update"}"#
+    );
     assert!(notification.is_notification());
     let null = Call::new(Version::Two, "update").id(Id::Null);
-    assert_eq!(null.compact(), r#"{"jsonrpc":"2.0","method":"update","id":null}"#);
+    assert_eq!(
+        null.compact(),
+        r#"{"jsonrpc":"2.0","method":"update","id":null}"#
+    );
     assert!(!null.is_notification(), "in 2.0 a null id is answered");
 }
 
 #[test]
 fn a_call_of_1_0_always_has_its_params_and_its_id() {
     let call = Call::new(Version::One, "version");
-    assert_eq!(call.compact(), r#"{"method":"version","params":[],"id":null}"#);
+    assert_eq!(
+        call.compact(),
+        r#"{"method":"version","params":[],"id":null}"#
+    );
     assert!(call.is_notification());
     let call = Call::new(Version::One, "echo")
         .params(Params::Positional(vec![New::from("Hello")]))
@@ -111,7 +123,13 @@ fn the_standard_failures_have_the_specifications_codes_and_messages() {
         assert_eq!((failure.code(), failure.message()), (code, message));
     }
     assert_eq!(
-        [PARSE_ERROR, INVALID_REQUEST, METHOD_NOT_FOUND, INVALID_PARAMS, INTERNAL_ERROR],
+        [
+            PARSE_ERROR,
+            INVALID_REQUEST,
+            METHOD_NOT_FOUND,
+            INVALID_PARAMS,
+            INTERNAL_ERROR
+        ],
         [-32_700, -32_600, -32_601, -32_602, -32_603]
     );
 }
@@ -136,13 +154,19 @@ fn a_request_of_2_0_is_read_with_its_params_and_its_id() {
     let request = one_request(&document).unwrap();
     assert_eq!(request.version(), Version::Two);
     assert_eq!(request.method(), "subtract");
-    assert_eq!(request.params().map(|params| params.raw()), Some("[42, 23]"));
+    assert_eq!(
+        request.params().map(|params| params.raw()),
+        Some("[42, 23]")
+    );
     assert_eq!(request.id(), Some(Id::Number("1")));
     assert!(!request.is_notification());
     let text = r#"{"jsonrpc":"2.0","method":"update","params":{"a":1},"x":true}"#;
     let document = read(text);
     let request = one_request(&document).unwrap();
-    assert_eq!(request.params().map(|params| params.raw()), Some(r#"{"a":1}"#));
+    assert_eq!(
+        request.params().map(|params| params.raw()),
+        Some(r#"{"a":1}"#)
+    );
     assert_eq!(request.id(), None);
     assert!(request.is_notification());
     let document = read(r#"{"jsonrpc":"2.0","method":"m","id":"aA"}"#);
@@ -159,12 +183,18 @@ fn a_request_of_1_0_has_an_array_of_params_and_an_id() {
     assert!(!request.is_notification());
     let document = read(r#"{"method": "postMessage", "params": ["Hi"], "id": null}"#);
     assert!(one_request(&document).unwrap().is_notification());
-    assert_eq!(refused_request(r#"{"method":"echo","id":1}"#), ("params", 0));
+    assert_eq!(
+        refused_request(r#"{"method":"echo","id":1}"#),
+        ("params", 0)
+    );
     assert_eq!(
         refused_request(r#"{"method":"echo","params":{"a":1},"id":1}"#),
         ("params", 26)
     );
-    assert_eq!(refused_request(r#"{"method":"echo","params":[]}"#), ("id", 0));
+    assert_eq!(
+        refused_request(r#"{"method":"echo","params":[]}"#),
+        ("id", 0)
+    );
 }
 
 #[test]
@@ -176,8 +206,14 @@ fn a_request_that_is_no_call_says_why_and_where() {
         (r#"{"jsonrpc":2,"method":"a"}"#, ("version", 11)),
         (r#"{"jsonrpc":"2.0","method":1}"#, ("method", 26)),
         (r#"{"jsonrpc":"2.0"}"#, ("method", 0)),
-        (r#"{"jsonrpc":"2.0","method":"a","params":"b"}"#, ("params", 39)),
-        (r#"{"jsonrpc":"2.0","method":"a","params":null}"#, ("params", 39)),
+        (
+            r#"{"jsonrpc":"2.0","method":"a","params":"b"}"#,
+            ("params", 39),
+        ),
+        (
+            r#"{"jsonrpc":"2.0","method":"a","params":null}"#,
+            ("params", 39),
+        ),
         (r#"{"jsonrpc":"2.0","method":"a","id":[1]}"#, ("id", 35)),
         (r#"{"jsonrpc":"2.0","method":"a","id":true}"#, ("id", 35)),
     ] {
@@ -198,7 +234,10 @@ fn an_invalid_request_is_answered_to_its_id_where_one_was_read() {
     );
     let document = read(r#"{"jsonrpc":"1.1","method":"a","id":"x"}"#);
     let invalid = one_request(&document).unwrap_err();
-    assert_eq!((invalid.kind(), invalid.id()), ("version", Some(Id::String("x"))));
+    assert_eq!(
+        (invalid.kind(), invalid.id()),
+        ("version", Some(Id::String("x")))
+    );
     let document = read(r#"{"jsonrpc":"2.0","method":"a","id":{}}"#);
     let invalid = one_request(&document).unwrap_err();
     assert_eq!(invalid.id(), None);
@@ -233,7 +272,10 @@ fn a_batch_is_read_one_envelope_at_a_time_and_an_empty_one_is_invalid() {
     let Batched::One(Err(empty)) = requests(&document) else {
         panic!("an empty batch is one invalid envelope")
     };
-    assert_eq!((empty.reason(), empty.at(), empty.id()), (Flaw::Empty, 1, None));
+    assert_eq!(
+        (empty.reason(), empty.at(), empty.id()),
+        (Flaw::Empty, 1, None)
+    );
     assert_eq!(empty.version(), Version::Two);
     let Batched::One(Err(empty)) = answers(&document) else {
         panic!("an empty batch is one invalid envelope")
@@ -266,30 +308,54 @@ fn an_answer_of_2_0_is_a_result_or_a_fault() {
 fn an_answer_of_2_0_that_is_no_answer_says_why_and_where() {
     for (text, refused) in [
         (r#"{"jsonrpc":"2.0","result":1}"#, ("id", 0)),
-        (r#"{"jsonrpc":"2.0","result":1,"error":null,"id":1}"#, ("outcome", 0)),
+        (
+            r#"{"jsonrpc":"2.0","result":1,"error":null,"id":1}"#,
+            ("outcome", 0),
+        ),
         (r#"{"jsonrpc":"2.0","id":1}"#, ("outcome", 0)),
         (r#"{"jsonrpc":"2.0","error":"no","id":1}"#, ("error", 25)),
-        (r#"{"jsonrpc":"2.0","error":{"message":"no"},"id":1}"#, ("error", 25)),
-        (r#"{"jsonrpc":"2.0","error":{"code":1},"id":1}"#, ("error", 25)),
-        (r#"{"jsonrpc":"2.0","error":{"code":1.5,"message":"no"},"id":1}"#, ("error", 25)),
-        (r#"{"jsonrpc":"2.0","error":{"code":1e3,"message":"no"},"id":1}"#, ("error", 25)),
+        (
+            r#"{"jsonrpc":"2.0","error":{"message":"no"},"id":1}"#,
+            ("error", 25),
+        ),
+        (
+            r#"{"jsonrpc":"2.0","error":{"code":1},"id":1}"#,
+            ("error", 25),
+        ),
+        (
+            r#"{"jsonrpc":"2.0","error":{"code":1.5,"message":"no"},"id":1}"#,
+            ("error", 25),
+        ),
+        (
+            r#"{"jsonrpc":"2.0","error":{"code":1e3,"message":"no"},"id":1}"#,
+            ("error", 25),
+        ),
         (
             r#"{"jsonrpc":"2.0","error":{"code":9007199254740992,"message":"no"},"id":1}"#,
             ("error", 25),
         ),
-        (r#"{"jsonrpc":"2.0","error":{"code":1,"message":2},"id":1}"#, ("error", 25)),
+        (
+            r#"{"jsonrpc":"2.0","error":{"code":1,"message":2},"id":1}"#,
+            ("error", 25),
+        ),
         (
             r#"{"jsonrpc":"2.0","error":{"code":1,"code":2,"message":"no"},"id":1}"#,
             ("error", 25),
         ),
-        (r#"{"jsonrpc":"2.0","result":1,"id":1,"id":2}"#, ("repeated", 35)),
+        (
+            r#"{"jsonrpc":"2.0","result":1,"id":1,"id":2}"#,
+            ("repeated", 35),
+        ),
     ] {
         assert_eq!(refused_answer(text), refused, "{text}");
     }
     let edge = r#"{"jsonrpc":"2.0","error":{"code":-9007199254740991,"message":"x"},"id":1}"#;
     let document = read(edge);
     let answer = one_answer(&document).unwrap();
-    assert_eq!(answer.outcome().unwrap_err().code(), Some(-9_007_199_254_740_991));
+    assert_eq!(
+        answer.outcome().unwrap_err().code(),
+        Some(-9_007_199_254_740_991)
+    );
 }
 
 #[test]
@@ -297,7 +363,10 @@ fn an_answer_of_1_0_holds_the_result_or_the_error_that_is_not_null() {
     let document = read(r#"{"result": "Hello", "error": null, "id": 1}"#);
     let answer = one_answer(&document).unwrap();
     assert_eq!(answer.version(), Version::One);
-    assert_eq!(answer.outcome().map(|result| result.as_str()), Ok(Some("Hello")));
+    assert_eq!(
+        answer.outcome().map(|result| result.as_str()),
+        Ok(Some("Hello"))
+    );
     let document = read(r#"{"result": null, "error": "it broke", "id": 1}"#);
     let answer = one_answer(&document).unwrap();
     let fault = answer.outcome().unwrap_err();
@@ -306,7 +375,11 @@ fn an_answer_of_1_0_holds_the_result_or_the_error_that_is_not_null() {
     let text = r#"{"version":"1.1","error":{"name":"JSONRPCError","code":1,"message":"no"}}"#;
     let document = read(text);
     let answer = one_answer(&document).unwrap();
-    assert_eq!(answer.id(), None, "a server asked without an id answers none");
+    assert_eq!(
+        answer.id(),
+        None,
+        "a server asked without an id answers none"
+    );
     let fault = answer.outcome().unwrap_err();
     assert_eq!((fault.code(), fault.message()), (Some(1), Some("no")));
     let document = read(r#"{"version":"1.1","result":true}"#);
@@ -319,7 +392,10 @@ fn an_answer_of_1_0_holds_the_result_or_the_error_that_is_not_null() {
     let fault = one_answer(&document).unwrap();
     let fault = fault.outcome().unwrap_err();
     assert_eq!((fault.code(), fault.message()), (None, Some("no")));
-    assert_eq!(refused_answer(r#"{"result":1,"error":2,"id":1}"#), ("outcome", 0));
+    assert_eq!(
+        refused_answer(r#"{"result":1,"error":2,"id":1}"#),
+        ("outcome", 0)
+    );
     assert_eq!(refused_answer(r#"{"id":1}"#), ("outcome", 0));
     assert_eq!(refused_answer(r#"{"error":null,"id":1}"#), ("outcome", 0));
 }
@@ -338,10 +414,22 @@ fn an_invalid_envelope_says_what_and_where_and_never_what_it_holds() {
         (Flaw::Repeated, "repeated", "it has a key twice"),
         (Flaw::Version, "version", "its version is not 2.0"),
         (Flaw::Method, "method", "it names no method"),
-        (Flaw::Params, "params", "its parameters are not an array or an object"),
+        (
+            Flaw::Params,
+            "params",
+            "its parameters are not an array or an object",
+        ),
         (Flaw::Id, "id", "its id is not a string, a number or null"),
-        (Flaw::Outcome, "outcome", "it is not a result or an error alone"),
-        (Flaw::Error, "error", "its error is not an object with a code and a message"),
+        (
+            Flaw::Outcome,
+            "outcome",
+            "it is not a result or an error alone",
+        ),
+        (
+            Flaw::Error,
+            "error",
+            "its error is not an object with a code and a message",
+        ),
         (Flaw::Empty, "empty", "it is a batch of nothing"),
     ] {
         assert_eq!((flaw.name(), flaw.to_string().as_str()), (name, said));
@@ -355,8 +443,8 @@ fn what_a_request_carries_shows_by_its_kind_alone() {
     let request = one_request(&document).unwrap();
     let shown = format!("{request:?}");
     assert!(!shown.contains("hunter2"), "{shown}");
-    let call = Call::new(Version::Two, "login")
-        .params(Params::Positional(vec![New::from("hunter2")]));
+    let call =
+        Call::new(Version::Two, "login").params(Params::Positional(vec![New::from("hunter2")]));
     let shown = format!("{call:?}");
     assert!(!shown.contains("hunter2"), "{shown}");
 }

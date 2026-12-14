@@ -238,7 +238,9 @@ fn envelope(node: Node<'_>) -> Result<Envelope<'_>, Invalid<'_>> {
     let members: Vec<Node<'_>> = object.members().collect();
     let mut seen = BTreeSet::new();
     if let Some(again) = members.iter().find(|member| !seen.insert(member.name())) {
-        let at = again.key().map_or(again.span().start, |key| key.span().start);
+        let at = again
+            .key()
+            .map_or(again.span().start, |key| key.span().start);
         return Err(Invalid::new(Flaw::Repeated, at, Version::Two, None));
     }
     let mut envelope = Envelope {

@@ -205,7 +205,10 @@ fn a_unique_reader_refuses_a_key_twice_at_the_first_later_key() {
         refused("{\"a\": {\"x\": 1,\n \"x\": 2}, \"a\": 3}"),
         (Kind::Repeated, 16, 2)
     );
-    assert_eq!(refused(r#"{"a": 1, "b": 2, "a": 3}"#), (Kind::Repeated, 17, 1));
+    assert_eq!(
+        refused(r#"{"a": 1, "b": 2, "a": 3}"#),
+        (Kind::Repeated, 17, 1)
+    );
     // Keys are compared by what they say, as `parse` compares them.
     assert_eq!(refused(r#"[{"é": 1, "é": 2}]"#), (Kind::Repeated, 15, 1));
     // One key in each of two objects is no key twice.
@@ -245,7 +248,10 @@ fn bytes_are_read_as_one_object_with_each_key_once() {
     // A byte that is no part of a character, where it stands.
     assert_eq!(refused(b"{\n\"\xC3\": 1}"), (Kind::Unexpected, 3, 2));
     assert_eq!(refused(b"{\"a\": 1, \"a\": 2}"), (Kind::Repeated, 9, 1));
-    assert_eq!(refused(b"{\"a\": [[1]]}"), (Kind::TooDeep { limit: 2 }, 7, 1));
+    assert_eq!(
+        refused(b"{\"a\": [[1]]}"),
+        (Kind::TooDeep { limit: 2 }, 7, 1)
+    );
     assert_eq!(refused(b"{\"a\": 1"), (Kind::End, 7, 1));
     // Any other value is no object, at where it starts.
     assert_eq!(refused(b"\n [1]"), (Kind::NotAnObject, 2, 2));
