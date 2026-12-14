@@ -255,6 +255,13 @@ fn a_token_chooses_no_algorithm_that_is_not_accepted() {
     let shared = json!({ "alg": "HS256", "kid": "one" });
     let anyone = rules().algorithms(&[Algorithm::HmacSha256, Algorithm::Ed25519]);
     assert_eq!(refused(&shared, &anyone), Some(Refused::Algorithm));
+    // Rules that name one cannot be read, and let no token through, nor
+    // past the screen.
+    let head = json!({ "alg": "EdDSA", "kid": "one" });
+    assert_eq!(refused(&head, &anyone), Some(Refused::Algorithm));
+    let token = signed_by(&pair(), &head, &claims());
+    assert_eq!(anyone.screen(&token, &clock()).unwrap_err(), Refused::Algorithm);
+    assert!(rules().algorithms(&[Algorithm::Ed25519]).screen(&token, &clock()).is_ok());
 }
 
 #[test]

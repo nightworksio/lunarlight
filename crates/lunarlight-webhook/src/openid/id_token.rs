@@ -233,8 +233,10 @@ impl Rules {
         self
     }
 
-    /// The algorithms a token may be signed with, of [`ALGORITHMS`]: any
-    /// other is not accepted, whatever is said here.
+    /// The algorithms a token may be signed with, of [`ALGORITHMS`]. Rules
+    /// that name any other cannot be read, and let nothing through: every
+    /// token is [`Refused::Algorithm`], at [`Rules::check`] and
+    /// [`Rules::screen`] alike, where its algorithm is asked.
     #[must_use]
     pub fn algorithms(mut self, algorithms: &[Algorithm]) -> Self {
         self.algorithms = algorithms.to_vec();
@@ -405,14 +407,17 @@ impl Rules {
                 what: WHAT.to_owned(),
             });
         };
-        let accepted: Vec<Algorithm> = self
+        // Rules that name an algorithm no token is checked with, a shared
+        // secret's above all, cannot be read: nothing they say is taken.
+        if !self
             .algorithms
             .iter()
-            .copied()
-            .filter(|algorithm| ALGORITHMS.contains(algorithm))
-            .collect();
+            .all(|algorithm| ALGORITHMS.contains(algorithm))
+        {
+            return Err(Refused::Algorithm);
+        }
         let algorithm = token
-            .algorithm(&accepted)
+            .algorithm(&self.algorithms)
             .map_err(|error| refused(error, WHAT))?;
         Ok((token, claims, algorithm))
     }
