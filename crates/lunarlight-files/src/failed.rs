@@ -50,7 +50,7 @@ impl FilesErrorKind {
     }
 
     /// What the kind says, in words.
-    const fn said(self) -> &'static str {
+    pub(crate) const fn said(self) -> &'static str {
         match self {
             Self::Escaped => "a link or something other than a plain file stands on the way",
             Self::TooLarge => "it holds more than the read takes",

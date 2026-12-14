@@ -30,11 +30,17 @@ What is here:
   object.
 - `FilesError`, why an implementation did not do what it was asked,
   and `Error`, why a path was refused.
+- `Objects`, the port of a store of whole objects by key, a bucket,
+  which has no directories, with `DynObjects` and `ObjectsError`;
+  and `ObjectFiles`, the `Files` kept in one, each directory a
+  marker, so that a file and a directory are kept apart in a bucket as
+  they are on a disk.
 
-A core crate reaches no file system, so the implementation is a crate of
-its own, `lunarlight-files-std`, over the standard library and, on Unix,
-the directory-handle calls. What it promises, and what it can promise on
-each platform, is written there.
+A core crate reaches no file system, so the implementations are crates
+of their own: `lunarlight-files-std`, over the standard library and, on
+Unix, the directory-handle calls, whose promises on each platform are
+written there; and for each kind of bucket an adapter of its own,
+which writes the `Objects` its files are kept in.
 
 ## Credentials
 
