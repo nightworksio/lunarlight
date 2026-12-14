@@ -162,11 +162,9 @@ fn bcrypt(cost: u32, salt: &[u8; SALT_LENGTH], password: &[u8]) -> Option<Zeroiz
     // The words are the hash before it is written out, so they are wiped as
     // the key and the state are.
     let mut text = Zeroizing::new(ORPHEAN);
-    for pair in text.chunks_exact_mut(2) {
-        if let [left, right] = pair {
-            for _ in 0..64 {
-                [*left, *right] = state.bc_encrypt([*left, *right]);
-            }
+    for [left, right] in text.as_chunks_mut::<2>().0 {
+        for _ in 0..64 {
+            [*left, *right] = state.bc_encrypt([*left, *right]);
         }
     }
     Some(Zeroizing::new(

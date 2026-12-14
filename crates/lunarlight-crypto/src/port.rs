@@ -95,7 +95,7 @@ lunarlight_port::port! {
 /// instructions seals fastest with. ChaCha20-Poly1305 (RFC 8439) is for a
 /// host without them, a small board or an old phone, where AES in software
 /// is slow and, done in tables, leaks its key through the cache's timing,
-/// and ChaCha20 is neither. Every implementation of [`Sealer`] carries both.
+/// and `ChaCha20` is neither. Every implementation of [`Sealer`] carries both.
 /// A value is opened with the cipher it was sealed with, which the caller
 /// keeps beside it or decides once for all its values: a value sealed with
 /// one does not open with the other.
