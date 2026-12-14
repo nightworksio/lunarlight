@@ -220,6 +220,37 @@ test('an index this package handed out names an item, and any other is its fault
     expect(() => Schema.read('{}').place(1)).toThrow(RangeError);
 });
 
+test('a change between two models is named at its place, with whom it breaks', () => {
+    const changes = (before: string, after: string): unknown[] =>
+        compare(Schema.read(before).model(), Schema.read(after).model()).map((change) => [
+            change.at,
+            change.what,
+            change.breaksReader,
+            change.breaksWriter,
+        ]);
+    const string = '{"type": "string"}';
+    expect(
+        changes(
+            `{"$defs": {"A": ${string}}, "$ref": "#/$defs/A"}`,
+            `{"$defs": {"A": ${string}, "B": {"type": "integer"}}, "$ref": "#/$defs/A"}`,
+        ),
+    ).toEqual([['B', 'added', false, false]]);
+    expect(changes('{"enum": [true, "a"]}', '{"enum": ["a"]}')).toEqual([
+        ['# = true', 'value_removed', true, true],
+    ]);
+    expect(changes('{"enum": [1, 2]}', '{"enum": [1]}')).toEqual([
+        ['# = 2', 'value_removed', true, true],
+    ]);
+    expect(changes('{"enum": [1.0, 2]}', '{"enum": [1, 2]}')).toEqual([]);
+    const fields = '"type": "object", "properties": {"a": {"type": "string"}}';
+    expect(
+        changes(`{${fields}, "additionalProperties": {"type": "string"}}`, `{${fields}}`),
+    ).toEqual([['#', 'widened', true, false]]);
+    expect(changes('{"type": ["string", "null"]}', '{"type": ["integer", "null"]}')).toEqual([
+        ['#', 'retyped', true, true],
+    ]);
+});
+
 test('a model names its types in the order of their code points, and finds each', () => {
     const model = Schema.read(
         '{"$defs": {"🐲": {"type": "string"}, "Ａ": {"type": "number"}, "a": {"enum": ["red", "blue"]}}, "$ref": "#/$defs/a"}',

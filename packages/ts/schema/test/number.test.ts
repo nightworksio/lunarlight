@@ -44,6 +44,8 @@ test('a text without a digit is no number', () => {
         expect(Decimal.read(text), text).toBeUndefined();
     }
     expect(Decimal.read('.5')).toBeDefined();
+    expect(Decimal.written('1.50').compare(Decimal.written('1.5'))).toBe(0);
+    expect(() => Decimal.written('-')).toThrow(RangeError);
 });
 
 test('a whole number is one whatever its spelling', () => {
