@@ -1,0 +1,21 @@
+{
+  "component": "config",
+  "case": "where/ini/insert/a-key-after-an-indented-quote-left-open",
+  "input": {
+    "text": "  a=\"open\n",
+    "section": "s",
+    "key": "b",
+    "value": "2"
+  },
+  "expect": {
+    "ok": {
+      "at": 2,
+      "column": 3,
+      "error": "unclosed",
+      "line": 1,
+      "path": [
+        "a"
+      ]
+    }
+  }
+}
