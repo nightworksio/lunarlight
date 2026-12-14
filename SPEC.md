@@ -343,6 +343,7 @@ wraps a crate, called as the crate calls its port.
 | `bytes` | package | no | no | A structure's bytes read big-endian are a few bytes read once for each structure, which crossing into a binding costs more than. The package of that name is what the other packages share, internal to them, and reads a structure with `ByteReader`, which refuses through the caller's own refusal. |
 | `glob` | package | no | no | A glob is a few dozen bytes read once from a configuration, and matched against each path or name a walk or a request hands over, which crossing into a binding costs more than. |
 | `lines` | package | no | no | A text is indexed once and asked for a line or a column a place at a time, and measured once for each field held to a limit, which crossing into a binding costs more than. |
+| `pace` | package | no | no | A pace, a retry or a breaker wraps the caller's own sender and works out a few numbers for each request it sends, which crossing into a binding costs more than. |
 | `calendar` | package | no | no | A date is three numbers, counted once for each date read, checked or stepped through, which crossing into a binding costs more than. |
 | `units` | package | no | no | A size, a length of time or a rate is a number and a unit, a few bytes read or written for each limit or each figure shown, which crossing into a binding costs more than. |
 | `csv` | package | no | no | A file a person uploads or downloads, read once or written a row at a time, which crossing into a binding costs more than. |
@@ -678,9 +679,11 @@ lunarlight/
   region put and taken out, a marked file the caller's until a byte of it
   changes, and any byte of any text read as where a TOML reader refused
   it), two of `llm` (`llm_read`, any
-  answer of each provider with any status, an answer that meets its schema
-  or a refusal of what came back, and `llm_schema`, any JSON as a schema,
-  written again as itself, and any answer checked against one it took),
+  answer of each provider with any status, anything a host's binding
+  hands back or throws, and any decision of TypeSafe's, an answer that
+  meets its schema or its questions or a refusal of what came back, and
+  `llm_schema`, any JSON as a schema, written again as itself, and any
+  answer checked against one it took),
   `token_read` (a text nobody signed read against a ring of keys it cannot
   sign with, and a token minted from any purpose, life, subject, nonce and
   time read back as the same claims and hash), `webpush_read` (any
