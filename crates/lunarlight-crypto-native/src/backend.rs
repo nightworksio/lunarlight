@@ -1,0 +1,445 @@
+//! What ring and aws-lc-rs carry out alike, written once and compiled for
+//! each.
+//!
+//! aws-lc-rs is written to ring's interface, so the two name everything
+//! here the same: `lib` is the library of the module that brings this file
+//! in, `Native` its implementation, and `ecdsa_pair` the one call the two
+//! write differently. A rule kept here is kept by both, so neither drifts
+//! from the other.
+
+use std::fmt;
+use std::future::{Future, ready};
+
+use lunarlight_crypto::{
+    Algorithm, Cipher, CryptoError, Curve, KeyKind, Material, NONCE_LENGTH, PrivateKey, PublicKey,
+    Sealer, Sealing, SharedKey, Signer, SigningKey, TAG_LENGTH, Verifier, VerifyingKey,
+};
+use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_rand::Random;
+use lunarlight_secret::Secret;
+use zeroize::Zeroizing;
+
+use super::lib::rand::SystemRandom;
+use super::lib::signature::{self, KeyPair as _};
+use super::lib::{aead, hkdf, hmac};
+use super::{Native, SHOWN, ecdsa_pair};
+use crate::weak::weak;
+
+/// The bytes of an Ed25519 signature: a point and a scalar.
+const ED25519_SIGNATURE: usize = 64;
+
+/// The bytes of a point, the first half of an Ed25519 signature.
+const ED25519_POINT: usize = 32;
+
+/// The HMAC `algorithm` is, where it is one.
+fn hmac_of(algorithm: Algorithm) -> Option<hmac::Algorithm> {
+    match algorithm {
+        Algorithm::HmacSha256 => Some(hmac::HMAC_SHA256),
+        Algorithm::HmacSha384 => Some(hmac::HMAC_SHA384),
+        Algorithm::HmacSha512 => Some(hmac::HMAC_SHA512),
+        _ => None,
+    }
+}
+
+/// How `algorithm` pads an RSA signature it makes, where it is RSA's.
+fn rsa_padding(algorithm: Algorithm) -> Option<&'static dyn signature::RsaEncoding> {
+    match algorithm {
+        Algorithm::RsaPkcs1Sha256 => Some(&signature::RSA_PKCS1_SHA256),
+        Algorithm::RsaPkcs1Sha384 => Some(&signature::RSA_PKCS1_SHA384),
+        Algorithm::RsaPkcs1Sha512 => Some(&signature::RSA_PKCS1_SHA512),
+        Algorithm::RsaPssSha256 => Some(&signature::RSA_PSS_SHA256),
+        Algorithm::RsaPssSha384 => Some(&signature::RSA_PSS_SHA384),
+        Algorithm::RsaPssSha512 => Some(&signature::RSA_PSS_SHA512),
+        _ => None,
+    }
+}
+
+/// How an RSA signature of `algorithm` is checked, where it is RSA's: of
+/// a key of 2048 to 8192 bits, as [`PublicKey::takes`] has it.
+fn rsa_check(algorithm: Algorithm) -> Option<&'static signature::RsaParameters> {
+    match algorithm {
+        Algorithm::RsaPkcs1Sha256 => Some(&signature::RSA_PKCS1_2048_8192_SHA256),
+        Algorithm::RsaPkcs1Sha384 => Some(&signature::RSA_PKCS1_2048_8192_SHA384),
+        Algorithm::RsaPkcs1Sha512 => Some(&signature::RSA_PKCS1_2048_8192_SHA512),
+        Algorithm::RsaPssSha256 => Some(&signature::RSA_PSS_2048_8192_SHA256),
+        Algorithm::RsaPssSha384 => Some(&signature::RSA_PSS_2048_8192_SHA384),
+        Algorithm::RsaPssSha512 => Some(&signature::RSA_PSS_2048_8192_SHA512),
+        #[cfg(feature = "sha1")]
+        Algorithm::RsaPkcs1Sha1 => Some(&signature::RSA_PKCS1_2048_8192_SHA1_FOR_LEGACY_USE_ONLY),
+        _ => None,
+    }
+}
+
+/// The ECDSA that signs on `curve` over its own hash.
+fn ecdsa_on(curve: Curve) -> Option<&'static signature::EcdsaSigningAlgorithm> {
+    match curve {
+        Curve::P256 => Some(&signature::ECDSA_P256_SHA256_FIXED_SIGNING),
+        Curve::P384 => Some(&signature::ECDSA_P384_SHA384_FIXED_SIGNING),
+        _ => None,
+    }
+}
+
+/// The ECDSA `algorithm` makes signatures with, where the library makes
+/// them: on each curve over its own hash.
+fn ecdsa_signing(algorithm: Algorithm) -> Option<&'static signature::EcdsaSigningAlgorithm> {
+    match algorithm {
+        Algorithm::EcdsaP256Sha256 => ecdsa_on(Curve::P256),
+        Algorithm::EcdsaP384Sha384 => ecdsa_on(Curve::P384),
+        _ => None,
+    }
+}
+
+/// How an ECDSA signature of `algorithm` at the fixed length is checked,
+/// where the library checks it so: on each curve over its own hash.
+fn ecdsa_fixed(algorithm: Algorithm) -> Option<&'static dyn signature::VerificationAlgorithm> {
+    match algorithm {
+        Algorithm::EcdsaP256Sha256 => Some(&signature::ECDSA_P256_SHA256_FIXED),
+        Algorithm::EcdsaP384Sha384 => Some(&signature::ECDSA_P384_SHA384_FIXED),
+        _ => None,
+    }
+}
+
+/// How an ECDSA signature of `algorithm` written as DER is checked, where
+/// the library checks only that form: over the other curve's hash, which a
+/// signature at the fixed length is turned into DER for.
+fn ecdsa_der(algorithm: Algorithm) -> Option<&'static dyn signature::VerificationAlgorithm> {
+    match algorithm {
+        Algorithm::EcdsaP256Sha384 => Some(&signature::ECDSA_P256_SHA384_ASN1),
+        Algorithm::EcdsaP384Sha256 => Some(&signature::ECDSA_P384_SHA256_ASN1),
+        _ => None,
+    }
+}
+
+/// Whether `signature` is `key`'s signature of `message` under `algorithm`.
+fn holds(
+    algorithm: &'static dyn signature::VerificationAlgorithm,
+    key: &[u8],
+    message: &[u8],
+    signature: &[u8],
+) -> bool {
+    signature::UnparsedPublicKey::new(algorithm, key)
+        .verify(message, signature)
+        .is_ok()
+}
+
+/// Whether `signature` is the Ed25519 signature of `message` by `key`,
+/// checked strictly. The library checks the scalar and compares the
+/// point's bytes, so a point that is not written canonically does not
+/// hold; a key or a point of small order, and a key that is not written
+/// canonically, it would take, so those are refused first.
+fn ed25519_holds(key: &[u8], message: &[u8], signature: &[u8]) -> bool {
+    signature.len() == ED25519_SIGNATURE
+        && !weak(key)
+        && signature
+            .get(..ED25519_POINT)
+            .is_some_and(|point| !weak(point))
+        && holds(&signature::ED25519, key, message, signature)
+}
+
+/// The RSA signature of `message` by the PKCS#8 `der`, padded by `padding`,
+/// where the library reads the key and its public half is one a
+/// [`PublicKey`] takes.
+fn rsa_signed(
+    der: &[u8],
+    padding: &'static dyn signature::RsaEncoding,
+    message: &[u8],
+) -> Option<Vec<u8>> {
+    let pair = signature::RsaKeyPair::from_pkcs8(der).ok()?;
+    if !PublicKey::from_pkcs1(pair.public_key().as_ref()).is_ok_and(|half| half.takes()) {
+        return None;
+    }
+    let mut signed = vec![0; pair.public_modulus_len()];
+    pair.sign(padding, &SystemRandom::new(), message, &mut signed)
+        .ok()?;
+    Some(signed)
+}
+
+/// The cipher `sealing` names, under the key HKDF-SHA256 derives from `key`
+/// for its purpose, with no salt: an empty salt is the salt of zeros RFC
+/// 5869 takes where none is given. The library zeroes the derived key when
+/// it is dropped.
+fn cipher(key: &SharedKey, sealing: Sealing<'_>) -> Option<aead::LessSafeKey> {
+    let algorithm = match sealing.cipher {
+        Cipher::Aes256Gcm => &aead::AES_256_GCM,
+        Cipher::ChaCha20Poly1305 => &aead::CHACHA20_POLY1305,
+    };
+    let prk = hkdf::Salt::new(hkdf::HKDF_SHA256, &[]).extract(key.secret().expose());
+    let info = [sealing.purpose.as_bytes()];
+    let okm = prk.expand(&info, algorithm).ok()?;
+    Some(aead::LessSafeKey::new(aead::UnboundKey::from(okm)))
+}
+
+/// What `sealed` holds, sealed under `key` as `sealing` says, opened in a
+/// buffer that is moved into the secret it is answered as.
+fn opened(key: &SharedKey, sealing: Sealing<'_>, sealed: &[u8]) -> Option<Secret<Vec<u8>>> {
+    let (nonce, body) = sealed.split_at_checked(NONCE_LENGTH)?;
+    if body.len() < TAG_LENGTH {
+        return None;
+    }
+    let nonce = aead::Nonce::try_assume_unique_for_key(nonce).ok()?;
+    let mut held = Zeroizing::new(body.to_vec());
+    let length = cipher(key, sealing)?
+        .open_in_place(nonce, aead::Aad::from(sealing.bound), held.as_mut_slice())
+        .ok()?
+        .len();
+    held.truncate(length);
+    Some(Secret::new(std::mem::take(&mut *held)))
+}
+
+impl Native<()> {
+    /// An implementation that checks signatures and does nothing else,
+    /// which is all that needs no random bytes.
+    #[must_use]
+    pub fn verifying() -> Self {
+        Self::new(())
+    }
+}
+
+impl<R> Native<R> {
+    /// An implementation whose sealed values draw their nonces from
+    /// `random`.
+    #[must_use]
+    pub fn new(random: R) -> Self {
+        Self {
+            rest: RustCrypto::new(random),
+        }
+    }
+
+    /// The source its random bytes are drawn from.
+    #[must_use]
+    pub const fn random(&self) -> &R {
+        self.rest.random()
+    }
+
+    /// Whether `signature` is `key`'s signature of `message` under
+    /// `algorithm`, as [`Verifier::verify`] answers it, at once.
+    ///
+    /// # Errors
+    ///
+    /// As [`Verifier::verify`]: an RSA key a [`PublicKey`] does not take is
+    /// refused.
+    pub fn verified(
+        &self,
+        algorithm: Algorithm,
+        key: VerifyingKey<'_>,
+        message: &[u8],
+        signature: &[u8],
+    ) -> Result<bool, CryptoError> {
+        let unsupported = CryptoError::Unsupported { algorithm };
+        match key.fitting(algorithm)? {
+            VerifyingKey::Shared(shared) => {
+                let hash = hmac_of(algorithm).ok_or(unsupported)?;
+                let key = hmac::Key::new(hash, shared.secret().expose());
+                Ok(hmac::verify(&key, message, signature).is_ok())
+            }
+            VerifyingKey::Public(public) => match public.material() {
+                Material::Rsa { modulus, exponent } => {
+                    let check = rsa_check(algorithm).ok_or(unsupported)?;
+                    if !public.takes() {
+                        return Err(CryptoError::Refused { name: None });
+                    }
+                    let components = signature::RsaPublicKeyComponents {
+                        n: modulus,
+                        e: exponent,
+                    };
+                    Ok(components.verify(check, message, signature).is_ok())
+                }
+                Material::Ec { curve, point } => {
+                    if let Some(check) = ecdsa_fixed(algorithm) {
+                        return Ok(holds(check, point, message, signature));
+                    }
+                    let check = ecdsa_der(algorithm).ok_or(unsupported)?;
+                    Ok(curve
+                        .signature_to_der(signature)
+                        .is_some_and(|written| holds(check, point, message, &written)))
+                }
+                Material::Ed25519(point) => Ok(ed25519_holds(point, message, signature)),
+                // ML-DSA, which neither library carries.
+                _ => self.rest.verified(algorithm, key, message, signature),
+            },
+        }
+    }
+
+    /// What `sealed` holds, sealed under `key` as `sealing` says, as
+    /// [`Sealer::open`] answers it, at once.
+    ///
+    /// # Errors
+    ///
+    /// As [`Sealer::open`].
+    pub fn opened(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        sealed: &[u8],
+    ) -> Result<Secret<Vec<u8>>, CryptoError> {
+        opened(key, sealing, sealed).ok_or_else(|| CryptoError::Unsealed {
+            name: key.name().map(str::to_owned),
+        })
+    }
+}
+
+impl<R: Random> Native<R> {
+    /// The signature of `message` by `key` under `algorithm`, as
+    /// [`Signer::sign`] answers it, at once.
+    ///
+    /// # Errors
+    ///
+    /// As [`Signer::sign`]: a key the library does not read, or an RSA key
+    /// a [`PublicKey`] does not take, is refused.
+    pub fn signed(
+        &self,
+        algorithm: Algorithm,
+        key: SigningKey<'_>,
+        message: &[u8],
+    ) -> Result<Vec<u8>, CryptoError> {
+        let unsupported = CryptoError::Unsupported { algorithm };
+        let made = match key.fitting(algorithm)? {
+            SigningKey::Shared(shared) => {
+                let hash = hmac_of(algorithm).ok_or(unsupported)?;
+                let key = hmac::Key::new(hash, shared.secret().expose());
+                Some(hmac::sign(&key, message).as_ref().to_vec())
+            }
+            SigningKey::Private(private) => {
+                let der = private.pkcs8_der().expose();
+                if let Some(padding) = rsa_padding(algorithm) {
+                    rsa_signed(der, padding, message)
+                } else if let Some(ecdsa) = ecdsa_signing(algorithm) {
+                    ecdsa_pair(ecdsa, der)
+                        .and_then(|pair| pair.sign(&SystemRandom::new(), message).ok())
+                        .map(|made| made.as_ref().to_vec())
+                } else if algorithm == Algorithm::Ed25519 {
+                    signature::Ed25519KeyPair::from_pkcs8_maybe_unchecked(der)
+                        .ok()
+                        .map(|pair| pair.sign(message).as_ref().to_vec())
+                } else {
+                    // ECDSA over the other curve's hash, which neither
+                    // library makes, and what is checked and never made,
+                    // which is refused there as here.
+                    return self.rest.signed(algorithm, key, message);
+                }
+            }
+        };
+        made.ok_or_else(|| CryptoError::Refused {
+            name: key.name().map(str::to_owned),
+        })
+    }
+
+    /// The public half of `key`, as [`Signer::public`] answers it, at once.
+    ///
+    /// # Errors
+    ///
+    /// As [`Signer::public`]: a key the library does not read is refused.
+    pub fn public_half(&self, key: &PrivateKey) -> Result<PublicKey, CryptoError> {
+        let der = key.pkcs8_der().expose();
+        let half = match key.kind() {
+            KeyKind::Rsa => signature::RsaKeyPair::from_pkcs8(der)
+                .ok()
+                .and_then(|pair| PublicKey::from_pkcs1(pair.public_key().as_ref()).ok()),
+            KeyKind::Ec(curve) => ecdsa_on(curve)
+                .and_then(|ecdsa| ecdsa_pair(ecdsa, der))
+                .and_then(|pair| PublicKey::ec(curve, pair.public_key().as_ref()).ok()),
+            KeyKind::Ed25519 => signature::Ed25519KeyPair::from_pkcs8_maybe_unchecked(der)
+                .ok()
+                .and_then(|pair| PublicKey::ed25519(pair.public_key().as_ref()).ok()),
+            _ => None,
+        };
+        half.ok_or_else(|| CryptoError::Refused {
+            name: key.name().map(str::to_owned),
+        })
+    }
+
+    /// `plain` sealed under `key` as `sealing` says, as [`Sealer::seal`]
+    /// answers it, at once: a nonce drawn for it, the ciphertext and the
+    /// tag, in one buffer of their size, which holds the plain text only
+    /// until it is encrypted in place.
+    ///
+    /// # Errors
+    ///
+    /// As [`Sealer::seal`]: where the source of random bytes has none for
+    /// the nonce.
+    pub fn sealed(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        plain: &[u8],
+    ) -> Result<Vec<u8>, CryptoError> {
+        let unsealable = || CryptoError::Unsealable {
+            name: key.name().map(str::to_owned),
+        };
+        let mut nonce = [0; NONCE_LENGTH];
+        self.random().fill(&mut nonce).map_err(|_| unsealable())?;
+        let cipher = cipher(key, sealing).ok_or_else(unsealable)?;
+        let mut out = Zeroizing::new(Vec::with_capacity(
+            NONCE_LENGTH.saturating_add(plain.len()).saturating_add(TAG_LENGTH),
+        ));
+        out.extend_from_slice(&nonce);
+        out.extend_from_slice(plain);
+        let body = out.get_mut(NONCE_LENGTH..).ok_or_else(unsealable)?;
+        let tag = cipher
+            .seal_in_place_separate_tag(
+                aead::Nonce::assume_unique_for_key(nonce),
+                aead::Aad::from(sealing.bound),
+                body,
+            )
+            .map_err(|_| unsealable())?;
+        out.extend_from_slice(tag.as_ref());
+        Ok(std::mem::take(&mut *out))
+    }
+}
+
+/// Shows which library it is, and nothing of the source of random bytes.
+impl<R> fmt::Debug for Native<R> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct(SHOWN).finish_non_exhaustive()
+    }
+}
+
+impl<R: Random> Signer for Native<R> {
+    fn sign(
+        &self,
+        algorithm: Algorithm,
+        key: SigningKey<'_>,
+        message: &[u8],
+    ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
+        ready(self.signed(algorithm, key, message))
+    }
+
+    fn public(
+        &self,
+        key: &PrivateKey,
+    ) -> impl Future<Output = Result<PublicKey, CryptoError>> + Send {
+        ready(self.public_half(key))
+    }
+}
+
+impl<R: Sync> Verifier for Native<R> {
+    fn verify(
+        &self,
+        algorithm: Algorithm,
+        key: VerifyingKey<'_>,
+        message: &[u8],
+        signature: &[u8],
+    ) -> impl Future<Output = Result<bool, CryptoError>> + Send {
+        ready(self.verified(algorithm, key, message, signature))
+    }
+}
+
+impl<R: Random> Sealer for Native<R> {
+    fn seal(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        plain: &[u8],
+    ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
+        ready(self.sealed(key, sealing, plain))
+    }
+
+    fn open(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        sealed: &[u8],
+    ) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send {
+        ready(self.opened(key, sealing, sealed))
+    }
+}

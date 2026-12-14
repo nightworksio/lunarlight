@@ -1,0 +1,50 @@
+[package]
+name = "lunarlight-crypto-native"
+description = "Signing, verifying and sealing carried out with ring or aws-lc-rs, for a native process"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# Each library is a feature, so that a build carries the one it calls:
+# both build C and assembly of their own, which no wasm32 target has a
+# compiler for, and a process that has one of them already, beneath its
+# TLS, takes the same here.
+default = ["aws-lc", "ring"]
+# The ports carried out with aws-lc-rs, which links AWS-LC statically.
+aws-lc = ["dep:aws-lc-rs"]
+# The ports carried out with ring.
+ring = ["dep:ring"]
+# RSA PKCS#1 v1.5 over SHA-1, checked and never made, and off unless a
+# build opts in: SHA-1's collisions are within reach, and what still needs
+# it is a TPM's attestation.
+sha1 = []
+
+[dependencies]
+aws-lc-rs = { workspace = true, optional = true }
+lunarlight-crypto.workspace = true
+# What neither library carries out: ECDSA over the other curve's hash, and
+# ML-DSA, whose signatures are checked and never made.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ml-dsa"] }
+# Where a sealed value's nonce is drawn from.
+lunarlight-rand.workspace = true
+# What is opened is answered as a secret.
+lunarlight-secret.workspace = true
+ring = { workspace = true, optional = true }
+# Zeroing the buffer a value is sealed or opened in.
+zeroize.workspace = true
+
+[dev-dependencies]
+# Reading the vectors' bytes.
+base64.workspace = true
+# A source of random bytes a test chose, futures polled with no runtime, the
+# suites every implementation of the ports passes, and the shared vectors.
+lunarlight-testkit = { workspace = true, features = ["crypto", "described", "rand", "vectors"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

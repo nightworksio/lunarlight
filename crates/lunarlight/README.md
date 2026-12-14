@@ -35,13 +35,14 @@ its adapters, so each builds for `wasm32-unknown-unknown` and
 
 ## Adapters
 
-An adapter is a feature like a component. `egress-reqwest`,
-`egress-tokio`, `store-postgres` and `store-sqlite` reach a runtime or a
-C library that no wasm32 target has, so they are compiled off wasm32 alone and the
-default builds on every target. The adapters of Workers and of Spin are
-empty off their host. `lunarlight-store-fastly-kv` is a workspace of its
-own and is taken alone, and `lunarlight-testkit` is only ever a
-dev-dependency, so neither is here.
+An adapter is a feature like a component. `crypto-native`,
+`egress-reqwest`, `egress-tokio`, `store-postgres` and `store-sqlite`
+reach a runtime or a C library that no wasm32 target has, so they are
+compiled off wasm32 alone and the default builds on every target. The
+adapters of Workers and of Spin are empty off their host.
+`lunarlight-store-fastly-kv` is a workspace of its own and is taken
+alone, and `lunarlight-testkit` is only ever a dev-dependency, so
+neither is here.
 
 ## Across the components
 

@@ -46,6 +46,7 @@ lunarlight-codeowners = { path = "crates/lunarlight-codeowners" }
 lunarlight-config = { path = "crates/lunarlight-config" }
 lunarlight-crawl = { path = "crates/lunarlight-crawl" }
 lunarlight-crypto = { path = "crates/lunarlight-crypto" }
+lunarlight-crypto-native = { path = "crates/lunarlight-crypto-native", default-features = false }
 lunarlight-crypto-rustcrypto = { path = "crates/lunarlight-crypto-rustcrypto", default-features = false }
 lunarlight-csv = { path = "crates/lunarlight-csv" }
 lunarlight-doctor = { path = "crates/lunarlight-doctor" }
@@ -185,6 +186,11 @@ rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", 
 webpki-roots = "1"
 # The digest a certificate pin is. Already in the tree beneath rustls.
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
+# The library `lunarlight-crypto-native` signs, verifies and seals with
+# beside aws-lc-rs, for a process that has it already. Already in the lock
+# beneath rustls's verifier of certificates, and on an older `getrandom` and
+# `windows-sys`, which deny.toml lets in beside the newer ones.
+ring = { version = "0.17", default-features = false, features = ["alloc"] }
 # HTTP/1.1 over a connection `lunarlight-egress-reqwest` opened itself,
 # through a proxy's tunnel, and the bridge from tokio's reads and writes to
 # hyper's. Both are already in the tree beneath reqwest.

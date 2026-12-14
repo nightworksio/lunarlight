@@ -1,5 +1,6 @@
 {
   "ADAPTERS": {
+    "crypto-native": "crypto",
     "crypto-rustcrypto": "crypto",
     "egress-fetch": "egress",
     "egress-reqwest": "egress",

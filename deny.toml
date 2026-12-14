@@ -23,6 +23,8 @@ skip = [
   { crate = "syn@2.0.119", reason = "phf_macros, beneath oxc, requires 2 and the rest of the graph requires 3" },
   { crate = "phf@0.13.1", reason = "tokio-postgres requires 0.13 and oxc, beneath lunarlight-facts, requires 0.14; it goes when tokio-postgres takes 0.14" },
   { crate = "phf_shared@0.13.1", reason = "the hashing of phf 0.13, which the line above names, and goes with it" },
+  { crate = "getrandom@0.2.17", reason = "ring, beneath lunarlight-crypto-native, requires 0.2 and lunarlight-rand requires 0.4; it goes when ring takes a newer one" },
+  { crate = "windows-sys@0.52.0", reason = "ring, beneath lunarlight-crypto-native, requires 0.52 on Windows and the rest of the graph requires 0.61; it goes with the line above" },
 ]
 deny = [
   { crate = "amplitude", reason = "reports on the person running it" },

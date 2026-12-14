@@ -21,6 +21,7 @@ default = [
   "edges",
   "proof",
   "crypto-rustcrypto",
+  "crypto-native",
   "egress-reqwest",
   "egress-tokio",
   "egress-fetch",
@@ -155,6 +156,7 @@ crypto-rustcrypto = [
   "lunarlight-crypto-rustcrypto/seal",
   "lunarlight-crypto-rustcrypto/sealed-box",
 ]
+crypto-native = ["dep:lunarlight-crypto-native"]
 doctor = ["dep:lunarlight-doctor"]
 egress = ["dep:lunarlight-egress"]
 egress-fetch = ["dep:lunarlight-egress-fetch"]
@@ -390,6 +392,7 @@ lunarlight-yaml = { workspace = true, optional = true }
 # The adapters that reach a runtime or a C library no wasm32 target has. Off
 # wasm32 alone, so the default builds on every target.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+lunarlight-crypto-native = { workspace = true, optional = true, features = ["aws-lc", "ring"] }
 lunarlight-egress-reqwest = { workspace = true, optional = true }
 lunarlight-egress-tokio = { workspace = true, optional = true }
 lunarlight-store-postgres = { workspace = true, optional = true }

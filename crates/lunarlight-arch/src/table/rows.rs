@@ -197,6 +197,21 @@ pub(super) const ROWS: &[Component] = &[
             of: "lunarlight-crypto",
         },
     ),
+    // Signing, verifying and sealing with ring or aws-lc-rs, for a native
+    // process. Both build C and assembly of their own, which no wasm32
+    // target has a compiler for, so it is no core crate and is built off
+    // wasm32 alone. What neither library carries out it hands to
+    // `crypto-rustcrypto`, an adapter of its own layer.
+    Component {
+        siblings: &["lunarlight-crypto-rustcrypto"],
+        ..Row::new(
+            "lunarlight-crypto-native",
+            Layer::Values,
+            Role::Adapter {
+                of: "lunarlight-crypto",
+            },
+        )
+    },
     core("lunarlight-redact", Layer::Engines),
     core("lunarlight-webhook", Layer::Engines),
     core("lunarlight-statement", Layer::Engines),

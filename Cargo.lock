@@ -1590,6 +1590,7 @@ dependencies = [
  "lunarlight-config",
  "lunarlight-crawl",
  "lunarlight-crypto",
+ "lunarlight-crypto-native",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-csv",
  "lunarlight-doctor",
@@ -1937,6 +1938,22 @@ dependencies = [
  "serde_json",
  "sha1",
  "sha2",
+ "zeroize",
+]
+
+[[package]]
+name = "lunarlight-crypto-native"
+version = "0.0.0"
+dependencies = [
+ "aws-lc-rs",
+ "base64 0.23.1",
+ "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "ring",
+ "serde_json",
  "zeroize",
 ]
 

@@ -33,13 +33,14 @@
 //!
 //! # Adapters
 //!
-//! An adapter is a feature like a component. `egress-reqwest`,
-//! `egress-tokio`, `store-postgres` and `store-sqlite` reach a runtime or a
-//! C library that no wasm32 target has, so they are compiled off wasm32 alone and the
-//! default builds on every target. The adapters of Workers and of Spin are
-//! empty off their host. `lunarlight-store-fastly-kv` is a workspace of its
-//! own and is taken alone, and `lunarlight-testkit` is only ever a
-//! dev-dependency, so neither is here.
+//! An adapter is a feature like a component. `crypto-native`,
+//! `egress-reqwest`, `egress-tokio`, `store-postgres` and `store-sqlite`
+//! reach a runtime or a C library that no wasm32 target has, so they are
+//! compiled off wasm32 alone and the default builds on every target. The
+//! adapters of Workers and of Spin are empty off their host.
+//! `lunarlight-store-fastly-kv` is a workspace of its own and is taken
+//! alone, and `lunarlight-testkit` is only ever a dev-dependency, so
+//! neither is here.
 //!
 //! # Across the components
 //!
@@ -252,6 +253,9 @@ pub use lunarlight_doctor as doctor;
 
 #[cfg(feature = "crypto-rustcrypto")]
 pub use lunarlight_crypto_rustcrypto as crypto_rustcrypto;
+
+#[cfg(all(feature = "crypto-native", not(target_family = "wasm")))]
+pub use lunarlight_crypto_native as crypto_native;
 
 #[cfg(all(feature = "egress-reqwest", not(target_family = "wasm")))]
 pub use lunarlight_egress_reqwest as egress_reqwest;
