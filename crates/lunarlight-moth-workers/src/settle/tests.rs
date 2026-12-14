@@ -312,3 +312,21 @@ fn the_first_error_of_a_run_is_kept_and_the_run_goes_on() {
     assert_eq!(first.into_result(), Err("acked"));
     assert_eq!(First::<&str>::new().into_result(), Ok(()));
 }
+
+#[test]
+fn a_run_throws_what_the_platform_threw_only_where_it_could_not_be_reached() {
+    let threw = || {
+        let mut first = First::new();
+        first.keep(Err("the platform threw"));
+        first
+    };
+    let own = || "the run's own stop";
+    let unreached = Stop::unreached("no answer");
+    assert_eq!(thrown_by(&unreached, threw(), own), "the platform threw");
+    assert_eq!(
+        thrown_by(&unreached, First::new(), own),
+        "the run's own stop"
+    );
+    let failed = Stop::failed("the order was refused");
+    assert_eq!(thrown_by(&failed, threw(), own), "the run's own stop");
+}

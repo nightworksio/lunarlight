@@ -8,6 +8,7 @@ use lunarlight_port::Boxed;
 use lunarlight_store::Kv;
 
 use lunarlight_moth_queue::SenderError;
+use lunarlight_moth_workflow::{Stop, StopKind};
 
 use crate::plan::{MOST_DELAY_SECONDS, Planned, grouped, seconds, too_large};
 
@@ -222,6 +223,19 @@ impl<E> First<E> {
     /// The first error met, or none.
     pub(crate) fn into_result(self) -> Result<(), E> {
         self.0.map_or(Ok(()), Err)
+    }
+}
+
+/// What a run of a workflow that `stopped` throws: what a step of the
+/// platform's threw first, where the run stopped because the platform
+/// could not be reached, so that the platform does with it what it does
+/// with any error of its own; and otherwise `own`, the run's own stop, as
+/// what the workflow finally did is what the instance ends with, though a
+/// step of the platform's threw on the way.
+pub(crate) fn thrown_by<E>(stopped: &Stop, platform: First<E>, own: impl FnOnce() -> E) -> E {
+    match platform.into_result() {
+        Err(threw) if stopped.reason() == StopKind::Unreached => threw,
+        _ => own(),
     }
 }
 
