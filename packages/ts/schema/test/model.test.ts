@@ -273,6 +273,10 @@ test('a document of definitions and what says nothing of a value is no type of i
 test('a type is documented by its description, or its title where it has none', () => {
     const model = Schema.read('{"$defs": {"A": {"title": "T", "type": "string"}}}').model();
     expect(model.definition('A')?.doc).toBe('T');
+    const both = Schema.read(
+        '{"$defs": {"A": {"description": "D", "title": "T", "type": "string"}}}',
+    );
+    expect(both.model().definition('A')?.doc).toBe('D');
 });
 
 test('a constant that is no scalar, a list of items alone and a number or integer are read so', () => {
@@ -358,6 +362,12 @@ test('a branch is read through references alone, and stops at one that says more
     expect(
         refused(
             `{"$defs": {"A": {"oneOf": [{"$ref": "#/$defs/Z"}, ${branch('x')}]}, "Z": {"$ref": "#/$defs/Zz", "type": "object"}, "Zz": ${zz}}}`,
+        ),
+    ).toEqual(['unmodelled', '/$defs/Z/$ref', '$ref']);
+    // A branch that stops at a reference that says more reads as no object, and tags nothing.
+    expect(
+        refused(
+            `{"$defs": {"A": {"oneOf": [{"$ref": "#/$defs/Z"}, ${branch('x')}]}, "Z": {"$ref": "#/$defs/Zz", "type": "object", "properties": {"k": {"const": "y"}, "bad": {"not": {}}}, "required": ["k"]}, "Zz": {}}}`,
         ),
     ).toEqual(['unmodelled', '/$defs/Z/$ref', '$ref']);
 });

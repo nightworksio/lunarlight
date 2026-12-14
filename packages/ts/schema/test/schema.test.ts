@@ -297,6 +297,8 @@ test('a value off a keyword is named by that keyword', () => {
         ['{"enum": ["a", 1]}', '"b"', 'enum'],
         ['{"enum": [[1]]}', '"x"', 'enum'],
         ['{"const": [1]}', '"x"', 'const'],
+        ['{"const": [1]}', '[1, 2]', 'const'],
+        ['{"const": [1, 2]}', '[1]', 'const'],
         ['{"maxItems": 1}', '[1, 2]', 'maxItems'],
         ['{"minItems": 2}', '[1]', 'minItems'],
         ['{"maxProperties": 1}', '{"a": 1, "b": 2}', 'maxProperties'],
