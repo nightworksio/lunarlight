@@ -107,7 +107,7 @@ async function androidAttestation(input: Fields): Promise<unknown> {
     return {
         key: base64url(attested.key.toSpki()),
         package: attested.package,
-        version: Number(attested.version),
+        version: String(attested.version),
         security_level: attested.securityLevel,
     };
 }
