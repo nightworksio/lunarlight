@@ -89,7 +89,12 @@ fn it_has_its_workflows_where_it_keeps_any() {
     let body = |_: Steps, _: String| async { Ok::<(), Stop>(()) };
     let workflows = Workflows::new().with(Workflow::new(flow, body)).unwrap();
     let app: Box<dyn Application> = Box::new(App::new(()).keep_workflows(workflows));
-    let names: Vec<&str> = app.workflows().unwrap().names().map(WorkflowName::as_str).collect();
+    let names: Vec<&str> = app
+        .workflows()
+        .unwrap()
+        .names()
+        .map(WorkflowName::as_str)
+        .collect();
     assert_eq!(names, ["orders"]);
 }
 

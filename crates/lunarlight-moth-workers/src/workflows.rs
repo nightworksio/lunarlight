@@ -137,11 +137,7 @@ impl Platform {
 }
 
 impl Journal for Platform {
-    fn record(
-        &self,
-        step: &str,
-        work: Work,
-    ) -> impl Future<Output = Result<Vec<u8>, Stop>> + Send {
+    fn record(&self, step: &str, work: Work) -> impl Future<Output = Result<Vec<u8>, Stop>> + Send {
         let target = self.step.clone();
         let name = JsValue::from_str(step);
         SendWrapper::new(async move {
@@ -202,7 +198,9 @@ fn set(object: &Object, name: &str, value: &JsValue) -> Result<(), InstanceError
 /// it answers where that is a promise.
 async fn called(target: &JsValue, name: &str, arguments: &[JsValue]) -> Result<JsValue, JsValue> {
     let method: Function = member(target, name).dyn_into().map_err(|_| {
-        JsValue::from(js_sys::Error::new(&format!("the binding has no method `{name}`")))
+        JsValue::from(js_sys::Error::new(&format!(
+            "the binding has no method `{name}`"
+        )))
     })?;
     let arguments: Array = arguments.iter().collect();
     let answered = Reflect::apply(&method, target, &arguments)?;

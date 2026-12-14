@@ -86,8 +86,14 @@ mod tests {
         assert_eq!(read("terminated"), Some(Status::Ended));
         assert_eq!(read("unknown"), None);
         let failed = status("errored", Some(String::from("the card was refused")));
-        assert_eq!(failed, Some(Status::Failed(Quoted::new("the card was refused"))));
-        let quoted = status("errored", Some(String::from("postgres://app:hunter2@db/app")));
+        assert_eq!(
+            failed,
+            Some(Status::Failed(Quoted::new("the card was refused")))
+        );
+        let quoted = status(
+            "errored",
+            Some(String::from("postgres://app:hunter2@db/app")),
+        );
         let Some(Status::Failed(said)) = quoted else {
             panic!("it failed");
         };

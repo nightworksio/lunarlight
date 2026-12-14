@@ -111,9 +111,7 @@ mod worker {
                             .map_err(workflow::Failure::again)
                     }
                 };
-                let _shipped: String = steps
-                    .run("ship", workflow::Tries::STANDARD, ship)
-                    .await?;
+                let _shipped: String = steps.run("ship", workflow::Tries::STANDARD, ship).await?;
                 Ok::<(), Stop>(())
             }
         };

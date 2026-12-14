@@ -201,12 +201,17 @@ where
     let workflow = WorkflowName::new(&workflow).map_err(|misnamed| thrown(&misnamed))?;
     let id = read("id").ok_or_else(unread)?;
     let id = InstanceId::new(&id).map_err(|misnamed| thrown(&misnamed))?;
-    let input = read("input").and_then(|input| bytes(&input)).ok_or_else(unread)?;
+    let input = read("input")
+        .and_then(|input| bytes(&input))
+        .ok_or_else(unread)?;
     let ran = workflows
         .run(&workflow, &id, &input, Platform::new(step), SystemRandom)
         .await;
     ran.map(|()| JsValue::UNDEFINED).map_err(|stopped| {
-        said(Some(app), format_args!("the workflow `{workflow}` stopped its instance `{id}`: {stopped}"));
+        said(
+            Some(app),
+            format_args!("the workflow `{workflow}` stopped its instance `{id}`: {stopped}"),
+        );
         thrown(&stopped)
     })
 }
