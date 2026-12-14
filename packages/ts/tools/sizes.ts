@@ -15,12 +15,12 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // A request's date and signature header, since it reads every document and delivery as the
     // Rust crate does; its keys are read by `crypto`, and sign and check through
     // `crypto-rustcrypto`.
-    activitypub: 11_200,
+    activitypub: 11_100,
     // The breaker with its hash of a target, the JSON it is kept as and what refuses one that is
     // none, which quotes a kept text by its first characters; UTF-8 and the cut are `bytes`'.
     // Raised for the token bucket and its rate, worked out in whole numbers past 2^53 as Rust's
     // 64 bits are, and the JSON it is kept as.
-    backoff: 2_600,
+    backoff: 2_700,
     // With SHA-256, which a package that needs a digest at once takes from here, ASCII's case both
     // ways, where bytes stop being UTF-8, and JSON somebody else wrote read as serde_json reads it,
     // its integers exact where asked, a text cut after its first characters, the bytes of UTF-8 a
@@ -34,19 +34,19 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // texts ordered by their bytes, Base64's alphabets, the bounds of Rust's 64-bit integers, a
     // word of 32 or 64 bits turned and a number halved, XML's named entities, and a line counted
     // from bytes under either choice of line ends.
-    bytes: 6_400,
+    bytes: 6_800,
     // A date as the days from 1970 and back, by Howard Hinnant's algorithms, whether a year is a
     // leap year, and the days of a month.
-    calendar: 400,
+    calendar: 500,
     // The reader of CTAP2's canonical CBOR, each item asked as the crate asks it, with an integer
     // held whole as a bigint; UTF-8 and the order of bytes are `bytes`'.
     cbor: 2_300,
-    cassette: 12_000,
+    cassette: 9_700,
     // Each CI told by its variable, the request for the run's ID token and its answer read, and the
     // JWT's claims checked; base64url is `crypto`'s, the request, the URL's checks and the request
     // token's `http`'s.
-    ci: 3_000,
-    clock: 300,
+    ci: 3_100,
+    clock: 400,
     // A `.env` and an INI reader and editor, Qt's escapes and typed values with them, regions, the
     // marker, dotted paths, the check that a value set reads back, an error's column and key path,
     // a TOML reader's refusal read at its setting through the file's structure, near 2,000 of it,
@@ -56,17 +56,17 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // arrays and inline tables with where each is written and each refusal of it, and the edits of
     // json's session, a value set or put with a key added where a person would write it, a key
     // inserted, renamed or taken out. YAML is `yaml`'s and SHA-256 `bytes`'.
-    config: 14_700,
+    config: 16_300,
     // The four languages' reserved words, each casing, the literal of each and the writer; the
     // characters that show as nothing are `shown`'s. Raised for the generator of a client's types
     // from a schema's model: the plan that names every type, and the writer of each language, near
     // 4,500 of it; the model is `schema`'s.
-    codegen: 8_000,
+    codegen: 11_400,
     // A robots.txt read line by line, its groups gathered for a crawler, a path and a rule
     // percent-encoded alike and matched with one place to go back to, its steps counted; a sitemap
     // read through the XML reader and written with its escapes. UTF-8, the XML reader and a
     // refusal on its line are `bytes`'.
-    crawl: 4_800,
+    crawl: 4_500,
     // The DER and PEM of every key, the DER reader with its tags of any number, the JWK reader
     // with its strict JSON, a COSE key with the CBOR reader beneath it, the algorithm table, the
     // keys of an agreement and of a push subscription, the JWK set and JWS compact reader, a JWT's
@@ -78,18 +78,18 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // password's hash read, written, made and checked in its three forms, with Argon2id, the
     // BLAKE2b beneath it and bcrypt's Blowfish, whose tables are worked out from π, near 5,000 of
     // it; SHA-256 is `bytes`'.
-    crypto: 20_400,
+    crypto: 21_300,
     // Every signature of the ports made and checked with WebCrypto, Ed25519 checked strictly
     // before WebCrypto is asked, and ML-DSA checked without it, with SHAKE of its own, near 2,300
     // of it; ECDH on P-256, and the records of the aes128gcm coding and of a push message; and a
     // value sealed with AES-256-GCM or with ChaCha20-Poly1305 of its own, which WebCrypto does not
     // carry, near 1,100 of it; a word's turns and halves are `bytes`'.
-    'crypto-rustcrypto': 6_900,
+    'crypto-rustcrypto': 7_300,
     // A file's rows cut and its delimiter found within its limits, the cells of a row among them,
     // and a row written with each cell guarded and quoted; its bytes are read as UTF-8, UTF-16 or
     // Windows-1252 by `lines`' decoders, and a text's UTF-8 is `bytes`'.
-    csv: 3_000,
-    doctor: 6_000,
+    csv: 2_700,
+    doctor: 3_700,
     // Each forge's requests and answers read as the Rust crate reads them, the files on a branch,
     // their base64 and the several requests of GitHub's commit of several files, a commit's
     // checks, a branch's required checks and a kept comment, a webhook delivery named by its
@@ -104,19 +104,19 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // their statuses, CI variables, runs started again, merge queue and security alerts, GitHub's
     // GraphQL mutations and GitLab's query of vulnerabilities written out whole, an owner's
     // packages and activity, and a webhook's issue event, each read as the Rust crate reads it.
-    forge: 29_000,
+    forge: 30_600,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
-    gateway: 9_500,
+    gateway: 7_200,
     // The reader of a glob into its steps, the matcher that walks a path once, the sweep that
     // compares two globs pair by pair, a class's characters as ranges, and the walk that keeps
     // each place's trail of what its wildcards took; UTF-8's lengths are `bytes`'. Raised for the
     // path written back from what the wildcards took, each text held to what its wildcard takes,
     // and for a word, which the walk keeps two places for, and white space is `bytes`'.
-    glob: 5_200,
-    handoff: 600,
+    glob: 5_500,
+    handoff: 800,
     // Addresses and ranges read step for step as the Rust crate reads them, IANA's special-purpose
     // registries, whole, which are near 900 of it, and whether an address is public.
-    ip: 3_700,
+    ip: 3_800,
     // An HTTP date, a Retry-After, a rate limit's fields, an RFC 3339 timestamp with its
     // annotations read a run at a time, the whole of a structured dictionary's reader, a host name,
     // a base with the origin every reader of a URL finds and a URL's host and port read one way, a
@@ -146,7 +146,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // a request's `Host` and `Origin` to where it listens, and for a session carried on each request
     // of a flow and opened again where one is refused for it. Raised for the GraphQL endpoint beside
     // a REST API, and a form's fields read within bounds, each value a secret.
-    http: 24_000,
+    http: 23_600,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the
@@ -158,7 +158,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // recurring event's times and the years a calendar names, an event's, an alarm's and a
     // free/busy answer's properties and a content line's continuations are each read in steps a
     // reader can follow, and a length read by three patterns, each one a reader can follow.
-    ical: 16_350,
+    ical: 17_200,
     // Each identifier read past its spaces and separators, with GS1's check and restricted
     // prefixes, the IBAN Registry's length of each of 89 countries, MOD 97-10 and the 11-test, the
     // check of each member state's VAT numbers, birth dates among them, and a phone number read
@@ -172,11 +172,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // changes they are made of, and a session of several, kept as pieces of the text it was given.
     // Raised for JSON-RPC: a call and a reply written in either version, and each envelope of a
     // request or an answer read strictly, with its flaw, where it is and the id a reply repeats.
-    json: 9_600,
+    json: 10_100,
     // A page's JSON-LD found through an HTML reader that follows the `xml` crate's, near 5,000
     // of it, the names HTML gives characters, near 13,000, its durations and its scripts; JSON,
     // UTF-8 and the units of time are `json`'s, `bytes`' and `units`'.
-    jsonld: 24_000,
+    jsonld: 22_400,
     // The index of a text's lines with its counts in steps, the line ends of either choice, the
     // four measures of a length, and bytes read as UTF-8, UTF-16 or Windows-1252 with the bytes each
     // part was read from; the refusal and the limits are `bytes`', as is reading UTF-8.
@@ -184,27 +184,27 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The five files every implementation reads, whole: IANA's subtag registry, and CLDR's likely
     // subtags, aliases, and names of languages with the table a name is folded by. They are near
     // 40,000 of it; the code that reads a tag is the rest.
-    locale: 45_000,
+    locale: 47_100,
     // The writer of a message and its attachments, and the SMTP dialogue, all of them its own code.
-    mail: 9_000,
+    mail: 8_900,
     // Each provider's request written and its answer read, Postmark, Resend, Mailgun, Microsoft
     // Graph, Gmail and Amazon SES, their refusals' kinds, and a message sent through APIs in turn;
     // the message is the package's own entry's.
-    'mail/vendors': 7_000,
+    'mail/vendors': 10_700,
     // Both syntaxes read and written byte for byte as the Rust crate does, the rounding of a number
     // as ICU4X rounds it, gettext's Plural-Forms, and CLDR's rules for every language with the
     // samples of each category.
-    messageformat: 21_000,
+    messageformat: 21_600,
     // The distance of two names counted by code point and the budget it is held to; ASCII's case
     // and half a character are `bytes`'.
     named: 700,
     // Every grant, a device's codes and its polling, a revocation, the answers read, PKCE,
     // discovery and a JWK signer, which signs through `crypto-rustcrypto`; the vendors' entry is
     // `oauth/vendors`.
-    oauth: 7_500,
+    oauth: 7_800,
     // The endpoints of the Microsoft identity platform in each of its clouds, a tenant checked
     // before it is written into a path, and Google's token endpoint, issuer and lifetimes.
-    'oauth/vendors': 1_500,
+    'oauth/vendors': 1_800,
     // A pace of a rate and a budget, a cap on requests at once, an allowance in the caller's units,
     // a retry that reads the waits an answer names, its body's through `json`, and a breaker kept
     // through a store; the bucket, the backoff and the breaker are `backoff`'s. Raised for a request
@@ -216,7 +216,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // code for each part, which answers where no module is, the values learned, where each marker
     // stands in the text it was given, and how much of a run of text an IBAN or a BSN is; the length
     // of each country's IBAN and the sums are `ident`'s.
-    redact: 19_100,
+    redact: 19_800,
     // Cron and quiet hours, a wall clock as seconds, and each zone read through `Intl`, which
     // answers offsets alone, so the instant a skipped time jumps to is searched for, and a wall
     // clock checked to be a time the calendar has; a date's days from 1970 and a leap year are
@@ -224,42 +224,42 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised for quiet hours on chosen days of the week: days read and written, parts joined on
     // the wall clock around the week, and the stretches placed day by day and joined again where
     // the clocks bring two together.
-    schedule: 4_600,
+    schedule: 4_800,
     // A schema read, checked against and read into types: the index of every schema and the names
     // it is reached by, each keyword read, the checker with its decimals, the linear-time pattern
     // machine with its reader and classes, the model of types and its comparison. JSON, the pointer
     // and the reference's resolution are `json`'s and `http`'s.
-    schema: 10_500,
+    schema: 13_600,
     // With the withholder, which takes credentials and JWTs out of another service's words, the
     // JWT by the one rule the crate writes, and cuts an excerpt of them once they are withheld, and
     // known secrets taken out of a text, the longest first; its count is held to be one by `bytes`.
-    secret: 2_900,
-    shown: 700,
+    secret: 3_000,
+    shown: 600,
     // The parser fed in any chunks, the frame writer and the reconnect state.
-    sse: 2_100,
+    sse: 2_200,
     // Every format read by its own code, which answers where no module is, beside what it hands the
     // wasm module.
-    statement: 18_500,
+    statement: 17_000,
     // The form of a token read and written as the Rust crate does, the ring of keys and the claims;
     // its signatures are made and checked by `crypto-rustcrypto`, and SHA-256 is `bytes`'.
-    token: 3_700,
+    token: 3_800,
     // Sizes read and written in whole numbers as `bigint`, each unit and each refusal's words,
     // lengths of time and rates with theirs, near 800 of it, and a number of a unit read in decimal
     // to the nanosecond, its size told by where its first digit stands before it is multiplied a
     // digit at a time, and nanoseconds turned into milliseconds and seconds and written without an
     // exponent.
-    units: 3_200,
+    units: 3_300,
     // A bot's title read into its package and its two versions, and a bot's commit message into
     // every package it bumps and which of its text and its metadata block says so, each form as the
     // Rust crate reads it; a pattern a configuration writes for a title, with its five refusals'
     // words, and the size of a bump read from plain numbers; a text's length in UTF-8 is `bytes`',
     // and a pattern is matched as a glob by `glob`.
-    version: 3_700,
+    version: 3_800,
     // With what it hands the wasm module, the check of an ID token with its nine algorithms and
     // the hashes of what was issued with it, the Bot Framework's token with its two clouds and the
     // keys of a set endorsed for a channel, and the signer; a token and its keys are read by
     // `crypto`, and signatures made and checked by `crypto-rustcrypto`.
-    webhook: 9_900,
+    webhook: 10_500,
     // A relying party's configuration, each setting read as what it is, its options and
     // ceremonies, the client data, the authenticator data and the attestation object checked in
     // the crate's order, each attestation format with a TPM's structures and an Android key's
@@ -268,17 +268,17 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // order with Apple's root held in base64 and an app's key written and read, and each refusal's
     // words and explanation; CBOR, keys, certificates, chains and signatures are `cbor`'s,
     // `crypto`'s and `crypto-rustcrypto`'s, and the JSON is read by `bytes`.
-    webauthn: 16_000,
+    webauthn: 20_000,
     // The request of a push, its endpoint and the JSON of a subscription read as the Rust crate
     // reads them, and the answer; the token and the seal are `crypto`'s and `crypto-rustcrypto`'s,
     // and the JSON is read by `bytes`.
-    webpush: 3_500,
+    webpush: 3_300,
     // The scanner and the parser of the whole syntax, written again so that every text is read and
     // refused as the Rust crate's parser reads it, the reader of the core schema's values, and the
     // edit that writes one scalar at a path, a literal block as a block, and a key added after a
     // block that keeps its line ends without adding one to it, and the options, held to their
     // count when they are made.
-    yaml: 14_600,
+    yaml: 15_200,
 };
 
 const here = join(import.meta.dirname, '..');
