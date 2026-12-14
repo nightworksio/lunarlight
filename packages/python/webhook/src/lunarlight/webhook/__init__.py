@@ -29,7 +29,7 @@ from typing import Any, Final, NamedTuple, Protocol, final
 
 import lunarlight_native
 from lunarlight.secret import HoldsSecret, Secret
-from lunarlight_native import Failed, Failure
+from lunarlight_native import Failed, Failure, Fault
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -196,7 +196,7 @@ class Unsigned(Exception):
         self.kind = kind
 
 
-def _refusal(said: Failed) -> Exception:
+def _refusal(said: Failed) -> Refused:
     timing = said.detail.get("timing")
     what = said.detail.get("what")
     return Refused(
@@ -207,14 +207,14 @@ def _refusal(said: Failed) -> Exception:
     )
 
 
-_REFUSALS: Final[Mapping[str, Callable[[Failed], Exception]]] = {reason.value: _refusal for reason in Reason}
+_REFUSALS: Final[Mapping[str, Callable[[Failed], Refused]]] = {reason.value: _refusal for reason in Reason}
 
 
-def _refused(failure: Failure) -> Exception:
+def _refused(failure: Failure) -> Refused | Fault | ValueError:
     return lunarlight_native.error(failure, _REFUSALS)
 
 
-def _unsigned(failure: Failure) -> Exception:
+def _unsigned(failure: Failure) -> Unsigned | Fault | ValueError:
     return lunarlight_native.error(failure, {}, default=lambda said: Unsigned(said.kind, said.message))
 
 
