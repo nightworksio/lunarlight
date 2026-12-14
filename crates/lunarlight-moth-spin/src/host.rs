@@ -1,7 +1,7 @@
 //! What the host hands an application to build itself over: its
 //! configuration, its secrets, its database, its outbound HTTP, its
-//! key-value stores, its clock and its randomness. This file compiles only
-//! for a component.
+//! key-value stores, its files in a bucket, its clock and its randomness.
+//! This file compiles only for a component.
 
 use std::fmt;
 use std::sync::Arc;
@@ -10,6 +10,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use lunarlight_clock::SystemClock;
 use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
 use lunarlight_egress_spin::SpinHttp;
+use lunarlight_files::ObjectsError;
+use lunarlight_files_s3::{Bucket, Credentials, S3Files, S3Objects};
+use lunarlight_http::Http;
 use lunarlight_moth::{App, Log};
 use lunarlight_moth_queue::{AppQueues, NoVisibility, SqlQueue};
 use lunarlight_rand::SystemRandom;
@@ -122,6 +125,31 @@ impl Host {
     /// When Spin has no such store, or does not give it to the component.
     pub fn kv(&self, label: &str) -> Result<SpinKv<Spin, SystemRandom>, StoreError> {
         Ok(SpinKv::new(Spin::open(label)?, SystemRandom))
+    }
+
+    /// The files kept in `bucket`, a bucket of S3's or of a service that
+    /// speaks its API, behind the kit's files port, signed with
+    /// `credentials` and sent through `http`: Spin has no store of files a
+    /// component keeps, and reaches one only over outbound HTTP.
+    ///
+    /// `http` is a client of [`egress`](Self::egress), and the bucket's host
+    /// one the manifest names under `allowed_outbound_hosts`. The
+    /// credentials are the component's to read, from its
+    /// [`secrets`](Self::secrets).
+    ///
+    /// # Errors
+    ///
+    /// [`ObjectsError`] where the bucket's region is not the name of one,
+    /// its endpoint is no base URL of a host, or its name is not one S3
+    /// gives a bucket.
+    pub fn files<H: Http>(
+        &self,
+        bucket: &Bucket,
+        credentials: Credentials,
+        http: H,
+    ) -> Result<S3Files<H, SystemClock>, ObjectsError> {
+        let objects = S3Objects::new(bucket, credentials, http, SystemClock)?;
+        Ok(S3Files::new(objects))
     }
 
     /// The queue the component sends to: the table `lunarlight_queue` of

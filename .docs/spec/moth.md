@@ -273,7 +273,8 @@ WebSocket.
   trigger is told what broke, each by its name alone.
 - **What it gives.** The database through `store-spin`, a queue of
   `moth-queue`'s in its table, `egress-spin`'s client, Spin's key-value
-  stores through `store-spin`, the environment as secrets, the system's
+  stores through `store-spin`, the files port in a bucket of S3's over
+  that client through `files-s3`, the environment as secrets, the system's
   clock and its random bytes, which each request's id is drawn from as
   well.
 - **What it answers itself.** A status alone, and a line on the standard

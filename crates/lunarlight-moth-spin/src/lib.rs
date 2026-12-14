@@ -55,6 +55,9 @@
 //!   `allowed_outbound_hosts`;
 //! - `kv`, a key-value store of Spin's, through
 //!   `lunarlight-store-spin`;
+//! - `files`, the kit's files port in a bucket of S3's or of a service
+//!   that speaks its API, through `lunarlight-files-s3` over a client of
+//!   `egress`: Spin has no store of files a component keeps;
 //! - `secrets`, the component's environment, and `clock`, `random` and
 //!   `log`.
 //!
