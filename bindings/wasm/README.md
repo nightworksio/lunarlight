@@ -99,10 +99,12 @@ as `what`.
   value by the host's clock, an object whose `now()` gives a `Date`, and
   `margin(seconds)`, `retained(seconds)`, `crowdedPast(many)` and
   `spelled()` set the rest; each answers with the same values, so calls
-  chain. `keep(value, name?)` and `keepUntil(value, name, expires)` take a
-  secret's text and its name, and an expiry in milliseconds since the epoch,
-  `sent(text, values, names)` a JSON list of `{ "plain" }` and
-  `{ "secret": place }` with the secrets beside it, and `crowded()`,
+  chain. `keep(value, name?, expires?)` and `keepUntil(value, name, expires)`
+  take a secret's text and its name, and an expiry in milliseconds since the
+  epoch, `sent(text, values, names, expires?)` a JSON list of `{ "plain" }`
+  and `{ "secret": place }` with the secrets beside it, each expiring at the
+  milliseconds at its place in `expires` where it is given them; a secret
+  that expires is held `margin` past it, kept or sent. `crowded()`,
   `redactor()` and `gate()` answer as the engine does.
 - `new Gate(values)` takes the secrets' texts as a list, and
   `finds(bytes)` answers whether the bytes hold one, however they are

@@ -203,14 +203,21 @@ impl Learned {
     }
 
     /// The secret `value`, reported under `name` where it is given one,
-    /// held for as long as the process runs.
+    /// held for as long as the process runs, or until it can no longer
+    /// be valid where it expires `expires` milliseconds after the Unix
+    /// epoch.
     ///
     /// # Errors
     ///
     /// None that a JavaScript text meets: the bridge refuses a value
     /// that is not UTF-8, and a text is.
-    pub fn keep(&self, value: String, name: Option<String>) -> Result<(), JsValue> {
-        let secret = Secret::of_text(value, name.as_deref());
+    pub fn keep(
+        &self,
+        value: String,
+        name: Option<String>,
+        expires: Option<f64>,
+    ) -> Result<(), JsValue> {
+        let secret = Secret::of_text(value, name.as_deref()).with_expires_if(expires);
         self.0.keep(&secret).map_err(thrown)
     }
 
@@ -236,7 +243,8 @@ impl Learned {
     /// Every secret of the text `text` held until it can no longer be
     /// valid: a JSON list of `{ "plain" }` and `{ "secret": place }`,
     /// each secret the value at its place in `values`, under the name
-    /// at the same place in `names`, where it is given one.
+    /// at the same place in `names` and expiring at the milliseconds at
+    /// the same place in `expires`, where it is given them.
     ///
     /// # Errors
     ///
@@ -247,8 +255,16 @@ impl Learned {
         text: &str,
         values: Vec<String>,
         names: Vec<JsValue>,
+        expires: Option<Vec<JsValue>>,
     ) -> Result<(), JsValue> {
-        let secrets = held(values, &names);
+        let expires = expires.unwrap_or_default();
+        let secrets: Vec<Secret> = held(values, &names)
+            .into_iter()
+            .enumerate()
+            .map(|(place, secret)| {
+                secret.with_expires_if(expires.get(place).and_then(JsValue::as_f64))
+            })
+            .collect();
         self.0.sent(text, &lent(&secrets)).map_err(thrown)
     }
 
