@@ -97,7 +97,7 @@ fn stars_that_are_not_a_whole_segment_are_one_star() {
 fn without_deep_segments_a_path_matches_with_as_many_segments_as_the_glob() {
     for (claim, matched) in [
         ("org/x", true),
-        ("org/plugin-sonarr", true),
+        ("org/plugin-x", true),
         ("org/", true),
         ("org/a/b", false),
         ("org-evil/x", false),
