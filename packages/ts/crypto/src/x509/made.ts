@@ -293,8 +293,10 @@ export class SelfSigned {
      * one `publicOf` works out. It throws the {@link MadeError} `algorithm` where the algorithm
      * does not fit the key or is not one a certificate is signed under here, the `CryptoError` of
      * `publicOf` or `sign` where either refuses the key, and the {@link X509Error} `too_large`
-     * where the certificate would be larger than one is read, which is asked before anything is
-     * signed.
+     * where the certificate would be larger than one is read. The signed part alone is held to that
+     * size before `sign` is asked to sign it, so a signed part that fits can still make a
+     * certificate the signature and its algorithm take past the size, which is then refused as it
+     * is read.
      */
     async sign(sign: Sign, publicOf: PublicOf, key: PrivateKey): Promise<Certificate> {
         const kind = key.kind();
