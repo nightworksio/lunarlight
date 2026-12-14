@@ -169,7 +169,6 @@ export interface Keys {
 
 export type KeySet = 'credentials' | 'private_content' | 'settings';
 
-/** How an entry is compared with a key. */
 /**
  * How an entry is compared with a key. A `setting` is a word of the settings anywhere in a key and
  * a `setting word` one as a word of its own, and what is under either goes whatever it says.
