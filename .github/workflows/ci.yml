@@ -354,10 +354,27 @@ jobs:
 
   # lunarlight-store-spin's suite built into a component and served by Spin
   # itself (its tests/spin.mjs): wasmtime hosts a key-value store without
-  # the swap the adapter's conditional writes are made of.
+  # the swap the adapter's conditional writes are made of. Its SQL suites
+  # over Postgres run against a server of the job's own, as `postgres`'s do.
   spin:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        # The password guards a server that lives for this job and holds
+        # nothing, as `postgres`'s does.
+        image: postgres:17-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0
+        env:
+          POSTGRES_PASSWORD: lunarlight
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      LUNARLIGHT_TEST_POSTGRES: postgres://postgres:lunarlight@localhost/postgres?sslmode=disable
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
