@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 
 import { Glob, Limits, MOST_BYTES, MOST_PRODUCT, Options } from '../src/index.ts';
 import { Row, meet } from '../src/overlap.ts';
+import { quick } from '../../tools/quick.ts';
 import { every } from './every.ts';
 
 /** Whether the two globs overlap, read with `options`, either way round. */
@@ -106,14 +107,16 @@ test('no path holds a surrogate, so no two globs meet on one', () => {
 
 test('two globs of the longest are compared exactly', () => {
     // Each run of `*a` meets each of `*b`, so nearly every pair of places is reached before the
-    // last characters part the two.
-    const half = MOST_BYTES / 2 - 1;
+    // last characters part the two. Where every mutant runs the tests, globs of a sixteenth of the
+    // longest ask it: the bound itself is asked by the test past it.
+    const length = quick(MOST_BYTES, MOST_BYTES / 16);
+    const half = length / 2 - 1;
     const one = Glob.new(`${'*a'.repeat(half)}x`);
     expect(one.overlaps(Glob.new(`${'*b'.repeat(half)}y`))).toBe(false);
     expect(one.overlaps(Glob.new(`${'*b'.repeat(half)}*x`))).toBe(true);
     expect(MOST_PRODUCT).toBe((MOST_BYTES + 1) * (MOST_BYTES + 1));
-    const longest = Glob.new('a'.repeat(MOST_BYTES));
-    expect(longest.overlaps(Glob.new('b'.repeat(MOST_BYTES)))).toBe(false);
+    const longest = Glob.new('a'.repeat(length));
+    expect(longest.overlaps(Glob.new('b'.repeat(length)))).toBe(false);
 });
 
 test('past their bound, two globs are said to overlap', () => {

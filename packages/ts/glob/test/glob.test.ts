@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
+import { quick } from '../../tools/quick.ts';
 import { Class, normal, point, readClass, without } from '../src/class.ts';
 import { token } from '../src/tokens.ts';
 import {
@@ -183,11 +184,16 @@ test('a star stands for any run, and a question mark for one character', () => {
 });
 
 test('a long run of stars is answered at once', () => {
-    const glob = '*a'.repeat(1024);
-    expect(within(glob, 'a'.repeat(1023))).toBe(false);
-    expect(within(glob, 'a'.repeat(1024))).toBe(true);
-    const deep = `${'**/'.repeat(1365)}b`;
-    const path = 'a/'.repeat(2000);
+    // A glob of the longest, where the tests run plainly. Where every mutant runs them,
+    // instrumented, a sixteenth of it asks the same: the work grows with the product of the two
+    // lengths, and a glob that tried each way of splitting would not be answered at either.
+    const part = quick(1, 16);
+    const stars = 1024 / part;
+    const glob = '*a'.repeat(stars);
+    expect(within(glob, 'a'.repeat(stars - 1))).toBe(false);
+    expect(within(glob, 'a'.repeat(stars))).toBe(true);
+    const deep = `${'**/'.repeat(Math.floor(1365 / part))}b`;
+    const path = 'a/'.repeat(2000 / part);
     expect(matches(deep, path)).toBe(false);
     expect(matches(deep, `${path}b`)).toBe(true);
 });

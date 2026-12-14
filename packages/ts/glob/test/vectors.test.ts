@@ -1,13 +1,45 @@
 import { expect, test } from 'vitest';
 
-import { failures } from '../../tools/vectors.ts';
+import { quick } from '../../tools/quick.ts';
+import { type Vector, failures } from '../../tools/vectors.ts';
+import { MOST_BYTES } from '../src/index.ts';
 import { answer } from './answer.ts';
 import { cases } from './cases.ts';
 
-test('every vector of match/, characters/, overlap/, below/, captures/, fill/ and word/ is answered', async () => {
-    const all = cases();
+const all = cases();
+
+/**
+ * Whether `vector` is of a glob past a quarter of the longest. Where every mutant runs the tests,
+ * instrumented, one of the longest takes a minute against its paths, near a test's time: the plain
+ * run answers it, and glob.test.ts reads and refuses globs at the bound there.
+ */
+function costly({ input }: Vector): boolean {
+    const glob = input['glob'];
+    return quick(false, typeof glob === 'string' && glob.length > MOST_BYTES / 4);
+}
+
+/** The directories of vectors/glob/, each the vectors of a test of its own. */
+const DIRECTORIES = [...new Set(all.map(({ path }) => path.slice(0, path.indexOf('/'))))];
+
+test('the vectors of match/, characters/, overlap/, below/, captures/, fill/ and word/ are read', () => {
     expect(all.length).toBeGreaterThanOrEqual(170);
-    expect(await failures(all, answer)).toEqual([]);
+    expect([...DIRECTORIES].sort()).toEqual([
+        'below',
+        'captures',
+        'characters',
+        'fill',
+        'match',
+        'overlap',
+        'word',
+    ]);
+});
+
+test.each(DIRECTORIES)('every vector of %s/ is answered', async (directory) => {
+    const vectors = all.filter(
+        (vector) => vector.path.startsWith(`${directory}/`) && !costly(vector),
+    );
+    expect(vectors.length).toBeGreaterThan(0);
+    expect(await failures(vectors, answer)).toEqual([]);
 });
 
 test('an input this runner does not know is refused', () => {
