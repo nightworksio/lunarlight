@@ -1,6 +1,6 @@
 // The JSON-LD blocks of a page, found as a browser finds them, as the Rust crate finds them.
 
-import { byteLength, lossy, trimmed, utf8 } from '@nightworksio/lunarlight-bytes';
+import { byteLength, longerThan, lossy, trimmed, utf8 } from '@nightworksio/lunarlight-bytes';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { Data } from './data.ts';
@@ -43,8 +43,9 @@ export class Page {
     /** Every block found, in order. */
     readonly blocks: readonly Block[];
     /**
-     * Where reading the page stopped before its end, `too_deep` or `syntax`, and why; nothing where
-     * the whole page was read. Every block before the stop is kept.
+     * Where reading the page stopped before its end, and why: `too_large` for a page past the bytes
+     * of the limits, which is not read at all, `too_deep` or `syntax`; nothing where the whole page
+     * was read. Every block before the stop is kept.
      */
     readonly stop: PageStop | undefined;
     /** The options it was read with, which its data is read with. */
@@ -97,7 +98,10 @@ function sameAscii(one: string, other: string): boolean {
 
 /**
  * The JSON-LD blocks of `html`, found through an HTML reader that reads it as the Rust crate's
- * `xml` reads it, as deep as `options` allow.
+ * `xml` reads it, within the limits of `options`.
+ *
+ * A page of more bytes of UTF-8 than the limits read is not read: it has no blocks, and stops with
+ * `too_large` at the first byte past them. Any other is read as deep as the limits allow.
  *
  * A block is a `script` element whose `type` is {@link TYPE}. Its text is the raw text up to where
  * a browser ends the element: the first `</script`, but inside a `<!--` that holds a `<script`,
@@ -110,8 +114,13 @@ function sameAscii(one: string, other: string): boolean {
  * no block.
  */
 export function read(html: string, options: Options = new Options()): Page {
+    const limits = options.readWithin();
+    const most = limits.mostPageBytes();
+    if (longerThan(html, most)) {
+        return new Page([], new PageStop('too_large', most, most), options);
+    }
     const bytes = utf8(html);
-    const reader = new HtmlReader(bytes, options.mostHtmlDepth());
+    const reader = new HtmlReader(bytes, limits.mostHtmlDepth());
     const blocks: Block[] = [];
     // The block whose start tag was just read, waiting for its text: where that tag ends.
     let opened: number | undefined;

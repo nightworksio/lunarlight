@@ -87,7 +87,7 @@ export class Data {
 
     /** @internal */
     constructor(page: Page) {
-        const limits = page.options.jsonLimits();
+        const limits = page.options.readWithin().jsonLimits();
         this.#read = page.blocks.map((block) => {
             try {
                 return parse(block.text, limits);
@@ -129,7 +129,7 @@ export class Data {
      */
     nodes(): readonly Node[] {
         const nodes: Node[] = [];
-        const most = this.#options.mostDepth();
+        const most = this.#options.readWithin().mostDepth();
         this.#read.forEach((read, block) => {
             if (read instanceof JsonError) {
                 return;

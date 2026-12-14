@@ -13,9 +13,10 @@
  *   closes a `<script` written after a `<!--` in it. A `</script` written inside one of its
  *   strings so breaks it, and it is skipped. A block's text has the references HTML writes read,
  *   as some writers escape it, and a carriage return, a line feed or a tab written as it is inside
- *   one of its strings is taken as its escape, as writers leave them there. The page is read as
- *   deep as {@link Options} allow, and where it is too deep, or ends inside a tag, the
- *   {@link Page} says where reading stopped and keeps every block before it.
+ *   one of its strings is taken as its escape, as writers leave them there. The page is read
+ *   within the {@link Limits} of its {@link Options}: one of more bytes than they read is not
+ *   read at all, and where one is too deep, or ends inside a tag, the {@link Page} says where
+ *   reading stopped and keeps every block before it.
  * - {@link Page.data} reads each block as JSON, through `json`, within the limits of the options,
  *   and lists the ones that are not JSON. Its {@link Data.nodes} are the things the blocks
  *   describe: every object reached from a block's own value through arrays and `@graph`, which are
@@ -37,7 +38,7 @@
  *
  * Nothing here fails on a page: a block that is not JSON is skipped and named, and a page cut
  * short keeps what came before the cut. Time and memory are linear in the page, times the depth of
- * its HTML, which the options bound. Nothing a block says is shown when a page, a block, its data
+ * its HTML, and the limits bound both. Nothing a block says is shown when a page, a block, its data
  * or a node is logged.
  */
 
@@ -51,10 +52,11 @@ export {
     readDuration,
     writeDuration,
 } from './duration.ts';
-export { DEPTH, HTML_DEPTH, Options, VOCABULARIES } from './options.ts';
+export { DEPTH, HTML_DEPTH, Limits, PAGE_BYTES } from './limits.ts';
+export { Options, VOCABULARIES } from './options.ts';
 export { Block, Page, TYPE, read } from './page.ts';
 export { script, scriptText } from './script.ts';
-export { PageStop, type StopKind } from './stop.ts';
-// The limits each block's JSON is read within, and a script's JSON is written within, are `json`'s
-// own, so that a caller sets them as it sets them for any JSON it reads.
-export { JsonError, Limits } from '@nightworksio/lunarlight-json';
+export { PageStop, STOP_KINDS, type StopKind, stopSays } from './stop.ts';
+// A block's JSON is refused with the json package's own error, so that a caller reads it as it
+// reads a refusal of any JSON.
+export { JsonError } from '@nightworksio/lunarlight-json';

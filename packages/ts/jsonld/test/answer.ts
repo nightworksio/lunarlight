@@ -2,6 +2,8 @@
 // of `crates/lunarlight-jsonld/tests/vectors.rs`. The kind of a case is its first directory, or its
 // first two under `duration/`, which `cases.ts` hands over as `kind`.
 
+import { Limits as JsonLimits } from '@nightworksio/lunarlight-json';
+
 import { type Fields, fields, list, number, text } from '../../tools/vectors.ts';
 import {
     Limits,
@@ -16,12 +18,12 @@ import {
 } from '../src/index.ts';
 
 /** The limits a vector names, `{ bytes, depth }`, or `json`'s own where it names none. */
-function limits(value: unknown): Limits {
+function jsonLimits(value: unknown): JsonLimits {
     if (value === undefined) {
-        return new Limits();
+        return new JsonLimits();
     }
     const { bytes, depth } = fields(value, ['bytes', 'depth']);
-    return new Limits(number(bytes), number(depth));
+    return new JsonLimits(number(bytes), number(depth));
 }
 
 /** The options a vector names, each it leaves out the reader's own. */
@@ -30,19 +32,24 @@ function options(value: unknown): Options {
     if (value === undefined) {
         return options;
     }
-    const { html_depth, depth, json, vocabularies } = fields(value, [
+    const { page_bytes, html_depth, depth, json, vocabularies } = fields(value, [
+        'page_bytes',
         'html_depth',
         'depth',
         'json',
         'vocabularies',
     ]);
+    let limits = new Limits();
+    if (page_bytes !== undefined) {
+        limits = limits.pageBytes(number(page_bytes));
+    }
     if (html_depth !== undefined) {
-        options = options.htmlDepth(number(html_depth));
+        limits = limits.htmlDepth(number(html_depth));
     }
     if (depth !== undefined) {
-        options = options.depth(number(depth));
+        limits = limits.depth(number(depth));
     }
-    options = options.json(limits(json));
+    options = options.limits(limits.json(jsonLimits(json)));
     if (vocabularies !== undefined) {
         options = options.vocabularies(list(vocabularies).map(text));
     }
@@ -97,7 +104,7 @@ export function answer(input: Fields): unknown {
         }
         case 'script': {
             const { json, limits: given } = fields(rest, ['json', 'limits']);
-            const bounds = limits(given);
+            const bounds = jsonLimits(given);
             return {
                 text: scriptText(text(json), bounds),
                 element: script(text(json), bounds),

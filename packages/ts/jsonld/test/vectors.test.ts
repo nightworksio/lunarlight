@@ -9,7 +9,7 @@ test('every vector of every kind is answered', async () => {
     for (const part of ['read/', 'is/', 'duration/read/', 'duration/write/', 'script/']) {
         expect(all.some(({ path }) => path.startsWith(part))).toBe(true);
     }
-    expect(all.length).toBeGreaterThanOrEqual(114);
+    expect(all.length).toBeGreaterThanOrEqual(117);
     expect(await failures(all, answer)).toEqual([]);
 });
 

@@ -2,6 +2,7 @@
 // hold it to.
 import { inspect } from 'node:util';
 
+import { Limits as JsonLimits } from '@nightworksio/lunarlight-json';
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
@@ -14,7 +15,9 @@ import {
     Limits,
     MOST_SECONDS,
     Options,
+    PAGE_BYTES,
     PageStop,
+    STOP_KINDS,
     TYPE,
     VOCABULARIES,
     durationSays,
@@ -22,6 +25,7 @@ import {
     readDuration,
     script,
     scriptText,
+    stopSays,
     writeDuration,
 } from '../src/index.ts';
 import { unescape } from '../src/html/decode.ts';
@@ -37,32 +41,54 @@ test('every bound and every kind is the Rust crate’s', () => {
         DEPTH,
         DURATION_KINDS: DURATION_KINDS.map((kind) => [kind, durationSays(kind)]),
         HTML_DEPTH,
+        MOST_SECONDS: String(MOST_SECONDS),
+        PAGE_BYTES,
+        STOP_KINDS: STOP_KINDS.map((kind) => [kind, stopSays(kind)]),
         TYPE,
         VOCABULARIES,
     }).toEqual(tables('jsonld'));
+    // A stop says what its kind says, of the limit it passed.
+    for (const kind of STOP_KINDS) {
+        expect(new PageStop(kind, 0, 0).message).toBe(`${stopSays(kind)}, at byte 0`);
+    }
+});
+
+test('the limits are the crate’s own until set, and each is set alone', () => {
+    const limits = new Limits();
+    expect(limits.mostPageBytes()).toBe(10 * 1024 * 1024);
+    expect(limits.mostHtmlDepth()).toBe(512);
+    expect(limits.mostDepth()).toBe(6);
+    expect(limits.jsonLimits()).toEqual(new JsonLimits());
+    const json = new JsonLimits(10, 2);
+    const set = limits.pageBytes(100).htmlDepth(3).depth(0).json(json);
+    expect(set.mostPageBytes()).toBe(100);
+    expect(set.mostHtmlDepth()).toBe(3);
+    expect(set.mostDepth()).toBe(0);
+    expect(set.jsonLimits()).toBe(json);
+    expect(limits.mostDepth()).toBe(6);
+    const other = new Limits().depth(2);
+    expect(other.mostPageBytes()).toBe(PAGE_BYTES);
+    expect(other.mostHtmlDepth()).toBe(HTML_DEPTH);
+    expect(other.jsonLimits()).toEqual(new JsonLimits());
+    expect(new Limits().pageBytes(1).mostDepth()).toBe(DEPTH);
+    expect(new Limits().htmlDepth(1).mostPageBytes()).toBe(PAGE_BYTES);
+    expect(() => limits.depth(-1)).toThrow(RangeError);
+    expect(() => limits.htmlDepth(1.5)).toThrow(RangeError);
+    expect(() => limits.pageBytes(Number.NaN)).toThrow(RangeError);
+    expect(() => new Limits(-1)).toThrow(RangeError);
 });
 
 test('the options are the crate’s own until set, and each is set alone', () => {
     const options = new Options();
-    expect(options.mostHtmlDepth()).toBe(512);
-    expect(options.mostDepth()).toBe(6);
-    expect(options.jsonLimits()).toEqual(new Limits());
+    expect(options.readWithin()).toEqual(new Limits());
     expect(options.vocabularyIris()).toEqual(['https://schema.org/', 'http://schema.org/']);
-    const set = options
-        .htmlDepth(3)
-        .depth(0)
-        .json(new Limits(10, 2))
-        .vocabularies(['https://example.com/vocab#']);
-    expect(set.mostHtmlDepth()).toBe(3);
-    expect(set.mostDepth()).toBe(0);
-    expect(set.jsonLimits()).toEqual(new Limits(10, 2));
+    const limits = new Limits().htmlDepth(3).depth(0);
+    const set = options.limits(limits).vocabularies(['https://example.com/vocab#']);
+    expect(set.readWithin()).toBe(limits);
     expect(set.vocabularyIris()).toEqual(['https://example.com/vocab#']);
-    expect(options.mostDepth()).toBe(6);
-    const other = new Options().depth(2);
-    expect(other.mostHtmlDepth()).toBe(HTML_DEPTH);
-    expect(other.vocabularyIris()).toHaveLength(2);
-    expect(() => options.depth(-1)).toThrow(RangeError);
-    expect(() => options.htmlDepth(1.5)).toThrow(RangeError);
+    expect(options.readWithin()).toEqual(new Limits());
+    expect(new Options().limits(limits).vocabularyIris()).toHaveLength(2);
+    expect(new Options().vocabularies([]).readWithin()).toEqual(new Limits());
 });
 
 test('a type in a vocabulary is named by its name', () => {
@@ -180,20 +206,43 @@ test('a block the page ends in runs to its end', () => {
     expect(cut.stop).toBeUndefined();
 });
 
+/** The options that read a page at most `depth` deep. */
+const deep = (depth: number): Options => new Options().limits(new Limits().htmlDepth(depth));
+
+test('a page past its bytes is not read', () => {
+    // Seven bytes of UTF-8 in five characters.
+    const html = '\u00e9\u00e9<b>';
+    const short = (most: number): Options => new Options().limits(new Limits().pageBytes(most));
+    const page = read(html, short(6));
+    expect(page.blocks).toEqual([]);
+    expect(page.stop).toBeInstanceOf(PageStop);
+    expect([page.stop?.kind, page.stop?.at]).toEqual(['too_large', 6]);
+    expect(page.stop?.message).toBe('the page is larger than 6 bytes, at byte 6');
+    expect(read(html, short(7)).stop).toBeUndefined();
+    // The bound is held before the page is read, so a block in it is not found.
+    const block = `${OPEN}[1]</script>`;
+    expect(read(block, short(block.length - 1)).blocks).toEqual([]);
+    expect(read(block, short(block.length)).blocks).toHaveLength(1);
+    expect(read('', short(0)).stop).toBeUndefined();
+    // A lone half of a character is the three bytes of U+FFFD, as Rust holds it.
+    expect(read('\uD800', short(2)).stop?.kind).toBe('too_large');
+    expect(read('\uD800', short(3)).stop).toBeUndefined();
+});
+
 test('a page too deep, or cut in a tag, keeps what came before the stop', () => {
     const html = `${OPEN}[1]</script><div><div><div>${OPEN}[2]</script>`;
-    const page = read(html, new Options().htmlDepth(2));
+    const page = read(html, deep(2));
     expect(page.blocks).toHaveLength(1);
     expect(page.stop).toBeInstanceOf(PageStop);
     expect([page.stop?.kind, page.stop?.at]).toEqual(['too_deep', 57]);
-    expect(page.stop?.message).toBe('elements are nested deeper than 2, at byte 57');
-    expect(read(html, new Options().htmlDepth(3)).blocks).toHaveLength(1);
-    const whole = read(html, new Options().htmlDepth(4));
+    expect(page.stop?.message).toBe('the page nests its elements deeper than 2, at byte 57');
+    expect(read(html, deep(3)).blocks).toHaveLength(1);
+    const whole = read(html, deep(4));
     expect(whole.blocks).toHaveLength(2);
     expect(whole.stop).toBeUndefined();
     // A void element counts as deep as it is written, though it opens nothing.
-    expect(read('<div><img>', new Options().htmlDepth(1)).stop?.at).toBe(5);
-    expect(read('<div></div><img>', new Options().htmlDepth(1)).stop).toBeUndefined();
+    expect(read('<div><img>', deep(1)).stop?.at).toBe(5);
+    expect(read('<div></div><img>', deep(1)).stop).toBeUndefined();
     expect(texts(`<div>${OPEN}<div`)).toEqual(['<div']);
     const cut = read(`<div>${OPEN}</script><p`);
     expect(cut.blocks).toHaveLength(1);
@@ -278,7 +327,7 @@ test('the data are every object reached, arrays and graphs flattened', () => {
     expect(data.document(3)).toBeUndefined();
     const nested = `${OPEN}{"@type":"A","b":{"@type":"B","c":{"@type":"C"}}}</script>`;
     const at = (depth: number): readonly string[] =>
-        read(nested, new Options().depth(depth))
+        read(nested, new Options().limits(new Limits().depth(depth)))
             .data()
             .nodes()
             .flatMap((node) => node.types());
@@ -401,6 +450,6 @@ test('a script is written with every < escaped, and only from JSON', () => {
     expect(texts(script(json))).toEqual([text]);
     expect(scriptText('\uFEFF[1]')).toBe('[1]');
     expect(() => scriptText('{"a":1')).toThrow(JsonError);
-    expect(() => script('[[1]]', new Limits(64, 1))).toThrow(JsonError);
-    expect(() => scriptText('[1]', new Limits(2, 128))).toThrow(JsonError);
+    expect(() => script('[[1]]', new JsonLimits(64, 1))).toThrow(JsonError);
+    expect(() => scriptText('[1]', new JsonLimits(2, 128))).toThrow(JsonError);
 });
