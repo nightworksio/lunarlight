@@ -144,5 +144,10 @@ export function bcrypt(cost: number, salt: Uint8Array, password: Uint8Array): Ui
         out.setUint32(8 * pair + 4, right);
     });
     bytes.fill(0);
-    return new Uint8Array(out.buffer, 0, 23);
+    // The 24th byte is no part of the hash, but it was encrypted with the rest: it is wiped with
+    // the buffer once the 23 are copied out.
+    const encrypted = new Uint8Array(out.buffer);
+    const hash = encrypted.slice(0, 23);
+    encrypted.fill(0);
+    return hash;
 }
