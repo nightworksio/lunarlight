@@ -275,7 +275,9 @@ fn rules_but<'a>(deny: &'a str, lists: &[&str]) -> Vec<&'a str> {
         if lists.contains(&line) {
             within = true;
         }
-        if !within && !line.is_empty() && !line.starts_with('#') {
+        // A list with nothing in it is written on its one line.
+        let empty = line.strip_suffix(']').is_some_and(|open| lists.contains(&open));
+        if !within && !empty && !line.is_empty() && !line.starts_with('#') {
             lines.push(line);
         }
         if within && line == "]" {
@@ -286,8 +288,9 @@ fn rules_but<'a>(deny: &'a str, lists: &[&str]) -> Vec<&'a str> {
 }
 
 /// The PHP extension's `deny.toml` is the main one's, but for the second
-/// versions and the licences that ext-php-rs's build brings, each with its
-/// reason.
+/// versions and the licences that ext-php-rs's build brings, and the
+/// advisories each lockfile accepts, which name crates only one of them
+/// holds. Every entry of those lists carries its reason.
 #[test]
 fn the_php_extension_s_dependencies_are_held_to_the_same_rules() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -295,19 +298,24 @@ fn the_php_extension_s_dependencies_are_held_to_the_same_rules() {
     let php = std::fs::read_to_string(root.join(PHP).join("deny.toml")).expect("its deny.toml");
     let skip = "skip = [";
     let exceptions = "exceptions = [";
+    let ignore = "ignore = [";
     assert!(rules_but(&main, &[]).len() > 40);
     assert_eq!(
-        rules_but(&php, &[skip, exceptions]),
-        rules_but(&main, &[skip])
+        rules_but(&php, &[skip, exceptions, ignore]),
+        rules_but(&main, &[skip, ignore])
     );
-    let mut within = false;
-    for line in php.lines().map(str::trim) {
-        if line == skip {
-            within = true;
-        } else if line == "]" {
-            within = false;
-        } else if within {
-            assert!(line.contains('@') && line.contains("reason = "), "{line}");
+    for deny in [&main, &php] {
+        let mut within = None;
+        for line in deny.lines().map(str::trim) {
+            if line == skip || line == ignore {
+                within = Some(line);
+            } else if line == "]" {
+                within = None;
+            } else if within == Some(skip) {
+                assert!(line.contains('@') && line.contains("reason = "), "{line}");
+            } else if within == Some(ignore) {
+                assert!(line.contains("RUSTSEC-") && line.contains("reason = "), "{line}");
+            }
         }
     }
 }
