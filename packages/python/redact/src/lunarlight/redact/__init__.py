@@ -32,7 +32,7 @@ from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
 from lunarlight.secret import REDACTED, Secret, SecretText
-from lunarlight_native import Failed, Failure
+from lunarlight_native import Failed, Failure, Fault
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -112,7 +112,7 @@ def _rule(said: Failed) -> RuleError:
     )
 
 
-_KINDS: Final[Mapping[str, Callable[[Failed], Exception]]] = {
+_KINDS: Final[Mapping[str, Callable[[Failed], ValueError]]] = {
     "marker": _rule,
     "pattern": _rule,
     "known": _rule,
@@ -121,7 +121,7 @@ _KINDS: Final[Mapping[str, Callable[[Failed], Exception]]] = {
 }
 
 
-def _raised(failure: Failure) -> Exception:
+def _raised(failure: Failure) -> ValueError | Fault:
     return lunarlight_native.error(failure, _KINDS)
 
 
