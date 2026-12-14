@@ -388,7 +388,7 @@ test('a count is a whole number, and not negative, refused in the words of what 
     }
 });
 
-test('the bounds of Rust's 64-bit integers are those of 64 bits', () => {
+test("the bounds of Rust's 64-bit integers are those of 64 bits", () => {
     expect(MOST_U64).toBe(18_446_744_073_709_551_615n);
     expect(BigInt.asUintN(64, MOST_U64 + 1n)).toBe(0n);
     expect(LEAST_I64).toBe(-9_223_372_036_854_775_808n);
