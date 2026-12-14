@@ -215,7 +215,10 @@ fn decoded(mut text: &[u8], one: fn(&[u8]) -> Escaped<'_>) -> Vec<u8> {
     out
 }
 
-fn hex(digits: &[u8]) -> Option<u32> {
+/// The number `digits` write in hexadecimal, in either case; nothing where
+/// one is no hexadecimal digit. Every escape the crate reads that names a
+/// byte or a character by its number is read here.
+pub(crate) fn hex(digits: &[u8]) -> Option<u32> {
     digits.iter().try_fold(0_u32, |number, digit| {
         Some(
             number

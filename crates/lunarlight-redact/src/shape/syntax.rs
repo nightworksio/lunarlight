@@ -127,13 +127,6 @@ fn hex(byte: u8) -> String {
     format!(r"\x{byte:02X}")
 }
 
-/// The value of a hexadecimal digit.
-fn digit(byte: u8) -> Option<u8> {
-    char::from(byte)
-        .to_digit(16)
-        .and_then(|digit| u8::try_from(digit).ok())
-}
-
 /// What a backslash makes a sign: the ASCII signs, and no letter or digit.
 fn is_sign(byte: u8) -> bool {
     matches!(byte, b'!'..=b'/' | b':'..=b'@' | b'['..=b'`' | b'{'..=b'~')
@@ -432,12 +425,10 @@ impl Reader<'_> {
         let rest = self.rest();
         let escaped = rest.strip_prefix(b"\\");
         let found = match escaped {
-            Some([b'x', high, low, ..]) => digit(*high).zip(digit(*low)).map(|(high, low)| {
-                (
-                    Character::Byte(high.saturating_mul(16).saturating_add(low)),
-                    4,
-                )
-            }),
+            // Two hexadecimal digits name a byte, whatever they are.
+            Some([b'x', high, low, ..]) => crate::gate::hex(&[*high, *low])
+                .and_then(|value| u8::try_from(value).ok())
+                .map(|byte| (Character::Byte(byte), 4)),
             Some([letter, ..]) => class(*letter)
                 .map(|bytes| Character::Class(Box::new(bytes)))
                 .or_else(|| control(*letter).map(Character::Byte))
