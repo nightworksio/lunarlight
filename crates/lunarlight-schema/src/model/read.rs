@@ -118,9 +118,11 @@ fn stem(name: &str) -> &str {
 }
 
 /// One of the options of a union, with the fields written beside the union
-/// joined to its own.
+/// joined to its own, or the fields of the schema it is a `$ref` to.
 struct Branch {
-    id: usize,
+    /// The option's `description` or `title`, or else that of the schema
+    /// it is a `$ref` to.
+    doc: Option<String>,
     properties: Vec<(String, usize)>,
     required: Vec<String>,
     additional: Option<usize>,
@@ -380,17 +382,12 @@ impl Reader<'_> {
             if joined && own.reference.is_some() {
                 return Err(self.refused(id, keyword));
             }
-            // A type written beside a `$ref` says it twice, as it does
-            // anywhere else, and a tag read from the fields beside it would
-            // pass over what the reference says.
-            if own.reference.is_some()
-                && own
-                    .present
-                    .iter()
-                    .any(|key| *key != "$ref" && SHAPING.contains(key))
-            {
-                return Err(self.refused(*option, "$ref"));
-            }
+            let target = self.through(*option)?;
+            let Some(own) = self.schema.keywords(target) else {
+                branches.push(None);
+                continue;
+            };
+            let doc = self.doc(*option).or_else(|| self.doc(target));
             let mut properties = if joined {
                 keywords.properties.clone()
             } else {
@@ -409,7 +406,7 @@ impl Reader<'_> {
             };
             required.extend(own.required.iter().cloned());
             branches.push(Some(Branch {
-                id: *option,
+                doc,
                 properties,
                 required,
                 additional: own.additional_properties.or(if joined {
@@ -433,7 +430,7 @@ impl Reader<'_> {
                     let rest = self.rest(branch.additional)?;
                     variants.push(Variant {
                         value,
-                        doc: self.doc(branch.id),
+                        doc: branch.doc.clone(),
                         fields: Struct { fields, rest },
                     });
                 }
@@ -480,6 +477,33 @@ impl Reader<'_> {
         } else {
             one
         })
+    }
+
+    /// The schema the option `id` of a union stands for: itself, or where
+    /// it is only a `$ref`, the schema the reference reaches, followed for
+    /// as long as each is only a `$ref`. A tagged union is often written as
+    /// a `oneOf` of references to its variants, each of which holds the
+    /// tag, and the tag is read in what they reach. A type written beside
+    /// a `$ref` is refused, as it is anywhere else, so that a tag read from
+    /// it never passes over what the reference says.
+    ///
+    /// A schema that reaches itself through references alone is refused
+    /// as a cycle when it is read, so every chain ends.
+    fn through(&self, id: usize) -> Result<usize, Error> {
+        let mut reached = id;
+        while let Some(keywords) = self.schema.keywords(reached)
+            && let Some(reference) = keywords.reference
+        {
+            if keywords
+                .present
+                .iter()
+                .any(|key| *key != "$ref" && SHAPING.contains(key))
+            {
+                return Err(self.refused(reached, "$ref"));
+            }
+            reached = reference;
+        }
+        Ok(reached)
     }
 
     /// The string constant the schema `id` is, as `const` or a one-value

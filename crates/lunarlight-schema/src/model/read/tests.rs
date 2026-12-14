@@ -197,6 +197,97 @@ fn a_constant_two_branches_hold_tags_nothing_apart() {
 }
 
 #[test]
+fn a_tag_is_read_through_the_references_a_union_is_written_as() {
+    let model = model(
+        r##"{
+            "$defs": {
+                "Circle": {
+                    "type": "object",
+                    "properties": {"kind": {"const": "circle"}, "radius": {"type": "number"}},
+                    "required": ["kind", "radius"],
+                    "description": "A circle"
+                },
+                "Square": {
+                    "type": "object",
+                    "properties": {"kind": {"const": "square"}, "side": {"type": "number"}},
+                    "required": ["kind", "side"],
+                    "description": "Four sides"
+                },
+                "Boxed": {"$ref": "#/$defs/Square"},
+                "Shape": {"oneOf": [
+                    {"$ref": "#/$defs/Circle"},
+                    {"$ref": "#/$defs/Boxed", "description": "A square"},
+                    {"properties": {"kind": {"const": "dot"}}, "required": ["kind"]}
+                ]}
+            },
+            "$ref": "#/$defs/Shape"
+        }"##,
+    );
+    let number = Type::Number(None);
+    assert_eq!(
+        model.definition("Shape").unwrap().shape,
+        Shape::Tagged(Tagged {
+            tag: "kind".to_owned(),
+            variants: vec![
+                Variant {
+                    value: "circle".to_owned(),
+                    doc: Some("A circle".to_owned()),
+                    fields: Struct {
+                        fields: vec![field("radius", number.clone(), true)],
+                        rest: Rest::Open,
+                    },
+                },
+                Variant {
+                    value: "square".to_owned(),
+                    doc: Some("A square".to_owned()),
+                    fields: Struct {
+                        fields: vec![field("side", number, true)],
+                        rest: Rest::Open,
+                    },
+                },
+                Variant {
+                    value: "dot".to_owned(),
+                    doc: None,
+                    fields: Struct {
+                        fields: Vec::new(),
+                        rest: Rest::Open,
+                    },
+                },
+            ],
+        })
+    );
+    // Each variant's own type keeps its name, its tag among its fields.
+    let Shape::Struct(circle) = &model.definition("Circle").unwrap().shape else {
+        panic!("a struct");
+    };
+    assert_eq!(circle.fields.first().map(|field| &field.ty), Some(&words(&["circle"])));
+}
+
+#[test]
+fn a_union_of_references_that_tag_nothing_names_each() {
+    assert_eq!(
+        entry(
+            r##"{"oneOf": [{"$ref": "#/$defs/A"}, {"$ref": "#/$defs/B"}, {"$ref": "#/$defs/T"}],
+            "$defs": {"A": {"type": "string"}, "B": {"properties": {"x": {}}}, "T": true}}"##
+        ),
+        inline(Shape::Untagged(vec![named("A"), named("B"), named("T")]))
+    );
+    // A reference is followed only while it is all a schema says: one with
+    // a type beside it is refused where it is, and not read past to a tag.
+    assert_eq!(
+        refused(
+            r##"{"oneOf": [
+                {"$ref": "#/items"},
+                {"properties": {"kind": {"const": "b"}}, "required": ["kind"]}
+            ],
+            "items": {"$ref": "#/$defs/C", "type": "object"},
+            "$defs": {"C": {"properties": {"kind": {"const": "a"}}, "required": ["kind"]}}}"##
+        ),
+        ("unmodelled", "/items/$ref".to_owned(), Some("$ref".to_owned()))
+    );
+}
+
+#[test]
 fn fields_beside_a_branch_they_cannot_join_are_refused() {
     assert_eq!(
         refused(
