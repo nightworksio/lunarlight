@@ -124,6 +124,28 @@ fn a_name_that_cases_as_another_s_is_repeated() {
         refused(Operation::get("ShowNote", "/other")),
         (Kind::Repeated, "ShowNote".to_owned())
     );
+    // Snake case parts them, and camel case writes both `listV2`.
+    let listed = notes()
+        .with(Operation::get("list v2", "/v2"))
+        .unwrap()
+        .with(Operation::get("list v 2", "/v-2"));
+    assert_eq!(
+        listed
+            .map(|_| ())
+            .map_err(|error| (error.reason(), error.at().to_owned())),
+        Err((Kind::Repeated, "list v 2".to_owned()))
+    );
+    // PHP reads a method's name in any case.
+    let cased = notes()
+        .with(Operation::get("getAbC", "/abc"))
+        .unwrap()
+        .with(Operation::get("getABc", "/a-bc"));
+    assert_eq!(
+        cased
+            .map(|_| ())
+            .map_err(|error| (error.reason(), error.at().to_owned())),
+        Err((Kind::Repeated, "getABc".to_owned()))
+    );
 }
 
 #[test]
@@ -186,6 +208,10 @@ fn a_parameter_of_no_word_named_body_or_named_twice_is_refused() {
                 .query("tag", true)
         ),
         (Kind::Parameter, "tag".to_owned())
+    );
+    assert_eq!(
+        refused(Operation::get("list", "/list/{user_2fa}").query("user2fa", false)),
+        (Kind::Parameter, "user2fa".to_owned())
     );
 }
 

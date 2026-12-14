@@ -102,6 +102,10 @@ fn a_name_a_parameter_s_name_and_a_status_change_breaks_none() {
     );
     let cased = contract([Operation::get("Show", "/notes/{id}").answers::<Note>(200)]);
     assert_eq!(changes(&before, &cased), Vec::<(String, &str, bool)>::new());
+    // `list v 2` read back from its operationId, `listV2`, is one name.
+    let spaced = contract([Operation::get("list v 2", "/v2")]);
+    let read = contract([Operation::get("listV2", "/v2")]);
+    assert_eq!(changes(&spaced, &read), Vec::<(String, &str, bool)>::new());
 }
 
 #[test]

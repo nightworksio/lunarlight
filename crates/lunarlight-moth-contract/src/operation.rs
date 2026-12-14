@@ -1,6 +1,8 @@
 //! One route of the contract: its method, its template, the query it reads,
 //! the type of its body and of its answer.
 
+use lunarlight_codegen::words;
+
 use crate::typed::{Typed, Types};
 
 /// A method an operation is called with: each one `OpenAPI` names.
@@ -280,6 +282,18 @@ impl Operation {
     pub fn answer(&self) -> Option<&str> {
         self.answer.as_deref()
     }
+}
+
+/// `name` as its words, each in lower case, joined with nothing: what
+/// tells two names apart in every client. Snake case would part `list v2`
+/// from `list v 2`, which camel case writes alike as `listV2`, and PHP
+/// reads a method's name in any case, so two names whose words fold to one
+/// text are one name.
+pub(crate) fn folded(name: &str) -> String {
+    words(name)
+        .iter()
+        .map(|word| word.to_ascii_lowercase())
+        .collect()
 }
 
 /// `template` with each parameter's name left out, `/notes/{}`: two

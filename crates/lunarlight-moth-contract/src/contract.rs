@@ -1,13 +1,13 @@
 //! The contract: each operation, and the types they read and answer with,
 //! read as one schema of types.
 
-use lunarlight_codegen::{Casing, Language, Place, words};
+use lunarlight_codegen::{Casing, Language, Place};
 use lunarlight_http::PathTemplate;
 use lunarlight_json::{New, Options, parse};
 use lunarlight_schema::{Model, Schema, Shape};
 
 use crate::error::{Error, Kind};
-use crate::operation::{Operation, shape};
+use crate::operation::{Operation, folded, shape};
 use crate::typed::Types;
 
 /// Where a schema names another type of the contract: the `$defs` of the
@@ -133,14 +133,14 @@ impl Contract {
     /// not ones the contract takes beside the operations it holds.
     fn check(&self, operation: &Operation) -> Result<(), Error> {
         let name = &operation.name;
-        if words(name).is_empty() || Casing::Camel.of(name) == CONSTRUCTOR {
+        let called = folded(name);
+        if called.is_empty() || called == CONSTRUCTOR {
             return Err(Error::new(Kind::Name, name));
         }
-        let called = Casing::Snake.of(name);
         if self
             .operations
             .iter()
-            .any(|other| Casing::Snake.of(&other.name) == called)
+            .any(|other| folded(&other.name) == called)
         {
             return Err(Error::new(Kind::Repeated, name));
         }
@@ -163,10 +163,10 @@ impl Contract {
             .parameters()
             .chain(operation.query.iter().map(|query| query.name.as_str()));
         for parameter in names {
-            if words(parameter).is_empty() {
+            let called = folded(parameter);
+            if called.is_empty() {
                 return Err(Error::new(Kind::Name, parameter));
             }
-            let called = Casing::Snake.of(parameter);
             if called == BODY || seen.contains(&called) {
                 return Err(Error::new(Kind::Parameter, parameter));
             }

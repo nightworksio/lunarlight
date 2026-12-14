@@ -27,11 +27,10 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use lunarlight_codegen::Casing;
 use lunarlight_schema::{Model, Rest, Shape, Struct, Type, What, compare};
 
 use crate::contract::Contract;
-use crate::operation::{Operation, shape};
+use crate::operation::{Operation, folded, shape};
 
 /// What changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -243,7 +242,7 @@ fn operation(
     now: &Operation,
     push: &mut impl FnMut(String, Change, bool),
 ) {
-    if Casing::Snake.of(&was.name) != Casing::Snake.of(&now.name) {
+    if folded(&was.name) != folded(&now.name) {
         push(at.to_owned(), Change::Renamed, false);
     }
     let body = format!("{at} body");
