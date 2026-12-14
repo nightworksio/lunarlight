@@ -28,6 +28,9 @@ lunarlight-moth = { workspace = true, features = ["schedule"] }
 # The boxed future of a try's work and of a run, which every port's twin
 # answers.
 lunarlight-port.workspace = true
+# The gate that has the steps of a run renew its lease one at a time,
+# with no runtime.
+lunarlight-pace.workspace = true
 # Each error explained, with the `problem` feature.
 lunarlight-problem = { workspace = true, optional = true }
 # The draws that spread a wait.

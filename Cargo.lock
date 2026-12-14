@@ -2867,6 +2867,7 @@ dependencies = [
  "lunarlight-backoff",
  "lunarlight-clock",
  "lunarlight-moth",
+ "lunarlight-pace",
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-rand",

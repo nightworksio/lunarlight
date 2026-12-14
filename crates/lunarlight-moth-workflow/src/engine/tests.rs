@@ -371,33 +371,57 @@ fn a_runner_that_finds_the_instance_changed_once_it_holds_the_lease_leaves_it() 
     assert_eq!(*log.lock().unwrap(), ["charge 1", "ship 1"]);
 }
 
+/// The tests' workflow of one step, the charge, whose work logs its try's
+/// key, moves the clock past the lease, and does what `meanwhile` does.
+fn slow(log: &Log, clock: &FakeClock, meanwhile: impl Fn() + Send + Sync + 'static) -> Workflows {
+    let (log, clock, meanwhile) = (Arc::clone(log), clock.clone(), Arc::new(meanwhile));
+    let body = move |steps: Steps, _: String| {
+        let (log, clock, meanwhile) = (Arc::clone(&log), clock.clone(), Arc::clone(&meanwhile));
+        async move {
+            let charge = move |attempt: Attempt| {
+                log.lock()
+                    .unwrap()
+                    .push(format!("charge {}", attempt.key()));
+                clock.advance(LEASE);
+                meanwhile();
+                std::future::ready(Ok::<String, Failure>(String::new()))
+            };
+            steps.run("charge", TRIES, charge).await?;
+            Ok(())
+        }
+    };
+    Workflows::new()
+        .with(Workflow::new(Flow::new(name()), body))
+        .unwrap()
+}
+
 #[test]
-fn a_runner_whose_lease_ran_out_while_a_step_worked_records_nothing_and_another_goes_on() {
+fn a_step_that_outlasts_the_lease_is_recorded_where_nobody_took_it_over() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let slow = slow(&log, &shared.clock, || ());
+    let came = answered(engine.run(&slow, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Done));
+    assert_eq!(*log.lock().unwrap(), ["charge orders/o-1/charge-1/1"]);
+    assert_eq!(shared.keys(), ["moth-workflow|orders|done|o-1"]);
+}
+
+#[test]
+fn a_runner_whose_lease_was_taken_over_while_a_step_worked_records_nothing_and_another_goes_on() {
     let (shared, log) = (Shared::new(), Log::default());
     let (one, other) = (shared.engine("a"), shared.engine("b"));
     started(&one, "o-1");
-    // The charge takes longer than the lease: its runner's lease runs out
-    // by its own clock while it works.
-    let slow = {
-        let (log, clock) = (Arc::clone(&log), shared.clock.clone());
-        let body = move |steps: Steps, _: String| {
-            let (log, clock) = (Arc::clone(&log), clock.clone());
-            async move {
-                let charge = move |attempt: Attempt| {
-                    log.lock()
-                        .unwrap()
-                        .push(format!("charge {}", attempt.key()));
-                    clock.advance(LEASE);
-                    std::future::ready(Ok::<String, Failure>(String::new()))
-                };
-                steps.run("charge", TRIES, charge).await?;
-                Ok(())
-            }
-        };
-        Workflows::new()
-            .with(Workflow::new(Flow::new(name()), body))
-            .unwrap()
+    // The charge takes longer than the lease, and another runner takes the
+    // lease over while it works.
+    let taken = {
+        let leases = Arc::clone(&one.leases);
+        move || {
+            let taken = answered(leases.lease("orders/o-1").take("b/0")).unwrap();
+            assert!(matches!(taken, Ok(Taken::Held(_))));
+        }
     };
+    let slow = slow(&log, &shared.clock, taken);
     let lost = answered(one.run(&slow, &name(), &id("o-1"))).unwrap();
     assert_eq!(lost, Ok(Came::Elsewhere));
     assert_eq!(
@@ -407,8 +431,9 @@ fn a_runner_whose_lease_ran_out_while_a_step_worked_records_nothing_and_another_
             "moth-workflow|orders|instances|o-1"
         ]
     );
-    // The other runner takes the lapsed lease over and does the charge
-    // again, under the same key: work done at least once is keyed by it.
+    // Once that lease lapses, the other runner does the charge again,
+    // under the same key: work done at least once is keyed by it.
+    shared.clock.advance(LEASE);
     let workflows = workflows(&log, Duration::ZERO, None);
     assert_eq!(
         answered(other.run(&workflows, &name(), &id("o-1"))).unwrap(),
@@ -416,6 +441,116 @@ fn a_runner_whose_lease_ran_out_while_a_step_worked_records_nothing_and_another_
     );
     let key = "charge orders/o-1/charge-1/1";
     assert_eq!(*log.lock().unwrap(), [key, "charge 1", "ship 1"]);
+}
+
+/// A future that is not ready the first time it is polled, and asks to be
+/// polled again.
+#[derive(Default)]
+struct Yield(bool);
+
+impl Future for Yield {
+    type Output = ();
+
+    fn poll(
+        mut self: std::pin::Pin<&mut Self>,
+        context: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<()> {
+        if self.0 {
+            return std::task::Poll::Ready(());
+        }
+        self.0 = true;
+        context.waker().wake_by_ref();
+        std::task::Poll::Pending
+    }
+}
+
+/// A store whose every write waits a turn before it is made, as a store
+/// over the network does, so that steps that run at once interleave.
+struct Yielding(Arc<FakeKv>);
+
+impl Kv for Yielding {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        self.0.get(key).await
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        Yield::default().await;
+        self.0.set_if(key, value, expected).await
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.0.delete_if(key, expected).await
+    }
+
+    async fn list(&self, prefix: &[String]) -> Result<Vec<lunarlight_store::Pair>, StoreError> {
+        self.0.list(prefix).await
+    }
+}
+
+/// Both futures, polled in turn until each answers.
+async fn both<A: Future, B: Future>(one: A, two: B) -> (A::Output, B::Output) {
+    let (mut one, mut two) = (Box::pin(one), Box::pin(two));
+    let (mut first, mut second) = (None, None);
+    std::future::poll_fn(move |context| {
+        if first.is_none()
+            && let std::task::Poll::Ready(answer) = one.as_mut().poll(context)
+        {
+            first = Some(answer);
+        }
+        if second.is_none()
+            && let std::task::Poll::Ready(answer) = two.as_mut().poll(context)
+        {
+            second = Some(answer);
+        }
+        match (first.take(), second.take()) {
+            (Some(first), Some(second)) => std::task::Poll::Ready((first, second)),
+            (one, two) => {
+                (first, second) = (one, two);
+                std::task::Poll::Pending
+            }
+        }
+    })
+    .await
+}
+
+#[test]
+fn steps_that_run_at_once_renew_the_lease_in_turn_and_keep_it() {
+    let (shared, log) = (Shared::new(), Log::default());
+    started(&shared.engine("a"), "o-1");
+    let yielding = Yielding(Arc::clone(&shared.kv));
+    let random = FakeRandom::seeded(1);
+    let engine = Engine::new(yielding, shared.clock.clone(), random, "a", LEASE).unwrap();
+    let at_once = {
+        let log = Arc::clone(&log);
+        let body = move |steps: Steps, _: String| {
+            let log = Arc::clone(&log);
+            async move {
+                let (charge, reserve) = both(
+                    steps.run("charge", TRIES, logged(&log, "charge", None)),
+                    steps.run("reserve", TRIES, logged(&log, "reserve", None)),
+                )
+                .await;
+                charge?;
+                reserve?;
+                Ok(())
+            }
+        };
+        Workflows::new()
+            .with(Workflow::new(Flow::new(name()), body))
+            .unwrap()
+    };
+    let (name, o_1) = (name(), id("o-1"));
+    let mut run = Box::pin(engine.run(&at_once, &name, &o_1));
+    let came = (0..100).find_map(|_| polled(&mut run));
+    assert_eq!(came, Some(Ok(Came::Done)));
+    let mut done = log.lock().unwrap().clone();
+    done.sort();
+    assert_eq!(done, ["charge 1", "reserve 1"]);
 }
 
 #[test]

@@ -16,10 +16,12 @@
 //! one, by the workflow's name and the id.
 
 use std::fmt;
+use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use lunarlight_clock::Clock;
+use lunarlight_pace::Gate;
 use lunarlight_rand::Random;
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_store::{Held, Kv, Leases, NoLifetime, StoreError, Taken, Versionstamp};
@@ -31,9 +33,10 @@ use crate::stop::{Stop, StopKind};
 use crate::workflow::Workflows;
 
 /// How long a runner's lease on an instance holds, unless the engine is
-/// made with another: five minutes, well beyond the step that takes
-/// longest, since the lease is renewed before each step and not during
-/// one.
+/// made with another: five minutes, well beyond most steps, since the
+/// lease is renewed before each step's work and before its record, and
+/// not during the work, so that a runner that stops leaves its instance
+/// to another within a lifetime.
 pub const LIFETIME: Duration = Duration::from_mins(5);
 
 /// How many runners in a row may stop while they run an instance before
@@ -199,15 +202,19 @@ impl Ran {
 /// # A step, a restart and a lost lease
 ///
 /// A run takes the instance's lease, replays the steps recorded, and
-/// renews the lease before each step's work. A step's record is written
-/// once, while the lease holds by the runner's clock: a runner that finds
-/// its lease lost or run out when the work is done records nothing,
-/// stops, and leaves the instance to the runner that took it over, which
-/// does the step's work again. So a step's work is done at least once and
-/// may be done twice, and work that must not be is keyed by the try's
+/// renews the lease before each step's work and again before its record,
+/// each renewal a compare and swap of the lease as the run last left it,
+/// one at a time for steps that run at once. A step's record is written
+/// once, and only after such a renewal: a step that took longer than the
+/// lifetime is recorded all the same where nobody took the lease over,
+/// and a runner whose lease was taken over records nothing, stops, and
+/// leaves the instance to the runner that took it, which does the step's
+/// work again. So a step's work is done at least once and may be done
+/// twice, and work that must not be is keyed by the try's
 /// [`Attempt::key`](crate::Attempt::key). The lifetime is chosen well
-/// beyond the longest step, so that this is the rare case of a runner
-/// that stopped, or a clock that jumped.
+/// beyond most steps, so that this is the rare case of a runner that
+/// stopped, or a step that outlasted its lease while another runner was
+/// looking.
 ///
 /// A runner that stops while it holds the lease leaves it to lapse, and
 /// the next takes it over; one that lapsed [`MOST_LAPSES`] times in a row
@@ -416,14 +423,19 @@ where
                 work: work.clone(),
                 steps: key(workflow.as_str(), "steps", id.as_str()),
                 held: Mutex::new(Some(held)),
+                turn: Gate::new(NonZeroUsize::MIN),
             });
             let journal = Arc::clone(&ledger);
             let random = Arc::clone(&self.random);
             let ran = workflows
                 .run(workflow, id, &kept.input, journal, random)
                 .await;
-            let Some(held) = ledger.holding() else {
-                return Ok(Came::Elsewhere);
+            // What the run came to is written only where the lease is
+            // still this run's: one taken over is the other runner's to end.
+            let held = match ledger.renewed().await {
+                Ok(held) => held,
+                Err(stop) if stop.reason() == StopKind::Lost => return Ok(Came::Elsewhere),
+                Err(stop) => return Err(stop),
             };
             let came = match ran {
                 Ok(()) => self.finished(workflow, id, &at, found.versionstamp).await,
@@ -644,6 +656,10 @@ struct Ledger<K, C> {
     steps: Vec<String>,
     /// The lease as it was last taken or renewed, `None` once it was lost.
     held: Mutex<Option<Held>>,
+    /// One renewal at a time. Steps run at once each renew the lease, and
+    /// a renewal of the lease as it was before another renewed it would
+    /// find it moved, and take the run's own lease for lost.
+    turn: Gate,
 }
 
 impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Ledger<K, C> {
@@ -654,14 +670,12 @@ impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Ledger<K, C> {
         key
     }
 
-    /// The lease, where it still holds by the clock.
-    fn holding(&self) -> Option<Held> {
-        let held = self
-            .held
+    /// The lease as the run last left it, `None` once it was lost.
+    fn held(&self) -> Option<Held> {
+        self.held
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .clone()?;
-        (held.until() > self.clock.now()).then_some(held)
+            .clone()
     }
 
     /// Keeps `held` as the lease, or `None` where it was lost.
@@ -669,28 +683,23 @@ impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Ledger<K, C> {
         *self.held.lock().unwrap_or_else(PoisonError::into_inner) = held;
     }
 
-    /// The lease, where it still holds: lost, and kept so, where it does
-    /// not.
-    fn holds(&self) -> Result<Held, Stop> {
-        self.holding().ok_or_else(|| {
-            self.keep(None);
-            Stop::lost()
-        })
-    }
-
-    /// Renews the lease, before a step's work.
-    async fn renewed(&self) -> Result<(), Stop> {
-        let held = self.holds()?;
+    /// The lease, renewed for a lifetime from now where it is still as
+    /// the run left it: by the store, and not the clock, so that a lease
+    /// past its time that nobody took over is still the run's. A lease
+    /// taken over, or lost before, is lost, and kept so.
+    async fn renewed(&self) -> Result<Held, Stop> {
+        let _turn = self.turn.enter().await;
+        let held = self.held().ok_or_else(Stop::lost)?;
         let lease = self.leases.lease(&self.work);
         let renewed = lease.renew(&held).await.map_err(Stop::unreached)?;
-        let lost = renewed.is_none();
-        self.keep(renewed);
-        if lost { Err(Stop::lost()) } else { Ok(()) }
+        self.keep(renewed.clone());
+        renewed.ok_or_else(Stop::lost)
     }
 
-    /// Writes `record` at `key`, once and while the lease holds.
+    /// Writes `record` at `key`, once, and only once the lease was renewed
+    /// as the run left it.
     async fn written(&self, key: &[String], record: Vec<u8>) -> Result<(), Stop> {
-        self.holds()?;
+        self.renewed().await?;
         let written = self
             .kv
             .set_if(key, record, None)
