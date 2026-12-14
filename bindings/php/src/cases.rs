@@ -9,10 +9,13 @@
 //! name, as `#[php_enum]` reads a case PHP hands over, and its arguments as
 //! ext-php-rs reads a function's.
 
+#[cfg(any(feature = "locale", feature = "webhook"))]
 use ext_php_rs::args::Arg;
 use ext_php_rs::builders::{EnumBuilder, FunctionBuilder};
 use ext_php_rs::class::RegisteredClass;
-use ext_php_rs::convert::{FromZendObject, FromZval, IntoZval};
+#[cfg(any(feature = "locale", feature = "webhook"))]
+use ext_php_rs::convert::FromZval;
+use ext_php_rs::convert::{FromZendObject, IntoZval};
 use ext_php_rs::enum_::RegisteredEnum;
 use ext_php_rs::exception::{PhpException, PhpResult};
 use ext_php_rs::flags::MethodFlags;
@@ -21,6 +24,7 @@ use ext_php_rs::zend::ExecuteData;
 
 use crate::failure;
 
+#[cfg(any(feature = "cbor", feature = "webhook"))]
 /// Registers the enum `T`, with its cases and `methods`, each a method of
 /// its cases.
 ///
@@ -78,6 +82,7 @@ pub(crate) fn this<T: RegisteredEnum>(call: &mut ExecuteData) -> PhpResult<T> {
     case.ok_or(none)
 }
 
+#[cfg(any(feature = "locale", feature = "webhook"))]
 /// What `argument`, the parameter `name`, was given, as `T`.
 ///
 /// # Errors
@@ -90,6 +95,7 @@ pub(crate) fn given<'a, T: FromZval<'a>>(argument: &'a mut Arg<'_>, name: &str) 
         .ok_or_else(|| invalid(name))
 }
 
+#[cfg(any(feature = "locale", feature = "webhook"))]
 /// What `argument`, the parameter `name`, was given, as `T`, or nothing
 /// where it was left out or given `null`.
 ///
@@ -108,6 +114,7 @@ pub(crate) fn maybe<'a, T: FromZval<'a>>(
     }
 }
 
+#[cfg(any(feature = "locale", feature = "webhook"))]
 /// The `TypeError` ext-php-rs throws for an argument of another type.
 pub(crate) fn invalid(name: &str) -> PhpException {
     PhpException::new(

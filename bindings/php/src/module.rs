@@ -11,6 +11,8 @@ use ext_php_rs::prelude::*;
 #[php_module]
 pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = module.name("lunarlight").startup_function(startup);
+    #[cfg(feature = "cbor")]
+    let module = crate::cbor::register(module);
     #[cfg(feature = "clock")]
     let module = crate::clock::register(module);
     #[cfg(feature = "locale")]
@@ -38,6 +40,8 @@ extern "C" fn startup(kind: i32, module_number: i32) -> i32 {
     let steps: &[fn() -> ext_php_rs::error::Result<()>] = &[
         #[cfg(any(feature = "messageformat", feature = "statement"))]
         exceptions,
+        #[cfg(feature = "cbor")]
+        crate::cbor::startup,
         #[cfg(feature = "locale")]
         crate::locale::startup,
         #[cfg(feature = "secret")]

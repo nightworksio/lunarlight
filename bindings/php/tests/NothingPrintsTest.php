@@ -7,6 +7,12 @@ namespace Lunarlight\Native\Tests;
 use Closure;
 use DateTimeImmutable;
 use Exception;
+use Lunarlight\Cbor\CborError;
+use Lunarlight\Cbor\Document;
+use Lunarlight\Cbor\Entries;
+use Lunarlight\Cbor\Integer;
+use Lunarlight\Cbor\Item;
+use Lunarlight\Cbor\Limits;
 use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Clock\SystemClock;
 use Lunarlight\Locale\Fault;
@@ -86,6 +92,24 @@ final class NothingPrintsTest extends TestCase
         $token = self::idToken();
 
         return [
+            // cbor
+            CborError::class => [
+                static fn(): object => self::thrown(static fn(): mixed => Document::read(self::cbor() . "\x00")),
+                self::SHOWN,
+            ],
+            Limits::class => [static fn(): object => new Limits(), self::SHOWN],
+            Document::class => [static fn(): object => Document::read(self::cbor()), self::SHOWN],
+            Item::class => [static fn(): object => Document::read(self::cbor())->root(), self::SHOWN],
+            Entries::class => [
+                static fn(): object => self::present(
+                    Document::read("\xA1" . self::cbor() . self::cbor())->root()->map(),
+                ),
+                self::SHOWN,
+            ],
+            Integer::class => [
+                static fn(): object => self::present(Document::read("\x00")->root()->integer()),
+                self::SHOWN,
+            ],
             // clock
             SystemClock::class => [static fn(): object => new SystemClock(), self::SHOWN],
             StoppedClock::class => [
@@ -468,6 +492,28 @@ final class NothingPrintsTest extends TestCase
     }
 
     /** The key's DER: the identifier of Ed25519 in PKCS #8, then its 32 bytes of seed. */
+    /**
+     * `object`, which a test makes sure is there.
+     *
+     * @template T of object
+     *
+     * @param ?T $object
+     *
+     * @return T
+     */
+    private static function present(?object $object): object
+    {
+        self::assertNotNull($object);
+
+        return $object;
+    }
+
+    /** {@see self::SECRET} as a CBOR text: its head, a text of its length, and its bytes. */
+    private static function cbor(): string
+    {
+        return \chr(0x60 + \strlen(self::SECRET)) . self::SECRET;
+    }
+
     private static function der(): string
     {
         return hex2bin('302e020100300506032b657004220420') . str_pad(self::SHOWN, 32, '.');

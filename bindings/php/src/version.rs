@@ -9,6 +9,8 @@ use ext_php_rs::constant::IntoConst;
 
 /// The components this build carries, by the name in their constant.
 const COMPONENTS: &[&str] = &[
+    #[cfg(feature = "cbor")]
+    "CBOR",
     #[cfg(feature = "clock")]
     "CLOCK",
     #[cfg(feature = "locale")]

@@ -1313,6 +1313,7 @@ dependencies = [
  "ext-php-rs",
  "jiff",
  "lunarlight-bridge",
+ "lunarlight-cbor",
  "lunarlight-clock",
  "lunarlight-secret",
  "serde",

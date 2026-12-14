@@ -23,8 +23,12 @@ use crate::held::held;
 /// before its cap is raised.
 const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/cases.rs", 200),
+    ("bindings/php/src/cbor/error.rs", 250),
+    ("bindings/php/src/cbor/item.rs", 350),
+    ("bindings/php/src/cbor/mod.rs", 300),
     ("bindings/php/src/clock.rs", 250),
     ("bindings/php/src/entries.rs", 150),
+    ("bindings/php/src/enumeration.rs", 150),
     ("bindings/php/src/failure.rs", 350),
     ("bindings/php/src/interface.rs", 150),
     ("bindings/php/src/json.rs", 200),

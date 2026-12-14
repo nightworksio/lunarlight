@@ -330,7 +330,7 @@ wraps a crate, called as the crate calls its port.
 | `config`, `sse`, `yaml` | package | no | no | Text read where the application is: a configuration a person wrote, read once or edited a value at a time, or an event stream, read a chunk at a time. Each package answers the vectors with its own code, and neither binding carries them. |
 | `ip` | package | no | no | Addresses and ranges, a few bytes read for each request or each entry of a list, which crossing into a binding costs more than. |
 | `named` | package | no | no | A tool refuses a name it does not know with the name that was meant, once for each mistake, which crossing into a binding costs more than. The macro that finds a name in a closed set is Rust's alone. |
-| `cbor` | package | no | no | A passkey's key, an attestation or an extension is a few kilobytes read once for each ceremony, which crossing into a binding costs more than. |
+| `cbor` | package | yes | no | A passkey's key, an attestation or an extension is a few kilobytes read once for each ceremony, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `bytes` | package | no | no | A structure's bytes read big-endian are a few bytes read once for each structure, which crossing into a binding costs more than. The package of that name is what the other packages share, internal to them, and reads a structure with `ByteReader`, which refuses through the caller's own refusal. |
 | `calendar` | package | no | no | A date is three numbers, counted once for each date read, checked or stepped through, which crossing into a binding costs more than. |
 | `units` | package | no | no | A size, a length of time or a rate is a number and a unit, a few bytes read or written for each limit or each figure shown, which crossing into a binding costs more than. |
@@ -360,8 +360,8 @@ Each feature of the module has a size budget, gzipped, and
 #### PHP: `bindings/php`
 
 - `ext-lunarlight`, built with `ext-php-rs`. Cargo features pick the
-  components compiled in (`secret`, `clock`, `redact`, `webhook`,
-  `statement`, `locale`, `messageformat`) and the parts of one
+  components compiled in (`secret`, `clock`, `cbor`, `redact`,
+  `webhook`, `statement`, `locale`, `messageformat`) and the parts of one
   (`webhook-sign`), with one per layer (`base`, `values`, `engines`) that
   turns on the components of that layer it carries; the default is all of
   them. PHP ^8.4.

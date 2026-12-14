@@ -134,6 +134,7 @@ pub(crate) fn thrown() -> PhpException {
 }
 
 #[cfg(any(
+    feature = "cbor",
     feature = "clock",
     feature = "locale",
     feature = "messageformat",
@@ -174,6 +175,7 @@ pub(crate) fn type_error(message: impl Into<String>) -> PhpException {
 }
 
 #[cfg(any(
+    feature = "cbor",
     feature = "clock",
     feature = "messageformat",
     feature = "redact",

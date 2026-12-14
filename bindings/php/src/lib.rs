@@ -2,6 +2,8 @@
 //!
 //! Each component is behind a feature of its own name (SPEC 2.3):
 //!
+//! - `cbor`: CBOR read in the one canonical form CTAP2 writes it, within
+//!   bounds;
 //! - `clock`: the interface a component is told the time through, the
 //!   host's clock, and one that stands still for a test;
 //! - `secret`: a secret, a text with secrets in it, and the withholder that
@@ -21,7 +23,7 @@
 //! no engine. A port only PHP can answer, an application's functions or the
 //! store a delivery is accepted once by, is asked through the bridge's
 //! question loop, and answered by the callable or the object PHP handed
-//! over. A component the extension alone carries, as `secret` or `clock`, is
+//! over. A component the extension alone carries, as `secret`, `cbor` or `clock`, is
 //! glue over its crate, which calls what PHP handed over as it calls its own
 //! port.
 //!
@@ -47,18 +49,24 @@
 //! principle 6). It holds it only where PHP's memory is read without a
 //! safe wrapper, and every block says why that is sound.
 
-#[cfg(any(feature = "locale", feature = "webhook"))]
+#[cfg(any(feature = "cbor", feature = "locale", feature = "webhook"))]
 mod cases;
+#[cfg(feature = "cbor")]
+mod cbor;
 #[cfg(feature = "clock")]
 mod clock;
 #[cfg(any(
+    feature = "cbor",
     feature = "locale",
     feature = "redact",
     feature = "secret",
     feature = "webhook"
 ))]
 mod entries;
+#[cfg(feature = "cbor")]
+mod enumeration;
 #[cfg(any(
+    feature = "cbor",
     feature = "clock",
     feature = "locale",
     feature = "messageformat",
@@ -91,7 +99,12 @@ mod redact;
 mod secret;
 #[cfg(feature = "statement")]
 mod statement;
-#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
+#[cfg(any(
+    feature = "cbor",
+    feature = "locale",
+    feature = "redact",
+    feature = "webhook"
+))]
 mod thrown;
 #[cfg(any(feature = "clock", feature = "webhook"))]
 mod time;

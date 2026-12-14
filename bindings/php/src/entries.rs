@@ -18,7 +18,7 @@ pub(crate) fn runtime_exception() -> &'static ClassEntry {
     unsafe { registered(spl_ce_RuntimeException) }
 }
 
-#[cfg(any(feature = "locale", feature = "redact"))]
+#[cfg(any(feature = "cbor", feature = "locale", feature = "redact"))]
 /// SPL's `InvalidArgumentException`, for a refusal of what a caller handed
 /// over.
 pub(crate) fn invalid_argument_exception() -> &'static ClassEntry {
@@ -71,7 +71,7 @@ pub(crate) unsafe fn registered(entry: *mut ClassEntry) -> &'static ClassEntry {
 unsafe extern "C" {
     #[cfg(any(feature = "redact", feature = "webhook"))]
     static spl_ce_RuntimeException: *mut ClassEntry;
-    #[cfg(any(feature = "locale", feature = "redact"))]
+    #[cfg(any(feature = "cbor", feature = "locale", feature = "redact"))]
     static spl_ce_InvalidArgumentException: *mut ClassEntry;
     #[cfg(feature = "redact")]
     static spl_ce_OverflowException: *mut ClassEntry;

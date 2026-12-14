@@ -14,15 +14,15 @@ composer require nightworksio/lunarlight
 ## What it declares
 
 `stubs/` holds a file for each component the extension carries: `secret`,
-`clock`, `redact`, `webhook`, `statement`, `locale` and `messageformat`.
-Each declares the classes the extension registers for that component under
-their final names, `Lunarlight\<Component>\`, but for those of `redact`,
-`webhook`, `statement`, `locale` and `messageformat` that are no enum,
-exception or interface, which are under `Lunarlight\Native\<Component>\`. A
-plain value an object holds is a `readonly` property, which the extension
-serves by a getter; what may hold a credential is behind a method, and every
-parameter that may carry one is a `SensitiveParameter`. The extension's
-README lists each class.
+`clock`, `cbor`, `redact`, `webhook`, `statement`, `locale` and
+`messageformat`. Each declares the classes the extension registers for that
+component under their final names, `Lunarlight\<Component>\`, but for those
+of `redact`, `webhook`, `statement`, `locale` and `messageformat` that are
+no enum, exception or interface, which are under
+`Lunarlight\Native\<Component>\`. A plain value an object holds is a
+`readonly` property, which the extension serves by a getter; what may hold a
+credential is behind a method, and every parameter that may carry one is a
+`SensitiveParameter`. The extension's README lists each class.
 
 Every check that reads the time, of a delivery, of the token it carries or
 of an ID token, is told it by a clock of PSR-20,
