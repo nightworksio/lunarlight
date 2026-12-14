@@ -27,7 +27,6 @@
 
 use std::fmt;
 use std::num::NonZeroUsize;
-use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
@@ -38,6 +37,7 @@ use crate::cookie::{MOST_BYTES, MOST_MAX_AGE, SameSite, SetCookie};
 use crate::host::numeric;
 use crate::reference::split;
 use crate::response::Response;
+use crate::shared::Shared;
 
 /// How many cookies one origin, or one domain in host scope, may hold
 /// unless the caller says otherwise: RFC 6265 asks a user agent to hold at
@@ -96,7 +96,7 @@ pub struct Jar<C> {
     per_key: NonZeroUsize,
     total: NonZeroUsize,
     suffixes: Vec<String>,
-    held: Mutex<Held>,
+    held: Shared<Held>,
 }
 
 /// The cookies held, and a count that orders what happens to them.
@@ -133,10 +133,7 @@ impl<C> fmt::Debug for Jar<C> {
             .field("per_key", &self.per_key)
             .field("total", &self.total)
             .field("suffixes", &self.suffixes.len())
-            .field(
-                "held",
-                &self.held.lock().map_or(0, |held| held.cookies.len()),
-            )
+            .field("held", &self.held.lock().cookies.len())
             .finish_non_exhaustive()
     }
 }
@@ -179,7 +176,7 @@ impl<C: Clock> Jar<C> {
             per_key: PER_KEY,
             total: TOTAL,
             suffixes: Vec::new(),
-            held: Mutex::new(Held::default()),
+            held: Shared::default(),
         }
     }
 
@@ -231,12 +228,6 @@ impl<C: Clock> Jar<C> {
     #[must_use]
     pub const fn kept_by(&self) -> Scope {
         self.scope
-    }
-
-    fn held(&self) -> MutexGuard<'_, Held> {
-        // A panic while the lock was held leaves cookies that are each whole,
-        // so the lock is taken all the same.
-        self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Every cookie `response` sets, as [`Response::cookies`] reads them,
@@ -297,7 +288,7 @@ impl<C: Clock> Jar<C> {
         if secure && !place.secure {
             return Err(JarError(JarKind::Secure));
         }
-        let mut held = self.held();
+        let mut held = self.held.lock();
         held.prune(now);
         // Plain `http` may not set a cookie that would stand beside a
         // `Secure` one where that one goes (RFC 6265bis, section 5.7, step
@@ -366,7 +357,7 @@ impl<C: Clock> Jar<C> {
     pub fn header(&self, url: &str) -> Option<SecretText> {
         let place = Place::of(url)?;
         let now = self.clock.now();
-        let mut held = self.held();
+        let mut held = self.held.lock();
         held.prune(now);
         held.tick = held.tick.saturating_add(1);
         let tick = held.tick;
@@ -399,7 +390,7 @@ impl<C: Clock> Jar<C> {
     /// How many cookies it holds that have not expired.
     #[must_use]
     pub fn len(&self) -> usize {
-        let mut held = self.held();
+        let mut held = self.held.lock();
         held.prune(self.clock.now());
         held.cookies.len()
     }
@@ -412,7 +403,7 @@ impl<C: Clock> Jar<C> {
 
     /// Every cookie let go, as at the end of a session.
     pub fn clear(&self) {
-        self.held().cookies.clear();
+        self.held.lock().cookies.clear();
     }
 
     /// Whether `domain` is a public suffix: one label, or one the caller

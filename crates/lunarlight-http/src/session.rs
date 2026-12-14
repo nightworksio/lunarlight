@@ -17,7 +17,6 @@
 //! [`signed`]: Session::signed
 
 use std::fmt;
-use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use lunarlight_clock::Clock;
 use lunarlight_secret::SecretText;
@@ -27,6 +26,7 @@ use crate::flow::{Flow, Step};
 use crate::jar::Jar;
 use crate::request::Request;
 use crate::response::Response;
+use crate::shared::Shared;
 
 /// The status a service refuses a request with where the session it
 /// carried was signed in to and is no longer good: RFC 9110's `401
@@ -99,7 +99,7 @@ pub struct Session<C> {
     /// The header the session rides in, where it rides in one.
     header: String,
     refused: u16,
-    held: Mutex<Held>,
+    held: Shared<Held>,
 }
 
 impl<C> fmt::Debug for Session<C> {
@@ -116,17 +116,9 @@ impl<C> fmt::Debug for Session<C> {
             .field("opening", &opening)
             .field("carried", &carried)
             .field("refused", &self.refused)
-            .field("open", &self.held().open)
+            .field("open", &self.held.lock().open)
             .field("jar", &self.jar)
             .finish_non_exhaustive()
-    }
-}
-
-impl<C> Session<C> {
-    fn held(&self) -> MutexGuard<'_, Held> {
-        // A panic while the lock was held leaves a token that is whole, or
-        // none, so the lock is taken all the same.
-        self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -145,7 +137,7 @@ impl<C: Clock> Session<C> {
             carrying: Carrying::Cookies,
             header: String::new(),
             refused: SIGNED_OUT,
-            held: Mutex::new(Held::default()),
+            held: Shared::default(),
         }
     }
 
@@ -162,7 +154,7 @@ impl<C: Clock> Session<C> {
             carrying: Carrying::Header,
             header: header.to_owned(),
             refused: HANDED,
-            held: Mutex::new(Held::default()),
+            held: Shared::default(),
         }
     }
 
@@ -206,14 +198,14 @@ impl<C: Clock> Session<C> {
     /// refused since.
     #[must_use]
     pub fn is_open(&self) -> bool {
-        self.held().open
+        self.held.lock().open
     }
 
     /// The session forgotten, so the next request opens it again: a
     /// client that signs out, or holds a session it knows to be spent.
     /// The jar's cookies are the jar's to clear.
     pub fn forget(&self) {
-        let mut held = self.held();
+        let mut held = self.held.lock();
         held.token = None;
         held.open = false;
     }
@@ -242,7 +234,7 @@ impl<C: Clock> Session<C> {
         let cookies = self.jar.header(&url);
         let token = match self.carrying {
             Carrying::Cookies => None,
-            Carrying::Header | Carrying::Read(_) => self.held().token.clone(),
+            Carrying::Header | Carrying::Read(_) => self.held.lock().token.clone(),
         };
         let mut request = request;
         if let Some(cookies) = cookies {
@@ -270,7 +262,7 @@ impl<C: Clock> Session<C> {
         if !opened {
             return Err(SessionError::new(SessionKind::Unopened, answer));
         }
-        let mut held = self.held();
+        let mut held = self.held.lock();
         held.token = token;
         held.open = true;
         held.opened = held.opened.wrapping_add(1);
@@ -342,7 +334,7 @@ impl<C: Clock, F: Flow> Signed<'_, C, F> {
 
     /// `request` sent carrying the session as it is.
     fn sending(&mut self, request: Request, again: bool) -> Request {
-        let opened = self.session.held().opened;
+        let opened = self.session.held.lock().opened;
         let carried = self.session.carry(request.clone());
         self.state = State::Sending {
             request,
@@ -389,7 +381,7 @@ where
                 if response.status != session.refused || again {
                     return self.passed(response);
                 }
-                if session.held().opened != opened {
+                if session.held.lock().opened != opened {
                     // Another flow opened the session again since this
                     // request was sent: it carries that one.
                     return Ok(Step::Send(self.sending(request, true)));

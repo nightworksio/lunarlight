@@ -180,6 +180,7 @@ pub mod reference;
 mod request;
 mod response;
 pub mod session;
+mod shared;
 pub mod status;
 pub mod structured;
 pub mod target;
