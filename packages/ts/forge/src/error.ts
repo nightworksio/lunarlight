@@ -51,7 +51,7 @@ const SAYS: Readonly<Record<Kind, string>> = {
     rate_limited: "the forge's rate limit was reached",
     not_a_file: 'what is at the path is not a file',
     conflict: 'the branch holds other than the write expected',
-    missing: 'what the write names is not there',
+    missing: 'what the write or the listing names is not there',
     not_an_event: "the delivery's headers name no forge's event",
     no_token: 'the forge answered with no token a header can carry',
     unsigned: "the app's JWT could not be signed",
@@ -118,9 +118,9 @@ function explained(kind: Kind): readonly [string, string, string] {
             ];
         case 'missing':
             return [
-                'What the write names is not there: the repository, the branch, the commit, the run, the job, the variable or the pull request.',
-                'Nothing was written.',
-                'Make the branch, or name what is there.',
+                "What the write or the listing names is not there: the repository, the branch, the commit, the run, the job, the variable or the pull request, or the project a listing's later page reads.",
+                'Nothing was written, and a listing cut short is not answered as if it were whole.',
+                'Make the branch, or name what is there, and read a listing again from its first page.',
             ];
         case 'declined':
             return [
