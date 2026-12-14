@@ -1,0 +1,39 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/aliases-in-a-cycle",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Forest\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Tree\"}}, \"Tree\": {\"type\": \"array\", \"prefixItems\": [{\"$ref\": \"#/$defs/Leaf\"}, {\"$ref\": \"#/$defs/Branch\"}]}, \"Leaf\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Tree\"}}, \"Branch\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Tree\"}}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "branch.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(transparent)]\npub struct Branch(pub ::std::vec::Vec<super::Tree>);\n"
+        },
+        {
+          "path": "forest.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\npub type Forest = ::std::vec::Vec<super::Tree>;\n"
+        },
+        {
+          "path": "leaf.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(transparent)]\npub struct Leaf(pub ::std::vec::Vec<super::Tree>);\n"
+        },
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod branch;\nmod forest;\nmod leaf;\nmod tree;\n\npub use self::branch::Branch;\npub use self::forest::Forest;\npub use self::leaf::Leaf;\npub use self::tree::Tree;\n"
+        },
+        {
+          "path": "tree.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(transparent)]\npub struct Tree(pub (super::Leaf, super::Branch));\n"
+        }
+      ]
+    }
+  }
+}

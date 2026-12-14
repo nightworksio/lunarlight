@@ -402,46 +402,90 @@ fn prose_of(doc: &str) -> String {
     rust::prose(doc)
 }
 
-#[test]
-fn typescript_writes_an_alias_that_names_itself_bare_as_unknown() {
-    // A schema refuses an alias that names itself bare as a cycle before
-    // it is a model, so the plan TypeScript would be handed is built here.
-    let item = |name: &str, body: plan::Body| plan::Item {
+/// The item `name` of a plan built by hand, of `body`.
+fn planned(name: &str, body: plan::Body) -> plan::Item {
+    plan::Item {
         name: name.to_owned(),
         stem: name.to_ascii_lowercase(),
         doc: None,
         body,
-    };
-    let named = |id: usize, name: &str| {
-        plan::Planned::Item(plan::Reference {
-            id,
-            name: name.to_owned(),
-            stem: name.to_ascii_lowercase(),
-        })
-    };
+    }
+}
+
+/// The item at `id` of a plan built by hand, named `name`.
+fn named(id: usize, name: &str) -> plan::Planned {
+    plan::Planned::Item(plan::Reference {
+        id,
+        name: name.to_owned(),
+        stem: name.to_ascii_lowercase(),
+    })
+}
+
+/// As many as `WIDE` of the item at `id`, named `name`. A walk of a cycle
+/// that never stops, as one that takes no note of what it has seen, piles
+/// up that many a turn, and so outgrows the memory a test is held to at
+/// once rather than turn until the test times out.
+fn wide(id: usize, name: &str) -> Vec<plan::Planned> {
+    (0..WIDE).map(|_| named(id, name)).collect()
+}
+
+const WIDE: usize = 4096;
+
+#[test]
+fn typescript_writes_an_alias_that_names_itself_bare_as_unknown() {
+    // A schema refuses an alias that names itself bare as a cycle before
+    // it is a model, so the plan TypeScript would be handed is built here.
     let nullable = plan::Planned::Nullable(Box::new(named(0, "A")));
     let plan = Plan {
         items: vec![
-            item("A", plan::Body::Alias(nullable)),
-            item(
+            planned("A", plan::Body::Alias(nullable)),
+            planned(
                 "B",
                 plan::Body::Untagged(vec![named(2, "C"), plan::Planned::String]),
             ),
-            item(
+            planned(
                 "C",
                 plan::Body::Untagged(vec![named(1, "B"), plan::Planned::Integer]),
             ),
+            planned("D", plan::Body::Alias(named(4, "E"))),
+            planned("E", plan::Body::Untagged(wide(5, "F"))),
+            planned("F", plan::Body::Alias(named(4, "E"))),
         ],
     };
     let written = typescript::files(&plan);
     assert!(text(&written, "a.ts").ends_with("export type A = unknown;\n"));
     assert!(text(&written, "b.ts").ends_with("export type B = unknown;\n"));
     assert!(!text(&written, "b.ts").contains("import"));
+    // D reaches a cycle that does not pass through it, which is walked
+    // once: D is written as what it names.
+    assert!(text(&written, "d.ts").ends_with("export type D = E;\n"));
+    assert!(text(&written, "e.ts").ends_with("export type E = unknown;\n"));
     let tree = files(
         Language::TypeScript,
         r##"{"$defs": {"Tree": {"type": "array", "items": {"$ref": "#/$defs/Tree"}}}}"##,
     );
     assert!(text(&tree, "tree.ts").ends_with("export type Tree = Tree[];\n"));
+}
+
+#[test]
+fn rust_walks_a_cycle_of_aliases_an_alias_reaches_once() {
+    // Forest reaches the cycle of Tree and Leaf, which does not pass
+    // through it: Forest is an alias, and the two are newtypes.
+    let list = plan::Planned::List(Box::new(named(1, "Tree")));
+    let plan = Plan {
+        items: vec![
+            planned("Forest", plan::Body::Alias(named(1, "Tree"))),
+            planned(
+                "Tree",
+                plan::Body::Alias(plan::Planned::Tuple(wide(2, "Leaf"))),
+            ),
+            planned("Leaf", plan::Body::Alias(list)),
+        ],
+    };
+    let written = rust::files(&plan);
+    assert!(text(&written, "forest.rs").ends_with("pub type Forest = super::Tree;\n"));
+    let newtype = "#[serde(transparent)]\npub struct Leaf(pub ::std::vec::Vec<super::Tree>);\n";
+    assert!(text(&written, "leaf.rs").ends_with(newtype));
 }
 
 #[test]

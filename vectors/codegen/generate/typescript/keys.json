@@ -1,0 +1,28 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/keys",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"$kind\": {\"type\": \"string\"}, \"2fa\": {\"type\": \"string\"}, \"_id\": {\"type\": \"string\"}, \"a$b\": {\"type\": \"string\"}}, \"required\": [\"$kind\", \"2fa\", \"_id\", \"a$b\"], \"additionalProperties\": false}"
+      ]
+    ],
+    "root": "Keys"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Keys } from \"./keys.js\";\n"
+        },
+        {
+          "path": "keys.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface Keys {\n  $kind: string;\n  \"2fa\": string;\n  _id: string;\n  a$b: string;\n}\n"
+        }
+      ]
+    }
+  }
+}

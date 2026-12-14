@@ -1,0 +1,39 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/held-by-value",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"A\": {\"type\": \"object\", \"properties\": {\"b\": {\"$ref\": \"#/$defs/B\"}}, \"required\": [\"b\"], \"additionalProperties\": false}, \"B\": {\"type\": \"object\", \"properties\": {\"a\": {\"anyOf\": [{\"$ref\": \"#/$defs/A\"}, {\"type\": \"null\"}]}}, \"required\": [\"a\"], \"additionalProperties\": false}, \"C\": {\"type\": \"object\", \"properties\": {\"d\": {\"$ref\": \"#/$defs/D\"}}, \"required\": [\"d\"], \"additionalProperties\": false}, \"D\": {\"type\": \"object\", \"properties\": {\"c\": {\"type\": \"array\", \"prefixItems\": [{\"$ref\": \"#/$defs/C\"}, {\"type\": \"integer\"}]}}, \"required\": [\"c\"], \"additionalProperties\": false}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "a.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(deny_unknown_fields)]\npub struct A {\n    pub b: ::std::boxed::Box<super::B>,\n}\n"
+        },
+        {
+          "path": "b.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(deny_unknown_fields)]\npub struct B {\n    #[serde(deserialize_with = \"::serde::Deserialize::deserialize\")]\n    pub a: ::std::option::Option<::std::boxed::Box<super::A>>,\n}\n"
+        },
+        {
+          "path": "c.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(deny_unknown_fields)]\npub struct C {\n    pub d: ::std::boxed::Box<super::D>,\n}\n"
+        },
+        {
+          "path": "d.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(deny_unknown_fields)]\npub struct D {\n    pub c: (::std::boxed::Box<super::C>, i64),\n}\n"
+        },
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod a;\nmod b;\nmod c;\nmod d;\n\npub use self::a::A;\npub use self::b::B;\npub use self::c::C;\npub use self::d::D;\n"
+        }
+      ]
+    }
+  }
+}
