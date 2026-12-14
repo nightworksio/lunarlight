@@ -31,7 +31,7 @@
 //!   read a character for each byte, as Fetch reads one
 //!   ([`Headers::received_bytes`]), so every client reads it alike;
 //!   [`isomorphic`] reads any bytes so, for a host that hands them to a
-//!   runtime that holds text.
+//!   runtime that holds text, and [`isomorphic_bytes`] reads them back.
 //! - An [`IdempotencyKey`], the name of one attempt at a change, which
 //!   [`Request::idempotent`] carries so that a service carries out a
 //!   request it receives twice once, and which a service reads.
@@ -214,7 +214,7 @@ pub use error::{HttpError, UnansweredKind};
 pub use field::is_token;
 pub use flow::{Flow, Step, run};
 pub use form::{Form, FormError, FormKind};
-pub use headers::{HeaderError, HeaderKind, Headers, isomorphic};
+pub use headers::{HeaderError, HeaderKind, Headers, isomorphic, isomorphic_bytes};
 pub use host::{HostName, HostNameError};
 pub use idempotency::{IdempotencyKey, IdempotencyKeyError, IdempotencyKeyKind};
 pub use jar::{Jar, JarError, JarKind, Scope};

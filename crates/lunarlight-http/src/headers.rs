@@ -389,6 +389,26 @@ pub fn isomorphic(bytes: &[u8]) -> String {
     bytes.iter().copied().map(char::from).collect()
 }
 
+/// The bytes `text` holds a character for each of, each the byte of its
+/// character's number: what WHATWG's Fetch standard calls an isomorphic
+/// encode, the inverse of [`isomorphic`], and how a header's value that a
+/// runtime holds as text is written as the bytes it arrived as.
+///
+/// ```
+/// assert_eq!(lunarlight_http::isomorphic_bytes("caf\u{e9}"), Ok(b"caf\xe9".to_vec()));
+/// assert_eq!(lunarlight_http::isomorphic_bytes("caf\u{e9}\u{2603}"), Err(5));
+/// ```
+///
+/// # Errors
+///
+/// The byte at which `text` holds its first character past what a byte
+/// holds, as no text [`isomorphic`] wrote does.
+pub fn isomorphic_bytes(text: &str) -> Result<Vec<u8>, usize> {
+    text.char_indices()
+        .map(|(at, c)| u8::try_from(u32::from(c)).map_err(|_| at))
+        .collect()
+}
+
 /// One header from elsewhere, its value held as its name allows.
 fn one_received(name: String, value: String) -> (String, SecretText) {
     let shown = SHOWN.iter().any(|shown| shown.eq_ignore_ascii_case(&name));

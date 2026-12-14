@@ -35,7 +35,7 @@ use http::uri::Scheme;
 use http::{StatusCode, Uri};
 
 use crate::base::{agreed, has_login, led, origin_of};
-use crate::headers::{HeaderError, HeaderKind, Headers, isomorphic};
+use crate::headers::{HeaderError, HeaderKind, Headers, isomorphic, isomorphic_bytes};
 use crate::method::Method;
 use crate::request::Request;
 use crate::response::Response;
@@ -290,12 +290,8 @@ fn header_map(
         if let Some(fault) = rule(name, &text) {
             return Err(ConversionError::Header(fault));
         }
-        let mut bytes = Vec::with_capacity(text.len());
-        for (at, c) in text.char_indices() {
-            let byte = u8::try_from(u32::from(c))
-                .map_err(|_| ConversionError::Header(HeaderError::new(HeaderKind::Value, at)))?;
-            bytes.push(byte);
-        }
+        let bytes = isomorphic_bytes(&text)
+            .map_err(|at| ConversionError::Header(HeaderError::new(HeaderKind::Value, at)))?;
         // Neither refuses a header `rule` takes: each rule is RFC 9110's,
         // and these are no stricter.
         let written = HeaderName::from_bytes(name.as_bytes())

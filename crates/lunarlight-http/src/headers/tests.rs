@@ -248,11 +248,9 @@ fn a_value_received_as_bytes_is_read_a_character_for_each_byte() {
     );
     assert!(!headers.to_string().contains("caf"));
     // Each character's number is the byte it was read from.
-    let back: Vec<u8> = read(&headers, "x-high")
-        .unwrap()
-        .chars()
-        .map(|c| u8::try_from(u32::from(c)).unwrap())
-        .collect();
-    assert_eq!(back, [0x80, 0xff, b'a']);
+    let back = isomorphic_bytes(&read(&headers, "x-high").unwrap());
+    assert_eq!(back, Ok(vec![0x80, 0xff, b'a']));
     assert_eq!(isomorphic(b""), "");
+    assert_eq!(isomorphic_bytes(""), Ok(Vec::new()));
+    assert_eq!(isomorphic_bytes("a\u{100}"), Err(1));
 }

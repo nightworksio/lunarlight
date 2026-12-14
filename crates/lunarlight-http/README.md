@@ -33,7 +33,7 @@ What is here:
   read a character for each byte, as Fetch reads one
   (`Headers::received_bytes`), so every client reads it alike;
   `isomorphic` reads any bytes so, for a host that hands them to a
-  runtime that holds text.
+  runtime that holds text, and `isomorphic_bytes` reads them back.
 - An `IdempotencyKey`, the name of one attempt at a change, which
   `Request::idempotent` carries so that a service carries out a
   request it receives twice once, and which a service reads.
