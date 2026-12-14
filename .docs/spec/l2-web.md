@@ -101,7 +101,8 @@ and sitemaps, and the data its pages hold; the others are in
   answers the same vectors, a question spent at the step the crate spends
   it; a crawl delay is a number of milliseconds. The extension's
   `Lunarlight\Crawl\…` answers them over the crate, a robots.txt taken as
-  the bytes it was fetched as.
+  the bytes it was fetched as, and a path and an agent as bytes too, each
+  piece that is not UTF-8 read as U+FFFD.
 
 ## L2 `lunarlight-jsonld` (Rust + TS, ext)
 
@@ -151,5 +152,7 @@ and sitemaps, and the data its pages hold; the others are in
   in bytes of the page's UTF-8, a node's JSON is `json`'s, and a
   duration is a `bigint` of nanoseconds. The extension's
   `Lunarlight\JsonLd\…` answers them over the crate, a page taken as the
-  bytes it was fetched as, a node's JSON, path and types told by methods
-  so that a dump of one shows where it is and not what it says.
+  bytes it was fetched as, each piece that is not UTF-8 read as U+FFFD and
+  a block's place and a stop's told in those bytes, a node's JSON, path
+  and types told by methods so that a dump of one shows where it is and
+  not what it says.
