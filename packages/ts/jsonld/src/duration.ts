@@ -80,8 +80,8 @@ const TIME: readonly (readonly [string, Counts])[] = [
 /** An ASCII letter. */
 const LETTER = /[A-Za-z]/u;
 
-/** A whole number written in ASCII digits. */
-const DIGITS = /^[0-9]+$/u;
+/** A part's number: ASCII digits, with perhaps a fraction of them after `.` or `,`. */
+const NUMBER = /^[0-9]+([.,][0-9]+)?$/u;
 
 /**
  * The length of time an ISO 8601 duration says, in nanoseconds: `P`, then any of years, months,
@@ -157,19 +157,19 @@ function readParts(
     let rest = written;
     let next = 0;
     while (rest !== '') {
+        // Where there is no letter, there is none of `letters` either.
         const length = rest.search(LETTER);
-        if (length < 0) {
-            return false;
-        }
         const letter = rest.charAt(length).toUpperCase();
-        const found = letters.slice(next).findIndex(([listed]) => listed === letter);
-        const counts = letters[next + found]?.[1];
+        const left = letters.slice(next);
+        // A letter that is not left is at -1, where there is nothing.
+        const found = left.findIndex(([listed]) => listed === letter);
+        const listed = left[found];
         const number = numberOf(rest.slice(0, length));
-        if (found < 0 || counts === undefined || number === undefined) {
+        if (listed === undefined || number === undefined) {
             return false;
         }
         next += found + 1;
-        read.push([number, counts]);
+        read.push([number, listed[1]]);
         rest = rest.slice(length + 1);
     }
     return true;
@@ -180,13 +180,7 @@ function readParts(
  * nothing where it is not one.
  */
 function numberOf(written: string): string | undefined {
-    const point = written.search(/[.,]/u);
-    const whole = point < 0 ? written : written.slice(0, point);
-    const fraction = point < 0 ? undefined : written.slice(point + 1);
-    if (!DIGITS.test(whole) || (fraction !== undefined && !DIGITS.test(fraction))) {
-        return undefined;
-    }
-    return fraction === undefined ? whole : `${whole}.${fraction}`;
+    return NUMBER.test(written) ? written.replace(',', '.') : undefined;
 }
 
 /**

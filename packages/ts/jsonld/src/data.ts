@@ -137,17 +137,15 @@ export class Data {
                 const [value, depth] = next;
                 if (value.kind === 'object') {
                     nodes.push(new Node(block, depth, value, this.#options));
-                } else if (value.kind !== 'array') {
-                    continue;
                 }
-                const deeper = value.kind === 'object';
+                // A value that is neither has no children, and an array's have no key.
                 const children: [JsonNode, number][] = [];
                 for (const child of value.children) {
                     const key = child.key?.name;
                     if (child.shadowed || key === CONTEXT) {
                         continue;
                     }
-                    const below = deeper && key !== undefined && key !== GRAPH ? depth + 1 : depth;
+                    const below = key !== undefined && key !== GRAPH ? depth + 1 : depth;
                     if (below <= most) {
                         children.push([child, below]);
                     }

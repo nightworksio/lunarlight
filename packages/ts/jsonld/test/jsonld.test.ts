@@ -192,7 +192,10 @@ test('a script in SVG holds the text before its first tag', () => {
 
 test('a block with no text is found with none', () => {
     expect(read(`${OPEN}</script>`).blocks.map((block) => block.span)).toEqual([[35, 35]]);
-    expect(read(OPEN).blocks.map((block) => block.span)).toEqual([[35, 35]]);
+    expect(read(OPEN).blocks.map((block) => [block.span, block.text])).toEqual([[[35, 35], '']]);
+    const stopped = read(`<svg>${OPEN}<b`);
+    expect(stopped.blocks.map((block) => [block.span, block.text])).toEqual([[[40, 40], '']]);
+    expect([stopped.stop?.kind, stopped.stop?.at]).toEqual(['syntax', 40]);
     expect(texts(`${OPEN}</script>${OPEN}2</script>`)).toEqual(['', '2']);
 });
 
@@ -297,6 +300,15 @@ test('a line end or a tab in a string is written as its escape, and nothing else
     expect(repaired('"a\\\nb\n"')).toBe('"a\\\nb\\n"');
     expect(repaired('"a\nb')).toBe('"a\\nb');
     expect(repaired('"a\u0000b\u0008"')).toBe('"a\u0000b\u0008"');
+    expect(repaired('"\n"')).toBe('"\\n"');
+    // A block written over many lines is read as it would be without them.
+    const lines = `${OPEN}\n{\n  "@type": "Recipe",\n  "name": "Bread"\n}\n</script>`;
+    expect(
+        read(lines)
+            .data()
+            .nodes()
+            .map((node) => node.types()),
+    ).toEqual([['Recipe']]);
 });
 
 test('the data are every object reached, arrays and graphs flattened', () => {
@@ -368,6 +380,15 @@ test('nothing a block says is shown when it is logged', () => {
     }
     expect(JSON.stringify(page)).toBe('{"blocks":[{"span":[35,53],"length":18}]}');
     expect(inspect(page.blocks[0])).toBe('Block { span: [ 35, 53 ], length: 18 }');
+    expect(inspect(page)).toBe(
+        'Page { blocks: [ Block { span: [ 35, 53 ], length: 18 } ], stop: undefined }',
+    );
+    expect(inspect(data)).toBe('Data { blocks: 1, skipped: [] }');
+    expect(inspect(data.nodes()[0])).toBe('Node { block: 0, depth: 0, span: [ 0, 18 ] }');
+    expect([read('<a').stop?.name, new DurationError('syntax').name]).toEqual([
+        'PageStop',
+        'DurationError',
+    ]);
     // Its length is in bytes of UTF-8, as the Rust crate counts it.
     expect(JSON.stringify(read(`${OPEN}"\u00e9"</script>`).blocks[0])).toBe(
         '{"span":[35,39],"length":4}',
@@ -389,6 +410,9 @@ test('durations are read exactly, and refused for each of their faults', () => {
     expect(readDuration('PT0.0000000001S')).toBe(1n);
     expect(readDuration('P0Y0M1D')).toBe(86400n * second);
     expect(readDuration('P0.0Y')).toBe(0n);
+    expect(readDuration('p12d')).toBe(12n * 86400n * second);
+    expect(readDuration('PT1,25H')).toBe(4500n * second);
+    expect(readDuration('PT1.25H')).toBe(4500n * second);
     expect(readDuration('PT9223372036854775807.999999999S')).toBe(
         MOST_SECONDS * second + 999_999_999n,
     );
@@ -419,6 +443,19 @@ test('durations are read exactly, and refused for each of their faults', () => {
         ['-PT1H', 'syntax'],
         ['P1H', 'syntax'],
         ['PT\u0661H', 'syntax'],
+        ['X1D', 'syntax'],
+        ['1D', 'syntax'],
+        ['P 1D', 'syntax'],
+        ['P1 D', 'syntax'],
+        ['P-1D', 'syntax'],
+        ['PT1.5 H', 'syntax'],
+        ['PT1. 5H', 'syntax'],
+        ['PT1.5.5H', 'syntax'],
+        ['P1', 'syntax'],
+        ['PT1H2', 'syntax'],
+        ['PD', 'syntax'],
+        ['P10Y', 'calendar'],
+        ['P0.1M', 'calendar'],
     ] as const) {
         expect(() => readDuration(text), text).toThrow(DurationError);
         try {
@@ -441,7 +478,7 @@ test('durations are written in hours, minutes and seconds', () => {
         'PT2562047788015215H30M7.999999999S',
     );
     expect(writeDuration((1n << 64n) * second - 1n)).toBe('PT5124095576030431H15.999999999S');
-    expect(() => writeDuration(-1n)).toThrow(RangeError);
+    expect(() => writeDuration(-1n)).toThrow(new RangeError('-1 nanoseconds is no length of time'));
     expect(() => writeDuration((1n << 64n) * second)).toThrow(RangeError);
 });
 
