@@ -56,6 +56,10 @@ test('by host a cookie goes to every port, both schemes and, by its domain, the 
     expect(refused(jar, 'https://api.example.com/', 'w=1; Domain=.Example.com')).toBeUndefined();
     expect(sent(jar, 'https://www.example.com/')).toBe('w=1');
     expect(sent(jar, 'https://notexample.com/')).toBeUndefined();
+    jar.set('https://example.com/', cookie('w=2'));
+    expect(jar.len()).toBe(3);
+    expect(sent(jar, 'https://example.com/')).toBe('w=1; w=2');
+    expect(sent(jar, 'https://www.example.com/')).toBe('w=1');
     const origin = new Jar(clock());
     expect(refused(origin, 'https://api.example.com/', 'w=1; Domain=example.com')).toBeUndefined();
     expect(sent(origin, 'https://www.example.com/')).toBeUndefined();
@@ -170,6 +174,7 @@ test('past its limits the cookie used longest ago goes, and of two used at once 
     jar.set(b, cookie('five=1'));
     expect(sent(jar, a)).toBe('three=1');
     expect(jar.len()).toBe(3);
+    expect(jar.isEmpty()).toBe(false);
     jar.clear();
     expect(jar.isEmpty()).toBe(true);
     expect([JAR_PER_KEY, JAR_TOTAL]).toEqual([50, 3000]);

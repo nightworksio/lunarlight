@@ -101,5 +101,6 @@ test('an annotation opens with its bracket, and a key is followed by its `=`', (
     expect(timestamp('2024-01-01T00:00:00Z[!+0100]')).toBe(at);
     expect(timestamp('2024-01-01T00:00:00Z[Europe/Paris]xu=a]')).toBeUndefined();
     expect(timestamp('2024-01-01T00:00:00Z[ab]c]')).toBeUndefined();
+    expect(timestamp('2024-01-01T00:00:00Z[UTC][a:b]')).toBeUndefined();
     expect(timestamp('2024-01-01T00:00:00Z[+26:00]')).toBeUndefined();
 });

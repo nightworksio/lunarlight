@@ -437,8 +437,8 @@ class Reader {
      */
     link(checked: boolean): Link {
         this.#space();
+        // A link's parameters are read past the white space after them.
         const link = this.#link(checked);
-        this.#space();
         if (this.#at < this.#text.length) {
             throw new LinkError('malformed');
         }

@@ -85,16 +85,8 @@ export function timestamp(text: string): bigint | undefined {
         Number(second ?? 0),
     ];
     const offset = offsetOf(found);
-    if (
-        offset === undefined ||
-        mo < 1 ||
-        mo > 12 ||
-        d < 1 ||
-        d > daysIn(y, mo) ||
-        h > 23 ||
-        mi > 59 ||
-        s > 60
-    ) {
+    // A month past 12, or of 0, has no days, so no day is in it.
+    if (offset === undefined || d < 1 || d > daysIn(y, mo) || h > 23 || mi > 59 || s > 60) {
         return undefined;
     }
     const at = days(y, mo, d) * 86_400 + h * 3600 + mi * 60 + Math.min(s, 59) - offset;
@@ -114,7 +106,8 @@ function offsetOf(found: RegExpExecArray): number | undefined {
     const [hours, minutes, seconds] = [found[14], found[16], found[17]].map((part) =>
         Number(part ?? 0),
     ) as [number, number, number];
-    if (hours > 25 || minutes > 59 || seconds > 59) {
+    // An hour past 25 is past the most an offset may be, which is held to below.
+    if (minutes > 59 || seconds > 59) {
         return undefined;
     }
     const offset =

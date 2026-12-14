@@ -235,11 +235,12 @@ export class Jar {
             throw new JarError('prefix');
         }
         const expires = expiry(cookie, now);
+        // The key is the domain by host and the origin, which names the host, by origin: one of the
+        // same key is of the same domain.
         const same = this.#cookies.find(
             (old) =>
                 old.key === key &&
                 old.name === name &&
-                old.domain === domain &&
                 old.hostOnly === hostOnly &&
                 old.path === path,
         );

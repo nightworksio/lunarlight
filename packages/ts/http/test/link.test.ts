@@ -169,6 +169,8 @@ test('as written a target is kept unchecked and what is no link passed over', ()
         ['</a, </b>, </c>', ['/a, </b', '/c']],
         // What is not `<target>` and its parameters is passed over.
         ['nowhere, </a> </b>, </c>; =x, </d>; rel=next x, </e>', ['/e']],
+        // A target is read only where its element starts, not at a `<` further on.
+        ['aaaaa<;x=">"', []],
         ['</a>; rel=<x, </b>; rel=ne"xt, </c>', ['/c']],
         ['</a>; title="x, y" z, </d>', ['/d']],
         ['</a>; title="\u0001", </d>', ['/d']],

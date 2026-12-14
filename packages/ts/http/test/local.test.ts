@@ -43,6 +43,7 @@ test('loopback names and addresses are here at the port, and nothing else is', (
     expect(refused(here, [])).toBe('host');
     expect(here.port()).toBe(8080);
     expect(() => Listening.here(65_536)).toThrow(RangeError);
+    expect(() => Listening.here(-1)).toThrow(RangeError);
     expect(() => Listening.here(1.5)).toThrow(RangeError);
 });
 

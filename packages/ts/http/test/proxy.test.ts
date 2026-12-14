@@ -155,6 +155,7 @@ test('a connection drops keep-alive and what Connection lists, and only that', (
 
 test('a Forwarded element ends at its comma, after any space or tab, and may end in empty pairs', () => {
     expect(forwardedBy('for=1.2.3.4 x')).toBe(PROXY);
+    expect(forwardedBy('for=1.2.3.4 for=5.6.7.8')).toBe(PROXY);
     expect(forwardedBy('for=1.2.3.4\t')).toBe('1.2.3.4');
     for (const ending of [';', '; ', ';\t', ';,']) {
         expect(forwardedBy(`for=1.2.3.4${ending}`), ending).toBe('1.2.3.4');
