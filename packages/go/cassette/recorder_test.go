@@ -10,17 +10,17 @@ import (
 	"github.com/nightworksio/lunarlight-go/secret"
 )
 
-// token is a credential a recorder sends and must not hand over.
-const token = "n0tAr3alT0k3n-f0r-a-t3st"
+// bearer is a credential a recorder sends and must not hand over.
+const bearer = "not-a-real-token-made-for-this-test"
 
-// signed is a request that carries token in a header.
+// signed is a request that carries bearer in a header.
 func signed() cassette.Request {
 	return cassette.Request{
 		Method: "GET",
 		URL:    secret.TextOf(secret.Plain("https://api.example/v1/notes")),
 		Headers: []cassette.Header{{
 			Name:  "authorization",
-			Value: secret.TextOf(secret.Plain("Bearer ")).AndSecret(secret.NewNamed("API_TOKEN", token)),
+			Value: secret.TextOf(secret.Plain("Bearer ")).AndSecret(secret.NewNamed("API_TOKEN", bearer)),
 		}},
 	}
 }
@@ -41,7 +41,7 @@ func TestARecorderSendsThroughTheClientAndHandsOverNoCredential(t *testing.T) {
 	if err != nil || response.Status != 200 || string(response.Body) != "ok" {
 		t.Fatalf("the recorder answers %+v, %v", response, err)
 	}
-	if len(sent) != 1 || sent[0].Headers[0].Value.Expose() != "Bearer "+token {
+	if len(sent) != 1 || sent[0].Headers[0].Value.Expose() != "Bearer "+bearer {
 		t.Fatalf("the client is handed %d requests", len(sent))
 	}
 	recorded, err := recorder.Cassette()
@@ -53,7 +53,7 @@ func TestARecorderSendsThroughTheClientAndHandsOverNoCredential(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(written, token) || !strings.Contains(written, "[REDACTED:API_TOKEN]") {
+	if strings.Contains(written, bearer) || !strings.Contains(written, "[REDACTED:API_TOKEN]") {
 		t.Fatalf("the recording is written as %s", written)
 	}
 	if !strings.Contains(written, "2026-12-14T09:00:00Z") {
