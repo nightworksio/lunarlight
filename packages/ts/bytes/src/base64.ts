@@ -4,7 +4,8 @@ import type { Bytes } from './text.ts';
 export const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
 /** Base64url's 64 characters, each at the place of its value (RFC 4648, section 5). */
-export const BASE64URL_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+export const BASE64URL_ALPHABET =
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 /** The value of each character of {@link BASE64_ALPHABET}. */
 const VALUES = new Map(Array.from(BASE64_ALPHABET, (character, value) => [character, value]));
