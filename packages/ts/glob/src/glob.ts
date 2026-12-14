@@ -50,8 +50,8 @@ function slot(
 ): readonly [Token, number] | 'unknown' | undefined {
     let name = '';
     let form: string | undefined;
-    for (let on = at; on < characters.length; on += 1) {
-        const written = characters[on] ?? '';
+    for (const [offset, written] of characters.slice(at).entries()) {
+        const on = at + offset;
         if (written === SLOT_CLOSE && form === undefined && name !== '') {
             return [token('slot', { name }), on + 1];
         }
@@ -82,8 +82,7 @@ function slot(
 function segment(text: string, offset: number, settings: Settings, tokens: Token[]): void {
     const characters = Array.from(text);
     let on = 0;
-    while (on < characters.length) {
-        const written = characters[on] ?? '';
+    for (let written = characters[on]; written !== undefined; written = characters[on]) {
         on += 1;
         let step = itself(written);
         if (written === STAR) {

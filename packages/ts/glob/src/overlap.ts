@@ -25,15 +25,14 @@ export function meets(ours: Read, theirs: Read): boolean {
         }
     }
     const held = reach + 1;
-    const rows = Array.from({ length: held }, () => new Row(theirs.tokens.length + 1));
-    // The row of the place `below` of `ours`, which the ring holds while it can be reached.
-    const rowOf = (below: number) => rows[below % held];
-    rowOf(0)?.mark(0);
+    const rows: Row[] = [];
+    // The row of the place `below` of `ours`, which the ring holds while it can be reached, made
+    // the first time it is asked for.
+    const rowOf = (below: number): Row =>
+        (rows[below % held] ??= new Row(theirs.tokens.length + 1));
+    rowOf(0).mark(0);
     for (let at = 0; at <= ours.tokens.length; at += 1) {
         const row = rowOf(at);
-        if (row === undefined) {
-            return false;
-        }
         for (let on = row.next(0); on !== undefined; on = row.next(on + 1)) {
             if (at === ours.tokens.length && on === theirs.tokens.length) {
                 return true;
@@ -44,7 +43,7 @@ export function meets(ours: Read, theirs: Read): boolean {
                 row.mark(ahead);
             });
             passed(ours.tokens, at, (below) => {
-                rowOf(below)?.mark(on);
+                rowOf(below).mark(on);
             });
             // Past the last token of either glob, nothing more is taken.
             const [token, theirToken, set, theirSet] = [
@@ -64,7 +63,7 @@ export function meets(ours: Read, theirs: Read): boolean {
             if (meet(set, theirSet)) {
                 // A run of `ours` leads within its row, to `on` itself where `theirs` takes a run
                 // too.
-                rowOf(after(token, at))?.mark(after(theirToken, on));
+                rowOf(after(token, at)).mark(after(theirToken, on));
             }
         }
         row.clear();

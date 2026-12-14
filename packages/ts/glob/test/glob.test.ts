@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
-import { Class, normal, readClass, without } from '../src/class.ts';
+import { Class, normal, point, readClass, without } from '../src/class.ts';
 import { token } from '../src/tokens.ts';
 import {
     Glob,
@@ -307,6 +307,10 @@ test('a class takes its members and ranges, or with a negation every other', () 
         expect(classes('[z-a]', path)).toBe(false);
     }
     expect(classes('[!z-a]', 'q')).toBe(true);
+});
+
+test('a character is its scalar value, past the BMP too, and no character is 0', () => {
+    expect([point('a'), point('\u{1f600}'), point('')]).toEqual([0x61, 0x1f600, 0]);
 });
 
 test('a class never takes a slash, and ends within its segment', () => {

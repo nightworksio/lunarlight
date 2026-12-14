@@ -14,7 +14,7 @@
 // character after it alone, so it keeps two places, one before it has taken a character and one
 // after, and costs what a `*` costs.
 
-import { widthOf } from '@nightworksio/lunarlight-bytes';
+import { Numbers, widthOf } from '@nightworksio/lunarlight-bytes';
 
 import { SLASH, point } from './class.ts';
 import { type Read, type Token, inWord } from './tokens.ts';
@@ -151,25 +151,16 @@ function spans(tokens: readonly Token[]): Span[] {
  */
 interface Trail {
     readonly at: number;
+    /** The place reached, or -1 for the start of the path, which is no place marked. */
+    readonly place: number;
     readonly before: Trail | undefined;
 }
 
-/** Where the path stood at the place its trail reached last, or at its start. */
-function last(trail: Trail | undefined): number {
-    return trail?.at ?? 0;
-}
-
-/** Where the path stood at each place its trail reached, the first first. */
-function positions(trail: Trail | undefined): number[] {
-    const found: number[] = [];
-    for (let on = trail; on !== undefined; on = on.before) {
-        found.push(on.at);
-    }
-    return found.reverse();
-}
+/** The trail of a walk before it reaches any place marked: it stands at the path's start. */
+const START: Trail = { at: 0, place: -1, before: undefined };
 
 /** A place reached, with its trail. */
-type Reached = readonly [number, Trail | undefined];
+type Reached = readonly [number, Trail];
 
 /**
  * One step of the closure of a place: a place reached, which is followed past whatever it may take
@@ -180,10 +171,10 @@ type Next =
     | {
           readonly keep: false;
           readonly place: number;
-          readonly trail: Trail | undefined;
+          readonly trail: Trail;
           readonly arrives: boolean;
       }
-    | { readonly keep: true; readonly place: number; readonly trail: Trail | undefined };
+    | { readonly keep: true; readonly place: number; readonly trail: Trail };
 
 /** Whether a wildcard of `found` starts or ends at each place of `read`. */
 function marks(read: Read, found: readonly Span[]): Uint8Array {
@@ -213,16 +204,12 @@ export function captured(read: Read, path: string, accepts: Accepts): Captures |
     if (end === undefined) {
         return undefined;
     }
-    // The trail holds where the path stood at each place marked, in order: the place's count among
-    // the marked ones is where in the trail it is.
-    const counted = new Map<number, number>();
-    for (const [place, mark] of marked.entries()) {
-        if (mark === 1) {
-            counted.set(place, counted.size);
-        }
+    // The trail holds where the path stood at each place marked, which the path reaches once each.
+    const where = new Numbers(marked.length);
+    for (let on = end[1]; on.before !== undefined; on = on.before) {
+        where.set(on.place, on.at);
     }
-    const reached = positions(end[1]);
-    const at = (place: number) => reached[counted.get(place) ?? 0] ?? 0;
+    const at = (place: number) => where.at(place);
     return new Captures(
         found.map(
             ({ wildcard, name, first, past }) =>
@@ -249,7 +236,7 @@ class Walk {
      */
     readonly #slots = new Map<number, Set<number>>();
     /** The bytes of UTF-8 of the path before each place a character of it starts at. */
-    readonly #bytes: number[] = [0];
+    readonly #bytes: Numbers;
     /** The step, which counts from one, so that no place was seen in it before it starts. */
     #step = 1;
     /** How many places the walk reached, each as many times as it was. */
@@ -260,17 +247,18 @@ class Walk {
         this.#path = path;
         this.#accepts = accepts;
         this.#marked = marked;
+        this.#bytes = new Numbers(path.length + 1);
         this.#seen = new Float64Array(read.tokens.length + 1);
     }
 
     /** The end of the glob with the trail of the match, where the whole path matches. */
     walk(): Reached | undefined {
         let reached: Reached[] = [];
-        this.#reach(reached, 0, undefined, 0, true);
+        this.#reach(reached, 0, START, 0, true);
         let at = 0;
         for (const character of this.#path) {
             const after = at + character.length;
-            this.#bytes[after] = (this.#bytes[at] ?? 0) + widthOf(point(character));
+            this.#bytes.set(after, this.#bytes.at(at) + widthOf(point(character)));
             this.#step += 1;
             this.#slots.clear();
             const next: Reached[] = [];
@@ -296,7 +284,7 @@ class Walk {
      */
     #taken(
         place: number,
-        trail: Trail | undefined,
+        trail: Trail,
         character: string,
         after: number,
     ): readonly [number, boolean] | undefined {
@@ -315,7 +303,7 @@ class Walk {
             case 'rest':
                 return [place, false];
             case 'slot': {
-                const long = (this.#bytes[after] ?? 0) - (this.#bytes[last(trail)] ?? 0);
+                const long = this.#bytes.at(after) - this.#bytes.at(trail.at);
                 return within && long <= slot ? [place, false] : undefined;
             }
             case 'word':
@@ -330,13 +318,7 @@ class Walk {
      * character, each with its trail, in the order of how little each wildcard before it took.
      * `arrives` is whether the path comes to `place` here, rather than staying in a run there.
      */
-    #reach(
-        reached: Reached[],
-        place: number,
-        trail: Trail | undefined,
-        at: number,
-        arrives: boolean,
-    ): void {
+    #reach(reached: Reached[], place: number, trail: Trail, at: number, arrives: boolean): void {
         const ahead: Next[] = [{ keep: false, place, trail, arrives }];
         for (let next = ahead.pop(); next !== undefined; next = ahead.pop()) {
             this.steps += 1;
@@ -347,12 +329,14 @@ class Walk {
             const here = next.place;
             const token = this.#read.tokens[here];
             // Where a slot here started: where the path comes to it, or where its trail says it came.
-            const started = next.arrives ? at : last(next.trail);
+            const started = next.arrives ? at : next.trail.at;
             if (!this.#first(here, token, started, next.arrives)) {
                 continue;
             }
             const kept =
-                next.arrives && this.#marked[here] === 1 ? { at, before: next.trail } : next.trail;
+                next.arrives && this.#marked[here] === 1
+                    ? { at, place: here, before: next.trail }
+                    : next.trail;
             // Each is pushed after what it gives way to, so that the less a wildcard takes, the
             // sooner its places are reached.
             switch (token?.kind) {
