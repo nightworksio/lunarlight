@@ -2678,6 +2678,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-moth",
+ "lunarlight-problem",
  "lunarlight-store",
  "lunarlight-store-sqlite",
  "lunarlight-testkit",

@@ -9,6 +9,15 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+default = ["problem"]
+# Every error explains itself as a `lunarlight_problem::Problem` under the
+# application's code, and a fault of the database as the store explains
+# it. On by default, as Moth's core is, since an application answers each
+# error as a problem; the crate of problems stays an optional dependency,
+# for an application that answers otherwise.
+problem = ["dep:lunarlight-problem", "lunarlight-moth/problem", "lunarlight-store/problem"]
+
 [dependencies]
 # The timer a runner waits through while another holds the lease, and the
 # clock the lease is read by.
@@ -18,6 +27,8 @@ lunarlight-clock.workspace = true
 lunarlight-crypto.workspace = true
 # The application whose start runs the migrations.
 lunarlight-moth.workspace = true
+# Each error explained, with the `problem` feature.
+lunarlight-problem = { workspace = true, optional = true }
 # The SQL port every statement runs over, the record's own layout through
 # its migrations, and the lease the migrations run under.
 lunarlight-store = { workspace = true, features = ["lease"] }

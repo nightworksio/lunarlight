@@ -1,0 +1,245 @@
+//! A statement's error, a list of migrations that cannot be made and a run
+//! of them that failed, explained.
+//!
+//! Each error's own sentence is its problem's detail, which is kept for
+//! the log and left out of the document a client is answered with, as
+//! every problem's detail is. A fault of the database is explained as the
+//! store explains it, so it reads the same whichever crate met it.
+
+use std::fmt;
+
+use lunarlight_problem::{Code, Explain, Problem};
+
+use crate::database::SqlError;
+use crate::migration::SetError;
+use crate::migrator::MigrationError;
+
+/// What it means that the application's statements and its database do
+/// not agree: nothing was done, and asking again changes nothing.
+const UNAGREED: &str = "Nothing was done: the application and its database do not agree.";
+
+/// What it means that the migrations did not run.
+const UNMIGRATED: &str = "The application does not start, so it serves nothing.";
+
+/// The problem of `code`, saying `what`, `means` and `todo`, its detail
+/// the error's own sentence.
+fn explained(code: Code, [what, means, todo]: [&str; 3], error: &impl fmt::Display) -> Problem {
+    Problem::new(code, what, means, todo).with_detail(&error.to_string())
+}
+
+/// The problem of `code` that the store explains `fault` as, its detail
+/// `error`'s own sentence, which holds the fault's.
+fn stored(code: Code, fault: &impl Explain, error: &impl fmt::Display) -> Problem {
+    let store = fault.explain(code);
+    explained(code, [store.what(), store.means(), store.todo()], error)
+}
+
+/// A statement written against another layout than its database's, or a
+/// database that did not run it, which the store explains.
+impl Explain for SqlError {
+    fn explain(&self, code: Code) -> Problem {
+        let said = match self {
+            Self::Store(fault) => return stored(code, fault, self),
+            Self::Unbound { .. } | Self::Unused { .. } => [
+                "A statement and the values given for it do not agree.",
+                UNAGREED,
+                "Give one value for each parameter the statement names, in its order.",
+            ],
+            Self::Width { .. } | Self::Unfit { .. } => [
+                "A row is not what the application reads it as.",
+                UNAGREED,
+                "Read each row as the columns the statement selects, each as the type it holds.",
+            ],
+            Self::NoRow | Self::Rows { .. } => [
+                "A statement answered another number of rows than the application asked for.",
+                UNAGREED,
+                "Ask for as many rows as the statement can answer, as the detail says.",
+            ],
+        };
+        explained(code, said, self)
+    }
+}
+
+/// A list of migrations that cannot be made as the program gives it.
+impl Explain for SetError {
+    fn explain(&self, code: Code) -> Problem {
+        let todo = match self {
+            Self::Version { .. } => "Give each migration a version from 1 up.",
+            Self::Twice { .. } => "Give each migration a version of its own.",
+            Self::File { .. } => {
+                "Name each migration's file for its version and its name, as `0001_notes.sql`."
+            }
+        };
+        let said = [
+            "The program's list of migrations is not one.",
+            UNMIGRATED,
+            todo,
+        ];
+        explained(code, said, self)
+    }
+}
+
+/// A run of migrations that did not run them, or a repair that was not
+/// made; a fault of the database or of its lease is explained as the
+/// store explains it.
+impl Explain for MigrationError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, todo) = match self {
+            Self::Layout(fault) => return stored(code, fault, self),
+            Self::Unreached(fault) => return stored(code, fault, self),
+            Self::Busy { .. } => (
+                "Another runner held the migrations' lease for longer than this one waits.",
+                "Start it again once the other has finished, or give it more patience.",
+            ),
+            Self::LeaseForeign => (
+                "The migrations' lease is kept where something else is.",
+                "Keep the leases under a key of their own.",
+            ),
+            Self::LeaseLost => (
+                "The migrations' lease was taken over while they ran.",
+                "Start it again; what ran is recorded, and give each lease a lifetime longer than the longest migration.",
+            ),
+            Self::Failed { .. } => (
+                "A migration failed.",
+                "Read why in the detail, mend it, repair it where it is recorded as begun, and start again.",
+            ),
+            Self::Unfinished { .. } => (
+                "A migration was begun and did not finish.",
+                "Look at what it left, and repair it as undone or done.",
+            ),
+            Self::Foreign => (
+                "The record of the migrations that ran holds a row that is not one.",
+                "Check that this is the right database, and give the program one of its own.",
+            ),
+            Self::Changed { .. } | Self::Unlisted { .. } | Self::OutOfOrder { .. } => (
+                "The migrations that ran are not the program's.",
+                "Run the program whose migrations ran, or mend the list as the detail says.",
+            ),
+            Self::Control { .. } => (
+                "A migration begins or ends a transaction of its own.",
+                "Take the transaction's statements out of it: each runs in the one its runner gives.",
+            ),
+            Self::Missing { .. } => (
+                "A repair names a migration the program does not list.",
+                "Name the version of a migration the program lists.",
+            ),
+        };
+        explained(code, [what, UNMIGRATED, todo], self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use lunarlight_store::{MigrateError, StoreError};
+
+    use super::*;
+
+    lunarlight_problem::codes! {
+        index: "https://acme.example/errors",
+        FAILED = "ACME-1" { status: 500, title: "Failed", docs: "See the detail." }
+    }
+
+    /// Each error's problem: its code, words in each part, and its own
+    /// sentence as the detail.
+    fn assert_explained(error: &(impl Explain + fmt::Display)) -> Problem {
+        let problem = error.explain(FAILED);
+        assert_eq!(problem.code(), FAILED);
+        for part in [problem.what(), problem.means(), problem.todo()] {
+            assert!(!part.is_empty(), "{error}");
+        }
+        assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        problem
+    }
+
+    #[test]
+    fn each_error_of_a_statement_explains_itself() {
+        for error in [
+            SqlError::Unbound { number: 2 },
+            SqlError::Unused { number: 3 },
+            SqlError::Width {
+                wanted: 2,
+                found: 3,
+            },
+            SqlError::Unfit {
+                column: 1,
+                wanted: "i64",
+            },
+            SqlError::NoRow,
+            SqlError::Rows { found: 2 },
+        ] {
+            assert_eq!(assert_explained(&error).means(), UNAGREED);
+        }
+    }
+
+    #[test]
+    fn a_fault_of_the_database_is_explained_as_the_store_explains_it() {
+        let fault = StoreError::unavailable("no answer in 5s");
+        let store = fault.explain(FAILED);
+        for problem in [
+            assert_explained(&SqlError::Store(fault.clone())),
+            assert_explained(&MigrationError::Unreached(fault)),
+        ] {
+            assert_eq!(problem.what(), store.what());
+            assert_eq!(problem.todo(), store.todo());
+        }
+        let layout = MigrateError::Foreign;
+        let laid = assert_explained(&MigrationError::Layout(layout.clone()));
+        assert_eq!(laid.what(), layout.explain(FAILED).what());
+    }
+
+    #[test]
+    fn each_list_that_cannot_be_made_explains_itself() {
+        for error in [
+            SetError::Version { version: 0 },
+            SetError::Twice { version: 1 },
+            SetError::File {
+                file: "notes.sql".to_owned(),
+            },
+        ] {
+            assert_eq!(assert_explained(&error).means(), UNMIGRATED);
+        }
+    }
+
+    #[test]
+    fn each_run_that_failed_explains_itself() {
+        let (version, name) = (1, "notes".to_owned());
+        for error in [
+            MigrationError::Foreign,
+            MigrationError::Busy {
+                holder: Some("web-2".to_owned()),
+            },
+            MigrationError::Busy { holder: None },
+            MigrationError::LeaseForeign,
+            MigrationError::LeaseLost,
+            MigrationError::Changed {
+                version,
+                name: name.clone(),
+            },
+            MigrationError::Unlisted {
+                version,
+                name: name.clone(),
+            },
+            MigrationError::OutOfOrder {
+                version,
+                name: name.clone(),
+            },
+            MigrationError::Unfinished {
+                version,
+                name: name.clone(),
+            },
+            MigrationError::Control {
+                version,
+                name: name.clone(),
+            },
+            MigrationError::Failed {
+                version,
+                name,
+                rolled_back: true,
+                error: StoreError::refused("no such table: nowhere"),
+            },
+            MigrationError::Missing { version: 9 },
+        ] {
+            assert_eq!(assert_explained(&error).means(), UNMIGRATED);
+        }
+    }
+}

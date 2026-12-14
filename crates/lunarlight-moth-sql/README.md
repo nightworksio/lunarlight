@@ -72,6 +72,11 @@ What runs migrations is the program: as it starts, before it serves,
 through `AppSql::migrate`, and from a command an operator types. Both
 call `Migrator::run`, whose future is `Send`, as a port's is.
 
+With the `problem` feature, on by default as Moth's core has it, each
+error explains itself as a `lunarlight_problem::Problem` under the
+application's code, its own sentence the detail, and a fault of the
+database as the store explains it.
+
 ## Moth
 
 A crate of [Moth](../../.docs/spec/moth.md), the framework built over
