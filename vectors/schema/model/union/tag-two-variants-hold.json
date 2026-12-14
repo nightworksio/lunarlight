@@ -1,0 +1,77 @@
+{
+  "component": "schema",
+  "case": "model/union/tag-two-variants-hold",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"kind\": {\"const\": \"a\"}, \"x\": {\"type\": \"string\"}}, \"required\": [\"kind\"]}, {\"properties\": {\"kind\": {\"const\": \"a\"}, \"y\": {\"type\": \"integer\"}}, \"required\": [\"kind\"]}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [],
+      "entry": {
+        "inline": {
+          "untagged": [
+            {
+              "inline": {
+                "struct": {
+                  "fields": [
+                    {
+                      "name": "kind",
+                      "type": {
+                        "enum": [
+                          "a"
+                        ]
+                      },
+                      "required": true,
+                      "doc": null
+                    },
+                    {
+                      "name": "x",
+                      "type": {
+                        "string": null
+                      },
+                      "required": false,
+                      "doc": null
+                    }
+                  ],
+                  "rest": "open"
+                }
+              }
+            },
+            {
+              "inline": {
+                "struct": {
+                  "fields": [
+                    {
+                      "name": "kind",
+                      "type": {
+                        "enum": [
+                          "a"
+                        ]
+                      },
+                      "required": true,
+                      "doc": null
+                    },
+                    {
+                      "name": "y",
+                      "type": {
+                        "integer": null
+                      },
+                      "required": false,
+                      "doc": null
+                    }
+                  ],
+                  "rest": "open"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}
