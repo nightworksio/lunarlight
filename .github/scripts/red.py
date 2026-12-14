@@ -59,6 +59,8 @@ ERROR = re.compile(r"^\S+Z ##\[error\](.*)$", re.M)
 GENERIC = re.compile(r"^(Process completed|Failed) with exit code:? \d+\.?$")
 ERRORS_PER_JOB = 5
 JOBS_READ = 10
+# The most jobs the API lists on a page.
+PAGE = 100
 
 
 @dataclass
@@ -151,12 +153,24 @@ def runs(api, workflow: str) -> list[dict]:
     return sorted(found, key=lambda run: run["created_at"], reverse=True)
 
 
+def jobs_of(api, run: dict) -> list[dict]:
+    """Every job of `run`, page after page: a run of many shards lists more
+    than the 100 a page holds, and a page with fewer is the last."""
+    found: list[dict] = []
+    page = 1
+    while True:
+        listed = api.get(f"actions/runs/{run['id']}/jobs?filter=latest&per_page={PAGE}&page={page}")["jobs"]
+        found += listed
+        if len(listed) < PAGE:
+            return found
+        page += 1
+
+
 def failed(api, run: dict) -> list[str]:
     """Each failed job of `run`, its link, and the first errors of its log."""
-    answer = api.get(f"actions/runs/{run['id']}/jobs?filter=latest&per_page=100")
     # A job cancelled inside a run that went on, as when its runner was shut
     # down, is named with the jobs that failed.
-    jobs = [job for job in answer["jobs"] if job.get("conclusion") in RED | {"cancelled"}]
+    jobs = [job for job in jobs_of(api, run) if job.get("conclusion") in RED | {"cancelled"}]
     lines = []
     for index, job in enumerate(jobs):
         lines.append(f"  - [`{job['name']}`]({job['html_url']}) ended {job['conclusion']}")

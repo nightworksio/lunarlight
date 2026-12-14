@@ -41,8 +41,10 @@ class Fake:
             workflow, branch, event = found.groups()
             return {"workflow_runs": [item for item in self.runs.get(workflow, [])
                                       if item["event"] == event and item["head_branch"] == branch]}
-        if found := re.fullmatch(r"actions/runs/(\d+)/jobs\?filter=latest&per_page=100", path):
-            return {"jobs": self.jobs.get(int(found.group(1)), [])}
+        if found := re.fullmatch(r"actions/runs/(\d+)/jobs\?filter=latest&per_page=100&page=([1-9]\d*)", path):
+            held = self.jobs.get(int(found.group(1)), [])
+            first = (int(found.group(2)) - 1) * 100
+            return {"total_count": len(held), "jobs": held[first:first + 100]}
         if path == "compare/main...next":
             if isinstance(self.standing, Exception):
                 raise self.standing
@@ -171,6 +173,16 @@ class Reading(unittest.TestCase):
         self.assertIn("[`other`](https://j/2) ended timed_out\n    - `(its log could not be read)`", line)
         self.assertNotIn("fine", line)
         self.assertIn("[`mutants shard 6`](https://j/5) ended cancelled", line)
+
+    def test_a_failed_job_past_the_first_page_of_the_run_s_jobs_is_named(self):
+        runs = green()
+        runs["ci"].insert(0, run(18, "push", "failure", "2026-12-09T11:30:00Z", branch="next"))
+        fine = [{"id": 1000 + number, "name": f"shard {number}", "conclusion": "success",
+                 "html_url": f"https://j/{1000 + number}"} for number in range(200)]
+        jobs = {180: [*fine, {"id": 9, "name": "ts / mutants", "conclusion": "failure", "html_url": "https://j/9"}]}
+        line = next(entry.line for entry in red.entries(Fake(runs, jobs), NOW) if entry.red)
+        self.assertIn("[`ts / mutants`](https://j/9) ended failure", line)
+        self.assertNotIn("did not start", line)
 
     def test_a_run_with_no_failed_job_says_why(self):
         runs = green()
