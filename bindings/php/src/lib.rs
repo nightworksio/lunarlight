@@ -8,6 +8,9 @@
 //!   bounds;
 //! - `clock`: the interface a component is told the time through, the
 //!   host's clock, and one that stands still for a test;
+//! - `glob`: globs over paths matched in bounded time, what each wildcard
+//!   took of a path and the path written back from it, and paths kept
+//!   below their root;
 //! - `ip`: IP addresses and the ranges they are listed in, each read one
 //!   way and written one way;
 //! - `named`: the known name a misspelt one most likely meant;
@@ -33,8 +36,8 @@
 //! store a delivery is accepted once by, is asked through the bridge's
 //! question loop, and answered by the callable or the object PHP handed
 //! over. A component the extension alone carries, as `secret`, `backoff`,
-//! `cbor`, `clock`, `ip`, `named`, `shown` or `units`, is glue over its
-//! crate, which calls what PHP handed over as it calls its own port.
+//! `cbor`, `clock`, `glob`, `ip`, `named`, `shown` or `units`, is glue over
+//! its crate, which calls what PHP handed over as it calls its own port.
 //!
 //! The classes of those five are under `Lunarlight\Native\<Component>\`,
 //! and every other component's under `Lunarlight\<Component>\`; each takes
@@ -65,6 +68,7 @@
 mod backoff;
 #[cfg(any(
     feature = "cbor",
+    feature = "glob",
     feature = "ip",
     feature = "locale",
     feature = "units",
@@ -78,6 +82,7 @@ mod clock;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
+    feature = "glob",
     feature = "ip",
     feature = "locale",
     feature = "redact",
@@ -86,12 +91,13 @@ mod clock;
     feature = "webhook"
 ))]
 mod entries;
-#[cfg(any(feature = "cbor", feature = "ip", feature = "units"))]
+#[cfg(any(feature = "cbor", feature = "glob", feature = "ip", feature = "units"))]
 mod enumeration;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
     feature = "clock",
+    feature = "glob",
     feature = "ip",
     feature = "locale",
     feature = "messageformat",
@@ -104,6 +110,8 @@ mod enumeration;
 ))]
 mod failure;
 mod fault;
+#[cfg(feature = "glob")]
+mod glob;
 #[cfg(any(feature = "secret", feature = "webhook"))]
 mod interface;
 #[cfg(any(
@@ -127,6 +135,7 @@ mod named;
     feature = "backoff",
     feature = "cbor",
     feature = "clock",
+    feature = "glob",
     feature = "named",
     feature = "redact",
     feature = "webhook"
@@ -144,6 +153,7 @@ mod statement;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
+    feature = "glob",
     feature = "ip",
     feature = "locale",
     feature = "redact",

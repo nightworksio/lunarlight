@@ -83,6 +83,7 @@ pub(crate) fn unwound<T>(work: impl FnOnce() -> T) -> Option<T> {
     debug_assertions,
     feature = "backoff",
     feature = "cbor",
+    feature = "glob",
     feature = "ip",
     feature = "locale",
     feature = "redact",

@@ -1329,6 +1329,7 @@ dependencies = [
  "lunarlight-bridge",
  "lunarlight-cbor",
  "lunarlight-clock",
+ "lunarlight-glob",
  "lunarlight-ip",
  "lunarlight-named",
  "lunarlight-secret",

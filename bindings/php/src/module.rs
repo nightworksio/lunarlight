@@ -17,6 +17,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::cbor::register(module);
     #[cfg(feature = "clock")]
     let module = crate::clock::register(module);
+    #[cfg(feature = "glob")]
+    let module = crate::glob::register(module);
     #[cfg(feature = "ip")]
     let module = crate::ip::register(module);
     #[cfg(feature = "named")]
@@ -62,6 +64,8 @@ fn started(kind: i32, module_number: i32) -> i32 {
         exceptions,
         #[cfg(feature = "cbor")]
         crate::cbor::startup,
+        #[cfg(feature = "glob")]
+        crate::glob::startup,
         #[cfg(feature = "ip")]
         crate::ip::startup,
         #[cfg(feature = "locale")]

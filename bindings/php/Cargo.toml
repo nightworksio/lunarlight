@@ -24,6 +24,7 @@ lunarlight-backoff = { path = "../../crates/lunarlight-backoff" }
 lunarlight-bridge = { path = "../bridge", default-features = false }
 lunarlight-cbor = { path = "../../crates/lunarlight-cbor" }
 lunarlight-clock = { path = "../../crates/lunarlight-clock" }
+lunarlight-glob = { path = "../../crates/lunarlight-glob" }
 lunarlight-ip = { path = "../../crates/lunarlight-ip" }
 lunarlight-named = { path = "../../crates/lunarlight-named" }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
@@ -73,7 +74,7 @@ doctest = false
 # `just ext redact,webhook` or `just ext engines`.
 [features]
 default = ["base", "engines", "values", "webhook-sign"]
-base = ["backoff", "cbor", "clock", "ip", "named", "secret", "shown", "units"]
+base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
 values = ["locale"]
 engines = ["messageformat", "redact", "statement", "webhook"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
@@ -82,6 +83,9 @@ backoff = ["dep:lunarlight-backoff", "dep:jiff", "dep:serde", "dep:serde_json"]
 cbor = ["dep:lunarlight-cbor"]
 # A clock's instants, read and written as PHP's dates.
 clock = ["dep:lunarlight-clock", "dep:jiff"]
+# Globs, what their wildcards took of a path, and paths kept below their
+# root, matched and written as the crate matches and writes them.
+glob = ["dep:lunarlight-glob"]
 # IP addresses and ranges, read and written as the crate reads and writes
 # them, with IANA's special-purpose registries it holds.
 ip = ["dep:lunarlight-ip"]
@@ -131,6 +135,7 @@ lunarlight-bridge.workspace = true
 lunarlight-backoff = { workspace = true, optional = true }
 lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
+lunarlight-glob = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
 lunarlight-named = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }

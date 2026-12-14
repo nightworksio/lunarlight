@@ -15,16 +15,57 @@ use ext_php_rs::builders::{EnumBuilder, FunctionBuilder};
 use ext_php_rs::class::RegisteredClass;
 #[cfg(any(feature = "locale", feature = "webhook"))]
 use ext_php_rs::convert::FromZval;
+#[cfg(any(
+    feature = "cbor",
+    feature = "ip",
+    feature = "locale",
+    feature = "units",
+    feature = "webhook"
+))]
 use ext_php_rs::convert::{FromZendObject, IntoZval};
 use ext_php_rs::enum_::RegisteredEnum;
+#[cfg(any(
+    feature = "cbor",
+    feature = "ip",
+    feature = "locale",
+    feature = "units",
+    feature = "webhook"
+))]
 use ext_php_rs::exception::{PhpException, PhpResult};
 use ext_php_rs::flags::MethodFlags;
+#[cfg(any(
+    feature = "cbor",
+    feature = "ip",
+    feature = "locale",
+    feature = "units",
+    feature = "webhook"
+))]
 use ext_php_rs::types::Zval;
+#[cfg(any(
+    feature = "cbor",
+    feature = "ip",
+    feature = "locale",
+    feature = "units",
+    feature = "webhook"
+))]
 use ext_php_rs::zend::ExecuteData;
 
+#[cfg(any(
+    feature = "cbor",
+    feature = "ip",
+    feature = "locale",
+    feature = "units",
+    feature = "webhook"
+))]
 use crate::failure;
 
-#[cfg(any(feature = "cbor", feature = "ip", feature = "units", feature = "webhook"))]
+#[cfg(any(
+    feature = "cbor",
+    feature = "glob",
+    feature = "ip",
+    feature = "units",
+    feature = "webhook"
+))]
 /// Registers the enum `T`, with its cases and `methods`, each a method of
 /// its cases.
 ///
@@ -66,6 +107,13 @@ pub(crate) fn register_with<T: RegisteredEnum + RegisteredClass>(
         .register()
 }
 
+#[cfg(any(
+    feature = "cbor",
+    feature = "ip",
+    feature = "locale",
+    feature = "units",
+    feature = "webhook"
+))]
 /// The case a method was called on.
 ///
 /// # Errors
@@ -124,6 +172,13 @@ pub(crate) fn invalid(name: &str) -> PhpException {
     )
 }
 
+#[cfg(any(
+    feature = "cbor",
+    feature = "ip",
+    feature = "locale",
+    feature = "units",
+    feature = "webhook"
+))]
 /// Hands PHP what a method answered: its value, or the exception it threw.
 pub(crate) fn answer<T: IntoZval>(answered: &mut Zval, answer: PhpResult<T>) {
     let set = answer.and_then(|value| value.set_zval(answered, false).map_err(PhpException::from));

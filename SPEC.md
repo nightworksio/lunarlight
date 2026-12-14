@@ -357,7 +357,7 @@ wraps a crate, called as the crate calls its port.
 | `named` | package | yes | no | no | no | A tool refuses a name it does not know with the name that was meant, once for each mistake, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. The macro that finds a name in a closed set is Rust's alone. |
 | `cbor` | package | yes | no | no | no | A passkey's key, an attestation or an extension is a few kilobytes read once for each ceremony, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `bytes` | package | no | no | no | no | A structure's bytes read big-endian are a few bytes read once for each structure, which crossing into a binding costs more than. The package of that name is what the other packages share, internal to them, and reads a structure with `ByteReader`, which refuses through the caller's own refusal. |
-| `glob` | package | no | no | no | no | A glob is a few dozen bytes read once from a configuration, and matched against each path or name a walk or a request hands over, which crossing into a binding costs more than. |
+| `glob` | package | yes | no | no | no | A glob is a few dozen bytes read once from a configuration, and matched against each path or name a walk or a request hands over, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `lines` | package | no | no | no | no | A text is indexed once and asked for a line or a column a place at a time, and measured once for each field held to a limit, which crossing into a binding costs more than. |
 | `pace` | package | no | no | no | no | A pace, a retry or a breaker wraps the caller's own sender and works out a few numbers for each request it sends, which crossing into a binding costs more than. |
 | `calendar` | package | no | no | no | no | A date is three numbers, counted once for each date read, checked or stepped through, which crossing into a binding costs more than. |
@@ -401,10 +401,10 @@ writes the payload to standard error.
 
 - `ext-lunarlight`, built with `ext-php-rs`. Cargo features pick the
   components compiled in (`secret`, `clock`, `cbor`, `named`, `shown`,
-  `backoff`, `ip`, `units`, `redact`, `webhook`, `statement`, `locale`,
-  `messageformat`) and the parts of one (`webhook-sign`), with one per
-  layer (`base`, `values`, `engines`) that turns on the components of
-  that layer it carries; the default is all of them. PHP ^8.4.
+  `backoff`, `glob`, `ip`, `units`, `redact`, `webhook`, `statement`,
+  `locale`, `messageformat`) and the parts of one (`webhook-sign`), with
+  one per layer (`base`, `values`, `engines`) that turns on the components
+  of that layer it carries; the default is all of them. PHP ^8.4.
 - It is a Cargo workspace of its own, as `fuzz/` is. It builds against a
   PHP with `php-config` and against libclang, and ext-php-rs's build brings
   crates the main `deny.toml` refuses, which its own `deny.toml` names. So

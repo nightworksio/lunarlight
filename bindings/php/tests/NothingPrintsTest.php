@@ -28,6 +28,13 @@ use Lunarlight\Cbor\Item;
 use Lunarlight\Cbor\Limits;
 use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Clock\SystemClock;
+use Lunarlight\Glob\Candidate;
+use Lunarlight\Glob\Capture;
+use Lunarlight\Glob\Captures;
+use Lunarlight\Glob\Glob;
+use Lunarlight\Glob\GlobError;
+use Lunarlight\Glob\Limits as GlobLimits;
+use Lunarlight\Glob\Options as GlobOptions;
 use Lunarlight\Ip\Address;
 use Lunarlight\Ip\Carried;
 use Lunarlight\Ip\IpError;
@@ -168,6 +175,21 @@ final class NothingPrintsTest extends TestCase
             SystemClock::class => [static fn(): object => new SystemClock(), self::SHOWN],
             StoppedClock::class => [
                 static fn(): object => new StoppedClock(new DateTimeImmutable('2027-01-15T08:00:00Z')),
+                self::SHOWN,
+            ],
+            // glob: a glob may be written with any text, which it shows by `__toString()` alone; what
+            // it took of a path names a file, never a secret
+            GlobLimits::class => [static fn(): object => new GlobLimits(), self::SHOWN],
+            GlobOptions::class => [static fn(): object => new GlobOptions(), self::SHOWN],
+            Glob::class => [static fn(): object => new Glob('docs/' . self::SECRET . '/**'), self::SHOWN],
+            Captures::class => [static fn(): object => self::present(new Glob('*/*')->captures('a/b')), self::SHOWN],
+            Capture::class => [
+                static fn(): object => self::present(self::present(new Glob('*')->captures('a'))->get(0)),
+                self::SHOWN,
+            ],
+            Candidate::class => [static fn(): object => self::candidate(), self::SHOWN],
+            GlobError::class => [
+                static fn(): object => self::thrown(static fn(): mixed => new Glob(str_repeat(self::SECRET, 300))),
                 self::SHOWN,
             ],
             // ip
@@ -606,6 +628,20 @@ final class NothingPrintsTest extends TestCase
         self::assertNotNull($object);
 
         return $object;
+    }
+
+    /** The first candidate a glob's predicate is asked of. */
+    private static function candidate(): object
+    {
+        $asked = null;
+        $first = static function (Candidate $candidate) use (&$asked): bool {
+            $asked ??= $candidate;
+
+            return true;
+        };
+        new Glob('{a}', new GlobOptions()->slots(true))->captures('x', $first);
+
+        return self::present($asked);
     }
 
     /** {@see self::SECRET} as a CBOR text: its head, a text of its length, and its bytes. */
