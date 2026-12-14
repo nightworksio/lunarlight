@@ -132,6 +132,7 @@ test('the size of a bump is told only where both versions are plain numbers', ()
     expect(size('1', '1.1')).toBe('minor');
     expect(size('1.9', '2')).toBe('major');
     expect(size('1.2', '1.2.0')).toBe('same');
+    expect(size('1.2.0', '1.2')).toBe('same');
     expect(size(undefined, '2')).toBeUndefined();
     expect(size('1', undefined)).toBeUndefined();
     expect(size('1.2.3.4', '1.2.3.5')).toBeUndefined();
