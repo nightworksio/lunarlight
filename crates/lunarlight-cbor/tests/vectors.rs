@@ -44,7 +44,7 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_cbor::{Document, Item, Limits, Value};
-    use lunarlight_testkit::vectors::{Vector, unhex};
+    use lunarlight_testkit::vectors::{Vector, hex, unhex};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -67,7 +67,7 @@ mod runner {
     fn value(item: Item<'_>) -> Json {
         match item.value() {
             Value::Integer(integer) => json!({ "integer": integer.to_string() }),
-            Value::Bytes(bytes) => json!({ "bytes": base16ct::lower::encode_string(bytes) }),
+            Value::Bytes(bytes) => json!({ "bytes": hex(bytes) }),
             Value::Text(text) => json!({ "text": text }),
             Value::Array(items) => json!({ "array": items.map(value).collect::<Vec<_>>() }),
             Value::Map(entries) => json!({
