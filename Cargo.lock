@@ -2485,6 +2485,7 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-redact",
+ "lunarlight-schedule",
  "lunarlight-secret",
  "lunarlight-testkit",
  "lunarlight-webhook",

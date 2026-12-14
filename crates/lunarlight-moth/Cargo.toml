@@ -10,13 +10,17 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-default = ["problem", "webhook"]
-# A refusal, a route that cannot be added and a start that failed convert
-# into a `lunarlight_problem::Problem`, and a handler answers with one. On by
-# default, as an application answers each error as a problem; the crate of
-# problems stays an optional dependency, as it is of every crate, for an
-# application that answers otherwise.
+default = ["problem", "schedule", "webhook"]
+# A refusal, a route that cannot be added, a start that failed and a job
+# that failed convert into a `lunarlight_problem::Problem`, and a handler
+# answers with one. On by default, as an application answers each error as
+# a problem; the crate of problems stays an optional dependency, as it is of
+# every crate, for an application that answers otherwise.
 problem = ["dep:lunarlight-problem"]
+# Scheduled jobs: work an application declares with a schedule of
+# `lunarlight-schedule`'s, which its host runs from a trigger of its own.
+# On by default, as every part of an application is.
+schedule = ["dep:lunarlight-schedule"]
 # Inbound webhooks: a route whose request `lunarlight-webhook` verifies by
 # its vendor's scheme before its handler runs. On by default, as every part
 # of an application is; an application that takes no webhook leaves out
@@ -47,6 +51,8 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand.workspace = true
 # What every line a request logs passes through before it is written.
 lunarlight-redact.workspace = true
+# When a job fires, on a wall clock of a zone.
+lunarlight-schedule = { workspace = true, optional = true }
 # A webhook's delivery verified by its vendor's scheme, and a replay
 # refused.
 lunarlight-webhook = { workspace = true, optional = true }
@@ -57,7 +63,8 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-# The time the tests' deliveries are judged at.
+# The time the tests' deliveries are judged at, and the zone their jobs'
+# schedules are read in.
 jiff.workspace = true
 # The verifier of the tests' webhooks, which answers at once.
 lunarlight-crypto-rustcrypto.workspace = true

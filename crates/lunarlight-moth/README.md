@@ -98,16 +98,22 @@ assert_eq!(response.body(), b"Buy milk");
   what was proven as a `lunarlight_webhook::Verified`, with a replay
   refused through `Verified::once` where the hook remembers what it
   verified.
+- `App::schedule`: a job that runs each time a schedule of
+  `lunarlight-schedule`'s fires, which a host reads with
+  `App::jobs`, maps to a trigger of its own, and runs with
+  `App::fire`; `App::due` and `App::next_due` say which is due
+  when, and `JobError` why a job was not added or did not run.
 - `App::extend`: what a part of the application that the core does
   not know keeps in it, one value of each type, which a feature crate
   adds through an extension trait of its own and a host reads with
   `App::extension` as it sets up.
 
 With the `problem` feature, on by default, a `Refusal`, a
-`RouteError` and a `StartError` each explain themselves as a
-`lunarlight_problem::Problem`, and a handler answers with one of the
-application's own. Inbound webhooks are the `webhook` feature, on by
-default, for an application that takes none to leave out.
+`RouteError`, a `StartError` and a `JobError` each explain
+themselves as a `lunarlight_problem::Problem`, and a handler answers
+with one of the application's own. Inbound webhooks are the `webhook`
+feature and jobs the `schedule` feature, each on by default, for an
+application that takes none to leave out.
 
 ## The pipeline
 

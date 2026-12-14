@@ -1,8 +1,10 @@
-//! A refusal, a route that cannot be added and a start that failed,
-//! explained.
+//! A refusal, a route that cannot be added, a start that failed and a job
+//! that was not added or did not run, explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
+#[cfg(feature = "schedule")]
+use crate::jobs::JobError;
 use crate::refusal::Refusal;
 use crate::router::RouteError;
 use crate::start::StartError;
@@ -150,6 +152,36 @@ impl Explain for StartError {
     }
 }
 
+/// A job that was not added is the application's fault, found as it is
+/// built; one that is unknown, its host's; one that failed, its own, whose
+/// error is in the detail, withheld as every problem's detail is.
+#[cfg(feature = "schedule")]
+impl Explain for JobError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, means, todo, detail) = match self {
+            Self::Repeated { .. } => (
+                "A job of the application cannot be added.",
+                "The application is not built, and runs nothing until it is.",
+                "Give each of the application's jobs a name of its own.",
+                self.to_string(),
+            ),
+            Self::Unknown { .. } => (
+                "A job the host fired is not the application's.",
+                "Nothing was run.",
+                "Fire the jobs by the names the application's jobs give.",
+                self.to_string(),
+            ),
+            Self::Failed { fault, .. } => (
+                "A job of the application failed.",
+                "Its work for the instant it was due at may be done in part.",
+                "Mend what the job needs, as the detail says.",
+                format!("{self}: {fault}"),
+            ),
+        };
+        Problem::new(code, what, means, todo).with_detail(&detail)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use http::Method;
@@ -269,5 +301,31 @@ mod tests {
             failed.detail(),
             Some("the start step `migrations` failed: the database refused the connection")
         );
+    }
+
+    #[cfg(feature = "schedule")]
+    #[test]
+    fn a_job_says_whose_fault_it_is_and_a_failed_one_its_fault_in_the_detail() {
+        let repeated = JobError::Repeated {
+            name: "sweep".to_owned(),
+        }
+        .explain(REFUSED);
+        assert_eq!(repeated.what(), "A job of the application cannot be added.");
+        assert!(repeated.todo().starts_with("Give each"));
+        assert_eq!(repeated.detail(), Some("the application has a job `sweep` already"));
+        let unknown = JobError::Unknown {
+            name: "sweep".to_owned(),
+        }
+        .explain(REFUSED);
+        assert!(unknown.what().starts_with("A job the host fired"));
+        assert_eq!(unknown.means(), "Nothing was run.");
+        let failed = JobError::Failed {
+            name: "sweep".to_owned(),
+            fault: Box::new(std::io::Error::other("the disk is full")),
+        }
+        .explain(REFUSED);
+        assert_eq!(failed.what(), "A job of the application failed.");
+        assert!(failed.todo().starts_with("Mend what the job"));
+        assert_eq!(failed.detail(), Some("the job `sweep` failed: the disk is full"));
     }
 }

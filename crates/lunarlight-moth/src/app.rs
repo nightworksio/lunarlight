@@ -4,6 +4,8 @@ use std::error::Error;
 use std::fmt;
 use std::future::Future;
 use std::sync::{Arc, Mutex, PoisonError};
+#[cfg(feature = "schedule")]
+use std::time::SystemTime;
 
 use http::request::Parts;
 use http::{Method, Request};
@@ -12,12 +14,18 @@ use lunarlight_http::PathTemplate;
 use lunarlight_problem::{Code, Explain};
 use lunarlight_rand::Random;
 use lunarlight_redact::Redactor;
+#[cfg(feature = "schedule")]
+use lunarlight_schedule::Schedule;
 
 use crate::answer::{Answer, Response};
 use crate::extensions::Extensions;
 use crate::handler::{Answering, Handler};
 use crate::ids::{RequestId, RequestIds};
 use crate::incoming::Incoming;
+#[cfg(feature = "schedule")]
+use crate::jobs::{self, Fired, Job, JobError};
+#[cfg(feature = "schedule")]
+use crate::log::Level;
 use crate::log::{Log, Logger};
 use crate::pipeline::{Limits, Pipeline, Said, Stage};
 use crate::refusal::Refusal;
@@ -51,6 +59,9 @@ pub struct App<C> {
     /// What the parts of the application that the core does not know keep
     /// in it, one value of each type.
     extensions: Extensions,
+    /// Its jobs, in the order they were added.
+    #[cfg(feature = "schedule")]
+    jobs: Vec<Job<C>>,
 }
 
 impl<C: Send + Sync + 'static> App<C> {
@@ -68,6 +79,8 @@ impl<C: Send + Sync + 'static> App<C> {
             pipeline: Pipeline::new(),
             steps: Mutex::new(Vec::new()),
             extensions: Extensions::default(),
+            #[cfg(feature = "schedule")]
+            jobs: Vec::new(),
         }
     }
 
@@ -365,6 +378,126 @@ impl<C: Send + Sync + 'static> App<C> {
         });
         self.router.add(Method::POST, template, erased)?;
         Ok(self)
+    }
+
+    /// The application, with the job `name` doing `job` each time
+    /// `schedule` fires.
+    ///
+    /// The core keeps no clock and no timer, as it reaches no runtime: a
+    /// host reads the application's [`jobs`](Self::jobs) and maps each to
+    /// a trigger of its own, a platform's cron or a timer it sleeps on, and
+    /// [`fire`](Self::fire)s the job by its name when it goes off. The job
+    /// is handed the context and what fired it, the instant it was due at
+    /// among it.
+    ///
+    /// # Errors
+    ///
+    /// [`JobError::Repeated`] where the application has a job of the name
+    /// already, which a host could not tell from it.
+    #[cfg(feature = "schedule")]
+    pub fn schedule<J, F, E>(
+        mut self,
+        name: impl Into<String>,
+        schedule: Schedule,
+        job: J,
+    ) -> Result<Self, JobError>
+    where
+        J: Fn(Arc<C>, Fired) -> F + Send + Sync + 'static,
+        F: Future<Output = Result<(), E>> + Send + 'static,
+        E: Error + Send + Sync + 'static,
+    {
+        let name = name.into();
+        if self.jobs.iter().any(|job| job.name == name) {
+            return Err(JobError::Repeated { name });
+        }
+        self.jobs.push(Job::new(name, schedule, job));
+        Ok(self)
+    }
+
+    /// Its jobs, each its name and its schedule, in the order they were
+    /// added: what a host maps to its triggers.
+    #[cfg(feature = "schedule")]
+    pub fn jobs(&self) -> impl Iterator<Item = (&str, &Schedule)> {
+        self.jobs.iter().map(|job| (job.name.as_str(), &job.schedule))
+    }
+
+    /// Each job and the instant it is due at, for every instant one fires
+    /// at after `after` and no later than `until`, in the order of their
+    /// instants, and of the jobs' where two are due at once: what a host
+    /// fires when a trigger of its own goes off at `until`, its last at
+    /// `after`.
+    ///
+    /// A job of every minute is due as many times as there are minutes
+    /// between the two, so a host that was down a while bounds the stretch
+    /// it asks for.
+    #[cfg(feature = "schedule")]
+    #[must_use]
+    pub fn due(&self, after: SystemTime, until: SystemTime) -> Vec<(&str, SystemTime)> {
+        let mut due: Vec<(&str, SystemTime)> = self
+            .jobs
+            .iter()
+            .flat_map(|job| {
+                jobs::fires(&job.schedule, after, until).map(|at| (job.name.as_str(), at))
+            })
+            .collect();
+        due.sort_by_key(|(_, at)| *at);
+        due
+    }
+
+    /// The job that is due first after `after`, and its instant, the first
+    /// added of those due at once: what a host that keeps a timer of its
+    /// own sleeps until.
+    #[cfg(feature = "schedule")]
+    #[must_use]
+    pub fn next_due(&self, after: SystemTime) -> Option<(&str, SystemTime)> {
+        self.jobs
+            .iter()
+            .filter_map(|job| jobs::next(&job.schedule, after).map(|at| (job.name.as_str(), at)))
+            .min_by_key(|(_, at)| *at)
+    }
+
+    /// Runs the job `name` for the instant `due`, and logs that it ran or
+    /// that it failed. The run borrows nothing of the application, so a
+    /// host can spawn it.
+    ///
+    /// A host hands each run the instant it was due at, and not the one it
+    /// runs at, so that a run that is late does the work of its own
+    /// instant.
+    ///
+    /// # Errors
+    ///
+    /// [`JobError::Unknown`] where the application has no job of the name,
+    /// and [`JobError::Failed`] where its work failed, its own error the
+    /// source, which the log line leaves out as the error's `Display` does.
+    #[cfg(feature = "schedule")]
+    pub fn fire(
+        &self,
+        name: &str,
+        due: SystemTime,
+    ) -> impl Future<Output = Result<(), JobError>> + Send + use<C> {
+        let logs = Arc::clone(&self.pipeline.logs);
+        let running = self
+            .jobs
+            .iter()
+            .find(|job| job.name == name)
+            .map(|job| job.run(Arc::clone(&self.context), Fired::new(name, due, &logs)));
+        let name = name.to_owned();
+        async move {
+            let Some(running) = running else {
+                return Err(JobError::Unknown { name });
+            };
+            match running.await {
+                Ok(()) => {
+                    logs.write(Level::Info, None, &format!("the job `{name}` ran"));
+                    Ok(())
+                }
+                Err(fault) => {
+                    let failed = JobError::Failed { name, fault };
+                    logs.write(Level::Error, None, &failed.to_string());
+                    Err(failed)
+                }
+            }
+        }
     }
 
     /// Its context.
