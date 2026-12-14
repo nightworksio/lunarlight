@@ -64,7 +64,10 @@ impl fmt::Debug for Entry {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Entry")
             .field("section", &self.section)
-            .field("subsection_bytes", &self.subsection.as_ref().map(String::len))
+            .field(
+                "subsection_bytes",
+                &self.subsection.as_ref().map(String::len),
+            )
             .field("key", &self.key)
             .field("value_bytes", &self.value.as_ref().map(String::len))
             .field("line", &self.line)
