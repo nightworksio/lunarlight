@@ -5,7 +5,7 @@
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 
-import { type Fields, fields, number, optional, text } from '../../tools/vectors.ts';
+import { type Fields, fields, hexBytes, number, optional, text } from '../../tools/vectors.ts';
 import {
     DecodeError,
     Decoding,
@@ -100,19 +100,12 @@ function agree(found: unknown, wanted: unknown, what: string): void {
     }
 }
 
-/** The vector's bytes, written as `hex`. */
-function bytesOf(read: Fields): Uint8Array {
-    return Uint8Array.from(text(read['hex']).match(/../g) ?? [], (pair) =>
-        Number.parseInt(pair, 16),
-    );
-}
-
 /**
  * The line a refusal of the vector's bytes at its byte `at` is on, which keeps `at` as it is and,
  * where the bytes are UTF-8, is the line of that byte of the text.
  */
 function refused(read: Fields, ends: Ends): number {
-    const bytes = bytesOf(read);
+    const bytes = hexBytes(read['hex']);
     const at = number(read['at']);
     const refusal = new Refusal('refused', 'the bytes are refused', bytes, at, ends);
     agree(refusal.at, at, 'the byte refused');
@@ -134,7 +127,7 @@ function textOf(bytes: Uint8Array): string | undefined {
 
 /** The text the vector's bytes are read as, and the bytes each of its lines was read from. */
 function decoded(read: Fields, ends: Ends): unknown {
-    const bytes = bytesOf(read);
+    const bytes = hexBytes(read['hex']);
     let decoding = new Decoding(number(read['most'])).ends(ends);
     if (read['utf16'] === true) {
         decoding = decoding.utf16();
