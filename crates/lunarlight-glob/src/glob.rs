@@ -148,23 +148,24 @@ pub struct Options {
     limits: Limits,
 }
 
-/// What a glob's characters may say beyond its wildcards.
+/// What a glob's characters may say beyond its wildcards, and whether one
+/// written wrongly is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct Syntax {
-    classes: Classes,
+    reads: Reads,
+    /// Whether a class or a slot written wrongly is refused.
+    strict: bool,
+}
+
+/// What a glob's characters may say beyond its wildcards.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct Reads {
+    /// Whether `[...]` is a class.
+    classes: bool,
     /// Whether `\\` takes the next character as itself.
     escapes: bool,
     /// Whether `{name}` is a named slot.
     slots: bool,
-}
-
-/// How a glob's classes are read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-struct Classes {
-    /// Whether `[...]` is a class.
-    read: bool,
-    /// Whether a class written wrongly is refused.
-    strict: bool,
 }
 
 impl Options {
@@ -177,12 +178,12 @@ impl Options {
             confined: false,
             segments: true,
             syntax: Syntax {
-                classes: Classes {
-                    read: false,
-                    strict: false,
+                reads: Reads {
+                    classes: false,
+                    escapes: false,
+                    slots: false,
                 },
-                escapes: false,
-                slots: false,
+                strict: false,
             },
             limits: Limits::new(),
         }
@@ -211,9 +212,9 @@ impl Options {
         self
     }
 
-    /// Whether a class that is written wrongly is refused rather than read
-    /// as a reader of `fnmatch` reads it: a `[` its segment never closes,
-    /// which would stand for itself, `[]` and `[!]` among them, is
+    /// Whether a class or a slot that is written wrongly is refused rather
+    /// than read as a reader of `fnmatch` reads it: a `[` its segment never
+    /// closes, which would stand for itself, `[]` and `[!]` among them, is
     /// [`Error::Unclosed`], and a range whose end is below its start, which
     /// would hold nothing, is [`Error::Backward`]. Where slots are read, a
     /// slot written with a form other than `word`, such as `{to:wrod}`,
@@ -225,7 +226,7 @@ impl Options {
     /// reads it.
     #[must_use]
     pub const fn strict(mut self, strict: bool) -> Self {
-        self.syntax.classes.strict = strict;
+        self.syntax.strict = strict;
         self
     }
 
@@ -258,7 +259,7 @@ impl Options {
     /// name with brackets in it is matched as it is written.
     #[must_use]
     pub const fn classes(mut self, classes: bool) -> Self {
-        self.syntax.classes.read = classes;
+        self.syntax.reads.classes = classes;
         self
     }
 
@@ -270,7 +271,7 @@ impl Options {
     /// as a path that stays below its root holds none.
     #[must_use]
     pub const fn escapes(mut self, escapes: bool) -> Self {
-        self.syntax.escapes = escapes;
+        self.syntax.reads.escapes = escapes;
         self
     }
 
@@ -298,7 +299,7 @@ impl Options {
     /// of a predicate, and takes any number of bytes.
     #[must_use]
     pub const fn slots(mut self, slots: bool) -> Self {
-        self.syntax.slots = slots;
+        self.syntax.reads.slots = slots;
         self
     }
 }
@@ -435,23 +436,25 @@ fn segment(
         let token = match written {
             STAR => Token::Star,
             ONE => Token::One,
-            ESCAPE if options.syntax.escapes => Token::Char(characters.next().unwrap_or(ESCAPE)),
-            OPEN if options.syntax.classes.read => {
-                match Class::read(characters.clone(), options.syntax.escapes) {
+            ESCAPE if options.syntax.reads.escapes => {
+                Token::Char(characters.next().unwrap_or(ESCAPE))
+            }
+            OPEN if options.syntax.reads.classes => {
+                match Class::read(characters.clone(), options.syntax.reads.escapes) {
                     Some((class, after)) => {
                         let backward = class.ranges.iter().any(|(low, high)| low > high);
-                        if options.syntax.classes.strict && backward {
+                        if options.syntax.strict && backward {
                             return Err(Error::Backward);
                         }
                         characters = after;
                         parts.classes.push(class);
                         Token::Class(parts.classes.len().saturating_sub(1))
                     }
-                    None if options.syntax.classes.strict => return Err(Error::Unclosed),
+                    None if options.syntax.strict => return Err(Error::Unclosed),
                     None => Token::Char(OPEN),
                 }
             }
-            SLOT_OPEN if options.syntax.slots => match slot(characters.clone()) {
+            SLOT_OPEN if options.syntax.reads.slots => match slot(characters.clone()) {
                 Slot::Read { name, word, after } => {
                     characters = after;
                     parts.slots.push(name);
@@ -462,7 +465,7 @@ fn segment(
                         Token::Slot(at)
                     }
                 }
-                Slot::Unknown if options.syntax.classes.strict => {
+                Slot::Unknown if options.syntax.strict => {
                     // Where its `{` is in the glob: what of the segment is
                     // read, but the `{`.
                     let read = text.len().saturating_sub(characters.as_str().len());

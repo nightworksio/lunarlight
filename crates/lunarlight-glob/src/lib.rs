@@ -16,10 +16,11 @@
 //! - [`Options`] say how a glob is read: whether `**` crosses directories,
 //!   which a pattern over a claim does not want, whether the glob is kept
 //!   below its root, whether it reads classes, escapes and named slots, and
-//!   whether a class written wrongly is refused. [`Options::segments`] reads a glob
-//!   over a name, a branch or a version, in which `/` is a character like
-//!   any other, and [`Limits`] raise or lower how long a glob may be, and
-//!   how long two may be that are compared.
+//!   whether a class written wrongly, or a slot of a form other than
+//!   `word`, is refused. [`Options::segments`] reads a glob over a name, a
+//!   branch or a version, in which `/` is a character like any other, and
+//!   [`Limits`] raise or lower how long a glob may be, and how long two may
+//!   be that are compared.
 //! - [`Glob::overlaps`] says whether one path matches two globs, worked out
 //!   exactly up to a bound on the product of their lengths, past which it
 //!   says they do, the cautious answer; and [`Glob::literal_characters`]

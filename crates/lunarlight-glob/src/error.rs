@@ -55,8 +55,10 @@ pub enum Error {
         most: usize,
     },
     /// A text given a wildcard is not one it takes: a `?` or a class given
-    /// other than one character it takes, or a deep segment before more of
-    /// the glob given a text that is not empty and does not end in `/`.
+    /// other than one character it takes, a deep segment before more of the
+    /// glob given a text that is not empty and does not end in `/`, or a
+    /// word given a text that is empty or holds white space, or that the path
+    /// written goes on from without white space, a `/` or its end.
     Untaken,
 }
 
