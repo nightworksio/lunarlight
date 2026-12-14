@@ -283,7 +283,7 @@ mod tests {
         assert_eq!(members.list.first().map(|a| a.key_span.clone()), Some(1..4));
         assert_eq!(
             format!("{value:?}"),
-            "Json { kind: \"object\", span: 0..28 }"
+            "Json { kind: \"object\", span: 0..28, .. }"
         );
         let kinds: Vec<&str> = ["null", "true", "1", "\"\"", "[]", "{}"]
             .into_iter()
