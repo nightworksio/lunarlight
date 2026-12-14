@@ -465,7 +465,7 @@ class Reader {
             let merged = types;
             if (types.every((one) => one.kind === 'enum')) {
                 const values: Constant[] = [];
-                const all = types.flatMap((one) => (one.kind === 'enum' ? one.values : []));
+                const all = types.flatMap((one) => one.values);
                 for (const value of all) {
                     if (!values.some((known) => same(known, value))) {
                         values.push(value);
