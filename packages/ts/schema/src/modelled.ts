@@ -130,9 +130,13 @@ function stemOf(name: string): string {
     return dot > 0 ? last.slice(0, dot) : last;
 }
 
-/** One of the options of a union, with the fields written beside the union joined to its own. */
+/**
+ * One of the options of a union, with the fields written beside the union joined to its own, or
+ * the fields of the schema it is a `$ref` to.
+ */
 interface Branch {
-    readonly id: number;
+    /** The option's `description` or `title`, or else that of the schema it is a `$ref` to. */
+    readonly doc: string | undefined;
     readonly properties: readonly (readonly [string, number])[];
     readonly required: readonly string[];
     readonly additional: number | undefined;
@@ -387,18 +391,16 @@ class Reader {
             if (joined && own.reference !== undefined) {
                 throw this.#refused(id, keyword);
             }
-            // A type written beside a `$ref` says it twice, as it does anywhere else, and a tag
-            // read from the fields beside it would pass over what the reference says.
-            if (
-                own.reference !== undefined &&
-                own.present.some((key) => key !== '$ref' && SHAPING.includes(key))
-            ) {
-                throw this.#refused(option, '$ref');
+            const target = this.#through(option);
+            const reached = this.#schema.keywords(target);
+            if (reached === undefined) {
+                branches.push(undefined);
+                continue;
             }
             const properties: [string, number][] = joined
                 ? keywords.properties.map(([name, schema]): [string, number] => [name, schema])
                 : [];
-            for (const [name, schema] of own.properties) {
+            for (const [name, schema] of reached.properties) {
                 const slot = properties.find(([known]) => known === name);
                 if (slot === undefined) {
                     properties.push([name, schema]);
@@ -407,11 +409,11 @@ class Reader {
                 }
             }
             branches.push({
-                id: option,
+                doc: this.doc(option) ?? this.doc(target),
                 properties,
-                required: [...(joined ? keywords.required : []), ...own.required],
+                required: [...(joined ? keywords.required : []), ...reached.required],
                 additional:
-                    own.additionalProperties ??
+                    reached.additionalProperties ??
                     (joined ? keywords.additionalProperties : undefined),
             });
         }
@@ -455,12 +457,36 @@ class Reader {
                 const value = this.#constant(held) ?? '';
                 const fields = this.#fields(branch.properties, branch.required, [tag]);
                 const rest = this.#rest(branch.additional);
-                variants.push({ value, doc: this.doc(branch.id), fields: { fields, rest } });
+                variants.push({ value, doc: branch.doc, fields: { fields, rest } });
             }
             shape = { kind: 'tagged', tag, variants };
         }
         const one: Type = { kind: 'inline', shape };
         return nullable ? { kind: 'nullable', inner: one } : one;
+    }
+
+    /**
+     * The schema the option `id` of a union stands for: itself, or where it is only a `$ref`, the
+     * schema the reference reaches, followed for as long as each is only a `$ref`. A tagged union
+     * is often written as a `oneOf` of references to its variants, each of which holds the tag, and
+     * the tag is read in what they reach. A type written beside a `$ref` is refused, as it is
+     * anywhere else, so that a tag read from it never passes over what the reference says.
+     *
+     * A schema that reaches itself through references alone is refused as a cycle when it is read,
+     * so every chain ends.
+     */
+    #through(id: number): number {
+        let reached = id;
+        for (;;) {
+            const keywords = this.#schema.keywords(reached);
+            if (keywords?.reference === undefined) {
+                return reached;
+            }
+            if (keywords.present.some((key) => key !== '$ref' && SHAPING.includes(key))) {
+                throw this.#refused(reached, '$ref');
+            }
+            reached = keywords.reference;
+        }
     }
 
     /** The string constant the schema `id` is, as `const` or a one-value `enum` writes it. */
