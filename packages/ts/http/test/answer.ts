@@ -8,7 +8,15 @@ import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { wholeMilliseconds } from '@nightworksio/lunarlight-units';
 
 import { driven, each } from '../../tools/flows.ts';
-import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
+import {
+    type Fields,
+    fields,
+    hexBytes,
+    list,
+    number,
+    optional,
+    text,
+} from '../../tools/vectors.ts';
 import {
     type After,
     Cursor,
@@ -623,9 +631,7 @@ function unanswered(input: Fields, path: string): unknown {
 function idempotency(input: Fields, path: string): unknown {
     if (path.startsWith('idempotency/random/')) {
         fields(input, ['case', 'hex']);
-        const hex = text(input['hex']);
-        const bytes = Uint8Array.from(hex.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
-        return IdempotencyKey.fromRandom(bytes).asStr();
+        return IdempotencyKey.fromRandom(hexBytes(input['hex'])).asStr();
     }
     if (path.startsWith('idempotency/read/')) {
         fields(input, ['case', 'headers']);
