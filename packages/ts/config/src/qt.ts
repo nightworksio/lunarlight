@@ -122,11 +122,13 @@ function held(numbers: number[]): number[] {
 export function unescapedKey(written: string): string {
     // A `\` is a `/`, and a `%` the unit of the four hex digits after a `U`, or else of the two
     // after it; a `%` before anything else is itself.
-    const out = written.replace(/\\|%U[0-9a-fA-F]{4}|%[0-9a-fA-F]{2}/gu, (escape) =>
-        escape === '\\'
-            ? '/'
-            : String.fromCharCode(Number.parseInt(escape.slice(escape.length === 6 ? 2 : 1), 16)),
-    );
+    const out = written.replace(/\\|%U[0-9a-fA-F]{4}|%[0-9a-fA-F]{2}/gu, (escape) => {
+        if (escape === '\\') {
+            return '/';
+        }
+        const digits = escape.slice(escape.length === 6 ? 2 : 1);
+        return String.fromCharCode(Number.parseInt(digits, 16));
+    });
     return wellFormed(out);
 }
 

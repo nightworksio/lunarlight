@@ -83,24 +83,42 @@ function got(
     limits: Limits,
 ): string | undefined {
     checked(format, path);
-    if (format === 'dotenv') {
-        return Dotenv.read(text, limits).get(only(path))?.text;
+    switch (format) {
+        case 'dotenv':
+            return Dotenv.read(text, limits).get(only(path))?.text;
+        case 'ini':
+            return gotIni(text, path, limits);
+        case 'toml':
+            return gotToml(text, path, limits);
+        case 'yaml':
+            return gotYaml(text, path, limits);
     }
-    if (format === 'ini') {
-        const [section, key] = sectionAndKey(path);
-        const value = Ini.read(text, limits).get(section, key);
-        const bytes = value?.bytes();
-        if (bytes !== undefined) {
-            return textOf(bytes);
-        }
-        return value?.kind === 'text' ? value.said() : undefined;
+}
+
+/** The text of the INI value at `path`: its bytes where it is bytes, else its text, or none. */
+function gotIni(text: string, path: readonly string[], limits: Limits): string | undefined {
+    const [section, key] = sectionAndKey(path);
+    const value = Ini.read(text, limits).get(section, key);
+    const bytes = value?.bytes();
+    if (bytes !== undefined) {
+        return textOf(bytes);
     }
-    if (format === 'toml') {
-        const value = Toml.read(text, limits).get(path);
-        return value === undefined || value.kind === 'list'
-            ? undefined
-            : (value.said() ?? String(value.number() ?? value.flag()));
-    }
+    return value?.kind === 'text' ? value.said() : undefined;
+}
+
+/** The TOML value at `path` as text, as it is said or its number or flag written; a list is none. */
+function gotToml(text: string, path: readonly string[], limits: Limits): string | undefined {
+    const value = Toml.read(text, limits).get(path);
+    return value === undefined || value.kind === 'list'
+        ? undefined
+        : (value.said() ?? String(value.number() ?? value.flag()));
+}
+
+/**
+ * The YAML scalar at `path` as text: a string as it is, an integer or a boolean written; an empty
+ * file holds none.
+ */
+function gotYaml(text: string, path: readonly string[], limits: Limits): string | undefined {
     let root: Node;
     try {
         root = read(text, limits.yamlOptions()).root();

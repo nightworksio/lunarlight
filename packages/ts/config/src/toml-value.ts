@@ -112,13 +112,13 @@ export function control(character: string): boolean {
 
 /** The short escapes TOML 1.0 has for the characters a basic string escapes. */
 const SHORT: Readonly<Record<string, string>> = {
-    '"': '\\"',
-    '\\': '\\\\',
-    '\b': '\\b',
-    '\t': '\\t',
-    '\n': '\\n',
-    '\f': '\\f',
-    '\r': '\\r',
+    '"': String.raw`\"`,
+    '\\': String.raw`\\`,
+    '\b': String.raw`\b`,
+    '\t': String.raw`\t`,
+    '\n': String.raw`\n`,
+    '\f': String.raw`\f`,
+    '\r': String.raw`\r`,
 };
 
 /**
@@ -130,7 +130,7 @@ export function quoted(text: string): string {
         /["\\\0-\u001F\u007F]/gu,
         (character) =>
             SHORT[character] ??
-            `\\u00${character.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`,
+            String.raw`\u00${character.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`,
     );
     return `"${escaped}"`;
 }

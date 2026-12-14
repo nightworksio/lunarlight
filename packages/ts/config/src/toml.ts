@@ -188,7 +188,8 @@ function opened(root: Node, steps: readonly Step[], array: boolean, trail: Trail
         trail.push(step.key, step.start);
         at = child;
         if (array && index + 1 === steps.length) {
-            (child.items ??= []).push(node());
+            child.items ??= [];
+            child.items.push(node());
         }
         const items = child.items ?? [];
         const last = items.at(-1);
@@ -293,46 +294,61 @@ class Scan {
             if (this.passed()) {
                 return;
             }
-            const start = this.i;
+            // A header or a setting that holds the byte asked about, or ends the text, leaves the
+            // trail its path, and the next round finds that byte passed.
             if (this.byte() === OPEN_ARRAY) {
-                const array = this.byte(1) === OPEN_ARRAY;
-                this.advance(array ? 2 : 1);
-                const steps = this.keys();
-                const lengths = opened(root, steps, array, this.trail);
-                if (!this.line() || this.#at < this.i) {
-                    // A bracket is the whole table's, and a key the table it names.
-                    if (this.#at >= (steps[0]?.start ?? start)) {
-                        this.trail.truncate(
-                            lengths[through(steps, this.#at) - 1] ?? this.trail.steps.length,
-                        );
-                    }
-                    return;
-                }
+                this.header(root);
                 table = this.trail.steps.length;
-                continue;
+            } else {
+                this.setting(table);
             }
-            const steps = this.keys();
-            for (const step of steps) {
-                this.trail.push(step.key, step.start);
+        }
+    }
+
+    /**
+     * Past the header's line at the cursor, the trail left the path of the table it opens in
+     * `root`, or, where the header holds the byte asked about, of the table that byte names.
+     */
+    header(root: Node): void {
+        const start = this.i;
+        const array = this.byte(1) === OPEN_ARRAY;
+        this.advance(array ? 2 : 1);
+        const steps = this.keys();
+        const lengths = opened(root, steps, array, this.trail);
+        this.line();
+        // A bracket is the whole table's, and a key the table it names. A byte past the header is
+        // in the table of its whole path, which the trail holds.
+        if (this.#at >= (steps[0]?.start ?? start)) {
+            this.trail.truncate(lengths[through(steps, this.#at) - 1] ?? this.trail.steps.length);
+        }
+    }
+
+    /**
+     * Past the setting at the cursor, in the table whose path is the trail's first `table` steps,
+     * the trail left that table's path, or, where the setting's line holds the byte asked about or
+     * is the text's last, the path of what holds that byte.
+     */
+    setting(table: number): void {
+        const steps = this.keys();
+        for (const step of steps) {
+            this.trail.push(step.key, step.start);
+        }
+        if (this.passed()) {
+            this.trail.truncate(table + through(steps, this.#at));
+            return;
+        }
+        if (this.byte() === EQUALS) {
+            this.advance(1);
+            this.spaces();
+            if (startsValue(this.byte())) {
+                this.value();
             }
-            if (this.passed()) {
-                this.trail.truncate(table + through(steps, this.#at));
-                return;
-            }
-            if (this.byte() === EQUALS) {
-                this.advance(1);
-                this.spaces();
-                if (startsValue(this.byte())) {
-                    this.value();
-                }
-            }
-            // What is left of the line, a comment or what no reader takes, is the setting's, its
-            // line end with it, and so is the end of a text whose last line has none: a value that
-            // ends leaves the trail its setting's path. Where the value held the byte asked about,
-            // that byte is behind the cursor, and reading stops here.
-            if (!this.line() || this.#at < this.i) {
-                return;
-            }
+        }
+        // What is left of the line, a comment or what no reader takes, is the setting's, its
+        // line end with it, and so is the end of a text whose last line has none: a value that
+        // ends leaves the trail its setting's path. Where the value held the byte asked about,
+        // that byte is behind the cursor, and the trail stays.
+        if (this.line() && this.#at >= this.i) {
             this.trail.truncate(table);
         }
     }
@@ -421,33 +437,47 @@ class Scan {
             if (byte === NEWLINE && !triple) {
                 break;
             }
-            // A `\` passes a `\` or a `"` after it: in a basic string an escape, and in a literal
-            // one neither ends the string, so passing it is the same as reading it.
             if (byte === BACKSLASH) {
-                this.advance(1);
-                if (this.byte() === BACKSLASH || this.byte() === QUOTE) {
-                    this.advance(1);
-                }
+                this.escape();
             } else if (
                 byte === quote &&
                 (!triple || (this.byte(1) === quote && this.byte(2) === quote))
             ) {
-                let end = this.i;
-                this.advance(opens);
-                // Up to two quotes more close a string of several lines, its last characters.
-                for (let more = 0; more < 2; more += 1) {
-                    if (triple && this.byte() === quote) {
-                        this.advance(1);
-                        end += 1;
-                    }
-                }
-                return [start, end];
+                return [start, this.closed(quote, triple, opens)];
             } else {
                 // At the end of the text the cursor stays where it is.
                 this.advance(1);
             }
         }
         return [start, this.i];
+    }
+
+    /**
+     * Past the `\` at the cursor and a `\` or a `"` after it: in a basic string an escape, and in a
+     * literal one neither ends the string, so passing it is the same as reading it.
+     */
+    escape(): void {
+        this.advance(1);
+        if (this.byte() === BACKSLASH || this.byte() === QUOTE) {
+            this.advance(1);
+        }
+    }
+
+    /**
+     * Past the `opens` quotes `quote` at the cursor that close a string, of several lines where
+     * `triple`: where what is between the quotes ends.
+     */
+    closed(quote: number, triple: boolean, opens: number): number {
+        let end = this.i;
+        this.advance(opens);
+        // Up to two quotes more close a string of several lines, its last characters.
+        for (let more = 0; more < 2; more += 1) {
+            if (triple && this.byte() === quote) {
+                this.advance(1);
+                end += 1;
+            }
+        }
+        return end;
     }
 
     /**
@@ -676,10 +706,13 @@ export function unescaped(written: string): string {
     );
 }
 
+/** How many hex digits each letter of a code takes. */
+const DIGITS = { x: 2, u: 4, U: 8 };
+
 /** The character of a code, its letter then its digits: U+FFFD where it is short or none's. */
 function coded(code: string): string {
     const digits = code.slice(1);
-    const needs = code.startsWith('x') ? 2 : code.startsWith('u') ? 4 : 8;
+    const needs = DIGITS[code.charAt(0) as keyof typeof DIGITS];
     const value = Number.parseInt(digits, 16);
     const isCharacter =
         digits.length === needs && value <= 0x10ffff && (value < 0xd800 || value > 0xdfff);

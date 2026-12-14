@@ -489,35 +489,43 @@ class Reader {
     value(index: number): void {
         const frames: Frame[] = [];
         let into = index;
-        let from: number | undefined;
-        while (from !== this.i) {
-            from = this.i;
-            const start = this.i;
-            const character = this.char();
-            const held = this.node(into);
-            if (character === '[' || character === '{') {
-                if (frames.length >= MOST_DEPTH) {
-                    break;
-                }
-                this.advance(1);
-                held.shape = character === '[' ? 'array' : 'table';
-                held.table = character === '[' ? undefined : table('inline', 0);
-                frames.push({ node: into, start, after: false });
-            } else {
-                held.shape = this.scalar();
-                this.done(into, start);
-                const frame = frames.at(-1);
-                if (frame !== undefined) {
-                    frame.after = true;
-                }
-            }
+        // Each round passes a byte or is refused: `begun` passes the bracket of a frame it opens,
+        // and `next` refuses what follows a value where it passes nothing.
+        for (;;) {
+            this.begun(into, frames);
             const member = this.next(frames);
             if (member === undefined) {
                 return;
             }
             into = member;
         }
-        throw refused(this.i);
+    }
+
+    /**
+     * Past the start of the value at the cursor, read into `index`: an array or an inline table
+     * opened as the innermost of `frames`, or a scalar read whole, after which its frame takes a
+     * comma. A value that would open a frame past {@link MOST_DEPTH} is refused where it starts.
+     */
+    begun(index: number, frames: Frame[]): void {
+        const start = this.i;
+        const character = this.char();
+        const held = this.node(index);
+        if (character === '[' || character === '{') {
+            if (frames.length >= MOST_DEPTH) {
+                throw refused(start);
+            }
+            this.advance(1);
+            held.shape = character === '[' ? 'array' : 'table';
+            held.table = character === '[' ? undefined : table('inline', 0);
+            frames.push({ node: index, start, after: false });
+            return;
+        }
+        held.shape = this.scalar();
+        this.done(index, start);
+        const frame = frames.at(-1);
+        if (frame !== undefined) {
+            frame.after = true;
+        }
     }
 
     /** The value `index`, read from `start` to the cursor: its member's end where it is one. */
