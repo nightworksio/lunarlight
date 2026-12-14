@@ -37,7 +37,7 @@ export class RefusedOnLine<K extends string> extends Error {
 
     /** The refusal of the kind `kind`, said by `says`, at the byte `at` of `bytes`. */
     constructor(kind: K, says: string, bytes: Uint8Array, at: number) {
-        const line = lineOf(bytes, at);
+        const line = lineAt(bytes, at);
         super(`line ${line}: ${says}`);
         this.kind = kind;
         this.at = at;
@@ -46,16 +46,19 @@ export class RefusedOnLine<K extends string> extends Error {
 }
 
 /**
- * The line of `bytes` the byte `at` is on: one more than the line ends wholly before it. A `\r\n`
- * is one end, which a byte between its two halves is not past, and a byte past the end is on the
- * last line.
+ * The line of `bytes`, which need not all be UTF-8, that the byte `at` is on, from 1: one more than
+ * the line ends wholly before it. `\n` and `\r\n` end a line, and so does a lone `\r` unless `lone`
+ * is false. A `\r\n` is one end, which a byte between its two halves is not past, and a byte past
+ * the end is on the last line. A line end is a byte of ASCII, which UTF-8 never puts inside a
+ * character, so a line ends where it does whatever the bytes around it are. This is the one count
+ * of a line from bytes: a refusal's, and the one `lines` answers.
  */
-function lineOf(bytes: Uint8Array, at: number): number {
+export function lineAt(bytes: Uint8Array, at: number, lone = true): number {
     let line = 1;
     const end = Math.min(at, bytes.length);
     for (let index = 0; index < end; index++) {
         const byte = bytes[index];
-        if (byte === 0x0a || (byte === 0x0d && bytes[index + 1] !== 0x0a)) {
+        if (byte === 0x0a || (lone && byte === 0x0d && bytes[index + 1] !== 0x0a)) {
             line++;
         }
     }

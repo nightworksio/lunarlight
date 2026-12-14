@@ -1,7 +1,7 @@
 // The refusals every reader's error extends: at a byte, and at a byte on its line.
 import { expect, test } from 'vitest';
 
-import { RefusedAt, RefusedOnLine, utf8 } from '../src/index.ts';
+import { lineAt, RefusedAt, RefusedOnLine, utf8 } from '../src/index.ts';
 
 test('a refusal at a byte says its kind, the sentence and the byte', () => {
     const refused = new RefusedAt('wrong', 'the text is wrong', 3);
@@ -27,6 +27,14 @@ test('a refusal on a line counts the line ends wholly before its byte', () => {
     // the fourth line.
     const broken = Uint8Array.of(0x61, 0x0a, 0x62, 0xff, 0x0a, 0x63, 0x0a, 0x64);
     expect(new RefusedOnLine('wrong', 'no', broken, 7).line).toBe(4);
+});
+
+test('a line counted without a lone return ends at `\n` alone, `\r\n` once', () => {
+    const on = (text: string, at: number): number => lineAt(utf8(text), at, false);
+    expect([on('a\rb', 2), on('a\r\nb', 3), on('\r\r\n\n', 4)]).toEqual([1, 2, 3]);
+    expect([on('a\r\nb', 2), on('a\nb', 1), on('a\nb', 2)]).toEqual([1, 1, 2]);
+    expect([on('a\nb', 10), on('a\nb', -1)]).toEqual([2, 1]);
+    expect(lineAt(utf8('a\rb'), 2)).toBe(2);
 });
 
 test('a refusal on a line says its kind, the byte and the line, and never the text', () => {

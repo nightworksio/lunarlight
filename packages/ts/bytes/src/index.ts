@@ -34,7 +34,7 @@ export {
 } from './instant.ts';
 export { HOST_RANDOM, type Random, draw } from './random.ts';
 export { ByteReader } from './reader.ts';
-export { RefusedAt, RefusedOnLine } from './refused.ts';
+export { lineAt, RefusedAt, RefusedOnLine } from './refused.ts';
 export { hex, Sha256, sha256 } from './sha256.ts';
 export {
     EARLIEST_TIMESTAMP,
