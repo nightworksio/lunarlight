@@ -53,6 +53,8 @@ namespace Lunarlight\Native\MessageFormat {
      * What a function resolves a value to: text alone, which selects nothing, or the value another
      * function is given, its options, its text or `['error' => …]`, the kind of the error that stops
      * it, its direction, whether it selects, and the kinds of what is wrong though there is an answer.
+     * A direction that is null is none; any other field that is null, or that is not named here, is
+     * refused.
      *
      * @phpstan-type Resolved string|array{
      *     value: mixed,

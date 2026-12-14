@@ -40,6 +40,12 @@ const NO_OPTION: &str = "an option is a value and its options";
 /// Why: what a selector answered is not a selection.
 const UNSELECTED: &str = "a function selects with the keys it matches and those it finds bad";
 
+/// The fields of what a function resolved to, of an option of it, and of
+/// a selection.
+const RESOLVED: [&str; 6] = ["value", "text", "options", "direction", "selects", "errors"];
+const OPTION: [&str; 2] = ["value", "options"];
+const SELECTION: [&str; 2] = ["matches", "bad"];
+
 /// Declares `MessageFunction`, a function of an application's own that a
 /// message calls by its name: `format(array $call): string|array` resolves
 /// a value, and `select(array $value, array $keys, string $locale): array`
@@ -225,6 +231,11 @@ fn called(answered: ext_php_rs::error::Result<Zval>) -> PhpResult<Result<Zval, S
         drop(ExecutorGlobals::take_exception());
         return Ok(Err(kind));
     }
+    // What the function threw is pending, and the engine throws it as it
+    // is once the call returns: what it answered beside is not read.
+    if ExecutorGlobals::has_exception() {
+        return Err(failure::thrown());
+    }
     answered.map(Ok).map_err(|_| failure::thrown())
 }
 
@@ -246,39 +257,48 @@ fn inputs(options: &Json) -> PhpResult<Zval> {
     written.into_zval(false).map_err(PhpException::from)
 }
 
+/// Refuses a field of `answer` that is none of `known`, as the bridge
+/// refuses one, so that a field written wrong is not taken for one left
+/// out.
+fn only(answer: &ZendHashTable, known: &[&str], of: &str) -> PhpResult<()> {
+    let mut names = answer.iter().map(|(name, _)| name.to_string());
+    match names.find(|name| !known.contains(&name.as_str())) {
+        Some(other) => Err(type_error(format!("{other} is no field of {of}"))),
+        None => Ok(()),
+    }
+}
+
 /// What a function resolved to, from what it answered, as the bridge reads
 /// it: text alone, or `value` and `text` at least. It is read in one order,
-/// `value`, `options`, `text`, `direction`, `errors`, then whether the value
-/// is one a message takes, so the first thing wrong with it is the one
-/// refused, whichever call it is.
+/// the names of its fields, `value`, `options`, `text`, `direction`,
+/// `selects`, `errors`, then whether the value is one a message takes, so
+/// the first thing wrong with it is the one refused, whichever call it is.
+/// A `direction` that is null is none, and any other field that is null is
+/// refused, as one of another type is.
 fn resolved(answer: &Zval) -> PhpResult<Json> {
     if let Some(text) = answer.str() {
         return Ok(json!(text));
     }
     let answer = answer.array().ok_or_else(|| type_error(UNANSWERED))?;
-    let field = |name: &str| answer.get(name).filter(|value| !value.is_null());
-    let value = field("value").ok_or_else(|| type_error("a function resolves to a value"))?;
+    only(answer, &RESOLVED, "what a function resolved to")?;
+    let value = answer.get("value").filter(|value| !value.is_null());
+    let value = value.ok_or_else(|| type_error("a function resolves to a value"))?;
     let mut resolved = Map::new();
-    if let Some(options) = field("options") {
+    if let Some(options) = answer.get("options") {
         resolved.insert("options".to_owned(), self::options(options)?);
     }
-    let text = field("text").ok_or_else(|| type_error(UNWRITTEN))?;
+    let text = answer.get("text").ok_or_else(|| type_error(UNWRITTEN))?;
     resolved.insert("text".to_owned(), self::text(text)?);
-    match field("direction").and_then(Zval::str) {
-        Some(direction @ ("ltr" | "rtl")) => {
-            resolved.insert("direction".to_owned(), json!(direction));
-        }
-        Some(other) => {
-            return Err(value_error(format!(
-                "{other} is no direction; it is ltr or rtl"
-            )));
-        }
-        None => {}
+    if let Some(direction) = answer.get("direction").filter(|value| !value.is_null()) {
+        resolved.insert("direction".to_owned(), self::direction(direction)?);
     }
-    if field("selects").and_then(Zval::bool) == Some(true) {
-        resolved.insert("selects".to_owned(), json!(true));
+    if let Some(selects) = answer.get("selects") {
+        let selects = selects
+            .bool()
+            .ok_or_else(|| type_error("whether a value selects is true or false"))?;
+        resolved.insert("selects".to_owned(), json!(selects));
     }
-    if let Some(kinds) = field("errors") {
+    if let Some(kinds) = answer.get("errors") {
         let kinds = keys(kinds)?;
         for name in &kinds {
             kind(name)?;
@@ -287,6 +307,17 @@ fn resolved(answer: &Zval) -> PhpResult<Json> {
     }
     resolved.insert("value".to_owned(), super::given(value)?);
     Ok(Json::Object(resolved))
+}
+
+/// The direction of a resolved value: `ltr` or `rtl`.
+fn direction(direction: &Zval) -> PhpResult<Json> {
+    match direction.str() {
+        Some(direction @ ("ltr" | "rtl")) => Ok(json!(direction)),
+        Some(other) => Err(value_error(format!(
+            "{other} is no direction; it is ltr or rtl"
+        ))),
+        None => Err(type_error("a direction is ltr or rtl")),
+    }
 }
 
 /// How a resolved value is written: its text, or `['error' => …]`, the
@@ -312,10 +343,11 @@ fn options(options: &Zval) -> PhpResult<Json> {
     let mut read = Map::new();
     for (name, option) in options {
         let option = option.array().ok_or_else(|| type_error(NO_OPTION))?;
+        only(option, &OPTION, "an option")?;
         let value = option.get("value").filter(|value| !value.is_null());
         let value = value.ok_or_else(|| type_error(NO_OPTION))?;
         let mut input = Map::new();
-        if let Some(options) = option.get("options").filter(|options| !options.is_null()) {
+        if let Some(options) = option.get("options") {
             input.insert("options".to_owned(), self::options(options)?);
         }
         input.insert("value".to_owned(), super::given(value)?);
@@ -325,13 +357,15 @@ fn options(options: &Zval) -> PhpResult<Json> {
 }
 
 /// What a selector answered, as the bridge reads it: the keys it matches,
-/// best first, and those it finds bad.
+/// best first, and those it finds bad, neither of them null.
 fn selection(answer: &Zval) -> PhpResult<Json> {
     let answer = answer.array().ok_or_else(|| type_error(UNSELECTED))?;
-    let list = |name: &str| answer.get(name).filter(|value| !value.is_null());
-    let matches = list("matches").ok_or_else(|| type_error(UNSELECTED))?;
+    only(answer, &SELECTION, "a selection")?;
+    let matches = answer
+        .get("matches")
+        .ok_or_else(|| type_error(UNSELECTED))?;
     let matches = keys(matches)?;
-    let bad = list("bad").map(keys).transpose()?.unwrap_or_default();
+    let bad = answer.get("bad").map(keys).transpose()?.unwrap_or_default();
     Ok(json!({ "matches": matches, "bad": bad }))
 }
 

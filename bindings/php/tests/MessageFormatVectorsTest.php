@@ -21,6 +21,7 @@ use Lunarlight\Tests\Support\VectorsTestCase;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use stdClass;
+use TypeError;
 use ValueError;
 
 /**
@@ -216,6 +217,10 @@ final class MessageFormatVectorsTest extends VectorsTestCase
                 'test:format' => self::tested(true, false),
                 'test:select' => self::tested(false, true),
                 'test:locale' => self::localed(),
+                'test:answer' => self::answering(
+                    self::held($asked->any('answer')),
+                    self::held($asked->any('selection')),
+                ),
             ],
         );
         $arguments = [];
@@ -223,12 +228,17 @@ final class MessageFormatVectorsTest extends VectorsTestCase
             $arguments[(string) $name] = $value;
         }
         $text = $asked->text('message');
+        $refused = null;
         try {
             $formatted = $formatter->format(Message::parse($text, $syntax), $arguments);
             [$written, $parts, $errors] = [(string) $formatted, $formatted->parts(), $formatted->errors()];
         } catch (Unreadable $error) {
             [$written, $parts, $errors] = ['', [], $error->errors];
             self::assertIsArray($errors);
+        } catch (TypeError|ValueError) {
+            // An answer of a function's in no shape an answer has is refused as the bridge refuses
+            // it, by a `request` error, which is a TypeError or a ValueError here.
+            [$written, $parts, $errors, $refused] = ['', [], [], 'request'];
         }
         $kinds = array_column($errors, 'kind');
         $answers = [];
@@ -240,6 +250,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
                     $parts,
                 ),
                 'errors' => self::errors($errors),
+                'refused' => $refused,
                 'an_error' => array_filter(
                     $kinds,
                     static fn(mixed $kind): bool => \in_array($kind, (array) $answer, true),
@@ -393,6 +404,37 @@ final class MessageFormatVectorsTest extends VectorsTestCase
             public function select(array $value, array $keys, string $locale): array
             {
                 return ['matches' => \in_array($locale, $keys, true) ? [$locale] : []];
+            }
+        };
+    }
+
+    /** What a vector holds, as PHP's own values: an object of it is an array. */
+    private static function held(mixed $held): mixed
+    {
+        return json_decode(json_encode($held, JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * `:test:answer`, which answers what the message holds as it is: its `answer` when it is asked
+     * to format, and its `selection` when it is asked to select.
+     */
+    private static function answering(mixed $answer, mixed $selection): MessageFunction
+    {
+        return new readonly class ($answer, $selection) implements MessageFunction {
+            public function __construct(private mixed $answer, private mixed $selection) {}
+
+            #[Override]
+            public function format(array $call): mixed
+            {
+                // @phpstan-ignore return.type (answered as the vector holds it, to be read or refused)
+                return $this->answer;
+            }
+
+            #[Override]
+            public function select(array $value, array $keys, string $locale): array
+            {
+                // @phpstan-ignore return.type (answered as the vector holds it, to be read or refused)
+                return $this->selection;
             }
         };
     }

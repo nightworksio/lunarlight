@@ -88,6 +88,38 @@ final class MessageFormatClassesTest extends TestCase
         self::assertSame(1, $calls);
     }
 
+    public function testWhatAMessageFunctionThrowsIsThrownAsItIs(): void
+    {
+        $thrown = new RuntimeException('the function failed');
+        foreach (['format', 'select'] as $failing) {
+            $function = new readonly class ($thrown, $failing) implements MessageFunction {
+                public function __construct(private RuntimeException $thrown, private string $failing) {}
+
+                #[Override]
+                public function format(array $call): array
+                {
+                    if ($this->failing === 'format') {
+                        throw $this->thrown;
+                    }
+
+                    return ['value' => 'x', 'text' => 'x', 'selects' => true];
+                }
+
+                #[Override]
+                public function select(array $value, array $keys, string $locale): never
+                {
+                    throw $this->thrown;
+                }
+            };
+            try {
+                self::selected($function);
+                self::fail("nothing was thrown from {$failing}");
+            } catch (RuntimeException $caught) {
+                self::assertSame($thrown, $caught);
+            }
+        }
+    }
+
     public function testAFunctionThatFailsSaysWhy(): void
     {
         $formatter = new Formatter('en', false, [
@@ -195,6 +227,8 @@ final class MessageFormatClassesTest extends TestCase
     {
         $unwritten = 'a function resolves to a text or the error that stops it';
         $noOption = 'an option is a value and its options';
+        $selects = 'whether a value selects is true or false';
+        $noOptions = 'the options are an array of values';
         foreach ([
             [42, TypeError::class, 'a function answers text or what it resolved to'],
             [null, TypeError::class, 'a function answers text or what it resolved to'],
@@ -207,7 +241,7 @@ final class MessageFormatClassesTest extends TestCase
                 ValueError::class,
                 'nonsense is no kind of error a function gives',
             ],
-            [['value' => 1, 'text' => 'one', 'options' => 'x'], TypeError::class, 'the options are an array of values'],
+            [['value' => 1, 'text' => 'one', 'options' => 'x'], TypeError::class, $noOptions],
             [['value' => 1, 'text' => 'one', 'options' => ['style' => 'long']], TypeError::class, $noOption],
             [['value' => 1, 'text' => 'one', 'options' => ['style' => ['options' => []]]], TypeError::class, $noOption],
             [
@@ -235,9 +269,31 @@ final class MessageFormatClassesTest extends TestCase
                 TypeError::class,
                 'a value of a message is an int, a float, a string, a Number or a list of strings',
             ],
+            [['value' => 1, 'text' => 'one', 'direction' => 5], TypeError::class, 'a direction is ltr or rtl'],
+            [['value' => 1, 'text' => 'one', 'selects' => 1], TypeError::class, $selects],
+            [['value' => 1, 'text' => 'one', 'selects' => null], TypeError::class, $selects],
+            [['value' => 1, 'text' => 'one', 'options' => null], TypeError::class, $noOptions],
+            [['value' => 1, 'text' => 'one', 'errors' => null], TypeError::class, 'a list of strings was expected'],
+            [['value' => 1, 'text' => null], TypeError::class, $unwritten],
+            [
+                ['value' => 1, 'text' => 'one', 'colour' => 'red'],
+                TypeError::class,
+                'colour is no field of what a function resolved to',
+            ],
+            [
+                ['value' => 1, 'text' => 'one', 'options' => ['style' => ['value' => 'x', 'colour' => 'red']]],
+                TypeError::class,
+                'colour is no field of an option',
+            ],
+            [
+                ['value' => 1, 'text' => 'one', 'options' => ['style' => ['value' => 'x', 'options' => null]]],
+                TypeError::class,
+                $noOptions,
+            ],
         ] as [$answer, $class, $message]) {
             self::assertThrows($class, $message, static fn(): string => self::called($answer));
         }
+        self::assertSame('one', self::called(['value' => 1, 'text' => 'one', 'direction' => null]));
     }
 
     public function testAFunctionThatSelectsIsAskedOfWithTheKeysOfItsVariants(): void
@@ -279,6 +335,9 @@ final class MessageFormatClassesTest extends TestCase
             [['bad' => []], $unselected],
             [['matches' => [1]], 'a list of strings was expected'],
             [['matches' => [], 'bad' => 'x'], 'a list of strings was expected'],
+            [['matches' => [], 'bad' => null], 'a list of strings was expected'],
+            [['matches' => null], 'a list of strings was expected'],
+            [['matches' => [], 'colour' => 1], 'colour is no field of a selection'],
         ] as [$answer, $message]) {
             $selector = new readonly class ($answer) implements MessageFunction {
                 public function __construct(private mixed $answer) {}
