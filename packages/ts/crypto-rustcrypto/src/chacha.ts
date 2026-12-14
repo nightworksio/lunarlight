@@ -2,7 +2,7 @@
 // sealed with it here is the one the Rust adapter seals. Every step works on fixed-width words,
 // with no branch and no index on a byte of the key or the text, and the tag is compared in full.
 
-import type { Bytes } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, halves, turned32 } from '@nightworksio/lunarlight-bytes';
 
 /** The bytes of a key, of a nonce and of a tag. */
 const KEY = 32;
@@ -21,11 +21,6 @@ const LIMBS = 10;
 const LIMB = 0x2000;
 const WRAP = 5;
 
-/** `word` turned left by `by` bits. */
-function turned(word: number, by: number): number {
-    return ((word << by) | (word >>> (32 - by))) >>> 0;
-}
-
 /** The little-endian word at `at` of `bytes`. */
 function wordAt(bytes: Bytes, at: number): number {
     return (
@@ -41,13 +36,13 @@ function wordAt(bytes: Bytes, at: number): number {
 function quarter(x: Uint32Array, a: number, b: number, c: number, d: number): void {
     const at = (index: number): number => x[index] ?? 0;
     x[a] = at(a) + at(b);
-    x[d] = turned(at(d) ^ at(a), 16);
+    x[d] = turned32(at(d) ^ at(a), 16);
     x[c] = at(c) + at(d);
-    x[b] = turned(at(b) ^ at(c), 12);
+    x[b] = turned32(at(b) ^ at(c), 12);
     x[a] = at(a) + at(b);
-    x[d] = turned(at(d) ^ at(a), 8);
+    x[d] = turned32(at(d) ^ at(a), 8);
     x[c] = at(c) + at(d);
-    x[b] = turned(at(b) ^ at(c), 7);
+    x[b] = turned32(at(b) ^ at(c), 7);
 }
 
 /** The block of key stream at `counter` under `key` and `nonce` (section 2.3). */
@@ -204,8 +199,9 @@ export function poly1305(key: Bytes, message: Bytes): Bytes {
 function length64(length: number): Bytes {
     const out = new Uint8Array(8);
     const view = new DataView(out.buffer);
-    view.setUint32(0, length >>> 0, true);
-    view.setUint32(4, Math.floor(length / 0x1_0000_0000), true);
+    const [high, low] = halves(length);
+    view.setUint32(0, low, true);
+    view.setUint32(4, high, true);
     return out;
 }
 

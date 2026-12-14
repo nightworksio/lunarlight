@@ -3,6 +3,8 @@
 // words, the low one first, since a number holds 32 bits for its bitwise operators and a bigint is
 // many times slower.
 
+import { turned64 } from '@nightworksio/lunarlight-bytes';
+
 /** How many rounds the permutation takes. */
 const ROUNDS = 24;
 
@@ -98,9 +100,9 @@ function theta(state: Uint32Array, columns: Uint32Array): void {
     }
     for (let x = 0; x < 5; x++) {
         const [before, after] = [2 * ((x + 4) % 5), 2 * ((x + 1) % 5)];
-        const [low, high] = [word32(columns, after), word32(columns, after + 1)];
-        const addedLow = word32(columns, before) ^ ((low << 1) | (high >>> 31));
-        const addedHigh = word32(columns, before + 1) ^ ((high << 1) | (low >>> 31));
+        const [high, low] = turned64(word32(columns, after + 1), word32(columns, after), 1);
+        const addedLow = word32(columns, before) ^ low;
+        const addedHigh = word32(columns, before + 1) ^ high;
         for (const row of ROWS) {
             const lane = row + x;
             state[2 * lane] = word32(state, 2 * lane) ^ addedLow;
@@ -117,15 +119,7 @@ function rhoPi(state: Uint32Array, turned: Uint32Array): void {
     for (let lane = 0; lane < 25; lane++) {
         const [x, y] = [lane % 5, Math.floor(lane / 5)];
         const offset = Number(OFFSETS[lane]);
-        let [low, high] = [word32(state, 2 * lane), word32(state, 2 * lane + 1)];
-        // A turn by 32 bits or more, up to 63, swaps the words.
-        if ((offset & 32) !== 0) {
-            [low, high] = [high, low];
-        }
-        const by = offset & 31;
-        if (by !== 0) {
-            [low, high] = [(low << by) | (high >>> (32 - by)), (high << by) | (low >>> (32 - by))];
-        }
+        const [high, low] = turned64(word32(state, 2 * lane + 1), word32(state, 2 * lane), offset);
         const to = y + 5 * ((2 * x + 3 * y) % 5);
         turned[2 * to] = low;
         turned[2 * to + 1] = high;
