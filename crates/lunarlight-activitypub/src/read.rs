@@ -86,13 +86,11 @@ pub(crate) fn object(body: &[u8], limits: Limits) -> Result<Document<'_>, Error>
     // The text is no longer than the limit, which is checked above, so the
     // parser never finds it too long.
     let document =
-        lunarlight_json::parse(text, &options).map_err(|error| match error.reason() {
+        lunarlight_json::parse_unique(text, &options).map_err(|error| match error.reason() {
             lunarlight_json::Kind::TooDeep { .. } => Kind::TooDeep,
+            lunarlight_json::Kind::Repeated => Kind::Repeated,
             _ => Kind::NotJson,
         })?;
-    if document.duplicates().next().is_some() {
-        return Err(Kind::Repeated.into());
-    }
     if !matches!(document.root().value(), Value::Object(_)) {
         return Err(Kind::NotObject.into());
     }
