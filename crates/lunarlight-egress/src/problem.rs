@@ -1,5 +1,5 @@
-//! A host that is not one to reach and a policy that cannot be kept,
-//! explained. A timeout of no time is `lunarlight-clock`'s, explained by
+//! A host that is not one to reach, a policy that cannot be kept and a
+//! tunnel that is not opened, explained. A timeout of no time is `lunarlight-clock`'s, explained by
 //! `lunarlight-problem`'s own `clock` feature.
 
 use lunarlight_problem::{Code, Explain, Problem};
@@ -10,6 +10,7 @@ use crate::list::{self, EntryFault};
 use crate::origins::NotAnOrigin;
 use crate::outward::Inward;
 use crate::resolver::Unresolved;
+use crate::tunnel::Refused;
 
 /// What it means that a request was stopped here.
 const MEANS: &str = "Nothing was sent, so nothing was changed there.";
@@ -127,6 +128,51 @@ impl Explain for NotAnOrigin {
     }
 }
 
+/// What it means that a tunnel was not opened.
+const UNOPENED: &str = "No tunnel was opened, so nothing passed through it.";
+
+/// The same sentence as the answer's body, which never names an internal
+/// address nor what a resolver said, with what to do about it. A refusal of
+/// the policy is told what to do as the policy's own refusal is.
+impl Explain for Refused {
+    fn explain(&self, code: Code) -> Problem {
+        let asked = "Ask with a CONNECT request of HTTP/1 whose target is a host and a port alone, such as api.example:443.";
+        let inward;
+        let todo = match self {
+            Self::Head
+            | Self::Version
+            | Self::Method
+            | Self::Target
+            | Self::Port
+            | Self::Host(_) => asked,
+            Self::Cut => "Send the whole head of the request before closing the connection.",
+            Self::Late => "Send the head of the request as soon as the connection is made.",
+            Self::TooLong => "Send a shorter head, with fewer or shorter fields.",
+            Self::HostHeader => "Send one Host field, which names the host the tunnel goes to.",
+            Self::Content => {
+                "Send the CONNECT without content, and without a Content-Length or a Transfer-Encoding."
+            }
+            Self::UnlistedPort => {
+                "Ask for a port the policy lists, or list the port if it is meant to be reached."
+            }
+            Self::Inward(why) => {
+                inward = why.explain(code);
+                inward.todo()
+            }
+            Self::Unreached => {
+                "Check that the host is up and takes connections on that port, then try again."
+            }
+            Self::TimedOut => "Try again later, and check that the host is up.",
+        };
+        Problem::new(
+            code,
+            format!("The tunnel was not opened: {self}."),
+            UNOPENED,
+            todo,
+        )
+    }
+}
+
 /// `problem` with what is wrong with an entry as its detail, a sentence of
 /// its own, where the fault says more than that the entry is refused.
 fn detailed(problem: Problem, fault: EntryFault, at: usize) -> Problem {
@@ -147,6 +193,7 @@ mod tests {
 
     use super::*;
     use crate::{Hosts, Origins};
+    use lunarlight_http::HostName;
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -324,5 +371,77 @@ mod tests {
                 "The host name holds a character other than a letter, digit, hyphen or dot, at byte 9."
             )
         );
+    }
+
+    #[test]
+    fn a_tunnel_not_opened_says_why_as_its_answer_does_and_what_to_do() {
+        let asked = "Ask with a CONNECT request of HTTP/1 whose target is a host and a port alone, such as api.example:443.";
+        let unhosted = Refused::Host(HostName::new("a b").unwrap_err());
+        for (refused, todo) in [
+            (Refused::Head, asked),
+            (Refused::Version, asked),
+            (Refused::Method, asked),
+            (Refused::Target, asked),
+            (Refused::Port, asked),
+            (unhosted, asked),
+            (
+                Refused::Cut,
+                "Send the whole head of the request before closing the connection.",
+            ),
+            (
+                Refused::Late,
+                "Send the head of the request as soon as the connection is made.",
+            ),
+            (
+                Refused::TooLong,
+                "Send a shorter head, with fewer or shorter fields.",
+            ),
+            (
+                Refused::HostHeader,
+                "Send one Host field, which names the host the tunnel goes to.",
+            ),
+            (
+                Refused::Content,
+                "Send the CONNECT without content, and without a Content-Length or a Transfer-Encoding.",
+            ),
+            (
+                Refused::UnlistedPort,
+                "Ask for a port the policy lists, or list the port if it is meant to be reached.",
+            ),
+            (
+                Refused::Inward(Inward::Cleartext),
+                "Give a wss:// address, or allow cleartext if nobody else is on the network.",
+            ),
+            (
+                Refused::Unreached,
+                "Check that the host is up and takes connections on that port, then try again.",
+            ),
+            (
+                Refused::TimedOut,
+                "Try again later, and check that the host is up.",
+            ),
+        ] {
+            let problem = refused.explain(INWARD);
+            assert_eq!(problem.code(), INWARD);
+            assert_eq!(
+                problem.what(),
+                format!("The tunnel was not opened: {refused}.")
+            );
+            assert_eq!(
+                problem.means(),
+                "No tunnel was opened, so nothing passed through it."
+            );
+            assert_eq!(problem.todo(), todo, "{refused:?}");
+        }
+        // What the resolver said is no more in the problem than in the
+        // answer: it may name the network's nameservers.
+        let unresolved = Refused::Inward(Inward::Unresolved(Unresolved::new("ns1.corp")));
+        let problem = unresolved.explain(INWARD);
+        assert_eq!(
+            problem.what(),
+            "The tunnel was not opened: the tunnel's host could not be looked up."
+        );
+        assert_eq!(problem.detail(), None);
+        assert!(!format!("{problem:?}").contains("ns1.corp"));
     }
 }

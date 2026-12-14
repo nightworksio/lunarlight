@@ -10,7 +10,8 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-# `Inward` converts into a `lunarlight_problem::Problem`. Off by default, so
+# `Inward` and a tunnel's `Refused` convert into a
+# `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model. `NoTimeout` is
 # `lunarlight-clock`'s, and converts with `lunarlight-problem`'s `clock`.
 problem = ["dep:lunarlight-problem"]
