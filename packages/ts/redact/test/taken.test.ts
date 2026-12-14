@@ -42,6 +42,26 @@ test('a marker that was there is no place of its own', () => {
     ]);
 });
 
+test('a mark that starts inside a marker stands from where what that marker took starts', () => {
+    // `ab secret cd` read as `ab [X] cd`, then from the `X` on taken as `ab [[X]`: the `[` kept
+    // still stands for the secret, and the new marker for it and all after.
+    const places = new Places(12);
+    places.read([mark(3, 9, true)], 12, 3);
+    places.read([mark(4, 9, true)], 9, 3);
+    expect(places.taken()).toEqual([
+        [3, 9],
+        [3, 12],
+    ]);
+});
+
+test('a mark past every piece stands where it is', () => {
+    // An empty text read once has no pieces, so an empty mark at its end is past all of them.
+    const places = new Places(0);
+    places.read([], 0, 3);
+    places.read([mark(0, 0, true)], 0, 3);
+    expect(places.taken()).toEqual([[0, 0]]);
+});
+
 test('markers side by side are two places', () => {
     const places = new Places(4);
     places.read([mark(0, 2, true), mark(2, 4, true)], 4, 5);
