@@ -74,8 +74,12 @@ fn a_request_that_is_no_text_is_refused() {
 
 #[test]
 fn an_answer_with_nowhere_to_go_is_refused() {
-    let one = problem("ACME_E0001", "Order 7 shipped.").to_string();
-    let many = json!([problem("ACME_E0001", "a")]).to_string();
+    // A problem the bridge answers, so what refuses it is where the answer
+    // would go: its code names the index it is in.
+    let mut placed = problem("ACME_E0001", "Order 7 shipped.");
+    placed["declared"]["index"] = json!("https://acme.example/errors");
+    let one = placed.to_string();
+    let many = json!([placed]).to_string();
     let plain = declared("ACME_E0001").to_string();
     let tries = json!({ "retry": { "attempts": 3 }, "attempt": 1, "draw": null }).to_string();
     let refused = [

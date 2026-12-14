@@ -43,12 +43,12 @@ fn one() -> String {
             "request": {
                 "method": "GET",
                 "url": "https://api.example/v1/notes/7",
-                "headers": [["accept", "application/json"]],
+                "headers": ["accept: application/json"],
                 "body": { "text": [] },
             },
             "response": {
                 "status": 200,
-                "headers": [["content-type", "application/json"]],
+                "headers": ["content-type: application/json"],
                 "body": { "text": ["{\"id\":7}"] },
             },
         }],
@@ -329,4 +329,8 @@ fn a_text_that_is_not_utf8_or_an_answer_with_nowhere_to_go_is_refused() {
     }
     let unwritten = nowhere(|failure| lunarlight_cassette_exchanges(held, None, failure));
     assert_eq!(said(&unwritten), ("request", NOWHERE));
+    // The text it refused never reached the replay: its one exchange is
+    // still unasked, and nothing else strayed.
+    let unasked = replay.finish().map_err(|failure| failure.kind);
+    assert_eq!(unasked, Err("strayed"));
 }
