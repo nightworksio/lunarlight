@@ -1,12 +1,12 @@
 /**
  * Text as bytes, bytes as text, two texts ordered by their bytes or compared in any ASCII case, an
- * ASCII digit, Base64 with its alphabets, SHA-256, a number in hexadecimal with capitals, JSON as
- * serde_json reads it and a list told from any other value, a count, a whole number within bounds,
- * the bounds a reader's limits hold and those of Rust's 64-bit integers, the moments a timestamp
- * holds, an instant to the nanosecond, a structure's bytes read big-endian, a UUID as text, a
- * source of random bytes with the draw a wait is spread by, an XML document read an event at a
- * time, a fixed count of numbers read by their place, and the words of 32 and 64 bits a hash or a
- * cipher written by hand turns.
+ * ASCII digit, Base64 with its alphabets, SHA-256, bytes in hexadecimal and read back from it, a
+ * number in hexadecimal with capitals, JSON as serde_json reads it and a list told from any other
+ * value, a count, a whole number within bounds, the bounds a reader's limits hold and those of
+ * Rust's 64-bit integers, the moments a timestamp holds, an instant to the nanosecond, a
+ * structure's bytes read big-endian, a UUID as text, a source of random bytes with the draw a wait
+ * is spread by, an XML document read an event at a time, a fixed count of numbers read by their
+ * place, and the words of 32 and 64 bits a hash or a cipher written by hand turns.
  *
  * Internal to the Lunarlight packages. Every implementation reads a text as its bytes of UTF-8,
  * so a length, half a character and a byte order mark mean the same in each of them: this is the
@@ -38,7 +38,8 @@ export { Numbers } from './numbers.ts';
 export { HOST_RANDOM, type Random, draw } from './random.ts';
 export { ByteReader } from './reader.ts';
 export { lineAt, RefusedAt, RefusedOnLine } from './refused.ts';
-export { hex, Sha256, sha256 } from './sha256.ts';
+export { fromHex, hex } from './hex.ts';
+export { Sha256, sha256 } from './sha256.ts';
 export {
     EARLIEST_TIMESTAMP,
     EARLIEST_TIMESTAMP_MILLIS,

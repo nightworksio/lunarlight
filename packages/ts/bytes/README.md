@@ -25,8 +25,11 @@ the Rust crates do:
   writes it, or as leniently as a secret may be hidden in it;
   `BASE64_ALPHABET` and `BASE64URL_ALPHABET` are the two alphabets, each
   character at the place of its value.
-- `sha256` and `hex`: the SHA-256 of bytes, worked out at once where the
-  platform's digest is waited for, and bytes as lower-case hexadecimal.
+- `sha256`: the SHA-256 of bytes, worked out at once where the platform's
+  digest is waited for. `hex` writes bytes as lower-case hexadecimal, and
+  `fromHex` reads them back in either case, or answers `undefined` for an
+  odd digit, a space, a `0x` or any other character, as the crates'
+  `base16ct` refuses them.
   `upperHex` writes a number in hexadecimal with capitals, as wide as it is
   asked at least, as a percent-encoding, a Q-encoding and an escape write a
   byte or a character's code.

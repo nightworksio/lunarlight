@@ -134,8 +134,3 @@ function compress(hash: DataView, bytes: Uint8Array, block: number): void {
         hash.setUint32(at * 4, hash.getUint32(at * 4) + added);
     });
 }
-
-/** `bytes` as hexadecimal digits in lower case, two to a byte, as a digest is written. */
-export function hex(bytes: Uint8Array): string {
-    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}

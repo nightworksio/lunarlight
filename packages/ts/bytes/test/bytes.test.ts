@@ -13,6 +13,7 @@ import {
     decoderOf,
     first,
     fromBase64,
+    fromHex,
     fromLenientBase64,
     halves,
     hex,
@@ -383,6 +384,32 @@ test('a number is written in hexadecimal with capitals, as wide as it is asked a
 test('bytes are written in lower-case hexadecimal, two digits to a byte', () => {
     expect(hex(Uint8Array.of(0, 0x0f, 0xa0, 0xff))).toBe('000fa0ff');
     expect(hex(new Uint8Array())).toBe('');
+});
+
+test('hexadecimal is read back in either case, two digits to a byte, as base16ct reads it', () => {
+    expect(fromHex('000fa0ff')).toEqual(Uint8Array.of(0, 0x0f, 0xa0, 0xff));
+    expect(fromHex('09AFaf')).toEqual(Uint8Array.of(0x09, 0xaf, 0xaf));
+    expect(fromHex('aB0f')).toEqual(Uint8Array.of(0xab, 0x0f));
+    expect(fromHex('')).toEqual(new Uint8Array());
+});
+
+test('hexadecimal with an odd digit or any other character is no bytes', () => {
+    for (const text of [
+        'abc',
+        '0',
+        'gg',
+        '0g',
+        'g0',
+        '0x00',
+        ' 00',
+        '00 ',
+        '00\n',
+        '0-0',
+        '０a',
+        'zz',
+    ]) {
+        expect(fromHex(text), text).toBeUndefined();
+    }
 });
 
 test('a bound is a count: a whole number, and not negative', () => {
