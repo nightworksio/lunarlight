@@ -54,22 +54,17 @@ export class Sha256 {
     /** Adds `bytes` after those before them, and answers this hash for the next. */
     update(bytes: Uint8Array): this {
         this.#length += bytes.length;
-        let at = 0;
-        if (this.#filled > 0) {
-            at = Math.min(64 - this.#filled, bytes.length);
-            this.#block.set(bytes.subarray(0, at), this.#filled);
-            this.#filled += at;
-            if (this.#filled < 64) {
-                return this;
+        // Every byte goes through the block, which is worked in each time it is whole.
+        for (let at = 0; at < bytes.length;) {
+            const taken = Math.min(64 - this.#filled, bytes.length - at);
+            this.#block.set(bytes.subarray(at, at + taken), this.#filled);
+            this.#filled += taken;
+            at += taken;
+            if (this.#filled === 64) {
+                compress(this.#hash, this.#block, 0);
+                this.#filled = 0;
             }
-            compress(this.#hash, this.#block, 0);
-            this.#filled = 0;
         }
-        for (; at + 64 <= bytes.length; at += 64) {
-            compress(this.#hash, bytes, at);
-        }
-        this.#block.set(bytes.subarray(at));
-        this.#filled = bytes.length - at;
         return this;
     }
 

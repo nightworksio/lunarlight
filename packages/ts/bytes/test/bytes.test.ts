@@ -238,6 +238,9 @@ test('Base64 is read leniently where a secret may be hidden in it', () => {
     expect(fromLenientBase64('Z!g')).toEqual(utf8('f'));
     expect(fromLenientBase64('')).toEqual(new Uint8Array());
     expect(fromLenientBase64('Zm9vYg')).toEqual(utf8('foob'));
+    // What is no Base64 counts for nothing, where it stands and how long the text is.
+    expect(fromLenientBase64('Zm 9v')).toEqual(utf8('foo'));
+    expect(fromLenientBase64('Z=m9v')).toEqual(utf8('foo'));
 });
 
 test('lower case is that of ASCII alone', () => {

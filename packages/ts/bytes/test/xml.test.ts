@@ -122,8 +122,17 @@ test('XML that is not well-formed is malformed', () => {
         ['<a/> x', 5],
         ['<![CDATA[x]]><a/>', 0],
         ['<a>]]></a>', 3],
+        ['<a>x]]></a>', 4],
         ['<a>\u0001</a>', 3],
         ['<a/>\u0001', 4],
+        // A character XML does not allow is refused where it stands, before what is wrong around
+        // it, and in what is no text too.
+        ['<a/>x\u0001', 5],
+        ['<a>]]>\u0001</a>', 6],
+        ['<a><!--\u0001--></a>', 7],
+        ['<a>&amp</a>', 3],
+        ['<a>&#x41g;</a>', 3],
+        ['<a>&#x41#x41;</a>', 3],
         ['<a>&#0;</a>', 3],
         ['<a>&#xD800;</a>', 3],
         ['<a>&#x110000;</a>', 3],
@@ -135,6 +144,8 @@ test('XML that is not well-formed is malformed', () => {
         ['<a b="1" b="2"/>', 9],
         ['<a b/>', 4],
         ['<a b=1/>', 5],
+        ['<a b=1x1/>', 5],
+        ['<a b=', 5],
         ['<a b="1/>', 5],
         ['<a b="<"/>', 5],
         ['<a b', 4],
@@ -150,4 +161,31 @@ test('a character is allowed where XML allows it, a pair of surrogates among the
     expect(ownText(root('<a>\t\u{1F600}\ue000\ufffd</a>'))).toBe('\t\u{1F600}\ue000\ufffd');
     expect(ownText(root('<a>&#x1F600;</a>'))).toBe('\u{1F600}');
     expect(refused('<a>\ufffe</a>')).toEqual(['malformed', 3]);
+    expect(ownText(root('<a>&#xE000;&#xD7FF;</a>'))).toBe('\ue000\ud7ff');
+});
+
+test('a character XML does not allow is refused once the step that reads it is taken', () => {
+    const reader = new Reader('<a>\u0001</a>', 64);
+    expect(reader.read()).toEqual({
+        start: { local: 'a', attributes: [], start: 0, content: [] },
+    });
+    expect(() => reader.read()).toThrow(new Refusal('malformed', 3));
+});
+
+test('a refusal says what it is and where', () => {
+    const refusal = new Refusal('doctype', 3);
+    expect([refusal.name, refusal.message, refusal.kind, refusal.at]).toEqual([
+        'Refusal',
+        'the XML is refused as doctype at 3',
+        'doctype',
+        3,
+    ]);
+});
+
+test('a line end in text is one line feed, and a tab stays', () => {
+    expect(ownText(root('<a>1\r2\r\n3\n4\t5</a>'))).toBe('1\n2\n3\n4\t5');
+});
+
+test('a comment and an instruction within an element are no part of what it holds', () => {
+    expect(root('<a><!--c-->x<?p q?></a>').content).toEqual([{ said: 'x', start: 11 }]);
 });

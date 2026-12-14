@@ -42,11 +42,11 @@ export function byteLength(text: string): number {
 
 /**
  * Whether `text` is longer than `most` bytes of UTF-8. Each UTF-16 code unit is at least one byte,
- * so a text of more units than `most` is told without being encoded: a reader holds a stranger's
- * text to its bound before it spends anything on it.
+ * so no more than its first `most + 1` units are encoded: a reader holds a stranger's text to its
+ * bound before it spends more than the bound on it.
  */
 export function longerThan(text: string, most: number): boolean {
-    return text.length > most || utf8(text).length > most;
+    return utf8(text.slice(0, most + 1)).length > most;
 }
 
 /** Every half of a character a text holds, which the other half does not follow or precede. */
@@ -76,16 +76,18 @@ function endOf(text: string, taken: (unit: string) => boolean): number {
 /** Where the run at the start of `text` of the code units `taken` takes ends. */
 function startOf(text: string, taken: (unit: string) => boolean): number {
     let start = 0;
-    while (start < text.length && taken(text.charAt(start))) {
+    for (let unit = text[start]; unit !== undefined && taken(unit); unit = text[start]) {
         start += 1;
     }
     return start;
 }
 
-/** `text` without the run at either end of `text` that `taken` takes, its end read first. */
+/**
+ * `text` without the run at either end of `text` that `taken` takes. Where it takes all of it, the
+ * start is past the end, and nothing is left.
+ */
 function around(text: string, taken: (unit: string) => boolean): string {
-    const end = endOf(text, taken);
-    return text.slice(startOf(text.slice(0, end), taken), end);
+    return text.slice(startOf(text, taken), endOf(text, taken));
 }
 
 /**
@@ -181,13 +183,19 @@ export function trimmedAscii(text: string): string {
 }
 
 /**
- * At most the first `most` characters of `text`, each a code point as Rust counts one. They are
- * within twice as many code units, and a pair the slice cuts in two falls after them.
+ * At most the first `most` characters of `text`, each a code point as Rust counts one, read no
+ * further than they go.
  */
 export function first(text: string, most: number): string {
-    return Array.from(text.slice(0, 2 * most))
-        .slice(0, most)
-        .join('');
+    let [end, count] = [0, 0];
+    for (const character of text) {
+        if (count >= most) {
+            break;
+        }
+        end += character.length;
+        count += 1;
+    }
+    return text.slice(0, end);
 }
 
 /** The text `bytes` are, or nothing where they are no UTF-8. */

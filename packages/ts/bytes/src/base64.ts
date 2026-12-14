@@ -31,23 +31,25 @@ export function base64(bytes: Uint8Array, padded = true): string {
  * looser, one signature or one body has many spellings.
  */
 export function fromBase64(text: string): Bytes | undefined {
-    if (text.length % 4 !== 0) {
-        return undefined;
-    }
-    const decoded = decode(text.replace(/={1,2}$/u, ''));
+    // The padding is passed over as no Base64, and what is not written as it is written again is
+    // refused, a length that is no multiple of four among it.
+    const decoded = decode(text);
     return base64(decoded) === text ? decoded : undefined;
 }
 
 /**
  * The bytes the Base64 `text` holds, read as leniently as a secret may be hidden in it: padded or
- * not, with bits left over, and without a last character that is not enough for a byte.
+ * not, with bits left over, and without a last character that is not enough for a byte. A
+ * character that is no Base64, the padding among them, is passed over, and counts for nothing.
  */
 export function fromLenientBase64(text: string): Bytes {
-    const unpadded = text.replace(/={1,2}$/u, '');
-    return decode(unpadded.length % 4 === 1 ? unpadded.slice(0, -1) : unpadded);
+    return decode(text);
 }
 
-/** The bytes `text` holds, passing over each character that is no Base64. */
+/**
+ * The bytes `text` holds, passing over each character that is no Base64. Bits that are not enough
+ * for a byte, as a last character alone is not, are left over.
+ */
 function decode(text: string): Bytes {
     const out: number[] = [];
     let bits = 0;

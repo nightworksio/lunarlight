@@ -72,10 +72,9 @@ function nameAt(text: string, at: number): string | undefined {
     return NAME.exec(text)?.[0];
 }
 
-/** The part of `name` after its prefix. */
+/** The part of `name` after its prefix: all of it where it has none, and no colon is found. */
 function local(name: string): string {
-    const colon = name.indexOf(':');
-    return colon < 0 ? name : name.slice(colon + 1);
+    return name.slice(name.indexOf(':') + 1);
 }
 
 export class Reader {
@@ -171,7 +170,7 @@ export class Reader {
     /** Where the first `close` ends that is past the `opened` units that open what starts at `at`. */
     #past(at: number, opened: number, close: string): number {
         const end = this.text.indexOf(close, at + opened);
-        if (end < 0) {
+        if (end === -1) {
             throw new Refusal('malformed', at);
         }
         return end + close.length;
@@ -179,10 +178,14 @@ export class Reader {
 
     #characters(at: number): Event {
         const { text } = this;
-        const next = text.indexOf('<', at);
-        const end = next < 0 ? text.length : next;
+        let end = text.indexOf('<', at);
+        if (end === -1) {
+            end = text.length;
+        }
         const raw = text.slice(at, end);
-        if (this.#unallowed < end) {
+        // The run is searched as it is read: what is past it is read after it. The first
+        // character XML does not allow is in it where any is, as what came before was read.
+        if (UNALLOWED.test(raw)) {
             throw new Refusal('malformed', this.#unallowed);
         }
         this.#at = end;
@@ -206,7 +209,7 @@ export class Reader {
         const end = text.indexOf('>', at);
         if (
             name === undefined ||
-            end < 0 ||
+            end === -1 ||
             !/^[ \t\n\r]*$/.test(text.slice(at + 2 + name.length, end))
         ) {
             throw new Refusal('malformed', at);
@@ -284,7 +287,7 @@ function attributeAt(
     place = spaceEnd(text, place + 1);
     const quote = text.charAt(place);
     const closing = quote === '"' || quote === "'" ? text.indexOf(quote, place + 1) : -1;
-    const raw = closing < 0 ? '<' : text.slice(place + 1, closing);
+    const raw = closing === -1 ? '<' : text.slice(place + 1, closing);
     if (raw.includes('<')) {
         throw new Refusal('malformed', place);
     }
@@ -293,34 +296,19 @@ function attributeAt(
 
 /**
  * What `raw`, which starts at `at`, says: its references resolved, and its line ends one `\n`. In an
- * attribute, a tab and a line end are a space, as XML normalises a value.
+ * attribute, a tab and a line end are a space, as XML normalises a value. A `&` with no `;` after
+ * it names nothing, which is malformed.
  */
 function decoded(raw: string, at: number, attribute: boolean): string {
-    let said = '';
-    for (let place = 0; place < raw.length;) {
-        if (raw.charAt(place) !== '&') {
-            const [glyph, width] = plainAt(raw, place, attribute);
-            said += glyph;
-            place += width;
-            continue;
+    return raw.replace(/&[^;]*;|&|\r\n?|[\n\t]/g, (found: string, place: number) => {
+        if (found.startsWith('&')) {
+            return referenced(found.slice(1, -1), at + place);
         }
-        const end = raw.indexOf(';', place);
-        said += referenced(end < 0 ? '' : raw.slice(place + 1, end), at + place);
-        place = end + 1;
-    }
-    return said;
-}
-
-/**
- * The character at `place` of `raw`, which is no reference, as it is said, and how many units it
- * takes: a line end is one `\n`, and in an attribute it, a tab and a line feed are a space.
- */
-function plainAt(raw: string, place: number, attribute: boolean): [string, number] {
-    const glyph = raw.charAt(place);
-    if (glyph === '\r') {
-        return [attribute ? ' ' : '\n', raw.charAt(place + 1) === '\n' ? 2 : 1];
-    }
-    return [attribute && (glyph === '\n' || glyph === '\t') ? ' ' : glyph, 1];
+        if (attribute) {
+            return ' ';
+        }
+        return found.startsWith('\r') ? '\n' : found;
+    });
 }
 
 /** The character the reference `&name;` names, which is at `at`. */

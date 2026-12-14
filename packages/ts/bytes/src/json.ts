@@ -7,8 +7,11 @@ import { textOf, wellFormed } from './text.ts';
 /** The most lists and objects one value may be nested in, as serde_json reads JSON. */
 export const JSON_DEPTH = 127;
 
-/** Half of a character, which the other half does not follow or precede. */
-const HALF = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
+/**
+ * Half of a character, which the other half does not follow or precede: read by code points, a
+ * pair is one character, and only a half alone is a surrogate.
+ */
+const HALF = /\p{Cs}/u;
 
 /** Thrown by the reviver at what serde_json refuses, and caught before it leaves. */
 class Refused extends Error {}
@@ -74,8 +77,7 @@ export function jsonObject(
     json: string | Uint8Array,
     exact = false,
 ): Readonly<Record<string, unknown>> | undefined {
-    const [value] = jsonTree(json, exact) ?? [];
-    return jsonMembers(value);
+    return jsonMembers(jsonTree(json, exact)?.[0]);
 }
 
 /** `value` as the members of a JSON object, where it is one: not `null`, and not a list. */
@@ -95,26 +97,25 @@ export function isList(value: unknown): value is readonly unknown[] {
 
 /**
  * Whether `text` nests more than {@link JSON_DEPTH} lists and objects, outside of its strings. It
- * is walked a code unit at a time: no character that matters is past ASCII.
+ * is walked a character at a time: no character that matters is past ASCII.
  */
 function tooDeep(text: string): boolean {
     let depth = 0;
     let within = false;
     let escaped = false;
-    for (let at = 0; at < text.length; at++) {
-        const unit = text.codePointAt(at);
+    for (const character of text) {
         if (within) {
             // An escaped character is passed over, so an escaped quote ends nothing.
-            within = escaped || unit !== 0x22;
-            escaped = !escaped && unit === 0x5c;
-        } else if (unit === 0x22) {
+            within = escaped || character !== '"';
+            escaped = !escaped && character === '\\';
+        } else if (character === '"') {
             within = true;
-        } else if (unit === 0x5b || unit === 0x7b) {
+        } else if (character === '[' || character === '{') {
             depth++;
             if (depth > JSON_DEPTH) {
                 return true;
             }
-        } else if (unit === 0x5d || unit === 0x7d) {
+        } else if (character === ']' || character === '}') {
             depth--;
         }
     }
