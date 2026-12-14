@@ -72,7 +72,7 @@ mod component {
 
     /// Sends a mark of the name in the path to the queue, under that name
     /// as its id.
-    async fn queue(context: Arc<Context>, path: Path) -> StatusCode {
+    async fn send(context: Arc<Context>, path: Path) -> StatusCode {
         let name = path.get("name").unwrap_or_default().to_owned();
         let Ok(id) = MessageId::new(&name) else {
             return StatusCode::BAD_REQUEST;
@@ -121,9 +121,9 @@ mod component {
     fn app(host: &Host) -> Result<App<Context>, Unbuilt> {
         let sql = host.sql();
         let queue = host.queue().map_err(|_| Unbuilt("the queue"))?;
-        let consumed = sql.clone();
+        let marking = sql.clone();
         let consumer = move |received: Received<Mark>| {
-            let (sql, name) = (consumed.clone(), received.message().0.clone());
+            let (sql, name) = (marking.clone(), received.message().0.clone());
             async move { add(&sql, &name).await.map_err(Failure::again) }
         };
         let every = Cron::parse("* * * * *").map_err(|_| Unbuilt("the job's schedule"))?;
@@ -142,7 +142,7 @@ mod component {
             .map_err(|_| Unbuilt("the job"))?
             .get("/hello", hello)
             .and_then(|app| app.post("/echo", echo))
-            .and_then(|app| app.post("/queue/{name}", queue))
+            .and_then(|app| app.post("/queue/{name}", send))
             .and_then(|app| app.get("/marks/{name}", read))
             .map_err(|_| Unbuilt("a route"))
     }
