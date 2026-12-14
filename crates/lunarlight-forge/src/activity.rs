@@ -3,13 +3,14 @@
 //! on Forgejo, and a user's contribution events on GitLab.
 
 use jiff::Timestamp;
+use lunarlight_http::Stamped;
 use serde::Deserialize;
 
 use crate::account::{Account, HubUser, LabUser};
 use crate::answer::{Counted, at_any, given, json, number};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
-use crate::list::List;
+use crate::list::{List, Weighed};
 use crate::owner::{Owner, OwnerKind};
 use crate::repository::MOST_NUMBER;
 
@@ -195,8 +196,10 @@ struct LabEvent {
     created_at: Option<String>,
 }
 
-/// What one page of `forge`'s lists, and how many.
-fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Activity>, usize), Error> {
+/// What one page of `forge`'s lists, each weighed as a poll does: by its id
+/// alone, as a thing that happened never changes, and GitHub lists one up
+/// to hours after it happened, with a time before what a poll read since.
+fn page(forge: Forge, body: &[u8]) -> Result<Vec<Weighed<Activity>>, Error> {
     let read: Vec<Activity> = match forge {
         Forge::GitHub => json::<Vec<HubEvent>>(body)?
             .into_iter()
@@ -239,8 +242,11 @@ fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Activity>, usize), Error> {
             })
             .collect::<Result<_, Error>>()?,
     };
-    let listed = read.len();
-    Ok((read, listed))
+    let weighed = |activity: Activity| {
+        let stamp = Stamped::new(activity.id.to_string(), None);
+        (stamp, Some(activity))
+    };
+    Ok(read.into_iter().map(weighed).collect())
 }
 
 impl Owner {
@@ -249,7 +255,9 @@ impl Owner {
     /// private ones too where the token is the user's own, each listed up
     /// to hours after it happened, as GitHub's documentation warns; an
     /// owner's activity feed on Forgejo; and a user's contribution events
-    /// on GitLab. Each lists only what the token may see.
+    /// on GitLab. Each lists only what the token may see. A poll reads it
+    /// back by each activity's id, so one GitHub lists late is found where
+    /// it is listed on a page the read reaches.
     ///
     /// # Errors
     ///
@@ -265,7 +273,7 @@ impl Owner {
             }
             (Forge::GitLab, _) => return Err(Error::new(Kind::Unsupported)),
         };
-        Ok(List::of(self.api(), first, page))
+        Ok(List::of_stamped(self.api(), first, page))
     }
 }
 

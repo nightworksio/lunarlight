@@ -1,6 +1,6 @@
 use super::*;
 use crate::api::Api;
-use crate::testing::{first, shown};
+use crate::testing::{first, shown, split};
 
 const GITHUB_EVENT: &str = r#"{
   "id": "22249084947", "type": "CreateEvent", "public": true,
@@ -23,7 +23,21 @@ const GITLAB_EVENT: &str = r#"{
 }"#;
 
 fn listed(forge: Forge, body: &str) -> Activity {
-    page(forge, format!("[{body}]").as_bytes()).unwrap().0.remove(0)
+    split(page(forge, format!("[{body}]").as_bytes()).unwrap()).0.remove(0)
+}
+
+#[test]
+fn an_activity_is_weighed_by_its_id_alone() {
+    for (forge, body, id) in [
+        (Forge::GitHub, GITHUB_EVENT, "22249084947"),
+        (Forge::Forgejo, FORGEJO_ACTIVITY, "12"),
+        (Forge::GitLab, GITLAB_EVENT, "7"),
+    ] {
+        let (found, listed, stamps) =
+            split(page(forge, format!("[{body}]").as_bytes()).unwrap());
+        assert_eq!((found.len(), listed), (1, 1));
+        assert_eq!(stamps, [(id.to_owned(), None)], "{forge}");
+    }
 }
 
 #[test]

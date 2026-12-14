@@ -4,7 +4,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use lunarlight_forge::{
-    Acting, Activity, Alerts, Branch, Change, Checking, Comment, Commit, Committing, Create,
+    Acting, Activity, Alert, Branch, Change, Checking, Comment, Commit, Committing, Create,
     Deployment, DeploymentStatus, Entry, Error, Finding, Flow, Get, InstallationToken, Issue,
     Keeping, List, Listed, Milestone, Narrowing, NewIssue, NewPull, NewRelease, On, Package,
     PullRequest, Queueing, ReadFile, Release, Repository, Requiring, Revision, Revoking, Step, Tag,
@@ -207,7 +207,7 @@ pub(crate) enum Flowing {
     Variable(Get<Variable>),
     Acted(Acting),
     Queued(Queueing),
-    Alerts(Alerts),
+    Alerts(List<Alert>),
     Packages(List<Package>),
     Activity(List<Activity>),
 }

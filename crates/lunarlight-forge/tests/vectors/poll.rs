@@ -10,6 +10,7 @@ use lunarlight_testkit::vectors::{PollCursor, conditional_headers};
 use serde_json::{Value as Json, json};
 
 use crate::call::{Call, Flowing, flow, url};
+use crate::rest::{activity, alert};
 
 /// How a case reads a listing back: up to `most` pages after the poll that
 /// left `before`, handing back `every` item listed, or the fresh alone.
@@ -91,6 +92,10 @@ pub(crate) fn answer(
         }
         Flowing::Commits(list) => read_back(list, reading, answers, |c: &Commit| json!(c.sha())),
         Flowing::Releases(list) => read_back(list, reading, answers, |r: &Release| json!(r.tag())),
-        _ => panic!("a poll reads back issues, pull requests, commits or releases"),
+        Flowing::Activity(list) => read_back(list, reading, answers, activity),
+        Flowing::Alerts(list) => read_back(list, reading, answers, alert),
+        _ => panic!(
+            "a poll reads back issues, pull requests, commits, releases, activity or alerts"
+        ),
     }
 }

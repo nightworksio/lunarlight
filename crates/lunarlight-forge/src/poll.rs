@@ -44,13 +44,30 @@
 //! neither listed nor had read before, as nothing then proves it reached
 //! what the poll before had read. A parent older than the ids a cursor
 //! remembers cuts it too, though nothing may be missing.
+//!
+//! An owner's activity is weighed by its id alone, as a commit is by its
+//! sha: a thing that happened never changes, and GitHub lists an event up
+//! to hours after it happened, so one listed late carries a time before
+//! what the poll before read, and would pass for read by its time. It is
+//! found where it is listed on a page the read reaches; past that page it
+//! is not, and nothing says so.
+//!
+//! A security alert is weighed by its number and when it last changed. A
+//! poll asks GitHub for a tool's alerts by when each last changed, newest
+//! first, which GitHub lists them by where it is asked, so the read stops
+//! at an alert the poll before had read as a read of issues does. GitLab
+//! lists its vulnerabilities by when each was detected, and its GraphQL API
+//! asks no other order and nothing changed since, so a vulnerability
+//! detected long ago and resolved since sits past those the poll before
+//! had read: the listing is read whole, as Forgejo's issues are, and asked
+//! with no validators, which a query sent by `POST` carries none of.
 
 use std::convert::identity;
 
-use lunarlight_http::{
-    After, Cursor, Flow, Polled, ReadBack, Request, Response, Stamped, Step, status,
-};
+use lunarlight_http::{Cursor, Flow, Polled, ReadBack, Request, Response, Stamped, Step, status};
 
+use crate::activity::Activity;
+use crate::alert::Alert;
 use crate::api::Forge;
 use crate::commit::Commit;
 use crate::error::Error;
@@ -68,6 +85,13 @@ mod sealed {
 
     /// An item of this crate a poll reads back.
     pub trait Sealed: Sized {
+        /// The listing of these as a poll reads it: by when each last
+        /// changed, newest first, where the forge lists them otherwise
+        /// unless it is asked so.
+        fn by_change(list: List<Self>) -> List<Self> {
+            list
+        }
+
         /// The listing of these a poll reads after one that read up to
         /// `mark`, and whether it is held to what changed since then: as it
         /// is, and not, where the forge has no way to ask.
@@ -95,10 +119,11 @@ mod sealed {
 }
 
 /// An item a listing is read back by a poll of: an [`Issue`], a
-/// [`PullRequest`], a [`Commit`] or a [`Release`], each of which a poll
-/// tells from those it read, the first two by their number and when they
-/// last changed, a commit by its sha, and a release by its tag and when it
-/// was published.
+/// [`PullRequest`], a [`Commit`], a [`Release`], an owner's [`Activity`]
+/// or a security [`Alert`], each of which a poll tells from those it read,
+/// the first two by their number and when they last changed, a commit by
+/// its sha, a release by its tag and when it was published, an activity by
+/// its id, and an alert by its number and when it last changed.
 pub trait Pollable: sealed::Sealed {}
 
 impl sealed::Sealed for Issue {
@@ -124,6 +149,26 @@ impl sealed::Sealed for Commit {
 impl Pollable for Commit {}
 impl sealed::Sealed for Release {}
 impl Pollable for Release {}
+impl sealed::Sealed for Activity {}
+impl Pollable for Activity {}
+impl sealed::Sealed for Alert {
+    /// On GitHub, asked by when each last changed, newest first: GitHub
+    /// lists a tool's alerts by when each was raised unless it is asked
+    /// so.
+    fn by_change(list: List<Self>) -> List<Self> {
+        if list.forge() == Forge::GitHub {
+            list.asking("sort", "updated").asking("direction", "desc")
+        } else {
+            list
+        }
+    }
+
+    /// On GitLab, which lists vulnerabilities by when each was detected.
+    fn by_made(forge: Forge) -> bool {
+        forge == Forge::GitLab
+    }
+}
+impl Pollable for Alert {}
 
 impl<T: Pollable> List<T> {
     /// The same listing, read back by a poll to where the poll that left
@@ -131,13 +176,16 @@ impl<T: Pollable> List<T> {
     /// none: in place of the most items and pages of the API's limits,
     /// which bound a listing read whole. A listing of issues is asked for
     /// those changed since the cursor's mark alone, and read to its end,
-    /// as Forgejo's issues are at a first poll, with no mark to ask since.
+    /// as Forgejo's issues are at a first poll, with no mark to ask since,
+    /// and GitLab's vulnerabilities at every poll. GitHub's alerts are
+    /// asked by when each last changed.
     #[must_use]
     pub fn read_back(self, cursor: Cursor, most_pages: usize) -> Poll<T> {
-        let by_made = T::by_made(self.forge());
+        let list = T::by_change(self);
+        let by_made = T::by_made(list.forge());
         let (list, since) = match cursor.mark() {
-            Some(mark) => T::since(self, mark),
-            None => (self, false),
+            Some(mark) => T::since(list, mark),
+            None => (list, false),
         };
         let whole = since || by_made;
         Poll {
@@ -199,11 +247,13 @@ fn reading(before: &Cursor, most: usize, whole: bool) -> ReadBack {
 ///
 /// Its first page asks only for what changed since the cursor's
 /// validators, and a `304` to it finds nothing, the cursor kept; a
-/// Forgejo listing of issues is asked with none, as the module doc says.
+/// Forgejo listing of issues and GitLab's vulnerabilities are asked with
+/// none, as the module doc says.
 /// Each page after is the one the listing names next, as [`List`] finds
 /// it, read while the last held nothing the poll before had read, or, for
-/// issues held to what changed since the mark and for Forgejo's at a first
-/// poll, to the listing's end, as a read whole goes. An item the listing
+/// issues held to what changed since the mark, for Forgejo's at a first
+/// poll and for GitLab's vulnerabilities, to the listing's end, as a read
+/// whole goes. An item the listing
 /// leaves out, as GitHub's issues leave out its pull requests, is weighed
 /// all the same. A read of commits is cut where a commit found names a
 /// parent the read neither listed nor had read before. A page the
@@ -211,8 +261,8 @@ fn reading(before: &Cursor, most: usize, whole: bool) -> ReadBack {
 /// polls again with the cursor it had.
 ///
 /// The next cursor remembers as many ids as a page lists: every item but a
-/// commit is weighed by its time, and a commit read back by its sha is
-/// found among the first page's of the poll before.
+/// commit and an activity is weighed by its time, and one read back by its
+/// id alone is found among the first page's of the poll before.
 #[derive(Debug)]
 pub struct Poll<T> {
     list: List<T>,
@@ -303,16 +353,13 @@ impl<T: Pollable> Poll<T> {
         every: bool,
         hand: fn(Judged<T>) -> U,
     ) -> Result<Step<Option<Polled<U>>>, Error> {
-        if self.list.on_first() {
-            if response.status == status::NOT_FOUND {
-                return Ok(Step::Done(None));
-            }
-            if response.status == status::NOT_MODIFIED {
-                self.read.page(response, &[]);
-                return Ok(self.done(hand));
-            }
+        if self.list.on_first() && response.status == status::NOT_MODIFIED {
+            self.read.page(response, &[]);
+            return Ok(self.done(hand));
         }
-        let (page, weighed) = self.list.read(response)?;
+        let Some((page, weighed)) = self.list.read(response)? else {
+            return Ok(Step::Done(None));
+        };
         let stamps: Vec<_> = weighed.iter().map(|(stamp, _)| stamp.clone()).collect();
         let onward = self.read.page(response, &stamps);
         for (stamp, item) in weighed {
@@ -332,10 +379,7 @@ impl<T: Pollable> Poll<T> {
         if !onward {
             return Ok(self.done(hand));
         }
-        let after = self
-            .list
-            .next(response, page.listed)?
-            .map_or(After::End, After::Page);
+        let after = self.list.after(response, page.end, page.listed)?;
         Ok(match self.read.onward(after) {
             Some(next) => Step::Send(self.list.follow(next)),
             None => self.done(hand),

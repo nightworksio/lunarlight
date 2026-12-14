@@ -1,15 +1,18 @@
-//! A listing read a page at a time, by each page's `Link` to the next, up to
-//! the bounds it is read within.
+//! A listing read a page at a time, by each page's `Link` to the next, or
+//! by the cursor a GraphQL connection's page ends at, up to the bounds it
+//! is read within.
 
 use lunarlight_http::base::origin_of;
 use lunarlight_http::{
-    Base, Flow, Method, NextPageError, Plain, Request, Response, Stamped, Step, status,
+    After, Base, Flow, Method, NextPageError, Plain, Request, Response, Stamped, Step, status,
 };
 use lunarlight_secret::SecretText;
+use serde_json::Value;
 
 use crate::answer::checked;
 use crate::api::{Api, Forge};
 use crate::error::{Error, Kind};
+use crate::graphql;
 use crate::repository::Repository;
 
 /// What reads one page: the items it lists that are asked for, and how many
@@ -32,6 +35,20 @@ pub(crate) type ReadStamped<T> = fn(Forge, &[u8]) -> Result<Vec<Weighed<T>>, Err
 /// asked for.
 pub(crate) type Weighed<T> = (Stamped, Option<T>);
 
+/// What reads one page of a GraphQL connection: every item it lists, each
+/// as a poll weighs it, and the cursor the next page begins after; or
+/// nothing where the forge has no such listing, or shows none to the token.
+pub(crate) type ReadGraph<T> = fn(Forge, &Response) -> Result<Option<Graphed<T>>, Error>;
+
+/// One page of a GraphQL connection, as a [`ReadGraph`] reads it.
+pub(crate) struct Graphed<T> {
+    /// Every item it lists, weighed, with the item.
+    pub(crate) weighed: Vec<Weighed<T>>,
+    /// The cursor the next page begins after, where the connection says
+    /// there is a next page.
+    pub(crate) after: Option<String>,
+}
+
 /// One page as a [`ReadBelow`] reads it.
 pub(crate) struct Page<T> {
     /// The items it lists that are asked for.
@@ -43,10 +60,13 @@ pub(crate) struct Page<T> {
 }
 
 /// Where a listing stands after a page.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum End {
     /// The next page is found as any listing's is.
     Paged,
+    /// The next page begins after this cursor, as a GraphQL connection
+    /// pages.
+    After(String),
     /// The page is all the forge lists: GitHub answers a tree whole, in
     /// one page.
     Last,
@@ -64,6 +84,23 @@ enum Reader<T> {
     Below(ReadBelow<T>, String),
     /// By a reader that weighs every item as a poll does.
     Stamped(ReadStamped<T>),
+    /// By a reader of a GraphQL connection's pages, each asked by `query`
+    /// with `variables`, and with the cursor the page before ended at as
+    /// their `after`.
+    Graph {
+        read: ReadGraph<T>,
+        query: &'static str,
+        variables: Value,
+    },
+}
+
+/// The page after one a listing read, as it is asked for.
+#[derive(Debug)]
+pub(crate) enum Next {
+    /// The page at this URL, below the API.
+    At(SecretText),
+    /// The page of a GraphQL connection after this cursor.
+    After(String),
 }
 
 /// What a listing found: its items in the order the forge listed them, and
@@ -103,6 +140,12 @@ impl<T> Listed<T> {
 /// The flow of a listing: every item, in the order the forge lists them,
 /// page by page, or nothing where the forge has no such repository or
 /// owner, or shows none to the token.
+///
+/// A listing a forge offers through its GraphQL API alone, as GitLab's
+/// vulnerabilities, is asked a page at a time by the cursor the page before
+/// ended at, and ends at a page that says there is no next; one whose
+/// answer names no such project or connection finds nothing. Every other
+/// listing is paged as follows.
 ///
 /// The next page is the one the page's `Link` names as `next`, read as RFC
 /// 8288 writes it, wherever among its links and in whatever case, and
@@ -157,9 +200,36 @@ impl<T> List<T> {
     }
 
     /// The listing whose first page is at `first`, below `api`, each page
+    /// read by `read`, which weighs every item it lists as a poll does.
+    pub(crate) fn of_stamped(api: &Api, first: String, read: ReadStamped<T>) -> Self {
+        Self::at(api, first, Reader::Stamped(read))
+    }
+
+    /// The listing whose first page is at `first`, below `api`, each page
     /// read by `read`, which is handed `below`, what the listing is of.
     pub(crate) fn of_below(api: &Api, first: String, read: ReadBelow<T>, below: &str) -> Self {
         Self::at(api, first, Reader::Below(read, below.to_owned()))
+    }
+
+    /// The listing of a connection of `api`'s GraphQL API, each page asked
+    /// by `query` with `variables` and the cursor the page before ended at
+    /// as their `after`, and read by `read`.
+    pub(crate) fn graphed(
+        api: &Api,
+        query: &'static str,
+        variables: Value,
+        read: ReadGraph<T>,
+    ) -> Self {
+        let first = graphql::endpoint(api);
+        Self::at(
+            api,
+            first,
+            Reader::Graph {
+                read,
+                query,
+                variables,
+            },
+        )
     }
 
     fn reading(repository: &Repository, tail: &str, read: Reader<T>) -> Self {
@@ -199,53 +269,107 @@ impl<T> List<T> {
         self.api.read_within().page_on(self.forge())
     }
 
-    /// A request for the page at `url`.
-    fn page(&self, url: SecretText) -> Request {
-        self.api.request(Method::Get, url)
+    /// The request for the page at `url`, or, of a GraphQL connection, for
+    /// the page after the cursor `after`, the first where it is none.
+    fn page(&mut self, url: SecretText, after: Option<String>) -> Request {
+        match &mut self.read {
+            Reader::Graph {
+                query, variables, ..
+            } => {
+                if let Some(asked) = variables.as_object_mut() {
+                    asked.insert("after".to_owned(), after.map_or(Value::Null, Value::String));
+                }
+                graphql::request(&self.api, *query, variables)
+            }
+            _ => self.api.request(Method::Get, url),
+        }
     }
 
     /// The request for `next`, the page after the one last asked for.
-    pub(crate) fn follow(&mut self, next: SecretText) -> Request {
+    pub(crate) fn follow(&mut self, next: Next) -> Request {
         self.pages = self.pages.saturating_add(1);
-        self.url.clone_from(&next);
-        self.page(next)
+        match next {
+            Next::At(url) => {
+                self.url.clone_from(&url);
+                self.page(url, None)
+            }
+            Next::After(cursor) => self.page(self.url.clone(), Some(cursor)),
+        }
     }
 
     /// The page `response` answered, as its reader reads it, and every item
-    /// it lists weighed as a poll does, where its reader weighs them.
+    /// it lists weighed as a poll does, where its reader weighs them; or
+    /// nothing where the forge has no such listing, or shows none to the
+    /// token: a first page not there, or a GraphQL answer that names no
+    /// such project or connection.
     ///
     /// # Errors
     ///
     /// Where the forge refuses the page, or answers one that is too long or
-    /// not a listing.
-    pub(crate) fn read(&self, response: &Response) -> Result<(Page<T>, Vec<Weighed<T>>), Error> {
+    /// not a listing, or a GraphQL answer that lists errors.
+    pub(crate) fn read(
+        &self,
+        response: &Response,
+    ) -> Result<Option<(Page<T>, Vec<Weighed<T>>)>, Error> {
         let forge = self.api.forge();
-        let body = checked(forge, response)?;
         let paged = |items, listed| Page {
             items,
             listed,
             end: End::Paged,
         };
         Ok(match &self.read {
+            Reader::Graph { read, .. } => read(forge, response)?.map(|graphed| {
+                let page = Page {
+                    items: Vec::new(),
+                    listed: graphed.weighed.len(),
+                    end: graphed.after.map_or(End::Last, End::After),
+                };
+                (page, graphed.weighed)
+            }),
+            _ if self.on_first() && response.status == status::NOT_FOUND => None,
             Reader::Items(read) => {
-                let (items, listed) = read(forge, body)?;
-                (paged(items, listed), Vec::new())
+                let (items, listed) = read(forge, checked(forge, response)?)?;
+                Some((paged(items, listed), Vec::new()))
             }
-            Reader::Below(read, below) => (read(forge, below, body)?, Vec::new()),
+            Reader::Below(read, below) => {
+                Some((read(forge, below, checked(forge, response)?)?, Vec::new()))
+            }
             Reader::Stamped(read) => {
-                let weighed = read(forge, body)?;
-                (paged(Vec::new(), weighed.len()), weighed)
+                let weighed = read(forge, checked(forge, response)?)?;
+                Some((paged(Vec::new(), weighed.len()), weighed))
             }
+        })
+    }
+
+    /// Where the listing goes after the page `response` answered, which its
+    /// reader read to `end` and `listed` items in all: on to the page after
+    /// it; to its end; or nowhere it can follow, where the forge listed
+    /// only part of it and lists no more.
+    ///
+    /// # Errors
+    ///
+    /// Where the page names a next page that cannot be read or is outside
+    /// its API.
+    pub(crate) fn after(
+        &self,
+        response: &Response,
+        end: End,
+        listed: usize,
+    ) -> Result<After<Next>, Error> {
+        Ok(match end {
+            End::Cut => After::Unfollowed,
+            End::Last => After::End,
+            End::After(cursor) => After::Page(Next::After(cursor)),
+            End::Paged => match self.next(response, listed)? {
+                Some(url) => After::Page(Next::At(url)),
+                None => After::End,
+            },
         })
     }
 
     /// The page after the one `response` answered, which listed `listed`
     /// items in all: none after a page that lists nothing.
-    pub(crate) fn next(
-        &self,
-        response: &Response,
-        listed: usize,
-    ) -> Result<Option<SecretText>, Error> {
+    fn next(&self, response: &Response, listed: usize) -> Result<Option<SecretText>, Error> {
         if listed == 0 {
             return Ok(None);
         }
@@ -299,31 +423,29 @@ impl<T> Flow for List<T> {
         self.pages = 1;
         self.url = SecretText::plain(self.first.clone());
         self.found.clear();
-        self.page(self.url.clone())
+        self.page(self.url.clone(), None)
     }
 
     /// # Errors
     ///
     /// Where the forge refuses a page, answers one that is too long or not
     /// a listing, or names a next page that cannot be read or is outside
-    /// its API.
+    /// its API; where a GraphQL answer lists errors, which
+    /// [`Kind::Declined`] says; and [`Kind::Malformed`] where it says there
+    /// is a next page but names no cursor for it.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
-        if self.on_first() && response.status == status::NOT_FOUND {
+        let Some((page, weighed)) = self.read(&response)? else {
             return Ok(Step::Done(None));
-        }
-        let (page, weighed) = self.read(&response)?;
+        };
         self.found.extend(page.items);
         self.found
             .extend(weighed.into_iter().filter_map(|(_, item)| item));
+        let next = match self.after(&response, page.end, page.listed)? {
+            After::Page(next) => next,
+            After::End => return Ok(self.done(true)),
+            After::Unfollowed => return Ok(self.done(false)),
+        };
         let limits = *self.api.read_within();
-        let next = match page.end {
-            End::Cut => return Ok(self.done(false)),
-            End::Last => None,
-            End::Paged => self.next(&response, page.listed)?,
-        };
-        let Some(next) = next else {
-            return Ok(self.done(true));
-        };
         if self.found.len() >= limits.most_items() || self.pages >= limits.most_pages() {
             return Ok(self.done(false));
         }

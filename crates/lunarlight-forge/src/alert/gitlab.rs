@@ -1,16 +1,16 @@
 //! GitLab's vulnerabilities, which GitLab lists through its GraphQL API
 //! alone, a page at a time by the cursor each page ends at.
 
-use lunarlight_http::{Flow, Request, Response, Step};
+use lunarlight_http::Response;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::json;
 
-use super::{Alert, AlertState, AlertTool, Severity};
+use super::{Alert, AlertState, AlertTool, Severity, weighed};
 use crate::answer::{at, at_any};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
 use crate::graphql;
-use crate::list::Listed;
+use crate::list::{Graphed, List};
 use crate::repository::{MOST_NUMBER, Repository};
 use crate::state::Which;
 
@@ -189,106 +189,64 @@ impl Node {
     }
 }
 
-/// The flow that lists a GitLab project's vulnerabilities, the newest
-/// detected first, page by page by the cursor each ends at, within the
-/// [`Limits`](crate::Limits) of its [`Api`](crate::Api): every one, or
-/// nothing where GitLab has no such project, or lists no vulnerabilities
-/// of it to the token, as it does on a tier without them.
-#[derive(Debug)]
-pub struct Vulnerabilities {
-    repository: Repository,
-    variables: Value,
-    pages: usize,
-    found: Vec<Alert>,
+/// One page of a project's vulnerabilities, each weighed as a poll does,
+/// and the cursor the next begins after: nothing where GitLab has no such
+/// project, or lists no vulnerabilities of it to the token, as it does on
+/// a tier without them.
+///
+/// # Errors
+///
+/// Where GitLab refuses the page, answers one that is too long or not a
+/// page of vulnerabilities, or lists errors, which [`Kind::Declined`] says;
+/// and [`Kind::Malformed`] where it says there is a next page but names no
+/// cursor for it.
+fn page(forge: Forge, response: &Response) -> Result<Option<Graphed<Alert>>, Error> {
+    let connection = graphql::data::<Data>(forge, response)?
+        .and_then(|data| data.project)
+        .and_then(|project| project.vulnerabilities);
+    let Some(connection) = connection else {
+        return Ok(None);
+    };
+    let nodes = connection
+        .nodes
+        .into_iter()
+        .map(|node| node.read().map(weighed))
+        .collect::<Result<_, _>>()?;
+    let info = connection.page_info;
+    let after = if info.has_next_page {
+        Some(info.end_cursor.ok_or_else(|| Error::new(Kind::Malformed))?)
+    } else {
+        None
+    };
+    Ok(Some(Graphed {
+        weighed: nodes,
+        after,
+    }))
 }
 
-impl Vulnerabilities {
-    /// The listing of `repository`'s vulnerabilities `tool` raised, or any
-    /// tool where it names none, the open ones alone where `which` says.
-    ///
-    /// # Errors
-    ///
-    /// [`Kind::Unsupported`] where `repository` is a project named by its
-    /// number, as GitLab's GraphQL API names a project by its path alone.
-    pub(crate) fn new(
-        repository: &Repository,
-        tool: Option<AlertTool>,
-        which: Which,
-    ) -> Result<Self, Error> {
-        if !repository.path().contains('/') {
-            return Err(Error::new(Kind::Unsupported));
-        }
-        let variables = json!({
-            "path": repository.path(),
-            "first": repository.api().read_within().page_on(Forge::GitLab),
-            "after": null,
-            "state": (which == Which::Open).then_some(OPEN),
-            "reportType": tool.map(AlertTool::report_types),
-        });
-        Ok(Self {
-            repository: repository.clone(),
-            variables,
-            pages: 0,
-            found: Vec::new(),
-        })
+/// The listing of `repository`'s vulnerabilities `tool` raised, or any tool
+/// where it names none, the open ones alone where `which` says, the newest
+/// detected first, page by page by the cursor each ends at.
+///
+/// # Errors
+///
+/// [`Kind::Unsupported`] where `repository` is a project named by its
+/// number, as GitLab's GraphQL API names a project by its path alone.
+pub(super) fn listing(
+    repository: &Repository,
+    tool: Option<AlertTool>,
+    which: Which,
+) -> Result<List<Alert>, Error> {
+    if !repository.path().contains('/') {
+        return Err(Error::new(Kind::Unsupported));
     }
-
-    /// The request for the page after `cursor`, or the first.
-    fn page(&mut self, cursor: Option<String>) -> Request {
-        self.pages = self.pages.saturating_add(1);
-        if let Some(after) = self.variables.get_mut("after") {
-            *after = cursor.map_or(Value::Null, Value::String);
-        }
-        graphql::request(self.repository.api(), QUERY, &self.variables)
-    }
-
-    /// What was found, `whole` where it is every vulnerability GitLab lists.
-    fn done(&mut self, whole: bool) -> Step<Option<Listed<Alert>>> {
-        let most = self.repository.api().read_within().most_items();
-        let whole = whole && self.found.len() <= most;
-        let mut items = std::mem::take(&mut self.found);
-        items.truncate(most);
-        Step::Done(Some(Listed::new(items, whole)))
-    }
-}
-
-impl Flow for Vulnerabilities {
-    type Output = Option<Listed<Alert>>;
-    type Error = Error;
-
-    fn start(&mut self) -> Request {
-        self.pages = 0;
-        self.found.clear();
-        self.page(None)
-    }
-
-    /// # Errors
-    ///
-    /// Where GitLab refuses a page, answers one that is too long or not a
-    /// page of vulnerabilities, or lists errors, which
-    /// [`Kind::Declined`] says; and [`Kind::Malformed`] where it says there
-    /// is a next page but names no cursor for it.
-    fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
-        let connection = graphql::data::<Data>(Forge::GitLab, &response)?
-            .and_then(|data| data.project)
-            .and_then(|project| project.vulnerabilities);
-        let Some(connection) = connection else {
-            return Ok(Step::Done(None));
-        };
-        for node in connection.nodes {
-            self.found.push(node.read()?);
-        }
-        if !connection.page_info.has_next_page {
-            return Ok(self.done(true));
-        }
-        let cursor = connection
-            .page_info
-            .end_cursor
-            .ok_or_else(|| Error::new(Kind::Malformed))?;
-        let limits = *self.repository.api().read_within();
-        if self.found.len() >= limits.most_items() || self.pages >= limits.most_pages() {
-            return Ok(self.done(false));
-        }
-        Ok(Step::Send(self.page(Some(cursor))))
-    }
+    let api = repository.api();
+    let variables = json!({
+        "path": repository.path(),
+        "first": api.read_within().page_on(Forge::GitLab),
+        "after": null,
+        "state": (which == Which::Open).then_some(OPEN),
+        "reportType": tool.map(AlertTool::report_types),
+    });
+    Ok(List::graphed(api, QUERY, variables, page))
 }

@@ -45,7 +45,9 @@ What is here:
   one of them; and `Create`, which opens a `NewIssue` or a
   `NewPull`, publishes a `NewRelease`, or writes a `Comment`.
 - A listing a service polls: `List::read_back` makes a `Poll` of
-  any `Pollable` listing, which reads it back to where the poll that
+  any `Pollable` listing, of issues, pull requests, commits,
+  releases, an owner's activity or a repository's alerts, which reads
+  it back to where the poll that
   left a `Cursor` stopped, through `lunarlight_http`'s
   `ReadBack`, up to the most pages the
   caller reads, and finds them `Polled`: the items made or changed
@@ -73,9 +75,10 @@ What is here:
   value shown by its length alone; a run or a job started again, as an
   `Acting` that reads only whether the forge did it; a pull request
   handed to its merge queue or taken out of it by `Queueing`; and the
-  `Alerts` of a repository's security tools, GitHub's code scanning,
-  Dependabot and secret scanning alerts and GitLab's `Vulnerabilities`,
-  each an `Alert` read into one `AlertTool`, `AlertState` and
+  alerts of a repository's security tools, GitHub's code scanning,
+  Dependabot and secret scanning alerts and GitLab's vulnerabilities,
+  as one `List`, each an `Alert` read into one `AlertTool`,
+  `AlertState` and
   `Severity`, a secret's value never read. An `Owner`, an
   organization, a GitLab group or a user, lists its `Package`s and its
   `Activity`. GitHub's merge queue and GitLab's vulnerabilities are

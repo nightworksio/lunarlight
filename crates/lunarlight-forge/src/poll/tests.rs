@@ -3,10 +3,11 @@ use lunarlight_testkit::exchange::response;
 use lunarlight_http::Validators;
 
 use super::*;
+use crate::alert::AlertTool;
 use crate::api::{Api, Limits};
 use crate::error::Kind;
 use crate::state::Which;
-use crate::testing::github;
+use crate::testing::{github, shown};
 
 /// A GitHub issue numbered `number`, last changed `updated`, or a pull
 /// request where `pull`.
@@ -641,4 +642,140 @@ fn a_poll_of_every_commit_is_cut_by_the_parents_of_the_fresh_alone() {
     let listed = [commit("m", &["h", "f"]), commit("h", &["g"])];
     let (found, _) = every(poll(&["h"]), vec![answer(&listed)]);
     assert!(found.unwrap().cut());
+}
+
+/// A GitHub event numbered `id`, made `at`.
+fn event(id: u64, at: &str) -> String {
+    format!(r#"{{"id":"{id}","type":"PushEvent","created_at":"{at}"}}"#)
+}
+
+#[test]
+fn an_owner_s_activity_is_read_back_by_its_id_and_one_listed_late_is_found() {
+    let owner = Api::github().organization("acme").unwrap();
+    let seen = vec!["10".to_owned(), "9".to_owned()];
+    let before = Cursor::new(Validators::given(Some("\"1\""), None), None, seen);
+    let mut poll = owner.activity().unwrap().read_back(before, 4);
+    let first = poll.start();
+    assert_eq!(url(&first), "https://api.github.com/orgs/acme/events?per_page=100");
+    let etag = first.headers.get("If-None-Match").unwrap();
+    assert_eq!(etag.expose().as_str(), "\"1\"");
+    // GitHub listed event 11 late: it was made before the events read
+    // around it, and is found by its id all the same.
+    let listed = format!(
+        "[{},{},{},{}]",
+        event(12, "2026-01-05T00:00:00Z"),
+        event(10, "2026-01-04T00:00:00Z"),
+        event(11, "2026-01-01T00:00:00Z"),
+        event(9, "2026-01-03T00:00:00Z"),
+    );
+    let answer = response(200, &[("ETag", "\"2\"")], &listed);
+    let Step::Done(Some(found)) = poll.answer(answer).unwrap() else {
+        panic!("the read stops at a page with an event read before");
+    };
+    let ids: Vec<u64> = found.items().iter().map(Activity::id).collect();
+    assert_eq!(ids, [12, 11]);
+    assert!(!found.cut());
+    let cursor = found.cursor();
+    assert_eq!(cursor.mark(), None);
+    assert_eq!(cursor.seen(), ["12", "10", "11", "9"]);
+    assert_eq!(cursor.validators().etag(), Some("\"2\""));
+}
+
+/// A GitHub code scanning alert numbered `number`, last changed `updated`.
+fn alert(number: u64, updated: &str) -> String {
+    format!(
+        r#"{{"number":{number},"state":"open","html_url":"https://github.com/a/b/security/code-scanning/{number}","created_at":"2026-01-01T00:00:00Z","updated_at":"{updated}"}}"#
+    )
+}
+
+#[test]
+fn github_s_alerts_are_asked_by_when_each_last_changed_and_read_back_to_the_mark() {
+    let alerts = github(Limits::default())
+        .alerts(Some(AlertTool::CodeScanning), Which::All)
+        .unwrap();
+    let mut poll = alerts.read_back(read_to("2026-01-03T00:00:00Z", &["3"]), 4);
+    let first = poll.start();
+    assert_eq!(
+        url(&first),
+        "https://api.github.com/repos/a/b/code-scanning/alerts?per_page=100&sort=updated&direction=desc"
+    );
+    assert!(first.headers.get("If-None-Match").is_some());
+    let listed = format!(
+        "[{},{},{}]",
+        alert(5, "2026-01-05T00:00:00Z"),
+        alert(3, "2026-01-03T00:00:00Z"),
+        alert(2, "2026-01-02T00:00:00Z"),
+    );
+    let Step::Done(Some(found)) = poll.answer(response(200, &[], &listed)).unwrap() else {
+        panic!("the read stops at an alert read before");
+    };
+    let numbers: Vec<u64> = found.items().iter().map(Alert::number).collect();
+    assert_eq!(numbers, [5]);
+    assert_eq!(found.cursor().mark(), Some(at("2026-01-05T00:00:00Z")));
+    assert_eq!(found.cursor().seen(), ["5", "3", "2"]);
+}
+
+/// A GitLab vulnerability numbered `number`, detected on the first of
+/// January and last changed `updated`.
+fn vulnerability(number: u64, updated: &str) -> serde_json::Value {
+    serde_json::json!({
+        "id": format!("gid://gitlab/Vulnerability/{number}"), "state": "DETECTED",
+        "detectedAt": "2026-01-01T00:00:00Z", "updatedAt": updated,
+        "webUrl": format!("https://gitlab.com/g/p/-/security/vulnerabilities/{number}")
+    })
+}
+
+/// A page of `nodes`, ending at the cursor `next` where there is a next.
+fn vulnerabilities(nodes: &[serde_json::Value], next: Option<&str>) -> Response {
+    let body = serde_json::json!({"data": {"project": {"vulnerabilities": {
+        "nodes": nodes,
+        "pageInfo": {"hasNextPage": next.is_some(), "endCursor": next}
+    }}}});
+    response(200, &[], body.to_string())
+}
+
+#[test]
+fn gitlab_s_vulnerabilities_are_read_back_whole_by_their_cursors_with_no_validators() {
+    let gitlab = Api::gitlab().repository("g/p").unwrap();
+    let before = read_to("2026-01-03T00:00:00Z", &["3"]);
+    let mut poll = gitlab.alerts(None, Which::All).unwrap().read_back(before, 4);
+    let first = poll.start();
+    assert_eq!(first.method.as_str(), "POST");
+    assert_eq!(first.headers.get("If-None-Match"), None);
+    assert!(shown(&first).1["variables"]["after"].is_null());
+    // Vulnerability 1 was detected long ago and changed since: GitLab lists
+    // it past those the poll before had read, and the read whole finds it.
+    let first_page = vulnerabilities(
+        &[
+            vulnerability(5, "2026-01-05T00:00:00Z"),
+            vulnerability(3, "2026-01-03T00:00:00Z"),
+        ],
+        Some("a"),
+    );
+    let Step::Send(next) = poll.answer(first_page).unwrap() else {
+        panic!("a read whole reads on past what was read");
+    };
+    assert_eq!(shown(&next).1["variables"]["after"], "a");
+    let last_page = vulnerabilities(
+        &[
+            vulnerability(2, "2026-01-02T00:00:00Z"),
+            vulnerability(1, "2026-01-04T00:00:00Z"),
+        ],
+        None,
+    );
+    let Step::Done(Some(found)) = poll.answer(last_page).unwrap() else {
+        panic!("the listing ends");
+    };
+    let numbers: Vec<u64> = found.items().iter().map(Alert::number).collect();
+    assert_eq!(numbers, [5, 1]);
+    assert!(!found.cut());
+    assert_eq!(found.cursor().mark(), Some(at("2026-01-05T00:00:00Z")));
+    // A project GitLab names no vulnerabilities of finds nothing.
+    let mut poll = gitlab
+        .alerts(None, Which::All)
+        .unwrap()
+        .read_back(Cursor::default(), 4);
+    poll.start();
+    let unlisted = response(200, &[], r#"{"data": {"project": null}}"#);
+    assert!(matches!(poll.answer(unlisted).unwrap(), Step::Done(None)));
 }

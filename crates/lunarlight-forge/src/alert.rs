@@ -9,16 +9,15 @@
 mod gitlab;
 
 use jiff::Timestamp;
+use lunarlight_http::Stamped;
 use serde::Deserialize;
 
 use crate::answer::{at, at_any, json, number};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
-use crate::list::{List, Listed};
+use crate::list::{List, Weighed};
 use crate::repository::Repository;
 use crate::state::Which;
-
-pub use gitlab::Vulnerabilities;
 
 /// What raised an alert.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -431,75 +430,47 @@ impl HubAlert {
     }
 }
 
-/// The alerts one page of GitHub's lists, each raised by `tool`, and how
-/// many.
-fn page(tool: AlertTool, body: &[u8]) -> Result<(Vec<Alert>, usize), Error> {
-    let read: Vec<Alert> = json::<Vec<HubAlert>>(body)?
+/// An alert as a poll weighs it: by its number, and by when it last
+/// changed, or else when it was raised.
+fn weighed(alert: Alert) -> Weighed<Alert> {
+    let at = alert.updated.unwrap_or(alert.created);
+    (Stamped::new(alert.number.to_string(), Some(at)), Some(alert))
+}
+
+/// The alerts one page of GitHub's lists, each raised by `tool` and
+/// weighed as a poll does.
+fn page(tool: AlertTool, body: &[u8]) -> Result<Vec<Weighed<Alert>>, Error> {
+    json::<Vec<HubAlert>>(body)?
         .into_iter()
-        .map(|alert| alert.read(tool))
-        .collect::<Result<_, _>>()?;
-    let listed = read.len();
-    Ok((read, listed))
+        .map(|alert| alert.read(tool).map(weighed))
+        .collect()
 }
 
 /// A page of GitHub's code scanning alerts.
-fn code(_forge: Forge, body: &[u8]) -> Result<(Vec<Alert>, usize), Error> {
+fn code(_forge: Forge, body: &[u8]) -> Result<Vec<Weighed<Alert>>, Error> {
     page(AlertTool::CodeScanning, body)
 }
 
 /// A page of GitHub's Dependabot alerts.
-fn dependencies(_forge: Forge, body: &[u8]) -> Result<(Vec<Alert>, usize), Error> {
+fn dependencies(_forge: Forge, body: &[u8]) -> Result<Vec<Weighed<Alert>>, Error> {
     page(AlertTool::DependencyScanning, body)
 }
 
 /// A page of GitHub's secret scanning alerts.
-fn secrets(_forge: Forge, body: &[u8]) -> Result<(Vec<Alert>, usize), Error> {
+fn secrets(_forge: Forge, body: &[u8]) -> Result<Vec<Weighed<Alert>>, Error> {
     page(AlertTool::SecretScanning, body)
-}
-
-/// The flow that lists a repository's alerts: GitHub's listing of one
-/// tool's, page by page, or GitLab's GraphQL listing of its
-/// vulnerabilities, page by page.
-#[derive(Debug)]
-#[non_exhaustive]
-pub enum Alerts {
-    /// GitHub's listing of one tool's alerts.
-    Listed(List<Alert>),
-    /// GitLab's listing of its vulnerabilities.
-    Vulnerabilities(Vulnerabilities),
-}
-
-impl lunarlight_http::Flow for Alerts {
-    type Output = Option<Listed<Alert>>;
-    type Error = Error;
-
-    fn start(&mut self) -> lunarlight_http::Request {
-        match self {
-            Self::Listed(flow) => flow.start(),
-            Self::Vulnerabilities(flow) => flow.start(),
-        }
-    }
-
-    /// # Errors
-    ///
-    /// As [`List`] and [`Vulnerabilities`] say.
-    fn answer(
-        &mut self,
-        response: lunarlight_http::Response,
-    ) -> Result<lunarlight_http::Step<Self::Output>, Error> {
-        match self {
-            Self::Listed(flow) => flow.answer(response),
-            Self::Vulnerabilities(flow) => flow.answer(response),
-        }
-    }
 }
 
 impl Repository {
     /// The flow that lists its security alerts raised by `tool`, or by any
     /// tool where it names none, the open ones alone where `which` says,
     /// the newest raised first: GitHub's code scanning, Dependabot or
-    /// secret scanning alerts, and GitLab's vulnerabilities, which GitLab
-    /// lists through its GraphQL API alone and to GitLab Ultimate alone.
+    /// secret scanning alerts, page by page, and GitLab's
+    /// vulnerabilities, which GitLab lists through its GraphQL API alone
+    /// and to GitLab Ultimate alone, page by page by the cursor each ends
+    /// at. Either is a [`List`], read whole within the API's limits or
+    /// read back by a poll, which asks GitHub for them by when each last
+    /// changed.
     ///
     /// # Errors
     ///
@@ -507,7 +478,7 @@ impl Repository {
     /// every tool, as it lists one at a time, and for a tool it has not;
     /// and for a GitLab project named by its number, as GitLab's GraphQL
     /// API names a project by its path alone.
-    pub fn alerts(&self, tool: Option<AlertTool>, which: Which) -> Result<Alerts, Error> {
+    pub fn alerts(&self, tool: Option<AlertTool>, which: Which) -> Result<List<Alert>, Error> {
         match self.forge() {
             Forge::GitHub => {
                 let tool = tool.ok_or_else(|| Error::new(Kind::Unsupported))?;
@@ -522,9 +493,9 @@ impl Repository {
                     AlertTool::DependencyScanning => dependencies,
                     _ => secrets,
                 };
-                Ok(Alerts::Listed(List::new(self, &tail, read)))
+                Ok(List::stamped(self, &tail, read))
             }
-            Forge::GitLab => Vulnerabilities::new(self, tool, which).map(Alerts::Vulnerabilities),
+            Forge::GitLab => gitlab::listing(self, tool, which),
             Forge::Forgejo => Err(Error::new(Kind::Unsupported)),
         }
     }

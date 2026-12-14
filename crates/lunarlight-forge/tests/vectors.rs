@@ -37,7 +37,8 @@
 //!   `null` where the repository is not there; and
 //!   the URL of every page asked for.
 //! - `poll/…`: a listing read back by a poll. `input` adds `call`, a
-//!   listing's, `cursor`, what the poll before left: `{ "etag",
+//!   listing's, of issues, pull requests, commits, releases, an owner's
+//!   activity or alerts, `cursor`, what the poll before left: `{ "etag",
 //!   "last_modified", "mark", "seen" }`, each validator `null` where there
 //!   is none, the mark an RFC 3339 time or `null`, and the ids seen, newest
 //!   first, `most_pages`, the most pages the poll reads, `every`, which may
@@ -50,8 +51,10 @@
 //!   read was cut, whether the listing changed, and the cursor the next
 //!   poll reads with, its mark in nanoseconds since 1970 in decimal, each
 //!   but `asked` and `conditional` `null` where the repository is not
-//!   there; the URL of every page asked for; and the headers the first page
-//!   is asked only for a change with, `[name, value]` pairs.
+//!   there; the URL of every page asked for, which for GitLab's alerts is
+//!   its GraphQL endpoint each time; and the headers the first page is
+//!   asked only for a change with, `[name, value]` pairs. An activity and
+//!   an alert are found written whole, as in `pages/…`.
 //! - `flow/…`: `input` adds `call`, and `answers`, each `{ "status",
 //!   "headers", "body" }`, `headers` as in `answer/…`, handed to the call's
 //!   requests in turn. `expect` is `{ "ok": { "found", "asked" } }`: what

@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::api::{Api, Limits};
-use crate::testing::{asked, first, shown};
+use crate::testing::{asked, first, shown, split};
 
 const CODE_ALERT: &str = r#"{
   "number": 4, "state": "dismissed", "html_url": "https://github.com/a/b/security/code-scanning/4",
@@ -31,7 +31,22 @@ const SECRET_ALERT: &str = r#"{
 }"#;
 
 fn read(tool: AlertTool, body: &str) -> Alert {
-    page(tool, format!("[{body}]").as_bytes()).unwrap().0.remove(0)
+    split(page(tool, format!("[{body}]").as_bytes()).unwrap()).0.remove(0)
+}
+
+#[test]
+fn an_alert_is_weighed_by_its_number_and_when_it_last_changed_or_was_raised() {
+    let body = format!("[{CODE_ALERT},{DEPENDABOT_ALERT}]");
+    let (alerts, listed, stamps) =
+        split(page(AlertTool::CodeScanning, body.as_bytes()).unwrap());
+    assert_eq!((alerts.len(), listed), (2, 2));
+    assert_eq!(
+        stamps,
+        [
+            ("4".to_owned(), Some("2026-01-03T00:00:00Z".to_owned())),
+            ("2".to_owned(), Some("2026-01-01T00:00:00Z".to_owned())),
+        ]
+    );
 }
 
 #[test]
@@ -129,7 +144,7 @@ fn a_github_alert_that_is_not_as_described_is_refused() {
 #[test]
 fn github_lists_one_tool_s_alerts_at_a_time() {
     let github = Api::github().repository("a/b").unwrap();
-    let url = |alerts: Alerts| shown(&first(alerts)).0;
+    let url = |alerts: List<Alert>| shown(&first(alerts)).0;
     assert_eq!(
         url(github.alerts(Some(AlertTool::CodeScanning), Which::Open).unwrap()),
         "https://api.github.com/repos/a/b/code-scanning/alerts?per_page=100&state=open"
