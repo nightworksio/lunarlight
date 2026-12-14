@@ -19,15 +19,15 @@ const value = "not-a-real-key-made-for-this-test"
 // holder is a type of a caller's own that holds a secret in fields of each
 // kind.
 type holder struct {
-	Exported  secret.Secret
+	Exported   secret.Secret
 	unexported secret.Secret
-	Text      secret.Text
-	text      secret.Text
-	Pointer   *secret.Secret
-	List      []secret.Secret
-	Map       map[string]secret.Secret
-	Segment   secret.Segment
-	Held      secret.Held
+	Text       secret.Text
+	text       secret.Text
+	Pointer    *secret.Secret
+	List       []secret.Secret
+	Map        map[string]secret.Secret
+	Segment    secret.Segment
+	Held       secret.Held
 }
 
 // key is a type made from a secret, as a component's key is.
