@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/graphql/query-left-out",
+  "input": {
+    "base": "https://api.example/api/v1?x=1",
+    "version": "v1"
+  },
+  "expect": {
+    "ok": "https://api.example/api/graphql"
+  }
+}

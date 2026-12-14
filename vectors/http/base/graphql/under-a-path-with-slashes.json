@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/graphql/under-a-path-with-slashes",
+  "input": {
+    "base": "https://git.example/gitlab/api/v4//",
+    "version": "v4"
+  },
+  "expect": {
+    "ok": "https://git.example/gitlab/api/graphql"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/graphql/root-of-a-host",
+  "input": {
+    "base": "https://api.example",
+    "version": "v3"
+  },
+  "expect": {
+    "ok": "https://api.example/graphql"
+  }
+}

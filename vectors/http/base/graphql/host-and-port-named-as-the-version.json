@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/graphql/host-and-port-named-as-the-version",
+  "input": {
+    "base": "http://v3:8080",
+    "version": "v3"
+  },
+  "expect": {
+    "ok": "http://v3:8080/graphql"
+  }
+}

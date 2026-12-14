@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/graphql/version-in-another-case-kept",
+  "input": {
+    "base": "https://git.example/api/V4",
+    "version": "v4"
+  },
+  "expect": {
+    "ok": "https://git.example/api/V4/graphql"
+  }
+}

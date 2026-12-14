@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/graphql/host-named-as-the-version",
+  "input": {
+    "base": "https://v3",
+    "version": "v3"
+  },
+  "expect": {
+    "ok": "https://v3/graphql"
+  }
+}

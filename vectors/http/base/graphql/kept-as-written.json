@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/graphql/kept-as-written",
+  "input": {
+    "base": "https://Api.Example:443/API/v1",
+    "version": "v1"
+  },
+  "expect": {
+    "ok": "https://Api.Example:443/API/graphql"
+  }
+}

@@ -73,7 +73,10 @@
 //! refused: `host` or `port`. A case of `base/login/` has `url`, and
 //! `expect` is `{ "ok": { "login", "without" } }`: whether a reader finds
 //! a login in it, and the URL with the login left out, as it is where it
-//! has none, or `null` where the login cannot be left out.
+//! has none, or `null` where the login cannot be left out. A case of
+//! `base/graphql/` has `base`, a REST API's base, and `version`, the
+//! segment its version is written as, and `expect` is `{ "ok": <URL> }`,
+//! the GraphQL endpoint beside it.
 //!
 //! A case of `rate-limit/` has `status` and `headers` in its `input`, and
 //! `expect` is `{ "ok": { "limited", "wait" } }`: whether the response
@@ -371,7 +374,9 @@ mod session;
 mod runner {
     use std::collections::BTreeMap;
 
-    use lunarlight_http::base::{has_login, host_and_port, origin_of, without_login};
+    use lunarlight_http::base::{
+        graphql_endpoint, has_login, host_and_port, origin_of, without_login,
+    };
     use lunarlight_http::reference::resolve;
     use lunarlight_http::structured::{
         Bare, Item, Member, Parameters, StructuredError, parse_dictionary,
@@ -452,6 +457,7 @@ mod runner {
         pub(crate) session: Option<crate::session::Setup>,
         pub(crate) runs: Option<Vec<Vec<String>>>,
         pub(crate) answers: Option<Vec<crate::session::Answered>>,
+        pub(crate) version: Option<String>,
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -677,6 +683,11 @@ mod runner {
         if case.starts_with("base/login/") {
             let url = input.url.as_deref().expect("the vector names a URL");
             return json!({ "ok": { "login": has_login(url), "without": without_login(url) } });
+        }
+        if case.starts_with("base/graphql/") {
+            let base = input.base.as_deref().expect("the vector names a base");
+            let version = input.version.as_deref().expect("the vector names a version");
+            return json!({ "ok": graphql_endpoint(base, version) });
         }
         if case.starts_with("base/below/") {
             let base = input.base.as_deref().expect("the vector names a base");

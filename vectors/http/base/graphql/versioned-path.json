@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/graphql/versioned-path",
+  "input": {
+    "base": "https://ghe.example/api/v3",
+    "version": "v3"
+  },
+  "expect": {
+    "ok": "https://ghe.example/api/graphql"
+  }
+}
