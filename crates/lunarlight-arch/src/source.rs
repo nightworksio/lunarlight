@@ -420,7 +420,7 @@ pub(crate) fn read_if_file(path: &Path) -> Result<Option<String>, ReadError> {
 }
 
 /// Every `.rs` file under `directory`, which may not exist.
-fn collect(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), ReadError> {
+pub(crate) fn collect(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), ReadError> {
     if !directory.is_dir() {
         return Ok(());
     }

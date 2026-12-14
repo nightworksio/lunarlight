@@ -6,7 +6,8 @@
 //! the rest, so a table that leaves a kind out hands it a case it has to
 //! refuse, and one that names a kind no vector has asks it for code nothing
 //! holds to an answer. The table is therefore held here to `vectors/` as it
-//! is on disk and to the code of each Rust runner, and the schema of each
+//! is on disk and to the code of each Rust runner, its `tests/vectors.rs`
+//! and the modules under `tests/vectors/`, and the schema of each
 //! component's vectors, `schemas/vectors/<component>.schema.json`, is
 //! written from its row, so a validator in any language knows the kinds
 //! too.
@@ -29,7 +30,7 @@ use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use serde_json::{Value, json};
 
 use crate::layout::Table;
-use crate::source::read_if_file;
+use crate::source::{collect as collect_sources, read, read_if_file};
 use crate::vectors::collect;
 use crate::workspace::{ReadError, entries};
 
@@ -545,12 +546,20 @@ fn row_problems(
         ));
         return Ok(found);
     };
-    let Some(words) = code_words(&source) else {
+    let Some(mut words) = code_words(&source) else {
         found.push(format!(
             "{runner} is not Rust this rule can read, so no runner's code tells apart the kinds the row of `{component}` in {README} names"
         ));
         return Ok(found);
     };
+    // A runner split into modules, under `tests/vectors/`, tells some kinds
+    // apart there: its code is every file of it.
+    let mut modules = Vec::new();
+    let below = format!("crates/{prefix}{component}/tests/vectors");
+    collect_sources(&root.join(below), &mut modules)?;
+    for module in modules {
+        words.extend(code_words(&read(&module)?).unwrap_or_default());
+    }
     found.extend(
         told_by
             .into_iter()

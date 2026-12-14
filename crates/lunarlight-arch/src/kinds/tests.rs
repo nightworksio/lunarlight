@@ -405,6 +405,14 @@ fn a_kind_the_runner_s_code_does_not_name_is_named() {
             "crates/lunarlight-backoff/tests/vectors.rs does not name `share` in its code, and the row of `backoff` in vectors/README.md tells a kind by it".to_owned(),
         ])
     );
+    // A module of the runner that names it is part of the runner's code.
+    scratch.write(
+        "crates/lunarlight-backoff/tests/vectors/share.rs",
+        "pub fn answer(case: &str) -> bool { case == \"share\" }\n",
+    );
+    assert_eq!(scratch.check(), Ok(Vec::new()));
+    std::fs::remove_file(scratch.0.join("crates/lunarlight-backoff/tests/vectors/share.rs"))
+        .expect("removed");
     // A runner that is not Rust, or not there, holds the kinds to nothing,
     // and is named.
     scratch.write("crates/lunarlight-backoff/tests/vectors.rs", "fn a( {");
