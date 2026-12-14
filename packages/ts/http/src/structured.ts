@@ -5,7 +5,7 @@
 // ignored, never half-read. Reading takes time linear in the text, and a key written again takes
 // the place of the value it had, which a `Map` keeps where it first stood.
 
-import { lossy, textOf, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
+import { fromLenientBase64, lossy, textOf, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /**
  * One bare item: a value without its parameters. A decimal is held in thousandths, so that it is
@@ -65,8 +65,6 @@ const INTEGER_DIGITS = 15;
 const WHOLE_DIGITS = 12;
 /** The most digits of a decimal after its point. */
 const FRACTION_DIGITS = 3;
-
-const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
 const isDigit = (byte: number): boolean => byte >= 0x30 && byte <= 0x39;
 const isLower = (byte: number): boolean => byte >= 0x61 && byte <= 0x7a;
@@ -406,19 +404,6 @@ function lenient(written: string): Uint8Array | undefined {
         !written.slice(0, cut).includes('=') &&
         !last.includes('=') &&
         (written === '' || last.length >= 2);
-    if (!sound) {
-        return undefined;
-    }
-    const out: number[] = [];
-    let bits = 0;
-    let held = 0;
-    for (const symbol of written.slice(0, cut) + last) {
-        bits = ((bits << 6) | ALPHABET.indexOf(symbol)) & 0xffff;
-        held += 6;
-        if (held >= 8) {
-            held -= 8;
-            out.push((bits >> held) & 0xff);
-        }
-    }
-    return Uint8Array.from(out);
+    // Once sound, no `=` is left and no group is one symbol: bytes' lenient reader takes the rest.
+    return sound ? fromLenientBase64(written.slice(0, cut) + last) : undefined;
 }
