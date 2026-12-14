@@ -33,7 +33,7 @@ import type { Frequency, Rule } from './rule.ts';
 export const DAY = 86_400;
 
 /** The days of a 400-year cycle of the calendar: the most days a walk examines. */
-export const CYCLE = ERA;
+export const CYCLE: number = ERA;
 
 /** The most times one walk names before it is cut short. */
 export const MOST_TIMES = 10_000;
