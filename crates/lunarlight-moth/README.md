@@ -115,9 +115,13 @@ assert_eq!(response.body(), b"Buy milk");
   nothing of.
 - `Unserved`: why a host answers a request in its application's
   place, which every host answers alike, with its status alone.
+- `Failure`: why a piece of work was not done, and whether trying
+  again may do it, which a queue's handler and a workflow's step each
+  answer, so that the feature crates that try work again read one
+  failure alike.
 
 With the `problem` feature, on by default, a `Refusal`, a
-`RouteError`, a `StartError` and a `JobError` each explain
+`RouteError`, a `StartError`, a `JobError` and a `Failure` each explain
 themselves as a `lunarlight_problem::Problem`, and a handler answers
 with one of the application's own. Inbound webhooks are the `webhook`
 feature and jobs the `schedule` feature, each on by default, for an

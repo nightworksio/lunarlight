@@ -36,13 +36,17 @@ lunarlight-clock = { workspace = true, optional = true }
 # The port a webhook's signature is checked through.
 lunarlight-crypto = { workspace = true, optional = true }
 # The path templates routes are written as, the strict decoder of a path's
-# values and a query's, and the headers received a verifier reads.
+# values and a query's, the headers received a verifier reads, and the
+# answer to a request whose work failed.
 lunarlight-http = { workspace = true, features = ["http"] }
 # The one way a string is quoted in JSON, which a problem document is
 # written with; and a JSON body read as a stranger's text is, within bounds
 # and each member named once, before serde reads it, a struct from an
 # object alone.
 lunarlight-json = { workspace = true, features = ["serde"] }
+# Whether a request whose work failed would be sent again, which a
+# failure of the work is decided by.
+lunarlight-pace.workspace = true
 # The future a handler's answer is boxed as, which every port's twin
 # answers.
 lunarlight-port.workspace = true
@@ -51,6 +55,8 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand.workspace = true
 # What every line a request logs passes through before it is written.
 lunarlight-redact.workspace = true
+# The reason a piece of work failed, kept with every credential withheld.
+lunarlight-secret.workspace = true
 # When a job fires, on a wall clock of a zone.
 lunarlight-schedule = { workspace = true, optional = true }
 # A webhook's delivery verified by its vendor's scheme, and a replay

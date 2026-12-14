@@ -1,8 +1,9 @@
-//! A refusal, a route that cannot be added, a start that failed and a job
-//! that was not added or did not run, explained.
+//! A refusal, a route that cannot be added, a start that failed, a job
+//! that was not added or did not run, and work that failed, explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
+use crate::failure::Failure;
 use crate::feature::FeatureRefusal;
 #[cfg(feature = "schedule")]
 use crate::jobs::JobError;
@@ -196,6 +197,24 @@ impl Explain for JobError {
     }
 }
 
+/// A piece of work that failed, by whether trying again may do it; its
+/// reason is the detail.
+impl Explain for Failure {
+    fn explain(&self, code: Code) -> Problem {
+        let means = if self.passes() {
+            "It is tried again after its wait, and given up after its last try."
+        } else {
+            "It is given up at once, as trying again would only fail again."
+        };
+        let said = [
+            "A piece of work was not done.",
+            means,
+            "Read why in the detail, and mend what the work needs.",
+        ];
+        Problem::of(code, said, self)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use http::Method;
@@ -206,6 +225,25 @@ mod tests {
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
         REFUSED = "ACME-1" { status: 400, title: "Refused", docs: "See the detail." }
+    }
+
+    #[test]
+    fn work_that_failed_says_whether_it_is_tried_again_with_its_reason_as_the_detail() {
+        let again = Failure::again("the service is down").explain(REFUSED);
+        assert_eq!(again.what(), "A piece of work was not done.");
+        assert!(
+            again.means().starts_with("It is tried again"),
+            "{}",
+            again.means()
+        );
+        assert_eq!(again.detail(), Some("the service is down"));
+        let never = Failure::never("the account is gone").explain(REFUSED);
+        assert!(
+            never.means().starts_with("It is given up at once"),
+            "{}",
+            never.means()
+        );
+        assert_eq!(never.detail(), Some("the account is gone"));
     }
 
     #[test]

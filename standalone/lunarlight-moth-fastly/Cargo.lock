@@ -628,11 +628,13 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-json",
+ "lunarlight-pace",
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-schedule",
+ "lunarlight-secret",
  "lunarlight-webhook",
  "serde",
  "serde_json",
@@ -657,6 +659,21 @@ dependencies = [
 [[package]]
 name = "lunarlight-named"
 version = "0.0.0"
+
+[[package]]
+name = "lunarlight-pace"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-backoff",
+ "lunarlight-clock",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-port",
+ "lunarlight-rand",
+ "lunarlight-secret",
+]
 
 [[package]]
 name = "lunarlight-port"

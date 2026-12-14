@@ -114,9 +114,13 @@
 //!   nothing of.
 //! - [`Unserved`]: why a host answers a request in its application's
 //!   place, which every host answers alike, with its status alone.
+//! - [`Failure`]: why a piece of work was not done, and whether trying
+//!   again may do it, which a queue's handler and a workflow's step each
+//!   answer, so that the feature crates that try work again read one
+//!   failure alike.
 //!
 //! With the `problem` feature, on by default, a [`Refusal`], a
-//! [`RouteError`], a [`StartError`] and a [`JobError`] each explain
+//! [`RouteError`], a [`StartError`], a [`JobError`] and a [`Failure`] each explain
 //! themselves as a `lunarlight_problem::Problem`, and a handler answers
 //! with one of the application's own. Inbound webhooks are the `webhook`
 //! feature and jobs the `schedule` feature, each on by default, for an
@@ -186,6 +190,7 @@ mod app;
 mod document;
 mod extensions;
 mod extract;
+mod failure;
 mod feature;
 mod handler;
 mod ids;
@@ -209,6 +214,7 @@ mod webhook;
 pub use answer::{Answer, Answered, Response};
 pub use app::App;
 pub use extract::{Body, Extract, Holds, Part, Path, Query, Text};
+pub use failure::Failure;
 pub use feature::FeatureRefusal;
 pub use handler::{Answering, Handler};
 pub use ids::{MOST_ID_BYTES, RequestId, RequestIds};
