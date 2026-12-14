@@ -1,0 +1,65 @@
+package native
+
+import "github.com/nightworksio/lunarlight-go/secret"
+
+// Present lends s as a pointer and a length that is never null, so an
+// empty text is a text and not none.
+func (f *Frame) Present(s string) Arg {
+	if s != "" || f.err != nil {
+		return f.Text(s)
+	}
+	ptr, err := f.lend([]byte{0})
+	if err != nil {
+		f.fail(err)
+		return Arg{0, 0}
+	}
+	return Arg{uint64(ptr), 0}
+}
+
+// secretHandle is held as the library's secret handle, made for the call
+// and freed at the frame's End.
+func (f *Frame) secretHandle(held secret.Secret) uint32 {
+	if f.err != nil {
+		return 0
+	}
+	name, named := held.Name()
+	given := f.Null()
+	if named {
+		given = f.Present(name)
+	} else {
+		given = append(given, 0)
+	}
+	status, err := f.Call("lunarlight_secret_new", f.Bytes([]byte(held.Expose())), given, f.OutHandle())
+	if err != nil {
+		f.fail(err)
+		return 0
+	}
+	if status != Done {
+		f.fail(fault("the engine made no secret"))
+		return 0
+	}
+	ptr, err := f.u32(f.inst.scratch + slotHandle)
+	if err != nil || ptr == 0 {
+		f.fail(fault("the engine made no secret"))
+		return 0
+	}
+	f.owned = append(f.owned, owned{ptr: ptr, free: "lunarlight_secret_free"})
+	return ptr
+}
+
+// Secrets lends secrets as a LunarlightSecrets, each held as the library's
+// handle for the call: the list of the handles, in their order, and its
+// length. The C ABI of WebAssembly passes a struct of two fields as the
+// address of a copy, which is what is lent.
+func (f *Frame) Secrets(secrets []secret.Secret) Arg {
+	handles := make([]uint32, 0, len(secrets))
+	for _, held := range secrets {
+		handles = append(handles, f.secretHandle(held))
+	}
+	list := f.Numbers(handles)
+	if f.err != nil {
+		return Arg{0}
+	}
+	pair := f.Numbers([]uint32{uint32(list[0]), uint32(list[1])})
+	return Arg{pair[0]}
+}

@@ -1,0 +1,154 @@
+package secret
+
+import (
+	"slices"
+	"strings"
+	"unicode"
+)
+
+// The words of the rule for a setting's name, in their order: each
+// function hands over a copy, so no caller changes the rule.
+var (
+	credentialWords = []string{"KEY", "PASS", "SECRET", "TOKEN", "PRIVATE", "CREDENTIAL", "BEARER"}
+	accountWords    = []string{"AUTH", "USER", "SESSION", "COOKIE"}
+	wholeWords      = []string{"SID", "PHPSESSID"}
+	secretHeaders   = []string{"AUTHORIZATION", "PROXY-AUTHORIZATION", "COOKIE", "SET-COOKIE"}
+)
+
+// CredentialWords is the words that name a credential itself: a setting
+// called by one is secret, and a path segment after one is the credential
+// it names.
+func CredentialWords() []string { return slices.Clone(credentialWords) }
+
+// AccountWords is the words that name the account or the sign-in a
+// credential belongs to: a setting called by one is secret too. A path
+// segment after one is not withheld, because a path names accounts and
+// sign-ins by their routes.
+func AccountWords() []string { return slices.Clone(accountWords) }
+
+// WholeWords is the names that are a credential only as a whole word, being
+// too short to look for inside a longer one: `SID` is a session cookie,
+// and `INSIDE` is not one. A word of a name is what stands between
+// characters that are no ASCII letter or digit.
+func WholeWords() []string { return slices.Clone(wholeWords) }
+
+// SecretHeaders is the headers whose whole value is a credential, whatever
+// it is written in: a scheme comes first and the credential second, and a
+// cookie line is a list of pairs, so the rest of the line goes.
+func SecretHeaders() []string { return slices.Clone(secretHeaders) }
+
+// upper is text with its ASCII letters raised and every other character as
+// it is: strings.ToUpper raises every letter, and `ß` into two.
+func upper(text string) string {
+	return strings.Map(func(r rune) rune {
+		if 'a' <= r && r <= 'z' {
+			return r - 'a' + 'A'
+		}
+		return r
+	}, text)
+}
+
+// PlainName is name as a setting's name or a key is compared: in lower
+// case, without the `_`, `-` and spaces that part its words, so `TO_KEN`,
+// `to-ken` and `token` are one name.
+func PlainName(name string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '_' || r == '-' || r == ' ':
+			return -1
+		case 'A' <= r && r <= 'Z':
+			return r - 'A' + 'a'
+		default:
+			return r
+		}
+	}, name)
+}
+
+// asciiAlphanumeric answers whether b is an ASCII letter or digit.
+func asciiAlphanumeric(b byte) bool {
+	return 'A' <= b && b <= 'Z' || 'a' <= b && b <= 'z' || '0' <= b && b <= '9'
+}
+
+// IsSecret answers whether a setting's value must be withheld when
+// configuration is shown: its name holds one of the credential or account
+// words anywhere, read without its `_`, `-` and spaces, or one of the whole
+// words as a word of its own, without regard to ASCII case.
+func IsSecret(name string) bool {
+	joined := upper(PlainName(name))
+	for _, word := range slices.Concat(credentialWords, accountWords) {
+		if strings.Contains(joined, word) {
+			return true
+		}
+	}
+	raised := upper(name)
+	start := 0
+	for at := 0; at <= len(raised); at++ {
+		if at < len(raised) && asciiAlphanumeric(raised[at]) {
+			continue
+		}
+		if slices.Contains(wholeWords, raised[start:at]) {
+			return true
+		}
+		start = at + 1
+	}
+	return false
+}
+
+// hidesTheLine answers whether a name is a header whose whole value is a
+// credential.
+func hidesTheLine(name string) bool {
+	return slices.Contains(secretHeaders, upper(name))
+}
+
+// readsAsName answers whether a run of text is written the way a setting
+// is named: one word, of the characters names are built from.
+func readsAsName(text string) bool {
+	if text == "" {
+		return false
+	}
+	for _, r := range text {
+		if !isAlphanumeric(r) && r != '_' && r != '-' && r != '.' {
+			return false
+		}
+	}
+	return true
+}
+
+// namesAField answers whether a word reads as the name of a field rather
+// than as a word in a sentence: it carries a separator, it shouts, or it
+// changes case within itself. The marker words are ordinary English, and a
+// clause that ends on one keeps its sentence.
+func namesAField(word string) bool {
+	first := true
+	for _, r := range word {
+		if !isAlphabetic(r) || !first && !isLowercase(r) {
+			return true
+		}
+		first = false
+	}
+	return false
+}
+
+// readsAsSetting answers whether a name and what follows it read as a
+// setting rather than as the front of a sentence.
+func readsAsSetting(name, value string) bool {
+	return namesAField(name) || len(words(value)) == 1
+}
+
+// namesAKey answers whether a path segment names a credential, so the
+// segment after it is that credential.
+func namesAKey(segment string) bool {
+	raised := upper(segment)
+	return slices.ContainsFunc(credentialWords, func(word string) bool { return strings.Contains(raised, word) })
+}
+
+// words is the words of text, between runs of white space as Unicode says,
+// which is what unicode.IsSpace reads.
+func words(text string) []string {
+	return strings.FieldsFunc(text, unicode.IsSpace)
+}
+
+// trimmed is text without the white space at either end, as Unicode says.
+func trimmed(text string) string {
+	return strings.TrimFunc(text, unicode.IsSpace)
+}

@@ -1,0 +1,45 @@
+# secret
+
+A secret's value, which nothing prints, and the rules that keep a
+credential out of what an operator is shown, in Go: a package of the module
+`github.com/nightworksio/lunarlight-go`, written in Go alone, with the
+answers of the Rust crate `lunarlight-secret`.
+
+```go
+import "github.com/nightworksio/lunarlight-go/secret"
+
+key := secret.NewNamed("STRIPE", "sk_live_…")
+fmt.Println(key)          // [REDACTED:STRIPE]
+fmt.Printf("%#v\n", key)  // [REDACTED:STRIPE]
+json.Marshal(key)         // "[REDACTED:STRIPE]"
+slog.Info("sent", "key", key) // key=[REDACTED:STRIPE]
+key.Expose()              // the value, for the code that sends it
+
+secret.IsSecret("DB_PASSWORD")                         // true
+secret.Withheld("connecting with password: hunter2")   // the value withheld
+secret.WithoutCredentials("https://user:pw@host/?key=1") // login and query withheld
+```
+
+A `Secret`, a `Text` (a text such as a URL that carries secrets among its
+pieces) and a `Held` (what a type made from a secret embeds, such as a
+key) show their redaction wherever Go shows a value: every verb of `fmt`,
+`encoding/json`, `encoding/xml` and every encoder of text, and `log/slog`.
+They refuse `gob` and every binary encoder, and keep their value where
+reflection does not reach it, so a struct of yours that holds one prints
+none of it. The value leaves only through a method whose name starts with
+`Expose`.
+
+`IsSecret` is the one rule for a setting's name that holds a credential,
+and `Withheld`, `WithheldText`, `Excerpt`, `WithoutQuery` and
+`WithoutCredentials`, with a `Withholder` of a marker of your own, take
+credentials out of another service's words before an operator is shown
+them. `JWT` is a token's pattern, which Go, Python, JavaScript, PCRE and
+Rust read alike. `go test` runs the cases of `vectors/secret/` and holds
+the constants to the crate's `tables.json`.
+
+## Lunarlight
+
+One of [Lunarlight](../../../README.md)'s independent components. It is
+source-available under the
+[Hippocratic License 3.0](../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../NOTICE.md) says why.

@@ -1,0 +1,4 @@
+# The engine, built from bindings/c by .github/scripts/go.sh wasm: what a
+# release copies into the module it publishes, and never a file of this
+# repository.
+/internal/native/lunarlight.wasm

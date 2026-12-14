@@ -1,0 +1,150 @@
+package secret_test
+
+import (
+	"bytes"
+	"encoding/gob"
+	"encoding/json"
+	"encoding/xml"
+	"fmt"
+	"log/slog"
+	"strings"
+	"testing"
+
+	"github.com/nightworksio/lunarlight-go/secret"
+)
+
+// value is what each test holds as a secret, which no printer may show.
+const value = "not-a-real-key-made-for-this-test"
+
+// holder is a type of a caller's own that holds a secret in fields of each
+// kind.
+type holder struct {
+	Exported  secret.Secret
+	unexported secret.Secret
+	Text      secret.Text
+	text      secret.Text
+	Pointer   *secret.Secret
+	List      []secret.Secret
+	Map       map[string]secret.Secret
+	Segment   secret.Segment
+	Held      secret.Held
+}
+
+// key is a type made from a secret, as a component's key is.
+type key struct {
+	secret.Held
+	id string
+}
+
+// printed is what every printer of Go writes of shown.
+func printed(t *testing.T, shown any) []string {
+	t.Helper()
+	var out []string
+	for _, verb := range []string{"%v", "%+v", "%#v", "%s", "%q", "%x", "%X", "%d", "%60v", "%-60s", "%.3s", "%T %v"} {
+		out = append(out, fmt.Sprintf(verb, shown))
+	}
+	out = append(out, fmt.Sprint(shown), fmt.Sprintln(shown), fmt.Sprintf("%v", []any{shown}), fmt.Sprintf("%v", &shown))
+	if written, err := json.Marshal(shown); err == nil {
+		out = append(out, string(written))
+	}
+	if written, err := xml.Marshal(struct{ Shown any }{shown}); err == nil {
+		out = append(out, string(written))
+	}
+	var logged bytes.Buffer
+	slog.New(slog.NewJSONHandler(&logged, nil)).Info("shown", "value", shown)
+	slog.New(slog.NewTextHandler(&logged, nil)).Info("shown", "value", shown)
+	out = append(out, logged.String())
+	return out
+}
+
+// shownOnly fails where any printer of shown writes the value.
+func shownOnly(t *testing.T, name string, shown any) {
+	t.Helper()
+	for _, one := range printed(t, shown) {
+		if strings.Contains(one, value) {
+			t.Errorf("%s is printed with its value: %s", name, one)
+		}
+	}
+}
+
+func TestNothingPrintsASecret(t *testing.T) {
+	plain := secret.New(value)
+	named := secret.NewNamed("STRIPE", value)
+	text := secret.TextOf(secret.Plain("https://example.test/?key=")).AndSecret(plain).And("&x=1")
+	every := map[string]any{
+		"a secret":         plain,
+		"a named secret":   named,
+		"a text":           text,
+		"a segment":        secret.Of(plain),
+		"a held secret":    secret.Hold(named),
+		"a key":            key{Held: secret.Hold(plain), id: "kid"},
+		"a pointer to one": &plain,
+		"a caller's type": holder{
+			Exported: plain, unexported: named, Text: text, text: text, Pointer: &plain,
+			List: []secret.Secret{plain}, Map: map[string]secret.Secret{"a": plain},
+			Segment: secret.Of(plain), Held: secret.Hold(plain),
+		},
+	}
+	for name, shown := range every {
+		shownOnly(t, name, shown)
+	}
+	if plain.String() != secret.Redacted || named.String() != "[REDACTED:STRIPE]" {
+		t.Fatalf("a secret is shown as %q and a named one as %q", plain, named)
+	}
+	if text.String() != "https://example.test/?key=[REDACTED]&x=1" {
+		t.Fatalf("a text is shown as %q", text)
+	}
+	if fmt.Sprintf("%12v|", plain) != "  [REDACTED]|" {
+		t.Fatalf("a width is not kept: %q", fmt.Sprintf("%12v|", plain))
+	}
+}
+
+func TestNoSecretIsEncodedToBeReadBack(t *testing.T) {
+	for name, held := range map[string]any{
+		"a secret":  secret.New(value),
+		"a text":    secret.TextOf(secret.Of(secret.New(value))),
+		"a segment": secret.Of(secret.New(value)),
+		"held":      secret.Hold(secret.New(value)),
+	} {
+		var out bytes.Buffer
+		if err := gob.NewEncoder(&out).Encode(held); err == nil || strings.Contains(out.String(), value) {
+			t.Errorf("%s is encoded by gob", name)
+		}
+	}
+}
+
+func TestTheValueLeavesThroughExposeAlone(t *testing.T) {
+	plain := secret.New(value)
+	if plain.Expose() != value {
+		t.Fatal("the value is not what was held")
+	}
+	if name, ok := secret.NewNamed("STRIPE", value).Name(); !ok || name != "STRIPE" {
+		t.Fatal("a named secret loses its name")
+	}
+	if _, ok := plain.Name(); ok {
+		t.Fatal("a secret with no name has one")
+	}
+	text := secret.TextOf(secret.Plain("a ")).AndSecret(plain)
+	if text.Expose() != "a "+value || !text.HoldsSecret() || len(text.Secrets()) != 1 {
+		t.Fatal("a text does not expose what it holds")
+	}
+	if !plain.SameAs(secret.New(value)) || plain.SameAs(secret.NewNamed("A", value)) || plain.SameAs(secret.New("other")) {
+		t.Fatal("two secrets are compared otherwise than by name and value")
+	}
+	var zero secret.Secret
+	if zero.Expose() != "" || zero.String() != secret.Redacted {
+		t.Fatal("the zero secret holds something")
+	}
+	if secret.Hold(plain).ExposeSecret().Expose() != value {
+		t.Fatal("what holds a secret does not hand it over")
+	}
+}
+
+func TestATextIsNotChangedByWhatIsAddedToIt(t *testing.T) {
+	base := secret.TextOf(secret.Plain("a"))
+	left := base.And("b")
+	right := base.And("c")
+	if left.Expose() != "ab" || right.Expose() != "ac" || base.Expose() != "a" {
+		t.Fatalf("adding to a text changed another: %q %q %q", left.Expose(), right.Expose(), base.Expose())
+	}
+}

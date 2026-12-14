@@ -1,0 +1,352 @@
+package secret
+
+import (
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"strings"
+)
+
+// Redacted is what is shown in place of a secret's value, in every
+// language.
+const Redacted = "[REDACTED]"
+
+// Named is what a named secret is shown opening with, before its name and a
+// `]`: a search for `[REDACTED` finds both.
+const Named = "[REDACTED:"
+
+// Redaction is how a secret named name is shown: `[REDACTED:NAME]`. A
+// secret with no name is shown as [Redacted].
+func Redaction(name string) string {
+	return Named + name + "]"
+}
+
+// errEncoded is what every binary encoder is answered: a secret is not
+// written out to be read back.
+var errEncoded = errors.New("secret: a secret is not encoded: encode what its Expose answers, where it must be")
+
+// shown writes redaction as fmt is asked to write a value: with its width,
+// its flags and its precision, as a text whatever the verb, so that no
+// verb, %x and %q among them, shows anything else.
+func shown(state fmt.State, redaction string) {
+	_, _ = fmt.Fprintf(state, fmt.FormatString(state, 's'), redaction)
+}
+
+// Secret is a secret's value, with the name its configuration gives it
+// where it has one. The zero Secret holds the empty value and no name.
+//
+// The value is held in a function's closure rather than in a field, so a
+// printer that walks a struct's fields, or follows its pointers, finds no
+// text of it. It leaves through [Secret.Expose] and nothing else.
+type Secret struct {
+	name  string
+	named bool
+	value func() string
+}
+
+// held is value, kept in a closure.
+func held(value string) func() string {
+	return func() string { return value }
+}
+
+// New is the secret whose value is value, with no name.
+func New(value string) Secret {
+	return Secret{value: held(value)}
+}
+
+// NewNamed is the secret name, whose value is value. The name is shown
+// wherever the value would be, so it is never a part of the secret itself.
+func NewNamed(name, value string) Secret {
+	return Secret{name: name, named: true, value: held(value)}
+}
+
+// Name is what the configuration calls the secret, and whether it has a
+// name.
+func (s Secret) Name() (string, bool) {
+	return s.name, s.named
+}
+
+// Expose is the value, for the code that sends it and nothing else:
+// whatever is done with what it answers, writing it to a log included, is
+// done by a caller that wrote Expose.
+func (s Secret) Expose() string {
+	if s.value == nil {
+		return ""
+	}
+	return s.value()
+}
+
+// Redacted is how the secret is shown wherever its value would be:
+// `[REDACTED:NAME]`, or `[REDACTED]` where it has no name.
+func (s Secret) Redacted() string {
+	if s.named {
+		return Redaction(s.name)
+	}
+	return Redacted
+}
+
+// SameAs answers whether other has the same name and the same value. Every
+// byte of the values is compared whatever the first difference, so the
+// time taken says nothing of where they differ.
+func (s Secret) SameAs(other Secret) bool {
+	same := subtle.ConstantTimeCompare([]byte(s.Expose()), []byte(other.Expose())) == 1
+	return same && s.named == other.named && s.name == other.name
+}
+
+// String is the redaction.
+func (s Secret) String() string { return s.Redacted() }
+
+// GoString is the redaction, which %#v shows.
+func (s Secret) GoString() string { return s.Redacted() }
+
+// Format writes the redaction for every verb.
+func (s Secret) Format(state fmt.State, _ rune) { shown(state, s.Redacted()) }
+
+// MarshalJSON writes the redaction, as a JSON string.
+func (s Secret) MarshalJSON() ([]byte, error) { return json.Marshal(s.Redacted()) }
+
+// MarshalText writes the redaction.
+func (s Secret) MarshalText() ([]byte, error) { return []byte(s.Redacted()), nil }
+
+// LogValue is the redaction, as log/slog writes a value.
+func (s Secret) LogValue() slog.Value { return slog.StringValue(s.Redacted()) }
+
+// MarshalBinary refuses: a secret is not encoded to be read back.
+func (s Secret) MarshalBinary() ([]byte, error) { return nil, errEncoded }
+
+// GobEncode refuses, as MarshalBinary does.
+func (s Secret) GobEncode() ([]byte, error) { return nil, errEncoded }
+
+// Segment is one piece of a [Text]: plain text, or a secret.
+type Segment struct {
+	plain  string
+	secret Secret
+	held   bool
+}
+
+// Plain is the segment of plain text text.
+func Plain(text string) Segment {
+	return Segment{plain: text}
+}
+
+// Of is the segment that is secret.
+func Of(secret Secret) Segment {
+	return Segment{secret: secret, held: true}
+}
+
+// Plain is the segment's text, where it is plain.
+func (g Segment) Plain() (string, bool) {
+	return g.plain, !g.held
+}
+
+// Secret is the segment's secret, where it is one.
+func (g Segment) Secret() (Secret, bool) {
+	return g.secret, g.held
+}
+
+// exposed is the segment with its value, for the code that sends it.
+func (g Segment) exposed() string {
+	if g.held {
+		return g.secret.Expose()
+	}
+	return g.plain
+}
+
+// Redacted is the segment as it is shown: its text, or its secret's
+// redaction.
+func (g Segment) Redacted() string {
+	if g.held {
+		return g.secret.Redacted()
+	}
+	return g.plain
+}
+
+// String is the segment as it is shown.
+func (g Segment) String() string { return g.Redacted() }
+
+// GoString is the segment as it is shown.
+func (g Segment) GoString() string { return g.Redacted() }
+
+// Format writes the segment as it is shown, for every verb.
+func (g Segment) Format(state fmt.State, _ rune) { shown(state, g.Redacted()) }
+
+// MarshalJSON writes the segment as it is shown, as a JSON string.
+func (g Segment) MarshalJSON() ([]byte, error) { return json.Marshal(g.Redacted()) }
+
+// MarshalText writes the segment as it is shown.
+func (g Segment) MarshalText() ([]byte, error) { return []byte(g.Redacted()), nil }
+
+// LogValue is the segment as it is shown.
+func (g Segment) LogValue() slog.Value { return slog.StringValue(g.Redacted()) }
+
+// MarshalBinary refuses, as a secret's does.
+func (g Segment) MarshalBinary() ([]byte, error) { return nil, errEncoded }
+
+// GobEncode refuses, as a secret's does.
+func (g Segment) GobEncode() ([]byte, error) { return nil, errEncoded }
+
+// Text is a text that may carry secrets, such as a URL or a header value,
+// kept as its pieces: it is shown as the plain pieces with each secret's
+// redaction between them, and the text with its values leaves only
+// through [Text.Expose]. The zero Text holds nothing.
+type Text struct {
+	segments []Segment
+}
+
+// TextOf is the text of segments, in their order.
+func TextOf(segments ...Segment) Text {
+	return Text{segments: slices.Clone(segments)}
+}
+
+// And is the text followed by the plain text.
+func (t Text) And(text string) Text {
+	return Text{segments: append(slices.Clip(t.segments), Plain(text))}
+}
+
+// AndSecret is the text followed by secret.
+func (t Text) AndSecret(secret Secret) Text {
+	return Text{segments: append(slices.Clip(t.segments), Of(secret))}
+}
+
+// Segments is its pieces, in their order.
+func (t Text) Segments() []Segment {
+	return slices.Clone(t.segments)
+}
+
+// Expose is the text with every secret's value, for the code that sends it
+// and nothing else.
+func (t Text) Expose() string {
+	var exposed strings.Builder
+	for _, segment := range t.segments {
+		exposed.WriteString(segment.exposed())
+	}
+	return exposed.String()
+}
+
+// Redacted is the text with every secret redacted.
+func (t Text) Redacted() string {
+	return t.RedactedWith(Secret.Redacted)
+}
+
+// RedactedWith is the text with what standIn answers for each secret
+// written in its place, and every plain piece as it is.
+func (t Text) RedactedWith(standIn func(Secret) string) string {
+	var redacted strings.Builder
+	for _, segment := range t.segments {
+		if segment.held {
+			redacted.WriteString(standIn(segment.secret))
+		} else {
+			redacted.WriteString(segment.plain)
+		}
+	}
+	return redacted.String()
+}
+
+// Secrets is the secrets of the text, in their order.
+func (t Text) Secrets() []Secret {
+	var secrets []Secret
+	for _, segment := range t.segments {
+		if segment.held {
+			secrets = append(secrets, segment.secret)
+		}
+	}
+	return secrets
+}
+
+// HoldsSecret answers whether any piece of the text is a secret, whatever
+// its value.
+func (t Text) HoldsSecret() bool {
+	return slices.ContainsFunc(t.segments, func(segment Segment) bool { return segment.held })
+}
+
+// String is the redacted text.
+func (t Text) String() string { return t.Redacted() }
+
+// GoString is the redacted text.
+func (t Text) GoString() string { return t.Redacted() }
+
+// Format writes the redacted text, for every verb.
+func (t Text) Format(state fmt.State, _ rune) { shown(state, t.Redacted()) }
+
+// MarshalJSON writes the redacted text, as a JSON string.
+func (t Text) MarshalJSON() ([]byte, error) { return json.Marshal(t.Redacted()) }
+
+// MarshalText writes the redacted text.
+func (t Text) MarshalText() ([]byte, error) { return []byte(t.Redacted()), nil }
+
+// LogValue is the redacted text.
+func (t Text) LogValue() slog.Value { return slog.StringValue(t.Redacted()) }
+
+// MarshalBinary refuses, as a secret's does.
+func (t Text) MarshalBinary() ([]byte, error) { return nil, errEncoded }
+
+// GobEncode refuses, as a secret's does.
+func (t Text) GobEncode() ([]byte, error) { return nil, errEncoded }
+
+// Held is what a type made from a secret embeds, such as a key read from
+// one, to be shown only as that secret: every printer and text encoder
+// writes the secret's redaction, every binary encoder refuses, and the
+// secret leaves only through [Held.ExposeSecret].
+//
+// A type that embeds it holds nothing else that shows the secret, and
+// defines no printer of its own.
+type Held struct {
+	secret Secret
+}
+
+// Hold is what holds secret.
+func Hold(secret Secret) Held {
+	return Held{secret: secret}
+}
+
+// Name is the name of the secret it was made from, where it has one.
+func (h Held) Name() (string, bool) { return h.secret.Name() }
+
+// Redacted is how it is shown wherever its secret would be: the redaction
+// of the secret it was made from.
+func (h Held) Redacted() string { return h.secret.Redacted() }
+
+// ExposeSecret is the secret it holds, for the code that uses it.
+func (h Held) ExposeSecret() Secret { return h.secret }
+
+// String is the redaction.
+func (h Held) String() string { return h.Redacted() }
+
+// GoString is the redaction.
+func (h Held) GoString() string { return h.Redacted() }
+
+// Format writes the redaction, for every verb.
+func (h Held) Format(state fmt.State, _ rune) { shown(state, h.Redacted()) }
+
+// MarshalJSON writes the redaction, as a JSON string.
+func (h Held) MarshalJSON() ([]byte, error) { return json.Marshal(h.Redacted()) }
+
+// MarshalText writes the redaction.
+func (h Held) MarshalText() ([]byte, error) { return []byte(h.Redacted()), nil }
+
+// LogValue is the redaction.
+func (h Held) LogValue() slog.Value { return slog.StringValue(h.Redacted()) }
+
+// MarshalBinary refuses, as a secret's does.
+func (h Held) MarshalBinary() ([]byte, error) { return nil, errEncoded }
+
+// GobEncode refuses, as a secret's does.
+func (h Held) GobEncode() ([]byte, error) { return nil, errEncoded }
+
+// WithoutSecrets is text with the value of each of secrets replaced by what
+// standIn answers for it, wherever it stands.
+//
+// The longest is taken out first, counted in bytes of UTF-8, so a secret
+// that holds another is taken out whole; of two as long, the one handed
+// over first. A secret whose value is empty is passed over.
+func WithoutSecrets(text string, secrets []Secret, standIn func(Secret) string) string {
+	held := slices.DeleteFunc(slices.Clone(secrets), func(secret Secret) bool { return secret.Expose() == "" })
+	slices.SortStableFunc(held, func(a, b Secret) int { return len(b.Expose()) - len(a.Expose()) })
+	for _, secret := range held {
+		text = strings.ReplaceAll(text, secret.Expose(), standIn(secret))
+	}
+	return text
+}

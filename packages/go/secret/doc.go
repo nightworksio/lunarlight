@@ -1,0 +1,23 @@
+// Package secret holds a secret's value, which nothing prints, and the
+// rules that keep a credential out of what an operator is shown.
+//
+// A [Secret] and a [Text] show their redaction wherever Go would show a
+// value, [Redacted] or [Redaction] of a name: their String, GoString and
+// Format, so every verb of package fmt; their MarshalJSON and MarshalText,
+// so encoding/json, encoding/xml and every encoder that writes text; and
+// their LogValue, so log/slog. They refuse gob and every binary encoder,
+// and hold their value where reflection does not reach it, so a struct that
+// holds one in a field of its own, exported or not, prints none of it. The
+// value leaves only through a method whose name starts with Expose, so
+// every place it does is found by that name. A type made from a secret,
+// such as a key read from one, embeds a [Held] and is shown the same way.
+//
+// [IsSecret] is the one rule for a setting's name that holds a credential,
+// and a [Withholder], with [Withheld] and the functions beside it, takes
+// credentials out of another service's words before an operator is shown
+// them, as the Rust crate lunarlight-secret does, with the answers
+// vectors/secret/ holds.
+//
+// The package is Go alone: what it holds is small, and crossing into the
+// engine would cost more than the work.
+package secret
