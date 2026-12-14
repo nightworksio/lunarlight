@@ -61,6 +61,7 @@ const KINDS: [(Kind, &str); 62] = [
     (Kind::KeyDescription, "key_description"),
     (Kind::Software, "software"),
     (Kind::SecurityLevel, "security_level"),
+    (Kind::RootOfTrust, "root_of_trust"),
     (Kind::AndroidApp, "android_app"),
     (Kind::AttestationSignature, "attestation_signature"),
     (Kind::Revoked, "revoked"),

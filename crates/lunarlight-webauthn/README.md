@@ -69,9 +69,11 @@ What is here:
 - `AndroidAttest`, Android's key attestation outside Web
   Authentication, App Attest's counterpart: the chain an app's key in
   an Android phone's keystore answers, its description holding the
-  challenge, the key's `SecurityLevel` and the `AndroidApp` it was
-  made for, checked to `ANDROID_ATTESTATION_ROOTS` and against
-  Google's status list where it is handed over, built by
+  challenge, the key's `SecurityLevel`, the phone's root of trust
+  and the `AndroidApp` it was made for, checked to
+  `ANDROID_ATTESTATION_ROOTS` and against Google's status list where
+  it is handed over, a phone that is unlocked or did not boot verified
+  refused unless the check is told to trust one, built by
   `AndroidAttest::builder` or read from JSON by
   `AndroidAttest::from_json`.
 - `AuthenticatorData`, the authenticator's data read within bounds:

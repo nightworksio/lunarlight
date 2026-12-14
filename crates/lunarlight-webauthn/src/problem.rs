@@ -174,6 +174,7 @@ mod tests {
             (Kind::AndroidApps, UNBUILT, "package name"),
             (Kind::AndroidApp, REFUSED, PROBED),
             (Kind::SecurityLevel, REFUSED, PROBED),
+            (Kind::RootOfTrust, REFUSED, PROBED),
             (Kind::AppKey, UNREAD, "last assertion"),
             (Kind::KeyId, REFUSED, PROBED),
             (Kind::Ceremony, UNREAD, "sealed"),

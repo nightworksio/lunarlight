@@ -54,10 +54,29 @@ fn a_made_key_is_taken_and_answered() {
 }
 
 #[test]
+fn a_phone_unlocked_or_not_booted_verified_is_taken_only_where_the_check_says_so() {
+    let check = |builder: AndroidAttestBuilder| builder.roots(&[made_root()]).build().unwrap();
+    let strict = check(AndroidAttest::builder(app()));
+    let trusting = check(AndroidAttest::builder(app()).trust_unlocked_or_unverified_devices());
+    let software = check(AndroidAttest::builder(app()).security_level(SecurityLevel::Software));
+    for path in [
+        "attestation/made/unlocked",
+        "attestation/made/booted-unverified",
+        "attestation/made/no-root-of-trust",
+    ] {
+        let refused = attested(&strict, path).map_err(|error| error.reason());
+        assert_eq!(refused.err(), Some(Kind::RootOfTrust), "{path}");
+        assert!(attested(&trusting, path).is_ok(), "{path}");
+        assert!(attested(&software, path).is_ok(), "{path}");
+    }
+}
+
+#[test]
 fn a_check_is_built_where_its_configuration_holds() {
     let check = AndroidAttest::builder(app()).build().unwrap();
     assert_eq!(check.apps(), [app()]);
     assert_eq!(check.security_level(), SecurityLevel::TrustedEnvironment);
+    assert!(!check.trusts_unlocked_or_unverified_devices());
     let google: Vec<Certificate> = ANDROID_ATTESTATION_ROOTS
         .iter()
         .map(|written| root_of(written))
@@ -69,11 +88,23 @@ fn a_check_is_built_where_its_configuration_holds() {
     let listed = StatusList::read(br#"{"entries":{"2a5":{}}}"#).unwrap();
     let strict = AndroidAttest::builder(app())
         .security_level(SecurityLevel::StrongBox)
+        .trust_unlocked_or_unverified_devices()
         .roots(&[root()])
         .status_list(listed.clone())
         .build()
         .unwrap();
     assert_eq!(strict.security_level(), SecurityLevel::StrongBox);
+    assert!(strict.trusts_unlocked_or_unverified_devices());
+    let trusting = format!(
+        r#"{{"apps":[{{"package":"com.example.app","signatures":["{SIGNER}"]}}],"trust_unlocked_or_unverified_devices":true}}"#
+    );
+    let trusted = AndroidAttest::builder(app()).trust_unlocked_or_unverified_devices();
+    assert_eq!(AndroidAttest::from_json(trusting.as_bytes()), trusted.build());
+    let unsure = trusting.replace("true", "1");
+    assert_eq!(
+        AndroidAttest::from_json(unsure.as_bytes()).map_err(|error| error.reason()),
+        Err(Kind::Configuration)
+    );
     assert_eq!(strict.roots(), [root()]);
     assert_eq!(strict.status_list(), Some(&listed));
     let built = |builder: AndroidAttestBuilder| builder.build().map_err(|error| error.reason());

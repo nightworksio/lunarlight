@@ -175,6 +175,11 @@ pub enum Kind {
     /// The Android key is kept, or was attested, below the security level
     /// the key attestation check takes.
     SecurityLevel,
+    /// The Android key's phone is not one its secure hardware says booted
+    /// with its bootloader locked and verified boot checking every stage,
+    /// which a key attestation check takes alone unless it is told to
+    /// trust such a phone.
+    RootOfTrust,
     /// The Android key was made for no app the key attestation check
     /// takes, by its package and the certificates it is signed with.
     AndroidApp,
@@ -259,6 +264,7 @@ impl Kind {
             Self::KeyDescription => "key_description",
             Self::Software => "software",
             Self::SecurityLevel => "security_level",
+            Self::RootOfTrust => "root_of_trust",
             Self::AndroidApp => "android_app",
             Self::AttestationSignature => "attestation_signature",
             Self::Revoked => "revoked",
@@ -373,6 +379,7 @@ impl Kind {
             }
             Self::Software => "the Android key is kept in software",
             Self::SecurityLevel => "the Android key is kept below the security level taken",
+            Self::RootOfTrust => "the Android key's phone is unlocked or did not boot verified",
             Self::AndroidApp => "the Android key was made for no app taken",
             Self::AttestationSignature => "the attestation's signature does not hold",
             Self::Revoked => {

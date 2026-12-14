@@ -85,6 +85,48 @@ fn a_key_description_not_written_as_one_is_not_read() {
     assert!(Description::read(&[good.clone(), vec![0]].concat()).is_none());
 }
 
+/// A root of trust's field: the key verified boot checks with, whether the
+/// bootloader is `locked` and the verified boot `state`, each in hex.
+fn root_of_trust(locked: &str, state: &str) -> String {
+    format!("bf85400c300a040200000101{locked}0a01{state}")
+}
+
+#[test]
+fn a_phone_booted_verified_where_its_hardware_says_it_is_locked_and_verified() {
+    let booted = |software: &str, hardware: &str| {
+        let value = described([1, 1], b"", software, hardware);
+        Description::read(&value).map(|description| description.booted_verified())
+    };
+    let locked = root_of_trust("ff", "00");
+    assert_eq!(booted("", &format!("{SIGNS}{locked}")), Some(true));
+    // True is any byte but zero.
+    assert_eq!(booted("", &root_of_trust("01", "00")), Some(true));
+    assert_eq!(booted("", &root_of_trust("00", "00")), Some(false));
+    for state in ["01", "02", "03"] {
+        assert_eq!(booted("", &root_of_trust("ff", state)), Some(false), "{state}");
+    }
+    // The operating system's word is not taken, and no word is no boot
+    // verified.
+    assert_eq!(booted(&locked, SIGNS), Some(false));
+    assert_eq!(booted("", SIGNS), Some(false));
+    // The hash of the boot a later version adds is passed over.
+    assert_eq!(booted("", "bf85400e300c040200000101ff0a01000400"), Some(true));
+    // Written twice, or otherwise than it is read, it refuses the list:
+    // a flag or a state of two bytes, no state, a set, a flag that is a
+    // number, and a field after the sequence.
+    assert_eq!(booted("", &format!("{locked}{locked}")), None);
+    for refused in [
+        "bf85400d300b040200000102ffff0a0100",
+        "bf85400d300b040200000101ff0a020000",
+        "bf8540093007040200000101ff",
+        "bf85400c310a040200000101ff0a0100",
+        "bf85400c300a040200000201ff0a0100",
+        "bf85400e300a040200000101ff0a01000500",
+    ] {
+        assert_eq!(booted("", refused), None, "{refused}");
+    }
+}
+
 #[test]
 fn a_security_level_is_one_of_three() {
     assert_eq!(level(&[0]), Some(0));

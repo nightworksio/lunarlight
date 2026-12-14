@@ -18,7 +18,9 @@
 //! refused as that whether its chain reaches a root or not.
 //!
 //! The description is read here for Android's key attestation outside Web
-//! Authentication too, which also reads the app it names.
+//! Authentication too, which also reads the app it names and the phone's
+//! root of trust: whether its bootloader is locked and what verified boot
+//! found.
 
 use lunarlight_crypto::Verifier;
 use lunarlight_crypto::der::{self, Class, Reader, Tag};
@@ -35,7 +37,11 @@ pub(crate) const KEY_DESCRIPTION: &str = "1.3.6.1.4.1.11129.2.1.17";
 const PURPOSE: u32 = 1;
 const ALL_APPLICATIONS: u32 = 600;
 const ORIGIN: u32 = 702;
+const ROOT_OF_TRUST: u32 = 704;
 const APPLICATION: u32 = 709;
+
+/// The authorizations a list may write once at the most.
+const ONCE: [u32; 4] = [PURPOSE, ALL_APPLICATIONS, ORIGIN, ROOT_OF_TRUST];
 
 /// The purpose of a key that signs (`KM_PURPOSE_SIGN`).
 const SIGN: &[u8] = &[2];
@@ -46,6 +52,11 @@ const GENERATED: &[u8] = &[0];
 /// The security level of software, below the trusted environment (1) and
 /// a secure chip (2).
 const SOFTWARE: u8 = 0;
+
+/// The verified boot state of a phone whose boot verified boot checked to
+/// the key built into it (`Verified`), before `SelfSigned` (1), a key the
+/// owner set, `Unverified` (2) and `Failed` (3).
+const VERIFIED: u8 = 0;
 
 /// Checks an `android-key` statement over `signed`, and its chain to
 /// `trust`. The dates of the key's own certificate are the phone's, which
@@ -166,6 +177,19 @@ impl<'a> Description<'a> {
         self.hardware.origin == Some(GENERATED)
     }
 
+    /// Whether the secure hardware itself says the phone booted as its
+    /// maker built it: its bootloader locked, and verified boot checked
+    /// every stage to the key built into the phone. On a phone that does
+    /// not, the operating system is not the one the hardware vouches for,
+    /// and what it writes in its own list, the app among it, can say
+    /// anything. What the operating system says of its own boot is not
+    /// asked, for that reason.
+    pub(crate) fn booted_verified(&self) -> bool {
+        self.hardware
+            .root_of_trust
+            .is_some_and(|root| root.locked && root.state == VERIFIED)
+    }
+
     /// The content of each field naming the app the key was made for, the
     /// operating system's and the hardware's, in that order: an
     /// `OCTET STRING` holding the app's `AttestationApplicationId`.
@@ -202,15 +226,47 @@ fn level(content: &[u8]) -> Option<u8> {
 }
 
 /// What a list of authorizations says, as far as it is read here: the
-/// key's purposes, its origin, whether any app may use it, and the app it
-/// was made for, each time it is written, which a reader of that app
-/// holds to once.
+/// key's purposes, its origin, whether any app may use it, the phone's
+/// root of trust, and the app it was made for, each time it is written,
+/// which a reader of that app holds to once.
 #[derive(Default)]
 struct Authorizations<'a> {
     purpose: Option<Vec<&'a [u8]>>,
     origin: Option<&'a [u8]>,
     all_applications: bool,
+    root_of_trust: Option<RootOfTrust>,
     applications: Vec<&'a [u8]>,
+}
+
+/// What a phone's root of trust says of its boot, as far as it is read
+/// here: whether its bootloader is locked, and its verified boot state.
+#[derive(Clone, Copy)]
+struct RootOfTrust {
+    locked: bool,
+    state: u8,
+}
+
+impl RootOfTrust {
+    /// The root of trust a field's content holds: a `SEQUENCE` of the key
+    /// verified boot checks with, an `OCTET STRING`; whether the bootloader
+    /// is locked, a `BOOLEAN`; and the verified boot state, an `ENUMERATED`
+    /// of one byte. The hash of the boot a later version adds after them is
+    /// passed over. A keystore may write true as any byte but zero, as BER
+    /// does, and it is read so, since refusing it would refuse a phone
+    /// over how its keystore spells a flag the hardware signs.
+    fn read(content: &[u8]) -> Option<Self> {
+        let mut fields = Reader::new(der::whole(content, Tag::SEQUENCE)?);
+        fields.element(Tag::OCTET_STRING)?;
+        let locked = match fields.element(Tag::BOOLEAN)? {
+            [flag] => *flag != 0,
+            _ => return None,
+        };
+        let state = match fields.element(Tag::ENUMERATED)? {
+            [state] => *state,
+            _ => return None,
+        };
+        Some(Self { locked, state })
+    }
 }
 
 impl<'a> Authorizations<'a> {
@@ -227,7 +283,7 @@ impl<'a> Authorizations<'a> {
             if tag.class() != Class::Context || !tag.constructed() {
                 return None;
             }
-            if [PURPOSE, ALL_APPLICATIONS, ORIGIN].contains(&tag.number()) {
+            if ONCE.contains(&tag.number()) {
                 if seen.contains(&tag.number()) {
                     return None;
                 }
@@ -242,6 +298,7 @@ impl<'a> Authorizations<'a> {
                 ORIGIN => {
                     read.origin = Some(der::whole(field.content(), Tag::INTEGER)?);
                 }
+                ROOT_OF_TRUST => read.root_of_trust = Some(RootOfTrust::read(field.content())?),
                 APPLICATION => read.applications.push(field.content()),
                 _ => {}
             }

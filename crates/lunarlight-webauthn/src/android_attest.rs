@@ -19,18 +19,31 @@
 //! 2. the key is kept, and its attestation made, at the security level
 //!    the check takes or above, the trusted environment by default, and
 //!    the secure hardware itself says it made the key;
-//! 3. the app the description names, `attestationApplicationId`, is one
+//! 3. the secure hardware's root of trust, `rootOfTrust`, says the phone's
+//!    bootloader is locked and its verified boot state is `Verified`;
+//! 4. the app the description names, `attestationApplicationId`, is one
 //!    the check takes: a package it lists, signed by no certificate but
 //!    those it lists for that package;
-//! 4. no certificate of the chain is one Google's status list names,
+//! 5. no certificate of the chain is one Google's status list names,
 //!    where the caller hands one over, which it fetches from
 //!    <https://android.googleapis.com/attestation/status>;
-//! 5. and the chain reaches one of the roots at the moment given, Google's
+//! 6. and the chain reaches one of the roots at the moment given, Google's
 //!    by default, the dates of the key's own certificate set aside, as the
 //!    phone wrote them.
 //!
+//! The app is the operating system's word: Android's keystore service, not
+//! the secure hardware, writes it into the list the operating system
+//! enforces. The hardware signs it as it is handed over, so on a phone
+//! whose bootloader is unlocked, or whose operating system is not the one
+//! its maker signed, it can name any app. The root of trust is the
+//! hardware's own word on that, which is why step 3 comes before the app
+//! is believed. A check that takes keys kept in software takes the
+//! operating system's word on everything, and does not ask the root of
+//! trust; one told to trust an unlocked or unverified phone does not
+//! either, and then an app's key proves less than the app it names.
+//!
 //! The challenge is the caller's to draw, and to answer once. What a
-//! description says of the phone's boot and patch levels is not read.
+//! description says of the phone's patch levels is not read.
 
 use jiff::Timestamp;
 use lunarlight_crypto::der::{self, Reader, Tag};
@@ -58,7 +71,13 @@ pub const ANDROID_ATTESTATION_ROOTS: [&str; 2] = [
 ];
 
 /// The members of a configuration, in the order they are read in.
-const MEMBERS: [&str; 4] = ["apps", "security_level", "roots", "status_list"];
+const MEMBERS: [&str; 5] = [
+    "apps",
+    "security_level",
+    "trust_unlocked_or_unverified_devices",
+    "roots",
+    "status_list",
+];
 
 /// The members of an app in a configuration.
 const APP_MEMBERS: [&str; 2] = ["package", "signatures"];
@@ -153,8 +172,10 @@ impl AndroidApp {
 }
 
 /// How Android's key attestations are checked: the apps taken, the least
-/// security level taken, the roots a chain must reach, Google's by default,
-/// and Google's status list, where the caller hands it over.
+/// security level taken, whether a phone that is unlocked or did not boot
+/// verified is trusted, which it is not by default, the roots a chain must
+/// reach, Google's by default, and Google's status list, where the caller
+/// hands it over.
 ///
 /// It is built once, by [`AndroidAttest::builder`] or
 /// [`AndroidAttest::from_json`], and a configuration that could not hold
@@ -163,6 +184,7 @@ impl AndroidApp {
 pub struct AndroidAttest {
     apps: Vec<AndroidApp>,
     security_level: SecurityLevel,
+    trust_unlocked_or_unverified_devices: bool,
     roots: Vec<Certificate>,
     status_list: Option<StatusList>,
 }
@@ -174,6 +196,7 @@ pub struct AndroidAttest {
 pub struct AndroidAttestBuilder {
     apps: Vec<AndroidApp>,
     security_level: SecurityLevel,
+    trust_unlocked_or_unverified_devices: bool,
     roots: Option<Vec<Certificate>>,
     status_list: Option<StatusList>,
 }
@@ -190,12 +213,13 @@ pub struct AndroidAttested {
 
 impl AndroidAttest {
     /// A check of `app`, with the defaults: the trusted environment or
-    /// above, Google's roots, [`ANDROID_ATTESTATION_ROOTS`], and no status
-    /// list.
+    /// above, a phone locked and booted verified alone, Google's roots,
+    /// [`ANDROID_ATTESTATION_ROOTS`], and no status list.
     pub fn builder(app: AndroidApp) -> AndroidAttestBuilder {
         AndroidAttestBuilder {
             apps: vec![app],
             security_level: SecurityLevel::TrustedEnvironment,
+            trust_unlocked_or_unverified_devices: false,
             roots: None,
             status_list: None,
         }
@@ -204,8 +228,9 @@ impl AndroidAttest {
     /// The check a configuration's JSON describes: an object with `apps`,
     /// a list of objects of a `package` and its `signatures`, each the
     /// SHA-256 of a certificate in base64url, and, each where the default
-    /// is not wanted, `security_level`, its name, `roots`, a list of
-    /// certificates in DER, each in base64 with its padding, and
+    /// is not wanted, `security_level`, its name,
+    /// `trust_unlocked_or_unverified_devices`, `true` or `false`, `roots`, a
+    /// list of certificates in DER, each in base64 with its padding, and
     /// `status_list`, Google's status list as it serves it.
     ///
     /// # Errors
@@ -238,12 +263,17 @@ impl AndroidAttest {
         let mut builder = AndroidAttestBuilder {
             apps,
             security_level: SecurityLevel::TrustedEnvironment,
+            trust_unlocked_or_unverified_devices: false,
             roots: None,
             status_list: None,
         };
         if let Some(value) = members.get("security_level") {
             let name = value.as_str().ok_or(Kind::Configuration)?;
             builder = builder.security_level(SecurityLevel::named(name).ok_or(Kind::Configuration)?);
+        }
+        if let Some(value) = members.get("trust_unlocked_or_unverified_devices") {
+            builder.trust_unlocked_or_unverified_devices =
+                value.as_bool().ok_or(Kind::Configuration)?;
         }
         if let Some(value) = members.get("roots") {
             let mut roots = Vec::new();
@@ -270,6 +300,13 @@ impl AndroidAttest {
         self.security_level
     }
 
+    /// Whether it trusts a phone whose bootloader is unlocked or that did
+    /// not boot verified.
+    #[must_use]
+    pub const fn trusts_unlocked_or_unverified_devices(&self) -> bool {
+        self.trust_unlocked_or_unverified_devices
+    }
+
     /// The roots a chain is checked to.
     #[must_use]
     pub fn roots(&self) -> &[Certificate] {
@@ -293,16 +330,17 @@ impl AndroidAttest {
     /// names the app once at the most, names `challenge`, lets no other app
     /// use the key and says the keystore made it
     /// ([`Kind::KeyDescription`]); the key is kept at the security level
-    /// taken or above ([`Kind::SecurityLevel`]); the app is one taken
+    /// taken or above ([`Kind::SecurityLevel`]); above software, unless the
+    /// check trusts an unlocked or unverified phone, the secure hardware
+    /// says the phone's bootloader is locked and it booted verified
+    /// ([`Kind::RootOfTrust`]); the app is one taken
     /// ([`Kind::AndroidApp`]); no certificate is on the status list
     /// ([`Kind::Revoked`]); and the chain reaches a root ([`Kind::Chain`],
     /// [`Kind::NoRoot`]).
     ///
     /// # Errors
     ///
-    /// The [`Kind`] of the first check that fails, and
-    /// [`Kind::Unverifiable`] where the verifier would not check a
-    /// signature.
+    /// The [`Kind`] of the first check that fails.
     pub async fn attest<V: Verifier + ?Sized, C: AsRef<[u8]>>(
         &self,
         verifier: &V,
@@ -339,6 +377,12 @@ impl AndroidAttest {
             self.security_level == SecurityLevel::Software || description.generated_in_hardware();
         if level < self.security_level || !guarded {
             return Err(Kind::SecurityLevel.into());
+        }
+        let vouched = self.security_level == SecurityLevel::Software
+            || self.trust_unlocked_or_unverified_devices
+            || description.booted_verified();
+        if !vouched {
+            return Err(Kind::RootOfTrust.into());
         }
         let (app, version) = application
             .and_then(|application| {
@@ -385,6 +429,16 @@ impl AndroidAttestBuilder {
         self
     }
 
+    /// The same check, taking a key from a phone whose bootloader is
+    /// unlocked or that did not boot verified. Such a phone's operating
+    /// system can name any app in a key's description, so a key from it
+    /// does not show that the app is the one it names: take it only where
+    /// a key of a genuine phone, whatever app holds it, is enough.
+    pub const fn trust_unlocked_or_unverified_devices(mut self) -> Self {
+        self.trust_unlocked_or_unverified_devices = true;
+        self
+    }
+
     /// The same check, its chains checked to `roots` in place of Google's.
     pub fn roots(mut self, roots: &[Certificate]) -> Self {
         self.roots = Some(roots.to_vec());
@@ -426,6 +480,7 @@ impl AndroidAttestBuilder {
         Ok(AndroidAttest {
             apps: self.apps,
             security_level: self.security_level,
+            trust_unlocked_or_unverified_devices: self.trust_unlocked_or_unverified_devices,
             roots,
             status_list: self.status_list,
         })
