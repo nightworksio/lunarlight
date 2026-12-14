@@ -6,6 +6,7 @@ import { PublicKey, der, x509 } from '@nightworksio/lunarlight-crypto';
 import { describe, expect, test } from 'vitest';
 
 import {
+    bootedVerified,
     readDescription,
     inHardware,
     integers,
@@ -530,6 +531,41 @@ describe('an Android key', () => {
         // An origin and a purpose are each one byte.
         expect(read([1, 1], '', 'a1053103020102bf853e0402020000')).toEqual([false, false]);
         expect(read([1, 1], '', 'a10631040202 0200 bf853e03020100')).toEqual([false, false]);
+    });
+
+    test('booted verified where its hardware says the phone is locked and verified', () => {
+        const rootOfTrust = (locked: string, state: string) =>
+            `bf85400c300a040200000101${locked}0a01${state}`;
+        const booted = (software: string, hardware: string) => {
+            const description = readDescription(described([1, 1], software, hardware));
+            return description === undefined ? undefined : bootedVerified(description);
+        };
+        const locked = rootOfTrust('ff', '00');
+        expect(booted('', `${SIGNS}${locked}`)).toBe(true);
+        // True is any byte but zero.
+        expect(booted('', rootOfTrust('01', '00'))).toBe(true);
+        expect(booted('', rootOfTrust('00', '00'))).toBe(false);
+        for (const state of ['01', '02', '03']) {
+            expect(booted('', rootOfTrust('ff', state)), state).toBe(false);
+        }
+        // The operating system's word is not taken, and no word is no boot verified.
+        expect(booted(locked, SIGNS)).toBe(false);
+        expect(booted('', SIGNS)).toBe(false);
+        // The hash of the boot a later version adds is passed over.
+        expect(booted('', 'bf85400e300c040200000101ff0a01000400')).toBe(true);
+        // Written twice, or otherwise than it is read, it refuses the list: a flag or a state of
+        // two bytes, no state, a set, a flag that is a number, and a field after the sequence.
+        expect(booted('', `${locked}${locked}`)).toBeUndefined();
+        for (const refused of [
+            'bf85400d300b040200000102ffff0a0100',
+            'bf85400d300b040200000101ff0a020000',
+            'bf8540093007040200000101ff',
+            'bf85400c310a040200000101ff0a0100',
+            'bf85400c300a040200000201ff0a0100',
+            'bf85400e300a040200000101ff0a01000500',
+        ]) {
+            expect(booted('', refused), refused).toBeUndefined();
+        }
     });
 
     test('lists each field read here once', () => {

@@ -55,10 +55,29 @@ test('a made key is taken and answered', async () => {
     expect(taken.key.toSpki()).toEqual(own.key().toSpki());
 });
 
+test('an unlocked or unverified phone is taken only where the check says so', async () => {
+    const roots = [madeRoot()];
+    const strict = AndroidAttest.of({ apps: [APP], roots });
+    const trusting = AndroidAttest.of({ apps: [APP], roots, trustUnlockedOrUnverifiedDevices: true });
+    const software = AndroidAttest.of({ apps: [APP], roots, securityLevel: 'software' });
+    for (const path of [
+        'attestation/made/unlocked',
+        'attestation/made/booted-unverified',
+        'attestation/made/no-root-of-trust',
+    ]) {
+        await expect(attested(strict, path), path).rejects.toMatchObject({
+            kind: 'root_of_trust',
+        });
+        expect((await attested(trusting, path)).package, path).toBe('com.example.app');
+        expect((await attested(software, path)).package, path).toBe('com.example.app');
+    }
+});
+
 test('a check is built where its configuration holds', () => {
     const check = AndroidAttest.of({ apps: [APP] });
     expect(check.apps()).toEqual([APP]);
     expect(check.securityLevel()).toBe('trusted_environment');
+    expect(check.trustsUnlockedOrUnverifiedDevices()).toBe(false);
     const google = ANDROID_ATTESTATION_ROOTS.map((written) =>
         x509.Certificate.read(fromBase64(written) ?? new Uint8Array()),
     );
@@ -72,6 +91,7 @@ test('a check is built where its configuration holds', () => {
     const strict = AndroidAttest.of({
         apps: [APP],
         securityLevel: 'strong_box',
+        trustUnlockedOrUnverifiedDevices: true,
         roots: [madeRoot()],
         statusList: listed,
     });
@@ -80,6 +100,11 @@ test('a check is built where its configuration holds', () => {
         1,
         listed,
     ]);
+    expect(strict.trustsUnlockedOrUnverifiedDevices()).toBe(true);
+    const trusting = AndroidAttest.fromJson(
+        `{"apps":[{"package":"com.example.app","signatures":["${SIGNER}"]}],"trust_unlocked_or_unverified_devices":true}`,
+    );
+    expect(trusting.trustsUnlockedOrUnverifiedDevices()).toBe(true);
 });
 
 test('a check that could not hold is refused', () => {
@@ -99,6 +124,7 @@ test('a check that could not hold is refused', () => {
     expect(built({ apps: [{ package: 1, signatures: [] }] })).toBe('configuration');
     expect(built({ apps: [{ package: 'com.example', signatures: ['a'] }] })).toBe('configuration');
     expect(built({ apps: [APP], securityLevel: 'tee' })).toBe('configuration');
+    expect(built({ apps: [APP], trustUnlockedOrUnverifiedDevices: 'yes' })).toBe('configuration');
     expect(built({ apps: [APP], roots: ['a root'] })).toBe('configuration');
     expect(built({ apps: [APP], statusList: {} })).toBe('configuration');
 });

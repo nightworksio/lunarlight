@@ -90,7 +90,11 @@ Android's key attestation is its counterpart for an app's key in an
 Android phone's keystore: the chain `getCertificateChain()` answers,
 checked to Google's roots for a key made with the server's challenge, for
 an app taken by its package name and the SHA-256 of each certificate it is
-signed with, kept in the trusted environment or above.
+signed with, kept in the trusted environment or above, on a phone whose
+secure hardware says its bootloader is locked and it booted verified. The
+app a key names is the operating system's word, and an unlocked or
+modified phone can name any app, so such a phone is refused as
+`root_of_trust`.
 
 ```ts
 import { AndroidAttest } from '@nightworksio/lunarlight-webauthn';
@@ -108,3 +112,6 @@ store(attested.key.toSpki());
 `securityLevel: 'strong_box'` takes a key in StrongBox alone, `roots`
 replaces Google's, and `statusList`, Google's status list as the caller
 fetched it, refuses a chain any of whose certificates it names.
+`trustUnlockedOrUnverifiedDevices: true` takes a phone that is unlocked or
+did not boot verified: set it only where a key of a genuine phone,
+whatever app holds it, is enough.

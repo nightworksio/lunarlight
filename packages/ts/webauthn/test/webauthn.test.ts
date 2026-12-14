@@ -351,7 +351,7 @@ describe('a ceremony checked', () => {
 });
 
 test('each kind is named and explained as the crate names and explains it', () => {
-    expect(KINDS).toHaveLength(62);
+    expect(KINDS).toHaveLength(63);
     expect(KINDS.slice(0, 4)).toEqual(['configuration', 'rp_id', 'app_id', 'android_apps']);
     expect(KINDS.at(-1)).toBe('unverifiable');
     const { UNTAKEN: code } = codes('https://acme.example/errors', {

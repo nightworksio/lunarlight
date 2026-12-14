@@ -71,6 +71,7 @@ const SAYS = {
         "the Android key's description is unreadable, of another challenge, or of a key not made as it must be",
     software: 'the Android key is kept in software',
     security_level: 'the Android key is kept below the security level taken',
+    root_of_trust: "the Android key's phone is unlocked or did not boot verified",
     android_app: 'the Android key was made for no app taken',
     attestation_signature: "the attestation's signature does not hold",
     revoked: "a certificate of the Android key's chain is one Google's status list names",

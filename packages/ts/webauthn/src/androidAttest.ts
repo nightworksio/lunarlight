@@ -10,10 +10,20 @@
 // (https://developer.android.com/privacy-and-security/security-key-attestation) asks: the
 // description names the challenge, lets no other app use the key and says the keystore made it;
 // the key is kept at the security level taken or above, and the secure hardware itself says it
-// made the key; the app it names is one taken, by its package and the certificates it is signed
-// with; no certificate of the chain is on Google's status list, where the caller hands it over; and
-// the chain reaches one of the roots, Google's by default, the dates of the key's own certificate
-// set aside. What a description says of the phone's boot and patch levels is not read.
+// made the key; the secure hardware's root of trust says the phone's bootloader is locked and its
+// verified boot state is `Verified`; the app it names is one taken, by its package and the
+// certificates it is signed with; no certificate of the chain is on Google's status list, where the
+// caller hands it over; and the chain reaches one of the roots, Google's by default, the dates of
+// the key's own certificate set aside.
+//
+// The app is the operating system's word: Android's keystore service, not the secure hardware,
+// writes it into the list the operating system enforces, so on a phone whose bootloader is unlocked,
+// or whose operating system is not the one its maker signed, it can name any app. The root of trust
+// is the hardware's own word on that, which is why it is asked before the app is believed. A check
+// that takes keys kept in software takes the operating system's word on everything, and does not
+// ask it; one told to trust an unlocked or unverified phone does not either, and then an app's key
+// proves less than the app it names. What a description says of the phone's patch levels is not
+// read.
 
 import { same, utf8 } from '@nightworksio/lunarlight-bytes';
 import { type PublicKey, type Verify, der, fromBase64url, x509 } from '@nightworksio/lunarlight-crypto';
@@ -22,6 +32,7 @@ import { verify as verified } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import {
     KEY_DESCRIPTION,
     applications,
+    bootedVerified,
     generatedInHardware,
     madeByKeystore,
     readDescription,
@@ -71,6 +82,13 @@ export interface AndroidAttestConfiguration {
     readonly apps: readonly AndroidApp[];
     /** The least security level taken, the trusted environment by default. */
     readonly securityLevel?: SecurityLevel;
+    /**
+     * Whether a key from a phone whose bootloader is unlocked or that did not boot verified is
+     * taken, which it is not by default. Such a phone's operating system can name any app in a key's
+     * description, so a key from it does not show that the app is the one it names: set it only
+     * where a key of a genuine phone, whatever app holds it, is enough.
+     */
+    readonly trustUnlockedOrUnverifiedDevices?: boolean;
     /** The roots a chain is checked to, Google's by default. */
     readonly roots?: readonly x509.Certificate[];
     /** Google's status list, none by default. */
@@ -90,7 +108,16 @@ export interface AndroidAttested {
 }
 
 /** The members of a configuration's JSON, in the order they are read in. */
-const MEMBERS: readonly string[] = ['apps', 'security_level', 'roots', 'status_list'];
+const MEMBERS: readonly string[] = [
+    'apps',
+    'security_level',
+    'trust_unlocked_or_unverified_devices',
+    'roots',
+    'status_list',
+];
+
+/** The member of a configuration's JSON that trusts a phone unlocked or not booted verified. */
+const TRUSTING = 'trust_unlocked_or_unverified_devices';
 
 /** The members of an app in a configuration's JSON. */
 const APP_MEMBERS: readonly string[] = ['package', 'signatures'];
@@ -102,9 +129,10 @@ interface App {
 }
 
 /**
- * How Android's key attestations are checked: the apps taken, the least security level taken, the
- * roots a chain must reach, Google's by default, and Google's status list, where the caller hands it
- * over. It is built once, by {@link AndroidAttest.of} or {@link AndroidAttest.fromJson}, and a
+ * How Android's key attestations are checked: the apps taken, the least security level taken,
+ * whether a phone that is unlocked or did not boot verified is trusted, which it is not by default,
+ * the roots a chain must reach, Google's by default, and Google's status list, where the caller
+ * hands it over. It is built once, by {@link AndroidAttest.of} or {@link AndroidAttest.fromJson}, and a
  * configuration that could not hold is refused then.
  *
  * Its signatures are checked by `@nightworksio/lunarlight-crypto-rustcrypto`'s `verify` unless the
@@ -113,24 +141,27 @@ interface App {
 export class AndroidAttest {
     readonly #apps: readonly App[];
     readonly #securityLevel: SecurityLevel;
+    readonly #trusting: boolean;
     readonly #roots: readonly x509.Certificate[];
     readonly #statusList: StatusList | undefined;
 
     private constructor(
         apps: readonly App[],
         securityLevel: SecurityLevel,
+        trusting: boolean,
         roots: readonly x509.Certificate[],
         statusList: StatusList | undefined,
     ) {
         this.#apps = apps;
         this.#securityLevel = securityLevel;
+        this.#trusting = trusting;
         this.#roots = roots;
         this.#statusList = statusList;
     }
 
     /**
-     * The check `configuration` describes, with the trusted environment or above, Google's roots and
-     * no status list where it names none. Each value is read as what it is, since a caller in
+     * The check `configuration` describes, with the trusted environment or above, a phone locked and
+     * booted verified alone, Google's roots and no status list where it names none. Each value is read as what it is, since a caller in
      * JavaScript may hand over any: one not of its type, or a security level not one there is, is
      * refused as `configuration`. It then throws a `WebAuthnError` of the first that does not hold:
      * `android_apps`, no app, or one whose package name is not one, with no signature, a signature
@@ -140,6 +171,10 @@ export class AndroidAttest {
     static of(configuration: AndroidAttestConfiguration): AndroidAttest {
         const apps = Object.freeze(list(configuration.apps).map(app));
         const securityLevel = securityLevelOf(configuration.securityLevel ?? 'trusted_environment');
+        const trusting: unknown = configuration.trustUnlockedOrUnverifiedDevices ?? false;
+        if (typeof trusting !== 'boolean') {
+            return refuse('configuration');
+        }
         const roots = Object.freeze(
             configuration.roots === undefined
                 ? ANDROID_ATTESTATION_ROOTS.map(root)
@@ -159,15 +194,15 @@ export class AndroidAttest {
         if (roots.length === 0 || twice) {
             refuse('roots');
         }
-        return new AndroidAttest(apps, securityLevel, roots, statusList);
+        return new AndroidAttest(apps, securityLevel, trusting, roots, statusList);
     }
 
     /**
      * The check a configuration's JSON describes, as the Rust crate reads it: an object with `apps`,
      * a list of objects of a `package` and its `signatures`, each the SHA-256 of a certificate in
-     * base64url, and, each where the default is not wanted, `security_level`, its name, `roots`, a
-     * list of certificates in DER, each in base64 with its padding, and `status_list`, Google's
-     * status list as it serves it. It throws a `WebAuthnError` of `configuration` where the JSON is
+     * base64url, and, each where the default is not wanted, `security_level`, its name,
+     * `trust_unlocked_or_unverified_devices`, `true` or `false`, `roots`, a list of certificates in
+     * DER, each in base64 with its padding, and `status_list`, Google's status list as it serves it. It throws a `WebAuthnError` of `configuration` where the JSON is
      * longer than {@link MOST_CONFIGURATION_BYTES} or is not such an object, a member is not of its
      * type or the security level is not one there is; of `android_apps` where a signature is not 32
      * bytes in base64url; of `roots` where a root is not a certificate in base64; of `status_list`
@@ -184,11 +219,13 @@ export class AndroidAttest {
         }
         const apps = members.list('apps').map((value) => appOf(JsonObject.of(value, 'configuration')));
         const level = members.value('security_level');
+        const trusting = members.value(TRUSTING) === undefined ? undefined : members.flag(TRUSTING);
         const written = members.value('roots');
         const listed = members.value('status_list');
         return AndroidAttest.of({
             apps,
             ...(level === undefined ? {} : { securityLevel: securityLevelOf(level) }),
+            ...(trusting === undefined ? {} : { trustUnlockedOrUnverifiedDevices: trusting }),
             ...(written === undefined ? {} : { roots: texts(written).map(root) }),
             ...(listed === undefined ? {} : { statusList: StatusList.of(listed) }),
         });
@@ -202,6 +239,11 @@ export class AndroidAttest {
     /** The least security level it takes. */
     securityLevel(): SecurityLevel {
         return this.#securityLevel;
+    }
+
+    /** Whether it trusts a phone whose bootloader is unlocked or that did not boot verified. */
+    trustsUnlockedOrUnverifiedDevices(): boolean {
+        return this.#trusting;
     }
 
     /** The roots a chain is checked to. */
@@ -221,7 +263,9 @@ export class AndroidAttest {
      * (`chain`), each read (`certificate`); the first carries a description, which names the app
      * once at the most, names `challenge`, lets no other app use the key and says the keystore made
      * it (`key_description`); the key is kept at the security level taken or above
-     * (`security_level`); the app is one taken (`android_app`); no certificate is on the status list
+     * (`security_level`); above software, unless the check trusts an unlocked or unverified phone,
+     * the secure hardware says the phone's bootloader is locked and it booted verified
+     * (`root_of_trust`); the app is one taken (`android_app`); no certificate is on the status list
      * (`revoked`); and the chain reaches a root (`chain`, `no_root`). It rejects with a
      * `WebAuthnError` of that check, and of `unverifiable` where the verifier would not check a
      * signature.
@@ -267,6 +311,11 @@ export class AndroidAttest {
         const guarded = this.#securityLevel === 'software' || generatedInHardware(description);
         if (rank(level) < rank(this.#securityLevel) || !guarded) {
             return refuse('security_level');
+        }
+        const vouched =
+            this.#securityLevel === 'software' || this.#trusting || bootedVerified(description);
+        if (!vouched) {
+            return refuse('root_of_trust');
         }
         const [taken] =
             application === undefined

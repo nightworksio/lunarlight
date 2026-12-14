@@ -14,7 +14,8 @@
 // revoked key is refused as that whether its chain reaches a root or not.
 //
 // The description is read here for Android's key attestation outside Web Authentication too, which
-// also reads the app it names.
+// also reads the app it names and the phone's root of trust: whether its bootloader is locked and
+// what verified boot found.
 
 import { same } from '@nightworksio/lunarlight-bytes';
 import { type Verify, der } from '@nightworksio/lunarlight-crypto';
@@ -39,20 +40,40 @@ export const KEY_DESCRIPTION = '1.3.6.1.4.1.11129.2.1.17';
 const PURPOSE = 1;
 const ALL_APPLICATIONS = 600;
 const ORIGIN = 702;
+const ROOT_OF_TRUST = 704;
 const APPLICATION = 709;
+
+/** The authorizations a list may write once at the most. */
+const ONCE: readonly number[] = [PURPOSE, ALL_APPLICATIONS, ORIGIN, ROOT_OF_TRUST];
 
 /** The security level of software, below the trusted environment (1) and a secure chip (2). */
 const SOFTWARE = 0;
 
 /**
+ * The verified boot state of a phone whose boot verified boot checked to the key built into it
+ * (`Verified`), before `SelfSigned` (1), a key the owner set, `Unverified` (2) and `Failed` (3).
+ */
+const VERIFIED = 0;
+
+/**
+ * What a phone's root of trust says of its boot, as far as it is read here: whether its bootloader
+ * is locked, and its verified boot state. @internal
+ */
+export interface RootOfTrust {
+    readonly locked: boolean;
+    readonly state: number;
+}
+
+/**
  * What a list of authorizations says, as far as it is read here: the key's purposes, its origin,
- * whether any app may use it, and the app it was made for, each time it is written, which a reader
- * of that app holds to once. @internal
+ * whether any app may use it, the phone's root of trust, and the app it was made for, each time it
+ * is written, which a reader of that app holds to once. @internal
  */
 export interface Authorizations {
     readonly purpose: readonly Uint8Array<ArrayBuffer>[] | undefined;
     readonly origin: Uint8Array<ArrayBuffer> | undefined;
     readonly allApplications: boolean;
+    readonly rootOfTrust: RootOfTrust | undefined;
     readonly applications: readonly Uint8Array<ArrayBuffer>[];
 }
 
@@ -174,6 +195,18 @@ export function generatedInHardware(description: Description): boolean {
 }
 
 /**
+ * Whether the secure hardware itself says the phone booted as its maker built it: its bootloader
+ * locked, and verified boot checked every stage to the key built into the phone. On a phone that
+ * does not, the operating system is not the one the hardware vouches for, and what it writes in its
+ * own list, the app among it, can say anything. What the operating system says of its own boot is
+ * not asked, for that reason. @internal
+ */
+export function bootedVerified(description: Description): boolean {
+    const root = description.hardware.rootOfTrust;
+    return root !== undefined && root.locked && root.state === VERIFIED;
+}
+
+/**
  * The content of each field naming the app the key was made for, the operating system's and the
  * hardware's, in that order: an `OCTET STRING` holding the app's `AttestationApplicationId`.
  * @internal
@@ -224,19 +257,45 @@ export function readAuthorizations(
         return undefined;
     }
     const [fields, applications] = read;
-    const [purposed, all, originated] = [PURPOSE, ALL_APPLICATIONS, ORIGIN].map((number) =>
-        fields.get(number),
-    );
+    const [purposed, all, originated, rooted] = ONCE.map((number) => fields.get(number));
     const purpose = purposed === undefined ? undefined : integers(purposed);
     const origin = originated === undefined ? undefined : der.whole(originated, der.INTEGER);
+    const rootOfTrust = rooted === undefined ? undefined : readRootOfTrust(rooted);
     if (
         (purposed !== undefined && purpose === undefined) ||
         (originated !== undefined && origin === undefined) ||
+        (rooted !== undefined && rootOfTrust === undefined) ||
         (all !== undefined && der.whole(all, der.NULL) === undefined)
     ) {
         return undefined;
     }
-    return { purpose, origin, allApplications: all !== undefined, applications };
+    return { purpose, origin, allApplications: all !== undefined, rootOfTrust, applications };
+}
+
+/**
+ * The root of trust a field's content holds: a `SEQUENCE` of the key verified boot checks with, an
+ * `OCTET STRING`; whether the bootloader is locked, a `BOOLEAN`; and the verified boot state, an
+ * `ENUMERATED` of one byte. The hash of the boot a later version adds after them is passed over. A
+ * keystore may write true as any byte but zero, as BER does, and it is read so, since refusing it
+ * would refuse a phone over how its keystore spells a flag the hardware signs. @internal
+ */
+export function readRootOfTrust(content: Uint8Array<ArrayBuffer>): RootOfTrust | undefined {
+    const fields = new der.Reader(der.whole(content, der.SEQUENCE));
+    const key = fields.element(der.OCTET_STRING);
+    const locked = fields.element(der.BOOLEAN);
+    const state = fields.element(der.ENUMERATED);
+    const [flag] = locked ?? [];
+    const [value] = state ?? [];
+    if (
+        key === undefined ||
+        locked?.length !== 1 ||
+        flag === undefined ||
+        state?.length !== 1 ||
+        value === undefined
+    ) {
+        return undefined;
+    }
+    return { locked: flag !== 0, state: value };
 }
 
 /**
@@ -260,7 +319,7 @@ function fieldsOf(
             return undefined;
         }
         const number = der.tagNumber(field.tag);
-        if ([PURPOSE, ALL_APPLICATIONS, ORIGIN].includes(number)) {
+        if (ONCE.includes(number)) {
             if (read.has(number)) {
                 return undefined;
             }
