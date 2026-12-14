@@ -155,7 +155,7 @@ base16ct.workspace = true
 base64.workspace = true
 jiff.workspace = true
 # The vectors, read whole when the test runs.
-lunarlight-testkit = { workspace = true, features = ["described"] }
+lunarlight-testkit = { workspace = true, features = ["described", "vectors"] }
 
 [lints]
 workspace = true
