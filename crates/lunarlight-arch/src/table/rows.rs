@@ -113,7 +113,8 @@ pub(super) const ROWS: &[Component] = &[
     },
     Component {
         // `ident` converts its error in the same way, behind the same
-        // feature, and names nothing else.
+        // feature, and names `calendar`, in the layer below, whose month
+        // lengths a date it reads is held to.
         siblings: &[PROBLEM],
         ..core("lunarlight-ident", Layer::Values)
     },
