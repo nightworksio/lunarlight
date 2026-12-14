@@ -329,7 +329,7 @@ final class JsonClassesTest extends TestCase
         self::assertTrue($request->hasId());
         self::assertNull($request->params());
         self::assertInstanceOf(RpcInvalid::class, $invalid);
-        self::assertSame([RpcFlaw::NotAnObject, false], [$invalid->flaw, $invalid->hasId()]);
+        self::assertSame([RpcFlaw::NotAnObject, false], [$invalid->reason, $invalid->hasId()]);
         self::assertSame(
             '{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request"},"id":null}',
             $invalid->reply(),

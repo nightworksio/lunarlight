@@ -171,7 +171,7 @@ impl RpcAnswer {
 #[php(no_constructor, modifier = made_by_factories)]
 #[derive(Clone)]
 pub struct RpcInvalid {
-    flaw: RpcFlaw,
+    reason: RpcFlaw,
     at: usize,
     version: RpcVersion,
     id: Option<HeldId>,
@@ -182,8 +182,8 @@ pub struct RpcInvalid {
 impl RpcInvalid {
     /// What is wrong.
     #[php(getter)]
-    pub fn get_flaw(&self) -> RpcFlaw {
-        self.flaw
+    pub fn get_reason(&self) -> RpcFlaw {
+        self.reason
     }
 
     /// The byte of the text the flaw is at: the value that is wrong, the
@@ -202,7 +202,7 @@ impl RpcInvalid {
 
     /// What is wrong, in `snake_case`, the same in every language.
     pub fn kind(&self) -> &'static str {
-        self.flaw.into()
+        self.reason.into()
     }
 
     /// Its id, a string, a `JsonNumber` or `null`, or `null` where none was
@@ -362,7 +362,7 @@ fn batched<'d, T>(
             // would be code no envelope runs.
             let unknown = failure::failed("the crate read a flaw PHP has no case for", invalid.kind());
             Ok(Item::Invalid(RpcInvalid {
-                flaw: RpcFlaw::try_from(invalid.kind()).or(Err(unknown))?,
+                reason: RpcFlaw::try_from(invalid.kind()).or(Err(unknown))?,
                 at: invalid.at(),
                 version: RpcVersion::of(invalid.version()),
                 id: invalid.id().map(HeldId::of),

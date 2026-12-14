@@ -839,7 +839,7 @@ namespace Lunarlight\Json {
     final class RpcInvalid
     {
         /** What is wrong. */
-        public readonly RpcFlaw $flaw;
+        public readonly RpcFlaw $reason;
 
         /** The byte of the text the flaw is at. */
         public readonly int $at;
