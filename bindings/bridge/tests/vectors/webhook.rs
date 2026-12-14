@@ -3,10 +3,10 @@
 //! A delivery is verified as a binding hands it over: the request as JSON
 //! and the body as bytes. Where a vector lists what was seen, the delivery
 //! is accepted once through the question loop, of a store this test keeps.
-//! In a build without `webhook-id-token` the vectors of an ID token are
-//! passed over, as a package then checks a token with its own code. A token
-//! whose vector says `screen` is screened first, with no keys, and refused
-//! by the screen where it would be.
+//! In a build without `webhook-id-token` the vectors of an ID token and of
+//! the Bot Framework's are passed over, as a package then checks a token
+//! with its own code. A token whose vector says `screen` is screened first,
+//! with no keys, and refused by the screen where it would be.
 //! In a build with `webhook-sign`, every delivery a vector accepts as
 //! signed is signed again through the bridge, with each of its keys at the
 //! time it carries, and verified back to the same answer; the two schemes
@@ -21,7 +21,7 @@ use std::collections::BTreeSet;
 
 use crate::surface::webhook::{Verified, verify, verify_token};
 #[cfg(feature = "webhook-id-token")]
-use crate::surface::webhook::{check_id_token, screen_id_token};
+use crate::surface::webhook::{check_bot_framework, check_id_token, screen_id_token};
 use crate::surface::{Failure, Step};
 use lunarlight_testkit::vectors::{answer_every, described};
 use serde_json::{Map, Value, json};
@@ -107,6 +107,14 @@ fn answer(input: &Value) -> Result<Verified, Failure> {
         let token = check_id_token(&presented.to_string())?;
         return once(input, token.verified());
     }
+    #[cfg(feature = "webhook-id-token")]
+    if let Some(given) = input.get("bot_framework") {
+        let mut framed = given.clone();
+        framed["headers"] = input["headers"].clone();
+        framed["now"] = input["now"].clone();
+        let token = check_bot_framework(&framed.to_string())?;
+        return once(input, token.verified());
+    }
     once(
         input,
         verify(&delivery(input), &described::bytes(input, "body").unwrap())?,
@@ -119,13 +127,15 @@ fn proven(verified: &Verified) -> Value {
 }
 
 /// Every vector the build answers: without `webhook-id-token`, none of an
-/// ID token, and without `webhook-sign`, none of signing.
+/// ID token or of the Bot Framework's, and without `webhook-sign`, none of
+/// signing.
 fn held() -> Vec<(String, String)> {
     lunarlight_testkit::vectors::read(VECTORS)
         .unwrap()
         .into_iter()
         .filter(|(case, _)| {
-            (cfg!(feature = "webhook-id-token") || !case.starts_with("id-token/"))
+            let token = case.starts_with("id-token/") || case.starts_with("bot-framework/");
+            (cfg!(feature = "webhook-id-token") || !token)
                 && (cfg!(feature = "webhook-sign") || !case.starts_with("sign/"))
         })
         .collect()
