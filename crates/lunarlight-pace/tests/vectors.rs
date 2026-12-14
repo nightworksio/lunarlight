@@ -457,8 +457,15 @@ mod runner {
         let budget = input
             .requests
             .map_or(Budget::UNLIMITED, |most| Budget::UNLIMITED.requests(most));
-        // An answer for each step, as many as could be sent.
-        let http = input.steps.iter().fold(ScriptedHttp::default(), |http, _| {
+        // An answer for each request the client is sent: each step that
+        // sends, up to the budget's count. A request given up is never sent
+        // and gives its count back, and one past the budget is refused
+        // unsent, so the client being sent exactly these says both.
+        let sending = input.steps.iter().filter(|step| *step == "sent").count();
+        let reaching = input.requests.map_or(sending, |most| {
+            sending.min(usize::try_from(most).unwrap_or(usize::MAX))
+        });
+        let http = (0..reaching).fold(ScriptedHttp::default(), |http, _| {
             http.answering(Method::Get, URL, Response::new(200, Headers::new(), ""))
         });
         let clock = FakeClock::default();
@@ -480,6 +487,7 @@ mod runner {
             let wait = timer.waits().get(waited).copied().map_or(0, millis);
             answers.push(json!({ "wait_ms": (!refused).then_some(wait), "sent": pace.sent() }));
         }
+        http.finish().unwrap();
         json!({ "ok": answers })
     }
 
