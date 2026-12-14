@@ -103,7 +103,9 @@ pub enum AuthRefusal {
         /// Why `lunarlight-webauthn` refused it.
         reason: lunarlight_webauthn::Kind,
     },
-    /// The store a session or a flow is kept in did not answer. `503`.
+    /// The store the application keeps sign-ins in did not answer: its
+    /// sessions, its sign-ins' flows, its devices' and its passkeys'
+    /// ceremonies. `503`.
     Store {
         /// The side it failed on.
         failed: lunarlight_store::FailedKind,
@@ -259,8 +261,13 @@ impl AuthRefusal {
                 SIGNED_OUT,
                 "Try again with a passkey registered for this application.",
             ],
-            Self::Store { .. } | Self::Unrandom => [
-                "The application could not reach what it keeps sessions in.",
+            Self::Store { .. } => [
+                "The application could not reach the store it keeps sign-ins in.",
+                UNDONE,
+                "Try again later.",
+            ],
+            Self::Unrandom => [
+                "The application could not draw a random value.",
                 UNDONE,
                 "Try again later.",
             ],
@@ -311,7 +318,7 @@ impl fmt::Display for AuthRefusal {
             Self::NoIdToken => "the provider answered with no ID token",
             Self::IdToken { .. } => "the provider's ID token is not one the application takes",
             Self::Passkey { .. } => "the passkey's answer does not hold",
-            Self::Store { .. } => "the store sessions are kept in did not answer",
+            Self::Store { .. } => "the store the application keeps sign-ins in did not answer",
             Self::Unrandom => "the host gave no random bytes",
             Self::Setting { what } => {
                 return write!(f, "the application's setting of the {what} cannot be used");

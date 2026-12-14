@@ -65,7 +65,7 @@ fn each_refusal_has_its_own_kind_status_and_sentence() {
         ("no_id_token", 502, "the provider answered with no ID token"),
         ("id_token", 401, "the provider's ID token is not one the application takes"),
         ("passkey", 401, "the passkey's answer does not hold"),
-        ("store", 503, "the store sessions are kept in did not answer"),
+        ("store", 503, "the store the application keeps sign-ins in did not answer"),
         ("unrandom", 503, "the host gave no random bytes"),
         (
             "setting",

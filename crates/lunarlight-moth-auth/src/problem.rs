@@ -72,4 +72,20 @@ mod tests {
             .starts_with("The passkey's")
         );
     }
+
+    #[test]
+    fn a_store_that_did_not_answer_and_no_random_bytes_are_each_their_own() {
+        let store = AuthRefusal::Store {
+            failed: lunarlight_store::FailedKind::Unavailable,
+        };
+        assert_eq!(
+            store.explain(REFUSED).what(),
+            "The application could not reach the store it keeps sign-ins in."
+        );
+        assert_eq!(
+            AuthRefusal::Unrandom.explain(REFUSED).what(),
+            "The application could not draw a random value."
+        );
+        assert_eq!(AuthRefusal::Unrandom.explain(REFUSED).todo(), "Try again later.");
+    }
 }
