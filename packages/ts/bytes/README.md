@@ -17,10 +17,14 @@ the Rust crates do:
   are, strictly or with U+FFFD for each byte that is none. A byte order mark
   is a character of the text, and is kept.
 - `joined`, `same` and `bytewise`: several runs of bytes as one, whether two
-  hold the same, and their order as bytes compare.
+  hold the same, and their order as bytes compare; `byBytes` orders two texts
+  by their bytes of UTF-8, which is the order of their code points, without
+  encoding either.
 - `base64`, `fromBase64` and `fromLenientBase64`: standard Base64, written
   padded or not, read back only where it is written exactly as an encoder
-  writes it, or as leniently as a secret may be hidden in it.
+  writes it, or as leniently as a secret may be hidden in it;
+  `BASE64_ALPHABET` and `BASE64URL_ALPHABET` are the two alphabets, each
+  character at the place of its value.
 - `sha256` and `hex`: the SHA-256 of bytes, worked out at once where the
   platform's digest is waited for, and bytes as lower-case hexadecimal.
 - `lower` and `upper`: a text in the lower or the upper case of ASCII alone,
@@ -53,11 +57,16 @@ the Rust crates do:
   it rather than stopping.
 - `counts`: the bounds a reader's `Limits` is given, where each is a count,
   a whole number and not negative, as Rust's `usize` is; a `RangeError`
-  where one is not.
+  where one is not. `MOST_U64`, `LEAST_I64` and `MOST_I64` are the bounds of
+  Rust's 64-bit integers, which a package holds a `bigint` to.
+- `turned32`, `turned64` and `halves`: a word of 32 bits, or of 64 held as
+  its two halves, turned left, and a whole number as the two halves of a
+  64-bit word, for the hashes and ciphers written by hand.
 - `RefusedAt` and `RefusedOnLine`: what a reader's error extends, a
   refusal of a text at a byte of it, and at a byte and the line it is on,
   as the Rust crate `lunarlight-lines`' `Refusal` says it: its kind, the
-  byte, the line, and a sentence that never quotes the text.
+  byte, the line, and a sentence that never quotes the text. `lineAt` is
+  that count of a line from bytes, which `lines` answers too.
 - `debugQuoted`: a text quoted as Rust's `{:?}` writes a string, which is how
   a message of every language quotes what it refuses, such as a name there is
   not. A value written for a log or a terminal is `shown` of
@@ -67,7 +76,8 @@ the Rust crates do:
   `lunarlight-xml` reads it, an element read whole with `complete` once it
   starts, and `xmlChild`, `xmlChildren`, `xmlPath` and `xmlOwnText` to
   find what is in one. A document type is refused where it stands, and a
-  reference resolves only where it is one of the five XML defines or a
-  character by its number, so nothing a document declares is expanded. A
+  reference resolves only where it is one of the five XML defines,
+  `XML_ENTITIES`, or a character by its number, so nothing a document
+  declares is expanded. A
   byte order mark is the caller's to take off. An `XmlRefusal` names its
   kind and where it is, and each reader words it as its own refusal.
