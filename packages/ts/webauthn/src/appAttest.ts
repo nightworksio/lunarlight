@@ -21,7 +21,7 @@
 // code-signing requirement, is not read: no App ID a check takes is written as one.
 
 import { joined, same, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
-import { Document } from '@nightworksio/lunarlight-cbor';
+import { Document, type Item } from '@nightworksio/lunarlight-cbor';
 import { type Verify, x509 } from '@nightworksio/lunarlight-crypto';
 import { verify as verified } from '@nightworksio/lunarlight-crypto-rustcrypto';
 
@@ -242,7 +242,7 @@ export class AppAttest {
         const [x5c, receipt] = statement(object.statement);
         const data = AuthenticatorData.readUnflagged(object.authData);
         const attested = data.attested ?? refuse('authenticator_data');
-        const launched = launchedBy(data.extensions);
+        const launched = launchedBy(data.named());
         const [credential, chained] = certificates(x5c);
         const trust: Trust = {
             roots: this.#roots,
@@ -305,7 +305,7 @@ export class AppAttest {
         if (data.attested !== undefined) {
             return refuse('authenticator_data');
         }
-        const launched = launchedBy(data.extensions);
+        const launched = launchedBy(data.named());
         const signed = sha256(joined([authData, Uint8Array.from(clientDataHash)]));
         if (!(await holds(verify, 'EcdsaP256Sha256', key.publicKey, signed, signature))) {
             return refuse('signature');
@@ -324,29 +324,22 @@ export class AppAttest {
 }
 
 /**
- * What `extensions`, a CBOR map named by texts, say of the app, where any are written: the category
- * four bytes of a number written little-endian, the version a text, and the others passed over.
+ * What `extensions`, each named by a text, say of the app, where any are written: the category four
+ * bytes of a number written little-endian, the version a text, and the others passed over.
  */
-function launchedBy(extensions: Uint8Array<ArrayBuffer> | undefined): Launched {
+function launchedBy(extensions: readonly (readonly [Item, Item])[]): Launched {
     let validationCategory: number | undefined;
     let bundleVersion: string | undefined;
-    if (extensions !== undefined) {
-        const item = readOr('authenticator_data', () => Document.read(extensions).root());
-        const members = item.map() ?? refuse('authenticator_data');
-        for (const [name, value] of members.pairs()) {
-            const named = name.text();
-            if (named === CATEGORY) {
-                const bytes = value.bytes();
-                if (bytes?.length !== 4) {
-                    return refuse('authenticator_data');
-                }
-                validationCategory = new DataView(bytes.buffer, bytes.byteOffset).getUint32(
-                    0,
-                    true,
-                );
-            } else if (named === VERSION) {
-                bundleVersion = value.text() ?? refuse('authenticator_data');
+    for (const [name, value] of extensions) {
+        const named = name.text();
+        if (named === CATEGORY) {
+            const bytes = value.bytes();
+            if (bytes?.length !== 4) {
+                return refuse('authenticator_data');
             }
+            validationCategory = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true);
+        } else if (named === VERSION) {
+            bundleVersion = value.text() ?? refuse('authenticator_data');
         }
     }
     return { validationCategory, bundleVersion };

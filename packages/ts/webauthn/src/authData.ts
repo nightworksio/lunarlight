@@ -1,7 +1,7 @@
 // The authenticator data: what the authenticator says of a ceremony, and signs.
 
 import { ByteReader } from '@nightworksio/lunarlight-bytes';
-import { Document, Limits } from '@nightworksio/lunarlight-cbor';
+import { Document, type Item, Limits } from '@nightworksio/lunarlight-cbor';
 import { COSE_KEY_LIMITS } from '@nightworksio/lunarlight-crypto';
 
 import { MOST_EXTENSION_BYTES } from './bounds.ts';
@@ -16,6 +16,12 @@ const ED = 0x80;
 
 /** How deep and how many items the extensions are read with. */
 const EXTENSION_LIMITS = new Limits(MOST_EXTENSION_BYTES, 3, 64);
+
+/** The extensions as they are written, and each as its name, a text, and its value. */
+interface Extensions {
+    readonly bytes: Uint8Array<ArrayBuffer>;
+    readonly pairs: readonly (readonly [Item, Item])[];
+}
 
 /** The passkey an authenticator made, as its data says, its key not yet read as a key. */
 export interface Attested {
@@ -52,13 +58,15 @@ export class AuthenticatorData {
     readonly attested: Attested | undefined;
     /** The extensions, a CBOR map, where the authenticator answered any. */
     readonly extensions: Uint8Array<ArrayBuffer> | undefined;
+    /** Each extension as its name and its value, read once with the data. */
+    readonly #named: readonly (readonly [Item, Item])[];
 
     private constructor(
         rpIdHash: Uint8Array<ArrayBuffer>,
         flags: number,
         signCount: number,
         attested: Attested | undefined,
-        extensions: Uint8Array<ArrayBuffer> | undefined,
+        extensions: Extensions | undefined,
     ) {
         this.rpIdHash = rpIdHash;
         this.userPresent = (flags & UP) !== 0;
@@ -67,7 +75,13 @@ export class AuthenticatorData {
         this.backupState = (flags & BS) !== 0;
         this.signCount = signCount;
         this.attested = attested;
-        this.extensions = extensions;
+        this.extensions = extensions?.bytes;
+        this.#named = extensions?.pairs ?? [];
+    }
+
+    /** Each extension as its name, a text, and its value, none where there are none. @internal */
+    named(): readonly (readonly [Item, Item])[] {
+        return this.#named;
     }
 
     /**
@@ -115,14 +129,11 @@ function readAttested(reader: ByteReader): Attested {
 }
 
 /** The extensions that are the rest of what `reader` reads: a CBOR map of them, each named by text. */
-function readExtensions(reader: ByteReader): Uint8Array<ArrayBuffer> {
-    const extensions = reader.take(reader.left().length);
-    const root = readOr('authenticator_data', () =>
-        Document.read(extensions, EXTENSION_LIMITS).root(),
-    );
-    const named = root
-        .map()
-        ?.pairs()
-        .every(([name]) => name.text() !== undefined);
-    return named === true ? extensions : reader.refuse();
+function readExtensions(reader: ByteReader): Extensions {
+    const bytes = reader.take(reader.left().length);
+    const root = readOr('authenticator_data', () => Document.read(bytes, EXTENSION_LIMITS).root());
+    const pairs = root.map()?.pairs();
+    return pairs?.every(([name]) => name.text() !== undefined) === true
+        ? { bytes, pairs }
+        : reader.refuse();
 }

@@ -221,8 +221,9 @@ export async function checked(
     for (const [named, item] of compound(root, settings)) {
         const attested = await single(verify, named, item, signed, trustOf(settings, named, now));
         // Each strength is one attestation's, so the stronger of the two is the answer.
-        const strongest = Math.max(STRENGTH.indexOf(vouched), STRENGTH.indexOf(attested));
-        vouched = STRENGTH[strongest] ?? vouched;
+        if (STRENGTH.indexOf(attested) > STRENGTH.indexOf(vouched)) {
+            vouched = attested;
+        }
     }
     return vouched;
 }
