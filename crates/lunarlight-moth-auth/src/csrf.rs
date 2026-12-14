@@ -18,6 +18,7 @@ use std::sync::Arc;
 use http::header::{CONTENT_TYPE, ORIGIN};
 use http::{HeaderMap, HeaderName, Method};
 use lunarlight_http::base::origin_of;
+use lunarlight_http::form::{Form, Limits as FormLimits};
 use lunarlight_http::percent::decode_text;
 use lunarlight_moth::{Extract, Holds, Incoming};
 use lunarlight_secret::Secret;
@@ -144,12 +145,12 @@ impl Csrf {
             return Ok(());
         };
         let presented = match one(headers, &self.header) {
-            One::Text(token) => Some(token.to_owned()),
+            One::Text(token) => Some(Secret::new(token.to_owned())),
             One::Absent if is_form(headers) => field(body, &self.field),
             One::Absent | One::Many | One::Unreadable => None,
         };
         match presented {
-            Some(token) if Secret::new(token) == *session.csrf() => Ok(()),
+            Some(token) if token == *session.csrf() => Ok(()),
             _ => Err(AuthRefusal::CsrfToken),
         }
     }
@@ -195,22 +196,14 @@ fn is_form(headers: &HeaderMap) -> bool {
 }
 
 /// The value of the field `name` of the form `body`, where it holds that
-/// field once and every name in it decodes to text: `+` a space, and each
-/// escape decoded strictly.
-fn field(body: &[u8], name: &str) -> Option<String> {
-    let form = std::str::from_utf8(body).ok()?;
-    let mut found = None;
-    for pair in form.split('&').filter(|pair| !pair.is_empty()) {
-        let (written, value) = pair.split_once('=').unwrap_or((pair, ""));
-        if decode_text(&written.replace('+', " ")).ok()? != name {
-            continue;
-        }
-        if found.is_some() {
-            return None;
-        }
-        found = Some(decode_text(&value.replace('+', " ")).ok()?);
-    }
-    found
+/// field once, read as the core reads a query: each escape is decoded
+/// strictly first, as `Form` reads one that is no UTF-8 as U+FFFD, and
+/// then `Form` reads it.
+fn field(body: &[u8], name: &str) -> Option<Secret<String>> {
+    let written = std::str::from_utf8(body).ok()?;
+    decode_text(&written.replace('+', " ")).ok()?;
+    let form = Form::read(body, FormLimits::new()).ok()?;
+    form.get(name).ok().flatten().cloned()
 }
 
 /// That a request which changes something was sent by the application's
