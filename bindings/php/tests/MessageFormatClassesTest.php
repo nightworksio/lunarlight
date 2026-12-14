@@ -243,7 +243,7 @@ final class MessageFormatClassesTest extends TestCase
     public function testAFunctionThatSelectsIsAskedOfWithTheKeysOfItsVariants(): void
     {
         $gender = new class implements MessageFunction {
-            /** @var list<array{array<string, mixed>, list<string>}> each value and the keys it was asked of with */
+            /** @var list<array{array<string, mixed>, list<string>, string}> each value, its keys and its locale */
             public array $asked = [];
 
             #[Override]
@@ -253,9 +253,9 @@ final class MessageFormatClassesTest extends TestCase
             }
 
             #[Override]
-            public function select(array $value, array $keys): array
+            public function select(array $value, array $keys, string $locale): array
             {
-                $this->asked[] = [$value, $keys];
+                $this->asked[] = [$value, $keys, $locale];
 
                 return $value['value'] === 'f' ? ['matches' => ['f', 'x'], 'bad' => ['é']] : ['matches' => ['x', 'f']];
             }
@@ -267,7 +267,7 @@ final class MessageFormatClassesTest extends TestCase
         $chosen = $formatter->format($message, ['who' => 'f']);
         self::assertSame('f', (string) $chosen);
         self::assertSame(['bad_variant_key'], array_column($chosen->errors(), 'kind'));
-        self::assertSame([[['value' => 'f', 'options' => []], ['f', 'x', 'é']]], $gender->asked);
+        self::assertSame([[['value' => 'f', 'options' => []], ['f', 'x', 'é'], 'en']], $gender->asked);
         self::assertSame('x', (string) $formatter->format($message, ['who' => 'm']));
     }
 
@@ -290,7 +290,7 @@ final class MessageFormatClassesTest extends TestCase
                 }
 
                 #[Override]
-                public function select(array $value, array $keys): array
+                public function select(array $value, array $keys, string $locale): array
                 {
                     // @phpstan-ignore return.type (answered wrong on purpose, to be refused)
                     return $this->answer;
@@ -313,7 +313,7 @@ final class MessageFormatClassesTest extends TestCase
             }
 
             #[Override]
-            public function select(array $value, array $keys): never
+            public function select(array $value, array $keys, string $locale): never
             {
                 throw new FunctionError('bad_selector');
             }

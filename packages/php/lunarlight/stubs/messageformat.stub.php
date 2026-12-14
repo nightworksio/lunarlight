@@ -80,7 +80,8 @@ namespace Lunarlight\Native\MessageFormat {
 
         /**
          * The keys of `$keys` that `$value`, which this function resolved and said it selects by,
-         * matches, best first, and those it finds bad.
+         * matches in `$locale`, the locale the message is written for, best first, and those it
+         * finds bad.
          *
          * @param Input $value
          * @param list<string> $keys
@@ -89,7 +90,7 @@ namespace Lunarlight\Native\MessageFormat {
          *
          * @throws FunctionError
          */
-        public function select(#[SensitiveParameter] array $value, array $keys): array;
+        public function select(#[SensitiveParameter] array $value, array $keys, string $locale): array;
     }
 
     /**

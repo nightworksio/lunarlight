@@ -42,10 +42,11 @@ const UNSELECTED: &str = "a function selects with the keys it matches and those 
 
 /// Declares `MessageFunction`, a function of an application's own that a
 /// message calls by its name: `format(array $call): string|array` resolves
-/// a value, and `select(array $value, array $keys): array` answers the keys
-/// a value it resolved and said it selects by matches, best first, and
-/// those it finds bad. Both are given values a message was given, so each
-/// is a `SensitiveParameter`.
+/// a value, and `select(array $value, array $keys, string $locale): array`
+/// answers the keys a value it resolved and said it selects by matches in
+/// the locale the message is written for, best first, and those it finds
+/// bad. Both are given values a message was given, so each is a
+/// `SensitiveParameter`.
 ///
 /// # Errors
 ///
@@ -57,6 +58,7 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
     let select = FunctionBuilder::new_abstract("select")
         .arg(Arg::new("value", DataType::Array).sensitive())
         .arg(Arg::new("keys", DataType::Array))
+        .arg(Arg::new("locale", DataType::String))
         .returns(DataType::Array, false, false);
     interface::declare(MESSAGE_FUNCTION, &[], vec![format, select])
 }
@@ -172,7 +174,8 @@ pub(super) fn answer(function: &Zval, question: &Json) -> PhpResult<String> {
         let object = selector(function)
             .ok_or_else(|| type_error("a function that selects is a MessageFunction"))?;
         let (value, keys) = (input(field("value"))?, bridged::php(field("keys"))?);
-        match called(object.try_call_method("select", vec![&value, &keys]))? {
+        let locale = field("locale").as_str().unwrap_or_default();
+        match called(object.try_call_method("select", vec![&value, &keys, &locale]))? {
             Ok(selected) => Ok(selection(&selected)?),
             Err(kind) => Err(kind),
         }

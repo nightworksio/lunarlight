@@ -71,9 +71,9 @@ TypeScript package do. A `Formatter` takes an application's functions by
 their names, each a `MessageFunction` or a callable that only formats: its
 `format` is given the call and answers text, or what it resolved to with
 its text or `['error' => …]`, and its `select` is given a value it said it
-selects by and the keys of the variants, and answers those it matches, best
-first, and those it finds bad. A function fails by throwing a
-`FunctionError` of one of MF2's five kinds; a number is a `Number`, so that
+selects by, the keys of the variants and the locale, and answers those it
+matches, best first, and those it finds bad. A function fails by throwing a
+`FunctionError`, whose message is its kind, of one of MF2's five kinds; a number is a `Number`, so that
 `1.0` stays `1.0`.
 
 The Composer package `nightworksio/lunarlight`

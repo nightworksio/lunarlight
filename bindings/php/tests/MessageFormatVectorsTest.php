@@ -215,6 +215,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
                 'test:function' => self::tested(true, true),
                 'test:format' => self::tested(true, false),
                 'test:select' => self::tested(false, true),
+                'test:locale' => self::localed(),
             ],
         );
         $arguments = [];
@@ -312,7 +313,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
              * @return array{matches: list<string>, bad: list<string>}
              */
             #[Override]
-            public function select(array $value, array $keys): array
+            public function select(array $value, array $keys, string $locale): array
             {
                 if (\in_array(self::option($value['options'], 'fails'), ['select', 'always'], true)) {
                     throw new FunctionError('bad_selector');
@@ -360,6 +361,38 @@ final class MessageFormatVectorsTest extends VectorsTestCase
                     \is_string($value), $value instanceof Number => (string) $value,
                     default => '',
                 };
+            }
+        };
+    }
+
+    /**
+     * `:test:locale`, which selects by the locale it is given: it writes the text or number it is
+     * given as it is, and matches the key that is the locale.
+     */
+    private static function localed(): MessageFunction
+    {
+        return new readonly class implements MessageFunction {
+            /** @param array{operand: ?array{value: mixed}} $call */
+            #[Override]
+            public function format(array $call): array
+            {
+                $value = $call['operand']['value'] ?? null;
+                if (!\is_string($value) && !$value instanceof Number) {
+                    throw new FunctionError('bad_operand');
+                }
+
+                return ['value' => $value, 'text' => (string) $value, 'selects' => true];
+            }
+
+            /**
+             * @param list<string> $keys
+             *
+             * @return array{matches: list<string>}
+             */
+            #[Override]
+            public function select(array $value, array $keys, string $locale): array
+            {
+                return ['matches' => \in_array($locale, $keys, true) ? [$locale] : []];
             }
         };
     }
