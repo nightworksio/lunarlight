@@ -76,6 +76,10 @@ clarification of its own for each crate.
   or its affiliates, under the Apache License 2.0: the cases in
   `vectors/aws/sign/suite/`, with the licence and its notice beside them.
   <https://github.com/awslabs/aws-c-auth>
+- **Google's Android key attestation library**, under the Apache License
+  2.0: the sample chains of its test resources in
+  `vectors/webauthn/android-attest/attestation/google/`, with the licence
+  beside them. <https://github.com/google/android-key-attestation>
 - **W3C's test vectors of Data Integrity EdDSA Cryptosuites v1.0**,
   Copyright © 2025 World Wide Web Consortium, under the W3C Software and
   Document License: the cases in the `w3c/` directories of
