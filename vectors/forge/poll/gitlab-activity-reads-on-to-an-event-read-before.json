@@ -1,0 +1,78 @@
+{
+  "component": "forge",
+  "case": "poll/gitlab-activity-reads-on-to-an-event-read-before",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "activity": {
+        "user": "root"
+      }
+    },
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "7"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "link": "<https://gitlab.com/api/v4/users/root/events?per_page=100&page=2>; rel=\"next\"",
+        "body": "[{\"id\": 9, \"action_name\": \"opened\", \"project_id\": 15}, {\"id\": 8, \"action_name\": \"opened\", \"project_id\": 15}]"
+      },
+      {
+        "status": 200,
+        "body": "[{\"id\": 7, \"action_name\": \"opened\", \"project_id\": 15}, {\"id\": 6, \"action_name\": \"opened\", \"project_id\": 15}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 9,
+          "said": "opened",
+          "action": null,
+          "actor": null,
+          "repository": null,
+          "repository_id": 15,
+          "ref": null,
+          "ref_kind": null,
+          "created": null
+        },
+        {
+          "id": 8,
+          "said": "opened",
+          "action": null,
+          "actor": null,
+          "repository": null,
+          "repository_id": 15,
+          "ref": null,
+          "ref_kind": null,
+          "created": null
+        }
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "9",
+          "8",
+          "7",
+          "6"
+        ]
+      },
+      "asked": [
+        "https://gitlab.com/api/v4/users/root/events?per_page=100",
+        "https://gitlab.com/api/v4/users/root/events?per_page=100&page=2"
+      ],
+      "conditional": []
+    }
+  }
+}

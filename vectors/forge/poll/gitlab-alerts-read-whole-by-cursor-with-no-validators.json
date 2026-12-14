@@ -1,0 +1,87 @@
+{
+  "component": "forge",
+  "case": "poll/gitlab-alerts-read-whole-by-cursor-with-no-validators",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "alerts": {}
+    },
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": null,
+      "mark": "2026-01-03T00:00:00Z",
+      "seen": [
+        "3"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"project\": {\"vulnerabilities\": {\"nodes\": [{\"id\": \"gid://gitlab/Vulnerability/5\", \"title\": \"Prototype pollution\", \"state\": \"DETECTED\", \"severity\": \"HIGH\", \"reportType\": \"SAST\", \"detectedAt\": \"2026-01-01T00:00:00Z\", \"updatedAt\": \"2026-01-05T00:00:00Z\", \"webUrl\": \"https://gitlab.com/acme/app/-/security/vulnerabilities/5\"}, {\"id\": \"gid://gitlab/Vulnerability/3\", \"title\": \"Prototype pollution\", \"state\": \"DETECTED\", \"severity\": \"HIGH\", \"reportType\": \"SAST\", \"detectedAt\": \"2026-01-01T00:00:00Z\", \"updatedAt\": \"2026-01-03T00:00:00Z\", \"webUrl\": \"https://gitlab.com/acme/app/-/security/vulnerabilities/3\"}], \"pageInfo\": {\"hasNextPage\": true, \"endCursor\": \"a\"}}}}}"
+      },
+      {
+        "status": 200,
+        "body": "{\"data\": {\"project\": {\"vulnerabilities\": {\"nodes\": [{\"id\": \"gid://gitlab/Vulnerability/2\", \"title\": \"Prototype pollution\", \"state\": \"DETECTED\", \"severity\": \"HIGH\", \"reportType\": \"SAST\", \"detectedAt\": \"2026-01-01T00:00:00Z\", \"updatedAt\": \"2026-01-02T00:00:00Z\", \"webUrl\": \"https://gitlab.com/acme/app/-/security/vulnerabilities/2\"}, {\"id\": \"gid://gitlab/Vulnerability/1\", \"title\": \"Prototype pollution\", \"state\": \"RESOLVED\", \"severity\": \"HIGH\", \"reportType\": \"SAST\", \"detectedAt\": \"2026-01-01T00:00:00Z\", \"updatedAt\": \"2026-01-04T00:00:00Z\", \"webUrl\": \"https://gitlab.com/acme/app/-/security/vulnerabilities/1\", \"resolvedAt\": \"2026-01-04T00:00:00Z\"}], \"pageInfo\": {\"hasNextPage\": false, \"endCursor\": null}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "tool": "code_scanning",
+          "number": 5,
+          "state": "open",
+          "said": "DETECTED",
+          "severity": "high",
+          "rule": null,
+          "summary": "Prototype pollution",
+          "package": null,
+          "ecosystem": null,
+          "path": null,
+          "resolution": null,
+          "url": "https://gitlab.com/acme/app/-/security/vulnerabilities/5",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-05T00:00:00Z",
+          "closed": null
+        },
+        {
+          "tool": "code_scanning",
+          "number": 1,
+          "state": "fixed",
+          "said": "RESOLVED",
+          "severity": "high",
+          "rule": null,
+          "summary": "Prototype pollution",
+          "package": null,
+          "ecosystem": null,
+          "path": null,
+          "resolution": null,
+          "url": "https://gitlab.com/acme/app/-/security/vulnerabilities/1",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-04T00:00:00Z",
+          "closed": "2026-01-04T00:00:00Z"
+        }
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": "1767571200000000000",
+        "seen": [
+          "5",
+          "3",
+          "2",
+          "1"
+        ]
+      },
+      "asked": [
+        "https://gitlab.com/api/graphql",
+        "https://gitlab.com/api/graphql"
+      ],
+      "conditional": []
+    }
+  }
+}

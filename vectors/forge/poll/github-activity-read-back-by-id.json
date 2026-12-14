@@ -1,0 +1,84 @@
+{
+  "component": "forge",
+  "case": "poll/github-activity-read-back-by-id",
+  "input": {
+    "forge": "github",
+    "call": {
+      "activity": {
+        "organization": "acme"
+      }
+    },
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "10",
+        "9"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"2\""
+          ]
+        ],
+        "body": "[{\"id\": \"12\", \"type\": \"PushEvent\", \"created_at\": \"2026-01-05T00:00:00Z\"}, {\"id\": \"10\", \"type\": \"PushEvent\", \"created_at\": \"2026-01-04T00:00:00Z\"}, {\"id\": \"11\", \"type\": \"PushEvent\", \"created_at\": \"2026-01-01T00:00:00Z\"}, {\"id\": \"9\", \"type\": \"PushEvent\", \"created_at\": \"2026-01-03T00:00:00Z\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 12,
+          "said": "PushEvent",
+          "action": null,
+          "actor": null,
+          "repository": null,
+          "repository_id": null,
+          "ref": null,
+          "ref_kind": null,
+          "created": "2026-01-05T00:00:00Z"
+        },
+        {
+          "id": 11,
+          "said": "PushEvent",
+          "action": null,
+          "actor": null,
+          "repository": null,
+          "repository_id": null,
+          "ref": null,
+          "ref_kind": null,
+          "created": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": "\"2\"",
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "12",
+          "10",
+          "11",
+          "9"
+        ]
+      },
+      "asked": [
+        "https://api.github.com/orgs/acme/events?per_page=100"
+      ],
+      "conditional": [
+        [
+          "If-None-Match",
+          "\"1\""
+        ]
+      ]
+    }
+  }
+}

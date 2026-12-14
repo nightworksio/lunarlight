@@ -1,0 +1,37 @@
+{
+  "component": "forge",
+  "case": "poll/gitlab-alerts-of-no-project",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "alerts": {}
+    },
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": "2026-01-03T00:00:00Z",
+      "seen": [
+        "3"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"project\": null}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "cut": null,
+      "changed": null,
+      "cursor": null,
+      "asked": [
+        "https://gitlab.com/api/graphql"
+      ],
+      "conditional": []
+    }
+  }
+}

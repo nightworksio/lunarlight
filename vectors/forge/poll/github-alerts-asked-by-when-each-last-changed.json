@@ -1,0 +1,77 @@
+{
+  "component": "forge",
+  "case": "poll/github-alerts-asked-by-when-each-last-changed",
+  "input": {
+    "forge": "github",
+    "call": {
+      "alerts": {
+        "tool": "code_scanning"
+      }
+    },
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": null,
+      "mark": "2026-01-03T00:00:00Z",
+      "seen": [
+        "3"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"2\""
+          ]
+        ],
+        "body": "[{\"number\": 5, \"state\": \"open\", \"html_url\": \"https://github.com/acme/app/security/code-scanning/5\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-05T00:00:00Z\"}, {\"number\": 3, \"state\": \"open\", \"html_url\": \"https://github.com/acme/app/security/code-scanning/3\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-03T00:00:00Z\"}, {\"number\": 2, \"state\": \"open\", \"html_url\": \"https://github.com/acme/app/security/code-scanning/2\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "tool": "code_scanning",
+          "number": 5,
+          "state": "open",
+          "said": "open",
+          "severity": null,
+          "rule": null,
+          "summary": null,
+          "package": null,
+          "ecosystem": null,
+          "path": null,
+          "resolution": null,
+          "url": "https://github.com/acme/app/security/code-scanning/5",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-05T00:00:00Z",
+          "closed": null
+        }
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": "\"2\"",
+        "last_modified": null,
+        "mark": "1767571200000000000",
+        "seen": [
+          "5",
+          "3",
+          "2"
+        ]
+      },
+      "asked": [
+        "https://api.github.com/repos/acme/app/code-scanning/alerts?per_page=100&sort=updated&direction=desc"
+      ],
+      "conditional": [
+        [
+          "If-None-Match",
+          "\"1\""
+        ]
+      ]
+    }
+  }
+}
