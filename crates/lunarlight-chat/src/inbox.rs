@@ -15,7 +15,7 @@ use lunarlight_clock::Clock;
 use lunarlight_crypto::{JwkSet, Verifier};
 use lunarlight_http::Headers;
 use lunarlight_http::base::origin_of;
-use lunarlight_json::{Document, Limits, New, Node, Options, Value, parse_unique};
+use lunarlight_json::{Document, Limits, New, Node, Options, Value, parse_object};
 use lunarlight_secret::Secret;
 use lunarlight_webhook::openid::{BotFramework, IdToken, SERVICE_URL};
 use lunarlight_webhook::{Refused, Scheme, Verified, vendors};
@@ -634,17 +634,12 @@ pub(crate) fn user_id(id: &str) -> bool {
         && id.bytes().all(|byte| byte.is_ascii_graphic())
 }
 
-/// `body` read as one JSON document within `most` bytes and
-/// [`MOST_DELIVERY_DEPTH`], none of whose members is named twice.
+/// `body` read as one JSON object within `most` bytes and
+/// [`MOST_DELIVERY_DEPTH`], none of whose members is named twice: every
+/// delivery is an object whose members are read by name.
 pub(crate) fn document(body: &[u8], most: usize) -> Option<Document<'_>> {
-    if body.len() > most {
-        return None;
-    }
-    parse_unique(
-        std::str::from_utf8(body).ok()?,
-        &Options::new().limits(Limits::default().bytes(most).depth(MOST_DELIVERY_DEPTH)),
-    )
-    .ok()
+    let limits = Limits::default().bytes(most).depth(MOST_DELIVERY_DEPTH);
+    parse_object(body, &Options::new().limits(limits)).ok()
 }
 
 /// The member `name` of `node`, where it is a whole number.
