@@ -19,6 +19,7 @@ mod worker {
     use lunarlight_testkit::conformance::{
         Acts, Failure, Said, SocketPeer, StreamPeer, stream_conformance, websocket_conformance,
     };
+    use lunarlight_testkit::hosted;
     use send_wrapper::SendWrapper;
     use wasm_bindgen::prelude::*;
     use wasm_bindgen_futures::JsFuture;
@@ -261,10 +262,6 @@ mod worker {
         {
             failures.push(failed.to_string());
         }
-        if failures.is_empty() {
-            "it conforms".to_owned()
-        } else {
-            failures.join("\n")
-        }
+        hosted::said(failures.into_iter().map(Err::<(), String>))
     }
 }
