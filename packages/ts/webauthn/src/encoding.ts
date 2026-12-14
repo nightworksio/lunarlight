@@ -2,7 +2,13 @@
 // reads it: bytes in base64url, an AAGUID as the text of a UUID in lower case, an integer, a COSE
 // algorithm and a passkey's key.
 
-import { uuidBytes, uuidText } from '@nightworksio/lunarlight-bytes';
+import {
+    LEAST_I64,
+    MOST_I64,
+    MOST_U64,
+    uuidBytes,
+    uuidText,
+} from '@nightworksio/lunarlight-bytes';
 import {
     type Algorithm,
     type CoseKey,
@@ -52,10 +58,10 @@ export function coseKey(bytes: Uint8Array<ArrayBuffer>): CoseKey {
 }
 
 /** The least and the most an `i64` holds, which the Rust crate reads a signed integer as. */
-export const I64: readonly [bigint, bigint] = [-(2n ** 63n), 2n ** 63n - 1n];
+export const I64: readonly [bigint, bigint] = [LEAST_I64, MOST_I64];
 
 /** The least and the most a `u64` holds, which the Rust crate reads an unsigned integer as. */
-export const U64: readonly [bigint, bigint] = [0n, 2n ** 64n - 1n];
+export const U64: readonly [bigint, bigint] = [0n, MOST_U64];
 
 /**
  * `value` as an integer from `least` to `most`, where it is one: a `bigint`, as a JSON number written
