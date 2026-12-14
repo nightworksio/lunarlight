@@ -55,11 +55,9 @@ impl Passkeys {
     /// # Errors
     ///
     /// [`AuthRefusal::Setting`] where `name` is not a token.
-    pub fn cookie(self, name: &str) -> Result<Self, AuthRefusal> {
-        Ok(Self {
-            flow: self.flow.cookie(name)?,
-            ..self
-        })
+    pub fn cookie(mut self, name: &str) -> Result<Self, AuthRefusal> {
+        self.flow = self.flow.cookie(name)?;
+        Ok(self)
     }
 
     /// Its ceremonies kept `lasts` at most, in place of
