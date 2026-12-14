@@ -218,10 +218,10 @@ others are in [L1 values](l1.md).
   each part from the first taking the shortest run that lets the rest
   match, a version the whole run up to white space with a `v` before a
   digit left off; `to` is `None` where the pattern names no `{to}`. It
-  is matched as a `glob` over a name, its placeholders slots held to what
-  each takes, title and pattern lower-cased as ASCII, so its time is the
-  pattern's length times the title's, and the title's again for each
-  placeholder, however many `*` it holds. A pattern past
+  is matched as a `glob` over a name, the package a `?` and the `*` after
+  it and each version a word, title and pattern lower-cased as ASCII, so
+  its time is the pattern's length times the title's, however many `*`
+  it holds. A pattern past
   `MOST_PATTERN_BYTES`, 1024, is refused as `too_long`; then one that
   leaves a `{` open as `unclosed`, names another placeholder as
   `unknown`, names one twice as `repeated` or names no `{package}` as
