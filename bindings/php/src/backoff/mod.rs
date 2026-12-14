@@ -112,9 +112,10 @@ fn drawn(drawn: Option<i64>) -> PhpResult<Option<u16>> {
     drawn.map(draw).transpose()
 }
 
-/// `wait` in whole milliseconds. Every wait the crate answers here is no
-/// longer than one it was handed, so none is past [`MOST`]; one that were
-/// would be the most PHP holds.
+/// `wait` in whole milliseconds. The crate holds every wait it answers
+/// here to [`MOST`] where it was handed one no longer, as every wait PHP
+/// hands it is, so none is past it; one that were would be the most PHP
+/// holds.
 fn ms(wait: Duration) -> i64 {
     i64::try_from(wait.as_millis()).unwrap_or(i64::MAX)
 }
@@ -248,7 +249,8 @@ impl Jitter {
         i64::from(self.0.get())
     }
 
-    /// `wait` milliseconds, moved as `draw` says.
+    /// `wait` milliseconds, moved as `draw` says, and held to
+    /// `Backoff::MOST`.
     ///
     /// # Errors
     ///

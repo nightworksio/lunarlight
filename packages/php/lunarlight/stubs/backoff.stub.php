@@ -88,7 +88,7 @@ namespace Lunarlight\Backoff {
      * a wait alike for the same draw:
      *
      *     spread = wait × percent ÷ 100, rounded down
-     *     moved  = wait − spread + (2 × spread × draw) ÷ 65,536, rounded down
+     *     moved  = wait − spread + (2 × spread × draw) ÷ 65,536, rounded down, held to Backoff::MOST
      */
     final class Jitter
     {
@@ -110,7 +110,7 @@ namespace Lunarlight\Backoff {
         public static function percent(int $percent): ?self {}
 
         /**
-         * `wait` milliseconds, moved as `draw` says.
+         * `wait` milliseconds, moved as `draw` says, and held to {@see Backoff::MOST}.
          *
          * @throws ValueError where `wait` is below 0 or above {@see Backoff::MOST}, or `draw` is not
          *                    from 0 to 65,535
