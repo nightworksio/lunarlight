@@ -19,13 +19,14 @@ type Chomping = 'strip' | 'clip' | 'keep';
 
 /**
  * A block scalar's text so far, and what it has read past it: the line break that ended its last
- * content line, the empty lines after that, and whether that line began with white space.
+ * content line, the empty lines after that, and whether that line began with white space, which
+ * is unset until the first content line is read.
  */
 interface BlockText {
     text: string;
     leadingBreak: string;
     trailingBreaks: string;
-    leadingBlank: boolean;
+    leadingBlank?: boolean;
 }
 
 /** A literal or a folded scalar, in a block whose indentation is `blockIndent`. */
@@ -36,7 +37,6 @@ export function scanBlockScalar(cursor: Cursor, literal: boolean, blockIndent: n
         text: '',
         leadingBreak: '',
         trailingBreaks: '',
-        leadingBlank: false,
     };
     const input = cursor.input;
     // `|` or `>`
@@ -44,7 +44,7 @@ export function scanBlockScalar(cursor: Cursor, literal: boolean, blockIndent: n
     const [chomping, indent] = scanBlockScalarHeader(cursor, start, blockIndent, block);
     // The text ends with no content, as `- |+` does.
     if (input.nextIsZ()) {
-        const text = keptOfEmptyBlockScalar(cursor, start, chomping, block.trailingBreaks);
+        const text = keptOfEmptyBlockScalar(cursor, chomping, block.trailingBreaks);
         return { span: { start, end: cursor.mark }, type: { kind: 'Scalar', style, text } };
     }
     if (cursor.mark.col < indent && cursor.mark.col > blockIndent) {
@@ -97,9 +97,7 @@ function scanBlockScalarHeader(
         // While scanning a block scalar, did not find expected comment or line break.
         throw new ScanError(start);
     }
-    if (input.nextIsBreak()) {
-        cursor.skipBreak();
-    }
+    cursor.skipLinebreak();
     if (input.peek() === '\t') {
         // A block scalar content cannot start with a tab.
         throw new ScanError(start);
@@ -108,7 +106,7 @@ function scanBlockScalarHeader(
     if (increment === 0) {
         return [chomping, skipBlockScalarFirstLineIndent(cursor, blockIndent, block)];
     }
-    const indent = blockIndent >= 0 ? blockIndent + increment : increment;
+    const indent = Math.max(blockIndent, 0) + increment;
     skipBlockScalarIndent(cursor, indent, block);
     return [chomping, indent];
 }
@@ -134,19 +132,18 @@ function scanIndentationIndicator(cursor: Cursor, start: Marker): number {
 /**
  * The text of a block scalar with no content line. The line break that ends the header is no
  * content, so there is nothing to strip or clip. Kept, the breaks after the header stay, and a
- * last line of white space alone is a line.
+ * last line of white space alone is a line: the header's own line has ended, so a place past the
+ * first column is on such a line.
  */
 function keptOfEmptyBlockScalar(
     cursor: Cursor,
-    start: Marker,
     chomping: Chomping,
     trailingBreaks: string,
 ): string {
     if (chomping !== 'keep') {
         return '';
     }
-    const blank = trailingBreaks === '' && cursor.mark.line > start.line;
-    return blank && cursor.mark.col > 0 ? '\n' : trailingBreaks;
+    return trailingBreaks === '' && cursor.mark.col > 0 ? '\n' : trailingBreaks;
 }
 
 /**
@@ -180,7 +177,7 @@ function scanBlockScalarLine(
     if (!input.nextIsBreak()) {
         return;
     }
-    cursor.skipBreak();
+    cursor.skipLinebreak();
     skipBlockScalarIndent(cursor, indent, block);
     // A last line holding the whole indentation and ended by the end of the text is an empty
     // line.
@@ -203,7 +200,7 @@ function skipBlockScalarIndent(
         if (!cursor.input.nextIsBreak()) {
             return;
         }
-        cursor.skipBreak();
+        cursor.skipLinebreak();
         block.trailingBreaks += '\n';
     }
 }
@@ -226,12 +223,11 @@ function skipBlockScalarFirstLineIndent(
         if (!cursor.input.nextIsBreak()) {
             break;
         }
-        cursor.skipBreak();
+        cursor.skipLinebreak();
         block.trailingBreaks += '\n';
     }
     // At the top of a text, `|` and a first line that is not indented is indented 0.
-    const indent = Math.max(most, blockIndent + 1);
-    return blockIndent > 0 ? Math.max(indent, 1) : indent;
+    return Math.max(most, blockIndent + 1);
 }
 
 /**
@@ -270,7 +266,7 @@ function fold(folding: Folding, broken: boolean): void {
  * folded, and the blanks before it are dropped; the others are kept. A line is broken after it.
  */
 function skipScalarBreak(cursor: Cursor, folding: Folding, broken: boolean): true {
-    cursor.skipBreak();
+    cursor.skipLinebreak();
     if (broken) {
         folding.trailingBreaks += '\n';
     } else {
@@ -477,13 +473,12 @@ export function scanPlainScalar(cursor: Cursor, indent: number, inFlow: boolean)
 /**
  * Where a comment cuts a plain scalar off, at a comment or a document marker that ends it. A
  * comment after the scalar and white space, in a block, is refused once a next line would go on
- * with the scalar, which is not known yet.
+ * with the scalar, which is not known yet. White space is held only on a line of the scalar's own
+ * text, after it, so a comment on a line of its own and a document marker, which starts its line,
+ * cut nothing off.
  */
 function plainCutByComment(cursor: Cursor, folding: Folding, inFlow: boolean): Marker | undefined {
-    const comment = cursor.input.peek() === '#';
-    return comment && folding.text !== '' && folding.whitespaces !== '' && !inFlow
-        ? cursor.mark
-        : undefined;
+    return folding.whitespaces !== '' && !inFlow ? cursor.mark : undefined;
 }
 
 /**

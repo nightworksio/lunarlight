@@ -53,17 +53,13 @@ export class Cursor {
         this.leadingWhitespace = LINE_START;
     }
 
+    /**
+     * Skips a line break, `\r\n` as one. At the end of the text, where a directive or a block
+     * scalar's header may end, it moves the place one past it: nothing is read there, and a
+     * refusal there is at the end.
+     */
     skipLinebreak(): void {
         if (this.input.next2Are('\r', '\n')) {
-            this.skipBlank();
-            this.skipNl();
-        } else if (this.input.nextIsBreak()) {
-            this.skipNl();
-        }
-    }
-
-    skipBreak(): void {
-        if (this.input.peek() === '\r' && this.input.peekNth(1) === '\n') {
             this.skipBlank();
         }
         this.skipNl();
