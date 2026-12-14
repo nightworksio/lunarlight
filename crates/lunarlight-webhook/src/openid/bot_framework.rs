@@ -79,12 +79,6 @@ impl BotFramework {
         }
     }
 
-    /// The cloud that `name` names, as [`name`](Self::name) writes it.
-    #[must_use]
-    pub fn named(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|cloud| cloud.name() == name)
-    }
-
     /// The issuer each token names: the public cloud's from the
     /// authentication page ("Step 4"), and Azure Government's from
     /// <https://learn.microsoft.com/en-us/azure/bot-service/how-to-deploy-gov-cloud-high?view=azure-bot-service-4.0>,
@@ -209,6 +203,8 @@ impl BotFramework {
         rules.check(verifier, token.expose(), keys, clock).await
     }
 }
+
+lunarlight_named::named!(BotFramework);
 
 #[cfg(test)]
 mod tests;

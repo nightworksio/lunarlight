@@ -64,6 +64,11 @@ fn each_cloud_names_its_issuer_and_its_metadata() {
     assert_eq!(BotFramework::named("Public"), None);
     assert_eq!(BotFramework::named("us_government_dod"), None);
     assert_eq!(
+        BotFramework::nearest("us-government"),
+        Some(BotFramework::UsGovernment)
+    );
+    assert_eq!(BotFramework::nearest("private"), None);
+    assert_eq!(
         BotFramework::Public.issuer(),
         "https://api.botframework.com"
     );
