@@ -55,6 +55,15 @@ fn held(given: &Value) -> Secret {
     Secret::new(value.as_bytes(), given["name"].as_str())
 }
 
+/// The secret `given` names, carrying when it expires where it says.
+fn carried(given: &Value) -> Secret {
+    let secret = held(given);
+    match given.get("expires") {
+        Some(expires) => secret.with_expires(millis(expires)),
+        None => secret,
+    }
+}
+
 /// `secrets`, lent to a call.
 fn lent(secrets: &[Secret]) -> Vec<&Secret> {
     secrets.iter().collect()
@@ -144,7 +153,7 @@ fn learning(input: &Value) -> Result<Value, Failure> {
         let (what, given) = step.as_object().unwrap().iter().next().unwrap();
         answers.push(match what.as_str() {
             "keep" => {
-                learned.keep(&held(given))?;
+                learned.keep(&carried(given))?;
                 Value::Null
             }
             "keep_until" => {
@@ -157,7 +166,7 @@ fn learning(input: &Value) -> Result<Value, Failure> {
                 for piece in pieces.as_array_mut().unwrap() {
                     if let Some(secret) = piece.get_mut("secret") {
                         let place = secrets.len();
-                        secrets.push(held(secret));
+                        secrets.push(carried(secret));
                         *secret = json!(place);
                     }
                 }

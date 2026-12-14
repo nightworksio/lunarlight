@@ -564,6 +564,41 @@ fn a_value_is_let_go_by_the_clock_the_host_reads_or_tells() {
 }
 
 #[test]
+fn a_secret_that_carries_its_expiry_is_held_a_margin_past_it_kept_or_sent() {
+    let told = Told::new();
+    let learned = Learned::new("{}", 4, &[]).unwrap().told(&told);
+    told.set(0.0);
+    learned
+        .keep(&secret("hunter2", Some("KEPT")).with_expires(60_000.0))
+        .unwrap();
+    let minted = secret("swordfish", None).with_expires(60_000.0);
+    let sent = r#"[{ "plain": "Bearer " }, { "secret": 0 }]"#;
+    learned.sent(sent, &[&minted]).unwrap();
+    let said = |learned: &Learned| learned.redactor().unwrap().text("hunter2 swordfish");
+    told.set(660_000.0);
+    assert!(said(&learned).contains(r#""text":"[REDACTED] [REDACTED]""#));
+    told.set(660_001.0);
+    assert!(
+        said(&learned).contains(r#""text":"hunter2 swordfish""#),
+        "both expired"
+    );
+    // An expiry that cannot be read is the last instant there is.
+    let unread = secret("hunter2", None).with_expires(f64::NAN);
+    learned.keep(&unread).unwrap();
+    told.set(1e15);
+    assert!(said(&learned).contains("[REDACTED]"));
+    assert!(
+        !unread.same(&secret("hunter2", None)),
+        "the expiry is a part of it"
+    );
+    assert_eq!(
+        unread.text().unwrap().expires(),
+        Some(Timestamp::MAX),
+        "and crosses into a text"
+    );
+}
+
+#[test]
 fn a_duration_and_an_instant_are_read_as_the_host_gives_them() {
     assert_eq!(seconds(60.0).unwrap(), SignedDuration::from_mins(1));
     assert_eq!(seconds(0.001).unwrap(), SignedDuration::from_millis(1));

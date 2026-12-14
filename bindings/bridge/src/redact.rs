@@ -54,7 +54,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::failure::{Failure, read, written};
-use crate::secret::{Secret, Written, text, whole};
+use crate::secret::{Secret, Written, instant, text, whole};
 
 /// What stands in place of what is removed, unless the rules name another:
 /// the marker of `lunarlight-secret`, as the engine's own default is.
@@ -710,7 +710,8 @@ impl Learned {
     }
 
     /// The secret `secret`, reported under its name, held for as long as
-    /// the process runs.
+    /// the process runs, or as [`Learned::keep_until`] holds it where it
+    /// carries when it expires.
     ///
     /// # Errors
     ///
@@ -737,7 +738,8 @@ impl Learned {
     /// Every secret of the text `text` held until it can no longer be
     /// valid: a text as the `secret` module writes one, its pieces
     /// `{ "plain": text }` and `{ "secret": <place> }`, each secret the one
-    /// at its place in `secrets`.
+    /// at its place in `secrets`. One that carries when it expires is held
+    /// as [`Learned::keep_until`] holds it, any other for the time retained.
     ///
     /// # Errors
     ///
@@ -844,25 +846,6 @@ fn seconds(seconds: f64) -> Result<SignedDuration, Failure> {
             "the seconds are no duration: not a number, or past what one holds",
         )
     })
-}
-
-/// The instant `millis` milliseconds after the Unix epoch, as a host's
-/// date gives it, or the first or the last there is where it is before or
-/// after every one. An invalid date's time, `NaN`, is `unread`: what is safe
-/// depends on what the instant is for.
-#[must_use]
-fn instant(millis: f64, unread: Timestamp) -> Timestamp {
-    if millis.is_nan() {
-        return unread;
-    }
-    SignedDuration::try_from_secs_f64(millis / 1000.0)
-        .ok()
-        .and_then(|since| Timestamp::UNIX_EPOCH.checked_add(since).ok())
-        .unwrap_or(if millis < 0.0 {
-            Timestamp::MIN
-        } else {
-            Timestamp::MAX
-        })
 }
 
 /// `value` in the spelling named `spelling`.

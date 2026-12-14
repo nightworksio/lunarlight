@@ -75,7 +75,11 @@ redact = [
   "dep:lunarlight-secret",
 ]
 problem = ["dep:lunarlight-problem"]
-secret = ["dep:lunarlight-secret"]
+secret = [
+  # When a secret expires, which a host hands as a date's milliseconds.
+  "dep:jiff",
+  "dep:lunarlight-secret",
+]
 statement = ["dep:lunarlight-statement"]
 webhook = [
   # A key, a token and what a token is checked against are secret handles.

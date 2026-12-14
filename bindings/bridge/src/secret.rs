@@ -23,9 +23,12 @@
 //!
 //! A secret is bytes, as a key that is no text is; its name, which is shown
 //! wherever its value would be, is text. A text that holds a secret takes
-//! one whose value is UTF-8.
+//! one whose value is UTF-8. When it expires, where it carries that, is no
+//! secret, and crosses as a host's date gives it.
 
 use std::fmt;
+
+use jiff::{SignedDuration, Timestamp};
 
 #[cfg(any(
     feature = "doctor",
@@ -67,6 +70,15 @@ impl Secret {
         Self(lunarlight_secret::Secret::named_if(name, value))
     }
 
+    /// The same secret, which expires `expires` milliseconds after the
+    /// Unix epoch, as a host's date gives them. An invalid date's time,
+    /// `NaN`, is the last instant there is: a secret is not taken for one
+    /// that stopped being good by a date that cannot be read.
+    #[must_use]
+    pub fn with_expires(self, expires: f64) -> Self {
+        Self(self.0.with_expires(instant(expires, Timestamp::MAX)))
+    }
+
     /// What the configuration calls it, where it has a name.
     #[must_use]
     pub fn name(&self) -> Option<&str> {
@@ -88,15 +100,15 @@ impl Secret {
         self.0.redacted()
     }
 
-    /// Whether `other` has the same name and the same value. The values are
-    /// compared in time that does not depend on where they differ, so the
-    /// time taken says nothing of either.
+    /// Whether `other` has the same name, the same value and the same
+    /// expiry. The values are compared in time that does not depend on where
+    /// they differ, so the time taken says nothing of either.
     #[must_use]
     pub fn same(&self, other: &Self) -> bool {
         self == other
     }
 
-    /// The secret as one held in a text, with its name.
+    /// The secret as one held in a text, with its name and when it expires.
     ///
     /// # Errors
     ///
@@ -111,8 +123,31 @@ impl Secret {
     pub(crate) fn text(&self) -> Result<lunarlight_secret::Secret<String>, Failure> {
         let value = std::str::from_utf8(self.expose())
             .map_err(|_| Failure::new(Failure::REQUEST, "a secret held in a text is not UTF-8"))?;
-        Ok(lunarlight_secret::Secret::named_if(self.name(), value))
+        let text = lunarlight_secret::Secret::named_if(self.name(), value);
+        Ok(match self.0.expires() {
+            Some(expires) => text.with_expires(expires),
+            None => text,
+        })
     }
+}
+
+/// The instant `millis` milliseconds after the Unix epoch, as a host's
+/// date gives it, or the first or the last there is where it is before or
+/// after every one. An invalid date's time, `NaN`, is `unread`: what is safe
+/// depends on what the instant is for.
+#[must_use]
+pub(crate) fn instant(millis: f64, unread: Timestamp) -> Timestamp {
+    if millis.is_nan() {
+        return unread;
+    }
+    SignedDuration::try_from_secs_f64(millis / 1000.0)
+        .ok()
+        .and_then(|since| Timestamp::UNIX_EPOCH.checked_add(since).ok())
+        .unwrap_or(if millis < 0.0 {
+            Timestamp::MIN
+        } else {
+            Timestamp::MAX
+        })
 }
 
 /// The redaction, as the secret's own `Debug` writes it.
