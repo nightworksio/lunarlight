@@ -9,7 +9,10 @@ const SIGNER: &str = "gTpcK3EMMRNeQNLkXRZKX44sFrKwoCQyVX4bG3ELMK0";
 
 /// The input of the vector at `path` under `vectors/webauthn/android-attest/`.
 fn input(path: &str) -> Value {
-    let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/webauthn/android-attest");
+    let directory = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../vectors/webauthn/android-attest"
+    );
     let vectors = lunarlight_testkit::vectors::read(directory).unwrap();
     let (_, json) = vectors.iter().find(|(case, _)| case == path).unwrap();
     serde_json::from_str::<Value>(json).unwrap()["input"].clone()
@@ -29,7 +32,12 @@ fn app() -> AndroidApp {
 /// What the vector at `path` answers when it is checked by `check`.
 fn attested(check: &AndroidAttest, path: &str) -> Result<AndroidAttested, Error> {
     let input = input(path);
-    let chain: Vec<Vec<u8>> = input["chain"].as_array().unwrap().iter().map(bytes).collect();
+    let chain: Vec<Vec<u8>> = input["chain"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(bytes)
+        .collect();
     let now = Timestamp::from_second(input["now"].as_i64().unwrap()).unwrap();
     run(check.attest(&verifier(), &chain, &bytes(&input["challenge"]), now))
 }
@@ -43,7 +51,10 @@ fn made_root() -> Certificate {
 
 #[test]
 fn a_made_key_is_taken_and_answered() {
-    let check = AndroidAttest::builder(app()).roots(&[made_root()]).build().unwrap();
+    let check = AndroidAttest::builder(app())
+        .roots(&[made_root()])
+        .build()
+        .unwrap();
     let taken = attested(&check, "attestation/made/taken").unwrap();
     assert_eq!(
         (taken.package(), taken.version(), taken.security_level()),
@@ -99,7 +110,10 @@ fn a_check_is_built_where_its_configuration_holds() {
         r#"{{"apps":[{{"package":"com.example.app","signatures":["{SIGNER}"]}}],"trust_unlocked_or_unverified_devices":true}}"#
     );
     let trusted = AndroidAttest::builder(app()).trust_unlocked_or_unverified_devices();
-    assert_eq!(AndroidAttest::from_json(trusting.as_bytes()), trusted.build());
+    assert_eq!(
+        AndroidAttest::from_json(trusting.as_bytes()),
+        trusted.build()
+    );
     let unsure = trusting.replace("true", "1");
     assert_eq!(
         AndroidAttest::from_json(unsure.as_bytes()).map_err(|error| error.reason()),
@@ -108,10 +122,19 @@ fn a_check_is_built_where_its_configuration_holds() {
     assert_eq!(strict.roots(), [root()]);
     assert_eq!(strict.status_list(), Some(&listed));
     let built = |builder: AndroidAttestBuilder| builder.build().map_err(|error| error.reason());
-    assert_eq!(built(AndroidAttest::builder(app()).app(app())), Err(Kind::AndroidApps));
+    assert_eq!(
+        built(AndroidAttest::builder(app()).app(app())),
+        Err(Kind::AndroidApps)
+    );
     let unsigned = AndroidApp::new("com.example.other", &[]);
-    assert_eq!(built(AndroidAttest::builder(app()).app(unsigned)), Err(Kind::AndroidApps));
-    assert_eq!(built(AndroidAttest::builder(app()).roots(&[])), Err(Kind::Roots));
+    assert_eq!(
+        built(AndroidAttest::builder(app()).app(unsigned)),
+        Err(Kind::AndroidApps)
+    );
+    assert_eq!(
+        built(AndroidAttest::builder(app()).roots(&[])),
+        Err(Kind::Roots)
+    );
     assert_eq!(
         built(AndroidAttest::builder(app()).roots(&[root(), root()])),
         Err(Kind::Roots)
@@ -126,7 +149,12 @@ fn root_of(written: &str) -> Certificate {
 #[test]
 fn an_app_is_a_package_name_and_its_signing_certificates() {
     let signer = [7; 32];
-    for package in ["com.example.app", "a.b", "Com.Example9.App_1", "org.example_2.app"] {
+    for package in [
+        "com.example.app",
+        "a.b",
+        "Com.Example9.App_1",
+        "org.example_2.app",
+    ] {
         assert!(AndroidApp::new(package, &[signer]).holds(), "{package}");
     }
     for package in [
@@ -146,7 +174,10 @@ fn an_app_is_a_package_name_and_its_signing_certificates() {
     assert!(!AndroidApp::new("com.example", &[signer, signer]).holds());
     assert!(AndroidApp::new("com.example", &[signer, [8; 32]]).holds());
     let app = app();
-    assert_eq!((app.package(), app.signatures().len()), ("com.example.app", 1));
+    assert_eq!(
+        (app.package(), app.signatures().len()),
+        ("com.example.app", 1)
+    );
     assert_eq!(encode_base64url(&app.signatures()[0]), SIGNER);
 }
 
@@ -157,15 +188,21 @@ fn a_security_level_is_named_and_ordered() {
         ["software", "trusted_environment", "strong_box"]
     );
     assert_eq!(SecurityLevel::default(), SecurityLevel::TrustedEnvironment);
-    assert_eq!([0, 1, 2, 3].map(SecurityLevel::numbered), [
-        SecurityLevel::Software,
-        SecurityLevel::TrustedEnvironment,
-        SecurityLevel::StrongBox,
-        SecurityLevel::StrongBox,
-    ]);
+    assert_eq!(
+        [0, 1, 2, 3].map(SecurityLevel::numbered),
+        [
+            SecurityLevel::Software,
+            SecurityLevel::TrustedEnvironment,
+            SecurityLevel::StrongBox,
+            SecurityLevel::StrongBox,
+        ]
+    );
     assert!(SecurityLevel::Software < SecurityLevel::TrustedEnvironment);
     assert!(SecurityLevel::TrustedEnvironment < SecurityLevel::StrongBox);
-    assert_eq!(SecurityLevel::named("strong_box"), Some(SecurityLevel::StrongBox));
+    assert_eq!(
+        SecurityLevel::named("strong_box"),
+        Some(SecurityLevel::StrongBox)
+    );
 }
 
 #[test]
@@ -175,7 +212,10 @@ fn a_version_code_is_one_to_eight_bytes_in_two_s_complement() {
     assert_eq!(version_code(&[42]), Some(42));
     assert_eq!(version_code(&[0xff]), Some(-1));
     assert_eq!(version_code(&[0x00, 0x80]), Some(128));
-    assert_eq!(version_code(&[0x80; 8]), Some(i64::from_be_bytes([0x80; 8])));
+    assert_eq!(
+        version_code(&[0x80; 8]),
+        Some(i64::from_be_bytes([0x80; 8]))
+    );
     assert_eq!(
         version_code(&[0x7f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]),
         Some(i64::MAX)

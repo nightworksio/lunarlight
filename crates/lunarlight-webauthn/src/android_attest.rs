@@ -53,9 +53,7 @@ use serde_json::{Map, Value};
 
 use crate::attestation::{Description, KEY_DESCRIPTION, Trust, X5c, certificates, rooted};
 use crate::error::{Error, Kind};
-use crate::party::{
-    Keystore, MOST_CONFIGURATION_BYTES, Unrooted, listed_once, root, texts,
-};
+use crate::party::{Keystore, MOST_CONFIGURATION_BYTES, Unrooted, listed_once, root, texts};
 use crate::status::StatusList;
 
 /// Google's roots of Android's key attestation, as Google publishes them at
@@ -161,7 +159,9 @@ impl AndroidApp {
         let parts = self.package.split('.');
         parts.clone().count() >= 2
             && parts.clone().all(|part| {
-                part.bytes().next().is_some_and(|first| first.is_ascii_alphabetic())
+                part.bytes()
+                    .next()
+                    .is_some_and(|first| first.is_ascii_alphabetic())
                     && part
                         .bytes()
                         .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
@@ -269,7 +269,8 @@ impl AndroidAttest {
         };
         if let Some(value) = members.get("security_level") {
             let name = value.as_str().ok_or(Kind::Configuration)?;
-            builder = builder.security_level(SecurityLevel::named(name).ok_or(Kind::Configuration)?);
+            builder =
+                builder.security_level(SecurityLevel::named(name).ok_or(Kind::Configuration)?);
         }
         if let Some(value) = members.get("trust_unlocked_or_unverified_devices") {
             builder.trust_unlocked_or_unverified_devices =
@@ -524,7 +525,10 @@ impl AndroidAttested {
 /// The app a configuration's object `members` describes: a `package`, a
 /// text, and its `signatures`, a list of texts, each 32 bytes in base64url.
 fn app_of(members: &Map<String, Value>) -> Result<AndroidApp, Error> {
-    if members.keys().any(|name| !APP_MEMBERS.contains(&name.as_str())) {
+    if members
+        .keys()
+        .any(|name| !APP_MEMBERS.contains(&name.as_str()))
+    {
         return Err(Kind::Configuration.into());
     }
     let package = members
@@ -580,10 +584,11 @@ impl<'a> Application<'a> {
         let package = app.package.as_bytes();
         let (_, version) = self.packages.iter().find(|(name, _)| *name == package)?;
         let signed = !self.digests.is_empty()
-            && self
-                .digests
-                .iter()
-                .all(|digest| app.signatures.iter().any(|signature| signature[..] == **digest));
+            && self.digests.iter().all(|digest| {
+                app.signatures
+                    .iter()
+                    .any(|signature| signature[..] == **digest)
+            });
         signed.then_some(*version)
     }
 }

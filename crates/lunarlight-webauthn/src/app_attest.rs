@@ -391,7 +391,15 @@ impl AppAttest {
         let launched = Launched::read(data.extensions())?;
         let nonce = Digest::of([auth_data.as_slice(), client_data_hash].concat());
         let algorithm = Algorithm::EcdsaP256Sha256;
-        if !holds(verifier, algorithm, key.public_key(), nonce.as_bytes(), &signature).await? {
+        if !holds(
+            verifier,
+            algorithm,
+            key.public_key(),
+            nonce.as_bytes(),
+            &signature,
+        )
+        .await?
+        {
             return Err(Kind::Signature.into());
         }
         let taken = self.app_ids.iter().any(|app_id| app_id == key.app_id());

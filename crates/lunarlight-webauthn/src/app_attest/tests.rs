@@ -20,7 +20,10 @@ fn bytes(input: &Value, name: &str) -> Vec<u8> {
 /// The input of the vector at `path` under `vectors/webauthn/app-attest/`,
 /// read as the test runs, as the vectors' runner reads it.
 fn input(path: &str) -> Value {
-    let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/webauthn/app-attest");
+    let directory = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../vectors/webauthn/app-attest"
+    );
     let vectors = lunarlight_testkit::vectors::read(directory).unwrap();
     let (_, json) = vectors.iter().find(|(case, _)| case == path).unwrap();
     serde_json::from_str::<Value>(json).unwrap()["input"].clone()
@@ -32,14 +35,15 @@ fn at(second: i64) -> Timestamp {
 }
 
 /// Apple's sample checked by `check` with `key_id` and `hash` at `now`.
-fn sample(
-    check: &AppAttest,
-    key_id: &[u8],
-    hash: &[u8],
-    now: i64,
-) -> Result<AppAttested, Error> {
+fn sample(check: &AppAttest, key_id: &[u8], hash: &[u8], now: i64) -> Result<AppAttested, Error> {
     let input = input(SAMPLE);
-    run(check.attest(&verifier(), key_id, &bytes(&input, "attestation"), hash, at(now)))
+    run(check.attest(
+        &verifier(),
+        key_id,
+        &bytes(&input, "attestation"),
+        hash,
+        at(now),
+    ))
 }
 
 /// The kind Apple's sample is refused with by `check`, with `key_id` and
@@ -56,8 +60,13 @@ fn sample_key_id() -> Vec<u8> {
 #[test]
 fn apple_s_sample_is_taken_and_answers_its_key() {
     let check = AppAttest::builder(APP).build().unwrap();
-    let attested = sample(&check, &sample_key_id(), b"example_server_challenge", 1_776_800_000)
-        .unwrap();
+    let attested = sample(
+        &check,
+        &sample_key_id(),
+        b"example_server_challenge",
+        1_776_800_000,
+    )
+    .unwrap();
     assert_eq!(attested.key().key_id()[..], sample_key_id()[..]);
     assert_eq!(attested.key().app_id(), APP);
     assert_eq!(attested.key().environment(), Environment::Production);
@@ -83,13 +92,18 @@ fn apple_s_sample_is_refused_by_the_first_check_it_fails() {
     assert_eq!(refused(&elsewhere, &id, hash, 1_776_800_000), Kind::NoRoot);
     assert_eq!(refused(&check, &id, b"another", 1_776_800_000), Kind::Nonce);
     assert_eq!(refused(&check, &id[..31], hash, 1_776_800_000), Kind::KeyId);
-    let other = AppAttest::builder("ABCDE12345.org.example.other").build().unwrap();
+    let other = AppAttest::builder("ABCDE12345.org.example.other")
+        .build()
+        .unwrap();
     assert_eq!(refused(&other, &id, hash, 1_776_800_000), Kind::RpIdHash);
     let developing = AppAttest::builder(APP)
         .environments(&[Environment::Development])
         .build()
         .unwrap();
-    assert_eq!(refused(&developing, &id, hash, 1_776_800_000), Kind::Environment);
+    assert_eq!(
+        refused(&developing, &id, hash, 1_776_800_000),
+        Kind::Environment
+    );
     let either = AppAttest::builder("ABCDE12345.org.example.other")
         .app_id(APP)
         .environments(&[Environment::Development, Environment::Production])
@@ -149,7 +163,8 @@ fn an_attestation_is_an_app_attest_object_with_a_chain_and_a_receipt() {
 /// The certificates and the receipt the statement `written` holds, or the
 /// kind it is refused with.
 fn read_statement(written: &[u8]) -> Result<(Vec<Vec<u8>>, Vec<u8>), Kind> {
-    let document = Document::read(written, Limits::new()).map_err(|_| Kind::AttestationStatement)?;
+    let document =
+        Document::read(written, Limits::new()).map_err(|_| Kind::AttestationStatement)?;
     let (x5c, receipt) = statement(&document.root()).map_err(|error| error.reason())?;
     let chain = std::iter::once(x5c.own).chain(x5c.above);
     Ok((chain.map(<[u8]>::to_vec).collect(), receipt.to_vec()))
@@ -269,7 +284,10 @@ fn a_check_is_built_where_its_configuration_holds() {
     );
     let mine = AppAttest::builder(APP).roots(&[root()]).build().unwrap();
     assert_eq!(mine.roots(), [root()]);
-    let long = format!(r#"{{"app_ids":["{}"]}}"#, "a".repeat(MOST_CONFIGURATION_BYTES));
+    let long = format!(
+        r#"{{"app_ids":["{}"]}}"#,
+        "a".repeat(MOST_CONFIGURATION_BYTES)
+    );
     assert_eq!(
         AppAttest::from_json(long.as_bytes()).map_err(|error| error.reason()),
         Err(Kind::Configuration)
@@ -288,8 +306,14 @@ fn root_or(written: &str) -> Result<Certificate, Error> {
 
 #[test]
 fn a_root_is_a_certificate_in_base64_with_its_padding() {
-    assert_eq!(root_or("AAAA").map_err(|error| error.reason()), Err(Kind::Roots));
-    assert_eq!(root_or("A").map_err(|error| error.reason()), Err(Kind::Roots));
+    assert_eq!(
+        root_or("AAAA").map_err(|error| error.reason()),
+        Err(Kind::Roots)
+    );
+    assert_eq!(
+        root_or("A").map_err(|error| error.reason()),
+        Err(Kind::Roots)
+    );
     assert!(root_or(APP_ATTESTATION_ROOT).is_ok());
 }
 
@@ -333,7 +357,10 @@ fn an_environment_is_named_and_named_by_its_aaguid() {
         Environment::ALL.map(Environment::name),
         ["production", "development"]
     );
-    assert_eq!(Environment::named("development"), Some(Environment::Development));
+    assert_eq!(
+        Environment::named("development"),
+        Some(Environment::Development)
+    );
     assert_eq!(Environment::Production.aaguid(), b"appattest\0\0\0\0\0\0\0");
     assert_eq!(Environment::Development.aaguid(), b"appattestdevelop");
 }
@@ -346,7 +373,10 @@ fn a_key_is_written_and_read_back_as_itself() {
     assert_eq!(key.to_json(), written);
     assert_eq!(key.counted(7).counter(), 7);
     assert_eq!(key.counted(7).key_id(), key.key_id());
-    assert_eq!(*key.key_id(), *Digest::of(&bytes_of(written, "key")).as_bytes());
+    assert_eq!(
+        *key.key_id(),
+        *Digest::of(&bytes_of(written, "key")).as_bytes()
+    );
     let long = format!(
         r#"{{"note":"{}",{}"#,
         "a".repeat(crate::MOST_RECORD_BYTES),

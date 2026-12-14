@@ -103,14 +103,21 @@ fn a_phone_booted_verified_where_its_hardware_says_it_is_locked_and_verified() {
     assert_eq!(booted("", &root_of_trust("01", "00")), Some(true));
     assert_eq!(booted("", &root_of_trust("00", "00")), Some(false));
     for state in ["01", "02", "03"] {
-        assert_eq!(booted("", &root_of_trust("ff", state)), Some(false), "{state}");
+        assert_eq!(
+            booted("", &root_of_trust("ff", state)),
+            Some(false),
+            "{state}"
+        );
     }
     // The operating system's word is not taken, and no word is no boot
     // verified.
     assert_eq!(booted(&locked, SIGNS), Some(false));
     assert_eq!(booted("", SIGNS), Some(false));
     // The hash of the boot a later version adds is passed over.
-    assert_eq!(booted("", "bf85400e300c040200000101ff0a01000400"), Some(true));
+    assert_eq!(
+        booted("", "bf85400e300c040200000101ff0a01000400"),
+        Some(true)
+    );
     // Written twice, or otherwise than it is read, it refuses the list:
     // a flag or a state of two bytes, no state, a set, a flag that is a
     // number, and a field after the sequence.

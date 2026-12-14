@@ -119,8 +119,8 @@ mod runner {
     use lunarlight_testkit::vectors::{self, Vector, unhex};
     use lunarlight_testkit::{FakeRandom, answered};
     use lunarlight_webauthn::{
-        AndroidAttest, AppAttest, AppKey, AuthenticationResponse, Ceremony, CredentialRecord, Error,
-        RegistrationResponse, RelyingParty, User,
+        AndroidAttest, AppAttest, AppKey, AuthenticationResponse, Ceremony, CredentialRecord,
+        Error, RegistrationResponse, RelyingParty, User,
     };
     use serde_json::{Value as Json, json};
 
@@ -266,13 +266,9 @@ mod runner {
             .map(|certificate| lunarlight_crypto::decode_base64url(text(certificate)).unwrap())
             .collect();
         let verifier = RustCrypto::verifying();
-        let attested = answered(check.attest(
-            &verifier,
-            &chain,
-            &bytes(input, "challenge"),
-            now(input),
-        ))
-        .unwrap()?;
+        let attested =
+            answered(check.attest(&verifier, &chain, &bytes(input, "challenge"), now(input)))
+                .unwrap()?;
         Ok(json!({
             "key": lunarlight_crypto::encode_base64url(&attested.key().to_spki()),
             "package": attested.package(),
@@ -283,8 +279,10 @@ mod runner {
 
     fn android_attest_case(case: &str, input: &Json) -> Result<Json, Error> {
         match case.split('/').nth(1) {
-            Some("configuration") => AndroidAttest::from_json(text(&input["configuration"]).as_bytes())
-                .map(|_| json!(true)),
+            Some("configuration") => {
+                AndroidAttest::from_json(text(&input["configuration"]).as_bytes())
+                    .map(|_| json!(true))
+            }
             Some("attestation") => android_attestation(input),
             _ => panic!("a case the runner does not know: {case}"),
         }

@@ -194,7 +194,11 @@ impl<'a> Description<'a> {
     /// operating system's and the hardware's, in that order: an
     /// `OCTET STRING` holding the app's `AttestationApplicationId`.
     pub(crate) fn applications(&self) -> Vec<&'a [u8]> {
-        [&self.software.applications[..], &self.hardware.applications[..]].concat()
+        [
+            &self.software.applications[..],
+            &self.hardware.applications[..],
+        ]
+        .concat()
     }
 
     /// Whether the key is kept and was attested in the phone's secure

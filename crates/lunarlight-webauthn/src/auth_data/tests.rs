@@ -119,11 +119,18 @@ fn app_attest_s_data_has_its_extensions_read_wherever_bytes_follow() {
     // are none; and what follows must be extensions.
     let flagged = [fixed(0xc0), attested(2, &key), extensions.clone()].concat();
     assert_eq!(
-        AuthenticatorData::read_unflagged(&flagged).unwrap().extensions(),
+        AuthenticatorData::read_unflagged(&flagged)
+            .unwrap()
+            .extensions(),
         Some(&extensions[..])
     );
     let bare = [fixed(0x40), attested(2, &key)].concat();
-    assert_eq!(AuthenticatorData::read_unflagged(&bare).unwrap().extensions(), None);
+    assert_eq!(
+        AuthenticatorData::read_unflagged(&bare)
+            .unwrap()
+            .extensions(),
+        None
+    );
     let flagged_bare = [fixed(0xc0), attested(2, &key)].concat();
     assert!(AuthenticatorData::read_unflagged(&flagged_bare).is_err());
     let listed = [fixed(0x40), attested(2, &key), hex("8100")].concat();
@@ -132,7 +139,9 @@ fn app_attest_s_data_has_its_extensions_read_wherever_bytes_follow() {
     assert!(AuthenticatorData::read_unflagged(&numbered).is_err());
     let fixed_alone = fixed(0x00);
     assert_eq!(
-        AuthenticatorData::read_unflagged(&fixed_alone).unwrap().extensions(),
+        AuthenticatorData::read_unflagged(&fixed_alone)
+            .unwrap()
+            .extensions(),
         None
     );
 }

@@ -122,7 +122,10 @@ impl AppKey {
 
 /// The key `members` write, where each is of its type and they agree.
 fn read(members: &Map<String, Value>) -> Option<AppKey> {
-    let app_id = members.get("app_id")?.as_str().filter(|app_id| is_app_id(app_id))?;
+    let app_id = members
+        .get("app_id")?
+        .as_str()
+        .filter(|app_id| is_app_id(app_id))?;
     let counter = u32::try_from(members.get("counter")?.as_u64()?).ok()?;
     let environment = Environment::named(members.get("environment")?.as_str()?)?;
     let written = decode_base64url(members.get("key")?.as_str()?)?;
