@@ -108,6 +108,21 @@ others are in [L1 values](l1.md).
   writes it pretty.
 - `Pointer` (RFC 6901), read within `Limits`, and resolved by
   `Document::pointed`.
+- `rpc` is JSON-RPC, 2.0 and 1.0: `Call` and `Reply` write a call, by
+  position or by name, and a result or a `Failure` (the five standard
+  ones named), `batch` puts several in one array, and `requests` and
+  `answers` read what a server received and what a client was answered,
+  one envelope or a batch, each on its own. An envelope is refused,
+  `Invalid` with its `Flaw`, its byte and the id a reply repeats, for a
+  key written twice, a `jsonrpc` other than `"2.0"`, a method that is no
+  string, params that are no array (or, in 2.0, object), an id that is no
+  string, number or null, an answer that is not a result or an error
+  alone, and, in 2.0, an error without an integer code within ±(2⁵³ − 1)
+  and a string message; an empty batch is one invalid envelope. A 1.0
+  call has an id, `null` for a notification, and a 1.0 answer holds the
+  one of `result` and `error` that is not `null`. Params, results and
+  data are the document's own nodes. It is a module of `json` since it
+  needs nothing else, and `http` is in the same layer.
 - With the `serde` feature, `strict` reads JSON through serde into a
   caller's types as `serde_json` does, a struct, at any depth, from an
   object alone, so a reader in Rust refuses the array its twins refuse.
@@ -115,7 +130,8 @@ others are in [L1 values](l1.md).
   bytes, a key written twice noticed and the same refusals by the same
   kinds, writes `quoted`, `compact` and `indented` as `quoted`,
   `New::compact` and `New::indented` do, and edits as the crate does, half
-  a surrogate pair written as U+FFFD; the canonical form is Rust's.
+  a surrogate pair written as U+FFFD, and writes and reads JSON-RPC as
+  `rpc` does; the canonical form is Rust's.
   The packages that read a stranger's JSON (`oauth`, `gateway`,
   `activitypub`, `forge`) read it with it. `Node::duration` reads a
   number as a span of time in seconds or milliseconds, in decimal as it
