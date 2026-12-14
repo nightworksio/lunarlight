@@ -36,8 +36,11 @@ an insert a unique key refuses. A store that raises refuses the delivery as
 issuer's published keys. `check_id_token` checks an ID token against the
 rules you state, issuers, audiences, nonce, hashes, algorithms and claims,
 and `screen_id_token` holds it to them with no key, for a caller that
-fetches the issuer's keys for each token. `sign` writes the headers that
-sign a delivery as its vendor would, with a `Key` or a `PrivateKey`.
+fetches the issuer's keys for each token. `check_bot_framework` checks
+the token Microsoft's Bot Framework sends with an activity to your bot,
+under the rules of its cloud, with the keys of the framework's set
+endorsed for the channel, such as `msteams`. `sign` writes the headers
+that sign a delivery as its vendor would, with a `Key` or a `PrivateKey`.
 
 A refusal raises `Refused`, by a `Reason` every language shares, with
 `what` it is about and the `Timing` that is not accepted; a delivery that

@@ -10,7 +10,9 @@ clock, and answers what is :class:`Verified`; :meth:`Verified.once`
 accepts it once, asking the caller's :class:`Seen` store whether it has
 seen it. :func:`verify_token` checks a token pushed to the caller, such as
 Google's, :func:`check_id_token` an ID token against the rules the caller
-states, and :func:`sign` writes the headers that sign a delivery. A
+states, :func:`check_bot_framework` the token Microsoft's Bot Framework
+sends with an activity under the framework's rules, and :func:`sign`
+writes the headers that sign a delivery. A
 refusal is :class:`Refused`, by a :class:`Reason` every language shares.
 
 A key is held as a :class:`~lunarlight.secret.Secret`, so nothing prints
@@ -44,6 +46,7 @@ __all__ = [
     "Timing",
     "Unsigned",
     "Verified",
+    "check_bot_framework",
     "check_id_token",
     "check_jwks",
     "is_token_algorithm",
@@ -514,7 +517,7 @@ class IdToken:
     __slots__ = ("_native", "_said")
 
     def __init__(self) -> None:
-        raise TypeError("an IdToken is made by check_id_token")
+        raise TypeError("an IdToken is made by check_id_token or check_bot_framework")
 
     @classmethod
     def _of(cls, held: Any) -> IdToken:
@@ -673,6 +676,40 @@ def screen_id_token(
     except Failure as failure:
         raise _refused(failure) from None
     return Screened(screened["issuer"], screened.get("key_id"))
+
+
+def check_bot_framework(
+    *,
+    headers: Iterable[tuple[str, str]],
+    jwks: Mapping[str, Any] | str | bytes | None,
+    app_id: str,
+    channel: str,
+    now: datetime | str,
+    cloud: str | None = None,
+) -> IdToken:
+    """The token the Bot Framework sent in the ``Authorization`` header of an
+    activity a channel posted to the bot ``app_id``, checked with the keys of
+    the framework's set ``jwks``, as it publishes them, endorsed for
+    ``channel``, such as ``msteams``, under the rules of ``cloud``:
+    ``public``, where it is left out, or ``us_government``. Its
+    ``serviceUrl`` claim names the service the activity is answered through,
+    which the activity names too, and the caller holds the one to the other.
+
+    :raises Refused: where the token is not accepted.
+    """
+    request: dict[str, Any] = {
+        "headers": _headers(headers),
+        "jwks": None if jwks is None else _jwks(jwks),
+        "app_id": app_id,
+        "channel": channel,
+        "now": _instant(now),
+    }
+    if cloud is not None:
+        request["cloud"] = cloud
+    try:
+        return IdToken._of(_carried("webhook_check_bot_framework")(json.dumps(request)))
+    except Failure as failure:
+        raise _refused(failure) from None
 
 
 def sign(

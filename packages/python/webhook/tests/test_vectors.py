@@ -30,6 +30,7 @@ from lunarlight.webhook import (
     Timing,
     Unsigned,
     Verified,
+    check_bot_framework,
     check_id_token,
     screen_id_token,
     sign,
@@ -112,6 +113,17 @@ def delivered(given: dict[str, Any]) -> Verified:
             **presented,
         )
         return once(given, checked.verified)
+    if "bot_framework" in given:
+        bot = given["bot_framework"]
+        framed = check_bot_framework(
+            headers=[(name, value) for name, value in given.get("headers") or []],
+            jwks=jwks(bot["jwks"]),
+            app_id=bot["app_id"],
+            channel=bot["channel"],
+            now=given["now"],
+            cloud=bot.get("cloud"),
+        )
+        return once(given, framed.verified)
     data = body(given, "body")
     assert data is not None
     return once(

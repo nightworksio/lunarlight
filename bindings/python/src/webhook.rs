@@ -21,6 +21,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
         module.add_class::<IdToken>()?;
         module.add_function(wrap_pyfunction!(webhook_check_id_token, module)?)?;
         module.add_function(wrap_pyfunction!(webhook_screen_id_token, module)?)?;
+        module.add_function(wrap_pyfunction!(webhook_check_bot_framework, module)?)?;
         module.add_function(wrap_pyfunction!(webhook_is_token_algorithm, module)?)?;
     }
     #[cfg(feature = "webhook-sign")]
@@ -115,6 +116,15 @@ fn webhook_check_id_token(request: &str) -> PyResult<IdToken> {
 #[pyfunction]
 fn webhook_screen_id_token(request: &str) -> PyResult<String> {
     guarded(|| bridge::screen_id_token(request))
+}
+
+/// Checks the token Microsoft's Bot Framework sent with the delivery the
+/// JSON `request` describes, under the rules of its cloud for its bot,
+/// with the keys of its set endorsed for its channel.
+#[cfg(feature = "webhook-id-token")]
+#[pyfunction]
+fn webhook_check_bot_framework(request: &str) -> PyResult<IdToken> {
+    guarded(|| bridge::check_bot_framework(request).map(IdToken))
 }
 
 /// Whether `name` names an algorithm an ID token is checked with, as JWS
