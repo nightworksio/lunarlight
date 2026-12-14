@@ -93,7 +93,8 @@ paths = [
 regexes = ['''^-----BEGIN PRIVATE KEY-----[`'\\]''']
 
 # A PEM block written around a published key that crypto's fixtures keep,
-# read by `include_str!`: what gitleaks reads as the key is the fixture's
+# read by `include_str!`, or in the Python webhook package's vectors test
+# from the fixture's file: what gitleaks reads as the key is the fixture's
 # path, and the key is in the fixture, which every tool leaves out.
 [[allowlists]]
 description = "a PEM block around a key read from crypto's fixtures"
@@ -103,8 +104,12 @@ paths = [
     '''^bindings/bridge/src/webhook/sign/tests\.rs$''',
     '''^bindings/bridge/tests/vectors/webhook\.rs$''',
     '''^fuzz/fuzz_targets/token_read\.rs$''',
+    '''^packages/python/webhook/tests/test_vectors\.py$''',
 ]
-regexes = ['''^-{5}BEGIN PRIVATE KEY-{5}\\n",\s*include_str!\("(\.\./)+crates/lunarlight-crypto/fixtures/[a-z0-9-]+\.b64"\),\s*"-{5}END PRIVATE KEY-{5}$''']
+regexes = [
+    '''^-{5}BEGIN PRIVATE KEY-{5}\\n",\s*include_str!\("(\.\./)+crates/lunarlight-crypto/fixtures/[a-z0-9-]+\.b64"\),\s*"-{5}END PRIVATE KEY-{5}$''',
+    '''^-{5}BEGIN PRIVATE KEY-{5}\\n"\s*\+\s*\(ROOT / "crates/lunarlight-crypto/fixtures/[a-z0-9-]+\.b64"\)\.read_text\("ascii"\)\s*\+\s*"-{5}END PRIVATE KEY-{5}$''',
+]
 
 # The webhook fuzzer's dictionary, one token to a line: the header name on
 # the line after the token `key=` reads to gitleaks as that key's value.
@@ -211,3 +216,61 @@ condition = "AND"
 targetRules = ["generic-api-key"]
 paths = ['''^packages/ts/webauthn/test/read\.test\.ts$''']
 regexes = ['''^pQECAyYgASFYIK_voW-XypstI-uGzLZAmNINuQhWBi6yScM6m2cvJt9hIlggkwpWuHovymYzSwNFir-HlxfBLMaO1zKQry4mZHlrkiA$''']
+
+# crypto's TypeScript test of the info each cipher derives its key from:
+# `token` beside a cipher's name, which reads to gitleaks as a token's
+# value.
+[[allowlists]]
+description = "a cipher's name after `token` in the TypeScript crypto test"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^packages/ts/crypto/test/crypto\.test\.ts$''']
+regexes = ['''^ChaCha20-Poly1305$''']
+
+# The Go cassette recorder's test: a token made up for it, which says it is
+# none, and which the test asserts the recorder withholds.
+[[allowlists]]
+description = "a made-up token in the Go cassette recorder test"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^packages/go/cassette/recorder_test\.go$''']
+regexes = ['''^n0tAr3alT0k3n-f0r-a-t3st$''']
+
+# Moth's logger, in its tests and in the example its crate doc and README
+# give: a password made up for a line it logs, which the redactor
+# withholds.
+[[allowlists]]
+description = "a made-up password in a line Moth's logger withholds"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^crates/lunarlight-moth/(README\.md|src/(lib|log|app/tests)\.rs)$''']
+regexes = ['''^Abc123Def456$''']
+
+# chat's inbox tests: an interaction's token made up of the words
+# `interaction` and `token` in Base64, joined by a dot.
+[[allowlists]]
+description = "a made-up interaction token in chat's inbox tests"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^crates/lunarlight-chat/src/inbox/tests\.rs$''']
+regexes = ['''^aW50ZXJhY3Rpb24\.dG9rZW4$''']
+
+# cassette's scrub tests, in Rust and in TypeScript: a token of a password
+# reset made up for them, which the tests assert is taken from every place
+# an exchange holds it.
+[[allowlists]]
+description = "a made-up reset token in cassette's scrub tests"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^crates/lunarlight-cassette/src/scrub/tests\.rs$''', '''^packages/ts/cassette/test/scrub\.test\.ts$''']
+regexes = ['''^f3a9c2e17b4d8a06$''']
+
+# webauthn's fuzz target: the public key App Attest's vectors attest, a
+# P-256 point in base64url, which proves nothing to whoever reads it. The
+# vectors hold it too, and every tool leaves them out.
+[[allowlists]]
+description = "the public key App Attest's vectors attest, in webauthn's fuzz target"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^fuzz/fuzz_targets/webauthn_read\.rs$''']
+regexes = ['''^BDcaE1AJtpCUlaNdIQUmayOQpzbsri_l1nMtR569UcDUA8H1y7CKT1JIijCL2UMz96-Sxdi5JXUFaTqH5wSQPzA$''']
