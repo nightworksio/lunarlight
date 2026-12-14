@@ -272,9 +272,15 @@ function translated(text: string, from: string, to: string): string | undefined 
     return out;
 }
 
-/** `bytes` in base64 of `alphabet` without padding. */
+/**
+ * `bytes` in base64 of `alphabet` without padding: each character of standard Base64 as the one at
+ * its place in `alphabet`.
+ */
 function unpadded(bytes: Uint8Array, alphabet: string): string {
-    return translated(base64(bytes, false), BASE64_ALPHABET, alphabet) ?? '';
+    const standard = base64(bytes, false);
+    return Array.from(standard, (character) =>
+        alphabet.charAt(BASE64_ALPHABET.indexOf(character)),
+    ).join('');
 }
 
 /**
