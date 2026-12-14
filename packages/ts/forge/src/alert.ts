@@ -15,7 +15,18 @@ import { ForgeError } from './error.ts';
 import type { Forge, Which } from './forge.ts';
 import { Listing } from './listing.ts';
 import type { Moment } from './moment.ts';
-import { at, atAny, items, maybe, maybeText, members, number, root, text } from './read.ts';
+import {
+    type Members,
+    at,
+    atAny,
+    items,
+    maybe,
+    maybeText,
+    members,
+    number,
+    root,
+    text,
+} from './read.ts';
 import type { Repository } from './repository.ts';
 
 /**
@@ -225,16 +236,13 @@ function githubState(said: string, resolution: string | undefined): AlertState {
     return ['dismissed', 'auto_dismissed', 'resolved'].includes(said) ? 'dismissed' : 'other';
 }
 
-/** The members of `node` that are read, where it is written and is not `null`. */
-function within(
-    node: Node | undefined,
-    known: readonly string[],
-): ReadonlyMap<string, Node> | undefined {
-    return node === undefined ? undefined : members(node, known);
+/** The members of `node`, where it is written and is not `null`. */
+function within(node: Node | undefined): Members | undefined {
+    return node === undefined ? undefined : members(node);
 }
 
 /** The text `name` of `found`, where `found` is read and holds it. */
-function textOf(found: ReadonlyMap<string, Node> | undefined, name: string): string | undefined {
+function textOf(found: Members | undefined, name: string): string | undefined {
     return found === undefined ? undefined : maybeText(found, name);
 }
 
@@ -243,40 +251,13 @@ function textOf(found: ReadonlyMap<string, Node> | undefined, name: string): str
  * secret's value is never read.
  */
 function hubAlert(tool: AlertTool, node: Node): Alert {
-    const found = members(node, [
-        'number',
-        'state',
-        'html_url',
-        'created_at',
-        'updated_at',
-        'fixed_at',
-        'dismissed_at',
-        'auto_dismissed_at',
-        'resolved_at',
-        'resolution',
-        'rule',
-        'most_recent_instance',
-        'dependency',
-        'security_advisory',
-        'secret_type',
-        'secret_type_display_name',
-    ]);
-    const rule = within(maybe(found, 'rule'), [
-        'id',
-        'severity',
-        'security_severity_level',
-        'description',
-    ]);
-    const instance = within(maybe(found, 'most_recent_instance'), ['location']);
-    const location = within(instance === undefined ? undefined : maybe(instance, 'location'), [
-        'path',
-    ]);
-    const dependency = within(maybe(found, 'dependency'), ['package', 'manifest_path']);
-    const held = within(dependency === undefined ? undefined : maybe(dependency, 'package'), [
-        'ecosystem',
-        'name',
-    ]);
-    const advisory = within(maybe(found, 'security_advisory'), ['ghsa_id', 'summary', 'severity']);
+    const found = members(node);
+    const rule = within(maybe(found, 'rule'));
+    const instance = within(maybe(found, 'most_recent_instance'));
+    const location = within(instance === undefined ? undefined : maybe(instance, 'location'));
+    const dependency = within(maybe(found, 'dependency'));
+    const held = within(dependency === undefined ? undefined : maybe(dependency, 'package'));
+    const advisory = within(maybe(found, 'security_advisory'));
     const read = {
         number: number(found, 'number'),
         state: text(found, 'state'),

@@ -48,7 +48,7 @@ export class Variable {
      */
     static read(forge: Forge, node: Node): Variable {
         if (forge === 'github') {
-            const found = members(node, ['name', 'value', 'created_at', 'updated_at']);
+            const found = members(node);
             const read = {
                 name: text(found, 'name'),
                 value: maybeText(found, 'value'),
@@ -58,7 +58,7 @@ export class Variable {
             return new Variable(read.name, read.value, atAny(read.created), atAny(read.updated));
         }
         const [name, value] = forge === 'gitlab' ? ['key', 'value'] : ['name', 'data'];
-        const found = members(node, [name, value]);
+        const found = members(node);
         return new Variable(text(found, name), maybeText(found, value), undefined, undefined);
     }
 
@@ -103,7 +103,7 @@ inspectedAs(Variable, 'Variable', (one) => one.toJSON());
 /** The variables one page of `forge`'s lists, and how many: GitHub's as its `variables`. */
 function page(forge: Forge, body: string): Page<Variable> {
     const node = root(body);
-    const held = forge === 'github' ? needed(members(node, ['variables']), 'variables') : node;
+    const held = forge === 'github' ? needed(members(node), 'variables') : node;
     const listed = items(held);
     return [listed.map((one) => Variable.read(forge, one)), listed.length];
 }

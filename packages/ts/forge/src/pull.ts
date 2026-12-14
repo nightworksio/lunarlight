@@ -45,48 +45,6 @@ interface PullFields {
 /** What Forgejo's and Gitea's title of a work in progress starts with, in any case, which is how they mark a draft. */
 const FORGEJO_DRAFTS = ['WIP:', '[WIP]'];
 
-/** What GitHub and Forgejo write of a pull request that is read. */
-const PULL_HUB = [
-    'number',
-    'title',
-    'body',
-    'html_url',
-    'state',
-    'user',
-    'draft',
-    'merged',
-    'merged_at',
-    'merged_by',
-    'closed_at',
-    'created_at',
-    'updated_at',
-    'base',
-    'head',
-    'labels',
-];
-
-/** What GitLab writes of a merge request that is read. */
-const PULL_LAB = [
-    'iid',
-    'title',
-    'description',
-    'web_url',
-    'state',
-    'author',
-    'draft',
-    'work_in_progress',
-    'merge_user',
-    'merged_by',
-    'merged_at',
-    'closed_at',
-    'created_at',
-    'updated_at',
-    'source_branch',
-    'target_branch',
-    'sha',
-    'labels',
-];
-
 /** A pull request, or a GitLab merge request, as any of the forges describes it. */
 export class PullRequest {
     readonly #of: PullFields;
@@ -219,7 +177,7 @@ export class PullRequest {
 
 /** A pull request as GitHub and Forgejo write one, as a poll weighs it. */
 function hub(forge: Forge, node: Node): readonly [Stamped, PullRequest] {
-    const found = members(node, PULL_HUB);
+    const found = members(node);
     const base = branch(maybe(found, 'base'));
     const head = branch(maybe(found, 'head'));
     const read = {
@@ -274,7 +232,7 @@ function hub(forge: Forge, node: Node): readonly [Stamped, PullRequest] {
 
 /** A merge request as GitLab writes one, as a poll weighs it. */
 function lab(node: Node): readonly [Stamped, PullRequest] {
-    const found = members(node, PULL_LAB);
+    const found = members(node);
     const mergeUser = Account.maybe('gitlab', maybe(found, 'merge_user'));
     const mergedBy = Account.maybe('gitlab', maybe(found, 'merged_by'));
     const read = {
@@ -340,6 +298,6 @@ function branch(node: Node | undefined): readonly [string, string | undefined] |
     if (node === undefined) {
         return undefined;
     }
-    const found = members(node, ['ref', 'sha']);
+    const found = members(node);
     return [text(found, 'ref'), maybeText(found, 'sha')];
 }

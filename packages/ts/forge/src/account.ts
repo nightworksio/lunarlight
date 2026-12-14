@@ -50,13 +50,13 @@ export class Account {
      */
     static read(forge: Forge, node: Node): Account {
         if (forge === 'gitlab') {
-            const username = text(members(node, ['username']), 'username');
+            const username = text(members(node), 'username');
             const bot =
                 username.includes(TOKEN_BOT) ||
                 GITLAB_BOT_ENDS.some((end) => username.endsWith(end));
             return new Account(username, bot);
         }
-        const found = members(node, ['login', 'type']);
+        const found = members(node);
         const login = text(found, 'login');
         return new Account(login, maybeText(found, 'type') === BOT || login.endsWith(BOT_SUFFIX));
     }

@@ -305,19 +305,6 @@ interface PushFields {
     readonly cutShort: boolean;
 }
 
-/** What a commit of a push is read by, on every forge. */
-const PUSHED = [
-    'id',
-    'message',
-    'url',
-    'timestamp',
-    'author',
-    'committer',
-    'added',
-    'modified',
-    'removed',
-];
-
 /** Whether `sha` names no commit, as every forge writes that: all zeros. */
 function zeros(sha: string): boolean {
     return /^0+$/.test(sha);
@@ -343,12 +330,7 @@ export class Push {
      */
     static read(forge: Forge, node: Node, limits: EventLimits): Push {
         const gitlab = forge === 'gitlab';
-        const found = members(
-            node,
-            gitlab
-                ? ['ref', 'before', 'after', 'commits', 'total_commits_count', 'project']
-                : ['ref', 'before', 'after', 'commits', 'total_commits', 'repository'],
-        );
+        const found = members(node);
         const reference = text(found, 'ref');
         const before = text(found, 'before');
         const afterAt = text(found, 'after');
@@ -483,7 +465,7 @@ export class PushedCommit {
      * @internal
      */
     static read(forge: Forge, node: Node): PushedCommit {
-        const found = members(node, PUSHED);
+        const found = members(node);
         const sha = text(found, 'id');
         const message = text(found, 'message');
         const url = maybeText(found, 'url');
@@ -493,7 +475,7 @@ export class PushedCommit {
             if (held === undefined) {
                 return undefined;
             }
-            const said = members(held, ['name', 'email', 'username']);
+            const said = members(held);
             return [text(said, 'name'), text(said, 'email'), maybeText(said, 'username')];
         };
         const author = who('author');
@@ -599,16 +581,7 @@ export class ReleaseEvent {
      */
     static read(forge: Forge, node: Node): ReleaseEvent {
         if (forge === 'gitlab') {
-            const found = members(node, [
-                'action',
-                'tag',
-                'name',
-                'description',
-                'url',
-                'created_at',
-                'released_at',
-                'project',
-            ]);
+            const found = members(node);
             const said = text(found, 'action');
             const read = {
                 tag: text(found, 'tag'),
@@ -632,7 +605,7 @@ export class ReleaseEvent {
             });
             return new ReleaseEvent(repository, said, releaseAction(forge, said), release);
         }
-        const found = members(node, ['action', 'release', 'repository']);
+        const found = members(node);
         const said = text(found, 'action');
         const release = Release.read(forge, needed(found, 'release'));
         return new ReleaseEvent(hubRepository(found), said, releaseAction(forge, said), release);
@@ -712,24 +685,6 @@ function labAction(said: string, pushed: boolean): PullAction {
     }
 }
 
-/** What GitLab's hook writes of a merge request that is read. */
-const MERGE_REQUEST = [
-    'iid',
-    'title',
-    'description',
-    'url',
-    'state',
-    'action',
-    'draft',
-    'work_in_progress',
-    'source_branch',
-    'target_branch',
-    'last_commit',
-    'oldrev',
-    'created_at',
-    'updated_at',
-];
-
 /** Where a GitLab merge request whose `state` is `said` stands. */
 function labState(said: string): 'open' | 'closed' | 'merged' {
     switch (said) {
@@ -775,7 +730,7 @@ export class PullEvent {
         if (forge === 'gitlab') {
             return PullEvent.#lab(node);
         }
-        const found = members(node, ['action', 'pull_request', 'before', 'repository']);
+        const found = members(node);
         const said = text(found, 'action');
         const pull = PullRequest.read(forge, needed(found, 'pull_request'));
         const before = maybeText(found, 'before');
@@ -789,10 +744,10 @@ export class PullEvent {
 
     /** The merge request event GitLab sent as `node`. */
     static #lab(node: Node): PullEvent {
-        const found = members(node, ['user', 'project', 'object_attributes', 'labels']);
+        const found = members(node);
         const user = maybe(found, 'user');
         const repository = labProject(found);
-        const attributes = members(needed(found, 'object_attributes'), MERGE_REQUEST);
+        const attributes = members(needed(found, 'object_attributes'));
         const last = maybe(attributes, 'last_commit');
         const read = {
             number: number(attributes, 'iid'),
@@ -805,14 +760,14 @@ export class PullEvent {
             wip: flag(attributes, 'work_in_progress'),
             head: maybeText(attributes, 'source_branch'),
             base: maybeText(attributes, 'target_branch'),
-            sha: last === undefined ? undefined : text(members(last, ['id']), 'id'),
+            sha: last === undefined ? undefined : text(members(last), 'id'),
             oldrev: maybeText(attributes, 'oldrev'),
             created: text(attributes, 'created_at'),
             updated: maybeText(attributes, 'updated_at'),
         };
         const labelled = maybe(found, 'labels');
         const labels = (labelled === undefined ? [] : items(labelled)).map((label) =>
-            text(members(label, ['title']), 'title'),
+            text(members(label), 'title'),
         );
         const acted = Account.maybe('gitlab', user);
         const action = labAction(read.said, read.oldrev !== undefined);

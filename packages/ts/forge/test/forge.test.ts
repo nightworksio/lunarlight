@@ -360,6 +360,7 @@ describe('an answer', () => {
             'not json',
             '[1]',
             '{"message":"a","message":"b"}',
+            '{"message":"a","error":"b","error":"c"}',
             new Uint8Array([0x7b, 0xff, 0x7d]),
             null,
         ]) {

@@ -275,17 +275,7 @@ function permissionsOf(node: Node): (readonly [string, string])[] {
 
 /** The installation `body` holds. */
 function installation(body: string): Installation {
-    return new Installation(
-        members(root(body), [
-            'id',
-            'app_id',
-            'account',
-            'target_type',
-            'repository_selection',
-            'permissions',
-            'suspended_at',
-        ]),
-    );
+    return new Installation(members(root(body)));
 }
 
 /**
@@ -500,9 +490,7 @@ export class InstallationToken {
         this.#repositories =
             reached === undefined
                 ? undefined
-                : items(reached).map(
-                      (node) => new Reached(members(node, ['id', 'name', 'full_name'])),
-                  );
+                : items(reached).map((node) => new Reached(members(node)));
         if (Credential.refusal(token) !== undefined) {
             throw new ForgeError('no_token');
         }
@@ -589,15 +577,7 @@ inspectedAs(InstallationToken, 'InstallationToken', (one) => one.toJSON());
 
 /** The token `body` holds. */
 function token(_: unknown, body: string): InstallationToken {
-    return new InstallationToken(
-        members(root(body), [
-            'token',
-            'expires_at',
-            'permissions',
-            'repository_selection',
-            'repositories',
-        ]),
-    );
+    return new InstallationToken(members(root(body)));
 }
 
 /**

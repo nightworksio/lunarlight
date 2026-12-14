@@ -84,7 +84,7 @@ describe('GraphQL', () => {
     });
 
     test('errors beside a success are declined with what they say', () => {
-        const login = (node: Node): string => text(members(node, ['login']), 'login');
+        const login = (node: Node): string => text(members(node), 'login');
         const read = (body: string): string | undefined =>
             data('github', response(200, body), login);
         expect(read('{"data": {"login": "octo"}}')).toBe('octo');

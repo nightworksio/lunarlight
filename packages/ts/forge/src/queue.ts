@@ -117,7 +117,7 @@ export class Queueing implements Flow<undefined> {
         }
         switch (this.#stage) {
             case 'node': {
-                const id = text(members(root(checked(forge, response)), ['node_id']), 'node_id');
+                const id = text(members(root(checked(forge, response))), 'node_id');
                 this.#stage = 'mutation';
                 return { act: 'send', request: this.#mutation(id) };
             }
@@ -162,13 +162,13 @@ export class Queueing implements Flow<undefined> {
  * `enqueuePullRequest`, or else its `dequeuePullRequest`, each read where it is written.
  */
 function mutated(node: Node): boolean {
-    const found = members(node, ['enqueuePullRequest', 'dequeuePullRequest']);
+    const found = members(node);
     const entries = [maybe(found, 'enqueuePullRequest'), maybe(found, 'dequeuePullRequest')].map(
         (entry) => {
             if (entry === undefined) {
                 return undefined;
             }
-            return maybe(members(entry, ['mergeQueueEntry']), 'mergeQueueEntry') !== undefined;
+            return maybe(members(entry), 'mergeQueueEntry') !== undefined;
         },
     );
     return entries.find((entry) => entry !== undefined) ?? false;
@@ -182,7 +182,7 @@ function mutated(node: Node): boolean {
  *   where it says neither
  */
 function olderCancelled(body: string, status: number): Step<undefined> {
-    const found = members(root(body), ['status', 'message', 'iid']);
+    const found = members(root(body));
     const said = maybeText(found, 'status');
     const message = maybe(found, 'message');
     const iid = maybeNumber(found, 'iid');

@@ -10,7 +10,18 @@ import { Listing } from './listing.ts';
 import type { Moment } from './moment.ts';
 import { queried, segment } from './names.ts';
 import type { Owner } from './owner.ts';
-import { atAny, items, maybe, maybeText, members, number, root, text, texts } from './read.ts';
+import {
+    type Members,
+    atAny,
+    items,
+    maybe,
+    maybeText,
+    members,
+    number,
+    root,
+    text,
+    texts,
+} from './read.ts';
 import type { Repository } from './repository.ts';
 
 /** What a package holds. */
@@ -101,24 +112,14 @@ export class Package {
 }
 
 /** The full path of the repository a package names as its `repository`, where it names one. */
-function linked(found: ReadonlyMap<string, Node>): string | undefined {
+function linked(found: Members): string | undefined {
     const repository = maybe(found, 'repository');
-    return repository === undefined
-        ? undefined
-        : text(members(repository, ['full_name']), 'full_name');
+    return repository === undefined ? undefined : text(members(repository), 'full_name');
 }
 
 /** A package, as GitHub lists an owner's. */
 function hubPackage(node: Node): Package {
-    const found = members(node, [
-        'id',
-        'name',
-        'package_type',
-        'html_url',
-        'repository',
-        'created_at',
-        'updated_at',
-    ]);
+    const found = members(node);
     const read = {
         id: number(found, 'id'),
         name: text(found, 'name'),
@@ -139,15 +140,7 @@ function hubPackage(node: Node): Package {
 
 /** A package's version, as GitLab lists a project's or a group's. */
 function labPackage(node: Node): Package {
-    const found = members(node, [
-        'id',
-        'name',
-        'version',
-        'package_type',
-        'project_path',
-        'created_at',
-        '_links',
-    ]);
+    const found = members(node);
     const links = maybe(found, '_links');
     const read = {
         id: number(found, 'id'),
@@ -156,22 +149,14 @@ function labPackage(node: Node): Package {
         kind: text(found, 'package_type'),
         repository: maybeText(found, 'project_path'),
         created: maybeText(found, 'created_at'),
-        url: links === undefined ? undefined : maybeText(members(links, ['web_path']), 'web_path'),
+        url: links === undefined ? undefined : maybeText(members(links), 'web_path'),
     };
     return Package.of({ ...read, tags: [], created: atAny(read.created), updated: undefined });
 }
 
 /** A package's version, as Forgejo lists an owner's. */
 function joPackage(node: Node): Package {
-    const found = members(node, [
-        'id',
-        'name',
-        'version',
-        'type',
-        'html_url',
-        'repository',
-        'created_at',
-    ]);
+    const found = members(node);
     const read = {
         id: number(found, 'id'),
         name: text(found, 'name'),
@@ -193,10 +178,9 @@ function page(forge: Forge, body: string): Page<Package> {
 
 /** A version of the GitHub package `name` of the type `kind`, as GitHub lists them. */
 function hubVersion(kind: string, name: string, node: Node): Package {
-    const found = members(node, ['id', 'name', 'html_url', 'created_at', 'updated_at', 'metadata']);
+    const found = members(node);
     const metadata = maybe(found, 'metadata');
-    const described =
-        metadata === undefined ? undefined : members(metadata, ['package_type', 'container']);
+    const described = metadata === undefined ? undefined : members(metadata);
     const container = described === undefined ? undefined : maybe(described, 'container');
     const read = {
         id: number(found, 'id'),
@@ -205,7 +189,7 @@ function hubVersion(kind: string, name: string, node: Node): Package {
         created: maybeText(found, 'created_at'),
         updated: maybeText(found, 'updated_at'),
         kind: described === undefined ? undefined : maybeText(described, 'package_type'),
-        tags: container === undefined ? [] : texts(members(container, ['tags']), 'tags'),
+        tags: container === undefined ? [] : texts(members(container), 'tags'),
     };
     return Package.of({
         id: read.id,

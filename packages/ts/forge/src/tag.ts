@@ -20,7 +20,18 @@ import { type Forge, sizedBy } from './forge.ts';
 import { Listing } from './listing.ts';
 import type { Moment } from './moment.ts';
 import { blank, segment } from './names.ts';
-import { atAny, items, malformed, maybe, maybeText, members, needed, root, text } from './read.ts';
+import {
+    type Members,
+    atAny,
+    items,
+    malformed,
+    maybe,
+    maybeText,
+    members,
+    needed,
+    root,
+    text,
+} from './read.ts';
 import type { Repository } from './repository.ts';
 
 /** A tag, as any of the forges describes it. */
@@ -77,13 +88,13 @@ function worded(message: string | undefined): string | undefined {
 }
 
 /** The sha of the commit a tag of GitHub and Forgejo names as `commit`. */
-function hubCommit(found: ReadonlyMap<string, Node>): string {
-    return text(members(needed(found, 'commit'), ['sha']), 'sha');
+function hubCommit(found: Members): string {
+    return text(members(needed(found, 'commit')), 'sha');
 }
 
 /** A tag, as GitHub lists it. */
 function hubTag(node: Node): Tag {
-    const found = members(node, ['name', 'commit']);
+    const found = members(node);
     return new Tag(text(found, 'name'), hubCommit(found), undefined, undefined);
 }
 
@@ -100,7 +111,7 @@ interface JoTag {
 
 /** The tag Forgejo describes as `node`. */
 function joTag(node: Node): JoTag {
-    const found = members(node, ['name', 'message', 'id', 'commit']);
+    const found = members(node);
     return {
         name: text(found, 'name'),
         message: maybeText(found, 'message'),
@@ -123,12 +134,12 @@ function joRead(tag: JoTag): Tag {
 
 /** A tag, as GitLab describes it. */
 function labTag(node: Node): Tag {
-    const found = members(node, ['name', 'message', 'created_at', 'commit']);
+    const found = members(node);
     const read = {
         name: text(found, 'name'),
         message: maybeText(found, 'message'),
         created: maybeText(found, 'created_at'),
-        commit: text(members(needed(found, 'commit'), ['id']), 'id'),
+        commit: text(members(needed(found, 'commit')), 'id'),
     };
     return new Tag(read.name, read.commit, worded(read.message), atAny(read.created));
 }
@@ -141,7 +152,7 @@ interface Pointed {
 
 /** What `node`, a reference's or a tag object's `object`, points at. */
 function pointed(node: Node): Pointed {
-    const found = members(node, ['type', 'sha']);
+    const found = members(node);
     return { kind: text(found, 'type'), sha: text(found, 'sha') };
 }
 
@@ -154,10 +165,10 @@ interface TagObject {
 
 /** The tag object `body` describes. */
 function tagObject(body: string): TagObject {
-    const found = members(root(body), ['message', 'tagger', 'object']);
+    const found = members(root(body));
     const message = maybeText(found, 'message');
     const tagger = maybe(found, 'tagger');
-    const date = tagger === undefined ? undefined : maybeText(members(tagger, ['date']), 'date');
+    const date = tagger === undefined ? undefined : maybeText(members(tagger), 'date');
     return { message, date, object: pointed(needed(found, 'object')) };
 }
 
@@ -240,7 +251,7 @@ export class Tagging implements Flow<Tag | undefined> {
             this.#stage = { at: 'object', followed: 1, kept: joRead(listed) };
             return { act: 'send', request };
         }
-        const reference = pointed(needed(members(root(body), ['object']), 'object'));
+        const reference = pointed(needed(members(root(body)), 'object'));
         if (reference.kind === COMMIT) {
             return { act: 'done', found: new Tag(this.#name, reference.sha, undefined, undefined) };
         }

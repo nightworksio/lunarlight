@@ -14,7 +14,7 @@ import { checked, declined } from './answer.ts';
 import { type Members, bodyOf } from './body.ts';
 import { compact } from './compact.ts';
 import type { Forge } from './forge.ts';
-import { listed, maybe, members, root, textIn } from './read.ts';
+import { lastIn, listed, maybe, members, root, textIn } from './read.ts';
 
 /**
  * The endpoint beside `api`'s REST API, as the http package writes one where the API's version
@@ -46,7 +46,7 @@ export function data<T>(
     response: HttpResponse,
     read: (node: Node) => T,
 ): T | undefined {
-    const found = members(root(checked(forge, response)), ['data', 'errors']);
+    const found = members(root(checked(forge, response)));
     const given = maybe(found, 'data');
     const answered = given === undefined ? undefined : read(given);
     const errors = listed(found, 'errors');
@@ -55,10 +55,7 @@ export function data<T>(
     }
     const said = errors.flatMap((error) => {
         // Each error is read as any JSON is, its `message` the last it writes.
-        const message =
-            error.kind === 'object'
-                ? error.children.findLast((member) => member.name() === 'message')
-                : undefined;
+        const message = lastIn(error, 'message');
         if (message === undefined) {
             return [];
         }

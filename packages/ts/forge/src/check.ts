@@ -16,6 +16,7 @@ import { checked } from './answer.ts';
 import type { Forge } from './forge.ts';
 import { Listed, type Listing } from './listing.ts';
 import {
+    type Members,
     flag,
     items,
     listed,
@@ -87,16 +88,15 @@ export class Check {
      * @internal
      */
     static runs(body: string): readonly [readonly Check[], number] {
-        const runs = items(needed(members(root(body), ['check_runs']), 'check_runs'));
+        const runs = items(needed(members(root(body)), 'check_runs'));
         const checks = runs.map((node) => {
-            const found = members(node, ['name', 'status', 'conclusion', 'html_url', 'output']);
+            const found = members(node);
             const name = text(found, 'name');
             const status = text(found, 'status');
             const conclusion = maybeText(found, 'conclusion');
             const url = maybeText(found, 'html_url');
             const output = maybe(found, 'output');
-            const title =
-                output === undefined ? undefined : maybeText(members(output, ['title']), 'title');
+            const title = output === undefined ? undefined : maybeText(members(output), 'title');
             const state = runState(status, conclusion);
             return new Check(name, 'run', state, conclusion ?? status, url, title, false);
         });
@@ -115,16 +115,11 @@ export class Check {
         if (gitlab) {
             nodes = items(root(body));
         } else {
-            const statuses = maybe(members(root(body), ['statuses']), 'statuses');
+            const statuses = maybe(members(root(body)), 'statuses');
             nodes = statuses === undefined ? [] : items(statuses);
         }
         const checks = nodes.map((node) => {
-            const found = members(
-                node,
-                gitlab
-                    ? ['name', 'status', 'allow_failure', 'description', 'target_url']
-                    : ['context', 'state', 'status', 'description', 'target_url'],
-            );
+            const found = members(node);
             const name = text(found, gitlab ? 'name' : 'context');
             const said = text(found, stateIn(forge, found));
             const allowed = gitlab && flag(found, 'allow_failure');
@@ -182,15 +177,15 @@ export class Check {
  * The name of the member a status's state is written in: GitLab's and Forgejo's `status`, GitHub's
  * `state`, which Forgejo's is read by as well. A status that writes both is not read.
  */
-function stateIn(forge: Forge, found: ReadonlyMap<string, Node>): string {
+function stateIn(forge: Forge, found: Members): string {
     if (forge === 'gitlab') {
         return 'status';
     }
-    const status = found.has('status');
-    if (status && found.has('state')) {
+    const [status, state] = [found.get('status'), found.get('state')];
+    if (status !== undefined && state !== undefined) {
         throw malformed();
     }
-    return status ? 'status' : 'state';
+    return status === undefined ? 'state' : 'status';
 }
 
 /**
@@ -357,17 +352,19 @@ export class Requiring implements Flow<Required | undefined> {
         const rules = items(root(body));
         const checks: string[] = [];
         for (const node of rules) {
-            const found = members(node, ['type', 'parameters']);
-            if (text(found, 'type') !== 'required_status_checks') {
+            const found = members(node);
+            const kind = text(found, 'type');
+            // A rule of another type is set with anything, which is not read, but is written once.
+            const parameters = maybe(found, 'parameters');
+            if (kind !== 'required_status_checks') {
                 continue;
             }
-            const parameters = needed(found, 'parameters');
-            const named = needed(
-                members(parameters, ['required_status_checks']),
-                'required_status_checks',
-            );
+            if (parameters === undefined) {
+                throw malformed();
+            }
+            const named = needed(members(parameters), 'required_status_checks');
             for (const check of items(named)) {
-                checks.push(text(members(check, ['context']), 'context'));
+                checks.push(text(members(check), 'context'));
             }
         }
         return [checks, rules.length];
@@ -399,9 +396,7 @@ export class Requiring implements Flow<Required | undefined> {
             return this.#done(false);
         }
         if (stage === 'project') {
-            const found = members(root(checked(forge, response)), [
-                'only_allow_merge_if_pipeline_succeeds',
-            ]);
+            const found = members(root(checked(forge, response)));
             return this.#done(flag(found, 'only_allow_merge_if_pipeline_succeeds'));
         }
         if (response.status === 404) {
@@ -418,7 +413,7 @@ export class Requiring implements Flow<Required | undefined> {
             const repository = this.#repository;
             return { act: 'send', request: repository.api().request('GET', repository.url()) };
         }
-        const found = members(root(body), ['enable_status_check', 'status_check_contexts']);
+        const found = members(root(body));
         const contexts =
             maybe(found, 'status_check_contexts') === undefined
                 ? []
@@ -435,19 +430,15 @@ export class Requiring implements Flow<Required | undefined> {
 
     /** The checks GitHub's branch protection of the branch `node` describes requires. */
     #protected(node: Node): void {
-        const protection = maybe(members(node, ['protection']), 'protection');
+        const protection = maybe(members(node), 'protection');
         const required =
             protection === undefined
                 ? undefined
-                : maybe(members(protection, ['required_status_checks']), 'required_status_checks');
+                : maybe(members(protection), 'required_status_checks');
         if (required !== undefined) {
-            const found = members(required, ['contexts', 'checks']);
+            const found = members(required);
             this.#add(texts(found, 'contexts'));
-            this.#add(
-                listed(found, 'checks').map((check) =>
-                    text(members(check, ['context']), 'context'),
-                ),
-            );
+            this.#add(listed(found, 'checks').map((check) => text(members(check), 'context')));
         }
     }
 

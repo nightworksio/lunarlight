@@ -214,18 +214,7 @@ export class Deployment {
 
 /** A deployment, as GitHub describes it. */
 function hubDeployment(node: Node): DeploymentFields {
-    const found = members(node, [
-        'id',
-        'environment',
-        'production_environment',
-        'ref',
-        'sha',
-        'task',
-        'description',
-        'creator',
-        'created_at',
-        'updated_at',
-    ]);
+    const found = members(node);
     const read = {
         id: number(found, 'id'),
         environment: text(found, 'environment'),
@@ -257,18 +246,8 @@ function hubDeployment(node: Node): DeploymentFields {
 
 /** A deployment, as GitLab describes it. */
 function labDeployment(node: Node): DeploymentFields {
-    const found = members(node, [
-        'id',
-        'status',
-        'ref',
-        'sha',
-        'user',
-        'environment',
-        'deployable',
-        'created_at',
-        'updated_at',
-    ]);
-    const environment = members(needed(found, 'environment'), ['name', 'tier', 'external_url']);
+    const found = members(node);
+    const environment = members(needed(found, 'environment'));
     const deployable = maybe(found, 'deployable');
     const read = {
         id: number(found, 'id'),
@@ -279,10 +258,7 @@ function labDeployment(node: Node): DeploymentFields {
         name: text(environment, 'name'),
         tier: maybeText(environment, 'tier'),
         url: maybeText(environment, 'external_url'),
-        log:
-            deployable === undefined
-                ? undefined
-                : maybeText(members(deployable, ['web_url']), 'web_url'),
+        log: deployable === undefined ? undefined : maybeText(members(deployable), 'web_url'),
         created: maybeText(found, 'created_at'),
         updated: maybeText(found, 'updated_at'),
     };
@@ -329,16 +305,7 @@ export class DeploymentStatus {
      * @internal
      */
     static read(forge: Forge, node: Node): DeploymentStatus {
-        const found = members(node, [
-            'id',
-            'state',
-            'description',
-            'environment_url',
-            'log_url',
-            'target_url',
-            'creator',
-            'created_at',
-        ]);
+        const found = members(node);
         const read = {
             id: number(found, 'id'),
             state: text(found, 'state'),

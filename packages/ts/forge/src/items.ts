@@ -43,37 +43,6 @@ interface IssueFields {
     readonly reason: string | undefined;
 }
 
-/** What GitHub and Forgejo write of an issue that is read. */
-const ISSUE_HUB = [
-    'number',
-    'title',
-    'body',
-    'html_url',
-    'state',
-    'user',
-    'state_reason',
-    'closed_at',
-    'created_at',
-    'updated_at',
-    'labels',
-    'pull_request',
-];
-
-/** What GitLab writes of an issue that is read. */
-const ISSUE_LAB = [
-    'iid',
-    'title',
-    'description',
-    'web_url',
-    'state',
-    'author',
-    'closed_at',
-    'created_at',
-    'updated_at',
-    'labels',
-    'confidential',
-];
-
 /** An issue, as any of the forges describes it. */
 export class Issue {
     readonly #of: IssueFields;
@@ -91,7 +60,7 @@ export class Issue {
      */
     static weigh(forge: Forge, node: Node): Weighed<Issue> {
         if (forge === 'gitlab') {
-            const found = members(node, ISSUE_LAB);
+            const found = members(node);
             const fields = {
                 number: number(found, 'iid'),
                 title: text(found, 'title'),
@@ -115,7 +84,7 @@ export class Issue {
             });
             return [changed(fields.number, fields.created, fields.updated), issue];
         }
-        const found = members(node, ISSUE_HUB);
+        const found = members(node);
         const fields = {
             number: number(found, 'number'),
             title: text(found, 'title'),
@@ -255,23 +224,6 @@ interface CommitFields {
     readonly url: string | undefined;
 }
 
-/** What GitHub and Forgejo write of a commit that is read. */
-const COMMIT_HUB = ['sha', 'html_url', 'commit', 'author', 'parents'];
-
-/** What GitLab writes of a commit that is read. */
-const COMMIT_LAB = [
-    'id',
-    'message',
-    'author_name',
-    'author_email',
-    'authored_date',
-    'committer_name',
-    'committer_email',
-    'committed_date',
-    'parent_ids',
-    'web_url',
-];
-
 /** A commit, as any of the forges describes it. */
 export class Commit {
     readonly #of: CommitFields;
@@ -287,7 +239,7 @@ export class Commit {
      */
     static read(forge: Forge, node: Node): Commit {
         if (forge === 'gitlab') {
-            const found = members(node, COMMIT_LAB);
+            const found = members(node);
             const read = {
                 sha: text(found, 'id'),
                 message: text(found, 'message'),
@@ -310,18 +262,16 @@ export class Commit {
                 url: read.url,
             });
         }
-        const found = members(node, COMMIT_HUB);
+        const found = members(node);
         const sha = text(found, 'sha');
         const url = maybeText(found, 'html_url');
-        const git = members(needed(found, 'commit'), ['message', 'author', 'committer']);
+        const git = members(needed(found, 'commit'));
         const message = text(git, 'message');
         const author = hubPerson(maybe(git, 'author'));
         const committer = hubPerson(maybe(git, 'committer'));
         // The account GitHub matched is read whole, as an account is, though its login alone is kept.
         const login = Account.maybe(forge, maybe(found, 'author'))?.login();
-        const parents = listed(found, 'parents').map((parent) =>
-            text(members(parent, ['sha']), 'sha'),
-        );
+        const parents = listed(found, 'parents').map((parent) => text(members(parent), 'sha'));
         return new Commit({ sha, message, author, committer, login, parents, url });
     }
 
@@ -397,7 +347,7 @@ function hubPerson(node: Node | undefined): Person | undefined {
     if (node === undefined) {
         return undefined;
     }
-    const found = members(node, ['name', 'email', 'date']);
+    const found = members(node);
     return new Person(text(found, 'name'), text(found, 'email'), atAny(maybeText(found, 'date')));
 }
 
@@ -426,29 +376,6 @@ interface ReleaseFields {
     readonly published: Moment | undefined;
 }
 
-/** What GitHub and Forgejo write of a release that is read. */
-const RELEASE_HUB = [
-    'tag_name',
-    'name',
-    'body',
-    'draft',
-    'prerelease',
-    'html_url',
-    'created_at',
-    'published_at',
-];
-
-/** What GitLab writes of a release that is read. */
-const RELEASE_LAB = [
-    'tag_name',
-    'name',
-    'description',
-    'created_at',
-    'released_at',
-    'upcoming_release',
-    '_links',
-];
-
 /** A release, as any of the forges describes it. */
 export class Release {
     readonly #of: ReleaseFields;
@@ -464,7 +391,7 @@ export class Release {
      */
     static read(forge: Forge, node: Node): Release {
         if (forge === 'gitlab') {
-            const found = members(node, RELEASE_LAB);
+            const found = members(node);
             const read = {
                 tag: text(found, 'tag_name'),
                 name: maybeText(found, 'name'),
@@ -472,7 +399,7 @@ export class Release {
                 created: maybeText(found, 'created_at'),
                 released: maybeText(found, 'released_at'),
                 upcoming: maybeFlag(found, 'upcoming_release'),
-                url: text(members(needed(found, '_links'), ['self']), 'self'),
+                url: text(members(needed(found, '_links')), 'self'),
             };
             return new Release({
                 tag: read.tag,
@@ -486,7 +413,7 @@ export class Release {
                 published: atAny(read.released),
             });
         }
-        const found = members(node, RELEASE_HUB);
+        const found = members(node);
         const read = {
             tag: text(found, 'tag_name'),
             name: maybeText(found, 'name'),
@@ -634,12 +561,7 @@ export class Comment {
     /** The comment `node` describes, as `forge` writes one, and whether it is a note GitLab's system wrote. */
     static read(forge: Forge, node: Node): readonly [Comment, boolean] {
         const gitlab = forge === 'gitlab';
-        const found = members(
-            node,
-            gitlab
-                ? ['id', 'body', 'author', 'created_at', 'system']
-                : ['id', 'body', 'user', 'html_url', 'created_at'],
-        );
+        const found = members(node);
         const read = {
             id: number(found, 'id'),
             text: maybeText(found, 'body'),

@@ -123,8 +123,9 @@ function saidIn(response: HttpResponse): string | undefined {
     }
     let written: string | undefined;
     try {
-        const found = members(root(bodyText(response.body)), ['message', 'error']);
-        const value = maybe(found, 'message') ?? maybe(found, 'error');
+        const found = members(root(bodyText(response.body)));
+        const [message, error] = [maybe(found, 'message'), maybe(found, 'error')];
+        const value = message ?? error;
         if (value !== undefined) {
             written = value.kind === 'string' ? textIn(value) : compact(value);
         }

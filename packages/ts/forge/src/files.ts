@@ -21,7 +21,17 @@ import { checked, checkedBody, written } from './answer.ts';
 import { type Sent, bodyOf } from './body.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
-import { malformed, maybeText, members, needed, number, root, text, textIn } from './read.ts';
+import {
+    lastIn,
+    malformed,
+    maybeText,
+    members,
+    needed,
+    number,
+    root,
+    text,
+    textIn,
+} from './read.ts';
 
 /** The most bytes of a file's path read: as long a path as git and the file systems it checks out to take. */
 export const MOST_FILE_PATH = 4096;
@@ -352,7 +362,7 @@ export class ReadFile implements Flow<File | undefined> {
         if (node.kind === 'array') {
             throw new ForgeError('not_a_file');
         }
-        const found = members(node, ['type', 'sha', 'size', 'content']);
+        const found = members(node);
         const type = text(found, 'type');
         const sha = text(found, 'sha');
         const size = number(found, 'size');
@@ -368,13 +378,7 @@ export class ReadFile implements Flow<File | undefined> {
 
     /** The file GitLab's repository files API answered with. */
     #lab(body: string): File {
-        const found = members(root(body), [
-            'blob_id',
-            'last_commit_id',
-            'size',
-            'encoding',
-            'content',
-        ]);
+        const found = members(root(body));
         const sha = text(found, 'blob_id');
         const revision = text(found, 'last_commit_id');
         const size = number(found, 'size');
@@ -445,11 +449,11 @@ export class Committing implements Flow<Committed> {
             case 'whole':
                 return { act: 'done', found: committed(forge, written(forge, response)) };
             case 'branch': {
-                const branch = members(root(written(forge, response)), ['commit']);
-                const commit = members(needed(branch, 'commit'), ['sha', 'commit']);
+                const branch = members(root(written(forge, response)));
+                const commit = members(needed(branch, 'commit'));
                 this.#head = text(commit, 'sha');
-                const tree = members(needed(commit, 'commit'), ['tree']);
-                this.#tree = text(members(needed(tree, 'tree'), ['sha']), 'sha');
+                const tree = members(needed(commit, 'commit'));
+                this.#tree = text(members(needed(tree, 'tree')), 'sha');
                 return this.#go('compared', 0);
             }
             case 'compared': {
@@ -580,12 +584,9 @@ export class Committing implements Flow<Committed> {
         if (expected === undefined) {
             return false;
         }
+        // The file is read as any JSON is, each member the last it writes.
         const node = root(body);
-        if (node.kind !== 'object') {
-            return false;
-        }
-        const found = members(node, []);
-        return says(found.get('type'), 'file') && says(found.get('sha'), expected.asStr());
+        return says(lastIn(node, 'type'), 'file') && says(lastIn(node, 'sha'), expected.asStr());
     }
 }
 
@@ -596,16 +597,16 @@ function says(node: Node | undefined, said: string): boolean {
 
 /** The sha of the object GitHub answered it made. */
 function shaOf(body: string): string {
-    return text(members(root(body), ['sha']), 'sha');
+    return text(members(root(body)), 'sha');
 }
 
 /** The commit `forge` answered it made. */
 function committed(forge: Forge, body: string): Committed {
     if (forge === 'gitlab') {
-        return new Committed(text(members(root(body), ['id']), 'id'));
+        return new Committed(text(members(root(body)), 'id'));
     }
-    const commit = needed(members(root(body), ['commit']), 'commit');
-    return new Committed(text(members(commit, ['sha']), 'sha'));
+    const commit = needed(members(root(body)), 'commit');
+    return new Committed(text(members(commit), 'sha'));
 }
 
 /**

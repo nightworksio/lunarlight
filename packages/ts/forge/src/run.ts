@@ -37,38 +37,6 @@ interface RunFields {
     readonly title: string | undefined;
 }
 
-/** What GitHub and Gitea write of a workflow run that is read. */
-const HUB_RUN = [
-    'id',
-    'name',
-    'run_number',
-    'run_attempt',
-    'event',
-    'status',
-    'conclusion',
-    'head_branch',
-    'head_sha',
-    'html_url',
-    'display_title',
-];
-
-/** What GitLab's hook writes of a pipeline that is read. */
-const PIPELINE = ['id', 'iid', 'name', 'ref', 'sha', 'status', 'source', 'url'];
-
-/** What Forgejo writes of a run that is read. */
-const FORGEJO_RUN = [
-    'id',
-    'index_in_repo',
-    'workflow_id',
-    'title',
-    'status',
-    'event',
-    'prettyref',
-    'commit_sha',
-    'html_url',
-    'repository',
-];
-
 /** Where a Forgejo run whose status is `status` stands. */
 function forgejoState(status: string): CheckState {
     if (status === 'success' || status === 'skipped') {
@@ -92,8 +60,8 @@ export class WorkflowRun {
      */
     static read(forge: Forge, name: string, node: Node): WorkflowRun {
         if (forge === 'gitlab') {
-            const found = members(node, ['object_attributes', 'project']);
-            const pipeline = members(needed(found, 'object_attributes'), PIPELINE);
+            const found = members(node);
+            const pipeline = members(needed(found, 'object_attributes'));
             const status = text(pipeline, 'status');
             const fields = {
                 id: number(pipeline, 'id'),
@@ -114,7 +82,7 @@ export class WorkflowRun {
             });
         }
         if (forge === 'forgejo' && name !== WORKFLOW_RUN) {
-            const run = members(needed(members(node, ['run']), 'run'), FORGEJO_RUN);
+            const run = members(needed(members(node), 'run'));
             const fields = {
                 id: number(run, 'id'),
                 number: maybeNumber(run, 'index_in_repo'),
@@ -133,8 +101,8 @@ export class WorkflowRun {
                 state: forgejoState(fields.said),
             });
         }
-        const found = members(node, ['workflow_run', 'workflow', 'repository']);
-        const run = members(needed(found, 'workflow_run'), HUB_RUN);
+        const found = members(node);
+        const run = members(needed(found, 'workflow_run'));
         const fields = {
             id: number(run, 'id'),
             name: maybeText(run, 'name'),
@@ -149,8 +117,7 @@ export class WorkflowRun {
             title: maybeText(run, 'display_title'),
         };
         const workflow = maybe(found, 'workflow');
-        const named =
-            workflow === undefined ? undefined : maybeText(members(workflow, ['name']), 'name');
+        const named = workflow === undefined ? undefined : maybeText(members(workflow), 'name');
         const repository = hubRepository(found);
         return new WorkflowRun({
             repository,

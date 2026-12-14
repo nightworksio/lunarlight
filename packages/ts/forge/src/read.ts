@@ -1,6 +1,8 @@
 // A forge's answer read as the Rust crate reads it into its types, by name: a member it names is
 // read as the type it names, a member it does not name is passed over, and a member it names
-// written twice is refused. Whatever is not as it is read is `malformed`.
+// written twice is refused. A member is refused as it is read, so what is read is what is named,
+// and every member the crate's type names is read, the ones it keeps nothing of too. Whatever is
+// not as it is read is `malformed`.
 
 import { textOf } from '@nightworksio/lunarlight-bytes';
 import { Limits, type Node, parse } from '@nightworksio/lunarlight-json';
@@ -11,8 +13,35 @@ import { Moment } from './moment.ts';
 /** The arrays and objects open at once that the Rust crate's reader takes: it refuses the 128th. */
 const DEPTH = 127;
 
-/** The members of an object, by their keys. */
-export type Members = ReadonlyMap<string, Node>;
+/**
+ * The members of an object, by their keys, each of them refused as it is read where it is written
+ * twice: the Rust crate refuses a member its type names written twice, and passes over twice any
+ * other.
+ */
+export class Members {
+    readonly #once = new Map<string, Node>();
+    readonly #twice = new Set<string>();
+
+    /** @internal */
+    constructor(children: readonly Node[]) {
+        for (const member of children) {
+            const name = member.name();
+            if (member.shadowed) {
+                this.#twice.add(name);
+            } else {
+                this.#once.set(name, member);
+            }
+        }
+    }
+
+    /** The member `name`, where it is written, and refused where it is written twice. */
+    get(name: string): Node | undefined {
+        if (this.#twice.has(name)) {
+            throw malformed();
+        }
+        return this.#once.get(name);
+    }
+}
 
 /** That the answer is not the JSON it should be. */
 export function malformed(): ForgeError {
@@ -37,20 +66,21 @@ export function root(body: string): Node {
     }
 }
 
-/** The members of the object `node` is, by their keys, where none of `known` is written twice. */
-export function members(node: Node, known: readonly string[]): Members {
+/** The members of the object `node` is, by their keys. */
+export function members(node: Node): Members {
     if (node.kind !== 'object') {
         throw malformed();
     }
-    const found = new Map<string, Node>();
-    for (const member of node.children) {
-        const name = member.name();
-        if (member.shadowed && known.includes(name)) {
-            throw malformed();
-        }
-        found.set(name, member);
-    }
-    return found;
+    return new Members(node.children);
+}
+
+/**
+ * The member `name` of `node`, the last of them where it is written twice, as a value the Rust
+ * crate reads whole keeps it, and nothing where it holds none: anything but an object holds none,
+ * as an item of a list is named by nothing.
+ */
+export function lastIn(node: Node, name: string): Node | undefined {
+    return node.children.findLast((member) => member.name() === name);
 }
 
 /** The items of the list `node` is. */
@@ -170,7 +200,7 @@ export function texts(found: Members, name: string): string[] {
 
 /** The names of the labels GitHub and Forgejo list as `labels`, each an object that names one. */
 export function labels(found: Members): string[] {
-    return listed(found, 'labels').map((label) => text(members(label, ['name']), 'name'));
+    return listed(found, 'labels').map((label) => text(members(label), 'name'));
 }
 
 /** The moment `written` writes, as RFC 3339 does, with any offset. */
@@ -213,10 +243,10 @@ export function hookAtAny(written: string | undefined): Moment | undefined {
 
 /** The full path of the repository GitHub, Forgejo and Gitea name as `repository`. */
 export function hubRepository(found: Members): string {
-    return text(members(needed(found, 'repository'), ['full_name']), 'full_name');
+    return text(members(needed(found, 'repository')), 'full_name');
 }
 
 /** The full path of the project GitLab names as `project`. */
 export function labProject(found: Members): string {
-    return text(members(needed(found, 'project'), ['path_with_namespace']), 'path_with_namespace');
+    return text(members(needed(found, 'project')), 'path_with_namespace');
 }

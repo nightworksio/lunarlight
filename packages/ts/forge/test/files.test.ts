@@ -101,6 +101,10 @@ describe('files on a branch', () => {
         const branch = '{"commit":{"sha":"h","commit":{"tree":{"sha":"t"}}}}';
         for (const [second, kind] of [
             ['{"type":"file","sha":"s2"}', undefined],
+            ['{"type":"dir","sha":"other","type":"file","sha":"s2"}', undefined],
+            ['{"type":"file","sha":"s2","sha":"other"}', 'conflict'],
+            ['{"type":"file","sha":"s2","type":"dir"}', 'conflict'],
+            ['[{"type":"file","sha":"s2"}]', 'conflict'],
             ['{"type":"file","sha":"other"}', 'conflict'],
             ['{"type":"dir","sha":"s2"}', 'conflict'],
             ['{"type":1,"sha":"s2"}', 'conflict'],

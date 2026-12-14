@@ -33,9 +33,9 @@ export class Branch {
      * @internal
      */
     static one(forge: Forge, body: string): Branch {
-        const found = members(root(body), ['name', 'commit', 'protected']);
+        const found = members(root(body));
         const sha = forge === 'github' ? 'sha' : 'id';
-        const commit = members(needed(found, 'commit'), [sha]);
+        const commit = members(needed(found, 'commit'));
         return new Branch(text(found, 'name'), text(commit, sha), flag(found, 'protected'));
     }
 
@@ -49,9 +49,9 @@ export class Branch {
         if (forge !== 'github') {
             return Branch.one(forge, body);
         }
-        const found = members(root(body), ['ref', 'object']);
+        const found = members(root(body));
         const name = text(found, 'ref');
-        const sha = text(members(needed(found, 'object'), ['sha']), 'sha');
+        const sha = text(members(needed(found, 'object')), 'sha');
         if (!name.startsWith(HEADS)) {
             throw new ForgeError('malformed');
         }

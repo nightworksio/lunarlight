@@ -83,7 +83,7 @@ export class IssueEvent {
         if (forge === 'gitlab') {
             return IssueEvent.#lab(node);
         }
-        const found = members(node, ['action', 'issue', 'repository']);
+        const found = members(node);
         const said = text(found, 'action');
         const issue = Issue.weigh(forge, needed(found, 'issue'))[1];
         const repository = hubRepository(found);
@@ -95,19 +95,8 @@ export class IssueEvent {
 
     /** The issue event GitLab's `Issue Hook` or `Confidential Issue Hook` sent as `node`. */
     static #lab(node: Node): IssueEvent {
-        const found = members(node, ['object_attributes', 'labels', 'project']);
-        const attributes = members(needed(found, 'object_attributes'), [
-            'iid',
-            'title',
-            'description',
-            'state',
-            'url',
-            'created_at',
-            'updated_at',
-            'closed_at',
-            'confidential',
-            'action',
-        ]);
+        const found = members(node);
+        const attributes = members(needed(found, 'object_attributes'));
         const read = {
             number: number(attributes, 'iid'),
             title: text(attributes, 'title'),
@@ -119,9 +108,7 @@ export class IssueEvent {
             closed: maybeText(attributes, 'closed_at'),
             confidential: flag(attributes, 'confidential'),
             action: maybeText(attributes, 'action'),
-            labels: listed(found, 'labels').map((label) =>
-                text(members(label, ['title']), 'title'),
-            ),
+            labels: listed(found, 'labels').map((label) => text(members(label), 'title')),
             repository: labProject(found),
         };
         let state: State;

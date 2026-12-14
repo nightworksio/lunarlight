@@ -62,7 +62,7 @@ export class Entry {
         let end: End = 'paged';
         if (forge === 'gitlab') {
             read = items(node).map((entry) => {
-                const found = members(entry, ['id', 'path', 'mode', 'type']);
+                const found = members(entry);
                 return [
                     text(found, 'path'),
                     text(found, 'id'),
@@ -71,10 +71,10 @@ export class Entry {
                 ] as const;
             });
         } else {
-            const found = members(node, ['tree', 'truncated']);
+            const found = members(node);
             const tree = maybe(found, 'tree');
             read = (tree === undefined ? [] : items(tree)).map((entry) => {
-                const held = members(entry, ['path', 'mode', 'type', 'sha']);
+                const held = members(entry);
                 const path = text(held, 'path');
                 return [
                     below === '' ? path : `${below}/${path}`,

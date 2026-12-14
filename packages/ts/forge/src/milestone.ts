@@ -122,20 +122,7 @@ export class Milestone {
 
 /** A milestone, as GitHub describes it, and Forgejo, which numbers it by its `id`. */
 function hubMilestone(forge: Forge, node: Node): MilestoneFields {
-    const found = members(node, [
-        'number',
-        'id',
-        'title',
-        'description',
-        'state',
-        'open_issues',
-        'closed_issues',
-        'html_url',
-        'created_at',
-        'updated_at',
-        'closed_at',
-        'due_on',
-    ]);
+    const found = members(node);
     const read = {
         number: maybeNumber(found, 'number'),
         id: maybeNumber(found, 'id'),
@@ -173,16 +160,7 @@ function hubMilestone(forge: Forge, node: Node): MilestoneFields {
 
 /** A milestone, as GitLab describes it. */
 function labMilestone(node: Node): MilestoneFields {
-    const found = members(node, [
-        'iid',
-        'title',
-        'description',
-        'state',
-        'due_date',
-        'web_url',
-        'created_at',
-        'updated_at',
-    ]);
+    const found = members(node);
     const read = {
         number: number(found, 'iid'),
         title: text(found, 'title'),

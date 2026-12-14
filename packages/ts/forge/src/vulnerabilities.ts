@@ -92,7 +92,7 @@ function numberOf(id: string): number {
 
 /** The text `name` of the object `node` is, where it is one and holds it. */
 function inner(node: Node | undefined, name: string): string | undefined {
-    return node === undefined ? undefined : maybeText(members(node, [name]), name);
+    return node === undefined ? undefined : maybeText(members(node), name);
 }
 
 /** What GitLab's GraphQL API writes of a vulnerability, each member read as what it should be. */
@@ -114,28 +114,11 @@ interface Written {
 
 /** A vulnerability, as GitLab's GraphQL API describes it. */
 function written(node: Node): Written {
-    const found = members(node, [
-        'id',
-        'title',
-        'state',
-        'severity',
-        'reportType',
-        'detectedAt',
-        'resolvedAt',
-        'dismissedAt',
-        'updatedAt',
-        'webUrl',
-        'primaryIdentifier',
-        'location',
-    ]);
+    const found = members(node);
     const location = maybe(found, 'location');
-    const where =
-        location === undefined
-            ? undefined
-            : members(location, ['file', 'image', 'path', 'dependency']);
+    const where = location === undefined ? undefined : members(location);
     const dependency = where === undefined ? undefined : maybe(where, 'dependency');
-    const held =
-        dependency === undefined ? undefined : maybe(members(dependency, ['package']), 'package');
+    const held = dependency === undefined ? undefined : maybe(members(dependency), 'package');
     return {
         id: text(found, 'id'),
         title: maybeText(found, 'title'),
@@ -202,17 +185,14 @@ interface Connection {
  * read as GitLab writes it, and made an alert once GitLab is known to list no error.
  */
 function connection(node: Node): Connection | undefined {
-    const project = maybe(members(node, ['project']), 'project');
-    const listed =
-        project === undefined
-            ? undefined
-            : maybe(members(project, ['vulnerabilities']), 'vulnerabilities');
+    const project = maybe(members(node), 'project');
+    const listed = project === undefined ? undefined : maybe(members(project), 'vulnerabilities');
     if (listed === undefined) {
         return undefined;
     }
-    const found = members(listed, ['nodes', 'pageInfo']);
+    const found = members(listed);
     const nodes = items(needed(found, 'nodes')).map(written);
-    const info = members(needed(found, 'pageInfo'), ['hasNextPage', 'endCursor']);
+    const info = members(needed(found, 'pageInfo'));
     const next = needFlag(info, 'hasNextPage');
     return { nodes, next, cursor: maybeText(info, 'endCursor') };
 }

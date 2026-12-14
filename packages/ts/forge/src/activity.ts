@@ -125,15 +125,15 @@ function done(
     if (node === undefined) {
         return [undefined, undefined, undefined];
     }
-    const found = members(node, ['action', 'ref', 'ref_type']);
+    const found = members(node);
     return [maybeText(found, 'action'), maybeText(found, 'ref'), maybeText(found, 'ref_type')];
 }
 
 /** An event, as GitHub lists it: its id is written as a text of digits. */
 function hubEvent(node: Node): ActivityFields {
-    const found = members(node, ['id', 'type', 'actor', 'repo', 'payload', 'created_at']);
+    const found = members(node);
     const repo = maybe(found, 'repo');
-    const named = repo === undefined ? undefined : members(repo, ['id', 'name']);
+    const named = repo === undefined ? undefined : members(repo);
     const read = {
         id: text(found, 'id'),
         said: text(found, 'type'),
@@ -159,17 +159,9 @@ function hubEvent(node: Node): ActivityFields {
 
 /** An activity, as Forgejo's feed lists it. */
 function joActivity(node: Node): ActivityFields {
-    const found = members(node, [
-        'id',
-        'op_type',
-        'act_user',
-        'repo',
-        'repo_id',
-        'ref_name',
-        'created',
-    ]);
+    const found = members(node);
     const repo = maybe(found, 'repo');
-    const named = repo === undefined ? undefined : members(repo, ['full_name']);
+    const named = repo === undefined ? undefined : members(repo);
     const read = {
         id: number(found, 'id'),
         said: text(found, 'op_type'),
@@ -190,14 +182,7 @@ function joActivity(node: Node): ActivityFields {
 
 /** An event, as GitLab lists a user's. */
 function labEvent(node: Node): ActivityFields {
-    const found = members(node, [
-        'id',
-        'action_name',
-        'author',
-        'project_id',
-        'push_data',
-        'created_at',
-    ]);
+    const found = members(node);
     const read = {
         id: number(found, 'id'),
         said: text(found, 'action_name'),
