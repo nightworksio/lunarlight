@@ -30,6 +30,8 @@
  *   AES-256-GCM or ChaCha20-Poly1305, found by its name by {@link cipherNamed}, and
  *   {@link sealingInfo}, the info each cipher's key is derived with; the value is sealed by
  *   `@nightworksio/lunarlight-crypto-rustcrypto`.
+ * - {@link ed25519Weak}, the Ed25519 points a strict verifier refuses, of small order or not
+ *   written canonically, which every implementation of the ports refuses before it is asked.
  * - {@link digestBy}, the digest of bytes by a {@link DigestHash}, SHA-1 or a SHA-2 hash by the name
  *   FIPS 180-4 gives it, found by that name in its case alone by {@link digestHashNamed}: a format
  *   that names the hash of a digest of its own maps its names onto these.
@@ -96,6 +98,7 @@ export * as password from './password.ts';
 export * as pem from './pem.ts';
 export * as x509 from './x509.ts';
 export { signatureFromDer, signatureToDer } from './ecdsa.ts';
+export { ed25519Weak } from './ed25519.ts';
 export { KeyError, type Reason } from './error.ts';
 export { DIGEST_HASHES, type DigestHash, digestBy, digestHashNamed } from './hash.ts';
 export { Jwk, JwkSet, Limits } from './jwk.ts';

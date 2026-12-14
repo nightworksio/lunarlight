@@ -163,6 +163,9 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   refuses what an encoder would not have written, a missing pad, a space,
   another alphabet, a bit set past the last byte or an odd digit, and
   answers `undefined`, so a value has one spelling.
+- `ed25519Weak` names the Ed25519 points a strict verifier refuses, those
+  of small order and those whose coordinate is not reduced, which every
+  implementation of the ports refuses before it is asked.
 - `Sealing` is what a value is sealed for, its purpose and the data it is
   bound to, and the `Cipher` it is sealed with: `'AES-256-GCM'`, where it
   names none, or `'ChaCha20-Poly1305'` (`CIPHERS`, `cipherNamed`).
