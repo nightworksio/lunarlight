@@ -135,8 +135,8 @@ impl Flow for Acting {
     /// # Errors
     ///
     /// [`Kind::Missing`] where what it names is not there, or the token may
-    /// not see it, as each forge answers both with `404`; and where the
-    /// forge refuses otherwise, as [`checked`] says.
+    /// not see it, as each forge answers both with `404`; and as the forge
+    /// refuses otherwise.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
         if response.status == status::NOT_FOUND {
             return Err(Error::answered(Kind::Missing, response.status, None));
