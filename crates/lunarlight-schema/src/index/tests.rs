@@ -214,7 +214,7 @@ fn what_a_keyword_holds_as_data_is_not_read_as_a_schema() {
     for schema in [
         r#"{"const": {"minimun": 1}}"#,
         r#"{"enum": [{"$ref": "nowhere.json"}]}"#,
-        r#"{"default": {"$id": "#x"}}"#,
+        r##"{"default": {"$id": "#x"}}"##,
         r#"{"examples": [{"type": "nothing"}]}"#,
         r#"{"properties": {"minimun": {}, "$ref": {}}}"#,
     ] {
