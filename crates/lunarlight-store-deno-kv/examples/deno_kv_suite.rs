@@ -6,6 +6,7 @@ mod suite {
     use lunarlight_store::{Kv as _, StoreError, Versionstamp};
     use lunarlight_store_deno_kv::DenoKv;
     use lunarlight_testkit::conformance::{kv_conformance, lease_conformance, limit_conformance};
+    use lunarlight_testkit::hosted::said;
     use wasm_bindgen::prelude::*;
 
     /// Runs the suite of a store over `opened`, and the suites of a lease
@@ -13,20 +14,11 @@ mod suite {
     #[wasm_bindgen]
     pub async fn conformance(opened: JsValue) -> String {
         let kv = DenoKv::new(opened);
-        let failed: Vec<String> = [
+        said([
             kv_conformance().run(&kv).await,
             lease_conformance().run(&kv).await,
             limit_conformance().run(&kv).await,
-        ]
-        .into_iter()
-        .filter_map(Result::err)
-        .map(|failures| failures.to_string())
-        .collect();
-        if failed.is_empty() {
-            "it conforms".to_owned()
-        } else {
-            failed.join("\n")
-        }
+        ])
     }
 
     /// Whether the versionstamp of a key, in upper case, is held: answers
