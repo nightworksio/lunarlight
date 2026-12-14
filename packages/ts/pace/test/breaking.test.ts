@@ -25,7 +25,7 @@ import {
 import { NOTES, answer, answering, heard, request } from './scripted.ts';
 
 const SECOND = 1000;
-const TRIP = new Trip(2, new Backoff(10 * SECOND, 40 * SECOND, false), 5 * SECOND);
+const TRIP = new Trip(2, new Backoff(10 * SECOND, 40 * SECOND), 5 * SECOND);
 const CODE = Code.declared({
     code: 'ACME-3',
     status: 503,
@@ -448,7 +448,7 @@ test('a clock that reads no time is thrown on as it came, and refuses nothing', 
 });
 
 test('a breaker open past the latest date is open until the latest date', async () => {
-    const endless = new Trip(1, new Backoff(2 ** 53 - 1, 2 ** 53 - 1, false), SECOND);
+    const endless = new Trip(1, new Backoff(2 ** 53 - 1, 2 ** 53 - 1), SECOND);
     const http = answering(503);
     const breaking = new Breaking(http.send, clockAt(), new Held(), endless);
     await sent(breaking);

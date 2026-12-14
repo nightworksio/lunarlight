@@ -42,7 +42,7 @@ function keeping(): { readonly send: Send; readonly signals: (AbortSignal | unde
 test('every sender hands the signal to the sender it wraps', async () => {
     const [clock, timer] = time();
     const kept = keeping();
-    const trip = new Trip(2, new Backoff(10 * SECOND, 40 * SECOND, false), 5 * SECOND);
+    const trip = new Trip(2, new Backoff(10 * SECOND, 40 * SECOND), 5 * SECOND);
     const breaking = new Breaking(kept.send, clock, new Held(), trip);
     const retrying = new Retrying(breaking.send, clock, timer);
     const pace = new Pace(retrying.send, clock, timer, new Rate(SECOND));
@@ -56,7 +56,7 @@ test('every sender hands the signal to the sender it wraps', async () => {
 test('a request given up before it is sent is sent by none of them', async () => {
     const [clock, timer] = time();
     const http = answering();
-    const trip = new Trip(2, new Backoff(10 * SECOND, 40 * SECOND, false), 5 * SECOND);
+    const trip = new Trip(2, new Backoff(10 * SECOND, 40 * SECOND), 5 * SECOND);
     const giving = new AbortController();
     giving.abort(GIVEN_UP);
     const sending = { signal: giving.signal };

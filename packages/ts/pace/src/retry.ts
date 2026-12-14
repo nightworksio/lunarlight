@@ -271,7 +271,7 @@ export class Retry implements Decision {
      * rather than below it alone.
      */
     #backedOff(sent: number): number {
-        return new Backoff(Math.min(this.wait, this.longest), this.longest, false).wait(sent);
+        return new Backoff(Math.min(this.wait, this.longest), this.longest).wait(sent);
     }
 }
 
