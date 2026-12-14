@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { failures } from '../../tools/vectors.ts';
 import {
@@ -78,6 +78,16 @@ test('a text is longer than a bound by its bytes of UTF-8', () => {
         true,
     ]);
     expect(longerThan(at(0x1f600), 3)).toBe(true);
+});
+
+test('a text is held to its bound before more than the bound of it is encoded', () => {
+    const encode = vi.spyOn(TextEncoder.prototype, 'encode');
+    try {
+        expect(longerThan('a'.repeat(1000), 3)).toBe(true);
+        expect(encode).toHaveBeenLastCalledWith('aaaa');
+    } finally {
+        encode.mockRestore();
+    }
 });
 
 test('a character takes as many bytes of UTF-8 as its code point needs, at each edge', () => {
