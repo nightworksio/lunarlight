@@ -2,11 +2,15 @@
 
 use std::fmt;
 
-use lunarlight_http::base::{LED, led};
+use lunarlight_http::base::led;
 use lunarlight_http::{Base, Plain};
 use lunarlight_secret::{REDACTED, SecretText};
 
 use crate::error::{Error, Kind};
+
+/// What the path of an endpoint is named where it is redacted: a browser
+/// handed it over, and it names that browser to its push service.
+pub(crate) const SHOWN: &str = "a push endpoint's path";
 
 /// The most bytes of an endpoint. The push services' endpoints are well
 /// under a thousand bytes, Windows' the longest; an endpoint is what a
@@ -78,9 +82,9 @@ impl Endpoint {
     }
 
     /// The endpoint as the URL of a request, which shows its origin and
-    /// holds the rest as a secret.
+    /// holds the rest as a secret, named [`SHOWN`].
     pub(crate) fn url(&self) -> SecretText {
-        led(self.expose(), LED)
+        led(self.expose(), SHOWN)
     }
 }
 
