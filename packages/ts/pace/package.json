@@ -1,0 +1,38 @@
+{
+  "name": "@nightworksio/lunarlight-pace",
+  "description": "How fast and how many requests go out and which are sent again: a pace of a rate and a budget, a cap on requests at once, an allowance in the caller's units, a retry that reads what an answer names, and a circuit breaker kept where the caller keeps it, answered as the Rust crate answers them",
+  "version": "0.0.0",
+  "private": true,
+  "license": "LicenseRef-Hippocratic-3.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/pace"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. pace/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-backoff": "workspace:^",
+    "@nightworksio/lunarlight-bytes": "workspace:^",
+    "@nightworksio/lunarlight-clock": "workspace:^",
+    "@nightworksio/lunarlight-http": "workspace:^",
+    "@nightworksio/lunarlight-json": "workspace:^",
+    "@nightworksio/lunarlight-lines": "workspace:^",
+    "@nightworksio/lunarlight-problem": "workspace:^",
+    "@nightworksio/lunarlight-secret": "workspace:^"
+  }
+}

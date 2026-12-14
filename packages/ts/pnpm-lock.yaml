@@ -601,6 +601,33 @@ importers:
         specifier: workspace:^
         version: link:../units
 
+  pace:
+    dependencies:
+      '@nightworksio/lunarlight-backoff':
+        specifier: workspace:^
+        version: link:../backoff
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-clock':
+        specifier: workspace:^
+        version: link:../clock
+      '@nightworksio/lunarlight-http':
+        specifier: workspace:^
+        version: link:../http
+      '@nightworksio/lunarlight-json':
+        specifier: workspace:^
+        version: link:../json
+      '@nightworksio/lunarlight-lines':
+        specifier: workspace:^
+        version: link:../lines
+      '@nightworksio/lunarlight-problem':
+        specifier: workspace:^
+        version: link:../problem
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
+
   problem:
     dependencies:
       '@nightworksio/lunarlight-backoff':

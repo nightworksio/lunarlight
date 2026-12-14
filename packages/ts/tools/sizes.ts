@@ -159,6 +159,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // discovery and a JWK signer, which signs through `crypto-rustcrypto`; the vendors' entry is
     // apart.
     oauth: 7_500,
+    // A pace of a rate and a budget, a cap on requests at once, an allowance in the caller's units,
+    // a retry that reads the waits an answer names, its body's through `json`, and a breaker kept
+    // through a store; the bucket, the backoff and the breaker are `backoff`'s.
+    pace: 4_800,
     // With `Retry`, whose waits are `backoff`'s; the withholder it re-exports is `secret`'s.
     problem: 2_100,
     // With what it hands the wasm module, how it puts the module's answers back together, its own
