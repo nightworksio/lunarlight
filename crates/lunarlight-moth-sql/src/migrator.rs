@@ -469,6 +469,12 @@ fn refusal(entry: &Entry, out_of_order: bool) -> Option<MigrationError> {
 /// Both what a program runs as it starts and a command an operator types
 /// call [`run`](Self::run); [`status`](Self::status) and
 /// [`repair`](Self::repair) are a command's.
+///
+/// The runner lays out its own record, the table `moth_migrations`, and
+/// not the store its leases are kept in, which is another's to lay out:
+/// where that is a table of the database, as an `SqlKv` keeps, its
+/// `lay_out` runs before the first run, or the lease cannot be taken and
+/// the run fails as [`MigrationError::Unreached`].
 pub struct Migrator<S, K, C, T> {
     database: Database<S>,
     leases: Leases<K, C>,

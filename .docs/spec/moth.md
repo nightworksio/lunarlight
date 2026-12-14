@@ -593,7 +593,10 @@ its own.
   keeps a list in one database.
 - **Running them.** A run takes the list's lease (P9.97): of the copies
   of an application that start together one runs the migrations, and
-  the others wait for it and then find them run. Each migration runs in a
+  the others wait for it and then find them run. The lease is kept in a
+  store's `Kv`, which is laid out before the run: where it is a table of
+  the database, by a start step added before the migrations'. Each
+  migration runs in a
   transaction of its own with its row in `moth_migrations`, written
   first, so none runs twice. No migration runs where one that ran was
   changed, which is refused by its name; where one ran that the program

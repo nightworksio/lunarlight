@@ -21,6 +21,12 @@ use crate::migrator::Migrator;
 ///
 /// Each list an application keeps, its own and each part's with tables of
 /// its own, is a step of its own, run in the order they are added.
+///
+/// The step takes the lease first, so the store the leases are kept in is
+/// laid out before it runs: where that is a table of the database, as an
+/// `SqlKv` keeps, by a step added before this one that calls its
+/// `lay_out`. A lease that cannot be taken fails the start as
+/// [`MigrationError::Unreached`](crate::MigrationError::Unreached).
 pub trait AppSql: Sized {
     /// The application, running `migrations` through `migrator` as it
     /// starts.
