@@ -175,7 +175,14 @@ pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
     PhpException::new(format!("{what}: {why}"), 0, ce::error())
 }
 
-#[cfg(any(feature = "crawl", feature = "glob", feature = "json", feature = "units"))]
+#[cfg(any(
+    feature = "cbor",
+    feature = "crawl",
+    feature = "glob",
+    feature = "ip",
+    feature = "json",
+    feature = "units"
+))]
 /// That the crate refused for a reason PHP has no case for yet, named by
 /// `kind`: an `Error`, as `failed` makes one. The extension's cases are
 /// declared from the crate's own, so no build of its own crate makes one;

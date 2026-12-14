@@ -4,8 +4,8 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
 use crate::entries::runtime_exception;
-use crate::enumeration;
 use crate::thrown::{Made, made_by_factories};
+use crate::{enumeration, failure};
 
 /// Why a text is not an address or a range, by the name it has in every
 /// language. An object PHP makes with no constructor holds the first,
@@ -53,14 +53,10 @@ impl Reason {
         }
     }
 
-    /// The case the crate's error is. The crate's errors may grow, and one
-    /// PHP has no case for yet is said as the text not being an address,
-    /// while the message says the crate's own words.
-    fn of(error: lunarlight_ip::Error) -> Self {
-        Self::ALL
-            .into_iter()
-            .find(|case| case.read() == error)
-            .unwrap_or(Self::Address)
+    /// The case the crate's error is, or none where the crate refuses for
+    /// a reason PHP has no case for yet: the crate's errors may grow.
+    fn of(error: lunarlight_ip::Error) -> Option<Self> {
+        Self::ALL.into_iter().find(|case| case.read() == error)
     }
 }
 
@@ -107,14 +103,13 @@ impl IpError {
 }
 
 impl IpError {
-    /// The crate's refusal, to be thrown.
+    /// The crate's refusal, to be thrown. One of a reason PHP has no case
+    /// for yet is an `Error` that names it, which no build of the
+    /// extension's own crate makes: it is made before it is known to be
+    /// needed, as a closure for it would be code no refusal runs.
     pub(crate) fn thrown(error: lunarlight_ip::Error) -> PhpException {
-        Made::new(
-            Self {
-                reason: Reason::of(error),
-            },
-            error.to_string(),
-        )
-        .thrown()
+        let unknown = failure::uncased(error.kind());
+        let made = Reason::of(error).map(|reason| Made::new(Self { reason }, error.to_string()));
+        made.map_or(unknown, Made::thrown)
     }
 }

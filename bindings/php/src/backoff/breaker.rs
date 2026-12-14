@@ -12,7 +12,7 @@ use super::kept::{self, Members};
 use super::{MOST, MOST_COUNT, Target, Trip, UNREADABLE, drawn, millis};
 use crate::entries::{json_serializable, unexpected_value_exception};
 use crate::thrown::{Made, made_by_factories};
-use crate::time;
+use crate::{failure, time};
 
 /// Which way an `Admission` went, by the name it has in every language.
 #[php_enum]
@@ -49,14 +49,19 @@ impl AdmissionKind {
     }
 
     /// The case the crate's kind is. The crate's kinds may grow, and one
-    /// PHP has no case for yet is said as `Open`, a refusal that names when
-    /// to ask again, while the admission itself still lets the request go
-    /// as the crate says.
-    fn of(kind: lunarlight_backoff::AdmissionKind) -> Self {
-        Self::ALL
-            .into_iter()
-            .find(|case| case.read() == kind)
-            .unwrap_or(Self::Open)
+    /// PHP has no case for yet is an `Error` that names it, which no build
+    /// of the extension's own crate makes: no other case is said in its
+    /// place, as that would be right for another admission. It is made
+    /// before it is known to be needed, as a closure for it would be code
+    /// no admission runs.
+    ///
+    /// # Errors
+    ///
+    /// That `Error`.
+    fn of(kind: lunarlight_backoff::AdmissionKind) -> PhpResult<Self> {
+        let unknown = failure::failed("the crate named a kind PHP has no case for", kind.name());
+        let case = Self::ALL.into_iter().find(|case| case.read() == kind);
+        case.ok_or(unknown)
     }
 }
 
@@ -109,8 +114,13 @@ impl Default for Admission {
 #[php_impl]
 impl Admission {
     /// Which way it went.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` where the crate names a kind PHP has no case for, which
+    /// no build of the extension's own crate does.
     #[php(getter)]
-    pub fn get_kind(&self) -> AdmissionKind {
+    pub fn get_kind(&self) -> PhpResult<AdmissionKind> {
         AdmissionKind::of(self.admission.kind())
     }
 

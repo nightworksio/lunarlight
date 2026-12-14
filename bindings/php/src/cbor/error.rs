@@ -5,7 +5,7 @@ use ext_php_rs::prelude::*;
 
 use crate::php::whole;
 use crate::thrown::{Made, made_by_factories};
-use crate::{entries, enumeration};
+use crate::{entries, enumeration, failure};
 
 /// Why bytes are not one CBOR item in CTAP2's canonical form, by the name
 /// it has in every language. An object PHP makes with no constructor holds
@@ -65,14 +65,10 @@ impl Reason {
         }
     }
 
-    /// The case the crate's reason is: the crate's reasons may grow, and
-    /// one PHP has no case for yet is said as the bytes being longer than
-    /// is read, while the message says the crate's own words.
-    fn of(reason: lunarlight_cbor::Reason) -> Self {
-        Self::ALL
-            .into_iter()
-            .find(|case| case.read() == reason)
-            .unwrap_or_default()
+    /// The case the crate's reason is, or none where the crate refuses for
+    /// a reason PHP has no case for yet: the crate's reasons may grow.
+    fn of(reason: lunarlight_cbor::Reason) -> Option<Self> {
+        Self::ALL.into_iter().find(|case| case.read() == reason)
     }
 
     /// Every case, in the order they are declared.
@@ -187,10 +183,15 @@ impl CborError {
 }
 
 impl CborError {
-    /// The crate's refusal, to be thrown.
+    /// The crate's refusal, to be thrown. One of a reason PHP has no case
+    /// for yet is an `Error` that names it, which no build of the
+    /// extension's own crate makes: it is made before it is known to be
+    /// needed, as a closure for it would be code no refusal runs.
     pub(crate) fn thrown(error: lunarlight_cbor::Error) -> PhpException {
-        let reason = Reason::of(error.reason());
+        let unknown = failure::uncased(error.kind());
         let at = error.position().map(whole);
-        Made::new(Self { reason, at }, error.to_string()).thrown()
+        let made = Reason::of(error.reason())
+            .map(|reason| Made::new(Self { reason, at }, error.to_string()));
+        made.map_or(unknown, Made::thrown)
     }
 }
