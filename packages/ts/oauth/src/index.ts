@@ -48,7 +48,7 @@ export { MOST_ANSWER_BYTES } from './answer.ts';
 export { Assertion } from './assertion.ts';
 export { Authorization, callback } from './authorization.ts';
 export { CLIENT_ASSERTION_TYPE, Client } from './client.ts';
-export { Device, DeviceAuthorization, INTERVAL, Polling, SLOWER } from './device.ts';
+export { Device, DeviceAuthorization, INTERVAL, Polling, SHORTEST, SLOWER } from './device.ts';
 export { ENDPOINTS, LISTS, Metadata, WellKnown } from './discovery.ts';
 export { type Details, Failure, type Reason } from './failure.ts';
 export type { Encoding } from './form.ts';

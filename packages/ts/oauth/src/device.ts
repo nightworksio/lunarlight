@@ -23,6 +23,12 @@ export const INTERVAL = 5;
 /** How many seconds longer every wait is once the service has said the device asks too often (RFC 8628, section 3.5). */
 export const SLOWER = 5;
 
+/**
+ * The shortest wait between two requests, in seconds, whatever the service says: an interval of
+ * none would have the device ask again at once, and on, until its codes end.
+ */
+export const SHORTEST = 1;
+
 /** The error a token endpoint answers while the user has not yet approved or denied the device. */
 const PENDING = 'authorization_pending';
 
@@ -164,7 +170,7 @@ export class Device {
     readonly expiresIn: number;
     /**
      * How long the device waits at least between two requests for its token, in whole seconds: as
-     * the service said, or {@link INTERVAL}.
+     * the service said, or {@link INTERVAL}, and {@link SHORTEST} at least.
      */
     readonly interval: number;
 
@@ -233,7 +239,7 @@ export class Device {
                     ? undefined
                     : Secret.named('verification_uri_complete', verificationUriComplete),
             expiresIn,
-            interval: seconds(root, 'interval') ?? INTERVAL,
+            interval: Math.max(seconds(root, 'interval') ?? INTERVAL, SHORTEST),
         });
     }
 
@@ -290,9 +296,12 @@ export class Polling {
         this.#interval = interval;
     }
 
-    /** The polling that waits `interval` seconds between two requests. */
+    /**
+     * The polling that waits `interval` seconds between two requests, and {@link SHORTEST} at
+     * least.
+     */
     static every(interval: number): Polling {
-        return new Polling(interval);
+        return new Polling(Math.max(interval, SHORTEST));
     }
 
     /** How long it waits between two requests now, in whole seconds. */
@@ -326,11 +335,10 @@ export class Polling {
 
     /**
      * It, after a request that had no answer for the time the caller allowed, which the device asks
-     * less often after (RFC 8628, section 3.5): every wait is twice as long, and one second where it
-     * was none. How long it waits now.
+     * less often after (RFC 8628, section 3.5): every wait is twice as long. How long it waits now.
      */
     timedOut(): number {
-        this.#interval = Math.max(Math.min(this.#interval * 2, Number.MAX_SAFE_INTEGER), 1);
+        this.#interval = Math.min(this.#interval * 2, Number.MAX_SAFE_INTEGER);
         return this.#interval;
     }
 }

@@ -15,6 +15,7 @@ import {
     INTERVAL,
     MOST_ANSWER_BYTES,
     Polling,
+    SHORTEST,
     SLOWER,
 } from '../src/index.ts';
 
@@ -157,7 +158,7 @@ describe("a device's codes", () => {
         }
     });
 
-    test('wait five seconds where the service did not say, and as long as it said otherwise', () => {
+    test('wait five seconds unless the service said, and a second at least', () => {
         const unsaid = read(
             '{"device_code":"d","user_code":"u","verification_uri":"https://example.com/device","expires_in":"600"}',
         );
@@ -169,7 +170,16 @@ describe("a device's codes", () => {
         const said = read(
             '{"device_code":"d","user_code":"u","verification_uri":"https://example.com/device","expires_in":-1,"interval":"0","verification_uri_complete":null}',
         );
-        expect([said.interval, said.expiresIn, said.polling().interval]).toEqual([0, 0, 0]);
+        expect([said.interval, said.expiresIn, said.polling().interval]).toEqual([
+            SHORTEST,
+            0,
+            SHORTEST,
+        ]);
+        expect(SHORTEST).toBe(1);
+        const two = read(
+            '{"device_code":"d","user_code":"u","verification_uri":"https://example.com/device","expires_in":60,"interval":2}',
+        );
+        expect(two.interval).toBe(2);
     });
 
     test('are read with a verification URL where there is no verification URI', () => {
@@ -355,11 +365,19 @@ describe('a polling', () => {
         expect(polling.timedOut()).toBe(20);
         expect(polling.interval).toBe(20);
         const none = Polling.every(0);
-        expect(none.timedOut()).toBe(1);
         expect(none.timedOut()).toBe(2);
+        expect(none.timedOut()).toBe(4);
         const most = Polling.every(Number.MAX_SAFE_INTEGER);
         expect(most.timedOut()).toBe(Number.MAX_SAFE_INTEGER);
         expect(waits(most, refused('slow_down'))).toBe(Number.MAX_SAFE_INTEGER);
+    });
+
+    test('waits a second at least', () => {
+        expect(Polling.every(0).interval).toBe(SHORTEST);
+        expect(Polling.every(0.5).interval).toBe(SHORTEST);
+        expect(Polling.every(2).interval).toBe(2);
+        const none = Polling.every(0);
+        expect(waits(none, refused('authorization_pending'))).toBe(SHORTEST);
     });
 
     test('lets an error that is no failure through', () => {
