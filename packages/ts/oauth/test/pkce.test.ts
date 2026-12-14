@@ -3,7 +3,7 @@ import { inspect } from 'node:util';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
-import { kindOf } from '../../tools/thrown.ts';
+import { kindOf, thrown } from '../../tools/thrown.ts';
 import { Authorization, State, Verifier, callback } from '../src/index.ts';
 
 /** The verifier of RFC 7636, appendix B, and its challenge. */
@@ -104,6 +104,10 @@ describe('an authorization request', () => {
             'bad_setting',
         );
         expect(kindOf(() => made.redirectUri('#').url('ftp://x'))).toBe('bad_url');
+        // The first failure is the one thrown, whatever fails after it.
+        const failing = made.scope('');
+        const first = thrown(() => failing.url(endpoint));
+        expect(thrown(() => failing.scope('').with('', 'x').url(endpoint))).toBe(first);
     });
 
     test('goes over plain http elsewhere only where it is allowed to', () => {
@@ -129,6 +133,9 @@ describe('a callback', () => {
 
     test('is refused as it says', () => {
         expect(kindOf(() => callback('https://app.example/back', state))).toBe('wrong_state');
+        expect(kindOf(() => callback('state=st&code=c', state))).toBe('wrong_state');
+        // An issuer the answer names is not asked about where none is expected.
+        expect(callback('?state=st&code=c&iss=https://j', state).expose()).toBe('c');
         expect(kindOf(() => callback('?state=other&code=c', state))).toBe('wrong_state');
         expect(kindOf(() => callback('?state=st&state=st&code=c', state))).toBe('malformed');
         expect(kindOf(() => callback('?state=st&code=c', state, 'https://i'))).toBe('wrong_issuer');

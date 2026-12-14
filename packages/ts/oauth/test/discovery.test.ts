@@ -105,6 +105,11 @@ describe('metadata', () => {
         expect(read({ issuer: 1 })).toBe('malformed');
         expect(read({ issuer, token_endpoint: 'http://i.example/token' })).toBe('bad_url');
         expect(read({ issuer, token_endpoint: 1 })).toBe('malformed');
+        // An endpoint may have a query, as an issuer may not.
+        const queried = { issuer, token_endpoint: `${issuer}/token?tenant=a` };
+        expect(Metadata.read(answered(JSON.stringify(queried)), issuer).tokenEndpoint()).toBe(
+            `${issuer}/token?tenant=a`,
+        );
         expect(read({ issuer, scopes_supported: 'openid' })).toBe('malformed');
         expect(read({ issuer, scopes_supported: ['openid', 1] })).toBe('malformed');
         expect(read({ issuer, authorization_response_iss_parameter_supported: 'yes' })).toBe(

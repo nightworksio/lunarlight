@@ -19,7 +19,8 @@ import { type Encoding, type Form, type Secrets, order } from './form.ts';
 /** What a form is sent with. */
 interface Parts {
     readonly anywhere: boolean;
-    readonly order: readonly string[];
+    /** The order the parameters are written in, where one is named. */
+    readonly order: readonly string[] | undefined;
     readonly encoding: Encoding;
     readonly most: number;
     readonly agent: string | undefined;
@@ -43,7 +44,7 @@ export class Sending {
      */
     static readonly DEFAULT: Sending = new Sending({
         anywhere: false,
-        order: [],
+        order: undefined,
         encoding: 'form',
         most: MOST_ANSWER_BYTES,
         agent: undefined,

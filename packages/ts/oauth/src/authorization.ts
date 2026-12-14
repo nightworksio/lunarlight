@@ -1,6 +1,7 @@
 // The authorization code: the URL a browser is sent to, and the code it comes back with (RFC 6749,
 // section 4.1; RFC 7636).
 
+import { cut } from '@nightworksio/lunarlight-bytes';
 import { formFields } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
@@ -147,10 +148,13 @@ export class Authorization {
  * where it is a code; and `malformed` where a parameter is named twice or there is no code.
  */
 export function callback(url: string, state: State, issuer?: string): Secret {
-    const at = url.indexOf('?');
-    const query = at < 0 ? '' : url.slice(at + 1).replace(/#[^]*/, '');
+    const query = cut(url, '?');
+    // A URL with no query holds no state either.
+    if (query === undefined) {
+        throw new Failure('wrong_state');
+    }
     const found = new Map<string, string>();
-    for (const [name, value] of formFields(query)) {
+    for (const [name, value] of formFields(query[1].replace(/#[^]*/, ''))) {
         if (found.has(name)) {
             throw new Failure('malformed');
         }

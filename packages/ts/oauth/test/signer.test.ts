@@ -141,6 +141,10 @@ describe('a JWK signer', () => {
     test('refuses a key of another kind than the algorithm takes', async () => {
         const oct = JwkSigner.of(Secret.of('{"kty":"oct","k":"a2V5"}'));
         expect(await failedWith(oct.sign('RsaPkcs1Sha256', input))).toBe('wrong_key');
+        await expect(oct.sign('RsaPkcs1Sha256', input)).rejects.toMatchObject({
+            name: 'Unsigned',
+            message: 'the key is not a key RS256 signs with',
+        });
         const p256 = JwkSigner.of(
             Secret.of(JSON.stringify(await jwk({ name: 'ECDSA', namedCurve: 'P-256' }))),
         );
@@ -157,6 +161,12 @@ describe('a JWK signer', () => {
                 ),
             ),
         ).toBe('refused');
+        await expect(
+            JwkSigner.of(Secret.of(JSON.stringify(await rsa(1024)))).sign('RsaPkcs1Sha256', input),
+        ).rejects.toMatchObject({
+            message:
+                'the key is refused here: its size, or a number in it, is not one this implementation signs with',
+        });
         // Past 4096 bits a key is taken, as every implementation takes one up to 8192.
         expect(
             await JwkSigner.of(Secret.of(JSON.stringify(await rsa(4104)))).sign(
@@ -260,9 +270,13 @@ describe('an assertion', () => {
         expect(kind(() => Assertion.of('a', 'b', '', at, 1).signingInput('HmacSha256'))).toBe(
             'bad_setting',
         );
-        expect(kind(() => of('a', 1).claim('exp', '1').signingInput('HmacSha256'))).toBe(
-            'bad_setting',
-        );
+        for (const written of ['iss', 'sub', 'aud', 'iat', 'exp', 'jti']) {
+            expect(kind(() => of('a', 1).claim(written, '1').signingInput('HmacSha256'))).toBe(
+                'bad_setting',
+            );
+        }
+        // An algorithm JWS gives no name is refused as a setting.
+        expect(kind(() => of('a', 1).signingInput('RsaPkcs1Sha1'))).toBe('bad_setting');
         expect(
             kind(() => of('a', 1).claim('x', '1').claim('x', '2').signingInput('HmacSha256')),
         ).toBe('bad_setting');

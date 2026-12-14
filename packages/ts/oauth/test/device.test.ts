@@ -150,6 +150,16 @@ describe("a device's codes", () => {
         );
         expect(device.expiresIn).toBe(1800);
         expect(device.interval).toBe(5);
+        expect(inspect(device)).toMatch(/^Device \{/u);
+        expect(JSON.parse(JSON.stringify(device))).toMatchObject({
+            deviceCode: '[REDACTED:device_code]',
+            userCode: '[REDACTED:user_code]',
+            verificationUriComplete: '[REDACTED:verification_uri_complete]',
+        });
+        // A verification URI may have a query, as an endpoint may.
+        expect(read(rfcAnswer().replace('device"', 'device?tenant=a"')).verificationUri).toBe(
+            'https://example.com/device?tenant=a',
+        );
         for (const shown of [inspect(device), JSON.stringify(device)]) {
             expect(shown).not.toContain(DEVICE_CODE_OF_RFC);
             expect(shown).not.toContain('WDJB-MJHT');

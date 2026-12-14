@@ -99,7 +99,7 @@ export class WellKnown {
         }
         // A secure URL opens with its scheme and `://`.
         const path = trimmed.indexOf('/', trimmed.indexOf('://') + 3);
-        const at = path < 0 ? trimmed.length : path;
+        const at = path === -1 ? trimmed.length : path;
         return `${trimmed.slice(0, at)}/.well-known/oauth-authorization-server${trimmed.slice(at)}`;
     }
 }

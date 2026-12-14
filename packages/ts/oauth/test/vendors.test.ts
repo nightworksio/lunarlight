@@ -28,6 +28,9 @@ describe('Microsoft', () => {
             ['domain', true, 'contoso.onmicrosoft.com'],
         ]);
         expect(Tenant.of(`${'a'.repeat(63)}.b`).kind).toBe('domain');
+        // A domain of the most bytes, and one whose last label is no number though it ends in a digit.
+        expect(Tenant.of(`${'a.'.repeat(126)}a`).kind).toBe('domain');
+        expect(Tenant.of('example.a1').kind).toBe('domain');
     });
 
     test('refuses what no path may hold as one segment', () => {
@@ -45,6 +48,7 @@ describe('Microsoft', () => {
             'example.123',
             'example.0x1f',
             'example.0X',
+            `x${id}`,
         ]) {
             expect([
                 written,

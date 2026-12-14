@@ -37,7 +37,7 @@ export function secure(url: string, pathOnly: boolean, anywhere: boolean): strin
 export function withQuery(base: string, pairs: string): string {
     const at = base.indexOf('?');
     let joint = '&';
-    if (at < 0) {
+    if (at === -1) {
         joint = '?';
     } else if (at + 1 === base.length) {
         joint = '';

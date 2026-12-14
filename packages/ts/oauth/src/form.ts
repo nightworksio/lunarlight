@@ -111,7 +111,7 @@ export class Form {
     }
 
     /** The form with the parameters `order` names first, in its order, and the rest after them, as {@link ordered} puts them. */
-    ordered(order: readonly string[]): Form {
+    ordered(order: readonly string[] | undefined): Form {
         return new Form(ordered(this.#pairs, order, ([name]) => name));
     }
 
@@ -131,9 +131,12 @@ export class Form {
  */
 export function ordered<T>(
     items: readonly T[],
-    order: readonly string[],
+    order: readonly string[] | undefined,
     name: (item: T) => string,
-): T[] {
+): readonly T[] {
+    if (order === undefined) {
+        return items;
+    }
     const place = (item: T): number => {
         const at = order.indexOf(name(item));
         return at === -1 ? order.length : at;

@@ -145,14 +145,16 @@ export function seconds(root: JsonObject, name: string): number | undefined {
     if (value === undefined) {
         return undefined;
     }
-    let written: string | undefined;
+    let written: string;
     if (value instanceof JsonNumber) {
         written = value.written;
     } else if (typeof value === 'string' && !value.startsWith('-')) {
         written = value;
+    } else {
+        throw new Failure('malformed');
     }
-    const digits = written?.replace(/^-/, '');
-    if (written === undefined || digits === undefined || !/^\d+$/.test(digits)) {
+    const digits = written.replace(/^-/, '');
+    if (!/^\d+$/.test(digits)) {
         throw new Failure('malformed');
     }
     return digits === written ? (count(digits) ?? Number.MAX_SAFE_INTEGER) : 0;

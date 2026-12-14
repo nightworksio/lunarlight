@@ -29,7 +29,8 @@ interface Parts {
     readonly id: string | undefined;
     readonly keyId: string | undefined;
     readonly claims: readonly (readonly [string, string])[];
-    readonly order: readonly string[];
+    /** The order the claims are written in, where one is named. */
+    readonly order: readonly string[] | undefined;
 }
 
 /**
@@ -75,7 +76,7 @@ export class Assertion {
             id: undefined,
             keyId: undefined,
             claims: [],
-            order: [],
+            order: undefined,
         });
     }
 
@@ -131,7 +132,7 @@ export class Assertion {
             jwsNameOf(algorithm) === undefined ||
             [issuer, subject, audience].includes('') ||
             named.some((name, at) => REGISTERED.has(name) || named.indexOf(name) !== at) ||
-            order.some((name, at) => order.indexOf(name) !== at) ||
+            order?.some((name, at) => order.indexOf(name) !== at) ||
             !Number.isSafeInteger(issued) ||
             !Number.isSafeInteger(lasts) ||
             lasts < 0 ||

@@ -22,6 +22,7 @@ describe('an answer', () => {
     test('names a refusal by a code OAuth would write', () => {
         expect(isCode('invalid_grant')).toBe(true);
         expect(isCode('Invalid')).toBe(false);
+        expect(isCode('invalid-grant')).toBe(false);
         expect(isCode('')).toBe(false);
         expect(isCode('a'.repeat(64))).toBe(true);
         expect(isCode('a'.repeat(65))).toBe(false);
@@ -77,7 +78,7 @@ describe('a token', () => {
         expect(lasts('0')).toBe(0);
         expect(lasts('-5')).toBe(0);
         expect(lasts('99999999999999999999')).toBe(Number.MAX_SAFE_INTEGER);
-        for (const written of ['1.5', '1e3', '"1.5"', '"-5"', '""', 'true']) {
+        for (const written of ['1.5', '1e3', '"1.5"', '"-5"', '"1-5"', '""', 'true']) {
             expect([written, kindOf(() => lasts(written))]).toEqual([written, 'malformed']);
         }
         expect(
@@ -158,6 +159,10 @@ describe('a token', () => {
         }
         expect(failed).toMatchObject({ kind: 'busy', status: 429, retryAfter: undefined });
         expect(kindOf(() => Token.read(answered('{"access_token":"a"}', 199)))).toBe('refused');
+        expect(kindOf(() => Token.read(answered('{"access_token":"a"}', 300)))).toBe('refused');
+        // An answer of the most bytes is read whole.
+        const most = '{"access_token":"a"}'.padEnd(MOST_ANSWER_BYTES, ' ');
+        expect(Token.read(answered(most)).accessToken.expose()).toBe('a');
     });
 });
 
@@ -241,7 +246,10 @@ describe('a held token', () => {
     });
 
     test('takes no negative time', () => {
-        expect(() => new Held({ margin: -1 })).toThrow(RangeError);
+        expect(() => new Held({ margin: -1 })).toThrow(
+            new RangeError('a margin and a longest time are not negative'),
+        );
+        expect(() => new Held({ margin: 0, longest: 0 })).not.toThrow();
         expect(() => new Held({ longest: Number.NaN })).toThrow(RangeError);
     });
 });
