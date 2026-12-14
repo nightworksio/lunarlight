@@ -96,3 +96,15 @@ fn a_dead_letter_is_one_body_and_shows_no_message() {
     assert!(!shown.contains("secret"), "{shown}");
     assert!(shown.contains("27 bytes"), "{shown}");
 }
+
+#[test]
+fn a_body_that_could_not_be_read_is_kept_in_its_letter_as_a_string_or_null() {
+    let aside = || Aside::new(AsideKind::Unreadable, "the envelope has no id");
+    let quoted = DeadLetter::unread(mail(), id("u-1"), Some("not \"json\""), 1, aside());
+    assert_eq!(quoted.json(), r#""not \"json\"""#);
+    assert!(quoted.envelope().contains(r#""message":"not \"json\"""#));
+    let bytes = DeadLetter::unread(mail(), id("u-2"), None, 2, aside());
+    assert_eq!(bytes.json(), "null");
+    assert_eq!(bytes.attempts(), 2);
+    assert!(bytes.envelope().contains(r#""message":null"#));
+}

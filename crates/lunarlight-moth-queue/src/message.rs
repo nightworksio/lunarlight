@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use lunarlight_json::{New, Node, Options, Step, parse_unique};
+use lunarlight_json::{New, Node, Options, Step, parse_unique, quoted};
 use lunarlight_secret::withheld::Quoted;
 
 use crate::name::{MessageId, QueueName};
@@ -188,6 +188,11 @@ impl fmt::Debug for DeadLetter {
 impl DeadLetter {
     /// The message `id` of `queue`, whose JSON is `json`, set aside after
     /// `attempts` tries as `aside` says.
+    ///
+    /// `json` is one JSON value, the message as it was read, which
+    /// [`envelope`](Self::envelope) writes into the letter as it is; a body
+    /// that could not be read as one is set aside by
+    /// [`unread`](Self::unread).
     #[must_use]
     pub const fn new(
         queue: QueueName,
@@ -203,6 +208,22 @@ impl DeadLetter {
             attempts,
             aside,
         }
+    }
+
+    /// The message `id` of `queue`, whose `body` could not be read as a
+    /// message, set aside after `attempts` tries as `aside` says. Its
+    /// letter keeps the body as a JSON string, or `null` where it is no
+    /// text, so that the letter is JSON whatever the body was.
+    #[must_use]
+    pub fn unread(
+        queue: QueueName,
+        id: MessageId,
+        body: Option<&str>,
+        attempts: u32,
+        aside: Aside,
+    ) -> Self {
+        let json = body.map_or_else(|| "null".to_owned(), quoted);
+        Self::new(queue, id, json, attempts, aside)
     }
 
     /// The queue it was sent to.
