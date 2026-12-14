@@ -32,6 +32,11 @@ fn a_session_is_begun_under_an_opaque_id_in_a_host_cookie() {
         written(cookie),
         format!("__Host-session={id}; Max-Age=86400; Path=/; Secure; HttpOnly; SameSite=Lax")
     );
+    let mut response = Response::new(Vec::new());
+    started.set(&mut response).unwrap();
+    let set = &response.headers()[http::header::SET_COOKIE];
+    assert_eq!(set.to_str().unwrap(), written(cookie));
+    assert!(set.is_sensitive());
     let session = started.session();
     assert_eq!(session.subject(), "account-7");
     assert_eq!((session.created(), session.seen()), (NOW, NOW));

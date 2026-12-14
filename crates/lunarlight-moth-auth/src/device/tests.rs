@@ -1,6 +1,9 @@
+use std::future::Future;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use lunarlight_http::{Method, UnansweredKind};
-use lunarlight_store::Kv;
-use lunarlight_testkit::{FakeRandom, ScriptedHttp};
+use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_testkit::{FakeKv, FakeRandom, ScriptedHttp};
 
 use super::*;
 use crate::provider::tests::{
@@ -197,6 +200,72 @@ fn two_pages_that_ask_at_once_ask_the_provider_once_and_keep_the_sign_in() {
     );
     unasked.finish().unwrap();
     granting.finish().unwrap();
+}
+
+/// The store of a page whose sign-in another page writes just before
+/// this one claims its turn, as two pages that poll at once do.
+struct Overtaken<'k> {
+    kv: &'k FakeKv,
+    overtaken: AtomicBool,
+}
+
+impl Kv for Overtaken<'_> {
+    fn get(
+        &self,
+        key: &[String],
+    ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
+        self.kv.get(key)
+    }
+
+    fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send {
+        let first = !self.overtaken.swap(true, Ordering::SeqCst);
+        async move {
+            if first {
+                let held = self.kv.get(key).await?.unwrap();
+                let again = self.kv.set_if(key, held.value, Some(held.versionstamp));
+                again.await?.unwrap();
+            }
+            self.kv.set_if(key, value, expected).await
+        }
+    }
+
+    fn delete_if(
+        &self,
+        key: &[String],
+        expected: Versionstamp,
+    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
+        self.kv.delete_if(key, expected)
+    }
+
+    fn list(
+        &self,
+        prefix: &[String],
+    ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
+        self.kv.list(prefix)
+    }
+}
+
+#[test]
+fn a_page_whose_turn_another_page_took_waits_and_asks_nothing() {
+    let ports = Ports::seeded(1);
+    let provider = device();
+    let begun = begun(&ports, &provider);
+    let overtaken = Overtaken {
+        kv: &ports.kv,
+        overtaken: AtomicBool::new(false),
+    };
+    ports.later(5);
+    let unasked = ScriptedHttp::default();
+    let page = carrying(begun.cookie());
+    let (verifier, keys) = (crypto(), published());
+    let polled = provider.poll_device(&overtaken, &unasked, &verifier, &ports.clock, &page, &keys);
+    assert_eq!(waits(run(polled)), 5);
+    unasked.finish().unwrap();
 }
 
 #[test]

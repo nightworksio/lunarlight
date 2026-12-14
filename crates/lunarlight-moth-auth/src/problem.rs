@@ -38,12 +38,8 @@ mod tests {
                 Some(cause) => format!("{refusal} ({cause})"),
                 None => refusal.to_string(),
             };
-            assert_eq!(
-                explained.detail(),
-                Some(detail.as_str()),
-                "{}",
-                refusal.kind()
-            );
+            let kind = refusal.kind();
+            assert_eq!(explained.detail(), Some(detail.as_str()), "{kind}");
             assert_eq!(
                 [explained.what(), explained.means(), explained.todo()],
                 refusal.explanation()
