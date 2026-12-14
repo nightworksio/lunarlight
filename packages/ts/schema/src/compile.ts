@@ -30,6 +30,8 @@ export interface Keywords {
     types: number | undefined;
     constant: Held | undefined;
     enumeration: readonly Held[] | undefined;
+    /** The strings of `enum`, which a string is looked up among at once. */
+    strings: ReadonlySet<string>;
     multipleOf: Decimal | undefined;
     maximum: Decimal | undefined;
     exclusiveMaximum: Decimal | undefined;
@@ -85,6 +87,7 @@ function blank(): Keywords {
         types: undefined,
         constant: undefined,
         enumeration: undefined,
+        strings: new Set(),
         multipleOf: undefined,
         maximum: undefined,
         exclusiveMaximum: undefined,
@@ -445,6 +448,11 @@ class Reader {
                     throw this.#error('invalid', key);
                 }
                 keywords.enumeration = member.children.map(heldOf);
+                keywords.strings = new Set(
+                    keywords.enumeration.flatMap(({ said }) =>
+                        said.kind === 'string' ? [said.text] : [],
+                    ),
+                );
                 return;
             case 'multipleOf': {
                 const divisor = this.#number(key, member);

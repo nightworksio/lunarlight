@@ -214,11 +214,26 @@ class Run {
         }
         if (
             keywords.enumeration !== undefined &&
-            !keywords.enumeration.some((one) => this.#equal(one, value))
+            !this.#listed(keywords.enumeration, keywords.strings, value)
         ) {
             return off(id, 'enum', value);
         }
         return undefined;
+    }
+
+    /**
+     * Whether `value` is one of `values`, an `enum`'s, whose strings are `strings`. A string equals
+     * no value but a string, so it is looked up among the strings at once, as one pair compared: a
+     * value of many strings held to an `enum` of many is checked in time that does not grow with
+     * how many it lists.
+     */
+    #listed(values: readonly Held[], strings: ReadonlySet<string>, value: Held): boolean {
+        const { said } = value;
+        if (said.kind === 'string') {
+            this.#spend(1);
+            return strings.has(said.text);
+        }
+        return values.some((one) => this.#equal(one, value));
     }
 
     /** The keywords of a string: its length in characters, and `pattern`. */
