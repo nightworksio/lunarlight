@@ -207,7 +207,11 @@ function valueAt(
 
 /** `value` as a parameter writes it: a token as it is, anything else quoted, `"` and `\` escaped. */
 function parameterValue(value: string): string {
-    return isToken(value) ? value : `"${value.replace(/["\\]/g, String.raw`\$&`)}"`;
+    if (isToken(value)) {
+        return value;
+    }
+    const escaped = value.replace(/["\\]/g, String.raw`\$&`);
+    return `"${escaped}"`;
 }
 
 /**

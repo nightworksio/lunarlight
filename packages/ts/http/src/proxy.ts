@@ -77,10 +77,18 @@ export function forwardedClient(
     trusted: readonly Range[],
 ): Client {
     const isTrusted = (address: Address) => trusted.some((range) => range.contains(address));
-    let client = clientAt(peer.unmapped());
+    const client = clientAt(peer.unmapped());
     if (!isTrusted(client.address)) {
         return client;
     }
+    return walked(client, hopsIn(headers, forwarding).reverse(), isTrusted);
+}
+
+/**
+ * The hops every header `forwarding` names lists, in the order they were received, each a client or
+ * `undefined` where its entry names none.
+ */
+function hopsIn(headers: Headers, forwarding: Forwarding): (Client | undefined)[] {
     const wanted = lower(forwarding);
     const hops: (Client | undefined)[] = [];
     for (const [name, value] of headers) {
@@ -90,25 +98,47 @@ export function forwardedClient(
         if (forwarding === 'Forwarded') {
             forwarded(value, hops);
         } else {
-            for (const entry of value.split(',')) {
-                const kept = trimmed(entry, ' \t');
-                if (kept !== '') {
-                    const address = listed(kept);
-                    hops.push(address === undefined ? undefined : clientAt(address));
-                }
-            }
+            forwardedFor(value, hops);
         }
     }
-    for (const hop of hops.reverse()) {
+    return hops;
+}
+
+/**
+ * The client the trusted proxy `client` was connected from, as `hops`, nearest first, tell it: each
+ * hop a trusted proxy names is believed, and the walk stops at the first that is not trusted, which
+ * is the client, or at a hop that names no address, leaving the last that did.
+ */
+function walked(
+    client: Client,
+    hops: readonly (Client | undefined)[],
+    isTrusted: (address: Address) => boolean,
+): Client {
+    let told = client;
+    for (const hop of hops) {
         if (hop === undefined) {
             break;
         }
-        client = hop;
+        told = hop;
         if (!isTrusted(hop.address)) {
             break;
         }
     }
-    return client;
+    return told;
+}
+
+/**
+ * The hops of an `X-Forwarded-For` field, each the client its entry names or `undefined` where it
+ * names none, appended to `hops`. An empty entry is passed over.
+ */
+function forwardedFor(field: string, hops: (Client | undefined)[]): void {
+    for (const entry of field.split(',')) {
+        const kept = trimmed(entry, ' \t');
+        if (kept !== '') {
+            const address = listed(kept);
+            hops.push(address === undefined ? undefined : clientAt(address));
+        }
+    }
 }
 
 /**
@@ -167,61 +197,79 @@ function past(field: string, at: number): number {
     return end;
 }
 
+/** What the pairs of a `Forwarded` element say: the node it is `for`, and the scheme and host. */
+interface Said {
+    node: string | undefined;
+    proto: string | undefined;
+    host: string | undefined;
+}
+
 /**
  * The client the `Forwarded` element at `start` of `field` names, and where it ends, where it can
  * be read and names an address.
  */
 function element(field: string, start: number): readonly [Client, number] | undefined {
     const named = new Set<string>();
-    let node: string | undefined;
-    let proto: string | undefined;
-    let host: string | undefined;
+    const said: Said = { node: undefined, proto: undefined, host: undefined };
     let at = start;
     for (;;) {
         // A pair may be empty: `;` follows `;`, or ends the element.
-        const next = field[at];
-        if (!(
-            next === undefined ||
-            next === ';' ||
-            next === ',' ||
-            next === ' ' ||
-            next === '\t'
-        )) {
-            const token = tokenAt(field, at);
-            if (token === undefined || field[token[1]] !== '=') {
+        if (!endsPair(field[at])) {
+            const pair = pairAt(field, at);
+            if (pair === undefined || named.has(pair[0]) || !heard(said, pair[0], pair[1])) {
                 return undefined;
             }
-            const name = lower(token[0]);
-            const value =
-                field[token[1] + 1] === '"'
-                    ? quotedAt(field, token[1] + 2)
-                    : tokenAt(field, token[1] + 1);
-            if (value === undefined || named.has(name)) {
-                return undefined;
-            }
-            if (name === 'for') {
-                node = value[0];
-            } else if (name === 'proto') {
-                proto = scheme(value[0]);
-                if (proto === undefined) {
-                    return undefined;
-                }
-            } else if (name === 'host') {
-                host = authority(value[0]);
-                if (host === undefined) {
-                    return undefined;
-                }
-            }
-            named.add(name);
-            at = value[1];
+            named.add(pair[0]);
+            at = pair[2];
         }
         if (field[at] !== ';') {
             break;
         }
         at += 1;
     }
-    const address = node === undefined ? undefined : nodeAddress(node, true);
-    return address === undefined ? undefined : [{ address, proto, host }, at];
+    const address = said.node === undefined ? undefined : nodeAddress(said.node, true);
+    return address === undefined
+        ? undefined
+        : [{ address, proto: said.proto, host: said.host }, at];
+}
+
+/** Whether `next`, the character a pair would start at, ends the pair or the element instead. */
+function endsPair(next: string | undefined): boolean {
+    return next === undefined || next === ';' || next === ',' || next === ' ' || next === '\t';
+}
+
+/**
+ * The pair at `at` of `field`, its name in lower case, its value, a token or a quoted string, and
+ * where it ends, where it is written as RFC 7239 writes one.
+ */
+function pairAt(field: string, at: number): readonly [string, string, number] | undefined {
+    const token = tokenAt(field, at);
+    if (token === undefined || field[token[1]] !== '=') {
+        return undefined;
+    }
+    const value =
+        field[token[1] + 1] === '"' ? quotedAt(field, token[1] + 2) : tokenAt(field, token[1] + 1);
+    return value === undefined ? undefined : [lower(token[0]), value[0], value[1]];
+}
+
+/**
+ * Takes the pair `name` and `value` into `said`, and answers whether it holds: a `proto` that is
+ * no scheme and a `host` that is no `Host` do not. A pair of another name says nothing read here.
+ */
+function heard(said: Said, name: string, value: string): boolean {
+    switch (name) {
+        case 'for':
+            said.node = value;
+            return true;
+        case 'proto':
+            said.proto = scheme(value);
+            return said.proto !== undefined;
+        case 'host':
+            said.host = authority(value);
+            return said.host !== undefined;
+        default:
+            return true;
+    }
 }
 
 /**
@@ -293,7 +341,7 @@ function ported(after: string, obfuscated: boolean): boolean {
     const port = after.slice(1);
     return port.startsWith('_')
         ? obfuscated && /^_[A-Za-z0-9._-]+$/.test(port)
-        : /^[0-9]{1,5}$/.test(port);
+        : /^\d{1,5}$/.test(port);
 }
 
 /** `text` as a URI scheme (RFC 3986 §3.1), in lower case. */

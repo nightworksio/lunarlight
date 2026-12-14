@@ -53,6 +53,17 @@ const PART_SAYS: Readonly<Record<PartKind, string>> = {
     other_part: 'the part that came back is not the part asked for',
 };
 
+/**
+ * Why an answer of `status` to a request for a part is not one: the whole for a 200, a part that
+ * cannot be had for a 416, and any other status as one that answers no request for a part.
+ */
+function unpartial(status: number): PartKind {
+    if (status === 200) {
+        return 'whole';
+    }
+    return status === 416 ? 'unsatisfiable' : 'status';
+}
+
 /** Why what came back is not what was asked for. */
 export class PartError extends Error {
     override readonly name = 'PartError';
@@ -426,7 +437,7 @@ export function rangeReceived(asked: ByteRange | undefined, response: HttpRespon
         throw new PartError(status === 206 ? 'partial' : 'status');
     }
     if (status !== 206) {
-        throw new PartError(status === 200 ? 'whole' : status === 416 ? 'unsatisfiable' : 'status');
+        throw new PartError(unpartial(status));
     }
     const [field, more] = headerValues(response.headers, 'content-range');
     let range: ContentRange | undefined;
@@ -551,7 +562,7 @@ class Reader {
         }
         const first = this.number();
         this.expect('-');
-        if (!/[0-9]/.test(this.#field.charAt(this.at))) {
+        if (!/\d/.test(this.#field.charAt(this.at))) {
             return ByteRange.startingAt(first);
         }
         const range = ByteRange.span(first, this.number());

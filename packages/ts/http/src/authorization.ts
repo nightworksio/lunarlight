@@ -25,7 +25,8 @@ import type { Headers } from './retry.ts';
  */
 function parametersAt(text: string, from: number): (readonly [string, Secret])[] | undefined {
     const parameters: (readonly [string, Secret])[] = [];
-    for (let at = skip(text, from, BETWEEN); at < text.length; at = skip(text, at, BETWEEN)) {
+    let at = skip(text, from, BETWEEN);
+    while (at < text.length) {
         const name = tokenAt(text, at);
         const equals = name === undefined ? at : skip(text, name[1], SPACE);
         if (name === undefined || text[equals] !== '=') {
@@ -43,10 +44,11 @@ function parametersAt(text: string, from: number): (readonly [string, Secret])[]
         }
         parameters.push([named, Secret.of(said[0])]);
         // A parameter is followed by a `,`, which the next turn passes over, or by the end.
-        at = skip(text, said[1], SPACE);
-        if (at < text.length && text[at] !== ',') {
+        const after = skip(text, said[1], SPACE);
+        if (after < text.length && text[after] !== ',') {
             return undefined;
         }
+        at = skip(text, after, BETWEEN);
     }
     return parameters;
 }

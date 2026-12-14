@@ -362,7 +362,7 @@ test('a link opens with its target after any space, and the target runs to its f
         'https://a.example/',
     ]);
     expect(Link.parseAsWritten('x<a>')).toEqual([]);
-    expect(Link.parseAsWritten('<a').length).toBe(0);
+    expect(Link.parseAsWritten('<a')).toHaveLength(0);
     expect(fault('<https://a.example/')).toBe('malformed');
     expect(
         Link.parse('<https://a.example/a,>; rel=next').map((link) => link.target().expose()),
