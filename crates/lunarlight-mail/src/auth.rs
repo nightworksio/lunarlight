@@ -144,11 +144,7 @@ impl Auth {
 
     /// A secret holding `value` in base64, named as the credential is.
     fn encoded(&self, value: &[u8]) -> Secret<String> {
-        let encoded = STANDARD.encode(value);
-        match self.credential.name() {
-            Some(name) => Secret::named(name, encoded),
-            None => Secret::new(encoded),
-        }
+        Secret::named_if(self.credential.name(), STANDARD.encode(value))
     }
 }
 
