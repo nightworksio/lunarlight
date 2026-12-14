@@ -4,8 +4,7 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
-use crate::failure;
-use crate::php::whole;
+use crate::php::{count, whole};
 
 /// How long a glob may be, how long two may be that are compared, and how
 /// much of a path a named slot takes.
@@ -48,7 +47,7 @@ impl Limits {
     ///
     /// A `ValueError` where `bytes` is below 0.
     pub fn bytes(&self, bytes: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.bytes(bound(bytes)?)))
+        Ok(Self(self.0.bytes(count(bytes)?)))
     }
 
     /// The same limits, comparing two globs where the product of their
@@ -58,7 +57,7 @@ impl Limits {
     ///
     /// A `ValueError` where `product` is below 0.
     pub fn product(&self, product: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.product(bound(product)?)))
+        Ok(Self(self.0.product(count(product)?)))
     }
 
     /// The same limits, a named slot taking at most `bytes` bytes of a
@@ -68,7 +67,7 @@ impl Limits {
     ///
     /// A `ValueError` where `bytes` is below 0.
     pub fn slot(&self, bytes: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.slot(bound(bytes)?)))
+        Ok(Self(self.0.slot(count(bytes)?)))
     }
 
     /// The most bytes of a glob.
@@ -86,12 +85,6 @@ impl Limits {
     pub fn most_slot(&self) -> i64 {
         whole(self.0.most_slot())
     }
-}
-
-/// `given` as a bound, which is a count from 0.
-fn bound(given: i64) -> PhpResult<usize> {
-    let below = failure::value_error(format!("a limit is a count from 0, not {given}"));
-    usize::try_from(given).or(Err(below))
 }
 
 /// How a glob is read. `new Options()` reads a path glob: `**` as a whole

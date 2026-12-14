@@ -140,7 +140,7 @@ final class CborClassesTest extends TestCase
                 $refused();
                 self::fail('a bound below zero was taken');
             } catch (ValueError $error) {
-                self::assertSame('a bound is a count', $error->getMessage());
+                self::assertSame('a limit is a count from 0, not -1', $error->getMessage());
             }
         }
     }

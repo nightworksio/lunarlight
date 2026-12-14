@@ -4,8 +4,7 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
-use crate::failure;
-use crate::php::whole;
+use crate::php::{count, whole};
 
 /// How much of a robots.txt and of a sitemap is read, and how much work
 /// one question of a robots.txt may cost.
@@ -65,7 +64,7 @@ impl Limits {
     ///
     /// A `ValueError` where `bytes` is below 0.
     pub fn bytes(&self, bytes: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.bytes(bound(bytes)?)))
+        Ok(Self(self.0.bytes(count(bytes)?)))
     }
 
     /// The same limits, reading at most `rules` rules of a robots.txt.
@@ -74,7 +73,7 @@ impl Limits {
     ///
     /// A `ValueError` where `rules` is below 0.
     pub fn rules(&self, rules: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.rules(bound(rules)?)))
+        Ok(Self(self.0.rules(count(rules)?)))
     }
 
     /// The same limits, reading a rule only where its pattern is at most
@@ -84,7 +83,7 @@ impl Limits {
     ///
     /// A `ValueError` where `bytes` is below 0.
     pub fn rule_bytes(&self, bytes: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.rule_bytes(bound(bytes)?)))
+        Ok(Self(self.0.rule_bytes(count(bytes)?)))
     }
 
     /// The same limits, reading a rule only where it has at most
@@ -94,7 +93,7 @@ impl Limits {
     ///
     /// A `ValueError` where `wildcards` is below 0.
     pub fn wildcards(&self, wildcards: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.wildcards(bound(wildcards)?)))
+        Ok(Self(self.0.wildcards(count(wildcards)?)))
     }
 
     /// The same limits, disallowing a path longer than `bytes` once it is
@@ -104,7 +103,7 @@ impl Limits {
     ///
     /// A `ValueError` where `bytes` is below 0.
     pub fn path_bytes(&self, bytes: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.path_bytes(bound(bytes)?)))
+        Ok(Self(self.0.path_bytes(count(bytes)?)))
     }
 
     /// The same limits, a question taking at most `steps` steps of the
@@ -114,7 +113,7 @@ impl Limits {
     ///
     /// A `ValueError` where `steps` is below 0.
     pub fn steps(&self, steps: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.steps(bound(steps)?)))
+        Ok(Self(self.0.steps(count(steps)?)))
     }
 
     /// The same limits, refusing a sitemap of more than `bytes` bytes.
@@ -123,7 +122,7 @@ impl Limits {
     ///
     /// A `ValueError` where `bytes` is below 0.
     pub fn sitemap_bytes(&self, bytes: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.sitemap_bytes(bound(bytes)?)))
+        Ok(Self(self.0.sitemap_bytes(count(bytes)?)))
     }
 
     /// The same limits, refusing a sitemap of more than `entries` entries,
@@ -133,7 +132,7 @@ impl Limits {
     ///
     /// A `ValueError` where `entries` is below 0.
     pub fn entries(&self, entries: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.entries(bound(entries)?)))
+        Ok(Self(self.0.entries(count(entries)?)))
     }
 
     /// The most bytes of a robots.txt that are read.
@@ -182,10 +181,4 @@ impl Limits {
     pub(super) fn or_own(limits: Option<&Self>) -> lunarlight_crawl::Limits {
         limits.map_or_else(lunarlight_crawl::Limits::new, |limits| limits.0)
     }
-}
-
-/// `given` as a bound, which is a count from 0.
-fn bound(given: i64) -> PhpResult<usize> {
-    let below = failure::value_error(format!("a limit is a count from 0, not {given}"));
-    usize::try_from(given).or(Err(below))
 }

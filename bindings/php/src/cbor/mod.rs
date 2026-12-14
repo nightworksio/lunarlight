@@ -24,8 +24,8 @@ use ext_php_rs::zend::ExecuteData;
 pub use error::{CborError, Reason, Shape};
 pub use item::{Entries, Integer, Item};
 
-use crate::php::whole;
-use crate::{cases, failure};
+use crate::cases;
+use crate::php::{count, whole};
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -150,15 +150,6 @@ impl Limits {
     pub fn most_items(&self) -> i64 {
         whole(self.0.most_items())
     }
-}
-
-/// `bound` as a count.
-///
-/// # Errors
-///
-/// A `ValueError` where it is below zero.
-fn count(bound: i64) -> PhpResult<usize> {
-    usize::try_from(bound).map_err(|_| failure::value_error("a bound is a count"))
 }
 
 /// One CBOR item, read in CTAP2's canonical form within `Limits`.
