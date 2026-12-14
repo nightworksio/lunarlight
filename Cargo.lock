@@ -3169,6 +3169,8 @@ version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
  "jiff",
+ "lunarlight-aws",
+ "lunarlight-aws-lambda",
  "lunarlight-bytes",
  "lunarlight-clock",
  "lunarlight-crypto",

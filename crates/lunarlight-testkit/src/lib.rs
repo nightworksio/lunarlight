@@ -13,9 +13,12 @@
 //!   [`FakeRandom`], [`FakeSecrets`], [`FakeResolver`], [`FakeSeen`],
 //!   [`FakeKv`], [`FakeBucket`], [`FakeFiles`] and [`FakeKept`] do what
 //!   their port says, in memory, and [`FakeKept`] can be told to fail or
-//!   to lose its writes to another process. [`FakeCrypto`] signs, verifies, seals and agrees keys with
-//!   no cryptography in it, for the test of what stands around a signature,
-//!   a sealed value or a push message. [`ScriptedHttp`] and
+//!   to lose its writes to another process. [`FakeFunction`] and
+//!   [`FakeServe`] answer an invocation and a request as the test says,
+//!   and keep what they were handed. [`FakeCrypto`] signs, verifies, seals
+//!   and agrees keys with no cryptography in it, for the test of what
+//!   stands around a signature, a sealed value or a push message.
+//!   [`ScriptedHttp`] and
 //!   [`ScriptedSql`] stand in for what cannot be done there: each is told what it
 //!   will be asked and what to answer, and its `finish` says where the two
 //!   differed. [`ScriptedHttp`] and [`FakeResolver`] can also answer late, on a
@@ -117,6 +120,7 @@ pub mod exchange;
 mod files;
 pub mod golden;
 #[cfg(any(
+    feature = "aws-lambda",
     feature = "clock",
     feature = "crypto",
     feature = "egress",
@@ -134,6 +138,8 @@ mod http;
 #[cfg(feature = "pace")]
 mod kept;
 mod key;
+#[cfg(feature = "aws-lambda")]
+mod lambda;
 #[cfg(feature = "store")]
 mod kv;
 pub mod live;
@@ -184,6 +190,8 @@ pub use http::ScriptedHttp;
 #[cfg(feature = "pace")]
 pub use kept::FakeKept;
 pub use key::key;
+#[cfg(feature = "aws-lambda")]
+pub use lambda::{FakeFunction, FakeServe};
 #[cfg(feature = "store")]
 pub use kv::FakeKv;
 pub use mix::Seeded;

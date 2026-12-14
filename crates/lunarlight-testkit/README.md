@@ -15,9 +15,12 @@ What is here:
   `FakeRandom`, `FakeSecrets`, `FakeResolver`, `FakeSeen`,
   `FakeKv`, `FakeBucket`, `FakeFiles` and `FakeKept` do what
   their port says, in memory, and `FakeKept` can be told to fail or
-  to lose its writes to another process. `FakeCrypto` signs, verifies, seals and agrees keys with
-  no cryptography in it, for the test of what stands around a signature,
-  a sealed value or a push message. `ScriptedHttp` and
+  to lose its writes to another process. `FakeFunction` and
+  `FakeServe` answer an invocation and a request as the test says,
+  and keep what they were handed. `FakeCrypto` signs, verifies, seals
+  and agrees keys with no cryptography in it, for the test of what
+  stands around a signature, a sealed value or a push message.
+  `ScriptedHttp` and
   `ScriptedSql` stand in for what cannot be done there: each is told what it
   will be asked and what to answer, and its `finish` says where the two
   differed. `ScriptedHttp` and `FakeResolver` can also answer late, on a
@@ -91,7 +94,7 @@ each that has none.
 
 ## Lunarlight
 
-One of [Lunarlight](../../README.md)'s independent components: take it alone,
+One of [Lunarlight](../../../../../README.md)'s independent components: take it alone,
 and it brings only the components below it. It is source-available under the
-[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../NOTICE.md) says why.
+[Hippocratic License 3.0](../../../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../../../NOTICE.md) says why.

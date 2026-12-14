@@ -16,6 +16,7 @@ publish.workspace = true
 #   lunarlight-testkit = { …, default-features = false, features = ["clock"] }
 [features]
 default = [
+    "aws-lambda",
     "clock",
     "crypto",
     "described",
@@ -33,6 +34,14 @@ default = [
     "tables",
     "vectors",
     "webhook",
+]
+# A Lambda function and a server of its HTTP requests, which answer as a
+# test says.
+aws-lambda = [
+    "dep:lunarlight-aws",
+    "dep:lunarlight-aws-lambda",
+    "dep:lunarlight-http",
+    "dep:lunarlight-secret",
 ]
 clock = ["dep:jiff", "dep:lunarlight-clock"]
 # How a test component answers the host that serves it, over `wasi:http`,
@@ -76,6 +85,8 @@ vectors = ["dep:serde", "dep:serde_json"]
 [dependencies]
 base64 = { workspace = true, optional = true }
 jiff = { workspace = true, optional = true }
+lunarlight-aws = { workspace = true, optional = true }
+lunarlight-aws-lambda = { workspace = true, optional = true }
 lunarlight-bytes = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
