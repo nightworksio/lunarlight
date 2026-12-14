@@ -186,7 +186,8 @@ export class Style {
         for (const written of text) {
             const half = written.length === 1 && written >= '\ud800' && written < '\ue000';
             const character = half && this.#whole ? '\ufffd' : written;
-            const code = character.codePointAt(0) ?? 0;
+            // A character of a text is never empty, so it has a code point.
+            const code = Number(character.codePointAt(0));
             const short = SHORT[character];
             if (short !== undefined) {
                 out += short;

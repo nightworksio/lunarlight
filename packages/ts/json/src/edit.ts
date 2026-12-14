@@ -101,16 +101,12 @@ export class Planner {
             throw this.#error('no_path', node.span[0]);
         }
         const slots = parent.children;
-        const removed = slots.map((child) =>
-            node.key === undefined ? child === node : child.key?.name === node.key.name,
-        );
+        const removed = (child: ReadNode): boolean =>
+            node.key === undefined ? child === node : child.key?.name === node.key.name;
         const open = parent.span[0] + 1;
         const edits = new Edits();
-        for (const [first, last] of runs(removed)) {
-            const [from, to, after] = [slots[first], slots[last], slots[last + 1]];
-            if (from === undefined || to === undefined) {
-                continue;
-            }
+        for (const { first, past, from, to } of runs(slots, removed)) {
+            const after = slots[past];
             if (first === 0) {
                 edits.replace(
                     after === undefined ? open : from.start(),
@@ -202,7 +198,7 @@ export class Planner {
             edits.replace(start + 1, end - 1, inside + member(inside) + style.end(lead));
             return this.#bounded(edits);
         }
-        const [after, before] = this.#separator(slots, index);
+        const [after, before] = this.#separator(slots, first, index);
         const next = slots[index];
         if (next === undefined) {
             edits.replace(last.span[1], last.span[1], `${after},${before}${member(before)}`);
@@ -221,7 +217,7 @@ export class Planner {
      * opening bracket, or, where that is on one line, what follows the document's first comma on
      * one line.
      */
-    #separator(slots: readonly ReadNode[], index: number): [string, string] {
+    #separator(slots: readonly ReadNode[], first: ReadNode, index: number): [string, string] {
         const at = Math.min(Math.max(index, 1), Math.max(slots.length - 1, 1));
         const [previous, next] = [slots[at - 1], slots[at]];
         if (previous !== undefined && next !== undefined) {
@@ -230,8 +226,7 @@ export class Planner {
                 line(this.#slice(next.gap, next.start())),
             ];
         }
-        const [first] = slots;
-        const before = first === undefined ? '' : line(this.#slice(first.gap, first.start()));
+        const before = line(this.#slice(first.gap, first.start()));
         const { comma } = this.#style;
         return ['', comma !== undefined && !before.includes('\n') ? comma : before];
     }
@@ -289,8 +284,10 @@ export class Planner {
     /** `edits`, unless they make the text longer than the limits allow. */
     #bounded(edits: Edits): Edits {
         const limit = this.#source.limits.mostBytes();
-        if (edits.lengthAfter(this.#source.bytes.length) > limit) {
-            throw this.#error('too_large', edits.replacements()[0]?.range[0] ?? 0, limit);
+        const [first] = edits.replacements();
+        // Only a replacement makes a text longer, so one that is too long has a first.
+        if (first !== undefined && edits.lengthAfter(this.#source.bytes.length) > limit) {
+            throw this.#error('too_large', first.range[0], limit);
         }
         return edits;
     }
@@ -327,8 +324,15 @@ function stepInto(
  * is, as the Rust crate orders them.
  */
 function ordered(object: ReadNode, key: string): number {
-    const keys = object.children.map((child) => utf8(child.key?.name ?? ''));
-    const sorted = keys.every((one, at) => at === 0 || bytewise(keys[at - 1] ?? one, one) <= 0);
+    const keys = object.children.map((child) => utf8(child.name()));
+    let sorted = true;
+    let previous: Uint8Array | undefined;
+    for (const one of keys) {
+        if (previous !== undefined && bytewise(previous, one) > 0) {
+            sorted = false;
+        }
+        previous = one;
+    }
     if (keys.length < 2 || !sorted) {
         return keys.length;
     }
@@ -353,17 +357,26 @@ function same(node: ReadNode, value: NewValue): boolean {
 }
 
 /** Each run of `true` in `marks`, as its first and last index. */
-function runs(marks: readonly boolean[]): [number, number][] {
-    const found: [number, number][] = [];
-    marks.forEach((marked, index) => {
+function runs<T>(items: readonly T[], marked: (item: T) => boolean): Run<T>[] {
+    const found: Run<T>[] = [];
+    items.forEach((item, index) => {
         const last = found.at(-1);
-        if (marked && last?.[1] === index - 1) {
-            last[1] = index;
-        } else if (marked) {
-            found.push([index, index]);
+        if (marked(item) && last?.past === index) {
+            last.past = index + 1;
+            last.to = item;
+        } else if (marked(item)) {
+            found.push({ first: index, past: index + 1, from: item, to: item });
         }
     });
     return found;
+}
+
+/** A run of items next to each other: where it starts and ends, and its first and last item. */
+interface Run<T> {
+    readonly first: number;
+    past: number;
+    readonly from: T;
+    to: T;
 }
 
 /**

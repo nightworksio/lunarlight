@@ -120,5 +120,6 @@ function boundary(bytes: Uint8Array, at: number): boolean {
         return false;
     }
     // A byte that goes on a character is `10` in its two highest bits.
-    return at === bytes.length || ((bytes[at] ?? 0) & 0xc0) !== 0x80;
+    // The end has no byte at it, and so none that goes on a character.
+    return bytes.subarray(at, at + 1).every((byte) => (byte & 0xc0) !== 0x80);
 }

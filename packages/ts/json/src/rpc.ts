@@ -293,9 +293,10 @@ function envelope(node: Node): Envelope | RpcInvalid {
     }
     const members = new Map<string, Node>();
     for (const member of node.children) {
-        if (members.has(member.name())) {
-            const at = member.key?.span[0] ?? member.span[0];
-            return new RpcInvalid('repeated', at, '2.0', undefined);
+        // Every member of an object has its key.
+        const { key } = member;
+        if (key !== undefined && members.has(key.name)) {
+            return new RpcInvalid('repeated', key.span[0], '2.0', undefined);
         }
         members.set(member.name(), member);
     }

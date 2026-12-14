@@ -373,18 +373,25 @@ export function valueOf(node: Node): Json {
     const made: [string, Json][] = [];
     /** What is left: a value to read, or an array or object whose values are made. */
     const left: (readonly [Node, boolean])[] = [[node, false]];
+    /** What the value made last says: `node`'s own, once every value in it is made. */
+    let last: Json = null;
+    const make = (at: Node, said: Json): void => {
+        made.push([at.name(), said]);
+        last = said;
+    };
     for (let next = left.pop(); next !== undefined; next = left.pop()) {
         const [at, read] = next;
         const { children } = at;
         if (at.kind !== 'array' && at.kind !== 'object') {
-            made.push([at.name(), scalar(at)]);
+            make(at, scalar(at));
         } else if (read) {
             const values = made.splice(made.length - children.length);
-            const said =
+            make(
+                at,
                 at.kind === 'array'
                     ? values.map(([, value]) => value)
-                    : new JsonObject(new Map(values));
-            made.push([at.name(), said]);
+                    : new JsonObject(new Map(values)),
+            );
         } else {
             left.push([at, true]);
             for (const child of children.toReversed()) {
@@ -392,7 +399,7 @@ export function valueOf(node: Node): Json {
             }
         }
     }
-    return made[0]?.[1] ?? null;
+    return last;
 }
 
 /** What the scalar `node` says: a number as it is written, a string, a bool or `null`. */
