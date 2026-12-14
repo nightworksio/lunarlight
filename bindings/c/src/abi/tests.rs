@@ -37,6 +37,27 @@ fn a_panic_is_told_as_a_fault_and_goes_no_further() {
 }
 
 #[test]
+fn a_panic_beside_the_library_reaches_the_hook_it_would_without_it() {
+    thread_local! {
+        /// How many panics of this thread the test's hook was told of.
+        static TOLD: Cell<usize> = const { Cell::new(0) };
+    }
+    // The test's hook is put in place before the library's, where the
+    // library's is not in place yet, and tells the one before it.
+    let earlier = panic::take_hook();
+    panic::set_hook(Box::new(move |info| {
+        TOLD.with(|told| told.set(told.get().saturating_add(1)));
+        earlier(info);
+    }));
+    assert_eq!(
+        called(None, || Ok(LunarlightStatus::Done)),
+        LunarlightStatus::Done
+    );
+    assert!(panic::catch_unwind(|| panic!("beside the library")).is_err());
+    assert_eq!(TOLD.with(Cell::get), 1);
+}
+
+#[test]
 fn a_thread_is_inside_a_call_for_as_long_as_it_runs_however_it_ends() {
     assert!(!inside());
     let status = called(None, || {
@@ -192,6 +213,12 @@ fn a_buffer_the_host_writes_into_is_freed() {
         lunarlight_buffer_new(4, None, None),
         LunarlightStatus::Failed
     );
+}
+
+#[cfg(feature = "secret")]
+#[test]
+fn a_handle_is_one_that_is_sent_between_threads() {
+    sent::<crate::secret::LunarlightSecret>();
 }
 
 #[cfg(any(
