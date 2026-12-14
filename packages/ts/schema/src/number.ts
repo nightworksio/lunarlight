@@ -46,7 +46,8 @@ export class Decimal {
      */
     static read(text: string): Decimal | undefined {
         let at = 0;
-        const code = (): number | undefined => (at < text.length ? text.charCodeAt(at) : undefined);
+        // Past the end it is not a number, and so no character.
+        const code = (): number => text.charCodeAt(at);
         const digitsFrom = (): string => {
             const start = at;
             while (isDigit(code())) {
@@ -94,7 +95,8 @@ export class Decimal {
      */
     static #made(negative: boolean, digits: string, exponent: number): Decimal {
         let first = 0;
-        while (first < digits.length && digits.charCodeAt(first) === 0x30) {
+        // Past the end there is no character, and so no zero.
+        while (digits.charCodeAt(first) === 0x30) {
             first += 1;
         }
         let last = digits.length;
@@ -162,7 +164,8 @@ export class Decimal {
         if (this.#lead() > 20) {
             return Number.MAX_VALUE;
         }
-        return Number(this.#digits.padEnd(this.#digits.length + this.#exponent, '0') || '0');
+        // Zero has no digit, and the empty text is the number 0.
+        return Number(this.#digits.padEnd(this.#digits.length + this.#exponent, '0'));
     }
 
     /** Where its first digit stands: one past the power of ten of it. */
@@ -183,8 +186,10 @@ export class Decimal {
             return Math.sign(signs);
         }
         let larger = Math.sign(this.#lead() - other.#lead());
-        if (larger === 0 && this.#digits !== other.#digits) {
-            larger = this.#digits < other.#digits ? -1 : 1;
+        if (larger === 0) {
+            // With the same lead, the order of the digits as text is the order of the numbers.
+            const [mine, theirs] = [this.#digits, other.#digits];
+            larger = Number(mine > theirs) - Number(mine < theirs);
         }
         // Turned as `0 - larger`, so that two equal numbers below zero compare as 0 and not -0.
         return this.#negative ? 0 - larger : larger;
@@ -206,13 +211,15 @@ export class Decimal {
         if (this.#exponent < divisor.#exponent) {
             return false;
         }
-        const by = BigInt(divisor.#digits || '0');
+        // Zero has no digit, and the empty text is the number 0.
+        const by = BigInt(divisor.#digits);
         if (by === 0n) {
             return false;
         }
         let left = 0n;
         for (const digit of this.#digits) {
-            left = (left * 10n + BigInt(digit)) % by;
+            // The remainder so far with the next digit written after it.
+            left = BigInt(String(left) + digit) % by;
         }
         let power = 1n % by;
         let base = 10n % by;

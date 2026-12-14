@@ -281,10 +281,8 @@ export class Schema {
         const OPEN = 1;
         const DONE = 2;
         const state = new Uint8Array(this.compiled.length);
-        for (let start = 0; start < this.compiled.length; start += 1) {
-            if (state[start] !== UNSEEN) {
-                continue;
-            }
+        // A walk from a schema an earlier one reached finds every schema it reaches done, and ends.
+        for (const start of this.compiled.keys()) {
             const stack: [number, number][] = [[start, 0]];
             state[start] = OPEN;
             for (let top = stack.at(-1); top !== undefined; top = stack.at(-1)) {
@@ -443,11 +441,7 @@ class Reader {
                     throw this.#error('invalid', key);
                 }
                 keywords.enumeration = member.children.map(heldOf);
-                keywords.strings = new Set(
-                    keywords.enumeration.flatMap(({ said }) =>
-                        said.kind === 'string' ? [said.text] : [],
-                    ),
-                );
+                keywords.strings = stringsOf(keywords.enumeration);
                 return;
             case 'multipleOf': {
                 const divisor = this.#number(key, member);
@@ -585,8 +579,6 @@ class Reader {
             case 'format':
                 keywords.format = textOf(member);
                 return;
-            default:
-                return;
         }
     }
 
@@ -619,4 +611,15 @@ class Reader {
         }
         throw this.#error('invalid', 'type');
     }
+}
+
+/** The strings among `values`. */
+function stringsOf(values: readonly Held[]): Set<string> {
+    const strings = new Set<string>();
+    for (const { said } of values) {
+        if (said.kind === 'string') {
+            strings.add(said.text);
+        }
+    }
+    return strings;
 }

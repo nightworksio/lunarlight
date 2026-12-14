@@ -10,6 +10,7 @@ import { type JsonError, parse } from '@nightworksio/lunarlight-json';
 
 import type { Keywords, Schema } from './compile.ts';
 import { SchemaError } from './error.ts';
+import { held } from './found.ts';
 import type { Decimal } from './number.ts';
 import type { Regex } from './regex.ts';
 import { equal, type Held, heldOf, type Said } from './value.ts';
@@ -113,11 +114,12 @@ function typed(set: number, value: Held): boolean {
  * units, less the second of each surrogate pair. `json` reads no half of one alone.
  */
 function characters(text: string): number {
-    let count = text.length;
+    let count = 0;
     for (let at = 0; at < text.length; at += 1) {
         const unit = text.charCodeAt(at);
-        if (unit >= 0xdc00 && unit <= 0xdfff) {
-            count -= 1;
+        // The second half of a pair is the same character as the first.
+        if (unit < 0xdc00 || unit > 0xdfff) {
+            count += 1;
         }
     }
     return count;
@@ -180,26 +182,27 @@ class Run {
         if (asserted !== undefined) {
             return asserted;
         }
+        return (
+            this.#kindly(id, keywords, value, deeper) ?? this.#combined(id, keywords, value, deeper)
+        );
+    }
+
+    /** The keywords of the kind of value `value` is: a number's, a string's, an array's, an object's. */
+    #kindly(id: number, keywords: Keywords, value: Held, deeper: number): Found | undefined {
         const said = value.said;
-        let found: Found | undefined;
         switch (said.kind) {
             case 'number':
-                found = numbered(id, keywords, said.number, value);
-                break;
+                return numbered(id, keywords, said.number, value);
             case 'string':
-                found = this.#stringed(id, keywords, said.text, value);
-                break;
+                return this.#stringed(id, keywords, said.text, value);
             case 'array':
-                found = this.#listed(id, keywords, said.items, value, deeper);
-                break;
+                return this.#listed(id, keywords, said.items, value, deeper);
             case 'object':
-                found = this.#membered(id, keywords, said, value, deeper);
-                break;
+                return this.#membered(id, keywords, said, value, deeper);
             case 'null':
             case 'boolean':
-                break;
+                return undefined;
         }
-        return found ?? this.#combined(id, keywords, value, deeper);
     }
 
     /** `type`, `const` and `enum`. */
@@ -267,8 +270,7 @@ class Run {
         if (keywords.uniqueItems) {
             for (const [at, one] of items.entries()) {
                 for (let later = at + 1; later < length; later += 1) {
-                    const other = items[later];
-                    if (other !== undefined && this.#equal(one, other)) {
+                    if (this.#equal(one, held(items, later))) {
                         return off(id, 'uniqueItems', value);
                     }
                 }

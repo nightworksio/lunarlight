@@ -209,9 +209,11 @@ class Comparer {
             this.push(at, 'closed', false, true);
         } else if (was.kind === 'closed' && now.kind !== 'closed') {
             this.push(at, 'opened', false, false);
-        } else if (was.kind === 'open' && now.kind === 'typed') {
+        } else if (now.kind === 'typed') {
+            // Neither is closed nor both typed, so it was open.
             this.push(at, 'narrowed', false, true);
-        } else if (was.kind === 'typed' && now.kind === 'open') {
+        } else if (was.kind === 'typed') {
+            // Neither is closed nor both typed, so it is open.
             this.push(at, 'widened', true, false);
         }
     }

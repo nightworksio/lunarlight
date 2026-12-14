@@ -80,7 +80,7 @@ export function modelOf(schema: Schema): Model {
         taken.set(called, id);
         names.set(id, called);
     };
-    for (let id = 0; id < schema.compiled.length; id += 1) {
+    for (const id of schema.compiled.keys()) {
         const document = schema.roots.indexOf(id);
         const keywords = schema.keywords(id);
         if (document >= 0) {
@@ -353,7 +353,7 @@ class Reader {
     #object(keywords: Keywords): Type {
         const rest = keywords.additionalProperties;
         if (keywords.properties.length > 0) {
-            const fields = this.#fields(keywords.properties, keywords.required, []);
+            const fields = this.#fields(keywords.properties, keywords.required, undefined);
             return { kind: 'inline', shape: { kind: 'struct', fields, rest: this.#rest(rest) } };
         }
         if (rest === undefined) {
@@ -369,14 +369,14 @@ class Reader {
         return { kind: 'map', value: compiled === true ? ANY : this.refer(rest) };
     }
 
-    /** The fields of `properties`, but those named in `leaving`. */
+    /** The fields of `properties`, but the one named `leaving`, a tagged union's tag. */
     #fields(
         properties: readonly (readonly [string, number])[],
         required: readonly string[],
-        leaving: readonly string[],
+        leaving: string | undefined,
     ): Field[] {
         return properties
-            .filter(([name]) => !leaving.includes(name))
+            .filter(([name]) => name !== leaving)
             .map(([name, id]) => ({
                 name,
                 type: this.refer(id),
@@ -447,7 +447,7 @@ class Reader {
             branches.push({
                 doc: this.doc(option) ?? this.doc(target),
                 properties,
-                required: [...(joined ? keywords.required : []), ...reached.required],
+                required: joined ? [...keywords.required, ...reached.required] : reached.required,
                 additional:
                     reached.additionalProperties ??
                     (joined ? keywords.additionalProperties : undefined),
@@ -461,7 +461,7 @@ class Reader {
             for (const [at, one] of alone.entries()) {
                 const branch = branches[at];
                 if (branch !== undefined && joined) {
-                    const fields = this.#fields(branch.properties, branch.required, []);
+                    const fields = this.#fields(branch.properties, branch.required, undefined);
                     const rest = this.#rest(branch.additional);
                     types.push({ kind: 'inline', shape: { kind: 'struct', fields, rest } });
                 } else {
@@ -490,7 +490,7 @@ class Reader {
                 kind: 'tagged',
                 tag,
                 variants: variants.map(([branch, value]): Variant => {
-                    const fields = this.#fields(branch.properties, branch.required, [tag]);
+                    const fields = this.#fields(branch.properties, branch.required, tag);
                     const rest = this.#rest(branch.additional);
                     return { value, doc: branch.doc, fields: { fields, rest } };
                 }),

@@ -34,9 +34,7 @@ export type Read =
       };
 
 /** A pattern that is not taken: not a regular expression, or one that uses a part not taken. */
-export class Untaken extends Error {
-    override readonly name = 'Untaken';
-}
+export class Untaken extends Error {}
 
 /**
  * The characters ECMA-262 calls syntax characters, which an escape writes as themselves, with
@@ -57,9 +55,10 @@ export function parse(pattern: string): Read {
 /** A character of a class, or a set of them that `\d` and its kind name. */
 type Atom = { readonly one: number } | { readonly set: Class };
 
+// Each tests one character the reader took, which is never empty.
 const isAsciiLetter = (one: string | undefined): boolean =>
-    one !== undefined && /^[A-Za-z]$/.test(one);
-const isAsciiDigit = (one: string | undefined): boolean => one !== undefined && /^[0-9]$/.test(one);
+    one !== undefined && /[A-Za-z]/.test(one);
+const isAsciiDigit = (one: string | undefined): boolean => one !== undefined && /[0-9]/.test(one);
 
 /** The code point of `one`, a character the reader took, which is never empty. */
 function codeOf(one: string): number {
@@ -68,7 +67,7 @@ function codeOf(one: string): number {
 
 /** The value of `one` as a digit of `radix`, ten or sixteen. */
 function digit(one: string | undefined, radix: number): number | undefined {
-    if (one === undefined || !/^[0-9A-Fa-f]$/.test(one)) {
+    if (one === undefined || !/[0-9A-Fa-f]/.test(one)) {
         return undefined;
     }
     const value = Number.parseInt(one, 16);
@@ -97,11 +96,10 @@ class Reader {
         return this.#chars[this.#at + 1];
     }
 
+    /** The character here, passed; nothing past the end, which every caller refuses. */
     #next(): string | undefined {
         const found = this.#peek();
-        if (found !== undefined) {
-            this.#at += 1;
-        }
+        this.#at += 1;
         return found;
     }
 
@@ -183,12 +181,11 @@ class Reader {
         return this.#repeated(atom);
     }
 
-    /** An assertion, which nothing may repeat. */
+    /**
+     * An assertion, which nothing may repeat: a count after it is read as a term of its own, which
+     * a count never starts.
+     */
     #unrepeated(assertion: Assertion): Read {
-        const next = this.#peek();
-        if (next === '*' || next === '+' || next === '?' || next === '{') {
-            throw new Untaken();
-        }
         return { kind: 'assert', assertion };
     }
 
@@ -214,10 +211,8 @@ class Reader {
                 }
                 least = counted;
                 if (this.#eat(',')) {
-                    most = this.#peek() === '}' ? undefined : this.#count();
-                    if (most === undefined && this.#peek() !== '}') {
-                        throw new Untaken();
-                    }
+                    // No digit after the comma is any number, where the `}` follows.
+                    most = this.#count();
                 } else {
                     most = least;
                 }
@@ -255,8 +250,8 @@ class Reader {
     #group(): Read {
         if (this.#eat('?')) {
             const kind = this.#next();
-            const after = this.#peek();
-            if (kind === '<' && after !== '=' && after !== '!') {
+            // A lookbehind's `=` or `!` starts no name, and is refused there.
+            if (kind === '<') {
                 this.#groupName();
             } else if (kind !== ':') {
                 throw new Untaken();
@@ -299,9 +294,8 @@ class Reader {
         if (set !== undefined) {
             return { set };
         }
-        if (/^[1-9kpP]$/.test(escaped)) {
-            throw new Untaken();
-        }
+        // A backreference, a named one and a Unicode property are refused there, as escapes of
+        // nothing.
         return { one: this.#characterEscape(escaped) };
     }
 
@@ -342,11 +336,20 @@ class Reader {
 
     /** Exactly `digits` hexadecimal digits. */
     #hex(digits: number): number {
+        const value = this.#digits(digits);
+        if (value === undefined) {
+            throw new Untaken();
+        }
+        return value;
+    }
+
+    /** Exactly `count` hexadecimal digits, or nothing where they are not. */
+    #digits(count: number): number | undefined {
         let value = 0;
-        for (let left = digits; left > 0; left -= 1) {
+        for (let left = count; left > 0; left -= 1) {
             const found = digit(this.#next(), 16);
             if (found === undefined) {
-                throw new Untaken();
+                return undefined;
             }
             value = value * 16 + found;
         }
@@ -378,12 +381,7 @@ class Reader {
         if (high >= 0xd800 && high < 0xdc00 && paired) {
             const back = this.#at;
             this.#at += 2;
-            let low: number | undefined;
-            try {
-                low = this.#hex(4);
-            } catch {
-                low = undefined;
-            }
+            const low = this.#digits(4);
             if (low !== undefined && low >= 0xdc00 && low < 0xe000) {
                 return 0x1_0000 + (high - 0xd800) * 0x400 + (low - 0xdc00);
             }
@@ -442,9 +440,7 @@ class Reader {
         if (escaped === '-') {
             return { one: 0x2d };
         }
-        if (/^[B1-9kpP]$/.test(escaped)) {
-            throw new Untaken();
-        }
+        // `\B`, a backreference and a Unicode property are refused there, as escapes of nothing.
         return { one: this.#characterEscape(escaped) };
     }
 }

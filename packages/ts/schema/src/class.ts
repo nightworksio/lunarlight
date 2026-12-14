@@ -71,9 +71,8 @@ export class Class {
 
     /** The ranges, in order, merged where they overlap or touch. */
     static of(ranges: readonly Range[]): Class {
-        const sorted = [...ranges].sort(([low, high], [other, otherHigh]) =>
-            low === other ? high - otherHigh : low - other,
-        );
+        // Of two ranges from one character, the merge keeps the higher end whichever is first.
+        const sorted = [...ranges].sort(([low], [other]) => low - other);
         const merged: [number, number][] = [];
         for (const [low, high] of sorted) {
             const last = merged.at(-1);

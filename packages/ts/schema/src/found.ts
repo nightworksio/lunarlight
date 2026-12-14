@@ -73,7 +73,7 @@ export function resolved(base: string, reference: string): string {
 /** `text` before the first `mark`, and what follows it, which is empty where there is none. */
 function cut(text: string, mark: string): readonly [string, string] {
     const at = text.indexOf(mark);
-    return at < 0 ? [text, ''] : [text.slice(0, at), text.slice(at + 1)];
+    return at === -1 ? [text, ''] : [text.slice(0, at), text.slice(at + 1)];
 }
 
 /** The value of the member `key` of the object `node`. */

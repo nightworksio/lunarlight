@@ -156,7 +156,8 @@ export class Regex {
     ): boolean {
         const waiting = [pc];
         for (let now = waiting.pop(); now !== undefined; now = waiting.pop()) {
-            if (now >= seen.length || seen[now] === 1) {
+            // Every place an instruction goes on at is one of the program, the last its `match`.
+            if (seen[now] === 1) {
                 continue;
             }
             seen[now] = 1;
@@ -185,9 +186,7 @@ export class Regex {
 }
 
 /** A pattern that compiles to more instructions than its limit. */
-class TooLarge extends Error {
-    override readonly name = 'TooLarge';
-}
+class TooLarge extends Error {}
 
 /** What compiles a read pattern, within its limit. */
 class Compiler {
