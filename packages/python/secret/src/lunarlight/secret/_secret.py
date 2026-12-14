@@ -30,11 +30,12 @@ def redaction(name: str | None) -> str:
 
 
 def _instant(moment: datetime) -> datetime:
-    """``moment``, refused where it has no time zone: which instant it is
-    cannot be told."""
+    """``moment``, refused where it has no offset from UTC: which instant it
+    is cannot be told. A zone that names no offset for it leaves it as
+    naive as no zone does."""
     if not isinstance(moment, datetime):
         raise TypeError("an instant is a datetime")
-    if moment.tzinfo is None:
+    if moment.utcoffset() is None:
         raise ValueError("a moment without a time zone is no instant")
     return moment
 

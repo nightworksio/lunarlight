@@ -9,7 +9,7 @@ import json
 import logging
 import pickle
 import pprint
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from typing import Any
 
 import pytest
@@ -202,12 +202,25 @@ def test_secrets_are_the_same_by_their_expiry_too() -> None:
     assert not minted.same_as(Secret.named("TOKEN", VALUE).with_expires(UNTIL + timedelta(seconds=1)))
 
 
+class _Offsetless(tzinfo):
+    """A zone that names no offset from UTC, which leaves a moment naive."""
+
+    def utcoffset(self, dt: datetime | None) -> timedelta | None:
+        return None
+
+    def dst(self, dt: datetime | None) -> timedelta | None:
+        return None
+
+    def tzname(self, dt: datetime | None) -> str | None:
+        return None
+
+
 def test_a_moment_without_a_time_zone_is_no_instant() -> None:
-    naive = datetime(2026, 12, 14, 13)
-    with pytest.raises(ValueError, match="no instant"):
-        Secret(VALUE).with_expires(naive)
-    with pytest.raises(ValueError, match="no instant"):
-        Secret(VALUE).expired_at(naive)
+    for naive in (datetime(2026, 12, 14, 13), datetime(2026, 12, 14, 13, tzinfo=_Offsetless())):
+        with pytest.raises(ValueError, match="no instant"):
+            Secret(VALUE).with_expires(naive)
+        with pytest.raises(ValueError, match="no instant"):
+            Secret(VALUE).expired_at(naive)
     with pytest.raises(TypeError):
         Secret(VALUE).with_expires("2026-12-14T13:00:00Z")  # type: ignore[arg-type]
 
