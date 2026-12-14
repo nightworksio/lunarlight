@@ -20,6 +20,10 @@ mod ports {
         "lunarlight-testkit",
     ];
 
+    /// What every crate of Moth is named by: the framework stands above the
+    /// kit's five layers, and no crate of the kit names a crate of it.
+    const FRAMEWORK: &str = "lunarlight-moth";
+
     /// Every Rust source under `directory`, but for the unit tests, whose
     /// ports are made up for the test.
     fn sources(directory: &Path) -> String {
@@ -82,7 +86,7 @@ mod ports {
                 .unwrap()
                 .to_string_lossy()
                 .into_owned();
-            if BESIDE.contains(&name.as_str()) {
+            if BESIDE.contains(&name.as_str()) || name.starts_with(FRAMEWORK) {
                 continue;
             }
             let source = sources(&component.join("src"));
