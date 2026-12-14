@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { failures } from '../../tools/vectors.ts';
 import {
     base64,
+    byBytes,
     bytewise,
     counted,
     counts,
@@ -154,6 +155,23 @@ test('bytes are ordered by the first that differs, and a shorter before a longer
     expect(bytewise(Uint8Array.of(0), new Uint8Array())).toBeGreaterThan(0);
     expect(bytewise(new Uint8Array(), new Uint8Array())).toBe(0);
     expect(bytewise(Uint8Array.of(0x7f), Uint8Array.of(0x80))).toBeLessThan(0);
+});
+
+test('texts are ordered by their bytes of UTF-8, a character past U+FFFF after U+FFFF', () => {
+    const texts = ['\u{10000}', '\uffff', '\ue000', '\ud7ff', 'z', 'za', 'é', '', 'a'];
+    const ordered = ['', 'a', 'z', 'za', 'é', '\ud7ff', '\ue000', '\uffff', '\u{10000}'];
+    expect(texts.sort(byBytes)).toEqual(ordered);
+    for (const [at, one] of ordered.entries()) {
+        for (const [where, other] of ordered.entries()) {
+            expect(Math.sign(byBytes(one, other)), `${one} ${other}`).toBe(Math.sign(at - where));
+            expect(Math.sign(byBytes(one, other))).toBe(
+                Math.sign(bytewise(utf8(one), utf8(other))),
+            );
+        }
+    }
+    expect(byBytes('a', 'a')).toBe(0);
+    expect(byBytes('\ud800\udc00', '\ue000')).toBeGreaterThan(0);
+    expect(byBytes('\udbff\udfff', '\ud800\udc00')).toBeGreaterThan(0);
 });
 
 test('Base64 is written as every encoder writes it, and read back only as it is written', () => {

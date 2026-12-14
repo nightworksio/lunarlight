@@ -239,6 +239,31 @@ export function bytewise(one: Uint8Array, other: Uint8Array): number {
     return Number(one[at]) - (other[at] ?? -1);
 }
 
+/**
+ * The order of the texts `one` and `other` by their bytes of UTF-8, which is the order of their code
+ * points and the order every language sorts names in: below zero where `one` comes first, zero
+ * where they are the same, above zero where `other` does. The order of UTF-16's code units puts a
+ * character past U+FFFF, written as a pair of surrogates, before U+E000, so the first unit that
+ * differs is moved to where its code points are. It allocates nothing, so a sort calls it freely.
+ */
+export function byBytes(one: string, other: string): number {
+    for (let at = 0; at < one.length && at < other.length; at++) {
+        const [a, b] = [one.charCodeAt(at), other.charCodeAt(at)];
+        if (a !== b) {
+            return placed(a) - placed(b);
+        }
+    }
+    return one.length - other.length;
+}
+
+/** Where a unit of UTF-16 is among the code points: a surrogate after every other unit. */
+function placed(unit: number): number {
+    if (unit < 0xd800) {
+        return unit;
+    }
+    return unit < 0xe000 ? unit + 0x2000 : unit - 0x800;
+}
+
 /** Whether `one` and `other` hold the same bytes. Not for a secret: it stops where they differ. */
 export function same(one: Uint8Array, other: Uint8Array): boolean {
     return one.length === other.length && one.every((byte, at) => byte === other[at]);
