@@ -162,9 +162,10 @@ HTTP fixtures, and `doctor` reports.
    another system holds its words in `secret::withheld::Quoted`, which
    withholds them as it is made, and no error's code outside `secret` calls
    `withheld_text` itself, so a credential the other side repeated is not
-   shown. Those words are cut by `Quoted::excerpt` alone, which withholds
-   before it cuts and withholds the cut again, so no cut leaves part of a
-   credential the withholder would have known whole.
+   shown. Those words are cut by `Withholder::excerpt`, which
+   `Quoted::excerpt` uses with the standard marker: it withholds before it
+   cuts and withholds the cut again, so no cut leaves part of a credential
+   the withholder would have known whole.
 6. **Code quality.** `unsafe` is forbidden, with two
    exceptions: `bindings/php` (ext-php-rs FFI) and `bindings/c` (the C ABI),
    where `unsafe` is confined to those crates and each block carries a
