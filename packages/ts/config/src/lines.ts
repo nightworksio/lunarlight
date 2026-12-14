@@ -65,6 +65,15 @@ export function lineStart(text: string, at: number): number {
     return start;
 }
 
+/** The indentation of the line of `text` that starts at `start`: the spaces and tabs it starts with. */
+export function indentAt(text: string, start: number): string {
+    let end = start;
+    while (text[end] === ' ' || text[end] === '\t') {
+        end += 1;
+    }
+    return text.slice(start, end);
+}
+
 /** Whether `text` holds a line end of any kind, which what is written into one line cannot. */
 export function breaks(text: string): boolean {
     return /[\n\r]/u.test(text);

@@ -5,7 +5,7 @@ import { utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { ConfigError, placed } from './error.ts';
 import { Limits } from './limits.ts';
-import { lineEnd, linesOf, taken } from './lines.ts';
+import { indentAt, lineEnd, linesOf, taken } from './lines.ts';
 import { read, Refusal } from './toml-document.ts';
 import { dottedKey, type TomlValue } from './toml-value.ts';
 import type { Document } from './toml-walk.ts';
@@ -14,9 +14,6 @@ import type { Document } from './toml-walk.ts';
 function bytes(text: string, at: number): number {
     return utf8(text.slice(0, at)).length;
 }
-
-/** The indentation of the line that starts at `start`: the spaces and tabs it starts with. */
-const INDENT = /[ \t]*/uy;
 
 /**
  * A TOML file: its text, and the tables, keys and values in it, edited one edit after another,
@@ -157,7 +154,7 @@ export class Toml {
      * `key_exists` where that table has `key`.
      */
     insert(path: readonly string[], key: string, value: TomlValue): void {
-        const table = path.length === 0 ? 0 : this.#found(path);
+        const table = this.#tableNamed(path);
         const steps = [...path, key];
         const keys = this.#document.table(table)?.keys;
         if (keys === undefined) {
@@ -188,7 +185,7 @@ export class Toml {
      */
     insertAt(path: readonly string[], index: number, key: string, value: TomlValue): void {
         const document = this.#document;
-        const table = path.length === 0 ? 0 : this.#found(path);
+        const table = this.#tableNamed(path);
         const steps = [...path, key];
         const keys = document.table(table)?.keys;
         if (keys === undefined) {
@@ -211,10 +208,12 @@ export class Toml {
         const made = Toml.read(text, this.#limits);
         // Where the key landed is read back: TOML has no place for it at `index` where it is read
         // anywhere else.
-        const walk = made.#document.walk(path);
-        const landed = 'found' in walk ? made.#document.members(walk.found) : [];
-        if (landed.findIndex((other) => made.#document.node(other)?.key === key) !== index) {
-            throw this.#refusal('mismatch', member ?? members.at(-1) ?? table, steps);
+        const landed = made.#document.members(made.#tableNamed(path));
+        if (landed.findIndex((other) => made.#document.node(other).key === key) !== index) {
+            // The member in the way: the one at `index`, or the last where the key goes after it.
+            // Members are named in the order they are read, so the last up to `index` is the
+            // greatest; a key added to a table of none lands first, so a table has one here.
+            throw this.#refusal('mismatch', Math.max(...members.slice(0, index + 1)), steps);
         }
         this.#become(made.#text);
     }
@@ -224,13 +223,10 @@ export class Toml {
         const document = this.#document;
         const written = value.written(false);
         const node = document.node(member);
-        const at = node?.at ?? 0;
-        const how = node?.table?.how;
-        const headed = node?.shape === 'tables' || how === 'header' || how === 'implicit';
-        const held = document.table(table);
-        if (held === undefined) {
-            return this.#text;
-        }
+        const { at } = node;
+        const how = node.table?.how;
+        const headed = node.shape === 'tables' || how === 'header' || how === 'implicit';
+        const held = document.tableAt(table);
         if (held.how === 'inline') {
             return this.#entryBefore(table, at, dottedKey([key]), written);
         }
@@ -257,8 +253,7 @@ export class Toml {
     #lineBefore(at: number, line: string): string {
         const after = this.#text.slice(0, at).lastIndexOf('\n') + 1;
         const start = Math.max(after, this.#document.start);
-        INDENT.lastIndex = start;
-        const indent = INDENT.exec(this.#text)?.[0] ?? '';
+        const indent = indentAt(this.#text, start);
         return this.#spliced([start, start], `${indent}${line}${lineEnd(this.#text)}`);
     }
 
@@ -267,8 +262,9 @@ export class Toml {
      * character `at` is in.
      */
     #entryBefore(table: number, at: number, key: string, written: string): string {
-        const members = this.#document.node(table)?.members ?? [];
-        const start = members.find(([from, to]) => from <= at && at < to)?.[0] ?? at;
+        // `at` is in an entry, which starts at the last of those that start at it or before.
+        const { members } = this.#document.node(table);
+        const start = Math.max(...members.map(([from]) => from).filter((from) => from <= at));
         return this.#spliced([start, start], `${key} = ${written}, `);
     }
 
@@ -295,8 +291,9 @@ export class Toml {
         const document = this.#document;
         const index = this.#found(path);
         const held = document.node(index);
-        const siblings = held?.parent === undefined ? undefined : document.table(held.parent);
-        if (held === undefined || siblings === undefined) {
+        // A path names the file's own table only where it is empty, which is refused above.
+        const siblings = document.table(document.parentOf(index));
+        if (siblings === undefined) {
             throw this.#refusal('mismatch', index, path);
         }
         if (held.key === key) {
@@ -314,6 +311,11 @@ export class Toml {
             kept = end;
         }
         this.#become(text + this.#text.slice(kept));
+    }
+
+    /** The table `path` names, the file's own for the empty path. @throws {ConfigError} why it names none */
+    #tableNamed(path: readonly string[]): number {
+        return path.length === 0 ? 0 : this.#found(path);
     }
 
     /** The node `path` names. @throws {ConfigError} why it names none */
@@ -334,7 +336,7 @@ export class Toml {
         index: number,
         path: readonly string[],
     ) {
-        const at = this.#document.node(index)?.at ?? this.#document.start;
+        const { at } = this.#document.node(index);
         const place = placed(utf8(this.#text), bytes(this.#text, at));
         return new ConfigError(reason, place, path.length === 0 ? undefined : path);
     }
@@ -347,19 +349,16 @@ export class Toml {
     #written(index: number, path: readonly string[], value: TomlValue): void {
         const document = this.#document;
         const held = document.node(index);
-        const how = held?.table?.how;
+        const how = held.table?.how;
         if (how === 'item') {
             throw this.#refusal('mismatch', index, path);
         }
-        if (held?.shape === 'tables' || (how !== undefined && how !== 'inline')) {
+        if (held.shape === 'tables' || (how !== undefined && how !== 'inline')) {
             const taken = Toml.read(this.#text, this.#limits);
             taken.#cut(index);
             taken.put(path, value);
             this.#become(taken.#text);
-        } else if (
-            held !== undefined &&
-            document.valueOf(this.#text, index)?.equals(value) !== true
-        ) {
+        } else if (document.valueOf(this.#text, index)?.equals(value) !== true) {
             this.#become(this.#spliced(held.value, value.written(held.shape === 'literal')));
         }
     }
@@ -386,11 +385,8 @@ export class Toml {
     /** The text with the keys `rest` set to `value` within the table `index`, which holds none of the first. */
     #added(index: number, rest: readonly string[], value: TomlValue): string {
         const document = this.#document;
-        const held = document.table(index);
+        const held = document.tableAt(index);
         const written = value.written(false);
-        if (held === undefined) {
-            return this.#text;
-        }
         if (held.how === 'inline') {
             return this.#entryAdded(index, dottedKey(rest), written);
         }
@@ -407,12 +403,11 @@ export class Toml {
 
     /** The text with the line `key = written` after the last line that sets a key within `index`. */
     #lineAdded(index: number, key: string, written: string): string {
-        const held = this.#document.table(index);
-        const at = held?.last ?? this.#document.start;
-        const entry = held?.lastEntry;
-        const line = entry === undefined ? undefined : this.#document.node(entry)?.line;
-        INDENT.lastIndex = line?.[0] ?? this.#text.length;
-        const indent = line === undefined ? '' : (INDENT.exec(this.#text)?.[0] ?? '');
+        const held = this.#document.tableAt(index);
+        const at = held.last;
+        const entry = held.lastEntry;
+        const line = entry === undefined ? undefined : this.#document.node(entry).line;
+        const indent = line === undefined ? '' : indentAt(this.#text, line[0]);
         const end = lineEnd(this.#text);
         return this.#spliced([at, at], `${this.#ended(at)}${indent}${key} = ${written}${end}`);
     }
@@ -438,12 +433,12 @@ export class Toml {
     /** The text with the entry `key = written` in the inline table `index`: after its last, or alone. */
     #entryAdded(index: number, key: string, written: string): string {
         const held = this.#document.node(index);
-        const last = held?.members.at(-1);
+        const last = held.members.at(-1);
         if (last !== undefined) {
             return this.#spliced([last[1], last[1]], `, ${key} = ${written}`);
         }
         // An inline table is `{` and `}` at least, so what is between them is within its value.
-        const [start, end] = held?.value ?? [0, 0];
+        const [start, end] = held.value;
         return this.#spliced([start + 1, end - 1], ` ${key} = ${written} `);
     }
 

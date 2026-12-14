@@ -138,6 +138,33 @@ const twice = (at: number): Refusal => new Refusal('duplicate_key', at);
 /** Whether `character` may be in a bare value: a boolean's, a number's or a date's. */
 const bareValue = (character: string): boolean => /^[\w+.:-]$/u.test(character);
 
+/**
+ * The node at `index` of `nodes`. Every index a node is named by is one the reader handed out as
+ * it added the node, so one that names none is a fault of this package, thrown as such.
+ *
+ * @throws {RangeError} where `nodes` holds no node at `index`
+ */
+export function nodeAt(nodes: readonly Node[], index: number): Node {
+    const node = nodes[index];
+    if (node === undefined) {
+        throw new RangeError(`the TOML document has no node ${String(index)}`);
+    }
+    return node;
+}
+
+/**
+ * The table the node at `index` of `nodes` holds, where the reader made it as one.
+ *
+ * @throws {RangeError} where it is no table, as {@link nodeAt} says
+ */
+export function tableAt(nodes: readonly Node[], index: number): Table {
+    const held = nodeAt(nodes, index).table;
+    if (held === undefined) {
+        throw new RangeError(`the node ${String(index)} of the TOML document is no table`);
+    }
+    return held;
+}
+
 function table(how: How, owner: number, last = 0): Table {
     return { how, keys: new Map(), header: undefined, last, lastEntry: undefined, owner };
 }
@@ -174,8 +201,8 @@ class Reader {
         this.advance(this.run((character) => character === ' ' || character === '\t'));
     }
 
-    node(index: number): Node | undefined {
-        return this.nodes[index];
+    node(index: number): Node {
+        return nodeAt(this.nodes, index);
     }
 
     /** The file, line by line; where it starts after a byte order mark. */
@@ -263,11 +290,9 @@ class Reader {
         }
         const end = this.end();
         const opened = this.open(steps, array);
-        const held = this.node(opened)?.table;
-        if (held !== undefined) {
-            held.header = line;
-            held.last = end;
-        }
+        const held = tableAt(this.nodes, opened);
+        held.header = line;
+        held.last = end;
         this.sections.push(opened);
         return opened;
     }
@@ -305,12 +330,7 @@ class Reader {
 
     /** The node `key` names in the table `index`. */
     child(index: number, key: string): number | undefined {
-        return this.node(index)?.table?.keys.get(key);
-    }
-
-    /** How the node `index` came to be, where it is a table. */
-    how(index: number | undefined): How | undefined {
-        return index === undefined ? undefined : this.node(index)?.table?.how;
+        return this.node(index).table?.keys.get(key);
     }
 
     /** A node of `shape` under `key` of the table `parent`, named at `at`. */
@@ -329,13 +349,13 @@ class Reader {
             members: [],
             names: [],
         });
-        this.node(parent)?.table?.keys.set(key, index);
+        this.node(parent).table?.keys.set(key, index);
         return index;
     }
 
     /** Another item of the array of tables `tables`, named at `at`. */
     item(tables: number, at: number): number {
-        const items = this.node(tables)?.items ?? [];
+        const { items } = this.node(tables);
         const index = this.add(tables, String(items.length), at, 'table', table('item', 0));
         items.push(index);
         return index;
@@ -353,9 +373,11 @@ class Reader {
                 this.child(at, step.key) ??
                 this.add(at, step.key, step.start, 'table', table('implicit', 0));
             const held = this.named(named, step);
-            if (held?.shape === 'tables') {
-                at = held.items.at(-1) ?? named;
-            } else if (held?.table !== undefined && held.table.how !== 'inline') {
+            if (held.shape === 'tables') {
+                // An array of tables is made with its first item, and each item is added after the
+                // last, so the last is the greatest.
+                at = Math.max(...held.items);
+            } else if (held.table !== undefined && held.table.how !== 'inline') {
                 at = named;
             } else {
                 throw twice(step.start);
@@ -373,12 +395,12 @@ class Reader {
             return this.item(tables, last.start);
         }
         const held = this.node(child);
-        if (!array && held?.table?.how === 'implicit') {
+        if (!array && held.table?.how === 'implicit') {
             held.table.how = 'header';
             this.named(child, last);
             return child;
         }
-        if (array && held?.shape === 'tables') {
+        if (array && held.shape === 'tables') {
             this.named(child, last);
             return this.item(child, last.start);
         }
@@ -386,9 +408,9 @@ class Reader {
     }
 
     /** Notes that the key `step` names the node `index`, and answers the node. */
-    named(index: number, { start, end }: Step): Node | undefined {
+    named(index: number, { start, end }: Step): Node {
         const held = this.node(index);
-        held?.names.push([start, end]);
+        held.names.push([start, end]);
         return held;
     }
 
@@ -404,20 +426,17 @@ class Reader {
         this.value(leaf);
         const end = this.end();
         const held = this.node(leaf);
-        let at: number | undefined;
-        if (held !== undefined) {
-            held.line = [line, end];
-            at = held.parent;
-        }
+        held.line = [line, end];
         // Every table the line writes in, the dotted ones on its way and the section's own, ends at
         // it.
-        while (at !== undefined) {
-            const written = this.node(at);
-            if (written?.table !== undefined) {
-                written.table.last = end;
-                written.table.lastEntry = leaf;
-            }
-            at = at === into ? undefined : written?.parent;
+        for (
+            let at = held.parent;
+            at !== undefined;
+            at = at === into ? undefined : this.node(at).parent
+        ) {
+            const written = tableAt(this.nodes, at);
+            written.last = end;
+            written.lastEntry = leaf;
         }
     }
 
@@ -429,7 +448,7 @@ class Reader {
         let at = container;
         for (const step of path) {
             const child = this.child(at, step.key);
-            const held = child === undefined ? undefined : this.node(child)?.table;
+            const held = child === undefined ? undefined : this.node(child).table;
             if (child === undefined) {
                 at = this.add(at, step.key, step.start, 'table', table('dotted', container));
             } else if (held?.how === 'dotted') {
@@ -468,16 +487,11 @@ class Reader {
                     break;
                 }
                 this.advance(1);
-                if (held !== undefined) {
-                    held.shape = character === '[' ? 'array' : 'table';
-                    held.table = character === '[' ? undefined : table('inline', 0);
-                }
+                held.shape = character === '[' ? 'array' : 'table';
+                held.table = character === '[' ? undefined : table('inline', 0);
                 frames.push({ node: into, start, after: false });
             } else {
-                const kind = this.scalar();
-                if (held !== undefined) {
-                    held.shape = kind;
-                }
+                held.shape = this.scalar();
                 this.done(into, start);
                 const frame = frames.at(-1);
                 if (frame !== undefined) {
@@ -496,12 +510,11 @@ class Reader {
     /** The value `index`, read from `start` to the cursor: its member's end where it is one. */
     done(index: number, start: number): void {
         const held = this.node(index);
-        if (held === undefined) {
-            return;
-        }
         held.value = [start, this.i];
-        const [container, member] = held.member ?? [-1, -1];
-        const span = this.node(container)?.members[member];
+        const span =
+            held.member === undefined
+                ? undefined
+                : this.node(held.member[0]).members[held.member[1]];
         if (span !== undefined) {
             span[1] = this.i;
         }
@@ -521,7 +534,7 @@ class Reader {
                 return undefined;
             }
             this.blank();
-            const array = this.node(frame.node)?.shape === 'array';
+            const array = this.node(frame.node).shape === 'array';
             const character = this.char();
             if (character === (array ? ']' : '}')) {
                 this.advance(1);
@@ -564,12 +577,13 @@ class Reader {
      */
     member(container: number, array: boolean): number {
         const start = this.i;
-        const members = this.node(container)?.members ?? [];
+        const held = this.node(container);
+        const { members } = held;
         const index = members.length;
         let member: number;
         if (array) {
             member = this.add(container, String(index), start, 'bare');
-            this.node(container)?.items.push(member);
+            held.items.push(member);
         } else {
             const steps = this.keys();
             if (this.char() !== '=') {
@@ -580,10 +594,7 @@ class Reader {
             member = this.place(container, steps);
         }
         members.push([start, start]);
-        const held = this.node(member);
-        if (held !== undefined) {
-            held.member = [container, index];
-        }
+        this.node(member).member = [container, index];
         return member;
     }
 

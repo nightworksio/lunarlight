@@ -2,7 +2,7 @@
 // characters go with it when it is taken out, as the Rust crate's document walks it.
 
 import { unescaped } from './toml.ts';
-import type { Node, Scalar, Table, Walk } from './toml-document.ts';
+import { type Node, type Scalar, type Table, type Walk, nodeAt, tableAt } from './toml-document.ts';
 import { integer, TomlValue } from './toml-value.ts';
 
 /** A TOML file's structure, read. */
@@ -20,18 +20,37 @@ export class Document {
         this.start = start;
     }
 
-    node(index: number): Node | undefined {
-        return this.nodes[index];
+    /** The node at `index`. @throws {RangeError} as {@link nodeAt} says */
+    node(index: number): Node {
+        return nodeAt(this.nodes, index);
     }
 
     /** The table at `index`, where it is one. */
     table(index: number): Table | undefined {
-        return this.node(index)?.table;
+        return this.node(index).table;
+    }
+
+    /** The table at `index`, which is one. @throws {RangeError} as {@link tableAt} says */
+    tableAt(index: number): Table {
+        return tableAt(this.nodes, index);
+    }
+
+    /**
+     * The table, the array or the array of tables `index` is in.
+     *
+     * @throws {RangeError} for the file's own table, which is in none
+     */
+    parentOf(index: number): number {
+        const { parent } = this.node(index);
+        if (parent === undefined) {
+            throw new RangeError("the TOML file's own table is in none");
+        }
+        return parent;
     }
 
     /** The members of the table `index`, in the order the file names them. */
     members(index: number): number[] {
-        return [...(this.table(index)?.keys.values() ?? [])].sort((a, b) => a - b);
+        return [...this.tableAt(index).keys.values()].sort((a, b) => a - b);
     }
 
     /**
@@ -42,7 +61,7 @@ export class Document {
         let at = 0;
         for (const [depth, step] of path.entries()) {
             const held = this.node(at);
-            const table = held?.table;
+            const { table } = held;
             if (table !== undefined) {
                 const child = table.keys.get(step);
                 if (child === undefined) {
@@ -51,9 +70,9 @@ export class Document {
                 at = child;
             } else {
                 const index = /^(?:0|[1-9]\d*)$/u.test(step);
-                const item = index ? held?.items[Number(step)] : undefined;
+                const item = index ? held.items[Number(step)] : undefined;
                 if (item === undefined) {
-                    const array = held?.shape === 'array' || held?.shape === 'tables';
+                    const array = held.shape === 'array' || held.shape === 'tables';
                     return { blocked: at, mismatch: !index || !array };
                 }
                 at = item;
@@ -68,7 +87,7 @@ export class Document {
      */
     valueOf(text: string, index: number): TomlValue | undefined {
         const held = this.node(index);
-        if (held === undefined || held.shape === 'table' || held.shape === 'tables') {
+        if (held.shape === 'table' || held.shape === 'tables') {
             return undefined;
         }
         if (held.shape === 'array') {
@@ -83,7 +102,7 @@ export class Document {
         const steps: string[] = [];
         for (
             let held = this.node(index);
-            held?.parent !== undefined;
+            held.parent !== undefined;
             held = this.node(held.parent)
         ) {
             steps.unshift(held.key);
@@ -99,10 +118,10 @@ export class Document {
         const steps: string[] = [];
         for (
             let held = this.node(index);
-            held?.parent !== undefined;
+            held.parent !== undefined;
             held = this.node(held.parent)
         ) {
-            if (this.node(held.parent)?.shape !== 'tables') {
+            if (this.node(held.parent).shape !== 'tables') {
                 steps.unshift(held.key);
             }
         }
@@ -111,21 +130,13 @@ export class Document {
 
     /** The keys from the table `owner` down to the table `index` within it. */
     keysFrom(owner: number, index: number): string[] {
-        const steps: string[] = [];
-        for (let at = index; at !== owner;) {
-            const held = this.node(at);
-            if (held === undefined) {
-                break;
-            }
-            steps.unshift(held.key);
-            at = held.parent ?? owner;
-        }
-        return steps;
+        // The path to a table within `owner` starts with the path to `owner`.
+        return this.pathOf(index).slice(this.pathOf(owner).length);
     }
 
     /** Whether the node `index` is within the node `ancestor`, or is it. */
     within(index: number, ancestor: number): boolean {
-        for (let at: number | undefined = index; at !== undefined; at = this.node(at)?.parent) {
+        for (let at: number | undefined = index; at !== undefined; at = this.node(at).parent) {
             if (at === ancestor) {
                 return true;
             }
@@ -140,13 +151,17 @@ export class Document {
      * of tables on its way.
      */
     regionEnd(index: number): number {
-        const first = this.sections.findIndex((section) => this.within(section, index));
-        let last = first;
-        while (last >= 0 && this.within(this.sections[last + 1] ?? -1, index)) {
-            last += 1;
+        let end = this.start;
+        let inside = false;
+        for (const section of this.sections) {
+            if (this.within(section, index)) {
+                end = this.tableAt(section).last;
+                inside = true;
+            } else if (inside) {
+                break;
+            }
         }
-        const section = this.sections[last];
-        return (section === undefined ? undefined : this.table(section)?.last) ?? this.start;
+        return end;
     }
 
     /**
@@ -157,7 +172,7 @@ export class Document {
         const settings: [string[], TomlValue | undefined][] = [];
         for (const [index, held] of this.nodes.entries()) {
             const leaf = held.shape !== 'table' && held.shape !== 'tables';
-            const item = held.parent !== undefined && this.node(held.parent)?.shape === 'array';
+            const item = held.parent !== undefined && this.node(held.parent).shape === 'array';
             if (leaf && !item) {
                 settings.push([this.pathOf(index), this.valueOf(text, index)]);
             }
@@ -177,12 +192,12 @@ export class Document {
         const stack = [index];
         for (let at = stack.pop(); at !== undefined; at = stack.pop()) {
             const held = this.node(at);
-            if (held?.line !== undefined) {
+            if (held.line !== undefined) {
                 ranges.push(held.line);
-            } else if (held?.member !== undefined) {
+            } else if (held.member !== undefined) {
                 const [container, member] = held.member;
                 members.set(container, (members.get(container) ?? new Set()).add(member));
-            } else if (held !== undefined) {
+            } else {
                 const header = held.table?.header;
                 if (header !== undefined && held.table !== undefined) {
                     ranges.push([header, held.table.last]);
@@ -203,27 +218,24 @@ export class Document {
      */
     takenMembers(container: number, taken: ReadonlySet<number>): [number, number][] {
         const held = this.node(container);
-        if (held === undefined) {
-            return [];
-        }
-        const staying = held.members.map((_, member) => member);
+        // The spans of the members that stay. They are taken from the last back, so those before
+        // the one taken are where they were.
+        const staying = [...held.members];
         const ranges: [number, number][] = [];
-        const span = (member: number): [number, number] => held.members[member] ?? [0, 0];
-        for (const member of [...taken].sort((a, b) => b - a)) {
-            const at = staying.indexOf(member);
-            if (at < 0) {
+        for (const [member, span] of [...held.members.entries()].reverse()) {
+            if (!taken.has(member)) {
                 continue;
             }
-            const next = staying[at + 1];
-            const before = staying[at - 1];
+            const next = staying[member + 1];
+            const before = staying[member - 1];
             if (next !== undefined) {
-                ranges.push([span(member)[0], span(next)[0]]);
+                ranges.push([span[0], next[0]]);
             } else if (before !== undefined) {
-                ranges.push([span(before)[1], span(member)[1]]);
+                ranges.push([before[1], span[1]]);
             } else {
                 ranges.push([held.value[0] + 1, held.value[1] - 1]);
             }
-            staying.splice(at, 1);
+            staying.splice(member, 1);
         }
         return ranges;
     }

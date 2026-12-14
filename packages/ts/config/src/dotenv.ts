@@ -106,7 +106,9 @@ export class Dotenv {
     set(key: string, value: string): void {
         const entry = this.#found(key);
         const text = this.#text;
-        const tail = /^[^\n\r]*/u.exec(text.slice(entry.rawEnd))?.[0] ?? '';
+        const rest = text.slice(entry.rawEnd);
+        // What follows the value on its line: up to the first line end, or the end.
+        const tail = rest.slice(0, rest.search(/[\n\r]|$/u));
         const changed =
             text.slice(0, entry.raw) + writtenBefore(value, tail) + text.slice(entry.rawEnd);
         this.#written(key, value, changed);
@@ -151,16 +153,17 @@ export class Dotenv {
         // A quote an earlier setting leaves open, which Compose refuses, would close at a quote the
         // value is written in: that setting would read otherwise, and so would every one after it.
         // Where the earlier setting is of the same key, it takes the value's line into its own, and
-        // the value does not read back.
-        if (read.get(key)?.text !== value || read.#others(key) !== this.#others(key)) {
-            // The setting that opens a quote nothing closes, and not one whose value, read, starts
-            // with a quote, as `K="'"` does: nothing but such a quote changes how the settings
-            // after it read. Where none is found, the start of the file is the place, and no
-            // setting is named.
-            const opening = this.#entries.find((held) => held.open);
-            const at = opening === undefined ? 0 : utf8(text.slice(0, opening.start)).length;
-            const path = opening === undefined ? undefined : [opening.key];
-            throw new ConfigError('unclosed', placed(utf8(text), at), path);
+        // the value does not read back. The setting that opens a quote nothing closes, and not one
+        // whose value, read, starts with a quote, as `K="'"` does: nothing but such a quote changes
+        // how the settings after it read, so a value written as it is here reads back unless one
+        // does, and that setting is the place.
+        const opening = this.#entries.find((held) => held.open);
+        if (
+            opening !== undefined &&
+            (read.get(key)?.text !== value || read.#others(key) !== this.#others(key))
+        ) {
+            const at = utf8(text.slice(0, opening.start)).length;
+            throw new ConfigError('unclosed', placed(utf8(text), at), [opening.key]);
         }
         this.#become(read);
     }
