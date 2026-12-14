@@ -92,10 +92,8 @@ export class Data {
             try {
                 return parse(block.text, limits);
             } catch (error) {
-                if (error instanceof JsonError) {
-                    return error;
-                }
-                throw error;
+                // Reading a text throws nothing but why it is no JSON.
+                return error as JsonError;
             }
         });
         this.#options = page.options;
@@ -157,11 +155,8 @@ export class Data {
                 // The children wait in reverse, so the first is taken first and the order is the
                 // order they are written in. One at a time, as an object may have more members
                 // than a call takes arguments.
-                for (let index = children.length - 1; index >= 0; index -= 1) {
-                    const child = children[index];
-                    if (child !== undefined) {
-                        waiting.push(child);
-                    }
+                for (const child of children.toReversed()) {
+                    waiting.push(child);
                 }
             }
         });

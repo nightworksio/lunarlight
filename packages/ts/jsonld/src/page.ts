@@ -130,10 +130,8 @@ export function read(html: string, options: Options = new Options()): Page {
         try {
             event = reader.next();
         } catch (error) {
-            if (!(error instanceof PageStop)) {
-                throw error;
-            }
-            stop = error;
+            // The reader throws nothing but where and why it stops.
+            stop = error as PageStop;
             break;
         }
         if (event.kind === 'eof') {

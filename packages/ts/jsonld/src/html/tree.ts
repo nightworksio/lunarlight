@@ -83,6 +83,24 @@ type Scope = 'default' | 'list' | 'button' | 'table';
 type Mode =
     'body' | 'head' | 'table' | 'section' | 'row' | 'cell' | 'caption' | 'columns' | 'select';
 
+/** The mode each HTML element that sets one puts a browser in, while it is the innermost such. */
+const MODES: ReadonlyMap<string, Mode> = new Map([
+    ['select', 'select'],
+    ['td', 'cell'],
+    ['th', 'cell'],
+    ['tr', 'row'],
+    ['tbody', 'section'],
+    ['thead', 'section'],
+    ['tfoot', 'section'],
+    ['caption', 'caption'],
+    ['colgroup', 'columns'],
+    ['table', 'table'],
+    ['head', 'head'],
+    ['template', 'body'],
+    ['body', 'body'],
+    ['html', 'body'],
+]);
+
 /** What a rule does with a start tag: what it does, place it again, or leave it to the body. */
 type Step = Outcome | 'again' | 'body';
 
@@ -256,11 +274,13 @@ export class HtmlReader {
         }
     }
 
-    /** Closes the innermost open element, its end implied where the token placed starts. */
+    /**
+     * Closes the innermost open element, its end implied where the token placed starts. It is
+     * called only where an element is open.
+     */
     #pop(): void {
-        if (this.#open.pop() !== undefined) {
-            this.#queue.push({ kind: 'end', start: this.#here, end: this.#here });
-        }
+        this.#open.pop();
+        this.#queue.push({ kind: 'end', start: this.#here, end: this.#here });
     }
 
     /**
@@ -271,11 +291,9 @@ export class HtmlReader {
         while (this.#open.length > index + 1) {
             this.#pop();
         }
-        if (this.#open.length > index) {
-            this.#open.pop();
-            const start = tag?.start ?? this.#here;
-            this.#queue.push({ kind: 'end', start, end: tag?.end ?? start });
-        }
+        this.#open.pop();
+        const start = tag?.start ?? this.#here;
+        this.#queue.push({ kind: 'end', start, end: tag?.end ?? start });
     }
 
     /**
@@ -283,12 +301,13 @@ export class HtmlReader {
      * places a tag again has closed at least one element first, so the loop ends.
      */
     #place(name: string, tag: Tag): Outcome {
-        if (this.#foreign(name)) {
+        const foreign = this.#foreign(name);
+        if (foreign !== undefined) {
             const styled = tag.attributes.some((attribute) =>
                 ['color', 'face', 'size'].some((styling) => sameAscii(attribute.name, styling)),
             );
             if (!breaksOut(name, styled)) {
-                return this.#last()?.space ?? 'html';
+                return foreign;
             }
             this.#breakOut();
         }
@@ -305,18 +324,19 @@ export class HtmlReader {
 
     /** What the mode the elements open put a browser in does with a start tag of `name`. */
     #rule(name: string): Step {
-        switch (this.#mode()) {
+        const [mode, at] = this.#mode();
+        switch (mode) {
             case 'head':
                 if (isHeadContent(name)) {
                     return 'body';
                 }
-                this.#closeLast((open) => is(open, 'head'));
+                this.#popUntil(at);
                 return 'again';
             case 'columns':
                 if (name === 'col' || name === 'template') {
                     return 'body';
                 }
-                this.#closeLast((open) => is(open, 'colgroup'));
+                this.#popUntil(at);
                 return 'again';
             case 'caption':
                 return isTablePart(name)
@@ -333,25 +353,28 @@ export class HtmlReader {
             case 'table':
                 return this.#inTable(name);
             case 'select':
-                return this.#inSelect(name);
+                return this.#inSelect(name, at);
             case 'body':
                 return 'body';
         }
     }
 
-    /** Whether a start tag of `name` is placed by the rules of SVG and `MathML`, not HTML's. */
-    #foreign(name: string): boolean {
+    /**
+     * Where a start tag of `name` is placed by the rules of SVG and `MathML`, not HTML's: the space
+     * of the element it is in, which is one of those. Nothing where HTML's rules place it.
+     */
+    #foreign(name: string): Space | undefined {
         const current = this.#last();
         if (current === undefined || current.space === 'html') {
-            return false;
+            return undefined;
         }
         if (current.space === 'math' && isMathText(current.name)) {
-            return name === 'mglyph' || name === 'malignmark';
+            return name === 'mglyph' || name === 'malignmark' ? current.space : undefined;
         }
         if (current.space === 'math' && current.name === 'annotation-xml' && name === 'svg') {
-            return false;
+            return undefined;
         }
-        return !integrates(current);
+        return integrates(current) ? undefined : current.space;
     }
 
     /** Closes the SVG or `MathML` open, to the nearest element in which HTML is read. */
@@ -368,41 +391,15 @@ export class HtmlReader {
         }
     }
 
-    #mode(): Mode {
-        for (let index = this.#open.length - 1; index >= 0; index -= 1) {
-            const open = this.#open[index];
-            if (open?.space !== 'html') {
-                continue;
-            }
-            switch (open.name) {
-                case 'select':
-                    return 'select';
-                case 'td':
-                case 'th':
-                    return 'cell';
-                case 'tr':
-                    return 'row';
-                case 'tbody':
-                case 'thead':
-                case 'tfoot':
-                    return 'section';
-                case 'caption':
-                    return 'caption';
-                case 'colgroup':
-                    return 'columns';
-                case 'table':
-                    return 'table';
-                case 'head':
-                    return 'head';
-                case 'template':
-                case 'body':
-                case 'html':
-                    return 'body';
-                default:
-                    continue;
-            }
-        }
-        return 'body';
+    /**
+     * The mode the elements open put a browser in, which the innermost HTML element that sets one
+     * decides, and where that element is open: `body` where none does.
+     */
+    #mode(): readonly [Mode, number] {
+        const index = this.#open.findLastIndex(
+            (open) => open.space === 'html' && MODES.has(open.name),
+        );
+        return [MODES.get(this.#open[index]?.name ?? '') ?? 'body', index];
     }
 
     #inRow(name: string): Step {
@@ -457,7 +454,8 @@ export class HtmlReader {
         return 'body';
     }
 
-    #inSelect(name: string): Step {
+    /** As {@link HtmlReader.#rule}, in the `select` open at `at`. */
+    #inSelect(name: string, at: number): Step {
         if (name === 'option' || name === 'optgroup' || name === 'hr') {
             this.#closeCurrent('option');
             if (name !== 'option') {
@@ -466,7 +464,7 @@ export class HtmlReader {
             return 'html';
         }
         if (name === 'select') {
-            this.#closeLast((open) => is(open, 'select'));
+            this.#popUntil(at);
             return 'stray';
         }
         if (
@@ -476,7 +474,7 @@ export class HtmlReader {
             name === 'table' ||
             isTablePart(name)
         ) {
-            this.#closeLast((open) => is(open, 'select'));
+            this.#popUntil(at);
             return 'again';
         }
         return 'body';
@@ -610,14 +608,6 @@ export class HtmlReader {
         return 'again';
     }
 
-    /** Closes the innermost element `target` accepts, which the mode says is open. */
-    #closeLast(target: (open: Open) => boolean): void {
-        const index = this.#open.findLastIndex(target);
-        if (index >= 0) {
-            this.#popUntil(index);
-        }
-    }
-
     /** Closes the innermost element, where it is the HTML element `name`. */
     #closeCurrent(name: string): void {
         const last = this.#last();
@@ -652,11 +642,11 @@ export class HtmlReader {
      * element is looked for.
      */
     #scope(target: (open: Open) => boolean, scope: Scope): number | undefined {
-        for (let index = this.#open.length - 1; index >= 0; index -= 1) {
-            const open = this.#open[index];
-            if (open === undefined) {
-                return undefined;
-            }
+        for (
+            let index = this.#open.length - 1, open = this.#open[index];
+            open !== undefined;
+            index -= 1, open = this.#open[index]
+        ) {
             if (open.space === 'html' && target(open)) {
                 return index;
             }
@@ -686,8 +676,12 @@ export class HtmlReader {
             } else {
                 // An end tag in SVG or MathML closes the nearest element of its name, as far as the
                 // nearest HTML element; past that, HTML's rules decide.
-                for (let index = this.#open.length - 1; index >= 0; index -= 1) {
-                    if (sameAscii(this.#open[index]?.written ?? '', written)) {
+                for (
+                    let index = this.#open.length - 1, open = this.#open[index];
+                    open !== undefined;
+                    index -= 1, open = this.#open[index]
+                ) {
+                    if (sameAscii(open.written, written)) {
                         return index;
                     }
                     const previous = this.#open[index - 1];
@@ -736,11 +730,11 @@ export class HtmlReader {
      * element of its name, unless a special element stands in the way.
      */
     #anyOther(written: string): number | undefined {
-        for (let index = this.#open.length - 1; index >= 0; index -= 1) {
-            const open = this.#open[index];
-            if (open === undefined) {
-                return undefined;
-            }
+        for (
+            let index = this.#open.length - 1, open = this.#open[index];
+            open !== undefined;
+            index -= 1, open = this.#open[index]
+        ) {
             if (open.space === 'html' && sameAscii(open.written, written)) {
                 return index;
             }
