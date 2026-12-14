@@ -525,9 +525,7 @@ function bytes(value: unknown): Bytes {
 }
 
 function unhex(written: string): Bytes {
-    return Uint8Array.from({ length: written.length / 2 }, (_, at) =>
-        Number.parseInt(written.slice(2 * at, 2 * at + 2), 16),
-    );
+    return fromHex(written) ?? never();
 }
 
 /**
