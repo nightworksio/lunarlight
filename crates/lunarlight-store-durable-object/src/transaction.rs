@@ -1,7 +1,6 @@
 //! The statements of one transaction, one after the other.
 
 use lunarlight_store::{Answer, Answers, Statement, StoreError, Value, sqlite};
-use lunarlight_store_js::at;
 
 /// What a statement returned.
 pub(crate) type Rows = Vec<Vec<Value>>;
@@ -31,11 +30,14 @@ pub(crate) fn transacted(
     let mut before = begun.clone();
     let mut answers = Vec::new();
     for (place, statement) in (1..).zip(statements) {
-        let rows = at(place, run(statement))?;
+        let rows = run(statement).map_err(|error| error.at_statement(place))?;
         let after = asked(COUNTS)?;
         answers.push(match statement.answers {
             Answers::Rows => Answer::rows(rows),
-            Answers::Changes => Answer::changed(at(place, changed(&before, &after))?),
+            Answers::Changes => {
+                let changed = changed(&before, &after);
+                Answer::changed(changed.map_err(|error| error.at_statement(place))?)
+            }
         });
         before = after;
     }

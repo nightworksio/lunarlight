@@ -12,7 +12,7 @@
 
 use js_sys::{Array, Object};
 use lunarlight_store::{Answer, Answers, Column, Said, Statement, StoreError, Value};
-use lunarlight_store_js::{at, bound, integer, member, number, read};
+use lunarlight_store_js::{bound, integer, member, number, read};
 use wasm_bindgen::JsValue;
 
 use crate::wire::{answers_name, answers_named, failed_named, held_named, typed};
@@ -37,7 +37,7 @@ fn object(entries: Vec<(&str, JsValue)>) -> JsValue {
 /// Where a statement holds an integer that JavaScript rounds.
 pub(crate) fn asked(statements: &[Statement]) -> Result<Array, StoreError> {
     let asked = (1..).zip(statements).map(|(place, statement)| {
-        let params = at(place, bound(&statement.params))?;
+        let params = bound(&statement.params).map_err(|error| error.at_statement(place))?;
         Ok(object(vec![
             ("sql", statement.sql.as_str().into()),
             ("params", params.into()),
@@ -64,13 +64,13 @@ pub(crate) fn statements(asked: &JsValue) -> Result<Vec<Statement>, StoreError> 
         let answers = answers.as_deref().and_then(answers_named);
         let params = member(&one, "params");
         let (Some(sql), Some(answers), true) = (sql, answers, Array::is_array(&params)) else {
-            return Err(StoreError::refused(format_args!(
-                "statement {place}: the object was asked what is no statement"
-            )));
+            let refused = StoreError::refused("the object was asked what is no statement");
+            return Err(refused.at_statement(place));
         };
         let params = Array::from(&params).into_iter().enumerate();
         let params = params.map(|(index, value)| read(&value, index, ""));
-        let params = at(place, params.collect::<Result<_, _>>())?;
+        let params: Result<_, StoreError> = params.collect();
+        let params = params.map_err(|error| error.at_statement(place))?;
         Ok(Statement {
             sql,
             params,
