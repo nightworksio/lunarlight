@@ -215,15 +215,16 @@ impl<'h> Line<'h> {
         else {
             return Err(Refused::Head);
         };
-        let digits = version
-            .strip_prefix("HTTP/")
-            .map(str::as_bytes)
-            .and_then(|digits| match digits {
-                [major, b'.', minor] if major.is_ascii_digit() && minor.is_ascii_digit() => {
-                    Some((*major, *minor))
-                }
-                _ => None,
-            });
+        let digits =
+            version
+                .strip_prefix("HTTP/")
+                .map(str::as_bytes)
+                .and_then(|digits| match digits {
+                    [major, b'.', minor] if major.is_ascii_digit() && minor.is_ascii_digit() => {
+                        Some((*major, *minor))
+                    }
+                    _ => None,
+                });
         let Some((major, minor)) = digits else {
             return Err(Refused::Head);
         };
@@ -494,7 +495,11 @@ impl Refused {
     #[must_use]
     pub fn answer(&self) -> Vec<u8> {
         let status = self.status();
-        let allow = if status == 405 { "Allow: CONNECT\r\n" } else { "" };
+        let allow = if status == 405 {
+            "Allow: CONNECT\r\n"
+        } else {
+            ""
+        };
         let said = self.to_string();
         format!(
             "HTTP/1.1 {status} {}\r\n{allow}Content-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{said}",

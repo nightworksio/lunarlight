@@ -42,15 +42,24 @@ fn a_tunnel_to_a_hosts_port_443_is_read_with_where_its_head_ends() {
 #[test]
 fn a_tunnel_is_read_as_its_target_writes_its_host() {
     for (head, host) in [
-        ("CONNECT API.Out-There:443 HTTP/1.0\r\n\r\n", "API.Out-There"),
+        (
+            "CONNECT API.Out-There:443 HTTP/1.0\r\n\r\n",
+            "API.Out-There",
+        ),
         ("CONNECT 192.88.99.10:443 HTTP/1.0\r\n\r\n", "192.88.99.10"),
         ("CONNECT [2000::7]:443 HTTP/1.0\r\n\r\n", "2000::7"),
-        ("CONNECT api.out-there:0443 HTTP/1.0\r\n\r\n", "api.out-there"),
+        (
+            "CONNECT api.out-there:0443 HTTP/1.0\r\n\r\n",
+            "api.out-there",
+        ),
     ] {
         let tunnel = read(head).unwrap().unwrap();
         assert_eq!(tunnel.dial().host(), host, "{head:?}");
         assert_eq!(tunnel.dial().port(), 443, "{head:?}");
-        assert!(!tunnel.dial().opens_secured(), "what it carries is TLS of its own");
+        assert!(
+            !tunnel.dial().opens_secured(),
+            "what it carries is TLS of its own"
+        );
     }
 }
 
@@ -142,8 +151,14 @@ fn a_fields_value_is_read_without_the_space_around_it() {
 
 #[test]
 fn another_version_or_method_is_refused_by_its_own_kind() {
-    assert_eq!(refused("CONNECT api.out-there:443 HTTP/2.0\r\n\r\n"), "version");
-    assert_eq!(refused("CONNECT api.out-there:443 HTTP/0.9\r\n\r\n"), "version");
+    assert_eq!(
+        refused("CONNECT api.out-there:443 HTTP/2.0\r\n\r\n"),
+        "version"
+    );
+    assert_eq!(
+        refused("CONNECT api.out-there:443 HTTP/0.9\r\n\r\n"),
+        "version"
+    );
     for head in [
         "GET https://api.out-there/ HTTP/1.1\r\nHost: api.out-there\r\n\r\n",
         "GET /health HTTP/1.1\r\nHost: proxy\r\n\r\n",
@@ -207,7 +222,11 @@ fn http_1_1_names_its_host_once_and_1_0_at_most_once() {
 
 #[test]
 fn a_connect_that_says_it_carries_content_is_refused() {
-    for field in ["Content-Length: 0", "content-length: 5", "Transfer-Encoding: chunked"] {
+    for field in [
+        "Content-Length: 0",
+        "content-length: 5",
+        "Transfer-Encoding: chunked",
+    ] {
         let head = format!("CONNECT api.out-there:443 HTTP/1.0\r\n{field}\r\n\r\n");
         assert_eq!(refused(&head), "content", "{field}");
     }
@@ -218,7 +237,10 @@ fn a_tunnel_goes_only_to_a_port_allowed() {
     let head = "CONNECT api.out-there:25 HTTP/1.0\r\n\r\n";
     assert_eq!(refused(head), "unlisted_port");
     let mail = Tunnels::to([25, 587]);
-    assert_eq!(mail.read(head.as_bytes()).unwrap().unwrap().dial().port(), 25);
+    assert_eq!(
+        mail.read(head.as_bytes()).unwrap().unwrap().dial().port(),
+        25
+    );
     assert_eq!(mail.ports().collect::<Vec<_>>(), [25, 587]);
     let https = "CONNECT api.out-there:443 HTTP/1.0\r\n\r\n";
     assert_eq!(
@@ -276,7 +298,11 @@ fn each_refusal_has_its_kind_and_status() {
         ),
         (Refused::Inward(Inward::Nowhere), "nowhere", 502),
         (Refused::Inward(Inward::Internal(address)), "internal", 403),
-        (Refused::Inward(Inward::SpecialUse("local")), "special_use", 403),
+        (
+            Refused::Inward(Inward::SpecialUse("local")),
+            "special_use",
+            403,
+        ),
         (
             Refused::Inward(Inward::Unlisted("api.out-there".to_owned())),
             "unlisted",
@@ -307,10 +333,16 @@ fn an_answer_says_its_status_and_why_and_closes_the_connection() {
     for (refusal, line) in [
         (Refused::Head, "HTTP/1.1 400 Bad Request\r\n"),
         (Refused::Late, "HTTP/1.1 408 Request Timeout\r\n"),
-        (Refused::TooLong, "HTTP/1.1 431 Request Header Fields Too Large\r\n"),
+        (
+            Refused::TooLong,
+            "HTTP/1.1 431 Request Header Fields Too Large\r\n",
+        ),
         (Refused::Unreached, "HTTP/1.1 502 Bad Gateway\r\n"),
         (Refused::TimedOut, "HTTP/1.1 504 Gateway Timeout\r\n"),
-        (Refused::Version, "HTTP/1.1 505 HTTP Version Not Supported\r\n"),
+        (
+            Refused::Version,
+            "HTTP/1.1 505 HTTP Version Not Supported\r\n",
+        ),
     ] {
         let answer = String::from_utf8(refusal.answer()).unwrap();
         assert!(answer.starts_with(line), "{answer}");
@@ -340,7 +372,10 @@ fn an_answer_never_says_what_the_resolver_said() {
     let answer = String::from_utf8(refused.answer()).unwrap();
     assert!(!answer.contains("10.0.0.53"), "{answer}");
     assert!(!answer.contains("corp.internal"), "{answer}");
-    assert!(answer.starts_with("HTTP/1.1 502 Bad Gateway\r\n"), "{answer}");
+    assert!(
+        answer.starts_with("HTTP/1.1 502 Bad Gateway\r\n"),
+        "{answer}"
+    );
     assert!(answer.ends_with("\r\n\r\nthe tunnel's host could not be looked up"));
     assert_eq!(refused.kind(), "unresolved");
 }
@@ -349,16 +384,28 @@ fn an_answer_never_says_what_the_resolver_said() {
 fn each_refusal_says_what_is_wrong_and_never_what_the_head_says() {
     for (refusal, said) in [
         (Refused::Head, "the request's head is not one of HTTP/1"),
-        (Refused::Cut, "the connection ended before the request's head did"),
+        (
+            Refused::Cut,
+            "the connection ended before the request's head did",
+        ),
         (Refused::Late, "the request's head did not arrive in time"),
         (Refused::TooLong, "the request's head is too long"),
         (Refused::Version, "only HTTP/1 asks for a tunnel here"),
         (Refused::Target, "the target is not a host and a port alone"),
-        (Refused::Port, "the target names no port a connection is made to"),
-        (Refused::HostHeader, "the request has no one Host that names a host"),
+        (
+            Refused::Port,
+            "the target names no port a connection is made to",
+        ),
+        (
+            Refused::HostHeader,
+            "the request has no one Host that names a host",
+        ),
         (Refused::Content, "a CONNECT carries no content"),
         (Refused::Unreached, "the tunnel's host could not be reached"),
-        (Refused::TimedOut, "the tunnel's host did not answer in time"),
+        (
+            Refused::TimedOut,
+            "the tunnel's host did not answer in time",
+        ),
     ] {
         assert_eq!(refusal.to_string(), said);
     }
@@ -392,7 +439,8 @@ fn a_connection_that_failed_is_answered_by_how_far_it_got() {
 
 #[test]
 fn a_tunnels_debug_shows_no_credential_it_was_handed() {
-    let head = "CONNECT api.out-there:443 HTTP/1.0\r\nProxy-Authorization: Basic dXNlcjpodW50ZXIy\r\n\r\n";
+    let head =
+        "CONNECT api.out-there:443 HTTP/1.0\r\nProxy-Authorization: Basic dXNlcjpodW50ZXIy\r\n\r\n";
     let tunnel = read(head).unwrap().unwrap();
     let shown = format!("{tunnel:?}");
     assert!(!shown.contains("dXNlcjpodW50ZXIy"), "{shown}");

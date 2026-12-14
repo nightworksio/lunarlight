@@ -155,7 +155,10 @@ fn an_address_of_the_hosts_own_is_refused_however_it_is_reached() {
         elsewhere(&policy, "api.out-there", Some(&[other, own])),
         Err(Inward::Own(own))
     );
-    assert_eq!(elsewhere(&policy, "192.88.99.10", None), Err(Inward::Own(own)));
+    assert_eq!(
+        elsewhere(&policy, "192.88.99.10", None),
+        Err(Inward::Own(own))
+    );
     let mapped = "[::ffff:c058:630a]";
     assert!(matches!(
         elsewhere(&policy, mapped, None),

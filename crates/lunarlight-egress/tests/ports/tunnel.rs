@@ -38,7 +38,11 @@ fn a_tunnel_is_held_to_the_addresses_its_host_was_checked_against() {
 
 #[test]
 fn a_tunnel_to_a_host_that_stands_for_an_internal_address_is_refused() {
-    for answer in [&["10.0.0.7"][..], &[OUT_V4, "10.0.0.7"], &["::ffff:127.0.0.1"]] {
+    for answer in [
+        &["10.0.0.7"][..],
+        &[OUT_V4, "10.0.0.7"],
+        &["::ffff:127.0.0.1"],
+    ] {
         let refused = judged(Policy::STANDARD, &at(answer), "api.out-there:443").unwrap_err();
         assert!(
             matches!(refused, Refused::Inward(Inward::Internal(_))),
@@ -48,7 +52,11 @@ fn a_tunnel_to_a_host_that_stands_for_an_internal_address_is_refused() {
     }
     let literal = judged(Policy::STANDARD, &FakeResolver::default(), "127.0.0.1:443");
     assert_eq!(literal.unwrap_err().kind(), "internal");
-    let mapped = judged(Policy::STANDARD, &FakeResolver::default(), "[::ffff:10.0.0.7]:443");
+    let mapped = judged(
+        Policy::STANDARD,
+        &FakeResolver::default(),
+        "[::ffff:10.0.0.7]:443",
+    );
     assert_eq!(mapped.unwrap_err().kind(), "internal");
 }
 
@@ -56,7 +64,10 @@ fn a_tunnel_to_a_host_that_stands_for_an_internal_address_is_refused() {
 fn a_tunnel_is_judged_by_every_rule_a_dial_is() {
     let resolver = at(&[OUT_V4]);
     let local = judged(Policy::STANDARD, &resolver, "printer.local:443");
-    assert_eq!(local.unwrap_err(), Refused::Inward(Inward::SpecialUse("local")));
+    assert_eq!(
+        local.unwrap_err(),
+        Refused::Inward(Inward::SpecialUse("local"))
+    );
     let listed = Policy::STANDARD.only(Hosts::new(["other.out-there"]).unwrap());
     let unlisted = judged(listed, &resolver, "api.out-there:443").unwrap_err();
     assert_eq!(unlisted.kind(), "unlisted");
@@ -65,7 +76,11 @@ fn a_tunnel_is_judged_by_every_rule_a_dial_is() {
     let unresolved = FakeResolver::default().failing("api.out-there", "no answer");
     let failed = judged(Policy::STANDARD, &unresolved, "api.out-there:443").unwrap_err();
     assert_eq!((failed.kind(), failed.status()), ("unresolved", 502));
-    let nowhere = judged(Policy::STANDARD, &FakeResolver::default(), "api.out-there:443");
+    let nowhere = judged(
+        Policy::STANDARD,
+        &FakeResolver::default(),
+        "api.out-there:443",
+    );
     let nowhere = nowhere.unwrap_err();
     assert_eq!((nowhere.kind(), nowhere.status()), ("nowhere", 502));
 }
@@ -73,11 +88,23 @@ fn a_tunnel_is_judged_by_every_rule_a_dial_is() {
 #[test]
 fn a_policy_that_checks_no_names_holds_a_tunnel_to_none() {
     let resolver = at(&[OUT_V4]);
-    let unchecked = judged(Policy::STANDARD.names_unchecked(), &resolver, "api.out-there:443");
+    let unchecked = judged(
+        Policy::STANDARD.names_unchecked(),
+        &resolver,
+        "api.out-there:443",
+    );
     assert_eq!(unchecked.unwrap().dial().addresses, None);
-    let inside = judged(Policy::STANDARD.names_unchecked(), &resolver, "10.0.0.7:443");
+    let inside = judged(
+        Policy::STANDARD.names_unchecked(),
+        &resolver,
+        "10.0.0.7:443",
+    );
     assert_eq!(inside.unwrap_err().kind(), "internal");
-    let anywhere = judged(Policy::STANDARD.internal_allowed(), &resolver, "10.0.0.7:443");
+    let anywhere = judged(
+        Policy::STANDARD.internal_allowed(),
+        &resolver,
+        "10.0.0.7:443",
+    );
     assert_eq!(anywhere.unwrap().dial().addresses, None);
     assert_eq!(resolver.asked(), Vec::<String>::new());
 }
@@ -108,7 +135,11 @@ fn a_tunnel_to_the_hosts_own_address_is_refused_unnamed() {
     assert_eq!(refused.status(), 403);
     let answer = String::from_utf8(refused.answer()).unwrap();
     assert!(!answer.contains(OUT_V4), "{answer}");
-    let written = judged(own.internal_allowed(), &FakeResolver::default(), "192.88.99.10:443");
+    let written = judged(
+        own.internal_allowed(),
+        &FakeResolver::default(),
+        "192.88.99.10:443",
+    );
     assert_eq!(written.unwrap_err().kind(), "own");
     let elsewhere = Policy::STANDARD.own([ip("192.88.99.11")]);
     assert!(judged(elsewhere, &resolver, "api.out-there:443").is_ok());

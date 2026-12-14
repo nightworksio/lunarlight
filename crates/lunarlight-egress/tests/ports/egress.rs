@@ -598,7 +598,11 @@ fn a_request_to_the_hosts_own_address_is_refused_unsent_on_every_hop() {
         "https://api.out-there/x may not be reached: \
          its host stands for an address of this host's own"
     );
-    let anywhere = Egress::new(&http, FakeResolver::default(), own.clone().internal_allowed());
+    let anywhere = Egress::new(
+        &http,
+        FakeResolver::default(),
+        own.clone().internal_allowed(),
+    );
     let refused = answered(anywhere.send(get("https://192.88.99.10/x")))
         .unwrap()
         .unwrap_err();

@@ -378,7 +378,11 @@ mod tests {
         assert!(nat64.is_own("2002:c058:630a::7".parse().unwrap()));
         let six: IpAddr = "2000::7".parse().unwrap();
         assert!(Policy::STANDARD.own([six]).is_own(six));
-        assert!(!Policy::STANDARD.own([six]).is_own("2000::8".parse().unwrap()));
+        assert!(
+            !Policy::STANDARD
+                .own([six])
+                .is_own("2000::8".parse().unwrap())
+        );
     }
 
     #[test]

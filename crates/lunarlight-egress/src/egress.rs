@@ -115,7 +115,11 @@ impl<C, R: Resolver> Egress<C, R> {
         }?;
         // Wherever else it may lead, it does not lead back here.
         let destination = Destination::of(&judged.url)?;
-        outward::elsewhere(&self.policy, destination.host(), judged.addresses.as_deref())?;
+        outward::elsewhere(
+            &self.policy,
+            destination.host(),
+            judged.addresses.as_deref(),
+        )?;
         Ok(judged)
     }
 }
