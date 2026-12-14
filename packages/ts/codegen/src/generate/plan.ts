@@ -202,14 +202,6 @@ export function names(planned: Planned, into: number[]): void {
     }
 }
 
-/** The order of two texts of ASCII, by their bytes. */
-export function byBytes(one: string, other: string): number {
-    if (one === other) {
-        return 0;
-    }
-    return one < other ? -1 : 1;
-}
-
 /** The stems of the files each language writes for itself, which no type's file may have. */
 function reservedStems(language: Language): readonly string[] {
     switch (language) {

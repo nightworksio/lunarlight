@@ -351,7 +351,7 @@ function kept(language: Language, place: Place): readonly string[] {
 }
 
 /** The order of two texts of ASCII, by their bytes. */
-function byBytes(one: string, other: string): number {
+export function byBytes(one: string, other: string): number {
     return one < other ? -1 : 1;
 }
 

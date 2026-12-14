@@ -6,6 +6,7 @@
 import type { Constant } from '@nightworksio/lunarlight-schema';
 
 import { literal } from '../literal.ts';
+import { byBytes } from '../reserved.ts';
 import { Writer } from '../writer.ts';
 import { type File, HEADER } from './file.ts';
 import type { Fields, Item, Member, Plan, Planned } from './plan.ts';
@@ -242,18 +243,11 @@ function resolved(
     return parts;
 }
 
+/** Whether `one` and `other` say the same types, in any order. */
 function same(one: readonly string[], other: readonly string[]): boolean {
-    const left = parts(one).sort(byCode);
-    const right = parts(other).sort(byCode);
+    const left = parts(one).sort(byBytes);
+    const right = parts(other).sort(byBytes);
     return left.length === right.length && left.every((part, at) => part === right[at]);
-}
-
-/** The order of two texts by their code points, as Rust sorts its strings. */
-function byCode(one: string, other: string): number {
-    if (one === other) {
-        return 0;
-    }
-    return one < other ? -1 : 1;
 }
 
 /** The parts of a union, each once, `null` last, and `mixed` alone where it is among them. */

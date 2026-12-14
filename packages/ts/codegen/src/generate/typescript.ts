@@ -5,9 +5,10 @@
 import type { Constant } from '@nightworksio/lunarlight-schema';
 
 import { literal } from '../literal.ts';
+import { byBytes } from '../reserved.ts';
 import { Writer } from '../writer.ts';
 import { type File, HEADER } from './file.ts';
-import { byBytes, type Fields, type Item, type Plan, type Planned, refers } from './plan.ts';
+import { type Fields, type Item, type Plan, type Planned, refers } from './plan.ts';
 
 /** The files of `plan`: one for each type, and `index.ts`. */
 export function typescriptFiles(plan: Plan): File[] {

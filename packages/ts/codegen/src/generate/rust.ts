@@ -6,12 +6,11 @@
 // others, is boxed; an alias that names itself is a struct of one field, read as that field.
 
 import { literal } from '../literal.ts';
-import { unreserved } from '../reserved.ts';
+import { byBytes, unreserved } from '../reserved.ts';
 import { Writer } from '../writer.ts';
 import { type File, HEADER } from './file.ts';
 import {
     type Body,
-    byBytes,
     type Fields,
     type Item,
     Members,

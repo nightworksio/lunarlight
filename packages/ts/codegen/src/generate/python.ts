@@ -6,9 +6,10 @@
 import type { Constant } from '@nightworksio/lunarlight-schema';
 
 import { literal } from '../literal.ts';
+import { byBytes } from '../reserved.ts';
 import { Writer } from '../writer.ts';
 import { type File, HEADER } from './file.ts';
-import { byBytes, type Fields, type Item, type Plan, type Planned, refers } from './plan.ts';
+import { type Fields, type Item, type Plan, type Planned, refers } from './plan.ts';
 
 const UNSET = [
     'import enum as _enum',
