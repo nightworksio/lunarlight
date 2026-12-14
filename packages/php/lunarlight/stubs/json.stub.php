@@ -68,6 +68,9 @@ namespace Lunarlight\Json {
 
         /** A number to be written canonically is an integer the double it reads as writes otherwise. */
         case Inexact = 'inexact';
+
+        /** The value of bytes read as one object is no object. */
+        case NotAnObject = 'not_an_object';
     }
 
     /** What makes a text no JSON Pointer. */
@@ -267,6 +270,18 @@ namespace Lunarlight\Json {
          */
         public static function parseUnique(
             #[\SensitiveParameter] string $text,
+            ?Limits $limits = null,
+            ?Layout $layout = null,
+        ): Document {}
+
+        /**
+         * `bytes` read as one JSON object, as {@see Json::parseUnique()} reads a text: what a
+         * stranger sends is read for its members by name, so a value that is no object names none.
+         *
+         * @throws JsonError as {@see Json::parseUnique()}, and {@see Reason::NotAnObject}
+         */
+        public static function parseObject(
+            #[\SensitiveParameter] string $bytes,
             ?Limits $limits = null,
             ?Layout $layout = null,
         ): Document {}

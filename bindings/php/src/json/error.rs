@@ -81,6 +81,9 @@ pub enum Reason {
     /// reads as writes otherwise.
     #[php(value = "inexact")]
     Inexact,
+    /// The value of bytes read as one object is no object.
+    #[php(value = "not_an_object")]
+    NotAnObject,
 }
 
 /// Why a text is not JSON, or an edit or a canonical form not made: the

@@ -141,6 +141,29 @@ final class JsonClassesTest extends TestCase
         $document->value();
     }
 
+    public function testBytesAreReadAsOneObjectWithEachKeyOnce(): void
+    {
+        $read = Json::parseObject("\xEF\xBB\xBF {\"a\": [1]}", new Limits()->bytes(16)->depth(2));
+        self::assertSame([4, 14], $read->root()->span);
+        foreach (
+            [
+                ["{\n\"\xC3\": 1}", Reason::Unexpected, 3, 2],
+                ['{"a": 1, "a": 2}', Reason::Repeated, 9, 1],
+                ["\n [1]", Reason::NotAnObject, 2, 2],
+            ] as [$bytes, $reason, $at, $line]
+        ) {
+            try {
+                Json::parseObject($bytes);
+                self::fail('bytes that are no one object were read');
+            } catch (JsonError $refused) {
+                self::assertSame(
+                    [$reason, $at, $line],
+                    [$refused->reason, $refused->at, $refused->textLine],
+                );
+            }
+        }
+    }
+
     public function testANodeSaysItsKeyItsChildrenItsPathAndItsPointer(): void
     {
         $document = Json::parse('{"ab": {"c/d": [7, "w"]}}');

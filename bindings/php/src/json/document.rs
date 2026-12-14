@@ -67,6 +67,23 @@ impl Json {
         Document::read(text.into(), limits, layout, true)
     }
 
+    /// `bytes` read as one JSON object, as `parseUnique()` reads a text:
+    /// what a stranger sends, an answer, a delivery or a record, is read
+    /// for its members by name, so a value that is no object names none.
+    ///
+    /// # Errors
+    ///
+    /// As `parseUnique()`, and a `JsonError` of `Reason::NotAnObject` at
+    /// the value where it is no object.
+    #[php(sensitive(bytes))]
+    pub fn parse_object(
+        bytes: BinarySlice<u8>,
+        limits: Option<&Limits>,
+        layout: Option<&Layout>,
+    ) -> PhpResult<Document> {
+        Document::object(bytes.into(), limits, layout)
+    }
+
     /// What `text` says, as `Document::value()` gives it.
     ///
     /// # Errors
@@ -302,6 +319,21 @@ impl Document {
         let document = read.map_err(JsonError::thrown)?;
         Ok(Self {
             tree: Arc::new(Tree::of(text, options, &document)),
+        })
+    }
+
+    /// `bytes` read as one object within `limits` and with `layout`, as
+    /// the crate's `parse_object` reads them.
+    pub(super) fn object(
+        bytes: &[u8],
+        limits: Option<&Limits>,
+        layout: Option<&Layout>,
+    ) -> PhpResult<Self> {
+        let options = options(limits, layout);
+        let read = lunarlight_json::parse_object(bytes, &options);
+        let document = read.map_err(JsonError::thrown)?;
+        Ok(Self {
+            tree: Arc::new(Tree::of(document.text(), options, &document)),
         })
     }
 
