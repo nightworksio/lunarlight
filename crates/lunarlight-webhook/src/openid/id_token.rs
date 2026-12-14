@@ -464,11 +464,15 @@ impl Rules {
             }
         }
         if let Some(nonce) = &self.nonce {
+            // A nonce read through the `Secrets` port carries its name, and
+            // two secrets are equal only where their names are: the values
+            // alone are compared, each as a secret with no name.
+            let held = Secret::new(nonce.expose().clone());
             let presented = claims
                 .get("nonce")
                 .and_then(Value::as_str)
                 .map(|nonce| Secret::new(nonce.to_owned()));
-            if presented.as_ref() != Some(nonce) {
+            if presented.as_ref() != Some(&held) {
                 return Err(Refused::WrongNonce);
             }
         }

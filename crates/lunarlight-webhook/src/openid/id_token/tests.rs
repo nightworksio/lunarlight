@@ -743,6 +743,14 @@ fn a_nonce_that_is_asked_for_has_to_be_the_one() {
 }
 
 #[test]
+fn a_nonce_is_compared_by_its_value_whatever_it_is_named() {
+    let named = rules().nonce(Secret::named("SIGN_IN_NONCE", "n-0S6_WzA2Mj".to_owned()));
+    let carried = |nonce: &str| refused(&named, &with(&json!({ "nonce": nonce })));
+    assert_eq!(carried("n-0S6_WzA2Mj"), None);
+    assert_eq!(carried("n-0S6_WzA2Mk"), Some(Refused::WrongNonce));
+}
+
+#[test]
 fn a_claim_has_to_match_its_pattern_and_the_first_that_does_not_is_named() {
     let wrong = |name: &str| {
         Some(Refused::WrongClaim {
