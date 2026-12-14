@@ -513,13 +513,18 @@ fn no_sign_in_is_begun_without_a_client_an_endpoint_or_random_bytes() {
         }
     );
     let client = oauth::Client::public(CLIENT);
-    let plain = Provider::new(client, "http://id.example/a", TOKEN, REDIRECT);
-    assert_eq!(
-        run(plain.begin(&ports.kv, &ports.random, &ports.clock)).unwrap_err(),
-        AuthRefusal::Setting {
-            what: "provider's authorization endpoint"
-        }
-    );
+    // Nor is one in plain `http`, or one written with a byte outside
+    // visible ASCII, which no header can hold.
+    for endpoint in ["http://id.example/a", "https://id.example/connexion-é"] {
+        let refused = Provider::new(client.clone(), endpoint, TOKEN, REDIRECT);
+        assert_eq!(
+            run(refused.begin(&ports.kv, &ports.random, &ports.clock)).unwrap_err(),
+            AuthRefusal::Setting {
+                what: "provider's authorization endpoint"
+            },
+            "{endpoint}"
+        );
+    }
     for drawn in [0, 32, 64] {
         let random = FakeRandom::of(vec![9; drawn]);
         assert_eq!(

@@ -42,6 +42,11 @@ pub const SIGN_IN_COOKIE: &str = "__Host-sign-in";
 /// What a refusal of a sign-in's flow cookie names.
 const FLOW: &str = "flow's cookie";
 
+/// The refusal of an authorization endpoint no sign-in can be sent to.
+const UNADDRESSED: AuthRefusal = AuthRefusal::Setting {
+    what: "provider's authorization endpoint",
+};
+
 /// A provider a person signs in at: the client the application is to it,
 /// its endpoints, the address it sends the browser back to, and, for
 /// `OpenID` Connect, the rules its ID tokens are held to.
@@ -231,9 +236,7 @@ impl Provider {
         }
         let url = asked
             .url(&self.authorization_endpoint)
-            .map_err(|_| AuthRefusal::Setting {
-                what: "provider's authorization endpoint",
-            })?;
+            .map_err(|_| UNADDRESSED)?;
         let members = vec![
             ("state", New::String(state.secret().expose())),
             ("verifier", New::String(verifier.secret().expose())),
@@ -456,13 +459,11 @@ impl Redirect {
     ///
     /// # Errors
     ///
-    /// [`AuthRefusal::Setting`] where the address cannot be written as a
-    /// header's value: an endpoint written with a byte outside ASCII.
+    /// [`AuthRefusal::Setting`] where the address or the cookie cannot be
+    /// written as a header's value, which none [`Provider::begin`] made
+    /// is: the address is of visible ASCII alone.
     pub fn response(&self) -> Result<Response, AuthRefusal> {
-        let mut location =
-            HeaderValue::from_str(self.url.expose()).map_err(|_| AuthRefusal::Setting {
-                what: "provider's authorization endpoint",
-            })?;
+        let mut location = HeaderValue::from_str(self.url.expose()).map_err(|_| UNADDRESSED)?;
         location.set_sensitive(true);
         let mut response = Response::new(Vec::new());
         *response.status_mut() = StatusCode::SEE_OTHER;

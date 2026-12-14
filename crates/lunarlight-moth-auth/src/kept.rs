@@ -6,7 +6,7 @@
 //! session and opens no sign-in. Each record is a JSON object, written by
 //! `lunarlight-json` and read back with every key once.
 
-use lunarlight_json::{Document, Options, Value, parse_object};
+use lunarlight_json::{Document, Options, Step, Value, parse_object};
 use lunarlight_store::{Kv, Stamped, Versionstamp};
 use lunarlight_token::Hash;
 
@@ -143,10 +143,10 @@ impl<'t> Record<'t> {
 
     /// The value of `name`, as JSON writes it.
     fn member(&self, name: &str) -> Option<Value<'_>> {
-        match self.0.root().value() {
-            Value::Object(members) => members.get(name).map(|member| member.value()),
-            _ => None,
-        }
+        self.0
+            .root()
+            .get(Step::Key(name))
+            .map(|member| member.value())
     }
 
     /// The text `name` holds, where it holds one.
@@ -167,10 +167,10 @@ impl<'t> Record<'t> {
 
     /// The JSON `name` holds, as it is written.
     pub(crate) fn raw(&self, name: &str) -> Option<&str> {
-        match self.0.root().value() {
-            Value::Object(members) => members.get(name).map(|member| member.raw()),
-            _ => None,
-        }
+        self.0
+            .root()
+            .get(Step::Key(name))
+            .map(|member| member.raw())
     }
 }
 

@@ -341,11 +341,8 @@ impl Sessions {
             seen: now,
         };
         kept::put(kv, &session.key, Kept::of(&session, now).written()).await?;
-        let cookie = self.jar.issued(
-            Secret::new(id.expose().to_owned()),
-            self.left(created, now),
-            WHAT,
-        )?;
+        let (value, lasting) = (Secret::new(id.expose().to_owned()), self.left(created, now));
+        let cookie = self.jar.issued(value, lasting, WHAT)?;
         Ok(Started { session, cookie })
     }
 
