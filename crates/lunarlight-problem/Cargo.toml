@@ -14,7 +14,7 @@ publish.workspace = true
 # and the check that no published code is removed or given to another problem.
 # Off by default, because an application raises problems and only its build
 # publishes the index. `lunarlight-problem-index` is built with it.
-index = ["dep:serde_json", "serde/derive", "serde/std"]
+index = ["serde/derive", "serde/std"]
 # `lunarlight_glob::Error` converts into a `Problem`. Here, because the base
 # layer names nothing above itself, and off by default, so that explaining a
 # problem never brings in a component its caller does not use.
@@ -60,7 +60,9 @@ lunarlight-rand = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 lunarlight-units = { workspace = true, optional = true }
 serde.workspace = true
-serde_json = { workspace = true, optional = true }
+# A problem's document, written as text by its own serialisation, so that
+# the two never say it differently.
+serde_json.workspace = true
 
 [dev-dependencies]
 # The published schema of the index is generated from the types that read and

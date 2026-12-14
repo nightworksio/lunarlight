@@ -51,6 +51,25 @@ fn a_problem_carries_its_code_and_its_three_explanations() {
 }
 
 #[test]
+fn a_problem_s_document_is_its_serialisation_written_as_text() {
+    let cause = Problem::new(ACME_E0002, "Closed \"now\".\n\u{1}", "m", "t")
+        .with_retry_after(Duration::from_millis(1_500));
+    let problem = a_problem()
+        .with_detail("carrier answered 200")
+        .caused_by(cause);
+    let document = problem.document();
+    assert_eq!(document, serde_json::to_string(&problem).unwrap());
+    assert!(document.starts_with(r#"{"type":"https://acme.example/errors#acme_e0001","title":"#));
+    assert!(document.contains(r#""detail":"Closed \"now\".\n\u0001","#));
+    assert!(document.ends_with(r#""severity":"critical","retry_after":2}}"#));
+    assert!(!document.contains("carrier answered"));
+    assert_eq!(
+        a_problem().document(),
+        r#"{"type":"https://acme.example/errors#acme_e0001","title":"The order has already shipped","status":409,"detail":"Order 7 shipped this morning.","code":"ACME_E0001","means":"It can no longer be changed.","todo":"Return it when it arrives.","severity":"error"}"#
+    );
+}
+
+#[test]
 fn a_problem_serialises_as_a_problem_document_without_its_detail() {
     let problem = a_problem().with_detail("carrier answered 200");
     assert_eq!(

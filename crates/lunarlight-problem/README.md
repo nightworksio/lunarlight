@@ -13,7 +13,8 @@ by default.
 
 What is here:
 
-- `Problem`, which serialises as an RFC 9457 problem document.
+- `Problem`, which serialises as an RFC 9457 problem document, and
+  writes one as the text a surface answers with, `Problem::document`.
   It carries the `Severity` and the exit code its code is declared
   with, a wait before asking again where one is known, and the problem
   that caused it.

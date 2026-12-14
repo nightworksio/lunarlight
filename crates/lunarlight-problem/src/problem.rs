@@ -181,6 +181,35 @@ impl Problem {
     pub const fn exit(&self) -> u8 {
         self.code.declaration().exit
     }
+
+    /// Its problem document (RFC 9457), as the text a surface answers a
+    /// request with, under its [`status`](Self::status) and
+    /// `application/problem+json`: the members its serialisation writes,
+    /// in their order, its cause a document of its own, and its detail
+    /// left out.
+    ///
+    /// Every surface that answers with one writes it here, so no two write
+    /// a member, an escape or the order of the members differently.
+    ///
+    /// ```
+    /// lunarlight_problem::codes! {
+    ///     index: "https://acme.example/errors",
+    ///     ACME_E0001 = { status: 409, title: "Shipped", docs: "Return it instead." }
+    /// }
+    ///
+    /// let problem = lunarlight_problem::Problem::new(ACME_E0001, "Order 7 shipped.", "m", "t");
+    /// assert_eq!(
+    ///     problem.document(),
+    ///     r#"{"type":"https://acme.example/errors#acme_e0001","title":"Shipped","status":409,"detail":"Order 7 shipped.","code":"ACME_E0001","means":"m","todo":"t","severity":"error"}"#
+    /// );
+    /// ```
+    #[must_use]
+    pub fn document(&self) -> String {
+        // Every member is text or a number, which JSON writes whatever it
+        // holds, so the writing cannot fail; were it to, an empty text is
+        // no document, and refused by whatever reads one.
+        serde_json::to_string(self).unwrap_or_default()
+    }
 }
 
 /// The code and what happened, on one line, for a log. A surface with room

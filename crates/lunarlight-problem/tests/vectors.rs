@@ -11,8 +11,8 @@
 //! again, in milliseconds. `cause` is a problem.
 //!
 //! - `document/…`: `input` is `{ "problem" }`. `expect` is
-//!   `{ "ok": { "document", "exit" } }`: the problem document it serialises
-//!   as, and what a process that ends on it exits with.
+//!   `{ "ok": { "document", "exit" } }`: the problem document it writes,
+//!   read back as JSON, and what a process that ends on it exits with.
 //! - `folded/…`: `input` is `{ "problems" }`, a list. `expect` is
 //!   `{ "ok": [{ "code", "what", "times", "said" }] }`: one for each problem
 //!   that is not the same as one before it, in the order they first came,
@@ -189,7 +189,8 @@ mod runner {
     fn answer(case: &str, mut input: Json) -> Json {
         let answered = if case.starts_with("document/") {
             let problem = read::<Written>(input["problem"].take()).problem();
-            json!({ "document": problem, "exit": problem.exit() })
+            let document: Json = serde_json::from_str(&problem.document()).unwrap();
+            json!({ "document": document, "exit": problem.exit() })
         } else if case.starts_with("folded/") {
             let written: Vec<Written> = read(input["problems"].take());
             let folded = folded(written.into_iter().map(Written::problem));
