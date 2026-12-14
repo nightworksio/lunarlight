@@ -4,6 +4,8 @@ import { expect, test } from 'vitest';
 import {
     type Flow,
     HeaderError,
+    header,
+    headerValues,
     type HttpRequest,
     malformed,
     MOST_RESPONSE,
@@ -156,4 +158,15 @@ test('a request written as a value is not sent where a header of it cannot be wr
     }).catch((thrown: unknown) => thrown);
     expect(error).toBeInstanceOf(HeaderError);
     expect(sent).toEqual([]);
+});
+
+test('a header received is found in any case of ASCII: its first value, or every one in order', () => {
+    const headers = [
+        ['Vary', 'Accept'],
+        ['Host', 'a.example'],
+        ['VARY', 'Origin'],
+    ] as const;
+    expect(header(headers, 'vary')).toBe('Accept');
+    expect(headerValues(headers, 'vary')).toEqual(['Accept', 'Origin']);
+    expect(headerValues(headers, 'Date')).toEqual([]);
 });

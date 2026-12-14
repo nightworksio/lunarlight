@@ -14,7 +14,7 @@ import { Address } from '@nightworksio/lunarlight-ip';
 
 import { hostAndPort } from './base.ts';
 import { HostName } from './host.ts';
-import type { Headers } from './retry.ts';
+import { type Headers, headerValues } from './retry.ts';
 
 /** The port a `Host` or an `Origin` with none names over plain HTTP. */
 const HTTP_PORT = 80;
@@ -124,13 +124,13 @@ export class Listening {
      *   read first
      */
     admits(headers: Headers): void {
-        const hosts = every(headers, 'host');
+        const hosts = headerValues(headers, 'host');
         const [host] = hosts;
         const fallback = this.#encrypted ? HTTPS_PORT : HTTP_PORT;
         if (host === undefined || hosts.length > 1 || !this.#answers(host, fallback)) {
             throw new NotHere('host');
         }
-        const origins = every(headers, 'origin');
+        const origins = headerValues(headers, 'origin');
         const [origin] = origins;
         if (origin !== undefined && (origins.length > 1 || !this.#answersOrigin(origin))) {
             throw new NotHere('origin');
@@ -187,13 +187,8 @@ export class Listening {
     }
 }
 
-/** Every value of the header `name`, in lower case, in `headers`, in any case of ASCII. */
-function every(headers: Headers, name: string): string[] {
-    return headers.filter(([named]) => lower(named) === name).map(([, value]) => value);
-}
-
-/** `text` as an address, where it is one as it is written. */
-function addressOf(text: string): Address | undefined {
+/** `text` as an address, where it is one as it is written, and nothing where it is not. */
+export function addressOf(text: string): Address | undefined {
     try {
         return Address.read(text);
     } catch {

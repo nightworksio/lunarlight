@@ -10,7 +10,7 @@ import { MOST_U64, RefusedAt, lower, trimmedEnd } from '@nightworksio/lunarlight
 
 import { tokenAt } from './field.ts';
 import type { HttpResponse } from './response.ts';
-import type { Headers } from './retry.ts';
+import { type Headers, headerValues } from './retry.ts';
 
 /** The most ranges one `Range` is read with: a longer list is answered whole. */
 export const MOST_RANGES = 100;
@@ -375,11 +375,6 @@ export class ContentRange {
     }
 }
 
-/** Every value of the header `name` in `headers`, in any case of ASCII. */
-function every(headers: Headers, name: string): string[] {
-    return headers.filter(([named]) => lower(named) === name).map(([, value]) => value);
-}
-
 /**
  * How a server answers a request made with `method` and `headers` for a whole of `length` bytes,
  * as {@link ByteRanges.answer} answers its `Range`: the whole to any method but `GET`, and where
@@ -387,7 +382,7 @@ function every(headers: Headers, name: string): string[] {
  * caller's to weigh first.
  */
 export function rangeAnswer(method: string, headers: Headers, length: bigint): RangeAnswer {
-    const [field, more] = every(headers, 'range');
+    const [field, more] = headerValues(headers, 'range');
     if (method !== 'GET' || field === undefined || more !== undefined) {
         return WHOLE;
     }
@@ -421,7 +416,7 @@ export function rangeReceived(asked: ByteRange | undefined, response: HttpRespon
     if (status !== 206) {
         throw new PartError(status === 200 ? 'whole' : status === 416 ? 'unsatisfiable' : 'status');
     }
-    const [field, more] = every(response.headers, 'content-range');
+    const [field, more] = headerValues(response.headers, 'content-range');
     let range: ContentRange | undefined;
     try {
         range = field === undefined || more !== undefined ? undefined : ContentRange.read(field);

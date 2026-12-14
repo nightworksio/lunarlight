@@ -15,6 +15,7 @@ import { Address, type Range } from '@nightworksio/lunarlight-ip';
 import { hostAndPort } from './base.ts';
 import { isToken, quotedAt, tokenAt } from './field.ts';
 import { HostName } from './host.ts';
+import { addressOf } from './local.ts';
 import type { Headers } from './retry.ts';
 
 /**
@@ -242,15 +243,6 @@ function pastElement(field: string, start: number): number {
     return field.length;
 }
 
-/** `text` as an address, where it is one as it is written, and nothing where it is not. */
-function addressOf(text: string): Address | undefined {
-    try {
-        return Address.read(text);
-    } catch {
-        return undefined;
-    }
-}
-
 /**
  * The address an entry of `X-Forwarded-For` names: an address as it is written, an IPv4 one with a
  * port, or a bracketed IPv6 one with or without a port.
@@ -320,16 +312,6 @@ function authority(text: string): string | undefined {
     const read =
         host.startsWith('[') && host.endsWith(']')
             ? addressOf(host.slice(1, -1))?.version() === 6
-            : addressOf(host) !== undefined || nameOf(host);
+            : addressOf(host) !== undefined || HostName.is(host);
     return read ? text : undefined;
-}
-
-/** Whether `text` is a host name. */
-function nameOf(text: string): boolean {
-    try {
-        HostName.of(text);
-        return true;
-    } catch {
-        return false;
-    }
 }

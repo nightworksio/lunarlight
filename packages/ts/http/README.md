@@ -89,7 +89,8 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   number is read exactly as it is written, as `units`' `readDecimalDuration`
   reads it, a part of a nanosecond a whole one, so no wait comes out a
   millisecond short as a number of seconds would. `header` is the first value of a
-  header, its name in any case.
+  header, its name in any case, and `headerValues` every value of it in the
+  order sent, as the crate's `Headers::all` gives them.
 - `HttpResponse` is what a request came to, as the caller's client received
   it: the status, the headers in order, and the body, or `null` where it was
   longer than the client reads. `headerOf`, `retryAfterOf` and `succeeded`

@@ -155,7 +155,7 @@ export {
     retryAfterOf,
     succeeded,
 } from './response.ts';
-export { type Headers, header, retryAfter } from './retry.ts';
+export { type Headers, header, headerValues, retryAfter } from './retry.ts';
 export {
     type Bare,
     type Dictionary,

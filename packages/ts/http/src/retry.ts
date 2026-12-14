@@ -24,6 +24,12 @@ export function header(headers: Headers, name: string): string | undefined {
     return headers.find(([named]) => lower(named) === wanted)?.[1];
 }
 
+/** Every value of the header `name` in `headers`, in any case of ASCII, in the order sent. */
+export function headerValues(headers: Headers, name: string): string[] {
+    const wanted = lower(name);
+    return headers.filter(([named]) => lower(named) === wanted).map(([, value]) => value);
+}
+
 /**
  * How long the `Retry-After` of a response with `headers` asks to wait, in nanoseconds, as the
  * Rust crate's `Duration` holds it: the seconds it names, or the time from the response's `Date` to
