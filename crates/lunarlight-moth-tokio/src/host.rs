@@ -245,8 +245,9 @@ impl Host {
     ///
     /// Once `stop` is done, no connection is accepted, no job or poll
     /// begins, and the requests, the jobs and the poll under way are given
-    /// the configuration's grace to finish before they are cut. It answers
-    /// once they are done or cut.
+    /// the configuration's grace to finish before they are cut. What the
+    /// application keeps to do once it has answered is done after, for at
+    /// most five seconds more. It answers once that is done or cut.
     ///
     /// # Errors
     ///

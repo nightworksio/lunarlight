@@ -70,7 +70,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 - **It stops when it is told,** by `SIGTERM` or ctrl-c: no connection is
   accepted after, no job or poll begins, and the requests, the jobs and
   the poll under way are given the configuration's grace before they are
-  cut.
+  cut. What the application keeps to do once it has answered, such as
+  spans to send, is done after, for at most five seconds more: a process
+  takes up to its grace and five seconds to stop.
 - **It keeps files below a directory**, through `lunarlight-files-std`,
   which follows no link on the way and lands each write whole. Each call
   is done on tokio's threads for blocking work, so a disk's wait holds no

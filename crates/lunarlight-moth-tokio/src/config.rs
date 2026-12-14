@@ -47,9 +47,11 @@ pub struct Config {
     pub egress: Policy,
     /// How long the requests in flight, a scheduled job that is running and
     /// a poll of the queues are given to finish once the process is told to
-    /// stop, before they are cut: twenty seconds unless it is set, inside
-    /// the thirty a container's orchestrator usually waits before it kills
-    /// the process.
+    /// stop, before they are cut: twenty seconds unless it is set. What the
+    /// application keeps to do once it has answered is done after, for at
+    /// most five seconds more, so the twenty and the five are inside the
+    /// thirty a container's orchestrator usually waits before it kills the
+    /// process.
     pub grace: Duration,
     /// How the queues kept in the database are polled.
     pub polling: Polling,
