@@ -158,6 +158,7 @@ mod tests {
     #[test]
     fn a_refusal_is_explained_by_its_kind_and_says_its_line() {
         let refusal = Refusal::new(Trailing, "{}\r\n1", 4);
+        assert_eq!(refusal.reason().name(), "trailing");
         let problem = refusal.explain(NO_PLACE);
         assert_eq!(problem.code(), NO_PLACE);
         assert_eq!(problem.what(), "The file cannot be read.");
