@@ -39,12 +39,17 @@ impl Explain for Refusal {
             Self::Query => (
                 "The request's query cannot be read as a form.",
                 UNDONE,
-                "Write the query as a form writes one: each name and value in UTF-8, with each `%` the start of an escape.",
+                "Write the query as a form writes one: each name and value in UTF-8, with each `%` the start of an escape, and no more fields than the application reads.",
             ),
             Self::Missing { .. } => (
                 "The request's query lacks a value the application needs.",
                 UNDONE,
                 "Send the query with the value the detail names.",
+            ),
+            Self::Repeated { .. } => (
+                "The request's query gives a value more than once where the application reads one.",
+                UNDONE,
+                "Send the name the detail names once.",
             ),
             Self::Unreadable { .. } => (
                 "A value of the request is not one the application reads.",
@@ -158,6 +163,7 @@ mod tests {
             (Refusal::Parameter { name: name() }, "A value in the request's path", UNDONE),
             (Refusal::Query, "The request's query cannot", UNDONE),
             (Refusal::Missing { name: name() }, "The request's query lacks", UNDONE),
+            (Refusal::Repeated { name: name() }, "The request's query gives", UNDONE),
             (Refusal::Unreadable { name: name() }, "A value of the request", UNDONE),
             (Refusal::Text, "The request's body is not text", UNDONE),
             (

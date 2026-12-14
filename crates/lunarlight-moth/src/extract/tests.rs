@@ -122,13 +122,13 @@ fn a_path_value_that_does_not_decode_to_text_refuses_the_request() {
 fn a_query_is_read_as_a_form() {
     let request = get("/?a=1&b=two+words&a=3&flag&&c=%26%3D%2B&=empty", "/");
     let query = taken::<Query>(&request).unwrap();
-    assert_eq!(query.get("a"), Some("1"));
     assert_eq!(query.all("a").collect::<Vec<_>>(), ["1", "3"]);
-    assert_eq!(query.get("b"), Some("two words"));
-    assert_eq!(query.get("flag"), Some(""));
-    assert_eq!(query.get("c"), Some("&=+"));
-    assert_eq!(query.get(""), Some("empty"));
-    assert_eq!(query.get("d"), None);
+    assert_eq!(query.get("b"), Ok(Some("two words")));
+    assert_eq!(query.get("flag"), Ok(Some("")));
+    assert_eq!(query.get("c"), Ok(Some("&=+")));
+    assert_eq!(query.get(""), Ok(Some("empty")));
+    assert_eq!(query.get("d"), Ok(None));
+    assert_eq!(query.repeated(), Some("a"));
     let pairs: Vec<(&str, &str)> = query.pairs().collect();
     assert_eq!(
         pairs,
@@ -144,10 +144,24 @@ fn a_query_is_read_as_a_form() {
 }
 
 #[test]
+fn a_name_given_twice_is_refused_where_one_value_is_asked() {
+    let query = taken::<Query>(&get("/?page=1&size=2&page=2", "/")).unwrap();
+    let repeated = Err(Refusal::Repeated {
+        name: "page".to_owned(),
+    });
+    assert_eq!(query.get("page"), repeated.clone().map(|_: ()| None));
+    assert_eq!(query.parse::<u32>("page"), repeated.clone().map(|_: ()| 0));
+    assert_eq!(query.parse_optional::<u32>("page"), repeated.map(|_: ()| None));
+    assert_eq!(query.parse::<u32>("size"), Ok(2));
+    assert_eq!(query.repeated(), Some("page"));
+}
+
+#[test]
 fn a_request_with_no_query_has_one_with_no_pairs() {
     let query = taken::<Query>(&get("/", "/")).unwrap();
     assert_eq!(query, Query::default());
     assert_eq!(query.pairs().count(), 0);
+    assert_eq!(query.repeated(), None);
 }
 
 #[test]
@@ -171,9 +185,18 @@ fn a_query_value_is_read_as_what_is_asked() {
 
 #[test]
 fn a_query_that_does_not_decode_to_text_refuses_the_request() {
-    for uri in ["/?a=100%", "/?a=%FF", "/?%zz=1"] {
+    for uri in ["/?a=100%", "/?a=%FF", "/?%zz=1", "/?a=%E2%82&b=%AC", "/?a+%=1"] {
         assert_eq!(taken::<Query>(&get(uri, "/")), Err(Refusal::Query), "{uri}");
     }
+}
+
+#[test]
+fn a_query_of_more_fields_than_a_form_is_read_with_refuses_the_request() {
+    let most = lunarlight_http::form::Limits::new().most_fields();
+    let fields = |count: usize| format!("/?{}", "a=1&".repeat(count));
+    assert!(taken::<Query>(&get(&fields(most), "/")).is_ok());
+    let over = taken::<Query>(&get(&fields(most.saturating_add(1)), "/"));
+    assert_eq!(over, Err(Refusal::Query));
 }
 
 #[test]

@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use http::{HeaderMap, Method, Uri, Version};
 use lunarlight_http::Headers;
+use lunarlight_http::form::{Form, Limits as FormLimits};
 use lunarlight_http::percent::decode_text;
 
 use crate::answer::Answer;
@@ -198,37 +199,51 @@ impl<C> Extract<C> for Path {
     }
 }
 
-/// The query, read as a form is: pairs of a name and a value parted by
-/// `&`, each a name, `=` and the value, or a name alone with an empty
-/// value, with `+` read as a space and each escape decoded strictly.
+/// The query, read as `lunarlight-http` reads a form: pairs of a name and
+/// a value parted by `&`, each a name, `=` and the value, or a name alone
+/// with an empty value, with `+` read as a space and each escape decoded.
 ///
-/// A name or a value that does not decode to one text refuses the request
-/// as [`Refusal::Query`]. A request with no query has one with no pairs.
+/// It is read strictly first: a `%` that starts no escape, or a name or a
+/// value whose bytes are no UTF-8, refuses the request as
+/// [`Refusal::Query`], so a value is one text and is never read two ways;
+/// a form's own reader would take such a `%` as itself and such bytes as
+/// U+FFFD. So is a query of more fields than the form's reader reads by
+/// its own limits. A request with no query has one with no pairs.
+///
+/// A name given more than once is kept as often as it is given, in
+/// order, and [`Query::all`] reads each; where one value is asked for, by
+/// [`Query::get`] or [`Query::parse`], a name given twice is refused as
+/// [`Refusal::Repeated`], as which of the two is meant cannot be told, and
+/// one reader of the query would take the first and another the last.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Query {
-    pairs: Vec<(String, String)>,
+    form: Form,
 }
 
 impl Query {
-    /// The first value of `name`; none where the query has none.
-    #[must_use]
-    pub fn get(&self, name: &str) -> Option<&str> {
-        named(&self.pairs, name)
+    /// The value of `name`; none where the query has none.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal::Repeated`] where the query gives `name` more than once.
+    pub fn get(&self, name: &str) -> Result<Option<&str>, Refusal> {
+        let value = self.form.get(name).map_err(|_| Refusal::Repeated {
+            name: name.to_owned(),
+        })?;
+        Ok(value.map(|value| value.expose().as_str()))
     }
 
     /// Every value of `name`, in the order the query writes them.
     pub fn all<'q>(&'q self, name: &'q str) -> impl Iterator<Item = &'q str> {
-        self.pairs
-            .iter()
-            .filter(move |(named, _)| named == name)
-            .map(|(_, value)| value.as_str())
+        self.form.all(name).map(|value| value.expose().as_str())
     }
 
-    /// The first value of `name`, read as a `T`.
+    /// The value of `name`, read as a `T`.
     ///
     /// # Errors
     ///
-    /// [`Refusal::Missing`] where the query has no value of `name`, and
+    /// [`Refusal::Missing`] where the query has no value of `name`,
+    /// [`Refusal::Repeated`] where it gives `name` more than once, and
     /// [`Refusal::Unreadable`] where its value is not a `T`.
     pub fn parse<T: FromStr>(&self, name: &str) -> Result<T, Refusal> {
         self.parse_optional(name)?.ok_or_else(|| Refusal::Missing {
@@ -236,18 +251,29 @@ impl Query {
         })
     }
 
-    /// The first value of `name`, read as a `T`, where the query has one.
+    /// The value of `name`, read as a `T`, where the query has one.
     ///
     /// # Errors
     ///
-    /// [`Refusal::Unreadable`] where its value is not a `T`.
+    /// [`Refusal::Repeated`] where the query gives `name` more than once,
+    /// and [`Refusal::Unreadable`] where its value is not a `T`.
     pub fn parse_optional<T: FromStr>(&self, name: &str) -> Result<Option<T>, Refusal> {
-        self.get(name).map(|value| read(name, value)).transpose()
+        self.get(name)?.map(|value| read(name, value)).transpose()
     }
 
     /// Each name and value, in the order the query writes them.
     pub fn pairs(&self) -> impl Iterator<Item = (&str, &str)> {
-        borrowed(&self.pairs)
+        self.form
+            .fields()
+            .map(|(name, value)| (name, value.expose().as_str()))
+    }
+
+    /// The first name, in the order written, that the query gives more
+    /// than once, or none where it gives each once: for a handler that
+    /// refuses a query any name of which is given twice.
+    #[must_use]
+    pub fn repeated(&self) -> Option<&str> {
+        self.form.repeated()
     }
 }
 
@@ -255,7 +281,7 @@ impl Query {
 impl fmt::Debug for Query {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_tuple("Query")
-            .field(&self.pairs.iter().map(|(name, _)| name).collect::<Vec<_>>())
+            .field(&self.form.fields().map(|(name, _)| name).collect::<Vec<_>>())
             .finish()
     }
 }
@@ -265,19 +291,15 @@ impl<C> Extract<C> for Query {
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
         let written = incoming.uri().query().unwrap_or_default();
-        let mut pairs = Vec::new();
-        for pair in written.split('&').filter(|pair| !pair.is_empty()) {
-            let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
-            pairs.push((form_text(name)?, form_text(value)?));
-        }
-        Ok(Self { pairs })
+        // A form's reader takes a `%` that starts no escape as itself, and
+        // bytes that are no UTF-8 as U+FFFD; the query is refused for
+        // either first. Read whole, with `+` a space, it decodes strictly
+        // where each name and value does: an escape holds no `&` or `=`,
+        // and no character of UTF-8 holds an ASCII byte.
+        decode_text(&written.replace('+', " ")).map_err(|_| Refusal::Query)?;
+        let form = Form::read(written.as_bytes(), FormLimits::new()).map_err(|_| Refusal::Query)?;
+        Ok(Self { form })
     }
-}
-
-/// A name or a value of a form, as text: `+` a space, and each escape
-/// decoded strictly.
-fn form_text(written: &str) -> Result<String, Refusal> {
-    decode_text(&written.replace('+', " ")).map_err(|_| Refusal::Query)
 }
 
 /// The request's whole body, as bytes.

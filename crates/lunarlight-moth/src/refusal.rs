@@ -29,10 +29,16 @@ pub enum Refusal {
         name: String,
     },
     /// The query does not read as a form: a name or a value of it does
-    /// not decode to text. `400`.
+    /// not decode to text, or it has more fields than are read. `400`.
     Query,
     /// The query has no value of a name the handler asks for. `400`.
     Missing {
+        /// The name.
+        name: String,
+    },
+    /// The query gives a name more than once, and the handler reads one
+    /// value of it: which is meant cannot be told. `400`.
+    Repeated {
         /// The name.
         name: String,
     },
@@ -96,6 +102,7 @@ impl Refusal {
             Self::Parameter { .. } => "parameter",
             Self::Query => "query",
             Self::Missing { .. } => "missing",
+            Self::Repeated { .. } => "repeated",
             Self::Unreadable { .. } => "unreadable",
             Self::Text => "text",
             Self::Media { .. } => "media",
@@ -116,6 +123,7 @@ impl Refusal {
             Self::Parameter { .. }
             | Self::Query
             | Self::Missing { .. }
+            | Self::Repeated { .. }
             | Self::Unreadable { .. }
             | Self::Text => StatusCode::BAD_REQUEST,
             Self::Media { .. } => StatusCode::UNSUPPORTED_MEDIA_TYPE,
@@ -155,10 +163,14 @@ impl fmt::Display for Refusal {
             Self::Parameter { name } => {
                 write!(f, "the path's value of `{name}` does not decode to text")
             }
-            Self::Query => {
-                f.write_str("the query is not a form whose names and values decode to text")
-            }
+            Self::Query => f.write_str(
+                "the query is not a form whose names and values decode to text, of as many fields as are read",
+            ),
             Self::Missing { name } => write!(f, "the query has no value of `{name}`"),
+            Self::Repeated { name } => write!(
+                f,
+                "the query gives `{name}` more than once, and the handler reads one value of it"
+            ),
             Self::Unreadable { name } => {
                 write!(f, "the value of `{name}` is not one the handler reads")
             }
@@ -214,13 +226,19 @@ mod tests {
                 Refusal::Query,
                 "query",
                 400,
-                "the query is not a form whose names and values decode to text",
+                "the query is not a form whose names and values decode to text, of as many fields as are read",
             ),
             (
                 Refusal::Missing { name: name() },
                 "missing",
                 400,
                 "the query has no value of `id`",
+            ),
+            (
+                Refusal::Repeated { name: name() },
+                "repeated",
+                400,
+                "the query gives `id` more than once, and the handler reads one value of it",
             ),
             (
                 Refusal::Unreadable { name: name() },
