@@ -22,7 +22,7 @@ from collections.abc import Mapping
 from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
-from lunarlight_native import Failure, _native
+from lunarlight_native import Failure, Fault, _native
 
 __all__ = ["VERSION", "Options", "Read", "Unreadable", "detect", "format", "formats", "read"]
 
@@ -43,7 +43,7 @@ class Unreadable(Exception):
         self.kind = kind
 
 
-def _raised(failure: Failure) -> Exception:
+def _raised(failure: Failure) -> Unreadable | Fault | ValueError:
     """A reader's refusal as :class:`Unreadable`, by its kind; a request that
     could not be read, or a fault, as every package raises one."""
     return lunarlight_native.error(failure, {}, default=lambda said: Unreadable(said.kind, said.message))
