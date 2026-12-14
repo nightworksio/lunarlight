@@ -1,4 +1,4 @@
-use http::header::ALLOW;
+use http::header::{ALLOW, WWW_AUTHENTICATE};
 
 use super::*;
 use crate::answer::Answer;
@@ -123,6 +123,46 @@ fn a_refusal_is_a_blank_problem_document_and_logged_beside_its_request() {
     );
 }
 
+/// A refusal of a feature crate's, with its cause and its challenge.
+fn unpassed() -> Refusal {
+    let refused = crate::FeatureRefusal::new(
+        "the request carries no pass",
+        "no_pass",
+        StatusCode::UNAUTHORIZED,
+    );
+    Refusal::from(
+        refused
+            .because(Some("expired"))
+            .header(WWW_AUTHENTICATE, HeaderValue::from_static("Pass")),
+    )
+}
+
+#[test]
+fn a_feature_crate_s_refusal_is_answered_and_logged_as_the_core_s() {
+    let (lines, sink) = kept();
+    let mut pipeline = Pipeline::new();
+    pipeline.logs = Arc::new(Logs::new().to(sink));
+    let response = finished(&pipeline, unpassed(), &Method::GET, None);
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(response.headers().get(WWW_AUTHENTICATE).unwrap(), "Pass");
+    assert_eq!(
+        response.body(),
+        br#"{"type":"about:blank","title":"Unauthorized","status":401,"detail":"the request carries no pass","kind":"no_pass"}"#
+    );
+    let texts: Vec<String> = lines.lock().unwrap().iter().map(ToString::to_string).collect();
+    assert_eq!(
+        texts,
+        [
+            "info GET /notes/{id} answered 401",
+            "info refused as no_pass: the request carries no pass (expired)",
+        ]
+    );
+    pipeline.take_out(Stage::Problems);
+    let bare = finished(&pipeline, unpassed(), &Method::GET, None);
+    assert!(bare.body().is_empty());
+    assert_eq!(bare.headers().get(WWW_AUTHENTICATE).unwrap(), "Pass");
+}
+
 #[test]
 fn a_refusal_of_the_application_s_fault_is_logged_as_an_error() {
     let (lines, sink) = kept();
@@ -217,7 +257,7 @@ mod problems {
             response.headers().get(CONTENT_TYPE).unwrap(),
             "application/problem+json"
         );
-        assert_eq!(response.body(), document::explained(&closed()).as_bytes());
+        assert_eq!(response.body(), closed().document().as_bytes());
         let lines = lines.lock().unwrap();
         let told = lines.get(1).unwrap();
         assert_eq!(told.level(), Level::Error);
@@ -264,9 +304,21 @@ mod problems {
         assert_eq!(response.headers().get(ALLOW).unwrap(), "GET");
         assert_eq!(
             response.body(),
-            document::explained(&refusal.explain(GONE)).as_bytes()
+            refusal.explain(GONE).document().as_bytes()
         );
         let unnamed = finished(&pipeline, Refusal::Text, &Method::PUT, None);
         assert_eq!(unnamed.body(), document::blank(&Refusal::Text).as_bytes());
+    }
+
+    #[test]
+    fn a_feature_crate_s_refusal_named_a_code_keeps_its_headers() {
+        let mut pipeline = Pipeline::new();
+        pipeline.explainer = Some(Arc::new(|refusal: &Refusal| {
+            (refusal.kind() == "no_pass").then(|| refusal.explain(GONE).answer())
+        }));
+        let response = finished(&pipeline, unpassed(), &Method::GET, None);
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        assert_eq!(response.headers().get(WWW_AUTHENTICATE).unwrap(), "Pass");
+        assert_eq!(response.body(), unpassed().explain(GONE).document().as_bytes());
     }
 }

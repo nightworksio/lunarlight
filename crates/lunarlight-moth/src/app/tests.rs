@@ -474,4 +474,27 @@ mod problems {
         let document = String::from_utf8(unpaged.body().clone()).unwrap();
         assert!(document.contains(r#""type":"about:blank""#));
     }
+
+    async fn closed() -> Result<String, crate::FeatureRefusal> {
+        let sentence = "the shop is closed".to_owned();
+        Err(crate::FeatureRefusal::new(sentence, "closed", StatusCode::FORBIDDEN))
+    }
+
+    #[test]
+    fn a_feature_crate_s_refusal_is_named_a_code_by_what_it_was_made_of() {
+        let app = app()
+            .codes(|refusal: &Refusal| match refusal {
+                Refusal::Feature { refused } => refused
+                    .refused::<String>()
+                    .filter(|sentence| sentence.as_str() == "the shop is closed")
+                    .map(|_| UNKNOWN),
+                _ => None,
+            })
+            .get("/shop", closed)
+            .unwrap();
+        let shut = answered(&app, request(Method::GET, "/shop", b""));
+        assert_eq!(shut.status(), StatusCode::NOT_FOUND);
+        let document = String::from_utf8(shut.body().clone()).unwrap();
+        assert!(document.contains(r#""code":"ACME-404""#));
+    }
 }

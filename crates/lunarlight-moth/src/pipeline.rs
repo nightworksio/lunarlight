@@ -229,7 +229,7 @@ impl Pipeline {
                     .and_then(|explain| explain(&refusal));
                 if let Some(explained) = explained {
                     let (mut response, told) = self.written(explained.0);
-                    allow(&mut response, refusal.allowed());
+                    headed(&mut response, &refusal);
                     return (response, told);
                 }
                 let status = refusal.status();
@@ -238,7 +238,7 @@ impl Pipeline {
                 } else {
                     empty(status)
                 };
-                allow(&mut response, refusal.allowed());
+                headed(&mut response, &refusal);
                 let told = format!("refused as {}: {}", refusal.kind(), refusal.detailed());
                 (response, Some(told))
             }
@@ -262,6 +262,17 @@ impl Pipeline {
                 };
                 (response, Some(told))
             }
+        }
+    }
+}
+
+/// `response` with the headers `refusal` carries: the `Allow` of a `405`,
+/// and what a feature crate's refusal adds, such as a challenge.
+fn headed(response: &mut Response, refusal: &Refusal) {
+    allow(response, refusal.allowed());
+    if let Some(headers) = refusal.headers() {
+        for (name, value) in headers {
+            response.headers_mut().append(name.clone(), value.clone());
         }
     }
 }

@@ -87,7 +87,9 @@ assert_eq!(response.body(), b"Buy milk");
   `lunarlight_problem::Problem`, or a `Result` of them.
 - `Refusal`: each way a request is answered in its handler's place,
   or refused by it, its own kind with its own status, and
-  `RouteError`, each way a route is not added.
+  `RouteError`, each way a route is not added. A feature crate's
+  refusal is a `FeatureRefusal`, of a kind and a status of its own,
+  which the pipeline answers, logs and explains as the core's.
 - The pipeline every request passes through, each `Stage` on until
   the application takes it out by name: problems, request ids, logs and
   a body limit, set with `Limits`, `RequestIds` and a `Log`.

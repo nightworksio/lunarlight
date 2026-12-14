@@ -229,6 +229,10 @@ impl<C: Send + Sync + 'static> App<C> {
     /// problem of the type `about:blank`, its status alone saying what
     /// it is.
     ///
+    /// A feature crate's refusal is one of them, [`Refusal::Feature`],
+    /// and `codes` names a code for it by what it was made of, through
+    /// [`FeatureRefusal::refused`](crate::FeatureRefusal::refused).
+    ///
     /// A problem answers with the status its code is declared with, so
     /// each code is best declared with the status of the refusals it is
     /// named for, as [`Refusal::status`] gives it.

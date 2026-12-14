@@ -4,6 +4,8 @@ use std::fmt;
 
 use http::{Method, StatusCode};
 
+use crate::feature::FeatureRefusal;
+
 /// Why a request is answered in its handler's place, or by its handler
 /// without being acted on.
 ///
@@ -104,6 +106,13 @@ pub enum Refusal {
     /// verifies none: the application's fault. `500`.
     #[cfg(feature = "webhook")]
     Unhooked,
+    /// A feature crate refused the request, under a kind of its own and
+    /// with the status it names, as [`FeatureRefusal`] says: answered,
+    /// logged and explained as each of the core's is.
+    Feature {
+        /// The feature crate's refusal.
+        refused: FeatureRefusal,
+    },
 }
 
 impl Refusal {
@@ -130,6 +139,7 @@ impl Refusal {
             Self::Unverified { .. } => "unverified",
             #[cfg(feature = "webhook")]
             Self::Unhooked => "unhooked",
+            Self::Feature { refused } => refused.kind(),
         }
     }
 
@@ -163,6 +173,7 @@ impl Refusal {
             },
             #[cfg(feature = "webhook")]
             Self::Unhooked => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::Feature { refused } => refused.status(),
         }
     }
 
@@ -170,6 +181,9 @@ impl Refusal {
     /// the application's log holds of it, and a problem's detail, which its
     /// document leaves out.
     pub(crate) fn detailed(&self) -> String {
+        if let Self::Feature { refused } = self {
+            return refused.detailed();
+        }
         #[cfg(feature = "webhook")]
         if let Self::Unverified { refused } = self {
             return format!("{self} ({}: {refused})", refused.kind());
@@ -184,6 +198,15 @@ impl Refusal {
         match self {
             Self::MethodNotAllowed { allowed } => allowed,
             _ => &[],
+        }
+    }
+
+    /// The headers a feature crate's refusal carries in its answer beside
+    /// the pipeline's own, such as a challenge: none for the core's own.
+    pub(crate) fn headers(&self) -> Option<&http::HeaderMap> {
+        match self {
+            Self::Feature { refused } => Some(refused.headers()),
+            _ => None,
         }
     }
 }
@@ -241,6 +264,7 @@ impl fmt::Display for Refusal {
             Self::Unhooked => f.write_str(
                 "the handler asks for a webhook's delivery, and its route verifies none",
             ),
+            Self::Feature { refused } => fmt::Display::fmt(refused, f),
         }
     }
 }

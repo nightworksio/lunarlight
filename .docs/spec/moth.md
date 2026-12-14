@@ -417,6 +417,12 @@ answered; `moth-queue` keeps the consumers of its queues so, and
   and `unhooked` (500), a handler that asks for a webhook's delivery on a
   route that verifies none. Each names a parameter and never a value the
   request wrote, and explains itself as a problem.
+- A feature crate's refusal, `moth-auth`'s among them, passes through the
+  same: the crate hands the core a refusal of its own kind and status,
+  its sentence, its component's reason for the log, the headers its
+  answer carries, such as a challenge, and how it explains itself. It is
+  answered as `about:blank` or under the code the application names for
+  it, which names one by the crate's own value, and logged as a refusal.
 
 ## The pipeline
 

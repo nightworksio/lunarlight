@@ -3,6 +3,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
+use crate::feature::FeatureRefusal;
 #[cfg(feature = "schedule")]
 use crate::jobs::JobError;
 use crate::refusal::Refusal;
@@ -107,7 +108,20 @@ impl Explain for Refusal {
                 FAULTED,
                 "Report it to whoever runs the application: a handler asks for a verified delivery on a route that is no webhook's.",
             ),
+            Self::Feature { refused } => {
+                let [what, means, todo] = refused.explanation();
+                (what, means, todo)
+            }
         };
+        Problem::new(code, what, means, todo).with_detail(&self.detailed())
+    }
+}
+
+/// A feature crate's refusal says what its crate says of it, and its
+/// sentence, with the component's reason beside it, is the detail.
+impl Explain for FeatureRefusal {
+    fn explain(&self, code: Code) -> Problem {
+        let [what, means, todo] = self.explanation();
         Problem::new(code, what, means, todo).with_detail(&self.detailed())
     }
 }
@@ -265,6 +279,23 @@ mod tests {
         let unhooked = Refusal::Unhooked.explain(REFUSED);
         assert!(unhooked.what().starts_with("The application asked for a webhook's"));
         assert_eq!(unhooked.means(), FAULTED);
+    }
+
+    #[test]
+    fn a_feature_crate_s_refusal_explains_itself_in_its_crate_s_words() {
+        let refused = FeatureRefusal::new(
+            "the request carries no pass",
+            "no_pass",
+            http::StatusCode::UNAUTHORIZED,
+        )
+        .because(Some("expired"))
+        .explained("No pass.", "Not let in.", "Show a pass.");
+        let explained = refused.explain(REFUSED);
+        assert_eq!(explained.what(), "No pass.");
+        assert_eq!(explained.means(), "Not let in.");
+        assert_eq!(explained.todo(), "Show a pass.");
+        assert_eq!(explained.detail(), Some("the request carries no pass (expired)"));
+        assert_eq!(Refusal::from(refused).explain(REFUSED), explained);
     }
 
     #[test]
