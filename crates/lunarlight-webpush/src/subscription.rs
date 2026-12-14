@@ -57,10 +57,7 @@ impl Subscription {
         let public = AgreementPublicKey::from_base64url(unpadded(p256dh)).map_err(Error::keys)?;
         // The bare text is moved into a secret of its own, which zeroes it.
         let bare = unpadded(auth.expose()).to_owned();
-        let bare = match auth.name() {
-            Some(name) => Secret::named(name, bare),
-            None => Secret::new(bare),
-        };
+        let bare = Secret::named_if(auth.name(), bare);
         let auth = AuthSecret::from_base64url(&bare).map_err(Error::keys)?;
         Ok(Self::new(
             endpoint,
