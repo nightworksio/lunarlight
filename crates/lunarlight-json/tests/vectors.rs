@@ -61,6 +61,10 @@
 //!   the line from 1, a line ending at `\n`, `\r\n` or `\r`, and a byte
 //!   between a `\r` and its `\n` on the line they end. A text that is read
 //!   is `{ "ok": null }`.
+//! - `parse/…` and `where/…` may have `unique`, `true` where the text is
+//!   read as `parse_unique` reads it: refused as `repeated`, at the later
+//!   key of the first key an object has twice, once it is within its
+//!   limits and read as JSON. It is `false` where it is left out.
 //! - `duration/…`: `input` is `{ "text", "unit" }`, `unit` being the symbol
 //!   of a unit of time as `units` writes it: `ms`, `s`, `m`, `h`, `d` or
 //!   `w`. `expect` is `{ "ok": "<nanoseconds>" }`, the span of time
@@ -104,7 +108,7 @@ mod runner {
     use lunarlight_json::rpc::{self, Batched, Call, Failure, Id, Invalid, Params, Reply, Version};
     use lunarlight_json::{
         Document, Edits, Error, Indent, Integers, Limits, LineEnd, New, Node, Options, Pointer,
-        Session, Step, Unit, Value, parse,
+        Session, Step, Unit, Value, parse, parse_unique,
     };
     use lunarlight_testkit::vectors::{Bounds, Vector};
     use serde::Deserialize;
@@ -134,6 +138,8 @@ mod runner {
         /// too.
         #[serde(default)]
         value: Json,
+        #[serde(default)]
+        unique: bool,
     }
 
     /// One edit of a session, with the fields its method takes.
@@ -155,6 +161,16 @@ mod runner {
     }
 
     impl Input {
+        /// The text read as the case asks: each key once where it is
+        /// `unique`.
+        fn document(&self) -> Result<Document<'_>, Error> {
+            if self.unique {
+                parse_unique(&self.text, &self.options())
+            } else {
+                parse(&self.text, &self.options())
+            }
+        }
+
         fn bounds(&self) -> Limits {
             Bounds::set(self.limits, Limits::bytes, Limits::depth)
         }
@@ -251,7 +267,7 @@ mod runner {
     /// The answer to a vector of `case`, as a vector holds it.
     fn answer(case: &str, input: &Input) -> Json {
         let answered = if case.starts_with("parse/") {
-            parse(&input.text, &input.options()).map(|document| read(&document))
+            input.document().map(|document| read(&document))
         } else if case.starts_with("edit/") {
             edited(input)
         } else if case.starts_with("session/") {
@@ -267,7 +283,7 @@ mod runner {
         } else if case.starts_with("pointer/") {
             Ok(pointer(case, input))
         } else if case.starts_with("where/") {
-            Ok(parse(&input.text, &input.options()).err().map_or(
+            Ok(input.document().err().map_or(
                 Json::Null,
                 |error| json!({ "error": error.kind(), "at": error.at(), "line": error.line() }),
             ))

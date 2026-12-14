@@ -1,0 +1,15 @@
+{
+  "component": "json",
+  "case": "where/unique/a-text-that-is-no-json-is-refused-as-it-is",
+  "input": {
+    "text": "{\"a\": 1, \"a\"",
+    "unique": true
+  },
+  "expect": {
+    "ok": {
+      "error": "end",
+      "at": 12,
+      "line": 1
+    }
+  }
+}

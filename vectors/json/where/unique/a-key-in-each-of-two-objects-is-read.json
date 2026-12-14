@@ -1,0 +1,11 @@
+{
+  "component": "json",
+  "case": "where/unique/a-key-in-each-of-two-objects-is-read",
+  "input": {
+    "text": "[{\"a\": 1}, {\"a\": 2}]",
+    "unique": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

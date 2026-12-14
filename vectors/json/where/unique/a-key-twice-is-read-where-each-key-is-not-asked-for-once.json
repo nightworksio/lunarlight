@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "where/unique/a-key-twice-is-read-where-each-key-is-not-asked-for-once",
+  "input": {
+    "text": "{\"a\": {\"x\": 1,\n \"x\": 2}, \"a\": 3}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

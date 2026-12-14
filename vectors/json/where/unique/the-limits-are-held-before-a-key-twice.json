@@ -1,0 +1,19 @@
+{
+  "component": "json",
+  "case": "where/unique/the-limits-are-held-before-a-key-twice",
+  "input": {
+    "text": "{\"a\": 1, \"a\": 2, \"b\": 3}",
+    "unique": true,
+    "limits": {
+      "bytes": 20,
+      "depth": 64
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "too_large",
+      "at": 20,
+      "line": 1
+    }
+  }
+}
