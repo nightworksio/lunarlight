@@ -46,10 +46,10 @@ export function minimize(tag: Tag): Tag {
         [max.script, undefined],
     ];
     for (const [script, region] of trials) {
-        const trial: Id = { language: max.language, script, region, variants: [], rest: undefined };
+        const trial: Id = { ...max, script, region };
         // A part of a canonical tag is canonical, so the trial is only looked up.
         if (same(found(trial), max)) {
-            return written({ ...trial, variants: max.variants, rest: max.rest });
+            return written(trial);
         }
     }
     return written(max);
@@ -72,15 +72,8 @@ export function canonical(tag: Tag): Id {
     if (read.language?.length === 4) {
         read = Tag.parse(`und-${read.text}`);
     }
-    let id = partsOf(read);
-    for (let round = 0; round < ROUNDS; round++) {
-        const next = replaced(id);
-        if (next === undefined) {
-            break;
-        }
-        id = next;
-    }
-    return id;
+    // A tag no rule matches stays as it is, so the rounds after the last rule change nothing.
+    return Array.from({ length: ROUNDS }).reduce<Id>((id) => replaced(id) ?? id, partsOf(read));
 }
 
 /**
@@ -96,19 +89,15 @@ export function maximized(id: Id): Id {
         return { ...id, script, region };
     }
     const language = id.language ?? 'und';
-    const lookups = [
-        [script, region],
-        [script, undefined],
-        [undefined, region],
-        [undefined, undefined],
-    ];
+    const lookups = [[script, region], [script, undefined], [undefined, region], []];
     for (const lookup of lookups) {
         const key = [language, ...lookup].filter((part) => part !== undefined).join('-');
         const match = likely(key);
         if (match !== undefined) {
             return {
                 ...id,
-                language: id.language ?? (match.language === 'und' ? undefined : match.language),
+                // `und` is written as no language is.
+                language: id.language ?? match.language,
                 script: script ?? match.script,
                 region: region ?? match.region,
             };
@@ -172,15 +161,17 @@ function written(id: Id): Tag {
     return Tag.parse(subtags.filter((subtag) => subtag !== undefined).join('-'));
 }
 
-/** Each subtag a rule may match, in the order of a languageId. */
-function subtagsOf(id: Id): [Field, string][] {
-    const subtags: [Field, string | undefined][] = [
+/**
+ * Each subtag a rule may match, in the order of a languageId. One the tag does not have is asked
+ * for as nothing, which leaves a key no rule has.
+ */
+function subtagsOf(id: Id): [Field, string | undefined][] {
+    return [
         ['language', id.language],
         ['script', id.script],
         ['region', id.region],
         ...id.variants.map((variant): [Field, string] => ['variant', variant]),
     ];
-    return subtags.filter((subtag): subtag is [Field, string] => subtag[1] !== undefined);
 }
 
 /** `id` with the first rule that matches it applied, or none if none does. */
@@ -192,21 +183,18 @@ function replaced(id: Id): Id | undefined {
     const [typed, replacement] = matched;
     const has = (field: Field) => typed.some(([named]) => named === field);
     const choices = replacement.split(',') as [string, ...string[]];
-    const likelyOne = choices.length > 1 ? likelyRegion(id) : undefined;
     // A region that was split takes the one where the language is most likely spoken, when it is
-    // one of them (the Territory Exception), and the first otherwise.
-    const territory = `und-${likelyOne ?? ''}`;
-    const chosen = choices.includes(territory) ? territory : choices[0];
+    // one of them (the Territory Exception), and the first otherwise. A rule of one choice has it.
+    const territory = likelyRegion(id);
+    const chosen = choices.find((choice) => choice === territory) ?? choices[0];
     const by = partsOf(Tag.parse(chosen));
     const field = (named: Field, source: string | undefined, other: string | undefined) =>
         has(named) ? other : (source ?? other);
-    const removed = new Set(
-        typed.filter(([named]) => named === 'variant').map(([, subtag]) => subtag),
-    );
-    let variants = id.variants.filter((variant) => !removed.has(variant));
-    if (has('variant') || variants.length === 0) {
-        variants = [...variants, ...by.variants];
-    }
+    // What the rule matched is taken from the variants, where only a variant can be. Only a rule
+    // of variants has variants in its replacement (a test holds that), so the replacement's are
+    // added to those left.
+    const removed = new Set(typed.map(([, subtag]) => subtag));
+    const variants = [...id.variants.filter((variant) => !removed.has(variant)), ...by.variants];
     return {
         language: field('language', id.language, by.language),
         script: field('script', id.script, by.script),
@@ -225,17 +213,19 @@ function replaced(id: Id): Id | undefined {
  * subtags are asked for and then each one alone. Taken in the order of the tag's subtags, that is
  * the order of the rules.
  */
-function first(id: Id): [[Field, string][], string] | undefined {
+function first(id: Id): [[Field, string | undefined][], string] | undefined {
     const subtags = subtagsOf(id);
-    const chosen: [Field, string][][] = [];
-    subtags.forEach((one, at) => {
-        for (const other of subtags.slice(at + 1)) {
+    const chosen: [Field, string | undefined][][] = [];
+    // Each subtag with every one after it.
+    const after = [...subtags];
+    for (let one = after.shift(); one !== undefined; one = after.shift()) {
+        for (const other of after) {
             chosen.push([one, other]);
         }
-    });
+    }
     chosen.push(...subtags.map((one) => [one]));
     for (const typed of chosen) {
-        const key = typed[0]?.[0] === 'language' ? [] : ['und'];
+        const key: (string | undefined)[] = typed[0]?.[0] === 'language' ? [] : ['und'];
         key.push(...typed.map(([, subtag]) => subtag));
         const replacement = rule(lowered(key.join('-')));
         if (replacement !== undefined) {
@@ -245,9 +235,12 @@ function first(id: Id): [[Field, string][], string] | undefined {
     return undefined;
 }
 
-/** The region CLDR finds likely for the language and script of `id`. */
+/**
+ * The region CLDR finds likely for the language and script of `id`, as a rule writes it, with
+ * `und`. A tag with no script is asked for with `undefined`, which CLDR has nothing for.
+ */
 function likelyRegion(id: Id): string | undefined {
     const language = id.language ?? 'und';
-    const withScript = id.script === undefined ? undefined : likely(`${language}-${id.script}`);
-    return (withScript ?? likely(language))?.region;
+    const found = likely(`${language}-${String(id.script)}`) ?? likely(language);
+    return found === undefined ? undefined : `und-${found.region}`;
 }

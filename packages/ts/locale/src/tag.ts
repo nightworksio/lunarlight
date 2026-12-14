@@ -109,13 +109,13 @@ export class Tag {
 
     /** What is for private use, or the whole of a grandfathered tag. */
     get rest(): string | undefined {
-        return this.#starts.rest > this.text.length
-            ? undefined
-            : this.text.slice(this.#starts.rest);
+        const rest = this.text.slice(this.#starts.rest);
+        return rest === '' ? undefined : rest;
     }
 
     #part(start: number, next: number): string | undefined {
-        return next === 0 || start > next - 1 ? undefined : this.text.slice(start, next - 1);
+        // A part that is there ends a hyphen before the next one starts.
+        return start < next ? this.text.slice(start, next - 1) : undefined;
     }
 
     /** The tag, as it is written. */
@@ -202,13 +202,7 @@ export class Tag {
      * right, since an answer is needed and that is what a page assumes without one.
      */
     direction(): Direction {
-        let script: string | undefined;
-        try {
-            script = maximize(this).script;
-        } catch {
-            script = undefined;
-        }
-        script ??= this.script;
+        const script = likelyScript(this) ?? this.script;
         return script !== undefined && RTL.includes(script) ? 'rtl' : 'ltr';
     }
 
@@ -324,7 +318,7 @@ function startsOf(text: string): Starts {
         const region = reader.at;
         reader.take(isRegion);
         const variants = reader.at;
-        const seen: string[] = [];
+        const seen = new Set<string>();
         let subtag: string | undefined;
         while ((subtag = reader.take(isVariant)) !== undefined) {
             once(seen, subtag);
@@ -348,12 +342,21 @@ function startsOf(text: string): Starts {
 }
 
 /** Refuses a second `subtag`: which of the two is meant cannot be told. */
-function once(seen: string[], subtag: string): void {
+function once(seen: Set<string>, subtag: string): void {
     const lower = lowered(subtag);
-    if (seen.includes(lower)) {
+    if (seen.has(lower)) {
         throw new TagError('repeated', lower);
     }
-    seen.push(lower);
+    seen.add(lower);
+}
+
+/** The script `tag` is likely written in, where CLDR knows one. */
+function likelyScript(tag: Tag): string | undefined {
+    try {
+        return maximize(tag).script;
+    } catch {
+        return undefined;
+    }
 }
 
 /** Whether `subtag` is ASCII letters and digits alone. */
@@ -456,13 +459,9 @@ function current(kind: string, subtag: string): string {
 /** Each extension with its contents, in the order of their letters. */
 function sorted(extensions: string | undefined): string[] {
     const all: string[] = [];
+    // The first subtag is a singleton, so every other one comes after one.
     for (const subtag of extensions?.split('-') ?? []) {
-        const last = all.at(-1);
-        if (last !== undefined && subtag.length > 1) {
-            all[all.length - 1] = `${last}-${subtag}`;
-        } else {
-            all.push(subtag);
-        }
+        all.push(subtag.length > 1 ? `${String(all.pop())}-${subtag}` : subtag);
     }
     return all.sort();
 }

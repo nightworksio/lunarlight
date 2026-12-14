@@ -23,8 +23,8 @@ export function line(data: string, kind: string): string {
         return '';
     }
     const start = at + kind.length + 1;
-    const end = data.indexOf('\n', start);
-    return data.slice(start, end < 0 ? data.length : end);
+    // A line feed after the last line makes every line end at one.
+    return data.slice(start, `${data}\n`.indexOf('\n', start));
 }
 
 /** Which of the languages of three letters are in {@link LANGUAGES}. */
@@ -62,8 +62,13 @@ export function likely(key: string): Likely | undefined {
     if (found !== undefined) {
         return { language: key, script: found.slice(0, 4), region: found.slice(4) };
     }
-    const [language = '', script = '', region = ''] = find(TAGS, key)?.split('-') ?? [];
-    return language === '' ? undefined : { language, script, region };
+    const tag = find(TAGS, key);
+    if (tag === undefined) {
+        return undefined;
+    }
+    // Every tag there has a language, a script and a region.
+    const [language, script, region] = tag.split('-') as [string, string, string];
+    return { language, script, region };
 }
 
 /** What replaces a whole tag that is no languageId, such as `i-klingon`, asked in lower case. */
@@ -89,18 +94,17 @@ export function find(words: string, key: string): string | undefined {
     while (low < high) {
         const middle = low + Math.floor((high - low) / 2);
         const start = words.lastIndexOf(' ', middle - 1) + 1;
-        const space = words.indexOf(' ', start);
-        const end = space < 0 ? words.length : space;
+        // A space after the last word makes every word end at one.
+        const end = `${words} `.indexOf(' ', start);
         const word = words.slice(start, end);
         const equals = word.indexOf('=');
         const named = word.slice(0, equals);
-        if (named === key) {
-            return word.slice(equals + 1);
-        }
         if (named < key) {
             low = end + 1;
-        } else {
+        } else if (named > key) {
             high = start;
+        } else {
+            return word.slice(equals + 1);
         }
     }
     return undefined;

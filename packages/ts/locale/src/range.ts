@@ -70,18 +70,14 @@ export class Range {
         if (language !== '*' && language !== subtags[0]) {
             return false;
         }
-        let at = 1;
+        // Each subtag that is wanted is looked for after the last one found, up to a singleton.
+        let after = subtags.slice(1);
         return wanted.every((one) => {
             const same = (subtag: string) => lowered(one) === lowered(subtag);
-            while (at < subtags.length) {
-                // Within the tag's length, so there is a subtag.
-                const subtag = String(subtags[at]);
-                at += 1;
-                if (same(subtag) || singleton(subtag)) {
-                    return same(subtag);
-                }
-            }
-            return false;
+            const at = after.findIndex((subtag) => same(subtag) || singleton(subtag));
+            const subtag = after[at];
+            after = after.slice(at + 1);
+            return subtag !== undefined && same(subtag);
         });
     }
 

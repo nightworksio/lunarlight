@@ -8,16 +8,11 @@ import { NAMES } from './data.ts';
 import type { Tag } from './tag.ts';
 
 /** The lines of the names, each taken apart once it is asked for. */
-const taken = new Map<string, readonly string[]>();
+const taken: Record<string, readonly string[]> = {};
 
 /** The words of the line `kind` of the names, split where `between` is. */
 function words(kind: string, between: string): readonly string[] {
-    let found = taken.get(kind);
-    if (found === undefined) {
-        found = line(NAMES, kind).split(between);
-        taken.set(kind, found);
-    }
-    return found;
+    return (taken[kind] ??= line(NAMES, kind).split(between));
 }
 
 /** What each character but ASCII folds to, where that is other characters. */
@@ -31,18 +26,11 @@ let byName: ReadonlyMap<string, string> | undefined;
  * language with its script and region, with its region, with its script, and alone.
  */
 export function nameOf(kind: 'english' | 'own', tag: Tag): string | undefined {
+    // A tag with no language has no key, as each key starts with a language.
     const { language, script, region } = tag;
-    if (language === undefined) {
-        return undefined;
-    }
     const keys = words('keys', ' ');
     const names = words(kind, '|');
-    const forms = [
-        [script, region],
-        [undefined, region],
-        [script, undefined],
-        [undefined, undefined],
-    ];
+    const forms = [[script, region], [undefined, region], [script, undefined], []];
     for (const form of forms) {
         const key = [language, ...form].filter((part) => part !== undefined).join('-');
         const name = names[keys.indexOf(key)];
@@ -55,18 +43,13 @@ export function nameOf(kind: 'english' | 'own', tag: Tag): string | undefined {
 
 /** The key of the language `name` is the English or the own name of, matched as it is folded. */
 export function keyNamed(name: string): string | undefined {
-    if (byName === undefined) {
-        const keys = words('keys', ' ');
-        const found = new Map<string, string>();
-        for (const kind of ['english', 'own']) {
-            words(kind, '|').forEach((held, at) => {
-                if (held !== '') {
-                    found.set(folded(held), String(keys[at]));
-                }
-            });
-        }
-        byName = found;
-    }
+    // A language with no name of a kind has an empty one, which no name is.
+    const keys = words('keys', ' ');
+    byName ??= new Map(
+        ['english', 'own'].flatMap((kind) =>
+            words(kind, '|').map((held, at): [string, string] => [folded(held), String(keys[at])]),
+        ),
+    );
     const wanted = folded(name);
     return wanted === '' ? undefined : byName.get(wanted);
 }
@@ -83,12 +66,7 @@ function folded(text: string): string {
             return [word.slice(0, equals), word.slice(equals + 1)];
         }),
     );
-    let found = '';
-    for (const character of text) {
-        found +=
-            character >= 'A' && character <= 'Z'
-                ? lower(character)
-                : (folding.get(character) ?? character);
-    }
-    return found;
+    // The table holds no ASCII, which is folded by its capitals alone.
+    const table = folding;
+    return lower(text).replace(/[^]/gu, (character) => table.get(character) ?? character);
 }

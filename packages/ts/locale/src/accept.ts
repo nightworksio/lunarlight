@@ -1,4 +1,4 @@
-import { textOf, trimmed } from '@nightworksio/lunarlight-bytes';
+import { cut, textOf, trimmed } from '@nightworksio/lunarlight-bytes';
 
 import { Range, lookup } from './range.ts';
 import type { Tag } from './tag.ts';
@@ -75,26 +75,23 @@ export class AcceptLanguage {
     }
 }
 
-/** The length of the longest of `ranges` that matches `tag`, or -1 where none does. */
+/** The length of the longest of `ranges` that matches `tag`, or 0 where none does, as no range is empty. */
 function longest(ranges: readonly Range[], tag: Tag): number {
     return Math.max(
-        -1,
+        0,
         ...ranges.filter((range) => range.matches(tag)).map(({ text }) => text.length),
     );
 }
 
 /** A range and its weight, in thousandths. */
 function entry(text: string): [Range, number] | undefined {
-    const semicolon = text.indexOf(';');
-    const weight = semicolon < 0 ? 1000 : weighed(trimmed(text.slice(semicolon + 1), ' \t'));
+    const [written, parameter] = cut(text, ';') ?? [text, undefined];
+    const weight = parameter === undefined ? 1000 : weighed(trimmed(parameter, ' \t'));
     if (weight === undefined) {
         return undefined;
     }
     try {
-        return [
-            Range.parse(trimmed(semicolon < 0 ? text : text.slice(0, semicolon), ' \t')),
-            weight,
-        ];
+        return [Range.parse(trimmed(written, ' \t')), weight];
     } catch {
         return undefined;
     }

@@ -119,9 +119,7 @@ export class Spelling {
      *   POSIX nor it reads a name with a `_`.
      */
     static readAny(text: string): [Tag, Spelling] {
-        if (tooLong(text)) {
-            throw new TagError('too_long');
-        }
+        // Each system refuses a text that is too long, and so the one it is told to be does.
         let spelling = Spelling.BCP47;
         if (/[@.]/u.test(text) || text === 'C' || text === 'POSIX') {
             spelling = Spelling.POSIX;
@@ -234,7 +232,8 @@ const EVERY: readonly Spelling[] = [
  * `sgn-rsl`, and is not told so; what follows the `r` is Android's to refuse.
  */
 function androidRegion(text: string): boolean {
-    return /^[rR][A-Z][\0-\x7F]$/u.test(text.split('-')[1] ?? '');
+    // A text with no second subtag asks of `undefined`, which is no region.
+    return /^[rR][A-Z][\0-\x7F]$/u.test(String(text.split('-')[1]));
 }
 
 /** `text` cut at the first `separator`, or whole with nothing after it. */
@@ -263,7 +262,7 @@ function posix(text: string): string {
     if (codeset !== undefined && !utf8(codeset)) {
         throw unspellable(codeset);
     }
-    const [script, variant] =
+    const [script, variant]: Modified =
         modifier === undefined ? [undefined, undefined] : modifierOf(modifier);
     return [language, script, territory, variant]
         .filter((subtag) => subtag !== undefined)
@@ -274,7 +273,10 @@ function posix(text: string): string {
  * What gettext's modifier names: a script, which follows the language, or a variant, which follows
  * the rest.
  */
-function modifierOf(modifier: string): [script: string | undefined, variant: string | undefined] {
+/** The script and the variant a POSIX modifier names. */
+type Modified = [script: string | undefined, variant: string | undefined];
+
+function modifierOf(modifier: string): Modified {
     const script = SCRIPTS.find(([, named]) => named === lowered(modifier));
     if (script !== undefined) {
         return [script[0], undefined];
@@ -293,7 +295,7 @@ function modifierOf(modifier: string): [script: string | undefined, variant: str
  * its ASCII letters and digits are compared, in lower case.
  */
 function utf8(codeset: string): boolean {
-    return lowered(codeset.replace(/[^A-Za-z0-9]+/gu, '')) === 'utf8';
+    return lowered(codeset.replace(/[^A-Za-z0-9]/gu, '')) === 'utf8';
 }
 
 function writePosix(tag: Tag): string {
@@ -378,9 +380,12 @@ function plain(tag: Tag): [string, string | undefined] {
     return [language, variant];
 }
 
-/** Whether `subtag` is a language of two or three letters, as ISO 639 has them. */
-function short(subtag: string): boolean {
-    return letters(subtag) && subtag.length >= 2 && subtag.length <= 3;
+/**
+ * Whether `language` is of two or three letters, as ISO 639 has them and POSIX and Android read
+ * them. Only its length is asked: one that is not letters is no tag's, and is refused as one.
+ */
+function short(language: string): boolean {
+    return language.length >= 2 && language.length <= 3;
 }
 
 /**
