@@ -239,7 +239,7 @@ def signed_again(case: str, given: dict[str, Any]) -> list[tuple[list[list[str]]
     be verified with, and those keys."""
     carried = [(name, value) for name, value in given["headers"]]
     at: datetime | str = signed_at(carried) or given["now"]
-    named = {field: given[field] for field in ("vendor", "method", "url") if field in given}
+    named: dict[str, Any] = {field: given[field] for field in ("vendor", "method", "url") if field in given}
     if "scheme" in given:
         named["scheme"] = scheme(given["scheme"])
     delivery_id = next((value for name, value in carried if name.lower() == "webhook-id"), None)
