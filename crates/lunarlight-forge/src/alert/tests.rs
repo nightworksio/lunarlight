@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::api::{Api, Limits};
-use crate::testing::{asked, first, shown, split};
+use crate::testing::{asked, first, only, shown, split};
 
 const CODE_ALERT: &str = r#"{
   "number": 4, "state": "dismissed", "html_url": "https://github.com/a/b/security/code-scanning/4",
@@ -31,9 +31,7 @@ const SECRET_ALERT: &str = r#"{
 }"#;
 
 fn read(tool: AlertTool, body: &str) -> Alert {
-    split(page(tool, format!("[{body}]").as_bytes()).unwrap())
-        .0
-        .remove(0)
+    only(page(tool, format!("[{body}]").as_bytes()))
 }
 
 #[test]

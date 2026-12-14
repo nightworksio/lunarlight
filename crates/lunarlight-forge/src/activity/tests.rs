@@ -1,6 +1,6 @@
 use super::*;
 use crate::api::Api;
-use crate::testing::{first, shown, split};
+use crate::testing::{first, only, shown, split};
 
 const GITHUB_EVENT: &str = r#"{
   "id": "22249084947", "type": "CreateEvent", "public": true,
@@ -23,9 +23,7 @@ const GITLAB_EVENT: &str = r#"{
 }"#;
 
 fn listed(forge: Forge, body: &str) -> Activity {
-    split(page(forge, format!("[{body}]").as_bytes()).unwrap())
-        .0
-        .remove(0)
+    only(page(forge, format!("[{body}]").as_bytes()))
 }
 
 #[test]

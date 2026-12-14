@@ -29,6 +29,11 @@ pub(crate) fn split<T>(weighed: Vec<Weighed<T>>) -> (Vec<T>, usize, Vec<Stamp>) 
     (items, listed, stamps)
 }
 
+/// The one item a page that lists it alone holds, as its page is `read`.
+pub(crate) fn only<T>(read: Result<Vec<Weighed<T>>, Error>) -> T {
+    split(read.unwrap()).0.remove(0)
+}
+
 /// The URL a request is sent to, and its body read as JSON, which is the
 /// same whatever order its keys are written in; `null` where it has none.
 pub(crate) fn shown(request: &Request) -> (String, Value) {
