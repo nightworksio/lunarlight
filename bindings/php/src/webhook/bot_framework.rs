@@ -10,9 +10,6 @@ use serde_json::json;
 use super::{IdToken, Jwks, received, refusal};
 use crate::{failure, time};
 
-/// The clouds of the Bot Framework, as every language names them.
-const CLOUDS: [&str; 2] = ["public", "us_government"];
-
 /// A bot of the Bot Framework, by its app id, registered in one of its
 /// clouds.
 #[php_class]
@@ -30,14 +27,10 @@ impl BotFramework {
     ///
     /// # Errors
     ///
-    /// A `ValueError` where `cloud` names neither.
+    /// A `ValueError` where `cloud` names neither, in the engine's words.
     pub fn __construct(app_id: String, cloud: Option<String>) -> PhpResult<Self> {
         let cloud = cloud.unwrap_or_else(|| "public".to_owned());
-        if !CLOUDS.contains(&cloud.as_str()) {
-            return Err(failure::value_error(
-                "the Bot Framework's clouds are public and us_government",
-            ));
-        }
+        bridge::bot_framework_cloud(&cloud).map_err(|failure| failure::refused(&failure))?;
         Ok(Self { app_id, cloud })
     }
 

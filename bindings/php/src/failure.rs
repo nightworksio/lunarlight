@@ -228,11 +228,16 @@ pub(crate) fn value_error(message: impl Into<String>) -> PhpException {
     PhpException::new(message.into(), 0, ce::value_error())
 }
 
-#[cfg(any(feature = "messageformat", feature = "redact", feature = "statement"))]
+#[cfg(any(
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
 /// The `ValueError` of a failure the bridge answered where what it was
 /// handed is not what it takes, in the bridge's words: a tag that is no
-/// tag, a syntax, a spelling, a format or a count there is not, options no
-/// reader takes.
+/// tag, a syntax, a spelling, a format, a count or a cloud there is not,
+/// options no reader takes.
 pub(crate) fn refused(failure: &Failure) -> PhpException {
     value_error(failure.message.clone())
 }

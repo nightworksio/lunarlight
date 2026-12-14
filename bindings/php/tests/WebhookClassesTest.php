@@ -322,7 +322,9 @@ final class WebhookClassesTest extends TestCase
                 self::assertSame($reason, $refused->reason->value);
             }
         }
+        // A cloud there is none of is refused in the engine's words, as a delivery naming it is.
         $this->expectException(ValueError::class);
+        $this->expectExceptionMessage('no cloud of the Bot Framework is named "moon"');
         new BotFramework($given->text('app_id'), 'moon');
     }
 
