@@ -179,6 +179,7 @@ fn typescript_sends_each_operation_with_fetch() {
     ));
     assert!(client.contains("      body: _json(body),\n"));
     assert!(client.contains("    return (await _answered(_answer, \"Note\")) as _types.Note;\n"));
+    assert!(client.contains("      case \"integer\":\n        // Past this a number no longer holds each integer exactly, so the\n        // answer is not the integer it was sent as.\n        return Number.isSafeInteger(value);\n"));
     assert!(client.contains("const _TYPES: Record<string, _Shape> = {\n  \"NewNote\": {\n    \"fields\": [\n      [\n        \"text\",\n        \"string\",\n        true\n      ]\n    ]\n  },\n"), "{client}");
     assert!(client.contains("  async forgetNote(id: string): Promise<void> {"));
     assert!(client.contains("function _query("));

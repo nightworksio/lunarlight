@@ -24,8 +24,11 @@ const answers = [
   [200, "not JSON"],
   [200, '{"text": "hi", "owner": {"id": 1}}'],
   [200, '{"text": "hi", "meta": {"n": 2.5}}'],
+  [200, '{"text": "hi", "meta": {"n": 1e20}}'],
+  [200, '{"text": "hi", "meta": {"n": -9007199254740992}}'],
   [200, '{"kind": "triangle"}'],
   [200, '{"kind": "circle"}'],
+  [200, '{"text": "hi", "meta": {"n": -9007199254740991}}'],
 ];
 const sent = [];
 async function fetch(input, init) {
@@ -58,13 +61,16 @@ assert.deepEqual(await client.showShape("s"), { kind: "square", side: 3 });
 
 await assert.rejects(client.showNote("x"), (error) => error instanceof ClientError && error.status === 404);
 
-// An answer that is no JSON of its type is refused as the other clients refuse it.
+// An answer that is no JSON of its type is refused as the other clients refuse it,
+// an integer too large for a number to hold exactly among them.
 const unfit = (error) => error instanceof ClientError && error.status === 200 && error.message === "the answer is not of its type";
-for (let at = 0; at < 4; at += 1) {
+for (let at = 0; at < 6; at += 1) {
   await assert.rejects(client.showNote("x"), unfit);
 }
 for (let at = 0; at < 2; at += 1) {
   await assert.rejects(client.showShape("s"), unfit);
 }
+
+assert.deepEqual(await client.showNote("x"), { text: "hi", meta: { n: -Number.MAX_SAFE_INTEGER } });
 
 console.log("it conforms");

@@ -112,7 +112,9 @@ function _holds(type: _Type, value: unknown): boolean {
       case "boolean":
         return typeof value === "boolean";
       case "integer":
-        return Number.isInteger(value);
+        // Past this a number no longer holds each integer exactly, so the
+        // answer is not the integer it was sent as.
+        return Number.isSafeInteger(value);
       case "number":
         return typeof value === "number";
       default:

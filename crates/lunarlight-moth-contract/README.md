@@ -47,6 +47,11 @@ With the `problem` feature, on by default as it is in every crate of
 Moth, an `Error` and a `Breaking` each explain themselves as a
 `lunarlight_problem::Problem`.
 
+Each client refuses an answer that is not of its type, alike but in
+one thing: the client in TypeScript reads a number as JavaScript does,
+so it cannot tell `1` from `1.0`, and takes an integer to be one no
+larger in magnitude than `Number.MAX_SAFE_INTEGER`.
+
 Moth is written in Rust alone, so the contract has no twin and no
 vectors: its tests are its own, and each client it writes in Rust,
 TypeScript and PHP is read back by its language's grammar in them. The
