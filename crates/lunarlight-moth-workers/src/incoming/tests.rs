@@ -60,59 +60,6 @@ fn what_cannot_be_held_is_refused_and_says_what() {
     );
 }
 
-fn announcing(length: &str) -> HeaderMap {
-    let mut headers = HeaderMap::new();
-    headers.insert(CONTENT_LENGTH, HeaderValue::from_str(length).unwrap());
-    headers
-}
-
-#[test]
-fn a_body_announced_past_the_limit_is_not_read_and_one_within_it_is() {
-    let taken = Taken::new(Some(10));
-    assert!(taken.reads(&announcing("10")));
-    assert!(!taken.reads(&announcing("11")));
-    assert!(taken.reads(&announcing("not a number")));
-    assert!(taken.reads(&HeaderMap::new()));
-    assert!(Taken::new(None).reads(&announcing("99999999")));
-}
-
-#[test]
-fn a_body_is_taken_to_one_byte_past_the_limit_and_no_further() {
-    let mut taken = Taken::new(Some(4));
-    assert_eq!(taken.room(), Some(5));
-    taken.push(b"abc");
-    assert_eq!(taken.room(), Some(2));
-    taken.push(b"defgh");
-    assert_eq!(taken.room(), Some(0));
-    taken.push(b"ij");
-    assert_eq!(taken.body(), b"abcde");
-}
-
-#[test]
-fn a_body_within_the_limit_is_taken_whole() {
-    let mut taken = Taken::new(Some(4));
-    taken.push(b"ab");
-    taken.push(b"cd");
-    assert_eq!(taken.room(), Some(1));
-    assert_eq!(taken.body(), b"abcd");
-}
-
-#[test]
-fn without_a_limit_every_byte_is_taken() {
-    let mut taken = Taken::new(None);
-    assert_eq!(taken.room(), None);
-    taken.push(&[7; 64]);
-    taken.push(b"end");
-    assert_eq!(taken.body().len(), 67);
-}
-
-#[test]
-fn a_limit_as_large_as_a_size_can_be_is_no_overflow() {
-    let taken = Taken::new(Some(usize::MAX));
-    assert_eq!(taken.room(), Some(usize::MAX));
-    assert!(taken.reads(&announcing(&usize::MAX.to_string())));
-}
-
 #[test]
 fn a_request_asks_for_a_websocket_by_its_upgrade_header_in_any_case() {
     let asks = |pairs: &[(&str, &str)]| {

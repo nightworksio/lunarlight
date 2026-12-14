@@ -2,9 +2,9 @@
 
 use std::fmt;
 
-use http::header::{CONTENT_LENGTH, UPGRADE};
+use http::header::UPGRADE;
 use http::request::Parts;
-use http::{HeaderMap, HeaderName, HeaderValue, Method, Request, Uri};
+use http::{HeaderName, HeaderValue, Method, Request, Uri};
 
 /// Why the head of a request a Worker was handed is no `http` request.
 ///
@@ -73,65 +73,6 @@ pub(crate) fn upgrades(head: &Parts) -> bool {
         .filter_map(|value| value.to_str().ok())
         .flat_map(|value| value.split(','))
         .any(|protocol| protocol.trim().eq_ignore_ascii_case("websocket"))
-}
-
-/// What of a body is read before its request is handed to the
-/// application: all of it where the application has no body limit, and
-/// otherwise one byte more than the limit at most, which is enough for the
-/// application to refuse it.
-///
-/// A body is read in the chunks the runtime hands over, and each is
-/// measured before it is copied, so a body far past the limit costs no
-/// more than the limit and its one byte.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Taken {
-    /// The application's body limit, where it names one.
-    limit: Option<usize>,
-    body: Vec<u8>,
-}
-
-impl Taken {
-    /// Nothing taken yet, of a body the application reads `limit` bytes
-    /// of at most, where it names a limit.
-    pub(crate) fn new(limit: Option<usize>) -> Self {
-        Self {
-            limit,
-            body: Vec::new(),
-        }
-    }
-
-    /// Whether the body of a request with `headers` is read at all: one
-    /// whose `Content-Length` announces more than the limit is not, and
-    /// the application refuses it by that header alone.
-    pub(crate) fn reads(&self, headers: &HeaderMap) -> bool {
-        let announced = headers
-            .get(CONTENT_LENGTH)
-            .and_then(|length| length.to_str().ok())
-            .and_then(|length| length.parse::<usize>().ok());
-        match (self.limit, announced) {
-            (Some(limit), Some(announced)) => announced <= limit,
-            _ => true,
-        }
-    }
-
-    /// How many bytes more are taken, where there is a bound: 0 once the
-    /// body is past the limit, when reading stops.
-    pub(crate) fn room(&self) -> Option<usize> {
-        self.limit
-            .map(|limit| limit.saturating_add(1).saturating_sub(self.body.len()))
-    }
-
-    /// Takes `bytes`, of which the caller copied no more than
-    /// [`room`](Self::room) allowed; any past it are let go of.
-    pub(crate) fn push(&mut self, bytes: &[u8]) {
-        let kept = self.room().map_or(bytes.len(), |room| room.min(bytes.len()));
-        self.body.extend_from_slice(bytes.get(..kept).unwrap_or_default());
-    }
-
-    /// The body as it was taken.
-    pub(crate) fn body(self) -> Vec<u8> {
-        self.body
-    }
 }
 
 #[cfg(test)]

@@ -11,7 +11,7 @@ use lunarlight_store::Kv;
 
 use lunarlight_moth_queue::QueueError;
 
-use crate::plan::{MOST_DELAY_SECONDS, Planned, batches, seconds};
+use crate::plan::{MOST_DELAY_SECONDS, Planned, grouped, seconds, too_large};
 
 /// What a Worker does with one message. A dead letter shows its message
 /// by its length alone, so this shows none.
@@ -160,18 +160,25 @@ fn unread(
     Settled::Aside(DeadLetter::new(queue, id, json, attempts, aside))
 }
 
-/// The letters of the messages of a batch that were set aside, in the
-/// batches their dead-letter queue takes, each with where its messages are
-/// in `settled`: the messages a batch's sending acknowledges, or hands back
-/// where it fails.
-///
-/// # Errors
-///
-/// A refusal where a letter is larger than a message of Workers Queues
-/// holds, as a message at the limit with its reason added may be. None is
-/// sent then, and each message is handed back, to be set aside by the
-/// platform once its retries are spent.
-pub(crate) fn letters(settled: &[Settled]) -> Result<Vec<(Vec<usize>, Vec<Planned>)>, QueueError> {
+/// The letters of the messages of a batch that were set aside, as their
+/// dead-letter queue is sent them.
+#[derive(Debug)]
+pub(crate) struct Letters {
+    /// The letters in the batches the queue takes, each with where its
+    /// messages are in what was settled: the messages a batch's sending
+    /// acknowledges, or hands back where it fails.
+    pub(crate) batches: Vec<(Vec<usize>, Vec<Planned>)>,
+    /// Where each message is whose letter is larger than a message of
+    /// Workers Queues holds, as a message at the limit with its reason
+    /// added may be, with the refusal that says so. Its letter is not
+    /// sent, and it alone is handed back, to be set aside by the platform
+    /// once its retries are spent; the letters beside it are sent.
+    pub(crate) unsent: Vec<(usize, QueueError)>,
+}
+
+/// The letters of the messages of `settled` that were set aside.
+pub(crate) fn letters(settled: &[Settled]) -> Letters {
+    let mut unsent = Vec::new();
     let (at, planned): (Vec<usize>, Vec<Planned>) = settled
         .iter()
         .enumerate()
@@ -179,13 +186,44 @@ pub(crate) fn letters(settled: &[Settled]) -> Result<Vec<(Vec<usize>, Vec<Planne
             Settled::Aside(letter) => Some((at, Planned::letter(letter))),
             Settled::Ack | Settled::Retry { .. } => None,
         })
+        .filter(|(at, planned)| match too_large(planned) {
+            Some(refused) => {
+                unsent.push((*at, refused));
+                false
+            }
+            None => true,
+        })
         .unzip();
     let mut at = at.into_iter();
-    let batches = batches(planned)?;
-    Ok(batches
+    let batches = grouped(planned)
         .into_iter()
         .map(|batch| (at.by_ref().take(batch.len()).collect(), batch))
-        .collect())
+        .collect();
+    Letters { batches, unsent }
+}
+
+/// The first of the errors a run of calls met. The run goes on past each,
+/// so that one call that fails leaves none of the others undone.
+#[derive(Debug)]
+pub(crate) struct First<E>(Option<E>);
+
+impl<E> First<E> {
+    /// No error met yet.
+    pub(crate) const fn new() -> Self {
+        Self(None)
+    }
+
+    /// Keeps the error of `done`, where it is the first.
+    pub(crate) fn keep(&mut self, done: Result<(), E>) {
+        if self.0.is_none() {
+            self.0 = done.err();
+        }
+    }
+
+    /// The first error met, or none.
+    pub(crate) fn into_result(self) -> Result<(), E> {
+        self.0.map_or(Ok(()), Err)
+    }
 }
 
 #[cfg(test)]

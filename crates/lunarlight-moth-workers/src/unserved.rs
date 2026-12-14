@@ -31,16 +31,26 @@ pub(crate) enum Unserved {
 }
 
 impl Unserved {
-    /// The status it is answered with: `503` for an application that is
-    /// not there to answer, `400` for a request it cannot be handed, `426`
-    /// for a WebSocket asked for without its upgrade, and `500` for a
-    /// Worker whose configuration lacks what it sends a request through.
-    pub(crate) const fn status(&self) -> u16 {
+    /// What every host answers alike, where it is one of those: an
+    /// application that is not there to answer, and a request it cannot be
+    /// handed.
+    pub(crate) const fn common(&self) -> Option<lunarlight_moth::Unserved> {
         match self {
-            Self::Unstarted => 503,
-            Self::Head(_) | Self::Body => 400,
-            Self::Unupgraded => 426,
-            Self::Unbound(_) | Self::Unforwarded => 500,
+            Self::Unstarted => Some(lunarlight_moth::Unserved::Unstarted),
+            Self::Head(_) | Self::Body => Some(lunarlight_moth::Unserved::Unread),
+            Self::Unbound(_) | Self::Unforwarded | Self::Unupgraded => None,
+        }
+    }
+
+    /// The status it is answered with: what every host answers where it
+    /// is one of [`common`](Self::common)'s, `503` and `400`; `426` for a
+    /// WebSocket asked for without its upgrade, and `500` for a Worker
+    /// whose configuration lacks what it sends a request through.
+    pub(crate) const fn status(&self) -> u16 {
+        match (self.common(), self) {
+            (Some(common), _) => common.status().as_u16(),
+            (None, Self::Unupgraded) => 426,
+            (None, _) => 500,
         }
     }
 

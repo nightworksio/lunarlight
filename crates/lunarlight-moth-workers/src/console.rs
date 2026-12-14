@@ -3,9 +3,12 @@
 
 use std::fmt;
 
-use lunarlight_moth::{Level, Line, Log};
+use lunarlight_moth::{Level, Line, Log, host_line};
+use lunarlight_redact::Redactor;
 use wasm_bindgen::JsValue;
 use worker::web_sys::console;
+
+use crate::application::Application;
 
 /// The Worker's console: a sink for
 /// [`App::log`](lunarlight_moth::App::log) whose lines the platform's logs
@@ -32,8 +35,16 @@ impl Log for Console {
 /// the application, or what the application's answer could not do.
 ///
 /// It names no value of a request or a message, and quotes another
-/// system's words only with their credentials withheld.
-pub(crate) fn said(line: impl fmt::Display) {
+/// system's words only with their credentials withheld; and it passes
+/// through `app`'s redactor all the same, as the application's own lines
+/// do, or through one of every rule that ships where the isolate holds no
+/// application. That one is built only for such a line, as building it
+/// compiles its rules.
+pub(crate) fn said(app: Option<&dyn Application>, line: impl fmt::Display) {
     let text = format!("lunarlight-moth-workers: {line}");
-    console::error_1(&JsValue::from_str(&text));
+    let line = match app {
+        Some(app) => app.host_line(Level::Error, &text),
+        None => host_line(Redactor::builder().build().ok().as_ref(), Level::Error, &text),
+    };
+    Console.write(&line);
 }

@@ -45,6 +45,9 @@ lunarlight-egress.workspace = true
 lunarlight-egress-fetch.workspace = true
 lunarlight-egress-workers.workspace = true
 lunarlight-rand = { workspace = true, features = ["js"] }
+# The rules that ship, which a line of the host's own passes through where
+# the isolate holds no application whose redactor it would.
+lunarlight-redact.workspace = true
 lunarlight-store-d1.workspace = true
 lunarlight-store-durable-object.workspace = true
 # A member of a JavaScript value, and what the runtime threw, read as the

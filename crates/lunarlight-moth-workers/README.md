@@ -88,19 +88,23 @@ Worker's console, which the platform's logs and `wrangler tail` read.
 ## Requests
 
 A request is read into an `http` crate request, its body as far as the
-application reads one: none where its `Content-Length` announces more
-than `App::most_body`, and otherwise
-one byte past it at most, so that the application refuses it `413` as
-it refuses every body too long. A header's value is read a byte for
-each of its characters, as Fetch holds one, and written back so.
+application reads one, as `App::taken`
+reads it: none where its `Content-Length` announces more than the
+application's body limit, and otherwise one byte past it at most, so
+that the application refuses it `413` as it refuses every body too
+long. A header's value is read a byte for each of its characters, as
+Fetch holds one, and written back so.
 
 Each is answered by the host, with no body and a line on the console
 that names no value of the request, where the application cannot
-answer it: `503` where it did not build or start, `400` where the
-request cannot be held as an `http` request or its body broke off, and
-`500` where the Worker's configuration lacks a binding the request is
-sent on through. A status Fetch sends no response with, outside 200 to
-599, is answered `500`.
+answer it. The line passes through the application's redactor, or
+through one of every rule that ships where the isolate holds no
+application. It answers as every host does where it can, as
+`lunarlight_moth::Unserved` says: `503` where it did not build or
+start, `400` where the request cannot be held as an `http` request or
+its body broke off; and `500` where the Worker's configuration lacks a
+binding the request is sent on through. A status Fetch sends no
+response with, outside 200 to 599, is answered `500`.
 
 ## Scheduled jobs
 
@@ -128,8 +132,14 @@ done with it:
 - **Set aside**: its letter, as `DeadLetter::envelope` writes it, with
   the reason it was set aside, is sent to the dead-letter queue the
   Worker names with `Worker::dead_letters`, and the message is then
-  acknowledged. Where the Worker names none, or the letter cannot be
-  sent, the message is retried instead, so that it is not lost.
+  acknowledged. Where the Worker names none, each message set aside is
+  retried instead, so that it is not lost; where one letter cannot be
+  sent, as one too large for a message, or a batch of letters is not,
+  only those letters' messages are.
+
+Each message is settled, and each letter sent, even where the runtime
+throws at one: what was decided of the others stands. The batch throws
+the first error once all are settled.
 
 A message whose body is no envelope is set aside at once, as no try
 would read it. A batch of a queue the application consumes none of is

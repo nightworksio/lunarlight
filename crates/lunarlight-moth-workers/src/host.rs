@@ -187,13 +187,13 @@ pub(crate) async fn started(env: &Env, build: &Build) -> Option<Rc<Host>> {
     let gate = STARTED.with(Rc::clone);
     gate.started(|| async {
         let Some(starting) = build(env) else {
-            said("the application could not be built");
+            said(None, "the application could not be built");
             return None;
         };
         match starting.await {
             Ok(host) => Some(Rc::new(host)),
             Err(failed) => {
-                said(format_args!("the application did not start: {failed}"));
+                said(None, format_args!("the application did not start: {failed}"));
                 None
             }
         }

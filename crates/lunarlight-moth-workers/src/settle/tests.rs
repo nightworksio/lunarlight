@@ -216,7 +216,9 @@ fn the_letters_of_a_batch_are_sent_in_batches_that_say_where_each_message_is() {
         aside("c", 127_900),
         aside("d", 1),
     ];
-    let letters = letters(&settled).unwrap();
+    let letters = letters(&settled);
+    assert!(letters.unsent.is_empty());
+    let letters = letters.batches;
     let at: Vec<&[usize]> = letters.iter().map(|(at, _)| at.as_slice()).collect();
     assert_eq!(at, [&[1, 3][..], &[4, 5][..]]);
     let ids: Vec<Vec<&str>> = letters
@@ -234,13 +236,38 @@ fn the_letters_of_a_batch_are_sent_in_batches_that_say_where_each_message_is() {
 #[test]
 fn a_batch_with_nothing_set_aside_has_no_letters() {
     let settled = [Settled::Ack, Settled::Retry { delay: Some(3) }];
-    assert!(letters(&settled).unwrap().is_empty());
+    let letters = letters(&settled);
+    assert!(letters.batches.is_empty());
+    assert!(letters.unsent.is_empty());
 }
 
 #[test]
-fn a_letter_larger_than_a_message_holds_sends_none() {
-    let settled = vec![aside("a", 1), aside("b", 128_000)];
-    let refused = letters(&settled).unwrap_err();
+fn a_letter_larger_than_a_message_holds_is_unsent_and_the_others_are_sent() {
+    let settled = vec![aside("a", 1), aside("b", 128_000), aside("c", 1)];
+    let letters = letters(&settled);
+    let [(at, refused)] = letters.unsent.as_slice() else {
+        panic!("one letter is unsent: {:?}", letters.unsent);
+    };
+    assert_eq!(*at, 1);
     assert_eq!(refused.failed(), lunarlight_moth_queue::QueueErrorKind::Refused);
     assert!(refused.reason().starts_with("the message b is "), "{}", refused.reason());
+    let [(at, batch)] = letters.batches.as_slice() else {
+        panic!("one batch is sent: {:?}", letters.batches);
+    };
+    assert_eq!(at, &[0, 2]);
+    let ids: Vec<&str> = batch.iter().map(|one| one.id.as_str()).collect();
+    assert_eq!(ids, ["a", "c"]);
+}
+
+#[test]
+fn the_first_error_of_a_run_is_kept_and_the_run_goes_on() {
+    let mut first = First::new();
+    let mut ran = 0;
+    for done in [Ok(()), Err("acked"), Ok(()), Err("retried")] {
+        ran += 1;
+        first.keep(done);
+    }
+    assert_eq!(ran, 4);
+    assert_eq!(first.into_result(), Err("acked"));
+    assert_eq!(First::<&str>::new().into_result(), Ok(()));
 }

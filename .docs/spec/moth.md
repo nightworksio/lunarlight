@@ -159,8 +159,9 @@ runtime and the kit's Workers adapters.
 - **Requests.** A request's method, URL and headers become an `http`
   crate `Request`, each header's value a byte for each of its
   characters, as Fetch holds one, and written back so. A body is read as
-  far as the application reads one: none where its `Content-Length`
-  announces more than the limit, and one byte past the limit otherwise.
+  far as the application reads one, as `App::taken` reads it: none where
+  its `Content-Length` announces more than the limit, and one byte past
+  the limit otherwise.
   A status Fetch sends no response with, outside 200 to 599, is answered
   `500`.
 - **Scheduled jobs.** The Worker has one cron trigger, every minute
@@ -173,11 +174,14 @@ runtime and the kit's Workers adapters.
   wait as its delay, in whole seconds, rounded up; one set aside is sent
   to the Worker's dead-letter queue as `DeadLetter::envelope` writes it,
   and acknowledged once it was. A wait past twelve hours, the longest
-  Workers Queues hold a message back, sets the message aside, and a
-  letter that cannot be sent, or a Worker with no dead-letter queue,
-  retries the message instead. A body that is no envelope is set aside
-  at once, kept as a JSON string, and a batch of a queue no consumer
-  reads is retried whole.
+  Workers Queues hold a message back, sets the message aside. A Worker
+  with no dead-letter queue retries each message set aside instead, and
+  a letter that cannot be sent, one too large for a message among them,
+  retries its own message alone. Every message is settled, and every
+  letter sent, even where the runtime throws at one; the batch throws
+  the first error after. A body that is no envelope is set aside at once,
+  kept as a JSON string, and a batch of a queue no consumer reads is
+  retried whole.
 - **Connections.** A request the Worker names a Durable Object for is
   sent on to that object of the class `Held`, where the application's
   connections open a WebSocket, held through the runtime's hibernation
@@ -194,8 +198,10 @@ runtime and the kit's Workers adapters.
   which each request's id is drawn from as well, and a sink that writes
   the application's lines to the Worker's console.
 - **What it answers itself.** A status alone, and a line on the console
-  that names no value of the request: `503` where the application could
-  not be built or did not start, its step named and its error withheld;
+  that names no value of the request, through the application's redactor
+  or, where the isolate holds none, one of the rules that ship: `503`
+  where the application could not be built or did not start, its step
+  named and its error withheld;
   `400` where the request is no `http` request or its body broke off;
   `426` where a WebSocket is opened for a request that asks for no
   upgrade; and `500` where a binding the request is sent on through is

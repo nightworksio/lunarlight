@@ -87,6 +87,18 @@ impl Planned {
     }
 }
 
+/// The refusal of `planned` where it is larger than a message of Workers
+/// Queues holds: sent, it would be refused there.
+pub(crate) fn too_large(planned: &Planned) -> Option<QueueError> {
+    (planned.body.len() > MOST_MESSAGE_BYTES).then(|| {
+        QueueError::refused(format!(
+            "the message {} is {} bytes, more than the {MOST_MESSAGE_BYTES} a message of Workers Queues holds",
+            planned.id,
+            planned.body.len()
+        ))
+    })
+}
+
 /// `planned` in the batches Workers Queues take, in their order: no batch
 /// of more than a hundred messages or of more bytes than one takes.
 ///
@@ -96,13 +108,15 @@ impl Planned {
 /// before any is sent: sent, it would be refused there, and the messages
 /// before it would have gone alone.
 pub(crate) fn batches(planned: Vec<Planned>) -> Result<Vec<Vec<Planned>>, QueueError> {
-    if let Some(large) = planned.iter().find(|one| one.body.len() > MOST_MESSAGE_BYTES) {
-        return Err(QueueError::refused(format!(
-            "the message {} is {} bytes, more than the {MOST_MESSAGE_BYTES} a message of Workers Queues holds",
-            large.id,
-            large.body.len()
-        )));
+    match planned.iter().find_map(too_large) {
+        Some(refused) => Err(refused),
+        None => Ok(grouped(planned)),
     }
+}
+
+/// `planned`, each no larger than a message holds, in the batches Workers
+/// Queues take, in their order.
+pub(crate) fn grouped(planned: Vec<Planned>) -> Vec<Vec<Planned>> {
     let mut batches: Vec<Vec<Planned>> = Vec::new();
     let mut bytes: usize = 0;
     for one in planned {
@@ -120,7 +134,7 @@ pub(crate) fn batches(planned: Vec<Planned>) -> Result<Vec<Vec<Planned>>, QueueE
             batches.push(vec![one]);
         }
     }
-    Ok(batches)
+    batches
 }
 
 #[cfg(test)]

@@ -12,6 +12,9 @@ fn each_is_answered_with_its_status_and_no_body() {
     ] {
         let outgoing = unserved.outgoing();
         assert_eq!(outgoing.status, status, "{unserved}");
+        if let Some(common) = unserved.common() {
+            assert_eq!(common.status().as_u16(), status, "{unserved}");
+        }
         assert_eq!(outgoing.body, None, "{unserved}");
     }
 }
@@ -44,4 +47,16 @@ fn each_says_why_and_names_no_value_of_the_request() {
     ] {
         assert_eq!(unserved.to_string(), said);
     }
+}
+
+#[test]
+fn what_every_host_answers_alike_is_answered_as_the_core_says() {
+    assert_eq!(Unserved::Unstarted.common(), Some(lunarlight_moth::Unserved::Unstarted));
+    assert_eq!(Unserved::Body.common(), Some(lunarlight_moth::Unserved::Unread));
+    assert_eq!(
+        Unserved::Head(Unread::Header).common(),
+        Some(lunarlight_moth::Unserved::Unread)
+    );
+    assert_eq!(Unserved::Unupgraded.common(), None);
+    assert_eq!(Unserved::Unforwarded.common(), None);
 }

@@ -34,11 +34,23 @@ fn kept() -> Box<dyn Application> {
 #[test]
 fn it_reads_the_limit_and_answers_as_the_application_does() {
     let app = kept();
-    assert_eq!(app.most_body(), Some(8));
+    let mut taken = app.taken(&http::HeaderMap::new());
+    assert_eq!(taken.wanted(), Some(9));
+    taken.took(b"0123456789");
+    assert_eq!(taken.wanted(), None);
+    assert_eq!(taken.into_body(), b"012345678");
     let request = Request::get("/hello").body(Vec::new()).unwrap();
     let response = answered(app.answer(request)).unwrap();
     assert_eq!(response.status(), 200);
     assert_eq!(response.body(), b"hello");
+}
+
+#[test]
+fn a_line_of_the_host_s_own_passes_through_the_application_s_redactor() {
+    let line = kept().host_line(Level::Warning, "the job sync failed: password=hunter2");
+    assert_eq!(line.level(), Level::Warning);
+    assert!(line.text().starts_with("the job sync failed: password="));
+    assert!(!line.text().contains("hunter2"));
 }
 
 #[test]

@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use http::request::Parts;
 use js_sys::{Array, ArrayBuffer, JSON, Object as Dictionary, Promise, Reflect, Uint8Array};
+use lunarlight_moth::Taken;
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_store_js::{member, message as thrown_message};
 use wasm_bindgen::prelude::*;
@@ -26,11 +27,11 @@ use crate::connections::{Object, Opened, Said, Stream};
 use crate::console::said;
 use crate::env::Env;
 use crate::host::{Build, Host, Worker, erased, started};
-use crate::incoming::{Taken, Unread, head, upgrades};
+use crate::incoming::{Unread, head, upgrades};
 use crate::jobs::fire;
 use crate::outgoing::Outgoing;
 use crate::sender::sent;
-use crate::settle::{Consuming, Settled, letters};
+use crate::settle::{Consuming, First, Settled, letters};
 use crate::unserved::Unserved;
 
 /// What a request is answered with: the application's answer, or the
@@ -51,16 +52,17 @@ where
 {
     let env = Env::new(env);
     let Some(host) = started(&env, &*erased(build)).await else {
-        return unserved(&Unserved::Unstarted);
+        return unserved(None, &Unserved::Unstarted);
     };
     let head = match head_of(request) {
         Ok(head) => head,
-        Err(unread) => return unserved(&Unserved::Head(unread)),
+        Err(unread) => return unserved(Some(host.app.as_ref()), &Unserved::Head(unread)),
     };
     if let Some(forward) = &host.forward
         && let Some(object) = (forward.by)(&head)
     {
-        return forwarded(&env, &forward.binding, &object, request).await;
+        let app = host.app.as_ref();
+        return forwarded(app, &env, &forward.binding, &object, request).await;
     }
     answered(host.app.as_ref(), head, request).await
 }
@@ -96,10 +98,14 @@ where
 /// its queue in the application that `build` makes, and done with as it
 /// said.
 ///
+/// Each message is settled, and each letter sent, even after the runtime
+/// threw at one: what was decided of the others stands, and is not spent
+/// again on a batch delivered anew.
+///
 /// # Errors
 ///
 /// An error saying that the application did not start, so that the
-/// platform delivers the batch again; or what the runtime threw.
+/// platform delivers the batch again; or the first that the runtime threw.
 pub async fn queue<C, E, F>(build: F, batch: &MessageBatch, env: JsValue) -> Result<(), JsValue>
 where
     C: Send + Sync + 'static,
@@ -115,8 +121,9 @@ where
         .iter()
         .map(JsCast::unchecked_into)
         .collect();
+    let app = Some(host.app.as_ref());
     let Some(queues) = host.app.queues() else {
-        said(format_args!(
+        said(app, format_args!(
             "the application consumes no queue, so a batch of `{queue}` is handed back"
         ));
         return batch.retry_all(JsValue::UNDEFINED);
@@ -132,14 +139,16 @@ where
         let attempts = one.attempts();
         settled.push(consuming.settle(&queue, &id, body.as_deref(), attempts).await);
     }
+    let mut first = First::new();
     for (one, settled) in messages.iter().zip(&settled) {
-        match settled {
-            Settled::Ack => one.ack()?,
-            Settled::Retry { delay } => one.retry(delayed(*delay))?,
-            Settled::Aside(_) => {}
-        }
+        first.keep(match settled {
+            Settled::Ack => one.ack(),
+            Settled::Retry { delay } => one.retry(delayed(*delay)),
+            Settled::Aside(_) => Ok(()),
+        });
     }
-    set_aside(&host, &env, &messages, &settled).await
+    first.keep(set_aside(&host, &env, &messages, &settled).await);
+    first.into_result()
 }
 
 /// The body of a message as text: itself where it is one, nothing where it
@@ -173,12 +182,17 @@ fn delayed(delay: Option<u32>) -> JsValue {
 /// the Worker's dead-letter queue, and acknowledges the message once its
 /// letter was sent; a message whose letter was not sent is retried, so
 /// that it is not lost.
+///
+/// # Errors
+///
+/// The first that the runtime threw, once every message is settled.
 async fn set_aside(
     host: &Host,
     env: &Env,
     messages: &[Message],
     settled: &[Settled],
 ) -> Result<(), JsValue> {
+    let app = Some(host.app.as_ref());
     let aside: Vec<usize> = settled
         .iter()
         .enumerate()
@@ -188,45 +202,39 @@ async fn set_aside(
     if aside.is_empty() {
         return Ok(());
     }
-    let handed_back = |at: &[usize]| -> Result<(), JsValue> {
+    let mut first = First::new();
+    let mut settle = |at: &[usize], sent: bool| {
         for one in at.iter().filter_map(|at| messages.get(*at)) {
-            one.retry(JsValue::UNDEFINED)?;
+            first.keep(if sent { one.ack() } else { one.retry(JsValue::UNDEFINED) });
         }
-        Ok(())
     };
     let Some(binding) = host.dead_letters.as_deref() else {
-        said(format_args!(
+        said(app, format_args!(
             "the Worker names no dead-letter queue, so {} messages set aside are handed back",
             aside.len()
         ));
-        return handed_back(&aside);
+        settle(&aside, false);
+        return first.into_result();
     };
     let Ok(dead) = env.binding(binding) else {
-        said(Unserved::Unbound(binding.to_owned()));
-        return handed_back(&aside);
+        said(app, Unserved::Unbound(binding.to_owned()));
+        settle(&aside, false);
+        return first.into_result();
     };
     let dead: Queue = dead.unchecked_into();
-    let batches = match letters(settled) {
-        Ok(batches) => batches,
-        Err(refused) => {
-            said(format_args!("the letters were not sent: {refused}"));
-            return handed_back(&aside);
-        }
-    };
-    for (at, batch) in batches {
-        match sent(&dead, &batch).await {
-            Ok(()) => {
-                for one in at.iter().filter_map(|at| messages.get(*at)) {
-                    one.ack()?;
-                }
-            }
-            Err(failed) => {
-                said(format_args!("the letters were not sent: {failed}"));
-                handed_back(&at)?;
-            }
-        }
+    let letters = letters(settled);
+    for (at, refused) in &letters.unsent {
+        said(app, format_args!("a letter was not sent: {refused}"));
+        settle(&[*at], false);
     }
-    Ok(())
+    for (at, batch) in letters.batches {
+        let failed = sent(&dead, &batch).await.err();
+        if let Some(failed) = &failed {
+            said(app, format_args!("the letters were not sent: {failed}"));
+        }
+        settle(&at, failed.is_none());
+    }
+    first.into_result()
 }
 
 /// The head of `request`, as the `http` crate holds one.
@@ -248,21 +256,24 @@ fn head_of(request: &Request) -> Result<Parts, Unread> {
 /// `app`'s answer to the request of `head`, its body read from `request`
 /// as far as the application reads one.
 async fn answered(app: &dyn Application, head: Parts, request: &Request) -> Answered {
-    let mut taken = Taken::new(app.most_body());
-    if taken.reads(&head.headers)
+    let mut taken = app.taken(&head.headers);
+    if taken.wanted().is_some()
         && let Some(body) = request.body()
         && read(&body, &mut taken).await.is_err()
     {
-        return unserved(&Unserved::Body);
+        return unserved(Some(app), &Unserved::Body);
     }
     let response = app
-        .answer(http::Request::from_parts(head, taken.body()))
+        .answer(http::Request::from_parts(head, taken.into_body()))
         .await;
     respond(&Outgoing::from(response))
 }
 
 /// Reads `body` into `taken`, chunk by chunk, until it ends or `taken`
 /// holds the byte past the application's limit, when the rest is let go.
+///
+/// Each chunk is measured before it is copied, so a body far past the
+/// limit costs no more than the limit and its one byte.
 async fn read(body: &ReadableStream, taken: &mut Taken) -> Result<(), JsValue> {
     let reader: ReadableStreamDefaultReader = body.get_reader().unchecked_into();
     loop {
@@ -272,10 +283,10 @@ async fn read(body: &ReadableStream, taken: &mut Taken) -> Result<(), JsValue> {
         }
         let bytes = Uint8Array::new(&member(&chunk, "value"));
         let length = usize::try_from(bytes.length()).unwrap_or(usize::MAX);
-        let room = taken.room().map_or(length, |room| room.min(length));
+        let room = taken.wanted().map_or(0, |wanted| wanted.min(length));
         let room = u32::try_from(room).unwrap_or(u32::MAX);
-        taken.push(&bytes.subarray(0, room).to_vec());
-        if taken.room() == Some(0) {
+        taken.took(&bytes.subarray(0, room).to_vec());
+        if taken.wanted().is_none() {
             // The application refuses the body by what it holds, so the
             // rest is not read; a stream that cannot be cancelled is
             // dropped all the same.
@@ -307,9 +318,10 @@ fn respond(outgoing: &Outgoing) -> Answered {
     Response::new_with_opt_js_u8_array_and_init(Some(&body), &init)
 }
 
-/// The host's own answer, `unserved` says why, with a line on the console.
-fn unserved(unserved: &Unserved) -> Answered {
-    said(unserved);
+/// The host's own answer, `unserved` says why, with a line on the console
+/// through `app`'s redactor, where the isolate holds an application.
+fn unserved(app: Option<&dyn Application>, unserved: &Unserved) -> Answered {
+    said(app, unserved);
     respond(&unserved.outgoing())
 }
 
@@ -320,10 +332,17 @@ fn thrown(why: &impl std::fmt::Display) -> JsValue {
 }
 
 /// `request`, sent on to the object `object` of the namespace bound as
-/// `binding`, and the object's answer.
-async fn forwarded(env: &Env, binding: &str, object: &str, request: &Request) -> Answered {
+/// `binding`, and the object's answer; what went wrong is written through
+/// `app`'s redactor.
+async fn forwarded(
+    app: &dyn Application,
+    env: &Env,
+    binding: &str,
+    object: &str,
+    request: &Request,
+) -> Answered {
     let Ok(namespace) = env.binding(binding) else {
-        return unserved(&Unserved::Unbound(binding.to_owned()));
+        return unserved(Some(app), &Unserved::Unbound(binding.to_owned()));
     };
     let namespace: DurableObjectNamespace = namespace.unchecked_into();
     let sending = namespace
@@ -336,7 +355,7 @@ async fn forwarded(env: &Env, binding: &str, object: &str, request: &Request) ->
     match answer {
         Ok(answer) => Ok(answer.unchecked_into()),
         Err(thrown) => {
-            said(format_args!(
+            said(Some(app), format_args!(
                 "{}: {}",
                 Unserved::Unforwarded,
                 Quoted::new(thrown_message(&thrown))
@@ -419,7 +438,7 @@ impl Held {
     pub fn error(&self, socket: WebSocket, error: JsValue) -> Promise {
         let (env, object, build) = self.parts();
         future_to_promise(async move {
-            said(format_args!(
+            said(None, format_args!(
                 "a socket broke off: {}",
                 Quoted::new(thrown_message(&error))
             ));
@@ -447,11 +466,12 @@ impl Held {
 /// application's answer.
 async fn held_fetch(env: &Env, object: &Object, build: &Build, request: &Request) -> Answered {
     let Some(host) = started(env, build).await else {
-        return unserved(&Unserved::Unstarted);
+        return unserved(None, &Unserved::Unstarted);
     };
+    let app = host.app.as_ref();
     let head = match head_of(request) {
         Ok(head) => head,
-        Err(unread) => return unserved(&Unserved::Head(unread)),
+        Err(unread) => return unserved(Some(app), &Unserved::Head(unread)),
     };
     let opened = host
         .connections
@@ -459,9 +479,9 @@ async fn held_fetch(env: &Env, object: &Object, build: &Build, request: &Request
         .map_or(Opened::Answer, |connections| connections.opening(&head));
     match opened {
         Opened::Socket { tags } if upgrades(&head) => accepted(object, tags),
-        Opened::Socket { .. } => unserved(&Unserved::Unupgraded),
+        Opened::Socket { .. } => unserved(Some(app), &Unserved::Unupgraded),
         Opened::Stream { tags, headers } => streamed(object, tags, headers),
-        Opened::Answer => answered(host.app.as_ref(), head, request).await,
+        Opened::Answer => answered(app, head, request).await,
     }
 }
 

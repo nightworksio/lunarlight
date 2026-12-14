@@ -3,20 +3,26 @@
 
 use std::time::SystemTime;
 
-use http::Request;
-use lunarlight_moth::{App, JobError, Response};
+use http::{HeaderMap, Request};
+use lunarlight_moth::{App, JobError, Level, Line, Response, Taken};
 use lunarlight_moth_queue::{AppQueues, Queues};
 use lunarlight_port::Boxed;
 
-/// What a Worker asks of its application: a request answered, the
-/// consumers of its queues, and its jobs due and fired.
+/// What a Worker asks of its application: a request's body read and the
+/// request answered, the consumers of its queues, its jobs due and fired,
+/// and a line of the host's own through its redactor.
 ///
 /// An isolate keeps one application for all its events, and the code that
 /// takes an event is no generic of the application's context, as the
 /// runtime calls it by a name of its own.
 pub(crate) trait Application {
-    /// The most of a body the application reads, where it names a limit.
-    fn most_body(&self) -> Option<usize>;
+    /// The body of a request with `headers`, read as far as the
+    /// application reads one.
+    fn taken(&self, headers: &HeaderMap) -> Taken;
+
+    /// A line of the host's own, `text` at `level`, through the
+    /// application's redactor.
+    fn host_line(&self, level: Level, text: &str) -> Line;
 
     /// The application's answer to `request`.
     fn answer(&self, request: Request<Vec<u8>>) -> Boxed<'_, Response>;
@@ -33,8 +39,12 @@ pub(crate) trait Application {
 }
 
 impl<C: Send + Sync + 'static> Application for App<C> {
-    fn most_body(&self) -> Option<usize> {
-        App::most_body(self)
+    fn taken(&self, headers: &HeaderMap) -> Taken {
+        App::taken(self, headers)
+    }
+
+    fn host_line(&self, level: Level, text: &str) -> Line {
+        App::host_line(self, level, text)
     }
 
     fn answer(&self, request: Request<Vec<u8>>) -> Boxed<'_, Response> {
