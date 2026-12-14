@@ -193,3 +193,14 @@ which is taken when; each box earns its place by P8's rule.
       certificate; one `x5c` reader for every statement, in the crate and
       its TS twin, with vectors, Google's sample chains among them, and
       fuzz.
+- [ ] **P9.103 `store`: one scanner of SQL text.** (agent:
+      `lunarlight-extractor`, M) One public reading of a text of SQL per
+      `Dialect`: statements split, a trigger's and a `BEGIN ATOMIC` body
+      held whole, each `$n` and `?n` found, and strings, `E'…'` strings,
+      quoted names, nested comments and dollar quotes skipped; the SQLite
+      check of one statement, the Postgres count of parameters and
+      `moth-sql`'s own copy read through it, with the cases all three
+      had. `Answer::first` read by every caller of one statement. In
+      `moth-sql`, a migration's checksum the SHA-256 of its text through
+      `crypto`, and one below the last that ran run where its runner is
+      told.
