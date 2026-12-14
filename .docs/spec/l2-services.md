@@ -456,10 +456,10 @@ whose work is another service's requests and answers; the others are in
 - A model a host runs beside its caller is reached through the host's
   binding, with no URL, header or status: Workers AI's `env.AI.run`, its
   inputs a chat server's body but the model and its schema held by
-  `response_format` (alone by default, as its JSON Mode takes it, or
-  under a name for the models in OpenAI's shape), and Spin's `llm`
-  interface, one prompt of the instructions, the schema told and one
-  message of text. `Api::infer` writes an `Inference`; the caller hands
+  `response_format` (under a name by default, in OpenAI's shape, or
+  alone, as its JSON Mode page shows it for the models it lists), and
+  Spin's `llm` interface, one prompt of the instructions, the schema told
+  and one message of text. `Api::infer` writes an `Inference`; the caller hands
   what the binding gave back to `read` (`read_counted` with the tokens
   Spin counts apart) and what it threw to `failed`, which tells its kind
   by Workers AI's error number or Spin's error case.
