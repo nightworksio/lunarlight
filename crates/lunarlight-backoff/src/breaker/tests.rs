@@ -7,11 +7,7 @@ use crate::Backoff;
 /// trial held for 5 s.
 const TRIP: Trip = Trip {
     failures: 2,
-    pause: Backoff {
-        first: Duration::from_secs(10),
-        longest: Duration::from_secs(40),
-        jitter: false,
-    },
+    pause: Backoff::new(Duration::from_secs(10), Duration::from_secs(40)),
     trial: Duration::from_secs(5),
 };
 
@@ -330,11 +326,7 @@ fn every_instant_is_held_to_the_latest_a_breaker_holds() {
     let most = MOST_INSTANT_MS;
     let longest = Trip {
         failures: 1,
-        pause: Backoff {
-            first: Duration::MAX,
-            longest: Duration::MAX,
-            jitter: false,
-        },
+        pause: Backoff::new(Duration::MAX, Duration::MAX),
         trial: Duration::MAX,
     };
     let mut breaker = Breaker::CLOSED;

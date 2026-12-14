@@ -30,9 +30,9 @@ use crate::draw::{millis, share_millis};
 ///
 /// use lunarlight_backoff::Backoff;
 ///
-/// let backoff = Backoff { jitter: false, ..Backoff::STANDARD };
+/// let backoff = Backoff::new(Duration::from_secs(1), Duration::from_mins(1));
 /// assert_eq!(backoff.wait(0, None), Duration::from_secs(1));
-/// assert_eq!(backoff.wait(3, None), Duration::from_secs(8));
+/// assert_eq!(backoff.wait(3, Some(0)), Duration::from_secs(8));
 /// assert_eq!(backoff.wait(9, None), Duration::from_mins(1));
 /// assert_eq!(Backoff::STANDARD.wait(1, Some(32_768)), Duration::from_millis(1_500));
 /// ```
@@ -55,6 +55,28 @@ impl Backoff {
         longest: Duration::from_mins(1),
         jitter: true,
     };
+
+    /// Waits from `first` to `longest`, not jittered: a wait that is moved
+    /// is one the caller chose to move, so one that names no jitter is
+    /// taken as it was worked out, in every language alike.
+    ///
+    /// ```
+    /// use std::time::Duration;
+    ///
+    /// use lunarlight_backoff::Backoff;
+    ///
+    /// let backoff = Backoff::new(Duration::from_secs(2), Duration::from_secs(5));
+    /// assert!(!backoff.jitter);
+    /// assert_eq!(backoff.wait(1, Some(0)), Duration::from_secs(4));
+    /// ```
+    #[must_use]
+    pub const fn new(first: Duration, longest: Duration) -> Self {
+        Self {
+            first,
+            longest,
+            jitter: false,
+        }
+    }
 
     /// The wait after `failures` failures in a row, less one: 0 for the
     /// first, moved by `draw` as the [rule](Self) works it out.

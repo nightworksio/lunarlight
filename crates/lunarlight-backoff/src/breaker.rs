@@ -74,7 +74,7 @@ pub const MOST_INSTANT_MS: u64 = (1 << 53) - 1;
 ///
 /// let trip = Trip {
 ///     failures: 2,
-///     pause: Backoff { first: Duration::from_secs(30), longest: Duration::from_mins(30), jitter: false },
+///     pause: Backoff::new(Duration::from_secs(30), Duration::from_mins(30)),
 ///     ..Trip::STANDARD
 /// };
 /// let mut breaker = Breaker::CLOSED;

@@ -1,21 +1,13 @@
 use super::*;
 
-const STEADY: Backoff = Backoff {
-    first: Duration::from_secs(2),
-    longest: Duration::from_secs(5),
-    jitter: false,
-};
+const STEADY: Backoff = Backoff::new(Duration::from_secs(2), Duration::from_secs(5));
 
 #[test]
 fn a_wait_doubles_up_to_the_longest() {
     let waits: Vec<Duration> = (0..4).map(|failures| STEADY.wait(failures, None)).collect();
     assert_eq!(waits, [2, 4, 5, 5].map(Duration::from_secs));
     assert_eq!(STEADY.wait(u32::MAX, Some(0)), Duration::from_secs(5));
-    let doubling_past_any_duration = Backoff {
-        first: Duration::MAX,
-        longest: Duration::MAX,
-        jitter: false,
-    };
+    let doubling_past_any_duration = Backoff::new(Duration::MAX, Duration::MAX);
     assert_eq!(doubling_past_any_duration.wait(1, None), Duration::MAX);
 }
 
@@ -60,4 +52,18 @@ fn the_standard_waits_a_second_to_a_minute_jittered() {
             jitter: true,
         }
     );
+}
+
+#[test]
+fn a_backoff_made_new_is_not_jittered() {
+    let made = Backoff::new(Duration::from_secs(2), Duration::from_secs(5));
+    assert_eq!(
+        made,
+        Backoff {
+            first: Duration::from_secs(2),
+            longest: Duration::from_secs(5),
+            jitter: false,
+        }
+    );
+    assert_eq!(made.wait(1, Some(0)), Duration::from_secs(4));
 }
