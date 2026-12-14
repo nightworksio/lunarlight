@@ -92,6 +92,8 @@ mod preview;
 mod problem;
 mod revocation;
 mod sending;
+#[cfg(test)]
+mod tables;
 mod token;
 #[cfg(feature = "vendors")]
 pub mod vendors;

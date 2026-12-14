@@ -48,9 +48,9 @@ base64.workspace = true
 # The published keys an assertion is signed with in the tests.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ed25519", "rsa"] }
 # Every vector answered, and every wrong answer named at once, a clock that
-# stands still, random bytes the tests chose, and the header a request
-# carries.
-lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "vectors"] }
+# stands still, random bytes the tests chose, the header a request
+# carries, and the constants the twins read written into `tables.json`.
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "tables", "vectors"] }
 serde_json.workspace = true
 
 [lints]

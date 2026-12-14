@@ -13,10 +13,10 @@ use crate::token::MOST_ANSWER_BYTES;
 /// How deep an answer may nest. A token answer and a provider's metadata
 /// are flat objects of strings, numbers and lists; a member a service adds,
 /// such as RFC 9396's `authorization_details`, nests a few levels more.
-const MOST_DEPTH: usize = 16;
+pub(crate) const MOST_DEPTH: usize = 16;
 
 /// The longest error code a refusal is named by.
-const MOST_CODE: usize = 64;
+pub(crate) const MOST_CODE: usize = 64;
 
 /// The body of `response`, where it is no refusal and is not too long.
 ///
