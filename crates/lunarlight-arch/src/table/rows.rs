@@ -412,6 +412,9 @@ pub(super) const ROWS: &[Component] = &[
     // The files port kept in a bucket of S3's, or of any service that speaks
     // its API, through `aws`'s requests over any client.
     adapter("lunarlight-files-s3", Layer::Edges, "lunarlight-files"),
+    // The files port kept in a Cloudflare R2 bucket, through the binding a
+    // Worker has to it.
+    adapter("lunarlight-files-r2", Layer::Edges, "lunarlight-files"),
     // ActivityPub's documents, inbox checks and deliveries, over
     // `signature`'s `cavage`, which is an engine, so it stands above them.
     core("lunarlight-activitypub", Layer::Edges),

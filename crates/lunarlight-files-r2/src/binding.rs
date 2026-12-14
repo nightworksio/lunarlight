@@ -1,0 +1,151 @@
+//! R2, through its binding.
+
+use std::fmt;
+use std::future::Future;
+
+use js_sys::{Error, Promise, Uint8Array};
+use lunarlight_files::{ObjectFiles, Objects, ObjectsError};
+use send_wrapper::SendWrapper;
+use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+extern "C" {
+    #[derive(Clone)]
+    type Bucket;
+
+    #[wasm_bindgen(method, catch)]
+    async fn get(this: &Bucket, key: &str) -> Result<JsValue, JsValue>;
+
+    #[wasm_bindgen(method, catch)]
+    async fn head(this: &Bucket, key: &str) -> Result<JsValue, JsValue>;
+
+    #[wasm_bindgen(method, catch)]
+    async fn put(this: &Bucket, key: &str, value: &Uint8Array) -> Result<JsValue, JsValue>;
+
+    #[wasm_bindgen(method, catch)]
+    async fn delete(this: &Bucket, key: &str) -> Result<JsValue, JsValue>;
+
+    /// An object R2 answered with, its body not yet read.
+    type Held;
+
+    #[wasm_bindgen(method, getter)]
+    fn size(this: &Held) -> f64;
+
+    #[wasm_bindgen(method, getter)]
+    fn body(this: &Held) -> Stream;
+
+    #[wasm_bindgen(method, catch, js_name = arrayBuffer)]
+    async fn array_buffer(this: &Held) -> Result<JsValue, JsValue>;
+
+    /// The stream of an object's body.
+    type Stream;
+
+    #[wasm_bindgen(method)]
+    fn cancel(this: &Stream) -> Promise;
+}
+
+/// The files port kept in an R2 bucket, through the binding a Worker has
+/// to it.
+pub type R2Files = ObjectFiles<R2Objects>;
+
+/// The objects of a Cloudflare R2 bucket, through the binding a Worker has
+/// to it.
+pub struct R2Objects {
+    bucket: SendWrapper<Bucket>,
+}
+
+impl R2Objects {
+    /// The bucket that `binding` reaches, as the Worker's `env` holds it.
+    ///
+    /// It is used on the thread it was made on, which in a Worker is the
+    /// only one.
+    #[must_use]
+    pub fn new(binding: JsValue) -> Self {
+        Self {
+            bucket: SendWrapper::new(binding.unchecked_into()),
+        }
+    }
+}
+
+impl fmt::Debug for R2Objects {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("R2Objects").finish_non_exhaustive()
+    }
+}
+
+/// What R2 threw, in its words: what is no error says nothing, and may be
+/// anything, so nothing of it is told.
+fn thrown(threw: &JsValue) -> ObjectsError {
+    let said = threw.dyn_ref::<Error>().map(Error::message);
+    match said {
+        Some(said) => ObjectsError::refused(format_args!("R2 threw: {}", String::from(said))),
+        None => ObjectsError::refused("R2 threw what is no error"),
+    }
+}
+
+/// Whether R2 answered an object, rather than `null` for none.
+fn answered(value: &JsValue) -> bool {
+    !value.is_null() && !value.is_undefined()
+}
+
+impl Objects for R2Objects {
+    fn get(
+        &self,
+        key: &str,
+        most: u64,
+    ) -> impl Future<Output = Result<Option<Vec<u8>>, ObjectsError>> + Send {
+        let (bucket, key) = (self.bucket.clone(), key.to_owned());
+        SendWrapper::new(async move {
+            let held = bucket.get(&key).await.map_err(|threw| thrown(&threw))?;
+            if !answered(&held) {
+                return Ok(None);
+            }
+            let held: Held = held.unchecked_into();
+            // A whole number is written without a point, so the size reads
+            // as the integer it is, with no cast that could round it.
+            let size: Option<u64> = held.size().to_string().parse().ok();
+            if size.is_none_or(|size| size > most) {
+                // What is left of the body is not wanted: the stream is let
+                // go of, unread.
+                drop(held.body().cancel());
+                return Err(ObjectsError::too_large(most));
+            }
+            let buffer = held.array_buffer().await.map_err(|threw| thrown(&threw))?;
+            let bytes = Uint8Array::new(&buffer).to_vec();
+            if u64::try_from(bytes.len()).is_ok_and(|length| length <= most) {
+                Ok(Some(bytes))
+            } else {
+                Err(ObjectsError::too_large(most))
+            }
+        })
+    }
+
+    fn exists(&self, key: &str) -> impl Future<Output = Result<bool, ObjectsError>> + Send {
+        let (bucket, key) = (self.bucket.clone(), key.to_owned());
+        SendWrapper::new(async move {
+            let held = bucket.head(&key).await.map_err(|threw| thrown(&threw))?;
+            Ok(answered(&held))
+        })
+    }
+
+    fn put(
+        &self,
+        key: &str,
+        contents: Vec<u8>,
+    ) -> impl Future<Output = Result<(), ObjectsError>> + Send {
+        let (bucket, key) = (self.bucket.clone(), key.to_owned());
+        SendWrapper::new(async move {
+            let value = Uint8Array::from(contents.as_slice());
+            bucket.put(&key, &value).await.map_err(|threw| thrown(&threw))?;
+            Ok(())
+        })
+    }
+
+    fn delete(&self, key: &str) -> impl Future<Output = Result<(), ObjectsError>> + Send {
+        let (bucket, key) = (self.bucket.clone(), key.to_owned());
+        SendWrapper::new(async move {
+            bucket.delete(&key).await.map_err(|threw| thrown(&threw))?;
+            Ok(())
+        })
+    }
+}

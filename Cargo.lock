@@ -1723,6 +1723,7 @@ dependencies = [
  "lunarlight-facts",
  "lunarlight-feed",
  "lunarlight-files",
+ "lunarlight-files-r2",
  "lunarlight-files-s3",
  "lunarlight-files-std",
  "lunarlight-forge",
@@ -2320,6 +2321,18 @@ dependencies = [
  "lunarlight-testkit",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-files-r2"
+version = "0.0.0"
+dependencies = [
+ "js-sys",
+ "lunarlight-files",
+ "lunarlight-testkit",
+ "send_wrapper",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
 ]
 
 [[package]]

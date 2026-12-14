@@ -1,0 +1,39 @@
+[package]
+name = "lunarlight-files-r2"
+description = "The files port over a Cloudflare R2 bucket, through the binding a Worker has to it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# What the test runs inside workerd: a module of its own, with the suite in it.
+[[example]]
+name = "r2_worker"
+crate-type = ["cdylib"]
+
+[dependencies]
+# The port and the files kept in a store of objects.
+lunarlight-files.workspace = true
+
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+js-sys.workspace = true
+send_wrapper.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+# The suite every implementation of the files port passes, inside workerd,
+# and the test that runs it there.
+[dev-dependencies]
+lunarlight-testkit = { workspace = true, features = ["files"] }
+
+# wasm-bindgen writes each `async fn` of an imported JavaScript API as a
+# call through `wasm_bindgen_futures::JsFuture`, so the crate needs it
+# though its source never names it.
+[package.metadata.cargo-machete]
+ignored = ["wasm-bindgen-futures"]
+
+[lints]
+workspace = true

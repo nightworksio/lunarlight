@@ -62,6 +62,7 @@ lunarlight-egress-workers = { path = "crates/lunarlight-egress-workers" }
 lunarlight-facts = { path = "crates/lunarlight-facts" }
 lunarlight-feed = { path = "crates/lunarlight-feed" }
 lunarlight-files = { path = "crates/lunarlight-files" }
+lunarlight-files-r2 = { path = "crates/lunarlight-files-r2" }
 lunarlight-files-s3 = { path = "crates/lunarlight-files-s3" }
 lunarlight-files-std = { path = "crates/lunarlight-files-std" }
 lunarlight-forge = { path = "crates/lunarlight-forge" }

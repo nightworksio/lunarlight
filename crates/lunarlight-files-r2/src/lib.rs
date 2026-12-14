@@ -1,0 +1,21 @@
+//! Layer 3, edges, runtime adapter: the files port over a Cloudflare R2
+//! bucket.
+//!
+//! [`R2Objects`] is `lunarlight-files`' `Objects` over the binding a Worker
+//! has to its bucket, and [`R2Files`] the files port kept in it, each
+//! directory a marker, as `ObjectFiles` keeps them. It exists on
+//! `wasm32-unknown-unknown`, beside the JavaScript host that has the
+//! binding: anywhere else this crate is empty. A program that reaches R2
+//! from elsewhere speaks its S3 API, through `lunarlight-files-s3`.
+//!
+//! A read asks R2 for the object and reads its size before its body, so an
+//! object larger than the read's bound is refused unread. A write is one
+//! `put`, which R2 keeps whole or not at all.
+
+#![forbid(unsafe_code)]
+
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+mod binding;
+
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub use binding::{R2Files, R2Objects};

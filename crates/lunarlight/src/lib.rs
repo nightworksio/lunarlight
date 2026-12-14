@@ -307,3 +307,6 @@ pub use lunarlight_files_std as files_std;
 
 #[cfg(feature = "files-s3")]
 pub use lunarlight_files_s3 as files_s3;
+
+#[cfg(feature = "files-r2")]
+pub use lunarlight_files_r2 as files_r2;

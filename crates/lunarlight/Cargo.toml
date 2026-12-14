@@ -39,6 +39,7 @@ default = [
   "store-sqlite",
   "files-std",
   "files-s3",
+  "files-r2",
 ]
 # A layer turns on its core crates. The layers below come in only as those
 # crates name them, and an adapter only by its own feature.
@@ -173,6 +174,7 @@ forge = ["dep:lunarlight-forge"]
 files = ["dep:lunarlight-files"]
 files-std = ["dep:lunarlight-files-std"]
 files-s3 = ["dep:lunarlight-files-s3"]
+files-r2 = ["dep:lunarlight-files-r2"]
 gateway = ["dep:lunarlight-gateway"]
 gitconfig = ["dep:lunarlight-gitconfig"]
 glob = ["dep:lunarlight-glob"]
@@ -345,6 +347,7 @@ lunarlight-forge = { workspace = true, optional = true }
 lunarlight-files = { workspace = true, optional = true }
 lunarlight-files-std = { workspace = true, optional = true }
 lunarlight-files-s3 = { workspace = true, optional = true }
+lunarlight-files-r2 = { workspace = true, optional = true }
 lunarlight-gateway = { workspace = true, optional = true }
 lunarlight-gitconfig = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
