@@ -330,7 +330,10 @@ mod migrator {
         let runner = Migrator::new(&sqlite, leases, &timer, "web-1");
         assert_eq!(
             runner.run(&list(&[NOTES])).await,
-            Err(MigrationError::Unreached(away))
+            Err(MigrationError::Unreached {
+                error: away,
+                ran: Box::default()
+            })
         );
         assert_eq!(tables(&sqlite).await, Vec::<String>::new());
     }
@@ -350,7 +353,8 @@ mod migrator {
             refused,
             MigrationError::Changed {
                 version: 1,
-                name: "notes".to_owned()
+                name: "notes".to_owned(),
+                ran: Box::default(),
             }
         );
         assert!(refused.to_string().contains("\"notes\""), "{refused}");
@@ -512,6 +516,8 @@ mod migrator {
             panic!("not failed and rolled back: {failed:?}");
         };
         assert_eq!(name, "tags");
+        // It names the one that ran before it in this run, which is kept.
+        assert_eq!(failed.ran(), applied(&[(1, "notes")]));
         assert_eq!(tables(&sqlite).await, ["notes"]);
         assert_eq!(recorded(&sqlite).await, [(1, "done".to_owned())]);
         let entries = runner.status(&list(&[NOTES, BROKEN, LINKS])).await.unwrap();
@@ -541,6 +547,7 @@ mod migrator {
             ),
             "{failed:?}"
         );
+        assert_eq!(failed.ran(), applied(&[(1, "notes")]));
         assert_eq!(
             recorded(&sqlite).await,
             [(1, "done".to_owned()), (2, "started".to_owned())]
@@ -552,7 +559,8 @@ mod migrator {
             runner.run(&mended).await,
             Err(MigrationError::Unfinished {
                 version: 2,
-                name: "tags".to_owned()
+                name: "tags".to_owned(),
+                ran: Box::default(),
             })
         );
         assert_eq!(runner.repair(&mended, 2, Repair::Undone).await, Ok(true));
@@ -609,12 +617,12 @@ mod migrator {
             Database::new(&sqlite).change(row, ()).await.unwrap();
             assert_eq!(
                 runner.run(&list(&[NOTES])).await,
-                Err(MigrationError::Foreign),
+                Err(MigrationError::Foreign { ran: Box::default() }),
                 "{row}"
             );
             assert_eq!(
                 runner.status(&list(&[NOTES])).await,
-                Err(MigrationError::Foreign),
+                Err(MigrationError::Foreign { ran: Box::default() }),
                 "{row}"
             );
         }

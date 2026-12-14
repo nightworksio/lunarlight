@@ -87,7 +87,8 @@ fn a_migration_changed_after_it_ran_is_told_by_its_text_or_its_name() {
         entries.first().and_then(|entry| refusal(entry, true)),
         Some(MigrationError::Changed {
             version: 1,
-            name: "notes".to_owned()
+            name: "notes".to_owned(),
+            ran: Box::default(),
         })
     );
 }
@@ -156,7 +157,8 @@ fn a_migration_begun_and_not_finished_is_unfinished_whatever_its_text() {
         entries.first().and_then(|entry| refusal(entry, true)),
         Some(MigrationError::Unfinished {
             version: 1,
-            name: "notes".to_owned()
+            name: "notes".to_owned(),
+            ran: Box::default(),
         })
     );
 }
@@ -168,6 +170,7 @@ fn a_failed_write_is_settled_by_what_the_record_holds() {
     let unfinished = Err(MigrationError::Unfinished {
         version: 1,
         name: "notes".to_owned(),
+        ran: Box::default(),
     });
     assert_eq!(settled(&row(&migrations, 1, DONE), notes, true), Ok(true));
     assert_eq!(settled(&row(&migrations, 1, DONE), notes, false), Ok(false));
@@ -183,7 +186,8 @@ fn a_failed_write_is_settled_by_what_the_record_holds() {
         settled(&other, notes, true),
         Err(MigrationError::Changed {
             version: 1,
-            name: "notes".to_owned()
+            name: "notes".to_owned(),
+            ran: Box::default(),
         })
     );
     let mut renamed = row(&migrations, 1, DONE);
@@ -194,7 +198,7 @@ fn a_failed_write_is_settled_by_what_the_record_holds() {
     ));
     assert_eq!(
         settled(&row(&migrations, 1, "odd"), notes, true),
-        Err(MigrationError::Foreign)
+        Err(MigrationError::Foreign { ran: Box::default() })
     );
 }
 
@@ -203,7 +207,7 @@ fn a_row_in_another_state_records_no_migration() {
     let migrations = list();
     assert_eq!(
         planned(&migrations, &[row(&migrations, 1, "odd")]),
-        Err(MigrationError::Foreign)
+        Err(MigrationError::Foreign { ran: Box::default() })
     );
 }
 
@@ -263,7 +267,7 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
     let (name, version) = ("notes".to_owned(), 3);
     for (error, kind, said) in [
         (
-            MigrationError::Foreign,
+            MigrationError::Foreign { ran: Box::default() },
             "foreign",
             "the table moth_migrations holds a row that records no migration".to_owned(),
         ),
@@ -285,7 +289,7 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
             "the lease's key holds something other than a lease".to_owned(),
         ),
         (
-            MigrationError::LeaseLost,
+            MigrationError::LeaseLost { ran: Box::default() },
             "lease_lost",
             "the lease on these migrations was taken over while they ran; those that ran are recorded".to_owned(),
         ),
@@ -293,6 +297,7 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
             MigrationError::Changed {
                 version,
                 name: name.clone(),
+                ran: Box::default(),
             },
             "changed",
             "migration 3, \"notes\", was changed after it ran; add a migration in place of changing one that ran".to_owned(),
@@ -317,6 +322,7 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
             MigrationError::Unfinished {
                 version,
                 name: name.clone(),
+                ran: Box::default(),
             },
             "unfinished",
             "migration 3, \"notes\", was begun and did not finish; look at what it left, and repair it as undone or done".to_owned(),
@@ -347,7 +353,10 @@ fn an_error_of_the_store_is_said_and_is_the_source() {
     let (name, version) = ("notes".to_owned(), 3);
     for (error, kind, said) in [
         (
-            MigrationError::Unreached(away.clone()),
+            MigrationError::Unreached {
+                error: away.clone(),
+                ran: Box::default(),
+            },
             "unreached",
             format!(
                 "the record of the migrations, or their lease, could not be read or written: {away}"
@@ -359,6 +368,7 @@ fn an_error_of_the_store_is_said_and_is_the_source() {
                 name: name.clone(),
                 rolled_back: true,
                 error: away.clone(),
+                ran: Box::default(),
             },
             "failed",
             format!("migration 3, \"notes\", failed, and nothing of it was kept: {away}"),
@@ -369,6 +379,7 @@ fn an_error_of_the_store_is_said_and_is_the_source() {
                 name,
                 rolled_back: false,
                 error: away.clone(),
+                ran: Box::default(),
             },
             "failed",
             format!(
@@ -398,4 +409,63 @@ fn a_layout_that_could_not_be_made_is_the_source() {
         error.source().map(ToString::to_string),
         Some(layout.to_string())
     );
+}
+
+#[test]
+fn each_kind_that_stops_a_run_midway_names_what_ran_before_it() {
+    let before = vec![Applied {
+        version: 1,
+        name: "notes".to_owned(),
+    }];
+    let (name, version, ran): (_, _, Box<[Applied]>) = ("tags".to_owned(), 2, Box::default());
+    let away = StoreError::unavailable("no answer in 5s");
+    for error in [
+        unreached(away.clone()),
+        foreign(),
+        MigrationError::LeaseLost { ran: Box::default() },
+        MigrationError::Changed {
+            version,
+            name: name.clone(),
+            ran: ran.clone(),
+        },
+        MigrationError::Unfinished {
+            version,
+            name: name.clone(),
+            ran: ran.clone(),
+        },
+        MigrationError::Failed {
+            version,
+            name: name.clone(),
+            rolled_back: true,
+            error: away,
+            ran,
+        },
+    ] {
+        assert_eq!(error.ran(), Vec::<Applied>::new(), "{error:?}");
+        let kind = error.kind();
+        let stopped = error.clone().after(before.clone());
+        assert_eq!(stopped.ran(), before, "{kind}");
+        assert_eq!(stopped.kind(), kind);
+        // What it says is its own: the migrations it ran are its fields'.
+        assert_eq!(stopped.to_string(), error.to_string());
+    }
+    // A kind that stops a run before its first migration ran none.
+    for error in [
+        MigrationError::Layout(MigrateError::Foreign),
+        MigrationError::Busy { holder: None },
+        MigrationError::LeaseForeign,
+        MigrationError::Unlisted {
+            version,
+            name: name.clone(),
+        },
+        MigrationError::OutOfOrder {
+            version,
+            name: name.clone(),
+        },
+        MigrationError::Control { version, name },
+        MigrationError::Missing { version },
+    ] {
+        assert_eq!(error.clone().after(before.clone()), error);
+        assert_eq!(error.ran(), Vec::<Applied>::new());
+    }
 }

@@ -82,7 +82,7 @@ impl Explain for MigrationError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::Layout(fault) => return stored(code, fault, self),
-            Self::Unreached(fault) => return stored(code, fault, self),
+            Self::Unreached { error: fault, .. } => return stored(code, fault, self),
             Self::Busy { .. } => (
                 "Another runner held the migrations' lease for longer than this one waits.",
                 "Start it again once the other has finished, or give it more patience.",
@@ -91,7 +91,7 @@ impl Explain for MigrationError {
                 "The migrations' lease is kept where something else is.",
                 "Keep the leases under a key of their own.",
             ),
-            Self::LeaseLost => (
+            Self::LeaseLost { .. } => (
                 "The migrations' lease was taken over while they ran.",
                 "Start it again, each lease living longer than the longest migration runs.",
             ),
@@ -103,7 +103,7 @@ impl Explain for MigrationError {
                 "A migration was begun and did not finish.",
                 "Look at what it left, and repair it as undone or done.",
             ),
-            Self::Foreign => (
+            Self::Foreign { .. } => (
                 "The record of the migrations that ran holds a row that is not one.",
                 "Check that this is the right database, and give the program one of its own.",
             ),
@@ -173,7 +173,10 @@ mod tests {
         let store = fault.explain(FAILED);
         for problem in [
             assert_explained(&SqlError::Store(fault.clone())),
-            assert_explained(&MigrationError::Unreached(fault)),
+            assert_explained(&MigrationError::Unreached {
+                error: fault,
+                ran: Box::default(),
+            }),
         ] {
             assert_eq!(problem.what(), store.what());
             assert_eq!(problem.todo(), store.todo());
@@ -203,16 +206,17 @@ mod tests {
     fn each_run_that_failed_explains_itself() {
         let (version, name) = (1, "notes".to_owned());
         for error in [
-            MigrationError::Foreign,
+            MigrationError::Foreign { ran: Box::default() },
             MigrationError::Busy {
                 holder: Some("web-2".to_owned()),
             },
             MigrationError::Busy { holder: None },
             MigrationError::LeaseForeign,
-            MigrationError::LeaseLost,
+            MigrationError::LeaseLost { ran: Box::default() },
             MigrationError::Changed {
                 version,
                 name: name.clone(),
+                ran: Box::default(),
             },
             MigrationError::Unlisted {
                 version,
@@ -225,6 +229,7 @@ mod tests {
             MigrationError::Unfinished {
                 version,
                 name: name.clone(),
+                ran: Box::default(),
             },
             MigrationError::Control {
                 version,
@@ -235,6 +240,7 @@ mod tests {
                 name,
                 rolled_back: true,
                 error: StoreError::refused("no such table: nowhere"),
+                ran: Box::default(),
             },
             MigrationError::Missing { version: 9 },
         ] {

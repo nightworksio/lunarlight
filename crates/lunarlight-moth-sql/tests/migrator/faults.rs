@@ -75,7 +75,10 @@ async fn a_record_that_cannot_be_made_read_or_written_stops_the_run() {
         repairer
             .repair(&list(&[NOTES, TAGS]), 2, Repair::Done)
             .await,
-        Err(MigrationError::Unreached(away.clone()))
+        Err(MigrationError::Unreached {
+            error: away.clone(),
+            ran: Box::default()
+        })
     );
     let failing = Failing {
         sqlite: &sqlite,
@@ -150,7 +153,9 @@ async fn a_runner_whose_lease_was_taken_over_stops() {
     let runner = migrator(&meddling, &sqlite, &timer, "web-1");
     assert_eq!(
         runner.run(&list(&[NOTES, TAGS])).await,
-        Err(MigrationError::LeaseLost)
+        Err(MigrationError::LeaseLost {
+            ran: applied(&[(1, "notes")]).into()
+        })
     );
     assert_eq!(recorded(&sqlite).await, [(1, "done".to_owned())]);
     assert_eq!(tables(&sqlite).await, ["notes"]);
@@ -283,11 +288,33 @@ async fn a_lease_that_cannot_be_renewed_stops_the_run_and_is_let_go() {
     let runner = Migrator::new(&sqlite, leases, &timer, "web-1");
     assert_eq!(
         runner.run(&list(&[NOTES])).await,
-        Err(MigrationError::Unreached(StoreError::unavailable(
-            "the connection broke"
-        )))
+        Err(MigrationError::Unreached {
+            error: StoreError::unavailable("the connection broke"),
+            ran: Box::default()
+        })
     );
     assert_eq!(tables(&sqlite).await, Vec::<String>::new());
+    assert!(free(&sqlite, &timer).await, "the lease was let go");
+    // The third renews it again, after the first migration ran, which the
+    // error names and the record keeps.
+    let (sqlite, timer) = (database().await, Passing::default());
+    let contested = Contested::new(&sqlite, &timer, false, Some(3));
+    let leases = Leases::new(
+        &contested,
+        &timer.clock,
+        vec!["migrations".to_owned()],
+        LIFETIME,
+    )
+    .unwrap();
+    let runner = Migrator::new(&sqlite, leases, &timer, "web-1");
+    assert_eq!(
+        runner.run(&list(&[NOTES, TAGS])).await,
+        Err(MigrationError::Unreached {
+            error: StoreError::unavailable("the connection broke"),
+            ran: applied(&[(1, "notes")]).into()
+        })
+    );
+    assert_eq!(tables(&sqlite).await, ["notes"]);
     assert!(free(&sqlite, &timer).await, "the lease was let go");
 }
 
@@ -336,6 +363,7 @@ async fn a_migration_recorded_by_another_runner_first_is_read_from_its_record() 
     let unfinished = Err(MigrationError::Unfinished {
         version: 1,
         name: "notes".to_owned(),
+        ran: Box::default(),
     });
     let done = Ok(Migrated {
         ran: applied(&[(1, "notes"), (2, "tags")]),
@@ -437,7 +465,8 @@ async fn a_migration_kept_whose_answer_was_lost_is_read_from_its_record() {
         runner.run(&list(&[NOTES, TAGS])).await,
         Err(MigrationError::Unfinished {
             version: 1,
-            name: "notes".to_owned()
+            name: "notes".to_owned(),
+            ran: Box::default(),
         })
     );
     assert_eq!(recorded(&sqlite).await, [(1, "started".to_owned())]);
