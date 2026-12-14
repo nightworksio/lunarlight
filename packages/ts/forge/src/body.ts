@@ -1,7 +1,7 @@
 // A body as the Rust crate writes one: JSON, each object's members in the order of their keys'
 // bytes, with no space between them.
 
-import { byBytes } from '@nightworksio/lunarlight-bytes';
+import { byBytes, isList } from '@nightworksio/lunarlight-bytes';
 import { quoted } from '@nightworksio/lunarlight-json';
 
 /** A value of a body: a text, a number, a bool, `null`, a list of values, or an object of them. */
@@ -34,9 +34,4 @@ function valueOf(held: Sent): string {
         return `[${held.map(valueOf).join(',')}]`;
     }
     return bodyOf(held);
-}
-
-/** Whether `held` is a list, which `Array.isArray` does not narrow a read-only one to. */
-function isList(held: readonly Sent[] | Members): held is readonly Sent[] {
-    return Array.isArray(held);
 }
