@@ -31,6 +31,11 @@ export class Secret {
      */
     readonly name: string | undefined;
 
+    /**
+     * The secret `name` where there is a name, and one with no name where there is none, whose
+     * value is `value`, as the Rust crate's `Secret::named_if` makes one. A value made from another
+     * secret keeps that secret's name this way, so whatever shows it names the secret it came from.
+     */
     constructor(value: string, name?: string) {
         this.#value = value;
         this.name = name;

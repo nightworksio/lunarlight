@@ -19,6 +19,10 @@ export class SecretBytes {
      */
     readonly name: string | undefined;
 
+    /**
+     * The secret `name` where there is a name, and one with no name where there is none, whose
+     * bytes are a copy of `value`, as the Rust crate's `Secret::named_if` makes one.
+     */
     constructor(value: Uint8Array, name?: string) {
         // A copy: `slice` of a Node `Buffer` is a view of the caller's memory.
         this.#value = new Uint8Array(value);

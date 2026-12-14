@@ -36,7 +36,7 @@ export function answer(input: Fields): unknown {
 function shown({ value, name, around }: Fields): unknown {
     const given = text(value);
     const named = optional(name);
-    const secret = named === undefined ? Secret.of(given) : Secret.named(named, given);
+    const secret = new Secret(given, named);
     const [before = '', after = ''] = list(around).map(text);
     const held = SecretText.of(before).andSecret(secret).and(after);
     const shown = [

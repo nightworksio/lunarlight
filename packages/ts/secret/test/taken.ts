@@ -15,7 +15,7 @@ export function takenOut({ text: said, secrets, named }: Fields): string {
     const known = list(secrets).map((secret) => {
         const { value, name } = fields(secret, ['value', 'name']);
         const given = optional(name);
-        return given === undefined ? Secret.of(text(value)) : Secret.named(given, text(value));
+        return new Secret(text(value), given);
     });
     return withoutSecrets(text(said), known, (secret) => (named ? secret.redacted() : REDACTED));
 }
