@@ -8,9 +8,8 @@
 
 use std::fmt;
 
-use serde_json::Value;
-
 use crate::algorithm::Algorithm;
+use crate::jwk::quoted;
 
 /// What one claim holds.
 #[derive(Clone, PartialEq, Eq)]
@@ -93,14 +92,6 @@ pub fn jwt_header(algorithm: Algorithm, key_id: Option<&str>) -> Option<String> 
     let mut members = vec![("alg", quoted(algorithm.jws()?)), ("typ", quoted("JWT"))];
     members.extend(key_id.map(|key_id| ("kid", quoted(key_id))));
     Some(object(members))
-}
-
-/// `text` as a JSON string. `serde_json` escapes a string as
-/// `JSON.stringify` does: `"` and `\`, the controls `\b`, `\t`, `\n`,
-/// `\f` and `\r` by their letters, every other control below a space as
-/// `\u00XX` in lower case, and nothing else, `/` and DEL included.
-fn quoted(text: &str) -> String {
-    Value::String(text.to_owned()).to_string()
 }
 
 /// The JSON object of `members`, each a name and a value written already,

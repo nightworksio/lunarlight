@@ -455,8 +455,11 @@ impl<'a> IntoIterator for &'a JwkSet {
     }
 }
 
-/// `text` as a JSON string, quoted and escaped as JSON writes it.
-fn quoted(text: &str) -> String {
+/// `text` as a JSON string. `serde_json` escapes a string as
+/// `JSON.stringify` does: `"` and `\`, the controls `\b`, `\t`, `\n`,
+/// `\f` and `\r` by their letters, every other control below a space as
+/// `\u00XX` in lower case, and nothing else, `/` and DEL included.
+pub(crate) fn quoted(text: &str) -> String {
     Value::String(text.to_owned()).to_string()
 }
 
