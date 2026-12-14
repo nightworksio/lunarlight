@@ -59,10 +59,7 @@ mod runner {
 
     fn known(given: &Value) -> Secret<String> {
         let value = given["value"].as_str().unwrap();
-        match given["name"].as_str() {
-            Some(name) => Secret::named(name, value),
-            None => Secret::new(value),
-        }
+        Secret::named_if(given["name"].as_str(), value)
     }
 
     fn redactor(rules: &Value) -> Result<Redactor, RuleError> {
