@@ -1,0 +1,167 @@
+//! Bearer tokens, checked by `lunarlight-token`.
+//!
+//! A client that is not a browser, a script or another service, signs in
+//! by the token it carries in its `Authorization`, as RFC 6750 has it.
+//! The token is one of `lunarlight-token`'s, made for one purpose under a
+//! key the application holds, so a token is checked without the store,
+//! and one made for another purpose, a magic link's, opens nothing here.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use http::HeaderMap;
+use http::header::AUTHORIZATION;
+use lunarlight_clock::Clock;
+use lunarlight_crypto::Verifier;
+use lunarlight_http::{Authorization, Headers};
+use lunarlight_moth::{Extract, Incoming};
+use lunarlight_token::{Claims, Expect, Keys, Kind, LEEWAY};
+
+use crate::refused::AuthRefusal;
+
+/// How bearer tokens are checked: the keys they are read under, and the
+/// purpose they are made for.
+#[derive(Debug, Clone)]
+pub struct Bearers {
+    keys: Keys,
+    purpose: String,
+    leeway: Duration,
+}
+
+impl Bearers {
+    /// Bearer tokens made for `purpose`, such as `api`, read under `keys`,
+    /// with `lunarlight-token`'s leeway for a clock that is off.
+    #[must_use]
+    pub fn new(keys: Keys, purpose: &str) -> Self {
+        Self {
+            keys,
+            purpose: purpose.to_owned(),
+            leeway: LEEWAY,
+        }
+    }
+
+    /// Bearer tokens read with `leeway` either side of their times.
+    #[must_use]
+    pub const fn leeway(mut self, leeway: Duration) -> Self {
+        self.leeway = leeway;
+        self
+    }
+
+    /// The bearer token the request's `headers` carry, checked through
+    /// `verifier` at the time `clock` reads.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthRefusal::NoBearer`] where they carry no `Authorization`, or
+    /// credentials of another scheme; [`AuthRefusal::Bearer`] where the
+    /// `Authorization` cannot be read, is there twice, is of the `Bearer`
+    /// scheme with no token, or carries a token `lunarlight-token`
+    /// refuses; and [`AuthRefusal::Setting`] where the
+    /// purpose is none a token carries or the verifier could not check
+    /// with a key.
+    pub async fn check<V, C>(
+        &self,
+        verifier: &V,
+        clock: &C,
+        headers: &HeaderMap,
+    ) -> Result<Bearer, AuthRefusal>
+    where
+        V: Verifier + ?Sized,
+        C: Clock + ?Sized,
+    {
+        let unread = || AuthRefusal::Bearer {
+            reason: Kind::Malformed,
+        };
+        let Some(authorization) = Authorization::read(&Headers::from(headers)) else {
+            return Err(if headers.contains_key(AUTHORIZATION) {
+                unread()
+            } else {
+                AuthRefusal::NoBearer
+            });
+        };
+        // Credentials of another scheme are no bearer token, which is asked
+        // for; the `Bearer` scheme with no token in it is one unread.
+        let token = match authorization.bearer() {
+            Some(token) => token,
+            None if authorization.is("Bearer") => return Err(unread()),
+            None => return Err(AuthRefusal::NoBearer),
+        };
+        let expect = Expect::new(&self.purpose).leeway(self.leeway);
+        match self
+            .keys
+            .read(verifier, clock, token.expose(), &expect)
+            .await
+        {
+            Ok(claims) => Ok(Bearer { claims }),
+            Err(error) if error.reason().refused() => Err(AuthRefusal::Bearer {
+                reason: error.reason(),
+            }),
+            Err(_) => Err(AuthRefusal::Setting {
+                what: "bearer token's keys",
+            }),
+        }
+    }
+
+    /// The bearer token a request carries put beside it, for the
+    /// extractor a handler takes it by: its [`Bearer`], or why it was
+    /// refused. A request that carries no `Authorization` is left as it
+    /// is.
+    ///
+    /// The pipeline, or a host, admits each request so before the
+    /// application answers it: an extractor does not wait for a verifier.
+    pub async fn admit<V, C, B>(&self, verifier: &V, clock: &C, request: &mut http::Request<B>)
+    where
+        V: Verifier + ?Sized,
+        C: Clock + ?Sized,
+    {
+        if !request.headers().contains_key(AUTHORIZATION) {
+            return;
+        }
+        let checked = self.check(verifier, clock, request.headers()).await;
+        request.extensions_mut().insert(Carried(checked));
+    }
+}
+
+/// A bearer token a request carried, checked: what it claims.
+///
+/// A handler takes it as an argument, and a request whose token was not
+/// taken, or that carries none, is answered with the refusal in the
+/// handler's place.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Bearer {
+    claims: Claims,
+}
+
+impl Bearer {
+    /// What the token claims: its purpose, its times, its subject and its
+    /// hash.
+    #[must_use]
+    pub const fn claims(&self) -> &Claims {
+        &self.claims
+    }
+
+    /// Whom the token is of, where it names someone.
+    #[must_use]
+    pub fn subject(&self) -> Option<&str> {
+        self.claims.subject()
+    }
+}
+
+/// What a request's bearer token was found to be, put beside the request
+/// by [`Bearers::admit`].
+#[derive(Debug, Clone)]
+struct Carried(Result<Bearer, AuthRefusal>);
+
+impl<C> Extract<C> for Bearer {
+    type Refused = AuthRefusal;
+
+    fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, AuthRefusal> {
+        match incoming.extensions().get::<Carried>() {
+            Some(Carried(checked)) => checked.clone(),
+            None => Err(AuthRefusal::NoBearer),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

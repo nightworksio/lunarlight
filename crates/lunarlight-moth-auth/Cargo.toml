@@ -9,5 +9,61 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+default = ["problem"]
+# Every refusal explains itself as a `lunarlight_problem::Problem` under the
+# application's code. On by default, as Moth's core is, since an application
+# answers each error as a problem; the crate of problems stays an optional
+# dependency, for an application that answers otherwise.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# The headers a request carries and the answer it is given, as Moth's core
+# holds them.
+http.workspace = true
+# The second a session and a sign-in are begun, used and ended at.
+lunarlight-clock.workspace = true
+# The port a token's, an ID token's and a passkey's signature is checked
+# through, and the keys a provider publishes.
+lunarlight-crypto.workspace = true
+# The cookies set and read back, a bearer token's `Authorization`, an
+# origin as a browser names it, a form's field decoded, and the port a
+# provider is reached through.
+lunarlight-http = { workspace = true, features = ["http"] }
+# What a session and a sign-in keep, written and read back with each key
+# once.
+lunarlight-json.workspace = true
+# The application, its extractors and the answers a handler returns.
+lunarlight-moth.workspace = true
+# Sign-in by OAuth: the state, the PKCE verifier, the code's exchange, a
+# device's sign-in and a token's revocation.
+lunarlight-oauth.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# The source of random bytes every id, state, nonce and challenge is drawn
+# from.
+lunarlight-rand.workspace = true
+# Every credential held so that nothing prints it.
+lunarlight-secret.workspace = true
+# The key-value store sessions and sign-ins are kept in.
+lunarlight-store.workspace = true
+# Bearer tokens, read under the application's keys, and the random tokens
+# and hashes sessions and sign-ins are kept by.
+lunarlight-token.workspace = true
+# Passkeys: their registration and sign-in ceremonies.
+lunarlight-webauthn.workspace = true
+# An `OpenID` provider's ID token, checked against the rules it is held to.
+lunarlight-webhook = { workspace = true, features = ["id-token"] }
+
+[dev-dependencies]
+# The moment the tests' clock starts at.
+jiff.workspace = true
+# Signatures made and checked in the tests: an ID token's in Ed25519, a
+# bearer token's in HMAC and the example passkey's in ECDSA.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519"] }
+# The store in memory whose next answer can fail, the clock a test moves,
+# random bytes drawn in order, a provider that answers as scripted, and
+# the check that a future may move to another thread.
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "store"] }
+
 [lints]
 workspace = true

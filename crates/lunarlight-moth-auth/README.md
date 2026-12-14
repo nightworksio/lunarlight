@@ -1,17 +1,78 @@
 # lunarlight-moth-auth
 
 Moth's auth: bearer tokens checked by `token`, sign-in by OAuth and
-OpenID Connect through `oauth` and `webhook`'s ID tokens, passkeys through
-`webauthn`, and sessions in a cookie of `http`'s, with a CSRF check on
-every request that changes something.
+`OpenID` Connect through `oauth` and `webhook`'s ID tokens, passkeys
+through `webauthn`, and sessions in a cookie of `http`'s, with a CSRF
+check on every request that changes something.
 
-Each is a component's work, wired into the pipeline here. A feature crate
-is a part an application may leave out, so it names `moth` and the
+Each is a component's work, wired into an application here. A feature
+crate is a part an application may leave out, so it names `moth` and the
 components and no other feature crate, builds for both wasm32 targets,
-and reaches no runtime. Its row in the architecture table lists no
-outside crate.
+and reaches no runtime. The one outside crate its row in the
+architecture table lists is `http`, whose headers it reads and whose
+answers it writes.
 
-The crate is empty: it is TODO's P10.15.
+## What is here
+
+- `Sessions`: a session in a cookie, `__Host-session` unless the
+  application names another, `Secure`, `HttpOnly` and `SameSite=Lax`.
+  The cookie holds an opaque id of 256 random bits, and the session is
+  kept in the application's `Kv` under the id's SHA-256. A sign-in
+  begins a session under a new id and ends the one the browser carried,
+  so an id planted before it, or copied, is not the one the person is
+  signed in under, and `Sessions::rotate` does the same for a session
+  whose rights change. A session is ended once it is left unused for
+  its idle time, or is older than its absolute lifetime.
+- `Csrf`: the check that a request which changes something was sent
+  from the application's own pages: the browser's `Sec-Fetch-Site` and
+  `Origin` first, and the synchronizer token of the session's forms for
+  a request that says neither.
+- `Bearers`: bearer tokens of `lunarlight-token`, made for a purpose
+  under the application's keys and checked without the store.
+- `Provider`: sign-in by OAuth and `OpenID` Connect, its state, its
+  PKCE verifier and its nonce kept in the store and answered once, its
+  ID token checked by `lunarlight-webhook`'s rules; a device's sign-in
+  (RFC 8628); and a token revoked once the person signs out.
+- `Passkeys`: registration and sign-in by passkey through
+  `lunarlight-webauthn`, each ceremony kept in the store and answered
+  once.
+- `AuthRefusal`: every refusal, its own kind with its own status,
+  answered with that status and, where a bearer token was asked for,
+  its challenge; with the `problem` feature, on by default, each
+  explains itself as a `lunarlight_problem::Problem` under a code of
+  the application's.
+
+## Mounted in an application
+
+An extractor reads what a request holds and does not wait, so what
+has to wait for the store or a verifier is done before the application
+answers: `Sessions::admit` and `Bearers::admit` put what a request
+carries beside it, and a handler takes it by the extractors here: a
+`Session`, a `MaybeSession` for a page anyone may see, a `Bearer`,
+`SameOrigin` for a request that changes something, and a `Callback`
+for the browser that comes back from a provider. A request that carries
+what was refused is answered with the refusal in the handler's place. A
+sign-in, a ceremony and a session's start are begun and finished in a
+handler, which awaits them with the ports the application's context
+holds.
+
+## What is kept, and where
+
+A sign-in by a provider, a device's sign-in and a passkey ceremony each
+keep what the browser is not given, in the store and never in a cookie,
+under a random token a cookie of its own names: `__Host-sign-in`,
+`__Host-device` and `__Host-passkey`. So what comes back is taken from
+the browser that began it alone, and once: a replayed answer finds
+nothing. Every record is kept below `PREFIX` unless the application
+names another prefix, under the SHA-256 of the token that names it.
+
+The store's `Kv` keeps a record until it is removed. A session or a
+flow whose time is up is removed when it is next presented; one never
+presented again stays until the application clears its prefix.
+
+Every secret is a `lunarlight_secret::Secret`, and no type here prints
+one: a cookie's value, a state, a verifier, a nonce, a code and a token
+are each shown redacted.
 
 ## Moth
 

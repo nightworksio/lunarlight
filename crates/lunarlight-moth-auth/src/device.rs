@@ -1,0 +1,277 @@
+//! Sign-in on a device that has no browser of its own (RFC 8628), through
+//! `lunarlight-oauth`.
+//!
+//! A television's page, a kiosk or a terminal shows a short code, and the
+//! person enters it at the provider on their phone. The application asks
+//! the provider for the codes, keeps the device code in the store under a
+//! token the page's cookie names, and shows the page the user code alone.
+//! The page then asks the application, again and again, whether the
+//! person has answered; the application asks the provider no more often
+//! than the provider allows, however often the page asks, and takes the
+//! flow once the provider answers with a token or a refusal, so that a
+//! device code is exchanged once.
+
+use std::time::Duration;
+
+use http::HeaderMap;
+use lunarlight_clock::{Clock, whole_second, whole_seconds};
+use lunarlight_crypto::{JwkSet, Verifier};
+use lunarlight_http::{Http, SetCookie};
+use lunarlight_json::New;
+use lunarlight_oauth as oauth;
+use lunarlight_rand::Random;
+use lunarlight_secret::Secret;
+use lunarlight_store::Kv;
+
+use crate::flow::Flow;
+use crate::kept::Record;
+use crate::provider::{Provider, SignedIn};
+use crate::refused::AuthRefusal;
+
+/// The cookie that names a device's sign-in in its page unless the
+/// application names another.
+pub const DEVICE_COOKIE: &str = "__Host-device";
+
+impl Provider {
+    /// It, naming a device's sign-in in its page by the cookie `name`.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthRefusal::Setting`] where `name` is not a token.
+    pub fn device_cookie(self, name: &str) -> Result<Self, AuthRefusal> {
+        Ok(Self {
+            device_flow: self.device_flow.cookie(name)?,
+            ..self
+        })
+    }
+
+    /// A device's sign-in begun: its codes asked of the provider's device
+    /// authorization endpoint through `http`, the device code kept in
+    /// `kv` until the codes' end under a token drawn from `random`, and
+    /// what the page shows, with the cookie that names the sign-in.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthRefusal::Setting`] where no device authorization endpoint is
+    /// named or it is not one a credential is sent to;
+    /// [`AuthRefusal::Unreachable`] and [`AuthRefusal::Exchange`] where it
+    /// answered with no codes; [`AuthRefusal::Unrandom`] where no token
+    /// could be drawn; and [`AuthRefusal::Store`] where the store did not
+    /// answer.
+    pub async fn begin_device<K, H, R, C>(
+        &self,
+        kv: &K,
+        http: &H,
+        random: &R,
+        clock: &C,
+    ) -> Result<DeviceBegun, AuthRefusal>
+    where
+        K: Kv + ?Sized,
+        H: Http + ?Sized,
+        R: Random + ?Sized,
+        C: Clock + ?Sized,
+    {
+        let setting = || AuthRefusal::Setting {
+            what: "provider's device authorization endpoint",
+        };
+        let endpoint = self.device_endpoint.as_deref().ok_or_else(setting)?;
+        let mut asked = oauth::DeviceAuthorization::new();
+        if let Some(scope) = self.asked_scope() {
+            asked = asked.scope(&scope);
+        }
+        let request = asked
+            .request(endpoint, &self.client)
+            .map_err(|_| setting())?;
+        let response = http
+            .send(request)
+            .await
+            .map_err(|_| AuthRefusal::Unreachable)?;
+        let device = oauth::Device::read(response).map_err(|error| AuthRefusal::Exchange {
+            reason: error.reason(),
+        })?;
+        let now = whole_second(clock.now());
+        let interval = whole_seconds(device.interval());
+        let (every, next) = (
+            interval.to_string(),
+            now.saturating_add(interval).to_string(),
+        );
+        let members = vec![
+            ("device_code", New::String(device.device_code().expose())),
+            ("interval", New::Number(&every)),
+            ("next", New::Number(&next)),
+        ];
+        let cookie = self
+            .device_flow
+            .begin(kv, random, clock, members, Some(device.expires_in()))
+            .await?;
+        Ok(DeviceBegun {
+            user_code: device.user_code().clone(),
+            verification_uri: device.verification_uri().to_owned(),
+            verification_uri_complete: device.verification_uri_complete().cloned(),
+            interval: device.interval(),
+            cookie,
+        })
+    }
+
+    /// Whether the person has answered the device's sign-in the page's
+    /// `headers` name: the provider's token endpoint asked through `http`,
+    /// unless the provider's interval has not passed since it was last
+    /// asked, and, once it answers with a token, the ID token checked
+    /// against `keys` through `verifier` at the time `clock` reads, as a
+    /// sign-in through the browser's is, but for its nonce, which a device
+    /// has none of.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthRefusal::NoFlow`] and [`AuthRefusal::FlowExpired`] where the
+    /// page names no device's sign-in that stands, answered already among
+    /// them; [`AuthRefusal::Denied`] where the person refused or the codes
+    /// ran out; [`AuthRefusal::Unreachable`] and [`AuthRefusal::Exchange`]
+    /// where the token endpoint answered with neither a token nor a wait;
+    /// [`AuthRefusal::NoIdToken`] and [`AuthRefusal::IdToken`] as
+    /// [`Provider::finish`] says; and [`AuthRefusal::Store`] where the
+    /// store did not answer.
+    pub async fn poll_device<K, H, V, C>(
+        &self,
+        kv: &K,
+        http: &H,
+        verifier: &V,
+        clock: &C,
+        headers: &HeaderMap,
+        keys: &JwkSet,
+    ) -> Result<Polled, AuthRefusal>
+    where
+        K: Kv + ?Sized,
+        H: Http + ?Sized,
+        V: Verifier,
+        C: Clock,
+    {
+        let held = self.device_flow.hold(kv, clock, headers).await?;
+        let (code, interval, next) = {
+            let record = Record::read(held.record()).ok_or(AuthRefusal::NoFlow)?;
+            (
+                Secret::new(record.text("device_code").ok_or(AuthRefusal::NoFlow)?.to_owned()),
+                record.number("interval").ok_or(AuthRefusal::NoFlow)?,
+                record.number("next").ok_or(AuthRefusal::NoFlow)?,
+            )
+        };
+        let seconds =
+            |seconds: i64| Duration::from_secs(u64::try_from(seconds).unwrap_or_default());
+        let mut polling = oauth::Polling::every(seconds(interval));
+        let now = whole_second(clock.now());
+        // A page that asks before the provider's interval has passed is
+        // told how much of it is left, and the provider is not asked.
+        if now < next {
+            return Ok(Polled::Pending {
+                interval: seconds(next.saturating_sub(now)),
+            });
+        }
+        let response = self
+            .sent(http, &oauth::Grant::device_code(code.clone()))
+            .await?;
+        let wait = match polling.read(response) {
+            Ok(None) => polling.interval(),
+            Err(error) if error.reason() == oauth::Reason::Busy => {
+                let waited = polling.timed_out();
+                error.retry_after().map_or(waited, |asked| asked.max(waited))
+            }
+            Ok(Some(token)) => {
+                Flow::end(kv, &held).await?;
+                let id_token = self
+                    .identified(verifier, clock, keys, &token, (None, None))
+                    .await?;
+                return Ok(Polled::SignedIn(SignedIn {
+                    token,
+                    id_token,
+                    cleared: self.device_flow.cleared()?,
+                }));
+            }
+            Err(error) => {
+                Flow::end(kv, &held).await?;
+                return Err(match error.reason() {
+                    oauth::Reason::Refused => AuthRefusal::Denied {
+                        code: error.code().map(str::to_owned),
+                    },
+                    reason => AuthRefusal::Exchange { reason },
+                });
+            }
+        };
+        let (every, next) = (
+            whole_seconds(polling.interval()).to_string(),
+            now.saturating_add(whole_seconds(wait)).to_string(),
+        );
+        let members = vec![
+            ("device_code", New::String(code.expose())),
+            ("interval", New::Number(&every)),
+            ("next", New::Number(&next)),
+        ];
+        Flow::rewrite(kv, held, members).await?;
+        Ok(Polled::Pending { interval: wait })
+    }
+}
+
+/// A device's sign-in begun: what its page shows the person, and the
+/// cookie that names the sign-in.
+///
+/// The device code is not here: it is kept in the store, and nobody sees
+/// it. The user code is a secret, as whoever enters it first signs the
+/// device in as themselves, and is shown to the person at the device
+/// alone.
+#[derive(Debug, Clone)]
+pub struct DeviceBegun {
+    user_code: Secret<String>,
+    verification_uri: String,
+    verification_uri_complete: Option<Secret<String>>,
+    interval: Duration,
+    cookie: SetCookie,
+}
+
+impl DeviceBegun {
+    /// The code the person enters at the verification URI.
+    #[must_use]
+    pub const fn user_code(&self) -> &Secret<String> {
+        &self.user_code
+    }
+
+    /// Where the person enters the code.
+    #[must_use]
+    pub fn verification_uri(&self) -> &str {
+        &self.verification_uri
+    }
+
+    /// Where the person goes with the code already in it, such as by a QR
+    /// code, where the provider gives one.
+    #[must_use]
+    pub const fn verification_uri_complete(&self) -> Option<&Secret<String>> {
+        self.verification_uri_complete.as_ref()
+    }
+
+    /// How long the page waits between two questions whether the person
+    /// has answered.
+    #[must_use]
+    pub const fn interval(&self) -> Duration {
+        self.interval
+    }
+
+    /// The cookie that names the sign-in in the page.
+    #[must_use]
+    pub const fn cookie(&self) -> &SetCookie {
+        &self.cookie
+    }
+}
+
+/// What a device's sign-in has come to.
+#[derive(Debug, Clone)]
+pub enum Polled {
+    /// The person has not answered yet: the page asks again after
+    /// `interval`, the provider's interval or what is left of it.
+    Pending {
+        /// How long the page waits before it asks again.
+        interval: Duration,
+    },
+    /// The person answered, and is signed in.
+    SignedIn(SignedIn),
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,177 @@
+//! What this crate keeps in the application's key-value store, where, and
+//! how it is read back.
+//!
+//! Everything is kept under the SHA-256 of the token that names it, never
+//! under the token: a copy of the store, or a log of its keys, names no
+//! session and opens no sign-in. Each record is a JSON object, written by
+//! `lunarlight-json` and read back with every key once.
+
+use lunarlight_json::{Document, Options, Value, parse_unique};
+use lunarlight_store::{Kv, Stamped, Versionstamp};
+use lunarlight_token::Hash;
+
+use crate::refused::{AuthRefusal, stored};
+
+/// How many times a record is read again to remove it, where another
+/// request wrote it between the read and the removal: a session touched
+/// by a request beside the one that ends it.
+const TRIES: usize = 3;
+
+/// The part of the store one kind of record is kept in: the application's
+/// prefix, then the kind.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Place {
+    prefix: String,
+    kind: &'static str,
+}
+
+impl Place {
+    /// Where records of `kind` are kept below `prefix`.
+    pub(crate) fn new(prefix: &str, kind: &'static str) -> Self {
+        Self {
+            prefix: prefix.to_owned(),
+            kind,
+        }
+    }
+
+    /// The same kind, below `prefix`.
+    pub(crate) fn below(&self, prefix: &str) -> Self {
+        Self::new(prefix, self.kind)
+    }
+
+    /// The key of the record `token` names: the prefix, the kind, and the
+    /// token's SHA-256 in hex.
+    pub(crate) fn key(&self, token: &str) -> Vec<String> {
+        vec![
+            self.prefix.clone(),
+            self.kind.to_owned(),
+            Hash::of(token).hex(),
+        ]
+    }
+}
+
+/// `value` written at `key`, where nothing is there yet.
+///
+/// A key is the hash of 256 random bits, so one that is there already is
+/// a source of random bytes that repeats itself.
+///
+/// # Errors
+///
+/// [`AuthRefusal::Store`] where the store did not answer, and
+/// [`AuthRefusal::Unrandom`] where the key was taken.
+pub(crate) async fn put<K: Kv + ?Sized>(
+    kv: &K,
+    key: &[String],
+    value: String,
+) -> Result<Versionstamp, AuthRefusal> {
+    kv.set_if(key, value.into_bytes(), None)
+        .await
+        .map_err(|error| stored(&error))?
+        .ok_or(AuthRefusal::Unrandom)
+}
+
+/// The record at `key` and its versionstamp, where there is one.
+///
+/// # Errors
+///
+/// [`AuthRefusal::Store`] where the store did not answer.
+pub(crate) async fn read<K: Kv + ?Sized>(
+    kv: &K,
+    key: &[String],
+) -> Result<Option<Stamped>, AuthRefusal> {
+    kv.get(key).await.map_err(|error| stored(&error))
+}
+
+/// The record at `key`, taken: read and removed in one step that only one
+/// of any number of requests wins, so what it holds is used once.
+///
+/// None where there is none, or another request took it first.
+///
+/// # Errors
+///
+/// [`AuthRefusal::Store`] where the store did not answer.
+pub(crate) async fn take<K: Kv + ?Sized>(
+    kv: &K,
+    key: &[String],
+) -> Result<Option<Vec<u8>>, AuthRefusal> {
+    let Some(stamped) = read(kv, key).await? else {
+        return Ok(None);
+    };
+    let removed = kv
+        .delete_if(key, stamped.versionstamp)
+        .await
+        .map_err(|error| stored(&error))?;
+    Ok(removed.then_some(stamped.value))
+}
+
+/// The record at `key` removed, whatever it holds; nothing where there is
+/// none.
+///
+/// # Errors
+///
+/// [`AuthRefusal::Store`] where the store did not answer.
+pub(crate) async fn remove<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<(), AuthRefusal> {
+    for _ in 0..TRIES {
+        let Some(stamped) = read(kv, key).await? else {
+            return Ok(());
+        };
+        let removed = kv
+            .delete_if(key, stamped.versionstamp)
+            .await
+            .map_err(|error| stored(&error))?;
+        if removed {
+            return Ok(());
+        }
+    }
+    // Written again by another request each time it was read: what is
+    // there is one write newer, and the next request that reads it finds a
+    // session whose time is up or whose holder has gone, as this one would.
+    Ok(())
+}
+
+/// A record read back: one JSON object, each key once.
+pub(crate) struct Record<'t>(Document<'t>);
+
+impl<'t> Record<'t> {
+    /// The record `text` holds, where it is one JSON object with each key
+    /// once.
+    pub(crate) fn read(text: &'t str) -> Option<Self> {
+        let document = parse_unique(text, &Options::new()).ok()?;
+        matches!(document.root().value(), Value::Object(_)).then_some(Self(document))
+    }
+
+    /// The value of `name`, as JSON writes it.
+    fn member(&self, name: &str) -> Option<Value<'_>> {
+        match self.0.root().value() {
+            Value::Object(members) => members.get(name).map(|member| member.value()),
+            _ => None,
+        }
+    }
+
+    /// The text `name` holds, where it holds one.
+    pub(crate) fn text(&self, name: &str) -> Option<&str> {
+        match self.member(name)? {
+            Value::String(text) => Some(text),
+            _ => None,
+        }
+    }
+
+    /// The whole number `name` holds, where it holds one an `i64` holds.
+    pub(crate) fn number(&self, name: &str) -> Option<i64> {
+        match self.member(name)? {
+            Value::Number(written) => written.parse().ok(),
+            _ => None,
+        }
+    }
+
+    /// The JSON `name` holds, as it is written.
+    pub(crate) fn raw(&self, name: &str) -> Option<&str> {
+        match self.0.root().value() {
+            Value::Object(members) => members.get(name).map(|member| member.raw()),
+            _ => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

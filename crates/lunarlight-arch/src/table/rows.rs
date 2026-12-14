@@ -445,8 +445,10 @@ pub(super) const ROWS: &[Component] = &[
     },
     // Its feature crates, each a part an application may leave out, built
     // for both wasm32 targets with no runtime. Each is held to an empty
-    // list until the box that builds it says what it takes, but the
-    // commands, which read the command line with `clap`.
+    // list until the box that builds it says what it takes: the commands
+    // read the command line with `clap`, and auth reads a request's
+    // headers and writes its answer's in the `http` crate's types, as the
+    // core does.
     Component {
         outside: Some(&[]),
         ..core("lunarlight-moth-sql", Layer::MothFeatures)
@@ -460,7 +462,7 @@ pub(super) const ROWS: &[Component] = &[
         ..core("lunarlight-moth-workflow", Layer::MothFeatures)
     },
     Component {
-        outside: Some(&[]),
+        outside: Some(&["http"]),
         ..core("lunarlight-moth-auth", Layer::MothFeatures)
     },
     Component {

@@ -2489,6 +2489,25 @@ dependencies = [
 [[package]]
 name = "lunarlight-moth-auth"
 version = "0.0.0"
+dependencies = [
+ "http",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-moth",
+ "lunarlight-oauth",
+ "lunarlight-problem",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-store",
+ "lunarlight-testkit",
+ "lunarlight-token",
+ "lunarlight-webauthn",
+ "lunarlight-webhook",
+]
 
 [[package]]
 name = "lunarlight-moth-cli"
