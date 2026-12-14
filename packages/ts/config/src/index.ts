@@ -32,7 +32,7 @@ export { Marker, Standing } from './marker.ts';
 export { dotted, type Format, get, set } from './path.ts';
 export { Regions } from './regions.ts';
 export type { TomlReason } from './toml.ts';
-export { DEPTH as TOML_DEPTH } from './toml-document.ts';
+export { MOST_DEPTH as TOML_MOST_DEPTH } from './toml-document.ts';
 export { Toml } from './toml-file.ts';
 export { type TomlKind, TomlValue } from './toml-value.ts';
 export { DotenvValue } from './value.ts';

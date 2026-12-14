@@ -13,7 +13,7 @@
 //
 // Every loop takes another turn only where the one before read a character, so one whose reading
 // goes wrong ends at once rather than turning on the same character for ever; arrays and inline
-// tables nested in one another are read on a stack of their own, at most `DEPTH` deep.
+// tables nested in one another are read on a stack of their own, at most `MOST_DEPTH` deep.
 
 import type { TomlReason } from './toml.ts';
 import { unescaped } from './toml.ts';
@@ -25,7 +25,7 @@ import { Document } from './toml-walk.ts';
  * deep as the Rust crate reads them. A value is held as deep as it is nested, so the bound is what
  * keeps a file of nothing but brackets from taking the stack a value is read back on.
  */
-export const DEPTH = 80;
+export const MOST_DEPTH = 80;
 
 /**
  * How a table comes to be: the file's own, one a header names, one only named on the way to a
@@ -464,7 +464,7 @@ class Reader {
             const character = this.char();
             const held = this.node(into);
             if (character === '[' || character === '{') {
-                if (frames.length >= DEPTH) {
+                if (frames.length >= MOST_DEPTH) {
                     break;
                 }
                 this.advance(1);

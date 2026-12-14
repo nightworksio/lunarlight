@@ -67,7 +67,7 @@ marker.check(written.replace('value', 'mine')).standing; // 'changed'
   last line of its table, as a dotted key from the table that makes it, as
   an entry of an inline table, or under a header of its own within the same
   item of every array of tables on its way. Arrays and inline tables nest
-  at most `TOML_DEPTH` deep.
+  at most `TOML_MOST_DEPTH` deep.
 
 Each of the three is edited with the edits of the json package's
 `Session`, which mean what they mean there: `set` a value the file has,

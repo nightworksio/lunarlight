@@ -5,7 +5,7 @@ import { inspect } from 'node:util';
 import { describe, expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
-import { ConfigError, get, Limits, set, Toml, TOML_DEPTH, TomlValue } from '../src/index.ts';
+import { ConfigError, get, Limits, set, Toml, TOML_MOST_DEPTH, TomlValue } from '../src/index.ts';
 
 const int = (value: number): TomlValue => TomlValue.integer(BigInt(value));
 const txt = (value: string): TomlValue => TomlValue.text(value);
@@ -390,23 +390,23 @@ describe('a TOML file a reader refuses', () => {
     test('nests arrays and inline tables as deep as the bound and no deeper', () => {
         const nested = (depth: number, open: string, close: string): string =>
             `a = ${open.repeat(depth)}${close.repeat(depth)}\n`;
-        let value = Toml.read(nested(TOML_DEPTH, '[', ']')).get(['a']);
-        for (let depth = 1; depth < TOML_DEPTH; depth += 1) {
+        let value = Toml.read(nested(TOML_MOST_DEPTH, '[', ']')).get(['a']);
+        for (let depth = 1; depth < TOML_MOST_DEPTH; depth += 1) {
             value = value?.items()[0];
         }
         expect(value?.items()).toEqual([]);
-        expect(refusal(nested(TOML_DEPTH + 1, '[', ']')).slice(0, 2)).toEqual([
+        expect(refusal(nested(TOML_MOST_DEPTH + 1, '[', ']')).slice(0, 2)).toEqual([
             'toml',
-            4 + TOML_DEPTH,
+            4 + TOML_MOST_DEPTH,
         ]);
         const tables = (depth: number): string =>
             `a = ${'{ b = '.repeat(depth - 1)}{}${' }'.repeat(depth - 1)}\n`;
-        expect(() => Toml.read(tables(TOML_DEPTH))).not.toThrow();
-        expect(refusal(tables(TOML_DEPTH + 1))[0]).toBe('toml');
+        expect(() => Toml.read(tables(TOML_MOST_DEPTH))).not.toThrow();
+        expect(refusal(tables(TOML_MOST_DEPTH + 1))[0]).toBe('toml');
     });
 
     test('has its depth from the Rust crate', () => {
-        expect(tables('config')['TOML']).toEqual({ depth: TOML_DEPTH });
+        expect(tables('config')['TOML']).toEqual({ depth: TOML_MOST_DEPTH });
     });
 
     test('is past the limits before anything is read', () => {

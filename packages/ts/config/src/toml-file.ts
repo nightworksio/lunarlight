@@ -71,10 +71,10 @@ export class Toml {
      * `toml` for a file whose structure a TOML reader refuses: a header, a key, a string, an array or
      * an inline table that is not written as TOML writes one, a bare value that is no boolean and
      * starts as no number and no date, a control character in a string or a comment, or arrays and
-     * inline tables nested more than `TOML_DEPTH` deep; of the kind `duplicate_key` for a key or a
-     * table defined twice, an inline table a key is added to, or a table a header defines that a
-     * dotted key writes in. Either is at the byte the reader stops at, about the setting there, as
-     * `ConfigError.toml` names one.
+     * inline tables nested more than `TOML_MOST_DEPTH` deep; of the kind `duplicate_key` for a key
+     * or a table defined twice, an inline table a key is added to, or a table a header defines that
+     * a dotted key writes in. Either is at the byte the reader stops at, about the setting there,
+     * as `ConfigError.toml` names one.
      */
     static read(text: string, limits: Limits = new Limits()): Toml {
         linesOf(text, limits);
