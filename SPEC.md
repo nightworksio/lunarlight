@@ -379,8 +379,8 @@ the crate reads it with `crypto`, so a key is refused for the same reason
 in both languages. The `crypto` package reads keys and names algorithms
 and is pure code; every signature is made and checked in the
 `crypto-rustcrypto` package, the one place that asks WebCrypto, which
-agrees keys and seals push messages too, and sealing and the sealed box
-are Rust's alone (L1 `crypto`).
+agrees keys, seals push messages and seals a value at rest too, and the
+sealed box is Rust's alone (L1 `crypto`).
 
 Each feature of the module has a size budget, gzipped, and
 `bindings/wasm/vectors.sh` fails a build that is over its own.
