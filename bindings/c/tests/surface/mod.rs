@@ -34,7 +34,7 @@ pub mod statement;
     feature = "messageformat",
     feature = "webhook"
 ))]
-mod task;
+pub mod task;
 #[cfg(feature = "webhook")]
 pub mod webhook;
 
@@ -44,7 +44,7 @@ pub mod webhook;
     feature = "messageformat",
     feature = "webhook"
 ))]
-pub use task::{Step, Task, stepped};
+pub use task::{Step, stepped};
 
 use std::mem::MaybeUninit;
 use std::{slice, str};
@@ -119,13 +119,12 @@ fn read(buffer: &LunarlightBuffer) -> Vec<u8> {
 /// The bytes the library handed over in `buffer`, which is freed, or none
 /// where it holds nothing.
 pub fn bytes_or_none(buffer: LunarlightBuffer) -> Option<Vec<u8>> {
-    if buffer.ptr.is_null() {
-        return None;
-    }
-    let bytes = read(&buffer);
-    // SAFETY: the buffer is the library's, and nothing reads it after.
-    unsafe { lunarlight_buffer_free(buffer.ptr, buffer.len) };
-    Some(bytes)
+    Some(buffer).filter(|held| !held.ptr.is_null()).map(|held| {
+        let bytes = read(&held);
+        // SAFETY: the buffer is the library's, and nothing reads it after.
+        unsafe { lunarlight_buffer_free(held.ptr, held.len) };
+        bytes
+    })
 }
 
 /// The bytes the library handed over in `buffer`, which is freed.

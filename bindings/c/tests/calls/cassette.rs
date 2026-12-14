@@ -20,7 +20,8 @@ use serde_json::{Value, json};
 use super::surface::cassette::{Cassette, Recorder, Replay};
 use super::surface::redact::Told;
 use super::surface::secret::Secret;
-use super::surface::{Failure, Out, Step, Task, called, checked};
+use super::surface::task::Task;
+use super::surface::{Failure, Out, Step, called, checked};
 use super::{NOT_UTF8, NOWHERE, declined, nowhere, said};
 
 /// A token, which a cassette never holds.

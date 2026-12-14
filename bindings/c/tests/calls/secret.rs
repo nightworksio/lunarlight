@@ -96,14 +96,18 @@ fn a_secret_that_is_not_there_is_refused_and_names_nothing() {
             )
         }
     });
-    let refused = unnamed.map(lunarlight_secret_free).unwrap_err();
+    let refused = unnamed
+        .map(|secret| lunarlight_secret_free(secret))
+        .unwrap_err();
     assert_eq!(said(&refused), ("request", "the text is not UTF-8"));
     let lost = called(|out, failure| {
         // SAFETY: a null pointer with a length is what is tested: it is
         // refused, and never read.
         unsafe { lunarlight_secret_new(ptr::null(), 3, ptr::null(), 0, out, failure) }
     });
-    let refused = lost.map(lunarlight_secret_free).unwrap_err();
+    let refused = lost
+        .map(|secret| lunarlight_secret_free(secret))
+        .unwrap_err();
     assert_eq!(
         said(&refused),
         ("request", "a pointer to bytes of a length above 0 is null")

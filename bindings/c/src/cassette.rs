@@ -250,8 +250,8 @@ pub extern "C" fn lunarlight_recorder_cassette(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
-        let recorded = held(recorder, "the recorder")?.0.cassette()?;
-        handed(out, LunarlightCassette(recorded))
+        let cassette = held(recorder, "the recorder")?.0.cassette()?;
+        handed(out, LunarlightCassette(cassette))
     })
 }
 

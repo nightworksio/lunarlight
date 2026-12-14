@@ -10,35 +10,43 @@ mod surface;
 
 #[cfg(test)]
 mod abi;
-#[cfg(all(test, feature = "cassette"))]
+#[cfg(test)]
+#[cfg(feature = "cassette")]
 mod cassette;
-#[cfg(all(test, feature = "doctor"))]
+#[cfg(test)]
+#[cfg(feature = "doctor")]
 mod doctor;
-#[cfg(all(test, feature = "egress"))]
+#[cfg(test)]
+#[cfg(feature = "egress")]
 mod egress;
-#[cfg(all(test, feature = "locale"))]
+#[cfg(test)]
+#[cfg(feature = "locale")]
 mod locale;
-#[cfg(all(test, feature = "messageformat"))]
+#[cfg(test)]
+#[cfg(feature = "messageformat")]
 mod messageformat;
-#[cfg(all(test, feature = "problem"))]
+#[cfg(test)]
+#[cfg(feature = "problem")]
 mod problem;
-#[cfg(all(test, feature = "redact"))]
+#[cfg(test)]
+#[cfg(feature = "redact")]
 mod redact;
-#[cfg(all(test, feature = "secret"))]
+#[cfg(test)]
+#[cfg(feature = "secret")]
 mod secret;
-#[cfg(all(test, feature = "statement"))]
+#[cfg(test)]
+#[cfg(feature = "statement")]
 mod statement;
-#[cfg(all(
-    test,
-    any(
-        feature = "cassette",
-        feature = "egress",
-        feature = "messageformat",
-        feature = "webhook"
-    )
+#[cfg(test)]
+#[cfg(any(
+    feature = "cassette",
+    feature = "egress",
+    feature = "messageformat",
+    feature = "webhook"
 ))]
 mod task;
-#[cfg(all(test, feature = "webhook"))]
+#[cfg(test)]
+#[cfg(feature = "webhook")]
 mod webhook;
 
 #[cfg(test)]
