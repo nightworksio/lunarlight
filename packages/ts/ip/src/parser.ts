@@ -22,12 +22,13 @@ class Parser {
         return read;
     }
 
-    /** The next character, read, or `undefined` at the end. */
+    /**
+     * The next character, read, or `undefined` at the end, past which the step that asked for it
+     * goes back to where it was.
+     */
     char(): string | undefined {
         const char = this.text[this.at];
-        if (char !== undefined) {
-            this.at += 1;
-        }
+        this.at += 1;
         return char;
     }
 
@@ -100,7 +101,7 @@ class Parser {
             }
             const group = this.separated(':', index, () => this.number(16, 4, 0xffff, true));
             if (group === undefined) {
-                return [groups, false];
+                break;
             }
             groups.push(group);
         }
@@ -126,7 +127,7 @@ class Parser {
 
 /** The value of a digit of `radix`, or `undefined`. */
 function digitOf(char: string | undefined, radix: number): number | undefined {
-    if (char === undefined || !/^[0-9a-fA-F]$/.test(char)) {
+    if (char === undefined || !/[0-9a-fA-F]/.test(char)) {
         return undefined;
     }
     const value = Number.parseInt(char, 16);

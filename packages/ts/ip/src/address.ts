@@ -2,7 +2,7 @@
 // one, with the IPv4 address it carries, the special-purpose blocks that hold it, and whether it is
 // public.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { cut, longerThan } from '@nightworksio/lunarlight-bytes';
 
 import { IpError } from './error.ts';
 import { parseAddress, parseIpv6 } from './parser.ts';
@@ -45,11 +45,6 @@ export interface Special {
     readonly reservedByProtocol: boolean | undefined;
 }
 
-/** How many UTF-8 bytes `text` takes, where it may be longer than `most`, read no further. */
-function utf8Length(text: string, most: number): number {
-    return text.length > most ? text.length : utf8(text).length;
-}
-
 /**
  * An IPv4 or IPv6 address.
  *
@@ -77,12 +72,12 @@ export class Address {
         if (text === '') {
             throw new IpError('empty');
         }
-        if (utf8Length(text, MOST_ADDRESS_BYTES) > MOST_ADDRESS_BYTES) {
+        if (longerThan(text, MOST_ADDRESS_BYTES)) {
             throw new IpError('too_long');
         }
-        const zone = text.indexOf('%');
-        if (zone >= 0) {
-            throw new IpError(parseIpv6(text.slice(0, zone)) === undefined ? 'address' : 'zone');
+        const zoned = cut(text, '%');
+        if (zoned !== undefined) {
+            throw new IpError(parseIpv6(zoned[0]) === undefined ? 'address' : 'zone');
         }
         const bytes = parseAddress(text);
         if (bytes === undefined) {
@@ -177,11 +172,9 @@ export class Address {
      * widest first, of its own family alone: an IPv4-mapped address is in the IPv4-mapped block.
      */
     special(): Special[] {
-        return blocks()
-            .filter(
-                ({ range }) => range.first().version() === this.version() && range.contains(this),
-            )
-            .map(({ special }) => special);
+        return BLOCKS.filter(
+            ({ range }) => range.first().version() === this.version() && range.contains(this),
+        ).map(({ special }) => special);
     }
 
     /**
@@ -241,10 +234,9 @@ export class Address {
         return `${hex.slice(0, start).join(':')}::${hex.slice(start + length).join(':')}`;
     }
 
-    /** Whether the address is IPv4-mapped: `::ffff:0:0/96`. */
+    /** Whether the address is IPv4-mapped: `::ffff:0:0/96`. An IPv4 address has no tenth byte. */
     #mapped(): boolean {
         return (
-            this.#bytes.length === 16 &&
             this.#bytes.slice(0, 10).every((byte) => byte === 0) &&
             this.#bytes[10] === 0xff &&
             this.#bytes[11] === 0xff
@@ -332,10 +324,7 @@ export class Range {
      * is none, its prefix is none of its address, or a bit past the prefix is set
      */
     static read(text: string): Range {
-        if (text === '') {
-            throw new IpError('empty');
-        }
-        if (utf8Length(text, MOST_RANGE_BYTES) > MOST_RANGE_BYTES) {
+        if (longerThan(text, MOST_RANGE_BYTES)) {
             throw new IpError('too_long');
         }
         const slash = text.lastIndexOf('/');
@@ -424,7 +413,8 @@ export class Range {
      */
     contains(address: Address): boolean {
         let [first, prefix] = [this.#first, this.#prefix];
-        if (prefix >= MAPPED_BITS && first.unmapped().version() !== first.version()) {
+        // A range whose first address is IPv4-mapped is of 96 bits or more, as it is built.
+        if (first.unmapped().version() !== first.version()) {
             [first, prefix] = [first.unmapped(), prefix - MAPPED_BITS];
         }
         const ours = first.bytes();
@@ -468,31 +458,27 @@ const FLAGS: ReadonlyMap<string, boolean> = new Map([
     ['f', false],
 ]);
 
-let read: Block[] | undefined;
-
-/** Every block of the registries, read once. */
-function blocks(): Block[] {
-    if (read === undefined) {
-        read = [];
-        for (const line of SPECIAL.trimEnd().split('\n')) {
-            const [written = '', flags = '', ...name] = line.split(' ');
-            if (name.length === 0) {
-                continue;
-            }
-            const flag = (at: number): boolean | undefined => FLAGS.get(flags.charAt(at));
-            read.push({
-                range: Range.read(written),
-                special: {
-                    range: written,
-                    name: name.join(' '),
-                    source: flag(0),
-                    destination: flag(1),
-                    forwardable: flag(2),
-                    globallyReachable: flag(3),
-                    reservedByProtocol: flag(4),
-                },
-            });
-        }
+/** Every block of the registries, read as the module is loaded. */
+const BLOCKS: readonly Block[] = SPECIAL.split('\n').flatMap((line) => {
+    const fields = line.split(' ');
+    // Each registry's name and date, and the end of the text after its last line, are no block.
+    if (fields.length < 3) {
+        return [];
     }
-    return read;
-}
+    const [written, flags] = fields as [string, string];
+    const flag = (at: number): boolean | undefined => FLAGS.get(flags.charAt(at));
+    return [
+        {
+            range: Range.read(written),
+            special: {
+                range: written,
+                name: fields.slice(2).join(' '),
+                source: flag(0),
+                destination: flag(1),
+                forwardable: flag(2),
+                globallyReachable: flag(3),
+                reservedByProtocol: flag(4),
+            },
+        },
+    ];
+});
