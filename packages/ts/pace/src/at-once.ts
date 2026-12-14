@@ -66,12 +66,11 @@ export class AtOnce {
         // Settles with whether a place was had: a wait given up has none to give back, and throws
         // the reason of its signal below, as `throwIfAborted` gives it.
         const placed = await new Promise<boolean>((resolve) => {
-            let gaveUp = (): void => undefined;
             const entered = (): void => {
                 signal?.removeEventListener('abort', gaveUp);
                 resolve(true);
             };
-            gaveUp = () => {
+            const gaveUp = (): void => {
                 // Still queued: a place is handed to it by taking it off the queue first, and
                 // `entered` stops this from being called before anything else happens.
                 this.#waiting.splice(this.#waiting.indexOf(entered), 1);

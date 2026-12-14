@@ -45,20 +45,24 @@ export async function waited(
     if (signal === undefined) {
         return sleeping;
     }
-    let stop = (): void => undefined;
+    // The listener that settles the wait for the abort, kept to be taken off once the wait is over.
+    const listening: (() => void)[] = [];
     const aborted = new Promise<void>((resolve) => {
-        stop = () => {
+        const stop = (): void => {
             resolve();
         };
+        listening.push(stop);
+        signal.addEventListener('abort', stop, { once: true });
+        if (signal.aborted) {
+            stop();
+        }
     });
-    signal.addEventListener('abort', stop, { once: true });
-    if (signal.aborted) {
-        stop();
-    }
     try {
         await Promise.race([aborted, sleeping]);
     } finally {
-        signal.removeEventListener('abort', stop);
+        for (const stop of listening) {
+            signal.removeEventListener('abort', stop);
+        }
     }
     signal.throwIfAborted();
 }
