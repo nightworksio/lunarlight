@@ -131,6 +131,8 @@ fn a_string_written_wrong_is_refused_where_it_goes_wrong() {
         ("a = \"x\ny\"", 6),
         ("a = \"x\ry\"", 6),
         ("a = \"\\q\"", 5),
+        // A `\` ends a line only in a string of several lines.
+        ("a = \"x\\\ny\"", 6),
         ("a = \"\\", 5),
         ("a = \"\\x4G\"", 5),
         ("a = \"\\u12\"", 5),
