@@ -183,7 +183,7 @@ impl Bucket {
     /// full before then.
     #[php(getter)]
     pub fn get_full_at(&self) -> i64 {
-        kept::member(&self.0, "full_at_ms").unwrap_or_default()
+        super::instant(self.0.full_at_ms())
     }
 
     /// Takes `cost` requests from it, one where it is left out, at the time

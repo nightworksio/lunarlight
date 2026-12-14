@@ -130,10 +130,3 @@ fn numbers(value: &impl Serialize) -> Option<Vec<(String, Option<i64>)>> {
         })
         .collect()
 }
-
-/// The number the crate writes for `name` in `value`, or `None` where it
-/// writes `null`: an instant read as it is kept, past the latest year a
-/// timestamp holds.
-pub(super) fn member(value: &impl Serialize, name: &str) -> Option<i64> {
-    serde_json::to_value(value).ok()?.get(name)?.as_i64()
-}

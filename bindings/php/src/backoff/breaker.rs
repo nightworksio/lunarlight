@@ -119,16 +119,11 @@ impl Admission {
     /// trial's hold ends, in milliseconds since 1970. `null` where the
     /// breaker is closed.
     ///
-    /// The instant is the one the breaker after it holds, as a store keeps
-    /// it, so that one past the latest year a date holds is read as it is.
+    /// The crate answers it to the millisecond, so that one past the latest
+    /// year a date holds is read as a store keeps it.
     #[php(getter)]
     pub fn get_until(&self) -> Option<i64> {
-        let held = match self.admission.kind() {
-            lunarlight_backoff::AdmissionKind::Closed => return None,
-            lunarlight_backoff::AdmissionKind::Open => "open_until_ms",
-            _ => "trial_until_ms",
-        };
-        kept::member(&self.breaker, held)
+        self.admission.until_ms().map(super::instant)
     }
 
     /// Whether the request may go.
@@ -388,14 +383,14 @@ impl Breaker {
     /// Past it, it is half-open.
     #[php(getter)]
     pub fn get_open_until(&self) -> Option<i64> {
-        kept::member(&self.0, "open_until_ms")
+        self.0.open_until_ms().map(super::instant)
     }
 
     /// When the trial that holds it stops holding it, in milliseconds
     /// since 1970, where one was let through.
     #[php(getter)]
     pub fn get_trial_until(&self) -> Option<i64> {
-        kept::member(&self.0, "trial_until_ms")
+        self.0.trial_until_ms().map(super::instant)
     }
 
     /// What the last counted failure was about, where it was about

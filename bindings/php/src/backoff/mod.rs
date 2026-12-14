@@ -119,6 +119,14 @@ fn ms(wait: Duration) -> i64 {
     i64::try_from(wait.as_millis()).unwrap_or(i64::MAX)
 }
 
+/// `instant`, milliseconds since 1970, as PHP's integer. The crate holds
+/// every instant to [`MOST`], past the latest year a date holds and long
+/// before the most an integer holds; one that were past it would be the
+/// most PHP holds.
+fn instant(instant: u64) -> i64 {
+    i64::try_from(instant).unwrap_or(i64::MAX)
+}
+
 /// How long to wait before trying again: `first` milliseconds after the
 /// first failure, doubled after each failure in a row, up to `longest`.
 ///
