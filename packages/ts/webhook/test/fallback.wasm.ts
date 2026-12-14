@@ -32,7 +32,9 @@ test('a module built without webhook-id-token verifies, and the package checks a
     expect(whyNotCheckingIdTokens()).toBe(
         'the module exports no checkIdToken: it is not started, or was built without webhook-id-token',
     );
-    const tokens = vectorsOf('webhook').filter(({ path }) => path.startsWith('id-token/'));
+    const tokens = vectorsOf('webhook').filter(
+        ({ path }) => path.startsWith('id-token/') || path.startsWith('bot-framework/'),
+    );
     expect(tokens).not.toEqual([]);
     expect(await failures(tokens, passing(count, answer), places)).toEqual([]);
     expect(await useWasm(await built('webhook-id-token'))).toBe(true);

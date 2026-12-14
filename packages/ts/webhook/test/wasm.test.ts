@@ -20,6 +20,7 @@ import {
     sign,
     useWasm,
     verify,
+    verifyBotFramework,
     verifyToken,
     whyNot,
     whyNotCheckingIdTokens,
@@ -83,6 +84,15 @@ function fake(
             asked.push({ request: JSON.parse(request) });
             answer();
             return JSON.stringify({ issuer: 'i', key_id: keyId });
+        },
+        checkBotFramework: (request: string) => {
+            asked.push({ request: JSON.parse(request) });
+            const verified = answer();
+            return {
+                said: () => JSON.stringify({ issuer: 'i', subject: null, proven }),
+                claim: (name: string) => (name === 'serviceUrl' ? 'https://s.example/' : undefined),
+                verified: () => verified,
+            };
         },
         once: (given: unknown, seen: Seen, until: string) => {
             asked.push({ until });
@@ -609,6 +619,10 @@ test('a module that verifies and does not check ID tokens is used for the one, a
             'the module exports no screenIdToken: it is not started, or was built without webhook-id-token',
         ],
         [
+            { ...module, checkBotFramework: undefined },
+            'the module exports no checkBotFramework: it is not started, or was built without webhook-id-token',
+        ],
+        [
             {
                 ...module,
                 versions: () =>
@@ -633,6 +647,49 @@ test('a module that verifies and does not check ID tokens is used for the one, a
     expect(asked).toHaveLength(2);
     expect(await useWasm(undefined)).toBe(false);
     expect(whyNotCheckingIdTokens()).toBe('what was given is no module');
+});
+
+test('a Bot Framework delivery is handed over with its keys, its cloud and its bot, and read back', async () => {
+    const proven = { proof: 'presented', id: 'openid:cd', until: '2026-01-01T00:10:00Z' };
+    const { module, asked } = fake(proven);
+    await useWasm(module);
+    const delivery = {
+        headers: [['Authorization', 'Bearer t']] as [string, string][],
+        clock: new StoppedClock(NOW),
+        jwks: { keys: [{ kid: 'k', endorsements: ['webchat'] }] },
+        channel: 'msteams',
+        appId: 'b07f',
+    };
+    const token = await verifyBotFramework(delivery);
+    expect(token).toBeInstanceOf(IdToken);
+    expect(token.issuer).toBe('i');
+    expect(token.subject()).toBeUndefined();
+    expect(token.claim('serviceUrl')).toBe('https://s.example/');
+    expect(token.verified).toEqual({ ...proven, until: new Date(proven.until) });
+    await verifyBotFramework({ ...delivery, jwks: undefined, cloud: 'us_government' });
+    // The module reads the whole set, and keeps the keys endorsed for the channel itself.
+    expect(asked.map(({ request }) => request)).toEqual([
+        {
+            headers: [['Authorization', 'Bearer t']],
+            jwks: { keys: [{ kid: 'k', endorsements: ['webchat'] }] },
+            cloud: 'public',
+            app_id: 'b07f',
+            channel: 'msteams',
+            now: '2026-01-01T00:00:00.000Z',
+        },
+        {
+            headers: [['Authorization', 'Bearer t']],
+            jwks: null,
+            cloud: 'us_government',
+            app_id: 'b07f',
+            channel: 'msteams',
+            now: '2026-01-01T00:00:00.000Z',
+        },
+    ]);
+    // A cloud that is none is refused before the module is asked.
+    const cloud = 'moon' as 'public';
+    await expect(verifyBotFramework({ ...delivery, cloud })).rejects.toThrow(TypeError);
+    expect(asked).toHaveLength(2);
 });
 
 test('a delivery to sign is handed over as the module reads it, and its headers read back', async () => {

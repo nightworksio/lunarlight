@@ -33,6 +33,13 @@ vi.mock('../src/verified.ts', () => ({
     once: () => Promise.reject(new Error("the package's own once answered")),
 }));
 
+/**
+ * Whether a vector is of an ID token or of the Bot Framework's, which only a module that checks an
+ * ID token answers.
+ */
+const tokens = ({ path }: { readonly path: string }) =>
+    path.startsWith('id-token/') || path.startsWith('bot-framework/');
+
 /** Whether a vector is of signing, which only a module that signs answers. */
 const signing = ({ path }: { readonly path: string }) => path.startsWith('sign/');
 
@@ -47,9 +54,7 @@ test('every vector is answered through the module, and each reaches it', async (
 test('every vector of a delivery reaches a module built without webhook-id-token', async () => {
     const count = counted(await built('webhook'));
     expect(await useWasm(count.module)).toBe(true);
-    const deliveries = vectorsOf('webhook').filter(
-        (vector) => !vector.path.startsWith('id-token/') && !signing(vector),
-    );
+    const deliveries = vectorsOf('webhook').filter((vector) => !tokens(vector) && !signing(vector));
     expect(await failures(deliveries, reaching(count, answer), places)).toEqual([]);
 });
 

@@ -21,6 +21,7 @@ import {
     sign,
     vendors,
     verify,
+    verifyBotFramework,
     verifyToken,
 } from '../src/index.ts';
 
@@ -41,16 +42,18 @@ export const places: Places = placesNamed('timing');
 
 /** What this package answers for the `input` of a vector. */
 export async function answer(input: Fields): Promise<unknown> {
-    fields(input, [...KNOWN, 'seen', 'openid', 'id_token', 'sign']);
+    fields(input, [...KNOWN, 'seen', 'openid', 'id_token', 'bot_framework', 'sign']);
     if (input['sign'] !== undefined) {
         return signed(input['sign']);
     }
     const answered =
         input['id_token'] !== undefined
             ? presented(input)
-            : input['openid'] === undefined
-              ? delivered(input)
-              : pushed(input);
+            : input['bot_framework'] !== undefined
+              ? framed(input)
+              : input['openid'] === undefined
+                ? delivered(input)
+                : pushed(input);
     const { proof, id } = await answered;
     return { proof, id };
 }
@@ -142,6 +145,22 @@ async function presented(input: Fields): Promise<Verified> {
         screenIdToken(rules);
     }
     const checked = await checkIdToken({ ...rules, jwks: given['jwks'] });
+    return seenOnce(input, checked.verified, now);
+}
+
+/** The token the Bot Framework sent with a delivery, held to its cloud's rules for the bot. */
+async function framed(input: Fields): Promise<Verified> {
+    const given = fields(input['bot_framework'], ['cloud', 'app_id', 'channel', 'jwks']);
+    const now = new Date(text(input['now']));
+    const cloud = optional(given['cloud']);
+    const checked = await verifyBotFramework({
+        headers: headers(input),
+        clock: new StoppedClock(now),
+        jwks: given['jwks'],
+        channel: text(given['channel']),
+        appId: text(given['app_id']),
+        cloud: cloud === undefined ? undefined : (cloud as 'public' | 'us_government'),
+    });
     return seenOnce(input, checked.verified, now);
 }
 

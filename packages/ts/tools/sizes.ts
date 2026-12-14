@@ -228,9 +228,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // and a pattern is matched as a glob by `glob`.
     version: 3_700,
     // With what it hands the wasm module, the check of an ID token with its nine algorithms and
-    // the hashes of what was issued with it, and the signer; a token and its keys are read by
+    // the hashes of what was issued with it, the Bot Framework's token with its two clouds and the
+    // keys of a set endorsed for a channel, and the signer; a token and its keys are read by
     // `crypto`, and signatures made and checked by `crypto-rustcrypto`.
-    webhook: 9_400,
+    webhook: 9_900,
     // A relying party's configuration, each setting read as what it is, its options and
     // ceremonies, the client data, the authenticator data and the attestation object checked in
     // the crate's order, each attestation format with a TPM's structures and an Android key's

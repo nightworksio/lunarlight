@@ -10,6 +10,7 @@ import {
 } from '@nightworksio/lunarlight-crypto';
 import { verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import { Authorization } from '@nightworksio/lunarlight-http';
+import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { secondAt } from './clock.ts';
 import { type Received, field, held, one } from './delivery.ts';
@@ -65,9 +66,7 @@ export const FEWEST_RSA_BITS: number = 8 * 255 + 1;
  */
 export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
     const keys = setOf(delivery.jwks);
-    const credentials = Authorization.parse(one(Array.from(delivery.headers), HEADER));
-    const written = credentials?.bearer()?.expose() ?? refused(new JwsError('malformed'), HEADER);
-    const token = read(written, HEADER);
+    const token = read(bearerOf(delivery.headers).expose(), HEADER);
     const claims = jsonTree(token.payload())?.[0] ?? refused(new JwsError('malformed'), HEADER);
     // Before the key is looked for, so no token can choose how it is checked.
     const algorithm = asked(() => token.algorithm([ALGORITHM]), HEADER);
@@ -77,6 +76,17 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
     await signed(token, keys, algorithm, HEADER);
     believe(claims, delivery);
     return { proof: 'presented', id: null, until: null };
+}
+
+/**
+ * The bearer token of the delivery's one `Authorization`, read as `http` reads credentials: the
+ * scheme in any case, and space around the whole passed over. It is refused as `missing` or
+ * `repeated` where the delivery carries no `Authorization` or more than one, and as `malformed`
+ * where it carries no bearer token.
+ */
+export function bearerOf(headers: Received): Secret {
+    const credentials = Authorization.parse(one(Array.from(headers), HEADER));
+    return credentials?.bearer() ?? refused(new JwsError('malformed'), HEADER);
 }
 
 /**

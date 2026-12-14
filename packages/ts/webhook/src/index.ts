@@ -6,6 +6,9 @@
  * timestamp nobody checks, a replay nobody notices. Here a vendor is a row in a catalogue, and
  * one verifier reads the row. A refusal says why, and never which byte was wrong.
  *
+ * {@link verifyBotFramework} checks the token Microsoft's Bot Framework sends with what a channel
+ * posts to a bot, under the framework's rules, with the keys of its set endorsed for the channel.
+ *
  * What comes out is plain data, and nothing here fetches a key or asks the host for the time: a
  * check reads the time through the `Clock` of `@nightworksio/lunarlight-clock` it is handed. The Rust crate and the PHP extension answer the
  * same cases, in `vectors/webhook/`.
@@ -14,6 +17,14 @@
  * package's own code, on WebCrypto, is for a host that cannot afford the module, and answers the same.
  */
 
+export {
+    BOT_FRAMEWORK_CLOUDS,
+    BOT_FRAMEWORK_LEEWAY,
+    type BotFrameworkCloud,
+    type BotFrameworkDelivery,
+    type BotFrameworkRow,
+    SERVICE_URL,
+} from './bot-framework.ts';
 export { type Scheme, type Vendor, vendors } from './catalogue.ts';
 export type { Delivery, Key, Received, Sent } from './delivery.ts';
 export {
@@ -41,6 +52,7 @@ export {
     sign,
     useWasm,
     verify,
+    verifyBotFramework,
     verifyToken,
     whyNot,
     whyNotCheckingIdTokens,

@@ -100,6 +100,36 @@ SHA-512 for Ed25519), or lacks the hash of either where `requireHashes` is
 never its value. The `IdToken` it answers shows its issuer, and nothing it
 says of whom: ask `subject()` and `claim(name)`.
 
+## The Bot Framework
+
+`verifyBotFramework` checks the token Microsoft's Bot Framework sends with an
+activity a channel, such as Teams, posts to a bot, under the framework's rules:
+
+```ts
+import { systemClock } from '@nightworksio/lunarlight-clock';
+import {
+    BOT_FRAMEWORK_CLOUDS,
+    SERVICE_URL,
+    verifyBotFramework,
+} from '@nightworksio/lunarlight-webhook';
+
+const token = await verifyBotFramework({
+    headers: request.headers,
+    clock: systemClock,
+    jwks: await keysOf(BOT_FRAMEWORK_CLOUDS.public.metadata), // yours to fetch and keep
+    channel: 'msteams',
+    appId: 'b07f0000-1111-2222-3333-444455556666',
+});
+const service = token.claim(SERVICE_URL); // the activity's own `serviceUrl` has to be this
+```
+
+The token is the bearer token of the delivery's one `Authorization`, checked
+with the keys of the set whose `endorsements` name the channel alone, so a key
+that signs for another channel vouches for nothing posted here
+(`unknown_key`). It is held as a bearer token the cloud's issuer issued for the
+bot (`cloud` is `public` unless it is `us_government`), signed with RS256
+alone, its times give or take five minutes.
+
 ## The wasm module
 
 The Rust crate, built as `@nightworksio/lunarlight-wasm`, is the engine
@@ -111,7 +141,7 @@ import { useWasm } from '@nightworksio/lunarlight-webhook';
 await useWasm(import('@nightworksio/lunarlight-wasm')); // true where it is used
 ```
 
-From then on `verify`, `verifyToken`, `checkIdToken`, `screenIdToken`, `once` and `sign` hand their
+From then on `verify`, `verifyToken`, `checkIdToken`, `screenIdToken`, `verifyBotFramework`, `once` and `sign` hand their
 work to the module, with the same arguments, answers and refusals, and they
 stay `async`: the module answers at once, and the package's own code waits on
 WebCrypto. A module that is missing, not started, built without the verifier,
@@ -124,7 +154,7 @@ Checking an ID token and signing are parts of the module a build may leave
 out: a Worker that verifies vendors' deliveries builds it with `webhook` and
 without `webhook-id-token` and `webhook-sign`, and carries no rules of an ID
 token and no signer. With such a module `verify` and the rest use it, and
-`checkIdToken`, `screenIdToken` and `sign` answer with the package's own code, to the same
+`checkIdToken`, `screenIdToken`, `verifyBotFramework` and `sign` answer with the package's own code, to the same
 tokens and headers; `whyNotCheckingIdTokens()` and `whyNotSigning()` say why.
 `screenIdToken` stays synchronous either way: it reads no key, and is answered
 before one is fetched.

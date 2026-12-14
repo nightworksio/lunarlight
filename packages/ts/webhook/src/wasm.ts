@@ -10,6 +10,7 @@ import {
     translated,
 } from '@nightworksio/lunarlight-handoff';
 
+import { type BotFrameworkDelivery, botFrameworkCheck, cloudOf } from './bot-framework.ts';
 import { type Scheme, type Vendor, row } from './catalogue.ts';
 import { instant, nearest } from './clock.ts';
 import { type Delivery, exposed } from './delivery.ts';
@@ -60,6 +61,7 @@ interface Module {
 interface IdTokens {
     readonly checkIdToken: (request: string) => Checked;
     readonly screenIdToken: (request: string) => string;
+    readonly checkBotFramework: (request: string) => Checked;
 }
 
 /**
@@ -85,7 +87,11 @@ interface Checked {
 const taken = handoff<Module>('webhook', VERSION, ['verify', 'verifyToken', 'once']);
 
 /** The module that checks an ID token, which a module that verifies may not be: see {@link IdTokens}. */
-const checking = handoff<IdTokens>('webhook-id-token', VERSION, ['checkIdToken', 'screenIdToken']);
+const checking = handoff<IdTokens>('webhook-id-token', VERSION, [
+    'checkIdToken',
+    'screenIdToken',
+    'checkBotFramework',
+]);
 
 /** The module that signs, which a module that verifies may not be: see {@link Signing}. */
 const signing = handoff<Signing>('webhook-sign', VERSION, ['sign']);
@@ -259,7 +265,42 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
         // Keys that are not there are none, which is what JSON says with `null`.
         jwks: check.jwks ?? null,
     };
-    const checked = through(() => asked.checkIdToken(JSON.stringify(request)));
+    return tokenOf(through(() => asked.checkIdToken(JSON.stringify(request))));
+}
+
+/**
+ * The token the Bot Framework sent with the activity `delivery` carries, where one of the keys of
+ * its set endorsed for its channel signed it and it says what its cloud's rules for the bot ask: a
+ * bearer token of RFC 7519 the cloud's issuer issued for the bot's app id, signed with RS256 alone,
+ * its times held give or take five minutes. Its `serviceUrl` claim is the service the activity is
+ * answered through: the activity names one in its body too, and its caller holds the one to the
+ * other.
+ *
+ * The proof is `presented`, and its id that of every ID token, so that {@link once} can refuse it
+ * a second time.
+ *
+ * @throws {@link Refused}, which says why the token is refused, and `TypeError` where the cloud is
+ * none.
+ */
+export async function verifyBotFramework(delivery: BotFrameworkDelivery): Promise<IdToken> {
+    const asked = checking.module();
+    if (asked === undefined) {
+        return ownCheck(botFrameworkCheck(delivery));
+    }
+    const request = {
+        headers: Array.from(delivery.headers, ([name, value]) => [name, value]),
+        // Keys that are not there are none, which is what JSON says with `null`.
+        jwks: delivery.jwks ?? null,
+        cloud: cloudOf(delivery.cloud),
+        app_id: delivery.appId,
+        channel: delivery.channel,
+        now: told(delivery.clock),
+    };
+    return tokenOf(through(() => asked.checkBotFramework(JSON.stringify(request))));
+}
+
+/** The token the module checked, as the package's own {@link IdToken}. */
+function tokenOf(checked: Checked): IdToken {
     const said = JSON.parse(checked.said()) as {
         readonly issuer: string;
         readonly subject: string | null;
