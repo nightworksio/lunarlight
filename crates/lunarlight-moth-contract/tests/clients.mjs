@@ -1,10 +1,10 @@
-// Writes the client a test hands it, in Python or PHP, to a directory of its own in
-// the directory it is given, has the language's own program compile every file of it,
-// and runs the language's round trip in tests/clients/ over it. It prints
+// Writes the client a test hands it, in Python, PHP or TypeScript, to a directory of
+// its own in the directory it is given, has the language's own program compile every
+// file of it, and runs the language's round trip in tests/clients/ over it. It prints
 // `it conforms` where each did as it should, and what went wrong where one did not.
 //
-// The arguments are the directory, `python` or `php`, and the client's files as a
-// JSON array of objects of a `path` and a `text`.
+// The arguments are the directory, `python`, `php` or `typescript`, and the client's
+// files as a JSON array of objects of a `path` and a `text`.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -12,14 +12,33 @@ import { dirname, join } from "node:path";
 const [, , directory, language, written] = process.argv;
 const files = JSON.parse(written);
 
-// The program, how it compiles a file, and where the files go: a Python client is a
-// package, which the round trip imports by its directory's name.
+// The program, how it compiles a file and runs the round trip, the round trip, and
+// where the files go: a Python client is a package, which the round trip imports by
+// its directory's name. Node strips a TypeScript file's types as it reads it.
 const LANGUAGES = {
-  python: { program: "python3", compiles: (file) => ["-I", "-m", "py_compile", file], within: "contract" },
-  php: { program: "php", compiles: (file) => ["-l", file], within: "" },
+  python: {
+    program: "python3",
+    compiles: (file) => ["-I", "-m", "py_compile", file],
+    runs: (trip, home) => ["-I", trip, home],
+    trip: "round_trip.py",
+    within: "contract",
+  },
+  php: {
+    program: "php",
+    compiles: (file) => ["-l", file],
+    runs: (trip, home) => [trip, home],
+    trip: "round_trip.php",
+    within: "",
+  },
+  typescript: {
+    program: "node",
+    compiles: (file) => ["--check", file],
+    runs: (trip, home) => [trip, home],
+    trip: "round_trip.mjs",
+    within: "",
+  },
 };
-const { program, compiles, within } = LANGUAGES[language];
-const extension = language === "python" ? "py" : "php";
+const { program, compiles, runs, trip, within } = LANGUAGES[language];
 
 const failed = [];
 
@@ -45,8 +64,7 @@ try {
   for (const { path } of files) {
     run(compiles(join(root, path)));
   }
-  const trip = join(import.meta.dirname, "clients", `round_trip.${extension}`);
-  const said = run(language === "python" ? ["-I", trip, home] : [trip, home]).trim();
+  const said = run(runs(join(import.meta.dirname, "clients", trip), home)).trim();
   if (said !== "it conforms" && failed.length === 0) {
     failed.push(`the round trip said ${JSON.stringify(said)}`);
   }

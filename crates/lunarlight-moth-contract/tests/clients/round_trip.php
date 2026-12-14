@@ -87,6 +87,13 @@ $client->draw('c', new ShapeCircle(2.5));
 holds($fake->sent[3][0] === 'PUT' && $fake->sent[3][1] === '/shapes/c:draw', 'draw sent ' . $fake->sent[3][1]);
 holds(json_decode((string) $fake->sent[3][3], true) == ['kind' => 'circle', 'radius' => 2.5], 'draw sent ' . $fake->sent[3][3]);
 
+try {
+    $client->draw('c', new ShapeCircle(NAN));
+    throw new RuntimeException('a number that is not finite was sent');
+} catch (JsonException) {
+}
+holds(count($fake->sent) === 4, 'a body that was not written was sent');
+
 $shape = $client->showShape('s');
 holds($shape instanceof ShapeSquare && $shape->side === 3.0, 'the shape read ' . var_export($shape, true));
 

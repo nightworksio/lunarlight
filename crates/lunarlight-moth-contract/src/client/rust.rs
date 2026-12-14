@@ -1,5 +1,11 @@
 //! A client in Rust: `mod.rs`, which declares the client and the types,
 //! and `client.rs`, the operations over a transport of the caller's.
+//!
+//! The client's own locals and helpers are named with a `_` after them,
+//! `target_` and `encoded_`: a parameter's name only ends in one where
+//! Rust keeps the word, as `self_`, and none of these is a word Rust
+//! keeps, so no parameter hides one, and none starts with `_`, which a
+//! linter reads as a name left unused.
 
 use lunarlight_codegen::{Casing, Language, Place, Writer};
 
@@ -73,7 +79,7 @@ pub struct Client<T>(pub T);"#;
 /// The function that writes a value of a path or a query.
 const ENCODED: &str = r#"/// `value` as a path's segment or a query's value holds it as itself:
 /// every byte of it but a letter, a digit and `-._~` escaped.
-fn _encoded(value: &str) -> String {
+fn encoded_(value: &str) -> String {
     const HEX: &[u8; 16] = b"0123456789ABCDEF";
     let mut encoded = String::with_capacity(value.len());
     for byte in value.bytes() {
@@ -93,18 +99,222 @@ fn _encoded(value: &str) -> String {
 
 /// The function that writes a query.
 const QUERY: &str = r"/// `target` with each value of `pairs` that is given, as a query.
-fn _query(target: &mut String, pairs: &[(&str, Option<&str>)]) {
+fn query_(target: &mut String, pairs: &[(&str, Option<&str>)]) {
     let mut first = true;
     for (name, value) in pairs {
         if let Some(value) = value {
             target.push(if first { '?' } else { '&' });
-            target.push_str(&_encoded(name));
+            target.push_str(&encoded_(name));
             target.push('=');
-            target.push_str(&_encoded(value));
+            target.push_str(&encoded_(value));
             first = false;
         }
     }
 }";
+
+/// The checker of a body's numbers, which `serde_json` would write as
+/// `null` where one is not finite.
+const FINITE: &str = r#"/// What a body is checked with before it is written: a number that is not
+/// finite is refused, as JSON has no way to write one and `serde_json`
+/// writes `null` in its place.
+#[derive(Clone, Copy)]
+struct FiniteBody;
+
+impl FiniteBody {
+    fn number(value: f64) -> Result<(), ::serde_json::Error> {
+        if value.is_finite() {
+            Ok(())
+        } else {
+            Err(<::serde_json::Error as ::serde::ser::Error>::custom(
+                "a number of the body is not finite",
+            ))
+        }
+    }
+}
+
+impl ::serde::Serializer for FiniteBody {
+    type Ok = ();
+    type Error = ::serde_json::Error;
+    type SerializeSeq = Self;
+    type SerializeTuple = Self;
+    type SerializeTupleStruct = Self;
+    type SerializeTupleVariant = Self;
+    type SerializeMap = Self;
+    type SerializeStruct = Self;
+    type SerializeStructVariant = Self;
+
+    fn serialize_bool(self, _: bool) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_i8(self, _: i8) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_i16(self, _: i16) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_i32(self, _: i32) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_i64(self, _: i64) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_u8(self, _: u8) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_u16(self, _: u16) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_u32(self, _: u32) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_u64(self, _: u64) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_f32(self, value: f32) -> Result<(), Self::Error> {
+        Self::number(f64::from(value))
+    }
+    fn serialize_f64(self, value: f64) -> Result<(), Self::Error> {
+        Self::number(value)
+    }
+    fn serialize_char(self, _: char) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_str(self, _: &str) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_bytes(self, _: &[u8]) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_none(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_some<T: ?Sized + ::serde::Serialize>(self, value: &T) -> Result<(), Self::Error> {
+        value.serialize(self)
+    }
+    fn serialize_unit(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_unit_struct(self, _: &'static str) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_unit_variant(self, _: &'static str, _: u32, _: &'static str) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_newtype_struct<T: ?Sized + ::serde::Serialize>(self, _: &'static str, value: &T) -> Result<(), Self::Error> {
+        value.serialize(self)
+    }
+    fn serialize_newtype_variant<T: ?Sized + ::serde::Serialize>(self, _: &'static str, _: u32, _: &'static str, value: &T) -> Result<(), Self::Error> {
+        value.serialize(self)
+    }
+    fn serialize_seq(self, _: Option<usize>) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+    fn serialize_tuple(self, _: usize) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+    fn serialize_tuple_struct(self, _: &'static str, _: usize) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+    fn serialize_tuple_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+    fn serialize_map(self, _: Option<usize>) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+    fn serialize_struct(self, _: &'static str, _: usize) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+    fn serialize_struct_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+}
+
+impl ::serde::ser::SerializeSeq for FiniteBody {
+    type Ok = ();
+    type Error = ::serde_json::Error;
+
+    fn serialize_element<T: ?Sized + ::serde::Serialize>(&mut self, value: &T) -> Result<(), Self::Error> {
+        value.serialize(*self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl ::serde::ser::SerializeTuple for FiniteBody {
+    type Ok = ();
+    type Error = ::serde_json::Error;
+
+    fn serialize_element<T: ?Sized + ::serde::Serialize>(&mut self, value: &T) -> Result<(), Self::Error> {
+        value.serialize(*self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl ::serde::ser::SerializeTupleStruct for FiniteBody {
+    type Ok = ();
+    type Error = ::serde_json::Error;
+
+    fn serialize_field<T: ?Sized + ::serde::Serialize>(&mut self, value: &T) -> Result<(), Self::Error> {
+        value.serialize(*self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl ::serde::ser::SerializeTupleVariant for FiniteBody {
+    type Ok = ();
+    type Error = ::serde_json::Error;
+
+    fn serialize_field<T: ?Sized + ::serde::Serialize>(&mut self, value: &T) -> Result<(), Self::Error> {
+        value.serialize(*self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl ::serde::ser::SerializeMap for FiniteBody {
+    type Ok = ();
+    type Error = ::serde_json::Error;
+
+    fn serialize_key<T: ?Sized + ::serde::Serialize>(&mut self, key: &T) -> Result<(), Self::Error> {
+        key.serialize(*self)
+    }
+    fn serialize_value<T: ?Sized + ::serde::Serialize>(&mut self, value: &T) -> Result<(), Self::Error> {
+        value.serialize(*self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl ::serde::ser::SerializeStruct for FiniteBody {
+    type Ok = ();
+    type Error = ::serde_json::Error;
+
+    fn serialize_field<T: ?Sized + ::serde::Serialize>(&mut self, _: &'static str, value: &T) -> Result<(), Self::Error> {
+        value.serialize(*self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl ::serde::ser::SerializeStructVariant for FiniteBody {
+    type Ok = ();
+    type Error = ::serde_json::Error;
+
+    fn serialize_field<T: ?Sized + ::serde::Serialize>(&mut self, _: &'static str, value: &T) -> Result<(), Self::Error> {
+        value.serialize(*self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}"#;
 
 /// What each operation's doc says of its errors.
 const ERRORS: &str = "# Errors\n\n[`Error`] where the request was not sent, the service did not answer with a success, or a body was not JSON of its type.";
@@ -127,6 +337,7 @@ pub(super) fn files(calls: &[Call<'_>], untyped: bool) -> Vec<Source> {
         .iter()
         .any(|call| call.queried() || !call.path.is_empty());
     let queried = calls.iter().any(Call::queried);
+    let sent = calls.iter().any(|call| call.operation.body.is_some());
     if !calls.is_empty() {
         client.blank();
         client.open("impl<T: Transport> Client<T> {");
@@ -145,6 +356,10 @@ pub(super) fn files(calls: &[Call<'_>], untyped: bool) -> Vec<Source> {
     if queried {
         client.blank();
         client.line(QUERY);
+    }
+    if sent {
+        client.blank();
+        client.line(FINITE);
     }
     let mut files = vec![
         Source {
@@ -210,13 +425,13 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
         "pub async fn {name}({}) -> Result<{answer}, Error<T::Error>> {{",
         signature.join(", ")
     ));
-    writer.line("let mut _target = String::new();");
+    writer.line("let mut target_ = String::new();");
     for piece in &call.pieces {
         let pushed = match piece {
             Piece::Text(text) => literal(Language::Rust, text),
-            Piece::Parameter(name) => format!("&_encoded({})", variable(name)),
+            Piece::Parameter(name) => format!("&encoded_({})", variable(name)),
         };
-        writer.line(&format!("_target.push_str({pushed});"));
+        writer.line(&format!("target_.push_str({pushed});"));
     }
     if call.queried() {
         let pairs: Vec<String> = call
@@ -231,28 +446,29 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
                 format!("({}, {value})", literal(Language::Rust, name))
             })
             .collect();
-        writer.line(&format!("_query(&mut _target, &[{}]);", pairs.join(", ")));
+        writer.line(&format!("query_(&mut target_, &[{}]);", pairs.join(", ")));
     }
     let body = if operation.body.is_some() {
-        writer.line("let _body = ::serde_json::to_vec(body).map_err(Error::Json)?;");
-        "Some(_body)"
+        writer.line("::serde::Serialize::serialize(body, FiniteBody).map_err(Error::Json)?;");
+        writer.line("let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;");
+        "Some(body_)"
     } else {
         "None"
     };
-    writer.open("let _request = Request {");
+    writer.open("let request_ = Request {");
     writer.line(&format!(
         "method: {},",
         literal(Language::Rust, operation.method.as_str())
     ));
-    writer.line("target: _target,");
+    writer.line("target: target_,");
     writer.line(&format!("body: {body},"));
     writer.close("};");
-    writer.line("let _answer = self.0.send(_request).await.map_err(Error::Transport)?;");
-    writer.open("if !(200..300).contains(&_answer.status) {");
-    writer.line("return Err(Error::Status(_answer));");
+    writer.line("let answer_ = self.0.send(request_).await.map_err(Error::Transport)?;");
+    writer.open("if !(200..300).contains(&answer_.status) {");
+    writer.line("return Err(Error::Status(answer_));");
     writer.close("}");
     if operation.answer.is_some() {
-        writer.line("::serde_json::from_slice(&_answer.body).map_err(Error::Json)");
+        writer.line("::serde_json::from_slice(&answer_.body).map_err(Error::Json)");
     } else {
         writer.line("Ok(())");
     }

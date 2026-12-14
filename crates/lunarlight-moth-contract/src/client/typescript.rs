@@ -66,6 +66,20 @@ function _query(pairs: [string, string | undefined][]): string {
   return given.length === 0 ? "" : "?" + given.join("&");
 }"#;
 
+/// The function that writes a body.
+const WRITE: &str = r#"/**
+ * `value` as JSON, refusing a number that is not finite, which JSON has no
+ * way to write and `JSON.stringify` writes as `null`.
+ */
+function _json(value: unknown): string {
+  return JSON.stringify(value, (_name: string, member: unknown) => {
+    if (typeof member === "number" && !Number.isFinite(member)) {
+      throw new TypeError("a number of the body is not finite");
+    }
+    return member;
+  });
+}"#;
+
 /// The files of the client of `calls`: `client.ts`, and `types/index.ts`
 /// where `untyped`, the contract naming no type.
 pub(super) fn files(calls: &[Call<'_>], untyped: bool) -> Vec<Source> {
@@ -91,6 +105,10 @@ pub(super) fn files(calls: &[Call<'_>], untyped: bool) -> Vec<Source> {
     if calls.iter().any(Call::queried) {
         client.blank();
         client.line(QUERY);
+    }
+    if calls.iter().any(|call| call.operation.body.is_some()) {
+        client.blank();
+        client.line(WRITE);
     }
     let mut files = vec![Source {
         path: "client.ts".to_owned(),
@@ -179,7 +197,7 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
         writer.line(
             r#"headers: { accept: "application/json", "content-type": "application/json" },"#,
         );
-        writer.line("body: JSON.stringify(body),");
+        writer.line("body: _json(body),");
     } else {
         writer.line(r#"headers: { accept: "application/json" },"#);
     }

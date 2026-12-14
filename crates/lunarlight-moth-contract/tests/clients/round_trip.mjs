@@ -1,0 +1,55 @@
+// The notes client in TypeScript, which node runs as it strips its types, over a
+// `fetch` that answers as each call below says: what it sends, and what it reads back.
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const { Client, ClientError } = await import(pathToFileURL(join(process.argv[2], "client.ts")).href);
+
+const NOTE = {
+  text: "hi",
+  "created-at": "2026-12-14",
+  owner: { id: "o 1", pinned: { text: "p" } },
+  tags: ["a"],
+  meta: { n: 2 },
+};
+const answers = [
+  [200, JSON.stringify(NOTE)],
+  [201, '{"text": "new"}'],
+  [204, ""],
+  [204, ""],
+  [200, '{"kind": "square", "side": 3}'],
+  [404, '{"title": "Not Found", "status": 404}'],
+];
+const sent = [];
+async function fetch(input, init) {
+  sent.push([init.method, input, init.headers, init.body]);
+  const [status, body] = answers.shift();
+  return new Response(body === "" ? null : body, { status });
+}
+const client = new Client("https://service.test/", fetch);
+
+assert.deepEqual(await client.showNote("a/b c", "2"), NOTE);
+assert.deepEqual(sent[0].slice(0, 2), ["GET", "https://service.test/notes/a%2Fb%20c?version=2"]);
+assert.equal(sent[0][3], undefined);
+
+assert.deepEqual(await client.writeNote("yes", { text: "new" }), { text: "new" });
+assert.deepEqual(sent[1].slice(0, 2), ["POST", "https://service.test/notes?draft=yes"]);
+assert.equal(sent[1][2]["content-type"], "application/json");
+assert.deepEqual(JSON.parse(sent[1][3]), { text: "new" });
+
+assert.equal(await client.forgetNote("x"), undefined);
+assert.deepEqual(sent[2].slice(0, 2), ["DELETE", "https://service.test/notes/x"]);
+
+await client.draw("c", { kind: "circle", radius: 2.5 });
+assert.deepEqual(sent[3].slice(0, 2), ["PUT", "https://service.test/shapes/c:draw"]);
+assert.deepEqual(JSON.parse(sent[3][3]), { kind: "circle", radius: 2.5 });
+
+await assert.rejects(client.draw("c", { kind: "circle", radius: Number.NaN }), TypeError);
+assert.equal(sent.length, 4);
+
+assert.deepEqual(await client.showShape("s"), { kind: "square", side: 3 });
+
+await assert.rejects(client.showNote("x"), (error) => error instanceof ClientError && error.status === 404);
+
+console.log("it conforms");

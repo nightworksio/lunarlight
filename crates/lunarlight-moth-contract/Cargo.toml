@@ -44,6 +44,9 @@ syn.workspace = true
 # The run of a client in Python and in PHP by its own program, which
 # tests/clients.mjs drives.
 lunarlight-testkit.workspace = true
+# What the client in Rust that the tests compile is written with.
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
 
 [lints]
 workspace = true

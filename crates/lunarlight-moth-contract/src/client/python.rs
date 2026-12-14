@@ -75,7 +75,9 @@ def _call(
     sent = None
     if body is not None:
         headers["content-type"] = "application/json"
-        sent = _json.dumps(_written(body), ensure_ascii=False, separators=(",", ":")).encode()
+        sent = _json.dumps(
+            _written(body), ensure_ascii=False, allow_nan=False, separators=(",", ":")
+        ).encode()
     status, answer = transport.send(method, target, headers, sent)
     if not 200 <= status <= 299:
         raise ClientError(status, answer, f"the service answered {status}")

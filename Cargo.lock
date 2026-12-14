@@ -2683,6 +2683,8 @@ dependencies = [
  "oxc_parser",
  "oxc_span",
  "php-rs-parser",
+ "serde",
+ "serde_json",
  "syn 3.0.10",
 ]
 

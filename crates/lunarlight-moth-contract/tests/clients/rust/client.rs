@@ -1,0 +1,405 @@
+// Generated from a Moth application's contract. Edit the application, not this file.
+
+//! The service's operations, over a transport of the caller's.
+
+/// A request, as a transport sends it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Request {
+    /// Its method, in upper case.
+    pub method: &'static str,
+    /// Its path and its query, which the transport joins to the service's
+    /// address.
+    pub target: String,
+    /// Its body, JSON, where it has one.
+    pub body: Option<Vec<u8>>,
+}
+
+/// An answer, as a transport received it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Answer {
+    /// Its status.
+    pub status: u16,
+    /// Its body.
+    pub body: Vec<u8>,
+}
+
+/// What sends a request to the service and receives its answer: the
+/// caller's HTTP client.
+pub trait Transport {
+    /// Why a request was not sent, or its answer not received.
+    type Error;
+
+    /// Sends `request`, with `accept: application/json`, and with
+    /// `content-type: application/json` where it has a body, and answers
+    /// what the service answered.
+    fn send(
+        &self,
+        request: Request,
+    ) -> impl ::std::future::Future<Output = Result<Answer, Self::Error>> + Send;
+}
+
+/// Why an operation did not answer as it does.
+#[derive(Debug)]
+pub enum Error<E> {
+    /// The transport did not send the request, or receive its answer.
+    Transport(E),
+    /// The service answered with a status that is not a success, and a
+    /// body, a problem as RFC 9457 writes one.
+    Status(Answer),
+    /// A body was not written, or an answer not read, as JSON of its type.
+    Json(::serde_json::Error),
+}
+
+impl<E: ::std::fmt::Display> ::std::fmt::Display for Error<E> {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match self {
+            Self::Transport(error) => write!(f, "the request was not sent: {error}"),
+            Self::Status(answer) => write!(f, "the service answered {}", answer.status),
+            Self::Json(error) => write!(f, "the body is not JSON of its type: {error}"),
+        }
+    }
+}
+
+impl<E: ::std::fmt::Debug + ::std::fmt::Display> ::std::error::Error for Error<E> {}
+
+/// The service's operations, each sent through the transport it holds.
+pub struct Client<T>(pub T);
+
+impl<T: Transport> Client<T> {
+    /// # Errors
+    ///
+    /// [`Error`] where the request was not sent, the service did not answer with a success, or a body was not JSON of its type.
+    pub async fn show_note(&self, id: &str, version: Option<&str>) -> Result<super::types::Note, Error<T::Error>> {
+        let mut target_ = String::new();
+        target_.push_str("/notes/");
+        target_.push_str(&encoded_(id));
+        query_(&mut target_, &[("version", version)]);
+        let request_ = Request {
+            method: "GET",
+            target: target_,
+            body: None,
+        };
+        let answer_ = self.0.send(request_).await.map_err(Error::Transport)?;
+        if !(200..300).contains(&answer_.status) {
+            return Err(Error::Status(answer_));
+        }
+        ::serde_json::from_slice(&answer_.body).map_err(Error::Json)
+    }
+
+    /// # Errors
+    ///
+    /// [`Error`] where the request was not sent, the service did not answer with a success, or a body was not JSON of its type.
+    pub async fn write_note(&self, draft: &str, body: &super::types::NewNote) -> Result<super::types::Note, Error<T::Error>> {
+        let mut target_ = String::new();
+        target_.push_str("/notes");
+        query_(&mut target_, &[("draft", Some(draft))]);
+        ::serde::Serialize::serialize(body, FiniteBody).map_err(Error::Json)?;
+        let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;
+        let request_ = Request {
+            method: "POST",
+            target: target_,
+            body: Some(body_),
+        };
+        let answer_ = self.0.send(request_).await.map_err(Error::Transport)?;
+        if !(200..300).contains(&answer_.status) {
+            return Err(Error::Status(answer_));
+        }
+        ::serde_json::from_slice(&answer_.body).map_err(Error::Json)
+    }
+
+    /// # Errors
+    ///
+    /// [`Error`] where the request was not sent, the service did not answer with a success, or a body was not JSON of its type.
+    pub async fn forget_note(&self, id: &str) -> Result<(), Error<T::Error>> {
+        let mut target_ = String::new();
+        target_.push_str("/notes/");
+        target_.push_str(&encoded_(id));
+        let request_ = Request {
+            method: "DELETE",
+            target: target_,
+            body: None,
+        };
+        let answer_ = self.0.send(request_).await.map_err(Error::Transport)?;
+        if !(200..300).contains(&answer_.status) {
+            return Err(Error::Status(answer_));
+        }
+        Ok(())
+    }
+
+    /// # Errors
+    ///
+    /// [`Error`] where the request was not sent, the service did not answer with a success, or a body was not JSON of its type.
+    pub async fn draw(&self, name: &str, body: &super::types::Shape) -> Result<(), Error<T::Error>> {
+        let mut target_ = String::new();
+        target_.push_str("/shapes/");
+        target_.push_str(&encoded_(name));
+        target_.push_str(":draw");
+        ::serde::Serialize::serialize(body, FiniteBody).map_err(Error::Json)?;
+        let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;
+        let request_ = Request {
+            method: "PUT",
+            target: target_,
+            body: Some(body_),
+        };
+        let answer_ = self.0.send(request_).await.map_err(Error::Transport)?;
+        if !(200..300).contains(&answer_.status) {
+            return Err(Error::Status(answer_));
+        }
+        Ok(())
+    }
+
+    /// # Errors
+    ///
+    /// [`Error`] where the request was not sent, the service did not answer with a success, or a body was not JSON of its type.
+    pub async fn show_shape(&self, name: &str) -> Result<super::types::Shape, Error<T::Error>> {
+        let mut target_ = String::new();
+        target_.push_str("/shapes/");
+        target_.push_str(&encoded_(name));
+        let request_ = Request {
+            method: "GET",
+            target: target_,
+            body: None,
+        };
+        let answer_ = self.0.send(request_).await.map_err(Error::Transport)?;
+        if !(200..300).contains(&answer_.status) {
+            return Err(Error::Status(answer_));
+        }
+        ::serde_json::from_slice(&answer_.body).map_err(Error::Json)
+    }
+}
+
+/// `value` as a path's segment or a query's value holds it as itself:
+/// every byte of it but a letter, a digit and `-._~` escaped.
+fn encoded_(value: &str) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let mut encoded = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+            encoded.push(char::from(byte));
+        } else {
+            encoded.push('%');
+            for digit in [byte >> 4, byte & 15] {
+                if let Some(written) = HEX.get(usize::from(digit)) {
+                    encoded.push(char::from(*written));
+                }
+            }
+        }
+    }
+    encoded
+}
+
+/// `target` with each value of `pairs` that is given, as a query.
+fn query_(target: &mut String, pairs: &[(&str, Option<&str>)]) {
+    let mut first = true;
+    for (name, value) in pairs {
+        if let Some(value) = value {
+            target.push(if first { '?' } else { '&' });
+            target.push_str(&encoded_(name));
+            target.push('=');
+            target.push_str(&encoded_(value));
+            first = false;
+        }
+    }
+}
+
+/// What a body is checked with before it is written: a number that is not
+/// finite is refused, as JSON has no way to write one and `serde_json`
+/// writes `null` in its place.
+#[derive(Clone, Copy)]
+struct FiniteBody;
+
+impl FiniteBody {
+    fn number(value: f64) -> Result<(), ::serde_json::Error> {
+        if value.is_finite() {
+            Ok(())
+        } else {
+            Err(<::serde_json::Error as ::serde::ser::Error>::custom(
+                "a number of the body is not finite",
+            ))
+        }
+    }
+}
+
+impl ::serde::Serializer for FiniteBody {
+    type Ok = ();
+    type Error = ::serde_json::Error;
+    type SerializeSeq = Self;
+    type SerializeTuple = Self;
+    type SerializeTupleStruct = Self;
+    type SerializeTupleVariant = Self;
+    type SerializeMap = Self;
+    type SerializeStruct = Self;
+    type SerializeStructVariant = Self;
+
+    fn serialize_bool(self, _: bool) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_i8(self, _: i8) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_i16(self, _: i16) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_i32(self, _: i32) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_i64(self, _: i64) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_u8(self, _: u8) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_u16(self, _: u16) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_u32(self, _: u32) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_u64(self, _: u64) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_f32(self, value: f32) -> Result<(), Self::Error> {
+        Self::number(f64::from(value))
+    }
+    fn serialize_f64(self, value: f64) -> Result<(), Self::Error> {
+        Self::number(value)
+    }
+    fn serialize_char(self, _: char) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_str(self, _: &str) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_bytes(self, _: &[u8]) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_none(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_some<T: ?Sized + ::serde::Serialize>(self, value: &T) -> Result<(), Self::Error> {
+        value.serialize(self)
+    }
+    fn serialize_unit(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_unit_struct(self, _: &'static str) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_unit_variant(self, _: &'static str, _: u32, _: &'static str) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_newtype_struct<T: ?Sized + ::serde::Serialize>(self, _: &'static str, value: &T) -> Result<(), Self::Error> {
+        value.serialize(self)
+    }
+    fn serialize_newtype_variant<T: ?Sized + ::serde::Serialize>(self, _: &'static str, _: u32, _: &'static str, value: &T) -> Result<(), Self::Error> {
+        value.serialize(self)
+    }
+    fn serialize_seq(self, _: Option<usize>) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+    fn serialize_tuple(self, _: usize) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+    fn serialize_tuple_struct(self, _: &'static str, _: usize) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+    fn serialize_tuple_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+    fn serialize_map(self, _: Option<usize>) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+    fn serialize_struct(self, _: &'static str, _: usize) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+    fn serialize_struct_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+}
+
+impl ::serde::ser::SerializeSeq for FiniteBody {
+    type Ok = ();
+    type Error = ::serde_json::Error;
+
+    fn serialize_element<T: ?Sized + ::serde::Serialize>(&mut self, value: &T) -> Result<(), Self::Error> {
+        value.serialize(*self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl ::serde::ser::SerializeTuple for FiniteBody {
+    type Ok = ();
+    type Error = ::serde_json::Error;
+
+    fn serialize_element<T: ?Sized + ::serde::Serialize>(&mut self, value: &T) -> Result<(), Self::Error> {
+        value.serialize(*self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl ::serde::ser::SerializeTupleStruct for FiniteBody {
+    type Ok = ();
+    type Error = ::serde_json::Error;
+
+    fn serialize_field<T: ?Sized + ::serde::Serialize>(&mut self, value: &T) -> Result<(), Self::Error> {
+        value.serialize(*self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl ::serde::ser::SerializeTupleVariant for FiniteBody {
+    type Ok = ();
+    type Error = ::serde_json::Error;
+
+    fn serialize_field<T: ?Sized + ::serde::Serialize>(&mut self, value: &T) -> Result<(), Self::Error> {
+        value.serialize(*self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl ::serde::ser::SerializeMap for FiniteBody {
+    type Ok = ();
+    type Error = ::serde_json::Error;
+
+    fn serialize_key<T: ?Sized + ::serde::Serialize>(&mut self, key: &T) -> Result<(), Self::Error> {
+        key.serialize(*self)
+    }
+    fn serialize_value<T: ?Sized + ::serde::Serialize>(&mut self, value: &T) -> Result<(), Self::Error> {
+        value.serialize(*self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl ::serde::ser::SerializeStruct for FiniteBody {
+    type Ok = ();
+    type Error = ::serde_json::Error;
+
+    fn serialize_field<T: ?Sized + ::serde::Serialize>(&mut self, _: &'static str, value: &T) -> Result<(), Self::Error> {
+        value.serialize(*self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl ::serde::ser::SerializeStructVariant for FiniteBody {
+    type Ok = ();
+    type Error = ::serde_json::Error;
+
+    fn serialize_field<T: ?Sized + ::serde::Serialize>(&mut self, _: &'static str, value: &T) -> Result<(), Self::Error> {
+        value.serialize(*self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}

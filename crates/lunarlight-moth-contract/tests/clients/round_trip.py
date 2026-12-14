@@ -64,6 +64,14 @@ client.draw("c", body=types.ShapeCircle(radius=2.5))
 assert fake.sent[3][:2] == ("PUT", "/shapes/c:draw"), fake.sent[3]
 assert json.loads(fake.sent[3][3]) == {"kind": "circle", "radius": 2.5}, fake.sent[3]
 
+try:
+    client.draw("c", body=types.ShapeCircle(radius=float("nan")))
+except ValueError:
+    pass
+else:
+    raise AssertionError("a number that is not finite was sent")
+assert len(fake.sent) == 4, fake.sent
+
 shape = client.show_shape("s")
 assert isinstance(shape, types.ShapeSquare) and shape.side == 3, shape
 

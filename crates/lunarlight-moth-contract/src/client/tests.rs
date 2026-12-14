@@ -128,19 +128,22 @@ fn rust_sends_each_operation_through_the_caller_s_transport() {
     );
     let client = text(&files, "client.rs");
     assert!(client.contains(
-        "    pub async fn show_note(&self, id: &str, version: Option<&str>) -> Result<super::types::Note, Error<T::Error>> {\n        let mut _target = String::new();\n        _target.push_str(\"/notes/\");\n        _target.push_str(&_encoded(id));\n        _query(&mut _target, &[(\"version\", version)]);\n"
+        "    pub async fn show_note(&self, id: &str, version: Option<&str>) -> Result<super::types::Note, Error<T::Error>> {\n        let mut target_ = String::new();\n        target_.push_str(\"/notes/\");\n        target_.push_str(&encoded_(id));\n        query_(&mut target_, &[(\"version\", version)]);\n"
     ), "{client}");
     assert!(client.contains("impl<T: Transport> Client<T> {\n    /// The note of this id.\n"));
     assert!(client.contains(
         "    pub async fn write_note(&self, draft: &str, body: &super::types::NewNote) -> Result<super::types::Note, Error<T::Error>> {"
     ));
-    assert!(client.contains("_query(&mut _target, &[(\"draft\", Some(draft))]);"));
-    assert!(client.contains("let _body = ::serde_json::to_vec(body).map_err(Error::Json)?;"));
-    assert!(client.contains("            method: \"POST\",\n            target: _target,\n            body: Some(_body),\n"));
+    assert!(client.contains("query_(&mut target_, &[(\"draft\", Some(draft))]);"));
+    assert!(client.contains(
+        "::serde::Serialize::serialize(body, FiniteBody).map_err(Error::Json)?;\n        let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;"
+    ));
+    assert!(client.contains("struct FiniteBody;"));
+    assert!(client.contains("            method: \"POST\",\n            target: target_,\n            body: Some(body_),\n"));
     assert!(client.contains(
         "    pub async fn forget_note(&self, id: &str) -> Result<(), Error<T::Error>> {"
     ));
-    assert!(client.contains("_target.push_str(\":draw\");"));
+    assert!(client.contains("target_.push_str(\":draw\");"));
     assert!(client.contains("        Ok(())\n    }\n"));
     assert!(client.contains("    /// The note of this id.\n    ///\n    /// # Errors\n"));
 }
@@ -152,8 +155,9 @@ fn rust_writes_no_helper_it_does_not_call() {
         .unwrap();
     let files = Client::new(Language::Rust).files(&bare).unwrap();
     let client = text(&files, "client.rs");
-    assert!(!client.contains("fn _encoded"));
-    assert!(!client.contains("fn _query"));
+    assert!(!client.contains("fn encoded_"));
+    assert!(!client.contains("struct FiniteBody;"));
+    assert!(!client.contains("fn query_"));
     assert_eq!(
         text(&files, "types/mod.rs"),
         "// Generated from a Moth application's contract. Edit the application, not this file.\n"
@@ -173,7 +177,7 @@ fn typescript_sends_each_operation_with_fetch() {
     assert!(client.contains(
         "  async writeNote(draft: string, body: _types.NewNote): Promise<_types.Note> {"
     ));
-    assert!(client.contains("      body: JSON.stringify(body),\n"));
+    assert!(client.contains("      body: _json(body),\n"));
     assert!(client.contains("    return (await _answer.json()) as _types.Note;\n"));
     assert!(client.contains("  async forgetNote(id: string): Promise<void> {"));
     assert!(client.contains("function _query("));
@@ -183,6 +187,7 @@ fn typescript_sends_each_operation_with_fetch() {
     let files = Client::new(Language::TypeScript).files(&bare).unwrap();
     assert!(!text(&files, "client.ts").contains("function _query("));
     assert!(!text(&files, "client.ts").contains("function _encoded("));
+    assert!(!text(&files, "client.ts").contains("function _json("));
     assert!(text(&files, "types/index.ts").ends_with("export {};\n"));
 }
 
@@ -238,6 +243,7 @@ fn python_sends_each_operation_through_the_caller_s_transport() {
         "# Generated from a Moth application's contract. Edit the application, not this file.\n\nfrom .client import Client as Client\nfrom .client import ClientError as ClientError\nfrom .client import Transport as Transport\n"
     );
     let client = text(&files, "client.py");
+    assert!(client.contains("ensure_ascii=False, allow_nan=False,"));
     assert!(client.contains(
         "    def show_note(self, id: str, *, version: str | None = None) -> _types.Note:\n        \"\"\"The note of this id.\"\"\"\n        return _call(self._transport, \"GET\", \"/notes/\" + _segment(id) + _query([(\"version\", version)]), None, _types.Note)\n"
     ), "{client}");
