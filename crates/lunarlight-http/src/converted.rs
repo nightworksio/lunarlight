@@ -35,6 +35,7 @@ use http::uri::Scheme;
 use http::{StatusCode, Uri};
 
 use crate::base::{agreed, has_login, led, origin_of};
+use crate::capped::TooLong;
 use crate::headers::{HeaderError, HeaderKind, Headers, isomorphic, isomorphic_bytes};
 use crate::method::Method;
 use crate::request::Request;
@@ -146,14 +147,16 @@ impl Response {
     /// [`ConversionError::Header`] where a header given could not be
     /// written as one header, or one held is no header of RFC 9110 or holds
     /// a character past `U+00FF`, and [`ConversionError::Body`] where the
-    /// body was longer than the request read: an answer handed on without
-    /// it would say it was empty.
+    /// body was longer than the [`most`](Response::most) bytes of it that
+    /// were read: an answer handed on without it would say it was empty.
     pub fn expose_http(self) -> Result<http::Response<Vec<u8>>, ConversionError> {
         let status = StatusCode::from_u16(self.status)
             .ok()
             .ok_or(ConversionError::Status)?;
         let headers = header_map(&self.headers, Headers::malformed)?;
-        let body = self.body.ok_or(ConversionError::Body)?;
+        let body = self
+            .body
+            .ok_or(ConversionError::Body(TooLong::new(self.most)))?;
         let mut response = http::Response::new(body);
         *response.status_mut() = status;
         *response.headers_mut() = headers;
@@ -328,9 +331,9 @@ pub enum ConversionError {
     Header(HeaderError),
     /// The status is not a number from 100 to 999.
     Status,
-    /// The response has no body, as its body was longer than the request
-    /// read.
-    Body,
+    /// The response has no body, as its body was longer than the most
+    /// bytes of it that were read, which it names.
+    Body(TooLong),
 }
 
 impl ConversionError {
@@ -345,7 +348,7 @@ impl ConversionError {
             Self::Login => "login",
             Self::Header(fault) => fault.kind(),
             Self::Status => "status",
-            Self::Body => "body",
+            Self::Body(_) => "body",
         }
     }
 }
@@ -367,7 +370,13 @@ impl fmt::Display for ConversionError {
             Self::Login => "the URL carries a login, which an http or https URL may not",
             Self::Header(fault) => return fmt::Display::fmt(fault, f),
             Self::Status => "the status is not a number from 100 to 999",
-            Self::Body => "the response's body was longer than the request read, so it has none",
+            Self::Body(refused) => {
+                return write!(
+                    f,
+                    "the response's body was longer than was read, which is {} bytes, so it has none",
+                    refused.most()
+                );
+            }
         })
     }
 }

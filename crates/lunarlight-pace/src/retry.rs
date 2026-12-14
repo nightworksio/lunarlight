@@ -150,6 +150,9 @@ impl Retry {
                 status,
                 headers: headers.clone(),
                 body: body.map(<[u8]>::to_vec),
+                // Nothing of the decision reads how much of the body was
+                // read, so none is named.
+                most: usize::MAX,
             }),
             Heard::Unanswered(unanswered) => Err(unanswered),
         };

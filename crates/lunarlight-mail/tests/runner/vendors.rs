@@ -1,7 +1,7 @@
 //! The cases of `vendors/`: a provider's request, its answer read, and a
 //! message sent through providers in turn.
 
-use lunarlight_http::{Headers, IdempotencyKey, Response, UnansweredKind};
+use lunarlight_http::{Headers, IdempotencyKey, Request, Response, UnansweredKind};
 use lunarlight_mail::Message;
 use lunarlight_mail::vendors::{Api, Error, Extras, InTurn, Next, Outcome, Provider};
 use lunarlight_secret::Secret;
@@ -198,6 +198,7 @@ fn response(answered: Answered) -> Response {
         status: answered.status,
         headers: Headers::received(answered.headers),
         body: answered.body.map(String::into_bytes),
+        most: Request::MOST,
     }
 }
 

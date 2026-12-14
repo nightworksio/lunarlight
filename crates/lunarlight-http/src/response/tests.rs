@@ -26,11 +26,45 @@ fn only_a_2xx_status_succeeded() {
 fn a_body_is_held_whole_or_not_at_all() {
     let response = Response::new(200, answered(&[SENT]).headers, "four");
     assert_eq!(response.body.as_deref(), Some(&b"four"[..]));
-    assert_eq!(response.clone().within(4), response);
+    assert_eq!(response.clone().within(4).body, response.body);
     let over = response.clone().within(3);
     assert_eq!(over.body, None);
     assert_eq!((over.status, &over.headers), (200, &response.headers));
-    assert_eq!(over.within(usize::MAX).body, None);
+    assert_eq!(over.clone().within(usize::MAX).body, None);
+    assert_eq!(over.within(usize::MAX).most, 3);
+}
+
+#[test]
+fn a_body_read_whole_is_the_same_whatever_limit_held_and_one_too_long_is_not() {
+    let response = Response::new(200, Headers::new(), "four");
+    assert_eq!(response.clone().within(4), response);
+    assert_eq!(response.clone().within(8), response.clone().within(16));
+    assert_ne!(response.clone().within(3), response.clone().within(2));
+    assert_eq!(
+        response.clone().within(3),
+        response.clone().within(8).within(3)
+    );
+    assert_ne!(response.clone().within(3), response);
+    let other = Response::new(201, Headers::new(), "four");
+    assert_ne!(other.clone().within(3), response.clone().within(3));
+    let told = Response::new(200, Headers::received([("Date", "x")]), "four");
+    assert_ne!(told.within(3), response.within(3));
+}
+
+#[test]
+fn a_response_names_the_least_limit_it_was_read_within() {
+    let response = Response::new(200, Headers::new(), "four");
+    assert_eq!(response.most, usize::MAX);
+    assert_eq!(response.too_long(), None);
+    // What sends a request on may read less than the request asked for:
+    // the limit that held is the lesser, whichever came first.
+    let held = response.clone().within(8).within(3);
+    assert_eq!((held.most, held.body.as_deref()), (3, None));
+    assert_eq!(held.too_long(), Some(TooLong::new(3)));
+    let held = response.clone().within(3).within(8);
+    assert_eq!((held.most, held.too_long()), (3, Some(TooLong::new(3))));
+    let whole = response.within(4);
+    assert_eq!((whole.most, whole.too_long()), (4, None));
 }
 
 /// The length `headers` announce on an answer of `status`.
@@ -343,7 +377,7 @@ fn a_debugged_response_shows_no_body_and_no_credential() {
     assert_eq!(format!("{response:?}"), format!("{head} 7 bytes }}"));
     assert_eq!(
         format!("{:?}", response.within(0)),
-        format!("{head} longer than was read }}")
+        format!("{head} longer than 0 bytes }}")
     );
 }
 

@@ -305,11 +305,11 @@ fn a_response_that_cannot_go_across_says_why() {
         fault,
         ConversionError::Header(HeaderError::new(HeaderKind::Value, 3))
     );
-    let cut = Response {
-        body: None,
-        ..Response::new(200, Headers::new(), "")
-    };
-    assert_eq!(cut.expose_http().unwrap_err(), ConversionError::Body);
+    let cut = Response::new(200, Headers::new(), "[1]").within(2);
+    assert_eq!(
+        cut.expose_http().unwrap_err(),
+        ConversionError::Body(TooLong::new(2))
+    );
 }
 
 #[test]
@@ -346,7 +346,11 @@ fn each_refusal_is_named_and_says_its_rule_without_what_was_written() {
         (ConversionError::Login, "login", "carries a login"),
         (ConversionError::Header(header.clone()), "name", "at byte 2"),
         (ConversionError::Status, "status", "from 100 to 999"),
-        (ConversionError::Body, "body", "so it has none"),
+        (
+            ConversionError::Body(TooLong::new(16)),
+            "body",
+            "longer than was read, which is 16 bytes, so it has none",
+        ),
     ];
     for (error, kind, said) in kinds {
         assert_eq!(error.kind(), kind);

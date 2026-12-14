@@ -61,10 +61,36 @@ fn a_success_that_is_no_json_or_too_long_is_refused_without_its_body() {
     let long = answer(200, Some(JSON), "{}").within(1);
     let refused = long.json_body(MediaReading::Strict).unwrap_err();
     assert_eq!((refused.kind(), refused.said()), ("too_long", None));
+    assert_eq!(refused.most(), Some(1));
     assert_eq!(
         refused.to_string(),
-        "the answer is longer than the request reads"
+        "the answer is longer than is read, which is 1 bytes"
     );
+}
+
+#[test]
+fn an_answer_too_long_names_the_limit_it_was_read_within_and_not_the_one_asked_for() {
+    // The request asked for 128 MiB, and what sent it read 1 MiB of it.
+    let asked = 128 << 20;
+    let long = Response::new(200, Headers::new(), vec![b' '; 2 << 20])
+        .within(1 << 20)
+        .within(asked);
+    let refused = long.json_body(MediaReading::Strict).unwrap_err();
+    assert_eq!(refused.most(), Some(1_048_576));
+    assert_eq!(
+        refused.to_string(),
+        "the answer is longer than is read, which is 1048576 bytes"
+    );
+    // Only a body too long names a limit.
+    let read = |status, content_type| {
+        answer(status, content_type, "x")
+            .within(1 << 20)
+            .json_body(MediaReading::Strict)
+            .unwrap_err()
+            .most()
+    };
+    assert_eq!(read(500, Some(JSON)), None);
+    assert_eq!(read(200, Some("text/html")), None);
 }
 
 #[test]

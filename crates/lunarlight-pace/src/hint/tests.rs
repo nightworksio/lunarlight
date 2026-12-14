@@ -159,11 +159,7 @@ fn a_refusal_for_the_rate_limit_is_read_through_a_list_of_errors() {
     ));
     assert!(!limits("RATE_LIMITED"));
     assert!(!limits(""));
-    assert!(!hint.limits(&Response {
-        status: 200,
-        headers: Headers::new(),
-        body: None
-    }));
+    assert!(!hint.limits(&Response::new(200, Headers::new(), "{}").within(1)));
     assert!(!hint.limits(&Response::new(200, Headers::new(), vec![0xff, 0xfe])));
 }
 

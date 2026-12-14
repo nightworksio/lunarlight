@@ -48,13 +48,14 @@ fn no_limit_is_too_large_to_measure_against() {
 fn a_piece_that_does_not_fit_is_refused_and_so_is_every_piece_after_it() {
     let mut body = Capped::new(4);
     assert_eq!(body.push(b"fo"), Ok(()));
-    assert_eq!(body.push(b"ur!"), Err(TooLong));
+    assert_eq!(body.push(b"ur!"), Err(TooLong::new(4)));
     // It would fit in what was left, but the body it would end has a gap.
-    assert_eq!(body.push(b"u"), Err(TooLong));
-    assert_eq!(TooLong.kind(), "too_long");
-    assert_eq!(body.push(b""), Err(TooLong));
-    assert_eq!(body.announced(None), Err(TooLong));
-    assert_eq!(body.push_with(0, Vec::new), Err(TooLong));
+    assert_eq!(body.push(b"u"), Err(TooLong::new(4)));
+    assert_eq!(TooLong::new(4).kind(), "too_long");
+    assert_eq!(body.most(), 4);
+    assert_eq!(body.push(b""), Err(TooLong::new(4)));
+    assert_eq!(body.announced(None), Err(TooLong::new(4)));
+    assert_eq!(body.push_with(0, Vec::new), Err(TooLong::new(4)));
     assert_eq!(body.finish(), None);
 }
 
@@ -68,10 +69,10 @@ fn an_announced_length_over_the_most_is_refused_before_anything_is_read() {
     assert_eq!(announced(4, Some(4)), (Ok(()), Some(Vec::new())));
     assert_eq!(announced(4, Some(0)), (Ok(()), Some(Vec::new())));
     assert_eq!(announced(4, None), (Ok(()), Some(Vec::new())));
-    assert_eq!(announced(4, Some(5)), (Err(TooLong), None));
-    assert_eq!(announced(4, Some(u64::MAX)), (Err(TooLong), None));
+    assert_eq!(announced(4, Some(5)), (Err(TooLong::new(4)), None));
+    assert_eq!(announced(4, Some(u64::MAX)), (Err(TooLong::new(4)), None));
     assert_eq!(announced(0, Some(0)), (Ok(()), Some(Vec::new())));
-    assert_eq!(announced(0, Some(1)), (Err(TooLong), None));
+    assert_eq!(announced(0, Some(1)), (Err(TooLong::new(0)), None));
 }
 
 #[test]
@@ -80,7 +81,7 @@ fn an_announced_length_is_the_sender_s_word_and_the_pieces_are_measured_anyway()
     assert_eq!(body.announced(Some(2)), Ok(()));
     assert_eq!(body.push(b"fo"), Ok(()));
     assert_eq!(body.push(b"ur"), Ok(()));
-    assert_eq!(body.push(b"!"), Err(TooLong));
+    assert_eq!(body.push(b"!"), Err(TooLong::new(4)));
     assert_eq!(body.finish(), None);
 }
 
@@ -103,7 +104,7 @@ fn a_piece_held_elsewhere_is_measured_before_it_is_copied() {
     };
     assert_eq!(body.push_with(2, || copy(b"fo")), Ok(()));
     assert_eq!(body.push_with(2, || copy(b"ur")), Ok(()));
-    assert_eq!(body.push_with(1, || copy(b"!")), Err(TooLong));
+    assert_eq!(body.push_with(1, || copy(b"!")), Err(TooLong::new(4)));
     assert_eq!(copies, 2);
     assert_eq!(body.finish(), None);
 
@@ -115,7 +116,10 @@ fn a_piece_held_elsewhere_is_measured_before_it_is_copied() {
 #[test]
 fn a_piece_longer_than_it_said_is_refused_all_the_same() {
     let mut body = Capped::new(4);
-    assert_eq!(body.push_with(1, || b"five!".to_vec()), Err(TooLong));
+    assert_eq!(
+        body.push_with(1, || b"five!".to_vec()),
+        Err(TooLong::new(4))
+    );
     assert_eq!(body.finish(), None);
 
     let mut body = Capped::new(4);
@@ -128,17 +132,22 @@ fn its_debug_shows_the_body_by_its_length_alone() {
     let mut body = Capped::new(16);
     assert_eq!(body.push(b"secret"), Ok(()));
     assert_eq!(format!("{body:?}"), "Capped { most: 16, body: 6 bytes }");
-    assert_eq!(body.push(&[0; 11]), Err(TooLong));
+    assert_eq!(body.push(&[0; 11]), Err(TooLong::new(16)));
     assert_eq!(
         format!("{body:?}"),
-        "Capped { most: 16, body: longer than was read }"
+        "Capped { most: 16, body: longer than 16 bytes }"
     );
 }
 
 #[test]
-fn a_refusal_says_the_body_is_too_long() {
-    assert_eq!(TooLong.to_string(), "the body is longer than is read");
-    let error: &dyn std::error::Error = &TooLong;
+fn a_refusal_says_the_body_is_too_long_and_names_how_much_was_read() {
+    let refused = TooLong::new(1_048_576);
+    assert_eq!(
+        refused.to_string(),
+        "the body is longer than is read, which is 1048576 bytes"
+    );
+    assert_eq!(refused.most(), 1_048_576);
+    let error: &dyn std::error::Error = &refused;
     assert!(error.source().is_none());
 }
 

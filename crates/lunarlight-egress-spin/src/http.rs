@@ -181,7 +181,7 @@ fn read(
     // A value's bytes are read a character for each, as Fetch reads them,
     // so a byte past ASCII is read as every client reads it.
     let headers = Headers::received_bytes(response.headers().entries());
-    let mut answer = Response::new(response.status(), headers, Vec::new());
+    let mut answer = Response::new(response.status(), headers, Vec::new()).within(request.most);
     if request.method.answered_with_body() {
         let announced = answer.announced_length();
         answer.body = body(response, request.most, announced, deadline)?;

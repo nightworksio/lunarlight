@@ -36,6 +36,12 @@ impl Capped {
         }
     }
 
+    /// The most bytes of the body that are read.
+    #[must_use]
+    pub const fn most(&self) -> usize {
+        self.most
+    }
+
     /// Takes the length a response announces for its whole body, as
     /// [`Response::announced_length`](crate::Response::announced_length)
     /// reads it, so that a body announced as too long is not read at all.
@@ -90,7 +96,9 @@ impl Capped {
     }
 
     /// The body, or nothing where it was refused: what
-    /// [`Response::body`](crate::Response::body) holds.
+    /// [`Response::body`](crate::Response::body) holds, read within
+    /// [`most`](Self::most), which [`Response::most`](crate::Response::most)
+    /// holds.
     #[must_use]
     pub fn finish(self) -> Option<Vec<u8>> {
         self.body
@@ -106,14 +114,14 @@ impl Capped {
         let fits = |body: &Vec<u8>| length <= most.saturating_sub(body.len());
         match self.body.take().filter(fits) {
             Some(body) => Ok(self.body.insert(body)),
-            None => Err(TooLong),
+            None => Err(TooLong::new(most)),
         }
     }
 
     /// Refuses the body for good.
     fn refuse(&mut self) -> Result<(), TooLong> {
         self.body = None;
-        Err(TooLong)
+        Err(TooLong::new(self.most))
     }
 }
 
@@ -121,19 +129,38 @@ impl fmt::Debug for Capped {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Capped")
             .field("most", &self.most)
-            .field("body", &format_args!("{}", shown(self.body.as_deref())))
+            .field(
+                "body",
+                &format_args!("{}", shown(self.body.as_deref(), self.most)),
+            )
             .finish()
     }
 }
 
-/// A body is longer than the most bytes that are read of it.
+/// A body is longer than the most bytes that are read of it, which it names.
 ///
 /// It is no failure of the request: the response is still an answer, without
-/// its body.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TooLong;
+/// its body. The limit it names is the one the body was read within, which
+/// may be less than the request asked for, so whoever is told knows how much
+/// was read, and what to raise.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TooLong {
+    most: usize,
+}
 
 impl TooLong {
+    /// A body was longer than `most` bytes.
+    #[must_use]
+    pub const fn new(most: usize) -> Self {
+        Self { most }
+    }
+
+    /// The most bytes of the body that were read.
+    #[must_use]
+    pub const fn most(&self) -> usize {
+        self.most
+    }
+
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as. It has one.
     #[must_use]
@@ -144,7 +171,11 @@ impl TooLong {
 
 impl fmt::Display for TooLong {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the body is longer than is read")
+        write!(
+            f,
+            "the body is longer than is read, which is {} bytes",
+            self.most
+        )
     }
 }
 

@@ -64,7 +64,7 @@ fn a_call_s_answer_says_whether_it_was_refused_too_long_or_not_json() {
 #[test]
 fn a_body_past_what_is_read_leaves_the_answer_used() {
     assert_eq!(
-        parts(&TooLong.explain(REFUSED), &TooLong),
+        parts(&TooLong::new(4).explain(REFUSED), &TooLong::new(4)),
         [
             "The answer's body is longer than this application reads.",
             "The answer is used without its body.",

@@ -492,6 +492,7 @@ mod runner {
                 status,
                 headers,
                 body: None,
+                most: Request::MOST,
             },
         }
     }

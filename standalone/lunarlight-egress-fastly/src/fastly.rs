@@ -132,7 +132,7 @@ impl FastlyHttp {
                 .map(|(name, value)| (name.as_str().to_owned(), value.as_bytes())),
         );
         let status = answer.get_status().as_u16();
-        let mut response = Response::new(status, headers, Vec::new());
+        let mut response = Response::new(status, headers, Vec::new()).within(request.most);
         if request.method.answered_with_body() {
             let announced = response.announced_length();
             response.body = body(answer.take_body(), request.most, announced, &deadline)?;

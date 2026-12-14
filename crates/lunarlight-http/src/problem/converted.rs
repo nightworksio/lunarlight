@@ -22,7 +22,7 @@ impl Explain for ConversionError {
                 "Send it to an http or https URL with one host, no login, and a path from the \
                  root, as the detail says.",
             ),
-            Self::Header(_) | Self::Status | Self::Body => (
+            Self::Header(_) | Self::Status | Self::Body(_) => (
                 "A message could not be handed on as it is written.",
                 "It is not sent.",
                 "Write it otherwise, as the detail says.",
@@ -35,6 +35,7 @@ impl Explain for ConversionError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::capped::TooLong;
     use crate::headers::{HeaderError, HeaderKind};
 
     lunarlight_problem::codes! {
@@ -52,7 +53,7 @@ mod tests {
             (ConversionError::Login, "Send it to an http or https URL"),
             (header.clone(), "Write it otherwise"),
             (ConversionError::Status, "Write it otherwise"),
-            (ConversionError::Body, "Write it otherwise"),
+            (ConversionError::Body(TooLong::new(4)), "Write it otherwise"),
         ] {
             let explained = error.explain(REFUSED);
             assert_eq!(explained.code(), REFUSED);

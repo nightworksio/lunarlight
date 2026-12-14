@@ -427,6 +427,7 @@ mod runner {
             status: input.status,
             headers: Headers::received(input.headers),
             body: input.body.map(String::into_bytes),
+            most: Request::MOST,
         };
         let posted = target.read(&response)?;
         Ok(json!({ "id": posted.id(), "permalink": posted.permalink() }))
@@ -457,6 +458,7 @@ mod runner {
             status: input.status,
             headers: Headers::received(input.headers),
             body: input.body.map(String::into_bytes),
+            most: Request::MOST,
         };
         target.read_act(act(&input.act), &response)?;
         Ok(json!({}))
@@ -472,6 +474,7 @@ mod runner {
             status,
             headers: Headers::received(input.headers),
             body: input.body.map(String::into_bytes),
+            most: Request::MOST,
         };
         let account = target.read_whoami(&response)?;
         Ok(json!({ "account": account.id() }))
@@ -492,6 +495,7 @@ mod runner {
             status,
             headers: Headers::received(input.headers),
             body: input.body.map(String::into_bytes),
+            most: Request::MOST,
         };
         let page = target.read_history(&account, &response)?;
         let found: Vec<Json> = page
@@ -527,6 +531,7 @@ mod runner {
             status,
             headers: Headers::received(input.headers),
             body: input.body.map(String::into_bytes),
+            most: Request::MOST,
         };
         let pins = target.read_pins(&response)?;
         Ok(json!({ "pinned": pins.events() }))

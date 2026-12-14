@@ -95,7 +95,9 @@ What is here:
 - `Capped`, a body read a piece at a time and refused once it is
   longer than a request reads, for the client that reads a stream, and
   not read at all where the length a response announces
-  (`Response::announced_length`) is longer.
+  (`Response::announced_length`) is longer. A response without its
+  body names the most bytes that were read (`Response::most`), the
+  limit that held, which a body too long is told by (`TooLong`).
 - A `Base`, the URL a credential may be sent below: `https`, or
   plain `http` only where the caller allows it, with no login, and what
   is below it told by its origin, which `origin_of`

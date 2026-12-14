@@ -7,6 +7,7 @@ use jiff::Timestamp;
 use lunarlight_secret::SecretText;
 
 use crate::base::{LED, has_login, led, origin_of};
+use crate::capped::TooLong;
 use crate::challenge::{self, Challenge, ChallengeError};
 use crate::cookie::SetCookie;
 use crate::date::{http_date, structured_date};
@@ -25,7 +26,12 @@ use crate::status;
 /// A refusal is still an answer: a status code of any kind is a response,
 /// and the caller decides what it means. Its `Debug` shows its body by its
 /// length alone, because a service that issues a credential issues it there.
-#[derive(Clone, PartialEq, Eq)]
+///
+/// Two responses are equal where they say the same: the same status,
+/// headers and body, and, where neither has its body, the same limit it was
+/// longer than. A body read whole is the same body whatever limit it was
+/// read within.
+#[derive(Clone)]
 pub struct Response {
     /// The status code, whatever it was.
     pub status: u16,
@@ -35,33 +41,72 @@ pub struct Response {
     /// came back. A caller that asked for a document and was handed a web
     /// page would otherwise read the page as the document.
     pub headers: Headers,
-    /// The body, or nothing where it was longer than the request reads.
+    /// The body, or nothing where it was longer than [`most`](Self::most).
     ///
     /// Absent rather than cut short: half a document reads as a broken one,
     /// and an empty body is an answer of its own.
     pub body: Option<Vec<u8>>,
+    /// The most bytes of the body that were read, which a response without
+    /// its body was longer than: the [`Request::most`](crate::Request::most)
+    /// of the request as the client that sent it read it.
+    ///
+    /// It is the response's own rather than the request's, because what
+    /// sends a request on may read less of the answer than the request asked
+    /// for, as an egress policy that reads at most its own bound does, and
+    /// only the client that read the body knows the limit that held. So a
+    /// caller that says a body was too long names this, not the limit it
+    /// asked for. A response made whole was held to none, which is
+    /// [`usize::MAX`].
+    pub most: usize,
 }
 
 impl Response {
-    /// The response `status`, with its headers and its whole body.
+    /// The response `status`, with its headers and its whole body, held to
+    /// no limit.
     #[must_use]
     pub fn new(status: u16, headers: Headers, body: impl Into<Vec<u8>>) -> Self {
         Self {
             status,
             headers,
             body: Some(body.into()),
+            most: usize::MAX,
         }
     }
 
-    /// The response without its body, where that is longer than `most`.
+    /// The response read within `most` bytes of its body: without its body
+    /// where that is longer, and with [`most`](Self::most) the lesser of the
+    /// two limits it was read within.
     ///
-    /// For an adapter whose host hands it whole bodies, and for a fake. One
-    /// that reads a stream stops reading instead, as [`Capped`](crate::Capped)
-    /// has it do.
+    /// For an adapter, which reads a body within its request's
+    /// [`most`](crate::Request::most), and for a fake. One whose host hands
+    /// it whole bodies drops one that is too long this way; one that reads
+    /// a stream stops reading instead, as [`Capped`](crate::Capped) has it
+    /// do, and sets the body it read in this one's place.
     #[must_use]
     pub fn within(mut self, most: usize) -> Self {
         self.body = self.body.filter(|body| body.len() <= most);
+        self.most = self.most.min(most);
         self
+    }
+
+    /// Why the response has no body, naming the most bytes of it that were
+    /// read, or nothing where it has its body.
+    ///
+    /// ```
+    /// use lunarlight_http::{Headers, Response};
+    ///
+    /// let answer = Response::new(200, Headers::new(), "[1,2]").within(4);
+    /// let refused = answer.too_long().unwrap();
+    /// assert_eq!(refused.most(), 4);
+    /// assert_eq!(refused.to_string(), "the body is longer than is read, which is 4 bytes");
+    /// assert_eq!(Response::new(200, Headers::new(), "[]").too_long(), None);
+    /// ```
+    #[must_use]
+    pub const fn too_long(&self) -> Option<TooLong> {
+        match self.body {
+            Some(_) => None,
+            None => Some(TooLong::new(self.most)),
+        }
     }
 
     /// The length its body is announced as, by its `Content-Length`, for a
@@ -453,12 +498,27 @@ impl Response {
     }
 }
 
+impl PartialEq for Response {
+    fn eq(&self, other: &Self) -> bool {
+        let limits = self.body.is_some() || self.most == other.most;
+        self.status == other.status
+            && self.headers == other.headers
+            && self.body == other.body
+            && limits
+    }
+}
+
+impl Eq for Response {}
+
 impl fmt::Debug for Response {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Response")
             .field("status", &self.status)
             .field("headers", &self.headers)
-            .field("body", &format_args!("{}", shown(self.body.as_deref())))
+            .field(
+                "body",
+                &format_args!("{}", shown(self.body.as_deref(), self.most)),
+            )
             .finish()
     }
 }
@@ -480,10 +540,11 @@ fn followed(page: &str, target: &str) -> Result<SecretText, Option<String>> {
 }
 
 /// A body as a `Debug` shows it: by its length alone, because a service that
-/// issues a credential issues it there.
-pub(crate) fn shown(body: Option<&[u8]>) -> String {
+/// issues a credential issues it there, or by the `most` bytes of it that
+/// were read where it was longer.
+pub(crate) fn shown(body: Option<&[u8]>, most: usize) -> String {
     body.map_or_else(
-        || "longer than was read".to_owned(),
+        || format!("longer than {most} bytes"),
         |body| format!("{} bytes", body.len()),
     )
 }

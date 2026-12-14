@@ -1,7 +1,7 @@
 //! What is sent, and where it may lead.
 
 use lunarlight_egress::{Egress, Hosts, NoResolver, Pin, Policy, Unkept};
-use lunarlight_http::{Http, Method, Request, UnansweredKind};
+use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_testkit::{FakeResolver, ScriptedHttp, answered};
 
@@ -71,6 +71,27 @@ fn a_request_reads_no_more_than_the_policy_and_no_more_than_it_asked() {
     answered(egress.send(get(url).at_most(2))).unwrap().unwrap();
     let most: Vec<usize> = http.sent().iter().map(|sent| sent.most).collect();
     assert_eq!(most, [4, 2]);
+    assert_eq!(http.finish(), Ok(()));
+}
+
+/// A body longer than the policy reads is told by the policy's limit, the
+/// one that held, and not by the larger one the request asked for, so
+/// whoever reads the refusal knows which limit to raise.
+#[test]
+fn a_body_too_long_for_the_policy_names_the_policy_s_limit() {
+    let policy = Policy {
+        body_most: 4,
+        ..Policy::STANDARD
+    };
+    let url = "https://api.out-there/";
+    let long = Response::new(200, Headers::new(), "done, and more");
+    let http = answering([(url, long)]);
+    let egress = Egress::new(&http, at(&[OUT_V4]), policy);
+    let answer = answered(egress.send(get(url).at_most(1024)))
+        .unwrap()
+        .unwrap();
+    assert_eq!((answer.body.as_deref(), answer.most), (None, 4));
+    assert_eq!(answer.too_long().map(|long| long.most()), Some(4));
     assert_eq!(http.finish(), Ok(()));
 }
 

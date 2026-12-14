@@ -259,11 +259,14 @@ impl Http for Replay {
     }
 }
 
+/// The response `recorded` holds, held to no limit until the request it
+/// answers reads it within its own.
 fn played_back(recorded: &Answered) -> Response {
     Response {
         status: recorded.status,
         headers: Headers::received(recorded.headers.iter().cloned()),
         body: recorded.body.bytes().map(<[u8]>::to_vec),
+        most: usize::MAX,
     }
 }
 

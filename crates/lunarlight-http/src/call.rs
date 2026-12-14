@@ -50,7 +50,8 @@ impl Response {
     /// [`CallError`] of [`CallKind::Status`] where the status is no
     /// success, quoting at most [`MOST_SAID`] characters of the body,
     /// withheld; of [`CallKind::TooLong`] where the body was longer than
-    /// the request reads; and of [`CallKind::NotJson`] where the answer's
+    /// the [`most`](Response::most) bytes of it that were read, which it
+    /// names; and of [`CallKind::NotJson`] where the answer's
     /// `Content-Type`, read as `reading` says, names a media type that is
     /// not JSON, or none that can be read. An answer that names no type is
     /// read as JSON: many services leave it out.
@@ -60,12 +61,14 @@ impl Response {
                 kind: CallKind::Status,
                 status: self.status,
                 said: self.body.as_deref().map(excerpt),
+                most: self.most,
             });
         }
         let refused = |kind| CallError {
             kind,
             status: self.status,
             said: None,
+            most: self.most,
         };
         if let Some(named) = self.headers.get("content-type") {
             let json =
@@ -94,7 +97,7 @@ fn excerpt(body: &[u8]) -> Quoted {
 pub enum CallKind {
     /// The status is no success.
     Status,
-    /// The body was longer than the request reads.
+    /// The body was longer than the most bytes of it that were read.
     TooLong,
     /// The answer names a media type that is not JSON.
     NotJson,
@@ -113,12 +116,15 @@ impl CallKind {
 }
 
 /// The answer to a JSON call is not the JSON it should be: why, the status
-/// it came with, and, for a refusal, what the service said, withheld.
+/// it came with, for a refusal what the service said, withheld, and for an
+/// answer too long the most bytes of it that were read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CallError {
     kind: CallKind,
     status: u16,
     said: Option<Quoted>,
+    /// The answer's [`Response::most`], which only a body too long names.
+    most: usize,
 }
 
 impl CallError {
@@ -147,6 +153,18 @@ impl CallError {
     pub const fn said(&self) -> Option<&Quoted> {
         self.said.as_ref()
     }
+
+    /// The most bytes of the body that were read, as the answer's
+    /// [`Response::most`] names them, for [`CallKind::TooLong`]: the limit
+    /// that held, which may be less than the request asked for. Nothing
+    /// for another kind.
+    #[must_use]
+    pub const fn most(&self) -> Option<usize> {
+        match self.kind {
+            CallKind::TooLong => Some(self.most),
+            CallKind::Status | CallKind::NotJson => None,
+        }
+    }
 }
 
 impl fmt::Display for CallError {
@@ -156,7 +174,11 @@ impl fmt::Display for CallError {
                 write!(f, "the service answered {}: {said}", self.status)
             }
             (CallKind::Status, None) => write!(f, "the service answered {}", self.status),
-            (CallKind::TooLong, _) => f.write_str("the answer is longer than the request reads"),
+            (CallKind::TooLong, _) => write!(
+                f,
+                "the answer is longer than is read, which is {} bytes",
+                self.most
+            ),
             (CallKind::NotJson, _) => f.write_str("the answer is not JSON"),
         }
     }

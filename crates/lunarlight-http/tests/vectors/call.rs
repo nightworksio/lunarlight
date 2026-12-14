@@ -43,6 +43,7 @@ pub(crate) fn answer(case: &str, input: &Input) -> Json {
         status,
         headers: Headers::received(headers),
         body: body.map(String::into_bytes),
+        most: input.most_bytes.unwrap_or(usize::MAX),
     };
     match response.json_body(reading(input)) {
         Ok(body) => json!({ "ok": { "body": String::from_utf8_lossy(body) } }),
@@ -50,6 +51,7 @@ pub(crate) fn answer(case: &str, input: &Input) -> Json {
             "kind": refused.kind(),
             "status": refused.status(),
             "said": refused.said().map(Quoted::as_str),
+            "most_bytes": refused.most(),
         } }),
     }
 }
