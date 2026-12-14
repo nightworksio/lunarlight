@@ -360,3 +360,22 @@ fn what_a_request_carries_shows_by_its_kind_alone() {
     let shown = format!("{call:?}");
     assert!(!shown.contains("hunter2"), "{shown}");
 }
+
+#[test]
+fn what_an_envelope_read_says_shows_by_its_kind_and_length_alone() {
+    let document = read(r#"{"jsonrpc":"2.0","method":"hunter2","id":"swordfish"}"#);
+    let request = one_request(&document).unwrap();
+    let shown = format!("{request:?}");
+    assert!(!shown.contains("hunter2"), "{shown}");
+    assert!(!shown.contains("swordfish"), "{shown}");
+    assert!(shown.contains("method_bytes: 7"), "{shown}");
+    assert!(shown.contains("String { bytes: 9 }"), "{shown}");
+    let document = read(r#"{"jsonrpc":"2.0","error":{"code":-32000,"message":"hunter2"},"id":7}"#);
+    let answer = one_answer(&document).unwrap();
+    let shown = format!("{answer:?}");
+    assert!(!shown.contains("hunter2"), "{shown}");
+    assert!(shown.contains("code: Some(-32000)"), "{shown}");
+    assert!(shown.contains("message_bytes: Some(7)"), "{shown}");
+    assert!(shown.contains("Number { bytes: 1 }"), "{shown}");
+    assert_eq!(format!("{:?}", Id::Null), "Null");
+}

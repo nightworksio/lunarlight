@@ -2,6 +2,7 @@
 //! document.
 
 use std::collections::BTreeSet;
+use std::fmt;
 
 use super::{Batched, Flaw, Id, Invalid, Version};
 use crate::{Document, Node, Value};
@@ -14,7 +15,7 @@ const MOST_CODE: i64 = 9_007_199_254_740_991;
 const LEAST_CODE: i64 = -9_007_199_254_740_991;
 
 /// A call a server received.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Request<'d> {
     version: Version,
     method: &'d str,
@@ -58,7 +59,24 @@ impl<'d> Request<'d> {
     }
 }
 
+impl fmt::Debug for Request<'_> {
+    /// Its version, how long its method is, and where its parameters and
+    /// its id are, and not what they say: the method is another system's
+    /// words, and the parameters may hold a credential.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Request")
+            .field("version", &self.version)
+            .field("method_bytes", &self.method.len())
+            .field("params", &self.params)
+            .field("id", &self.id)
+            .finish()
+    }
+}
+
 /// An answer a client received: what the call gave, or why it failed.
+///
+/// Its `Debug` shows what its id, its result and its fault show, and none
+/// of them shows what the answer says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Answer<'d> {
     version: Version,
@@ -100,7 +118,7 @@ impl<'d> Answer<'d> {
 /// In 2.0 it is an object with an integer `code` and a string `message`;
 /// 1.0 names no shape, so there either may be missing, and the whole error
 /// is [`node`](Self::node).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Fault<'d> {
     code: Option<i64>,
     message: Option<&'d str>,
@@ -131,6 +149,20 @@ impl<'d> Fault<'d> {
     #[must_use]
     pub const fn node(&self) -> Node<'d> {
         self.node
+    }
+}
+
+impl fmt::Debug for Fault<'_> {
+    /// Its code, how long its message is, and where its data and the whole
+    /// error are, and not what the message says: it is another system's
+    /// words, which may quote what it was sent.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Fault")
+            .field("code", &self.code)
+            .field("message_bytes", &self.message.map(str::len))
+            .field("data", &self.data)
+            .field("node", &self.node)
+            .finish()
     }
 }
 

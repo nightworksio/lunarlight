@@ -79,7 +79,7 @@ impl Version {
 ///
 /// A number is kept as it is written, so `1` and `1.0` are two ids, as the
 /// texts that name them are.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Id<'a> {
     /// A number, as it is written.
     Number(&'a str),
@@ -97,6 +97,24 @@ impl<'a> Id<'a> {
             Self::Number(number) => New::Number(number),
             Self::String(text) => New::String(text),
             Self::Null => New::Null,
+        }
+    }
+}
+
+impl fmt::Debug for Id<'_> {
+    /// Which kind of id it is and how long, and not what it says: an id
+    /// read is another system's words, and a string may be a credential.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Number(number) => f
+                .debug_struct("Number")
+                .field("bytes", &number.len())
+                .finish(),
+            Self::String(text) => f
+                .debug_struct("String")
+                .field("bytes", &text.len())
+                .finish(),
+            Self::Null => f.write_str("Null"),
         }
     }
 }
