@@ -5,11 +5,12 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use lunarlight_crypto::der::{self, Reader, Tag};
 use lunarlight_crypto::jws::{Compact, JwsError};
 use lunarlight_crypto::x509::{
     Certificate, ChainError, Check, MadeError, Name, Named, Purpose, Reading, SelfSigned, X509Error,
 };
-use lunarlight_crypto::{Algorithm, PrivateKey};
+use lunarlight_crypto::{Algorithm, KeyKind, PrivateKey};
 use lunarlight_crypto_rustcrypto::{Bundling, RustCrypto};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
@@ -169,8 +170,11 @@ fn asked(input: &Value) -> Result<SelfSigned, MadeError> {
     Ok(asked)
 }
 
-/// What `x509/make/` answers.
-pub(super) fn make(input: &Value) -> Result<Value, &'static str> {
+/// What `x509/make/` answers: the certificate's signed part, and its
+/// signature where `expected` names one, which is not where the signature
+/// may be drawn. It reads back as it was made, and its signature holds by
+/// its key over its signed part alone.
+pub(super) fn make(input: &Value, expected: &Value) -> Result<Value, &'static str> {
     let asked = asked(input).map_err(|error| error.kind())?;
     let key = jwk(&input["key"])?.private().unwrap().clone();
     let signer = seeded();
@@ -178,11 +182,22 @@ pub(super) fn make(input: &Value) -> Result<Value, &'static str> {
         std::task::Poll::Ready(made) => made.map_err(|error| error.kind())?,
         std::task::Poll::Pending => panic!("the implementation answers at once"),
     };
-    // It is made for the key it is signed with, and is the same once it is
-    // read again.
     assert_eq!(made.key(), &signer.public_half(&key).unwrap());
     assert_eq!(Certificate::read(made.der()).as_ref(), Ok(&made));
-    Ok(json!(STANDARD.encode(made.der())))
+    let mut whole = Reader::new(der::whole(made.der(), Tag::SEQUENCE).unwrap());
+    let part = whole.any().unwrap().encoded();
+    whole.element(Tag::SEQUENCE).unwrap();
+    let written = der::bits(whole.element(Tag::BIT_STRING).unwrap()).unwrap();
+    let algorithm = made.signed_with(made.key()).unwrap();
+    let signature = match key.kind() {
+        KeyKind::Ec(curve) => curve.signature_from_der(written).unwrap(),
+        _ => written.to_vec(),
+    };
+    let holds = |message: &[u8]| signer.verified(algorithm, made.key().into(), message, &signature);
+    assert_eq!(holds(part), Ok(true));
+    assert_eq!(holds(b"another message"), Ok(false));
+    let shown = (expected["ok"]["signature"] != Value::Null).then(|| STANDARD.encode(written));
+    Ok(json!({ "signed": STANDARD.encode(part), "signature": shown }))
 }
 
 /// What `pkcs12/` answers.

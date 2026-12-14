@@ -223,11 +223,13 @@
 //!   sixteen bytes in hex; and `common_name`, `not_before` and `not_after`,
 //!   seconds since the Unix epoch given together, `purposes`, a list of
 //!   `server` and `client`, and `algorithm`, by its JWS name or its name
-//!   in the crate, each where it is not the default. `expect` is `{ "ok":
-//!   "<the certificate's DER in base64>" }`, signed by the implementation
-//!   of the ports: one whose ECDSA draws its nonce, rather than deriving
-//!   it as RFC 6979 does, holds its certificate to the same signed part and
-//!   to a signature the key's public half checks. The errors are `name`,
+//!   in the crate, each where it is not the default. `expect` is `{ "ok": {
+//!   "signed", "signature" } }`: the certificate's signed part, its
+//!   `TBSCertificate`, and its signature, in base64, as the implementation
+//!   of the ports makes it. Under ECDSA, whose signature may be drawn as
+//!   `sign/` has it, the signature is `null`. Either way the certificate
+//!   reads back as it was made, and its signature holds by its key over
+//!   its signed part and no other message. The errors are `name`,
 //!   `no_name`, `common_name`, `dates` and `algorithm`, asked in that
 //!   order.
 //! - `pkcs12/…`: `input` is `{ "certificate", "key", "password", "drawn"
@@ -891,7 +893,9 @@ mod runner {
         ("jwt/", |_, input, _| Ok(jwt(input))),
         ("x509/read/", |_, input, _| x509::read(input)),
         ("x509/chain/", |_, input, _| x509::chain(input)),
-        ("x509/make/", |_, input, _| x509::make(input)),
+        ("x509/make/", |_, input, expected| {
+            x509::make(input, expected)
+        }),
         ("pkcs12/", |_, input, _| x509::pkcs12(input)),
         ("x5c/", |_, input, _| x509::x5c(input)),
         ("vapid/key/", |_, input, _| vapid_key(input)),
