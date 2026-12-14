@@ -41,8 +41,12 @@ its facts by a tool, and the tools are Rust.
    every language, and TypeScript edits a file in place as Rust does, so
    that an editor's buffer and a tool agree on every byte; the canonical
    form stays Rust's.
-   `feed`, `aws`, `signature`, `version`, `hls`, `ci` and `oci`
-   have callers in Rust alone. The ports and the edges (`rand`, `port`,
+   `feed`, `aws`, `signature`, `hls` and `oci` have callers in Rust
+   alone. `version` and `ci` have a part with callers in TypeScript too,
+   and their packages carry that part alone: `version` a dependency bot's
+   titles, the patterns a configuration writes for them and its messages,
+   and `ci` the run's ID token, which a job in any language asks for. The
+   ports and the edges (`rand`, `port`,
    `egress`, `pace`, `store`, `files`) are shapes of a Rust program, not
    answers; `clock` reaches them only as the clock an application reads,
    and `http` only as the values it reads and checks.
