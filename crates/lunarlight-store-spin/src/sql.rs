@@ -95,13 +95,10 @@ impl<D: Database> SpinSql<D> {
         statement: &Statement,
         place: usize,
     ) -> Result<Answer, StoreError> {
-        let at = |error: StoreError| {
-            let reason = format!("statement {place}: {}", error.reason());
-            error.with_reason(reason)
-        };
         let execute = |sql: &str, params: &[Value]| {
             let ran = self.database.execute(connection, sql, params);
-            ran.map_err(|unanswered| at(told(unanswered, std::slice::from_ref(statement))))
+            let statements = std::slice::from_ref(statement);
+            ran.map_err(|unanswered| told(unanswered, statements).at_statement(place))
         };
         match statement.answers {
             Answers::Rows => {
@@ -112,7 +109,10 @@ impl<D: Database> SpinSql<D> {
                 let before = execute(TOTAL, &[])?;
                 execute(&statement.sql, &statement.params)?;
                 let after = execute(COUNTS, &[])?;
-                changed(&before, &after).map(Answer::changed).map_err(at)
+                let changed = changed(&before, &after);
+                changed
+                    .map(Answer::changed)
+                    .map_err(|error| error.at_statement(place))
             }
         }
     }
@@ -159,9 +159,7 @@ fn rows(answered: Answered, place: usize) -> Result<Vec<Vec<Value>>, StoreError>
         Stored::Blob(bytes) => Ok(Value::Bytes(bytes)),
         Stored::Real(_) => {
             let name = columns.get(index).map_or("", String::as_str);
-            let refused = sqlite::fraction(index, name);
-            let reason = format!("statement {place}: {}", refused.reason());
-            Err(refused.with_reason(reason))
+            Err(sqlite::fraction(index, name).at_statement(place))
         }
     };
     rows.into_iter()
