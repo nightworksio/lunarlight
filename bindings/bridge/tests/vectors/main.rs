@@ -15,8 +15,22 @@
 //! that answers through a surface of the same shape, as `lunarlight-c`
 //! does through its C ABI, runs these very runners over its own.
 
-/// The surface the runners answer through: the bridge's own.
-#[cfg(test)]
+/// The surface the runners answer through: the bridge's own, where a
+/// feature carries an engine whose vectors are run.
+#[cfg(all(
+    test,
+    any(
+        feature = "cassette",
+        feature = "doctor",
+        feature = "egress",
+        feature = "locale",
+        feature = "messageformat",
+        feature = "problem",
+        feature = "redact",
+        feature = "statement",
+        feature = "webhook"
+    )
+))]
 mod surface {
     pub use lunarlight_bridge::*;
 }
