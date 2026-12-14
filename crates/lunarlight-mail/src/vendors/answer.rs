@@ -10,7 +10,7 @@
 use std::time::Duration;
 
 use lunarlight_http::{MediaReading, Response};
-use lunarlight_json::{Document, Limits, Options, Step, Value, parse};
+use lunarlight_json::{Document, Limits, Options, Step, Value, parse_unique};
 
 use super::{Api, Error, Kind, MOST_ANSWER_BYTES, MOST_CODE, Provider, Sent, kept_id};
 
@@ -108,14 +108,12 @@ impl Api {
 /// the last by others, so such an answer names nothing.
 fn object(body: &[u8]) -> Option<Document<'_>> {
     let text = std::str::from_utf8(body).ok()?;
-    let read = parse(
+    let read = parse_unique(
         text,
         &Options::new().limits(Limits::default().bytes(MOST_ANSWER_BYTES).depth(MOST_DEPTH)),
     )
     .ok()?;
-    let whole =
-        matches!(read.root().value(), Value::Object(_)) && read.duplicates().next().is_none();
-    whole.then_some(read)
+    matches!(read.root().value(), Value::Object(_)).then_some(read)
 }
 
 /// The text of the member at `path` of `read`, where there is one.
