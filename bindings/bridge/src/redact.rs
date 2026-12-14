@@ -337,9 +337,30 @@ impl Redactor {
     /// `{ "text", "report" }`.
     #[must_use]
     pub fn text(&self, text: &str) -> String {
+        written(&self.answer(text))
+    }
+
+    /// Each text of `texts`, a JSON list of texts, as [`text`](Self::text)
+    /// answers it, as a JSON list in the same order. A host that crosses a
+    /// boundary for each call, as a phone's app does into its native code,
+    /// redacts a batch of log lines with one crossing.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of kind `request` where `texts` is not a list of
+    /// texts. It quotes nothing of them.
+    pub fn texts(&self, texts: &str) -> Result<String, Failure> {
+        let texts: Vec<String> = read(texts)?;
+        let answers: Vec<Value> = texts.iter().map(|text| self.answer(text)).collect();
+        Ok(written(&answers))
+    }
+
+    /// `text` without what the rules match, and the report, as
+    /// [`text`](Self::text) writes them.
+    fn answer(&self, text: &str) -> Value {
         let mut report = Report::default();
         let text = self.0.text_reported(text, &mut report);
-        written(&json!({ "text": text, "report": report }))
+        json!({ "text": text, "report": report })
     }
 
     /// What [`text`](Self::text) takes out of `text`, as a JSON list of

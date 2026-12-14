@@ -30,9 +30,10 @@ name, so a binding carries the components it chooses:
   `messageformat-dates`, `messageformat-lists` and
   `messageformat-numbers`, how a locale writes each, which a binding may
   leave out;
-- `redact`: a redactor made from rules, its text, value and stream, and
-  the values learned while the process runs, the gate, the spellings of
-  a value and the matching by shape beside it;
+- `redact`: a redactor made from rules, its text, a batch of texts, a
+  value and a stream, and the values learned while the process runs,
+  the gate, the spellings of a value and the matching by shape beside
+  it;
 - `statement`: detecting and reading a bank's export, and its
   self-check;
 - `webhook`: verifying a delivery or a pushed token, and accepting either

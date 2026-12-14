@@ -17,6 +17,24 @@ fn what_is_left_out_is_what_ships() {
 }
 
 #[test]
+fn a_batch_of_texts_is_answered_as_each_text_is() {
+    let redactor = made("{}");
+    let lines = ["password=hunter2", "nothing here", ""];
+    let answered: Value =
+        serde_json::from_str(&redactor.texts(&json!(lines).to_string()).unwrap()).unwrap();
+    let each: Vec<Value> = lines
+        .iter()
+        .map(|line| serde_json::from_str(&redactor.text(line)).unwrap())
+        .collect();
+    assert_eq!(answered, json!(each));
+    assert_eq!(answered[0]["text"], "password=[REDACTED]");
+    assert_eq!(redactor.texts("[]").unwrap(), "[]");
+    let refused = redactor.texts(r#"["hunter2", 1]"#).unwrap_err();
+    assert_eq!(refused.kind, "request");
+    assert!(!refused.message.contains("hunter2"));
+}
+
+#[test]
 fn each_rule_is_taken_as_it_is_given() {
     let rules = r#"{
         "marker": "[GONE]",
