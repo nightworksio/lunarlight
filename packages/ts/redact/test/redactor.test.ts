@@ -318,6 +318,13 @@ test('nothing here shows a known value', () => {
     }
 });
 
+test('a value below its key ends at the first line that is not further in', () => {
+    expect(redacted({ keys: { named: ['password'] } }, 'password: |\n  a\nb\n  c\n')).toEqual([
+        'password: |\n  [X]\nb\n  c\n',
+        { 'key:password': 1 },
+    ]);
+});
+
 test('a marker is not the end of a line', () => {
     for (const [text, expected] of [
         ['password: password: password: b \t', 'password: password: password: [REDACTED] \t'],

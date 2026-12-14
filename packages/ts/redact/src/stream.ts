@@ -133,7 +133,8 @@ export class Stream implements Public {
         this.#buffer.copyWithin(0, length, this.#length);
         this.#length -= length;
         this.#unbroken = Math.max(this.#unbroken - length, 0);
-        this.#broken = Math.max(this.#broken - length, 0);
+        // Looked for again in what is left, which reads back no further than its last line.
+        this.#broken = lastLine(this.#held);
         this.#holding = undefined;
     }
 

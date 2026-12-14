@@ -71,6 +71,40 @@ test('markers side by side are two places', () => {
     ]);
 });
 
+test('a marker read again as it was stands for what it stood for, once', () => {
+    const places = new Places(4);
+    places.read([mark(0, 2, true), mark(2, 4, true)], 4, 5);
+    places.read([mark(5, 10, false)], 10, 5);
+    expect(places.taken()).toEqual([
+        [0, 2],
+        [2, 4],
+    ]);
+});
+
+test('what is kept of a reading is followed through the next', () => {
+    // `ab secret cd` read as `ab [X] cd`, then as `[X]b [X] cd`, and then its `c` taken.
+    const places = new Places(12);
+    places.read([mark(3, 9, true)], 12, 3);
+    places.read([mark(0, 1, true)], 9, 3);
+    places.read([mark(9, 10, true)], 11, 3);
+    expect(places.taken()).toEqual([
+        [0, 1],
+        [3, 9],
+        [10, 11],
+    ]);
+});
+
+test('a mark that starts right after a marker stands from where what follows it starts', () => {
+    // `ab secret cd` read as `ab [X] cd`, then ` c` taken.
+    const places = new Places(12);
+    places.read([mark(3, 9, true)], 12, 3);
+    places.read([mark(6, 8, true)], 9, 3);
+    expect(places.taken()).toEqual([
+        [3, 9],
+        [9, 11],
+    ]);
+});
+
 test('what is taken is what each marker stands for', () => {
     const standard = new Redactor({ known: known('hunter2') });
     const text = joined(

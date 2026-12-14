@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest';
 
 import { LONGEST_EDGE, RUN } from '../src/block.ts';
 import { Redactor, shapes } from '../src/index.ts';
-import { Rules } from '../src/rules.ts';
+import { READINGS, Rules } from '../src/rules.ts';
 import { Compiled } from '../src/shape.ts';
 import { chunks, joined, known, streamed, together, utf8, whole } from './texts.ts';
 
@@ -30,6 +30,9 @@ test('with known values alone only their length is held back', () => {
     // The marker is written when the value's start is let go of, and once.
     expect(push('01234')).toBe('456[X]');
     expect(together([stream.finish()])).toBe('01234');
+    // A marker that is there is let go of whole, and what follows it with it at the end.
+    const marked = new Redactor(only).stream();
+    expect(streamed(marked, [utf8('x[X'), utf8(']\n')])).toEqual(['x[X]\n', {}]);
 });
 
 test('with shapes a line is held until it ends', () => {
@@ -37,6 +40,10 @@ test('with shapes a line is held until it ends', () => {
     const push = (text: string) => together([stream.push(utf8(text))]);
     expect([push('one\ntwo'), push(' three'), push('\n')]).toEqual(['one\n', '', 'two three\n']);
     expect(stream.finish()).toHaveLength(0);
+    // A marker that begins the line held is let go of with that line.
+    const marked = new Redactor({ marker: '[X]' }).stream();
+    const pushed = (text: string) => together([marked.push(utf8(text))]);
+    expect([pushed('a\n[X]'), pushed('b\n')]).toEqual(['a\n', '[X]b\n']);
 });
 
 test('a line too long to read whole becomes one marker however it is cut', () => {
@@ -166,6 +173,16 @@ test('a stream holds back the lines of a body an end could run back over, and no
     expect(none.heldBack(utf8(`${full}\n`), 65, undefined)).toBe(65);
 });
 
+test('the lines of a body are read back once, and not again for each piece after them', () => {
+    const heldBack = vi.spyOn(Rules.prototype, 'heldBack');
+    const stream = new Redactor().stream();
+    for (const piece of [`${'QUJD'.repeat(16)}\n`, 'a', ' ', 'b']) {
+        expect(stream.push(utf8(piece))).toHaveLength(0);
+    }
+    expect(heldBack).toHaveBeenCalledTimes(1);
+    heldBack.mockRestore();
+});
+
 test('the longest line is a whole number of bytes that fits in 32 bits', () => {
     const redactor = new Redactor({ marker: '[X]' });
     const answered = (longestLine: number | null | undefined, text: string) =>
@@ -213,6 +230,28 @@ test('with keys or shapes, a known value is held back for only where it may cros
     const across = new Redactor({ marker: '[X]', known: known('ab\ncd') }).stream();
     expect(together([across.push(utf8('xx ab\n'))])).toBe('');
     expect(together([across.push(utf8('cd\n')), across.finish()])).toBe('xx [X]\n');
+    // Lines held back for a value that could begin in them are let go of once more text follows,
+    // though none of it ends a line.
+    const later = new Redactor({ marker: '[X]', known: known('ab\ncd') }).stream();
+    expect(together([later.push(utf8('1\n2\n3\n4\n5\n'))])).toBe('1\n');
+    expect(together([later.push(utf8('xxxxxxxx'))])).toBe('2\n3\n4\n5\n');
+    // A line is let go of with its break, which a value could begin with.
+    const first = new Redactor({ marker: '[X]', known: known('ab\ncd') }).stream();
+    expect(first.push(utf8('1\nxxxxxxx'))).toHaveLength(0);
+});
+
+test('the last reading takes each line in which something starts, wherever it is found', () => {
+    const rules = new Rules(
+        '[X]',
+        known('hunter2', '\nfoo'),
+        [],
+        shapes.map((shape) => new Compiled(shape)),
+    );
+    const last = (text: string) =>
+        together([rules.reading(utf8(text), READINGS, {}, new Map()) ?? new Uint8Array()]);
+    expect(last('Authorization: Bearer abcdef\nhunter2\n')).toBe('[X]\n[X]\n');
+    // A value that starts with a break starts in the line before it.
+    expect(last('a\nfoo\nb')).toBe('[X]\nfoo\nb');
 });
 
 test('a reading that finds nothing but markers answers nothing', () => {

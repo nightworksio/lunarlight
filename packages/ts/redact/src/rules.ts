@@ -207,10 +207,8 @@ export class Rules {
         if (!this.byLine) {
             return seen;
         }
-        if (broken <= seen) {
-            return broken > ended ? broken : 0;
-        }
-        const end = back(text, isWithinLine, seen, ended);
+        // Where the last break is in what is seen, the look back ends right at it.
+        const end = back(text, isWithinLine, Math.min(seen, broken), ended);
         return end > ended ? end : 0;
     }
 
@@ -276,11 +274,12 @@ export class Rules {
     }
 
     /**
-     * Where a text is cut instead of at `at`, which is within a marker among `spans` where the two
-     * differ.
+     * Where a text is cut instead of at `at`, which is within one of `spans` where the two differ:
+     * where it starts. What matters is a marker that was there, which is read again whole. A value
+     * found across `at` is written whole either way, and shares no text with such a marker.
      */
     static cut(spans: readonly Span[], at: number): number {
-        return spans.find((span) => span.order === MARKER && span.end > at)?.start ?? at;
+        return spans.find((span) => span.end > at)?.start ?? at;
     }
 
     /** Adds what the keys and the shapes match within a piece of `text`, line by line. */
@@ -306,9 +305,11 @@ export class Rules {
                 }
                 continue;
             }
-            const isFresh = carried.open === undefined;
+            // A line of the key that is open ends none that runs back; any other line may.
             if (goOn(line, start, whole, carried, spans)) {
                 floor = whole;
+            } else {
+                this.#runBack(text, floor, [start, end], unread, spans);
             }
             if (line.length > 0) {
                 this.#fields(text, [start, end], carried, spans);
@@ -316,15 +317,12 @@ export class Rules {
             if (this.#filter.test(line)) {
                 this.#shaped(line, start, whole, carried, spans);
             }
-            if (isFresh) {
-                this.#runBack(text, floor, [start, end], unread, spans);
-            }
         }
     }
 
     /**
-     * Adds the private key that ends in a line of `text` where none began before it: the lines of its
-     * body right above it, after `floor`, and its end.
+     * Adds the private key that ends in a line of `text` that is of no key open before it: the lines
+     * of its body right above it, after `floor`, and its end.
      */
     #runBack(
         text: Uint8Array,
@@ -488,7 +486,10 @@ export class Rules {
         report: Report,
         places: Places | undefined,
     ): Uint8Array | undefined {
-        const read = this.#readingMarked(text, before, { again: before > 0 }, report);
+        // A whole text is read from a margin each time, and a key at a margin whose value is below
+        // it was at one the first time, when the lines below it were taken: they are markers now,
+        // which end it. So what each reading starts with is nothing.
+        const read = this.#readingMarked(text, before, {}, report);
         if (read !== undefined) {
             places?.read(read.marks, text.length, this.#marker.length);
         }
@@ -559,8 +560,9 @@ function marked(spans: readonly Span[], from: number): Marked {
         if (starts) {
             found.marks.push({ start, end: found.covered, order, taken });
         } else if (last !== undefined) {
+            // A marker that was there shares no text with what a rule took, so what a mark goes on
+            // with was taken as the mark was.
             last.end = found.covered;
-            last.taken ||= taken;
         }
     }
     if (found.marks.length === 0) {
@@ -626,8 +628,8 @@ function runStart(
     let next = at;
     for (let taken = 0; taken < RUN; taken++) {
         const line = previous(text, floor, next);
-        const word = line && body(line);
-        if (!line || !word) {
+        const word = body(line);
+        if (!word) {
             break;
         }
         const isFull = word[1] - word[0] >= FULL;
@@ -643,14 +645,14 @@ function runStart(
     return first;
 }
 
-/** The line before the one that starts at `at`, where it starts at `floor` or after it. */
-function previous(text: Uint8Array, floor: number, at: number): Range | undefined {
-    if (at <= floor) {
-        return undefined;
-    }
+/**
+ * The line before the one that starts at `at`, where it starts at `floor` or after it. Where `at` is
+ * `floor`, that is an empty line at `floor`, which is of no body.
+ */
+function previous(text: Uint8Array, floor: number, at: number): Range {
     // A Windows break is one.
-    const isWindows = text[at - 1] === 0x0a && at - 1 > floor && text[at - 2] === 0x0d;
-    const end = isWindows ? at - 2 : at - 1;
+    const isWindows = text[at - 1] === 0x0a && text[at - 2] === 0x0d;
+    const end = Math.max(isWindows ? at - 2 : at - 1, floor);
     return [back(text, isWithinLine, end, floor), end];
 }
 

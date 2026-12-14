@@ -15,7 +15,7 @@ export interface Mark {
     start: number;
     end: number;
     readonly order: number;
-    taken: boolean;
+    readonly taken: boolean;
 }
 
 /**
@@ -71,20 +71,19 @@ export class Places {
      */
     #copied([from, to]: Range, written: number, pieces: Piece[]): number {
         let at = written;
-        for (let index = this.#first((end) => end > from); index < this.#pieces.length; index++) {
-            const piece = this.#pieces[index];
-            if (piece === undefined || piece.now[0] >= to) {
-                break;
-            }
+        // No piece is empty but that of an empty text, which nothing ends after, so one that ends
+        // after `from` and starts before `to` shares some of the range.
+        let index = this.#first((end) => end > from);
+        let piece = this.#pieces[index];
+        while (piece !== undefined && piece.now[0] < to) {
             const start = Math.max(from, piece.now[0]);
             const length = Math.min(to, piece.now[1]) - start;
-            if (length === 0) {
-                continue;
-            }
             const offset = piece.given[0] + start - piece.now[0];
             const given: Range = piece.taken ? piece.given : [offset, offset + length];
             pieces.push({ now: [at, at + length], given, taken: piece.taken });
             at += length;
+            index++;
+            piece = this.#pieces[index];
         }
         return at;
     }
@@ -104,7 +103,7 @@ export class Places {
         if (piece === undefined) {
             return at;
         }
-        return piece.taken ? piece.given[1] : piece.given[0] + at - piece.now[0];
+        return piece.taken ? piece.given[1] : piece.given[1] - piece.now[1] + at;
     }
 
     /**
