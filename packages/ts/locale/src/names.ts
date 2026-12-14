@@ -12,7 +12,9 @@ const taken: Record<string, readonly string[]> = {};
 
 /** The words of the line `kind` of the names, split where `between` is. */
 function words(kind: string, between: string): readonly string[] {
-    return (taken[kind] ??= line(NAMES, kind).split(between));
+    const kept = taken[kind] ?? line(NAMES, kind).split(between);
+    taken[kind] = kept;
+    return kept;
 }
 
 /** What each character but ASCII folds to, where that is other characters. */
