@@ -341,7 +341,9 @@ whose work is another service's requests and answers; the others are in
 ## L2 `lunarlight-forge` (Rust + TS)
 
 - GitHub's, GitLab's and Forgejo's REST APIs as requests and answers, for
-  the issues, pull requests, commits and releases of a repository. Each is
+  the issues, pull requests, commits, releases, tags, milestones,
+  deployments, CI variables and security alerts of a repository, and the
+  packages and the activity of its owner. Each is
   an `http::Flow`, sent through any `Http` by `run` or answered by hand, so
   it runs in any runtime and against a recording.
 - `Api` is a forge's API at its public instance or at the base a
@@ -359,6 +361,50 @@ whose work is another service's requests and answers; the others are in
   issue by id, and a GitLab release says whether it is upcoming. A forge
   that has no word for something says nothing of it, and a request it has
   no way to take is refused before it is sent.
+- A repository lists its tags, GitHub's by name, GitLab's the last
+  changed first and Forgejo's the newest first, and reads one, an
+  annotated tag followed through each tag object to its commit, no
+  further than a listing's most pages, with its message and the date its
+  outermost object was tagged. It lists and reads its milestones, a GitLab
+  milestone read by its `iid` through its listing, and a due date read as
+  a day, GitHub's `due_on` as its day in UTC. It lists GitHub's and
+  GitLab's deployments, the newest first, and a GitHub deployment's
+  statuses, each state read into one `DeploymentState` with the forge's
+  word kept; Forgejo has none. It lists, reads, makes, sets and removes
+  its CI variables, GitHub's and Forgejo's Actions variables and GitLab's
+  project variables, a value shown by its length alone and sent as a
+  sealed body. It starts a run again (GitHub, Forgejo), its failed jobs
+  (GitHub, and GitLab's retry of a pipeline) or one job (each; a Gitea
+  names a job below its run and answers this as not there), each an
+  `Acting` that reads only whether the forge did it.
+  `vectors/forge/request/`, `answer/`, `pages/`.
+- `enqueue` hands a pull request to the merge queue of its base on the
+  condition that its head is the full sha given, and `dequeue` takes it
+  out: GitHub's through its GraphQL API, the pull request read first for
+  the `node_id` that API names it by; GitLab's by adding the merge request
+  to its merge train once its pipeline passes, and by cancelling its
+  automatic merge, which a GitLab before 19.5 answers at
+  `cancel_merge_when_pipeline_succeeds`, asked where `cancel_auto_merge`
+  is answered `404` or `405`. Forgejo has no queue. `vectors/forge/flow/`.
+- `alerts` lists a repository's security alerts: GitHub's code scanning,
+  Dependabot or secret scanning alerts, one tool at a time, and GitLab's
+  vulnerabilities through its GraphQL API, page by page by the cursor each
+  ends at, of a project named by its path. Each is an `Alert` read into
+  one `AlertTool`, `AlertState` and `Severity`, and a secret scanning
+  alert's secret is never read. Forgejo raises none.
+- `Api::organization` and `Api::user` name an `Owner`, a GitLab group by
+  its full path written as one segment. An owner lists its packages,
+  GitHub's one type at a time with each package's versions apart,
+  Forgejo's and a GitLab group's each version as one, as a GitLab project
+  lists its own; and its activity, GitHub's events, Forgejo's activity
+  feed and a GitLab user's events, each an `Activity` with the forge's
+  word for what happened. GitLab lists no user's packages and no group's
+  events, and refuses them as `unsupported`.
+- GraphQL is asked beside the REST API, with the same headers and token,
+  at `…/api/graphql` where the base ends in GitHub's `/api/v3` or GitLab's
+  `/api/v4`, and at the base's `/graphql` otherwise. Errors it lists in a
+  success are `declined`, saying their messages, as is GitLab's older
+  cancel where it says it cancelled nothing.
 - A listing of issues, pull requests, commits or releases is read back by
   a poll with `List::read_back`, a `Flow` through `http`'s `ReadBack`, as
   every listing a service polls is read: its first page asked only for
@@ -414,7 +460,8 @@ whose work is another service's requests and answers; the others are in
   says more were pushed (`total_commits_count`, `total_commits`), where
   GitHub lists `GITHUB_PUSHED` (2048, the most its documentation of the
   `push` event says it lists) or more, or where more are listed than are
-  read; and a release's, a pull request's and a workflow run's event, each
+  read; and a release's, a pull request's, a workflow run's and an issue's
+  event (GitLab's `Issue Hook` and `Confidential Issue Hook` alike), each
   action read into one with the forge's word kept. An event of no kind
   read is `Other`, its body unread; headers that name none are
   `not_an_event`. Verifying a delivery is `webhook`'s, by the scheme of
